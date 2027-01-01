@@ -276,7 +276,7 @@ function buildBody({ game }: Config, only: CentralBodyType, seed: number, small 
     body = { ...centralBody, radius: BODY_RADIUS },
     turn = toRadians(body.rotationSpeed);
   if (body.kind === 'planet') {
-    const look = new PlanetLook(body, small);
+    const look = new PlanetLook(body, { lowPower: small });
     return {
       root: look.obj,
       reach: BODY_RADIUS * (body.rings ? 2 : AIR),

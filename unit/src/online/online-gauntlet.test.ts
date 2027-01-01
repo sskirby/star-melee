@@ -386,7 +386,7 @@ async function takenBack() {
   const s = await room();
   s.guestLink.back = true;
   const send = (change: object = {}) => {
-    const m = JSON.parse(JSON.stringify(r.host.online!.matchMessage(true)));
+    const m = JSON.parse(JSON.stringify(r.host.online!.matchMessage({ withWorld: true })));
     tell(s.guest, { ...m, ...change });
   };
   return { guest: s.guest, start: r.host.online!.start, send };

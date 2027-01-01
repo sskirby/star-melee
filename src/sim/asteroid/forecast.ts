@@ -35,7 +35,7 @@ export function forecast(
     miss = 0,
     gone = 0;
   for (let seconds = 0; seconds < LOOK_AHEAD; seconds += dt) {
-    world.integrate(ghost, true, dt);
+    world.integrate(ghost, { gravity: true, seconds: dt });
     path.push({ x: ghost.x, y: ghost.y });
     gone += speedOf(ghost) * dt;
     const d = arena.distance(ghost, w);

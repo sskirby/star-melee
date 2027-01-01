@@ -90,7 +90,7 @@ class Tile {
   }
 
   /** A round boss, bolt or port: domed if `dome`, otherwise flat. */
-  round(cx: number, cy: number, r: number, raise: number, shade = 1, dome = true): void {
+  round(cx: number, cy: number, r: number, raise: number, shade = 1, { dome = true }: { dome?: boolean } = {}): void {
     const reach = Math.ceil(r);
     for (let j = -reach; j <= reach; j++)
       for (let i = -reach; i <= reach; i++) {
@@ -342,8 +342,8 @@ function machinery(t: Tile, rng: Rng, x: number, y: number, w: number, h: number
 
 /** A round port with a bolted collar. */
 function boltedPort(t: Tile, cx: number, cy: number, r: number): void {
-  t.round(cx, cy, r, 0.08, 1.05, false);
-  t.round(cx, cy, r * 0.68, -0.14, 0.6, false);
+  t.round(cx, cy, r, 0.08, 1.05, { dome: false });
+  t.round(cx, cy, r * 0.68, -0.14, 0.6, { dome: false });
   for (let i = 0; i < 8; i++)
     t.round(cx + Math.cos((i * Math.PI) / 4) * r * 0.84, cy + Math.sin((i * Math.PI) / 4) * r * 0.84, 2.2, 0.07);
 }
@@ -407,7 +407,7 @@ function notch(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
 
 /** A small round stud in a hollow. */
 function sunkenStud(t: Tile, cx: number, cy: number): void {
-  t.round(cx, cy, 9, -0.05, 0.7, false);
+  t.round(cx, cy, 9, -0.05, 0.7, { dome: false });
   t.round(cx, cy, 5, 0.04, 1.2);
 }
 

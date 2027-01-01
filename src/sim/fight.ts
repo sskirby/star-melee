@@ -59,7 +59,7 @@ export class Fight extends World {
     if (opts.ward) placeWard(this, opts.ward); // (before the camera and the asteroids, which look where it is)
     this.sight = newSight(this.arena, this.ships, this.camera);
     for (let i = 0; i < this.theme.asteroidCount; i++) spawnAsteroid(this, undefined, 'start');
-    this.powerUpTimer = powerUpWait(this, true);
+    this.powerUpTimer = powerUpWait(this, { isFirst: true });
     if (opts.platforms) placePlatforms(this, opts.platforms);
     if (opts.defenses ?? !this.endless) {
       placeDefenses(this);

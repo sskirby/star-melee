@@ -208,7 +208,7 @@ function Page({
     fight = theirs[turn % theirs.length];
   const player = useArenaPlayer({ canvas, stage, config, fail }, { fight, pair, calmly: turn === 0 });
 
-  const watch = (next: Pair, scroll = false) => {
+  const watch = (next: Pair, { scroll = false }: { scroll?: boolean } = {}) => {
     setPair(next);
     setTurn(0);
     countEvent('arena-fight');
@@ -257,7 +257,7 @@ function Page({
       </div>
       <Report
         can={(id) => !!opponentOf(fights, id)}
-        watch={(id) => watch([id, opponentOf(fights, id, pair[0] === id ? pair[1] : pair[0])!], true)}
+        watch={(id) => watch([id, opponentOf(fights, id, pair[0] === id ? pair[1] : pair[0])!], { scroll: true })}
       />
     </main>
   );

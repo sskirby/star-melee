@@ -357,7 +357,7 @@ export abstract class MatchFlow {
   /** Host: someone has taken the other seat. */
   abstract opponentJoined(): void;
   /** Say this for `ms`, perhaps with a button that reloads the page. */
-  abstract toast(text: string, ms?: number, offerReload?: boolean): void;
+  abstract toast(text: string, ms?: number, options?: { offerReload?: boolean }): void;
   /** The invite link leads nowhere any more (forgetInvite). */
   abstract dropInvite(): void;
 
@@ -725,10 +725,11 @@ export abstract class MatchFlow {
   }
 
   /** Human or Computer was clicked. */
-  setHuman(i: number, human: boolean): void {
-    if (human && !this.mayBeHuman(i)) return;
-    if (human === this.picks[i].human && !(this.practising && i === 1)) return;
-    this.setPilots(i, human ? 'human' : 'computer');
+  choosePilot(i: number, pilot: 'human' | 'computer'): void {
+    const isHuman = pilot === 'human';
+    if (isHuman && !this.mayBeHuman(i)) return;
+    if (isHuman === this.picks[i].human && !(this.practising && i === 1)) return;
+    this.setPilots(i, pilot);
     this.pickChanged(this.picks[i]);
   }
 
@@ -1152,7 +1153,7 @@ export abstract class MatchFlow {
   }
 
   /** The match that was on, if one was, has ended or is left, so tell how it was played. `mayGoOn`: Back may bring this page back, but what follows then goes untold, as a match is told once. */
-  endUsage(finished: boolean, { mayGoOn = false } = {}): void {
+  endUsage({ finished, mayGoOn = false }: { finished: boolean; mayGoOn?: boolean }): void {
     const { usage } = this;
     if (!mayGoOn) this.usage = null;
     if (!usage || usage.told) return;
@@ -1605,6 +1606,6 @@ export abstract class MatchFlow {
     if (reopen) this.lobby.askReload(reopen, reason);
     else if (rejoin) this.lobby.waitForHost(rejoin, reason);
     // A reason that asks for a reload (two versions of the game) offers one, and stays up long enough to read and press.
-    else this.toast(reason, reload ? 30000 : 6000, reload);
+    else this.toast(reason, reload ? 30000 : 6000, { offerReload: reload });
   }
 }

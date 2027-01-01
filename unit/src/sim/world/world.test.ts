@@ -354,7 +354,7 @@ test('an asteroid that breaks into endless pieces stays within the limit', () =>
     { seed: 2, maxThings: MAX_THINGS },
   );
   const asteroid = stillAsteroid(w, 1000, 900, still.asteroids.splitMinRadius * 2);
-  assert.throws(() => destroyAsteroid(w, asteroid, true), /things in it/);
+  assert.throws(() => destroyAsteroid(w, asteroid, { canSplit: true }), /things in it/);
   assert.equal(w.thingCount(), MAX_THINGS);
 });
 

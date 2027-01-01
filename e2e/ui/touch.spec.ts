@@ -41,7 +41,11 @@ const firstShip = (page: Page) =>
   });
 const openLobby = (page: Page) => page.evaluate(() => window.starMelee.lobby.open());
 const toast = (page: Page, text: string, { ms = 60_000, reload }: { ms?: number; reload?: boolean } = {}) =>
-  page.evaluate(([text, ms, reload]) => window.starMelee.toast(text, ms, reload), [text, ms, reload] as const);
+  page.evaluate(([text, ms, reload]) => window.starMelee.toast(text, ms, { offerReload: reload }), [
+    text,
+    ms,
+    reload,
+  ] as const);
 const pickRandom = (page: Page) => page.evaluate(() => window.starMelee.choose(0, 'random'));
 const isInside = ({ x, y }: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }) =>
   x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
@@ -2007,7 +2011,7 @@ const roomOpens = (page: Page, code: string) =>
 /** Bad news comes to the dialog while the share sheet is up, and then the sheet fails. The game has heard of it by the end. */
 const failShareAfterBadNews = (page: Page, news: string) =>
   page.evaluate(async (news) => {
-    window.starMelee.lobby.setStatus(news, true);
+    window.starMelee.lobby.setStatus(news, { isError: true });
     (window as unknown as { failShare(): void }).failShare();
     await new Promise((done) => setTimeout(done));
   }, news);

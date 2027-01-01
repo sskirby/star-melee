@@ -160,7 +160,7 @@ const NotToday = ({ g, mode, leaving }: GameProps & { mode: Mode; leaving: Ref<H
   <NoRuns>
     {notToday(g, mode)}{' '}
     {mode.daily.down && !mode.daily.run && (
-      <TryAgain leaving={leaving} busy={mode.daily.loading} load={() => mode.daily.load(undefined, null)} />
+      <TryAgain leaving={leaving} busy={mode.daily.loading} load={() => mode.daily.load({ day: null })} />
     )}
   </NoRuns>
 );
@@ -201,7 +201,7 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
     { daily, todays } = g.runMode,
     { ref, left } = useFocusAfter(),
     openSeat = !g.coop.isPicked && <OpenSeat g={g} className="mt-3" />;
-  useEffect(() => void daily.load(undefined, null), [daily]); // (the leaderboard over the menu may have the list of another day up)
+  useEffect(() => void daily.load({ day: null }), [daily]); // (the leaderboard over the menu may have the list of another day up)
   if (!todays)
     return (
       <div className={className}>
@@ -360,7 +360,7 @@ export function DayRuns({ g, mode, className }: GameProps & { mode: Mode; classN
     { ref, left } = useFocusAfter();
   const [back] = useState(g.gauntlet.leaderboard.leftAt !== null); // (from the settings, to the day that was on show)
   useEffect(() => {
-    void (back ? daily.load(undefined, null) : daily.loadToday());
+    void (back ? daily.load({ day: null }) : daily.loadToday());
   }, [daily, back]);
   if (day === null) return <NotToday g={g} mode={mode} leaving={ref} />;
   const ships =

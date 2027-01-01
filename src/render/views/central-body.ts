@@ -60,7 +60,7 @@ export class CentralBodyView {
   /** Returns what turns of it. */
   private addBody(p: Theme['centralBody'], lowPower: boolean): THREE.Object3D {
     const shown =
-      p.kind === 'planet' ? (this.planet = new PlanetLook(p, lowPower)) : (this.look = BODY_VIEWS[p.kind](p));
+      p.kind === 'planet' ? (this.planet = new PlanetLook(p, { lowPower })) : (this.look = BODY_VIEWS[p.kind](p));
     this.obj.add(shown.obj);
     return shown.spin;
   }

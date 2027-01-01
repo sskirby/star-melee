@@ -200,11 +200,11 @@ function whoItIs(g: Game, i: number): string {
 const PilotSwitch = ({ g, i, target }: PlayerProps & { target: boolean }) => (
   <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
     {g.mayBeHuman(i) && (
-      <SwitchButton pressed={g.picks[i].human} onClick={() => g.setHuman(i, true)}>
+      <SwitchButton pressed={g.picks[i].human} onClick={() => g.choosePilot(i, 'human')}>
         Human
       </SwitchButton>
     )}
-    <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.setHuman(i, false)}>
+    <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.choosePilot(i, 'computer')}>
       Computer
     </SwitchButton>
     {i === 1 && g.mode === 'duel' && (

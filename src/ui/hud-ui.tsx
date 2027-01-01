@@ -108,7 +108,7 @@ const besideArk = (g: Game) =>
 function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
   const own = g.playersHere(),
     [left, right] = sidesOfHud(g, own);
-  const box = (i: number, onRight: boolean, nth: number) => (
+  const box = (i: number, nth: number, { onRight }: { onRight: boolean }) => (
     <CrowdPanel
       key={i}
       g={g}
@@ -129,8 +129,12 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
       )}
       hidden={hidden}
     >
-      <div className="flex flex-col items-start gap-1.5 phone:gap-1">{left.map((i, k) => box(i, false, k))}</div>
-      <div className="flex flex-col items-end gap-1.5 phone:gap-1">{right.map((i, k) => box(i, true, k))}</div>
+      <div className="flex flex-col items-start gap-1.5 phone:gap-1">
+        {left.map((i, k) => box(i, k, { onRight: false }))}
+      </div>
+      <div className="flex flex-col items-end gap-1.5 phone:gap-1">
+        {right.map((i, k) => box(i, k, { onRight: true }))}
+      </div>
       <RunLine g={g} />
     </div>
   );

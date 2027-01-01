@@ -64,7 +64,7 @@ export function modeToTell(s: Ship, slot: Slot): string | undefined {
 /** Pay for an ability. False if it can't be used yet, or there isn't the energy. */
 export function spend(world: World, s: Ship, slot: Slot, ab: Ability, pressed = justPressed(s, slot)): boolean {
   if (!hasEnergyFor(s, ab)) {
-    refuse(world, s, slot, pressed);
+    refuse(world, s, slot, { pressed });
     return false;
   }
   if (s.cd[slot] > 0) return false;

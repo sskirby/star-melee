@@ -208,7 +208,7 @@ export function moveAsteroids(world: World): void {
   let arriving = 0;
   for (const a of world.asteroids) {
     const before = { x: a.x, y: a.y };
-    world.integrate(a, true);
+    world.integrate(a, { gravity: true });
     // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed asteroid.
     if (!a.alive) continue;
     if (shower && world.arena.crossedEdge(before, a)) a.lapped = true;

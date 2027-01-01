@@ -136,7 +136,7 @@ export const organic: HullBuilder = (m, k) => {
     .rotateY(-PI / 2);
   paint(crater, new THREE.Color(0.8, 0.85, 0.55));
   /** A pustule of radius r in a crater of skin, standing off the back. */
-  const pustule = (x: number, a: number, r: number, beats: boolean) => {
+  const pustule = (x: number, a: number, r: number, { beats }: { beats: boolean }) => {
     const at = flank(x, a, -r * 0.25),
       out = V3(0, Math.cos(a) * 0.5, Math.sin(a) * 0.86).normalize();
     const c = k.mesh(crater, lips, at, g);
@@ -154,7 +154,7 @@ export const organic: HullBuilder = (m, k) => {
       [-0.13, 0.38, 0.036],
       [-0.42, 0.62, 0.042],
     ])
-      pustule(x, lean(a), r, true);
+      pustule(x, lean(a), r, { beats: true });
     for (const [x, a, r] of [
       [0.47, 0.75, 0.018],
       [0.24, 0.85, 0.016],
@@ -164,7 +164,7 @@ export const organic: HullBuilder = (m, k) => {
       [-0.33, 0.3, 0.018],
       [-0.55, 0.35, 0.02],
     ])
-      pustule(x, lean(a), r, false);
+      pustule(x, lean(a), r, { beats: false });
     // Two arcs of eyes over the mouth, and glowing veins under the skin of the back.
     for (let i = 0; i < 4; i++) {
       const at = flank(0.63 - i * 0.045, lean(0.35 + i * 0.22), 0.002);

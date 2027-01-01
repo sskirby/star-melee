@@ -187,7 +187,7 @@ export const asgard: HullBuilder = (m, k) => {
       0.06,
       0.024,
       D,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -201,7 +201,7 @@ export const asgard: HullBuilder = (m, k) => {
       0.084,
       0.016,
       H,
-      false,
+      { mirror: false },
     );
     k.mesh(new THREE.BoxGeometry(0.62, 0.012, 0.012), seam, [0.76, side * 0.187, 0.015], g);
     for (let i = 0; i < 9; i++)

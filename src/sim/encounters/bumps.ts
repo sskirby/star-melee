@@ -47,7 +47,7 @@ export function thingsHitSolidBody(world: World, body: SolidBody, ships: Ship[])
     if (sp > 30 && s.centralBodyHitCooldown <= 0) crashOnSolidBody(world, s, body, sp);
   }
   for (const a of world.solidAsteroids()) {
-    if (world.arena.touching(a, body)) destroyAsteroid(world, a, false);
+    if (world.arena.touching(a, body)) destroyAsteroid(world, a, { canSplit: false });
   }
   for (const d of world.drones) {
     if (isExposed(d) && world.arena.touching(d, body)) destroyDrone(world, d);
@@ -87,7 +87,7 @@ function lastBlow(world: World, s: Ship, other: Ship): void {
 }
 
 /** What a ship loses by running into another (or a platform, which is nobody's). */
-const knock = (world: World, s: Ship, amount: number, from: Ship | null): void =>
+const knock = (world: World, s: Ship, amount: number, from: Ship | null = null): void =>
   damageShip(world, s, amount, { from });
 
 /** Ships bump each other; a ramming buff deals its damage and is spent. */
@@ -238,7 +238,7 @@ function shipHitsStructure(world: World, s: Ship, p: Platform | Transport | Part
     world.damage(p, ram + dmg, { from: s });
     spendRam(s);
     world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y });
-  } else if (!by) knock(world, s, dmg, null);
+  } else if (!by) knock(world, s, dmg);
   else if (s.side !== p.side) hitByFlagship(world, s, by, dmg); // (its own escorts only bump into it)
 }
 

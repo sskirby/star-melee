@@ -46,7 +46,11 @@ export const protoss: HullBuilder = (m, k) => {
   k.mesh(paint(k.slab(k.mirrored(outline), 0.05, 0.03), dark), Au, [0, 0, -0.045], g);
 
   /** Gold trim through `points`, r thick, tapering to a point if `sharp`. */
-  const trim = (points: THREE.Vector3[], r: number, sharp = false, color = polished) =>
+  const trim = (
+    points: THREE.Vector3[],
+    r: number,
+    { sharp = false, color = polished }: { sharp?: boolean; color?: THREE.Color } = {},
+  ) =>
     k.mesh(
       limb(
         points,
@@ -193,15 +197,15 @@ export const protoss: HullBuilder = (m, k) => {
       const p = on(lerp(0.36, 0.7, u), lerp(-0.03, 0.2, v), 0);
       return [p.x, p.y, 0.1 + 0.035 * Math.sin(u * PI) + 0.03 * Math.sin(v * PI) + lift];
     };
-    const faces = (lift: number, flip: boolean) =>
+    const faces = (lift: number, { flip }: { flip: boolean }) =>
       sculpt(
         24,
         8,
         (u, v) => guard(u, side > 0 === flip ? 1 - v : v, lift),
         (u) => old.clone().lerp(polished, Math.abs(((u * 6) % 1) - 0.5) > 0.38 ? 1 : 0.25),
       );
-    k.mesh(faces(0, false), Au, [0, 0, 0], g);
-    k.mesh(faces(-0.01, true), Au, [0, 0, 0], g);
+    k.mesh(faces(0, { flip: false }), Au, [0, 0, 0], g);
+    k.mesh(faces(-0.01, { flip: true }), Au, [0, 0, 0], g);
     for (const v of [0, 1])
       trim(
         Array.from({ length: 7 }, (_, i) => V3(...guard(i / 6, v))),
@@ -277,8 +281,7 @@ export const protoss: HullBuilder = (m, k) => {
           V3(-0.66, y + c * 0.074, 0.02 + s * 0.074),
         ],
         0.015,
-        true,
-        i % 2 ? old : polished,
+        { sharp: true, color: i % 2 ? old : polished },
       );
     }
   }
@@ -326,7 +329,7 @@ export const protoss: HullBuilder = (m, k) => {
     trim(
       [V3(x + 0.08, 0, z - 0.015), V3(x, 0, z + h * 0.5), V3(x - 0.08, 0, z + h * 0.8), V3(x - 0.17, 0, z + h)],
       0.026,
-      true,
+      { sharp: true },
     );
   }
   line(k, g, [V3(0.8, 0, 0.09), V3(0.7, 0, 0.118), V3(0.6, 0, 0.14)], 0.007, m.accent, 1.5);
@@ -341,7 +344,7 @@ export const protoss: HullBuilder = (m, k) => {
         V3(1.02, side * 0.035, 0.04),
       ],
       0.026,
-      true,
+      { sharp: true },
     );
 
   // The cradle: a stepped ring, engraved studs round it, and four claws closing over the crystal.
@@ -380,7 +383,7 @@ export const protoss: HullBuilder = (m, k) => {
         V3(-0.05 + c * 0.1, s * 0.1, 0.48),
       ],
       0.022,
-      true,
+      { sharp: true },
     );
   ring(4, 1, claw, 0, PI / 4);
   const crystal = k.moving(new THREE.Group());

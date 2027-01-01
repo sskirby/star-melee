@@ -136,7 +136,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.066,
       0.012,
       A,
-      false,
+      { mirror: false },
     );
     vent(k, half, [-0.33, 0.175, 0.066], 0.11, 0.07, 6);
     k.mesh(k.rbox(0.05, 0.142, 0.142, 0.015), grey, [-0.45, 0.175, 0.0], half);
@@ -275,7 +275,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.017,
       0.01,
       grey,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -289,7 +289,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.017,
       0.01,
       grey,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -303,7 +303,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.017,
       0.01,
       H,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -317,7 +317,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.018,
       0.01,
       A,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -331,7 +331,7 @@ export const valkyrie: HullBuilder = (m, k) => {
       0.017,
       0.009,
       H,
-      false,
+      { mirror: false },
     );
     // Wingtip rail.
     k.mesh(

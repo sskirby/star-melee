@@ -156,7 +156,7 @@ export const raider: HullBuilder = (m, k) => {
       0.034,
       0.022,
       C,
-      false,
+      { mirror: false },
     );
     // Three armour scales behind the edge, stepping out along the wing.
     for (const [y0, y1] of [
@@ -176,7 +176,7 @@ export const raider: HullBuilder = (m, k) => {
         0.036,
         0.016,
         C,
-        false,
+        { mirror: false },
       );
     }
     const groove = k.mesh(new THREE.BoxGeometry(0.76, 0.014, 0.012), red, [front(0.68) - 0.135, 0.68, 0.034], wing);

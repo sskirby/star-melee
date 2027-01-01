@@ -90,10 +90,10 @@ export class MeleeRoom {
     this.session = session;
     const g = session.game;
     g.seating.crowd = [];
-    if (!before) this.sit(g.seating.newcomer(true), seatOfOurs('host'));
+    if (!before) this.sit(g.seating.newcomer('human'), seatOfOurs('host'));
     for (const { id, token, budget } of before ?? [])
       this.sit(
-        { ...g.seating.newcomer(true), budget: g.seating.withinBudgets(budget) },
+        { ...g.seating.newcomer('human'), budget: g.seating.withinBudgets(budget) },
         { id, ch: null, token, leftAt: 0, heard: 0 },
       );
     this.sayMyName();
@@ -196,7 +196,7 @@ export class MeleeRoom {
         ({ side } = this.crowd[computer]);
         this.unseat(computer);
       }
-      this.sit(this.session.game.seating.newcomer(true, { side }), seatFor(ch));
+      this.sit(this.session.game.seating.newcomer('human', { side }), seatFor(ch));
     }
   }
 
@@ -218,7 +218,7 @@ export class MeleeRoom {
 
   addComputer(): void {
     if (this.playing || this.crowd.length >= MELEE_SEATS) return;
-    this.sit(this.session.game.seating.newcomer(false), seatOfOurs('computer'));
+    this.sit(this.session.game.seating.newcomer('computer'), seatOfOurs('computer'));
     this.crowd[0].ready = false; // (or it would start a match at once, if the host was ready with nobody to fight)
     this.tell();
   }
@@ -305,7 +305,7 @@ export class MeleeRoom {
       game.toast(
         `Your copy of the game is older than ${name}'s, who can't play on with you. Reload the page for the latest version, then host again.`,
         30000,
-        true,
+        { offerReload: true },
       );
     else game.toast(`${name} left.`);
   }
@@ -478,7 +478,7 @@ export class MeleeRoom {
     this.crowd.forEach((p, i) => {
       if (i && (!this.seats[i].ch || p.away)) this.flyFor(i); // (the others read of it once the match is on, below)
     });
-    for (const ch of this.everyone()) ch.send(this.session.matchMessage(false, ch));
+    for (const ch of this.everyone()) ch.send(this.session.matchMessage({ to: ch }));
     this.crowd.forEach((p, i) => {
       if (p.lost) this.tellGone(i, this.seats[i].ch ? 'away' : undefined); // (without one it was this page that went, and reloaded)
     });
@@ -486,7 +486,7 @@ export class MeleeRoom {
 
   /** The match as it stands, for someone who comes into it. */
   private sendMatch(ch: Channel): void {
-    ch.send(this.session.matchMessage(true, ch));
+    ch.send(this.session.matchMessage({ withWorld: true, to: ch }));
     this.crowd.forEach((p, i) => {
       if (p.lost) ch.send({ type: 'away', who: i, away: true });
     });
@@ -580,7 +580,7 @@ export class MeleeRoom {
       const at = (sp.release as Partial<Release> | null)?.at,
         seat = this.seats[this.seatOf(sp.ch)];
       if (seat) seat.newer = isNum(at) && at > session.game.release.at;
-      session.greet(sp.ch, true);
+      session.greet(sp.ch, { otherRelease: true });
     }
   }
 

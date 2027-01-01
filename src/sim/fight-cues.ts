@@ -54,7 +54,11 @@ export type ResultCue = 'over' | 'over.draw' | 'over.loss' | 'over.duel';
  * `here`: the players flying from this screen (none for a spectator, or when
  * the computer flies both). `moreToCome`: one of several fights of a match that goes on.
  */
-export function resultCue(winners: readonly number[], here: readonly number[], moreToCome = false): ResultCue {
+export function resultCue(
+  winners: readonly number[],
+  here: readonly number[],
+  { moreToCome = false }: { moreToCome?: boolean } = {},
+): ResultCue {
   if (moreToCome) return 'over.duel';
   if (!winners.length) return 'over.draw';
   return here.length && !here.some((p) => winners.includes(p)) ? 'over.loss' : 'over';

@@ -250,7 +250,7 @@ function planetModel(game: GameConfig, seed: number, type?: string): Model {
   const kinds = named.length ? named : planets,
     one = kinds.length ? [{ ...kinds[seed % kinds.length], rings: 0 }] : [];
   const { centralBody } = rollTheme({ ...game, variety: { ...variety, centralBodyTypes: one } }, seed);
-  const look = new PlanetLook({ ...centralBody, radius: 100 }, true);
+  const look = new PlanetLook({ ...centralBody, radius: 100 }, { lowPower: true });
   return { obj: look.obj, across: 220, free: () => look.dispose() };
 }
 

@@ -314,7 +314,7 @@ export class MapPainter {
     this.skySeed = seed;
     this.sky = null;
     const rng = makeRng(seed),
-      palettes = skyPalettes(game.render.nebulaPalettes, null, rng).slice(0, 3);
+      palettes = skyPalettes(game.render.nebulaPalettes, rng).slice(0, 3);
     if (!palettes.length) return; // (a mod may want no nebulas)
     const sky: SkySpec = {
       kind: NEBULA_KINDS[Math.floor(rng() * NEBULA_KINDS.length)],

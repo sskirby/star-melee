@@ -222,7 +222,7 @@ export class OnlineGauntlet {
   takePickBack(): void {
     const { run } = this;
     if (run?.picked[1] == null) return;
-    run.settle(1, null);
+    run.unsettle(1);
     this.sayChoice(1);
   }
 

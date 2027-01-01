@@ -675,7 +675,7 @@ const asTheRunSays = (run: GauntletRun) => [
 /** The menu is set otherwise than a run is: high hazards, and player 1's seat a computer's, with hard pilots. */
 function setMenuOtherwise(game: BareGame['game']): void {
   game.setArena({ hazards: 'high' });
-  game.setHuman(0, false);
+  game.choosePilot(0, 'computer');
   for (const i of [0, 1]) game.setSkill(i, 'hard');
 }
 /** Take an upgrade that leaves the crew as it is. */

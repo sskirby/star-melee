@@ -22,7 +22,12 @@ const FIGHTER_RANGE = 320;
 export const HOME_SPEED = 1.3;
 
 /** Fire a fighter's bolt at a target in range, if its gun is ready. `lead`: ahead of the target, to where it will be. */
-export function shootAt(world: World, d: Drone, target: Target | Projectile, lead = false): void {
+export function shootAt(
+  world: World,
+  d: Drone,
+  target: Target | Projectile,
+  { lead = false }: { lead?: boolean } = {},
+): void {
   const ax = world.arena.dx(d, target),
     ay = world.arena.dy(d, target);
   const pace = paceOf(world, target),
@@ -69,10 +74,10 @@ export function guard(world: World, d: Drone): void {
   const heading =
     clearOfSolidBody(world, d, speed) ?? turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turn);
   const threat = nearestThreat(world, d) ?? quarryOf(world, home, d);
-  if (threat && !isCloaked(threat)) shootAt(world, d, threat, true);
+  if (threat && !isCloaked(threat)) shootAt(world, d, threat, { lead: true });
   setCourse(d, heading, speed);
   d.angle = heading;
-  world.integrate(d, false);
+  world.integrate(d, { gravity: false });
 }
 
 /** The enemy missile or drone nearest to this fighter, of those that it can shoot down and that are up to something. */

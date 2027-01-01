@@ -1227,7 +1227,7 @@ export class Renderer {
       this.handleEvents(world.drainEvents(), world);
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
       this.betweenSteps.withWorldAt(share, () => this.moveOn(world, frameDt, realDt), drift);
-    } else this.moveOn(null, frameDt, realDt);
+    } else this.moveOn(world, frameDt, realDt);
     this.aimCameras(frameDt);
     this.composer.render(frameDt);
   }
@@ -1249,7 +1249,7 @@ export class Renderer {
   }
 
   /** Bring everything drawn to where it is in this frame, and the camera after it. */
-  moveOn(world: World | null, frameDt: number, realDt: number): void {
+  moveOn(world: World | null | undefined, frameDt: number, realDt: number): void {
     if (world) this.sync(world, frameDt);
     this.updateParticles(frameDt);
     this.updateEffects(frameDt);
@@ -1261,7 +1261,7 @@ export class Renderer {
   }
 
   /** Show the central body as it is right now, also halfway to another one. That one is made as soon as it is known, so that its pictures and shaders are there in time. */
-  private showBody(world: World | null): void {
+  private showBody(world: World | null | undefined): void {
     const c = world?.bodyChange,
       at = this.theme.centralBody,
       r = world?.centralBody.r ?? at.radius;

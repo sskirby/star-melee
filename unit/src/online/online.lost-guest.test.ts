@@ -524,7 +524,7 @@ test("someone else with a newer release is told that the host's is older, and no
 });
 
 /** The match as the host would send it now to a guest who is back. */
-const matchSent = (r: Room) => JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received;
+const matchSent = (r: Room) => JSON.parse(JSON.stringify(r.host.online!.matchMessage({ withWorld: true }))) as Received;
 
 test('a match sent to a guest who has begun one is not taken', async () => {
   const r = await withToken();

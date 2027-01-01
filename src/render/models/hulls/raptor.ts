@@ -83,7 +83,7 @@ export const raptor: HullBuilder = (m, k) => {
       0.01,
       0.02,
       deep,
-      false,
+      { mirror: false },
     );
   }
 

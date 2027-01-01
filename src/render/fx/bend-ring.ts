@@ -20,7 +20,7 @@ export class BendRing {
     this.obj.visible = false;
   }
 
-  update(world: World | null): void {
+  update(world: World | null | undefined): void {
     const { obj } = this,
       reach = world && waveReach(world);
     obj.visible = false;

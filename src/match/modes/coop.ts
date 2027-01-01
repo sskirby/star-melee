@@ -58,7 +58,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
       this.game.render();
     },
     (today) => this.game.gauntlet.leaderboard.onDay(today),
-    true,
+    { two: true },
   );
 
   /** The day whose run the menu has shown last. */

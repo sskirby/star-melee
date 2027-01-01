@@ -1084,7 +1084,7 @@ export class Campaign {
     state.blueprints.push(...blueprints);
     this.tidy();
     this.offer(improvements);
-    this.offer(rareImprovements, true);
+    this.offer(rareImprovements, { rare: true });
     // (A pilot takes over the first ship that has no ace yet.)
     const aces = state.fleet
       .filter((s) => !s.name)
@@ -1582,7 +1582,7 @@ export class Campaign {
    * Lists of improvements to choose from, of those that any of the blueprints can take. So many of each list are signatures, as far as there are any that no list has yet, and now and then one is a graft.
    * `rare`: as many signatures as there are, and then the rare ones. The others only if there are none of either.
    */
-  private offer(count: number, rare = false): void {
+  private offer(count: number, { rare = false }: { rare?: boolean } = {}): void {
     const { state } = this,
       rng = this.rngFor(IMPROVEMENT_SEED);
     for (let i = 0; i < count; i++) {

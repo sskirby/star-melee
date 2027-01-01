@@ -423,7 +423,7 @@ test('two players on different releases: each button that reloads the page does,
   await Promise.all([h.waitForEvent('load'), h.click('#btn-parted-reload')]);
 
   await h.waitForFunction(() => window.starMelee?.played);
-  await h.evaluate(() => window.starMelee.toast('Your copy of the game is older.', 60_000, true));
+  await h.evaluate(() => window.starMelee.toast('Your copy of the game is older.', 60_000, { offerReload: true }));
   await Promise.all([h.waitForEvent('load'), h.click('#btn-toast-action')]);
   noErrors(host, guest);
   await close(host, guest);

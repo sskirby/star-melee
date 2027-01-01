@@ -42,7 +42,11 @@ export function whenNotKept(report: (what: NotKept) => void): void {
   early = [];
 }
 
-function notKept(key: string, where: Where, refusal: unknown, storage: object = {}): void {
+function notKept(
+  key: string,
+  where: Where,
+  { refusal = null, storage = {} }: { refusal?: unknown; storage?: object } = {},
+): void {
   const what = refusal === null ? 'blocked' : `${where} ${key}`; // (a browser that blocks saved data takes nothing at all: one word is enough)
   if (told.has(what)) return;
   told.add(what);
@@ -86,7 +90,7 @@ export function keepIn(
 ): void {
   if (where === 'localStorage') refused.add(key);
   if (!storage) {
-    notKept(key, where, null);
+    notKept(key, where);
     throw new BlockedError('This browser is set to block saved data');
   }
   try {
@@ -96,7 +100,7 @@ export function keepIn(
       if (where !== 'localStorage' || !dropOldCopies(storage as Storage)) throw refusal;
       storage.setItem(key, value); // (there may be room now)
     } catch {
-      notKept(key, where, refusal, storage);
+      notKept(key, where, { refusal, storage });
       throw refusal;
     }
   }
@@ -179,7 +183,7 @@ export function takeOldNames(storage: Storage | null, where: Where): void {
       try {
         storage.setItem(TAKEN_KEY, JSON.stringify(taken));
       } catch (refusal) {
-        if (!dropOldCopies(storage, taken)) notKept(TAKEN_KEY, where, refusal, storage);
+        if (!dropOldCopies(storage, taken)) notKept(TAKEN_KEY, where, { refusal, storage });
       }
   } catch {
     /* blocked, or reported */
@@ -200,7 +204,7 @@ function rename(storage: Storage, old: string, key: string, value: string, move:
     storage.setItem(key, value);
     return true;
   } catch (refusal) {
-    notKept(key, where, refusal, storage);
+    notKept(key, where, { refusal, storage });
     storage.setItem(old, value);
     return false;
   }

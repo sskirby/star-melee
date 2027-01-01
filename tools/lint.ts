@@ -3,7 +3,7 @@
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
 // aren't named after a file. And files that are too long, words that have given way to another (tools/retired-words.ts),
-// functions above their only caller (tools/callers-first.ts), and what Biome's linter finds (tools/biome.ts).
+// functions above their only caller (tools/callers-first.ts), a bare true or false among arguments (tools/bare-flags.ts), and what Biome's linter finds (tools/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -28,6 +28,7 @@ import { basename, dirname, join, parse, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
+import { bareFlagsIn } from './bare-flags.ts';
 import { biomeFaults } from './biome.ts';
 import { earlySteps, withStepsMoved } from './callers-first.ts';
 import { retiredWordsIn } from './retired-words.ts';
@@ -136,6 +137,7 @@ export const RULES = {
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
+  'bare-flag': 'say what it means: a named option, or two functions',
   'callers-first': 'put it below its only caller, so that the file reads from the top down',
   'retired-word': 'write the word that took its place (.claude/rules/words.md)',
   color:
@@ -178,6 +180,12 @@ function walk(node: Node, visit: (node: Node) => void): void {
   for (const value of Object.values(node)) {
     for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child, visit);
   }
+}
+
+function nodesOf(program: Node): Node[] {
+  const nodes: Node[] = [];
+  walk(program, (n) => nodes.push(n));
+  return nodes;
 }
 
 const isNode = (x: unknown): x is Node => typeof (x as Node)?.type === 'string';
@@ -347,7 +355,13 @@ export function lint(file: string, source: string, colors: Map<string, string>):
   const allowed = allowancesIn(source, comments, lines);
   const found = [
       ...findings(file, source, colors, program),
-      ...(program ? [...earlyStepFindings(file, program), ...retiredWordFindings(file, program, comments)] : []),
+      ...(program
+        ? [
+            ...earlyStepFindings(file, program),
+            ...bareFlagFindings(file, program),
+            ...retiredWordFindings(file, program, comments),
+          ]
+        : []),
     ],
     excused = excusedBy(found, allowed, lines);
   const faults = found
@@ -763,12 +777,16 @@ function earlyStepFindings(file: string, program: Node): Finding[] {
   });
 }
 
+/** Not in tests, where the name of the test says what it is about. */
+function bareFlagFindings(file: string, program: Node): Finding[] {
+  if (TESTS.test(file) || LEFT_ALONE.includes(file)) return [];
+  return bareFlagsIn(nodesOf(program)).map((flag) => ({ rule: 'bare-flag', ...flag }));
+}
+
 /** Comments that let something be aren't looked at, as their reason may have to say the word. */
 function retiredWordFindings(file: string, program: Node, comments: Comments): Finding[] {
-  const nodes: Node[] = [];
-  walk(program, (n) => nodes.push(n));
   const others = comments.filter(({ value }) => !ALLOWED.test(value));
-  return retiredWordsIn(file, nodes, others).map((use) => ({ rule: 'retired-word', ...use }));
+  return retiredWordsIn(file, nodesOf(program), others).map((use) => ({ rule: 'retired-word', ...use }));
 }
 
 // ---- What is let be, and what is rewritten ----

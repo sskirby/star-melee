@@ -475,7 +475,7 @@ async function gaveUpGettingBack() {
   const lost = await guestLosesHost(),
     { game } = lost;
   game.lobby.back = null;
-  game.lobby.setStatus('Could not get back into the fight.', true);
+  game.lobby.setStatus('Could not get back into the fight.', { isError: true });
   return lost;
 }
 /** ...and pressed Enter, to play on alone. */

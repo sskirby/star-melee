@@ -517,7 +517,7 @@ test("once the ark's probes are gone, none can be sent", () => {
   assert.equal(told(c.sendProbe(wayTo(c.state.ark, at(6, 3)))), 'The probe hit something: Asteroid belt.');
   assert.equal(c.canProbe, false);
   assert.equal(c.sendProbe(way), null);
-  assert.deepEqual(actionsAt(c, at(4, 5), true), []);
+  assert.deepEqual(actionsAt(c, at(4, 5), { probing: true }), []);
 });
 
 /** The ark is at the left edge of an empty map. */
@@ -875,7 +875,7 @@ test('a hex beside the map is never uncovered', () => {
 test('at the edge of the map a probe goes on the nearest way that there is', () => {
   const c = atLeftEdge();
   assert.equal(c.probeWay(4).length, 0);
-  const [send] = actionsAt(c, at(0, 0), true);
+  const [send] = actionsAt(c, at(0, 0), { probing: true });
   assert.match(told(send.run(c)), /flew off the map/);
   assert.equal(c.probes.left, 1);
   assert.ok(c.isSeen(at(0, 2)), 'up and to the right');

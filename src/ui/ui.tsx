@@ -1474,7 +1474,7 @@ async function shareLink(lobby: Game['lobby']): Promise<void> {
       err instanceof DOMException &&
       (err.name === 'AbortError' || err.name === 'InvalidStateError') /* it is up already */;
     if (!closed && lobby.status === status /* or there is worse news */)
-      lobby.setStatus('Could not share the link. Copy it instead.', true);
+      lobby.setStatus('Could not share the link. Copy it instead.', { isError: true });
   }
 }
 

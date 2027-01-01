@@ -58,7 +58,7 @@ function moveProjectile(world: World, p: Projectile): void {
     const slowed = world.dt * paceOf(world, p);
     if (p.gravity) world.applyGravity(p, slowed);
     world.arena.shift(p, p.vx * slowed, p.vy * slowed);
-  } else world.integrate(p, p.gravity);
+  } else world.integrate(p, { gravity: p.gravity });
   if (p.vx || p.vy) p.angle = courseOf(p);
 }
 

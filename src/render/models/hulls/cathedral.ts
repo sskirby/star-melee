@@ -284,7 +284,7 @@ export const cathedral: HullBuilder = (m, k) => {
       0.118,
       0.016,
       A,
-      false,
+      { mirror: false },
     );
     pipe(
       k,

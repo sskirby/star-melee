@@ -72,7 +72,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   steer(world, s, input);
   s.thrusting = !!input.thrust;
   if (s.thrusting) burnEngine(world, s, s, world.dt);
-  flyOn(world, s, !s.buff?.ab.ignoreGravity);
+  flyOn(world, s, { gravity: !s.buff?.ab.ignoreGravity });
   if (s.cfg.gear) advanceGear(world, s);
   if (s.trail) recordTrail(world, s, s.trail);
 }

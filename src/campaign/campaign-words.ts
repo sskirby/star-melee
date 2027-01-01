@@ -900,7 +900,7 @@ const ATTACK: MapAction = {
 };
 
 /** What can be done about this hex now. The first is what Space does. `probing`: the player is picking a way for a probe. */
-export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
+export function actionsAt(c: Campaign, at: Hex, { probing = false }: { probing?: boolean } = {}): MapAction[] {
   const { state } = c,
     here = sameHex(at, state.ark);
   if (state.over) return [];

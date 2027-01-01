@@ -215,7 +215,7 @@ export class MeleeSeating {
     this.swapPlaces(sides);
     this.swapFleets(sides);
     this.sides = sides;
-    while (!this.game.online && this.crowd.length < this.leastSeats) this.crowd.push(this.newcomer(false));
+    while (!this.game.online && this.crowd.length < this.leastSeats) this.crowd.push(this.newcomer('computer'));
     this.unready();
     this.settleTeams();
     this.fleetsChanged();
@@ -505,7 +505,11 @@ export class MeleeSeating {
   // ---------------------------------------------------------------- seats
 
   /** A new player of a melee: a person, or the computer. */
-  newcomer(human: boolean, { skill = 'normal', budget: chosen, side }: Partial<SeatChoice> = {}): PlayerPick {
+  newcomer(
+    pilot: 'human' | 'computer',
+    { skill = 'normal', budget: chosen, side }: Partial<SeatChoice> = {},
+  ): PlayerPick {
+    const human = pilot === 'human';
     const pick: PlayerPick = {
       ...this.game.firstChoice(human ? 0 : 1),
       human,
@@ -525,7 +529,7 @@ export class MeleeSeating {
     const seats: Partial<SeatChoice>[] = (this.game.localChoices.crowd ?? [{}, {}, {}]).slice(0, MELEE_SEATS);
     while (seats.length < (this.sides === 'pve' ? 1 : LEAST_SEATS)) seats.push({});
     this.crowd = seats.map((seat, i) =>
-      this.newcomer(i === 0 || (i === 1 && !!seat.human && !this.game.touchOnly), seat),
+      this.newcomer(i === 0 || (i === 1 && !!seat.human && !this.game.touchOnly) ? 'human' : 'computer', seat),
     );
     if (this.sides === 'pve') for (const p of this.crowd) p.sideBefore = p.side;
   }
@@ -543,8 +547,8 @@ export class MeleeSeating {
     }
     if (this.game.mode !== 'melee' || this.crowd.length >= MELEE_SEATS || (who === 'player 2' && !this.maySeatPlayer2))
       return;
-    if (who === 'computer') this.crowd.push(this.newcomer(false));
-    else this.crowd.splice(1, 0, this.newcomer(true));
+    if (who === 'computer') this.crowd.push(this.newcomer('computer'));
+    else this.crowd.splice(1, 0, this.newcomer('human'));
     this.seatsChanged();
   }
 

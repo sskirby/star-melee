@@ -782,7 +782,7 @@ export class AIPilot {
       if (hit) return hit;
       if (t < burnFor) burnEngine(w, s, ghost, FALL_FORECAST_STEP * push);
       const weightless = !!s.buff?.ab.ignoreGravity && t < s.buff.t;
-      flyOn(w, ghost, !weightless, FALL_FORECAST_STEP);
+      flyOn(w, ghost, { gravity: !weightless, seconds: FALL_FORECAST_STEP });
     }
     return null;
   }

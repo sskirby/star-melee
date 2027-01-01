@@ -83,7 +83,7 @@ test("a friend in the computer's seat is someone else to play, with a score of t
   const p = await twoOneAndADraw(),
     { game } = p;
   game.showMenu();
-  game.setHuman(1, true);
+  game.choosePilot(1, 'human');
   game.startMatch();
   p.destroy(0);
   assert.deepEqual(result(p), ['Player 2 wins!', 'Player 1 0 – 1 Player 2']);

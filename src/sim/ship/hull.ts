@@ -56,7 +56,7 @@ function loseLastCrew(world: World, s: Ship, crash: Ship['crashedInto']): void {
     world.spared = true;
     return;
   }
-  if (world.turns) world.turns.dying.set(s, () => destroyShip(world, s, null));
+  if (world.turns) world.turns.dying.set(s, () => destroyShip(world, s));
   else destroyShip(world, s, crash);
 }
 
@@ -88,7 +88,7 @@ export function endAll(s: Ship): void {
   s.spool = null;
 }
 
-function destroyShip(world: World, s: Ship, crash: Ship['crashedInto']): void {
+function destroyShip(world: World, s: Ship, crash: Ship['crashedInto'] = null): void {
   s.alive = false;
   s.lostFor = 0;
   s.crashedInto = crash;

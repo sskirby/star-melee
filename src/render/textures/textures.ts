@@ -132,7 +132,7 @@ export function glowSprite(size = 64): THREE.CanvasTexture {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  return toTexture(c, false);
+  return toTexture(c);
 }
 
 function canvas(w: number, h: number): HTMLCanvasElement {
@@ -142,9 +142,8 @@ function canvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-function toTexture(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+function toTexture(c: HTMLCanvasElement): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }

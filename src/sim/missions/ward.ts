@@ -94,7 +94,7 @@ const share = (world: World): number => rampUp(world.time, (world.holdOut?.secon
 
 /** The asteroid breaks up on it. */
 function strike(world: World, w: Ward, a: Asteroid): void {
-  destroyAsteroid(world, a, false);
+  destroyAsteroid(world, a, { canSplit: false });
   world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
   w.hp -= a.r * w.spec.damagePerRadius;
   if (w.hp > 0) return;

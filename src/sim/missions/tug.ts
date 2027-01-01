@@ -127,7 +127,7 @@ function snapOrHook(world: World, h: Wreck): void {
 function drift(world: World, h: Wreck, by: Ship | undefined): void {
   // (What is left of the air up there slows it down, and so brings it down, unless somebody pulls.)
   if (!by && world.tug!.falls) kick(h, h.vx, h.vy, -h.spec.drag * world.dt);
-  world.integrate(h, true);
+  world.integrate(h, { gravity: true });
 }
 
 /** It stays on the line, and swings round behind the ship that has it. */

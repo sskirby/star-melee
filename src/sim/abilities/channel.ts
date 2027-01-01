@@ -32,7 +32,7 @@ export function channel(world: World, s: Ship, ab: ChannelAbility, slot: Slot, h
     s.tractorTarget = null;
   }
   const cost = ab.drainPerSecond * world.dt;
-  if (pressed && !hasEnergyFor(s, ab)) refuse(world, s, slot, true);
+  if (pressed && !hasEnergyFor(s, ab)) refuse(world, s, slot, { pressed: true });
   if (pressed || canRestart(world, s, ab)) s.ranDry[slot] = false;
   if (held && s.energy < cost) s.ranDry[slot] = true;
   if (!held || s.ranDry[slot]) return;

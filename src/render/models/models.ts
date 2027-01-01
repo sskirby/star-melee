@@ -532,8 +532,7 @@ export function toolkit(m: ModelConfig, seed: number) {
       [y0, y1]: [number, number],
       z: number,
       size = 0.06,
-      mirror = true,
-      material: THREE.Material | null = null,
+      { mirror = true, material }: { mirror?: boolean; material?: THREE.Material } = {},
     ): void {
       const mat = material ?? hull(m.color, { color: new THREE.Color(m.color).multiplyScalar(0.8) });
       const metal = dark({ color: '#4a505a' });

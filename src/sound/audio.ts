@@ -347,7 +347,7 @@ export class Sound {
     this.held.clear();
     this.begun.clear();
     for (const key of [...this.lasting.keys()]) this.stopLasting(key);
-    for (const key of [...this.loops.keys()]) this.stopLoop(key, true);
+    for (const key of [...this.loops.keys()]) this.stopLoop(key, { atOnce: true });
   }
 
   // ---------------------------------------------------------------- game hooks
@@ -669,12 +669,12 @@ export class Sound {
     return key;
   }
 
-  stopLoop(key: string, instant = false): void {
+  stopLoop(key: string, { atOnce = false }: { atOnce?: boolean } = {}): void {
     const l = this.loops.get(key);
     if (!l || !this.ctx) return;
     this.loops.delete(key);
     const now = this.ctx.currentTime;
-    const fade = instant ? 0.01 : (l.r.fade ?? 0.08);
+    const fade = atOnce ? 0.01 : (l.r.fade ?? 0.08);
     l.gain.gain.cancelScheduledValues(now);
     l.gain.gain.setTargetAtTime(0, now, fade / 3);
     for (const s of l.sources) s.stop(now + fade + 0.05);

@@ -63,7 +63,7 @@ export function fly(world: World, d: Drone): void {
   }
   setCourse(d, heading, d.ab.speed);
   d.angle = heading;
-  world.integrate(d, false);
+  world.integrate(d, { gravity: false });
 }
 
 /** Which way a fighter flies round what is (tx, ty) away: it circles it at a short distance rather than ramming it. */

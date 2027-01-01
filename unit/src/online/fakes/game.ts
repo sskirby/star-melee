@@ -91,7 +91,7 @@ export class FakeGame extends MatchFlow {
     this.tracked++;
   }
   endTracking(how: 'finished' | 'quit'): void {
-    this.endUsage(how === 'finished');
+    this.endUsage({ finished: how === 'finished' });
   }
   usageFromPage(): FromPage {
     return { changed_settings_json: {}, tweaked_field_names_json: [] };
