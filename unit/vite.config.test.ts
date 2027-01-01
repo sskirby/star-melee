@@ -299,6 +299,20 @@ test('the dev server notices a new file in any folder that the pages load from',
   await untilWatched(await devServer(t, {}), folders, t.signal);
 });
 
+// (The watcher is told of a file that isn't there: a real one in src/ would be in the way of other tests.)
+test('the dev server writes its styles again when there is a new file', { timeout: 5_000 }, async (t) => {
+  const server = await devServer(t, {}),
+    { client } = server.environments;
+  await client.transformRequest('/shared/styles.css');
+  const sheet = (await client.moduleGraph.getModuleByUrl('/shared/styles.css'))!;
+  assert.ok(sheet.transformResult);
+  server.watcher.emit('add', path.join(path.dirname(FILE), 'src/ui/new-screen.tsx'));
+  while (sheet.transformResult) {
+    t.signal.throwIfAborted();
+    await new Promise((next) => setImmediate(next));
+  }
+});
+
 /** Where a build with this --outDir goes, from the repository's folder, and whether it empties that first. */
 async function output(outDir?: string) {
   const { root, build: to } = await resolveConfig({ configFile: FILE, logLevel: 'silent', build: { outDir } }, 'build');
