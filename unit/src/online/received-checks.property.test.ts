@@ -431,7 +431,7 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
   for (const keys of [...hostTicks.inputs, hostTicks.own])
     for (const [t, bits] of keys)
       assert.ok(
-        Number.isInteger(t) && Math.abs(t - hostTicks.tick) < 5000 && whole(bits, 0, 127),
+        Number.isInteger(t) && Math.abs(t - hostTicks.tick) < 5000 && whole(bits, 0, 255),
         `keys ${bits} at ${t}`,
       );
   for (const [t, h] of hostTicks.hostHashes)

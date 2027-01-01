@@ -53,6 +53,7 @@ import { nameBoxInUse, PlayerNameBox } from './kit/player-name-box.tsx';
 import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from '../browser/screen.ts';
 import { KeysPage } from './keys-ui.tsx';
+import { StartCountdown } from './start-countdown.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
 import { ArenaPanel, CustomHazardsPanel } from '../melee/ui/arena-panel.tsx';
 import type { Game } from '../app/main.ts';
@@ -83,8 +84,6 @@ import {
   whenLifted,
 } from './kit/ui-kit.tsx';
 import type { Ui } from '../app/screens.ts';
-import type { Spot } from '../sim/world/framing.ts';
-import type { Point } from '../sim/space/motion.ts';
 import { connectionText, netInfoText, pingText, roomText } from '../online/net-info.ts';
 
 type GameProps = { g: Game };
@@ -502,114 +501,6 @@ function takeOverText(g: Game, { player, seat, until }: TakeOver): string {
   return until === null
     ? `Get ready: ${who ? `${who} takes` : 'you take'} over the ${name}`
     : `${who ? `${who} flies` : 'You fly'} the ${name} now`;
-}
-
-/** How a number of the countdown looks. */
-const LAUNCHED_NUMBER =
-  'absolute -translate-1/2 bg-linear-to-b from-white from-20% via-[color-mix(in_srgb,var(--pc),white_45%)] via-55% to-(--pc) to-85% bg-clip-text font-black whitespace-nowrap text-transparent phone:top-[40%]';
-
-/** Where its middle comes to rest, and its size: in the middle of the screen, or for two at one keyboard one on each side, below their cards even if both are on the left. */
-const LAUNCHED_ALONE = 'top-[max(40%,min(285px,83%))] left-1/2 text-[min(230px,18vw,30vh)]/none';
-const LAUNCHED_PAIR = ['left-[35%]', 'left-[65%]'].map(
-  (left) => `top-[max(40%,min(330px,83%))] ${left} text-[min(180px,13vw,30vh)]/none`,
-);
-
-/** Is the one to the right of the other, and not just above or below it? */
-const isRightOf = (one: Spot, other: Spot): boolean =>
-  one.x - other.x > Math.min(window.innerWidth, window.innerHeight) / 8;
-
-/**
- * 3, 2, 1, Go! over the arena as a fight begins or goes on after a pause, for each player here, in their colour, or once for whoever only watches. (Out of the way of fingers, and not
- * for the Announcer. Below the HUD's cards in a small window.)
- */
-function StartCountdown({ g }: GameProps) {
-  const own = g.playersHere(),
-    [one, two] = own.map((p) => g.launchSpot(p));
-  if (one && two && isRightOf(one, two)) own.reverse(); // (each on the side of their ship; one above the other, player 1 is on the left)
-  return (
-    <div id="countdown" aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-      {!own.length && <Launch g={g} p={null} at={LAUNCHED_ALONE} />}
-      {own.map((p, k) => (
-        <Launch key={p} g={g} p={p} at={own.length > 1 ? LAUNCHED_PAIR[k] : LAUNCHED_ALONE} />
-      ))}
-    </div>
-  );
-}
-
-/** For the styles of a number that shoots out of a ship: where that is, and how far off and which way it is from where the number comes to rest. */
-function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
-  const dx = ship.x - rest.x,
-    dy = ship.y - rest.y;
-  return {
-    '--x': `${ship.x}px`,
-    '--y': `${ship.y}px`,
-    '--dx': `${dx}px`,
-    '--dy': `${dy}px`,
-    '--far': `${Math.hypot(dx, dy)}px`,
-    '--turn': `${Math.atan2(-dy, -dx)}rad`,
-  };
-}
-
-/**
- * One player's numbers: each shoots out of their ship, along a beam and with a trail, and fades out where it stops (`at`). With Go! a wave
- * spreads from the ship. With reduced motion, until the ship has been drawn, or for nobody's ship (null), they are only there.
- */
-function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
-  const { countdown: text } = g,
-    box = useRef<HTMLDivElement>(null),
-    number = useRef<HTMLSpanElement>(null);
-  const spot = p === null ? null : g.launchSpot(p),
-    launched = !!spot;
-  useLayoutEffect(() => {
-    if (!spot || !box.current || !number.current) return;
-    const { offsetLeft, offsetTop } = number.current; // (where its middle comes to rest, wherever its animation has it)
-    const way = wayOfLaunch(spot, { x: offsetLeft, y: offsetTop });
-    for (const [name, value] of Object.entries(way)) box.current.style.setProperty(name, value);
-  }, [text, launched]); // (from where the ship is as the number appears)
-  const go = text === 'Go!';
-  return (
-    <div data-launch={p} ref={box} className="absolute inset-0" style={playerColor(p === null ? 'white' : g.colors[p])}>
-      <div key={`${text}${launched}`} className="contents">
-        {launched && (
-          <>
-            <div
-              className={cx(
-                'absolute top-(--y) left-(--x) -translate-1/2 rounded-full border-[color-mix(in_srgb,var(--pc),white_40%)] opacity-0 shadow-[0_0_18px_var(--pc),inset_0_0_18px_var(--pc)]',
-                go
-                  ? 'size-[200vmax] border-6 motion-safe:animate-launch-wave'
-                  : 'size-65 border-4 motion-safe:animate-launch-ring',
-              )}
-            />
-            <div className="absolute top-(--y) left-(--x) h-[min(190px,18vw)] w-(--far) origin-left -translate-y-1/2 bg-linear-to-r from-[color-mix(in_srgb,var(--pc),white_40%)] to-transparent opacity-0 [clip-path:polygon(0_50%,100%_0,100%_100%)] motion-safe:animate-launch-beam" />
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div
-                key={n}
-                data-text={text}
-                className={cx(
-                  LAUNCHED_NUMBER,
-                  at,
-                  'opacity-0 before:content-[attr(data-text)] motion-safe:animate-launch-ghost',
-                )}
-                style={{ animationDelay: `${n * 18}ms` }}
-              />
-            ))}
-          </>
-        )}
-        <span
-          ref={number}
-          className={cx(
-            LAUNCHED_NUMBER,
-            at,
-            'drop-shadow-[0_0_14px_var(--pc)]',
-            launched && 'launched',
-            launched && (go ? 'motion-safe:animate-launch-go' : 'motion-safe:animate-launch'),
-          )}
-        >
-          {text}
-        </span>
-      </div>
-    </div>
-  );
 }
 
 /** What is up over the arena, if anything is. */

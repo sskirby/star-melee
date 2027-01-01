@@ -1,0 +1,43 @@
+// Who is ready for the fight to begin, by what they pressed in its countdown (src/match/ready-keys.ts).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ReadyKeys } from '../../../src/match/ready-keys.ts';
+import { packInput } from '../../../src/replay/packed-input.ts';
+import type { Input } from '../../../src/config/types.ts';
+
+const none: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
+const key = (name: keyof Input) => packInput({ ...none, [name]: true });
+
+for (const fly of ['thrust', 'left', 'right'] as const)
+  for (const fire of ['primary', 'secondary'] as const)
+    test(`${fly} and ${fire} make a player ready`, () => {
+      const keys = new ReadyKeys();
+      keys.note(0, key(fly));
+      assert.equal(keys.isReady(0), false);
+      keys.note(0, key(fire));
+      assert.equal(keys.isReady(0), true);
+    });
+
+test('it says which keys a player has pressed, also once they have let go', () => {
+  const keys = new ReadyKeys();
+  keys.note(1, key('left'));
+  keys.note(1, 0);
+  assert.deepEqual([keys.pressedFor(0), keys.pressedFor(1)], [none, { ...none, left: true }]);
+});
+
+test('all are ready only once each of them is', () => {
+  const keys = new ReadyKeys();
+  keys.note(0, key('thrust') | key('primary'));
+  assert.deepEqual([keys.areReady([0]), keys.areReady([0, 1])], [true, false]);
+});
+
+test('where nobody flies, nobody is ready', () => {
+  assert.equal(new ReadyKeys().areReady([]), false);
+});
+
+test('nobody is ready as the next countdown starts', () => {
+  const keys = new ReadyKeys();
+  keys.note(0, key('thrust') | key('primary'));
+  keys.startAfresh();
+  assert.equal(keys.isReady(0), false);
+});

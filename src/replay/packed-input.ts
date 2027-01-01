@@ -8,11 +8,17 @@ const BIT_ENTRIES = Object.entries(BITS) as [keyof Input, number][];
 /** Extra input bits, outside the ship's controls: a player asks for the match to pause or resume. */
 export const PAUSE_BIT = 32,
   RESUME_BIT = 64;
-export const ALL_BITS = 127;
-/** The ship's controls alone, without a pause or resume request. */
+/** ...and the host's word, with its own input, that everyone is ready: the countdown ends with this tick. */
+export const START_BIT = 128;
+/** What a guest's keys may say, and what the host's may. */
+export const GUEST_BITS = 127,
+  ALL_BITS = 255;
+/** The ship's controls alone, without what was asked or said along with them. */
 export const CONTROL_BITS = 31;
-/** The keys that use an ability. */
+/** The keys that use an ability: one hand's. */
 export const FIRE_BITS = BITS.primary | BITS.secondary;
+/** The keys that fly the ship: the other hand's. */
+export const FLY_BITS = BITS.thrust | BITS.left | BITS.right;
 /** The keys someone goes on holding after a tick with this packed input: what they asked for with it, they asked once. */
 export const controlsOf = (packed: number): number => packed & CONTROL_BITS;
 /** The requests to pause or resume alone. */
@@ -24,6 +30,9 @@ export const requestsOf = (packed: number): number => packed & (PAUSE_BIT | RESU
  */
 export const pauseFlip = (packed: readonly number[], paused: boolean): number =>
   packed.findIndex((b) => (b & (paused ? RESUME_BIT : PAUSE_BIT)) !== 0);
+
+/** Whether the host, player 1, says with these packed inputs that the countdown ends. */
+export const endsCountdown = (packed: readonly number[]): boolean => (packed[0] & START_BIT) !== 0;
 
 export function packInput(input: Input): number {
   let b = 0;

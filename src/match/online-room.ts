@@ -66,6 +66,7 @@ export interface OnlineRoom extends SeatingRoom {
   meleeNext: boolean;
   hostTweaks?: number;
   begin(): void;
+  localInput(): Input;
   close(): void;
   step(hostTicks: FightTicks, dt: number): void;
   playable(part: () => void): boolean;

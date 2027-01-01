@@ -6,6 +6,7 @@ import {
   destroy,
   gameState,
   isMuted,
+  middleOf,
   noPixels,
   openGame,
   press,
@@ -366,10 +367,24 @@ const numbersFromTheirShips = (page: Page) =>
     }),
   );
 
+/** How many times a player's keys lie over the other's, a ship, a number or a card, or reach out of the window. */
+const faultsOfTheKeys = (page: Page) =>
+  page.evaluate(() => {
+    const boxes = (what: string) => [...document.querySelectorAll(what)].map((el) => el.getBoundingClientRect());
+    const ships = [0, 1]
+      .map((p) => window.starMelee.launchSpot(p)!)
+      .map(({ x, y, r }) => new DOMRect(x - r, y - r, 2 * r, 2 * r));
+    const keys = boxes('[data-ship-keys]'),
+      others = [...ships, ...boxes('[data-number], #hud [data-keep-clear]')].filter((b) => b.width);
+    const outside = keys.filter((k) => k.left < 0 || k.top < 0 || k.right > innerWidth || k.bottom > innerHeight);
+    const over = keys.flatMap((k) => others.filter((b) => window.overlapping(k, b)));
+    return outside.length + over.length + (window.overlapping(keys[0], keys[1]) ? 1 : 0);
+  });
+
 /** How many times one of the two numbers lies over the other, or over a card. */
 const overlapsOfTheNumbers = (page: Page) =>
   page.evaluate(() => {
-    const [one, two, ...cards] = ['[data-launch] span', '#hud [data-keep-clear]'].flatMap((what) =>
+    const [one, two, ...cards] = ['[data-number]', '#hud [data-keep-clear]'].flatMap((what) =>
       [...document.querySelectorAll(what)].map((el) => el.getBoundingClientRect()),
     );
     return (
@@ -390,7 +405,7 @@ test('the countdown of two people at one keyboard has a number for each, which c
     // (a run for two has both their cards on one side)
     await pickAtTheMenu(page, together);
     await page.locator('#btn-fight').click();
-    const numbers = page.locator('[data-launch] span');
+    const numbers = page.locator('[data-number]');
     await drawCountdown(page);
     await expect(numbers).toHaveText(['3', '3']);
     expect(Math.max(...(await numbersFromTheirShips(page)))).toBeLessThan(2);
@@ -408,4 +423,20 @@ test('the countdown of two people at one keyboard has a number for each, which c
     }
     await page.setViewportSize({ width: 1400, height: 900 });
   }
+});
+
+test("in the countdown each player's keys are by their ship, the flying ones in a triangle, clear of all else", async ({
+  page,
+}) => {
+  await noPixels(page);
+  await openGame(page, { countdown: true });
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await startMatch(page, { ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 5 });
+  await drawCountdown(page);
+  expect(await faultsOfTheKeys(page)).toBe(0);
+  const [w, a, d] = await Promise.all(
+    ['W', 'A', 'D'].map((key) => middleOf(page.locator('[data-ship-keys="0"]').getByText(key, { exact: true }))),
+  );
+  expect(w.x).toBeCloseTo((a.x + d.x) / 2, 0);
+  expect([w.y < a.y, a.y === d.y]).toEqual([true, true]);
 });

@@ -47,7 +47,7 @@ fight around a planet in a frictionless arena that wraps at the edges.
   same arena to both players.
 - The camera follows the fight, zooming out as the ships separate.
 - Two humans can share one keyboard; either side can be the computer.
-- Every fight that you fly counts down 3, 2, 1, Go! first, out of your ship (with two at the keyboard, out of both), and again when it goes on after a pause, or once you take over another ship in the campaign. That goes for online matches too, for everyone at once. `countdown` in `config/campaign.json` says for how long: 0 is not at all.
+- Every fight that you fly counts down 3, 2, 1, Go! first, out of your ship (with two at the keyboard, out of both), and again when it goes on after a pause, or once you take over another ship in the campaign. That goes for online matches too, for everyone at once. Meanwhile your keys are shown by your ship. Press one that flies and one that fires, one with each hand, and you skip the countdown: the fight starts as soon as everyone has. (By touch, hold the stick and a weapon's button.) `countdown` in `config/campaign.json` says for how long: 0 is not at all.
 
 ## Running it
 

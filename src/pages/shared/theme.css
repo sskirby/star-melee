@@ -64,7 +64,7 @@
   --animate-nudge: nudge 1.6s ease-in-out infinite;
   @keyframes nudge { 50% { opacity: 0.55; } }
 
-  /* The countdown to a fight (StartCountdown in src/ui/ui.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
+  /* The countdown to a fight (src/ui/start-countdown.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
   --ease-launch: cubic-bezier(0.2, 0.75, 0.35, 1); /* (written out again in the keyframes, where Chrome doesn't take a name) */
   --animate-launch: launch 1s both;
   --animate-launch-go: launch-go 0.8s both;

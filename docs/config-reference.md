@@ -881,7 +881,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `retreat.away` | How far from the ark's first ship the gate is. |
 | `retreat.openSeconds` | How long it takes to open. Then it stands open until the fight is over. |
 | `retreat.radius` | How big it is. |
-| `countdown` | How many seconds are counted down before a fight that you fly begins, and before it goes on after a pause, to get your fingers to its keys (0: at once). That goes for every mode, not just the campaign. Online it is the host's that counts, for everyone. There is none if your crew, or only computers, fly. |
+| `countdown` | How many seconds are counted down before a fight that you fly begins, and before it goes on after a pause, to get your fingers to its keys (0: at once). That goes for every mode, not just the campaign. Online it is the host's that counts, for everyone. It ends early once every player has pressed a key with each hand. There is none if your crew, or only computers, fly. |
 | `alarm` | How alarmed the Dominion is. When the alarm is full, the flagship leaves home and goes after the ark, like the patrols: to where it was last seen. |
 | `alarm.max` | When it is full. |
 | `alarm.eachTurn` | How much it rises every turn. |

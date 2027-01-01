@@ -14,7 +14,7 @@ import { normAngle, times, turned, type Radians } from '../maths/angles.ts';
 import { rampUp, shareClosed } from '../maths/curves.ts';
 import { loadWorld, saveWorld } from '../sim/netstate.ts';
 import type { HostTicks } from './host-ticks.ts';
-import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from '../replay/packed-input.ts';
+import { controlsOf, endsCountdown, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from '../replay/packed-input.ts';
 import type { Fight } from '../sim/fight.ts';
 import type { World } from '../sim/world/world.ts';
 import type { SimEvent } from '../sim/world/entities.ts';
@@ -338,7 +338,7 @@ export class Foresight {
       this.paused = !this.paused;
       this.pausedBy = flip;
       if (!this.paused) this.goesAt = t + this.hostTicks.countdown;
-    }
+    } else if (!this.paused && endsCountdown(keys)) this.goesAt = Math.min(this.goesAt, t);
     if (!this.paused && t >= this.goesAt) this.stepOn(keys.map(unpackInput));
   }
 
