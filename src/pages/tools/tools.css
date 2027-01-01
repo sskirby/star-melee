@@ -1,9 +1,13 @@
 /* The styles of the pages in this directory. They are styled as the game's are, with Tailwind utility classes in their markup (or in the .ts file
-   that makes it), by the theme of every page and what only these pages use. */
+   that makes it), by the theme of every page and what only these pages use.
+   The components of src/ui/kit/ don't look right here: their classes aren't made, and they go by the base styles of styles.css. */
 @import "tailwindcss" source(none);
 @import "../shared/theme.css";
 @import "@fontsource-variable/inter/wght.css";
 @source "./*.{html,ts,tsx}";
+
+/* Also after a tap, which Tailwind leaves out: a finger finds its row of the usage page by it. */
+@custom-variant hover (&:hover);
 
 /* The usage page, where its columns no longer fit side by side. */
 @custom-variant slim (@media (max-width: 760px));

@@ -96,7 +96,8 @@ export const RULES = {
     'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
-  color: 'name the colour in theme.css, and write that: text-gold, or var(--color-gold) inside brackets',
+  color:
+    'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
 
@@ -419,6 +420,9 @@ export function themeColors(css: string): Map<string, string> {
 /** `#ABC` as `#aabbcc`. */
 const long = (hex: string): string => (hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex).toLowerCase();
 
+/** Pages that have classes in .ts files too, and colours of their own. */
+const TOOL_PAGES = 'src/pages/tools/';
+
 /** A class name with something in brackets: `text-[#ff7a59]`, `[text-shadow:0_0_4px_#000]`. Not brackets that say when it counts, as in `[&_#fade]:hidden`. */
 const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:!])\[[\w-]+:)[^\]\s]*\](?!:)/g;
 /** A colour, and not the id of something: `url(#fade)`, `[id=#add]`. */
@@ -551,7 +555,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   walk(program, (n) => {
     if (file.startsWith('src/')) checkLayers(file, n, report);
     if (
-      file.endsWith('.tsx') &&
+      (file.endsWith('.tsx') || file.startsWith(TOOL_PAGES)) &&
       ((n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateElement')
     )
       checkClasses(source.slice(n.start, n.end), n.start, colors, report);
@@ -753,11 +757,13 @@ function main(): void {
     return;
   }
   const files = filesToLint(positionals);
-  const colors = themeColors(readFileSync(join(ROOT, 'src/pages/shared/theme.css'), 'utf8'));
+  const shared = themeColors(readFileSync(join(ROOT, 'src/pages/shared/theme.css'), 'utf8')),
+    withTools = new Map([...themeColors(readFileSync(join(ROOT, TOOL_PAGES, 'tools.css'), 'utf8')), ...shared]);
   let count = 0,
     fixable = 0,
     rewritten = 0;
   for (const file of files) {
+    const colors = file.startsWith(TOOL_PAGES) ? withTools : shared;
     let source = readFileSync(join(ROOT, file), 'utf8'),
       faults: Fault[];
     try {

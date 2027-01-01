@@ -199,6 +199,9 @@ for (const words of [
   test(`no colour is seen in ${words}`, () => assert.deepEqual(broken(`<b className="${words}" />`, 'src/x.tsx'), []));
 }
 
+test('a colour is seen in the classes of the .ts file of a tool page', () =>
+  assert.deepEqual(broken(`card.className = 'text-[#f2c14e]';`, 'src/pages/tools/x.ts'), ['color']));
+
 test('the colours of the theme are known by name', () => {
   assert.equal(
     themeColors(readFileSync(new URL('../../src/pages/shared/theme.css', import.meta.url), 'utf8')).get('#ffd27a'),

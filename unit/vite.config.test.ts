@@ -225,6 +225,13 @@ test('the hull gallery and the sound board know the build that they are in, with
   assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
 });
 
+test('the tool pages show a tap as they show the mouse, which Tailwind leaves out by itself', async () => {
+  const folder = path.join(await site(), 'tools/assets'),
+    css = readdirSync(folder).filter((f) => f.endsWith('.css'));
+  const styles = css.map((f) => readFileSync(path.join(folder, f), 'utf8')).join('');
+  assert.ok(styles.includes(':hover') && !styles.includes('(hover:hover)'));
+});
+
 test('no file that the game needs has a name that ad blockers stop', async () => {
   assert.deepEqual(
     (await asItIs()).map((f) => f.fileName).filter((f) => /sentry|telemetry|analytics|track/i.test(f)),

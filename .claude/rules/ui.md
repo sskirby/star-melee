@@ -32,7 +32,7 @@ tests and `src/ui/hud.ts`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
 The pages in `src/pages/tools/` are styled the same way, with the same theme, but have a style sheet of their own, `tools.css`, which also holds the colours that only
-they use. So no page has a `<style>` block or a class that Tailwind doesn't make, but for those hooks.
+they use. (So the kit's components are not for them, only its `cx`.) No page has a `<style>` block or a class that Tailwind doesn't make, but for those hooks.
 
 On an iPhone with a notch, held sideways, the page reaches the edges of the glass, and `#ui` leaves out the strip at each side that the phone wants kept clear. So give
 widths there with `var(--vw)` (a hundredth of what is left: `max-w-[calc(96*var(--vw))]`), not `vw`. What is `fixed` goes by the whole glass: add `var(--notch-left)` (or `-right`) to
