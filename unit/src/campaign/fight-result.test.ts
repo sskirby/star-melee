@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fightResultOf, isTaskDone, type TaskResult } from '../../../src/campaign/fight-result.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import { duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
+import { decoyAt, duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
 import * as convoy from '../sim/missions/convoy.set-up.ts';
 import { heldOut } from '../sim/missions/hold-out.set-up.ts';
 import * as tug from '../sim/missions/tug.set-up.ts';
@@ -85,6 +85,31 @@ test('ours did not get away while all are still there', () => {
 test('ships that were sent off once the task was done have not got away', () => {
   const w = Object.assign(fightLeft(), { held: true });
   assert.equal(fightResultOf(w).gotAway, false);
+});
+
+/** Our ship, with 2 of its crew left aboard, has 3 more out in a boarder. */
+function crewOut(): Fight {
+  const { w, s } = duel('iron_swarm', 'chrome_raider'),
+    boarder = decoyAt(w, s, { x: 50, y: 400 }, 3);
+  s.crew = 2;
+  Object.assign(boarder.ab, { crewFromShip: true });
+  return w;
+}
+
+test('crew still out in drones fly home', () => {
+  assert.deepEqual(fightResultOf(crewOut()).crew.ours, [5]);
+});
+
+test('crew out in a drone that was destroyed are lost', () => {
+  const w = crewOut();
+  w.drones[0].alive = false;
+  assert.deepEqual(fightResultOf(w).crew.ours, [2]);
+});
+
+test("the other side's crew out in drones don't come home to our ship", () => {
+  const w = crewOut();
+  w.drones[0].owner = w.ships[1];
+  assert.deepEqual(fightResultOf(w).crew.ours, [2]);
 });
 
 const DONE: readonly (readonly [string, TaskResult, boolean])[] = [
