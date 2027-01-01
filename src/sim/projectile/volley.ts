@@ -72,14 +72,14 @@ function toEnemy(world: World, s: Ship): Radians {
   return t ? world.arena.bearing(s, t) : s.angle;
 }
 
-/** Fire one volley. `round` counts the volleys of a burst before this one. */
+/** Fire one volley. `volleysBefore` counts those of its salvo before this one. */
 export function fireProjectiles(
   world: World,
   s: Ship,
   ab: ProjectileAbility,
   mult = 1,
   size = 1,
-  round = 0,
+  volleysBefore = 0,
   lifetime = shotLifetime(s, ab),
 ): void {
   if (ab.spawnAt === 'enemy') {
@@ -91,7 +91,7 @@ export function fireProjectiles(
     return;
   }
   const shots: Projectile[] = [];
-  for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime))
+  for (const launch of layOutVolley(world, s, ab, mult, size, volleysBefore, lifetime))
     shots.push(spawnProjectile(world, s, launch));
   if (ab.recoil && ab.mass) recoil(world, s, shots, ab);
 }
@@ -123,11 +123,11 @@ function* layOutVolley(
   ab: ProjectileAbility,
   mult: number,
   size: number,
-  round: number,
+  volleysBefore: number,
   lifetime: number,
 ): Generator<ShotLaunch> {
-  // (The guns of a burst with `turn` swivel where they stand, a step for each round before this one.)
-  const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), round)));
+  // (The guns of a salvo with `turn` swivel where they stand, a step for each volley before this one.)
+  const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), volleysBefore)));
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
   const ring = isRing(ab),
     fromHull = s.r + ab.radius + 2;
@@ -167,7 +167,7 @@ function* layOutVolley(
 
 /**
  * How many shots a volley has: no more than the ship may have out, shared among the sides and muzzles. (One is always let go:
- * a charged shot is paid for before a stolen one, turned back, may take the last place.)
+ * a charged shot is paid for before a subverted one, sent back, may take the last place.)
  */
 function volleySize(world: World, s: Ship, ab: ProjectileAbility, groups: number): number {
   const full = (ab.count ?? 1) * groups;

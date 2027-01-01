@@ -406,7 +406,7 @@ function crateSent(hole?: { x: number; y: number }) {
 test("a repair crate doesn't appear on a singularity", () => {
   const { x, y } = crateSent(),
     other = crateSent({ x, y });
-  assert.ok(other.w.clearOfBodies(other, other.r));
+  assert.ok(other.w.clearOfSolidBodies(other, other.r));
 });
 
 test("with the best repair crates a call fills the energy of all the ark's ships", () => {

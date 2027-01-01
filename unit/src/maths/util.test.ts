@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawByWeight, type Rng } from '../../../src/maths/util.ts';
+import { rollByWeight, type Rng } from '../../../src/maths/util.ts';
 
 /** A generator that draws this number every time. */
 const drawing = (n: number) => (() => n) as Rng;
@@ -12,7 +12,7 @@ const ITEMS = [
   { name: 'never', weight: 0 },
   { name: 'common', weight: 3 },
 ];
-const drawn = (n: number) => drawByWeight(drawing(n), ITEMS, (i) => i.weight)!.name;
+const drawn = (n: number) => rollByWeight(drawing(n), ITEMS, (i) => i.weight)!.name;
 
 const DRAWS: [string, number, string][] = [
   ['the lowest draw takes the first item', 0, 'rare'],
@@ -24,20 +24,20 @@ for (const [name, n, expected] of DRAWS) test(name, () => assert.equal(drawn(n),
 
 test('items that all weigh nothing give the last one', () => {
   assert.equal(
-    drawByWeight(drawing(0.5), ['a', 'b'], () => 0),
+    rollByWeight(drawing(0.5), ['a', 'b'], () => 0),
     'b',
   );
 });
 
 test('one draw is taken from the generator', () => {
   let draws = 0;
-  drawByWeight((() => ++draws && 0.5) as Rng, ITEMS, (i) => i.weight);
+  rollByWeight((() => ++draws && 0.5) as Rng, ITEMS, (i) => i.weight);
   assert.equal(draws, 1);
 });
 
 test('no items give nothing', () => {
   assert.equal(
-    drawByWeight(drawing(0.5), [], () => 1),
+    rollByWeight(drawing(0.5), [], () => 1),
     undefined,
   );
 });

@@ -79,7 +79,7 @@ export interface Asteroid extends Body {
   sent?: boolean;
   /** A shower rock that has gone over an edge and wrapped round: it leaves once nobody can see it. */
   lapped?: boolean;
-  /** A shower rock on its way out: shrinking, and no longer counted as one of the match's rocks. */
+  /** A shower rock on its way out: shrinking, and no longer counted as one of the fight's rocks. */
   leaving?: boolean;
 }
 
@@ -150,7 +150,7 @@ export interface Convoy extends Point {
   away: number;
   /** Seconds until the next one comes in. */
   t: number;
-  /** In a match between two teams: how many of them have to be stopped for the others to win. */
+  /** In a fight between two teams: how many of them have to be stopped for the others to win. */
   wins?: number;
 }
 
@@ -276,7 +276,7 @@ export interface Ship extends Body {
     /** How far off its aim it goes, from a gun that swings. */
     off?: Radians;
   } | null;
-  /** A burst of shots under way in each slot: the volleys still to come, and the time to the next. */
+  /** A salvo under way in each slot: the volleys still to come, and the time to the next. */
   salvo: Record<
     Slot,
     { ab: ProjectileAbility; left: number; t: number; mult: number; size: number; lifetime: number } | null
@@ -366,7 +366,7 @@ export interface Drone extends Body {
   type: DroneType;
   owner: Ship;
   ab: SummonAbility;
-  /** Who launched it, once an effector has turned it. Until then that is its owner. */
+  /** Who launched it, once an effector has subverted it. Until then that is its owner. */
   launcher?: Ship;
   /** Which way a fighter circles its target: 1 or -1. */
   orbitWay: number;
@@ -398,7 +398,7 @@ export interface Projectile extends Body {
   owner: Ship;
   /** The ability that fired it (null for burst shards and drone bolts). */
   ability: ProjectileAbility | null;
-  /** Who launched it, once an effector has turned it. Until then that is its owner. */
+  /** Who launched it, once an effector has subverted it. Until then that is its owner. */
   launcher?: Ship;
   angle: Radians;
   damage: number;
@@ -453,7 +453,7 @@ export interface Projectile extends Body {
 }
 
 /**
- * While the ships take their turns (takeTurns, src/sim/turn/turn.ts), or all fields burn, or all shots or drones move (together, src/sim/world/turns.ts): what keeps the order they take them in from mattering.
+ * While the ships take their turns (takeTurns, src/sim/turn/turn.ts), or all zones burn, or all shots or drones move (together, src/sim/world/turns.ts): what keeps the order they take them in from mattering.
  * What one does to anything the others could notice waits here until all have done the same part of their turn.
  */
 export interface Turns {
@@ -465,7 +465,7 @@ export interface Turns {
   /** Shots and drones from this id on were launched in these turns: no beam hits them yet (isNew). */
   firstNew: number;
   /** What has been shot down, broken or blown up in these turns: a chain reaction (explode.chain) sets it off too, whichever came first. */
-  wrecks: Set<Asteroid | Projectile | Drone | Ship | Platform | Transport | Part>;
+  destroyed: Set<Asteroid | Projectile | Drone | Ship | Platform | Transport | Part>;
   /** The bombs with `chain` that have gone off in these turns. */
   chains: ChainReaction[];
   /** Has those run their course, after everything else in a round. Null while there are none. */
@@ -477,7 +477,7 @@ export interface Blast extends Point {
   radius: number;
 }
 
-/** A bomb with `chain` going off: its blasts so far and the next ones, whom it has hurt, and the wrecks it has set off (ids). */
+/** A bomb with `chain` going off: its blasts so far and the next ones, whom it has hurt, and the destroyed things it has set off (ids). */
 export interface ChainReaction {
   bomb: Projectile;
   blasts: Blast[];
@@ -502,7 +502,7 @@ export interface Well extends Moving {
 }
 
 /**
- * A lingering damage field: a psionic storm, which burns whoever stays in it,
+ * A lingering area that hurts: a psionic storm, which burns whoever stays in it,
  * a flak cloud, which hits each thing that touches it once and shreds
  * enemy shots, or the fire a hot exhaust leaves.
  */
@@ -513,7 +513,7 @@ export interface Zone extends Moving {
   owner: Ship;
   radius: number;
   dps: number;
-  /** Crew (or rock health) taken from each enemy ship, drone or rock the first time it touches the field. */
+  /** Crew (or rock health) taken from each enemy ship, drone or rock the first time it touches the zone. */
   damage: number;
   /** Destroys the enemy shots that touch it. */
   shredsShots: boolean;
@@ -523,7 +523,7 @@ export interface Zone extends Moving {
   acc: Record<number, number>;
   /** A tear in spacetime: enemy ships, shots and drones whose middle is in it move at this share of their speed. */
   pace?: number;
-  /** Ids of the things the field has already hit once (with `damage`). */
+  /** Ids of the things the zone has already hit once (with `damage`). */
   hit: Record<number, boolean>;
   color: Color;
   alive: boolean;
@@ -642,7 +642,7 @@ export type SimEvent =
       ability: Ability['type'];
       look?: string;
       charge?: number;
-      /** One more volley of a burst that was fired before. */
+      /** One more volley of a salvo that was fired before. */
       goesOn?: true;
     }
   | { type: 'charge'; id: number; slot: Slot; time: number; color: Color }

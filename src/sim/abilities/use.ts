@@ -16,7 +16,7 @@ import { letFly, whirledRocks } from '../claw/cargo.ts';
 import { pulse } from './area.ts';
 import { startBeam } from './beam.ts';
 import { blink } from './blink.ts';
-import { boostAttack, startBuff } from './buff.ts';
+import { strengthenAttack, startBuff } from './buff.ts';
 import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
 import { improbable } from './improbability.ts';
@@ -74,7 +74,7 @@ export function spend(world: World, s: Ship, slot: Slot, ab: Ability, pressed = 
   return true;
 }
 
-/** Is what this ability did last still going on: a cloak, a shield, a buff, a sweeping beam or a burst of shots? */
+/** Is what this ability did last still going on: a cloak, a shield, a buff, a sweeping beam or a salvo? */
 function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
   // A cloak comes off by attacking or when it runs out, never by its own key.
   if (ab.type === 'cloak') return s.cloak > 0;
@@ -131,7 +131,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   }
   if (!spend(world, s, slot, ab, pressed)) return false;
 
-  const mult = boostAttack(world, s, ab);
+  const mult = strengthenAttack(world, s, ab);
 
   // What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.)
   const use = () => {

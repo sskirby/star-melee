@@ -4,7 +4,7 @@ import { huntersOf } from './bodies.ts';
 import type { Convoy } from './entities.ts';
 import type { World } from './world.ts';
 
-/** In a match between two teams: how many have to get away for the convoy's side to win. */
+/** In a fight between two teams: how many have to get away for the convoy's side to win. */
 export const toGetAway = ({ count, wins = 0 }: Convoy): number => count - wins + 1;
 
 /** ...and the side that has won so, once one has. */

@@ -59,7 +59,7 @@ import type { Seat, Seated } from './seats.ts';
 import { placesInTeam } from './sides.ts';
 import { rollTheme } from './theme.ts';
 import type { Theme } from './theme.ts';
-import { bodiesIn } from './things.ts';
+import { countThings } from './things.ts';
 import { isNew } from './turns.ts';
 
 export type * from './entities.ts';
@@ -69,7 +69,7 @@ export interface WorldOptions {
   seed?: number;
   /** Defaults to one rolled from the seed. */
   theme?: Theme;
-  /** How many hazards the arena has, or exactly which (default normal): scales `game` for this match (src/sim/world/hazard-level.ts). */
+  /** How many hazards the arena has, or exactly which (default normal): scales `game` for this fight (src/sim/world/hazard-level.ts). */
   hazardLevel?: Hazards;
   /**
    * Teams that share their ships: a list for each of two sides (every `Seat.side` is 0 or 1: src/sim/world/sides.ts), of which its players start with the first, in their order.
@@ -90,7 +90,7 @@ export interface WorldOptions {
   ambush?: AmbushPlan;
   /** A wreck to tow through a gate of one's own, or that only one side is after, before it falls (default: none). */
   tug?: TugPlan;
-  /** A ship to protect from rocks for as long as its side has to last (`holdOut`, to the end). If it is lost, so is the battle (default: none). */
+  /** A ship to protect from rocks for as long as its side has to last (`holdOut`, to the end). If it is lost, so is the fight (default: none). */
   ward?: WardPlan;
   /** A side may leave the fight, through a gate like this (default: nobody can). */
   wayOut?: WayOutConfig;
@@ -101,16 +101,16 @@ export interface WorldOptions {
   /** The central body changes into another whenever a ship is lost (default: no). See src/sim/hazards/new-body.ts. */
   bodyChanges?: boolean;
   /** The most things there may be in it: creating more throws (default: no limit). */
-  maxBodies?: number;
+  maxThings?: number;
 }
 
 /**
- * The most things in a world whose rules or state come from another browser (WorldOptions.maxBodies):
+ * The most things in a world whose rules or state come from another browser (WorldOptions.maxThings):
  * more would freeze the page. The busiest fight between the game's own ships has under 300.
  */
-export const MAX_BODIES = 1000;
+export const MAX_THINGS = 1000;
 
-/** More was put in a world than it may hold (WorldOptions.maxBodies). */
+/** More was put in a world than it may hold (WorldOptions.maxThings). */
 export class WorldFullError extends Error {}
 
 /** What there is in a fight, and what everything in it shares: gravity, movement, who is whose enemy. `Fight` (src/sim/fight.ts) sets one up and has it go on. */
@@ -130,7 +130,7 @@ export abstract class World {
   rng: Rng;
   theme: Theme;
   time = 0;
-  readonly maxBodies: number;
+  readonly maxThings: number;
   nextId = 1;
   events: SimEvent[] = [];
   /** Each player's ship: the one that is flying, or the wreck of the last. */
@@ -166,7 +166,7 @@ export abstract class World {
   asteroids: Asteroid[] = [];
   /** Temporary gravity wells (singularity charges). */
   wells: Well[] = [];
-  /** Lingering damage fields (psionic storms). */
+  /** Lingering zones that hurt or shred what is in them (psionic storms, flak clouds, fire). */
   zones: Zone[] = [];
   /** Light-wall segments laid behind a ship. */
   walls: Wall[] = [];
@@ -215,7 +215,7 @@ export abstract class World {
   energyUsed: number[] = [];
   /** How many saved worlds have replaced this one (loadWorld): after each, an id may belong to something else. */
   loads = 0;
-  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every field has burnt, every shot has moved, every drone has, and every shot has hit (together). Null at any other time, when it happens at once. */
+  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every zone has burnt, every shot has moved, every drone has, and every shot has hit (together). Null at any other time, when it happens at once. */
   turns: Turns | null = null;
   /** This world is only a guess at what comes next (src/online/foresight.ts): a ship without crew left flies on, until the host says it is lost. */
   spares = false;
@@ -230,7 +230,7 @@ export abstract class World {
 
   /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
   constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
-    this.maxBodies = opts.maxBodies ?? Infinity;
+    this.maxThings = opts.maxThings ?? Infinity;
     game = withHazardLevel(game, opts.hazardLevel ?? 'normal');
     this.game = game;
     this.arena = new Arena(game.arena.width, game.arena.height);
@@ -246,7 +246,7 @@ export abstract class World {
     this.heldRestartSeconds = game.combat.heldRestartSeconds;
     this.seed = (opts.seed ?? Math.random() * 2 ** 32) >>> 0;
     this.rng = makeRng(this.seed);
-    // This match's central body, asteroids and sky (see src/sim/world/theme.ts).
+    // This fight's central body, asteroids and sky (see src/sim/world/theme.ts).
     this.theme = opts.theme ?? rollTheme(game, this.seed);
 
     const p = game.centralBody,
@@ -289,14 +289,15 @@ export abstract class World {
 
   // ---------------------------------------------------------------- spawning
 
-  /** How many things there are in the world, as `maxBodies` counts them. */
-  bodies(): number {
-    return bodiesIn(this);
+  /** How many things there are in the world, as `maxThings` counts them. */
+  thingCount(): number {
+    return countThings(this);
   }
 
-  /** Put something new in one of the world's lists. Always add through here, so that nothing gets past `maxBodies`. */
+  /** Put something new in one of the world's lists. Always add through here, so that nothing gets past `maxThings`. */
   add<T>(list: T[], thing: T): void {
-    if (this.bodies() >= this.maxBodies) throw new WorldFullError(`the world has over ${this.maxBodies} things in it`);
+    if (this.thingCount() >= this.maxThings)
+      throw new WorldFullError(`the world has over ${this.maxThings} things in it`);
     list.push(thing);
   }
 
@@ -311,7 +312,7 @@ export abstract class World {
   }
 
   /** Is this place at least `room` from the surface of the central body and of every singularity? */
-  clearOfBodies(p: Point, room: number): boolean {
+  clearOfSolidBodies(p: Point, room: number): boolean {
     return this.solidBodies().every((b) => this.arena.distance(p, b) > b.r + room);
   }
 

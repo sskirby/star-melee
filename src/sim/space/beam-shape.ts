@@ -58,7 +58,7 @@ export const BOLT_TAPER = 0.4;
  * How far to each side of its line a beam reaches `s` units along, for a beam
  * `len` long: the bright middle of its glow, and for a tendril the whole swept band.
  */
-export function beamReach(look: string | undefined, width: number, s: number, len: number): number {
+export function beamHalfWidth(look: string | undefined, width: number, s: number, len: number): number {
   const k = clamp01(s / len);
   if (look === 'tendril') return tendrilRibbon(width, s, len) + tendrilWave(len) * sin(Math.PI * k);
   const glow = width * (BEAM_GLOW[look ?? 'laser'] ?? BEAM_GLOW.laser);

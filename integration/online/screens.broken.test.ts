@@ -96,7 +96,7 @@ test('a player whose own config asks for too much for an online game leaves it w
   game.connectOnline(muteChannel(), 0, 'TEST');
   p.tick();
   leftUsable(p);
-  assert.ok(game.world!.bodies() > 1000);
+  assert.ok(game.world!.thingCount() > 1000);
 });
 
 /** Far more messages than any game has a use for go out over this end of a connection. */

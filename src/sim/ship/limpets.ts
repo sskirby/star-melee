@@ -80,7 +80,7 @@ function nearestPart(world: World, s: Ship, at: Point): Ship | Part {
 }
 
 /** Destroy the limpets on this hull that are caught in something, and say whether there were any. The others stay on. */
-export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: number }) => boolean): boolean {
+export function destroyLimpets(world: World, s: Ship, caught: (b: Point & { r: number }) => boolean): boolean {
   if (!s.limpets) return false;
   const on = s.limpets.length;
   const left = s.limpets.filter((l) => {

@@ -4,10 +4,10 @@ import { autoTargets } from '../sim/beam/targets.ts';
 import { degrees, toRadians } from '../maths/angles.ts';
 import type { Ship, Target } from '../sim/world/world.ts';
 import type { BeamAbility } from '../config/types.ts';
-import { beamReach } from '../sim/space/beam-shape.ts';
+import { beamHalfWidth } from '../sim/space/beam-shape.ts';
 import { isExposed, isLoose } from '../sim/world/bodies.ts';
 import { arcGap } from '../sim/beam/arcs.ts';
-import { arcsOnTo, behindBody, stopsOnBody } from '../sim/beam/targets.ts';
+import { arcsOnTo, behindSolidBody, stopsOnSolidBody } from '../sim/beam/targets.ts';
 import { lightPasses } from '../sim/beam/beam.ts';
 import { isNeutral } from '../sim/hazards/platform.ts';
 import type { AbilityRules } from './rule.ts';
@@ -45,7 +45,7 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
             (t.kind !== 'asteroid' || t.id === enemy?.id) &&
             !(t.kind === 'platform' && isNeutral(t)) &&
             !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
-            !stopsOnBody(w, s, t, ab.range, w.arena.bearing(s, t)),
+            !stopsOnSolidBody(w, s, t, ab.range, w.arena.bearing(s, t)),
         )
       : [];
     // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
@@ -99,11 +99,13 @@ function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Targe
   const w = pilot.world,
     s = pilot.ship,
     { distance } = sit;
-  const reach = beamReach(ab.look, ab.width ?? 3, distance - s.r, ab.range); // a tendril's writhing band is wider than its line
+  const reach = beamHalfWidth(ab.look, ab.width ?? 3, distance - s.r, ab.range); // a tendril's writhing band is wider than its line
   const tolerance = ab.sweepArc
     ? toRadians(degrees(ab.sweepArc / 2))
     : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + reach);
-  const hidden = ab.sweepArc ? behindBody(w, s, target, ab.range) : stopsOnBody(w, s, target, ab.range, s.angle);
+  const hidden = ab.sweepArc
+    ? behindSolidBody(w, s, target, ab.range)
+    : stopsOnSolidBody(w, s, target, ab.range, s.angle);
   return distance < abilityRange(pilot.ship, ab) + sit.enemy!.r && sit.aimedWithin(tolerance) && !hidden;
 }
 

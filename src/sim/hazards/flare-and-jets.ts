@@ -13,14 +13,14 @@ import { isLoose } from '../world/bodies.ts';
 import type { Hazard, Projectile } from '../world/entities.ts';
 import { jetConfig, jetRays, reachIn } from '../world/jets.ts';
 import type { World } from '../world/world.ts';
-import { dropLimpets } from '../ship/limpets.ts';
+import { destroyLimpets } from '../ship/limpets.ts';
 import { applyStatus } from '../ship/status.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 
 /** How big a shot looks as it burns up, whatever its own size. */
 const BURNT_SHOT_SIZE = 22;
 
-/** The hazard a match's central body has, if any (stars flare, black holes jet). */
+/** The hazard a fight's central body has, if any (stars flare, black holes jet). */
 export function makeHazard(world: World): Hazard | null {
   const kind = world.theme.centralBody.kind;
   const cfg = configFor(world, kind);
@@ -162,8 +162,8 @@ function burnUp(world: World, h: Hazard): void {
   const caught = (b: Point & { r: number }) =>
     h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r);
   for (const p of world.projectiles) if (isLoose(p) && p.shootable && caught(p)) burnShot(world, h, p);
-  for (const d of world.drones) if (d.alive && caught(d)) killDrone(world, d, true);
-  for (const s of world.ships) if (s.alive) dropLimpets(world, s, caught);
+  for (const d of world.drones) if (d.alive && caught(d)) destroyDrone(world, d, true);
+  for (const s of world.ships) if (s.alive) destroyLimpets(world, s, caught);
 }
 
 /** A shot bursts in the fire, without going off. */

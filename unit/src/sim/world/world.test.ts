@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { MAX_BODIES } from '../../../../src/sim/world/world.ts';
+import { MAX_THINGS } from '../../../../src/sim/world/world.ts';
 import { rollTheme } from '../../../../src/sim/world/theme.ts';
 import { destroyAsteroid } from '../../../../src/sim/asteroid/breaking.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../../src/sim/world/hazard-level.ts';
@@ -314,29 +314,29 @@ test('every ship can climb out of the heaviest central body from a standstill', 
 });
 
 /** Two Bastion Carriers, the first with its flak guns changed. */
-const crowded = (patch: object, maxBodies?: number) =>
+const crowded = (patch: object, maxThings?: number) =>
   new Fight(still, [withAbility('bastion_carrier', 'primary', { energyCost: 0, ...patch }), byId('bastion_carrier')], {
     seed: 2,
-    maxBodies,
+    maxThings,
   });
 
 test('a world with a limit stops as soon as there are too many things in it, even within one step', () => {
   const huge: Record<string, () => Fight> = {
-    'one volley': () => crowded({ count: 1e9 }, MAX_BODIES),
+    'one volley': () => crowded({ count: 1e9 }, MAX_THINGS),
     'a volley from many muzzles in many directions': () =>
-      crowded({ count: 100, sides: Array(100).fill(0), muzzles: Array(100).fill({ x: 0, y: 0 }) }, MAX_BODIES),
+      crowded({ count: 100, sides: Array(100).fill(0), muzzles: Array(100).fill({ x: 0, y: 0 }) }, MAX_THINGS),
   };
   for (const [what, make] of Object.entries(huge)) {
     const w = make();
     assert.throws(() => run(w, 2, [{ primary: true }]), /things in it/, what);
-    assert.equal(w.bodies(), MAX_BODIES, what);
+    assert.equal(w.thingCount(), MAX_THINGS, what);
   }
   assert.throws(
     () =>
       new Fight(
         { ...game, asteroids: { ...game.asteroids, count: [1e9, 1e9] } },
         [byId('bastion_carrier'), byId('bastion_carrier')],
-        { seed: 2, maxBodies: MAX_BODIES },
+        { seed: 2, maxThings: MAX_THINGS },
       ),
     /things in it/,
   );
@@ -346,11 +346,11 @@ test('a rock that breaks into endless pieces stays within the limit', () => {
   const w = new Fight(
     { ...still, asteroids: { ...still.asteroids, fragments: 1e9 } },
     [byId('bastion_carrier'), byId('bastion_carrier')],
-    { seed: 2, maxBodies: MAX_BODIES },
+    { seed: 2, maxThings: MAX_THINGS },
   );
   const rock = stillRock(w, 1000, 900, still.asteroids.splitMinRadius * 2);
   assert.throws(() => destroyAsteroid(w, rock, true), /things in it/);
-  assert.equal(w.bodies(), MAX_BODIES);
+  assert.equal(w.thingCount(), MAX_THINGS);
 });
 
 /** Adds this many pieces of light wall, of which only their number matters. */
@@ -359,14 +359,14 @@ const addWalls = (w: Fight, count: number) => {
 };
 
 test('light walls hardly count towards the limit, so a trail that lasts minutes can be laid', () => {
-  const w = crowded({}, MAX_BODIES);
+  const w = crowded({}, MAX_THINGS);
   addWalls(w, 7500); // both ships, for five minutes
-  assert.ok(w.bodies() < MAX_BODIES);
+  assert.ok(w.thingCount() < MAX_THINGS);
   assert.throws(() => addWalls(w, 7500), /things in it/);
 });
 
 test('a world without a limit, as in every offline fight, takes whatever its config asks for', () => {
   const w = crowded({ count: 1500, spread: 360 });
   run(w, 0.2, [{ primary: true }]);
-  assert.ok(w.bodies() > MAX_BODIES);
+  assert.ok(w.thingCount() > MAX_THINGS);
 });

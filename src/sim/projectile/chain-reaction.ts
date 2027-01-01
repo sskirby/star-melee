@@ -18,7 +18,7 @@ export function startChain(world: World, p: Projectile, turns: Turns): void {
 
 /**
  * The chain reactions run their course, link by link: all of their new blasts, and then a new one, for each of them, for every
- * wreck in its blasts that has not gone off in it yet: a rock, a solid shot, a drone or a ship, whatever destroyed it in these
+ * destroyed thing in its blasts that has not gone off in it yet: a rock, a solid shot, a drone or a ship, whatever destroyed it in these
  * turns. (Which came first is chance.) It is as big as the bomb's own, or for a rock its size times radiusPerSize if that is
  * bigger. However many of them reach a ship or drone, one bomb hurts it once.
  */
@@ -33,11 +33,11 @@ function spreadChains(world: World, turns: Turns): void {
   } while (turns.chains.some((c) => c.next.length));
 }
 
-/** The blasts of the wrecks that a chain reaction has reached and not set off yet. */
+/** The blasts of the destroyed things that a chain reaction has reached and not set off yet. */
 function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
   const { radius, chain } = c.bomb.explode!,
     next: Blast[] = [];
-  for (const e of turns.wrecks) {
+  for (const e of turns.destroyed) {
     if (c.set.has(e.id) || (e.kind === 'projectile' && !isSolid(e))) continue;
     const side = e.kind === 'asteroid' ? null : 'side' in e ? e.side : e.owner.side;
     if (side === c.bomb.owner.side || !c.blasts.some((b) => inBlast(world, b, e))) continue;

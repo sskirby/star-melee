@@ -66,16 +66,16 @@ function isBadPlace(world: World, m: Mine): boolean {
   return world.platforms.some((p) => world.arena.touching(m, p)); // (it would stay there, inside it)
 }
 
-/** Sets the draws of which planets have a minefield, and where its mines are, apart from a match's other draws. */
+/** Sets the rolls of which planets have a minefield, and where its mines are, apart from a fight's other rolls. */
 const MINES_SEED = 0x2c1b3c6d;
 
-/** Some planets have a minefield, by the match's seed. Never a star or a black hole, which have hazards of their own. */
+/** Some planets have a minefield, by the fight's seed. Never a star or a black hole, which have hazards of their own. */
 export function placePlanetMines(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.minefield;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
   const { share, count, ...spec } = cfg,
-    draw = makeRng((seed ^ MINES_SEED) >>> 0);
-  if (draw() < share) placeMines(world, { count, spec }, draw);
+    roll = makeRng((seed ^ MINES_SEED) >>> 0);
+  if (roll() < share) placeMines(world, { count, spec }, roll);
 }
 
 /** Is a ship close enough to set it off? */

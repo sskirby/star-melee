@@ -32,13 +32,13 @@ const STEP_ASIDE = fromDegrees(5),
 export function placePlatforms(
   world: World,
   { side, count, spec }: PlatformGuard,
-  draw: () => number = world.rng,
+  roll: () => number = world.rng,
 ): void {
-  const drawn = draw() * FULL_TURN,
+  const rolled = roll() * FULL_TURN,
     first =
       world.time > 0
-        ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */
-        : clearOfRocks(world, drawn, count, spec);
+        ? rolled /* (they have yet to rise, and the rocks move on meanwhile) */
+        : clearOfRocks(world, rolled, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
     const p: EveryField<Platform> = {
@@ -68,10 +68,10 @@ export function placePlatforms(
   }
 }
 
-/** Where the first of so many platforms can start so that none is inside a rock, as near as can be to where it was `drawn`. Right there if there is no such place. */
+/** Where the first of so many platforms can start so that none is inside a rock, as near as can be to where it was `rolled`. Right there if there is no such place. */
 function clearOfRocks(
   { arena, centralBody, theme, asteroids }: World,
-  drawn: number,
+  rolled: number,
   count: number,
   { radius: r, height }: PlatformConfig,
 ): number {
@@ -83,23 +83,23 @@ function clearOfRocks(
       return !asteroids.some((a) => arena.touching(at, a));
     });
   for (let steps = 0; steps <= MOST_STEPS; steps++) {
-    const either = [drawn + steps * STEP_ASIDE, drawn - steps * STEP_ASIDE].find(clear);
+    const either = [rolled + steps * STEP_ASIDE, rolled - steps * STEP_ASIDE].find(clear);
     if (either !== undefined) return either;
   }
-  return drawn;
+  return rolled;
 }
 
-/** Sets the draws of how many platforms a planet has, and where, apart from a match's other draws. */
+/** Sets the rolls of how many platforms a planet has, and where, apart from a fight's other rolls. */
 const PLATFORM_SEED = 0x51ed270b;
 
-/** Round some planets there are platforms that nobody owns: so many on average, by the match's seed. Never round a star or a black hole, which have hazards of their own. */
+/** Round some planets there are platforms that nobody owns: so many on average, by the fight's seed. Never round a star or a black hole, which have hazards of their own. */
 export function placeDefenses(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.defensePlatforms;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
   const { perPlanet, ...spec } = cfg,
-    draw = makeRng((seed ^ PLATFORM_SEED) >>> 0),
-    count = Math.floor(perPlanet + draw());
-  if (count) placePlatforms(world, { side: NOBODY, count, spec }, draw);
+    roll = makeRng((seed ^ PLATFORM_SEED) >>> 0),
+    count = Math.floor(perPlanet + roll());
+  if (count) placePlatforms(world, { side: NOBODY, count, spec }, roll);
 }
 
 /** Does it belong to no player, and so fire at everyone? */
@@ -130,15 +130,15 @@ export function advancePlatforms(world: World): void {
       faceWay(p, dt);
       continue;
     }
-    const foe = world.enemyOf(p);
+    const enemy = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
-    if (!isManned(world, p) || !foe || isCloaked(foe)) {
+    if (!isManned(world, p) || !enemy || isCloaked(enemy)) {
       p.aim = 0;
       continue;
     }
-    const off = turnGun(world, p, foe);
+    const off = turnGun(world, p, enemy);
     if (p.aim > 0) aimThenFire(world, p);
-    else restThenAim(world, p, foe, off);
+    else restThenAim(world, p, enemy, off);
   }
 }
 
@@ -148,8 +148,8 @@ function goRound(world: World, p: Platform): void {
 }
 
 /** Turn the gun toward an enemy, slower while it aims. Returns how far off it was. */
-function turnGun(world: World, p: Platform, foe: Ship): Radians {
-  const want = world.arena.bearing(p, foe),
+function turnGun(world: World, p: Platform, enemy: Ship): Radians {
+  const want = world.arena.bearing(p, enemy),
     off = normAngle(want - p.angle);
   p.angle = turnToward(p.angle, want, turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, world.dt));
   return off;
@@ -165,11 +165,11 @@ function aimThenFire(world: World, p: Platform): void {
 }
 
 /** Once rested, on target and within reach of the enemy, it starts to aim. `off`: how far its gun was from the enemy. */
-function restThenAim(world: World, p: Platform, foe: Ship, off: Radians): void {
+function restThenAim(world: World, p: Platform, enemy: Ship, off: Radians): void {
   p.rest = drain(p.rest, world.dt);
   if (p.rest > 0 || !within(off, ON_TARGET)) return;
-  const d = world.arena.distance(p, foe);
-  if (d < p.spec.range && reachOf(world, p) > d - foe.r - p.r /* (from the muzzle) */) p.aim = p.spec.aimSeconds;
+  const d = world.arena.distance(p, enemy);
+  if (d < p.spec.range && reachOf(world, p) > d - enemy.r - p.r /* (from the muzzle) */) p.aim = p.spec.aimSeconds;
 }
 
 export function damagePlatform(world: World, p: Platform, amount: number): void {
@@ -177,7 +177,7 @@ export function damagePlatform(world: World, p: Platform, amount: number): void 
   p.hp -= amount;
   if (p.hp > 0) return;
   p.alive = false;
-  world.turns?.wrecks.add(p);
+  world.turns?.destroyed.add(p);
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: p.spec.color, what: 'ship' });
 }
 

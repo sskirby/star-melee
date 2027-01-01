@@ -12,8 +12,8 @@ import { damageAsteroid } from '../asteroid/breaking.ts';
 import { evades } from '../ship/hull.ts';
 import { applyStatus } from '../ship/status.ts';
 import { shootDown } from '../projectile/hits.ts';
-import { killDrone } from '../drone/drone.ts';
-import { BEAM, bodyBetween, hostileShots } from './beam.ts';
+import { destroyDrone } from '../drone/drone.ts';
+import { BEAM, solidBodyBetween, hostileShots } from './beam.ts';
 import type { ArcSource, BeamSpec } from './beam.ts';
 
 /** How far lightning leaps from one thing to another: from hull to hull. */
@@ -69,7 +69,7 @@ function strikeByArc(world: World, s: Ship, hit: Target | Asteroid | Projectile,
   afterTurns(world, () => {
     if (hit.kind === 'projectile') shootDown(world, hit, x, y);
     else if (hit.kind === 'drone') {
-      if (hit.alive) killDrone(world, hit, true);
+      if (hit.alive) destroyDrone(world, hit, true);
     } else if (hit.kind === 'asteroid') damageAsteroid(world, hit, dmg);
     else {
       world.damage(hit, dmg, x, y, s, BEAM);
@@ -100,7 +100,7 @@ export function* arcs(
     for (const t of pool) {
       if (!t.alive || done.has(hullId(t)) || isCloaked(t)) continue;
       const d = arcGap(world, last, t);
-      if (d < reach && d < nd && !bodyBetween(world, last, t)) {
+      if (d < reach && d < nd && !solidBodyBetween(world, last, t)) {
         nd = d;
         next = t;
       }

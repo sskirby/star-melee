@@ -10,7 +10,7 @@ import { endCloak } from '../ship/status.ts';
 import { visibleQuarry } from '../ship/targets.ts';
 import { strikeAt } from '../projectile/circling.ts';
 import { fireProjectiles, shotLifetime } from '../projectile/volley.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 import { inRange } from '../beam/targets.ts';
 import { isWithin } from './area.ts';
 import { layMine } from './gear.ts';
@@ -80,7 +80,7 @@ export function hasTarget(world: World, s: Ship, ab: ProjectileAbility): boolean
   return ab.spawnAt !== 'enemy' || inRange(world, s, world.enemyOf(s), ab.range ?? 0);
 }
 
-/** Fire a projectile weapon that has been paid for: one volley, or the first of a burst of them (salvo) if it is to be `whole`. */
+/** Fire a projectile weapon that has been paid for: one volley, or the first of a salvo of them if it is to be `whole`. */
 export function fireShots(
   world: World,
   s: Ship,
@@ -97,26 +97,26 @@ export function fireShots(
 }
 
 /**
- * The rest of a slot's burst: each volley goes where the nose points by now. It ends early if the ship has all the
- * shots out it may or (for shots beamed in beside the enemy) loses its target. See also endBursts.
+ * The rest of a slot's salvo: each volley goes where the nose points by now. It ends early if the ship has all the
+ * shots out it may or (for shots beamed in beside the enemy) loses its target. See also endSalvos.
  */
 export function continueSalvo(world: World, s: Ship, slot: Slot): void {
-  const burst = s.salvo[slot];
-  if (!burst) return;
-  const { ab } = burst;
-  burst.t -= world.dt;
-  while (burst.left > 0 && burst.t <= 0) {
+  const salvo = s.salvo[slot];
+  if (!salvo) return;
+  const { ab } = salvo;
+  salvo.t -= world.dt;
+  while (salvo.left > 0 && salvo.t <= 0) {
     if (allOut(world, s, ab) || !hasTarget(world, s, ab)) {
-      burst.left = 0;
+      salvo.left = 0;
       break;
     }
-    fireProjectiles(world, s, ab, burst.mult, burst.size, ab.salvo!.count - burst.left, burst.lifetime);
+    fireProjectiles(world, s, ab, salvo.mult, salvo.size, ab.salvo!.count - salvo.left, salvo.lifetime);
     world.emit({ type: 'ability', id: s.id, slot, ability: ab.type, goesOn: true });
-    burst.left--;
-    burst.t += ab.salvo!.interval;
-    s.cd[slot] = world.repeatInterval[slot]; // the next burst keeps its distance from this one's last round
+    salvo.left--;
+    salvo.t += ab.salvo!.interval;
+    s.cd[slot] = world.repeatInterval[slot]; // the next salvo keeps its distance from this one's last volley
   }
-  if (burst.left <= 0) s.salvo[slot] = null;
+  if (salvo.left <= 0) s.salvo[slot] = null;
 }
 
 /** A shot for an enemy that is out of range goes off beside the ship instead (flakAtHome): that destroys the enemy shots and drones near it, but not those on its hull. Returns whether it did. */
@@ -139,7 +139,7 @@ function shredNear(world: World, s: Ship, radius: number): void {
       world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
     }
   for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== s.side && isWithin(world, s, d, radius)) killDrone(world, d, true);
+    if (isExposed(d) && d.owner.side !== s.side && isWithin(world, s, d, radius)) destroyDrone(world, d, true);
 }
 
 /** Everything that circles this ship breaks off at the enemy nearest to it, or a decoy, however far away that is. It stays if there is none to see. */

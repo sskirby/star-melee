@@ -5,7 +5,7 @@ import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../../src/sim/netstate.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { bodiesIn } from '../../../../src/sim/world/things.ts';
+import { countThings } from '../../../../src/sim/world/things.ts';
 import { goalOf, shareOfPush, towerOf } from '../../../../src/sim/missions/tug.ts';
 import { callWayOut, wayOutOf } from '../../../../src/sim/gates/way-out.ts';
 import type { Hulk, Ship, Well } from '../../../../src/sim/world/entities.ts';
@@ -439,7 +439,7 @@ test('a snapshot with a made-up side for the wreck is refused', () => {
 
 test('the wreck counts among the things in the world', () => {
   const { w } = copied();
-  assert.equal(bodiesIn(w), bodiesIn({ ...w, hulks: [] }) + 1);
+  assert.equal(countThings(w), countThings({ ...w, hulks: [] }) + 1);
 });
 
 test('only the ship that tows is slowed down', () => {

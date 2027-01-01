@@ -1,6 +1,6 @@
-// Each match's look: which kind of central body, how big (and so how heavy), how many
+// Each fight's look: which kind of central body, how big (and so how heavy), how many
 // asteroids and what they look like, and which nebulas fill the sky. Rolled from
-// the match seed with its own generator, so both players of an online match get
+// the fight seed with its own generator, so both players of an online fight get
 // the same arena and the simulation's own random numbers are left alone.
 //
 // Pure data: no three.js, so the headless simulator can use it too.
@@ -15,17 +15,17 @@ import type {
 } from '../../config/types.ts';
 import { FULL_TURN, degrees, radians } from '../../maths/angles.ts';
 import type { Degrees, Radians } from '../../maths/angles.ts';
-import { drawByWeight, makeRng } from '../../maths/util.ts';
+import { rollByWeight, makeRng } from '../../maths/util.ts';
 import type { Rng } from '../../maths/util.ts';
 
-/** How one match's asteroids are laid out (see config asteroids.layouts). */
+/** How one fight's asteroids are laid out (see config asteroids.layouts). */
 export type AsteroidField =
   /** turn: 1 = all orbit counter-clockwise, -1 = clockwise. radius: the ring's middle, from the central body's centre. */
   | { layout: 'belt'; turn: 1 | -1; radius: number }
   /** heading: the way the whole shower flies. */
   | { layout: 'shower'; heading: Radians };
 
-/** One match's central body, asteroids and sky. */
+/** One fight's central body, asteroids and sky. */
 export interface Theme {
   /** Power-ups come this many times as often as the rules say (default 1). */
   powerUps?: number;
@@ -54,7 +54,7 @@ export interface Theme {
   };
   asteroidCount: number;
   asteroidField: AsteroidField;
-  /** The shower gets worse as the fight goes on. (`asteroids` counts from this match's own number here.) */
+  /** The shower gets worse as the fight goes on. (`asteroids` counts from this fight's own number here.) */
   storm?: StormConfig;
   asteroidColor: Color;
   /** Indexes into render.nebulaPalettes (null = all of them). */
@@ -63,8 +63,8 @@ export interface Theme {
 
 const pick = <T>(rng: Rng, list: T[]): T => list[Math.floor(rng() * list.length)];
 
-/** The numbers from 0 up to `length`, in an order that `rng` draws. */
-function drawOrder(rng: Rng, length: number): number[] {
+/** The numbers from 0 up to `length`, in an order that `rng` rolls. */
+function rollOrder(rng: Rng, length: number): number[] {
   const order = Array.from({ length }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -133,7 +133,7 @@ export function largestBeltRadius(game: GameConfig): number {
 
 /**
  * The smallest belt radius allowed: the ring's inner edge stays outside the
- * slingshot ring of the biggest central body a match can roll (or the central body itself,
+ * slingshot ring of the biggest central body a fight can roll (or the central body itself,
  * with no slingshot), so a belt is never pulled in onto the central body.
  */
 export function smallestBeltRadius(game: GameConfig): number {
@@ -157,16 +157,16 @@ function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () 
   return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
 }
 
-/** One of the layouts that have a weight, drawn by it: none if there is no such layout. */
-function drawLayout(rng: Rng, layouts: GameConfig['asteroids']['layouts']): AsteroidLayout | undefined {
+/** One of the layouts that have a weight, rolled by it: none if there is no such layout. */
+function rollLayout(rng: Rng, layouts: GameConfig['asteroids']['layouts']): AsteroidLayout | undefined {
   const choices = (Object.entries(layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
     (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
   );
-  return drawByWeight(rng, choices, ([, l]) => l.weight)?.[0];
+  return rollByWeight(rng, choices, ([, l]) => l.weight)?.[0];
 }
 
 /**
- * How many asteroids a match has and how they are laid out, rolled from its
+ * How many asteroids a fight has and how they are laid out, rolled from its
  * seed (with its own generator, so the central body and sky rolls stay put).
  */
 export function rollAsteroids(game: GameConfig, seed: number): Pick<Theme, 'asteroidCount' | 'asteroidField'> {
@@ -174,7 +174,7 @@ export function rollAsteroids(game: GameConfig, seed: number): Pick<Theme, 'aste
   const a = game.asteroids;
   const [lo, hi] = a.count;
   const asteroidCount = lo + Math.floor(rng() * (hi - lo + 1));
-  const layout = (a.layout !== 'random' && a.layout) || drawLayout(rng, a.layouts);
+  const layout = (a.layout !== 'random' && a.layout) || rollLayout(rng, a.layouts);
   return { asteroidCount, asteroidField: fieldOf(game, layout, rng) };
 }
 
@@ -183,9 +183,9 @@ const DEFAULT_TYPE: CentralBodyType = { type: 'terran' };
 const DEFAULT_COLORS: Color[] = ['#555555', '#888888', '#aaaaaa', '#dddddd'];
 
 /**
- * Roll a match's look from its seed: a central body type from
+ * Roll a fight's look from its seed: a central body type from
  * `variety.centralBodyTypes` (by weight), its size, the asteroids and the sky.
- * For the same central body every match, leave one type there and set
+ * For the same central body every fight, leave one type there and set
  * `variety.centralBodyRadiusMultiplier` to [1, 1].
  */
 export function rollTheme(game: GameConfig, seed: number): Theme {
@@ -196,7 +196,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
   // doesn't reshuffle everything else a seed produces.
   const rng = makeRng((seed ^ 0x5bd1e995) >>> 0);
   const types = v.centralBodyTypes.length ? v.centralBodyTypes : [DEFAULT_TYPE];
-  const type = drawByWeight(rng, types, (t) => t.weight ?? 1)!;
+  const type = rollByWeight(rng, types, (t) => t.weight ?? 1)!;
 
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   const size = lo + (hi - lo) * rng();
@@ -206,7 +206,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
 
   const palettes = game.render.nebulaPalettes;
   const nPal = Math.min(palettes.length, v.nebulaPalettes);
-  const order = drawOrder(rng, palettes.length);
+  const order = rollOrder(rng, palettes.length);
 
   // The atmosphere goes with the palette: same position in its list, wrapping.
   const pal = type.palettes?.length ? Math.floor(rng() * type.palettes.length) : -1;
@@ -231,7 +231,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
       land: type.land,
       iceCaps: type.iceCaps,
       glow: type.glow ?? 0,
-      // (From the body's own seed, which leaves the rest of the match's rolls as they were.)
+      // (From the body's own seed, which leaves the rest of the fight's rolls as they were.)
       rings: makeRng(bodySeed)() < (type.rings ?? 0),
       rotationSpeed: type.rotationSpeed ?? degrees(6),
       seed: bodySeed,

@@ -1,4 +1,4 @@
-// Battles that a side wins by lasting: enemies keep coming in through gates, and when the time is up those that are left
+// Fights that a side wins by lasting: enemies keep coming in through gates, and when the time is up those that are left
 // fly off (WorldOptions.holdOut). Beating them all before that wins too, as anywhere, unless it is `toTheEnd`. Or a gate opens
 // then that they have to reach (`exit`): the enemies stay, and whoever flies into it has done it.
 

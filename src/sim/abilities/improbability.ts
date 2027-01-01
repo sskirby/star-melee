@@ -3,7 +3,7 @@
 import type { ImprobabilityAbility } from '../../config/types.ts';
 import { normAngle } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
-import { drawByWeight } from '../../maths/util.ts';
+import { rollByWeight } from '../../maths/util.ts';
 import { courseOf, speedOf } from '../space/motion.ts';
 import { isLoose } from '../world/bodies.ts';
 import type { Ship } from '../world/entities.ts';
@@ -25,7 +25,7 @@ type Improbability = ImprobabilityAbility['effects'][number]['kind'];
  */
 export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): void {
   const effects: ImprobabilityAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'jump', weight: 1 }];
-  const { kind } = drawByWeight(world.rng, effects, (e) => e.weight ?? 1)!;
+  const { kind } = rollByWeight(world.rng, effects, (e) => e.weight ?? 1)!;
   // Its own ship jumps or gets its energy as others switch theirs on; what it does to others comes once all attacks have landed.
   // (Swaps go before the rest, so that two in one step come out the same whichever ship is first.)
   const { turns } = world,
@@ -101,7 +101,7 @@ function dropWhale(world: World, t: Ship, ab: ImprobabilityAbility): boolean {
   const d = ab.whaleDistance ?? 260,
     r = ab.whaleRadius ?? 40;
   const at = world.arena.pointFrom(t, dir, d);
-  if (!world.clearOfBodies(at, r + 20)) return false;
+  if (!world.clearOfSolidBodies(at, r + 20)) return false;
   spawnAsteroid(world, { ...at, r, vx: t.vx - cos(dir) * 120, vy: t.vy - sin(dir) * 120 });
   return true;
 }

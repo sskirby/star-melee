@@ -29,7 +29,7 @@ export function blink(world: World, s: Ship, ab: BlinkAbility): void {
 function blinkReach(world: World, s: Ship, distance: number): number | null {
   let d = distance;
   for (let i = 0; i < 20; i++) {
-    if (world.clearOfBodies(world.arena.pointFrom(s, s.angle, d), s.r + 10)) return d;
+    if (world.clearOfSolidBodies(world.arena.pointFrom(s, s.angle, d), s.r + 10)) return d;
     d += 40;
   }
   return null;

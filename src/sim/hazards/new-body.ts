@@ -3,7 +3,7 @@
 // little, so that orbits bend and nothing jumps. The old one's flares or jets stop as it starts, and its mines and platforms dive into it.
 // Halfway, those of the new one are launched from its surface (src/sim/hazards/launch.ts), and its flares or jets come once it is whole. The asteroids
 // bend from a belt into a shower, or back, if that is what the new one has (src/sim/asteroid/bend.ts). Everything else stays: ships, shots and the sky.
-// Which body comes next hangs only on the match's seed and how many have come before, so everyone who plays or replays it sees the same.
+// Which body comes next hangs only on the fight's seed and how many have come before, so everyone who plays or replays it sees the same.
 // How long it takes is in game.json (centralBody.change). How it looks: src/render/views/central-body.ts.
 
 import { clamp01, smooth } from '../../maths/curves.ts';

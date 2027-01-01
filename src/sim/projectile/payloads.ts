@@ -11,8 +11,8 @@ import { spawnProjectile } from './projectile.ts';
 
 export const FLAK: HitBy = { look: 'flak', kinetic: true };
 
-/** The enemy things in this field: of a flagship, only what is nearest to its middle. */
-export const within = (world: World, z: Zone): Target[] =>
+/** The enemy things in this zone: of a flagship, only what is nearest to its middle. */
+export const targetsIn = (world: World, z: Zone): Target[] =>
   oncePerHull(
     world,
     z,
@@ -25,7 +25,7 @@ export const within = (world: World, z: Zone): Target[] =>
  */
 export function flakHits(world: World, z: Zone): void {
   if (z.damage) {
-    for (const t of within(world, z)) {
+    for (const t of targetsIn(world, z)) {
       if (z.hit[hullId(t)!]) continue;
       z.hit[hullId(t)!] = true;
       world.damage(t, z.damage, t.x, t.y, z.owner, FLAK);
@@ -71,7 +71,7 @@ export function burst(world: World, p: Projectile): void {
   }
 }
 
-/** A lingering field (zone {radius, damagePerSecond, duration}) where the shot stopped. */
+/** A lingering zone (zone {radius, damagePerSecond, duration}) where the shot stopped. */
 export function openZone(world: World, p: Projectile): void {
   p.alive = false;
   const z = p.zone!;

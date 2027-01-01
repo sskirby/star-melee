@@ -147,7 +147,7 @@ function open(world: World, lost: Ship, t: number, ambush?: AmbushPlan): void {
 }
 
 /**
- * Somewhere at random for the gate. The places to try hang only on the match and which ship was lost, not on the world's
+ * Somewhere at random for the gate. The places to try hang only on the fight and which ship was lost, not on the world's
  * own random numbers (and for an ambush, on where the others are): an online guest, who sees a guess at the fight (src/online/foresight.ts), then mostly sees the gate where the host will have it.
  */
 function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
@@ -157,7 +157,7 @@ function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
     room = -1;
   for (let i = 0; i < TRIES; i++) {
     const at = placeToTry(world, lost, lead, rng, ambush);
-    if (!world.clearOfBodies(at, FROM_BODY)) continue;
+    if (!world.clearOfSolidBodies(at, FROM_BODY)) continue;
     const alone = nearestShip(world, at);
     if (alone > FROM_SHIPS && isClearOfRocks(world, at)) return at;
     if (alone > room) {

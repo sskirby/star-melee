@@ -23,7 +23,7 @@ export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
     goOff(world, p);
     return;
   }
-  world.turns?.wrecks.add(p);
+  world.turns?.destroyed.add(p);
   world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) });
 }
 

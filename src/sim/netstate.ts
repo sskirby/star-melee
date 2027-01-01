@@ -13,7 +13,7 @@
 // src/sim/world/things.ts, so neither touches this file. That is also why the encoder works on loosely typed JSON rather than the entity types.
 
 import type { Json } from '../config/types.ts';
-import { ENTITY_KINDS, ENTITY_LISTS, LISTS, SAVED, bodiesIn, numbersOf } from './world/things.ts';
+import { ENTITY_KINDS, ENTITY_LISTS, LISTS, SAVED, countThings, numbersOf } from './world/things.ts';
 import { WorldFullError } from './world/world.ts';
 import type { World } from './world/world.ts';
 
@@ -46,7 +46,7 @@ function resolvePath(roots: Record<string, Json>, path: string): Json {
   return obj;
 }
 
-/** A JSON-safe copy of everything that changes during a match. */
+/** A JSON-safe copy of everything that changes during a fight. */
 export function saveWorld(world: World): WorldState {
   const fields = world as unknown as Fields;
   const cfg = configPaths(world);
@@ -77,7 +77,7 @@ export function saveWorld(world: World): WorldState {
   const state: WorldState = {};
   for (const k of SAVED) state[k] = isList(k) ? fields[k].map(encEntity) : enc(fields[k]);
   state.rng = world.rng.state;
-  // The match's central body size and gravity come from its seed; carry them so a
+  // The fight's central body size and gravity come from its seed; carry them so a
   // snapshot is complete on its own.
   state.theme = JSON.parse(JSON.stringify(world.theme));
   state.centralBody = { r: world.centralBody.r, mass: world.centralBody.mass, GM: enc(world.GM) };
@@ -85,19 +85,19 @@ export function saveWorld(world: World): WorldState {
   return state;
 }
 
-/** The longest list inside anything in a saved world (how many things it has is for World.maxBodies), and the longest trail of a ship that can rewind (20 places a second). */
+/** The longest list inside anything in a saved world (how many things it has is for World.maxThings), and the longest trail of a ship that can rewind (20 places a second). */
 const MAX_LIST = 5000,
   MAX_TRAIL = 50_000;
 
 /** Whether a number from a saved world is a place in this list. */
 const isIndex = (list: readonly unknown[], n: Json) => Number.isInteger(n) && n >= 0 && n < list.length;
 
-/** Throws unless a saved world has the ships of this match and no more in it than this world may hold (World.maxBodies). */
+/** Throws unless a saved world has the ships of this fight and no more in it than this world may hold (World.maxThings). */
 function checkSaved(world: World, state: WorldState): void {
   const lists = [...LISTS, 'asteroidRespawnTimers', 'orphans'].map((k) => state[k]);
   if (!lists.every(Array.isArray)) throw new Error('a saved world without its lists');
-  const bodies = bodiesIn(state as Parameters<typeof bodiesIn>[0]) + state.orphans.length;
-  if (bodies > world.maxBodies) throw new WorldFullError(`a saved world with ${bodies} things in it`);
+  const things = countThings(state as Parameters<typeof countThings>[0]) + state.orphans.length;
+  if (things > world.maxThings) throw new WorldFullError(`a saved world with ${things} things in it`);
   const seats = (ships: Fields[]) => ships.map((s) => `${s.player}/${s.side}`).join();
   if (seats(state.ships) !== seats(world.ships as unknown as Fields[]))
     throw new Error('a saved world with other ships in it');

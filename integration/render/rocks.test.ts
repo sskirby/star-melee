@@ -9,8 +9,8 @@ import { byId, put } from '../../unit/src/sim/arena.ts';
 import { ability } from '../../unit/support/helpers.ts';
 import { PARTS, PART_NAMES } from '../../src/sim/world/parts.ts';
 import { summon } from '../../src/sim/abilities/summon.ts';
-import { dropLimpets } from '../../src/sim/ship/limpets.ts';
-import { killDrone } from '../../src/sim/drone/drone.ts';
+import { destroyLimpets } from '../../src/sim/ship/limpets.ts';
+import { destroyDrone } from '../../src/sim/drone/drone.ts';
 import { spawnPowerUp } from '../../src/sim/hazards/power-up.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Game } from '../../src/app/main.ts';
@@ -400,7 +400,7 @@ test('a leech that is spent goes out where it was drawn', async (t) => {
   const { w, r, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50),
     was = at.clone(),
     { mock } = t.mock.method(r, 'spawnParticles', (_x: number, _y: number) => {});
-  killDrone(w, d, false);
+  destroyDrone(w, d, false);
   r.render(w, 0);
   const sparks = mock.calls.map((call) => [call.arguments[0], call.arguments[1]]);
   assert.ok(
@@ -416,7 +416,7 @@ test('a limpet that is knocked off a hull bursts where it was drawn', async (t) 
   r.render(w, 0);
   const was = placeOf(limpetsOn(r, ship)[0]),
     bursts = watchBursts(t, r);
-  dropLimpets(w, ship, () => true);
+  destroyLimpets(w, ship, () => true);
   r.render(w, 0);
   assert.equal(bursts().length, 1);
   near(bursts()[0][0], was.x, 3);

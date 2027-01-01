@@ -3,7 +3,7 @@
 import { fromDegrees, normAngle, turned, within } from '../maths/angles.ts';
 import { speedToward } from '../sim/space/motion.ts';
 import type { ChannelAbility } from '../config/types.ts';
-import { stopsOnBody, trackedTarget } from '../sim/beam/targets.ts';
+import { stopsOnSolidBody, trackedTarget } from '../sim/beam/targets.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
@@ -52,7 +52,7 @@ function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolea
           ? guardLeft(tracked.target) <= 0
           : tracked.target.kind === 'transport' ||
             (tracked.target.kind === 'drone' && tracked.target.type === 'decoy')) &&
-        !stopsOnBody(w, s, tracked.target, ab.range, turned(s.angle, tracked.aim))
+        !stopsOnSolidBody(w, s, tracked.target, ab.range, turned(s.angle, tracked.aim))
       );
     // With nothing to track (it can't see a cloaked ship, as we may close by) it goes straight ahead.
   }
@@ -60,7 +60,7 @@ function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolea
     return (
       distance < ab.range + enemy.r &&
       sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) &&
-      !stopsOnBody(w, s, target, ab.range, s.angle)
+      !stopsOnSolidBody(w, s, target, ab.range, s.angle)
     );
   if (enemy.cloak > 0) return false; // neither a web nor a tractor can grip a cloaked ship
   if (w.enemyOf(s) !== enemy) return false; // both grip the nearest enemy, and that isn't always the one we fight

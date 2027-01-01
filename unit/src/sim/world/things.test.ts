@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { duel, sendWorld } from '../arena.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../../src/sim/netstate.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
-import { bodiesIn, LISTS } from '../../../../src/sim/world/things.ts';
+import { countThings, LISTS } from '../../../../src/sim/world/things.ts';
 
 const fight = () => duel('talon_interceptor', 'hive_kraken').w;
 
 for (const list of LISTS) {
   test(`${list} count among the things in a world`, () => {
     const saved = saveWorld(fight()),
-      having = (count: number) => bodiesIn({ ...saved, [list]: Array(count).fill({}) } as never);
+      having = (count: number) => countThings({ ...saved, [list]: Array(count).fill({}) } as never);
     assert.equal(Math.round(having(10) - having(0)), list === 'walls' ? 1 : 10);
   });
 

@@ -60,7 +60,7 @@ export function layMine(world: World, s: Ship): void {
   const mine = s.cfg.gear?.mineLayer;
   if (!mine || s.gear!.mine > 0) return;
   const at = behind(world, s, MINE_RADIUS);
-  if (!world.clearOfBodies(at, MINE_RADIUS)) return; // (no room between the two)
+  if (!world.clearOfSolidBodies(at, MINE_RADIUS)) return; // (no room between the two)
   s.gear!.mine = mine.every;
   const ab: ShotLaunch['ab'] = {
     damage: mine.damage,

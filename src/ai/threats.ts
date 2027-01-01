@@ -4,11 +4,11 @@ import { autoTargets } from '../sim/beam/targets.ts';
 import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../maths/angles.ts';
 import type { Ship, Projectile } from '../sim/world/world.ts';
 import type { BeamAbility, ChannelAbility } from '../config/types.ts';
-import { beamReach } from '../sim/space/beam-shape.ts';
+import { beamHalfWidth } from '../sim/space/beam-shape.ts';
 import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
 import { isPowered } from '../sim/abilities/use.ts';
 import { isExposed, isLoose } from '../sim/world/bodies.ts';
-import { arcsOnTo, behindBody, trackedTarget } from '../sim/beam/targets.ts';
+import { arcsOnTo, behindSolidBody, trackedTarget } from '../sim/beam/targets.ts';
 import { lightPasses } from '../sim/beam/beam.ts';
 import { chasesDecoys } from '../sim/drone/drone.ts';
 import { Ray } from '../sim/space/ray.ts';
@@ -100,7 +100,7 @@ function beamOf(pilot: AIPilot, enemy: Ship): boolean {
     const beam = enemy.cfg[slot];
     if (!isBeam(beam) && !burns(beam)) return false;
     const held = isBeam(beam) && beam.firesOnRelease; // it waits for a clear shot
-    const hidden = (held || enemy.charging?.ab !== beam) && behindBody(w, enemy, s, beam.range); // (one that is charging may come round the central body before it fires)
+    const hidden = (held || enemy.charging?.ab !== beam) && behindSolidBody(w, enemy, s, beam.range); // (one that is charging may come round the central body before it fires)
     const touches =
       !hidden &&
       distance <= enemy.r + beam.range + s.r &&
@@ -159,7 +159,7 @@ function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbili
     s = pilot.ship;
   const toUs = arena.bearing(enemy, s);
   const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? (enemy.charging.mult ?? 1) : 1); // the whole battery makes it wider, as in `fireChargedBeam`
-  const touch = s.r + beamReach(beam.look, width, distance - enemy.r, beam.range);
+  const touch = s.r + beamHalfWidth(beam.look, width, distance - enemy.r, beam.range);
   const hull = angularRadius(touch, Math.sqrt(Math.max(0, distance * distance - touch * touch))); // to the line that just touches us
   const instant = isBeam(beam) && beam.chargeTime <= 0 ? beam : null;
   if (instant?.autoAim && !instant.sweepArc) {

@@ -1,6 +1,6 @@
 // The hazards a player picks one by one in the panel behind Custom (src/melee/ui/arena-panel.tsx), in place of a level: what is in the middle and
 // how big it is, the asteroids, the minefield, the platforms, the flares and jets, and the power-ups. What is left to
-// chance (`any`, `maybe`) or `normal` is as the config has it, so that all of it left alone is a normal match.
+// chance (`any`, `maybe`) or `normal` is as the config has it, so that all of it left alone is a normal fight.
 //
 // Pure data: no three.js, so the headless simulator can use it too.
 
@@ -24,7 +24,7 @@ export type CustomHazards = { [K in CustomKey]: (typeof CUSTOM_CHOICES)[K][numbe
 
 export const CUSTOM_KEYS = Object.keys(CUSTOM_CHOICES) as CustomKey[];
 
-/** Everything as in a normal match, to start from. */
+/** Everything as in a normal fight, to start from. */
 export const NORMAL_CUSTOM: Readonly<CustomHazards> = {
   centre: 'any',
   size: 'any',
@@ -57,7 +57,7 @@ export const changedIn = (own: CustomHazards, was: CustomHazards, now: CustomHaz
   ...Object.fromEntries(CUSTOM_KEYS.filter((key) => now[key] !== was[key]).map((key) => [key, now[key]])),
 });
 
-/** Which third of the sizes a match can roll. */
+/** Which third of the sizes a fight can roll. */
 const THIRDS = { small: 0, medium: 1, large: 2 } as const;
 const PLATFORMS = { none: 0, one: 1, two: 2 } as const;
 

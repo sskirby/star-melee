@@ -7,7 +7,7 @@ import type { World } from '../world/world.ts';
 import { paysByCharge, refuse } from '../ship/energy.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { swing } from '../ship/gear.ts';
-import { endBursts, endCloak } from '../ship/status.ts';
+import { endSalvos, endCloak } from '../ship/status.ts';
 import { fireBeam } from '../beam/beam.ts';
 
 /**
@@ -57,7 +57,7 @@ function fireChargedBeam(world: World, s: Ship, ab: BeamAbility, mult: number): 
 /** A beam's key went down: it starts to charge, to sweep, or goes off at once. */
 export function startBeam(world: World, s: Ship, aims: Body[], ab: BeamAbility, slot: Slot, mult: number): void {
   if (ab.chargeTime > 0 || ab.firesOnRelease) {
-    endBursts(s);
+    endSalvos(s);
     s.charging = { ab, slot, t: ab.chargeTime, mult };
     world.emit({ type: 'charge', id: s.id, slot, time: ab.chargeTime, color: ab.color });
   } else if (ab.sweepArc > 0)

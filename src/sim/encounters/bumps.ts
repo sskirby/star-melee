@@ -7,12 +7,12 @@ import { bounce, isExposed, solidStructures } from '../world/bodies.ts';
 import type { Asteroid, Body, Drone, Ship, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid, destroyAsteroid } from '../asteroid/breaking.ts';
-import { flagshipRam, isInHull, partsOffBody, pushOut, spendFlagshipRam } from '../ship/flagship-hull.ts';
+import { flagshipRam, isInHull, partsOffSolidBody, pushOut, spendFlagshipRam } from '../ship/flagship-hull.ts';
 import { builtInRam, eatRocks } from '../ship/gear.ts';
 import { damageShip } from '../ship/hull.ts';
-import { dropLimpets } from '../ship/limpets.ts';
+import { destroyLimpets } from '../ship/limpets.ts';
 import { BLAST } from '../projectile/bomb.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 import { isChanging } from '../hazards/new-body.ts';
 import { fliesThrough } from './shots.ts';
 
@@ -38,24 +38,24 @@ export function rockDamage(world: World, s: Ship, a: Asteroid, speed: number): n
 }
 
 /** Ships bounce off the central body or a singularity (and get hurt); asteroids and drones that touch it are destroyed. */
-export function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
+export function thingsHitSolidBody(world: World, body: SolidBody, ships: Ship[]): void {
   const pl = world.game.centralBody;
-  partsOffBody(world, body, pl.restitution);
+  partsOffSolidBody(world, body, pl.restitution);
   for (const s of ships) {
     if (!s.alive) continue;
     const sp = bounce(world, s, body, pl.restitution);
-    if (sp > 30 && s.centralBodyHitCooldown <= 0) crashOnBody(world, s, body, sp);
+    if (sp > 30 && s.centralBodyHitCooldown <= 0) crashOnSolidBody(world, s, body, sp);
   }
   for (const a of world.solidAsteroids()) {
     if (world.arena.touching(a, body)) destroyAsteroid(world, a, false);
   }
   for (const d of world.drones) {
-    if (isExposed(d) && world.arena.touching(d, body)) killDrone(world, d, true);
+    if (isExposed(d) && world.arena.touching(d, body)) destroyDrone(world, d, true);
   }
 }
 
 /** A ship that flies into the central body or a singularity is hurt, and not again for a moment. */
-function crashOnBody(world: World, s: Ship, body: SolidBody, speed: number): void {
+function crashOnSolidBody(world: World, s: Ship, body: SolidBody, speed: number): void {
   const pl = world.game.centralBody;
   s.centralBodyHitCooldown = 0.4;
   if (body.kind === 'centralBody' && isChanging(world)) return; // (the body may have grown into it)
@@ -100,7 +100,7 @@ export function shipsBump(world: World, ships: Ship[]): void {
     for (let j = i + 1; j < ships.length; j++) {
       const a = ships[i],
         b = ships[j];
-      if (isInHull(world, b, a) || isInHull(world, a, b)) continue; // (platformsBump sends it out)
+      if (isInHull(world, b, a) || isInHull(world, a, b)) continue; // (structuresBump sends it out)
       const sp = bounce(world, a, b, world.game.collisions.restitution);
       if (sp <= 0) continue;
       world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp });
@@ -157,8 +157,8 @@ function crushDrones(world: World, s: Ship, body: Body, a: Asteroid): boolean {
     return arena.touching({ x: edge.x, y: edge.y, r: b.r }, a);
   };
   const hit = world.drones.filter((d) => d.alive && d.attached === s && caught(d));
-  for (const d of hit) killDrone(world, d, true);
-  return dropLimpets(world, s, caught) || hit.length > 0;
+  for (const d of hit) destroyDrone(world, d, true);
+  return destroyLimpets(world, s, caught) || hit.length > 0;
 }
 
 /** Ships against asteroids (a ramming prow smashes rocks unharmed), and asteroids against each other. */
@@ -209,7 +209,7 @@ function rocksBumpRocks(world: World, rocks: Asteroid[]): void {
 }
 
 /** Ships and rocks bounce off a platform, a transport or a part of a flagship, which they don't move. Only an enemy's ram hurts it. A desperate flagship rams with every part it has. */
-export function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
+export function structuresBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
   for (const p of solidStructures(world)) {
     const by = p.kind === 'part' ? p.owner : null;
     for (const a of rocks) {
@@ -256,7 +256,7 @@ export function dronesBump(world: World, rocks: Asteroid[]): void {
     if (!isExposed(d)) continue;
     const at = rammedTransport(world, d);
     if (at) {
-      killDrone(world, d, true);
+      destroyDrone(world, d, true);
       world.damage(at, d.ab.damage, d.x, d.y, d.owner);
       continue;
     }

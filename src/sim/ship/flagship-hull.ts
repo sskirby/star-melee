@@ -98,17 +98,17 @@ export function changePhase(world: World, s: Ship): void {
     }
     f.phase = 2;
     s.shield = 0;
-    burstOut(world, s);
+    rippleOut(world, s);
   }
   if (f.phase === 2 && s.crew <= s.cfg.crew * rage.crewShare) {
     f.phase = 3;
     s.shield = Math.max(s.shield, rage.shieldSeconds);
-    burstOut(world, s);
+    rippleOut(world, s);
   }
 }
 
 /** A ripple over the whole hull, for all to see that a new phase has begun. It does nothing. */
-const burstOut = (world: World, s: Ship): void =>
+const rippleOut = (world: World, s: Ship): void =>
   world.emit({
     type: 'pulse',
     x: s.x,
@@ -146,7 +146,7 @@ export function damagePart(world: World, p: Part, amount: number, from: Ship | n
   if (p.hp > 0) return;
   p.alive = false;
   s.flagship!.lost.push(p.name);
-  world.turns?.wrecks.add(p);
+  world.turns?.destroyed.add(p);
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: s.cfg.model.engine, what: 'ship' });
   damageShip(world, s, s.cfg.flagship!.crewPerPart, p.x, p.y, null, undefined, false, from);
 }
@@ -188,7 +188,7 @@ export const touchesHull = (world: World, s: Ship, e: Point & { r: number }): bo
   world.arena.touching(e, s) || (!!s.flagship && partsOf(world, s).some((p) => world.arena.touching(e, p)));
 
 /** A flagship's parts hold it off the central body or a singularity too, wherever its middle is. */
-export function partsOffBody(world: World, body: SolidBody, restitution: number): void {
+export function partsOffSolidBody(world: World, body: SolidBody, restitution: number): void {
   for (const p of world.parts) {
     if (!p.alive || !world.arena.touching(p, body)) continue;
     const { owner: s } = p,

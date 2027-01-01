@@ -1,11 +1,11 @@
-// Lingering areas that hurt or shred what is in them: psionic storms, flak clouds, fire.
+// Zones: the lingering areas that hurt or shred what is in them, which are psionic storms, flak clouds and fire.
 
 import { hullId } from '../world/bodies.ts';
 import type { HitBy, Zone } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { flakHits, within } from '../projectile/payloads.ts';
+import { flakHits, targetsIn } from '../projectile/payloads.ts';
 
-/** Lingering areas run down, and do their harm to what is in them. */
+/** Zones run down, and do their harm to what is in them. */
 export function advanceZones(world: World): void {
   for (const z of world.zones) {
     z.t -= world.dt;
@@ -23,9 +23,9 @@ export function advanceZones(world: World): void {
   world.zones = world.zones.filter((z) => z.alive);
 }
 
-/** A field's damage per second, done to all in it a whole point at a time: `acc` keeps the rest for each. */
+/** A zone's damage per second, done to all in it a whole point at a time: `acc` keeps the rest for each. */
 function wearDown(world: World, z: Zone): void {
-  for (const t of within(world, z)) {
+  for (const t of targetsIn(world, z)) {
     const id = hullId(t)!,
       acc = (z.acc[id] ?? 0) + z.dps * world.dt;
     const whole = Math.floor(acc);
@@ -39,7 +39,7 @@ const BURN_EVERY = 0.3;
 
 /** The fire a hot exhaust left: it burns the enemy ships in it again and again, and each drone once. */
 export function scorch(world: World, z: Zone): void {
-  for (const t of within(world, z)) {
+  for (const t of targetsIn(world, z)) {
     const s = t.kind === 'part' ? t.owner : t;
     if (s.kind === 'ship') {
       if (s.burnCooldown) continue;
