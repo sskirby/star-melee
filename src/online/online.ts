@@ -1805,12 +1805,12 @@ export class OnlineSession {
         this.byeCame(msg);
         break;
       default:
-        this.takeChoice(msg, them);
+        this.takeChoiceOrStart(msg, them);
     }
   }
 
-  /** Act on what the other side (`them`) chose for the next match. */
-  private takeChoice(msg: Received, them: number): void {
+  /** Act on what the other side (`them`) chose for the next match, or start it. */
+  private takeChoiceOrStart(msg: Received, them: number): void {
     switch (msg.type) {
       case 'pick':
         this.pickCame(msg, them);

@@ -59,7 +59,7 @@ import {
   OwnView,
   screenSpots,
   wayOut,
-  type Pace,
+  type Elapsed,
   type Spot,
   type View,
 } from '../sim/world/framing.ts';
@@ -151,14 +151,16 @@ function deflectColor(world: World, id: number): Color {
   return by?.color ?? '#88bbff';
 }
 
-interface PuffLook {
+interface SparksLook {
   count: number;
+  /** The event's own if left out. */
   color?: Color;
   speed: number;
   life: number;
 }
-/** The events of which only sparks are seen, in the event's own colour if none is given here. */
-const PUFFS = {
+type Colorless = Exclude<SimEvent, { color: Color }>['type'];
+/** What the renderer itself shows of these events: sparks and no more. (A cloak's hull also shimmers: AbilityFx.) */
+const ONLY_SPARKS = {
   heal: { count: 12, color: '#7dff8a', speed: 60, life: 0.6 },
   phase: { count: 10, speed: 70, life: 0.35 }, // a shot passing through a holo-field
   drain: { count: 6, speed: 50, life: 0.5 },
@@ -169,9 +171,9 @@ const PUFFS = {
   board: { count: 20, color: '#ffb060', speed: 100, life: 0.5 },
   cloak: { count: 30, speed: 90, life: 0.5 },
   decloak: { count: 30, color: '#88ffcc', speed: 90, life: 0.5 },
-} satisfies Partial<Record<SimEvent['type'], PuffLook>>;
-type Puff = EventOf<keyof typeof PUFFS>;
-const isPuff = (e: SimEvent): e is Puff => e.type in PUFFS;
+} satisfies Partial<Record<SimEvent['type'], SparksLook> & Record<Colorless, SparksLook & { color: Color }>>;
+type OnlySparks = EventOf<keyof typeof ONLY_SPARKS>;
+const isOnlySparks = (e: SimEvent): e is OnlySparks => e.type in ONLY_SPARKS;
 
 /** The colour of the sparks as something deeply unlikely happens. */
 function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
@@ -597,9 +599,9 @@ export class Renderer {
   }
 
   /** Frame the ships in play (framed, taking the short way across the wrap), easing toward the target. */
-  updateCamera(world: World | null | undefined, pace: Pace): void {
-    if (!world) return follow((this.view = this.everyone), this.arena, [], this.camCfg, this.aspect, pace);
-    followWorld(this.everyone, world, this.camCfg, this.aspect, pace);
+  updateCamera(world: World | null | undefined, dt: Elapsed): void {
+    if (!world) return follow((this.view = this.everyone), this.arena, [], this.camCfg, this.aspect, dt);
+    followWorld(this.everyone, world, this.camCfg, this.aspect, dt);
     this.view = this.own;
     this.own.update(
       {
@@ -610,7 +612,7 @@ export class Renderer {
       this.arena,
       this.camCfg,
       this.aspect,
-      pace,
+      dt,
     );
   }
 
@@ -854,19 +856,18 @@ export class Renderer {
   handleEvents(events: SimEvent[], world: World): void {
     this.abilityFx.handleEvents(events, world);
     for (const e of events) {
-      if (isPuff(e)) this.puff(e);
-      else this.showOnThings(e, world);
+      if (isOnlySparks(e)) this.throwSparks(e);
+      else this.showEvent(e, world);
     }
   }
 
-  /** Of some events only sparks are seen. */
-  private puff(e: Puff): void {
-    const { count, color, speed, life }: PuffLook = PUFFS[e.type];
-    this.spawnParticles(e, count, color ?? ('color' in e ? e.color : '#ffffff'), speed, life);
+  private throwSparks(e: OnlySparks): void {
+    const look: SparksLook = ONLY_SPARKS[e.type];
+    this.spawnParticles(e, look.count, look.color ?? (e as { color: Color }).color, look.speed, look.life);
   }
 
-  /** What is seen of an event on the very thing it happened to. Of the rest: showInSpace. */
-  private showOnThings(e: SimEvent, world: World): void {
+  /** Show an event on the very thing it happened to, or else at the place where it happened. */
+  private showEvent(e: SimEvent, world: World): void {
     const ship = () => world.ships.find((s) => 'id' in e && s.id === e.id);
     switch (e.type) {
       case 'explosion':

@@ -14,9 +14,9 @@ const loaded = loadConfig(readJson),
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 type Box = { left: number; top: number; width: number; height: number };
 
-/** A rock flies at the ship from far off. `spot`: where its seconds go in a view this high (`h`), around the ship. */
 const WINDOW = { width: 1600, height: 900, taken: [] };
 
+/** A rock flies at the ship from far off. `spot`: where its seconds go in a view this high (`h`), around the ship. */
 function marked() {
   const w = fight({ change: NO_ROCKS }),
     { arena } = w,

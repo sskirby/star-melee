@@ -71,13 +71,15 @@ class HoverWatch {
   }
 
   hide(): void {
-    this.show(null, { byTap: false });
+    this.shown = null;
+    this.byTap = false;
+    this.changed(null);
   }
 
-  private show(el: HTMLElement | null, { byTap }: { byTap: boolean }): void {
+  private show(el: HTMLElement, { byTap }: { byTap: boolean }): void {
     this.shown = el;
     this.byTap = byTap;
-    this.changed(el && { id: el.dataset.tipShip ?? '', el, tapped: byTap });
+    this.changed({ id: el.dataset.tipShip ?? '', el, tapped: byTap });
   }
 
   private notePointer(e: PointerEvent): void {
@@ -139,7 +141,9 @@ class HoverWatch {
     const el = rowAt(e.target);
     if (el !== this.closed) this.closed = null;
     else if (this.pen && el) return;
-    if (el !== this.shown) this.show(el, { byTap: false });
+    if (el === this.shown) return;
+    if (el) this.show(el, { byTap: false });
+    else this.hide();
   }
 
   private keyPressed(): void {

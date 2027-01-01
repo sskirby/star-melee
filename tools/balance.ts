@@ -126,7 +126,7 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
   try {
     if (history.isShallow()) return null;
     // (The commit that brought this file recorded more fights, which counts as the first change: it makes no version 2.)
-    return Math.max(1, history.changesOf(ALL, first, commit).filter((c) => history.changedBalance(c)).length);
+    return Math.max(1, history.commitsThatChanged(ALL, first, commit).filter((c) => history.changedBalance(c)).length);
   } catch (e) {
     if (noAnswer(e)) throw e;
     return null; // (no git, or a copy with another history)
@@ -159,7 +159,7 @@ class GameHistory {
   }
 
   /** The commits after `first`, up to `commit`, that changed one of these files. */
-  changesOf(files: readonly string[], first: string, commit: string): string[] {
+  commitsThatChanged(files: readonly string[], first: string, commit: string): string[] {
     return this.lines('rev-list', '--first-parent', `${first}..${commit}`, '--', ...files);
   }
 

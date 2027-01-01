@@ -73,41 +73,6 @@ function powerUpClock(world: World, p: PowerUp): { left: number; arriving: numbe
   return { left: thousandth(arriving + p.t), arriving: thousandth(arriving) };
 }
 
-/** A ship as it is now, but for where it is. */
-const shipView = (s: Ship) => ({
-  r: s.r,
-  angle: thousandth(s.angle),
-  crew: s.crew,
-  energy: hundredth(s.energy),
-  thrust: hundredth(s.cfg.thrust * statMultiplier(s, 'thrustMultiplier')),
-  maxSpeed: hundredth(s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier')),
-  turnRate: thousandth(times(toRadians(s.cfg.turnRate), statMultiplier(s, 'turnMultiplier'))),
-  ready: { primary: s.cd.primary <= 0, secondary: s.cd.secondary <= 0 },
-  shield: thousandth(Math.max(s.shield, 0)),
-  invulnerable: thousandth(Math.max(s.invuln, 0)),
-  cloak: thousandth(Math.max(s.cloak, 0)),
-  buff: s.buff ? thousandth(s.buff.t) : 0,
-  boost: s.boost ? { name: s.boost.what.name, left: thousandth(s.boost.t) } : null,
-  charging: s.charging ? thousandth(s.charging.t) : null,
-  charged: s.holdCharge ? thousandth(s.holdCharge.t) : null,
-  channelling: !!s.channel,
-  mode: s.mode,
-  inverted: thousandth(s.status.invert),
-  scrambled: thousandth(s.status.scramble),
-  frozen: thousandth(s.status.freeze),
-  shutdown: thousandth(s.status.shutdown),
-});
-
-/** A projectile as it is now, but for where it is and whose. */
-const shotView = (p: Projectile) => ({
-  r: p.r,
-  damage: p.damage,
-  left: p.lifetime > 0 ? thousandth(p.lifetime - p.age) : null, // (0: it lasts until something destroys it)
-  gravity: p.gravity,
-  homing: !!p.homing,
-  shootable: p.shootable || p.stoppedByShots,
-});
-
 /** What a pilot sees now, from its seat (its place in World.ships). */
 export function pilotView(world: World, seat: number) {
   const me = world.ships[seat],
@@ -172,6 +137,41 @@ export function pilotView(world: World, seat: number) {
       .map((p) => ({ name: p.what.name, ...moving(p), r: p.r, ...powerUpClock(world, p) })),
   };
 }
+
+/** A ship as it is now, but for where it is. */
+const shipView = (s: Ship) => ({
+  r: s.r,
+  angle: thousandth(s.angle),
+  crew: s.crew,
+  energy: hundredth(s.energy),
+  thrust: hundredth(s.cfg.thrust * statMultiplier(s, 'thrustMultiplier')),
+  maxSpeed: hundredth(s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier')),
+  turnRate: thousandth(times(toRadians(s.cfg.turnRate), statMultiplier(s, 'turnMultiplier'))),
+  ready: { primary: s.cd.primary <= 0, secondary: s.cd.secondary <= 0 },
+  shield: thousandth(Math.max(s.shield, 0)),
+  invulnerable: thousandth(Math.max(s.invuln, 0)),
+  cloak: thousandth(Math.max(s.cloak, 0)),
+  buff: s.buff ? thousandth(s.buff.t) : 0,
+  boost: s.boost ? { name: s.boost.what.name, left: thousandth(s.boost.t) } : null,
+  charging: s.charging ? thousandth(s.charging.t) : null,
+  charged: s.holdCharge ? thousandth(s.holdCharge.t) : null,
+  channelling: !!s.channel,
+  mode: s.mode,
+  inverted: thousandth(s.status.invert),
+  scrambled: thousandth(s.status.scramble),
+  frozen: thousandth(s.status.freeze),
+  shutdown: thousandth(s.status.shutdown),
+});
+
+/** A projectile as it is now, but for where it is and whose. */
+const shotView = (p: Projectile) => ({
+  r: p.r,
+  damage: p.damage,
+  left: p.lifetime > 0 ? thousandth(p.lifetime - p.age) : null, // (0: it lasts until something destroys it)
+  gravity: p.gravity,
+  homing: !!p.homing,
+  shootable: p.shootable || p.stoppedByShots,
+});
 
 export type PilotView = ReturnType<typeof pilotView>;
 export type MatchInfo = ReturnType<typeof matchInfo>;

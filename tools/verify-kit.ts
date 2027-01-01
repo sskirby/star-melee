@@ -216,47 +216,6 @@ function startFilm(file: string) {
   return { add, end: () => ffmpeg.stdin.end(), done };
 }
 
-/** The game in a browser, with what shows it: its page, what went wrong on that so far, and the way to close it all. `url`: a server that has it, or else one of our own. */
-async function openPage({
-  url = process.env.VERIFY_URL,
-  tweaks,
-  query,
-  setUp,
-  context,
-  asAPlayer = process.env.VERIFY_SIDE !== 'before',
-}: KitOptions) {
-  let server: PreviewServer | undefined;
-  if (!url) {
-    server = await serveBuild();
-    url = server.resolvedUrls!.local[0];
-  }
-  // Software WebGL, so it draws the same with or without a GPU.
-  const browser = await chromium.launch({
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-    env: FONTS_ENV,
-  });
-  const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
-  if (asAPlayer) await playOnceAsAPlayer(browser, site, server);
-  const page = await (
-    await browser.newContext({
-      viewport: { width: 1280, height: 720 },
-      ...context,
-      baseURL: url,
-      deviceScaleFactor: STILL_SCALE,
-    })
-  ).newPage();
-  const errors = errorsOf(page);
-  await setUp?.(page);
-  await openGame(page, { tweaks, site, query });
-  await showSameDemoFight(page);
-  await step(page, 0);
-  const close = async () => {
-    await browser.close();
-    await server?.close();
-  };
-  return { page, errors, close };
-}
-
 export async function openKit({
   out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'),
   ...options
@@ -336,4 +295,45 @@ export async function openKit({
     },
   };
   return kit;
+}
+
+/** The game in a browser, with what shows it: its page, what went wrong on that so far, and the way to close it all. `url`: a server that has it, or else one of our own. */
+async function openPage({
+  url = process.env.VERIFY_URL,
+  tweaks,
+  query,
+  setUp,
+  context,
+  asAPlayer = process.env.VERIFY_SIDE !== 'before',
+}: KitOptions) {
+  let server: PreviewServer | undefined;
+  if (!url) {
+    server = await serveBuild();
+    url = server.resolvedUrls!.local[0];
+  }
+  // Software WebGL, so it draws the same with or without a GPU.
+  const browser = await chromium.launch({
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    env: FONTS_ENV,
+  });
+  const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
+  if (asAPlayer) await playOnceAsAPlayer(browser, site, server);
+  const page = await (
+    await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      ...context,
+      baseURL: url,
+      deviceScaleFactor: STILL_SCALE,
+    })
+  ).newPage();
+  const errors = errorsOf(page);
+  await setUp?.(page);
+  await openGame(page, { tweaks, site, query });
+  await showSameDemoFight(page);
+  await step(page, 0);
+  const close = async () => {
+    await browser.close();
+    await server?.close();
+  };
+  return { page, errors, close };
 }

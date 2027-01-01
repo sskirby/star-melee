@@ -77,7 +77,7 @@ function toEnemy(world: World, s: Ship): Radians {
 }
 
 /** How the projectiles of a volley differ from what the ability says. */
-export interface Volley {
+interface Volley {
   /** Damage multiplier. */
   mult: number;
   /** How many times as big as usual. */

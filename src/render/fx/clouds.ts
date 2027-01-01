@@ -20,12 +20,13 @@ interface Look {
   seed: number;
   turn: Radians;
 }
-/** How it is now. `age`: in seconds, and not the match clock, so it looks the same at any point in a match. */
+/** Where a cloud is, and how large. */
 interface Cloud extends Point {
   radius: number;
   /** Tells it from others. */
   id: number;
 }
+/** How it is now. `age`: in seconds, and not the match clock, so it looks the same at any point in a match. */
 interface Moment {
   age: number;
   fade: number;

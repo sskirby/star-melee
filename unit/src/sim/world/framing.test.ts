@@ -16,7 +16,7 @@ import {
   wayOut,
   type View,
 } from '../../../../src/sim/world/framing.ts';
-import type { Pace } from '../../../../src/sim/world/framing.ts';
+import type { Elapsed } from '../../../../src/sim/world/framing.ts';
 import { config, destroy, ships, weightless } from '../arena.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { CameraConfig } from '../../../../src/config/types.ts';
@@ -418,10 +418,10 @@ function crowd(places: Point[], aspect = 16 / 9) {
     own = new OwnView();
   let seat = 0;
   /** Let the cameras follow for a frame. */
-  const look = (pace: Pace = w.dt) => {
-    followSight(w.sight, w.arena, w.ships, w.camera, pace);
-    followWorld(all, w, w.camera, aspect, pace);
-    own.update({ all, own: heldBy(w, seat) }, w.arena, w.camera, aspect, pace);
+  const look = (dt: Elapsed = w.dt) => {
+    followSight(w.sight, w.arena, w.ships, w.camera, dt);
+    followWorld(all, w, w.camera, aspect, dt);
+    own.update({ all, own: heldBy(w, seat) }, w.arena, w.camera, aspect, dt);
   };
   look('at once');
   /** How far this ship is out of the player's view (below 0: in it). */
@@ -779,9 +779,9 @@ test('a window that had no size when the fight began, or that changes shape in i
     all: View = { x: 0, y: 0, h: 0 },
     own = new OwnView();
   const pair = [0, 1].map((id) => shipAt(id, id * 400, 0));
-  const look = (aspect: number, pace: Pace = 1 / 60) => {
-    follow(all, arena, pair, cam, aspect, pace);
-    own.update({ all, own: pair[0] }, arena, cam, aspect, pace);
+  const look = (aspect: number, dt: Elapsed = 1 / 60) => {
+    follow(all, arena, pair, cam, aspect, dt);
+    own.update({ all, own: pair[0] }, arena, cam, aspect, dt);
   };
   look(Infinity, 'at once');
   look(16 / 9);
@@ -827,9 +827,9 @@ function duelViews(pair: ReturnType<typeof shipAt>[], mine: number, aspect: numb
     let lost = 0;
     for (let i = 0; i < seconds * 60; i++) {
       move(i);
-      const pace = i ? 1 / 60 : 'at once';
-      follow(all, arena, pair, cam, aspect, pace);
-      own.update({ all, own: me, crowd: false }, arena, cam, aspect, pace);
+      const dt = i ? 1 / 60 : 'at once';
+      follow(all, arena, pair, cam, aspect, dt);
+      own.update({ all, own: me, crowd: false }, arena, cam, aspect, dt);
       check(i);
       if (gone()) lost += 1 / 60;
     }

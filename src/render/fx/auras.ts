@@ -34,8 +34,8 @@ import type { SpawnParticles } from '../particle-pool.ts';
 import { Emission } from '../emission.ts';
 import { STATUS_COLORS } from '../views/view.ts';
 
-/** A frame, as the looks of a ship's status effects are drawn in it: when it is, how long since the last, and whether the ship is cloaked and not to be given away. */
-interface Frame {
+/** What the looks around a ship go by as they are drawn: the time, how long since they last were, and whether the ship is cloaked and not to be given away. */
+interface Showing {
   t: number;
   dt: number;
   hidden: boolean;
@@ -719,7 +719,7 @@ export class AbilityFx {
     aura: Aura,
     e: Ship,
     kind: StatusKind,
-    { t, dt, hidden }: Frame,
+    { t, dt, hidden }: Showing,
     rate: number,
     make: () => Omit<Layer, 'level'>,
   ): Layer | null {
@@ -750,11 +750,11 @@ export class AbilityFx {
   }
 
   /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
-  private showStatuses(aura: Aura, e: Ship, frame: Frame): void {
-    this.showReversed(aura, e, frame);
-    this.showScrambled(aura, e, frame);
-    this.showFrozen(aura, e, frame);
-    this.showShutDown(aura, e, frame);
+  private showStatuses(aura: Aura, e: Ship, showing: Showing): void {
+    this.showReversed(aura, e, showing);
+    this.showScrambled(aura, e, showing);
+    this.showFrozen(aura, e, showing);
+    this.showShutDown(aura, e, showing);
   }
 
   /** Copies of the hull on top of it, one in each colour. */
@@ -773,21 +773,23 @@ export class AbilityFx {
   }
 
   /** Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored. */
-  private showReversed(aura: Aura, e: Ship, frame: Frame): void {
-    const flip = this.status(aura, e, 'invert', frame, 14, () => {
+  private showReversed(aura: Aura, e: Ship, showing: Showing): void {
+    const flip = this.status(aura, e, 'invert', showing, 14, () => {
       const made = this.layCopies(aura.model, 'shell', [STATUS_COLORS.invert]);
       made.mats[0].uniforms.uColor.value.multiplyScalar(GHOST_GLOW);
       return made;
     });
     if (flip)
       for (const ghost of flip.obj.children)
-        ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(frame.t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
+        ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(showing.t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
   }
 
   /** Scrambled: the picture tears, and two copies of the hull jump about. */
-  private showScrambled(aura: Aura, e: Ship, frame: Frame): void {
-    const torn = this.status(aura, e, 'scramble', frame, 14, () => this.layCopies(aura.model, 'shell', GLITCH_COLORS));
-    const glitch = Math.floor(frame.t * GLITCH_RATE);
+  private showScrambled(aura: Aura, e: Ship, showing: Showing): void {
+    const torn = this.status(aura, e, 'scramble', showing, 14, () =>
+      this.layCopies(aura.model, 'shell', GLITCH_COLORS),
+    );
+    const glitch = Math.floor(showing.t * GLITCH_RATE);
     if (!torn || aura.glitch === glitch) return;
     aura.glitch = glitch;
     for (const copy of torn.obj.children)
@@ -795,14 +797,14 @@ export class AbilityFx {
   }
 
   /** Frozen: frost creeps over the hull, and icicles bristle out round it. */
-  private showFrozen(aura: Aura, e: Ship, frame: Frame): void {
-    const ice = this.status(aura, e, 'freeze', frame, 7, () => this.iceOver(aura.model));
+  private showFrozen(aura: Aura, e: Ship, showing: Showing): void {
+    const ice = this.status(aura, e, 'freeze', showing, 7, () => this.iceOver(aura.model));
     if (!ice) return;
     ice.mats[1].uniforms.uK.value = ice.level; // the frost grows in as the layer fades in, and shrinks as it fades out
     const spikes = ice.obj.children[0];
     spikes.scale.setScalar(2.5 * (0.6 + 0.4 * ice.level));
     spikes.rotation.z = -e.angle; // level on screen, however the ship came to be facing
-    if (e.status.freeze > 0) this.shedIceDust(aura, e, frame.dt);
+    if (e.status.freeze > 0) this.shedIceDust(aura, e, showing.dt);
   }
 
   private iceOver(model: AuraModel): Omit<Layer, 'level'> {
@@ -830,8 +832,8 @@ export class AbilityFx {
   }
 
   /** Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks). */
-  private showShutDown(aura: Aura, e: Ship, frame: Frame): void {
-    const dark = this.status(aura, e, 'shutdown', frame, 18, () => {
+  private showShutDown(aura: Aura, e: Ship, showing: Showing): void {
+    const dark = this.status(aura, e, 'shutdown', showing, 18, () => {
       const paint = hullMaterial('dead', '#0a0a10');
       aura.blackout = coverHull(aura.model, paint);
       // In step with each mesh it covers, some of which are drawn late, and under the flash of a hit.
@@ -863,7 +865,7 @@ export class AbilityFx {
     this.showHalt(aura, e, look === 'halt', t, dt);
     this.showStatuses(aura, e, { t, dt, hidden });
     this.showSpool(aura, e, t, dt);
-    this.showShield(aura, e, t, dt, hidden);
+    this.showShield(aura, e, { t, dt, hidden });
     this.showSideShields(aura, e, t, dt);
     this.showCloakHaze(aura, e, t, dt, revealed);
     this.fadeHullFlash(aura, t, dt);
@@ -1009,7 +1011,7 @@ export class AbilityFx {
   }
 
   /** Shield: a hex-lattice bubble that pops up, flickers as it runs out, and flares when hit. */
-  private showShield(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+  private showShield(aura: Aura, e: Ship, { t, dt, hidden }: Showing): void {
     const { model } = aura,
       up = e.alive && e.shield > 0;
     model.shield.visible = false;

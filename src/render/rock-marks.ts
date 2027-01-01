@@ -38,7 +38,7 @@ export interface MarkSpot extends Point {
 }
 
 /** The window, and what else is `taken` by something on the page. */
-export interface Screen {
+interface Screen {
   width: number;
   height: number;
   taken: readonly Box[];
