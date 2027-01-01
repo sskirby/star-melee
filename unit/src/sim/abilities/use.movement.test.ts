@@ -300,7 +300,7 @@ function driven(kind: Effect) {
   w.step([{}, { secondary: true }]);
   assert.equal(w.projectiles.length, 1);
   s.energy = 15;
-  const before = { s: s.x, t: t.x, angle: t.angle, rocks: w.asteroids.length };
+  const before = { s: s.x, t: t.x, angle: t.angle, asteroids: w.asteroids.length };
   w.step([{ secondary: true }]);
   return { w, s, t, cfg, before };
 }
@@ -311,7 +311,7 @@ const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
     near(t.x, before.s, 5, 'where the enemy is');
   },
   petunias: ({ w }) => assert.equal(w.projectiles.length, 0),
-  whale: ({ w, before }) => assert.equal(w.asteroids.length, before.rocks + 1),
+  whale: ({ w, before }) => assert.equal(w.asteroids.length, before.asteroids + 1),
   tea: ({ s }) => assert.ok(s.energy > s.cfg.energy.max - 1),
   spin: ({ t, before }) => {
     assert.ok(t.vx < 0);

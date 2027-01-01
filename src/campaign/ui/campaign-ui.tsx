@@ -364,11 +364,11 @@ function CampaignPanel({ g }: GameProps) {
       <h2 className="m-0 text-lg text-gold phone:text-md">
         {on || g.campaign.unfit ? 'Your campaign' : 'A new campaign'}
       </h2>
-      <PanelBody g={g} />
+      <CampaignPanelBody g={g} />
     </Panel>
   );
 }
-function PanelBody({ g }: GameProps) {
+function CampaignPanelBody({ g }: GameProps) {
   const c = g.campaign.kept;
   if (c && !c.state.over)
     return (

@@ -26,6 +26,11 @@ for (const source of [
   '/** Rocks drift. */',
   "f('hit by a rock');",
   'f(`${n} rocks left`);',
+  'f(`${n} rocks`);',
+  'f(`rock ${id} left`);',
+  'try { f(); } catch (rock) {}',
+  "import { a as rock } from './a.ts';",
+  'class Claw { #dropRock() {} }',
 ])
   test(`the linter finds the retired word in ${source}`, () => assert.deepEqual(said(source), [ASTEROID]));
 
@@ -37,8 +42,30 @@ for (const source of [
   "f('rock');",
   '// What `rocks` says.',
   '// The Rock drill goes through.',
+  '// The Rock eater grows.',
+  '// A Ravager Hulk fires.',
+  "import { rock } from './a.ts';",
 ])
   test(`the linter leaves ${source}`, () => assert.deepEqual(said(source), []));
+
+for (const [source, message] of [
+  ['const foe = f();', 'write enemy, not foe (.claude/rules/words.md)'],
+  ['const hulk = f();', 'write wreck, not hulk (.claude/rules/words.md)'],
+])
+  test(`the linter says what to write instead in ${source}`, () => assert.deepEqual(said(source), [message]));
+
+test('a word in a long comment is found on its own line', () =>
+  assert.equal(lint('src/sim/x.ts', '/* One\n two\n rocks */', new Map())[0].line, 3));
+
+for (const source of [
+  'const rock = f(); // lint-ok retired-word: as it was saved',
+  '// lint-ok retired-word: as it was saved\nconst rock = f();',
+  '// lint-ok retired-word: what was a rock then\n/** The rock of old. */\nconst x = f();',
+])
+  test(`a retired word may stay for a reason: ${source}`, () => assert.deepEqual(said(source), []));
+
+test('a single word between tags counts, as somebody reads it', () =>
+  assert.deepEqual(said('const x = <b>Battle</b>;', 'src/x.tsx'), [FIGHT]));
 
 test('a word is only retired in its own part of the code', () =>
   assert.deepEqual(said('const rock = f();', 'src/render/x.ts'), []));

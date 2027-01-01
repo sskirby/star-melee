@@ -73,13 +73,13 @@ function drillPastTwoAsteroids(aCfg: ReturnType<typeof signed>) {
   const asteroids = [150, 300].map((x) => asteroidAt(w, x));
   shot(w, s, 'secondary', { x: 40, y: 400, vx: 350, vy: 0 });
   run(w, 2.5);
-  return { rocks: asteroids.map((r) => 50 - r.hp), hurt: crewLost(t), left: w.projectiles.length };
+  return { asteroids: asteroids.map((r) => 50 - r.hp), hurt: crewLost(t), left: w.projectiles.length };
 }
 
 test('Rock drill: a torpedo flies through every asteroid in its way, and hits each once', () => {
   const [plain, drill] = both('talon_interceptor', drillPastTwoAsteroids);
   assert.deepEqual(
-    [plain.rocks, drill.rocks],
+    [plain.asteroids, drill.asteroids],
     [
       [5, 0],
       [5, 5],
@@ -1290,13 +1290,13 @@ const feeding = (aCfg: ReturnType<typeof signed>, off = 0, set: { crew?: number;
   const asteroid = stillAsteroid(w, s.x + s.r + 45, s.y, 34);
   asteroid.hp = set.hp ?? asteroid.hp;
   run(w, 0.3);
-  return { w, s, rock: asteroid };
+  return { w, s, asteroid };
 };
 
 test('Rock eater: an asteroid that touches its nose is eaten whole', () => {
   const eaten = both('hive_kraken', (cfg) => {
-    const { w, rock } = feeding(cfg);
-    return [rock.alive, w.asteroids.some((a) => a.alive && a.r < 34)];
+    const { w, asteroid } = feeding(cfg);
+    return [asteroid.alive, w.asteroids.some((a) => a.alive && a.r < 34)];
   });
   assert.deepEqual(eaten, [
     [true, false],
@@ -1322,17 +1322,17 @@ test('Rock eater: it gains a crew for each health the asteroid had', () => {
 
 test('Rock eater: it gains no more crew than it has room for', () => {
   const full = feeding(signed('hive_kraken'), 0, { crew: 27 });
-  assert.deepEqual([full.rock.alive, full.s.crew], [false, 28]);
+  assert.deepEqual([full.asteroid.alive, full.s.crew], [false, 28]);
 });
 
 test('Rock eater: an asteroid at its side is not eaten, and the knock hurts as ever', () => {
   const side = feeding(signed('hive_kraken'), Math.PI / 2);
-  assert.deepEqual([side.rock.alive, side.s.crew], [true, 8]);
+  assert.deepEqual([side.asteroid.alive, side.s.crew], [true, 8]);
 });
 
 test('Rock eater: its mouth reaches 60 degrees to either side of the nose', () => {
   assert.deepEqual(
-    [feeding(signed('hive_kraken'), 0.9).rock.alive, feeding(signed('hive_kraken'), 1.2).rock.alive],
+    [feeding(signed('hive_kraken'), 0.9).asteroid.alive, feeding(signed('hive_kraken'), 1.2).asteroid.alive],
     [false, true],
   );
 });

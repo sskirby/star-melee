@@ -476,7 +476,7 @@ function tally(level: 'low' | 'normal' | 'high') {
     asteroids += w.theme.asteroidCount;
     assert.equal(w.asteroids.length, w.theme.asteroidCount);
   }
-  return { hazardous, rocks: asteroids };
+  return { hazardous, asteroids };
 }
 
 test('a world built at a hazard level plays by it: more stars and black holes, asteroids and flares at high', () => {
@@ -484,7 +484,7 @@ test('a world built at a hazard level plays by it: more stars and black holes, a
     normal = tally('normal'),
     high = tally('high');
   assert.ok(low.hazardous < normal.hazardous && normal.hazardous < high.hazardous, JSON.stringify([low, normal, high]));
-  assert.ok(low.rocks < normal.rocks && normal.rocks < high.rocks);
+  assert.ok(low.asteroids < normal.asteroids && normal.asteroids < high.asteroids);
   // Stars and black holes weigh 2 each beside five planets at 1: about 4 in 9 matches at normal.
   assert.ok(Math.abs(normal.hazardous / 300 - 4 / 9) < 0.08, String(normal.hazardous));
 });

@@ -1,5 +1,5 @@
 // Words that have given way to another for the same thing (.claude/rules/words.md), where tools/lint.ts finds them again:
-// in the names that a file declares, in its comments, and in its texts of more than one word.
+// in the names that a file declares, in its comments, and in its texts of more than one word. Not in .html.
 //
 // To retire a word: rename what has it, and add a line to RETIRED and its case to unit/tools/retired-words.test.ts. Only one that hardly ever
 // means something else there: "turn" has too many uses.
@@ -7,17 +7,17 @@
 interface Retired {
   word: string;
   /** What to write instead. */
-  now: string;
+  instead: string;
   where: RegExp;
   /** Files about the time when the word was still used: saves, tweaks and messages of older releases. */
-  but?: string[];
+  except?: string[];
 }
 const RETIRED: Retired[] = [
   {
     word: 'battle',
-    now: 'fight',
+    instead: 'fight',
     where: /^(src|unit\/src|integration|e2e)\//,
-    but: [
+    except: [
       'src/config/migrations.ts',
       'src/online/protocol.ts',
       'unit/src/campaign/saved-campaign.test.ts',
@@ -25,15 +25,15 @@ const RETIRED: Retired[] = [
       'unit/src/config/tweaks.missions.test.ts',
     ],
   },
-  { word: 'rock', now: 'asteroid', where: /^(unit\/)?src\/sim\// },
-  { word: 'foe', now: 'enemy', where: /^(unit\/)?src\/sim\// },
-  { word: 'hulk', now: 'wreck', where: /^(unit\/)?src\/sim\// },
+  { word: 'rock', instead: 'asteroid', where: /^(unit\/)?src\/sim\// },
+  { word: 'foe', instead: 'enemy', where: /^(unit\/)?src\/sim\// },
+  { word: 'hulk', instead: 'wreck', where: /^(unit\/)?src\/sim\// },
 ];
 
 /** Of ships and upgrades. */
-const NAMES = /Ravager Hulk|Rock (drill|eater)/g;
+const NAMES = /ravager[ _]hulk|rock (drill|eater)/gi;
 
-export interface RetiredUse {
+interface RetiredUse {
   start: number;
   end: number;
   message: string;
@@ -49,15 +49,15 @@ interface Comment {
 
 /** Where a file uses a retired word. `nodes`: all of its syntax tree. */
 export function retiredWordsIn(file: string, nodes: Node[], comments: Comment[]): RetiredUse[] {
-  const retired = RETIRED.filter(({ where, but }) => where.test(file) && !but?.includes(file));
+  const retired = RETIRED.filter(({ where, except }) => where.test(file) && !except?.includes(file));
   if (!retired.length) return [];
   const names = nodes.flatMap(declaredBy),
     prose = [...comments.map(asProse), ...nodes.flatMap(textIn)];
-  return retired.flatMap(({ word, now }) => {
-    const message = `write ${now}, not ${word} (.claude/rules/words.md)`;
+  return retired.flatMap(({ word, instead }) => {
+    const message = `write ${instead}, not ${word} (.claude/rules/words.md)`;
     return [
       ...names.filter(({ text }) => isPartOf(word, text)),
-      ...prose.filter(({ text }) => isSaidIn(word, text)),
+      ...prose.flatMap((written) => whereSaid(word, written)),
     ].map(({ start, end }) => ({ start, end, message }));
   });
 }
@@ -73,13 +73,16 @@ function declaredBy(n: Node): Written[] {
   if (n.type === 'VariableDeclarator') return namesIn(n.id);
   const named = /^(Function|Class|TSInterface|TSTypeAlias)/.test(n.type) ? namesIn(n.id) : [];
   const method = n.type === 'MethodDefinition' && !n.computed ? namesIn(n.key) : [];
+  const caught = n.type === 'CatchClause' ? namesIn(n.param) : [];
+  const imported = /^Import.*Specifier$/.test(n.type) && n.imported?.name !== n.local.name ? namesIn(n.local) : [];
   const params = Array.isArray(n.params) ? n.params.flatMap(namesIn) : [];
-  return [...named, ...method, ...params];
+  return [...named, ...method, ...caught, ...imported, ...params];
 }
 
 function namesIn(n: Node): Written[] {
   switch (n?.type) {
     case 'Identifier':
+    case 'PrivateIdentifier':
       return [{ text: n.name, start: n.start, end: n.start + n.name.length }]; // (without its type)
     case 'AssignmentPattern':
       return namesIn(n.left);
@@ -94,22 +97,34 @@ function namesIn(n: Node): Written[] {
   }
 }
 
-const asProse = ({ value, start, end }: Comment): Written => ({ text: value, start, end });
+/** What a comment says, from behind its opening sign. */
+const asProse = ({ value, start, end }: Comment): Written => ({ text: value, start: start + 2, end });
 
-/** A text that somebody reads: of more than one word, or the id of a ship would count. */
+/** A text that somebody reads: of more than one word, or the id of a ship would count. What stands between tags is always read. */
 function textIn(n: Node): Written[] {
-  const text = n.type === 'TemplateElement' ? n.value.cooked : n.value;
-  const isText = ['Literal', 'JSXText', 'TemplateElement'].includes(n.type) && typeof text === 'string';
-  return isText && /\w \w/.test(text) ? [{ text, start: n.start, end: n.end }] : [];
+  const text = textOf(n);
+  const isRead = text !== undefined && (n.type === 'JSXText' || /\w \w/.test(text));
+  return isRead ? [{ text, start: n.start, end: n.end }] : [];
+}
+
+function textOf(n: Node): string | undefined {
+  if (n.type === 'TemplateLiteral') return n.quasis.map((q: Node) => q.value.cooked).join('0'); // (for what is filled in)
+  if (n.type === 'JSXText' || (n.type === 'Literal' && typeof n.value === 'string')) return n.value;
 }
 
 /** Is the word one of those that a name is made of? (`battle` is in `lastBattle`, not in `battleship`.) */
 const isPartOf = (word: string, name: string): boolean =>
   name
+    .replace(NAMES, '')
     .split(/(?<=[a-z])(?=[A-Z])|[_$\d]+/)
     .map((part) => part.toLowerCase())
     .some((part) => part === word || part === `${word}s`);
 
-/** Is the word said there, and not as part of such a name, or of code that a comment quotes? */
-const isSaidIn = (word: string, text: string): boolean =>
-  new RegExp(`(?<![\\w.-])${word}s?(?![\\w-])`, 'i').test(text.replace(/`[^`]*`/g, '').replace(NAMES, ''));
+/** Where the word is first said, and not as part of such a name, or of code that a comment quotes. */
+function whereSaid(word: string, { text, start, end }: Written): { start: number; end: number }[] {
+  const own = text.replace(/`[^`]*`/g, blanked).replace(NAMES, blanked),
+    at = own.search(new RegExp(`(?<![\\w.-])${word}s?(?![\\w-])`, 'i'));
+  return at < 0 ? [] : [{ start: start + at, end }];
+}
+
+const blanked = (s: string): string => ' '.repeat(s.length);

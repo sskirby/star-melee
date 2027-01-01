@@ -15,7 +15,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   spec = campaign.wards,
   A = byId('starwing_brawler');
-const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
+const NO_ASTEROIDS = { rocks: { ...spec.rocks, first: 999 } };
 
 /** Three ships of ours beside the one that rocks fly at. */
 const shower = (seed: number) =>
@@ -52,7 +52,7 @@ test('computer pilots keep rocks off it: far fewer reach it than with nobody the
 });
 
 test('a pilot whose lasers aim themselves fires them at a rock on its way to the ship', () => {
-  const w = fight({ fleet: [byId('nova_ascendant')], change: NO_ROCKS }),
+  const w = fight({ fleet: [byId('nova_ascendant')], change: NO_ASTEROIDS }),
     [s] = w.ships,
     [e] = w.wards,
     pilot = new AIPilot(w, s);
@@ -68,7 +68,7 @@ test('a pilot whose lasers aim themselves fires them at a rock on its way to the
 
 /** Two computer pilots and the ship they protect, with no rocks but those a test sends, and the way out from the central body. */
 function pairOfGuards() {
-  const w = fight({ fleet: [A, A], change: NO_ROCKS }),
+  const w = fight({ fleet: [A, A], change: NO_ASTEROIDS }),
     [e] = w.wards,
     [a, b] = w.ships,
     [p, q] = w.ships.map((s) => new AIPilot(w, s, 'normal')),
@@ -96,7 +96,7 @@ test('a pilot with no rock to go for comes back to the ship', () => {
 });
 
 test('pilots treat a rock as a thing to shoot, not as a crew to trick', () => {
-  const w = fight({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ASTEROIDS }),
     pilot = new AIPilot(w, w.ships[0], 'normal');
   asteroidAt(w, 500);
   assert.ok(pilot.isTransport(pilot.rockToStop()!));

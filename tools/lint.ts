@@ -646,10 +646,12 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   return found;
 }
 
-function retired(file: string, program: Node, comments: Comments): Finding[] {
+/** Comments that let something be aren't looked at, as their reason may have to say the word. */
+function retiredWordFindings(file: string, program: Node, comments: Comments): Finding[] {
   const nodes: Node[] = [];
   walk(program, (n) => nodes.push(n));
-  return retiredWordsIn(file, nodes, comments).map((use) => ({ rule: 'retired-word', ...use }));
+  const others = comments.filter(({ value }) => !ALLOWED.test(value));
+  return retiredWordsIn(file, nodes, others).map((use) => ({ rule: 'retired-word', ...use }));
 }
 
 // ---- A file as a whole ----
@@ -731,10 +733,11 @@ const commentsAlone = (source: string, comments: Comments, { starts, lineOf }: L
     }),
   );
 
-/** A comment that lets a rule be broken on `line`. `used`: whether something there does. */
+/** A comment that lets a rule be broken on `line`, and in the comments from `from` down to it. `used`: whether something there does. */
 interface Allowance {
   rule: string;
   reason: string | undefined;
+  from: number;
   line: number;
   start: number;
   used: boolean;
@@ -745,9 +748,10 @@ function allowancesIn(source: string, comments: Comments, lines: Lines): Allowan
   return comments.flatMap(({ value, start }) => {
     const m = ALLOWED.exec(value);
     if (!m) return [];
-    let line = lines.lineOf(start);
+    const from = lines.lineOf(start);
+    let line = from;
     while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
-    return [{ rule: m[1], reason: m[2]?.trim(), line, start, used: false }];
+    return [{ rule: m[1], reason: m[2]?.trim(), from, line, start, used: false }];
   });
 }
 
@@ -757,7 +761,7 @@ function excusedBy(found: Finding[], allowed: Allowance[], { lineOf }: Lines): S
   for (const a of allowed) {
     // What starts on the line, or else the innermost that goes on over it.
     const same = found.filter((f) => f.rule === a.rule),
-      here = same.filter((f) => lineOf(f.start) === a.line);
+      here = same.filter((f) => lineOf(f.start) >= a.from && lineOf(f.start) <= a.line);
     const around = same
       .filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line)
       .sort((f, g) => f.end - f.start - (g.end - g.start));
@@ -791,7 +795,10 @@ export function lint(file: string, source: string, colors: Map<string, string>):
   });
 
   const allowed = allowancesIn(source, comments, lines);
-  const found = [...findings(file, source, colors, program), ...(program ? retired(file, program, comments) : [])],
+  const found = [
+      ...findings(file, source, colors, program),
+      ...(program ? retiredWordFindings(file, program, comments) : []),
+    ],
     excused = excusedBy(found, allowed, lines);
   const faults = found
     .filter((f) => !excused.has(f))

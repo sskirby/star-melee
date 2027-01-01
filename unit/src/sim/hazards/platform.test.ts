@@ -69,10 +69,10 @@ test('platforms are spread round the planet and circle it at their height', () =
 });
 
 /** So many platforms, the first drawn at the right of the planet, with asteroids this big where platforms would be at these angles. */
-function amongAsteroids(count: number, asteroids: number[], { r = 40, time = 0 } = {}) {
+function amongAsteroids(count: number, asteroidsAt: number[], { r = 40, time = 0 } = {}) {
   const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }),
     out = w.centralBody.r + shipped.height;
-  for (const at of asteroids) stillAsteroid(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
+  for (const at of asteroidsAt) stillAsteroid(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
   w.time = time;
   placePlatforms(w, { side: 1, count, spec: shipped }, () => 0);
   return {
@@ -470,7 +470,7 @@ function platformAndAsteroid() {
     ),
     [p] = w.platforms,
     [asteroid] = w.asteroids;
-  return { w, p, rock: asteroid };
+  return { w, p, asteroid };
 }
 /** The first drone that a ship sends out. */
 function launchDrone(w: Fight, s: Ship) {
@@ -488,16 +488,16 @@ for (const seat of [0, 1])
   });
 
 test('an asteroid bounces off a platform', () => {
-  const { w, p, rock } = platformAndAsteroid();
-  put(rock, p.x + 150, p.y, { vx: -200 });
+  const { w, p, asteroid } = platformAndAsteroid();
+  put(asteroid, p.x + 150, p.y, { vx: -200 });
   run(w, 1);
-  assert.ok(rock.vx > 0);
+  assert.ok(asteroid.vx > 0);
 });
 
 test('a drone bounces off a platform, and does it no harm', () => {
-  const { w, p, rock } = platformAndAsteroid(),
+  const { w, p, asteroid } = platformAndAsteroid(),
     drone = launchDrone(w, w.ships[0]);
-  rock.x = -2000;
+  asteroid.x = -2000;
   put(drone, p.x + 60, p.y, { vx: -200 });
   w.step([{}]);
   assert.ok(w.arena.distance(drone, p) >= drone.r + p.r - 1 && drone.vx > 0);

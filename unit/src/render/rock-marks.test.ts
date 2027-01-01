@@ -11,14 +11,14 @@ import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   spec = campaign.wards;
-const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
+const NO_ASTEROIDS = { rocks: { ...spec.rocks, first: 999 } };
 type Box = { left: number; top: number; width: number; height: number };
 
 const WINDOW = { width: 1600, height: 900, taken: [] };
 
 /** A rock flies at the ship from far off. `spot`: where its seconds go in a view this high (`h`), around the ship. */
 function marked() {
-  const w = fight({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ASTEROIDS }),
     { arena } = w,
     [e] = w.wards,
     a = asteroidAt(w, 1000),
@@ -71,7 +71,7 @@ test('the mark of a rock turns redder as its time runs out', () => {
 
 /** A window as wide as the arena units it shows: 1600 x 900 of them, with its top left at 0, 0. `mark`: where the seconds go for a path through these points. */
 function screen() {
-  const w = fight({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ASTEROIDS }),
     { arena } = w,
     rock = asteroidAt(w, 1000);
   const view = { x: 0, y: 0, h: 900 },
@@ -178,7 +178,7 @@ test('the seconds go only so far from the rock', () => {
 
 /** Where the seconds go for several rocks at once, each with a path through these points. */
 function together(...paths: [number, number][][]) {
-  const w = fight({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ASTEROIDS }),
     rocks = paths.map((path) => ({
       asteroid: asteroidAt(w, 1000),
       seconds: 5,

@@ -307,16 +307,16 @@ function flyShower(seed: number) {
     for (const a of w.asteroids) {
       if (!a.leaving || going.has(a.id)) continue;
       left++;
-      assert.ok(a.lapped, `rock ${a.id} left before it wrapped round`);
+      assert.ok(a.lapped, `asteroid ${a.id} left before it wrapped round`);
       assert.ok(
         unseen(w, a),
-        `rock ${a.id} started to leave at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}, in sight of the ships`,
+        `asteroid ${a.id} started to leave at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}, in sight of the ships`,
       );
     }
     assert.equal(whole(w), w.theme.asteroidCount - destroyed());
   }
   return {
-    rocks: first.size,
+    atFirst: first.size,
     left,
     stayed: w.asteroids.filter((a) => first.has(a.id)).length,
     still: w.asteroids.length,
@@ -328,14 +328,14 @@ function flyShower(seed: number) {
 test("a shower's asteroids pass through, and leave only once they have wrapped and are out of sight", () => {
   const showers = [5, 6, 7, 8].map(flyShower);
   const inAll = (count: keyof (typeof showers)[number]) => showers.reduce((sum, s) => sum + s[count], 0);
-  const asteroids = inAll('rocks'),
+  const atFirst = inAll('atFirst'),
     left = inAll('left'),
     stayed = inAll('stayed'),
     still = inAll('still'),
     onCourse = inAll('onCourse');
-  assert.ok(left > asteroids, `only ${left} asteroids left`);
+  assert.ok(left > atFirst, `only ${left} asteroids left`);
   // The planet's pull catches the odd slow one, which circles it until they meet.
-  assert.ok(stayed <= asteroids * 0.1, `${stayed} of the first ${asteroids} asteroids have not passed through`);
+  assert.ok(stayed <= atFirst * 0.1, `${stayed} of the first ${atFirst} asteroids have not passed through`);
   // Most are still flying roughly the shower's way (the planet bends some).
   assert.ok(onCourse >= still * 0.5, `only ${onCourse} of ${still} on course`);
 });
@@ -436,7 +436,7 @@ function flyingAtAnAsteroid(id: string, r: number, ahead: number, speed = 300) {
   const w = new Fight(calm, [byId(id), byId('talon_interceptor')], { seed: 1 });
   const s = put(w.ships[0], 600, 0, { vx: speed });
   const asteroid = stillAsteroid(w, 600 + s.r + ahead, 0, r);
-  return { w, s, rock: asteroid };
+  return { w, s, asteroid };
 }
 
 /** Crew lost when `id` flies at `speed` straight into a still asteroid of radius `r`. */
@@ -456,18 +456,18 @@ test('an asteroid hurts by the force of the knock: light ships and small asteroi
 });
 
 test('an asteroid growing in or shrinking away is drawn smaller, so nothing touches it until it is whole', () => {
-  const { w, s, rock } = flyingAtAnAsteroid('dominion_wedge', 34, 30);
-  rock.hp = 100; // enough to outlast the crash once it is whole
-  rock.presence = 0.5;
-  assert.ok(!w.solidAsteroids().includes(rock));
-  const hp = rock.hp;
+  const { w, s, asteroid } = flyingAtAnAsteroid('dominion_wedge', 34, 30);
+  asteroid.hp = 100; // enough to outlast the crash once it is whole
+  asteroid.presence = 0.5;
+  assert.ok(!w.solidAsteroids().includes(asteroid));
+  const hp = asteroid.hp;
   w.step([]);
   assert.equal(crewLost(s), 0, 'flies through a fading asteroid unhurt');
-  assert.equal(rock.hp, hp);
+  assert.equal(asteroid.hp, hp);
   near(s.vx, 300, 1, 'and keeps going');
   // Once whole it is solid again.
-  until(w, () => rock.presence >= 1);
-  assert.ok(w.solidAsteroids().includes(rock));
+  until(w, () => asteroid.presence >= 1);
+  assert.ok(w.solidAsteroids().includes(asteroid));
 });
 
 test('an asteroid that has grown in is all there, and no more than that', () => {

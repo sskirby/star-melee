@@ -190,7 +190,7 @@ function blown() {
   for (const e of [enemyDrone, ownDrone, shell, ownShot]) Object.assign(e, { x, y: y - 50, vx: 0, vy: 0 });
   Object.assign(farShell, { x, y: y - blast.radius - farShell.r - 5 });
   shootDown(w, bomb);
-  return { s, t, blast, enemyDrone, ownDrone, shell, farShell, ownShot, rock: asteroid, hp };
+  return { s, t, blast, enemyDrone, ownDrone, shell, farShell, ownShot, asteroid, hp };
 }
 
 test('a blast hurts an enemy ship, whose crew are also short of those gone in its drones', () => {
@@ -205,9 +205,9 @@ test('a blast pushes a ship straight away from it', () => {
 });
 
 test('a blast hurts and pushes asteroids', () => {
-  const { rock, hp, blast } = blown();
-  assert.equal(rock.hp, hp - blast.damage);
-  assert.ok(rock.vy > 0);
+  const { asteroid, hp, blast } = blown();
+  assert.equal(asteroid.hp, hp - blast.damage);
+  assert.ok(asteroid.vy > 0);
 });
 
 test('a blast kills enemy drones and wipes out enemy shots', () => {

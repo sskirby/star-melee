@@ -165,7 +165,7 @@ function launched(carrier: string) {
   run(w, 0.1, [{ [slot]: true }]);
   const [d] = w.drones;
   assert.ok(d);
-  return { w, m, foe: enemy, d };
+  return { w, m, enemy, d };
 }
 
 /** Lets this mine's fuse run out in one step. */
@@ -190,9 +190,9 @@ test('a drone in the blast of a mine is hurt', () => {
 });
 
 test('a drone that has latched on to a hull is not hurt in the blast', () => {
-  const { w, m, foe, d } = launched('ravager_hulk');
-  w.arena.place(foe, m.x, m.y + spec.blast);
-  Object.assign(d, { attached: foe, offX: 0, offY: -20, drain: 9 });
+  const { w, m, enemy, d } = launched('ravager_hulk');
+  w.arena.place(enemy, m.x, m.y + spec.blast);
+  Object.assign(d, { attached: enemy, offX: 0, offY: -20, drain: 9 });
   blowUp(w, m);
   assert.deepEqual([m.alive, d.alive], [false, true]);
 });
@@ -207,7 +207,7 @@ function asteroidComing() {
   const asteroid = w.spawnAsteroid({ r: 40, x: m.x - m.r - 40 - 20, y: m.y, vx: 200, vy: 0 }),
     hp = (asteroid.hp = 50);
   m.fuse = 9; // (even with its fuse burning already)
-  return { w, me, foe: enemy, rock: asteroid, hp };
+  return { w, me, enemy, asteroid, hp };
 }
 
 test('an asteroid that hits a mine sets it off at once, and not before it touches', () => {
@@ -219,12 +219,12 @@ test('an asteroid that hits a mine sets it off at once, and not before it touche
 });
 
 test('the blast of a mine hurts the asteroid that hit it and the ships near it', () => {
-  const { w, me, foe, rock, hp } = asteroidComing();
+  const { w, me, enemy, asteroid, hp } = asteroidComing();
   run(w, 0.05);
-  assert.equal(rock.hp, hp, 'only close');
+  assert.equal(asteroid.hp, hp, 'only close');
   run(w, 0.1);
-  assert.equal(rock.hp, hp - spec.damage);
-  assert.deepEqual([crewLost(me), crewLost(foe)], [spec.damage, 0]);
+  assert.equal(asteroid.hp, hp - spec.damage);
+  assert.deepEqual([crewLost(me), crewLost(enemy)], [spec.damage, 0]);
 });
 
 /** An asteroid touching two mines that lie side by side, which the next hit would break. */
@@ -236,12 +236,12 @@ function asteroidBetweenTwo() {
   run(w, w.dt);
   const asteroid = stillAsteroid(w, (a.x + b.x) / 2, (a.y + b.y) / 2, r);
   asteroid.hp = 1;
-  return { w, a, b, rock: asteroid };
+  return { w, a, b, asteroid };
 }
 
 test('an asteroid that is still growing in sets no mine off', () => {
-  const { w, a, b, rock } = asteroidBetweenTwo();
-  rock.presence = 0.5;
+  const { w, a, b, asteroid } = asteroidBetweenTwo();
+  asteroid.presence = 0.5;
   advanceMines(w);
   assert.deepEqual([a.alive, b.alive], [true, true], 'growing in');
 });

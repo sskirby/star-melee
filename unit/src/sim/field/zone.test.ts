@@ -441,7 +441,7 @@ function pulsed() {
   const asteroid = stillAsteroid(w, s.x, s.y - 120, 20);
   const farAsteroid = stillAsteroid(w, s.x, s.y - ab.radius - 25, 20);
   assert.ok(w.useAbility(s, 'secondary'));
-  return { ab, t, enemyDrone, ownDrone, kinetic, energy, own, ownEnergy, rock: asteroid, farRock: farAsteroid };
+  return { ab, t, enemyDrone, ownDrone, kinetic, energy, own, ownEnergy, asteroid, farAsteroid };
 }
 const velocity = (e: { vx: number; vy: number }) => [Math.round(e.vx) + 0, Math.round(e.vy) + 0];
 
@@ -452,8 +452,8 @@ test('a pulse pushes enemy ships and drones away', () => {
 });
 
 test('a pulse pushes asteroids away, half as hard', () => {
-  const { ab, rock } = pulsed();
-  assert.deepEqual(velocity(rock), [0, -ab.push / 2]);
+  const { ab, asteroid } = pulsed();
+  assert.deepEqual(velocity(asteroid), [0, -ab.push / 2]);
 });
 
 test('a pulse pushes kinetic shots away', () => {
@@ -470,7 +470,7 @@ test("a pulse spares its own side's drones and shots", () => {
 });
 
 test('a pulse does not reach an asteroid beyond its radius', () =>
-  assert.deepEqual(velocity(pulsed().farRock), [0, 0]));
+  assert.deepEqual(velocity(pulsed().farAsteroid), [0, 0]));
 
 test('a flak cloud hits an asteroid once however long it stays', () => {
   const { w, flak } = flakVolley(1500);

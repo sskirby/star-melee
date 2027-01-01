@@ -291,9 +291,14 @@ test('a knife missile with no lifetime has none again once an effector turns it 
 });
 
 /** Puts an asteroid, or a missile or a mine of the enemy's that can be shot down, where the knife is. */
-function putInWay(w: Fight, enemy: Ship, knife: Projectile, what: 'rock' | 'missile' | 'mine'): Asteroid | Projectile {
+function putInWay(
+  w: Fight,
+  enemy: Ship,
+  knife: Projectile,
+  what: 'asteroid' | 'missile' | 'mine',
+): Asteroid | Projectile {
   const at = { x: knife.x, y: knife.y, vx: 0, vy: 0 };
-  if (what === 'rock') return w.spawnAsteroid({ ...at, r: 34 });
+  if (what === 'asteroid') return w.spawnAsteroid({ ...at, r: 34 });
   const ab = {
     damage: 1,
     radius: 6,
@@ -309,7 +314,7 @@ function putInWay(w: Fight, enemy: Ship, knife: Projectile, what: 'rock' | 'miss
 }
 
 for (const launched of [false, true])
-  for (const what of ['rock', 'missile', 'mine'] as const) {
+  for (const what of ['asteroid', 'missile', 'mine'] as const) {
     test(`a ${launched ? 'striking' : 'circling'} knife missile is used up on a ${what}`, () => {
       const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
       takeOutOfReach(t);

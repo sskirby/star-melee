@@ -378,7 +378,7 @@ export const difficultyOf = (rules: CampaignConfig, difficulty: Skill = 'normal'
   difficulty === 'normal' ? NORMAL : rules.difficulty[difficulty];
 
 /** What a player sets off with, besides the map. */
-interface Chosen {
+interface StartOptions {
   from?: CampaignStart;
   /** What is left of the last ark, for the player to find. */
   last?: LastArk;
@@ -432,7 +432,7 @@ export class Campaign {
     ships: readonly ShipConfig[],
     seed: number,
     upgrades: readonly GauntletUpgrade[] = [],
-    { from = startOf(rules, undefined), last, difficulty = 'normal' }: Chosen = {},
+    { from = startOf(rules, undefined), last, difficulty = 'normal' }: StartOptions = {},
   ): Campaign {
     const rng = makeRng(seed),
       { ark, flagship } = drawEnds(rules, rng);
@@ -1879,8 +1879,8 @@ export function guardsFor(
 ): string[][] {
   const all: string[][] = [];
   for (const [i, { guards }] of options.entries()) {
-    const same = guardsOwner(options, i) < i; // (as the option before)
-    if (guards) all.push(same ? [...all[i - 1]] : drawGuards(guards, near, rules, ships, rng));
+    const sharesGuards = guardsOwner(options, i) < i;
+    if (guards) all.push(sharesGuards ? [...all[i - 1]] : drawGuards(guards, near, rules, ships, rng));
     else all.push([]);
   }
   return all;

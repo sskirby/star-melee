@@ -517,14 +517,14 @@ test('bombs that hit each other in the same step, too far off to hurt, both go o
 // Its own blast is the one that reaches the ships, which then go off.
 test('an asteroid between two bombs that set asteroids off, their time up in the same step, blows for both', () => {
   for (const swapped of [false, true]) {
-    const asteroid = bombStep('formic_breaker', swapped, (w, [mine, theirs], s, t) => {
+    const came = bombStep('formic_breaker', swapped, (w, [mine, theirs], s, t) => {
       t.x = s.x + 300;
       stillAsteroid(w, s.x + 150, s.y, 40);
       mine.x = s.x + 90;
       theirs.x = t.x - 90;
       for (const p of [mine, theirs]) p.age = lastMoment(w, p);
     });
-    assert.deepEqual(asteroid, { blasts: 6, alive: [false, false] }, `swapped: ${swapped}`);
+    assert.deepEqual(came, { blasts: 6, alive: [false, false] }, `swapped: ${swapped}`);
   }
 });
 
@@ -639,7 +639,7 @@ test('a drive that swaps and one that spins or whales do the same whichever play
       drive('swap'),
       drive(kind),
       [SECOND, SECOND],
-      (s, w) => ({ vy: Math.round(s.vy), rocks: w.asteroids.map((r) => Math.round(w.arena.distance(r, s))) }),
+      (s, w) => ({ vy: Math.round(s.vy), asteroids: w.asteroids.map((r) => Math.round(w.arena.distance(r, s))) }),
       (a, b) => {
         Object.assign(a, { x: -300, vx: 0, vy: 70, angle: radians(0) });
         Object.assign(b, { x: 300, vx: -40, vy: 0, angle: radians(Math.PI) });

@@ -127,7 +127,7 @@ function amongAsteroids(enemy: 'shot' | 'ship' | 'nothing') {
     [0, 200],
     [600, 0],
   ]);
-  return { ...one, rocks: asteroids, lasers: fire() };
+  return { ...one, asteroids, lasers: fire() };
 }
 const BESIDES = [
   ['shot', 'a shot', 3],
@@ -136,10 +136,10 @@ const BESIDES = [
 ] as const;
 for (const [enemy, what, count] of BESIDES) {
   test(`point-defense lasers fire at every asteroid in range, with ${what} there`, () => {
-    const { t, rocks, lasers } = amongAsteroids(enemy);
+    const { t, asteroids, lasers } = amongAsteroids(enemy);
     assert.equal(lasers, count);
     assert.deepEqual(
-      rocks.map((a) => a.alive),
+      asteroids.map((a) => a.alive),
       [false, false, true],
     );
     assert.equal(crewLost(t), enemy === 'ship' ? 1 : 0);

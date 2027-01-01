@@ -860,12 +860,12 @@ function asteroidHits(kind: keyof typeof ON_HULL, side: number, speed: number, t
   return {
     on: !!t.limpets || w.drones.some((d) => d.alive && d.attached === t),
     lost: crew - t.crew,
-    rockHurt: !asteroid.alive || asteroid.hp < hp,
+    asteroidHurt: !asteroid.alive || asteroid.hp < hp,
   };
 }
 for (const kind of ['leech', 'boarder', 'limpet'] as const) {
   test(`an asteroid that hits a ${kind} on a hull destroys it, and the ship is not hurt`, () => {
-    assert.deepEqual(asteroidHits(kind, -1, 400), { on: false, lost: 0, rockHurt: true });
+    assert.deepEqual(asteroidHits(kind, -1, 400), { on: false, lost: 0, asteroidHurt: true });
   });
   test(`an asteroid that hits the other side of the hull hurts the ship, and leaves the ${kind} on`, () => {
     const { on, lost } = asteroidHits(kind, 1, 400);
