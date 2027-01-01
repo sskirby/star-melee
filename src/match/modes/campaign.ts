@@ -16,7 +16,7 @@ import {
 } from '../../fight-setup/ark-help.ts';
 import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
 import { type CampaignFight, foeName } from '../../campaign/campaign-fight.ts';
-import { fightResultOf } from '../../campaign/fight-result.ts';
+import { type CrewLoss, crewLosses, fightResultOf } from '../../campaign/fight-result.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
 import {
   actionsAt,
@@ -115,6 +115,8 @@ export class CampaignMode extends GameMode {
   freshStarts: string[] = [];
   /** What came of the last thing the player did in it, until they do something else. */
   news: Outcome | DominionNews | null = null;
+  /** What the last fight cost each ship that the ark sent into it, in crew. (The ships drift on behind the result, and may lose more.) */
+  crewLosses: readonly (CrewLoss | null)[] = [];
   /** What that did to the alarm, in words. */
   alarmedNow = '';
   /** The ark's crew flies the fights, and the player only watches. */
@@ -814,7 +816,10 @@ export class CampaignMode extends GameMode {
       [first, theirs] = campaign.state.fleet;
     const before = alarmOf(campaign),
       { questsDone } = campaign.state;
-    this.news = campaign.settle(fightResultOf(this.game.world!));
+    const world = this.game.world!,
+      came = campaign.settle(fightResultOf(world));
+    this.news = came;
+    this.crewLosses = came.trial ? [] : crewLosses(world); // (the ship of a trial was only lent)
     this.questWon = !campaign.state.over && campaign.state.questsDone !== questsDone;
     this.alarmedNow = alarmNews(campaign, before);
     if (this.twoFly) keepSecondPlayersShip(campaign, first, theirs);

@@ -70,7 +70,7 @@ import {
 } from './campaign.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
 import { caughtBy, surprise } from './campaign-fight.ts';
-import type { FightResult, Who } from './fight-result.ts';
+import type { CrewLoss, FightResult, Who } from './fight-result.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -1414,6 +1414,9 @@ export const overHeadline = (over: 'won' | 'lost'): Headline =>
   over === 'won'
     ? { title: 'The galaxy is free!', sub: 'The flagship is beaten.' }
     : { title: 'The ark is lost', sub: 'The flagship finished it.' };
+
+/** What a fight cost a ship, beside its name. */
+export const crewLossText = ({ before, after }: CrewLoss): string => `${before} to ${after}`;
 
 /** What the fight of a quest did for it, if it was one. */
 export type QuestResult = 'won' | 'failed' | undefined;

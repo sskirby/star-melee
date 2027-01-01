@@ -16,8 +16,10 @@ import {
   lose,
   mapAfterTheWin,
   onNewMap,
+  listedShips,
   planetWon,
   pressWhenReady,
+  struckOut,
   theirSeats,
 } from '../support/campaign-game.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
@@ -206,6 +208,42 @@ test('a fight won says how many ships are left, and which was lost', async () =>
 test('the result of a fight lists both fleets', async () => {
   const { p } = await planetWon();
   p.assertSays('over', 'Your fleet', 'The Dominion');
+});
+
+test('the result of a fight says how much crew it cost a ship that came home', async () => {
+  const { p } = await planetWon();
+  p.assertSays('over', 'Iron Swarm 8 to 5Chrome RaiderStarwing Brawler');
+});
+
+test("the result of a fight says nothing of the crew of the enemy's ships", async () => {
+  const { p, c, foes } = await planetWon(),
+    theirs = listedShips(p).slice(3);
+  assert.equal(theirs.length, foes);
+  assert.deepEqual(
+    theirs.filter((ship) => !c.ships.some((s) => s.name === ship)),
+    [],
+  );
+});
+
+test('a line may break between a name and the crew that the fight cost, not within those numbers', async () => {
+  const { p } = await planetWon();
+  assert.ok(p.html('id="over"').includes('Iron Swarm <span class="whitespace-nowrap'));
+});
+
+test('what hits a ship behind the result changes nothing about what the fight cost', async () => {
+  const { p } = await planetWon();
+  p.game.world!.ships[0].crew = 2;
+  p.game.render();
+  p.assertSays('over', 'Iron Swarm 8 to 5');
+});
+
+test('a ship that came home short of crew is not struck out if it is destroyed behind the result', async () => {
+  const { p } = await planetWon();
+  p.strike(0);
+  p.tick(60);
+  p.game.render();
+  assert.equal(p.game.world!.ships[0].alive, false);
+  assert.equal(struckOut(p)[0], 'Chrome Raider', 'the first that is lost is the second of the fleet');
 });
 
 test('the result of a fight offers the map and the menu', async () => {

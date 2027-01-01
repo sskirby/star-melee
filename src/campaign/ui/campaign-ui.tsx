@@ -16,6 +16,7 @@ import {
   alarmSteps,
   alarmText,
   atOnceText,
+  crewLossText,
   fightHeadline,
   END_TURN,
   enteredText,
@@ -2311,7 +2312,8 @@ function fightColor(result: FightResult, quest: QuestResult): string {
 /** The whole campaign once it is over, in place of who fought in its final fight: what it came to, beside the map as it was at the end. */
 function Recap({ g }: GameProps) {
   const c = g.campaign.run;
-  if (!c?.state.over) return <Fleets g={g} />;
+  if (!c?.state.over)
+    return <Fleets g={g} homeNotes={g.campaign.crewLosses.map((loss) => loss && crewLossText(loss))} />;
   return (
     <Panel
       color="var(--color-gold)"

@@ -64,3 +64,12 @@ for (const [how, passes, colour, heading, news] of [
     p.assertSays('over', heading, 'None of your ships was at stake.', news);
   });
 }
+
+test('the result of a trial counts no crew lost, as the ship was only lent', async () => {
+  const s = await trialOn();
+  s.game.startsIn = 0;
+  s.game.world!.ships[0].crew--;
+  s.p.strike(1);
+  s.p.tick(300);
+  s.p.assertSays('over', 'Your fleetYouPsion Arbiter The Quiet Vault');
+});
