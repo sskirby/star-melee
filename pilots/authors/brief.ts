@@ -2,8 +2,8 @@
 
 import { readFile } from 'node:fs/promises';
 import { World } from '../../src/sim/sim.ts';
-import { matchInfo, pilotView } from '../../src/ai/pilot-view.ts';
-import { MAX_CODE, STEPS_PER_DECISION } from '../../src/ai/guest-pilot.ts';
+import { matchInfo, pilotView } from '../pilot-view.ts';
+import { MAX_CODE, STEPS_PER_DECISION } from '../guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, PRACTICE_SHIPS, type End, type Result } from '../bouts.ts';
 import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';

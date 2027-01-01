@@ -1,7 +1,7 @@
 // Flies a ship with a pilot that somebody else wrote, such as an AI model: JavaScript that we don't trust.
 //
 // The code runs in QuickJS, a JavaScript engine of its own compiled to WebAssembly, with no way out of it: it gets
-// text (src/ai/pilot-view.ts) and gives back which keys to press. It has no network, files, timers, clock or page.
+// text (pilots/pilot-view.ts) and gives back which keys to press. It has no network, files, timers, clock or page.
 //
 // The same code flies the same fight on every machine, so a fight can be repeated and watched in a browser. That is why
 // its work is counted in loops and calls and not in seconds, its random numbers are the same in every fight, and each pilot
@@ -18,12 +18,12 @@ import {
   type QuickJSSyncVariant,
 } from 'quickjs-emscripten-core';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
-import { radians, times, toRadians } from '../maths/angles.ts';
-import { clamp } from '../maths/util.ts';
-import { statMultiplier } from '../sim/ships.ts';
+import { radians, times, toRadians } from '../src/maths/angles.ts';
+import { clamp } from '../src/maths/util.ts';
+import { statMultiplier } from '../src/sim/ships.ts';
 import { matchInfo, pilotView, type PilotOrders } from './pilot-view.ts';
-import type { World } from '../sim/sim.ts';
-import type { Input } from '../config/types.ts';
+import type { World } from '../src/sim/sim.ts';
+import type { Input } from '../src/config/types.ts';
 
 /** A pilot decides every so many steps of the world: ten times a second, about as often as the computer pilot. */
 export const STEPS_PER_DECISION = 12;

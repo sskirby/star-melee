@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { still, weightless } from '../sim/arena.ts';
 import { flyBout, type Entrant } from '../../../pilots/bouts.ts';
 import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../../../src/ai/arena-results.ts';
-import { GuestPilot } from '../../../src/ai/guest-pilot.ts';
+import { GuestPilot } from '../../../pilots/guest-pilot.ts';
 import { Replay } from '../../../src/replay/replay.ts';
 import {
   LONGEST_FIGHT,

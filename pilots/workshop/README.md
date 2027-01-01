@@ -50,5 +50,5 @@ the talk, which it keeps for an hour, and has to read it all again. A question t
 | A whole run | `run.ts` |
 | Grades | `grade.ts`, `score.ts` |
 
-The bench is a program of its own, and is given no keys. Pilots run in the sandbox of `src/ai/guest-pilot.ts`. Behind that, Node keeps the bench to the files
+The bench is a program of its own, and is given no keys. Pilots run in the sandbox of `pilots/guest-pilot.ts`. Behind that, Node keeps the bench to the files
 of the game and the run, but code that broke out of the sandbox could get round it.

@@ -1,5 +1,5 @@
 // Flies many bouts at once, a thread for each core. A pilot whose code never comes back, or takes far
-// longer than its limit of work allows (src/ai/guest-pilot.ts says how that can be), is stopped with its thread and
+// longer than its limit of work allows (pilots/guest-pilot.ts says how that can be), is stopped with its thread and
 // disqualified: the bouts it was in don't count for anybody.
 
 import { availableParallelism } from 'node:os';

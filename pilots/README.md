@@ -14,8 +14,8 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 
 | Part | Where |
 |---|---|
-| The sandbox, and flying a ship with what is in it | `src/ai/guest-pilot.ts` |
-| What a pilot is told | `src/ai/pilot-view.ts` |
+| The sandbox, and flying a ship with what is in it | `pilots/guest-pilot.ts` |
+| What a pilot is told | `pilots/pilot-view.ts` |
 | Who fights whom in which ships, and one fight | `pilots/bouts.ts` |
 | Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
 | The ratings | `pilots/ratings.ts` |
