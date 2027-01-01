@@ -59,10 +59,13 @@ test('every event that abilities cause is in the table of what causes it', () =>
   assert.deepEqual(Object.keys(CAUSED_BY).sort(), told.sort());
 });
 
+/** The abilities that a sound's line names: what comes after its first colon, up to the end of that sentence. */
+const abilitiesNamed = (line: string) => line.split(': ')[1].split('. ')[0].replace(/\.$/, '');
+
 for (const [event, by] of Object.entries(CAUSED_BY)) {
   test(`"${event}" names the abilities that cause it, and no others`, () => {
     const { mine } = said({ events: { [event]: 'mine' } });
-    assert.equal(mine.split(': ')[1].split('. ')[0].replace(/\.$/, ''), by);
+    assert.equal(abilitiesNamed(mine), by);
   });
 }
 

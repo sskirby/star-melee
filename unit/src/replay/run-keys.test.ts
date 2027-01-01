@@ -25,9 +25,12 @@ test('the text can be read out while the run goes on', () => {
   assert.deepEqual([...readKeys(log.text(), 10)], [3, 3]);
 });
 
-test('text that is no keys, or would take more steps than allowed, is refused', () => {
+test('text that would take more steps than allowed is refused', () => {
   assert.throws(() => readKeys(textOf([1, 1, 1]), 2), /more than 2 steps/);
   assert.throws(() => readKeys(btoa('\xff'.repeat(4000)), 1000), /more than 1000 steps/);
+});
+
+test('text that is no keys is refused', () => {
   assert.throws(() => readKeys(btoa('\x80'), 1000), /break off/);
   assert.throws(
     () => readKeys(btoa('\x80'.repeat(200) + '\x00\x01'), 1000),

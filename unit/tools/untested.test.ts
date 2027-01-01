@@ -111,9 +111,10 @@ test('what many tests import makes none of them a test about it', () => {
   assert.deepEqual(testsAbout('src/sim/sim.ts', importing(MANY + 1)), []);
 });
 
+/** The changes of a branch that changes line 1 of these files. */
+const line1Of = (...files: string[]) => new Map(files.map((file): [string, [number, number][]] => [file, [[1, 1]]]));
 /** What is broken, and by which tests, when a branch changes line 1 of these files. */
-const plan = (files: string[], asked?: string[]) =>
-  planned(new Map(files.map((file) => [file, [[1, 1]]])), TESTS, asked);
+const plan = (files: string[], asked?: string[]) => planned(line1Of(...files), TESTS, asked);
 const filesOf = ({ broken }: ReturnType<typeof plan>) => broken.map(([file]) => file);
 
 test('only code in src/ is broken, without the descriptions of the config', () => {
@@ -171,16 +172,7 @@ test('the name of a test that does not exist is refused', () => {
 
 test('a test about two changed files is run once', () => {
   const both = new Map([['unit/both.test.ts', "'../src/sim/sim.ts' '../src/ai/ai.ts'"]]);
-  assert.deepEqual(
-    planned(
-      new Map([
-        ['src/sim/sim.ts', [[1, 1]]],
-        ['src/ai/ai.ts', [[1, 1]]],
-      ]),
-      both,
-    ).about,
-    ['unit/both.test.ts'],
-  );
+  assert.deepEqual(planned(line1Of('src/sim/sim.ts', 'src/ai/ai.ts'), both).about, ['unit/both.test.ts']);
 });
 
 test('quick tests run together, then the slow ones one by one, the quickest first', () => {
@@ -344,8 +336,14 @@ const at = (from: number, to: number, status = 'Survived') => ({
   location: { start: { line: 2, column: from }, end: { line: 2, column: to } },
 });
 
+/** The same break at these columns of line 1. */
+const onLine1 = (from: number, to: number) => ({
+  ...broken('Survived'),
+  location: { start: { line: 1, column: from }, end: { line: 1, column: to } },
+});
+
 test('the list goes by the order of the code', () => {
-  const first = { ...at(7, 8), location: { start: { line: 1, column: 7 }, end: { line: 1, column: 8 } } };
+  const first = onLine1(7, 8);
   assert.deepEqual(said(at(14, 15), at(5, 6), first).split('\n').slice(0, 3), [
     'src/a.ts:1  a  ->  true',
     'src/a.ts:2  a  ->  true',
@@ -391,10 +389,7 @@ const reported = (...mutants: Report['files'][string]['mutants']): Report => ({
 });
 
 test('only the places that no test noticed are tried again', () => {
-  const elsewhere = {
-    ...broken('Survived'),
-    location: { start: { line: 1, column: 11 }, end: { line: 1, column: 12 } },
-  };
+  const elsewhere = onLine1(11, 12);
   assert.deepEqual(unnoticedPlaces(reported(broken('Killed'), broken('Ignored'), elsewhere)), ['src/a.ts:1:10-1:11']);
 });
 

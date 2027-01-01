@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { HeldBeam, instantBeam, KlawChain, LOOKS, WallSegment, type FxHost } from '../../../../src/render/fx/beams.ts';
+import { HeldBeam, instantBeam, KlawChain, LOOKS, WallSegment } from '../../../../src/render/fx/beams.ts';
+import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
@@ -16,14 +17,7 @@ const { game, ships } = loadConfig(readJson);
 
 function setUp() {
   const world = new World(game, [ships[0], ships[1]], { seed: 1 });
-  const host: FxHost = {
-    root: new THREE.Object3D(),
-    sprite: new THREE.Texture(),
-    rng: makeRng(1), // (a new bolt at every strike)
-    particles: () => {},
-    arena: world.arena,
-    toHull: (_on, _x, _y, _angle, length) => length,
-  };
+  const host = standInHost({ rng: makeRng(1), arena: world.arena }); // (a new bolt at every strike)
   const [ship, other] = world.ships;
   ship.x = ship.y = 0;
   ship.angle = radians(0);

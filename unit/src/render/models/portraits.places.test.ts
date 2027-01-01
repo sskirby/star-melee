@@ -10,6 +10,7 @@ import { ROCKS } from '../../../../src/render/textures/rockgen.ts';
 import { buildRock } from '../../../../src/render/models/rocks.ts';
 import type { Renderer } from '../../../../src/render/render.ts';
 import type { PlaceLook } from '../../../../src/config/types.ts';
+import { near } from '../../../support/helpers.ts';
 
 fakeCanvas();
 const canvas = document.createElement;
@@ -78,10 +79,7 @@ for (const look of ['mine', 'market', 'vault', 'gate'] as const) {
       middle = box.getCenter(new THREE.Vector3()),
       size = box.getSize(new THREE.Vector3());
     assert.ok(Math.hypot(middle.x, middle.y) < reach * 0.01, `off by ${middle.x}, ${middle.y}`);
-    assert.ok(
-      Math.abs(Math.max(size.x, size.y) / (reach * 2) - 0.94) < 0.01,
-      `it fills ${Math.max(size.x, size.y) / (reach * 2)}`,
-    );
+    near(Math.max(size.x, size.y) / (reach * 2), 0.94, 0.01, 'the share of the picture it fills');
   });
 }
 

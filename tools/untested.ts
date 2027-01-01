@@ -4,7 +4,7 @@
 //
 //   node tools/untested.ts                                       # all that differs from main
 //   node tools/untested.ts src/sim/claw.ts                       # only this file, or those in a folder
-//   node tools/untested.ts --tests unit/src/sim/claw.test.ts,unit/src/ai/ai.test.ts   # by these tests instead
+//   node tools/untested.ts --tests unit/src/sim/claw.test.ts,unit/src/ai/ai.guns.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
 //   node tools/untested.ts --minutes 120                         # with more time than the usual 20 minutes
 //

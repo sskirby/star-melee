@@ -4,7 +4,9 @@
 import { Sound } from '../../../../src/sound/audio.ts';
 import type { PlayedSound, Synth } from '../../../../src/sound/synth.ts';
 import shipped from '../../../../config/sound.json' with { type: 'json' };
-import type { SoundConfig } from '../../../../src/config/types.ts';
+import type { Input, SoundConfig } from '../../../../src/config/types.ts';
+import type { World } from '../../../../src/sim/sim.ts';
+import type { Gate } from '../../../../src/sim/entities.ts';
 
 /** The game's sound settings, with these in place of its own. */
 export const soundConfig = (cfg: Partial<SoundConfig>): SoundConfig => ({
@@ -60,3 +62,21 @@ export function fakeSound(cfg: Partial<SoundConfig>): {
   sound.muted = false;
   return { sound, synth, clock };
 }
+
+/** A fight heard for so many steps: each moves the audio's clock on with the world, and then the sound looks. */
+export function hearSteps(
+  w: World,
+  sound: Sound,
+  clock: { currentTime: number },
+  steps: number,
+  keys: Partial<Input>[] = [],
+) {
+  for (let i = 0; i < steps; i++) {
+    w.step(keys);
+    clock.currentTime += w.dt;
+    sound.update(w);
+  }
+}
+
+/** A gate that is opening. Nobody has lost a ship: it only stands for one. */
+export const openingGate = (): Gate => ({ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 });

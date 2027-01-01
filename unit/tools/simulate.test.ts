@@ -65,16 +65,22 @@ test('simulate given one ship flies it against every other, the same fights on a
   assert.equal(one.stdout.match(/^fold_navigator  /gm)?.length, 1, 'one row in the table');
 });
 
+/** What simulate's table says of the first pairing. */
+function pairingRow(table: string) {
+  const [a, b, wins, losses, draws, seconds] = table
+    .match(/^(\w+) vs (\w+) +(\d+) +(\d+) +(\d+) +([\d.]+)$/m)!
+    .slice(1);
+  return { a, b, wins, losses, draws, seconds };
+}
+
 test('simulate flies every fight once, however they are dealt out to threads', () => {
   // 25 is not a whole number of batches.
   const { stdout } = simulate('25', 'talon_interceptor', 'concord_explorer', '--threads', '3');
-  const [a, b, wins, losses, draws, seconds] = stdout
-    .match(/^(\w+) vs (\w+) +(\d+) +(\d+) +(\d+) +([\d.]+)$/m)!
-    .slice(1);
+  const { a, b, wins, losses, draws, seconds } = pairingRow(stdout);
   const { game } = loadRoster(),
     all = flyPairing(game, byId(a), byId(b), 1000, 0, 25);
-  const won = (id: string) => all.filter((f) => f.sides.some((s) => s.ship === id && s.won)).length;
-  assert.deepEqual([wins, losses].map(Number), [won(a), won(b)]);
+  const winsOf = (id: string) => all.filter((f) => f.sides.some((s) => s.ship === id && s.won)).length;
+  assert.deepEqual([wins, losses].map(Number), [winsOf(a), winsOf(b)]);
   assert.equal(seconds, (all.reduce((t, f) => t + f.seconds, 0) / 25).toFixed(1)); // (a fight left out would count as a draw)
   assert.equal(Number(draws), 25 - Number(wins) - Number(losses));
 });

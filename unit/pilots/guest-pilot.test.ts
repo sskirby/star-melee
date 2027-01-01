@@ -143,8 +143,15 @@ test("what a pilot logs or throws is cut to size and can't draw on the terminal,
   const [line] = pilot.log();
   assert.ok(line.length <= 200 && pilot.faults.first!.length < 450);
   assert.doesNotMatch(line + pilot.faults.first!, /\p{C}/u);
-  const [long, ...rest] = await logged('function think() { log("z".repeat(500)); log({ a: [1] }, undefined, "b"); }');
-  assert.deepEqual([long.length, ...rest], [200, '{"a":[1]} undefined b']);
+});
+
+test('a line that a pilot logs is cut to 200 characters', async () => {
+  const [line] = await logged('function think() { log("z".repeat(500)); }');
+  assert.equal(line.length, 200);
+});
+
+test("what a pilot logs that isn't text is written as JSON", async () => {
+  assert.deepEqual(await logged('function think() { log({ a: [1] }, undefined, "b"); }'), ['{"a":[1]} undefined b']);
 });
 
 test('a ship that turns faster than usual still stops where its pilot said', async () => {
@@ -191,15 +198,15 @@ for (const turn of [0.25, -0.1, 0.02])
     assert.ok(Math.abs(normAngle(ship.angle - before) - turn) <= perStep / 2 + 1e-9, `turned ${ship.angle - before}`);
   });
 
-test('a pilot turns as far as it can when it asks for more, and nonsense counts as nothing', async () => {
-  for (const [answer, left] of [
-    ['{ turn: 1e9 }', true],
-    ['{ turn: NaN }', false],
-    ['{ turn: "left" }', false],
-    ['{ turn: Infinity }', false],
-    ['"turn"', false],
-    ['null', false],
-  ] as const) {
+for (const [answer, left] of [
+  ['{ turn: 1e9 }', true],
+  ['{ turn: NaN }', false],
+  ['{ turn: "left" }', false],
+  ['{ turn: Infinity }', false],
+  ['"turn"', false],
+  ['null', false],
+] as const)
+  test(`a pilot that answers ${answer} ${left ? 'turns as far as it can' : "doesn't turn"}`, async () => {
     const pilot = await board(`function think() { return ${answer}; }`);
     const pressed = Array.from({ length: STEPS_PER_DECISION }, () => pilot.update().left);
     assert.ok(
@@ -207,8 +214,7 @@ test('a pilot turns as far as it can when it asks for more, and nonsense counts 
       answer,
     );
     assert.equal(pilot.faults.count, 0);
-  }
-});
+  });
 
 test('Math.random gives a pilot the same numbers in every match, so that they tell nothing about this one', async () => {
   const drawn = await Promise.all(
@@ -252,59 +258,63 @@ test('a pilot sees a cloaked enemy only from close by, and a dead one not at all
   assert.equal(pilotView(world, 0).enemy, null);
 });
 
+/** What the pilot of the first ship is told of a flare while it is in this phase. */
+function seenOfFlare(world: World, phase: 'calm' | 'warning' | 'firing') {
+  const flare = {
+    id: 9,
+    kind: 'hazard' as const,
+    type: 'flare' as const,
+    x: 0,
+    y: 0,
+    t: 3,
+    duration: 3,
+    angle: radians(1),
+    front: 800,
+    caught: [],
+    color: '#ffffff',
+    alive: true,
+  };
+  world.hazards = [{ ...flare, phase }];
+  return pilotView(world, 0).hazards;
+}
+
 test('a pilot hears of a flare or a jet when it can be seen, and for how long it goes on', () => {
   const world = duelOf(),
-    { solarFlares } = still.centralBody,
-    flare = {
-      id: 9,
-      kind: 'hazard' as const,
-      type: 'flare' as const,
-      x: 0,
-      y: 0,
-      t: 3,
-      duration: 3,
-      angle: radians(1),
-      front: 800,
-      caught: [],
-      color: '#ffffff',
-      alive: true,
-    };
-  const seen = (phase: 'calm' | 'warning' | 'firing') => {
-    world.hazards = [{ ...flare, phase }];
-    return pilotView(world, 0).hazards;
-  };
-  assert.deepEqual(seen('calm'), []);
-  assert.deepEqual(seen('warning'), [{ type: 'flare', phase: 'warning', angle: 1, front: 0, left: 3 }]);
-  const [firing] = seen('firing'),
+    { solarFlares } = still.centralBody;
+  assert.deepEqual(seenOfFlare(world, 'calm'), []);
+  assert.deepEqual(seenOfFlare(world, 'warning'), [{ type: 'flare', phase: 'warning', angle: 1, front: 0, left: 3 }]);
+  const [firing] = seenOfFlare(world, 'firing'),
     { reach } = matchInfo(world, 0, { stepsPerDecision: 12, seconds: 180 }).flares!;
   assert.deepEqual([firing.front, firing.left], [800, Math.round(((reach - 800) / solarFlares!.speed) * 1000) / 1000]);
 });
 
+/** When the pilot is told that a power-up can be taken, and until when, as it is this far in arriving. */
+function timesOfPowerUp(world: World, presence: number) {
+  world.powerUps = [
+    {
+      id: 9,
+      kind: 'powerUp',
+      what: still.powerUps.kinds[0],
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: 9,
+      t: 20,
+      duration: 20,
+      alive: true,
+      presence,
+    },
+  ];
+  const [seen] = pilotView(world, 0).powerUps;
+  return [seen.arriving, seen.left];
+}
+
 test('a pilot sees a power-up arrive, and when it can be taken', () => {
   const world = duelOf(),
-    { arrivalSeconds, kinds } = still.powerUps;
-  const at = (presence: number) => {
-    world.powerUps = [
-      {
-        id: 9,
-        kind: 'powerUp',
-        what: kinds[0],
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        r: 9,
-        t: 20,
-        duration: 20,
-        alive: true,
-        presence,
-      },
-    ];
-    const [seen] = pilotView(world, 0).powerUps;
-    return [seen.arriving, seen.left];
-  };
+    { arrivalSeconds } = still.powerUps;
   assert.deepEqual(
-    [at(0), at(0.5), at(1)],
+    [0, 0.5, 1].map((presence) => timesOfPowerUp(world, presence)),
     [
       [arrivalSeconds, 20 + arrivalSeconds],
       [arrivalSeconds / 2, 20 + arrivalSeconds / 2],
@@ -313,22 +323,27 @@ test('a pilot sees a power-up arrive, and when it can be taken', () => {
   );
 });
 
+/** A world whose planet has a defense platform and mines. */
+function defendedWorld(): World {
+  const rules = oneBody(config),
+    { centralBody: body } = rules;
+  return new World(
+    {
+      ...rules,
+      centralBody: {
+        ...body,
+        defensePlatforms: { ...body.defensePlatforms!, perPlanet: 1 },
+        minefield: { ...body.minefield!, share: 1 },
+      },
+    },
+    duelOf().ships.map((s) => s.cfg),
+    { seed: 1 },
+  );
+}
+
 for (const what of ['platforms', 'mines'] as const) {
   test(`a pilot is told of a planet's ${what}, and sees each of them`, () => {
-    const rules = oneBody(config),
-      { centralBody: body } = rules;
-    const world = new World(
-      {
-        ...rules,
-        centralBody: {
-          ...body,
-          defensePlatforms: { ...body.defensePlatforms!, perPlanet: 1 },
-          minefield: { ...body.minefield!, share: 1 },
-        },
-      },
-      duelOf().ships.map((s) => s.cfg),
-      { seed: 1 },
-    );
+    const world = defendedWorld();
     assert.ok(matchInfo(world, 0, { stepsPerDecision: 12, seconds: 180 })[what]);
     assert.deepEqual(
       pilotView(world, 0)[what].map((o) => o.hp),
@@ -338,11 +353,9 @@ for (const what of ['platforms', 'mines'] as const) {
   });
 }
 
-test('the guide for pilots names every field they are given', async () => {
-  const guide = await readFile(new URL('../../pilots/PILOTS.md', import.meta.url), 'utf8');
-  const world = duelOf(),
-    [me] = world.ships;
-  // One of everything, so that every list has something in it.
+/** Puts one of everything into the world, so that every list that a pilot is given has something in it. */
+function fillWithOneOfEverything(world: World): void {
+  const [me] = world.ships;
   world.spawnAsteroid({ x: 500, y: 500, vx: 0, vy: 0, r: 20 });
   Object.assign(world, {
     wells: [{ alive: true, owner: me, x: 0, y: 0, vx: 0, vy: 0, r: 1, GM: 1, radius: 1, t: 1 }],
@@ -357,6 +370,10 @@ test('the guide for pilots names every field they are given', async () => {
     mines: [{ alive: true, x: 0, y: 0, vx: 0, vy: 0, r: 1, hp: 1, fuse: 0 }],
     powerUps: [{ alive: true, what: { name: 'Repair' }, presence: 1, x: 0, y: 0, vx: 0, vy: 0, r: 1, t: 1 }],
   });
+}
+
+/** The name of every field that the pilot of the first ship is given, of the match and of what it sees. */
+function fieldsGiven(world: World): string[] {
   const names = new Set<string>();
   const collect = (v: unknown, empty: string): void => {
     if (Array.isArray(v)) {
@@ -372,11 +389,20 @@ test('the guide for pilots names every field they are given', async () => {
   world.ships[0].boost = { what: { name: 'Repair', weight: 1, color: '#ffffff' }, t: 1, duration: 1 };
   collect(pilotView(world, 0).me, 'me');
   for (const k of Object.keys(matchInfo(world, 0, { stepsPerDecision: 12, seconds: 180 }))) names.add(k);
-  // Only what is between the ticks of a line counts, or a word of the text would do.
-  const code = guide
+  return [...names];
+}
+
+/** What is between the ticks of a line. Only that counts, or a word of the text would do. */
+const codeIn = (markdown: string) =>
+  markdown
     .split('\n')
     .flatMap((line) => line.split('`').filter((_, i) => i % 2))
     .join('\n');
-  const missing = [...names].filter((n) => !new RegExp(`\\b${n}\\b`).test(code));
+
+test('the guide for pilots names every field they are given', async () => {
+  const code = codeIn(await readFile(new URL('../../pilots/PILOTS.md', import.meta.url), 'utf8'));
+  const world = duelOf();
+  fillWithOneOfEverything(world);
+  const missing = fieldsGiven(world).filter((n) => !new RegExp(`\\b${n}\\b`).test(code));
   assert.deepEqual(missing, []);
 });

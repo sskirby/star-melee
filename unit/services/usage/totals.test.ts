@@ -15,10 +15,15 @@ import {
 } from '../../../services/usage/totals.ts';
 import { USUAL_ARENA } from '../../../src/melee/arena-choice.ts';
 import { LAST_TEAM } from '../../../src/melee/goals.ts';
-import { MAX_SETTINGS, type FightShipRow, type SentUsage } from '../../../src/telemetry/usage-rows.ts';
+import {
+  MAX_SETTINGS,
+  type FightShipRow,
+  type OnlineStepRow,
+  type SentUsage,
+} from '../../../src/telemetry/usage-rows.ts';
 import { newId } from '../../../src/maths/util.ts';
 import worker from '../../../services/usage/worker.ts';
-import { FIGHT, KEY, MATCH, opened, service, SHIP } from '../fakes/usage-service.ts';
+import { anotherMatch, FIGHT, KEY, MATCH, opened, service, SHIP } from '../fakes/usage-service.ts';
 
 const HOUR = 60 * 60_000,
   DAY = 24 * HOUR,
@@ -47,8 +52,10 @@ async function totalsOf(...sent: SentUsage[]): Promise<Totals> {
   for (const one of sent) assert.equal((await s.send(one)).status, 202);
   return totals(s);
 }
+const askTotals = (s: ReturnType<typeof service>, key = KEY) =>
+  s.ask('/totals', { headers: { authorization: `Bearer ${key}` } });
 async function totals(s: ReturnType<typeof service>): Promise<Totals> {
-  const { status, body } = await s.ask('/totals', { headers: { authorization: `Bearer ${KEY}` } });
+  const { status, body } = await askTotals(s);
   assert.equal(status, 200);
   return unpacked(body as unknown as PackedTotals);
 }
@@ -58,6 +65,21 @@ const option = (t: Totals, name: string) => {
   const rows = t.options.filter((o) => o.option === name);
   return { visits: sum(rows, 'visits'), changed: sum(rows, 'changed') };
 };
+
+const openedDaysAgo = (days: number) => opened({ visit_id: newId(), seconds_since_opened: days * 24 * 60 * 60 });
+
+/** A step of an online game, as a browser tells of it: if nothing is said, of a host who just joined a room of its own. */
+const step = (more: Partial<OnlineStepRow> = {}): OnlineStepRow => ({
+  step_number_in_visit: 0,
+  shared_online_room_id: newId(),
+  shared_online_match_id: null,
+  browser_role: 'host',
+  step_name: 'joined',
+  step_reason: 'new',
+  other_game_version: 'not-applicable',
+  seconds_ago: 1,
+  ...more,
+});
 
 /** So many visits by this balance version. */
 const visitsBy = (balance_version: number, visits = 5, visit = {}) =>
@@ -103,15 +125,15 @@ for (const [who, visit] of [
 
 test('a visit is as old as when its page was opened', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  const ago = (days: number) => opened({ visit_id: newId(), seconds_since_opened: days * 24 * 60 * 60 });
-  assert.deepEqual((await totalsOf(ago(1), ago(8), ago(31), ago(91))).visits.map((v) => v.age).sort(), [0, 1, 2, 3]);
+  const { visits } = await totalsOf(openedDaysAgo(1), openedDaysAgo(8), openedDaysAgo(31), openedDaysAgo(91));
+  assert.deepEqual(visits.map((v) => v.age).sort(), [0, 1, 2, 3]);
 });
 
 test('the days are the last fourteen', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  const ago = (days: number) => opened({ visit_id: newId(), seconds_since_opened: days * 24 * 60 * 60 }),
+  const { days } = await totalsOf(openedDaysAgo(0), openedDaysAgo(13), openedDaysAgo(14)),
     today = Math.floor(NOW / DAY);
-  assert.deepEqual((await totalsOf(ago(0), ago(13), ago(14))).days.map((d) => d.day).sort(), [today - 13, today]);
+  assert.deepEqual(days.map((d) => d.day).sort(), [today - 13, today]);
 });
 
 test('only the six newest balance versions are told apart', async () => {
@@ -141,11 +163,10 @@ test('a visit from a browser that can not tell what it played is not of a player
 });
 
 test('a visit with two matches has started another, and one that left its match has not finished it', async () => {
-  const two = matchOf(),
-    more = { ...two, match: { ...two.match!, match_id: newId() } };
+  const two = matchOf();
   const {
     visits: [v],
-  } = await totalsOf(two, more, matchOf({ was_finished: false }));
+  } = await totalsOf(two, anotherMatch(two), matchOf({ was_finished: false }));
   assert.deepEqual([v.visits, v.started, v.finished, v.again], [2, 2, 1, 1]);
 });
 
@@ -211,10 +232,9 @@ test('the scores of a ship, and of those it met, are added up fight by fight', a
 });
 
 test('a ship that fought twice in one visit has one visit behind it', async () => {
-  const two = matchOf(),
-    more = { ...two, match: { ...two.match!, match_id: newId() } };
+  const two = matchOf();
   assert.deepEqual(
-    (await totalsOf(two, more)).ships.map((s) => [s.fights, s.visits]),
+    (await totalsOf(two, anotherMatch(two))).ships.map((s) => [s.fights, s.visits]),
     [
       [2, 1],
       [2, 1],
@@ -333,7 +353,7 @@ test('the enemies of a mission are no computer level that somebody chose', async
 
 test('a visit that changes an option in one match of two has changed it', async () => {
   const sent = matchOf(),
-    other = { ...sent, match: { ...sent.match!, match_id: newId(), hazard_level: 'high' } };
+    other = anotherMatch(sent, { hazard_level: 'high' });
   assert.deepEqual(option(await totalsOf(sent, other), 'hazards'), { visits: 1, changed: 1 });
 });
 
@@ -448,7 +468,7 @@ test('with too many rows to count, the last totals stay, and the owner hears of 
 test('with too many rows to count and no totals yet, the page hears why', async () => {
   const s = service();
   await tooMany(s);
-  assert.deepEqual(await s.ask('/totals', { headers: { authorization: `Bearer ${KEY}` } }), {
+  assert.deepEqual(await askTotals(s), {
     status: 503,
     body: { error: 'too-much-to-count' },
   });
@@ -502,8 +522,7 @@ test('one address may try only so many keys a minute', async () => {
   assert.equal((await tried()).status, 429);
 });
 
-test('a browser may send the key from the page, but nothing more to where matches go', async () => {
-  const s = service();
+test('a browser may send the key for the totals from the page', async () => {
   const { status, headers } = await worker.fetch(
     new Request('https://usage.test/totals', { method: 'OPTIONS' }),
     {} as never,
@@ -513,7 +532,10 @@ test('a browser may send the key from the page, but nothing more to where matche
     [status, headers.get('access-control-allow-origin'), headers.get('access-control-allow-headers')],
     [204, '*', 'authorization'],
   );
-  assert.equal((await s.ask('/usage', { method: 'OPTIONS' })).status, 405);
+});
+
+test('a browser may send nothing more to where matches go', async () => {
+  assert.equal((await service().ask('/usage', { method: 'OPTIONS' })).status, 405);
 });
 
 for (const [what, key, sql, message] of [
@@ -523,7 +545,7 @@ for (const [what, key, sql, message] of [
   test(`the owner hears ${what}`, async () => {
     const s = service({ key });
     await s.query(sql);
-    assert.ok((await s.ask('/totals', { headers: { authorization: `Bearer ${key}` } })).status >= 500);
+    assert.ok((await askTotals(s, key)).status >= 500);
     assert.deepEqual(
       s.reports.map((r) => r.message),
       [message],
@@ -531,7 +553,7 @@ for (const [what, key, sql, message] of [
   });
 }
 
-type Told = [who: string, step_name: string, step_reason?: string, seconds_later?: number];
+type Told = [who: string, step_name: OnlineStepRow['step_name'], step_reason?: string, seconds_later?: number];
 /**
  * How the totals tell of online games of which the browsers said this, a second apart, or `seconds_later`. 'guest?' does not know the room yet.
  * After a reload a page is another visit: 'host 2'. It is the same visit as 'guest 2' and 'spectator 2'.
@@ -548,20 +570,18 @@ async function online(...games: Told[][]): Promise<string[]> {
         visit = nth ?? role,
         by = visits.get(visit) ?? { visit: newId(), steps: 0 };
       visits.set(visit, by);
-      const step = {
-        step_number_in_visit: by.steps++,
-        shared_online_room_id: who.includes('?') ? null : room,
-        shared_online_match_id: null,
-        browser_role: role,
-        step_name,
-        step_reason,
-        other_game_version: 'not-applicable',
-        seconds_ago: 1000 - at,
-      };
-      assert.equal(
-        (await s.send({ ...opened({ visit_id: by.visit, seconds_since_opened: 2000 }), online_steps: [step] })).status,
-        202,
-      );
+      const online_steps = [
+        step({
+          step_number_in_visit: by.steps++,
+          shared_online_room_id: who.includes('?') ? null : room,
+          browser_role: role as OnlineStepRow['browser_role'],
+          step_name,
+          step_reason,
+          seconds_ago: 1000 - at,
+        }),
+      ];
+      const sent = { ...opened({ visit_id: by.visit, seconds_since_opened: 2000 }), online_steps };
+      assert.equal((await s.send(sent)).status, 202);
     }
   }
   return (await totals(s)).online
@@ -794,19 +814,9 @@ test('an online game is counted with the visits like that of whoever told of it 
   const s = service(),
     room = newId();
   for (const [i, browser_role] of (['host', 'guest'] as const).entries()) {
-    const step = {
-      step_number_in_visit: 0,
-      shared_online_room_id: room,
-      shared_online_match_id: null,
-      browser_role,
-      step_name: 'joined',
-      step_reason: 'new',
-      other_game_version: 'not-applicable',
-      seconds_ago: 100 - i,
-    };
     await s.send({
       ...opened({ visit_id: newId(), seconds_since_opened: 200, has_touch_screen: browser_role === 'host' }),
-      online_steps: [step],
+      online_steps: [step({ shared_online_room_id: room, browser_role, seconds_ago: 100 - i })],
     });
   }
   assert.deepEqual(
@@ -816,18 +826,8 @@ test('an online game is counted with the visits like that of whoever told of it 
 });
 
 test('the online games of bots are not counted', async () => {
-  const s = service(),
-    step = {
-      step_number_in_visit: 0,
-      shared_online_room_id: newId(),
-      shared_online_match_id: null,
-      browser_role: 'host',
-      step_name: 'joined',
-      step_reason: 'new',
-      other_game_version: 'not-applicable',
-      seconds_ago: 1,
-    };
-  await s.send({ ...opened({ browser: 'headless-chrome' }), online_steps: [step] });
+  const s = service();
+  await s.send({ ...opened({ browser: 'headless-chrome' }), online_steps: [step()] });
   assert.deepEqual((await totals(s)).online, []);
 });
 

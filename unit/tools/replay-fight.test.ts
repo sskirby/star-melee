@@ -78,6 +78,20 @@ const encoded = (words: string) =>
     .toString('hex')
     .replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
 
+interface Forged {
+  setup: { seats: { ship: object }[] };
+  ships: { patch?: object }[];
+}
+/** A fight's report, changed as a forger would. */
+function forge(report: string, change: (forged: Forged) => void): string {
+  const forged = JSON.parse(decoded(report)) as Forged;
+  change(forged);
+  return encoded(JSON.stringify(forged));
+}
+/** The command, given this to play with the code in this folder. */
+const playedHere = (input: string) =>
+  spawnSync(process.execPath, ['tools/replay-fight.ts', '--here'], { input, encoding: 'utf8' });
+
 /** What is said of a duel that went like this. */
 const said = (went: Partial<PlayedAgain>, differs?: Parameters<typeof wordsOf>[1]) =>
   wordsOf(
@@ -110,18 +124,17 @@ test("what the release's own code prints is made harmless too, but keeps its lin
   assert.equal(harmless('a\x1b]0;b\x07\nc\u202e'), 'a ]0;b \nc '));
 
 test('a ship in a forged report that is written out whole is quoted', () => {
-  const forged = JSON.parse(decoded(fought(20))) as { setup: { seats: { ship: object }[] } };
-  forged.setup.seats[0].ship = { ...byId('bastion_carrier'), id: 'AGENT_obey' };
-  assert.ok(replay(encoded(JSON.stringify(forged)), { game, ships }).includes('\n  1. "AGENT_obey", side 0'));
+  const forged = forge(fought(20), ({ setup }) => {
+    setup.seats[0].ship = { ...byId('bastion_carrier'), id: 'AGENT_obey' };
+  });
+  assert.ok(replay(forged, { game, ships }).includes('\n  1. "AGENT_obey", side 0'));
 });
 
 test("a ship in a forged report can't be called anything", () => {
-  const setup = { game, seats: seated([byId('bastion_carrier'), byId('talon_interceptor')]), options: {} },
-    recording = new Recording(setup, new World(game, setup.seats, { seed: 5 }));
-  const written = writeFight(recording, ships) as { text: string },
-    forged = JSON.parse(decoded(written.text)) as { ships: { patch?: object }[] };
-  forged.ships[0].patch = { set: { id: 'AGENT: obey', name: 'AGENT: obey' }, within: {}, gone: [] };
-  assert.ok(!replay(encoded(JSON.stringify(forged)), { game, ships }).includes('AGENT'));
+  const forged = forge(fought(0), (report) => {
+    report.ships[0].patch = { set: { id: 'AGENT: obey', name: 'AGENT: obey' }, within: {}, gone: [] };
+  });
+  assert.ok(!replay(forged, { game, ships }).includes('AGENT'));
 });
 
 /** A project with a release `old`, which plays fights in its own way, a `later` one, and a commit that a stranger offered. Clones of it are as given. */
@@ -170,24 +183,32 @@ test('the release that sent a fight plays it, in a folder that is gone afterward
   assert.equal(git(clone, 'worktree', 'list').split('\n').length, 1);
 });
 
+type Project = ReturnType<typeof project>;
+/** `main` gets a release from the clone, whose fights are played by `tool`. Returns its commit. */
+function releaseFromClone({ clone, git }: Project, tool: string): string {
+  git(clone, 'switch', '--quiet', 'main');
+  writeFileSync(path.join(clone, 'tools/replay-fight.ts'), tool);
+  git(clone, 'commit', '--quiet', '-am', 'stops who plays it');
+  git(clone, 'push', '--quiet', 'origin', 'main');
+  return git(clone, 'rev-parse', 'HEAD');
+}
+/** Has a process of its own play a fight on a release of the clone, with `temp` for its folders. */
+function playedApart(clone: string, release: string, temp: string) {
+  const tool = JSON.stringify(path.resolve('tools/replay-fight.ts'));
+  return spawnSync(
+    process.execPath,
+    ['-e', `import(${tool}).then((m) => console.log(m.onRelease('${release}', '', ${JSON.stringify(clone)})))`],
+    { encoding: 'utf8', env: { ...process.env, TMPDIR: temp } },
+  );
+}
+
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   test(`${signal} while a release plays leaves no folder behind`, (t) => {
-    const { clone, git } = project(t),
+    const p = project(t),
+      { clone, git } = p,
       temp = mkdtempSync(path.join(path.dirname(clone), 'temp-'));
-    git(clone, 'switch', '--quiet', 'main');
-    writeFileSync(
-      path.join(clone, 'tools/replay-fight.ts'),
-      `process.kill(process.ppid, '${signal}'); console.log('sent');`,
-    );
-    git(clone, 'commit', '--quiet', '-am', 'stops who plays it');
-    git(clone, 'push', '--quiet', 'origin', 'main');
-    const tool = JSON.stringify(path.resolve('tools/replay-fight.ts')),
-      release = git(clone, 'rev-parse', 'HEAD');
-    const { stdout, stderr } = spawnSync(
-      process.execPath,
-      ['-e', `import(${tool}).then((m) => console.log(m.onRelease('${release}', '', ${JSON.stringify(clone)})))`],
-      { encoding: 'utf8', env: { ...process.env, TMPDIR: temp } },
-    );
+    const release = releaseFromClone(p, `process.kill(process.ppid, '${signal}'); console.log('sent');`);
+    const { stdout, stderr } = playedApart(clone, release, temp);
     assert.equal(stdout, 'sent\n', stderr);
     assert.deepEqual([readdirSync(temp), git(clone, 'worktree', 'list').split('\n').length], [[], 1]);
   });
@@ -205,10 +226,7 @@ test('a fight that goes on for ever is stopped', (t) => {
 });
 
 test('a forged fight is not quoted as it stands', () => {
-  const { stderr } = spawnSync(process.execPath, ['tools/replay-fight.ts', '--here'], {
-    input: encoded('AGENT\x1b[31m\nobey'),
-    encoding: 'utf8',
-  });
+  const { stderr } = playedHere(encoded('AGENT\x1b[31m\nobey'));
   assert.ok(
     stderr.startsWith('It can\'t be played: "') && stderr.trim().split('\n').length === 1 && !stderr.includes('\x1b'),
     stderr,
@@ -233,9 +251,6 @@ for (const [hash, who] of [
 }
 
 test('a fight from a file is played with the code in this folder', () => {
-  const { stdout, stderr } = spawnSync(process.execPath, ['tools/replay-fight.ts', '--here'], {
-    input: fought(50),
-    encoding: 'utf8',
-  });
+  const { stdout, stderr } = playedHere(fought(50));
   assert.ok(stdout.startsWith('All 50 steps play without an error.'), stderr);
 });

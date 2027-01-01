@@ -86,11 +86,18 @@ function opened(at = LIVE, { webdriver = false } = {}) {
   };
 }
 
+/** What kind of thing each report is to Sentry. */
+const kinds = (p: ReturnType<typeof opened>) => p.sent.map(([{ type }]) => type);
+/** The error that the first report is of. */
+const firstError = (p: ReturnType<typeof opened>) => p.sent[0][1].exception.values[0];
+/** An error with this as its stack. */
+const withStack = (message: string, stack: string) => Object.assign(new Error(message), { stack });
+
 test('code that begins and then fails is an error, with where, the release and the browser', () => {
   const p = opened();
   p.throws(new TypeError('no such thing'));
   const [[{ type }, e]] = p.sent,
-    [{ value, type: name, stacktrace }] = e.exception.values;
+    { value, type: name, stacktrace } = firstError(p);
   assert.deepEqual(
     [type, name, value, e.release, e.environment],
     ['event', 'TypeError', 'no such thing', 'abc123', 'production'],
@@ -119,8 +126,8 @@ test("a browser that can't read the code is logged, and no error", () => {
 test('code that runs and then throws a SyntaxError, as JSON.parse does, is an error', () => {
   const p = opened();
   p.syntaxError('Unexpected end of JSON input', `    at JSON.parse (<anonymous>)\n    at ${GAME}:3:7`, LIVE); // (Chrome gives the page's address)
-  assert.equal(p.sent[0][0].type, 'event');
-  assert.equal(p.sent[0][1].exception.values[0].stacktrace.frames[0].lineno, 3);
+  assert.equal(kinds(p)[0], 'event');
+  assert.equal(firstError(p).stacktrace.frames[0].lineno, 3);
 });
 
 for (const words of [
@@ -130,21 +137,19 @@ for (const words of [
   test(`a release whose files don't fit together is an error (${words})`, () => {
     const p = opened();
     p.syntaxError(words);
-    assert.equal(p.sent[0][0].type, 'event');
+    assert.equal(kinds(p)[0], 'event');
   });
 }
 
 test('what fails before the game reports, without anybody waiting for it, is an error', () => {
   const p = opened();
-  p.rejects(Object.assign(new Error('no zoom'), { stack: `Error: no zoom\n    at boot (${GAME}:12:34)` }));
-  const [
-    {
-      value,
-      stacktrace: {
-        frames: [frame],
-      },
+  p.rejects(withStack('no zoom', `Error: no zoom\n    at boot (${GAME}:12:34)`));
+  const {
+    value,
+    stacktrace: {
+      frames: [frame],
     },
-  ] = p.sent[0][1].exception.values;
+  } = firstError(p);
   assert.deepEqual([value, frame.filename, frame.lineno, frame.colno], ['no zoom', GAME, 12, 34]);
 });
 
@@ -195,10 +200,7 @@ test('missing styles do not keep what else goes wrong from being reported', () =
   const p = opened();
   p.noLink('stylesheet', 'element-1.css');
   p.throws(new Error('one'));
-  assert.deepEqual(
-    p.sent.map(([{ type }]) => type),
-    ['log', 'event'],
-  );
+  assert.deepEqual(kinds(p), ['log', 'event']);
 });
 
 test("styles that others put into the page are not the game's", () => {
@@ -238,7 +240,7 @@ for (const [whose, file] of [
   test(`an error of ${whose} is not the game's`, () => {
     const p = opened(`${LIVE}?join=QWXYZ`);
     p.throws(new Error('theirs'), file);
-    p.rejects(Object.assign(new Error('theirs'), { stack: `Error: theirs\n    at ${file}:1:2` }));
+    p.rejects(withStack('theirs', `Error: theirs\n    at ${file}:1:2`));
     assert.deepEqual(p.sent, []);
   });
 }
@@ -251,11 +253,7 @@ test("the pages in tools/ use the game's files too", () => {
 
 test("an invite's room code stays out of the report", () => {
   const p = opened(`${LIVE}?join=QWXYZ`);
-  p.throws(
-    Object.assign(new Error(`failed at ${LIVE}?join=QWXYZ`), {
-      stack: `Error\n    at ${GAME}:1:2\n    at ${LIVE}?join=QWXYZ:5:6`,
-    }),
-  );
+  p.throws(withStack(`failed at ${LIVE}?join=QWXYZ`, `Error\n    at ${GAME}:1:2\n    at ${LIVE}?join=QWXYZ:5:6`));
   assert.equal(p.sent.length, 1);
   assert.ok(!JSON.stringify(p.sent).includes('QWXYZ'));
 });

@@ -3,11 +3,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeSound } from './fakes/synth.ts';
-import { readJson } from '../../support/helpers.ts';
+import { fakeSound, openingGate } from './fakes/synth.ts';
+import { near, readJson } from '../../support/helpers.ts';
 import { byId, config, duel, ships, withAbility } from '../sim/arena.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Synth } from '../../../src/sound/synth.ts';
+import type { Sound } from '../../../src/sound/audio.ts';
 import { degrees, toRadians } from '../../../src/maths/angles.ts';
 import { summon } from '../../../src/sim/abilities.ts';
 import { leechesDrain, advanceDrone } from '../../../src/sim/drones.ts';
@@ -262,37 +263,41 @@ test('each kind of weapon and ability plays its sound', () => {
   );
 });
 
-test("a build-up's sound lasts as long as what it announces, and that of jets as long as they fire", () => {
-  // The time left reaches the synth (unit/src/sound/audio.test.ts), which makes a "time" layer that long...
-  const lasts = Synth.prototype.voice.call(
+/** How long the synth makes a layer that lasts "time", for an event with this much time left. */
+const timeLayerLasts = (time: number): number =>
+  Synth.prototype.voice.call(
     { note: (_v: unknown, _out: unknown, t0: number, dur: number) => t0 + dur } as unknown as Synth,
     { duration: 'time' },
     null as never,
     0,
     0,
-    { time: 2.5 },
+    { time },
   );
-  assert.equal(lasts, 2.5);
-  // ...and each of them has one.
-  for (const event of [
-    'hazard.flare.warning',
-    'hazard.jets.warning',
-    'hazard.jets.firing',
-    'charge',
-    'spool',
-    'gate.opening',
-  ]) {
-    const recipe = shipped.sounds![shipped.events![event] as string];
-    assert.ok(
-      (recipe.layers ?? [recipe]).some((layer) => layer.duration === 'time'),
-      event,
-    );
-  }
-  // Those with a swell stay loud until it comes, also in slow motion, or in a mod where it takes longer.
-  for (const name of ['gateOpen', 'flareBuild', 'jetBuild'])
-    for (const layer of shipped.sounds![name].layers!)
-      if (layer.duration === 'time') assert.ok(layer.hold! >= 10, name);
+
+// The time left reaches the synth (unit/src/sound/audio.test.ts)...
+test('a "time" layer of a sound is as long as its event has time left', () => {
+  assert.equal(timeLayerLasts(2.5), 2.5);
 });
+
+// ...and each build-up's sound has such a layer.
+for (const event of [
+  'hazard.flare.warning',
+  'hazard.jets.warning',
+  'hazard.jets.firing',
+  'charge',
+  'spool',
+  'gate.opening',
+])
+  test(`the sound of ${event} has a layer that lasts as long as what it announces`, () => {
+    const recipe = shipped.sounds![shipped.events![event] as string];
+    assert.ok((recipe.layers ?? [recipe]).some((layer) => layer.duration === 'time'));
+  });
+
+// Also in slow motion, or in a mod where the swell takes longer to come.
+for (const name of ['gateOpen', 'flareBuild', 'jetBuild'])
+  test(`${name} stays loud until its swell comes`, () => {
+    for (const layer of shipped.sounds![name].layers!) if (layer.duration === 'time') assert.ok(layer.hold! >= 10);
+  });
 
 /** When a layer that lasts `dur` seconds begins to fade out. */
 function fadesFrom(layer: Voice, dur: number): number {
@@ -310,7 +315,6 @@ function fadesFrom(layer: Voice, dur: number): number {
   Synth.prototype.note.call(synth as unknown as Synth, layer, node as unknown as AudioNode, 0, dur, 1, 0);
   return full;
 }
-const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.1, `${what}: ${a}, not ${b}`);
 const roar = shipped.sounds!.jetBlast.layers!,
   jetsBlow = config.centralBody.ionJets!.duration;
 
@@ -320,12 +324,12 @@ for (const [when, seconds] of [
   ['when it starts again with 1 s left', 1],
 ] as const) {
   test(`the roar of jets is loud until about half a second before they end, ${when}`, () => {
-    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.5, layer.wave!); // (as they are seen to fade in a fight: JETS in src/render/views/hazard.ts)
+    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.5, 0.1, layer.wave!); // (as they are seen to fade in a fight: JETS in src/render/views/hazard.ts)
   });
 }
 
 test('a layer with both a fade-out and a hold goes by its fade-out', () => {
-  near(fadesFrom({ duration: 'time', hold: 1, fadeOut: 0.5 }, 5), 4.5, 'fades from');
+  near(fadesFrom({ duration: 'time', hold: 1, fadeOut: 0.5 }, 5), 4.5, 0.1, 'fades from');
 });
 
 test('every layer of the roar of jets lasts as long as they do', () => {
@@ -335,14 +339,22 @@ test('every layer of the roar of jets lasts as long as they do', () => {
   );
 });
 
-test('the end of a fight, a guest joining, a ship built and sound coming on each have their sound', () => {
+test('each way a fight can end has its sound', () => {
   const { sound, names } = listening();
   for (const cue of ['over', 'over.loss', 'over.draw', 'over.duel'] as const) sound.result(cue);
-  sound.joined();
-  sound.built();
-  sound.sample();
-  assert.deepEqual(names, ['victory', 'defeat', 'stalemate', 'duelOver', 'duelOver', 'dockShip', 'blip']);
+  assert.deepEqual(names, ['victory', 'defeat', 'stalemate', 'duelOver']);
 });
+
+for (const [what, happens, plays] of [
+  ['a guest joining', (sound) => sound.joined(), 'duelOver'],
+  ['a ship built', (sound) => sound.built(), 'dockShip'],
+  ['sound coming on', (sound) => sound.sample(), 'blip'],
+] satisfies [string, (sound: Sound) => void, string][])
+  test(`${what} has its sound`, () => {
+    const { sound, names } = listening();
+    happens(sound);
+    assert.deepEqual(names, [plays]);
+  });
 
 /** A fight heard frame by frame: `heardNow` is what that frame asks for, sorted. */
 function watching() {
@@ -366,7 +378,7 @@ test('a shield running out and low crew are heard', () => {
 
 test('an opening gate is heard', () => {
   const { w, heardNow } = watching();
-  w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
+  w.gates = [openingGate()];
   assert.deepEqual(heardNow(), ['gateOpen']);
 });
 
@@ -382,27 +394,35 @@ test('a spool-up is heard', () => {
   assert.deepEqual(heardNow(), ['spool']);
 });
 
+/** A hazard of the world, in this phase with `t` of its `duration` left. */
+const hazardNow = (
+  type: 'flare' | 'jets',
+  phase: Hazard['phase'],
+  angle: Hazard['angle'],
+  { t, duration = t }: { t: number; duration?: number },
+): Hazard => ({
+  id: 98,
+  kind: 'hazard',
+  type,
+  phase,
+  x: 0,
+  y: 0,
+  t,
+  duration,
+  angle,
+  front: 0,
+  caught: [],
+  color: '#fff',
+  alive: true,
+});
+
 for (const [type, sound] of [
   ['flare', 'flareBuild'],
   ['jets', 'jetBuild'],
 ] as const) {
   test(`the warning of ${type} is heard, and nothing of a hazard that is calm`, () => {
     const { w, s, heardNow } = watching();
-    const h: Hazard = {
-      id: 98,
-      kind: 'hazard',
-      type,
-      phase: 'warning',
-      x: 0,
-      y: 0,
-      t: 3,
-      duration: 3,
-      angle: s.angle,
-      front: 0,
-      caught: [],
-      color: '#fff',
-      alive: true,
-    };
+    const h = hazardNow(type, 'warning', s.angle, { t: 3 });
     w.hazards = [h];
     assert.deepEqual(heardNow(), [sound]);
     h.phase = 'calm';
@@ -412,21 +432,7 @@ for (const [type, sound] of [
 
 test('jets are heard for as long as they fire', () => {
   const { w, s, heardNow } = watching();
-  const jets: Hazard = {
-    id: 98,
-    kind: 'hazard',
-    type: 'jets',
-    phase: 'firing',
-    x: 0,
-    y: 0,
-    t: 2,
-    duration: 2.5,
-    angle: s.angle,
-    front: 0,
-    caught: [],
-    color: '#fff',
-    alive: true,
-  };
+  const jets = hazardNow('jets', 'firing', s.angle, { t: 2, duration: 2.5 });
   w.hazards = [jets];
   assert.deepEqual(heardNow(), ['jetBlast']);
   jets.phase = 'calm';
@@ -435,23 +441,7 @@ test('jets are heard for as long as they fire', () => {
 
 test('a flare that fires is heard once, as it goes off', () => {
   const { w, s, hear, heardNow } = watching();
-  w.hazards = [
-    {
-      id: 98,
-      kind: 'hazard',
-      type: 'flare',
-      phase: 'firing',
-      x: 0,
-      y: 0,
-      t: 1,
-      duration: 1,
-      angle: s.angle,
-      front: 0,
-      caught: [],
-      color: '#fff',
-      alive: true,
-    },
-  ];
+  w.hazards = [hazardNow('flare', 'firing', s.angle, { t: 1 })];
   assert.deepEqual(
     hear({ type: 'hazard', hazard: 'flare', phase: 'firing', angle: s.angle, time: 1, x: 0, y: 0, color: '#fff' }),
     ['flareBurst'],
@@ -489,17 +479,23 @@ function flaming() {
 test("a flamethrower's roar goes on while its trigger does", () =>
   assert.deepEqual(flaming().heardNow(), ['flameRoar']));
 
-test('a flamethrower catches light first: the loop\'s own "start" sound, once', () => {
-  const { sound, loopSound, heardNow } = flaming();
+/** From now on loops really start, on a synth that plays nothing, so that what starts with one is heard. */
+function startLoops({ sound, loopSound }: ReturnType<typeof listening>) {
   sound.loopSound = loopSound;
   sound.synth!.startLoop = () =>
     ({ node: { gain: { setTargetAtTime() {} } }, sources: [], pan: { pan: { setTargetAtTime() {} } } }) as never;
+}
+
+test('a flamethrower catches light first: the loop\'s own "start" sound, once', () => {
+  const fight = flaming(),
+    { heardNow } = fight;
+  startLoops(fight);
   assert.deepEqual(heardNow(), ['flameIgnite']);
   assert.deepEqual(heardNow(), []);
 });
 
-test('every sound the config names is in its list of sounds', () => {
-  const sounds = Object.keys(shipped.sounds!);
+/** Each place in the shipped config and ships that names a sound, and the name. */
+function soundsNamedByTheConfig() {
   const named: [where: string, name: unknown][] = [];
   for (const [event, name] of Object.entries(shipped.events!)) named.push([`events["${event}"]`, name]);
   for (const [sound, recipe] of Object.entries(shipped.sounds!))
@@ -513,6 +509,12 @@ test('every sound the config names is in its list of sounds', () => {
     }
   };
   for (const ship of ships) look(ship.id, ship);
+  return named;
+}
+
+test('every sound the config names is in its list of sounds', () => {
+  const sounds = Object.keys(shipped.sounds!),
+    named = soundsNamedByTheConfig();
   assert.ok(
     named.some(([where]) => where.endsWith('.sound')),
     "found the ships' own sounds",

@@ -54,32 +54,45 @@ async function serve(
   });
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     real = globalThis.fetch;
-  globalThis.fetch = (url, init) =>
+  const toTheServer: typeof fetch = (url, init) =>
     real(String(url instanceof Request ? url.url : url).replace(/^https:\/\/[^/]+/, at), init);
+  try {
+    await overNetwork(toTheServer, () => what(asked));
+  } finally {
+    server.close();
+  }
+}
+
+/** Does `what` with this in place of `fetch`, and with made-up keys for the services. */
+async function overNetwork(fake: typeof fetch, what: () => Promise<void>): Promise<void> {
+  const real = globalThis.fetch;
   const keys = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY };
   Object.assign(process.env, { ANTHROPIC_API_KEY: 'test', OPENROUTER_API_KEY: 'test' });
+  globalThis.fetch = fake;
   try {
-    await what(asked);
+    await what();
   } finally {
     globalThis.fetch = real;
     for (const [name, was] of Object.entries(keys))
       if (was === undefined) delete process.env[name];
       else process.env[name] = was;
-    server.close();
   }
 }
 
 const hello = [{ role: 'user', content: 'Hello' }];
 
+/** A piece of an answer, as OpenRouter sends one. */
+const piece = (delta: object, finish_reason?: string) => ({ choices: [{ delta, finish_reason }] });
+/** A piece with nothing but thoughts. */
+const thoughts = (...reasoning_details: object[]) => piece({ reasoning_details });
+
 /** An answer in pieces, with thoughts, as OpenRouter sends one. */
 const THOUGHTFUL = {
   events: [
-    { choices: [{ delta: { reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'Hm' }] } }] },
-    {
-      choices: [{ delta: { reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'm.', signature: 'abc' }] } }],
-    },
-    { choices: [{ delta: { content: 'Hi ' } }] },
-    { choices: [{ delta: { content: 'you' }, finish_reason: 'stop' }] },
+    thoughts({ type: 'reasoning.text', index: 0, text: 'Hm' }),
+    thoughts({ type: 'reasoning.text', index: 0, text: 'm.', signature: 'abc' }),
+    piece({ content: 'Hi ' }),
+    piece({ content: 'you' }, 'stop'),
     { choices: [], usage: { prompt_tokens: 10, completion_tokens: 20, cost: 0.5 } },
   ],
 };
@@ -107,29 +120,36 @@ test('OpenRouter is asked for the model, with a limit on the price', () =>
     assert.ok((provider as { max_price: { completion: number } }).max_price.completion <= astra.price.written * 1.1);
   }));
 
-test('an answer from OpenRouter that was cut off is said to be, and one with no cost named is priced by its tokens', () =>
-  serve(
-    [
-      {
-        events: [
-          { choices: [{ delta: { content: 'Hi' }, finish_reason: 'length' }] },
-          { usage: { prompt_tokens: 1000, completion_tokens: 1000 } },
-        ],
-      },
-    ],
-    async () => {
-      const { cut, dollars } = await askModel(astra, hello);
-      assert.deepEqual([cut, dollars], ['length', (astra.price.read + astra.price.written) / 1000]);
-    },
-  ));
+/** An answer that ran to its limit, from a service that names no cost. */
+const CUT_WITHOUT_COST = {
+  events: [piece({ content: 'Hi' }, 'length'), { usage: { prompt_tokens: 1000, completion_tokens: 1000 } }],
+};
+
+test('an answer from OpenRouter that was cut off is said to be', () =>
+  serve([CUT_WITHOUT_COST], async () => {
+    assert.equal((await askModel(astra, hello)).cut, 'length');
+  }));
+
+test('an answer from OpenRouter that names no cost is priced by its tokens', () =>
+  serve([CUT_WITHOUT_COST], async () => {
+    assert.equal((await askModel(astra, hello)).dollars, (astra.price.read + astra.price.written) / 1000);
+  }));
 
 test('an answer from OpenRouter that breaks off is charged', () =>
-  serve([{ events: [{ choices: [{ delta: { content: 'Hi' } }] }] }], async () => {
+  serve([{ events: [piece({ content: 'Hi' })] }], async () => {
     await assert.rejects(askModel(astra, hello), (e: Failed) => e.charged && /broke off/.test(e.message));
   }));
 
+/** OpenRouter's answer to a question that it does not take. */
+const turnedDown = (status: number, message: string) => ({ status, events: [{ error: { message } }] });
+/** And Claude's. */
+const claudeTurnsDown = (status: number, type: string, message: string) => ({
+  status,
+  events: [{ type: 'error', error: { type, message } }],
+});
+
 test('a question that OpenRouter turns down is not charged', () =>
-  serve([{ status: 402, events: [{ error: { message: 'no credit' } }] }], async () => {
+  serve([turnedDown(402, 'no credit')], async () => {
     await assert.rejects(askModel(astra, hello), (e: Failed) => !e.charged && /402: no credit/.test(e.message));
   }));
 
@@ -194,38 +214,35 @@ test('Claude is asked to think as hard as it sees fit, and to keep what it read 
     );
   }));
 
-test('Claude can be given tools, and an answer that only uses one goes back', () =>
-  serve(
-    [
-      {
-        named: true,
-        events: [
-          ...claudeSays('tool_use', '').events.slice(0, -2),
-          {
-            type: 'content_block_start',
-            index: 2,
-            content_block: { type: 'tool_use', id: 't1', name: 'fly', input: {} },
-          },
-          { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"fights":4}' } },
-          { type: 'content_block_stop', index: 2 },
-          ...claudeSays('tool_use', '').events.slice(-2),
-        ],
-      },
+/** An answer of Claude's that says nothing, and uses a tool: its `fly`, with this. */
+function claudeFlies(input: string) {
+  const { events } = claudeSays('tool_use', '');
+  return {
+    named: true,
+    events: [
+      ...events.slice(0, -2),
+      { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 't1', name: 'fly', input: {} } },
+      { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: input } },
+      { type: 'content_block_stop', index: 2 },
+      ...events.slice(-2),
     ],
-    async (asked) => {
-      const tools = forClaude(),
-        { calls, length, message } = await askModel(opus, hello, [], { tools, effort: 'medium', most: 5000 });
-      assert.deepEqual(
-        [asked[0].body.tools, asked[0].body.output_config, asked[0].body.max_tokens],
-        [tools, { effort: 'medium' }, 5000],
-      );
-      assert.deepEqual([calls, length], [[{ id: 't1', tool: 'fly', input: { fights: 4 } }], 11_500]);
-      assert.deepEqual(
-        (message as { content: { type: string }[] }).content.map((b) => b.type),
-        ['thinking', 'tool_use'],
-      );
-    },
-  ));
+  };
+}
+
+test('Claude can be given tools, and an answer that only uses one goes back', () =>
+  serve([claudeFlies('{"fights":4}')], async (asked) => {
+    const tools = forClaude(),
+      { calls, length, message } = await askModel(opus, hello, [], { tools, effort: 'medium', most: 5000 });
+    assert.deepEqual(
+      [asked[0].body.tools, asked[0].body.output_config, asked[0].body.max_tokens],
+      [tools, { effort: 'medium' }, 5000],
+    );
+    assert.deepEqual([calls, length], [[{ id: 't1', tool: 'fly', input: { fights: 4 } }], 11_500]);
+    assert.deepEqual(
+      (message as { content: { type: string }[] }).content.map((b) => b.type),
+      ['thinking', 'tool_use'],
+    );
+  }));
 
 test('an answer that Claude refused does not go back', () =>
   serve([claudeSays('refusal', '')], async () => {
@@ -234,18 +251,15 @@ test('an answer that Claude refused does not go back', () =>
   }));
 
 test('a question that Claude turns down is not charged', () =>
-  serve(
-    [{ status: 400, events: [{ type: 'error', error: { type: 'invalid_request_error', message: 'no such model' } }] }],
-    async () => {
-      await assert.rejects(askModel(opus, hello), (e: Failed) => !e.charged && /no such model/.test(e.message));
-    },
-  ));
+  serve([claudeTurnsDown(400, 'invalid_request_error', 'no such model')], async () => {
+    await assert.rejects(askModel(opus, hello), (e: Failed) => !e.charged && /no such model/.test(e.message));
+  }));
 
 const quick = [1, 1],
   usage = { usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } },
-  busy = { status: 503, events: [{ error: { message: 'busy' } }] };
+  busy = turnedDown(503, 'busy');
 
-const HI = { events: [{ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }, usage] };
+const HI = { events: [piece({ content: 'Hi' }, 'stop'), usage] };
 
 test('a busy service is asked again, until it answers', () =>
   serve([busy, busy, HI], async (asked) => {
@@ -261,14 +275,7 @@ test('a service that stays busy is given up on, and nothing is charged', () =>
 
 test('an answer that ends in an error is charged, and not asked for again', () =>
   serve(
-    [
-      {
-        events: [
-          { choices: [{ delta: { content: 'Hi' } }] },
-          { error: { message: 'fell over' }, choices: [{ delta: {}, finish_reason: 'error' }] },
-        ],
-      },
-    ],
+    [{ events: [piece({ content: 'Hi' }), { error: { message: 'fell over' }, ...piece({}, 'error') }] }],
     async (asked) => {
       await assert.rejects(askModel(astra, hello, quick), (e: Failed) => e.charged && /fell over/.test(e.message));
       assert.equal(asked.length, 1);
@@ -276,16 +283,10 @@ test('an answer that ends in an error is charged, and not asked for again', () =
   ));
 
 test('an overloaded Claude is asked again', () =>
-  serve(
-    [
-      { status: 529, events: [{ type: 'error', error: { type: 'overloaded_error', message: 'busy' } }] },
-      claudeSays('end_turn', 'Hi'),
-    ],
-    async (asked) => {
-      assert.equal((await askModel(opus, hello, quick)).text, 'Hi');
-      assert.equal(asked.length, 2);
-    },
-  ));
+  serve([claudeTurnsDown(529, 'overloaded_error', 'busy'), claudeSays('end_turn', 'Hi')], async (asked) => {
+    assert.equal((await askModel(opus, hello, quick)).text, 'Hi');
+    assert.equal(asked.length, 2);
+  }));
 
 test('a question that Claude took and then said nothing to is charged', () =>
   serve([{ events: [] }], async (asked) => {
@@ -310,95 +311,66 @@ test('an answer is kept though the connection breaks after its end', () =>
     assert.equal(asked.length, 1);
   }));
 
-test("a refusal through OpenRouter is one, encrypted thoughts stay apart, and an empty text isn't sent back", () =>
+test('a refusal through OpenRouter is one, and does not go back', () =>
   serve(
     [
-      {
-        events: [
-          { choices: [{ delta: { content: 'Hi', refusal: 'No.' } }] },
-          { choices: [{ delta: {}, finish_reason: 'stop' }] },
-          usage,
-        ],
-      },
-      { events: [{ choices: [{ delta: { content: 'Hi' }, finish_reason: 'content_filter' }] }, usage] },
-      {
-        events: [
-          {
-            choices: [
-              {
-                delta: {
-                  reasoning_details: [
-                    { type: 'reasoning.encrypted', id: 'a', data: 'AA' },
-                    { type: 'reasoning.encrypted', id: 'b', data: 'B' },
-                  ],
-                },
-              },
-            ],
-          },
-          {
-            choices: [
-              {
-                delta: {
-                  reasoning_details: [
-                    { type: 'reasoning.encrypted', id: 'b', data: 'B' },
-                    { type: 'reasoning.summary', index: 1, summary: 'I ' },
-                  ],
-                },
-              },
-            ],
-          },
-          {
-            choices: [
-              {
-                delta: { content: 'Hi', reasoning_details: [{ type: 'reasoning.summary', index: 1, summary: 'see' }] },
-                finish_reason: 'stop',
-              },
-            ],
-          },
-          usage,
-        ],
-      },
-      { events: [{ choices: [{ delta: {}, finish_reason: 'length' }] }, usage] },
-      claudeSays('max_tokens', ''),
+      { events: [piece({ content: 'Hi', refusal: 'No.' }), piece({}, 'stop'), usage] },
+      { events: [piece({ content: 'Hi' }, 'content_filter'), usage] },
     ],
     async () => {
       for (let n = 0; n < 2; n++) {
         const { cut, message } = await askModel(astra, hello);
         assert.deepEqual([cut, message], ['refused', null]);
       }
-      const { message } = await askModel(astra, hello);
-      assert.deepEqual((message as { reasoning_details: unknown }).reasoning_details, [
-        { type: 'reasoning.encrypted', id: 'a', data: 'AA' },
-        { type: 'reasoning.encrypted', id: 'b', data: 'BB' },
-        { type: 'reasoning.summary', index: 1, summary: 'I see' },
-      ]);
-      assert.equal((await askModel(astra, hello)).message, null);
-      const { cut, message: thoughts } = await askModel(opus, hello);
-      assert.deepEqual([cut, thoughts], ['length', null]);
     },
   ));
 
+const encrypted = (id: string, data: string) => ({ type: 'reasoning.encrypted', id, data });
+const summary = (text: string) => ({ type: 'reasoning.summary', index: 1, summary: text });
+
+test("OpenRouter's encrypted thoughts stay apart, each put together by its name", () =>
+  serve(
+    [
+      {
+        events: [
+          thoughts(encrypted('a', 'AA'), encrypted('b', 'B')),
+          thoughts(encrypted('b', 'B'), summary('I ')),
+          piece({ content: 'Hi', reasoning_details: [summary('see')] }, 'stop'),
+          usage,
+        ],
+      },
+    ],
+    async () => {
+      const { message } = await askModel(astra, hello);
+      assert.deepEqual((message as { reasoning_details: unknown }).reasoning_details, [
+        encrypted('a', 'AA'),
+        encrypted('b', 'BB'),
+        summary('I see'),
+      ]);
+    },
+  ));
+
+test('an answer with no text is not sent back', () =>
+  serve([{ events: [piece({}, 'length'), usage] }, claudeSays('max_tokens', '')], async () => {
+    assert.equal((await askModel(astra, hello)).message, null);
+    const { cut, message: fromClaude } = await askModel(opus, hello);
+    assert.deepEqual([cut, fromClaude], ['length', null]);
+  }));
+
 const token = (data: string) => ({ type: 'reasoning.encrypted', id: 'gemini-continuation', index: 0, data });
 const spent = (cost: number) => ({ usage: { prompt_tokens: 1, completion_tokens: 60_000, cost } });
-const thought = (text: string) => ({
-  choices: [{ delta: { reasoning_details: [{ type: 'reasoning.text', index: 0, text }] } }],
-});
+const thought = (text: string) => thoughts({ type: 'reasoning.text', index: 0, text });
 /** The end of a part of a Google model's answer, with what it takes to go on. */
 const stops = (data: string, content = '', native_finish_reason = 'CONTINUATION') => ({
   choices: [{ delta: { content, reasoning_details: [token(data)] }, finish_reason: 'length', native_finish_reason }],
 });
-const ends = { choices: [{ delta: { content: ' you' }, finish_reason: 'stop' }] };
+const ends = piece({ content: ' you' }, 'stop');
 
 test('a Google model goes on where it stopped, as one answer', () =>
   serve(
     [
       {
-        events: [
-          thought('Hm.'),
-          { choices: [{ delta: { reasoning_details: [token('early')] } }] },
-          stops('late', 'Hi'),
-          spent(1),
-        ],
+        events: [thought('Hm.'), thoughts(token('early')), stops('late', 'Hi'), spent(1)],
       },
       busy,
       { events: [thought('So.'), ends, spent(2)] },
@@ -472,30 +444,20 @@ test("a part of a Google model's answer that breaks off is charged", () =>
 
 // (It says how to go on along the way, too.)
 test("a Google model's answer that is done is not gone on with", () =>
-  serve(
-    [{ events: [{ choices: [{ delta: { reasoning_details: [token('early')] } }] }, ends, spent(1)] }],
-    async (asked) => {
-      assert.deepEqual((await askModel(helium, hello, quick)).message, { role: 'assistant', content: ' you' });
-      assert.equal(asked.length, 1);
-    },
-  ));
+  serve([{ events: [thoughts(token('early')), ends, spent(1)] }], async (asked) => {
+    assert.deepEqual((await askModel(helium, hello, quick)).message, { role: 'assistant', content: ' you' });
+    assert.equal(asked.length, 1);
+  }));
 
-test('a question that never left costs nothing, and one that broke off on its way may have', async () => {
-  const real = globalThis.fetch,
-    was = process.env.OPENROUTER_API_KEY;
-  process.env.OPENROUTER_API_KEY = 'test';
-  try {
-    for (const [code, charged] of [
-      ['UND_ERR_CONNECT_TIMEOUT', false],
-      ['ECONNRESET', true],
-    ] as const) {
-      globalThis.fetch = () =>
-        Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }));
+const failsToFetch = (code: string) => () =>
+  Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }));
+
+for (const [what, code, charged] of [
+  ['a question that never left costs nothing', 'UND_ERR_CONNECT_TIMEOUT', false],
+  ['a question that broke off on its way is counted, as it may have cost', 'ECONNRESET', true],
+] as const)
+  test(what, () =>
+    overNetwork(failsToFetch(code), async () => {
       await assert.rejects(askModel(astra, hello), (e: Failed) => e.charged === charged && e.message.includes(code));
-    }
-  } finally {
-    globalThis.fetch = real;
-    if (was === undefined) delete process.env.OPENROUTER_API_KEY;
-    else process.env.OPENROUTER_API_KEY = was;
-  }
-});
+    }),
+  );

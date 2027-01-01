@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROUNDS } from '../../../pilots/authors/contestants.ts';
-import { once } from '../authors.ts';
+import {} from '../authors.ts';
+import { once } from '../../support/once.ts';
 import { loadEntries } from '../../../pilots/authors/entries.ts';
 
 let commandFolder: string | undefined;
@@ -16,22 +17,26 @@ after(async () => {
   if (commandFolder) await rm(commandFolder, { recursive: true });
 });
 
-/** A folder with a stand-in for the API, in which the command has made a run. `got`: who got our environment. */
-const commandRun = once(async () => {
-  const folder = (commandFolder = await mkdtemp(path.join(tmpdir(), 'authors-')));
-  // Every program that gets our environment loads this, and says so. The answers have no program in them, so nothing is flown.
-  const stub = path.join(folder, 'stub.mjs'),
-    said = path.join(folder, 'said.txt'),
-    run = path.join(folder, 'a run');
-  await writeFile(
-    stub,
-    `import { appendFileSync } from 'node:fs';
+/**
+ * A script for the command's programs to load, in place of the API. The first time that Gemini is asked for a pilot, it
+ * is turned down (unless WELL is set), and every other question is answered with no program, so that nothing is flown.
+ * Every program that loads this notes its name in `said`: those that get our environment do.
+ */
+const standInApi = (said: string) =>
+  `import { appendFileSync } from 'node:fs';
     appendFileSync(${JSON.stringify(said)}, process.argv[1].split('/').at(-1) + '\\n');
     let asked = 0;
     globalThis.fetch = async (url, { body }) => JSON.parse(body).model.includes('gemini') && JSON.parse(body).messages.length === 1 && !asked++ && !process.env.WELL
       ? Response.json({ error: { message: 'not today' }, user_id: 'user_secret' }, { status: 400 })
-      : new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'No.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } }) + '\\n\\ndata: [DONE]\\n');`,
-  );
+      : new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'No.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } }) + '\\n\\ndata: [DONE]\\n');`;
+
+/** A folder with a stand-in for the API, in which the command has made a run. `got`: who got our environment. */
+const commandRun = once(async () => {
+  const folder = (commandFolder = await mkdtemp(path.join(tmpdir(), 'authors-')));
+  const stub = path.join(folder, 'stub.mjs'),
+    said = path.join(folder, 'said.txt'),
+    run = path.join(folder, 'a run');
+  await writeFile(stub, standInApi(said));
   const command = (...args: string[]) =>
     spawnSync(process.execPath, [fileURLToPath(new URL('../../../pilots/authors/run.ts', import.meta.url)), ...args], {
       encoding: 'utf8',

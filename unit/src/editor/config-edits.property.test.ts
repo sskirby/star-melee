@@ -61,6 +61,19 @@ test('ship list: with its saved tweak it is the list as edited, and ships the ga
   );
 });
 
+/**
+ * As the editor's restore arrows do it: one change put back at a time, comparing again after each. (That can find
+ * another change: CodeMirror's comparison is not always the shortest. Each time, more of the text from the top is as
+ * it was.)
+ */
+function assertRestoredOneAtATime(before: string, after: string): void {
+  let text = after;
+  for (let left = before.split('\n').length + after.split('\n').length; text !== before; left--) {
+    assert.ok(left > 0, `still ${JSON.stringify(text)} after that many`);
+    text = revertHunk(text, diffHunks(before, text)[0]);
+  }
+}
+
 test('change markers: putting back every change gives the original', () => {
   const text = fc.array(fc.constantFrom('a', 'b', 'c', '', '}'), { maxLength: 12 }).map((lines) => lines.join('\n'));
   return check(
@@ -68,17 +81,47 @@ test('change markers: putting back every change gives the original', () => {
     ([before, after]) => {
       const hunks = diffHunks(before, after);
       assert.equal(hunks.reduceRight(revertHunk, after), before, 'all at once, from the last');
-      // As the editor's restore arrows do it: one at a time, comparing again after each. (That can find another change: CodeMirror's
-      // comparison is not always the shortest. Each time, more of the text from the top is as it was.)
-      let text = after;
-      for (let left = before.split('\n').length + after.split('\n').length; text !== before; left--) {
-        assert.ok(left > 0, `still ${JSON.stringify(text)} after that many`);
-        text = revertHunk(text, diffHunks(before, text)[0]);
-      }
+      assertRestoredOneAtATime(before, after);
     },
     { runs: 2000 },
   );
 });
+
+/** The file as text, and where each of its keys and plain values begins in it, with the path there. */
+function printed(file: Json, space: string) {
+  let out = '';
+  const spots: { at: number; path: (string | number)[] }[] = [];
+  const list = (open: string, close: string, items: (() => void)[]) => {
+    out += open + space;
+    items.forEach((item, i) => {
+      if (i) out += ',' + space;
+      item();
+    });
+    out += space + close;
+  };
+  const print = (v: Json, path: (string | number)[]): void => {
+    if (Array.isArray(v))
+      return list(
+        '[',
+        ']',
+        v.map((x, i) => () => print(x, [...path, i])),
+      );
+    if (typeof v === 'object')
+      return list(
+        '{',
+        '}',
+        Object.entries(v as Record<string, Json>).map(([k, x]) => () => {
+          spots.push({ at: out.length + 1, path: [...path, k] });
+          out += JSON.stringify(k) + space + ':' + space;
+          print(x, [...path, k]);
+        }),
+      );
+    spots.push({ at: out.length + (typeof v === 'string' ? 1 : 0), path });
+    out += JSON.stringify(v);
+  };
+  print(file, []);
+  return { out, spots };
+}
 
 test('field under the cursor: at any key or value, the path is where that is in the file', () => {
   // Letters, and characters that JSON can only write as an escape.
@@ -94,38 +137,7 @@ test('field under the cursor: at any key or value, the path is where that is in 
   return check(
     fc.tuple(file, fc.constantFrom('', ' ', '\n  ')),
     ([value, space]) => {
-      // Print the file, noting where each key and plain value begins.
-      let out = '';
-      const spots: { at: number; path: (string | number)[] }[] = [];
-      const list = (open: string, close: string, items: (() => void)[]) => {
-        out += open + space;
-        items.forEach((item, i) => {
-          if (i) out += ',' + space;
-          item();
-        });
-        out += space + close;
-      };
-      const print = (v: Json, path: (string | number)[]): void => {
-        if (Array.isArray(v))
-          return list(
-            '[',
-            ']',
-            v.map((x, i) => () => print(x, [...path, i])),
-          );
-        if (typeof v === 'object')
-          return list(
-            '{',
-            '}',
-            Object.entries(v as Record<string, Json>).map(([k, x]) => () => {
-              spots.push({ at: out.length + 1, path: [...path, k] });
-              out += JSON.stringify(k) + space + ':' + space;
-              print(x, [...path, k]);
-            }),
-          );
-        spots.push({ at: out.length + (typeof v === 'string' ? 1 : 0), path });
-        out += JSON.stringify(v);
-      };
-      print(value, []);
+      const { out, spots } = printed(value, space);
       for (const { at, path } of spots) assert.deepEqual(jsonPathAt(out, at), path, `at ${at} of ${out}`);
     },
     { runs: 1000 },

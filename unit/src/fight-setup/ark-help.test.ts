@@ -10,9 +10,10 @@ import { World } from '../../../src/sim/sim.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { framed } from '../../../src/sim/framing.ts';
 import { controlsFor } from '../../../src/settings/key-layouts.ts';
-import { byId, calm, hold, run, weightless } from '../sim/arena.ts';
+import { byId, calm, hold, put, run, unhurt, weightless } from '../sim/arena.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
 import { openWell, spawnProjectile } from '../../../src/sim/projectiles.ts';
-import { ability, readJson } from '../../support/helpers.ts';
+import { ability, readJson, near } from '../../support/helpers.ts';
 import { battle, reserveWaiting, reserveIn } from './ark-help.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -22,27 +23,44 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
-test('a repair crate appears by the ship, clear of the planet, and gives half a crew to whoever touches it', () => {
-  const { r } = battle().centralBody;
-  for (const [x, y, angle] of [
-    [0, 700, 0],
-    [r + 80, 0, 180],
-    [0, -r - 80, 90],
-  ]) {
-    const w = battle(),
-      [s] = w.ships;
-    Object.assign(s, { x, y, angle: toRadians(degrees(angle)), crew: 1, vx: 0, vy: 0 });
-    assert.ok(sendHelp(w, 'crate', help));
-    const [crate] = w.powerUps;
+const { r: PLANET } = battle().centralBody;
+
+/** A nearly lost ship at this place, facing so many degrees, has called for a repair crate. */
+function crateCalled(x: number, y: number, angle: number) {
+  const w = battle(),
+    [s] = w.ships;
+  Object.assign(s, { x, y, angle: toRadians(degrees(angle)), crew: 1, vx: 0, vy: 0 });
+  assert.ok(sendHelp(w, 'crate', help));
+  const [crate] = w.powerUps;
+  return { w, s, crate };
+}
+
+for (const [where, x, y, angle] of [
+  ['above the planet', 0, 700, 0],
+  ['right of the planet, facing it', PLANET + 80, 0, 180],
+  ['below the planet, facing it', 0, -PLANET - 80, 90],
+] as const) {
+  test(`a repair crate appears by a ship ${where}, clear of the planet`, () => {
+    const { w, s, crate } = crateCalled(x, y, angle);
     assert.ok(w.arena.distance(crate, w.centralBody) > w.centralBody.r + crate.r, 'not in the planet');
     assert.ok(w.arena.distance(crate, s) < 300);
+  });
+
+  test(`a repair crate called ${where} gives half a crew to whoever touches it`, () => {
+    const { w, s, crate } = crateCalled(x, y, angle);
     run(w, w.game.powerUps.arrivalSeconds + 0.1);
     Object.assign(s, { x: crate.x, y: crate.y });
     run(w, 0.1);
     assert.equal(s.crew, 1 + Math.round(s.crewMax * help.crate.crewShare));
     assert.equal(w.powerUps.length, 0);
-  }
-});
+  });
+}
+
+/** This ship was lost `ago` seconds ago. */
+function markLost(s: Ship, ago = 0) {
+  s.alive = false;
+  s.lostFor = ago;
+}
 
 /** Ship 0 has called a volley at the enemy ahead of it, with its own ships and another enemy about, and the volley has flown. */
 function volleyFlown() {
@@ -106,26 +124,42 @@ test('a ship called early comes in as a fourth beside the three', () => {
 
 test('once the reserve is in, nobody is left to take the place of a lost ship', () => {
   const w = reserveIn();
-  w.ships[0].alive = false;
-  w.ships[0].lostFor = 0;
+  markLost(w.ships[0]);
   run(w, 8);
   assert.ok(!w.ships[0].alive);
 });
 
-test('the empty seat keeps no battle going: without the others and a reserve, it is lost', () => {
+/** Every ship of the ark that is flying is lost, and none is to come. The one in reserve has not been called. */
+function allLostButTheReserve() {
   const w = battle();
   // (Everyone at once, the first to come after them too.)
   w.fleets[0] = w.fleets[1] = w.fleets[2] = w.fleets[5] = [A, B, C];
   for (const s of w.ships.slice(0, 3)) s.alive = false;
-  assert.deepEqual(w.sidesLeft(), [1]);
-  assert.ok(!framed(w).includes(w.ships[5]), 'nor does the camera look at it');
-  assert.ok(!canHelp(w, 'crate') && !canHelp(w, 'volley') && !canHelp(w, 'reserve'), 'and there is nobody to help');
+  return w;
+}
+
+test('the empty seat keeps no battle going: without the others and a reserve, it is lost', () => {
+  assert.deepEqual(allLostButTheReserve().sidesLeft(), [1]);
 });
 
-test('with no more than three ships there is none to send, and nothing can be called once it is decided', () => {
+test('the camera does not look at the empty seat', () => {
+  const w = allLostButTheReserve();
+  assert.ok(!framed(w).includes(w.ships[5]));
+});
+
+test('there is nobody to help once only the empty seat is left', () => {
+  const w = allLostButTheReserve();
+  assert.ok(!canHelp(w, 'crate') && !canHelp(w, 'volley') && !canHelp(w, 'reserve'));
+});
+
+test('with no more than three ships there is none to send', () => {
   const w = battle([A, B, C]);
   assert.equal(w.ships.length, 5);
   assert.ok(!canHelp(w, 'reserve') && canHelp(w, 'crate') && canHelp(w, 'volley'));
+});
+
+test('nothing can be called once the battle is decided', () => {
+  const w = battle([A, B, C]);
   w.endTimer = 1;
   assert.ok(!sendHelp(w, 'crate', help));
   assert.equal(w.powerUps.length, 0);
@@ -197,8 +231,7 @@ test('the crew calls for no second volley while one is flying', () => {
 function askedWhileLost(reserve: number, dead: number) {
   const w = battle([A, B, C, C, A].slice(0, 3 + reserve));
   run(w, 8); // (longer than anyone who is lost waits)
-  w.ships[0].alive = false;
-  w.ships[0].lostFor = dead;
+  markLost(w.ships[0], dead);
   run(w, w.dt / 2);
   const named = nextInReserve(w),
     sent = sendHelp(w, 'reserve', help),
@@ -234,64 +267,86 @@ for (const [reserve, dead] of [
   });
 }
 
-test('a volley is not for a cloaked ship, reaches across the arena, and gets past a planet behind the ship', () => {
-  const lost = (from: number, to: number, cloak = 0, behind = 0) => {
-    const w = battle(),
-      [s, partner, third, foe, other] = w.ships,
-      y = behind ? 0 : 1000;
-    Object.assign(s, { x: from, y });
-    Object.assign(foe, { x: to, y, cloak });
-    Object.assign(other, { cloak: 99, x: 0, y: -1300 });
-    Object.assign(partner, { x: -200, y: -1200 });
-    Object.assign(third, { x: 200, y: -1200 });
-    const crew = foe.crew;
-    if (!canHelp(w, 'volley')) return null;
-    sendHelp(w, 'volley', help);
-    hold(w, help.volley.seconds, [{}], ...w.ships);
-    return crew - foe.crew;
-  };
-  assert.equal(lost(-1000, 0, 99), null);
-  for (const away of [600, 1650, 2300]) assert.ok(lost(-1200, -1200 + away)! > 0, `${away} away`);
-  const { r } = battle().centralBody;
-  for (const gap of [40, 200, 400]) assert.ok(lost(r + gap, r + gap + 600, 0, 1)! > 0, `the planet ${gap} behind`);
+/**
+ * The crew that a volley of ship 0 takes from an enemy level with it, or null if it can't be called. Their places are given
+ * along x. With `behind`, they are level with the planet's middle, not high above it. The other enemy is cloaked.
+ */
+function volleyTakes(from: number, to: number, { cloak = 0, behind = false } = {}) {
+  const w = battle(),
+    [s, partner, third, foe, other] = w.ships,
+    y = behind ? 0 : 1000;
+  Object.assign(s, { x: from, y });
+  Object.assign(foe, { x: to, y, cloak });
+  Object.assign(other, { cloak: 99, x: 0, y: -1300 });
+  Object.assign(partner, { x: -200, y: -1200 });
+  Object.assign(third, { x: 200, y: -1200 });
+  const crew = foe.crew;
+  if (!canHelp(w, 'volley')) return null;
+  sendHelp(w, 'volley', help);
+  hold(w, help.volley.seconds, [{}], ...w.ships);
+  return crew - foe.crew;
+}
+
+test('a volley is not for a cloaked ship', () => {
+  assert.equal(volleyTakes(-1000, 0, { cloak: 99 }), null);
 });
 
-test('a crate called on the way into the planet circles it instead', () => {
-  for (const [away, speed] of [
-    [500, 200],
-    [700, 300],
-    [900, 300],
-    [1200, 400],
-  ]) {
-    const w = battle([A, B, C, A], calm),
-      [s] = w.ships;
-    for (const x of w.ships) x.invuln = 99;
-    Object.assign(s, { x: away, y: 0, vx: -speed, vy: 0, angle: Math.PI });
-    sendHelp(w, 'crate', help);
-    const [crate] = w.powerUps;
-    for (const x of w.ships) Object.assign(x, { x: -2000, y: -1300 });
+test('a volley reaches across the arena', () => {
+  for (const away of [600, 1650, 2300]) assert.ok(volleyTakes(-1200, -1200 + away)! > 0, `${away} away`);
+});
+
+test('a volley gets past a planet behind the ship', () => {
+  for (const gap of [40, 200, 400])
+    assert.ok(volleyTakes(PLANET + gap, PLANET + gap + 600, { behind: true })! > 0, `the planet ${gap} behind`);
+});
+
+/** Ship 0, that far right of the planet and flying into it at this speed, has called a crate. The ships are then far off. */
+function crateCalledDiving(away: number, speed: number) {
+  const w = battle([A, B, C, A], calm),
+    [s] = w.ships;
+  unhurt(w.ships);
+  Object.assign(s, { x: away, y: 0, vx: -speed, vy: 0, angle: Math.PI });
+  sendHelp(w, 'crate', help);
+  const [crate] = w.powerUps;
+  for (const x of w.ships) Object.assign(x, { x: -2000, y: -1300 });
+  return { w, crate };
+}
+
+for (const [away, speed] of [
+  [500, 200],
+  [700, 300],
+  [900, 300],
+  [1200, 400],
+])
+  test(`a crate called ${away} from the planet, flying into it at ${speed}, circles it instead`, () => {
+    const { w, crate } = crateCalledDiving(away, speed);
     hold(w, 6, [{}], ...w.ships);
-    assert.ok(crate.alive, `${away} away at ${speed}`);
+    assert.ok(crate.alive);
+  });
+
+/** A fight with the arena's own power-ups, up to when the first of them comes. With `call`, the ark has just sent a crate. */
+function untilItsOwnPowerUp({ call = false } = {}) {
+  const rules = { ...weightless, powerUps: { ...weightless.powerUps, enabled: true } };
+  const w = battle([A, B, C, A], rules),
+    [s] = w.ships;
+  if (call) {
+    sendHelp(w, 'crate', help);
+    w.powerUps[0].t = 0.1;
   }
+  for (let i = 0; i < 60 / w.dt; i++) {
+    hold(w, w.dt, [{}], ...w.ships);
+    if (w.powerUps.some((p) => !p.sent)) return { w, s, at: w.time };
+  }
+  throw new Error('none came');
+}
+
+test("a crate doesn't keep the arena's own power-ups away", () => {
+  const { at } = untilItsOwnPowerUp();
+  near(untilItsOwnPowerUp({ call: true }).at, at, 0.1);
 });
 
-test("a crate doesn't keep the arena's own power-ups away, and pilots find it beside one", () => {
-  const rules = { ...weightless, powerUps: { ...weightless.powerUps, enabled: true } },
-    first = (call: boolean) => {
-      const w = battle([A, B, C, A], rules),
-        [s] = w.ships;
-      if (call) {
-        sendHelp(w, 'crate', help);
-        w.powerUps[0].t = 0.1;
-      }
-      for (let i = 0; i < 60 / w.dt; i++) {
-        hold(w, w.dt, [{}], ...w.ships);
-        if (w.powerUps.some((p) => !p.sent)) return { w, s, at: w.time };
-      }
-      throw new Error('none came');
-    };
-  const { w, s, at } = first(false);
-  assert.ok(Math.abs(first(true).at - at) < 0.1);
+test('pilots find a crate beside another power-up that they do not fetch', () => {
+  const { w, s } = untilItsOwnPowerUp();
   w.powerUps[0].what = { name: 'Nothing', weight: 1, color: '#ffffff' };
   assert.equal(new AIPilot(w, s).powerUpToFetch(), null);
   s.crew = 1;
@@ -300,19 +355,28 @@ test("a crate doesn't keep the arena's own power-ups away, and pilots find it be
   assert.ok(new AIPilot(w, s).powerUpToFetch());
 });
 
-test('keys saved before the ark had one: E stays what it was, and the ark goes without', () => {
-  const { controls } = loadConfig(readJson),
-    [one, ...others] = controls.players,
-    players = [{ ...one, secondary: 'KeyE' }, ...others];
-  assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { players } }, controls).ark, undefined);
-  assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { mode: 'KeyE' } }, controls).ark, undefined);
-  assert.equal(controlsFor({ keyLayout: 'custom', customKeys: {} }, controls).ark, 'KeyE');
-  // A tweak that does the same is no problem to report.
+const { controls } = loadConfig(readJson);
+/** Player 1's keys as they were tweaked before the ark had one, with E taken for the special. */
+const withE = () => {
+  const [one, ...others] = controls.players;
+  return [{ ...one, secondary: 'KeyE' }, ...others];
+};
+
+for (const [what, customKeys, ark] of [
+  ['with E for a special keep it, and the ark goes without', { players: withE() }, undefined],
+  ['with E for the mode key keep it, and the ark goes without', { mode: 'KeyE' }, undefined],
+  ['that leave E free give it to the ark', {}, 'KeyE'],
+] as const)
+  test(`keys saved before the ark had one, ${what}`, () => {
+    assert.equal(controlsFor({ keyLayout: 'custom', customKeys }, controls).ark, ark);
+  });
+
+test('a tweak that takes E for a special is no problem to report', () => {
   const problems: unknown[] = [];
   loadConfig(
     (file) => {
       const json = readJson(file);
-      return file.endsWith('controls.json') ? { ...(json as object), players } : json;
+      return file.endsWith('controls.json') ? { ...(json as object), players: withE() } : json;
     },
     (found) => {
       problems.push(...found);
@@ -321,27 +385,26 @@ test('keys saved before the ark had one: E stays what it was, and the ark goes w
   assert.deepEqual(problems, []);
 });
 
+/** A singularity that ship `s` has opened at this place. */
+function singularityAt(w: World, s: Ship, at: { x: number; y: number }) {
+  const ab = ability(byId('singularity_frigate'), 'secondary', 'projectile');
+  openWell(w, spawnProjectile(w, s, { ...at, angle: s.angle, speed: 0, ab }));
+}
+
+/** Where a crate is sent that ship 0 calls from high above the planet, also with a singularity at `hole`. */
+function crateSent(hole?: { x: number; y: number }) {
+  const w = battle(),
+    [s] = w.ships;
+  put(s, 0, 700, { crew: 1 });
+  if (hole) singularityAt(w, s, hole);
+  assert.ok(sendHelp(w, 'crate', help));
+  const { x, y, r } = w.powerUps[0];
+  return { w, x, y, r };
+}
+
 test("a repair crate doesn't appear on a singularity", () => {
-  const sent = (hole?: { x: number; y: number }) => {
-    const w = battle(),
-      [s] = w.ships;
-    Object.assign(s, { x: 0, y: 700, crew: 1, vx: 0, vy: 0 });
-    if (hole)
-      openWell(
-        w,
-        spawnProjectile(w, s, {
-          ...hole,
-          angle: s.angle,
-          speed: 0,
-          ab: ability(byId('singularity_frigate'), 'secondary', 'projectile'),
-        }),
-      );
-    assert.ok(sendHelp(w, 'crate', help));
-    const { x, y, r } = w.powerUps[0];
-    return { w, x, y, r };
-  };
-  const { x, y } = sent(),
-    other = sent({ x, y });
+  const { x, y } = crateSent(),
+    other = crateSent({ x, y });
   assert.ok(other.w.clearOfBodies(other, other.r));
 });
 

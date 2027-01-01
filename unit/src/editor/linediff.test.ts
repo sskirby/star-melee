@@ -30,23 +30,28 @@ test('everything is new when there was no default', () => {
   assert.deepEqual(diffHunks('', lines('{', '}')), [{ start: 0, end: 2, old: [''] }]);
 });
 
-test('hunks group neighbouring changes, and reverting one leaves the others', () => {
+{
   const before = lines('{', '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "d": 4,', '  "e": 5', '}');
   const after = lines('{', '  "a": 10,', '  "b": 20,', '  "c": 3,', '  "e": 5,', '  "f": 6', '}');
-  const hunks = diffHunks(before, after);
-  assert.deepEqual(
-    hunks.map((h) => [h.start, h.end, h.old.length]),
-    [
-      [1, 3, 2],
-      [4, 6, 2],
-    ],
-  );
-  // Put a and b back, keep the rest.
-  const once = revertHunk(after, hunks[0]);
-  assert.equal(once, lines('{', '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "e": 5,', '  "f": 6', '}'));
-  // Then the other change: back to the default exactly.
-  assert.equal(revertHunk(once, diffHunks(before, once)[0]), before);
-});
+
+  test('hunks group neighbouring changes', () => {
+    assert.deepEqual(
+      diffHunks(before, after).map((h) => [h.start, h.end, h.old.length]),
+      [
+        [1, 3, 2],
+        [4, 6, 2],
+      ],
+    );
+  });
+
+  test('reverting a hunk leaves the others', () => {
+    // Put a and b back, keep the rest.
+    const once = revertHunk(after, diffHunks(before, after)[0]);
+    assert.equal(once, lines('{', '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "e": 5,', '  "f": 6', '}'));
+    // Then the other change: back to the default exactly.
+    assert.equal(revertHunk(once, diffHunks(before, once)[0]), before);
+  });
+}
 
 test('a pure removal is a hunk of its own', () => {
   const before = lines('a', 'b', 'c'),

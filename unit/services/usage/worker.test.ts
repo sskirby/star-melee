@@ -17,7 +17,7 @@ import type { CentralBodyKind } from '../../../src/config/types.ts';
 import { newId } from '../../../src/maths/util.ts';
 import worker from '../../../services/usage/worker.ts';
 import { usageDatabase } from '../fakes/d1.ts';
-import { FIGHT, gauntlet, MATCH, opened, played, service, SHIP, VISIT } from '../fakes/usage-service.ts';
+import { anotherMatch, FIGHT, gauntlet, MATCH, opened, played, service, SHIP, VISIT } from '../fakes/usage-service.ts';
 
 const STEP: OnlineStepRow = {
   step_number_in_visit: 0,
@@ -179,10 +179,7 @@ const sidesOf = (room: string) =>
 test("one browser's steps come in the order they happened, though a slow message makes the first look later", async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const s = service(),
-    at = (n: number, seconds_ago: number) => ({
-      ...opened(),
-      online_steps: [{ ...STEP, step_number_in_visit: n, seconds_ago, step_reason: `step-${n}` }],
-    });
+    at = (n: number, seconds_ago: number) => online({ step_number_in_visit: n, seconds_ago, step_reason: `step-${n}` });
   await s.send(at(0, 0));
   await s.send(at(1, 3));
   assert.deepEqual(
@@ -244,9 +241,12 @@ test('a service that keeps breaking down is reported once in ten minutes', async
   assert.equal(s.reports.length, 2);
 });
 
+/** Leaves the database with all the rows of the day written. */
+const FILL_TODAY = 'INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)';
+
 test('the owner hears of a day that is full', async () => {
   const s = service();
-  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  await s.query(FILL_TODAY);
   assert.equal((await s.send(opened())).status, 503);
   assert.deepEqual(
     s.reports.map((r) => [r.environment, r.release, r.message]),
@@ -260,31 +260,32 @@ test('the owner hears of a day that is full', async () => {
   );
 });
 
-const TROUBLES: Record<string, string> = {
-  'a broken database': 'DROP TABLE visits',
-  'a full day': 'INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)',
-};
+const TROUBLES: Record<string, string> = { 'a broken database': 'DROP TABLE visits', 'a full day': FILL_TODAY };
+
+/**
+ * Sends a visit to a service whose database `sql` has troubled, and whose report Sentry never takes. Gives the status of
+ * the answer, and what Cloudflare was told to wait for.
+ */
+async function sendWhileSentryHangs(sql: string) {
+  const { db, query } = usageDatabase(),
+    work: Promise<unknown>[] = [];
+  mock.method(console, 'error', () => {});
+  mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  await query(sql);
+  const env = { DB: db, SENDING: { limit: async () => ({ success: true }) } };
+  const request = new Request('https://usage.test/usage', { method: 'POST', body: JSON.stringify(opened()) });
+  const { status } = await worker.fetch(request, env, {
+    waitUntil: (w) => {
+      work.push(w);
+    },
+  });
+  return { status, work };
+}
+
 for (const [what, sql] of Object.entries(TROUBLES))
   test(`with ${what}, a page has its answer before Sentry has taken the report`, { timeout: 10_000 }, async () => {
-    const { db, query } = usageDatabase(),
-      work: Promise<unknown>[] = [];
-    mock.method(console, 'error', () => {});
-    mock.method(globalThis, 'fetch', () => new Promise(() => {}));
-    await query(sql);
-    const env = { DB: db, SENDING: { limit: async () => ({ success: true }) } };
-    assert.ok(
-      (
-        await worker.fetch(
-          new Request('https://usage.test/usage', { method: 'POST', body: JSON.stringify(opened()) }),
-          env,
-          {
-            waitUntil: (w) => {
-              work.push(w);
-            },
-          },
-        )
-      ).status >= 500,
-    );
+    const { status, work } = await sendWhileSentryHangs(sql);
+    assert.ok(status >= 500);
     assert.equal(work.length, 1, 'Cloudflare lets the report be finished');
   });
 
@@ -292,7 +293,7 @@ test('a full day is reported also just after the service broke down', async () =
   const s = service();
   await s.query('DROP TABLE matches');
   await s.send(played());
-  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  await s.query(FILL_TODAY);
   await s.send(opened());
   assert.equal(s.reports.length, 2);
 });
@@ -311,7 +312,7 @@ test('a field that no column is for is left out', async () => {
 test('the service takes no more rows a day than leave the leaderboard its share', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30) });
   const s = service(),
-    send = () => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: newId() } });
+    send = () => s.send(anotherMatch(gauntlet(1, 398)));
   const answers = await Promise.all(Array.from({ length: 125 }, send)); // (at once, so that none can go by an old count)
   assert.deepEqual(
     answers.map((a) => a.status),

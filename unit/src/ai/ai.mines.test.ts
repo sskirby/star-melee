@@ -14,6 +14,14 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   spec = campaign.mines;
 
+/** What the pilot does about the rocks and mines in its way, with nothing else on its mind. */
+function avoidance(pilot: AIPilot) {
+  const sit = { danger: false } as Parameters<AIPilot['avoidAsteroids']>[0],
+    steer = { heading: null, thrust: false } as Parameters<AIPilot['avoidAsteroids']>[1];
+  const fires = pilot.avoidAsteroids(sit, steer);
+  return { fires, danger: sit.danger, heading: steer.heading, thrust: steer.thrust };
+}
+
 test('a computer pilot with lasers that aim themselves waits until they reach a mine, whatever else is in range', () => {
   const w = field(1, { a: byId('nova_ascendant') }),
     [m] = w.mines,
@@ -22,10 +30,7 @@ test('a computer pilot with lasers that aim themselves waits until they reach a 
   const fires = (away: number) => {
     w.arena.place(me, m.x - away, m.y);
     Object.assign(me, { vx: 200, vy: 0, angle: radians(0) });
-    return new AIPilot(w, me, 'hard').avoidAsteroids({ danger: false } as Parameters<AIPilot['avoidAsteroids']>[0], {
-      heading: null,
-      thrust: false,
-    });
+    return avoidance(new AIPilot(w, me, 'hard')).fires;
   };
   assert.deepEqual([fires(range + m.r + 5), fires(range + m.r - 5)], [false, true]);
 });
@@ -40,12 +45,8 @@ function novaAtMine({ mineAt = 250, enemyAt = 1000, otherMineAt = 0 }) {
   if (other) w.arena.place(other, me.x, me.y + otherMineAt);
   Object.assign(me, { vx: 150, vy: 0, angle: radians(0) });
   foe.shield = 5;
-  const steer = { heading: null, thrust: false } as Parameters<AIPilot['avoidAsteroids']>[1];
-  const fires = new AIPilot(w, me, 'hard').avoidAsteroids(
-    { danger: false } as Parameters<AIPilot['avoidAsteroids']>[0],
-    steer,
-  );
-  return { fires, thrust: steer.thrust };
+  const { fires, thrust } = avoidance(new AIPilot(w, me, 'hard'));
+  return { fires, thrust };
 }
 
 for (const [what, about, does] of [
@@ -76,34 +77,52 @@ for (const [what, away, fires] of [
   });
 }
 
-test('a computer pilot flies round a mine, not only past it', () => {
+/** One mine with a trigger of 70, our ship flying to the right with a hard pilot, and the enemy far off. */
+function oneMine() {
   const w = field(1, { change: { trigger: 70 as MineConfig['trigger'] } }),
     [m] = w.mines,
     [me, foe] = w.ships,
     pilot = new AIPilot(w, me, 'hard');
   w.arena.place(foe, m.x + 1500, m.y + 800);
   Object.assign(me, { vx: 200, vy: 0 });
+  return { w, m, me, pilot };
+}
+
+/**
+ * What the pilot does about the mine from this far off it (x, y), flying to the right at `vx` with its nose on the mine, with
+ * a gun or without.
+ */
+function steersRound([x, y]: [number, number], { vx = 200, armed = false } = {}) {
+  const { w, m, me, pilot } = oneMine();
+  me.cfg = { ...me.cfg, primary: armed ? byId('chrome_raider').primary : undefined };
+  Object.assign(me, { vx, vy: 0, angle: radians(Math.atan2(-y, -x)) });
+  w.arena.place(me, m.x + x, m.y + y);
+  const { fires, thrust, heading } = avoidance(pilot);
+  return { up: Math.sin(heading!) > 0, fires, thrust };
+}
+
+test('a computer pilot flies round a mine that it would pass within its trigger, not only one dead ahead', () => {
+  const { w, m, me, pilot } = oneMine();
   for (const [aside, turns] of [
     [0, true],
     [70 + me.r - 5, true],
     [70 + me.r + 20, false],
   ] as const) {
     w.arena.place(me, m.x - 200, m.y + aside);
-    const sit = { danger: false } as Parameters<AIPilot['avoidAsteroids']>[0];
-    pilot.avoidAsteroids(sit, { heading: null, thrust: false });
-    assert.equal(sit.danger, turns, `${aside} beside it`);
+    assert.equal(avoidance(pilot).danger, turns, `${aside} beside it`);
   }
-  // On the side it would pass it on already, and only shooting at it from outside the blast.
-  const steers = (x: number, y: number, vx: number, armed: boolean) => {
-    const steer = { heading: null, thrust: false } as Parameters<AIPilot['avoidAsteroids']>[1];
-    me.cfg = { ...me.cfg, primary: armed ? byId('chrome_raider').primary : undefined };
-    Object.assign(me, { vx, vy: 0, angle: radians(Math.atan2(-y, -x)) });
-    w.arena.place(me, m.x + x, m.y + y);
-    const fires = pilot.avoidAsteroids({ danger: false } as Parameters<AIPilot['avoidAsteroids']>[0], steer);
-    return { up: Math.sin(steer.heading!) > 0, fires, thrust: steer.thrust };
-  };
-  assert.deepEqual(steers(-200, 30, 200, false), { up: true, fires: false, thrust: true });
-  assert.deepEqual(steers(-200, -30, 200, false), { up: false, fires: false, thrust: true });
-  assert.deepEqual(steers(-400, 0, 200, true), { ...steers(-400, 0, 200, true), fires: true, thrust: false });
-  assert.equal(steers(-spec.blast, 0, 50, true).fires, false, 'too near');
+});
+
+test('a computer pilot goes round a mine on the side it would pass it on already', () => {
+  assert.deepEqual(steersRound([-200, 30]), { up: true, fires: false, thrust: true });
+  assert.deepEqual(steersRound([-200, -30]), { up: false, fires: false, thrust: true });
+});
+
+test('a computer pilot with a gun shoots a mine in its way from outside the blast', () => {
+  const { fires, thrust } = steersRound([-400, 0], { armed: true });
+  assert.deepEqual({ fires, thrust }, { fires: true, thrust: false });
+});
+
+test('a computer pilot does not shoot a mine that is too near', () => {
+  assert.equal(steersRound([-spec.blast, 0], { vx: 50, armed: true }).fires, false);
 });

@@ -2,9 +2,9 @@
 // the real one renders them all: e2e/sound/sound.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeAudio, FakeNode, play, playLoop, sketch, ways, type FakeParam } from './fakes/audio.ts';
+import { fakeAudio, FakeNode, play, playLoop, sketch, ways, type FakeAudio, type FakeParam } from './fakes/audio.ts';
 import type { Recipe } from '../../../src/config/sound-recipe.ts';
-import '../../support/chance.ts';
+import { near } from '../../support/helpers.ts';
 
 /** Whatever is drawn by chance comes out the same: 0 the least, 0.5 the middle, 1 the most. */
 const always = (t: TestContext, value: number) => t.mock.method(Math, 'random', () => value);
@@ -13,8 +13,8 @@ function drawing(t: TestContext): void {
   let n = 0;
   t.mock.method(Math, 'random', () => (n = (n + 0.37) % 1));
 }
-const near = (is: number, should: number, what?: string) =>
-  assert.ok(Math.abs(is - should) < 1e-6, `${what ?? 'it'} is ${is}, not ${should}`);
+/** That two numbers are the same, but for rounding. */
+const same = (is: number, should: number, what = 'it') => near(is, should, 1e-6, what);
 /** What wobbles a setting: how fast, and how far each way. */
 function wobble(param: FakeParam) {
   const [depth] = param.from,
@@ -28,6 +28,12 @@ function way(node: FakeNode): FakeNode[] {
   return all[0];
 }
 const kinds = (nodes: FakeNode[]) => nodes.map(({ kind }) => kind);
+/** How far off pitch each oscillator is, in the order they were made. */
+const detunes = (audio: FakeAudio) => audio.all('oscillator').map((osc) => osc.detune.value);
+/** The node two on from a source: past the mix of its copies. */
+const pastTheMix = (source: FakeNode) => (source.to[0] as FakeNode).to[0] as FakeNode;
+/** The oscillator that rings the first of a sound with one layer. */
+const ringer = (recipe: Recipe) => play(recipe).audio.all('oscillator')[1];
 /** How far to a side each panner on its way puts it. */
 const sides = (node: FakeNode) =>
   way(node)
@@ -160,7 +166,7 @@ const hiss = (samples: Float32Array) => loudness(samples.map((x, i) => x - (samp
 
 test('pink and brown noise are as loud as each other', () => {
   const { pink, brown } = fakeAudio().synth.noise;
-  for (const noise of [pink, brown]) assert.ok(Math.abs(loudness(noise.getChannelData(0)) - 0.4) < 0.001);
+  for (const noise of [pink, brown]) near(loudness(noise.getChannelData(0)), 0.4, 0.001);
 });
 
 test('pink noise hisses less than white, and brown less than pink', () => {
@@ -210,26 +216,26 @@ for (const [what, time, end] of [
   ['half a second if its event says none', undefined, 0.5],
 ] as const) {
   test(`a layer that lasts as long as its event takes ${what}`, () =>
-    near(play({ duration: 'time' }, { time }).end, end));
+    same(play({ duration: 'time' }, { time }).end, end));
 }
 
 test('a layer too short for its swell is at its loudest halfway', () => {
-  near(envelopes(play({ duration: 0.2, attack: 1 }).audio.nodes)[0][1][2], 0.1);
+  same(envelopes(play({ duration: 0.2, attack: 1 }).audio.nodes)[0][1][2], 0.1);
 });
 
 test('a layer that says when to fade out is at full volume until then', () => {
   const [told] = envelopes(play({ volume: 0.4, duration: 1, attack: 0.1, fadeOut: 0.3 }).audio.nodes);
-  near(told[2][2], 0.7, 'the start of the fade');
+  same(told[2][2], 0.7, 'the start of the fade');
   assert.equal(told[2][1], 0.4);
 });
 
 test('a layer held for longer than it lasts still fades out by its end', () => {
   const [told] = envelopes(play({ duration: 0.5, attack: 0.1, hold: 9 }).audio.nodes);
-  near(told[2][2], 0.49, 'the start of the fade');
+  same(told[2][2], 0.49, 'the start of the fade');
   assert.equal(told[3][2], 0.5);
 });
 
-test("an event's intensity scales the volume", () => near(notes({ volume: 0.4 }, { intensity: 0.5 })[0].loud, 0.2));
+test("an event's intensity scales the volume", () => same(notes({ volume: 0.4 }, { intensity: 0.5 })[0].loud, 0.2));
 
 test('a layer starts after its delay, and everything of it stops with it', () => {
   const layer = { delay: 0.5, duration: 0.2 },
@@ -242,19 +248,19 @@ test('a layer starts after its delay, and everything of it stops with it', () =>
       },
       { at: 1 },
     );
-  near(end, 1.7);
+  same(end, 1.7);
   const sources = [...audio.all('oscillator'), ...audio.all('noise')];
   assert.equal(sources.length, 3);
   for (const source of sources) {
     assert.equal(source.started, 1.5);
-    near(source.stopped!, 1.72);
+    same(source.stopped!, 1.72);
   }
 });
 
 test('tremolo wobbles the volume between full and as much less as its depth', () => {
   const [osc] = play({ tremolo: { rate: 5, depth: 0.6 } }).audio.all('oscillator'),
-    trembling = (osc.to[0] as FakeNode).to[0] as FakeNode;
-  near(trembling.gain.value, 0.7, 'the middle');
+    trembling = pastTheMix(osc);
+  same(trembling.gain.value, 0.7, 'the middle');
   assert.deepEqual(wobble(trembling.gain), { rate: 5, depth: 0.3, started: 0 });
 });
 
@@ -262,9 +268,9 @@ test('tremolo wobbles the volume between full and as much less as its depth', ()
 const thrice = () => notes({ volume: 0.4, repeat: { count: 3, every: 0.1, decay: 0.5 } });
 test('a repeated layer plays as often as it says', () => assert.equal(thrice().length, 3));
 test('the repeats of a layer start as far apart as it says', () =>
-  thrice().forEach(({ at }, i) => near(at, i * 0.1, `the start of note ${i}`)));
+  thrice().forEach(({ at }, i) => same(at, i * 0.1, `the start of note ${i}`)));
 test('each repeat of a layer is fainter by its decay', () =>
-  thrice().forEach(({ loud }, i) => near(loud, 0.4 * 0.5 ** i, `the volume of note ${i}`)));
+  thrice().forEach(({ loud }, i) => same(loud, 0.4 * 0.5 ** i, `the volume of note ${i}`)));
 
 // What is drawn by chance goes as far one way as the other: at the least that can be drawn, a bit above it, and at the most.
 for (const [draw, off] of [
@@ -274,27 +280,22 @@ for (const [draw, off] of [
 ] as const) {
   test(`jitter moves a repeat by ${off} of its share of the time between two when chance draws ${draw}`, (t) => {
     always(t, draw);
-    near(notes({ repeat: { count: 2, every: 0.1, jitter: 0.5 } })[1].at, 0.1 + 0.05 * off);
+    same(notes({ repeat: { count: 2, every: 0.1, jitter: 0.5 } })[1].at, 0.1 + 0.05 * off);
   });
 
   test(`a repeat, but not the first note, is off pitch by ${off} of its detune when chance draws ${draw}`, (t) => {
     always(t, draw);
-    assert.deepEqual(
-      play({ repeat: { count: 2, detune: 40 } })
-        .audio.all('oscillator')
-        .map((osc) => osc.detune.value),
-      [0, 40 * off],
-    );
+    assert.deepEqual(detunes(play({ repeat: { count: 2, detune: 40 } }).audio), [0, 40 * off]);
   });
 
   test(`a play is off pitch by ${off} of its recipe's detune when chance draws ${draw}`, (t) => {
     always(t, draw);
-    near(first({ detune: 30 }).detune.value, 30 * off);
+    same(first({ detune: 30 }).detune.value, 30 * off);
   });
 
   test(`a play is louder by ${off} of its variation when chance draws ${draw}`, (t) => {
     always(t, draw);
-    near(notes({ volume: 0.4 }, { vary: { volume: 0.5 } })[0].loud, 0.4 * (1 + 0.5 * off));
+    same(notes({ volume: 0.4 }, { vary: { volume: 0.5 } })[0].loud, 0.4 * (1 + 0.5 * off));
   });
 }
 
@@ -330,9 +331,7 @@ test('every part of a sequence is as loud as its event is intense', () => {
 
 test('every part of a sequence is off pitch by the same', (t) => {
   drawing(t);
-  const [a, b] = play({ detune: 30, sequence: [{}, {}] })
-    .audio.all('oscillator')
-    .map((osc) => osc.detune.value);
+  const [a, b] = detunes(play({ detune: 30, sequence: [{}, {}] }).audio);
   assert.ok(a !== 0 && a === b, `${a}, ${b}`);
 });
 
@@ -341,7 +340,7 @@ for (const [which, first, second, end] of [
   ['last', 0.2, 1, 1.1],
 ] as const) {
   test(`a sequence lasts until all its parts have ended, when its ${which} goes on for longest`, () => {
-    near(play({ step: 0.1, sequence: [{ duration: first }, { duration: second }] }).end, end);
+    same(play({ step: 0.1, sequence: [{ duration: first }, { duration: second }] }).end, end);
   });
 }
 
@@ -359,15 +358,10 @@ test('unison copies are spread from side to side', () =>
   ));
 test('unison copies are no louder together than one', () => {
   for (const osc of three())
-    near(way(osc).find(({ kind }) => kind === 'gain')!.gain.value, 1 / Math.sqrt(3), 'the volume of the mix');
+    same(way(osc).find(({ kind }) => kind === 'gain')!.gain.value, 1 / Math.sqrt(3), 'the volume of the mix');
 });
 test('the modulation of each unison copy is detuned with it', () => {
-  assert.deepEqual(
-    play({ unison: 2, spread: 20, fm: {} })
-      .audio.all('oscillator')
-      .map((osc) => osc.detune.value),
-    [-10, -10, 10, 10],
-  );
+  assert.deepEqual(detunes(play({ unison: 2, spread: 20, fm: {} }).audio), [-10, -10, 10, 10]);
 });
 
 test('there are at most 8 unison copies', () => assert.equal(play({ unison: 50 }).audio.all('oscillator').length, 8));
@@ -384,7 +378,7 @@ test('drive makes the quiet parts of a wave louder, and more of it louder still'
   assert.ok(at(0.1) > 0.15 && at(0.3) > 0.35 && at(1) > 0.8, `${at(0.1)}, ${at(0.3)}, ${at(1)}`);
 });
 
-test('drive leaves the peaks of a wave as high', () => near(shaped(first({ drive: 1 }, 'shaper'), 1), 1));
+test('drive leaves the peaks of a wave as high', () => same(shaped(first({ drive: 1 }, 'shaper'), 1), 1));
 
 test('a layer with as much crush as another has drive is still crushed', () => {
   const { audio } = play({ layers: [{ drive: 4 }, { crush: 4 }] });
@@ -410,25 +404,22 @@ test('crush leaves silence silent and the peaks as they are', () => {
 
 test('ring modulation multiplies the layer by an oscillator, as much of it as its mix', () => {
   const [osc] = play({ freq: 200, ring: { ratio: 3, mix: 0.7, wave: 'square' } }).audio.all('oscillator'),
-    ring = (osc.to[0] as FakeNode).to[0] as FakeNode;
+    ring = pastTheMix(osc);
   const [depth] = ring.gain.from,
     [by] = depth.from;
-  near(ring.gain.value, 0.3, 'what stays as it was');
+  same(ring.gain.value, 0.3, 'what stays as it was');
   assert.deepEqual([depth.gain.value, by.type, by.frequency.told], [0.7, 'square', [['at', 600, 0]]]);
 });
 
 test('ring modulation follows the pitch as fast as that sweeps', () => {
-  assert.deepEqual(
-    play({ freq: [200, 100], sweep: 0.05, ring: { ratio: 2 } }).audio.all('oscillator')[1].frequency.told,
-    [
-      ['at', 400, 0],
-      ['curve', 200, 0.05],
-    ],
-  );
+  assert.deepEqual(ringer({ freq: [200, 100], sweep: 0.05, ring: { ratio: 2 } }).frequency.told, [
+    ['at', 400, 0],
+    ['curve', 200, 0.05],
+  ]);
 });
 
 test('ring modulation can sweep between two pitches of its own', () => {
-  assert.deepEqual(play({ duration: 0.2, ring: { freq: [90, 30] } }).audio.all('oscillator')[1].frequency.told, [
+  assert.deepEqual(ringer({ duration: 0.2, ring: { freq: [90, 30] } }).frequency.told, [
     ['at', 90, 0],
     ['curve', 30, 0.2],
   ]);
@@ -436,16 +427,11 @@ test('ring modulation can sweep between two pitches of its own', () => {
 
 test('ring modulation is off pitch with its layer', (t) => {
   always(t, 1);
-  assert.deepEqual(
-    play({ detune: 30, ring: {} })
-      .audio.all('oscillator')
-      .map((osc) => osc.detune.value),
-    [30, 30],
-  );
+  assert.deepEqual(detunes(play({ detune: 30, ring: {} }).audio), [30, 30]);
 });
 
 test('ring modulation with a pitch of its own keeps to that', () => {
-  assert.deepEqual(play({ freq: 200, ring: { freq: 90 } }).audio.all('oscillator')[1].frequency.told, [['at', 90, 0]]);
+  assert.deepEqual(ringer({ freq: 200, ring: { freq: 90 } }).frequency.told, [['at', 90, 0]]);
 });
 
 test('a struck body rings at each of its pitches, narrow and made up for', () => {
@@ -458,12 +444,12 @@ test('a struck body rings at each of its pitches, narrow and made up for', () =>
     ],
   );
   assert.equal(bands[0].to[0], bands[1].to[0]);
-  near((bands[0].to[0] as FakeNode).gain.value, 5, 'the volume of both');
+  same((bands[0].to[0] as FakeNode).gain.value, 5, 'the volume of both');
 });
 
 test('a struck body goes up and down with the pitch of its play', (t) => {
   always(t, 1);
-  near(play({ detune: 1200, resonate: { freqs: [300] } }).audio.all('filter')[0].frequency.value, 600);
+  same(play({ detune: 1200, resonate: { freqs: [300] } }).audio.all('filter')[0].frequency.value, 600);
 });
 
 test('a filter has the kind and the sharpness that it says', () => {
@@ -599,9 +585,9 @@ test('an echo loses its highs as it fades', () => {
 test('each play is off by up to its share of pitch, volume and filter', (t) => {
   always(t, 1);
   const { audio } = play({ volume: 0.4, filter: { freq: 1000 } }, { vary: { pitch: 0.1, volume: 0.5, filter: 0.2 } });
-  near(audio.all('oscillator')[0].detune.value, 1200 * Math.log2(1.1), 'the pitch, in cents');
-  near(envelopes(audio.nodes)[0][1][1], 0.6, 'the volume');
-  near(audio.all('filter')[0].frequency.told[0][1], 1200, 'the cutoff');
+  same(audio.all('oscillator')[0].detune.value, 1200 * Math.log2(1.1), 'the pitch, in cents');
+  same(envelopes(audio.nodes)[0][1][1], 0.6, 'the volume');
+  same(audio.all('filter')[0].frequency.told[0][1], 1200, 'the cutoff');
 });
 
 for (const [what, vary, loud] of [
@@ -610,15 +596,13 @@ for (const [what, vary, loud] of [
 ] as const) {
   test(`a recipe's ${what}`, (t) => {
     always(t, 1);
-    near(notes({ volume: 0.4, vary }, { vary: { volume: 0.5 } })[0].loud, loud);
+    same(notes({ volume: 0.4, vary }, { vary: { volume: 0.5 } })[0].loud, loud);
   });
 }
 
 test('all layers of one play are off pitch by the same', (t) => {
   drawing(t);
-  const [a, b] = play({ detune: 30, layers: [{}, {}] })
-    .audio.all('oscillator')
-    .map((osc) => osc.detune.value);
+  const [a, b] = detunes(play({ detune: 30, layers: [{}, {}] }).audio);
   assert.ok(a !== 0 && a === b, `${a}, ${b}`);
 });
 
@@ -707,7 +691,7 @@ test('a layer of a loop can be to one side, and the loop with its ship to anothe
 // ---------------------------------------------------------------- what a recipe leaves out, and what is too much
 
 /** Do these two make the same sound, whatever is left out of one? */
-const same = (t: TestContext, a: Recipe, b: Recipe) => {
+const assertSoundsAlike = (t: TestContext, a: Recipe, b: Recipe) => {
   always(t, 0.75);
   assert.deepEqual(sketch(play(a).audio), sketch(play(b).audio));
 };
@@ -724,7 +708,7 @@ const LEFT_OUT: [what: string, short: Recipe, full: Recipe][] = [
   ['ring modulation', { ring: {} }, { ring: { wave: 'sine', ratio: 1.5, mix: 1 } }],
 ];
 for (const [what, short, full] of LEFT_OUT)
-  test(`${what} that says no more has the usual settings`, (t) => same(t, short, full));
+  test(`${what} that says no more has the usual settings`, (t) => assertSoundsAlike(t, short, full));
 
 const TOO_MUCH: [what: string, much: Recipe, most: Recipe][] = [
   ['more than 64 repeats are', { repeat: { count: 500 } }, { repeat: { count: 64 } }],
@@ -732,7 +716,7 @@ const TOO_MUCH: [what: string, much: Recipe, most: Recipe][] = [
   ["a ring's mix above 1 is", { ring: { mix: 5 } }, { ring: { mix: 1 } }],
   ['a unison wider than 1 is', { unison: 2, width: 5 }, { unison: 2, width: 1 }],
 ];
-for (const [what, much, most] of TOO_MUCH) test(`${what} cut down to that`, (t) => same(t, much, most));
+for (const [what, much, most] of TOO_MUCH) test(`${what} cut down to that`, (t) => assertSoundsAlike(t, much, most));
 
 test('a layer of a loop has a volume of 0.1 unless it says otherwise', () =>
   assert.deepEqual(sketch(playLoop({})), sketch(playLoop({ volume: 0.1 }))));

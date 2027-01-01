@@ -6,6 +6,14 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { ships, game } from '../sim/arena.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 
+/** Whether a fight between computer pilots of these two of the ships is over within 3 minutes. */
+function finishes(a: number, b: number): boolean {
+  const w = new World(game, [ships[a], ships[b]], { seed: 3 });
+  const ai = w.ships.map((s) => new AIPilot(w, s));
+  for (let i = 0; i < 180 / w.dt && !w.over; i++) w.step(ai.map((p) => p.update()));
+  return w.over;
+}
+
 test('AI vs AI matches finish', () => {
   for (const [a, b] of [
     [0, 1],
@@ -16,12 +24,8 @@ test('AI vs AI matches finish', () => {
     [6, 10],
     [4, 9],
     [7, 2],
-  ]) {
-    const w = new World(game, [ships[a], ships[b]], { seed: 3 });
-    const ai = w.ships.map((s) => new AIPilot(w, s));
-    for (let i = 0; i < 180 / w.dt && !w.over; i++) w.step(ai.map((p) => p.update()));
-    assert.ok(w.over, `${ships[a].id} vs ${ships[b].id} did not finish`);
-  }
+  ])
+    assert.ok(finishes(a, b), `${ships[a].id} vs ${ships[b].id} did not finish`);
 });
 
 /** Every order of fields that the ships, rocks, shots and so on of these worlds have, by kind of thing. */

@@ -1,7 +1,7 @@
 // The config that the hull gallery and the sound board show (src/pages/shared/page-config.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import '../../../support/chance.ts';
+import { memoryStorage } from '../../../support/helpers.ts';
 import { pageConfig } from '../../../../src/pages/shared/page-config.ts';
 import { exportTweaks, TweakStore } from '../../../../src/config/tweaks.ts';
 import type { TweakFiles } from '../../../../src/config/types.ts';
@@ -10,16 +10,8 @@ const TALON = 'config/ships/talon_interceptor.json';
 
 /** A browser's storage with these tweaks saved. */
 function saved(files: TweakFiles, configVersion?: number) {
-  const items = new Map<string, string>();
-  const storage = {
-    getItem: (k: string) => items.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      items.set(k, v);
-    },
-    removeItem: (k: string) => {
-      items.delete(k);
-    },
-  };
+  const items = new Map<string, string>(),
+    storage = memoryStorage(items);
   storage.setItem(new TweakStore(storage).key, JSON.stringify(exportTweaks(files, configVersion)));
   return { storage, items };
 }

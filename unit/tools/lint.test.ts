@@ -396,16 +396,20 @@ test('every file of src/ is in a directory that is on the list', () => {
   );
 });
 
-test('CLAUDE.md lists the directories in the same order', () => {
+/** The directories in CLAUDE.md's table of them, from the top. */
+function listedInClaudeMd(): string[] {
   const table = readFileSync(new URL('../../CLAUDE.md', import.meta.url), 'utf8')
     .split('### The directories of `src/`')[1]
     .split('###')[0];
-  const listed = table
+  return table
     .split('\n')
     .filter((l) => l.startsWith('| `'))
     .flatMap((l) => [...l.split('|')[1].matchAll(/`([\w-]+)\/`/g)].map(([, name]) => name));
+}
+
+test('CLAUDE.md lists the directories in the same order', () => {
   assert.deepEqual(
-    listed,
+    listedInClaudeMd(),
     LAYERS.filter((layer) => !layer.includes('/')),
   );
 });

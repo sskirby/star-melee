@@ -15,23 +15,27 @@ const loaded = loadConfig(readJson),
   A = byId('starwing_brawler');
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 
+/** The damage that 45 seconds of rocks do to the ship, with three computer pilots to keep them off, or with ships that sit there. */
+function damageInShower(seed: number, { flown }: { flown: boolean }): number {
+  const w = battle({
+      seed,
+      fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId),
+      change: { hp: 1e6 },
+    }),
+    [e] = w.wards,
+    pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
+  if (!flown) for (const s of w.ships) Object.assign(s, { invuln: 999 });
+  while (w.time < 45) w.step(flown ? pilots.map((p) => p.update()) : []);
+  return e.maxHp - e.hp;
+}
+
 test('computer pilots keep rocks off it: far fewer reach it than with nobody there', () => {
   let guarded = 0,
     alone = 0;
-  for (const seed of [900, 901, 902, 903])
-    for (const fly of [true, false]) {
-      const w = battle({
-          seed,
-          fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId),
-          change: { hp: 1e6 },
-        }),
-        [e] = w.wards,
-        pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
-      if (!fly) for (const s of w.ships) Object.assign(s, { invuln: 999 });
-      while (w.time < 45) w.step(fly ? pilots.map((p) => p.update()) : []);
-      if (fly) guarded += e.maxHp - e.hp;
-      else alone += e.maxHp - e.hp;
-    }
+  for (const seed of [900, 901, 902, 903]) {
+    guarded += damageInShower(seed, { flown: true });
+    alone += damageInShower(seed, { flown: false });
+  }
   assert.ok(guarded < alone * 0.6, `${Math.round(guarded)} damage with them, ${Math.round(alone)} without`);
 });
 
@@ -50,12 +54,18 @@ test('a pilot whose lasers aim themselves fires them at a rock on its way to the
   assert.ok(rock.hp < hp, 'no laser hit it');
 });
 
-test('two pilots go for two rocks, and one with nothing to do comes back to the ship', () => {
+/** Two computer pilots and the ship they protect, with no rocks but those a test sends, and the way out from the central body. */
+function pairOfGuards() {
   const w = battle({ fleet: [A, A], change: NO_ROCKS }),
     [e] = w.wards,
     [a, b] = w.ships,
     [p, q] = w.ships.map((s) => new AIPilot(w, s, 'normal')),
     out = w.arena.bearing(w.centralBody, e);
+  return { w, e, a, b, p, q, out };
+}
+
+test('two pilots go for two rocks', () => {
+  const { w, e, a, b, p, q, out } = pairOfGuards();
   Object.assign(a, w.arena.pointFrom(e, out, 300));
   Object.assign(b, w.arena.pointFrom(e, out, 1100));
   const near = rockAt(w, 600),
@@ -63,6 +73,10 @@ test('two pilots go for two rocks, and one with nothing to do comes back to the 
   assert.deepEqual([p.rockToStop()!.id, q.rockToStop()!.id], [near.id, far.id]);
   near.alive = far.alive = false;
   assert.equal(p.rockToStop(), null);
+});
+
+test('a pilot with no rock to go for comes back to the ship', () => {
+  const { w, e, a, b, p, out } = pairOfGuards();
   b.alive = false;
   Object.assign(a, { ...w.arena.pointFrom(e, out, 900), vx: 0, vy: 0 });
   for (let i = 0; i < 60 * 12; i++) w.step([p.update()]);

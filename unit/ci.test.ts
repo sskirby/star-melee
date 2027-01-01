@@ -14,22 +14,28 @@ const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const workflow = read('.github/workflows/test.yml');
 
-test('CI checks every TLA+ model, each on one machine', () => {
-  const files = readdirSync(new URL('tla/', root));
-  const models = files
-    .filter((f) => f.endsWith('.cfg'))
-    .map((f) => f.slice(0, -4))
-    .sort();
-  const machines = /models: \[(.*?)\]/
+const tlaFiles = readdirSync(new URL('tla/', root));
+const models = tlaFiles
+  .filter((f) => f.endsWith('.cfg'))
+  .map((f) => f.slice(0, -4))
+  .sort();
+
+/** The names of models that each machine of the TLA+ job is given. A name is one model or all of a module's, as in tools/tla.ts. */
+const namesByMachine = () =>
+  /models: \[(.*?)\]/
     .exec(workflow)![1]
     .split(', ')
     .map((names) => names.split(' '));
-  // A name is one model or all of a module's, as in tools/tla.ts.
-  const checked = machines.flatMap((names) =>
+
+test('CI checks every TLA+ model, each on one machine', () => {
+  const checked = namesByMachine().flatMap((names) =>
     models.filter((m) => names.some((n) => m === n || m.startsWith(`${n}.`))),
   );
   assert.deepEqual(checked.sort(), models);
-  const modules = files.filter((f) => f.endsWith('.tla')).map((f) => f.slice(0, -4));
+});
+
+test('every TLA+ module has a model for CI to check', () => {
+  const modules = tlaFiles.filter((f) => f.endsWith('.tla')).map((f) => f.slice(0, -4));
   assert.deepEqual(
     modules.filter((m) => !models.some((model) => model.startsWith(`${m}.`))),
     [],
@@ -91,15 +97,14 @@ test('each machine of the unit tests runs its own', () =>
 /** A checkout with all of the history, as it goes on after `actions/checkout`. */
 const ALL_HISTORY = /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/;
 
-test("what counts the balance version has all of main's history", () => {
-  for (const [file, before] of [
-    ['pages.yml', '- run: npx vite build'],
-    ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay'],
-  ]) {
-    const job = read(`.github/workflows/${file}`).split(before)[0].split('actions/checkout').at(-1)!;
-    assert.match(job, ALL_HISTORY, file);
-  }
-});
+for (const [file, step] of [
+  ['pages.yml', '- run: npx vite build'],
+  ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay'],
+])
+  test(`what counts the balance version in ${file} has all of main's history`, () => {
+    const checkout = read(`.github/workflows/${file}`).split(step)[0].split('actions/checkout').at(-1)!;
+    assert.match(checkout, ALL_HISTORY);
+  });
 
 /** The step that runs one machine's part of the browser tests. */
 const RUN_PART = /^        run: node tools\/e2e-part\.ts \$\{\{ matrix\.part \}\} \$\{\{ strategy\.job-total \}\}$/m;
@@ -144,9 +149,11 @@ test('whichever job of a leaderboard check fails or runs out of time, the owner 
   assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
 });
 
+/** The steps of the job that saves what the leaderboard check found. */
+const stepsOfSave = () => /^  save:\n([\s\S]*?)^  failed:/m.exec(checking)![1].split(/^      - /m);
+
 test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
-  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1],
-    steps = save.split(/^      - /m);
+  const steps = stepsOfSave();
   const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
   assert.equal(names.length, 4);
   for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
@@ -156,7 +163,6 @@ test('whatever goes wrong with the names, the check saves the runs, and says so'
 });
 
 test('new names are judged also when no run waits', () => {
-  const checking = read('.github/workflows/leaderboard-check.yml');
   assert.match(checking, /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
   assert.match(checking, /^ {6}names: \$\{\{ steps\.fetch\.outputs\.names \}\}$/m);
   assert.match(read('tools/leaderboard.ts'), /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/);
@@ -217,35 +223,41 @@ test('every browser test runs on one machine, whatever the list of slow ones say
     );
 });
 
-test('the slow browser tests are read from the logs of CI', () => {
-  const log = `2026-12-23T08:31:31.4Z Running 4 tests using 1 worker
+/** What CI prints as it runs browser tests. */
+const CI_LOG = `2026-12-23T08:31:31.4Z Running 4 tests using 1 worker
 2026-12-23T08:31:40.0Z   ✓  1 [chromium] › e2e/a.spec.ts:10:1 › one (320ms)
 2026-12-23T08:31:40.1Z   ✓  2 [chromium] › e2e/a.spec.ts:20:3 › group › two (it waits) (4.4s)
 2026-12-23T08:31:40.2Z   ✓  3 [chromium] › e2e/b.spec.ts:30:1 › three (1.1m)
 2026-12-23T08:31:40.3Z   ✓  4 [chromium] › e2e/b.spec.ts:40:1 › four (2.9s)
 `;
-  assert.deepEqual(Object.entries(slowIn([log])), [
+
+test('the slow browser tests are read from the logs of CI, slowest first', () => {
+  assert.deepEqual(Object.entries(slowIn([CI_LOG])), [
     ['b.spec.ts › three', 66],
     ['a.spec.ts › group › two (it waits)', 4],
     ['b.spec.ts › four', 3],
   ]);
-  // Of several runs, the middle one counts.
-  const other = (seconds: number) => log.replace('(1.1m)', `(${seconds}.0s)`);
-  assert.equal(slowIn([log, other(5), other(6)])['b.spec.ts › three'], 6);
-  assert.throws(() => slowIn([log, 'nothing']), /No tests in these logs/);
 });
+
+test('of the times of a browser test in several runs, the middle one counts', () => {
+  const other = (seconds: number) => CI_LOG.replace('(1.1m)', `(${seconds}.0s)`);
+  assert.equal(slowIn([CI_LOG, other(5), other(6)])['b.spec.ts › three'], 6);
+});
+
+test('a log of CI with no tests in it is not taken', () =>
+  assert.throws(() => slowIn([CI_LOG, 'nothing']), /No tests in these logs/));
+
+/** Whether the code of the file that it names still has the test's title. (`test`: "a.spec.ts › group › title".) */
+function isStillThere(test: string): boolean {
+  const [file, ...titles] = test.split(' › ');
+  const code = globSync(`e2e/${file}`, { cwd: root }).map(read).join('').replaceAll("\\'", "'");
+  return code.includes(titles.at(-1)!);
+}
 
 test('the list of slow browser tests names real ones', () => {
   // or none would be found, and nothing would say so
-  const slow = Object.keys(JSON.parse(readFileSync(new URL('e2e/slow-tests.json', root), 'utf8')) as object);
-  const found = slow.filter((test) => {
-    const [file, ...titles] = test.split(' › ');
-    const code = globSync(`e2e/${file}`, { cwd: root })
-      .map((f) => readFileSync(new URL(f, root), 'utf8'))
-      .join('')
-      .replaceAll("\\'", "'");
-    return code.includes(titles.at(-1)!);
-  });
+  const slow = Object.keys(JSON.parse(read('e2e/slow-tests.json')) as object);
+  const found = slow.filter(isStillThere);
   assert.ok(
     found.length > slow.length / 2,
     `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/e2e-part.ts times <run ids>\``,
@@ -261,13 +273,16 @@ test('noting the slow tests without naming a run says how', () => {
   assert.match(stderr, /^Usage: /);
 });
 
-test('a list of browser tests that cannot be read, or tests playwright does not find again, stop CI', () => {
+test('a list of browser tests that cannot be read stops CI', () => {
   assert.throws(() => deal(LISTING.replaceAll('›', '>'), 1, 2), /Read 0 tests from a list of 3/);
   assert.throws(
     () => deal(LISTING.replace('chromium] › ', 'chromium] ').replace('ts:1:1 › one', 'ts:1:1 one'), 1, 2),
     /Read 2 tests from a list of 3/,
   );
   assert.throws(() => deal('Listing tests:\nTotal: 0 tests in 0 files\n', 1, 2), /Read 0 tests/);
+});
+
+test('browser tests that playwright does not find again stop CI', () => {
   assert.doesNotThrow(() => checkFound(deal(LISTING, 2, 2), 'Total: 1 test in 1 file\n'));
   assert.throws(() => checkFound(deal(LISTING, 1, 2), 'Total: 1 test in 1 file\n'), /found 1 of these 2 tests/);
 });
@@ -298,12 +313,12 @@ function passedExit(results: Record<string, string>, models?: string) {
   }).status;
 }
 
+/** The shell script of CI's look for merges in a PR's branch. */
+const MERGES_SCRIPT =
+  /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/;
+
 /** Runs CI's look for merges in a PR's branch that was brought up to date with main by this command. Returns how it exits. */
 function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
-  const script =
-    /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(
-      workflow,
-    )![1];
   const folder = mkdtempSync(path.join(tmpdir(), 'star-merges-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args: string[]) =>
@@ -324,7 +339,7 @@ function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
   // GitHub tests a PR as merged into main.
   git('checkout', '-q', 'main');
   git('merge', '-q', '--no-ff', '-m', 'Merge flak into main', 'flak');
-  return spawnSync('bash', ['-e', '-c', script], { cwd: folder }).status;
+  return spawnSync('bash', ['-e', '-c', MERGES_SCRIPT.exec(workflow)![1]], { cwd: folder }).status;
 }
 
 test("CI fails when main was merged into a PR's branch", (t) =>
@@ -394,26 +409,29 @@ const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 /** Our services on Cloudflare, with how many files each is made of at least. */
 const SERVICES = { leaderboard: 40, usage: 3 };
 
+/** A file of the repository, and every file of ours that it imports, and that one imports, and so on. */
+function reachedFrom(file: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  if (file.endsWith('.ts'))
+    for (const [, from] of read(file).matchAll(OWN_IMPORT))
+      reachedFrom(new URL(from, new URL(file, root)).href.slice(root.href.length), seen);
+  return seen;
+}
+/** Which of these files a change of wouldn't start the workflow. */
+function notListed(workflow: string, files: Iterable<string>): string[] {
+  const listed = [...read(`.github/workflows/${workflow}`).matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
+  const covers = (entry: string, file: string) =>
+    entry.endsWith('/**') ? file.startsWith(entry.slice(0, -2)) : file === entry;
+  return [...files].filter((f) => !listed.some((entry) => covers(entry, f)));
+}
+
 for (const [service, files] of Object.entries(SERVICES))
   test(`the ${service} service is deployed again when any file of it changes`, () => {
-    const seen = new Set<string>(),
-      visit = (file: string) => {
-        if (seen.has(file)) return;
-        seen.add(file);
-        if (file.endsWith('.ts'))
-          for (const [, from] of read(file).matchAll(OWN_IMPORT))
-            visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
-      };
-    visit(`services/${service}/worker.ts`);
+    const seen = reachedFrom(`services/${service}/worker.ts`);
     seen.add('services/package-lock.json'); // the wrangler that deploys it
     assert.ok(seen.size > files);
-    const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map(
-      (m) => m[1],
-    );
-    assert.deepEqual(
-      [...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))),
-      [],
-    );
+    assert.deepEqual(notListed(`${service}-deploy.yml`, seen), []);
   });
 
 for (const service of Object.keys(SERVICES)) {
@@ -575,20 +593,24 @@ const BY_COMMIT = /@[0-9a-f]{40} # v\d+\.\d+\.\d+/;
 /** The setting that pins mise's version. */
 const MISE_VERSION = /with: \{ version: \d+\.\d+\.\d+ \}/;
 
-test('every GitHub Action is named by its commit, as a tag can be moved to other code, and mise by its version', () => {
+test('every GitHub Action is named by its commit, as a tag can be moved to other code', () => {
   let found = 0;
-  for (const f of readdirSync(new URL('.github/workflows/', root))) {
+  for (const f of readdirSync(new URL('.github/workflows/', root)))
     for (const [line, action] of read(`.github/workflows/${f}`).matchAll(USED_ACTION)) {
       found++;
       assert.match(line, BY_COMMIT, `${f}: ${action}`);
     }
-    // Without a version, the action takes the newest mise there is.
+  assert.ok(found > 20);
+});
+
+// Without a version, the action takes the newest mise there is.
+test('mise is named by its version wherever a workflow sets it up', () => {
+  for (const f of readdirSync(new URL('.github/workflows/', root))) {
     const steps = code(f)
       .split(/^ +- /m)
       .filter((step) => step.includes('jdx/mise-action@'));
     for (const step of steps) assert.match(step, MISE_VERSION, f);
   }
-  assert.ok(found > 20);
 });
 
 /** The job that says what changed. */

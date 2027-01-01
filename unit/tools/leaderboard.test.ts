@@ -10,6 +10,7 @@ import { check, readVerdicts, releaseProblem, reportRuns, save, take, type Check
 import { bare, branch, first, git, inOneFolder, repo, DAY, START } from './releases.set-up.ts';
 import type { SentRun } from '../../src/leaderboard/sent-run.ts';
 import { RUN, service, passes, BROKEN } from '../services/leaderboard/worker.set-up.ts';
+import { sentryEvent } from '../services/fakes/sentry.ts';
 
 /**
  * The check of five runs has saved what it found: one passed, one broke down, one came to other points, one is no run
@@ -45,7 +46,7 @@ test('saving names the runs that came to other points, also when the job is run 
 });
 
 test('the owner hears of runs whose replay breaks down, and of runs that came to other points', async (t) => {
-  const events = (await reported(t)).sent.map(({ body }) => JSON.parse(body.split('\n')[2]));
+  const events = (await reported(t)).sent.map(({ body }) => sentryEvent(body));
   assert.deepEqual(
     events.map((e) => [e.message, e.level, e.environment, e.fingerprint]),
     [
@@ -140,50 +141,55 @@ for (const [what, release, why] of [
   test(`${what} does not count as a release`, () => assert.match(problem(release, 3)!, why));
 }
 
+/** The run that the check tries itself on. */
+const goodRun = () =>
+  JSON.parse(readFileSync(new URL('../../tools/good-run.json', import.meta.url), 'utf8')) as SentRun;
+
 test('a run of a release from before src/ had directories is still played again', () => {
-  const run = {
-    ...(JSON.parse(readFileSync(new URL('../../tools/good-run.json', import.meta.url), 'utf8')) as SentRun),
-    release: inOneFolder,
-    points: 7,
-    id: 1,
-    sentAt: START + 4 * DAY,
-  };
+  const run = { ...goodRun(), release: inOneFolder, points: 7, id: 1, sentAt: START + 4 * DAY };
   const [played, daily] = check(repo, [run, { ...run, id: 2, day: 5 }], { main: 'main', first: bare });
   assert.ok('played' in played && played.played.points === 7, JSON.stringify(played));
   assert.ok('played' in daily, `a daily run: ${JSON.stringify(daily)}`);
 });
 
-test('the run that the check tries itself on is good', (t) => {
-  const root = path.join(import.meta.dirname, '../..'),
-    good = JSON.parse(readFileSync(path.join(root, 'tools/good-run.json'), 'utf8')) as SentRun;
+/**
+ * A repository that has `release` and the main it is on: ours, or else a copy of main from GitHub, which is gone after
+ * the test. Skips the test, and gives nothing, where there is neither history nor network.
+ */
+function historyWith(t: TestContext, release: string): { from: string; main: string } | undefined {
+  const root = path.join(import.meta.dirname, '../..');
   const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  let from = root,
-    main = 'origin/main';
   if (
-    git('rev-parse', '--is-shallow-repository').stdout.trim() !== 'false' ||
-    git('merge-base', '--is-ancestor', good.release, main).status !== 0
-  ) {
-    // CI has only the newest commit, so it takes main's history from GitHub, into a folder of its own.
-    from = mkdtempSync(path.join(os.tmpdir(), 'star-main-'));
-    main = 'main';
-    t.after(() => rmSync(from, { recursive: true, force: true }));
-    const { status, stderr } = git(
-      'clone',
-      '-q',
-      '--bare',
-      '--filter=blob:none',
-      '--single-branch',
-      '--branch',
-      main,
-      git('remote', 'get-url', 'origin').stdout.trim(),
-      from,
-    );
-    if (status !== 0 && !process.env.CI) {
-      t.skip('no history and no network');
-      return;
-    }
-    assert.equal(status, 0, stderr);
+    git('rev-parse', '--is-shallow-repository').stdout.trim() === 'false' &&
+    git('merge-base', '--is-ancestor', release, 'origin/main').status === 0
+  )
+    return { from: root, main: 'origin/main' };
+  // CI has only the newest commit, so it takes main's history from GitHub, into a folder of its own.
+  const from = mkdtempSync(path.join(os.tmpdir(), 'star-main-'));
+  t.after(() => rmSync(from, { recursive: true, force: true }));
+  const { status, stderr } = git(
+    'clone',
+    '-q',
+    '--bare',
+    '--filter=blob:none',
+    '--single-branch',
+    '--branch',
+    'main',
+    git('remote', 'get-url', 'origin').stdout.trim(),
+    from,
+  );
+  if (status !== 0 && !process.env.CI) {
+    t.skip('no history and no network');
+    return;
   }
-  const [verdict] = check(from, [{ ...good, id: 1, sentAt: 0 }], { main });
+  assert.equal(status, 0, stderr);
+  return { from, main: 'main' };
+}
+
+test('the run that the check tries itself on is good', (t) => {
+  const good = goodRun(),
+    history = historyWith(t, good.release);
+  if (!history) return;
+  const [verdict] = check(history.from, [{ ...good, id: 1, sentAt: 0 }], { main: history.main });
   assert.ok('played' in verdict && verdict.played.points === good.points, JSON.stringify(verdict));
 });

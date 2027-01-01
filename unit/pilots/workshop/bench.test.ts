@@ -22,6 +22,19 @@ const THRUSTS = 'function think() { return { thrust: true }; }',
   LOGS = 'function think() { log("here"); return {}; }';
 const HANGS = 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
 
+/** Each fight's place of the program, the ship it flew, and the enemy's. */
+const sides = (b: Workbench) =>
+  b.state.fights.map(({ bout, mine }) => {
+    const ships = [bout.ship, bout.otherShip];
+    return [mine, ships[mine], ships[1 - mine]] as const;
+  });
+/** Makes it as if all but `left` of the fights had been flown. */
+function leaveFights(b: Workbench, left: number): void {
+  b.state.fights.push(...Array.from({ length: b.fightsLeft - left }, () => b.state.fights[0]));
+}
+/** What `inspect_moment` shows the pilot to have been told. */
+const toldIn = (seen: string) => JSON.parse(seen.slice(seen.indexOf('{'))) as { time: number; me: { crew: number } };
+
 /** Programs for made-up fights (`madeUp`), which go by the strength alone. All others count as even. */
 const STRONG = '// strength 2',
   EVEN = '// strength 1',
@@ -88,12 +101,12 @@ test('in mixed fights both pilots fly each ship of an arena', () =>
   withBench(async (b) => {
     b.state.code = THRUSTS;
     await use(b, ['fly', { against: ['easy'], fights: 4 }]);
-    const mine = b.state.fights.map(({ bout, mine: seat }) => [bout.arena, [bout.ship, bout.otherShip][seat]]);
+    const flown = sides(b);
     assert.deepEqual(
-      b.state.fights.map((f) => f.mine),
+      flown.map(([place]) => place),
       [0, 1, 0, 1],
     );
-    assert.notEqual(mine[0][1], mine[1][1]);
+    assert.notEqual(flown[0][1], flown[1][1]);
   }));
 
 test('with ships of its choice a pilot keeps its ship, and changes places only', () =>
@@ -101,12 +114,8 @@ test('with ships of its choice a pilot keeps its ship, and changes places only',
     b.state.code = THRUSTS;
     await use(b, ['fly', { against: ['easy'], fights: 4, ships: ['tomb_scythe'], enemy_ships: ['bastion_carrier'] }]);
     assert.deepEqual(
-      b.state.fights.map(({ bout, mine }) => [
-        mine,
-        [bout.ship, bout.otherShip][mine],
-        [bout.ship, bout.otherShip][1 - mine],
-      ]),
-      [0, 1, 0, 1].map((seat) => [seat, 'tomb_scythe', 'bastion_carrier']),
+      sides(b),
+      [0, 1, 0, 1].map((place) => [place, 'tomb_scythe', 'bastion_carrier']),
     );
   }));
 
@@ -164,7 +173,7 @@ test('with no fights left, those flown before can still be asked for', () =>
     b.state.code = THRUSTS;
     const fly: [string, unknown] = ['fly', { against: ['easy'], fights: 2, first_arena: 0 }];
     await use(b, fly);
-    b.state.fights.push(...Array.from({ length: FIGHTS - 2 }, () => b.state.fights[0]));
+    leaveFights(b, 0);
     const [again] = await use(b, fly);
     assert.ok(again.startsWith('current got'), again);
   }));
@@ -229,9 +238,7 @@ test('no more than 480 fights are flown at once', () =>
 test("fights with a pilot that hangs don't count for anybody, and it is named", () =>
   onThreads(
     async (b) => {
-      b.state.code = HANGS;
-      b.state.programs.hangs = b.state.code;
-      b.state.versions.push({ name: 'v1', hash: 'hangs', note: '' });
+      saved(b, HANGS);
       b.state.code = THRUSTS;
       const [flown] = await use(b, ['fly', { against: ['easy', 'v1'], fights: 4 }]);
       assert.ok(flown.includes('v1 ran for far too long'), flown);
@@ -244,7 +251,7 @@ test('nobody can fly more fights than are left', () =>
   withBench(async (b) => {
     b.state.code = THRUSTS;
     await use(b, ['fly', { against: ['easy'], fights: 2 }]);
-    b.state.fights.push(...Array.from({ length: FIGHTS - 3 }, () => b.state.fights[0]));
+    leaveFights(b, 1);
     const [flown] = await use(b, ['fly', { fights: 48 }]);
     assert.ok(flown.includes('you have 1 left'), flown);
   }));
@@ -273,6 +280,13 @@ test('the key of an ability can be switched off for one of two programs', () =>
     assert.ok(plain.includes('you used primary'), plain);
     assert.ok(!muted.includes('you used primary'), muted);
   }));
+
+/** The second at the start of each row of what `inspect_fight` shows. */
+const secondsShown = (seen: string) =>
+  seen
+    .split('\n')
+    .filter((l) => /^\| \d/.test(l))
+    .map((l) => l.split(' | ')[0]);
 
 /** Compares a weak program with one that is as good as its foe, as `a` and `b`, in so many fights. */
 const weakAndEven = (fights: number, what: (compared: string) => void, fly = madeUp()) =>
@@ -320,12 +334,7 @@ test('a part of a fight can be looked into', () =>
       ['inspect_fight', { fight: 1, to: 0.5 }],
       ['inspect_fight', { fight: 1, from: 1 }],
     );
-    const rows = (seen: string) =>
-      seen
-        .split('\n')
-        .filter((l) => /^\| \d/.test(l))
-        .map((l) => l.split(' | ')[0]);
-    assert.deepEqual([rows(start), rows(end)[0]], [['| 0'], '| 1']);
+    assert.deepEqual([secondsShown(start), secondsShown(end)[0]], [['| 0'], '| 1']);
   }));
 
 test('a look at a time after the end of a fight says how long that was', () =>
@@ -361,7 +370,7 @@ test('a moment after a ship is lost shows the last that its pilot was told', () 
       ['fly', { against: ['easy'], fights: 2 }],
       ['inspect_moment', { fight: 1, time: 100 }],
     );
-    assert.ok((JSON.parse(seen.slice(seen.indexOf('{'))) as { me: { crew: number } }).me.crew > 0, seen);
+    assert.ok(toldIn(seen).me.crew > 0, seen);
   }, 15));
 
 test('a moment of a fight shows what the pilot was told then, and what it pressed', () =>
@@ -373,7 +382,7 @@ test('a moment of a fight shows what the pilot was told then, and what it presse
       ['inspect_moment', { fight: 1, time: 1.05 }],
     );
     assert.ok(seen.startsWith('At 1.00 s you pressed thrust'), seen);
-    assert.equal((JSON.parse(seen.slice(seen.indexOf('{'))) as { time: number }).time, 1);
+    assert.equal(toldIn(seen).time, 1);
   }));
 
 test('who asks again after a crash gets the same answers, and nothing is done twice', () =>
@@ -470,21 +479,21 @@ test('a check with a program that hangs is used up, as it would tell about the s
     madeUp(strengthOf, (e) => e.code === STRONG),
   ));
 
+/** Made-up fights, in the first of which the first program's code went wrong 37 times. */
+const faultyFirst: typeof flyAll = async (...a) => {
+  const flown = await madeUp()(...a),
+    r = flown.results[0];
+  r.faults[seatOf(r, 0)] = { count: 37, first: 'at 3 s', grounded: false };
+  return flown;
+};
+
 test('a check says that the code went wrong, but not how often or in which ships', () =>
-  withBench(
-    async (b) => {
-      b.state.code = EVEN;
-      const [checked] = await use(b, ['check', {}]);
-      assert.ok(checked.includes('| yes |'), checked);
-      assert.ok(!checked.includes('37'), checked);
-    },
-    async (...a) => {
-      const flown = await madeUp()(...a),
-        r = flown.results[0];
-      r.faults[seatOf(r, 0)] = { count: 37, first: 'at 3 s', grounded: false };
-      return flown;
-    },
-  ));
+  withBench(async (b) => {
+    b.state.code = EVEN;
+    const [checked] = await use(b, ['check', {}]);
+    assert.ok(checked.includes('| yes |'), checked);
+    assert.ok(!checked.includes('37'), checked);
+  }, faultyFirst));
 
 test("a pilot begun before ships were set aside can't be gone on with", () =>
   withFolder(async (folder) => {
@@ -623,13 +632,21 @@ test('the bench is a program of its own that does what the tools say', () =>
     }
   }));
 
+/**
+ * What a program started like the bench for `folder` may do: read a file of the game's, read one of the machine's, and
+ * start programs.
+ */
+function mayApart(folder: string): unknown {
+  const { env, execArgv } = apart(folder);
+  const tries = `const { readFileSync } = require('node:fs');
+  const may = (f) => { try { readFileSync(f); return true; } catch (e) { return e.code; } };
+  console.log(JSON.stringify([may('package.json'), may('/etc/hosts'), process.permission.has('child')]));`;
+  const { stdout } = spawnSync(process.execPath, [...execArgv, '-e', tries], { env, encoding: 'utf8' });
+  return JSON.parse(stdout);
+}
+
 test("the bench is given none of our keys, and no files but the game's and the run's", () =>
   withFolder(async (folder) => {
-    const { env, execArgv } = apart(folder);
-    assert.deepEqual(Object.keys(env), ['PATH']);
-    const tries = `const { readFileSync } = require('node:fs');
-    const may = (f) => { try { readFileSync(f); return true; } catch (e) { return e.code; } };
-    console.log(JSON.stringify([may('package.json'), may('/etc/hosts'), process.permission.has('child')]));`;
-    const { stdout } = spawnSync(process.execPath, [...execArgv, '-e', tries], { env, encoding: 'utf8' });
-    assert.deepEqual(JSON.parse(stdout), [true, 'ERR_ACCESS_DENIED', false]);
+    assert.deepEqual(Object.keys(apart(folder).env), ['PATH']);
+    assert.deepEqual(mayApart(folder), [true, 'ERR_ACCESS_DENIED', false]);
   }));

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/seats.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
+import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { byId, calm } from '../sim/arena.ts';
@@ -36,21 +37,14 @@ test('it plays the same in a replay, also after going back in it', () => {
       primary: true,
       secondary: false,
     }));
-    recording.addInputs(inputs);
-    w.step(inputs);
+    stepRecorded(recording, w, inputs);
     hashes.push(hashWorld(w));
   }
   assert.ok(w.held);
   const replay = new Replay(recording);
-  const toEnd = () => {
-    while (!replay.over) replay.advance();
-    return hashWorld(replay.world);
-  };
-  assert.equal(toEnd(), hashes.at(-1));
+  assert.equal(playToEnd(replay), hashes.at(-1));
   for (const from of [60, hashes.length - 40]) {
-    replay.seek(from / recording.steps);
-    while (!replay.ready) replay.catchUp(1000);
-    replay.land();
-    assert.equal(toEnd(), hashes.at(-1), `again from step ${from}`);
+    jumpTo(replay, from / recording.steps);
+    assert.equal(playToEnd(replay), hashes.at(-1), `again from step ${from}`);
   }
 });

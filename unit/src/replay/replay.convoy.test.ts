@@ -5,10 +5,11 @@ import { teamSeats } from '../../../src/sim/seats.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { hashWorld } from '../../../src/sim/netstate.ts';
+import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, calm } from '../sim/arena.ts';
+import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),
@@ -18,6 +19,7 @@ const A = byId('iron_swarm'),
   spec = campaign.convoys;
 const SIDES = [0, 0, 1];
 
+// One test, as the fight with a convoy takes a while to fly.
 test('it plays the same from a snapshot, and in a replay after going back in it', () => {
   const options = { teamFleets: [[A, B], [B]], convoy: { side: 1, count: 3, spec } };
   const setup = {
@@ -35,26 +37,16 @@ test('it plays the same from a snapshot, and in a replay after going back in it'
   while (!w.over && w.time < 90) {
     const inputs = pilots.map((p) => p.update());
     flown.step(inputs);
-    recording.addInputs(inputs);
-    w.step(inputs);
+    stepRecorded(recording, w, inputs);
     other?.step(inputs);
     hashes.push(hashWorld(w));
     if (!other && w.transports.length === 2)
-      loadWorld(
-        (other = new World(calm, setup.seats, { ...options, seed: 4 })),
-        JSON.parse(JSON.stringify(saveWorld(w))),
-      );
+      sendWorld(w, (other = new World(calm, setup.seats, { ...options, seed: 4 })));
     if (other) assert.equal(hashWorld(other), hashes.at(-1), `snapshot at ${w.time}`);
   }
   assert.ok(w.over && other && w.convoys[0].caught);
-  const replay = new Replay(recording),
-    toEnd = () => {
-      while (!replay.over) replay.advance();
-      return hashWorld(replay.world);
-    };
-  assert.equal(toEnd(), hashes.at(-1));
-  replay.seek(0.4);
-  while (!replay.ready) replay.catchUp(1000);
-  replay.land();
-  assert.equal(toEnd(), hashes.at(-1));
+  const replay = new Replay(recording);
+  assert.equal(playToEnd(replay), hashes.at(-1));
+  jumpTo(replay, 0.4);
+  assert.equal(playToEnd(replay), hashes.at(-1));
 });

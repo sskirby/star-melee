@@ -55,6 +55,16 @@ function noted(fights = 7): Remote & { done: string[] } {
   };
 }
 
+/** Gives these answers in turn, failing with the errors among them, and after them one that uses no tool. */
+function inTurn(answers: (Answer | Error)[]): Ask {
+  const left = [...answers];
+  return async () => {
+    const next = left.shift() ?? wants([]);
+    if (next instanceof Error) throw next;
+    return next;
+  };
+}
+
 /** Talks with an author who gives these answers, and then has nothing more to say. */
 async function talkWith(
   answers: (Answer | Error)[],
@@ -62,13 +72,12 @@ async function talkWith(
 ): Promise<{ t: Talk; seen: string[]; done: string[]; most: number[] }> {
   const seen: string[] = [],
     most: number[] = [],
-    bench = noted(fights);
-  const ask: Ask = async (_c, messages, manner) => {
+    bench = noted(fights),
+    answer = inTurn(answers);
+  const ask: Ask = async (who, messages, manner) => {
     seen.push(heard(messages));
     most.push(manner.most!);
-    const next = answers.shift() ?? wants([]);
-    if (next instanceof Error) throw next;
-    return next;
+    return answer(who, messages, manner);
   };
   let t!: Talk;
   await withFolder(async (folder) => {
@@ -159,7 +168,7 @@ test('an author that has had nearly all its answers is told so, and gets no more
   assert.ok(seen.at(-1)!.includes('1 answers left. The end is near'), seen.at(-1));
 });
 
-test('a refusal ends the talk, and what was saved stays', async () =>
+test('a refusal ends the talk', async () =>
   assert.equal(
     (await talkWith([wants(['save_version']), wants([], { cut: 'refused', message: null })])).t.ended,
     'refused',
@@ -203,12 +212,7 @@ test('a talk that ran out of money goes on when it is given more', () =>
 test('a talk that stopped goes on where it was', () =>
   withFolder(async (folder) => {
     const bench = noted(),
-      answers = [wants(['fly']), new Failed('no credit', { charged: false })];
-    const first: Ask = async () => {
-      const next = answers.shift()!;
-      if (next instanceof Error) throw next;
-      return next;
-    };
+      first = inTurn([wants(['fly']), new Failed('no credit', { charged: false })]);
     await assert.rejects(build(folder, 'one', haiku, 1, bench, { ask: first }), /no credit/);
     const before = (await loadTalk(folder, 'one'))!;
     const t = await build(folder, 'one', haiku, 1, bench, { ask: async () => wants([]) });
@@ -235,15 +239,17 @@ test("a talk that was begun with one effort doesn't go on with another", () =>
     await assert.rejects(build(folder, 'one', haiku, 1, noted(), { ask }), /begun with high thinking, not medium/);
   }));
 
+/** Leaves the talk as an asker does that dies while a question of this cost is out. */
+async function diedWhileAsking(folder: string, out: number): Promise<void> {
+  const ask = inTurn([new Failed('x', { charged: false })]);
+  await build(folder, 'one', haiku, 1, noted(), { ask }).catch(() => {});
+  const file = path.join(folder, 'one.talk.json'),
+    t = JSON.parse(await readFile(file, 'utf8')) as Talk;
+  await writeFile(file, JSON.stringify({ ...t, out }));
+}
+
 test('a question that was out when its asker died counts for all it can have cost', () =>
   withFolder(async (folder) => {
-    await build(folder, 'one', haiku, 1, noted(), {
-      ask: async () => {
-        throw new Failed('x', { charged: false });
-      },
-    }).catch(() => {});
-    const file = path.join(folder, 'one.talk.json'),
-      t = JSON.parse(await readFile(file, 'utf8')) as Talk;
-    await writeFile(file, JSON.stringify({ ...t, out: 0.2 }));
+    await diedWhileAsking(folder, 0.2);
     assert.equal((await build(folder, 'one', haiku, 1, noted(), { ask: async () => wants([]) })).lost, 0.2);
   }));

@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { World, type Projectile, type Ship } from '../../../src/sim/sim.ts';
+import type { Asteroid } from '../../../src/sim/entities.ts';
 import { separationAfter, timeOfClosestApproach, timeToMeet } from '../../../src/sim/motion.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { byId, config, still, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, config, put, still, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { fireProjectiles } from '../../../src/sim/projectiles.ts';
@@ -25,93 +26,129 @@ function fight(game: GameConfig, ids: [string, string], skills: [Skill?, Skill?]
   return w;
 }
 
-test('normal is the config as written, whatever the levels say, and so is a level that changes nothing', () => {
-  const plain = hashWorld(fight(still, ['talon_interceptor', 'hive_kraken'], [], 4, 15));
-  const same = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1, leadsExactly: false };
-  assert.equal(
-    hashWorld(fight(rules({ energyShare: 0 }), ['talon_interceptor', 'hive_kraken'], ['normal', 'normal'], 4, 15)),
-    plain,
-  );
-  assert.equal(hashWorld(fight(rules(same), ['talon_interceptor', 'hive_kraken'], ['easy', 'easy'], 4, 15)), plain);
-  assert.notEqual(hashWorld(fight(still, ['talon_interceptor', 'hive_kraken'], ['easy', 'normal'], 4, 15)), plain);
+/** How the world stands 15 seconds into a fight by these rules and skills, as one number. */
+const fought = (game: GameConfig, ...skills: [Skill?, Skill?]) =>
+  hashWorld(fight(game, ['talon_interceptor', 'hive_kraken'], skills, 4, 15));
+
+const CHANGES_NOTHING = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1, leadsExactly: false };
+
+test('normal is the config as written, whatever the levels say', () => {
+  assert.equal(fought(rules({ energyShare: 0 }), 'normal', 'normal'), fought(still));
 });
 
-test('a level scales how often the pilot thinks and how far its aim wanders', () => {
-  const pilot = (skill: Skill) => {
-    const w = new World(still, [byId('red_marlin'), byId('red_marlin')], { seed: 1 });
-    const p = new AIPilot(w, w.ships[0], skill);
-    p.update();
-    return p;
-  };
-  const [easy, normal, hard] = (['easy', 'normal', 'hard'] as const).map(pilot);
+test('a level that changes nothing plays as normal', () => {
+  assert.equal(fought(rules(CHANGES_NOTHING), 'easy', 'easy'), fought(still));
+});
+
+test('easy is not the config as written', () => {
+  assert.notEqual(fought(still, 'easy', 'normal'), fought(still));
+});
+
+/** A pilot of this skill that has had its first thought. */
+function afterOneThought(skill: Skill): AIPilot {
+  const w = new World(still, [byId('red_marlin'), byId('red_marlin')], { seed: 1 });
+  const p = new AIPilot(w, w.ships[0], skill);
+  p.update();
+  return p;
+}
+
+const LEVELS = ['easy', 'normal', 'hard'] as const;
+
+test('a level scales how often the pilot thinks', () => {
+  const [easy, normal, hard] = LEVELS.map(afterOneThought);
   assert.equal(easy.thinkTimer, normal.thinkTimer * 1.5);
   assert.equal(hard.thinkTimer, normal.thinkTimer * 0.25);
+});
+
+test('a level scales how far the aim of the pilot wanders', () => {
+  const [easy, normal, hard] = LEVELS.map(afterOneThought);
   assert.ok(Math.abs(easy.aimError / normal.aimError - 1.5) < 1e-9, `${easy.aimError} ${normal.aimError}`);
   assert.equal(Math.abs(hard.aimError), 0);
 });
 
-test('an easy pilot beats a normal one much less often, and a hard one more often, even in ships that need no aim', () => {
-  // The Kraken fights with drones and the Warden with homing missiles: worse aim and slower reactions hardly weaken them.
-  /** The share of 40 fights (20 in each ship, with the same ship on both sides) that the pilot of this skill wins. */
-  const wins = (skill: Skill, ...ids: [string, string]) => {
-    let won = 0;
-    for (const id of ids)
-      for (let seed = 0; seed < 20; seed++) {
-        const me = seed % 2,
-          w = fight(config, [id, id], me ? ['normal', skill] : [skill, 'normal'], 100 + seed);
-        if (w.over && w.winner === me) won++;
-      }
-    return won / 40;
-  };
-  // Far enough from the measured shares (about 0.2 and 0.95) that a change of balance doesn't trip them.
-  const easy = wins('easy', 'hive_kraken', 'stasis_warden'),
-    hard = wins('hard', 'variable_kestrel', 'iron_swarm');
+/** The share of 40 fights (20 in each ship, with the same ship on both sides) that the pilot of this skill wins. */
+function shareWon(skill: Skill, ...ids: [string, string]): number {
+  let won = 0;
+  for (const id of ids)
+    for (let seed = 0; seed < 20; seed++) {
+      const me = seed % 2,
+        w = fight(config, [id, id], me ? ['normal', skill] : [skill, 'normal'], 100 + seed);
+      if (w.over && w.winner === me) won++;
+    }
+  return won / 40;
+}
+
+// The bounds are far enough from the measured shares (about 0.2 and 0.95) that a change of balance doesn't trip them.
+// The Kraken fights with drones and the Warden with homing missiles: worse aim and slower reactions hardly weaken them.
+test('an easy pilot beats a normal one much less often, even in ships that need no aim', () => {
+  const easy = shareWon('easy', 'hive_kraken', 'stasis_warden');
   assert.ok(easy < 0.35, `easy won ${easy}`);
+});
+
+test('a hard pilot beats a normal one more often', () => {
+  const hard = shareWon('hard', 'variable_kestrel', 'iron_swarm');
   assert.ok(hard > 0.5, `hard won ${hard}`);
 });
 
-test('a pilot that spares its energy attacks in bursts, and spends about its share', () => {
-  // The enemy sits right in front of it and can't be hurt, so it always wants to fire.
-  const spent = (energyShare: number) => {
-    const w = new World(
-      rules({ reactionTimeMultiplier: 1, aimErrorMultiplier: 0, energyShare }),
-      [byId('iron_swarm'), byId('dominion_wedge')],
-      { seed: 2 },
-    );
-    const [s, t] = w.ships,
-      pilot = new AIPilot(w, s, 'easy');
-    let used = 0,
-      bursts = 0,
-      firing = false;
-    for (let i = 0; i < 60 / w.dt; i++) {
-      Object.assign(s, { x: 0, y: 1100, vx: 0, vy: 0, angle: radians(0), crew: s.crewMax });
-      Object.assign(t, { x: 200, y: 1100, vx: 0, vy: 0, crew: t.crewMax });
-      const { primary } = pilot.update(),
-        before = s.energy;
-      if (primary && !firing) bursts++;
-      firing = primary;
-      w.step([{ primary }]);
-      used += Math.max(0, before - s.energy);
-    }
-    return { share: used / (60 * s.cfg.energy.regenPerSecond), bursts };
-  };
-  const half = spent(0.5),
-    none = spent(0);
+/**
+ * An easy pilot that may spend this share of its energy fights for a minute an enemy that sits right in front of it and can't
+ * be hurt, so it always wants to fire. The share of what came back to it that it used, and in how many bursts.
+ */
+function spending(energyShare: number) {
+  const w = new World(
+    rules({ reactionTimeMultiplier: 1, aimErrorMultiplier: 0, energyShare }),
+    [byId('iron_swarm'), byId('dominion_wedge')],
+    { seed: 2 },
+  );
+  const [s, t] = w.ships,
+    pilot = new AIPilot(w, s, 'easy');
+  let used = 0,
+    bursts = 0,
+    firing = false;
+  for (let i = 0; i < 60 / w.dt; i++) {
+    put(s, 0, 1100, { angle: radians(0), crew: s.crewMax });
+    put(t, 200, 1100, { angle: radians(0), crew: t.crewMax });
+    const { primary } = pilot.update(),
+      before = s.energy;
+    if (primary && !firing) bursts++;
+    firing = primary;
+    w.step([{ primary }]);
+    used += Math.max(0, before - s.energy);
+  }
+  return { share: used / (60 * s.cfg.energy.regenPerSecond), bursts };
+}
+
+test('a pilot that spares its energy spends about its share', () => {
+  const half = spending(0.5),
+    none = spending(0);
   assert.ok(half.share > 0.45 && half.share < 0.65, `${half.share}`);
-  assert.ok(half.bursts > 3, `${half.bursts} bursts`);
   assert.ok(none.share < 0.1, `${none.share}`);
 });
 
-test('energy the enemy drains does not count as spent, nor does a low battery to begin with', () => {
+test('a pilot that spares its energy attacks in bursts', () => {
+  const { bursts } = spending(0.5);
+  assert.ok(bursts > 3, `${bursts} bursts`);
+});
+
+/** An easy pilot that has had its first look at a battery that is nearly empty. */
+function withLowBattery() {
   const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')]), { seed: 2 });
   const [s, t] = w.ships,
     pilot = new AIPilot(w, s, 'easy');
   s.energy = 2;
   pilot.update();
-  assert.equal(pilot.spent, 0);
+  return { w, s, t, pilot };
+}
+
+test('a low battery to begin with does not count as spent', () => {
+  assert.equal(withLowBattery().pilot.spent, 0);
+});
+
+test('energy the enemy drains does not count as spent', () => {
+  const { w, s, t, pilot } = withLowBattery();
   for (let i = 0; i < 10 / w.dt; i++) {
-    Object.assign(s, { x: 0, y: 1100, vx: 0, vy: 0, crew: s.crewMax });
-    Object.assign(t, { x: 2000, y: 1100, vx: 0, vy: 0 });
+    put(s, 0, 1100, { crew: s.crewMax });
+    put(t, 2000, 1100);
     pilot.update();
     w.step([]);
     if (i % 30 === 0) s.energy = Math.max(0, s.energy - 2);
@@ -122,7 +159,7 @@ test('energy the enemy drains does not count as spent, nor does a low battery to
 /** What a ship uses with these buttons down for this long, and what came back to it meanwhile. */
 function used(id: string, input: object, seconds = 1) {
   const w = new World(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
-  Object.assign(w.ships[0], { x: 0, y: 1100, vx: 0, vy: 0, angle: radians(0) });
+  put(w.ships[0], 0, 1100, { angle: radians(0) });
   const full = w.ships[0].energy;
   let regen = 0;
   for (let i = 0; i < seconds / w.dt; i++) {
@@ -171,8 +208,8 @@ test('an easy ship with no regen uses up its battery, as nothing would ever pay 
 /** What an easy pilot presses in a situation, when free to fire and then while it holds its fire. */
 function holding(id: string, place: (w: World) => void) {
   const w = new World(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
-  Object.assign(w.ships[0], { x: 0, y: 1100, vx: 0, vy: 0, angle: radians(0) });
-  Object.assign(w.ships[1], { x: 250, y: 1100, vx: 0, vy: 0 });
+  put(w.ships[0], 0, 1100, { angle: radians(0) });
+  put(w.ships[1], 250, 1100);
   place(w);
   const think = (hold: boolean) => {
     const p = new AIPilot(w, w.ships[0], 'easy');
@@ -201,7 +238,7 @@ test('a pilot that holds its fire still jumps away from the central body', () =>
 test('a pilot that holds its fire keeps charging a shot it has begun', () => {
   const charging = holding('red_marlin', (w) => {
     w.step([{ primary: true }]);
-    Object.assign(w.ships[0], { x: 0, y: 1100, vx: 0, vy: 0 });
+    put(w.ships[0], 0, 1100);
   });
   assert.deepEqual(
     charging.map((d) => d.primary),
@@ -268,28 +305,33 @@ test('a pilot that holds its fire waits with any other special too', () => {
   );
 });
 
+/** The claw is out, and has come round with a rock to whirl. */
+function whirlARock(w: World, s: Ship, claw: Projectile, rock: Asteroid): void {
+  Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
+  rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
+}
+
 test('a pilot that spares its energy still lets the rocks on its claw fly, as that is free', () => {
   const w = new World(still, [byId('scrap_krusha'), byId('dominion_wedge')], { seed: 2 }),
     [s, t] = w.ships;
-  Object.assign(s, { x: 0, y: 1100, vx: 0, vy: 0 });
+  put(s, 0, 1100);
   Object.assign(t, { x: 400, y: 1100 });
   const pilot = new AIPilot(w, s, 'easy'),
-    sit = {} as Parameters<AIPilot['mayUse']>[1];
+    mayUseClaw = () => pilot.mayUse('secondary', {} as Parameters<AIPilot['mayUse']>[1]);
   assert.ok(w.useAbility(s, 'secondary'));
   const [claw] = w.projectiles,
-    rock = w.spawnAsteroid({ x: 90, y: 1100, r: 14, vx: 0, vy: 0 });
+    rock = stillRock(w, 90, 1100, 14);
   pilot.holdingFire = true;
-  assert.equal(pilot.mayUse('secondary', sit), false, 'no throwing');
-  Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
-  rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
-  assert.equal(pilot.mayUse('secondary', sit), true);
+  assert.equal(mayUseClaw(), false, 'no throwing');
+  whirlARock(w, s, claw, rock);
+  assert.equal(mayUseClaw(), true);
 });
 
 /** Two ships in open space, the first about to be flown by a pilot of this level, the other `distance` to its right and flying at (vx, vy). */
 function chase(ship: ShipConfig, distance: number, [vx, vy]: [number, number], skill: Skill) {
   const w = new World(weightless, [ship, byId('ravager_hulk')], { seed: 1 }),
     [s, t] = w.ships;
-  Object.assign(s, { x: 300, y: 300, vx: 0, vy: 0, angle: radians(0) });
+  put(s, 300, 300, { angle: radians(0) });
   w.arena.placeFrom(t, s, radians(0), distance);
   Object.assign(t, { vx, vy });
   const pilot = new AIPilot(w, s, skill);
@@ -297,107 +339,165 @@ function chase(ship: ShipConfig, distance: number, [vx, vy]: [number, number], s
   return { w, s, t, pilot };
 }
 
-test("a hard pilot's shot meets a target that flies away or comes nearer, where a normal one's goes by", () => {
-  /** How near the middle of the target the shot of this gun passes, as the world flies it, if it is fired where the pilot points. */
-  const passes = (
-    skill: Skill,
-    ship: ShipConfig,
-    slot: Slot,
-    distance: number,
-    target: [number, number],
-    [vx, vy] = [0, 0],
-  ) => {
-    const { w, s, t, pilot } = chase(ship, distance, target, skill),
-      gun = ability(s.cfg, slot, 'projectile');
-    Object.assign(s, { vx, vy });
-    s.angle = pilot.leadFor(gun, t);
-    t.r = 0; // (so that it flies on)
-    fireProjectiles(w, s, gun);
-    const [shot] = w.projectiles;
-    let near = Infinity;
-    for (; w.projectiles.includes(shot); w.step([{}, {}])) {
-      const dx = w.arena.dx(shot, t),
-        dy = w.arena.dy(shot, t),
-        rvx = t.vx - shot.vx,
-        rvy = t.vy - shot.vy;
-      near = Math.min(
-        near,
-        separationAfter(dx, dy, rvx, rvy, Math.min(w.dt, Math.max(0, timeOfClosestApproach(dx, dy, rvx, rvy)))),
-      );
-    }
-    return near;
-  };
-  const single = (id: string, slot: Slot = 'primary', patch: object = {}) =>
-    withAbility(id, slot, { count: 1, jitter: 0, ...patch });
-  const cases: [string, ...(Parameters<typeof passes> extends [Skill, ...infer R] ? R : never)][] = [
-    ['flies away', single('red_marlin'), 'primary', 350, [200, 200]],
-    ['comes nearer', single('red_marlin'), 'primary', 350, [-200, 250]],
-    ['from a long hull', single('dominion_wedge'), 'primary', 300, [100, 280]],
-    ['faster than anything can fly', single('torch_corvette', 'secondary'), 'secondary', 1000, [0, 200], [250, 200]],
-    ['a claw, which has no top speed', single('scrap_krusha', 'secondary'), 'secondary', 303, [-43, 281], [425, -204]],
-    [
-      'with half our speed',
-      single('red_marlin', 'primary', { inheritFraction: 0.5 }),
-      'primary',
-      350,
-      [0, 0],
-      [0, 260],
-    ],
-  ];
-  for (const [what, ...shot] of cases) {
-    const hard = passes('hard', ...shot),
-      normal = passes('normal', ...shot);
-    assert.ok(hard < 8, `${what}: hard ${hard}`);
-    assert.ok(normal > 12, `${what}: normal ${normal}`);
+interface Shot {
+  ship: ShipConfig;
+  slot?: Slot;
+  distance: number;
+  /** How fast the target flies. */
+  target: [number, number];
+  /** How fast we do. */
+  ours?: [number, number];
+}
+
+/** How near the middle of the target the shot of this gun passes, as the world flies it, if it is fired where the pilot points. */
+function passes(skill: Skill, { ship, slot = 'primary', distance, target, ours: [vx, vy] = [0, 0] }: Shot): number {
+  const { w, s, t, pilot } = chase(ship, distance, target, skill),
+    gun = ability(s.cfg, slot, 'projectile');
+  Object.assign(s, { vx, vy });
+  s.angle = pilot.leadFor(gun, t);
+  t.r = 0; // (so that it flies on)
+  fireProjectiles(w, s, gun);
+  const [shot] = w.projectiles;
+  let near = Infinity;
+  for (; w.projectiles.includes(shot); w.step([{}, {}])) {
+    const dx = w.arena.dx(shot, t),
+      dy = w.arena.dy(shot, t),
+      rvx = t.vx - shot.vx,
+      rvy = t.vy - shot.vy;
+    near = Math.min(
+      near,
+      separationAfter(dx, dy, rvx, rvy, Math.min(w.dt, Math.max(0, timeOfClosestApproach(dx, dy, rvx, rvy)))),
+    );
   }
+  return near;
+}
+
+const single = (id: string, slot: Slot = 'primary', patch: object = {}) =>
+  withAbility(id, slot, { count: 1, jitter: 0, ...patch });
+
+const HARD_TO_HIT: [string, Shot][] = [
+  ['flies away', { ship: single('red_marlin'), distance: 350, target: [200, 200] }],
+  ['comes nearer', { ship: single('red_marlin'), distance: 350, target: [-200, 250] }],
+  ['is shot at from a long hull', { ship: single('dominion_wedge'), distance: 300, target: [100, 280] }],
+  [
+    'is shot at faster than anything can fly',
+    {
+      ship: single('torch_corvette', 'secondary'),
+      slot: 'secondary',
+      distance: 1000,
+      target: [0, 200],
+      ours: [250, 200],
+    },
+  ],
+  [
+    'is shot at with a claw, which has no top speed',
+    {
+      ship: single('scrap_krusha', 'secondary'),
+      slot: 'secondary',
+      distance: 303,
+      target: [-43, 281],
+      ours: [425, -204],
+    },
+  ],
+  [
+    'is shot at with half our speed',
+    {
+      ship: single('red_marlin', 'primary', { inheritFraction: 0.5 }),
+      distance: 350,
+      target: [0, 0],
+      ours: [0, 260],
+    },
+  ],
+];
+
+for (const [what, shot] of HARD_TO_HIT) {
+  test(`a hard pilot's shot meets a target that ${what}, where a normal one's goes by`, () => {
+    const hard = passes('hard', shot),
+      normal = passes('normal', shot);
+    assert.ok(hard < 8, `hard ${hard}`);
+    assert.ok(normal > 12, `normal ${normal}`);
+  });
+}
+
+/** Does a Scrap Krusha whose nose is where this gun of its would lead a target crossing 300 away throw its claw? */
+function throwsClaw(skill: Skill, aimedFor: Slot, patch: object = {}) {
+  const { s, t, pilot } = chase(withAbility('scrap_krusha', 'secondary', patch), 300, [0, 300], skill);
+  s.angle = pilot.leadFor(s.cfg[aimedFor], t);
+  return pilot.think().secondary;
+}
+
+// The claw flies at 900, the main gun's shots at 600.
+test("a hard pilot fires its second gun by that gun's own lead", () => {
+  assert.deepEqual([throwsClaw('hard', 'primary'), throwsClaw('hard', 'secondary')], [false, true]);
 });
 
-test("a hard pilot fires its second gun by that gun's own lead, a normal one by the lead of its main gun", () => {
-  // The claw flies at 900, the main gun's shots at 600.
-  const throws = (skill: Skill, aimedFor: Slot, patch: object = {}) => {
-    const { s, t, pilot } = chase(withAbility('scrap_krusha', 'secondary', patch), 300, [0, 300], skill);
-    s.angle = pilot.leadFor(s.cfg[aimedFor], t);
-    return pilot.think().secondary;
-  };
-  assert.deepEqual([throws('hard', 'primary'), throws('hard', 'secondary')], [false, true]);
-  assert.deepEqual([throws('normal', 'primary'), throws('normal', 'secondary')], [true, false]);
-  // Guns to the sides have no lead of their own to point the nose by.
-  assert.deepEqual(
-    [throws('hard', 'primary', { sides: [0, 180] }), throws('hard', 'secondary', { sides: [0, 180] })],
-    [true, false],
-  );
+test('a normal pilot fires its second gun by the lead of its main gun', () => {
+  assert.deepEqual([throwsClaw('normal', 'primary'), throwsClaw('normal', 'secondary')], [true, false]);
 });
 
-test('a hard pilot turns its second gun to an enemy out of reach of its main gun, with the energy to fire it', () => {
-  // Its beam reaches 400, the disruptor further.
-  const turns = (skill: Skill, distance: number, energy = 30) => {
-    const { s, t, pilot } = chase(byId('formic_breaker'), distance, [0, 200], skill);
-    Object.assign(s, { energy, angle: pilot.leadFor(s.cfg.secondary, t) });
-    const { left, right, secondary } = pilot.think();
-    return { turns: !!(left || right), secondary };
-  };
-  assert.deepEqual(turns('hard', 600), { turns: false, secondary: true });
-  assert.deepEqual(turns('normal', 600), { turns: true, secondary: false });
-  assert.deepEqual(turns('hard', 600, 5), { turns: true, secondary: false }, 'without the energy');
-  assert.equal(turns('hard', 300).turns, true, 'in reach of its beam');
-  assert.equal(turns('hard', 1300).turns, true, 'out of reach of both');
+// Guns to the sides have no lead of their own to point the nose by.
+test('a hard pilot fires a second gun that points sideways by the lead of its main gun', () => {
+  const sideways = { sides: [0, 180] };
+  assert.deepEqual([throwsClaw('hard', 'primary', sideways), throwsClaw('hard', 'secondary', sideways)], [true, false]);
 });
 
-test('a hard pilot leads as a normal one with shots that home in, and with one that lasts until it hits as with any other', () => {
-  const lead = (skill: Skill, ship: ShipConfig) => {
-    const { s, t, pilot } = chase(ship, 300, [0, 250], skill);
-    return pilot.leadFor(s.cfg.primary, t);
-  };
+/**
+ * What a Formic Breaker does whose nose is on the lead of its disruptor, with the enemy crossing this far off. Its beam
+ * reaches 400, the disruptor further.
+ */
+function aimedSecondGun(skill: Skill, distance: number, energy = 30) {
+  const { s, t, pilot } = chase(byId('formic_breaker'), distance, [0, 200], skill);
+  Object.assign(s, { energy, angle: pilot.leadFor(s.cfg.secondary, t) });
+  const { left, right, secondary } = pilot.think();
+  return { turns: !!(left || right), secondary };
+}
+
+test('a hard pilot turns its second gun to an enemy out of reach of its main gun', () => {
+  assert.deepEqual(aimedSecondGun('hard', 600), { turns: false, secondary: true });
+  assert.deepEqual(aimedSecondGun('normal', 600), { turns: true, secondary: false });
+});
+
+test('a hard pilot does not turn its second gun to an enemy without the energy to fire it', () => {
+  assert.deepEqual(aimedSecondGun('hard', 600, 5), { turns: true, secondary: false });
+});
+
+test('a hard pilot turns its nose back for its beam once the enemy is in reach of it', () => {
+  assert.equal(aimedSecondGun('hard', 300).turns, true);
+});
+
+test('a hard pilot does not hold its second gun on an enemy out of reach of both', () => {
+  assert.equal(aimedSecondGun('hard', 1300).turns, true);
+});
+
+/** How a pilot of this skill leads a target that crosses 300 away with the main gun of this ship. */
+function lead(skill: Skill, ship: ShipConfig) {
+  const { s, t, pilot } = chase(ship, 300, [0, 250], skill);
+  return pilot.leadFor(s.cfg.primary, t);
+}
+
+test('a hard pilot leads as a normal one with shots that home in', () => {
   assert.equal(lead('hard', byId('zealot_lantern')), lead('normal', byId('zealot_lantern')));
+});
+
+test('a hard pilot leads with a shot that lasts until it hits as with any other', () => {
   assert.equal(lead('hard', withAbility('red_marlin', 'primary', { lifetime: 0 })), lead('hard', byId('red_marlin')));
 });
 
-test('the time to meet a target: head on, in pursuit, across, from a muzzle, and one that is never caught', () => {
-  assert.equal(timeToMeet(100, 0, -50, 0, 50), 1);
-  assert.equal(timeToMeet(100, 0, 50, 0, 100), 2);
-  assert.equal(timeToMeet(40, 0, 0, 30, 50), 1);
-  assert.equal(timeToMeet(100, 0, 50, 0, 100, 20), 1.6);
-  assert.equal(timeToMeet(100, 0, -150, 0, 50), 0.5, 'faster than the shot, but on its way here');
-  for (const speed of [50, 49]) assert.equal(timeToMeet(100, 0, 50, 0, speed), 100 / speed, 'as if it stood still');
-  for (const near of [0, 10]) assert.equal(timeToMeet(near, 0, 10, 0, 50, 10), 0, 'at the muzzle already');
-});
+/** A target and a shot, as `timeToMeet` takes them, and when the two meet. */
+const MEETINGS: [string, Parameters<typeof timeToMeet>, number][] = [
+  ['head on', [100, 0, -50, 0, 50], 1],
+  ['in pursuit', [100, 0, 50, 0, 100], 2],
+  ['that crosses', [40, 0, 0, 30, 50], 1],
+  ['from a muzzle', [100, 0, 50, 0, 100, 20], 1.6],
+  ['faster than the shot, but on its way here', [100, 0, -150, 0, 50], 0.5],
+  ['that flies off as fast as the shot, as if it stood still', [100, 0, 50, 0, 50], 2],
+  ['that flies off faster than the shot, as if it stood still', [100, 0, 50, 0, 49], 100 / 49],
+  ['in the middle of the muzzle: at once', [0, 0, 10, 0, 50, 10], 0],
+  ['at the end of the muzzle: at once', [10, 0, 10, 0, 50, 10], 0],
+];
+
+for (const [what, meeting, seconds] of MEETINGS) {
+  test(`the time to meet a target ${what}`, () => {
+    assert.equal(timeToMeet(...meeting), seconds);
+  });
+}

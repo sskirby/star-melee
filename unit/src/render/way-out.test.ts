@@ -11,16 +11,22 @@ import { engineThrust } from '../../../src/sim/ships.ts';
 import { byId, config, ships, still } from '../sim/arena.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
 
-/** How long `cfg` takes to get out of the biggest black hole (its jets left out) by following the arrow, `gap` above the surface at first, circling at `vy` and diving at `dive`. */
-function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number {
-  const highest = HAZARD_LEVELS.reduce((a, b) => (hazardMultiplier(config, b) > hazardMultiplier(config, a) ? b : a));
-  const size = withHazardLevel(config, highest).variety!.centralBodyRadiusMultiplier![1];
+/** A plain planet of this size, heavy for it, in place of the body that the first seed draws. */
+function heavyPlanet(size: number) {
   const theme = structuredClone(rollTheme(config, 1));
   Object.assign(theme.centralBody, {
     kind: 'planet',
     radius: config.centralBody.radius * size,
     mass: config.centralBody.mass * size ** 3 * 1.6,
   });
+  return theme;
+}
+
+/** How long `cfg` takes to get out of the biggest black hole (its jets left out) by following the arrow, `gap` above the surface at first, circling at `vy` and diving at `dive`. */
+function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number {
+  const highest = HAZARD_LEVELS.reduce((a, b) => (hazardMultiplier(config, b) > hazardMultiplier(config, a) ? b : a));
+  const size = withHazardLevel(config, highest).variety!.centralBodyRadiusMultiplier![1];
+  const theme = heavyPlanet(size);
   theme.asteroidCount = 0;
   const w = new World(config, [cfg], { seed: 1, theme }),
     [s] = w.ships;
@@ -73,27 +79,25 @@ function wedge(d = 250, vx = 0, vy = 0, rules: GameConfig = weakZone) {
   return { w, s };
 }
 
+/** The arrow, if any, of a Dominion Wedge `d` out with this speed. */
+function arrowAt(d: number, vx = 0, vy = 0) {
+  const { w, s } = wedge(d, vx, vy);
+  return wayOut(w, s);
+}
+
 test('the arrow shows only when the ship is not getting out by itself', () => {
-  const at = (d: number, vx = 0, vy = 0) => {
-    const { w, s } = wedge(d, vx, vy);
-    return wayOut(w, s);
-  };
-  assert.ok(at(250));
-  assert.equal(at(700), null); // its engine is stronger than the pull there
-  assert.equal(at(250, 300, 0), null); // on its way up fast enough
-  assert.ok(at(300, -400, 0)); // diving straight at the body
+  assert.ok(arrowAt(250));
+  assert.equal(arrowAt(700), null); // its engine is stronger than the pull there
+  assert.equal(arrowAt(250, 300), null); // on its way up fast enough
+  assert.ok(arrowAt(300, -400)); // diving straight at the body
 });
 
 test('the arrow counts on the stronger engine a ship has in the slingshot zone', () => {
-  const at = (d: number, vx = 0) => {
-    const { w, s } = wedge(d, vx);
-    return wayOut(w, s);
-  };
   // Its engine alone would beat gravity only from 365 out. With the zone's help it does from about 327.
-  assert.ok(at(315));
-  assert.equal(at(340), null);
-  assert.equal(at(300, 90), null); // coasts up to about 354
-  assert.ok(at(300, 50)); // and to only 315
+  assert.ok(arrowAt(315));
+  assert.equal(arrowAt(340), null);
+  assert.equal(arrowAt(300, 90), null); // coasts up to about 354
+  assert.ok(arrowAt(300, 50)); // and to only 315
 });
 
 const buffed = (patch: object) => (s: World['ships'][0]) => {
@@ -179,6 +183,17 @@ test('an arrow that shows stays on a ship falling fast enough to come back out a
   assert.ok(wayOut(w, s, { shown: true }));
 });
 
+/** Lets the ship coast until it is hurt, well out or 5 s have passed: the least room it then had above the surface. */
+function coast(w: World, s: World['ships'][0]): number {
+  const crew = s.crew;
+  let gap = Infinity;
+  for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) {
+    w.step([{}]);
+    gap = Math.min(gap, Math.hypot(s.x, s.y) - w.centralBody.r - s.r);
+  }
+  return gap;
+}
+
 test('a falling ship has the arrow if it would hit the surface, counting the harder pull on a fall', () => {
   const pulled = (fallMultiplier: number) => ({
     ...weakZone,
@@ -191,11 +206,7 @@ test('a falling ship has the arrow if it would hit the surface, counting the har
         arrow = !!wayOut(w, s),
         crew = s.crew;
       // What coasting comes to: the surface, or out to where the engine is stronger than gravity.
-      let gap = Infinity;
-      for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) {
-        w.step([{}]);
-        gap = Math.min(gap, Math.hypot(s.x, s.y) - w.centralBody.r - s.r);
-      }
+      const gap = coast(w, s);
       if (s.crew === crew && gap < 4) return arrow; // too near the line to call
       assert.equal(arrow, s.crew < crew, `at ${vy} across, pulled ${fallMultiplier} times as hard`);
       return arrow;
@@ -205,34 +216,44 @@ test('a falling ship has the arrow if it would hit the surface, counting the har
   assert.ok(onlyPulled > 0, 'the harder pull makes a difference to some');
 });
 
+/** Lets the ship fall until it is hurt, for 10 s at most, and fails if the arrow is ever gone on the way. */
+function fallUnderTheArrow(w: World, s: World['ships'][0]) {
+  const last: LastWay = { shown: false },
+    crew = s.crew;
+  for (let i = 0; i < 10 / w.dt && s.crew === crew; i++) {
+    const way = wayOut(w, s, last);
+    assert.ok(way, `${s.cfg.id}: no arrow ${(s.x / w.centralBody.r).toFixed(2)} radii out`);
+    last.shown = true;
+    last.side = way.side;
+    w.step([{}]);
+  }
+  assert.ok(s.crew < crew, 'it fell all the way');
+}
+
 test('round a body so heavy that a slow engine beats gravity only in the middle of the zone, the arrow stays on through a fall', () => {
   for (const id of ['bastion_carrier', 'nova_ascendant', 'basilica_dreadnought']) {
-    const theme = structuredClone(rollTheme(config, 1)),
-      size = 1.25;
-    Object.assign(theme.centralBody, {
-      kind: 'planet',
-      radius: config.centralBody.radius * size,
-      mass: config.centralBody.mass * size ** 3 * 1.6,
-    });
-    const w = new World(still, [byId(id)], { seed: 1, theme }),
+    const w = new World(still, [byId(id)], { seed: 1, theme: heavyPlanet(1.25) }),
       [s] = w.ships,
       { r } = w.centralBody;
     const beats = (radii: number) => engineThrust(w, s, radii * r) > w.GM / (radii * r) ** 2;
     assert.deepEqual([1.5, 3.5, 4.6, 6].map(beats), [false, true, false, true], `${id}: the case this is about`);
     // Falling from rest above the zone, straight in, until the surface.
     Object.assign(s, { x: r * 4.7, y: 0, vx: 0, vy: 0, angle: radians(0) });
-    const last: LastWay = { shown: false },
-      crew = s.crew;
-    for (let i = 0; i < 10 / w.dt && s.crew === crew; i++) {
-      const way = wayOut(w, s, last);
-      assert.ok(way, `${id}: no arrow ${(s.x / r).toFixed(2)} radii out`);
-      last.shown = true;
-      last.side = way.side;
-      w.step([{}]);
-    }
-    assert.ok(s.crew < crew, 'it fell all the way');
+    fallUnderTheArrow(w, s);
   }
 });
+
+/** The furthest out, from the surface on, that a ship at rest sinks with its engine on. 0 if it never does. */
+function furthestItSinks(w: World, s: World['ships'][0]): number {
+  const sinks = (d: number) => {
+    const e = { x: d, y: 0, vx: 0, vy: 0 };
+    w.applyGravity(e);
+    return -e.vx > engineThrust(w, s, d) * w.dt;
+  };
+  let last = 0;
+  for (let d = w.centralBody.r + s.r; d < 1200; d += 1) if (sinks(d)) last = d;
+  return last;
+}
 
 test('a ship at rest has an arrow only if gravity beats its engine there or further out, whatever the body', () => {
   const seen = { arrow: 0, none: 0 };
@@ -247,14 +268,7 @@ test('a ship at rest has an arrow only if gravity beats its engine there or furt
         [s] = w.ships,
         surface = w.centralBody.r + s.r;
       w.hazards = [];
-      /** Whether a ship at rest here sinks, engine on. */
-      const sinks = (d: number) => {
-        const e = { x: d, y: 0, vx: 0, vy: 0 };
-        w.applyGravity(e);
-        return -e.vx > engineThrust(w, s, d) * w.dt;
-      };
-      let last = 0; // the furthest out that it does
-      for (let d = surface; d < 1200; d += 1) if (sinks(d)) last = d;
+      const last = furthestItSinks(w, s);
       for (const gap of [0, 50, 180, 350]) {
         const d = surface + gap;
         if (gap && Math.abs(d - last) < 2) continue; // too near the line to call

@@ -135,11 +135,15 @@ test('chance could put 5 of 10 anywhere from 24% to 76%', () =>
     [24, 76],
   ));
 
+const optionOf = ({ options }: ReturnType<typeof figures>, id: string) => options.find((o) => o.id === id)!;
 const hazards = (visits: number, changed: number, values: Record<string, number>) =>
-  figures({
-    options: [{ ...SLICE, option: 'hazards', visits, changed }],
-    values: Object.entries(values).map(([value, matches]) => ({ ...SLICE, option: 'hazards', value, matches })),
-  }).options.find((o) => o.id === 'hazards')!;
+  optionOf(
+    figures({
+      options: [{ ...SLICE, option: 'hazards', visits, changed }],
+      values: Object.entries(values).map(([value, matches]) => ({ ...SLICE, option: 'hazards', value, matches })),
+    }),
+    'hazards',
+  );
 
 test('an option that fewer than 2 in 100 visits change is hardly used', () =>
   assert.equal(hazards(200, 3, { normal: 300, high: 3 }).verdict, 'hardly used'));
@@ -168,11 +172,11 @@ for (const value of ['mixed', 'custom', 'tweaked'])
     assert.equal(hazards(200, 180, { normal: 20, [value]: 180 }).verdict, 'earns its place'));
 for (const id of ['daily_run', 'tweaks', 'budgets', 'extra_points', 'ships_kept'])
   test(`${id}, which is for one match, is never suggested as the default`, () => {
-    const { options } = figures({
+    const told = figures({
       options: [{ ...SLICE, option: id, visits: 200, changed: 180 }],
       values: [{ ...SLICE, option: id, value: 'on', matches: 180 }],
     });
-    assert.equal(options.find((o) => o.id === id)!.verdict, 'earns its place');
+    assert.equal(optionOf(told, id).verdict, 'earns its place');
   });
 test('an option is judged by its own values alone', () => {
   const values = [
@@ -206,20 +210,15 @@ test('the options to act on come first, and of these the least used', () => {
 });
 
 test('a setting could be changed in every visit with a match', () => {
-  const jokes = figures({
-    visits: [VISITS],
-    options: [{ ...SLICE, option: 'setting.jokes', visits: 2, changed: 2 }],
-  }).options.find((o) => o.id === 'setting.jokes')!;
+  const told = figures({ visits: [VISITS], options: [{ ...SLICE, option: 'setting.jokes', visits: 2, changed: 2 }] }),
+    jokes = optionOf(told, 'setting.jokes');
   assert.deepEqual([jokes.visits, jokes.changed], [8, 25]);
 });
 
 test('a setting that most turn off is suggested as off', () => {
   const values = [{ ...SLICE, option: 'setting.jokes', value: '0', matches: 40 }];
-  assert.equal(
-    figures({ visits: [{ ...VISITS, browser_matches: 60 }], values }).options.find((o) => o.id === 'setting.jokes')!
-      .says,
-    'Most matches have "off", so try that as the default',
-  );
+  const told = figures({ visits: [{ ...VISITS, browser_matches: 60 }], values });
+  assert.equal(optionOf(told, 'setting.jokes').says, 'Most matches have "off", so try that as the default');
 });
 
 test('every setting that the game tells of has a name on the page', () => {

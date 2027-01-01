@@ -30,24 +30,16 @@ test('for a column on the right half of the screen, the stat card is to its righ
 
 const narrow = { width: 915, height: 411 };
 
+/** Where the card goes on a narrow screen, for a row this far down a column that starts at `left`. */
+const narrowTip = (left: number, top: number) =>
+  placeShipTip({ card, row: row(top), column: { left, top: 0, width: 380, height: 400 }, screen: narrow });
+
 test('with no room beside its column, the stat card goes over it, in from the edge and up from the bottom', () => {
-  const p1 = placeShipTip({
-    card,
-    row: row(380),
-    column: { left: 40, top: 0, width: 380, height: 400 },
-    screen: narrow,
-  });
-  assert.deepEqual(p1, { left: 12, top: 411 - 400 - 12 });
+  assert.deepEqual(narrowTip(40, 380), { left: 12, top: 411 - 400 - 12 });
 });
 
 test('a stat card at the right edge is pulled in, and one taller than the room keeps its bottom on screen', () => {
-  const p2 = placeShipTip({
-    card,
-    row: row(-50),
-    column: { left: 495, top: 0, width: 380, height: 400 },
-    screen: narrow,
-  });
-  assert.deepEqual(p2, { left: 915 - 12 - 300, top: -1 });
+  assert.deepEqual(narrowTip(495, -50), { left: 915 - 12 - 300, top: -1 });
 });
 
 /** The panel of the campaign's map on a wide screen, and the size of a card there. */

@@ -19,17 +19,22 @@ const check = (id: number, name: string, conclusion: string | null): Check => ({
   html_url: '',
 });
 
-test("a PR's checks are over when all have finished and the needed ones are there, and the newer run of a check counts", () => {
-  const names = (checks: Check[], needed = ['CI passed']) => {
-    const { failed, waiting } = standing(checks, needed);
-    return { failed: failed.map((c) => c.name), waiting };
-  };
+/** How a PR with these checks stands, by their names, if "CI passed" is needed. */
+function names(checks: Check[]) {
+  const { failed, waiting } = standing(checks, ['CI passed']);
+  return { failed: failed.map((c) => c.name), waiting };
+}
+
+test("a PR's checks are over when all have finished and the needed ones are there", () => {
   assert.deepEqual(names([]), { failed: [], waiting: ['CI passed'] });
   assert.deepEqual(names([check(1, 'unit', 'success'), check(2, 'tla', 'skipped'), check(3, 'ui (1)', null)]), {
     failed: [],
     waiting: ['ui (1)', 'CI passed'],
   });
   assert.deepEqual(names([check(1, 'unit', 'success'), check(2, 'CI passed', 'success')]), { failed: [], waiting: [] });
+});
+
+test('the newer run of a check counts', () => {
   assert.deepEqual(
     names([check(9, 'unit', 'success'), check(1, 'unit', 'failure'), check(10, 'CI passed', 'success')]),
     { failed: [], waiting: [] },
@@ -88,21 +93,25 @@ test('a failed browser test is shown with its error and none of the rest of the 
   );
 });
 
-test('failed unit tests are shown with their errors, up to five', () => {
+/** The log of a job of unit tests, of which so many failed. */
+function unitLog(failures: number): string {
   const failing = (n: number) =>
     `✖ rule ${n} (1.3ms)\n  AssertionError: numbers\n\n  1 !== 2\n\n      at TestContext.<anonymous> (file:///a.test.ts:2:49)\n      at Test.run (node:internal/test_runner/test:1447:25)\n      at more (node:internal/x:1:1)\n`;
-  const whole = (n: number) =>
-    log(
-      `✔ good (2ms)\n✖ rule 1 (1.3ms)\nℹ fail ${n}\n\n✖ failing tests:\n\n${Array.from({ length: n }, (_, i) => `test at a.test.ts:${i}:1\n${failing(i + 1)}`).join('\n')}\n##[error]Process completed with exit code 1.\nPost job cleanup.\n`,
-    );
+  const all = Array.from({ length: failures }, (_, i) => `test at a.test.ts:${i}:1\n${failing(i + 1)}`).join('\n');
+  return log(
+    `✔ good (2ms)\n✖ rule 1 (1.3ms)\nℹ fail ${failures}\n\n✖ failing tests:\n\n${all}\n##[error]Process completed with exit code 1.\nPost job cleanup.\n`,
+  );
+}
+
+test('failed unit tests are shown with their errors, up to five', () => {
   assert.equal(
-    whatFailed(whole(1)),
+    whatFailed(unitLog(1)),
     '✖ rule 1 (1.3ms)\n  AssertionError: numbers\n  1 !== 2\n      at TestContext.<anonymous> (file:///a.test.ts:2:49)',
   );
-  assert.match(whatFailed(whole(7)), /rule 5 .*\n\.\.\.and 2 more$/s);
+  assert.match(whatFailed(unitLog(7)), /rule 5 .*\n\.\.\.and 2 more$/s);
 });
 
-test('a job that failed some other way is shown by its type errors, or by its last lines before it stopped', () => {
+test('a job that failed over its types is shown by the type errors', () => {
   assert.equal(
     whatFailed(
       log(
@@ -111,6 +120,9 @@ test('a job that failed some other way is shown by its type errors, or by its la
     ),
     'src/a.ts(1,2): error TS2551: No such thing.',
   );
+});
+
+test('a job that failed some other way is shown by its last lines before it stopped', () => {
   const steps = Array.from({ length: 40 }, (_, i) => `step ${i}`).join('\n');
   const shown = whatFailed(log(`${steps}\n##[error]Error: two artifacts\nPost job cleanup.\ngit version 2\n`));
   assert.ok(shown.endsWith('step 39\n##[error]Error: two artifacts'));
@@ -121,9 +133,11 @@ test('a job that failed some other way is shown by its type errors, or by its la
 const states = Array.from({ length: 60 }, (_, i) => `State ${i}`).join('\n');
 const failedAt = (text: string) => log(`${text}\n##[error]Process completed with exit code 1.\n`);
 
+/** What the tests print of a file that does not load. */
+const NOT_LOADED = `✔ good (5ms)\nfile:///b.test.ts:2\nthrow new Error('config broken');\n      ^\n\nError: config broken\n    at file:///b.test.ts:2:7\n${'    at deeper (file:///b.test.ts:3:3)\n'.repeat(20)}\nNode.js v26.15.0\n✖ b.test.ts (102ms)\nℹ fail 1\n\n✖ failing tests:\n\ntest at b.test.ts:1:1\n✖ b.test.ts (102ms)\n  'test failed'`;
+
 test('a test file that did not load is shown with its error', () => {
-  const loading = `✔ good (5ms)\nfile:///b.test.ts:2\nthrow new Error('config broken');\n      ^\n\nError: config broken\n    at file:///b.test.ts:2:7\n${'    at deeper (file:///b.test.ts:3:3)\n'.repeat(20)}\nNode.js v26.15.0\n✖ b.test.ts (102ms)\nℹ fail 1\n\n✖ failing tests:\n\ntest at b.test.ts:1:1\n✖ b.test.ts (102ms)\n  'test failed'`;
-  assert.match(whatFailed(failedAt(loading)), /^✖ b\.test\.ts.*Error: config broken/s);
+  assert.match(whatFailed(failedAt(NOT_LOADED)), /^✖ b\.test\.ts.*Error: config broken/s);
 });
 
 test('a model of online play that failed is shown with what it found', () => {
@@ -234,36 +248,34 @@ function assertInOrder(said: string, ...parts: string[]): void {
     at = found + part.length;
   }
 }
+/** Checks how the first lines of what the command said begin. */
+function assertLinesBegin(said: string, ...beginnings: string[]): void {
+  const lines = said.split('\n');
+  assert.ok(
+    beginnings.every((beginning, i) => lines[i]?.startsWith(beginning)),
+    said,
+  );
+}
+/** What GitHub answers when asked for the commit's statuses: one list after another, the last for good. */
+const statusesInTurn = (...lists: Status[][]) => ({ [`commits/${HEAD}/statuses?per_page=100`]: lists });
+const nineTimes = <T>(one: T): T[] => Array.from({ length: 9 }, () => one);
 /** How the command begins when a check of the commit failed. */
 const FAILED = 'Failed on aaaaaaa';
 
 test('merge waits for the checks, merges, and says that it is live', async () => {
   const running = [check(1, 'unit', null)];
   // The first stamp left its check waiting, and the job for the second is slow to start. A red job of the check's name is from before it was a status.
-  const statuses = {
-    [`commits/${HEAD}/statuses?per_page=100`]: [
-      [],
-      [stamps('pending')],
-      [stamps('pending')],
-      [stamps('success'), stamps('pending')],
-    ],
-  };
+  const statuses = statusesInTurn([], [stamps('pending')], [stamps('pending')], [stamps('success'), stamps('pending')]);
   const { ok, said, merged } = await pr(
     github({}, [running, [...GREEN, check(4, 'Reviewed and verified', 'failure')]], statuses),
     'merge',
     '7',
   );
   assert.ok(ok && merged, said);
-  const [first, second, third] = said.split('\n');
-  assert.ok(
-    first.startsWith('Merged PR 7 ') &&
-      second.startsWith('bbbbbbb is live') &&
-      third.startsWith('Sentry has no new error'),
-    said,
-  );
+  assertLinesBegin(said, 'Merged PR 7 ', 'bbbbbbb is live', 'Sentry has no new error');
 });
 
-const statusList = (...list: Status[]) => ({ [`commits/${HEAD}/statuses?per_page=100`]: [list] });
+const statusList = (...list: Status[]) => statusesInTurn(list);
 /** The job that looks for the stamps was cancelled. */
 const CANCELLED = [...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'cancelled')];
 /** A PR that gets a new commit while the command waits for its checks. */
@@ -288,16 +300,9 @@ describe('merge waits', { concurrency: true }, () => {
 
   // CI is slow to be listed, for longer than the stamps' check gets once CI has passed.
   test("merge gives the stamps' check its time from when CI has passed, however long that took", async () => {
-    const slow = await pr(
-      github({}, [...Array.from({ length: 9 }, () => GREEN.slice(0, 1)), GREEN], {
-        [`commits/${HEAD}/statuses?per_page=100`]: [
-          ...Array.from({ length: 9 }, () => [stamps('pending')]),
-          [stamps('success')],
-        ],
-      }),
-      'merge',
-      '7',
-    );
+    const checks = [...nineTimes(GREEN.slice(0, 1)), GREEN],
+      statuses = statusesInTurn(...nineTimes([stamps('pending')]), [stamps('success')]);
+    const slow = await pr(github({}, checks, statuses), 'merge', '7');
     assert.ok(slow.ok && slow.merged, slow.said);
   });
 
@@ -396,37 +401,37 @@ describe('merge refuses', { concurrency: true }, () => {
     });
 });
 
+/** A run of the checks that was stopped for a second one of the same commit, and that one: as it begins, and at its end. */
+const STOPPED = [check(1, 'unit', 'cancelled'), check(2, 'CI passed', 'failure')],
+  BEGUN = [...STOPPED, check(4, 'unit', null)],
+  UNIT_PASSED = [...STOPPED, check(4, 'unit', 'success')],
+  SECOND_PASSED = [...UNIT_PASSED, check(5, 'CI passed', 'success')];
+/** `pr ci 7`, which is shown these checks, one list after another. */
+const ci = (...checks: Check[][]) => pr(github({}, checks), 'ci', '7');
+
 test('a run that was stopped for a second one of the same commit is not taken for the answer', async () => {
-  const stopped = [check(1, 'unit', 'cancelled'), check(2, 'CI passed', 'failure')],
-    begun = [...stopped, check(4, 'unit', null)];
-  const { ok, said } = await pr(
-    github({}, [
-      stopped,
-      stopped,
-      begun,
-      [...stopped, check(4, 'unit', 'success')],
-      [...stopped, check(4, 'unit', 'success'), check(5, 'CI passed', 'success')],
-    ]),
-    'ci',
-    '7',
-  );
+  const { ok, said } = await ci(STOPPED, STOPPED, BEGUN, UNIT_PASSED, SECOND_PASSED);
   assert.ok(ok, said);
-  // However long either run is at work before.
-  const winding = [stopped[0], check(2, 'CI passed', null)],
-    passed = [...stopped, check(4, 'unit', 'success'), check(5, 'CI passed', 'success')];
+});
+
+test('a stopped run is not taken for the answer however long either run is at work before', async () => {
+  const winding = [STOPPED[0], check(2, 'CI passed', null)];
   const slow = await Promise.all(
     [1, 2, 3, 4, 5, 6]
       .flatMap((n) => [
-        [...Array<Check[]>(n).fill(winding), stopped, begun, passed],
-        [stopped, ...Array<Check[]>(n).fill(begun), [...stopped, check(4, 'unit', 'success')], passed],
+        [...Array<Check[]>(n).fill(winding), STOPPED, BEGUN, SECOND_PASSED],
+        [STOPPED, ...Array<Check[]>(n).fill(BEGUN), UNIT_PASSED, SECOND_PASSED],
       ])
-      .map((answers) => pr(github({}, answers), 'ci', '7')),
+      .map((checks) => ci(...checks)),
   );
   assert.deepEqual(
     slow.filter((r) => !r.ok).map((r) => r.said),
     [],
   );
-  const red = await pr(github({}, [stopped]), 'ci', '7'); // no second run comes
+});
+
+test('a stopped run that no second one follows has failed', async () => {
+  const red = await ci(STOPPED);
   assert.match(red.said, /^Failed on aaaaaaa/);
 });
 
@@ -634,20 +639,32 @@ test("cleaning up stops the branch's own servers, and no others", async (t) => {
   assert.deepEqual([elsewhere.signalCode, other.signalCode], [null, null]);
 });
 
-test('cleaning up removes the worktree and the local branch, and a second time finds nothing left to do', (t) => {
+test('cleaning up removes the worktree and the local branch', (t) => {
   const { root, tree, merged } = mergedBranch(t);
   cleanUp(root, 'flak', merged);
   assert.ok(!existsSync(tree));
   assert.equal(git(root, 'branch', '--list', 'flak'), '');
+});
+
+test('cleaning up a second time finds nothing left to do', (t) => {
+  const { root, merged } = mergedBranch(t);
+  cleanUp(root, 'flak', merged);
   assert.deepEqual(cleanUp(root, 'flak', merged), []);
 });
 
-test('cleaning up a branch whose folder is gone leaves a checkout that has its commit but not the branch', (t) => {
-  const { root, tree, merged } = mergedBranch(t);
+/** The folder of a merged branch `gone` was deleted, and another checkout has its commit, but not the branch. */
+function folderGone(t: TestContext) {
+  const repository = mergedBranch(t),
+    { root, tree, merged } = repository;
   cleanUp(root, 'flak', merged);
   git(root, 'worktree', 'add', '-q', '-b', 'gone', tree);
   rmSync(tree, { recursive: true });
   git(root, 'worktree', 'add', '-q', '--detach', `${tree}2`, 'gone');
+  return repository;
+}
+
+test('cleaning up a branch whose folder is gone leaves a checkout that has its commit but not the branch', (t) => {
+  const { root, tree, merged } = folderGone(t);
   assert.match(cleanUp(root, 'gone', merged).join(), /removed .*flak,deleted the local branch gone,left .*flak2/);
   assert.ok(existsSync(`${tree}2`));
 });

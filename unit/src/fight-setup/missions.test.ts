@@ -27,6 +27,9 @@ const loaded = loadConfig(readJson),
   ours = ships.slice(0, 5);
 const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) =>
   missionFight(mine, ships, { id, level }, ours, players, seed);
+/** The world in which this fight is flown. */
+const worldOf = ({ seats, setting, ...options }: ReturnType<typeof fight>) =>
+  new World(rules, seats, { ...options, seed: 3, theme: battleTheme(rules, 'normal', 3, setting) });
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
 const crewOf = (id: string, players: number, level: Skill = 'normal') =>
   fight(id, { players, level }).teamFleets[THEIRS][0].crew;
@@ -37,8 +40,9 @@ for (const { id } of list) {
   for (const level of SKILLS) {
     for (const players of [1, 2, 3, 4]) {
       test(`${id}, ${level}, can be flown by ${players}`, () => {
-        const { seats, setting, ...options } = fight(id, { players, level });
-        const w = new World(rules, seats, { ...options, seed: 3, theme: battleTheme(rules, 'normal', 3, setting) });
+        const flown = fight(id, { players, level }),
+          { seats } = flown,
+          w = worldOf(flown);
         assert.equal(w.sides.filter((s) => s === OURS).length, players);
         assert.ok(seats.length <= players + 5, `${seats.length} ships at once`);
         for (let i = 0; i < 60; i++) w.step([]);
@@ -48,18 +52,24 @@ for (const { id } of list) {
   }
 }
 
-test('the flagship is what the campaign has, in parts, with a crew for the number of players', () => {
+test('the flagship is what the campaign has, in parts', () => {
   const [boss] = theirs(fight('flagship'));
   assert.equal(boss.name, campaign.flagship.name);
   assert.equal(boss.ship.flagship, campaign.flagship.fit);
+});
+
+test('the flagship has a crew for the number of players', () => {
   assert.ok(crewOf('flagship', 4) > 2 * crewOf('flagship', 1));
 });
 
-test('the Kraken is larger than its ship, with a crew for how hard it is', () => {
+test('the Kraken is larger than its ship', () => {
   const [boss] = theirs(fight('kraken')),
     kraken = ships.find((s) => s.id === 'hive_kraken')!;
   assert.equal(boss.name, 'The Kraken');
   assert.ok(boss.ship.radius > 1.5 * kraken.radius);
+});
+
+test('the Kraken has a crew for how hard it is', () => {
   assert.ok(crewOf('kraken', 1, 'easy') < crewOf('kraken', 1) && crewOf('kraken', 1) < crewOf('kraken', 1, 'hard'));
 });
 
@@ -77,12 +87,7 @@ test('a hold-out goes on until its time is over, though no enemy may be left', (
 
 test('no two ships of a mission start in the same place, however many there are', () => {
   for (const { id } of list) {
-    const { seats, setting, ...options } = fight(id, { players: 4, level: 'hard' });
-    const { arena, ships: all } = new World(rules, seats, {
-      ...options,
-      seed: 3,
-      theme: battleTheme(rules, 'normal', 3, setting),
-    });
+    const { arena, ships: all } = worldOf(fight(id, { players: 4, level: 'hard' }));
     for (const s of all)
       for (const o of all)
         if (s !== o) assert.ok(arena.distance(s, o) > s.r + o.r + 100, `${id}: ${s.player} and ${o.player}`);
@@ -98,15 +103,24 @@ test('nobody in a mission has the colour of another', () => {
   assert.equal(new Set(colors).size, seats.length);
 });
 
-test('a storm has more rocks the harder it is, and the more players there are', () => {
-  const rocks = (players: number, level: Skill) => fight('storm', { players, level }).setting!.storm!.asteroids;
+/** How many times the usual rocks the storm of that mission comes to. */
+const rocks = (players: number, level: Skill) => fight('storm', { players, level }).setting!.storm!.asteroids;
+/** The shortest wait, in seconds, for a rock that comes for the jump ship. */
+const wait = (players: number, level: Skill) => fight('jump-ship', { players, level }).ward!.spec.rocks.every[0];
+
+test('a storm has more rocks the harder it is', () => {
   assert.ok(rocks(1, 'easy') < rocks(1, 'normal') && rocks(1, 'normal') < rocks(1, 'hard'));
+});
+
+test('a storm has more rocks the more players there are', () => {
   assert.ok(rocks(1, 'hard') < rocks(4, 'hard'));
 });
 
-test('the rocks come for the jump ship sooner the harder it is, and the more players there are', () => {
-  const wait = (players: number, level: Skill) => fight('jump-ship', { players, level }).ward!.spec.rocks.every[0];
+test('the rocks come for the jump ship sooner the harder it is', () => {
   assert.ok(wait(1, 'easy') > wait(1, 'normal') && wait(1, 'normal') > wait(1, 'hard'));
+});
+
+test('the rocks come for the jump ship sooner the more players there are', () => {
   assert.ok(wait(1, 'hard') > wait(4, 'hard'));
 });
 

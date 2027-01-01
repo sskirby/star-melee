@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { HazardScenario as Scenario } from '../../../src/render/miniature.ts';
 import type { Config } from '../../../src/config/types.ts';
-import { readJson } from '../../support/helpers.ts';
+import { readJson, near } from '../../support/helpers.ts';
 import { degrees } from '../../../src/maths/angles.ts';
 
 const { HazardScenario, hasHazard } = await import('../../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
@@ -41,7 +41,7 @@ for (const hazard of ['flare', 'jets'] as const) {
     const { ship, h, body } = scenario(-0.1);
     assert.equal(h.phase, 'warning');
     assert.ok(ship.thrusting);
-    assert.ok(Math.abs(ship.y - body.y) < 20, 'and is in the middle of it in time');
+    near(ship.y, body.y, 20, 'and is in the middle of it in time');
   });
 
   test(`a ship that the ${hazard} catches ${hazard === 'flare' ? 'loses its engine' : 'is flung away'}, and lives`, () => {
@@ -85,39 +85,42 @@ test('the jets meet the ship however fast they turn', () => {
   }
 });
 
-test('a game without a hazard has no picture of it', () => {
-  const has = (change: (c: Config) => void) =>
-    (['flare', 'jets'] as const).map((hazard) => {
-      const c = structuredClone(config);
-      change(c);
-      return hasHazard(c, hazard);
-    });
-  assert.deepEqual(
-    has(() => {}),
-    [true, true],
-  );
-  assert.deepEqual(
-    has((c) => {
+for (const [game, change, has] of [
+  ['the game as it is has a picture of both hazards', () => {}, [true, true]],
+  [
+    'a game without solar flares has no picture of the flare',
+    (c) => {
       delete c.game.centralBody.solarFlares;
-    }),
+    },
     [false, true],
-  );
-  assert.deepEqual(
-    has((c) => {
+  ],
+  [
+    'a game without black holes has no picture of the jets',
+    (c) => {
       c.game.variety.centralBodyTypes = c.game.variety.centralBodyTypes.filter((t) => t.kind !== 'blackHole');
-    }),
+    },
     [true, false],
-  );
-  assert.deepEqual(
-    has((c) => {
+  ],
+  [
+    'a game that never draws a star has no picture of the flare',
+    (c) => {
       for (const t of c.game.variety.centralBodyTypes) if (t.kind === 'star') t.weight = 0;
-    }),
+    },
     [false, true],
-  );
-  assert.deepEqual(
-    has((c) => {
+  ],
+  [
+    'a game without central body types has no picture of either',
+    (c) => {
       c.game.variety.centralBodyTypes = [];
-    }),
+    },
     [false, false],
-  );
-});
+  ],
+] satisfies [string, (c: Config) => void, boolean[]][])
+  test(game, () => {
+    const c = structuredClone(config);
+    change(c);
+    assert.deepEqual(
+      (['flare', 'jets'] as const).map((hazard) => hasHazard(c, hazard)),
+      has,
+    );
+  });

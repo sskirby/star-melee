@@ -5,20 +5,23 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, createServer, loadConfigFromFile, resolveConfig, type InlineConfig, type Rolldown } from 'vite';
+import {
+  build,
+  createServer,
+  loadConfigFromFile,
+  resolveConfig,
+  type InlineConfig,
+  type Rolldown,
+  type ViteDevServer,
+} from 'vite';
 import { rulesHash } from '../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { releaseIn } from '../src/browser/release.ts';
 import { balanceOf } from '../tools/balance.ts';
 import { readJson } from './support/helpers.ts';
+import { once } from './support/once.ts';
 
 const FILE = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
-
-/** Makes a thing when it is first asked for, and then gives the same one: loading the config or building takes seconds. */
-function once<T>(make: () => Promise<T>): () => Promise<T> {
-  let made: Promise<T> | undefined;
-  return () => (made ??= make());
-}
 
 /** The config as it is loaded by a build of the commit `sha`, or by one that is no release. */
 async function loaded(sha?: string) {
@@ -154,11 +157,15 @@ test('Sentry comes without what the game never uses', async () => {
   );
 });
 
-test('what the page loads at the start leaves out the config editor, with the notes on every setting and its libraries', async () => {
-  const files = await asItIs();
+/** The modules of the files that the game's page loads at the start: its entry's, and of all that this imports. */
+function loadedAtStart(files: Rolldown.OutputChunk[]): string[] {
   const first = new Set([files.find((f) => f.isEntry && f.name === 'index')!.fileName]);
   for (const name of first) for (const more of files.find((f) => f.fileName === name)!.imports) first.add(more);
-  const early = files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
+  return files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
+}
+
+test('what the page loads at the start leaves out the config editor, with the notes on every setting and its libraries', async () => {
+  const early = loadedAtStart(await asItIs());
   assert.ok(early.some((id) => id.endsWith('/src/app/main.ts')));
   assert.deepEqual(
     early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)),
@@ -199,22 +206,22 @@ for (const page of PAGES) {
   });
 }
 
+/** The code of all the scripts in a folder, as one text. */
+const scriptsIn = (folder: string) =>
+  readdirSync(folder)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => readFileSync(path.join(folder, f), 'utf8'))
+    .join('\n');
+
 test("the game's page says which release it is, as its code has it", async () => {
   const { id, at } = releaseIn(readFileSync(path.join(await site(), 'index.html'), 'utf8'))!;
-  const code = readdirSync(path.join(siteFolder, 'assets'))
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => readFileSync(path.join(siteFolder, 'assets', f), 'utf8'))
-    .join('\n');
+  const code = scriptsIn(path.join(siteFolder, 'assets'));
   const [, codeId, codeAt] = /\{id:[`"'](\w+)[`"'],at:([\w.]+)/.exec(code)!; // (the minifier may write the number in hex)
   assert.deepEqual({ id, at }, { id: codeId, at: Number(codeAt) });
 });
 
 test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
-  const folder = path.join(await site(), 'tools/assets');
-  const code = readdirSync(folder)
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => readFileSync(path.join(folder, f), 'utf8'))
-    .join('\n');
+  const code = scriptsIn(path.join(await site(), 'tools/assets'));
   assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
 });
 
@@ -242,42 +249,47 @@ async function devServer(t: TestContext, options: InlineConfig['server']) {
   return server;
 }
 
+/**
+ * What is wrong with the page at `at`: that it isn't there, or what it asks for and doesn't get, or what of `needs` it
+ * doesn't ask for.
+ */
+async function missingOn(page: string, at: URL, needs: string[]): Promise<string[]> {
+  const answer = await fetch(at);
+  if (!answer.ok) return [page];
+  const wanted = [
+    ...(await answer.text()).matchAll(
+      /<(?:link rel="(?:preload|stylesheet|icon)" href|script type="module" src)="([^"]+)"/g,
+    ),
+  ].map(([, url]) => new URL(url, at));
+  const missing: string[] = [];
+  for (const url of wanted) if (!(await fetch(url)).ok) missing.push(`${url.pathname} of ${page}`);
+  const asked = wanted.map((url) => url.pathname);
+  return [...missing, ...needs.filter((path) => !asked.includes(path)).map((path) => `${path} in ${page}`)];
+}
+
 // (One test for all the pages, as the server takes a while to start.)
 test('the dev server has every page at its address on the site, with the font, styles and code that it asks for', async (t) => {
   const server = await (await devServer(t, { watch: null })).listen(),
     base = server.resolvedUrls!.local[0],
     missing: string[] = [];
-  for (const [page, needs] of Object.entries(NEEDS)) {
-    const at = new URL(page, base),
-      answer = await fetch(at);
-    if (!answer.ok) {
-      missing.push(page);
-      continue;
-    }
-    const wanted = [
-      ...(await answer.text()).matchAll(
-        /<(?:link rel="(?:preload|stylesheet|icon)" href|script type="module" src)="([^"]+)"/g,
-      ),
-    ].map(([, url]) => new URL(url, at));
-    for (const url of wanted) if (!(await fetch(url)).ok) missing.push(`${url.pathname} of ${page}`);
-    const asked = wanted.map((url) => url.pathname);
-    missing.push(...needs.filter((path) => !asked.includes(path)).map((path) => `${path} in ${page}`));
-  }
+  for (const [page, needs] of Object.entries(NEEDS))
+    missing.push(...(await missingOn(page, new URL(page, base), needs)));
   assert.deepEqual(missing, []);
 });
 
-test('the dev server notices a new file in any folder that the pages load from', { timeout: 5_000 }, async (t) => {
-  const { watcher } = await devServer(t, {});
-  const waiting = new Set(
-    ['src/ui', 'config/ships', 'schemas', 'pilots/arena', 'services/usage'].map((f) =>
-      path.join(path.dirname(FILE), f),
-    ),
-  );
+/** Waits for the server's watcher to watch all of these folders of the repository. */
+async function untilWatched(server: ViteDevServer, folders: string[], signal: AbortSignal): Promise<void> {
+  const waiting = new Set(folders.map((f) => path.join(path.dirname(FILE), f)));
   while (waiting.size) {
-    t.signal.throwIfAborted();
-    for (const folder of Object.keys(watcher.getWatched())) waiting.delete(folder);
+    signal.throwIfAborted();
+    for (const folder of Object.keys(server.watcher.getWatched())) waiting.delete(folder);
     await new Promise((next) => setImmediate(next));
   }
+}
+
+test('the dev server notices a new file in any folder that the pages load from', { timeout: 5_000 }, async (t) => {
+  const folders = ['src/ui', 'config/ships', 'schemas', 'pilots/arena', 'services/usage'];
+  await untilWatched(await devServer(t, {}), folders, t.signal);
 });
 
 /** Where a build with this --outDir goes, from the repository's folder, and whether it empties that first. */

@@ -15,6 +15,7 @@ import {
   towards,
 } from '../../../../src/render/textures/skygen.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
+import { near } from '../../../support/helpers.ts';
 import { skyPalettes } from '../../../../src/render/views/sky.ts';
 
 for (const kind of NEBULA_KINDS) {
@@ -30,11 +31,14 @@ for (const kind of NEBULA_KINDS) {
   let painted: ReturnType<typeof skyPixels> | undefined;
   const whole = () => (painted ??= skyPixels(spec, 0, H, H));
 
-  test(`a sky of ${kind} made in bands matches one made whole, and another seed makes another sky`, () => {
+  test(`a sky of ${kind} made in bands matches one made whole`, () => {
     const cuts = [0, 40, 41, H];
     const joined = Buffer.concat(cuts.slice(1).map((y1, i) => Buffer.from(skyPixels(spec, cuts[i], y1, H))));
     assert.ok(joined.equals(Buffer.from(whole())));
-    assert.ok(!joined.equals(Buffer.from(skyPixels({ ...spec, seed: 6 }, 0, H, H))), 'another seed is another sky');
+  });
+
+  test(`another seed makes another sky of ${kind}`, () => {
+    assert.ok(!Buffer.from(skyPixels({ ...spec, seed: 6 }, 0, H, H)).equals(Buffer.from(whole())));
   });
 
   test(`a sky of ${kind} has gas, dust and bare sky in it, and no glare to hide the ships`, () => {
@@ -58,20 +62,33 @@ for (const kind of NEBULA_KINDS) {
   });
 }
 
+/** Of the pixels of a sky: how many are of coloured gas, how many of those hide what is behind, and how many are bare. */
+function behind(px: ArrayLike<number>) {
+  let gas = 0,
+    hidden = 0,
+    bare = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const brightest = Math.max(px[i], px[i + 1], px[i + 2]);
+    if (brightest > 60) {
+      gas++;
+      if (px[i + 3] > 128) hidden++;
+    }
+    if (brightest < 10 && px[i + 3] < 25) bare++;
+  }
+  return { gas, hidden, bare };
+}
+
+/** How much blue empty space has, as light. */
+const SPACE_BLUE = new Color(EMPTY_SPACE).b;
+/** How much blue is seen at this pixel of a sky of red gas, which adds none of its own: that of the empty space behind. */
+const blueSeen = (px: ArrayLike<number>, o: number) =>
+  new Color().setRGB(px[o + 2] / 255, 0, 0, SRGBColorSpace).r + SPACE_BLUE * (1 - px[o + 3] / 255);
+const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1];
+
 test('the coloured gas of a sky hides the galaxies behind it, and empty space shows them', () => {
   for (const kind of NEBULA_KINDS) {
     const px = skyPixels({ kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 }, 0, 135, 135);
-    let gas = 0,
-      hidden = 0,
-      bare = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      const brightest = Math.max(px[i], px[i + 1], px[i + 2]);
-      if (brightest > 60) {
-        gas++;
-        if (px[i + 3] > 128) hidden++;
-      }
-      if (brightest < 10 && px[i + 3] < 25) bare++;
-    }
+    const { gas, hidden, bare } = behind(px);
     assert.ok(gas > 500, `${kind}: ${gas} pixels of gas`);
     // (The haze at the dust's lit edges is bright too, and see-through.)
     assert.ok(hidden / gas > 0.9, `${kind}: only ${hidden} of ${gas} hide what is behind`);
@@ -80,23 +97,17 @@ test('the coloured gas of a sky hides the galaxies behind it, and empty space sh
 });
 
 test('gas keeps its colour over empty space, however much it hides', () => {
-  const linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r,
-    space = new Color(EMPTY_SPACE).b;
   const px = skyPixels({ kind: 'bubble', palettes: [['#ff0000']], seed: 5 }, 0, 135, 135);
-  // Red gas adds no blue of its own, so what is seen in it is the blue of empty space.
   const blues: number[] = [];
-  for (let i = 0; i < px.length; i += 4) if (px[i] > 130) blues.push(linear(px[i + 2]) + space * (1 - px[i + 3] / 255));
-  blues.sort((a, b) => a - b);
-  const usual = blues[blues.length >> 1];
+  for (let i = 0; i < px.length; i += 4) if (px[i] > 130) blues.push(blueSeen(px, i));
+  const usual = median(blues);
   assert.ok(blues.length > 500, `${blues.length} pixels of gas`);
-  assert.ok(Math.abs(usual / space - 1) < 0.1, `${usual} of ${space}`);
+  near(usual / SPACE_BLUE, 1, 0.1, `${usual} of ${SPACE_BLUE}`);
 });
 
 test('dust in front of glowing gas stays as dark as it is painted', () => {
   const H = 270,
-    W = 480,
-    linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r,
-    space = new Color(EMPTY_SPACE).b;
+    W = 480;
   const spec = { kind: 'pillars' as const, palettes: [['#ff0000']], seed: 5 },
     px = skyPixels(spec, 0, H, H),
     { broad, light, aspect } = plan(spec);
@@ -109,11 +120,10 @@ test('dust in front of glowing gas stays as dark as it is painted', () => {
         { dust, thin, gas } = broad(x, y),
         o = (j * W + i) * 4;
       if (dust > 0.05 && thin < 0.05 && gas > 0.4 && Math.hypot(light.x - x, light.y - y) < 0.5)
-        blues.push(linear(px[o + 2]) + space * (1 - px[o + 3] / 255));
+        blues.push(blueSeen(px, o));
     }
-  blues.sort((a, b) => a - b);
   assert.ok(blues.length > 100, `${blues.length} pixels of dust`);
-  assert.ok(blues[blues.length >> 1] < space * 0.4, `${blues[blues.length >> 1]} of ${space}`);
+  assert.ok(median(blues) < SPACE_BLUE * 0.4, `${median(blues)} of ${SPACE_BLUE}`);
 });
 
 test('the far cloud hides what is behind it too', () => {
@@ -138,70 +148,92 @@ test('a slope is lit when it faces the stars', () => {
   assert.ok(facing(to, 1, 0) < 0, 'its left side');
 });
 
+/**
+ * Does brightness go with facing the stars, among the dust of this sky that light reaches? `together`: 1 always, -1 the other
+ * way round. `n`: how many pixels there were to go by.
+ */
+function brightnessAgainstFacing(spec: Parameters<typeof plan>[0]) {
+  const H = 270,
+    W = 480;
+  const px = skyPixels(spec, 0, H, H),
+    { broad, light, aspect } = plan(spec),
+    { lumps } = texture(spec.seed);
+  const at = (i: number, j: number) => {
+    const x = (i / W - 0.5) * aspect,
+      y = j / H - 0.5,
+      { warpX, warpY } = broad(x, y);
+    return lumps(x + warpX * TEXTURE_WARP, y + warpY * TEXTURE_WARP);
+  };
+  let n = 0,
+    a = 0,
+    b = 0,
+    aa = 0,
+    bb = 0,
+    ab = 0;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const o = (j * W + i) * 4,
+        bright = px[o] + px[o + 1] + px[o + 2];
+      if (px[o + 3] < 235 || bright < 60) continue;
+      const here = at(i, j),
+        faces = facing(towards(light, (i / W - 0.5) * aspect, j / H - 0.5), at(i + 1, j) - here, at(i, j + 1) - here);
+      // Only where there is solid dust: thick gas hides as much, and is lit in its own way.
+      const { dust, thin } = broad((i / W - 0.5) * aspect, j / H - 0.5);
+      if (dust + here * 0.03 < 0.015 || thin > 0.05) continue;
+      n++;
+      a += bright;
+      b += faces;
+      aa += bright * bright;
+      bb += faces * faces;
+      ab += bright * faces;
+    }
+  return { n, together: (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b)) };
+}
+
 for (const kind of ['pillars', 'horsehead'] as const) {
   test(`the lumps in the dust of a sky of ${kind} are painted brighter on the side that faces the stars`, () => {
-    const H = 270,
-      W = 480,
-      spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 };
-    const px = skyPixels(spec, 0, H, H),
-      { broad, light, aspect } = plan(spec),
-      { lumps } = texture(spec.seed);
-    // Does brightness go with facing the stars, among the dust that light reaches? (1: always, -1: the other way round.)
-    let n = 0,
-      a = 0,
-      b = 0,
-      aa = 0,
-      bb = 0,
-      ab = 0;
-    for (let j = 0; j < H; j++)
-      for (let i = 0; i < W; i++) {
-        const o = (j * W + i) * 4,
-          bright = px[o] + px[o + 1] + px[o + 2];
-        if (px[o + 3] < 235 || bright < 60) continue;
-        const at = (i: number, j: number) => {
-          const x = (i / W - 0.5) * aspect,
-            y = j / H - 0.5,
-            { warpX, warpY } = broad(x, y);
-          return lumps(x + warpX * TEXTURE_WARP, y + warpY * TEXTURE_WARP);
-        };
-        const here = at(i, j),
-          faces = facing(towards(light, (i / W - 0.5) * aspect, j / H - 0.5), at(i + 1, j) - here, at(i, j + 1) - here);
-        // Only where there is solid dust: thick gas hides as much, and is lit in its own way.
-        const { dust, thin } = broad((i / W - 0.5) * aspect, j / H - 0.5);
-        if (dust + here * 0.03 < 0.015 || thin > 0.05) continue;
-        n++;
-        a += bright;
-        b += faces;
-        aa += bright * bright;
-        bb += faces * faces;
-        ab += bright * faces;
-      }
-    const together = (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b));
+    const { n, together } = brightnessAgainstFacing({ kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 });
     assert.ok(n > 500, `${n} pixels to go by`);
     assert.ok(together > 0.15, `brightness goes with facing the stars: ${together}`);
   });
 }
 
+const FIVE_SETS = ['#100000', '#200000', '#300000', '#400000', '#500000'].map((c) => [c]);
+
 test('with no colour sets picked for a match, all of them get their turn in every part of the sky', () => {
-  const all = ['#100000', '#200000', '#300000', '#400000', '#500000'].map((c) => [c]),
-    rng = makeRng(1);
-  const seen = [0, 1, 2].map(() => new Set<string>());
+  const rng = makeRng(1),
+    seen = [0, 1, 2].map(() => new Set<string>());
   for (let i = 0; i < 100; i++)
-    skyPalettes(all, null, rng)
+    skyPalettes(FIVE_SETS, null, rng)
       .slice(0, 3)
       .forEach((p, part) => seen[part].add(p[0]));
   assert.deepEqual(
     seen.map((s) => s.size),
     [5, 5, 5],
   );
-  assert.deepEqual(skyPalettes(all, [3, 0], rng), [all[3], all[0]]);
-  assert.deepEqual(skyPalettes([], null, rng), []);
+});
+
+test('the colour sets picked for a match are the ones painted with', () => {
+  assert.deepEqual(skyPalettes(FIVE_SETS, [3, 0], makeRng(1)), [FIVE_SETS[3], FIVE_SETS[0]]);
+});
+
+test('a sky with no colour sets to choose from gets none', () => {
+  assert.deepEqual(skyPalettes([], null, makeRng(1)), []);
 });
 
 test('a sky can be painted from a single colour', () => {
   const px = skyPixels({ kind: 'lanes', palettes: [['#ff0000']], seed: 1 }, 0, 27, 27);
   assert.ok(px.some((v, i) => i % 4 === 0 && v > 60));
 });
+
+/** The pixels along the four sides of a square picture. */
+const rim = (size: number) =>
+  Array.from({ length: size }, (_, i) => [
+    [i, 0],
+    [i, size - 1],
+    [0, i],
+    [size - 1, i],
+  ]).flat();
 
 for (const type of GALAXY_TYPES) {
   test(`a galaxy (${type}) is bright in the middle and black at its picture's edge`, () => {
@@ -212,14 +244,7 @@ for (const type of GALAXY_TYPES) {
       };
     for (const seed of [1, 2, 3]) {
       const px = galaxyPixels({ type, tint: '#bcd4ff', seed, size });
-      for (let i = 0; i < size; i++)
-        for (const [x, y] of [
-          [i, 0],
-          [i, size - 1],
-          [0, i],
-          [size - 1, i],
-        ])
-          assert.ok(light(px, x, y) <= 6, `edge ${x},${y}: ${light(px, x, y)}`);
+      for (const [x, y] of rim(size)) assert.ok(light(px, x, y) <= 6, `edge ${x},${y}: ${light(px, x, y)}`);
       let middle = 0;
       for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) middle = Math.max(middle, light(px, x, y));
       assert.ok(middle > 200, `middle ${middle}`);
@@ -251,14 +276,7 @@ test('a puff of smoke is thick in the middle and gone before its picture’s edg
     const px = puffPixels(which),
       alpha = (x: number, y: number) => px[(y * N + x) * 4 + 3];
     assert.equal(px.length, N * N * 4);
-    for (let i = 0; i < N; i++)
-      for (const [x, y] of [
-        [i, 0],
-        [i, N - 1],
-        [0, i],
-        [N - 1, i],
-      ])
-        assert.ok(alpha(x, y) < 8, `edge ${x},${y}: ${alpha(x, y)}`);
+    for (const [x, y] of rim(N)) assert.ok(alpha(x, y) < 8, `edge ${x},${y}: ${alpha(x, y)}`);
     assert.ok(alpha(N / 2, N / 2) > 100, `middle ${alpha(N / 2, N / 2)}`);
   }
 });

@@ -1,5 +1,5 @@
 // The pilot arena's saved fights (src/replay/saved-fight.ts) play again as they were flown, and its results name pilots that are there.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -23,6 +23,8 @@ import {
 import { World } from '../../../src/sim/sim.ts';
 import { arenaBouts, flyArenaFights, goesAsItDid } from '../../../tools/arena-fights.ts';
 import { loadRoster } from '../../../tools/fights.ts';
+import { playToEnd } from './replay.set-up.ts';
+import { near } from '../../support/helpers.ts';
 
 const arena = new URL('../../../pilots/arena/', import.meta.url);
 const shipped = loadRoster();
@@ -59,7 +61,7 @@ test('a saved fight ends as it did when it was flown, also against a computer pi
         seats.map((n) => entrants[n].skill),
       ),
     );
-    while (!replay.over) replay.advance();
+    playToEnd(replay);
     assert.equal(replay.world.time, seconds);
     assert.deepEqual(
       replay.world.ships.map((s) => Math.max(0, s.crew)),
@@ -145,7 +147,7 @@ test('a fight whose end takes longer than when it was saved gets to finish', () 
   const { endDelay } = game.match,
     recording = played(FIRST_WON, { ...game, match: { ...game.match, endDelay: endDelay + 1 } });
   assert.equal(winnerOf(recording), 0);
-  assert.ok(Math.abs(recording.world.time - FIRST_WON.seconds - 1) < 0.1, String(recording.world.time));
+  near(recording.world.time - FIRST_WON.seconds, 1, 0.1, 'seconds after the win');
 });
 
 test('a fight that is decided sooner than when it was saved stops then', () => {
@@ -173,15 +175,20 @@ test("the arena's fights aren't saved when a pilot takes too long", async () => 
   await assert.rejects(flyArenaFights({ patience: 1, seconds: 1, threads: 2 }), /Took too long: .*Nothing was saved/);
 });
 
-test('a rating is saved as the page reads it', async (t) => {
+/** What the pilot runner saves as it rates the hunter in one arena. */
+async function savedRatings(t: TestContext, ...args: string[]): Promise<SavedRatings> {
   const file = path.join(await mkdtemp(path.join(tmpdir(), 'ratings-')), 'results.json');
   t.after(() => rm(path.dirname(file), { recursive: true }));
   await promisify(execFile)(
     process.execPath,
-    ['pilots/run.ts', 'pilots/examples/hunter.js', '--arenas', '1', '--seed', '5', '--save', file],
+    ['pilots/run.ts', 'pilots/examples/hunter.js', '--arenas', '1', ...args, '--save', file],
     { cwd: new URL('../../..', import.meta.url) },
   );
-  const saved = JSON.parse(await readFile(file, 'utf8')) as SavedRatings;
+  return JSON.parse(await readFile(file, 'utf8')) as SavedRatings;
+}
+
+test('a rating is saved as the page reads it', async (t) => {
+  const saved = await savedRatings(t, '--seed', '5');
   assert.deepEqual(Object.keys(saved), Object.keys(RATED));
   assert.deepEqual(
     [saved.seed, saved.fights, saved.ratings.map((r) => r.id).sort()],
@@ -191,34 +198,37 @@ test('a rating is saved as the page reads it', async (t) => {
 });
 
 test('saved ratings of mixed fights say so', async (t) => {
-  const file = path.join(await mkdtemp(path.join(tmpdir(), 'ratings-')), 'results.json');
-  t.after(() => rm(path.dirname(file), { recursive: true }));
-  await promisify(execFile)(
-    process.execPath,
-    ['pilots/run.ts', 'pilots/examples/hunter.js', '--arenas', '1', '--mixed', '--save', file],
-    { cwd: new URL('../../..', import.meta.url) },
-  );
-  assert.equal((JSON.parse(await readFile(file, 'utf8')) as SavedRatings).mixed, true);
+  assert.equal((await savedRatings(t, '--mixed')).mixed, true);
 });
 
-test("everybody in the arena's results has a pilot that can fly, and every pilot there is rated", async () => {
-  const files = (await readdir(arena))
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => f.slice(0, -3))
-    .sort();
+const pilotFiles = (await readdir(arena))
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => f.slice(0, -3))
+  .sort();
+
+test("the arena's results have a pilot for every file, and a file for every pilot with a maker", () => {
   assert.deepEqual(
     ARENA_PILOTS.filter((p) => p.maker)
       .map((p) => p.id)
       .sort(),
-    files,
+    pilotFiles,
   );
+});
+
+test('the ratings are counted from the normal computer pilot, at 1000', () => {
   assert.equal(RATED.ratings.find((r) => r.id === 'computer: normal')?.rating, 1000);
+});
+
+test('the only computer pilot to watch is the hard one', () => {
   assert.deepEqual(
     WATCHED.filter((p) => p.skill).map((p) => p.skill),
     ['hard'],
   );
-  const ship = shipped.ships.find((s) => s.id === 'torch_corvette')!;
-  for (const id of files) {
+});
+
+for (const id of pilotFiles)
+  test(`the arena's pilot ${id} can fly`, async () => {
+    const ship = shipped.ships.find((s) => s.id === 'torch_corvette')!;
     const pilot = await GuestPilot.board(
       new World(still, [ship, ship], { seed: 7 }),
       0,
@@ -226,6 +236,5 @@ test("everybody in the arena's results has a pilot that can fly, and every pilot
       { seconds: 180 },
     );
     pilot.update();
-    assert.deepEqual([id, pilot.faults.first, pilot.faults.grounded], [id, null, false]);
-  }
-});
+    assert.deepEqual([pilot.faults.first, pilot.faults.grounded], [null, false]);
+  });

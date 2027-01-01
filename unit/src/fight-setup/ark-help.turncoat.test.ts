@@ -23,6 +23,25 @@ const B = byId('chrome_raider'),
 /** The seat that is kept for the one that comes over, after two of the ark's and two of the enemy's. */
 const TURNED = 4;
 
+/** These ships are lost, without a blow. */
+function lost(...ships: Ship[]) {
+  for (const s of ships) Object.assign(s, { alive: false, crew: 0 });
+}
+/** A claw of `owner`'s that has `grip` in it. It has only what the turning of a ship reads of a shot. */
+function clawOf(w: World, owner: Ship, grip: Ship | null = null) {
+  const claw = { alive: true, id: w.nextId++, owner, grip };
+  w.projectiles.push(claw as unknown as World['projectiles'][number]);
+  return claw;
+}
+/** A drone of `owner`'s that holds on to `attached`. One with `crewFromShip` is a boarder, one without a leech. */
+function droneOn(w: World, owner: Ship, attached: Ship, { crewFromShip }: { crewFromShip: boolean }) {
+  const drone = { alive: true, attached, owner, ab: { crewFromShip }, returning: false };
+  w.drones.push(drone as unknown as World['drones'][number]);
+  return drone;
+}
+/** A tow line to this ship. */
+const lineTo = (target: Ship) => ({ target, t: 5, reel: 0, minLength: 50, length: 600 });
+
 test("the nearest enemy ship fights for the ark's side from then on", () => {
   const w = battle(),
     [ours, , , near] = w.ships;
@@ -66,14 +85,14 @@ test("the enemy's next ship comes in, as if it had lost the one that came over",
 
 test('nobody comes in for it once it is lost', () => {
   const { w, turned: s } = turned();
-  Object.assign(s, { alive: false, crew: 0 });
+  lost(s);
   run(w, w.game.match.gate.waitSeconds + 1);
   assert.ok(!w.ships[TURNED].alive);
 });
 
 test('a battle is won once the last enemy comes over', () => {
   const w = battle([B, C]);
-  Object.assign(w.ships[3], { alive: false, crew: 0 });
+  lost(w.ships[3]);
   turned(w);
   assert.deepEqual(w.sidesLeft(), [0]);
 });
@@ -84,7 +103,7 @@ test('its seat is no place for a ship of the reserve', () => {
 
 test('a side with nobody but one that came over has lost', () => {
   const { w } = turned();
-  for (const s of w.ships.slice(0, 2)) Object.assign(s, { alive: false, crew: 0 });
+  lost(...w.ships.slice(0, 2));
   assert.deepEqual(w.sidesLeft(), [1]);
 });
 
@@ -146,8 +165,7 @@ for (const [who, by] of [
 ] as const) {
   test(who, () => {
     const w = battle(),
-      claw = { alive: true, id: w.nextId++, owner: w.ships[by], grip: w.ships[2 - by] };
-    w.projectiles.push(claw as unknown as World['projectiles'][number]);
+      claw = clawOf(w, w.ships[by], w.ships[2 - by]);
     turned(w);
     assert.equal(claw.grip, null);
   });
@@ -155,9 +173,8 @@ for (const [who, by] of [
 
 test('rocks on its chain are for its new side', () => {
   const w = battle(),
-    claw = { alive: true, id: w.nextId++, owner: w.ships[2], grip: null },
+    claw = clawOf(w, w.ships[2]),
     rock = { alive: true, held: { by: claw.id, side: 1, x: 0, y: 0 } };
-  w.projectiles.push(claw as unknown as World['projectiles'][number]);
   w.asteroids.push(rock as unknown as World['asteroids'][number]);
   turned(w);
   assert.equal(rock.held.side, 0);
@@ -177,7 +194,7 @@ test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
 test('a line between it and a new friend is cut', () => {
   const w = battle(),
     [ours, , near] = w.ships;
-  ours.tether = { target: near, t: 5, reel: 0, minLength: 50, length: 600 };
+  ours.tether = lineTo(near);
   turned(w);
   assert.equal(ours.tether, null);
 });
@@ -185,7 +202,7 @@ test('a line between it and a new friend is cut', () => {
 test('a line and a tractor beam between two others hold on', () => {
   const w = battle(),
     [ours, , , far] = w.ships,
-    line = { target: far, t: 5, reel: 0, minLength: 50, length: 600 };
+    line = lineTo(far);
   Object.assign(ours, { tether: line, tractorTarget: far });
   turned(w);
   assert.equal(ours.tether, line);
@@ -202,8 +219,7 @@ function heldByDrone(crewFromShip: boolean) {
       { seed: 2, teamFleets },
     ),
     [ours, near] = w.ships;
-  const drone = { alive: true, attached: near, owner: ours, ab: { crewFromShip }, returning: false };
-  w.drones.push(drone as unknown as World['drones'][number]);
+  const drone = droneOn(w, ours, near, { crewFromShip });
   turned(w, near);
   return drone;
 }
@@ -220,8 +236,7 @@ test('a leech of its new friends is gone', () => {
 test('a leech on another ship holds on', () => {
   const w = battle(),
     [ours, , , far] = w.ships,
-    leech = { alive: true, attached: far, owner: ours, ab: { crewFromShip: false } };
-  w.drones.push(leech as unknown as World['drones'][number]);
+    leech = droneOn(w, ours, far, { crewFromShip: false });
   turned(w);
   assert.ok(leech.alive);
 });

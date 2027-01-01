@@ -1,0 +1,125 @@
+// When the computer pilot blinks, jumps, rewinds or maneuvers, one row per decision.
+import {
+  both,
+  crewLeft,
+  enemyAt,
+  energy,
+  falling,
+  mineComing,
+  rushingIn,
+  shotAt,
+  type Row,
+  type Scene,
+} from './ai.set-up.ts';
+import { withAbility } from '../sim/arena.ts';
+
+function climbing({ s }: Scene): void {
+  s.vy = 100;
+}
+
+export const ESCAPE_ROWS: Row[] = [
+  {
+    ship: 'umbral_weaver',
+    slot: 'secondary',
+    type: 'blink',
+    decision: 'blinks away from a mine before it goes off',
+    press: both(enemyAt(400), mineComing(130)),
+    leave: both(enemyAt(400), mineComing(300)),
+  },
+  {
+    ship: 'umbral_weaver',
+    slot: 'secondary',
+    type: 'blink',
+    decision: 'blinks away from a shot about to hit',
+    press: both(enemyAt(400), shotAt(50)),
+    leave: enemyAt(400),
+  },
+  {
+    ship: 'umbral_weaver',
+    slot: 'secondary',
+    type: 'blink',
+    decision: 'blinks to close in on a distant enemy ahead',
+    press: enemyAt(600),
+    leave: enemyAt(600, 40),
+  },
+  {
+    ship: 'umbral_weaver',
+    slot: 'secondary',
+    type: 'blink',
+    decision: 'blinks out of a fall only when pointing away from it',
+    press: falling(0),
+    leave: falling(90),
+  },
+  {
+    ship: 'teardrop_probe',
+    slot: 'secondary',
+    type: 'blink',
+    decision: 'dives through an enemy dead ahead',
+    press: enemyAt(250),
+    leave: enemyAt(250, 60),
+  },
+  {
+    ship: 'chrome_raider',
+    slot: 'secondary',
+    type: 'teleport',
+    decision: 'jumps away from a close enemy when badly hurt',
+    press: both(enemyAt(250), crewLeft(0.3)),
+    leave: both(enemyAt(250), crewLeft(0.6)),
+  },
+  {
+    ship: 'chrome_raider',
+    slot: 'secondary',
+    type: 'teleport',
+    decision: 'jumps on just enough energy for it',
+    press: both(enemyAt(250), crewLeft(0.3), energy(12)),
+    leave: both(enemyAt(250), crewLeft(0.3), energy(11)),
+  },
+  {
+    ship: 'chrome_raider',
+    slot: 'secondary',
+    type: 'teleport',
+    decision: 'jumps out of a fall',
+    press: falling(90),
+    leave: enemyAt(400),
+  },
+  {
+    ship: 'paradox_box',
+    slot: 'secondary',
+    type: 'rewind',
+    decision: 'rewinds away from a shot about to hit',
+    press: shotAt(50),
+    leave: shotAt(400),
+  },
+  {
+    ship: 'paradox_box',
+    slot: 'secondary',
+    type: 'rewind',
+    decision: 'rewinds out of a fall',
+    press: falling(90),
+    leave: enemyAt(400),
+  },
+  {
+    ship: 'starwing_brawler',
+    slot: 'secondary',
+    type: 'maneuver',
+    decision: 'reverses out of a fall, but not back into one',
+    press: falling(90),
+    leave: both(falling(90), climbing),
+  },
+  {
+    ship: 'starwing_brawler',
+    slot: 'secondary',
+    type: 'maneuver',
+    decision: 'reverses when rushing into a close enemy',
+    press: both(enemyAt(150), rushingIn),
+    leave: enemyAt(150),
+  },
+  {
+    ship: withAbility('starwing_brawler', 'secondary', { rotate: 180, velocity: 'keep' }),
+    slot: 'secondary',
+    type: 'maneuver',
+    decision: 'flips to face a pursuer',
+    press: enemyAt(300, 180),
+    leave: enemyAt(300, 90),
+  },
+];

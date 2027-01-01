@@ -47,21 +47,32 @@ test('a run never costs more than its cap, whatever the answers cost', () =>
     assert.ok(spentOn(await loadEntries(folder)) <= cap);
   }));
 
-test('a question that broke off counts for all it can have cost, one that was turned away for what is known, and both are asked again', () =>
+/** A run of two, where Opus's question breaks off and Astra's is turned away, at a known cost of half a dollar. */
+async function bothFail(folder: string) {
+  await enter(folder, [opus.id, astra.id], 1);
+  const most = mostItCosts(opus, (await loadEntries(folder)).find((e) => e.contestant === opus.id)!.messages);
+  // (By who is asked, not by which is asked first: each is saved before it is asked, and either save can end first.)
+  const asked = await askAll(folder, 100, async (c) => {
+    throw c === opus
+      ? new Failed('broke off', { charged: true })
+      : new Failed('no such key', { charged: false, spent: 0.5 });
+  });
+  return { ...asked, most };
+}
+
+test('a failed question counts for what is known of its cost, or for all it can have cost if it broke off', () =>
   withFolder(async (folder) => {
-    await enter(folder, [opus.id, astra.id], 1);
-    const most = mostItCosts(opus, (await loadEntries(folder)).find((e) => e.contestant === opus.id)!.messages);
-    // (By who is asked, not by which is asked first: each is saved before it is asked, and either save can end first.)
-    const { answered, problems } = await askAll(folder, 100, async (c) => {
-      throw c === opus
-        ? new Failed('broke off', { charged: true })
-        : new Failed('no such key', { charged: false, spent: 0.5 });
-    });
+    const { answered, problems, most } = await bothFail(folder);
     assert.deepEqual(
       [answered, problems.sort()],
       [0, [`${opus.id}-1: broke off`, `${astra.id}-1: no such key`].sort()],
     );
     assert.equal(spentOn(await loadEntries(folder)), most + 0.5);
+  }));
+
+test('questions that failed are asked again', () =>
+  withFolder(async (folder) => {
+    await bothFail(folder);
     assert.equal((await askAll(folder, 100, async () => says(''))).answered, 2);
   }));
 
@@ -82,34 +93,43 @@ test('a question that was out when its asker died counts for all it can have cos
     assert.equal((await loadEntries(folder))[0].lost, most);
   }));
 
-test("two can't ask for the same run at once, but one that died doesn't hold up the next", () =>
+test("two can't ask for the same run at once", () =>
   withFolder(async (folder) => {
     await alone(folder, async () => {
       await assert.rejects(askAll(folder, 1), (e: Error) =>
         e.message.includes('somebody is asking for this run already'),
       );
     });
+  }));
+
+test("an asker that died doesn't hold up the next", () =>
+  withFolder(async (folder) => {
     await writeFile(path.join(folder, 'asking'), '999999999');
     assert.deepEqual(await askAll(folder, 1), { answered: 0, problems: [] });
   }));
+
+/** Opus's question fails, and every other is answered only once it has. */
+function opusFailsFirst(answer: Answer): Ask {
+  let failed = () => {};
+  const hasFailed = new Promise<void>((done) => {
+    failed = done;
+  });
+  return async (c) => {
+    if (c === opus) {
+      setImmediate(failed);
+      throw new TypeError('terminated');
+    }
+    await hasFailed;
+    return answer;
+  };
+}
 
 test("what goes wrong with one question doesn't lose the answers to the others", () =>
   withFolder(async (folder) => {
     await enter(folder, [opus.id, astra.id], 1);
     const [old] = await loadEntries(folder);
     await saveEntry(folder, { ...old, name: 'an old one', contestant: 'gone' });
-    let failed = () => {};
-    const hasFailed = new Promise<void>((done) => {
-      failed = done;
-    });
-    const { answered, problems } = await askAll(folder, 100, async (c) => {
-      if (c === opus) {
-        setImmediate(failed);
-        throw new TypeError('terminated');
-      }
-      await hasFailed;
-      return says(program('function think() {}'));
-    });
+    const { answered, problems } = await askAll(folder, 100, opusFailsFirst(says(program('function think() {}'))));
     assert.deepEqual(
       [answered, problems.sort()],
       [1, ['an old one: no such model any more: gone', `${opus.id}-1: terminated`]],
@@ -133,23 +153,27 @@ test('no more than six questions are out at once', () =>
     assert.equal(six.most(), 6);
   }));
 
-test('to enter a run again changes nothing, and a pilot that counts is written again if it is missing, also before the last round', () =>
+/** A run of one, with every round but the last answered: its pilot counts already. */
+async function beforeTheLastRound(folder: string) {
+  await enter(folder, [opus.id], 1);
+  const [e] = await loadEntries(folder),
+    round = { code: 'function think() {}', cut: null, dollars: 1, written: 1 };
+  const saved = { ...e, asked: true, rounds: Array.from({ length: ROUNDS - 1 }, () => ({ ...round })) };
+  await saveEntry(folder, saved);
+  return saved;
+}
+
+test('to enter a run again changes nothing', () =>
   withFolder(async (folder) => {
+    const saved = await beforeTheLastRound(folder);
     await enter(folder, [opus.id], 1);
-    const [e] = await loadEntries(folder),
-      done = {
-        ...e,
-        asked: true,
-        rounds: Array.from({ length: ROUNDS - 1 }, () => ({
-          code: 'function think() {}',
-          cut: null,
-          dollars: 1,
-          written: 1,
-        })),
-      };
-    await saveEntry(folder, done);
+    assert.deepEqual(await loadEntries(folder), [saved]);
+  }));
+
+test('a pilot that counts is written again if it is missing, also before the last round', () =>
+  withFolder(async (folder) => {
+    await beforeTheLastRound(folder);
     await enter(folder, [opus.id], 1);
-    assert.deepEqual(await loadEntries(folder), [done]);
     await rm(path.join(folder, 'final'), { recursive: true });
     await practise(folder, BRIEFLY);
     assert.deepEqual(await readdir(path.join(folder, 'final')), [`${opus.id}-1.js`]);

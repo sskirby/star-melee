@@ -23,6 +23,9 @@ import { rate } from '../../pilots/ratings.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import { SLOTS } from '../../src/config/abilities/index.ts';
+import type { GameConfig } from '../../src/config/types.ts';
+import {} from './authors.ts';
+import { once } from '../support/once.ts';
 
 const at = (file: string) => new URL(`../../pilots/${file}`, import.meta.url);
 const hunter: Entrant = { name: 'hunter', code: await readFile(at('examples/hunter.js'), 'utf8') };
@@ -203,6 +206,24 @@ test("who has no fights that count doesn't change the ratings of the others", ()
   assert.deepEqual(rate([], 0), []);
 });
 
+/** In how many of 200 sets of made-up fights, won by chance, the range of the winner's rating holds the true one. */
+function timesHeld(chance: number, arenas: number, rng: () => number): number {
+  const truth = 1000 + 400 * Math.log10(chance / (1 - chance));
+  let held = 0;
+  for (let k = 0; k < 200; k++) {
+    const [r] = rate(
+      Array.from({ length: arenas * 2 }, (_, n) => ({
+        ...results([[0, 1, 0]], 1)[0],
+        arena: n >> 1,
+        points: rng() < chance ? 1 : 0,
+      })),
+      1,
+    ).filter((one) => one.entrant === 0);
+    if (r.low <= truth && truth <= r.high) held++;
+  }
+  return held;
+}
+
 test('the range of a rating holds the true one 19 times in 20, whether the fights are close or one-sided', () => {
   const rng = makeRng(5);
   for (const [chance, arenas] of [
@@ -211,19 +232,7 @@ test('the range of a rating holds the true one 19 times in 20, whether the fight
     [0.97, 24],
     [0.6, 1],
   ]) {
-    const truth = 1000 + 400 * Math.log10(chance / (1 - chance));
-    let held = 0;
-    for (let k = 0; k < 200; k++) {
-      const [r] = rate(
-        Array.from({ length: arenas * 2 }, (_, n) => ({
-          ...results([[0, 1, 0]], 1)[0],
-          arena: n >> 1,
-          points: rng() < chance ? 1 : 0,
-        })),
-        1,
-      ).filter((one) => one.entrant === 0);
-      if (r.low <= truth && truth <= r.high) held++;
-    }
+    const held = timesHeld(chance, arenas, rng);
     assert.ok(held >= 180, `${held} of 200 with a chance of ${chance} in ${arenas} arenas`);
   }
 });
@@ -252,16 +261,18 @@ test('the same fight between guests goes the same way each time', async () => {
   assert.deepEqual([one.faults[0].count, one.faults[1].count, one.logs[1].length], [0, 0, 60]);
 });
 
+/** The rules without what could end a fight of two pilots who do nothing: asteroids, power-ups, flares and jets. */
+const withNothingToDieOf = <G extends GameConfig>(game: G): G => ({
+  ...game,
+  asteroids: { ...game.asteroids, count: [0, 0] as [number, number] },
+  powerUps: { ...game.powerUps, enabled: false },
+  centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined },
+});
+
 test('a fight that nobody has won in time is a draw', async () => {
   const roster = loadRoster(),
-    { game } = roster,
-    nothing = {
-      ...game,
-      asteroids: { ...game.asteroids, count: [0, 0] as [number, number] },
-      powerUps: { ...game.powerUps, enabled: false },
-      centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined },
-    };
-  const { points, seconds } = await flyBout({ ...roster, game: nothing }, [idle, idle], {
+    rules = { ...roster, game: withNothingToDieOf(roster.game) };
+  const { points, seconds } = await flyBout(rules, [idle, idle], {
     seats: [0, 1],
     ship: 'iron_swarm',
     seed: 1,
@@ -412,7 +423,11 @@ for (const [what, args, complaint] of [
     assert.match(stderr, complaint);
   });
 
-test('the command tells pilots of the same name apart, prints what they logged, and draws the seed of a rating by lot', async () => {
+/**
+ * Flies two pilots of the same name, each of which logs which of the two it is: once for a rating, and once with a seed
+ * of 5. Run once for the tests below.
+ */
+const twoOfAName = once(async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'pilots-'));
   try {
     const files = ['a', 'b'].map((d) => path.join(dir, d, 'bot.js'));
@@ -420,19 +435,26 @@ test('the command tells pilots of the same name apart, prints what they logged, 
       await mkdir(path.dirname(file));
       await writeFile(file, `function think({ time }) { if (!time) log('I am ${n}'); }`);
     }
-    const run = (...args: string[]) =>
-      spawnSync(
-        process.execPath,
-        [fileURLToPath(at('run.ts')), ...files, '--arenas', '1', '--threads', '1', '--logs', ...args],
-        { encoding: 'utf8' },
-      );
-    const [one, two] = [run('--rated'), run('--seed', '5')];
-    for (const { stdout } of [one, two])
-      for (const [n, file] of files.entries())
-        assert.ok(stdout.includes(`${file} logged, against `) && stdout.includes(`:\nI am ${n}\n`), stdout);
-    assert.ok(two.stdout.includes('with seed 5, in talon_interceptor.'), two.stdout);
-    assert.ok(Number(/with seed (\d+), in torch_corvette\./.exec(one.stdout)![1]) > 5000, one.stdout);
+    const run = (...args: string[]) => command(...files, '--arenas', '1', '--threads', '1', '--logs', ...args);
+    return { files, rated: run('--rated'), seeded: run('--seed', '5') };
   } finally {
     await rm(dir, { recursive: true });
   }
+});
+
+test('the command tells pilots of the same name apart, and prints what they logged', async () => {
+  const { files, rated, seeded } = await twoOfAName();
+  for (const { stdout } of [rated, seeded])
+    for (const [n, file] of files.entries())
+      assert.ok(stdout.includes(`${file} logged, against `) && stdout.includes(`:\nI am ${n}\n`), stdout);
+});
+
+test('the command flies with the seed that it is given', async () => {
+  const { seeded } = await twoOfAName();
+  assert.ok(seeded.stdout.includes('with seed 5, in talon_interceptor.'), seeded.stdout);
+});
+
+test('the command draws the seed of a rating by lot', async () => {
+  const { rated } = await twoOfAName();
+  assert.ok(Number(/with seed (\d+), in torch_corvette\./.exec(rated.stdout)![1]) > 5000, rated.stdout);
 });

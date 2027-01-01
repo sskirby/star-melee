@@ -106,14 +106,9 @@ test('a moving part still turns about its own place once merged', () => {
   assert.deepEqual(corners(merged.root), corners(plain.root));
 });
 
-test('a mirrored part is not turned inside out by the merge', () => {
-  const root = new THREE.Group(),
-    part = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
-  part.scale.y = -1;
-  root.add(part);
-  mergeHull(root);
-  const g = meshesIn(root)[0].geometry,
-    [a, b, c, n] = Array.from({ length: 4 }, () => new THREE.Vector3());
+/** Each face of a shape points the way that its light says. */
+function assertLitOutside(g: THREE.BufferGeometry) {
+  const [a, b, c, n] = Array.from({ length: 4 }, () => new THREE.Vector3());
   for (let i = 0; i < g.index!.count; i += 3) {
     a.fromBufferAttribute(g.attributes.position, g.index!.getX(i));
     b.fromBufferAttribute(g.attributes.position, g.index!.getX(i + 1));
@@ -121,6 +116,15 @@ test('a mirrored part is not turned inside out by the merge', () => {
     n.fromBufferAttribute(g.attributes.normal, g.index!.getX(i));
     assert.ok(b.sub(a).cross(c.sub(a)).dot(n) > 0, `face ${i / 3} points the way its light says`);
   }
+}
+
+test('a mirrored part is not turned inside out by the merge', () => {
+  const root = new THREE.Group(),
+    part = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+  part.scale.y = -1;
+  root.add(part);
+  mergeHull(root);
+  assertLitOutside(meshesIn(root)[0].geometry);
 });
 
 test('a merged mesh remembers the parts it was made of, for the wreckage', () => {
@@ -133,7 +137,8 @@ test('a merged mesh remembers the parts it was made of, for the wreckage', () =>
   );
 });
 
-test('a mesh with several materials is left alone, and so is a material with a shader of its own', () => {
+/** A hull of a box with six materials, one whose material has a shader of its own and a plain one, once merged. */
+function mergedWithOddOnes() {
   const root = new THREE.Group(),
     box = new THREE.BoxGeometry();
   const patched = new THREE.MeshStandardMaterial();
@@ -144,38 +149,60 @@ test('a mesh with several materials is left alone, and so is a material with a s
   );
   root.add(many, new THREE.Mesh(box, patched), new THREE.Mesh(box, new THREE.MeshStandardMaterial()));
   mergeHull(root);
+  return { root, many };
+}
+
+test('a mesh with several materials is left alone', () => {
+  const { root, many } = mergedWithOddOnes();
   assert.ok(root.children.includes(many));
-  assert.equal(meshesIn(root).length, 3);
 });
 
-test('plating on the centre line is cut down the middle and mirrored', () => {
+test('a material with a shader of its own is not merged with a plain one', () => {
+  assert.equal(meshesIn(mergedWithOddOnes().root).length, 3);
+});
+
+/** Plating that lies across the centre line, once laid. */
+function laidOnTheCentreLine() {
   const plated = new THREE.MeshStandardMaterial();
   plated.userData.boxUV = true;
   const root = new THREE.Group(),
     part = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 0.5), plated);
   root.add(part);
   layPlating(root, 0.7);
-  const { position: p, uv } = part.geometry.attributes,
-    at = new Map<string, string>();
-  const spot = (i: number, y: number) =>
-    `${[p.getX(i), y, p.getZ(i)].map((n) => n.toFixed(3)).join()} ${facing(i - (i % 3))}`;
-  /** Which way a corner's face looks, port and starboard alike. */
-  const facing = (i: number) => {
-    const [a, b, c] = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(p, i + j));
-    const n = b.sub(a).cross(c.sub(a)).normalize();
-    return `${Math.round(n.x)},${Math.abs(Math.round(n.y))},${Math.round(n.z)}`;
-  };
+  const { position: p, uv } = part.geometry.attributes;
+  return { p, uv };
+}
+type Attribute = ReturnType<typeof laidOnTheCentreLine>['p'];
+
+/** Which way the face that starts at corner `i` looks, port and starboard alike. */
+function facing(p: Attribute, i: number): string {
+  const [a, b, c] = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(p, i + j));
+  const n = b.sub(a).cross(c.sub(a)).normalize();
+  return `${Math.round(n.x)},${Math.abs(Math.round(n.y))},${Math.round(n.z)}`;
+}
+/** Where corner `i` of a face is, if it were at this `y`, and which way that face looks. */
+const spot = (p: Attribute, i: number, y: number) =>
+  `${[p.getX(i), y, p.getZ(i)].map((n) => n.toFixed(3)).join()} ${facing(p, i - (i % 3))}`;
+/** Which spot of its picture a corner shows. */
+const shows = (uv: Attribute, i: number) => `${uv.getX(i).toFixed(3)},${uv.getY(i).toFixed(3)}`;
+
+test('plating on the centre line is cut down the middle', () => {
+  const { p } = laidOnTheCentreLine();
   for (let i = 0; i < p.count; i += 3) {
     const ys = [p.getY(i), p.getY(i + 1), p.getY(i + 2)];
     assert.ok(Math.min(...ys) > -1e-6 || Math.max(...ys) < 1e-6, 'no face lies on both sides');
   }
-  for (let i = 0; i < p.count; i++)
-    if (p.getY(i) >= 0) at.set(spot(i, p.getY(i)), `${uv.getX(i).toFixed(3)},${uv.getY(i).toFixed(3)}`);
+});
+
+test('plating on the centre line shows the same picture on both sides, mirrored', () => {
+  const { p, uv } = laidOnTheCentreLine(),
+    port = new Map<string, string>();
+  for (let i = 0; i < p.count; i++) if (p.getY(i) >= 0) port.set(spot(p, i, p.getY(i)), shows(uv, i));
   let starboard = 0;
   for (let i = 0; i < p.count; i++)
     if (p.getY(i) < 0) {
       starboard++;
-      assert.equal(`${uv.getX(i).toFixed(3)},${uv.getY(i).toFixed(3)}`, at.get(spot(i, -p.getY(i))));
+      assert.equal(shows(uv, i), port.get(spot(p, i, -p.getY(i))));
     }
   assert.ok(starboard > 0);
 });
@@ -227,7 +254,7 @@ test('a ship that is not ready is built on the spot', () => {
   yard.stop();
 });
 
-test('a ship of an order that is taken can be ordered again, and one that had to be built on the spot is not built a second time', () => {
+test('a ship of an order that is taken can be ordered again', () => {
   const yard = new ShipYard(),
     [a] = ships;
   yard.order([a]);
@@ -235,24 +262,44 @@ test('a ship of an order that is taken can be ordered again, and one that had to
   yard.take(a);
   yard.order([a]);
   assert.equal(yard.waiting.length, 1);
+  yard.stop();
+});
+
+test('a ship of an order that had to be built on the spot is not built a second time', () => {
+  const yard = new ShipYard(),
+    [a] = ships;
+  yard.order([a]);
   yard.order([a]);
   yard.take(a);
   assert.equal(yard.waiting.length, 0);
   yard.stop();
 });
 
-test('a decoy draws its ship’s own shapes, moves as it does and leaves out effects hung on it', () => {
+/** The Kraken as it is launching, with effects hung on it, and a decoy of it in paint of its own. */
+function krakenAndDecoy() {
   const ship = buildShipModel(ships.find((s) => s.id === 'hive_kraken')!);
   const count = meshesIn(ship.root).length;
   ship.body.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
   meshesIn(ship.body)[0].add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
   ship.body.rotation.x = 0.5; // banking as it launches
-  const decoy = copyShipModel(ship, (m) => m.clone());
-  assert.equal(decoy.body.rotation.x, 0, 'a decoy flies level');
-  const theirs = new Set(meshesIn(ship.root).map((m) => m.geometry)),
+  return { ship, count, decoy: copyShipModel(ship, (m) => m.clone()) };
+}
+
+test('a decoy draws its ship’s own shapes in paint of its own, and leaves out effects hung on it', () => {
+  const { ship, count, decoy } = krakenAndDecoy(),
+    theirs = new Set(meshesIn(ship.root).map((m) => m.geometry)),
     painted = new Set(meshesIn(ship.root).map((m) => m.material));
+  // (The ship has the two effects hung on it by now, and `count` is from before.)
   assert.equal(meshesIn(decoy.root).length, count);
   assert.ok(meshesIn(decoy.root).every((m) => theirs.has(m.geometry) && !painted.has(m.material)));
+});
+
+test('a decoy flies level, though its ship banks as it launches', () => {
+  assert.equal(krakenAndDecoy().decoy.body.rotation.x, 0);
+});
+
+test('a decoy moves as its ship does', () => {
+  const { ship, decoy } = krakenAndDecoy();
   ship.update(1.3);
   decoy.update(1.3);
   assert.ok(ship.moving.length > 10);
@@ -268,6 +315,75 @@ const once = <T>(make: () => T) => {
   return () => (made ??= { it: make() }).it;
 };
 
+/** How far from the middle of `model` the corners of these meshes reach. */
+function reachOf(model: THREE.Object3D, meshes: THREE.Mesh[]): number {
+  model.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let reach = 0;
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      assert.ok(!Number.isNaN(v.x + v.y + v.z), 'a corner is nowhere');
+      reach = Math.max(reach, Math.hypot(v.x, v.y));
+    }
+  }
+  return reach;
+}
+
+/** The number of each corner of a shape, by index: corners in the same place have the same one. */
+function cornersByPlace(p: THREE.BufferGeometry['attributes'][string]): number[] {
+  const numbers = new Map<string, number>();
+  return Array.from({ length: p.count }, (_, i) => {
+    const place = `${Math.round(p.getX(i) * 1e5)},${Math.round(p.getY(i) * 1e5)},${Math.round(p.getZ(i) * 1e5)}`;
+    let n = numbers.get(place);
+    if (n === undefined) numbers.set(place, (n = numbers.size));
+    return n;
+  });
+}
+
+/** What a mesh holds, below 0 if it is inside out. Null if it is not closed, and so holds nothing. */
+function volumeHeld(m: THREE.Mesh): number | null {
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
+    cross = new THREE.Vector3(),
+    p = m.geometry.attributes.position,
+    index = m.geometry.index,
+    at = cornersByPlace(p),
+    edges = new Map<number, number>();
+  let volume = 0;
+  for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+    const corners = [0, 1, 2].map((j) => (index ? index.getX(i + j) : i + j));
+    v.forEach((c, j) => c.fromBufferAttribute(p, corners[j]));
+    volume += v[0].dot(cross.crossVectors(v[1], v[2])) / 6;
+    for (let j = 0; j < 3; j++) {
+      const a = at[corners[j]],
+        b = at[corners[(j + 1) % 3]],
+        edge = Math.min(a, b) * p.count + Math.max(a, b);
+      if (a !== b) edges.set(edge, (edges.get(edge) ?? 0) + (a < b ? 1 : -1));
+    }
+  }
+  // (Every edge of a closed shape is walked once each way.)
+  return [...edges.values()].some((n) => n !== 0) ? null : volume;
+}
+
+const whereIs = (o: THREE.Object3D) =>
+  o
+    .getWorldPosition(new THREE.Vector3())
+    .toArray()
+    .map((n) => n.toFixed(2));
+
+/** How every part and material under `group` looks now, as text. */
+function looksOf(group: THREE.Object3D) {
+  const out = new Map<THREE.Object3D | THREE.Material, string>();
+  group.traverse((o) => {
+    o.updateMatrix();
+    out.set(o, [...o.matrix.elements, o.visible].join());
+    if (o instanceof THREE.Mesh)
+      out.set(o.material, [o.material.opacity, o.material.color.getHex(), o.material.emissiveIntensity].join());
+  });
+  return out;
+}
+
 for (const cfg of ships) {
   // Shared, as building a ship takes longer than looking at it. So the last test of each is the one that changes it.
   const wholeShip = once(() => buildShipModel(cfg)),
@@ -280,77 +396,25 @@ for (const cfg of ships) {
     const total = hull.reduce((sum, m) => sum + triangles(m), 0);
     assert.ok(hull.length <= MAX_MESHES, `${hull.length} draw calls`);
     assert.ok(total >= MIN_TRIANGLES && total <= MAX_TRIANGLES, `${total} triangles`);
-    model.root.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    let reach = 0;
-    for (const m of hull) {
-      const p = m.geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        assert.ok(!Number.isNaN(v.x + v.y + v.z), 'a corner is nowhere');
-        reach = Math.max(reach, Math.hypot(v.x, v.y));
-      }
-    }
+    const reach = reachOf(model.root, hull);
     assert.ok(reach / cfg.radius <= MAX_REACH, `reaches ${(reach / cfg.radius).toFixed(2)} radii`);
   });
 
   test(`${cfg.name}: no closed part is inside out`, () => {
-    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-      cross = new THREE.Vector3();
     for (const m of meshesIn(hullAlone().group)) {
-      const p = m.geometry.attributes.position,
-        index = m.geometry.index;
-      // Corners in the same place count as one, by number: `at[i]` is that of corner `i`.
-      const numbers = new Map<string, number>();
-      const at = Array.from({ length: p.count }, (_, i) => {
-        const place = `${Math.round(p.getX(i) * 1e5)},${Math.round(p.getY(i) * 1e5)},${Math.round(p.getZ(i) * 1e5)}`;
-        let n = numbers.get(place);
-        if (n === undefined) numbers.set(place, (n = numbers.size));
-        return n;
-      });
-      const edges = new Map<number, number>();
-      let volume = 0;
-      for (let i = 0; i < (index?.count ?? p.count); i += 3) {
-        const corners = [0, 1, 2].map((j) => (index ? index.getX(i + j) : i + j));
-        v.forEach((c, j) => c.fromBufferAttribute(p, corners[j]));
-        volume += v[0].dot(cross.crossVectors(v[1], v[2])) / 6;
-        for (let j = 0; j < 3; j++) {
-          const a = at[corners[j]],
-            b = at[corners[(j + 1) % 3]],
-            edge = Math.min(a, b) * p.count + Math.max(a, b);
-          if (a !== b) edges.set(edge, (edges.get(edge) ?? 0) + (a < b ? 1 : -1));
-        }
-      }
-      // (Every edge of a closed shape is walked once each way.)
-      if ([...edges.values()].some((n) => n !== 0)) continue;
-      assert.ok(
-        volume > -1e-7,
-        `a part at ${m
-          .getWorldPosition(new THREE.Vector3())
-          .toArray()
-          .map((n) => n.toFixed(2))} is inside out`,
-      );
+      const volume = volumeHeld(m);
+      if (volume !== null) assert.ok(volume > -1e-7, `a part at ${whereIs(m)} is inside out`);
     }
   });
 
   test(`${cfg.name}: everything its animation changes is marked as moving or live`, () => {
     const { group, update } = hullAlone();
-    const look = () => {
-      const out = new Map<THREE.Object3D | THREE.Material, string>();
-      group.traverse((o) => {
-        o.updateMatrix();
-        out.set(o, [...o.matrix.elements, o.visible].join());
-        if (o instanceof THREE.Mesh)
-          out.set(o.material, [o.material.opacity, o.material.color.getHex(), o.material.emissiveIntensity].join());
-      });
-      return out;
-    };
     update?.(0);
-    const before = look();
+    const before = looksOf(group);
     for (let t = 0.1; t < 2; t += 0.1) {
       update?.(t, { mode: 1 } as Ship);
       // (Checked at every step: a part may be back where it began by the last.)
-      const after = look();
+      const after = looksOf(group);
       for (const [o, was] of before) {
         if (after.get(o) !== was)
           assert.ok(
