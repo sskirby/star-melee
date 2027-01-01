@@ -663,7 +663,7 @@ test('a guest knows on the result screen that the host went back to the picker',
 
 for (const [what, change] of [
   ['mode', (g: FakeGame) => g.setMode('gauntlet')],
-  ['ship', (g: FakeGame) => g.pick({ ship: g.config.ships[7].id })],
+  ['ship', (g: FakeGame) => g.pick({ ship: 'talon_interceptor' })],
   ['hazard level', (g: FakeGame) => g.setArena({ hazards: 'high' })],
 ] as const) {
   test(`a guest on the result screen knows that a rematch is another match once the host changes the ${what}`, async () => {

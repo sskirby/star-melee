@@ -767,6 +767,7 @@ async function between() {
     { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
+  game.choose(0, 'talon_interceptor'); // (it fires shots)
   game.startMatch({ seed: 1 });
   p.destroy(1);
   p.tick(60);

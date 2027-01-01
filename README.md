@@ -119,7 +119,7 @@ Each ship list sorts by score or name, and its filter box finds ships by name, r
 The picked ship's stat card stands beside its player's column, in one narrow column of its own in a smaller window. In a window less than 960 px wide, point at a ship for its card. On a touch screen, tap one.
 T switches the menu between the **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
-Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
+Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do. A new player starts in the Concord Explorer, and the computer they meet in a duel on Easy.
 The tab of the mode that is on opens its options: how many play (the gauntlet), or for a melee its **Sides** (a **Duel** with one picked ship each, or up to four players), what two teams fight for, how many hazards there are, or exactly which, and a special rule for every ship. The tab says what is picked.
 
 The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.

@@ -72,7 +72,7 @@ function pickedWords(g: Game, i: number): string | undefined {
 /** Who flies for player i. Online that is only said of a computer. */
 function pilotWords(g: Game, i: number): string | false {
   const pick = g.picks[i],
-    skill = SKILL_NAMES[pick.skill];
+    skill = SKILL_NAMES[g.skillOf(i)];
   if (g.online) return !pick.human && `skill ${skill}`;
   if (g.practising && i === 1) return 'target';
   if (i && g.coop.wingmanPicked) return `computer wingman (${skill})`;
@@ -310,7 +310,7 @@ export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: bool
         <SwitchButton
           key={skill}
           data-skill={skill}
-          pressed={g.picks[i].skill === skill}
+          pressed={g.skillOf(i) === skill}
           onClick={() => g.setSkill(i, skill)}
         >
           {SKILL_NAMES[skill]}

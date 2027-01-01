@@ -446,8 +446,9 @@ test('online there is no computer player, so no skill to choose', async () => {
   p.goOnline();
   assert.ok(p.shows('players'));
   assert.doesNotMatch(p.text('players'), /Easy ?Normal ?Hard/);
+  const { skill } = p.game.picks[1];
   p.game.setSkill(1, 'hard');
-  assert.equal(p.game.picks[1].skill, 'normal');
+  assert.equal(p.game.picks[1].skill, skill);
 });
 
 test('picks made by key are remembered', async () => {
@@ -587,7 +588,7 @@ test('a human remembered as player 2 alone is player 1 on a touch screen, with t
       mode: 'duel',
       players: [
         { ship: 'red_marlin', human: false, skill: 'easy' },
-        { ship: 'talon_interceptor', human: true },
+        { ship: 'talon_interceptor', human: true, skill: 'normal' },
       ],
     }),
   };
@@ -692,7 +693,7 @@ test("on the menu a screen reader is told each player's ship and who flies it", 
     { id, name } = game.config.ships[3];
   game.choose(1, id);
   assert.ok(p.all('aria-current="true"')[1].includes(`data-id="${id}"`));
-  p.assertSays('announcer', `Player 2: ${name}, computer (Normal).`);
+  p.assertSays('announcer', `Player 2: ${name}, computer (Easy).`);
   p.press('Quote');
   p.assertSays('announcer', `Player 2: ${name}, human.`); // who flies it, too
 });

@@ -38,6 +38,8 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   run: CoopRun | null = null;
   /** Who flies beside player 1, on the menu of the gauntlet at this keyboard. (Online it is the guest, whatever this says.) */
   secondSeat: SecondSeat = 'empty';
+  /** How well a computer flies there. It has a level of its own, as an easy opponent helps a new player, but an easy wingman is worse than none. */
+  wingmanSkill: Skill = 'normal';
   /** What player 2 at this keyboard is called on the leaderboard. (Online the guest has a name of their own.) */
   partnerName = loadPartnerName();
   /** The highlighted choice of each player between two fights. */
@@ -71,8 +73,8 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
 
   /** ...of whom one is a computer that flies this well: never online. */
   get wingmanPicked(): Skill | undefined {
-    const { online, pair } = this.game;
-    return this.isPicked && this.secondSeat === 'computer' && !online ? pair[1].skill : undefined;
+    const { online } = this.game;
+    return this.isPicked && this.secondSeat === 'computer' && !online ? this.wingmanSkill : undefined;
   }
 
   /** What is on the menu is today's run, for two. Online either player picks it, for both. */
@@ -102,16 +104,18 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
     return !this.today && this.game.pickKeys(pick, k);
   }
 
-  /** Who has the second seat, as the menu's choices are remembered. */
-  get toRemember(): Pick<LocalChoices, 'together' | 'wingman'> {
+  /** Who has the second seat, and how well a wingman flies, as the menu's choices are remembered. */
+  get toRemember(): Pick<LocalChoices, 'together' | 'wingman' | 'wingmanSkill'> {
     return {
       ...(this.secondSeat !== 'empty' && { together: true }),
       ...(this.secondSeat === 'computer' && { wingman: true }),
+      wingmanSkill: this.wingmanSkill,
     };
   }
 
-  /** Back to who had it. */
-  restore({ together, wingman }: LocalChoices): void {
+  /** Back to who had it. (Older releases kept one level for the wingman and the opponent of a duel.) */
+  restore({ together, wingman, players, wingmanSkill = players[1]?.skill ?? 'normal' }: LocalChoices): void {
+    this.wingmanSkill = wingmanSkill;
     if (together) this.secondSeat = wingman ? 'computer' : 'player';
     else this.secondSeat = 'empty';
   }

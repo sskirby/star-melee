@@ -11,6 +11,7 @@
 import { checkArena, USUAL_ARENA, type ArenaChoice } from '../melee/arena-choice.ts';
 import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from '../sim/world/custom-hazards.ts';
 import { isSkill } from '../config/skill.ts';
+import type { Skill } from '../config/types.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
 import { DAYS_KEPT } from '../leaderboard/day.ts';
 import { parseCoopRuns, withCoopRun, type CoopRecord } from '../gauntlet/coop.ts';
@@ -63,6 +64,8 @@ export interface LocalChoices extends MeleeChoices {
   together?: boolean;
   /** ...of whom the second is a computer. */
   wingman?: boolean;
+  /** ...and how well it flies. */
+  wingmanSkill?: Skill;
   players: Partial<PlayerChoice>[];
 }
 
@@ -199,6 +202,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.today === true ? { today: true } : {}),
     ...(saved?.together === true ? { together: true } : {}),
     ...(saved?.wingman === true ? { wingman: true } : {}),
+    ...(isSkill(saved?.wingmanSkill) ? { wingmanSkill: saved.wingmanSkill } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
     ...(saved?.pve === true ? { pve: true } : {}),
     ...parseMission(saved?.mission),
