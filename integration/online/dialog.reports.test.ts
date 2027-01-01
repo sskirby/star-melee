@@ -1,7 +1,7 @@
 // What of online play is counted and reported (unit/src/telemetry/fakes/reports.ts), and what the usage service is told
 // step by step, as the players come and go in the Play online dialog (dialog.test.ts).
 import { counted, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { connection, type RoomLink } from '../../unit/src/online/room.ts';
@@ -168,6 +168,31 @@ test('a guest who presses Join to get back in, in vain, is told of under the id 
   assert.deepEqual(rooms, [room]);
 });
 
+/** A host whose room is not open yet, as the matchmaking server does not answer. */
+async function openingRoom(): Promise<BareGame> {
+  const p = await openGame();
+  mock.method(FakePeer, 'server', () => {}, { times: 1 });
+  p.game.lobby.open();
+  await host(p);
+  return p;
+}
+
+const AS_WHOM: [string, () => Promise<BareGame>, (p: BareGame) => unknown, string][] = [
+  ['a host who gives up waiting', hosting, (p) => p.game.leaveOnline(), 'host'],
+  ['a player who gives up a join', () => joining(), (p) => p.game.leaveOnline(), 'guest'],
+  ['a guest who gives up getting back in', returning, (p) => p.game.leaveOnline(), 'guest'],
+  ['a host whose room does not open', openingRoom, () => peerError('network'), 'host'],
+  ['a player whose join fails', () => joining(), () => peerError('network'), 'guest'],
+];
+for (const [who, comes, ends, role] of AS_WHOM) {
+  test(`${who} is told of as a ${role}`, async () => {
+    const p = await comes(),
+      roles = stepsOf(p, (s) => s.browser_role);
+    await ends(p);
+    assert.deepEqual(roles, [role]);
+  });
+}
+
 test("a spectator who can't get back in is told as one", async () => {
   const p = await openGame(),
     roles = stepsOf(p, (s) => s.browser_role);
@@ -197,6 +222,22 @@ test("a guest who can't get back in is told as a step", async () => {
   await peerError('peer-unavailable');
   assert.deepEqual(steps, [['not-back', 'peer-unavailable']]);
 });
+
+const IN_VAIN: [string, (g: Game) => void, string][] = [
+  ['who has to reload', (g) => g.lobby.waitForHost('abcde', 'Older.'), 'host-not-reloaded'],
+  ['whose page closed', (g) => g.lobby.waitForReload('abcde', 'Closed.'), 'host-page-closed'],
+];
+for (const [whom, waits, reason] of IN_VAIN) {
+  test(`waiting in vain for a host ${whom} is told as a step, with why`, async () => {
+    const p = await openGame(),
+      steps = stepsOf(p);
+    waits(p.game);
+    p.game.lobby.back!.until = 0;
+    await later(2000);
+    await peerError('peer-unavailable');
+    assert.deepEqual(steps, [['not-back', reason]]);
+  });
+}
 
 test('a guest on the way to another room does not tell of it as the last one', async () => {
   const p = await openGame();
@@ -229,6 +270,17 @@ test("a room keeps its id over a reload of the host's page", async () => {
     again = await reloaded(p);
   assert.ok(room);
   assert.equal(again.game.onlineLog.room, room);
+});
+
+test('a room that is open again after a reload, with its code, is told as that', async () => {
+  const p = await hosting();
+  p.leave();
+  const room = takeRoomToReopen(),
+    again = await openGame(),
+    steps = stepsOf(again);
+  void again.game.lobby.host(room);
+  await settle();
+  assert.deepEqual(steps, [['room-opened', 'after-reload']]);
 });
 
 /** Time goes by, a second at a time, until `done` or for `most` of them. */

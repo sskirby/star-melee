@@ -295,6 +295,14 @@ test('it asks again soon if the connection was not back yet', async (t) => {
   assert.equal(reloads(), 1);
 });
 
+test('it gives the connection ten seconds to come back before it asks again', async (t) => {
+  const { site, wait } = await opened(t);
+  NO_ANSWER['there is no connection'](site);
+  await wait(LEFT_ALONE_MS);
+  await wait(9999);
+  assert.equal(site.asked, 1);
+});
+
 test('without a connection it soon asks no more often than usual', async (t) => {
   const { site, wait } = await opened(t);
   NO_ANSWER['there is no connection'](site);
