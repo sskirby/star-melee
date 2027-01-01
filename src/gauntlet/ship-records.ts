@@ -1,5 +1,7 @@
-import { isObject } from '../maths/util.ts'; // What this browser keeps of each ship in the gauntlet: the best points a run with it came to, and whether one got past
+// What this browser keeps of each ship in the gauntlet: the best points a run with it came to, and whether one got past
 // every stop. The list of best runs (src/gauntlet/gauntlet.ts) holds only ten, over all ships.
+
+import { isObject } from '../maths/util.ts';
 
 export interface ShipRecord {
   points: number;
