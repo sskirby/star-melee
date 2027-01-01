@@ -2087,8 +2087,9 @@ export class OnlineSession {
       const checked = checkTweakFiles(sent);
       if (configVersion !== undefined && !isInt(configVersion)) throw new Error('bad configVersion');
       // A host on an older build may send tweaks in an older format: update them the same way saved ones are.
-      const { files, newer } = migrateTweaks(checked, configVersion ?? 1);
+      const { files, newer, older } = migrateTweaks(checked, configVersion);
       if (newer) throw new Error('tweaks from a newer build');
+      if (older) throw new Error('tweaks from a build that is too old');
       const readJson = tweakedReadJson(g.readJson, files);
       // Sound and connection settings stay our own (Game.useGameConfig), whatever the host has.
       const { sound, net } = g.config,

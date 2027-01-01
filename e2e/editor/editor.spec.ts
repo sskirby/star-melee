@@ -789,7 +789,7 @@ async function expectShownAsText(page: Page, words: string) {
 test('an imported file with script in it is refused, and text is shown as text', async ({ page }) => {
   await openGame(page);
   await toEditor(page);
-  const importEvil = (files: object) => importFile(page, tweaksFile(files, { name: 'evil.json', configVersion: 1 }));
+  const importEvil = (files: object) => importFile(page, tweaksFile(files, { name: 'evil.json' }));
   await importEvil({ [TALON]: { score: XSS } });
   await expect(page.locator('#tweaks .status')).toHaveText(/score must be a number/);
   await importEvil({ 'config/game.json': { render: { playerColors: ['red;}</style><script>', '#fff'] } } });
@@ -797,7 +797,7 @@ test('an imported file with script in it is refused, and text is shown as text',
   expect(await savedTweaks(page)).toBeNull();
 
   // A name with HTML in it is fine, and shows up literally.
-  const named = tweaksFile({ [TALON]: { name: XSS } }, { name: 'named.json', configVersion: 1 });
+  const named = tweaksFile({ [TALON]: { name: XSS } }, { name: 'named.json' });
   await reloadBy(page, () => importFile(page, named));
   await expectShownAsText(page, XSS);
 });

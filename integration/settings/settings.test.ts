@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, savedKeys, type BareGame, paused } from '../support/bare-game.ts';
-import { adoptSettings, changedSettings, setSetting, settings } from '../../src/settings/settings.ts';
+import { changedSettings, setSetting, settings } from '../../src/settings/settings.ts';
 import type { ControlsConfig, TweakFiles } from '../../src/config/types.ts';
 
 /** The buttons of a setting that are pressed. */
@@ -392,13 +392,6 @@ test('the address can ask for a detail and the frame rate for one visit, until t
   p.game.changeSetting('detail', 'high');
   p.game.changeSetting('frameRate', false);
   assert.deepEqual([settings().detail, settings().frameRate, p.game.renderer.lowPower], ['high', false, false]);
-});
-
-test('what old tweaks had set is taken over, but for what the player has set since', async () => {
-  const p = await openGame({ saved: { 'starMelee.settings': '{"wayOut":true}' } });
-  adoptSettings({ wayOut: false, jokes: false });
-  assert.deepEqual([settings().wayOut, settings().jokes], [true, false]);
-  assert.deepEqual(savedSettings(p), { jokes: false, wayOut: true });
 });
 
 test('a setting changed here leaves alone what another tab has saved since', async () => {

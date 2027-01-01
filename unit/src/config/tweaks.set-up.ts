@@ -3,11 +3,11 @@ import '../../support/chance.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../../../src/config/config.ts';
-import { MIGRATIONS, migrateTweaks, type Migration } from '../../../src/config/migrations.ts';
+import type { Migration } from '../../../src/config/migrations.ts';
 import type { Problem } from '../../../src/config/schema.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
-import type { CampaignGuards, CampaignPlace, CampaignQuest, Json, TweakFiles } from '../../../src/config/types.ts';
-import { assertSays, saysInOrder } from '../../support/says.ts';
+import type { CampaignGuards, CampaignQuest, TweakFiles } from '../../../src/config/types.ts';
+import { assertSays } from '../../support/says.ts';
 
 export const fsRead = (path: string) => {
   let text: string;
@@ -33,14 +33,6 @@ export const assertFails = (run: () => unknown, ...parts: string[]) =>
     return true;
   });
 
-/** One of the warnings says each of these, in this order. */
-export function assertWarns(warnings: string[], ...parts: string[]): void {
-  assert.ok(
-    warnings.some((text) => saysInOrder(text, ...parts)),
-    `no warning says ${JSON.stringify(parts)}:\n${warnings.join('\n')}`,
-  );
-}
-
 /** A tweak that takes these settings out of a file. */
 export const removed = (fields: readonly string[]) => Object.fromEntries(fields.map((field) => [field, null]));
 
@@ -56,29 +48,6 @@ export const shippedCampaign = () => loadConfig(fsRead).campaign;
 
 /** The one with this id in a list of places, quests and the like. */
 export const entry = <T extends { id: string }>(list: readonly T[], id: string): T => list.find((x) => x.id === id)!;
-
-/** What the migrations from version `from` on make of a tweak to the campaign's rules. */
-export const migrateCampaign = (rules: object, from: number, migrations?: Migration[]) =>
-  migrateTweaks({ [CAMPAIGN]: rules as Json }, from, migrations);
-
-/**
- * A tweak to the campaign's rules saved at version `from`, brought up to date and played with. `twice`: what the
- * same migrations make of the files once more.
- */
-export function updated(rules: object, from: number) {
-  const { files } = migrateCampaign(rules, from);
-  const { config, problems } = loadTweaked(files);
-  return { campaign: config.campaign, problems, files, twice: migrateTweaks(files, from).files };
-}
-
-/** The list of places that the migrations from version `from` on make of a tweaked one. */
-export const migratedPlaces = (places: object[], from: number): CampaignPlace[] =>
-  (migrateCampaign({ places }, from).files[CAMPAIGN] as unknown as { places: CampaignPlace[] }).places;
-
-/** The list of quests that the migrations from version `from` on make of a tweaked one. */
-export const migratedQuests = (list: object[], from: number): CampaignQuest[] =>
-  (migrateCampaign({ quests: { list } }, from).files[CAMPAIGN] as unknown as { quests: { list: CampaignQuest[] } })
-    .quests.list;
 
 /** The quests, with the guards in the fights of one of them changed. */
 export const withGuards = (
@@ -97,10 +66,7 @@ export const withGuards = (
       : q,
   );
 
-/** The migrations up to the one that took the signatures out of config/campaign.json. */
-export const LISTED = MIGRATIONS.slice(0, 47);
-
-// Pretend the format changed twice since version 1.
+// Pretend the format changed twice since FIRST_VERSION.
 export const TEST_MIGRATIONS: Migration[] = [
   {
     note: 'colours -> colors, AI gets its own file',

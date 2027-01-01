@@ -12,7 +12,7 @@
 //
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
-import { CONFIG_VERSION, migrateTweaks, type Migration, type MovedSettings } from './migrations.ts';
+import { CONFIG_VERSION, FIRST_VERSION, migrateTweaks, type Migration } from './migrations.ts';
 import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from '../browser/storage.ts';
@@ -21,8 +21,6 @@ import { isObject } from '../maths/util.ts';
 
 export const TWEAKS_KEY = 'starMelee.tweaks';
 export const TWEAKS_FORMAT = 'star-melee-tweaks';
-/** What files exported before 2026-12-31 say instead, when the game had another name. Players still have them. */
-const OLD_TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
 
 export const SHIP_LIST = 'config/ships/index.json';
@@ -199,13 +197,11 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   const { files: all, configVersion } = readExport(text);
   // (Whoever made the file set these for themselves, so they don't change the player's own.)
   const { 'config/controls.json': keys, ...files } = checkTweakFiles(all);
-  const m = migrateTweaks(files, configVersion ?? 1, migrations);
+  const m = migrateTweaks(files, configVersion, migrations);
   if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
+  if (m.older)
+    throw new Error("Those tweaks were made for a much older version of the game, which this one can't read.");
   const warnings = [...m.warnings];
-  if (Object.keys(m.settings).length)
-    warnings.push(
-      'The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.',
-    );
   if (keys) warnings.push('The keys are picked on the Settings page now, which these leave as it is.');
   return { files: m.files, warnings };
 }
@@ -218,7 +214,7 @@ function readExport(text: string): Record<string, Json> {
   } catch (e) {
     throw new Error(`That file is not valid JSON: ${(e as Error).message}`);
   }
-  const ours = isObject(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
+  const ours = isObject(data) && data.format === TWEAKS_FORMAT;
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
   if (!ours || !isObject(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
   return data;
@@ -236,8 +232,6 @@ export class TweakStore {
   configVersion: number;
   /** What the last load() had to drop while updating old tweaks. */
   warnings: string[] = [];
-  /** What the last load() found in old tweaks that is the player's own setting now (src/settings/settings.ts). */
-  settings: MovedSettings = {};
   /** The saved tweaks were made by a newer build: leave them alone. */
   newer = false;
 
@@ -249,7 +243,7 @@ export class TweakStore {
     this.storage = storage;
     this.key = key;
     this.migrations = migrations;
-    this.configVersion = migrations ? 1 + migrations.length : CONFIG_VERSION;
+    this.configVersion = migrations ? FIRST_VERSION + migrations.length : CONFIG_VERSION;
   }
 
   /**
@@ -261,17 +255,11 @@ export class TweakStore {
     const newerFormat = data?.version > TWEAKS_VERSION; // (then who knows how the rest is laid out)
     if (!isObject(data?.files) && !newerFormat) {
       this.warnings = [];
-      this.settings = {};
       this.newer = false;
       return {};
     }
-    const m = migrateTweaks(
-      data.files,
-      newerFormat ? Number.MAX_SAFE_INTEGER : (data.configVersion ?? 1),
-      this.migrations,
-    );
+    const m = migrateTweaks(data.files, newerFormat ? Number.MAX_SAFE_INTEGER : data.configVersion, this.migrations);
     this.warnings = m.warnings;
-    this.settings = m.settings;
     this.newer = !!m.newer;
     if (m.changed) this.saveIfItFits(m.files);
     return m.files;

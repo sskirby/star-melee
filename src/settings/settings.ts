@@ -5,7 +5,6 @@
 import { type KeyLayout, type Letters, isKeyLayout, isLetters } from './key-layouts.ts';
 import { type OwnKeys, checkKeys } from '../config/key-names.ts';
 import { keep, readKept } from '../browser/storage.ts';
-import type { MovedSettings } from '../config/migrations.ts';
 
 export type Detail = 'auto' | 'high' | 'low' | 'battery';
 export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
@@ -113,14 +112,6 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   delete address[key];
   now = worked();
   if (saveSettings(picked)) here = {};
-}
-
-/** Take over what was set in the config tweaks while these were still there, but for what the player has set since. (The type check fails here if a migration moves out what is no setting any more.) */
-export function adoptSettings(tweaked: Partial<Pick<Settings, keyof MovedSettings>>): void {
-  if (!Object.keys(tweaked).length) return;
-  picked = { ...tweaked, ...picked };
-  now = worked();
-  saveSettings(picked);
 }
 
 /** Read them again, as a page that opens does. (For the unit tests, where one follows another.) */

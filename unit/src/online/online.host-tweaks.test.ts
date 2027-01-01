@@ -3,6 +3,7 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, muteChannel, shipped, Room } from './room.ts';
+import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../../../src/online/protocol.ts';
 import type { Channel } from '../../../src/online/net.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
@@ -102,7 +103,7 @@ test('the host sends its tweaks once for each config, however often it is told o
 });
 
 /** What a guest, or a spectator, is told as it leaves over these tweaks from the host. */
-async function leftOver(watching: boolean, files: unknown, configVersion: unknown = 1) {
+async function leftOver(watching: boolean, files: unknown, configVersion: unknown = CONFIG_VERSION) {
   const r = watching ? await watchedRoom() : await room();
   const g = watching ? r.watchers[0] : r.guest;
   g.online!.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
@@ -116,6 +117,7 @@ for (const [what, files, version] of [
   ['of a file outside config/', { 'index.html': {} }],
   ['that are missing', undefined],
   ['in a format from a newer build', width(3100), 999],
+  ['in a format too old to update', width(3100), 1],
   ['whose format is no number', width(3100), 'x'],
 ] as const) {
   test(`tweaks ${what} end the game, and offer no reload`, async (t) => {
@@ -145,7 +147,7 @@ test("a guest loading the host's tweaks keeps its own sound and connection setti
   g.online!.useHostTweaks({
     type: 'tweaks',
     files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } },
-    configVersion: 1,
+    configVersion: CONFIG_VERSION,
     config: 'not-this-one',
   });
   assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong

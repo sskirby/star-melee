@@ -1,6 +1,8 @@
 // Before the game is up, and when it breaks: the loading screen, code that doesn't arrive, frames that
 // fail, and saved tweaks that hang the page. (What the "could not start" screen says of a bad config: e2e/editor/editor.spec.ts.)
 import { test, expect, openGame, waitForGame, noPixels, TWEAKS_KEY } from '../support/fixtures.ts';
+import { exportTweaks } from '../../src/config/tweaks.ts';
+import type { TweakFiles } from '../../src/config/types.ts';
 import type { BrowserContext, Page } from '@playwright/test';
 import { holdBack } from '../support/fakes/held-download.ts';
 
@@ -219,13 +221,12 @@ test.describe('saved tweaks that hang the page', () => {
     });
 
   // Not with openGame, which takes over the clock.
-  const start = async (page: Page, tweaks: object, query = '') => {
+  const start = async (page: Page, tweaks: TweakFiles, query = '') => {
     await noPixels(page);
-    await page.addInitScript(
-      ([key, files]) =>
-        localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files })),
-      [TWEAKS_KEY, tweaks] as const,
-    );
+    await page.addInitScript(([key, saved]) => localStorage.setItem(key, saved), [
+      TWEAKS_KEY,
+      JSON.stringify(exportTweaks(tweaks)),
+    ] as const);
     await page.goto(`/${query}`);
     await page.waitForFunction(() => window.starMelee, null, { polling: 100 }); // (not on frames, as there may be none)
   };
@@ -322,21 +323,12 @@ test.describe('saved tweaks that hang the page', () => {
   });
 });
 
-/** From the next load: a name, a volume, a setting and a tweak are saved under the names they had under the game's old one. */
+/** From the next load: a name, a volume and a setting are saved under the names they had under the game's old one. */
 const saveUnderTheOldName = (page: Page) =>
   page.addInitScript(() => {
     localStorage.setItem('kirbyMelee.name', 'Ann');
     localStorage.setItem('kirbyMelee.volume', '0.25');
     localStorage.setItem('kirbyMelee.settings', '{"frameRate":true}');
-    localStorage.setItem(
-      'kirby-melee.tweaks',
-      JSON.stringify({
-        format: 'kirby-melee-tweaks',
-        version: 1,
-        configVersion: 1,
-        files: { 'config/ships/talon_interceptor.json': { crew: 55 } },
-      }),
-    );
   });
 
 test("what was saved under the game's old name is there from the first frame", async ({ page }) => {
@@ -345,9 +337,9 @@ test("what was saved under the game's old name is there from the first frame", a
   expect(
     await page.evaluate(() => {
       const g = window.starMelee;
-      return [g.myName, g.sound.volume, g.ship('talon_interceptor').crew];
+      return [g.myName, g.sound.volume, localStorage.getItem('starMelee.settings')];
     }),
-  ).toEqual(['Ann', 0.25, 55]);
+  ).toEqual(['Ann', 0.25, '{"frameRate":true}']);
   await page.evaluate(() =>
     window.starMelee.startMatch({ ships: ['talon_interceptor', 'iron_swarm'], humans: [true, true], seed: 1 }),
   );

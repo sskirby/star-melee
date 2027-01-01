@@ -5,7 +5,6 @@ import { loadConfig } from '../config/config.ts';
 import { describeProblems, withoutTyped, type Problem } from '../config/schema.ts';
 import { readShipped, SHIPPED_SHIPS } from '../config/shipped-config.ts';
 import { TweakStore, tweakedReadJson } from '../config/tweaks.ts';
-import { adoptSettings } from '../settings/settings.ts';
 import { clearStarting, markStarting, neverStarted } from '../app/starting.ts';
 import { takeRoomToReopen } from '../match/choices.ts';
 import { NoWebGLError } from '../telemetry/gpu-reports.ts';
@@ -45,7 +44,6 @@ async function boot() {
   const store = new TweakStore();
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');
   const saved = store.load(); // once: it says what an update of the tweaks had to drop (store.warnings) only the first time
-  adoptSettings(store.settings);
   const tweaks = tweaksOff ? {} : saved;
   const tweaked = Object.keys(tweaks).length;
   if (tweaked && neverStarted()) {

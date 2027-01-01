@@ -207,7 +207,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
 - Saved and exported tweaks record the config format version. When an update
   renames or moves config fields, old tweaks are carried over automatically
   (`src/config/migrations.ts`); any that no longer have a place are dropped with a
-  message saying which. If you change the format in a fork, add a
+  message saying which. Those from before its `FIRST_VERSION` are removed. If you change the format in a fork, add a
   migration step there.
 - Saving and importing check the result against the schemas in `schemas/`, and say what
   is wrong: a setting that is missing, of the wrong type or out of range, or one the game
