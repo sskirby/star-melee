@@ -19,7 +19,18 @@ import { bringIn, Conflict } from './bring-in-main.ts';
 import { Place } from './merge-queue.ts';
 import { lookForErrors } from './new-errors.ts';
 import type { Ask } from './merge-queue.ts';
-import { byUs, carried, GH_FROM, missing, REPO, stampedBefore, stampedCommit, STAMPS } from './stamp.ts';
+import {
+  byUs,
+  carried,
+  GH_FROM,
+  missing,
+  REFUSED,
+  REPO,
+  stampedBefore,
+  stampedCommit,
+  STAMPS,
+  withRetries,
+} from './stamp.ts';
 import type { Review } from './stamp.ts';
 
 const POLL_SECONDS = Number(process.env.PR_POLL_SECONDS ?? 10); // (the tests are in more of a hurry)
@@ -236,37 +247,32 @@ class Stop extends Error {}
 /** It stops as the PR is in conflict with main. */
 class InConflict extends Stop {}
 
-/** Asks GitHub, trying again if it doesn't answer: a wait shouldn't end because of one lost request. */
-async function get(url: string): Promise<string> {
-  for (let tries = 1; ; tries++) {
-    try {
-      return run('gh', ['api', `${REPO}/${url}`]);
-    } catch (e) {
-      const why = (e as { stderr?: string }).stderr?.trim() || String(e);
-      if (tries === 4 || why.includes('HTTP 404')) throw new Stop(`GitHub didn't answer ${url}: ${why}`);
-      await sleep(tries * 300 * POLL_SECONDS);
-    }
-  }
-}
+const RETRY_MS = 300 * POLL_SECONDS;
+
+/** Asks GitHub, trying again if it doesn't answer or `read` can't read the answer: a wait shouldn't end because of one lost request. */
+const get = <T>(url: string, read: (answer: string) => T): Promise<T> =>
+  withRetries(() => read(run('gh', ['api', `${REPO}/${url}`])), /HTTP 404/, RETRY_MS).catch((e: Error) => {
+    throw new Stop(`GitHub didn't answer ${url}: ${e.message}`);
+  });
+const json = <T>(url: string): Promise<T> => get(url, (answer) => JSON.parse(answer) as T);
 
 /** Sends GitHub a request without blocking, so that the place in the queue can be kept meanwhile. It tries again too, unless GitHub refused. */
-const ask: Ask = async <T>(method: string, url: string, fields: Record<string, string> = {}) => {
-  for (let tries = 1; ; tries++) {
-    try {
+const ask: Ask = <T>(method: string, url: string, fields: Record<string, string> = {}) =>
+  withRetries(
+    async () => {
       const { stdout } = await promisify(execFile)(
         'gh',
         ['api', '-X', method, `${REPO}/${url}`, ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`])],
         { ...GH_FROM, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
       );
-      return (stdout.trim() ? JSON.parse(stdout) : undefined) as T;
-    } catch (e) {
-      const why = (e as { stderr?: string }).stderr?.trim() || String(e);
-      if (tries === 4 || /HTTP 4(?!29)\d\d/.test(why)) throw new Stop(`GitHub didn't take ${method} ${url}: ${why}`);
-      await sleep(tries * 300 * POLL_SECONDS);
-    }
-  }
-};
-const json = async <T>(url: string): Promise<T> => JSON.parse(await get(url)) as T;
+      // What changes something may have nothing to say. What was asked for may not be missing.
+      return (stdout.trim() || method === 'GET' ? JSON.parse(stdout) : undefined) as T;
+    },
+    REFUSED,
+    RETRY_MS,
+  ).catch((e: Error) => {
+    throw new Stop(`GitHub didn't take ${method} ${url}: ${e.message}`);
+  });
 
 interface Pull {
   number: number;
@@ -307,7 +313,7 @@ async function explain(jobs: { id: number; name: string; html_url: string }[]): 
   const parts = await Promise.all(
     own.map(
       async (j) =>
-        `${j.name}: ${j.html_url}\n${await get(`actions/jobs/${j.id}/logs`).then(whatFailed, (e: Error) => (e.message.includes('HTTP 404') ? '(It has no log, as when it is cancelled before it starts.)' : e.message))}`,
+        `${j.name}: ${j.html_url}\n${await get(`actions/jobs/${j.id}/logs`, String).then(whatFailed, (e: Error) => (e.message.includes('HTTP 404') ? '(It has no log, as when it is cancelled before it starts.)' : e.message))}`,
     ),
   );
   return parts.join('\n\n') || jobs.map((j) => `${j.name}: ${j.html_url}`).join('\n');

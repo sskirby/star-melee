@@ -269,6 +269,13 @@ test('merge waits for the checks, merges, and says that it is live', async () =>
   assertLinesBegin(said, 'Merged PR 7 ', 'bbbbbbb is live', 'Sentry has no new error');
 });
 
+test('merge asks again when GitHub gives an empty answer', async () => {
+  const answers = github({}, [GREEN], { 'issues/292/comments?per_page=100&page=1': ['', [], [TICKET]] });
+  answers['pulls/7'].unshift('');
+  const { ok, said, merged } = await pr(answers, 'merge', '7');
+  assert.ok(ok && merged, said);
+});
+
 const statusList = (...list: Status[]) => statusesInTurn(list);
 /** The job that looks for the stamps was cancelled. */
 const CANCELLED = [...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'cancelled')];
