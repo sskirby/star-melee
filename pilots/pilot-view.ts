@@ -79,10 +79,10 @@ export function pilotView(world: World, seat: number) {
     enemy = world.ships[1 - seat];
   const { arena } = world;
   // Each thing is given at its copy nearest to the pilot's own ship, so the pilot can subtract places and forget that the arena wraps.
-  const whose = (s: Ship) => (s === me ? 'me' : 'enemy');
   const place = (p: Point) => ({ x: hundredth(me.x + arena.dx(me, p)), y: hundredth(me.y + arena.dy(me, p)) });
   const moving = (m: Moving) => ({ ...place(m), vx: hundredth(m.vx), vy: hundredth(m.vy) });
   const mine = (owner: Ship) => owner.side === me.side;
+  const whose = (s: Ship) => (s === me ? 'me' : 'enemy');
   const ship = (s: Ship) => ({
     ...moving(s),
     r: s.r,

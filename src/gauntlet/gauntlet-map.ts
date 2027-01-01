@@ -33,12 +33,12 @@ export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
   const map = fights.map(({ stops = ['ship'], boss }, i) => {
     const isEnd = i === 0 || i === fights.length - 1,
       kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
-    const missionOf = (kind: StopKind) => {
+    const takeMissionFor = (kind: StopKind) => {
       if (kind === 'boss') return boss;
       return kind === 'mission' ? nextMission() : undefined;
     };
     return kinds.map((kind, k): Stop => {
-      const mission = missionOf(kind);
+      const mission = takeMissionFor(kind);
       return {
         kind: isPossible(kind, mission, isEnd) ? kind : 'ship',
         ...(mission && { mission }),

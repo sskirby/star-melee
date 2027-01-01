@@ -158,7 +158,7 @@ export class Arena {
 
   /** How far it is from `from` (inside the arena) to the arena's edge in the direction `angle`. */
   toEdge(from: Point, angle: Radians): number {
-    return Math.min(toWall(from.x, this.width / 2, cos(angle)), toWall(from.y, this.height / 2, sin(angle)));
+    return Math.min(toEdgeAlong(from.x, this.width / 2, cos(angle)), toEdgeAlong(from.y, this.height / 2, sin(angle)));
   }
 
   /** The point `distance` away from `from` in the direction `angle` (behind it when negative). */
@@ -203,8 +203,8 @@ function wrap(c: number, size: number): number {
   return (((from % size) + size) % size) - half;
 }
 
-/** How far something at `at` goes, along one axis, to the wall on that side, `half` from the middle. `share`: how much of its way is along that axis, -1 to 1. */
-function toWall(at: number, half: number, share: number): number {
+/** How long the way is from `at` on one axis to the arena's edge across it, `half` from the middle. `share`: how much of each step goes along that axis, -1 to 1. */
+function toEdgeAlong(at: number, half: number, share: number): number {
   if (share === 0) return Infinity;
   return ((share > 0 ? half : -half) - at) / share;
 }

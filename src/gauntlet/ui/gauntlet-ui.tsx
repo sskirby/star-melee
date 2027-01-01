@@ -189,6 +189,12 @@ export const seatNameRefused = (g: Game, i: number): ReactNode =>
     </span>
   ) : null;
 
+/** What is typed as the name of player i of two at this keyboard. A wingman has none. */
+function nameTyped(g: Game, i: number): string {
+  if (i === 0) return g.myName;
+  return g.coop.wingmanPicked ? '' : g.coop.partnerName;
+}
+
 /** On the card of a ship that two at this keyboard fly today: whose it is, with their name, or how well the wingman flies. */
 const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
   <>
@@ -637,12 +643,6 @@ const DELETING: Record<NonNullable<Deleting>, string> = {
   'too-often': 'Not deleted yet: too many tries at once. Try again in a minute.',
   down: "Not deleted yet: the leaderboard can't be reached. Try again later.",
 };
-
-/** What is typed as the name of player i of two at this keyboard. A wingman has none. */
-function nameTyped(g: Game, i: number): string {
-  if (i === 0) return g.myName;
-  return g.coop.wingmanPicked ? '' : g.coop.partnerName;
-}
 
 /** The same, for a screen reader. */
 export const deletingNews = ({

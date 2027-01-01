@@ -111,7 +111,7 @@ export const keyLabel = (code: KeyCode): string =>
     .replace(/^Numpad/, 'pad ')
     .replace(/([a-z])([A-Z])/g, '$1 $2');
 
-/** What this key has printed on it on a keyboard laid out as the settings say, if that isn't QWERTY. */
+/** What this key has printed on it on the player's own keyboard, as far as the browser or the settings say. */
 function printedElsewhere(code: KeyCode): string | undefined {
   const { letters } = settings();
   if (letters === 'auto') return found?.get(code)?.trim();

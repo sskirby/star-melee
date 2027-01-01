@@ -2293,7 +2293,7 @@ export class OnlineSession {
     seating.crowd.forEach((p, i) => {
       p.side = sides?.[i];
     });
-    seating.sides = sidesOf({ mission, teams: fleets });
+    seating.sides = sidesOf({ hasMission: !!mission, inTeams: !!fleets });
     if (mission) seating.mission = mission;
     else if (fleets) seating.goal = goal;
     seating.fleets = fleets ?? [];
@@ -2721,7 +2721,7 @@ export class OnlineSession {
       sides = mission ? start.pilots!.map(() => OURS) : start.sides;
     g.mode = 'melee';
     g.enter(g.melee);
-    g.seating.sides = sidesOf({ mission, teams: sides });
+    g.seating.sides = sidesOf({ hasMission: !!mission, inTeams: !!sides });
     if (mission) g.seating.mission = mission;
     else if (sides) g.seating.goal = goal ?? LAST_TEAM;
     this.seatPilots(start, sides);
@@ -3138,7 +3138,7 @@ function limitOver(err: unknown): 'things' | 'time' | null {
   return err instanceof TooSlowError ? 'time' : null;
 }
 
-/** How our copy of the game is to theirs, by when they were released, or by version if that can't tell. */
+/** How our copy of the game compares with theirs, by when each was released or by its protocol version: the higher number is the newer. */
 function compareCopies(ours: number, theirs: unknown): OurCopy {
   if (!isNum(theirs) || theirs === ours) return 'version';
   return theirs > ours ? 'older' : 'newer';

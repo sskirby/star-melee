@@ -53,7 +53,7 @@ function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
 const isSolid = (p: Projectile): boolean =>
   (p.mass > 0 && p.gravity) || p.shootable || !!p.returns || (!!p.explode && !p.explode.chain);
 
-/** An asteroid is on nobody's. */
+/** Is this that side's own? An asteroid never is, not even one that a claw holds. */
 function isOnSide(e: Target | Asteroid | Projectile, side: number): boolean {
   if (e.kind === 'asteroid') return false;
   return ('side' in e ? e.side : e.owner.side) === side;

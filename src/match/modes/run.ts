@@ -222,8 +222,8 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     who = '',
   ): void {
     if (!mission || !this.keepsRuns) return;
-    const finished = failed ? 'failed' : 'won';
-    countEvent(`gauntlet/${who}${mission.id}-${lost ? 'lost' : finished}`);
+    const unlessLost = failed ? 'failed' : 'won';
+    countEvent(`gauntlet/${who}${mission.id}-${lost ? 'lost' : unlessLost}`);
   }
 
   override fightInfo() {

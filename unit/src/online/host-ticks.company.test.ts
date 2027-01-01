@@ -35,8 +35,8 @@ function company(players: number, way: (guest: number) => number = () => 2) {
         delayTicks: 8,
         hashEvery: 60,
         send: (m, to) => {
-          const fromHost = to ? [to] : mail.keys();
-          for (const p of me ? [0] : fromHost)
+          const guests = to ? [to] : mail.keys();
+          for (const p of me ? [0] : guests)
             if (p !== me) {
               mail[p].push({ at: frame + way(me || p), from: me, m: wire(m) });
               if (!me) sent[p].push(m.type);
