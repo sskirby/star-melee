@@ -40,8 +40,8 @@ export function advanceDrone(world: World, d: Drone): void {
   }
   if (d.attached && (d.type === 'boarder' || d.type === 'leech')) {
     if (d.type === 'boarder') board(world, d, d.attached);
-    else if (!d.attached.alive) destroyDrone(world, d, false);
-    else ride(world, d, d.attached);
+    else if (d.attached.alive) ride(world, d, d.attached);
+    else destroyDrone(world, d, false);
     return;
   }
   fly(world, d);

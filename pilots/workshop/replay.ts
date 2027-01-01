@@ -145,8 +145,11 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
       row = standing(world, seat);
       next += width;
     }
-    const ids = world.ships.map((s) => s.id),
-      name = (id: number) => (id === ids[seat] ? 'you' : id === ids[1 - seat] ? 'enemy' : null);
+    const names = new Map([
+        [world.ships[seat].id, 'you'],
+        [world.ships[1 - seat].id, 'enemy'],
+      ]),
+      name = (id: number) => names.get(id) ?? null;
     const happened = after();
     if (row !== null) noteStep(said, world, happened, name);
   });

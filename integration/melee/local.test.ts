@@ -282,7 +282,10 @@ const isMirrored = (p: BareGame, i: number) =>
   /<[^>]*data-slot="primary"[^>]*>/.exec(p.hudBox(i))![0].includes('flex-row-reverse');
 /** Who flies each ship of the fight: the number of a player's keys, or how well the computer does. */
 const pilotsOf = (game: BareGame['game']) =>
-  game.controllers.map((c) => ('human' in c ? c.human : 'ai' in c ? c.ai.skill : ''));
+  game.controllers.map((c) => {
+    if ('human' in c) return c.human;
+    return 'ai' in c ? c.ai.skill : '';
+  });
 
 test("every seat's whole team is in the fight at once", async () => {
   const { game, teams } = await fourInTheFight();

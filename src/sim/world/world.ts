@@ -443,6 +443,7 @@ export abstract class World {
 
   /** The side that has something else to do than beat the others: to last (`holdOut`), to stop a convoy, or to save a wreck that falls. */
   get tasked(): number | undefined {
-    return this.tug?.falls ? this.tug.side : this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side;
+    if (this.tug?.falls) return this.tug.side;
+    return this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side;
   }
 }

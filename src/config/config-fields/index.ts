@@ -55,7 +55,10 @@ const matches = (segs: string[], path: JsonPath) =>
 
 /** 'variety.centralBodyTypes[2].look' */
 export function pathLabel(path: JsonPath): string {
-  return path.map((k, i) => (typeof k === 'number' ? `[${k}]` : i ? `.${k}` : k)).join('');
+  return path
+    .map((k) => (typeof k === 'number' ? `[${k}]` : `.${k}`))
+    .join('')
+    .replace(/^\./, '');
 }
 
 const compiled = new Map<FileDocs, [string[], string][]>();

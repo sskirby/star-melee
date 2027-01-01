@@ -367,8 +367,10 @@ export function solidBodyBetween(world: World, from: Point, to: Point): boolean 
 }
 
 /** Whose side this is on: an asteroid's is that of the claw that holds it, if any. */
-export const sideOf = (t: Projectile | Target | Asteroid): number | undefined =>
-  t.kind === 'asteroid' ? t.held?.side : 'side' in t ? t.side : t.owner.side;
+export function sideOf(t: Projectile | Target | Asteroid): number | undefined {
+  if (t.kind === 'asteroid') return t.held?.side;
+  return 'side' in t ? t.side : t.owner.side;
+}
 
 /** The middle of a charging beam's glow is this many hull radii ahead of the ship's. */
 export const GLOW_AT = 1.1;

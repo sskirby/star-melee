@@ -33,7 +33,8 @@ export function whoIsLost(g: Game, short?: boolean): string | null {
   const o = g.online;
   if (o?.awaited === 'back') return `${o.opponent} is coming back...`;
   if (o?.awaited && o.noWayBack) return o.noWayBack;
-  const who = o?.absent ? o.nameOf(1) : o?.awaited ? o.opponent : null;
+  const awaited = o?.awaited ? o.opponent : null,
+    who = o?.absent ? o.nameOf(1) : awaited;
   return who && `${who} lost connection${short ? '' : '. Waiting for them to come back...'}`;
 }
 
@@ -64,8 +65,11 @@ export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?:
 export const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
 
 /** Why the other side is gone, and whether someone else can still come. */
-export const partedNote = (g: Game): string =>
-  `${g.parted?.reason ?? ''}${g.online?.waiting ? ` ${g.lobby.roomNote}` : g.parted?.returns ? ` ${g.lobby.returnNote}` : ''}`;
+export function partedNote(g: Game): string {
+  const reason = g.parted?.reason ?? '';
+  if (g.online?.waiting) return `${reason} ${g.lobby.roomNote}`;
+  return g.parted?.returns ? `${reason} ${g.lobby.returnNote}` : reason;
+}
 
 /** This player is ready, and the other is not. */
 export const waitingForThem = (o: OnlineSession): string =>
@@ -112,8 +116,13 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
 }
 
 /** Between two fights of a gauntlet online: who is missed. */
-export const runNote = (g: Game): string =>
-  whoIsLost(g) ?? (whoIsAway(g) ? `${whoIsAway(g)} switched away.` : g.spectating ? 'Waiting for the players...' : '');
+export function runNote(g: Game): string {
+  const lost = whoIsLost(g),
+    away = whoIsAway(g);
+  if (lost !== null) return lost;
+  if (away) return `${away} switched away.`;
+  return g.spectating ? 'Waiting for the players...' : '';
+}
 
 /** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. `first`: a button before that. */
 export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
@@ -142,7 +151,7 @@ export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
 export const isLong = (title: string): boolean => title.length > 20;
 
 /** How many matches were drawn, as the end of a running score. */
-const drawsNote = (draws: number): string => (!draws ? '' : `, ${counted(draws, 'draw')}`);
+const drawsNote = (draws: number): string => (draws ? `, ${counted(draws, 'draw')}` : '');
 
 /** Who has a place in the running score, as its result screen calls them, and in which colour. */
 function contenders(g: Game): { name: string; color: Color }[] {

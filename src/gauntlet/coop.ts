@@ -181,7 +181,9 @@ export class CoopRun {
 
   /** What player i can pick from, if it isn't the way. (If the next fight failed to start, the picks are made and only that is left to try again.) */
   offers(i: number): readonly Offer[] {
-    return this.ways.length ? [] : this.runs[i].offers.length ? this.runs[i].offers : [{ repair: 0 }];
+    if (this.ways.length) return [];
+    const { offers } = this.runs[i];
+    return offers.length ? offers : [{ repair: 0 }];
   }
 
   /** How many things player i can pick from now: offers or ways. */

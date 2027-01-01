@@ -50,16 +50,12 @@ type BlinkEvent = EventOf<'blink'>;
 export type AuraModel = ShipModel & { halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> };
 
 export type BuffLook = 'ram' | 'burn' | 'holo' | 'halt';
-export const buffLook = (ab: BuffAbility): BuffLook | null =>
-  ab.ramDamage
-    ? 'ram'
-    : ab.evadeChance
-      ? 'holo'
-      : ab.zeroVelocity
-        ? 'halt'
-        : (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1
-          ? 'burn'
-          : null;
+export function buffLook(ab: BuffAbility): BuffLook | null {
+  if (ab.ramDamage) return 'ram';
+  if (ab.evadeChance) return 'holo';
+  if (ab.zeroVelocity) return 'halt';
+  return (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1 ? 'burn' : null;
+}
 export const spoolLook = (ab: TeleportAbility): 'fold' | 'jump' => (ab.destination === 'behindEnemy' ? 'fold' : 'jump');
 
 /** How far out a shield on one side of a hull is, where the ship's radius is 1. */

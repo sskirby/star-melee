@@ -70,7 +70,7 @@ export function SidePage({
         )}
       >
         <KeyButton id={closeId} big ref={back} className={BAR_BUTTON} g={g} act={g.acts.leaveSidePage}>
-          {g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'}
+          {backLabel(g)}
         </KeyButton>
       </div>
       {steady && <Room className="-mt-3.5" />}
@@ -85,3 +85,8 @@ const Room = ({ className }: { className: string }) => (
     className={cx('h-[max(0px,calc(50dvh-390px))] min-h-0 shrink phone:[display:none]', className)}
   />
 );
+
+function backLabel(g: Game): string {
+  if (g.sidePage === 'keys') return 'Back to the settings';
+  return g.overlay === 'menu' ? 'Back to the menu' : 'Back';
+}

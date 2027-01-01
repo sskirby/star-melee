@@ -7,6 +7,12 @@ import { act, heldAct, keyFor, NOTHING, type Act, type KeyUse } from '../match/s
 import { keyLabel } from '../settings/key-letters.ts';
 import type { Game } from './main.ts';
 
+/** The keys that the ring of a hold names. */
+const NAMED_KEYS = new Map<KeyUse['key'], 'Esc' | 'Enter'>([
+  ['Escape', 'Esc'],
+  ['Enter', 'Enter'],
+]);
+
 export class ScreenKeys {
   private readonly g: Game;
 
@@ -85,7 +91,7 @@ export class ScreenKeys {
     } = use;
     run();
     if (!holds) return;
-    const by = key === 'Escape' ? 'Esc' : key === 'Enter' ? 'Enter' : 'key';
+    const by = NAMED_KEYS.get(key) ?? 'key';
     this.g.hold = { action: holds, by, seconds: 0, tap };
   }
 

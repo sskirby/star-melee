@@ -408,8 +408,8 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   /** Left (-1) or right (1). `hasDown`: the player has a key for down, and so goes through the offers of a ship with that. */
   private moveAcross(by: -1 | 1, hasDown: boolean): void {
     if (this.run!.ways.length) this.moveWithin(by);
-    else if (!hasDown) this.moveThroughAll(by);
-    else this.choosingFor = by > 0 ? 1 : 0;
+    else if (hasDown) this.choosingFor = by > 0 ? 1 : 0;
+    else this.moveThroughAll(by);
   }
 
   /** Move the highlight among the ways, or the offers of the ship that it is on. */

@@ -39,12 +39,10 @@ const between = (fights: readonly SavedFight[], pair: Pair) =>
   fights.filter(({ seats: [a, b] }) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0]));
 
 /** (A fight may be cut short because the game's rules have changed since it was saved: src/replay/saved-fight.ts.) */
-const outcome = (winner: ArenaPlayer['winner'], fight: SavedFight) =>
-  winner === 'unknown'
-    ? 'The recording ends here'
-    : winner === 'nobody'
-      ? 'Nobody wins'
-      : `${pilot(fight.seats[winner]).name} wins`;
+function outcome(winner: ArenaPlayer['winner'], fight: SavedFight): string {
+  if (winner === 'unknown') return 'The recording ends here';
+  return winner === 'nobody' ? 'Nobody wins' : `${pilot(fight.seats[winner]).name} wins`;
+}
 
 /** Whom this pilot has a fight with: `first` if it does, else the best of the others. */
 const opponentOf = (fights: readonly SavedFight[], id: string, first?: string): string | undefined =>
@@ -213,11 +211,17 @@ const PilotCard = ({ id, side, seat, color }: { id: string; side: number; seat: 
   </div>
 );
 
+/** What the button does next. */
+function playLabel(player: ArenaPlayer | null): string {
+  if (player?.ended) return 'Again';
+  return player?.replay?.paused ? 'Play' : 'Pause';
+}
+
 /** Under the arena: pause, where the fight is, and how long it takes. */
 const Controls = ({ player, fight }: { player: ArenaPlayer | null; fight: SavedFight }) => (
   <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">
     <Button id="play" className="min-h-10 min-w-20" onClick={() => player?.pause()}>
-      {player?.ended ? 'Again' : player?.replay?.paused ? 'Play' : 'Pause'}
+      {playLabel(player)}
     </Button>
     <Slider
       id="timeline"

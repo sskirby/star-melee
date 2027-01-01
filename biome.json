@@ -6,6 +6,10 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
     {
+      "includes": ["**/campaign/**", "**/campaign*.ts"],
+      "linter": { "rules": { "style": { "noNestedTernary": "off", "noNegationElse": "off" } } }
+    },
+    {
       "includes": ["src/config/migrations.ts", "pilots/examples/*.js"],
       "linter": { "enabled": false }
     },
@@ -24,6 +28,8 @@
         "noUnusedVariables": "error"
       },
       "style": {
+        "noNegationElse": "error",
+        "noNestedTernary": "error",
         "noParameterAssign": "error"
       }
     }

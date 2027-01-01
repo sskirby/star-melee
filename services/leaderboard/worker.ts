@@ -374,9 +374,10 @@ const senderIn = (request: Request) => ({ key: senderOf(request.headers.get('cf-
 
 /** What to call a run: the player's name, with that of whoever flew `beside` them. '' if theirs isn't fit to show. (The other's, which they didn't choose, is then just left out, also if only the two together are rude.) */
 function namesTyped(name: unknown, beside: unknown): string {
-  const own = nameToShow(name),
-    both = namesOf(own ?? '', nameToShow(beside) ?? '');
-  return own ? (isRude(both) ? own : both) : '';
+  const own = nameToShow(name);
+  if (!own) return '';
+  const both = namesOf(own, nameToShow(beside) ?? '');
+  return isRude(both) ? own : both;
 }
 
 /** Why a run of the day can't be taken, or null. */

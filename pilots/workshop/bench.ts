@@ -270,7 +270,7 @@ export class Workbench {
       ...this.limits,
       seconds: 1,
     });
-    return !result ? 'it ran for far too long' : result.faults[0].first;
+    return result ? result.faults[0].first : 'it ran for far too long';
   }
 
   private async tryOut(): Promise<string> {
@@ -532,7 +532,8 @@ export class Workbench {
       const scores = c.got
         ? `${inWords(scoreOf(c.got.aside))} | ${inWords(scoreOf(c.got.practised))}`
         : 'ran for far too long |';
-      const wentWrong = !c.got ? '?' : c.wrong ? 'yes' : 'no';
+      const faulty = c.wrong ? 'yes' : 'no',
+        wentWrong = c.got ? faulty : '?';
       return `| ${n + 1} | ${nameOf(c)}${c === now ? ' (this one)' : ''} | ${scores} | ${wentWrong} |`;
     });
     const change = (from: number[], to: number[]) => {

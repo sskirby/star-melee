@@ -44,7 +44,7 @@ function goOffOn(world: World, d: Drone, s: Ship): void {
 function takeHold(world: World, d: Drone, s: Ship): void {
   d.attached = s;
   latchTo(world, d, s);
-  d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainPerSecond > 0 ? d.ab.drainTotal : 0; // (one that drains nothing lets go at once)
+  d.drain = d.type === 'boarder' ? d.ab.boardTime : drainOf(d.ab);
   d.acc = 0;
   world.emit({ type: d.type === 'boarder' ? 'board' : 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
 }
@@ -257,3 +257,6 @@ function hitAsteroids(world: World, p: Projectile): void {
     }
   }
 }
+
+/** How much a leech takes before it lets go. One that drains nothing lets go at once. */
+const drainOf = ({ drainPerSecond, drainTotal }: Drone['ab']): number => (drainPerSecond > 0 ? drainTotal : 0);

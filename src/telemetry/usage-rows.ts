@@ -42,12 +42,12 @@ export const MAX_JSON = 8000;
 const MAX_DEPTH = 5;
 /** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
 const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
-const plain = (v: unknown, depth = MAX_DEPTH): boolean =>
-  typeof v === 'string'
-    ? isPath(v)
-    : typeof v === 'object' && v
-      ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
-      : v === null || typeof v === 'boolean' || typeof v === 'number';
+function plain(v: unknown, depth = MAX_DEPTH): boolean {
+  if (typeof v === 'string') return isPath(v);
+  if (typeof v === 'object' && v)
+    return depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1));
+  return v === null || typeof v === 'boolean' || typeof v === 'number';
+}
 const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
@@ -66,7 +66,8 @@ const MOST_MATCHES = 1_000_000;
 export function matchesAtLeast(matches: number): number {
   if (!(matches >= 0)) return -1;
   const most = Math.min(matches, MOST_MATCHES);
-  return most < 1 ? 0 : most < 64 ? 2 ** (31 - Math.clz32(most)) : Math.floor(most / 64) * 64;
+  if (most < 1) return 0;
+  return most < 64 ? 2 ** (31 - Math.clz32(most)) : Math.floor(most / 64) * 64;
 }
 const matchesInSteps: Check<number> = (v): v is number => typeof v === 'number' && v === matchesAtLeast(v);
 
@@ -214,8 +215,7 @@ export function wrongInUsage(sent: unknown): string[] {
     ...wrongIn('message', { is_trial: bool }, { is_trial }),
     ...wrongIn('visit', { ...VISIT, seconds_since_opened: whole(1000 * DAY_SECONDS) }, visit),
   ];
-  if (!isList(online_steps, MAX_ONLINE_STEPS)) wrong.push('online_steps');
-  else {
+  if (isList(online_steps, MAX_ONLINE_STEPS)) {
     if (twice(online_steps, 'step_number_in_visit')) wrong.push('step.step_number_in_visit');
     wrong.push(
       ...new Set(
@@ -224,7 +224,7 @@ export function wrongInUsage(sent: unknown): string[] {
         ),
       ),
     );
-  }
+  } else wrong.push('online_steps');
   if (match === null) return wrong;
   const { fights } = (match ?? {}) as { fights?: unknown };
   wrong.push(...wrongIn('match', MATCH, match));

@@ -311,7 +311,10 @@ test('a comparison that comes out better here and worse there says that it can b
   weakAndEven(
     16,
     (compared) => assert.ok(compared.includes('That can be luck'), compared),
-    madeUp((e, _foe, { arena }) => (e.code !== EVEN ? 1 : arena < 5 ? 2 : 0)),
+    madeUp((e, _foe, { arena }) => {
+      if (e.code !== EVEN) return 1;
+      return arena < 5 ? 2 : 0;
+    }),
   ));
 
 test("a comparison in a few arenas says that it can't tell", () =>
@@ -400,9 +403,10 @@ test('who asks again after a crash gets the same answers, and nothing is done tw
 const isAside = (ship: string) => (CHECK_SHIPS as readonly string[]).includes(ship);
 /** Wins in the practice ships, and loses in those for checks. */
 const TUNED = 'tuned to the practice ships';
-const tuned = madeUp((e, _foe, { ship, otherShip }) =>
-  e.code === TUNED ? (isAside(ship) && isAside(otherShip!) ? 0 : 2) : strengthOf(e),
-);
+const tuned = madeUp((e, _foe, { ship, otherShip }) => {
+  if (e.code !== TUNED) return strengthOf(e);
+  return isAside(ship) && isAside(otherShip!) ? 0 : 2;
+});
 
 test('a check tells how a program does in ships set aside and in the practice ships', () =>
   withBench(async (b) => {
@@ -515,9 +519,11 @@ test('in the end a version that is tuned to the practice ships counts for less t
       saved(b, `${STRONG}, but only against easy`, TUNED);
       assert.equal((await b.choose())!.name, 'v1');
     },
-    madeUp((e, foe, { ship }) =>
-      e.code === TUNED ? (isAside(ship) ? 0 : 2) : e.code?.startsWith(STRONG) ? (foe.skill === 'hard' ? 0 : 2) : 1,
-    ),
+    madeUp((e, foe, { ship }) => {
+      if (e.code === TUNED) return isAside(ship) ? 0 : 2;
+      if (e.code?.startsWith(STRONG)) return foe.skill === 'hard' ? 0 : 2;
+      return 1;
+    }),
   ));
 
 test('the best of the saved versions counts, not the last', () =>

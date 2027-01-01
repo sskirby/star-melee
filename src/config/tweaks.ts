@@ -91,7 +91,8 @@ export function findNull(value: Json, path = ''): string | null {
   if (value === null) return path || '(top level)';
   if (typeof value !== 'object') return null;
   for (const [k, v] of Object.entries(value)) {
-    const hit = findNull(v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k);
+    const key = path ? `.${k}` : k;
+    const hit = findNull(v, path + (Array.isArray(value) ? `[${k}]` : key));
     if (hit) return hit;
   }
   return null;

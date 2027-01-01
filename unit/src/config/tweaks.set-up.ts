@@ -87,14 +87,14 @@ export const withGuards = (
   change: (guards: CampaignGuards) => object,
 ): CampaignQuest[] =>
   list.map((q) =>
-    q.id !== id
-      ? q
-      : {
+    q.id === id
+      ? {
           ...q,
           steps: q.steps.map((s) =>
             s.fight ? { ...s, fight: { ...s.fight, guards: change(s.fight.guards) as CampaignGuards } } : s,
           ),
-        },
+        }
+      : q,
   );
 
 /** The migrations up to the one that took the signatures out of config/campaign.json. */

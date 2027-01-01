@@ -47,8 +47,8 @@ export function together(world: World, act: () => void): void {
  * uses what waited for its own shot; 5. that takes effect; 6. what such a dive meets; 7. an improbable swap; 8. what else an improbability does to others.
  */
 export function afterTurns(world: World, act: () => void, rounds = 1): void {
-  if (!world.turns) act();
-  else world.turns.after.push(rounds > 1 ? () => afterTurns(world, act, rounds - 1) : act);
+  if (world.turns) world.turns.after.push(rounds > 1 ? () => afterTurns(world, act, rounds - 1) : act);
+  else act();
 }
 
 /** Do something that hits others, for an ability that is switched on: as the ships start to attack or, if it waited for them, next. */

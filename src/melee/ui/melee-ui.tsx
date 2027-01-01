@@ -68,7 +68,7 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
             pick.ready && cx('pr-[84px]' /* the READY tag */, inOneLine && 'phone:pr-0'),
           )}
         >
-          <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>
+          <span className="name truncate">{mine ? `Player ${i + 1}` : (o?.nameOf(i) ?? `Computer ${i + 1}`)}</span>
           {o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}
           {pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
         </h2>
@@ -220,8 +220,10 @@ const TeamMark = ({ side }: { side: number }) => (
 );
 
 /** What to call a team, in the menu. */
-const teamName = (g: Game, side: number): string =>
-  !g.seating.inMission ? TEAM_NAMES[side] : g.spectating ? 'The team' : 'Your team';
+function teamName(g: Game, side: number): string {
+  if (!g.seating.inMission) return TEAM_NAMES[side];
+  return g.spectating ? 'The team' : 'Your team';
+}
 
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
 const Pilots = ({ g, side }: GameProps & { side: number }) => (
@@ -870,9 +872,8 @@ const columns = (g: Game) => [
 ];
 
 const menuNews = (g: Game): Record<string, string> =>
-  !g.seating.inTeams
-    ? playersNews(g)
-    : Object.fromEntries([
+  g.seating.inTeams
+    ? Object.fromEntries([
         ...g.picks.flatMap((_, i) => [
           [`player ${i}`, pilotNews(g, i)],
           [`row ${i}`, rowNews(g, i)],
@@ -880,15 +881,19 @@ const menuNews = (g: Game): Record<string, string> =>
         ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
         ...(g.seating.sides === 'teams' ? [['goal', goalNews(g)]] : []),
         ...(g.seating.inMission ? [['mission', missionNews(g)]] : []),
-      ]);
+      ])
+    : playersNews(g);
+
+/** What is said of each way to take sides. */
+const INTRO: Record<Game['seating']['sides'], (g: Game) => string> = {
+  free: () =>
+    'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.',
+  teams: (g) => goalIntro(g.config.missions, g.seating.goal),
+  pve: () => 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.',
+};
 
 export const MELEE_SCREENS: ModeScreens = {
-  intro: (g) =>
-    g.seating.sides === 'pve'
-      ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
-      : g.seating.sides === 'teams'
-        ? goalIntro(g.config.missions, g.seating.goal)
-        : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.',
+  intro: (g) => INTRO[g.seating.sides](g),
   Options: MeleeOptions,
   picked: pickedSides,
   columns,

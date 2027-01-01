@@ -361,8 +361,12 @@ export class Game extends MatchFlow {
   /** The key that does what the gear in the corner does: none if a player flies with it, or it does something else, if only on this screen. */
   get settingsKey(): string | undefined {
     const { settings: key, pause, mute, mode, replay, ark } = this.config.controls;
-    const here = this.rewatch.replay ? ['Space', 'KeyH'] : this.current?.keysFirst && this.choosing ? ['Space'] : []; // (see ScreenKeys and CampaignMode.choosingUses)
-    return [pause, mute, mode, replay, ark, ...here].includes(key) ? undefined : this.unlessFlown(key);
+    return [pause, mute, mode, replay, ark, ...this.keysOfScreen].includes(key) ? undefined : this.unlessFlown(key);
+  }
+  /** Keys that do something on the screen that is up only. (See ScreenKeys and CampaignMode.choosingUses.) */
+  private get keysOfScreen(): string[] {
+    if (this.rewatch.replay) return ['Space', 'KeyH'];
+    return this.current?.keysFirst && this.choosing ? ['Space'] : [];
   }
 
   closeHomeHint(): void {
@@ -542,9 +546,9 @@ export class Game extends MatchFlow {
     this.closeEditor();
     // (The file is gone, too, once a new release has replaced the one this page is from.)
     this.toast(
-      !missing
-        ? 'Something went wrong in the tweaks editor, so it could not open.'
-        : `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`,
+      missing
+        ? `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`
+        : 'Something went wrong in the tweaks editor, so it could not open.',
       15000,
       missing && !this.online,
     );
@@ -670,7 +674,8 @@ export class Game extends MatchFlow {
 
   /** How finely, for the reports. */
   private drawnAs(): string {
-    return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high';
+    if (savingBattery()) return 'saving battery';
+    return this.renderer.lowPower ? 'low' : 'high';
   }
 
   /** What goes on, for the reports of errors. */
@@ -848,14 +853,9 @@ export class Game extends MatchFlow {
 
   playerName(p: number): string {
     if (p === this.you) return 'You';
-    return (
-      this.fightNames[p] ||
-      (this.you === null || this.fightCrowd
-        ? `Player ${this.playerAt(p) + 1}`
-        : this.online
-          ? 'Your opponent'
-          : 'The computer')
-    );
+    if (this.fightNames[p]) return this.fightNames[p];
+    if (this.you === null || this.fightCrowd) return `Player ${this.playerAt(p) + 1}`;
+    return this.online ? 'Your opponent' : 'The computer';
   }
 
   togglePause(): void {
@@ -1390,7 +1390,7 @@ export class Game extends MatchFlow {
     this.tellRenderer();
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown,
-      ahead = world !== this.world ? this.online!.ahead! : null;
+      ahead = world === this.world ? null : this.online!.ahead!;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
     if (this.rendering && this.showsCards) this.portraits.work(); // (the pictures that these screens asked for)
     const drawing = this.rendering && this.arenaInView,

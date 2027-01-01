@@ -72,7 +72,8 @@ function aimNose(world: World, s: Ship, p: Part): void {
     { dt } = world,
     arc = toRadians(times(nose.arc, 0.5));
   const enemy = targetOf(world, p, s.angle, arc, nose.range);
-  const wanted = enemy ? world.arena.bearing(p, enemy) : p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
+  const withoutEnemy = p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
+  const wanted = enemy ? world.arena.bearing(p, enemy) : withoutEnemy;
   const off = normAngle(wanted - p.angle);
   p.angle = turnToward(p.angle, wanted, turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt));
   keepInArc(p, s.angle, arc);

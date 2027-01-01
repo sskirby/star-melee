@@ -237,7 +237,7 @@ function shipHitsStructure(world: World, s: Ship, p: Platform | Transport | Part
   world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
   const dmg = collisionDamage(world, sp);
   if (!dmg) return;
-  const ram = s.side !== p.side ? ramDamage(world, s, p) : 0;
+  const ram = s.side === p.side ? 0 : ramDamage(world, s, p);
   if (ram) {
     world.damage(p, ram + dmg, p.x, p.y, s);
     spendRam(s);

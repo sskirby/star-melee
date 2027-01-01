@@ -91,7 +91,7 @@ function besideRock(
 
 /** Which of these spots, one for each of SIDES, is nearest to the rock, with a head start for the side they were on `last`. */
 function nearestSide(found: readonly ({ more: number } | null)[], last: number | undefined): number {
-  const cost = found.map((spot, side) => (!spot ? Infinity : Math.max(0, spot.more - (side === last ? STAY : 0))));
+  const cost = found.map((spot, side) => (spot ? Math.max(0, spot.more - (side === last ? STAY : 0)) : Infinity));
   const least = Math.min(...cost);
   return last !== undefined && cost[last] === least ? last : cost.indexOf(least);
 }

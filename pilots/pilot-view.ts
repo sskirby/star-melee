@@ -82,6 +82,7 @@ export function pilotView(world: World, seat: number) {
   const place = (p: Point) => ({ x: hundredth(me.x + arena.dx(me, p)), y: hundredth(me.y + arena.dy(me, p)) });
   const moving = (m: Moving) => ({ ...place(m), vx: hundredth(m.vx), vy: hundredth(m.vy) });
   const mine = (owner: Ship) => owner.side === me.side;
+  const whose = (s: Ship) => (s === me ? 'me' : 'enemy');
   const ship = (s: Ship) => ({
     ...moving(s),
     r: s.r,
@@ -140,7 +141,7 @@ export function pilotView(world: World, seat: number) {
         crew: d.crew,
         left: thousandth(Math.max(d.life, 0)),
         returning: d.returning,
-        on: d.attached ? (d.attached === me ? 'me' : 'enemy') : null,
+        on: d.attached ? whose(d.attached) : null,
       })),
     zones: world.zones
       .filter((z) => z.alive)

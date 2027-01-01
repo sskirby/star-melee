@@ -69,7 +69,8 @@ function encoder(world: World) {
 
   const enc = (v: Json, top = false): Json => {
     // (JSON would make -0 a plain 0, which hashWorld and atan2 tell apart.)
-    if (typeof v === 'number') return Object.is(v, -0) ? { $n: '-0' } : Number.isFinite(v) ? v : { $n: String(v) };
+    if (Object.is(v, -0)) return { $n: '-0' };
+    if (typeof v === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
     if (v === null || typeof v !== 'object') return v;
     if (cfg.has(v)) return { $cfg: cfg.get(v) };
     if (v === world.centralBody) return { $centralBody: 1 };

@@ -32,8 +32,8 @@ function pathOf(stack: readonly Frame[]): (string | number)[] {
   const path: (string | number)[] = [];
   for (const f of stack) {
     if (f.arr) path.push(f.index);
-    else if (f.key !== null) path.push(f.key);
-    else break;
+    else if (f.key === null) break;
+    else path.push(f.key);
   }
   return path;
 }

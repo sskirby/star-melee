@@ -10,7 +10,11 @@ import { muteChannel } from '../../unit/src/online/room.ts';
 
 beforeEach(clearReports);
 
-const pilots = ({ game }: BareGame) => game.picks.map((p) => (p.target ? 'target' : p.human ? 'human' : 'computer'));
+const pilots = ({ game }: BareGame) =>
+  game.picks.map((p) => {
+    if (p.target) return 'target';
+    return p.human ? 'human' : 'computer';
+  });
 /** What is lit up in player 2's column, of the choices of who flies. */
 const lit = (p: BareGame) =>
   [...p.html('data-player="1"').matchAll(/<button[^>]*aria-pressed="true"[^>]*>(Human|Computer|Target)</g)].map(

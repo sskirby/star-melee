@@ -164,7 +164,8 @@ if (!wholeRoster || values.pairings) {
 
 const all = flown.flat();
 const records = chosen.map((s) => ({ ...recordOf(s.id, all), score: s.score })).sort((a, b) => b.winRate - a.winRate);
-const line = wholeRoster ? fitScores(records) : againstAll ? ROSTER_LINE : null;
+const rosterLine = againstAll ? ROSTER_LINE : null,
+  line = wholeRoster ? fitScores(records) : rosterLine;
 const row = (r: ShipRecord & { score: number }) => [
   r.ship,
   percent(r.winRate),

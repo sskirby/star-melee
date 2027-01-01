@@ -9,6 +9,8 @@ const BIOME = fileURLToPath(new URL('../node_modules/@biomejs/biome/bin/biome', 
 /** What to do about each rule that is on. One without a line here is reported in Biome's words. */
 const ADVICE: Record<string, string> = {
   noParameterAssign: 'give the new value a name of its own: a parameter keeps what the caller gave',
+  noNestedTernary: 'write an early return in a function with a name, or name the inner choice first',
+  noNegationElse: 'put the positive case first',
   noUnusedFunctionParameters:
     'take out the parameter, or start its name with _ if what calls the function needs it there',
   noUnusedImports: 'take out the import, which nothing uses',

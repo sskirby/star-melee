@@ -41,6 +41,8 @@ import { isInt } from '../maths/util.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
 type Send = (msg: NetMessage, to?: number) => void;
+/** How what a player asks for goes along with their keys. */
+const REQUEST_BITS = { pause: PAUSE_BIT, resume: RESUME_BIT };
 type Snapshot = { n: number; s: WorldState; p?: unknown; by?: unknown; goes?: unknown };
 
 /** Ticks of input history kept, so a resync can replay from the host's snapshot. */
@@ -294,7 +296,7 @@ export class HostTicks {
   /** The first tick in which the world moves again. Until then it stands still as in a pause, on every side alike. */
   goesAt: number;
   /** What this player asks for with their next input: pause, resume, or nothing. */
-  request: 'pause' | 'resume' | null = null;
+  request: keyof typeof REQUEST_BITS | null = null;
   /** The last advance found its tick already scheduled (the delay had just shrunk), so it sent no keys. */
   skipped = false;
   /** Keys pressed while that was so. They go with the next ones, or a tap as short as that would be lost. */
@@ -502,7 +504,7 @@ export class HostTicks {
 
   /** The request that goes with the input for the next tick. */
   takeRequest(): number {
-    const ask = this.request === 'pause' ? PAUSE_BIT : this.request === 'resume' ? RESUME_BIT : 0;
+    const ask = this.request ? REQUEST_BITS[this.request] : 0;
     this.request = null;
     return ask;
   }

@@ -477,7 +477,8 @@ const uselessTwists = (campaign: CampaignConfig): Problem[] =>
     if (convoy && holdOut) say('guards.holdOut', 'does nothing with a convoy, which is what the fight is about');
     if (guards.ward) say('guards.ward', 'does nothing at a place, only in a quest');
     if (tug?.falls) say('guards.tug.falls', 'does nothing at a place, only in a quest');
-    const other = convoy ? 'a convoy' : holdOut ? 'holdOut' : undefined;
+    const withoutConvoy = holdOut ? 'holdOut' : undefined,
+      other = convoy ? 'a convoy' : withoutConvoy;
     if (tug && other) say('guards.tug', `does nothing with ${other}: a fight has one twist at a time`);
     if (ambush && (other || tug))
       say('guards.ambush', `does nothing with ${other ?? 'tug'}: a fight has one twist at a time`);

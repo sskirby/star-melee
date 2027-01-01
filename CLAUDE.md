@@ -217,7 +217,8 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
-  Also files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value and what is never used.
+  Also files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another and a negation with an else. (The campaign is left out of these two
+  in `biome.json` only until its own are unfolded: add none.)
 - `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
   It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.
   To blame a line on whoever wrote it, not on the commit that first formatted it: `git blame --ignore-revs-file .git-blame-ignore-revs <file>`.

@@ -224,6 +224,9 @@ function lightAbove(rng: Rng, kind: NebulaKind): { u: number; v: number } {
   return kind === 'horsehead' ? { u: rng.range(-0.3, 0.3), v: 0.72 } : { u: rng.range(-0.35, 0.35), v: 0.7 };
 }
 
+/** What the light falls on, in the kinds of painting that have such a thing. */
+const SHAPES: Partial<Record<NebulaKind, (rng: Rng) => Shape>> = { pillars, horsehead };
+
 /** Everything about a painting that its seed settles, and the broad strokes made from it. */
 export function plan({ kind, seed }: SkySpec) {
   const rng = makeRng(seed);
@@ -238,7 +241,7 @@ export function plan({ kind, seed }: SkySpec) {
     sin = Math.sin(turn);
   const lightAt = lightAbove(rng, kind);
   const light = { x: foot.x + lightAt.u * cos - lightAt.v * sin, y: foot.y + lightAt.u * sin + lightAt.v * cos };
-  const shape = kind === 'pillars' ? pillars(rng) : kind === 'horsehead' ? horsehead(rng) : null;
+  const shape = SHAPES[kind]?.(rng) ?? null;
   const radius = rng.range(0.27, 0.34);
   const away = { x: -side * rng.range(0.45, 0.8), y: rng.range(-0.35, 0.35) };
 

@@ -355,7 +355,8 @@ function togetherHint({ online }: Game, run: CoopRun): string {
     alone = online?.gauntlet.covered,
     mayTakeBack = online ? !onMap && run.picked[online.me] !== null : run.picked.some((p) => p !== null);
   const agree = alone ? 'Your partner goes along with you.' : "If you can't agree on a way, chance decides.",
-    who = alone ? 'you' : online ? 'you both' : 'both',
+    both = online ? 'you both' : 'both',
+    who = alone ? 'you' : both,
     hint = onMap ? `You fly together. ${agree}` : `It goes on when ${who} have picked.`;
   return `${hint}${mayTakeBack ? TAKE_BACK : ''}`;
 }

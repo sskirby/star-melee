@@ -273,8 +273,12 @@ const ENDINGS: [string, (g: ReturnType<typeof guest>) => void][] = [
 ];
 
 /** The ticks in hand at each frame of a fight: `usual`, but for a silence of a while, with all of its word at its end. */
-const inHandByFrame = (usual: number) =>
-  Array.from({ length: 700 }, (_, i) => (i > 200 && i < 240 ? 0 : i === 240 ? 90 : usual));
+const inHandByFrame = (usual: number) => [
+  ...Array(201).fill(usual),
+  ...Array(39).fill(0),
+  90,
+  ...Array(459).fill(usual),
+];
 
 /** What there is to see of a screen after a frame with this many ticks in hand: ticks, owed, stalled, notice, behind. */
 const seenAfterFrame = (g: ReturnType<typeof guest>, inHand: number) => [

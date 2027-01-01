@@ -85,7 +85,9 @@ async function wreck() {
     [h] = w.wrecks,
     [me, other] = w.ships,
     pointed = () =>
-      k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
+      k.renderer
+        .outOfView(w)
+        .flatMap((p) => [...(p.wreck ? ['wreck'] : []), ...(p.goal === undefined ? [] : [`gate ${p.goal}`])]);
   unhurt(w.ships);
   play(k, 1);
   const view = k.renderer.views.get(h.id) as WreckView,

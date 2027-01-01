@@ -292,7 +292,7 @@ export class Synth {
     mod.type = fm.wave ?? 'sine';
     const [f0, f1] = pair(v.freq ?? 440);
     const ratio = fm.ratio ?? 1;
-    const [m0, m1] = fm.freq !== undefined ? pair(fm.freq) : [f0 * ratio, f1 * ratio];
+    const [m0, m1] = fm.freq === undefined ? [f0 * ratio, f1 * ratio] : pair(fm.freq);
     ramp(mod.frequency, m0 * pitch, m1 * pitch, t0, sweepEnd(t0, t1, v.sweep));
     mod.detune.value = detune;
     const [d0, d1] = pair(fm.depth ?? f0);
@@ -346,7 +346,7 @@ export class Synth {
     const mod = ctx.createOscillator();
     mod.type = r.wave ?? 'sine';
     const [b0, b1] = pair(v.freq ?? 440);
-    const [m0, m1] = r.freq !== undefined ? pair(r.freq) : [b0 * (r.ratio ?? 1.5), b1 * (r.ratio ?? 1.5)];
+    const [m0, m1] = r.freq === undefined ? [b0 * (r.ratio ?? 1.5), b1 * (r.ratio ?? 1.5)] : pair(r.freq);
     ramp(mod.frequency, m0 * pitch, m1 * pitch, t0, sweepEnd(t0, t1, v.sweep));
     mod.detune.value = detune;
     const depth = ctx.createGain();

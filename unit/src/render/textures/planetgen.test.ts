@@ -20,22 +20,18 @@ const whole = (spec: PlanetSpec, seed = 7): PlanetPixels[] =>
 
 /** Where the GPU looks in a cube map for a direction (the table in the OpenGL ES 3.0 specification, section 3.8.10). */
 function lookedUp([x, y, z]: [number, number, number], size: number): { face: number; i: number; j: number } {
+  const [face, s, t, m] = axisLookedUp(x, y, z);
+  return { face, i: Math.floor(((s / m + 1) / 2) * size), j: Math.floor(((t / m + 1) / 2) * size) };
+}
+
+/** The row of that table for a direction: the face, where on it before it is scaled, and the length along the axis that is longest. */
+function axisLookedUp(x: number, y: number, z: number): [face: number, s: number, t: number, m: number] {
   const ax = Math.abs(x),
     ay = Math.abs(y),
     az = Math.abs(z);
-  const [face, s, t, m] =
-    ax >= ay && ax >= az
-      ? x > 0
-        ? [0, -z, -y, ax]
-        : [1, z, -y, ax]
-      : ay >= az
-        ? y > 0
-          ? [2, x, z, ay]
-          : [3, x, -z, ay]
-        : z > 0
-          ? [4, x, -y, az]
-          : [5, -x, -y, az];
-  return { face, i: Math.floor(((s / m + 1) / 2) * size), j: Math.floor(((t / m + 1) / 2) * size) };
+  if (ax >= ay && ax >= az) return x > 0 ? [0, -z, -y, ax] : [1, z, -y, ax];
+  if (ay >= az) return y > 0 ? [2, x, z, ay] : [3, x, -z, ay];
+  return z > 0 ? [4, x, -y, az] : [5, -x, -y, az];
 }
 
 test("each pixel of a planet's pictures is made for the direction the GPU looks it up by", () => {

@@ -69,7 +69,12 @@ function heldPhaser() {
         at.sparks = { x, y };
       },
       arena: w.arena,
-      toHull: (on, _x, _y, _angle, length) => length + (on === 5 ? 30 : on === 6 ? at.further : 0),
+      toHull: (on, _x, _y, _angle, length) =>
+        length +
+        (new Map([
+          [5, 30],
+          [6, at.further],
+        ]).get(on!) ?? 0),
     }),
   );
   const ab = s.cfg.primary as ChannelAbility;

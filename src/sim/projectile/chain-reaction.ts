@@ -1,6 +1,6 @@
 // Bombs that set off whatever they destroy, which sets off what is near that (`explode.chain`).
 
-import type { Blast, ChainReaction, Projectile, Turns } from '../world/entities.ts';
+import type { Asteroid, Blast, ChainReaction, Projectile, Target, Turns } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { blast, inBlast } from './bomb.ts';
 
@@ -39,8 +39,7 @@ function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
     next: Blast[] = [];
   for (const e of turns.destroyed) {
     if (c.set.has(e.id) || (e.kind === 'projectile' && !isSolid(e))) continue;
-    const side = e.kind === 'asteroid' ? null : 'side' in e ? e.side : e.owner.side;
-    if (side === c.bomb.owner.side || !c.blasts.some((b) => inBlast(world, b, e))) continue;
+    if (isOnSide(e, c.bomb.owner.side) || !c.blasts.some((b) => inBlast(world, b, e))) continue;
     c.set.add(e.id);
     next.push({ x: e.x, y: e.y, radius: Math.max(radius, e.kind === 'asteroid' ? e.r * chain!.radiusPerSize : 0) });
   }
@@ -53,3 +52,9 @@ function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
  */
 const isSolid = (p: Projectile): boolean =>
   (p.mass > 0 && p.gravity) || p.shootable || !!p.returns || (!!p.explode && !p.explode.chain);
+
+/** Is this that side's own? An asteroid never is, not even one that a claw holds. */
+function isOnSide(e: Target | Asteroid | Projectile, side: number): boolean {
+  if (e.kind === 'asteroid') return false;
+  return ('side' in e ? e.side : e.owner.side) === side;
+}

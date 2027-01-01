@@ -98,9 +98,9 @@ const rules = (file: string, json: string, map: boolean): string => {
     flagship?: unknown;
     retreat?: unknown;
   };
-  return JSON.stringify(
-    file !== CAMPAIGN ? read : map ? [read.signatures, read.flagship, read.retreat] : read.signatures,
-    (key, value: unknown) => (LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value),
+  const ofCampaign = map ? [read.signatures, read.flagship, read.retreat] : read.signatures;
+  return JSON.stringify(file === CAMPAIGN ? ofCampaign : read, (key, value: unknown) =>
+    LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value,
   );
 };
 

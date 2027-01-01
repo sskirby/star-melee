@@ -612,7 +612,8 @@ export abstract class MatchFlow {
   modeOf(tab: 'melee'): 'duel' | 'melee';
   modeOf(tab: Tab): Mode;
   modeOf(tab: Tab): Mode {
-    return tab !== 'melee' ? tab : this.mode === 'duel' || this.mode === 'melee' ? this.mode : this.lastFight;
+    if (tab !== 'melee') return tab;
+    return this.mode === 'duel' || this.mode === 'melee' ? this.mode : this.lastFight;
   }
 
   /** Who fights whom, of all there is to pick on the melee's tab. */

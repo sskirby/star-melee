@@ -183,11 +183,17 @@ export const SeatName = ({ g, i, className }: GameProps & { i: number; className
 
 /** What is said if that can't be shown there. */
 export const seatNameRefused = (g: Game, i: number): ReactNode =>
-  isRude(i ? (g.coop.wingmanPicked ? '' : g.coop.partnerName) : g.myName) ? (
+  isRude(nameTyped(g, i)) ? (
     <span role="status" className="name-refused text-gold">
       This name can't go on the leaderboard
     </span>
   ) : null;
+
+/** What is typed as the name of player i of two at this keyboard. A wingman has none. */
+function nameTyped(g: Game, i: number): string {
+  if (i === 0) return g.myName;
+  return g.coop.wingmanPicked ? '' : g.coop.partnerName;
+}
 
 /** On the card of a ship that two at this keyboard fly today: whose it is, with their name, or how well the wingman flies. */
 const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
@@ -660,11 +666,9 @@ export function DeleteRuns({ g }: GameProps) {
       {...left}
       className={cx(
         'delete-runs outline-none',
-        count
-          ? 'mt-1.5 flex flex-none items-center gap-2 rounded border border-line px-2.5 py-1.5 text-xs short:py-1'
-          : news
-            ? 'mt-1.5 flex-none text-sm text-gold phone:text-xs'
-            : 'absolute',
+        count > 0 &&
+          'mt-1.5 flex flex-none items-center gap-2 rounded border border-line px-2.5 py-1.5 text-xs short:py-1',
+        !count && (news ? 'mt-1.5 flex-none text-sm text-gold phone:text-xs' : 'absolute'),
       )}
     >
       {count ? (
@@ -929,7 +933,8 @@ function namingOf({ gauntlet: { leaderboard }, myName: name, coop }: Game, run: 
 /** What is wrong with a run's name, or with the one that it was to get, and what else there is to do about it. */
 function namingNews(g: Game, run: NamedRun, { failed, refused }: ReturnType<typeof namingOf>): string {
   const byOther = g.gauntlet.leaderboard.flownHere(run) && (failed ? failed === 'name' : run.standIn),
-    why = failed ? NOT_RENAMED[failed] : refused ? NOT_RENAMED.name : REPLACED;
+    problem = failed || (refused && 'name'),
+    why = problem ? NOT_RENAMED[problem] : REPLACED;
   return `${why}${byOther ? " Player 2's name is changed on the menu for two." : ''}`;
 }
 
@@ -1091,8 +1096,8 @@ export function crewLine({ crew, ship, gained }: GauntletRun, towed = false): st
     crew > ship.crew
       ? `${crew} crew, ${crew - ship.crew} more than its usual ${ship.crew}`
       : `${crew} of ${ship.crew} crew`;
-  const since = towed ? ', towed home' : gained.crew ? `, ${gained.crew} of them just back` : '';
-  return `${ship.name}: ${aboard}${since}.`;
+  const back = gained.crew ? `, ${gained.crew} of them just back` : '';
+  return `${ship.name}: ${aboard}${towed ? ', towed home' : back}.`;
 }
 /** Where the run goes after this pick, if that isn't open yet. */
 export function nextText(

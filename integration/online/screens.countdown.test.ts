@@ -21,11 +21,7 @@ for (const [me, who] of [
       { game } = p; // (with none of its own: the host's counts)
     if (me === 0) game.config.campaign.countdown = 3;
     const r =
-      me === 0
-        ? await meet(game, await browser())
-        : me === 1
-          ? await meet(await browser(host), game)
-          : await meet(await browser(host), await browser());
+      me === 0 ? await meet(game, await browser()) : await meet(await browser(host), me === 1 ? game : await browser());
     if (me === SPECTATOR) {
       r.watch(game as Game & FakeGame);
       r.settle();

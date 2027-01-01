@@ -137,13 +137,11 @@ test('the usage page asks again after a wrong key', async ({ page }) => {
 
 /** From now on the service answers a request for its totals with this, or, with `null`, can't be reached. */
 const answerInsteadOfTheTotals = (page: Page, answer: { status: number; json?: object; body?: string } | null) =>
-  page.route(TOTALS_URL, (route) =>
-    !answer
-      ? route.abort()
-      : route.request().method() === 'OPTIONS'
-        ? route.fallback()
-        : route.fulfill({ ...answer, headers: { 'access-control-allow-origin': '*' } }),
-  );
+  page.route(TOTALS_URL, (route) => {
+    if (!answer) return route.abort();
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    return route.fulfill({ ...answer, headers: { 'access-control-allow-origin': '*' } });
+  });
 
 for (const [what, answer, says] of [
   ['of too many tries', { status: 429, json: { error: 'too-often' } }, 'Too many tries. Wait a minute.'],

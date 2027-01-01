@@ -562,8 +562,8 @@ export class MeleeRoom {
 
   /** Something for one of the players of the match, or for everyone. */
   send(msg: NetMessage, to?: number): void {
-    if (to !== undefined) this.flyers[to]?.send(msg);
-    else for (const ch of this.everyone()) ch.send(msg);
+    if (to === undefined) for (const ch of this.everyone()) ch.send(msg);
+    else this.flyers[to]?.send(msg);
   }
 
   /** ...or for those who only watch it. */
