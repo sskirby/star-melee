@@ -282,3 +282,41 @@ for (const [player, side] of [
     expect(await crewBar(page, player, 0.5, 300)).toEqual([0.5, 1, 0]);
   });
 }
+
+test('the status a ship is under hangs by its box, which keeps its size, in a duel and in a melee', async ({
+  page,
+}) => {
+  await openGame(page);
+  for (const count of [2, 4]) {
+    await page.evaluate((count) => {
+      const k = window.starMelee,
+        { ships } = k.config;
+      k.setRendering(false);
+      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
+      if (count > 2) {
+        k.newWorld(
+          ships.slice(0, count).map((ship, i) => ({ ship, human: !i })),
+          5,
+        );
+        k.fightCrowd = Array.from({ length: count }, () => ({ ...k.pair[0] }));
+        k.beginPlaying();
+      }
+      k.tick(1 / 60);
+    }, count);
+    const box = page.locator('#hud .p0'),
+      status = box.locator('.status');
+    await expect(status).toBeHidden();
+    const before = (await box.boundingBox())!;
+    await page.evaluate(() => {
+      const k = window.starMelee;
+      k.world!.ships[0].status.freeze = 2.5;
+      k.tick(1 / 60);
+    });
+    await expect(status).toHaveText('Frozen 3');
+    const after = (await box.boundingBox())!,
+      label = (await status.boundingBox())!;
+    expect(after, 'the box is as it was').toEqual(before);
+    const beside = label.x >= before.x + before.width || label.y >= before.y + before.height;
+    expect(beside, 'the words cover none of the box').toBe(true);
+  }
+});

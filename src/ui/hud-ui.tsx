@@ -129,6 +129,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
           color={g.colors[i]}
           right={onRight}
           small={small}
+          crowd
           spare={isGuest(g.world!.seats[i]) || (onRight && nth > 2)}
         >
           <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
@@ -231,8 +232,17 @@ function HudPanel({
   right = i > 0,
   small,
   spare,
+  crowd,
   children,
-}: GameProps & { i: number; color: Color; right?: boolean; small?: boolean; spare?: boolean; children: ReactNode }) {
+}: GameProps & {
+  i: number;
+  color: Color;
+  right?: boolean;
+  small?: boolean;
+  spare?: boolean;
+  crowd?: boolean;
+  children: ReactNode;
+}) {
   const marked = marksShown(g.severalFly); // (wider by the mark, so that it takes nothing from the name)
   const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
   return (
@@ -240,13 +250,24 @@ function HudPanel({
       data-keep-clear
       data-panel
       className={cx(
-        `p${i} rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`,
+        `p${i} relative rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`,
         edge,
         spare && '[@media(max-height:600px)]:[display:none]',
       )}
       style={playerColor(color)}
     >
       {children}
+      {/* The status effects the ship is under, and their seconds left (HudUpdates). It hangs outside the box, which keeps its size: under it in a duel, and in a melee, where boxes are stacked, beside it. */}
+      <div
+        data-keep-clear
+        className={cx(
+          'status absolute rounded-md border border-current bg-space/85 px-2 text-xs font-bold whitespace-nowrap tabular-nums phone:text-2xs',
+          crowd
+            ? cx('top-0', right ? 'right-full mr-2' : 'left-full ml-2')
+            : cx('top-full mt-1', right ? '-right-px' : '-left-px'),
+        )}
+        hidden
+      ></div>
     </div>
   );
 }

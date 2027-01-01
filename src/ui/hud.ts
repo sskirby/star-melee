@@ -6,6 +6,7 @@
 import { placePointers } from './kit/edge-pointers.ts';
 import { settings } from '../settings/settings.ts';
 import { markHue } from '../render/rock-marks.ts';
+import { STATUS_COLORS } from '../render/views/view.ts';
 import { circleMeetsBox, clearSpot } from './kit/ui-layout.ts';
 import { isPowered, modeToTell } from '../sim/abilities.ts';
 import { angleOf } from '../maths/angles.ts';
@@ -13,7 +14,7 @@ import { isLowCrew } from '../sim/fight-cues.ts';
 import { clock } from '../maths/util.ts';
 import type { World } from '../sim/sim.ts';
 import type { Point, Ship } from '../sim/entities.ts';
-import type { ShipConfig, Slot } from '../config/types.ts';
+import type { ShipConfig, Slot, StatusKind } from '../config/types.ts';
 import type { Game } from '../app/main.ts';
 import type { Box } from '../browser/element.ts';
 import type { Hud } from '../app/screens.ts';
@@ -90,6 +91,22 @@ export function modeNames(s: Ship, slot: Slot): { label: string; button: string 
     : { label: `${abilityName(s.cfg, slot)}${mode && `: ${mode}`}`, button: mode || buttonName(s.cfg, slot) };
 }
 
+/** What a ship's box calls each status effect, the one that takes most from its pilot first. */
+const STATUS_NAMES: [StatusKind, string][] = [
+  ['shutdown', 'Shut down'],
+  ['freeze', 'Frozen'],
+  ['scramble', 'Scrambled'],
+  ['invert', 'Reversed'],
+];
+
+/** The status effects a ship is under, each with the seconds left of it. A scramble reverses the helm too, so a reversal is not told beside it. */
+export function statusesUnder(s: Pick<Ship, 'status' | 'alive'>): { kind: StatusKind; words: string }[] {
+  if (!s.alive) return [];
+  return STATUS_NAMES.filter(([kind]) => s.status[kind] > 0 && !(kind === 'invert' && s.status.scramble > 0)).map(
+    ([kind, name]) => ({ kind, words: `${name} ${Math.ceil(s.status[kind])}` }),
+  );
+}
+
 /** Writes into the HUD what changes every frame. */
 export class HudUpdates implements Hud {
   private readonly g: Game;
@@ -132,6 +149,13 @@ export class HudUpdates implements Hud {
       if (s.boost) {
         boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
         boost.style.color = s.boost.what.color;
+      }
+      const status = part('.status'),
+        under = statusesUnder(s);
+      status.hidden = !under.length;
+      if (under.length) {
+        setText(status, under.map((u) => u.words).join(' · '));
+        status.style.color = STATUS_COLORS[under[0].kind];
       }
       p.classList.toggle('dead', !s.alive);
     });
