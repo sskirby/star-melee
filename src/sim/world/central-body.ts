@@ -13,6 +13,14 @@ const TRIES = 20;
 /** The seed of the fight's nth body: the first has the fight's own. */
 export const bodySeed = (world: World, nth: number): number => (world.seed ^ Math.imul(nth, NEXT_SEED)) >>> 0;
 
+/** A ship was lost: the body changes, unless it is doing so already or the fight is decided. */
+export function shipLost(world: World): void {
+  const cfg = world.game.centralBody.change;
+  if (!world.bodyChanges || world.bodyChange || world.endTimer !== null) return;
+  world.bodiesSoFar++;
+  world.bodyChange = { from: world.theme.centralBody, to: nextBody(world), since: -cfg.delaySeconds, started: false };
+}
+
 /** The body after the one that is here: of another type, if there is one. */
 function nextBody(world: World): Theme['centralBody'] {
   const seed = bodySeed(world, world.bodiesSoFar),
@@ -21,12 +29,4 @@ function nextBody(world: World): Theme['centralBody'] {
   for (let i = 0, body = first; i < TRIES; body = roll(++i))
     if (body.type !== world.theme.centralBody.type) return body;
   return first;
-}
-
-/** A ship was lost: the body changes, unless it is doing so already or the fight is decided. */
-export function shipLost(world: World): void {
-  const cfg = world.game.centralBody.change;
-  if (!world.bodyChanges || world.bodyChange || world.endTimer !== null) return;
-  world.bodiesSoFar++;
-  world.bodyChange = { from: world.theme.centralBody, to: nextBody(world), since: -cfg.delaySeconds, started: false };
 }

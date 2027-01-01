@@ -16,12 +16,6 @@ import type { Config, GauntletMission, PlayerKeys, ShipConfig } from '../../conf
 import type { DayRuns } from '../choices.ts';
 import { GameMode } from './mode.ts';
 
-/** What a fight at this stop is about, for the usage service. */
-const stopInfo = ({ kind, mission }: Stop) => ({
-  ...(kind !== 'dock' && { gauntlet_stop_kind: kind }),
-  ...(mission && { mission_id: mission.id }),
-});
-
 /** What everyone flies today, with the ships of this copy of the game. */
 export interface TodaysRun<R> {
   /** Each player's. */
@@ -130,11 +124,6 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
   /** Done once that is known for sure. */
   protected shared?: Promise<void>;
 
-  /** What player 2 was called, of a run at one keyboard. (Online their own page has a say in it.) */
-  private get partner(): string | undefined {
-    return this.shared ? undefined : this.beside;
-  }
-
   /** Another run begins. */
   protected nothingSent(): void {
     this.toSend = this.listThen = null;
@@ -167,6 +156,11 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     if (game.myName) this.send(true);
     else game.gauntlet.leaderboard.hold(run, this.partner);
     void this.lookUp(run);
+  }
+
+  /** What player 2 was called, of a run at one keyboard. (Online their own page has a say in it.) */
+  private get partner(): string | undefined {
+    return this.shared ? undefined : this.beside;
   }
 
   /** Get the list that this run would go on. */
@@ -247,3 +241,9 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     game.playResult(resultCue([], [], true));
   }
 }
+
+/** What a fight at this stop is about, for the usage service. */
+const stopInfo = ({ kind, mission }: Stop) => ({
+  ...(kind !== 'dock' && { gauntlet_stop_kind: kind }),
+  ...(mission && { mission_id: mission.id }),
+});

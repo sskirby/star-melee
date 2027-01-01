@@ -23,12 +23,6 @@ const wordsOf = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** Does every word typed begin a word of this text? ("dom" finds a Dominion, but not a kingdom.) */
-function matches(text: string, filter: string): boolean {
-  const words = wordsOf(text);
-  return wordsOf(filter).every((typed) => words.some((w) => w.startsWith(typed)));
-}
-
 /** Does this filter leave anything out? Not with spaces or punctuation alone. */
 export const isFilter = (filter: string): boolean => wordsOf(filter).length > 0;
 
@@ -47,6 +41,12 @@ export function listShips(
     .sort(ORDER[sort])
     .map((s) => s.id);
   return isFilter(filter) ? [...found, ...random] : [...random, ...found];
+}
+
+/** Does every word typed begin a word of this text? ("dom" finds a Dominion, but not a kingdom.) */
+function matches(text: string, filter: string): boolean {
+  const words = wordsOf(text);
+  return wordsOf(filter).every((typed) => words.some((w) => w.startsWith(typed)));
 }
 
 /** The pick one step down the list (`dir` 1) or up it (-1), round the ends. From a pick that the filter hides, down goes to the top and up to the bottom. */

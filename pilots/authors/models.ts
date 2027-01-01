@@ -181,23 +181,6 @@ const TO_GO_ON = 'gemini-continuation';
 
 const totalOf = (parts: readonly Part[], of: (p: Part) => number): number => parts.reduce((t, p) => t + of(p), 0);
 
-/** Asks for an answer, and for the rest of it as long as there is more to come. */
-async function askInParts(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Part[]> {
-  const parts = [await patiently(() => askForPart(c, messages), waits)];
-  for (let last = parts[0]; last.goOn && parts.length < mostParts(c); last = parts.at(-1)!) {
-    const begun = { role: 'assistant', content: last.text, reasoning_details: [last.goOn] };
-    try {
-      parts.push(await patiently(() => askForPart(c, [...messages, begun]), waits));
-    } catch (e) {
-      throw new Failed((e as Error).message, {
-        charged: !(e instanceof Failed) || e.charged,
-        spent: totalOf(parts, (p) => p.dollars),
-      });
-    }
-  }
-  return parts;
-}
-
 /** One answer, which takes a few requests if it is longer than the model writes for one. */
 async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Answer> {
   const parts = await askInParts(c, messages, waits);
@@ -217,6 +200,23 @@ async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits:
         ? null
         : { role: 'assistant', content: text, ...(thoughts.length ? { reasoning_details: thoughts } : {}) },
   };
+}
+
+/** Asks for an answer, and for the rest of it as long as there is more to come. */
+async function askInParts(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Part[]> {
+  const parts = [await patiently(() => askForPart(c, messages), waits)];
+  for (let last = parts[0]; last.goOn && parts.length < mostParts(c); last = parts.at(-1)!) {
+    const begun = { role: 'assistant', content: last.text, reasoning_details: [last.goOn] };
+    try {
+      parts.push(await patiently(() => askForPart(c, [...messages, begun]), waits));
+    } catch (e) {
+      throw new Failed((e as Error).message, {
+        charged: !(e instanceof Failed) || e.charged,
+        spent: totalOf(parts, (p) => p.dollars),
+      });
+    }
+  }
+  return parts;
 }
 
 interface Part extends Omit<Answer, 'message'> {

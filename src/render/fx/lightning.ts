@@ -43,30 +43,6 @@ export function jaggedPath(rng: Rng, a: Pt, b: Pt, jag = 0.22, detail = 5): Pt[]
   return pts;
 }
 
-/** Push the quads for a tapering strip along pts into pos (x, y, z per vertex). */
-function strip(pos: number[], pts: Pt[], w0: number, w1: number): void {
-  const n = pts.length;
-  for (let i = 1; i < n; i++) {
-    const [x0, y0] = pts[i - 1],
-      [x1, y1] = pts[i];
-    const dx = x1 - x0,
-      dy = y1 - y0,
-      len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len,
-      ny = dx / len;
-    const wa = lerp(w0, w1, (i - 1) / (n - 1)) / 2,
-      wb = lerp(w0, w1, i / (n - 1)) / 2;
-    // Overlap each quad a little past its joint so bends don't show gaps.
-    const ex = (dx / len) * wa * 0.5,
-      ey = (dy / len) * wa * 0.5;
-    const a = [x0 - ex + nx * wa, y0 - ey + ny * wa],
-      b = [x0 - ex - nx * wa, y0 - ey - ny * wa];
-    const c = [x1 + ex + nx * wb, y1 + ey + ny * wb],
-      d = [x1 + ex - nx * wb, y1 + ey - ny * wb];
-    pos.push(a[0], a[1], 0, b[0], b[1], 0, c[0], c[1], 0, b[0], b[1], 0, d[0], d[1], 0, c[0], c[1], 0);
-  }
-}
-
 /** Geometry for a branching bolt from a to b. */
 export function boltGeometry(rng: Rng, a: Pt, b: Pt, opts: BoltOptions = {}): THREE.BufferGeometry {
   const { jag = 0.22, detail = 5, branch = 0.12, width = 3 } = opts;
@@ -92,6 +68,30 @@ export function boltGeometry(rng: Rng, a: Pt, b: Pt, opts: BoltOptions = {}): TH
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return g;
+}
+
+/** Push the quads for a tapering strip along pts into pos (x, y, z per vertex). */
+function strip(pos: number[], pts: Pt[], w0: number, w1: number): void {
+  const n = pts.length;
+  for (let i = 1; i < n; i++) {
+    const [x0, y0] = pts[i - 1],
+      [x1, y1] = pts[i];
+    const dx = x1 - x0,
+      dy = y1 - y0,
+      len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len,
+      ny = dx / len;
+    const wa = lerp(w0, w1, (i - 1) / (n - 1)) / 2,
+      wb = lerp(w0, w1, i / (n - 1)) / 2;
+    // Overlap each quad a little past its joint so bends don't show gaps.
+    const ex = (dx / len) * wa * 0.5,
+      ey = (dy / len) * wa * 0.5;
+    const a = [x0 - ex + nx * wa, y0 - ey + ny * wa],
+      b = [x0 - ex - nx * wa, y0 - ey - ny * wa];
+    const c = [x1 + ex + nx * wb, y1 + ey + ny * wb],
+      d = [x1 + ex - nx * wb, y1 + ey - ny * wb];
+    pos.push(a[0], a[1], 0, b[0], b[1], 0, c[0], c[1], 0, b[0], b[1], 0, d[0], d[1], 0, c[0], c[1], 0);
+  }
 }
 
 /** An additive, over-bright material for bolts. */

@@ -16,9 +16,6 @@ const LATE_SHARE = 0.02;
 /** A screen whose frames take longer than this many seconds is a slow one (dropOwed). */
 const SLOW_FRAME = 1 / 40;
 
-/** What dropOwed looks at, over the last second: its frames, the time left over after each that waited for the host's word, the least left over after any, and the fewest ticks still in hand (takeUpSlack). */
-const nothingOwed = () => ({ seconds: 0, frames: 0, waits: [] as number[], least: Infinity, spare: Infinity });
-
 /** The most seconds that a match waiting for the other side owes, to be played at once when their word comes. */
 const OWED_SECONDS = 0.25;
 /** With this many more ticks in hand than usual all through a second, we have fallen behind (takeUpSlack). */
@@ -231,3 +228,6 @@ export class Pacing {
     this.#spares = this.#spares.map((spare) => spare - this.#hurry / step); // they are from before
   }
 }
+
+/** What dropOwed looks at, over the last second: its frames, the time left over after each that waited for the host's word, the least left over after any, and the fewest ticks still in hand (takeUpSlack). */
+const nothingOwed = () => ({ seconds: 0, frames: 0, waits: [] as number[], least: Infinity, spare: Infinity });

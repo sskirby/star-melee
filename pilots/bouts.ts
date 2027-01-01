@@ -157,10 +157,29 @@ export async function flyBout(
   };
 }
 
-const endOf = (s: Ship): End => ({
-  crew: Math.max(0, s.crew),
-  killer: s.alive ? null : (s.crashedInto?.what ?? 'combat'),
-});
+async function duel(
+  game: GameConfig,
+  ships: readonly ShipConfig[],
+  seats: readonly Entrant[],
+  { seed, record }: Bout,
+  most: number,
+  onThinking?: (seat: number | null) => void,
+): Promise<Omit<Result, keyof Bout>> {
+  const world = new Fight(game, ships, { seed });
+  const { guests, pilots } = await boardPilots(world, seats, most, onThinking);
+  const pressed = flyToEnd(world, pilots, seats, most, record);
+  const won = world.winners(),
+    both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
+  return {
+    points: pointsOf(won),
+    seconds: world.time,
+    body: world.theme.centralBody.kind,
+    ends: [endOf(world.ships[0]), endOf(world.ships[1])],
+    faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }),
+    logs: both((g) => g?.log() ?? []),
+    ...(record ? { keys: [packKeys(pressed[0]), packKeys(pressed[1])] } : {}),
+  };
+}
 
 /** Who presses the keys of each seat: its guest pilot, boarded, or the game's own computer pilot. */
 async function boardPilots(
@@ -202,29 +221,10 @@ function flyToEnd(
   return pressed;
 }
 
-async function duel(
-  game: GameConfig,
-  ships: readonly ShipConfig[],
-  seats: readonly Entrant[],
-  { seed, record }: Bout,
-  most: number,
-  onThinking?: (seat: number | null) => void,
-): Promise<Omit<Result, keyof Bout>> {
-  const world = new Fight(game, ships, { seed });
-  const { guests, pilots } = await boardPilots(world, seats, most, onThinking);
-  const pressed = flyToEnd(world, pilots, seats, most, record);
-  const won = world.winners(),
-    both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
-  return {
-    points: pointsOf(won),
-    seconds: world.time,
-    body: world.theme.centralBody.kind,
-    ends: [endOf(world.ships[0]), endOf(world.ships[1])],
-    faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }),
-    logs: both((g) => g?.log() ?? []),
-    ...(record ? { keys: [packKeys(pressed[0]), packKeys(pressed[1])] } : {}),
-  };
-}
+const endOf = (s: Ship): End => ({
+  crew: Math.max(0, s.crew),
+  killer: s.alive ? null : (s.crashedInto?.what ?? 'combat'),
+});
 
 /** What the pilot in the first seat gets for a fight that these seats won: half for a draw. */
 function pointsOf(won: readonly number[]): number {

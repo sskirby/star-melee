@@ -234,15 +234,6 @@ const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
   </div>
 );
 
-/** How large a player's box is: wider by the mark if that is shown, so that it takes nothing from the name. */
-const boxSize = (marked: boolean): string =>
-  cx(
-    marked ? 'w-[274px]' : 'w-[260px]',
-    'py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)',
-  );
-const smallBoxSize = (marked: boolean): string =>
-  marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]';
-
 /** One player's HUD box, mirrored for Player 2. On a phone it is small (and clear of the pause button), just the name and two thin bars, so that it covers less of the fight. A `spare` one has no room on a low screen. HudUpdates finds it as `.p0` / `.p1` and adds `dead`. */
 function HudPanel({
   g,
@@ -293,6 +284,16 @@ function HudPanel({
     </div>
   );
 }
+
+const smallBoxSize = (marked: boolean): string =>
+  marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]';
+
+/** How large a player's box is: wider by the mark if that is shown, so that it takes nothing from the name. */
+const boxSize = (marked: boolean): string =>
+  cx(
+    marked ? 'w-[274px]' : 'w-[260px]',
+    'py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)',
+  );
 
 /**
  * A crew or energy bar. HudUpdates sets its `.fill` width and `.label` text every frame. A crew bar has a pale `.lost` under

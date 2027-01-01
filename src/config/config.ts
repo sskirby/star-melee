@@ -707,8 +707,6 @@ function oddMissions({ list }: Config['missions']): Problem[] {
 
 /** A ship that a config file names, and where. */
 type NamedShip = [where: string, id: string];
-/** A whole list of them. */
-const namedIn = (list: string, ids: readonly string[] = []): NamedShip[] => ids.map((id, i) => [`${list}[${i}]`, id]);
 
 function shipsInCampaign(campaign: CampaignConfig): NamedShip[] {
   const { ark, start, starts, dominion, sizes, flagship, factions, places, quests } = campaign;
@@ -731,6 +729,9 @@ function shipsInCampaign(campaign: CampaignConfig): NamedShip[] {
     ),
   ];
 }
+
+/** A whole list of them. */
+const namedIn = (list: string, ids: readonly string[] = []): NamedShip[] => ids.map((id, i) => [`${list}[${i}]`, id]);
 
 const shipsInMissions = ({ wards, list }: Config['missions']): NamedShip[] => [
   ['wards.ship', wards.ship],

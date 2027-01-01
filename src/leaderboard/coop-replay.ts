@@ -13,41 +13,6 @@ import type { PlayedRun } from './gauntlet-replay.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
 
-/** What one of the two flew and picked. */
-const asPlayed = ({ base, upgrades, repairs }: CoopRun['runs'][number]) => ({
-  ship: base.id,
-  upgrades: upgrades.map((u) => u.id),
-  repairs,
-});
-
-/**
- * Fly the fight that the run has come to, by the keys of both from step `first` on. Returns where those of the next one begin.
- * `online`: they played over the network (SentPartner).
- */
-function playCoopFight(
-  run: CoopRun,
-  game: Config['game'],
-  held: Uint8Array[],
-  first: number,
-  online?: boolean,
-): number {
-  const { start } = run,
-    world = stopWorld(game, start);
-  const pilots = online
-    ? pilotsApart(world, start)
-    : world.ships.map((s, i) => new AIPilot(world, s, start.seats[i].skill));
-  let step = first;
-  while (!world.over) {
-    if (step >= held[0].length) throw new Error('the keys end before the run does');
-    world.step([...held.map((of) => unpackInput(of[step])), ...pilots.slice(held.length).map((p) => p.update())]);
-    step++;
-    world.drainEvents();
-  }
-  const { crew, failed } = resultOf(world);
-  run.record(crew, !failed);
-  return step;
-}
-
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
 export function playCoopRun(
   config: RunConfig & Pick<Config, 'game'>,
@@ -94,3 +59,38 @@ export function playCoopRun(
     partner: { ...theirs, ...(computer && { computer }) },
   };
 }
+
+/**
+ * Fly the fight that the run has come to, by the keys of both from step `first` on. Returns where those of the next one begin.
+ * `online`: they played over the network (SentPartner).
+ */
+function playCoopFight(
+  run: CoopRun,
+  game: Config['game'],
+  held: Uint8Array[],
+  first: number,
+  online?: boolean,
+): number {
+  const { start } = run,
+    world = stopWorld(game, start);
+  const pilots = online
+    ? pilotsApart(world, start)
+    : world.ships.map((s, i) => new AIPilot(world, s, start.seats[i].skill));
+  let step = first;
+  while (!world.over) {
+    if (step >= held[0].length) throw new Error('the keys end before the run does');
+    world.step([...held.map((of) => unpackInput(of[step])), ...pilots.slice(held.length).map((p) => p.update())]);
+    step++;
+    world.drainEvents();
+  }
+  const { crew, failed } = resultOf(world);
+  run.record(crew, !failed);
+  return step;
+}
+
+/** What one of the two flew and picked. */
+const asPlayed = ({ base, upgrades, repairs }: CoopRun['runs'][number]) => ({
+  ship: base.id,
+  upgrades: upgrades.map((u) => u.id),
+  repairs,
+});

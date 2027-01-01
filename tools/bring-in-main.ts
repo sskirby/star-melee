@@ -46,6 +46,79 @@ export interface Brought {
 
 /** Runs git in one folder, and answers what it printed. */
 type Git = (...args: string[]) => string;
+
+/** The clone that a PR is brought up to date in, and the environment that its commits are made in there. */
+interface Clone {
+  folder: string;
+  git: Git;
+  who: NodeJS.ProcessEnv;
+}
+
+/**
+ * Rebases `head` onto `main` (both commits that the clone at `root` has) and returns the new last commit, which no branch points at yet;
+ * or `head`, if it has all of main. The files are what a merge of the two would give. The commits stay as they are if replaying them
+ * gives just that; if not (something had to be settled, or an older commit is in conflict), they become one. `record` records the fights again in the folder it is given. Throws a Conflict if somebody has to look at it.
+ */
+export async function bringIn(
+  root: string,
+  head: string,
+  main: string,
+  record: (folder: string) => Promise<void> = recordFights,
+): Promise<Brought> {
+  if (spawnSync('git', ['merge-base', '--is-ancestor', main, head], { cwd: root }).status === 0)
+    return { commit: head, settled: [] };
+  const parent = mkdtempSync(path.join(tmpdir(), 'star-merge-')),
+    folder = path.join(parent, 'pr');
+  const git = gitIn(folder);
+  try {
+    // It shares the objects of the clone at `root`, so it takes no time.
+    execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', root, folder], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    git('checkout', '--quiet', '--detach', head);
+    const base = git('merge-base', head, main).trim();
+    const clone = { folder, git, who: committerOf(root) };
+    const conflicts = tryMerge(clone, main);
+    const bothChanged = (file: string) =>
+      [head, main].every(
+        (c) => spawnSync('git', ['diff', '--quiet', base, c, '--', file], { cwd: folder }).status === 1,
+      );
+    const settled: string[] = [];
+
+    if (bothChanged(PROTOCOL)) {
+      const protocol = settleProtocol(clone, parent, [base, head, main], conflicts);
+      if (protocol) settled.push(protocol);
+    }
+    const again = bothChanged(REPLAYS);
+    if (again) conflicts.delete(REPLAYS);
+    if (conflicts.size)
+      throw new Conflict(`main and this PR both changed the same lines of ${[...conflicts].join(', ')}.`);
+    if (again) {
+      git('checkout', '--quiet', main, '--', REPLAYS);
+      await record(folder);
+      git('add', REPLAYS);
+      settled.push('the fights are recorded again');
+    }
+    const files = git('write-tree').trim();
+    git('reset', '--quiet', '--hard', head);
+    git('clean', '--quiet', '-ffdx'); // what recording the fights left
+    const replayed = replayOnto(clone, main);
+    // (With no commit of its own left, GitHub would close the PR.)
+    if (!replayed || git('rev-parse', 'HEAD^{tree}').trim() !== files || git('rev-parse', 'HEAD').trim() === main) {
+      if (!replayed) spawnSync('git', ['rebase', '--abort'], { cwd: folder }); // (there is nothing to abort if it couldn't start)
+      squashOnto(clone, main, head, files);
+    }
+    const commit = git('rev-parse', 'HEAD').trim();
+    execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], {
+      cwd: root,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    return { commit, settled };
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+}
+
 const gitIn =
   (folder: string): Git =>
   (...args) =>
@@ -55,13 +128,6 @@ const gitIn =
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
     });
-
-/** The clone that a PR is brought up to date in, and the environment that its commits are made in there. */
-interface Clone {
-  folder: string;
-  git: Git;
-  who: NodeJS.ProcessEnv;
-}
 
 /** The environment in which commits are committed by whoever would commit them at `root`. */
 function committerOf(root: string): NodeJS.ProcessEnv {
@@ -153,71 +219,6 @@ function squashOnto({ folder, git, who }: Clone, main: string, head: string, fil
     ],
     { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] },
   );
-}
-
-/**
- * Rebases `head` onto `main` (both commits that the clone at `root` has) and returns the new last commit, which no branch points at yet;
- * or `head`, if it has all of main. The files are what a merge of the two would give. The commits stay as they are if replaying them
- * gives just that; if not (something had to be settled, or an older commit is in conflict), they become one. `record` records the fights again in the folder it is given. Throws a Conflict if somebody has to look at it.
- */
-export async function bringIn(
-  root: string,
-  head: string,
-  main: string,
-  record: (folder: string) => Promise<void> = recordFights,
-): Promise<Brought> {
-  if (spawnSync('git', ['merge-base', '--is-ancestor', main, head], { cwd: root }).status === 0)
-    return { commit: head, settled: [] };
-  const parent = mkdtempSync(path.join(tmpdir(), 'star-merge-')),
-    folder = path.join(parent, 'pr');
-  const git = gitIn(folder);
-  try {
-    // It shares the objects of the clone at `root`, so it takes no time.
-    execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', root, folder], {
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    git('checkout', '--quiet', '--detach', head);
-    const base = git('merge-base', head, main).trim();
-    const clone = { folder, git, who: committerOf(root) };
-    const conflicts = tryMerge(clone, main);
-    const bothChanged = (file: string) =>
-      [head, main].every(
-        (c) => spawnSync('git', ['diff', '--quiet', base, c, '--', file], { cwd: folder }).status === 1,
-      );
-    const settled: string[] = [];
-
-    if (bothChanged(PROTOCOL)) {
-      const protocol = settleProtocol(clone, parent, [base, head, main], conflicts);
-      if (protocol) settled.push(protocol);
-    }
-    const again = bothChanged(REPLAYS);
-    if (again) conflicts.delete(REPLAYS);
-    if (conflicts.size)
-      throw new Conflict(`main and this PR both changed the same lines of ${[...conflicts].join(', ')}.`);
-    if (again) {
-      git('checkout', '--quiet', main, '--', REPLAYS);
-      await record(folder);
-      git('add', REPLAYS);
-      settled.push('the fights are recorded again');
-    }
-    const files = git('write-tree').trim();
-    git('reset', '--quiet', '--hard', head);
-    git('clean', '--quiet', '-ffdx'); // what recording the fights left
-    const replayed = replayOnto(clone, main);
-    // (With no commit of its own left, GitHub would close the PR.)
-    if (!replayed || git('rev-parse', 'HEAD^{tree}').trim() !== files || git('rev-parse', 'HEAD').trim() === main) {
-      if (!replayed) spawnSync('git', ['rebase', '--abort'], { cwd: folder }); // (there is nothing to abort if it couldn't start)
-      squashOnto(clone, main, head, files);
-    }
-    const commit = git('rev-parse', 'HEAD').trim();
-    execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], {
-      cwd: root,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    return { commit, settled };
-  } finally {
-    rmSync(parent, { recursive: true, force: true });
-  }
 }
 
 /** As `mise run record-replays` does, which may not be there. (The fights need no packages.) Without blocking, as the place in the queue has to be kept meanwhile. */

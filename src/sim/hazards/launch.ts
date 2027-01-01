@@ -15,8 +15,6 @@ const SWING = fromDegrees(70);
 const SMALL = 0.4,
   EMERGES = 0.1;
 
-/** How high one is at `presence`: slow at the ground, and level again as it gets to its orbit. */
-const height = (p: number): number => p * p * (6 - 8 * p + 3 * p * p);
 /** How much of the way round is behind it: hardly any while it goes straight up, and most once it is high. */
 const wayRound = (p: number): number => p * p * p * (4 - 3 * p);
 
@@ -43,6 +41,9 @@ export function placeInOrbit(world: World, e: Mine | Platform): void {
   e.vx = arena.dx({ x, y }, e) / world.dt;
   e.vy = arena.dy({ x, y }, e) / world.dt;
 }
+
+/** How high one is at `presence`: slow at the ground, and level again as it gets to its orbit. */
+const height = (p: number): number => p * p * (6 - 8 * p + 3 * p * p);
 
 /** It stands on the ground, ready to go up. */
 export function launch(world: World, e: Mine | Platform): void {

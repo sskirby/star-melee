@@ -88,13 +88,13 @@ export const speaksOfShip = (card: CampaignQuest): boolean =>
 /** The id of the start that is open to everybody, `start` in the config. */
 export const FIRST_START = 'first';
 
-/** Can this faction (id) be behind an ark? Not if a mod has done away with it, or with the homeworlds. */
-const canBePatron = ({ factions, places }: CampaignConfig, id: string): boolean =>
-  factions.list.some((f) => f.id === id) && places.some((p) => p.homeworld && p.count > 0);
-
 /** All starts, the one that is always open first. (Of those with the same id, only the first, and none whose patron the galaxy can't have.) */
 export const startsOf = (rules: CampaignConfig): CampaignStart[] =>
   [{ ...rules.start, id: FIRST_START }, ...rules.starts].filter(
     ({ id, patron }, i, all) =>
       all.findIndex((s) => s.id === id) === i && (patron === undefined || canBePatron(rules, patron)),
   );
+
+/** Can this faction (id) be behind an ark? Not if a mod has done away with it, or with the homeworlds. */
+const canBePatron = ({ factions, places }: CampaignConfig, id: string): boolean =>
+  factions.list.some((f) => f.id === id) && places.some((p) => p.homeworld && p.count > 0);

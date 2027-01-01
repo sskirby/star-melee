@@ -143,6 +143,25 @@ const tale = (kind: HighlightKind, loss: FightLoss, words: Tale['words'] = {}, f
 /** A ship's name, told apart from another's that is the same. */
 const beside = (ship: string, other: string): string => (ship === other ? `other ${bareName(ship)}` : ship);
 
+/** A time in seconds, as steps of this world. */
+const inSteps = (world: World, seconds: number): number => Math.round(seconds / world.dt);
+
+/** What to play again of a fight that is over, in the order it happened. Nothing if there is only the last blow. */
+export function highlightsOf(story: FightStory, game: GameConfig): Highlight[] {
+  const { losses, world } = story,
+    { jokes, highlights: cfg } = game;
+  const all = [
+    ...crashes(losses, jokes),
+    ...snipes(losses, cfg.snipeDistance),
+    ...trades(losses, inSteps(world, cfg.tradeSeconds)),
+    ...streaks(losses, cfg.streak),
+    ...mismatches(losses, cfg.mismatch),
+    ...ending(story, cfg),
+  ];
+  if (all.every((t) => t.kind === 'final')) return [];
+  return clipsOf(bestOf(all, cfg.most, inSteps(world, LINE_SECONDS)), story, game);
+}
+
 /** The ships that flew themselves to death, fast enough to joke about. */
 const crashes = (losses: readonly FightLoss[], jokes: JokesConfig): Tale[] =>
   losses.filter((l) => earnsJoke(l, jokes)).map((l) => tale('crash', l));
@@ -156,19 +175,6 @@ const snipes = (losses: readonly FightLoss[], least: number): Tale[] =>
         ship: beside(l.ship, l.killer!.ship),
         killer: l.killer!.ship,
         distance: Math.round(l.killer!.distance),
-      }),
-    );
-
-/** The ships destroyed by another that took much of their crew and hardly got hit back. */
-const mismatches = (losses: readonly FightLoss[], { takenShare, dealtShare }: HighlightsConfig['mismatch']): Tale[] =>
-  losses
-    .filter((l) => l.killer && l.taken >= takenShare * l.crewMax && l.dealt <= dealtShare * l.taken)
-    .map((l) =>
-      tale('mismatch', l, {
-        ship: beside(l.ship, l.killer!.ship),
-        killer: l.killer!.ship,
-        dealt: l.dealt,
-        taken: l.taken,
       }),
     );
 
@@ -202,15 +208,18 @@ function streaks(losses: readonly FightLoss[], least: number): Tale[] {
   });
 }
 
-/** The winner and what crew it has left, if it won narrowly: the last of its side, with no more to come and little crew. */
-function narrowWin(world: World, closeCrewShare: number): { ship: string; crew: number } | null {
-  const won = world.ships.filter((s) => s.side === world.winner),
-    left = won.filter((s) => s.alive),
-    crew = resultOf(world).crew[world.ships.indexOf(left[0])];
-  return left.length === 1 && won.every((s) => !shipsToCome(world, s)) && crew <= closeCrewShare * left[0].crewMax
-    ? { ship: left[0].cfg.name, crew }
-    : null;
-}
+/** The ships destroyed by another that took much of their crew and hardly got hit back. */
+const mismatches = (losses: readonly FightLoss[], { takenShare, dealtShare }: HighlightsConfig['mismatch']): Tale[] =>
+  losses
+    .filter((l) => l.killer && l.taken >= takenShare * l.crewMax && l.dealt <= dealtShare * l.taken)
+    .map((l) =>
+      tale('mismatch', l, {
+        ship: beside(l.ship, l.killer!.ship),
+        killer: l.killer!.ship,
+        dealt: l.dealt,
+        taken: l.taken,
+      }),
+    );
 
 /** The loss that ended the fight, if one did: a narrow win, or just the last blow of several. */
 function ending({ losses, steps, world }: FightStory, { closeCrewShare }: HighlightsConfig): Tale[] {
@@ -222,16 +231,31 @@ function ending({ losses, steps, world }: FightStory, { closeCrewShare }: Highli
   return losses.length > 1 ? [tale('final', loss)] : [];
 }
 
-/** A time in seconds, as steps of this world. */
-const inSteps = (world: World, seconds: number): number => Math.round(seconds / world.dt);
+/** The winner and what crew it has left, if it won narrowly: the last of its side, with no more to come and little crew. */
+function narrowWin(world: World, closeCrewShare: number): { ship: string; crew: number } | null {
+  const won = world.ships.filter((s) => s.side === world.winner),
+    left = won.filter((s) => s.alive),
+    crew = resultOf(world).crew[world.ships.indexOf(left[0])];
+  return left.length === 1 && won.every((s) => !shipsToCome(world, s)) && crew <= closeCrewShare * left[0].crewMax
+    ? { ship: left[0].cfg.name, crew }
+    : null;
+}
 
-/** The best of these, at most `most` of them and no two less than `apart` steps from each other. */
-function bestOf(tales: readonly Tale[], most: number, apart: number): Tale[] {
-  const best: Tale[] = [];
-  for (const t of tales.toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))) {
-    if (best.length < most && best.every((b) => Math.abs(b.loss.step - t.loss.step) >= apart)) best.push(t);
+/** The clips that show these tales, in the order they happened. */
+function clipsOf(tales: readonly Tale[], { steps, world }: FightStory, game: GameConfig): Highlight[] {
+  const { secondsBefore, secondsAfter } = game.highlights,
+    clips: Highlight[] = [],
+    told = new Map<HighlightKind, number>();
+  for (const t of tales.toSorted((a, b) => a.loss.step - b.loss.step)) {
+    const { kind, loss, from } = t;
+    const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
+    told.set(kind, before + 1);
+    const moment = { kind, at: loss.step, seat: loss.seat, line: lineOf(world, t, before, game) },
+      start = Math.max(0, from - inSteps(world, secondsBefore)),
+      end = Math.min(steps, loss.step + inSteps(world, secondsAfter));
+    addMoment(clips, start, end, moment);
   }
-  return best;
+  return clips;
 }
 
 /** What is said of a tale, after `before` others of its kind. */
@@ -252,35 +276,11 @@ function addMoment(clips: Highlight[], start: number, end: number, moment: Momen
   } else clips.push({ start, end, moments: [moment] });
 }
 
-/** The clips that show these tales, in the order they happened. */
-function clipsOf(tales: readonly Tale[], { steps, world }: FightStory, game: GameConfig): Highlight[] {
-  const { secondsBefore, secondsAfter } = game.highlights,
-    clips: Highlight[] = [],
-    told = new Map<HighlightKind, number>();
-  for (const t of tales.toSorted((a, b) => a.loss.step - b.loss.step)) {
-    const { kind, loss, from } = t;
-    const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
-    told.set(kind, before + 1);
-    const moment = { kind, at: loss.step, seat: loss.seat, line: lineOf(world, t, before, game) },
-      start = Math.max(0, from - inSteps(world, secondsBefore)),
-      end = Math.min(steps, loss.step + inSteps(world, secondsAfter));
-    addMoment(clips, start, end, moment);
+/** The best of these, at most `most` of them and no two less than `apart` steps from each other. */
+function bestOf(tales: readonly Tale[], most: number, apart: number): Tale[] {
+  const best: Tale[] = [];
+  for (const t of tales.toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))) {
+    if (best.length < most && best.every((b) => Math.abs(b.loss.step - t.loss.step) >= apart)) best.push(t);
   }
-  return clips;
-}
-
-/** What to play again of a fight that is over, in the order it happened. Nothing if there is only the last blow. */
-export function highlightsOf(story: FightStory, game: GameConfig): Highlight[] {
-  const { losses, world } = story,
-    { jokes, highlights: cfg } = game;
-  const all = [
-    ...crashes(losses, jokes),
-    ...snipes(losses, cfg.snipeDistance),
-    ...trades(losses, inSteps(world, cfg.tradeSeconds)),
-    ...streaks(losses, cfg.streak),
-    ...mismatches(losses, cfg.mismatch),
-    ...ending(story, cfg),
-  ];
-  if (all.every((t) => t.kind === 'final')) return [];
-  return clipsOf(bestOf(all, cfg.most, inSteps(world, LINE_SECONDS)), story, game);
+  return best;
 }

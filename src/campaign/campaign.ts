@@ -933,13 +933,6 @@ export class Campaign {
       ? { left: left - 1, next, extra: extra - 1 }
       : { left: left - 1, next: isUnderWay ? next : turn + this.rules.probes.every };
   }
-  /** One of the ark's own probes is ready again, if this is the turn for that. */
-  private readyProbe(): void {
-    const { state } = this,
-      { left, next, extra = 0 } = this.probes;
-    if (state.probes && left - extra < this.ark.probes && state.turn >= next)
-      state.probes = { ...state.probes, left: left + 1, next: state.turn + this.rules.probes.every };
-  }
 
   // -------------------------------------------------------------- what to do there
 
@@ -1787,6 +1780,14 @@ export class Campaign {
     return { ...news, ...(all ? { came: all } : {}) };
   }
 
+  /** One of the ark's own probes is ready again, if this is the turn for that. */
+  private readyProbe(): void {
+    const { state } = this,
+      { left, next, extra = 0 } = this.probes;
+    if (state.probes && left - extra < this.ark.probes && state.turn >= next)
+      state.probes = { ...state.probes, left: left + 1, next: state.turn + this.rules.probes.every };
+  }
+
   private takeIncome(): void {
     const { metal, crew } = this.income;
     this.state.metal += metal;
@@ -1920,14 +1921,6 @@ function drawMap(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, 
 /** A hex of a map that is being drawn: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
 type Spot = Hex & { along: number; room: number };
 
-function spotsOf({ map }: CampaignConfig, ark: Hex, flagship: Hex): Spot[] {
-  return hexesOf(map).map((h) => {
-    const start = hexDistance(h, ark),
-      end = hexDistance(h, flagship);
-    return { ...h, along: start / (start + end), room: Math.min(start, end) };
-  });
-}
-
 /** Put the config's places on the map. `packed`: each where it leaves the most room for those to come. */
 function drawPlaces(
   rules: CampaignConfig,
@@ -1962,6 +1955,14 @@ function drawPlaces(
     }
   }
   return places;
+}
+
+function spotsOf({ map }: CampaignConfig, ark: Hex, flagship: Hex): Spot[] {
+  return hexesOf(map).map((h) => {
+    const start = hexDistance(h, ark),
+      end = hexDistance(h, flagship);
+    return { ...h, along: start / (start + end), room: Math.min(start, end) };
+  });
 }
 
 /**

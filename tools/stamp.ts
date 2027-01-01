@@ -147,22 +147,8 @@ export async function withRetries<T>(request: () => T | Promise<T>, final: RegEx
   }
 }
 
-const json = <T>(url: string): Promise<T> =>
-  withRetries(() => JSON.parse(run('gh', 'api', url)) as T, REFUSED, RETRY_MS);
-
-/** Sets the check on this commit. */
-async function postStatus(commit: string, state: string, description: string): Promise<void> {
-  const fields = [`context=${STAMPS}`, `state=${state}`, `description=${description}`].flatMap((f) => ['-f', f]);
-  await withRetries(() => run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, ...fields), REFUSED, RETRY_MS);
-}
-
 const run = (cmd: string, ...args: string[]): string =>
   execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
-
-function fail(why: string): never {
-  console.error(why);
-  process.exit(1);
-}
 
 async function main([what, number, ...words]: string[]): Promise<void> {
   const note = words.join(' ').trim();
@@ -208,6 +194,20 @@ async function main([what, number, ...words]: string[]): Promise<void> {
     fail('The description already has exactly this stamp. To repeat the check, word the stamp differently.');
   run('gh', 'api', '-X', 'PATCH', `${PULLS}/${number}`, '-f', `body=${stamped}`);
   console.log(`Stamped ${commit.slice(0, 7)}: ${WORDS[stamp].toLowerCase()}.`);
+}
+
+function fail(why: string): never {
+  console.error(why);
+  process.exit(1);
+}
+
+const json = <T>(url: string): Promise<T> =>
+  withRetries(() => JSON.parse(run('gh', 'api', url)) as T, REFUSED, RETRY_MS);
+
+/** Sets the check on this commit. */
+async function postStatus(commit: string, state: string, description: string): Promise<void> {
+  const fields = [`context=${STAMPS}`, `state=${state}`, `description=${description}`].flatMap((f) => ['-f', f]);
+  await withRetries(() => run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, ...fields), REFUSED, RETRY_MS);
 }
 
 if (import.meta.main) await main(process.argv.slice(2));

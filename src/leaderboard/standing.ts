@@ -47,16 +47,6 @@ export function standingOf(
   return { place, rows: rowsAround(others, { place, name, ship, ...(partner && { partner }), points, mine: true }) };
 }
 
-/** A run of the list as it stands in this place. */
-const neighbour = (r: ShownRun, place: number): Neighbour => ({
-  place,
-  name: r.name + besideAI(r.partner),
-  ship: r.ship,
-  ...(r.partner && { partner: r.partner.ship }),
-  points: r.points,
-  mine: false,
-});
-
 /** The line of the finished run, with those of `others`, the list without it, just above and below. */
 function rowsAround(others: readonly ShownRun[], mine: Neighbour): Neighbour[] {
   const above = others[mine.place - 2],
@@ -67,6 +57,16 @@ function rowsAround(others: readonly ShownRun[], mine: Neighbour): Neighbour[] {
     ...(below && mine.place < LISTED ? [neighbour(below, mine.place + 1)] : []),
   ];
 }
+
+/** A run of the list as it stands in this place. */
+const neighbour = (r: ShownRun, place: number): Neighbour => ({
+  place,
+  name: r.name + besideAI(r.partner),
+  ship: r.ship,
+  ...(r.partner && { partner: r.partner.ship }),
+  points: r.points,
+  mine: false,
+});
 
 /** A name as the service's database compares them: it takes only the ASCII letters for the same in either case. */
 const folded = (name: string): string => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());

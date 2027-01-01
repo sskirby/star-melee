@@ -194,12 +194,6 @@ export class ModelStage {
     });
   }
 
-  /** The model whose place is under a point of the canvas, if any. */
-  private modelAt(px: number, py: number): Model | undefined {
-    const i = this.rows.spots.findIndex(({ x, y }) => Math.hypot(px - x, py - y) < this.rows.size / 2);
-    return this.spots[i]?.model;
-  }
-
   // ---------------------------------------------------------------- the pointer
 
   /** A drag turns the models (left and right) and tilts them (up and down), and a click picks one. Only the left button does either, or a pen, or the first finger. */
@@ -232,6 +226,12 @@ export class ModelStage {
       if (model) this.picked(model);
     });
     canvas.addEventListener('pointercancel', letGo);
+  }
+
+  /** The model whose place is under a point of the canvas, if any. */
+  private modelAt(px: number, py: number): Model | undefined {
+    const i = this.rows.spots.findIndex(({ x, y }) => Math.hypot(px - x, py - y) < this.rows.size / 2);
+    return this.spots[i]?.model;
   }
 
   // ---------------------------------------------------------------- drawing

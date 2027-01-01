@@ -11,10 +11,6 @@ import { lerp } from '../../maths/curves.ts';
 let aside = new Float32Array(0),
   along = new Float32Array(0);
 
-/** Something solid, not a light, a flame or an effect laid over the hull. */
-const isSolid = (m: THREE.Material): boolean =>
-  m.visible && m.blending === THREE.NormalBlending && !(m instanceof THREE.ShaderMaterial);
-
 /**
  * How far along a line the drawn `hull` begins, for a line from (x, y) in the direction `angle`, both as seen from
  * the middle of `obj`, which holds the hull. For a line that passes the hull by, it is where the two are closest. 0 if the line
@@ -96,3 +92,7 @@ export function hullAlong(
   visit(hull); // (itself even if it is hidden: a ship that shimmers is still there)
   return meets < Infinity ? meets : level;
 }
+
+/** Something solid, not a light, a flame or an effect laid over the hull. */
+const isSolid = (m: THREE.Material): boolean =>
+  m.visible && m.blending === THREE.NormalBlending && !(m instanceof THREE.ShaderMaterial);

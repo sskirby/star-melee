@@ -145,6 +145,19 @@ function flatSpot(x: number, y: number, { hex, width, top, across, deep }: MapSi
   return { x: (x - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, y: down * deep - 1 - MARGIN };
 }
 
+/** The hex at a spot on the map, or null outside it. `places`: those whose fact is written over them, which stands out over the hexes behind. */
+export function hexAt(
+  map: { width: number; height: number },
+  size: MapSize,
+  x: number,
+  y: number,
+  places: readonly Hex[] = [],
+): Hex | null {
+  const over = factAt(places, size, x, y);
+  if (over) return { row: over.row, col: over.col };
+  return nearestHex(map, flatSpot(x, y, size));
+}
+
 /** The place, of these, whose fact is written over this spot. */
 const factAt = (places: readonly Hex[], size: MapSize, x: number, y: number): Hex | undefined =>
   places.find((p) => {
@@ -166,19 +179,6 @@ function nearestHex(map: { width: number; height: number }, spot: { x: number; y
     }
   }
   return best;
-}
-
-/** The hex at a spot on the map, or null outside it. `places`: those whose fact is written over them, which stands out over the hexes behind. */
-export function hexAt(
-  map: { width: number; height: number },
-  size: MapSize,
-  x: number,
-  y: number,
-  places: readonly Hex[] = [],
-): Hex | null {
-  const over = factAt(places, size, x, y);
-  if (over) return { row: over.row, col: over.col };
-  return nearestHex(map, flatSpot(x, y, size));
 }
 
 /** Which way a ship points that goes from one spot to another, clockwise from up the page. Null if it goes nowhere. */
@@ -500,19 +500,6 @@ export class MapPainter {
     });
   }
 
-  /** Where terrain lies that the player can see, hex by hex, with a number of its own for each hex. */
-  private terrainInSight(
-    ...looks: CampaignTerrain['look'][]
-  ): { h: Hex; kind: CampaignTerrain; t: Terrain; own: number }[] {
-    const { campaign: c } = this.view!;
-    return c.terrain
-      .flatMap((t, i) =>
-        t.hexes.map((h, k) => ({ h, kind: c.terrainOf(t), t, own: (c.state.seed % 1000) + i * 131 + k * 17 })),
-      )
-      .filter(({ h, kind }) => looks.includes(kind.look) && c.isSeen(h))
-      .sort((a, b) => a.h.row - b.h.row);
-  }
-
   /** Storms, nebulas and the dust of belts: each is painted once for the hexes of it that the player can see. */
   private paintClouds(g: CanvasRenderingContext2D): void {
     const { campaign: c } = this.view!,
@@ -564,6 +551,19 @@ export class MapPainter {
       } else if (kind.look === 'belt') this.paintRocks(g, spot, own, rng);
       else if (rng() < STRUCK) this.paintLightning(g, spot, rng);
     }
+  }
+
+  /** Where terrain lies that the player can see, hex by hex, with a number of its own for each hex. */
+  private terrainInSight(
+    ...looks: CampaignTerrain['look'][]
+  ): { h: Hex; kind: CampaignTerrain; t: Terrain; own: number }[] {
+    const { campaign: c } = this.view!;
+    return c.terrain
+      .flatMap((t, i) =>
+        t.hexes.map((h, k) => ({ h, kind: c.terrainOf(t), t, own: (c.state.seed % 1000) + i * 131 + k * 17 })),
+      )
+      .filter(({ h, kind }) => looks.includes(kind.look) && c.isSeen(h))
+      .sort((a, b) => a.h.row - b.h.row);
   }
 
   /** A star or a black hole, over its hex. */
@@ -729,20 +729,6 @@ export class MapPainter {
     }
   }
 
-  /** A homeworld has a ring in its faction's colour, and their name over it, with a dot for each step of trust. */
-  private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
-    const { name, color } = factionCard(this.view!.campaign, id),
-      { x, y, hex: s } = spot;
-    ring(g, spot, 0.84, color, 2.5);
-    if (!this.view!.wordless)
-      write(
-        g,
-        `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`,
-        { x, y: linesOver(y, s).faction },
-        { size: s * 0.3, color, bold: true, within: s * 3 },
-      );
-  }
-
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { campaign: c } = this.view!,
       { x, hex: s } = spot;
@@ -764,6 +750,20 @@ export class MapPainter {
       { x, y: spot.y + s * 0.82 },
       { size: s * 0.3, color: place.held ? OURS : INK, within: s * 1.75 },
     );
+  }
+
+  /** A homeworld has a ring in its faction's colour, and their name over it, with a dot for each step of trust. */
+  private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
+    const { name, color } = factionCard(this.view!.campaign, id),
+      { x, y, hex: s } = spot;
+    ring(g, spot, 0.84, color, 2.5);
+    if (!this.view!.wordless)
+      write(
+        g,
+        `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`,
+        { x, y: linesOver(y, s).faction },
+        { size: s * 0.3, color, bold: true, within: s * 3 },
+      );
   }
 
   /** What stands at a place, by what kind it is. */

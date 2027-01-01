@@ -61,38 +61,6 @@ export function pathLabel(path: JsonPath): string {
     .replace(/^\./, '');
 }
 
-const compiled = new Map<FileDocs, [string[], string][]>();
-function patterns(docs: FileDocs): [string[], string][] {
-  let list = compiled.get(docs);
-  if (!list) {
-    // Named keys before '*', so a field described on its own wins over the catch-all.
-    list = Object.entries(docs.fields)
-      .map(([p, doc]): [string[], string] => [patternSegments(p), doc])
-      .sort(([a], [b]) => a.filter((s) => s === '*').length - b.filter((s) => s === '*').length);
-    compiled.set(docs, list);
-  }
-  return list;
-}
-
-/** Does a pattern start like `prefix`, and go deeper than it? */
-const extends_ = (segs: string[], prefix: JsonPath) =>
-  segs.length > prefix.length && prefix.every((k, i) => matchesSegment(segs[i], k));
-
-/** The way to the first key along `path` that the descriptions don't know, though they know its neighbours. */
-function firstUnknown(list: [string[], string][], path: JsonPath): JsonPath | undefined {
-  for (let k = 0; k < path.length; k++) {
-    if (typeof path[k] !== 'string') continue;
-    const parent = path.slice(0, k),
-      here = path.slice(0, k + 1);
-    if (
-      list.some(([segs]) => extends_(segs, parent)) &&
-      !list.some(([segs]) => matches(segs.slice(0, k + 1), here) && segs.length > k)
-    )
-      return here;
-  }
-  return undefined;
-}
-
 /**
  * What the field at `path` is for: its own description, or the nearest one
  * above it (an item of a list, a colour in a palette). A key the descriptions
@@ -109,3 +77,35 @@ export function describeField(docs: FileDocs, path: JsonPath): { field: string; 
   }
   return null;
 }
+
+const compiled = new Map<FileDocs, [string[], string][]>();
+function patterns(docs: FileDocs): [string[], string][] {
+  let list = compiled.get(docs);
+  if (!list) {
+    // Named keys before '*', so a field described on its own wins over the catch-all.
+    list = Object.entries(docs.fields)
+      .map(([p, doc]): [string[], string] => [patternSegments(p), doc])
+      .sort(([a], [b]) => a.filter((s) => s === '*').length - b.filter((s) => s === '*').length);
+    compiled.set(docs, list);
+  }
+  return list;
+}
+
+/** The way to the first key along `path` that the descriptions don't know, though they know its neighbours. */
+function firstUnknown(list: [string[], string][], path: JsonPath): JsonPath | undefined {
+  for (let k = 0; k < path.length; k++) {
+    if (typeof path[k] !== 'string') continue;
+    const parent = path.slice(0, k),
+      here = path.slice(0, k + 1);
+    if (
+      list.some(([segs]) => extends_(segs, parent)) &&
+      !list.some(([segs]) => matches(segs.slice(0, k + 1), here) && segs.length > k)
+    )
+      return here;
+  }
+  return undefined;
+}
+
+/** Does a pattern start like `prefix`, and go deeper than it? */
+const extends_ = (segs: string[], prefix: JsonPath) =>
+  segs.length > prefix.length && prefix.every((k, i) => matchesSegment(segs[i], k));

@@ -113,17 +113,6 @@ export const MAX_THINGS = 1000;
 /** More was put in a world than it may hold (WorldOptions.maxThings). */
 export class WorldFullError extends Error {}
 
-/** The ships that whoever sits here flies, one after another: their team's (`teamFleets`, by side), or those that they brought themselves. */
-function fleetOf(
-  { ship, joins, turncoat, reserves = [] }: Seat,
-  side: number,
-  teamFleets: WorldOptions['teamFleets'],
-): readonly ShipConfig[] {
-  // (A ship that comes over keeps its place in the enemy's fleet, but its seat shares that with nobody: a list of its own.)
-  if (turncoat && teamFleets) return [...teamFleets.find((_, other) => other !== side)!];
-  return (joins ? undefined : teamFleets?.[side]) ?? [ship, ...reserves];
-}
-
 /** What there is in a fight, and what everything in it shares: gravity, movement, who is whose enemy. `Fight` (src/sim/fight.ts) sets one up and has it go on. */
 export abstract class World {
   game: GameConfig;
@@ -446,4 +435,15 @@ export abstract class World {
     if (this.tug?.falls) return this.tug.side;
     return this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side;
   }
+}
+
+/** The ships that whoever sits here flies, one after another: their team's (`teamFleets`, by side), or those that they brought themselves. */
+function fleetOf(
+  { ship, joins, turncoat, reserves = [] }: Seat,
+  side: number,
+  teamFleets: WorldOptions['teamFleets'],
+): readonly ShipConfig[] {
+  // (A ship that comes over keeps its place in the enemy's fleet, but its seat shares that with nobody: a list of its own.)
+  if (turncoat && teamFleets) return [...teamFleets.find((_, other) => other !== side)!];
+  return (joins ? undefined : teamFleets?.[side]) ?? [ship, ...reserves];
 }

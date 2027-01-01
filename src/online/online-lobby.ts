@@ -22,7 +22,6 @@ const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
 const ROLES_COUNTED = { host: 'host', guest: 'join', spectator: 'watch' };
 /** In a gauntlet they fly on the same side. */
 export const otherIs = ({ mode }: OnlineGame): 'partner' | 'opponent' => (mode === 'gauntlet' ? 'partner' : 'opponent');
-const waiting = (game: OnlineGame): string => `Waiting for your ${otherIs(game)} to join...`;
 const SERVER_LOST = 'Lost touch with the matchmaking server, so nobody can join right now. Reconnecting...';
 /** Seconds of trying to reach the host before the dialog says it is still trying. */
 const SLOW_CONNECT_SECONDS = 6;
@@ -74,14 +73,6 @@ export function forgetInvite(): void {
   if (invitedTo() === null) return;
   const url = new URL(location.href);
   url.searchParams.delete('join');
-  history.replaceState(history.state, '', url.href);
-}
-
-/** We play in this room: a reload leads back to it, also if its code was typed. */
-function rememberInvite(code: string): void {
-  if (normalizeCode(invitedTo()) === code) return;
-  const url = new URL(location.href);
-  url.searchParams.set('join', code);
   history.replaceState(history.state, '', url.href);
 }
 
@@ -550,4 +541,14 @@ export class OnlineLobby {
     this.game.onlineLog.note(this.wasThere(code), 'not-back', { reason: e.kind });
     this.setStatus(`${NOT_BACK} ${e.kind === 'peer-unavailable' ? "The host's game is gone." : e.message}`, true);
   }
+}
+
+const waiting = (game: OnlineGame): string => `Waiting for your ${otherIs(game)} to join...`;
+
+/** We play in this room: a reload leads back to it, also if its code was typed. */
+function rememberInvite(code: string): void {
+  if (normalizeCode(invitedTo()) === code) return;
+  const url = new URL(location.href);
+  url.searchParams.set('join', code);
+  history.replaceState(history.state, '', url.href);
 }

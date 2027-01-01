@@ -43,36 +43,6 @@ const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encodi
 const ffmpeg = (...args: string[]) =>
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
 
-/** Checks out the commit this branch left main at, in `folder`, ready to run. */
-function checkOutBefore(folder: string): void {
-  git('fetch', '--quiet', 'origin', 'main');
-  git('worktree', 'add', '--quiet', '--detach', folder, git('merge-base', 'HEAD', 'FETCH_HEAD'));
-  const lock = (at: string) => readFileSync(path.join(at, 'package-lock.json'), 'utf8');
-  if (lock(folder) === lock(ROOT)) symlinkSync(path.join(ROOT, 'node_modules'), path.join(folder, 'node_modules'));
-  else execFileSync('npm', ['ci', '--silent'], { cwd: folder });
-}
-
-/** Builds and serves the game in a folder. Returns the server and its address. */
-async function serve(folder: string): Promise<{ server: ChildProcess; url: string }> {
-  // A port of its own: the server would pick one before it builds, and two that start together would pick the same.
-  const probe = createServer().listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  const server = start(['tools/serve.ts', '--built', String(port)], { cwd: folder });
-  let said = '';
-  return new Promise((resolve, reject) => {
-    for (const stream of [server.stdout, server.stderr])
-      stream.on('data', (chunk) => {
-        said += chunk;
-        const url = /at (http:\/\/localhost:\d+\/)/.exec(said)?.[1];
-        if (url) resolve({ server, url });
-      });
-    server.on('error', reject);
-    server.on('close', () => reject(new Error(`The game from before didn't start:\n${said}`)));
-  });
-}
-
 /** Runs the check on the game at this address, or on this checkout's, and prints what it says, but for the names of its pictures. */
 export function check(script: string, side: 'before' | 'after', out: string, url?: string): Promise<void> {
   const env = { ...process.env, VERIFY_OUT: path.join(out, side), VERIFY_SIDE: side, VERIFY_URL: url }; // (undefined leaves it out)
@@ -96,6 +66,27 @@ export function check(script: string, side: 'before' | 'after', out: string, url
       resolve();
     });
   });
+}
+
+/** Joins the two sides' pictures of the same name, and prints what it made. */
+export function join(out: string): void {
+  const pictures = (side: string) => (existsSync(path.join(out, side)) ? readdirSync(path.join(out, side)).sort() : []);
+  const before = pictures('before'),
+    after = pictures('after');
+  if (!before.length && !after.length)
+    throw new Error('The check saved no picture. If it gives openKit an `out`, take that away.');
+  for (const file of after.filter((f) => before.includes(f))) {
+    const joined = sideBySide(out, file);
+    console.log(joined);
+    if (file.endsWith('.mp4')) console.log(frameSheet(joined));
+  }
+  for (const [side, files, others] of [
+    ['before', before, after],
+    ['after', after, before],
+  ] as const) {
+    const alone = files.filter((f) => !others.includes(f));
+    if (alone.length) console.log(`Only ${side}: ${alone.map((f) => path.join(out, side, f)).join(', ')}`);
+  }
 }
 
 /** One picture or clip of the two sides' of this name, the one before on the left. Returns its path. */
@@ -130,27 +121,6 @@ function frameSheet(clip: string): string {
   return sheet;
 }
 
-/** Joins the two sides' pictures of the same name, and prints what it made. */
-export function join(out: string): void {
-  const pictures = (side: string) => (existsSync(path.join(out, side)) ? readdirSync(path.join(out, side)).sort() : []);
-  const before = pictures('before'),
-    after = pictures('after');
-  if (!before.length && !after.length)
-    throw new Error('The check saved no picture. If it gives openKit an `out`, take that away.');
-  for (const file of after.filter((f) => before.includes(f))) {
-    const joined = sideBySide(out, file);
-    console.log(joined);
-    if (file.endsWith('.mp4')) console.log(frameSheet(joined));
-  }
-  for (const [side, files, others] of [
-    ['before', before, after],
-    ['after', after, before],
-  ] as const) {
-    const alone = files.filter((f) => !others.includes(f));
-    if (alone.length) console.log(`Only ${side}: ${alone.map((f) => path.join(out, side, f)).join(', ')}`);
-  }
-}
-
 async function main(script: string): Promise<void> {
   const out = path.join(ROOT, '.verify', path.basename(script, '.ts'));
   rmSync(out, { recursive: true, force: true });
@@ -170,6 +140,36 @@ async function main(script: string): Promise<void> {
     rmSync(temporary, { recursive: true, force: true });
   }
   join(out);
+}
+
+/** Checks out the commit this branch left main at, in `folder`, ready to run. */
+function checkOutBefore(folder: string): void {
+  git('fetch', '--quiet', 'origin', 'main');
+  git('worktree', 'add', '--quiet', '--detach', folder, git('merge-base', 'HEAD', 'FETCH_HEAD'));
+  const lock = (at: string) => readFileSync(path.join(at, 'package-lock.json'), 'utf8');
+  if (lock(folder) === lock(ROOT)) symlinkSync(path.join(ROOT, 'node_modules'), path.join(folder, 'node_modules'));
+  else execFileSync('npm', ['ci', '--silent'], { cwd: folder });
+}
+
+/** Builds and serves the game in a folder. Returns the server and its address. */
+async function serve(folder: string): Promise<{ server: ChildProcess; url: string }> {
+  // A port of its own: the server would pick one before it builds, and two that start together would pick the same.
+  const probe = createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  const server = start(['tools/serve.ts', '--built', String(port)], { cwd: folder });
+  let said = '';
+  return new Promise((resolve, reject) => {
+    for (const stream of [server.stdout, server.stderr])
+      stream.on('data', (chunk) => {
+        said += chunk;
+        const url = /at (http:\/\/localhost:\d+\/)/.exec(said)?.[1];
+        if (url) resolve({ server, url });
+      });
+    server.on('error', reject);
+    server.on('close', () => reject(new Error(`The game from before didn't start:\n${said}`)));
+  });
 }
 
 if (import.meta.main) {

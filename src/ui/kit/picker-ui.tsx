@@ -111,59 +111,6 @@ interface ColumnProps extends PlayerProps {
   warning?: ReactNode;
 }
 
-/** Online, who this player is, as the end of their name. By the READY tag there is less room. */
-function whoItIs(g: Game, i: number): string {
-  const o = g.online,
-    { ready } = g.picks[i];
-  if (!o || o.watching) return '';
-  if (i === o.me) return ready ? '' : ' (you)';
-  if (!o.theirAway) return ' (online)';
-  return ready ? ' (away)' : ' (online, switched away)';
-}
-
-/** Who flies for player i: a person, the computer, or for player 2 of a duel nobody: a target. */
-const PilotSwitch = ({ g, i, target }: PlayerProps & { target: boolean }) => (
-  <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
-    {g.mayBeHuman(i) && (
-      <SwitchButton pressed={g.picks[i].human} onClick={() => g.setHuman(i, true)}>
-        Human
-      </SwitchButton>
-    )}
-    <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.setHuman(i, false)}>
-      Computer
-    </SwitchButton>
-    {i === 1 && g.mode === 'duel' && (
-      <SwitchButton pressed={target} onClick={() => g.setTarget()}>
-        Target
-      </SwitchButton>
-    )}
-  </div>
-);
-
-/**
- * What player i's keys do in the picker, or `warning` in place of that. By touch there are no keys, and the room is kept for a warning.
- * Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
- */
-const KeyLines = ({ g, i, warning }: PlayerProps & Pick<ColumnProps, 'warning'>) => {
-  const shown = (player: number, at: Mode) => !g.touchUi && !warning && player === i && at === g.mode;
-  return (
-    <div className={cx('m-0 mb-2 text-xs grid phone:basis-full', !warning && 'opacity-80')}>
-      {warning && <div className="col-start-1 row-start-1">{warning}</div>}
-      {g.config.controls.players.flatMap((_, p) =>
-        MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
-          <p
-            key={`${p} ${at}`}
-            className="col-start-1 row-start-1 m-0"
-            style={{ visibility: shown(p, at) ? 'visible' : 'hidden' }}
-          >
-            <PickerKeys g={g} i={p} at={at} />
-          </p>
-        )),
-      )}
-    </div>
-  );
-};
-
 /** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
 export function PlayerColumn({ g, i, title, person, computer, corner, list, warning }: ColumnProps) {
   const pick = g.picks[i];
@@ -238,6 +185,59 @@ export function PlayerColumn({ g, i, title, person, computer, corner, list, warn
     </Panel>
   );
 }
+
+/** Online, who this player is, as the end of their name. By the READY tag there is less room. */
+function whoItIs(g: Game, i: number): string {
+  const o = g.online,
+    { ready } = g.picks[i];
+  if (!o || o.watching) return '';
+  if (i === o.me) return ready ? '' : ' (you)';
+  if (!o.theirAway) return ' (online)';
+  return ready ? ' (away)' : ' (online, switched away)';
+}
+
+/** Who flies for player i: a person, the computer, or for player 2 of a duel nobody: a target. */
+const PilotSwitch = ({ g, i, target }: PlayerProps & { target: boolean }) => (
+  <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
+    {g.mayBeHuman(i) && (
+      <SwitchButton pressed={g.picks[i].human} onClick={() => g.setHuman(i, true)}>
+        Human
+      </SwitchButton>
+    )}
+    <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.setHuman(i, false)}>
+      Computer
+    </SwitchButton>
+    {i === 1 && g.mode === 'duel' && (
+      <SwitchButton pressed={target} onClick={() => g.setTarget()}>
+        Target
+      </SwitchButton>
+    )}
+  </div>
+);
+
+/**
+ * What player i's keys do in the picker, or `warning` in place of that. By touch there are no keys, and the room is kept for a warning.
+ * Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
+ */
+const KeyLines = ({ g, i, warning }: PlayerProps & Pick<ColumnProps, 'warning'>) => {
+  const shown = (player: number, at: Mode) => !g.touchUi && !warning && player === i && at === g.mode;
+  return (
+    <div className={cx('m-0 mb-2 text-xs grid phone:basis-full', !warning && 'opacity-80')}>
+      {warning && <div className="col-start-1 row-start-1">{warning}</div>}
+      {g.config.controls.players.flatMap((_, p) =>
+        MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
+          <p
+            key={`${p} ${at}`}
+            className="col-start-1 row-start-1 m-0"
+            style={{ visibility: shown(p, at) ? 'visible' : 'hidden' }}
+          >
+            <PickerKeys g={g} i={p} at={at} />
+          </p>
+        )),
+      )}
+    </div>
+  );
+};
 
 /** The room of the seats that nobody has: how to fill them. */
 export const OpenSeats = ({
@@ -320,12 +320,6 @@ export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: bool
   </div>
 );
 
-/** What player i's key for their special does in this mode. */
-function whatSpecialSwitches(g: Game, i: number, at: Mode | 'budget'): string {
-  if (at === 'gauntlet') return "today's run";
-  return at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU';
-}
-
 /** What player i's keys do in their column of the picker, in this mode, or on the budget of a melee. */
 export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
   const k = g.config.controls.players[i],
@@ -370,6 +364,12 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
       )}
     </>
   );
+}
+
+/** What player i's key for their special does in this mode. */
+function whatSpecialSwitches(g: Game, i: number, at: Mode | 'budget'): string {
+  if (at === 'gauntlet') return "today's run";
+  return at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU';
 }
 
 /** Online, pops up in the corner of a player's column once they're ready. */
@@ -514,14 +514,6 @@ function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) 
   e.currentTarget.blur();
 }
 
-/** A line of words that shows only where there is room for it, whole: else it wraps to a second line, out of sight. */
-const RoomLine = ({ words }: { words: string }) => (
-  <span className="room-line flex h-4 flex-wrap overflow-hidden leading-4 whitespace-pre">
-    <span className="h-4 w-0" /* (or the first would never wrap) */ />
-    <span className="word">{words}</span>
-  </span>
-);
-
 interface TeamPickProps {
   fleet: Fleet;
   /** Those that the keys of players at this screen are on: 0 the budget, 1 the first ship, ... */
@@ -639,6 +631,14 @@ export function TeamPick({
     </div>
   );
 }
+
+/** A line of words that shows only where there is room for it, whole: else it wraps to a second line, out of sight. */
+const RoomLine = ({ words }: { words: string }) => (
+  <span className="room-line flex h-4 flex-wrap overflow-hidden leading-4 whitespace-pre">
+    <span className="h-4 w-0" /* (or the first would never wrap) */ />
+    <span className="word">{words}</span>
+  </span>
+);
 
 /** On a ship of your team: keep it when a new team is drawn. */
 const KeepButton = ({ kept, name, onClick }: { kept: boolean; name: string; onClick: () => void }) => (

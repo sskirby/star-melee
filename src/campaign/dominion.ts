@@ -194,14 +194,6 @@ function flagshipCatchesArk(c: Campaign): Outcome | null {
   return quests.length ? { ...nothing(), quests } : null;
 }
 
-/** The places held that nobody is on the way to, the nearest to the flagship first. */
-function targets(c: Campaign): Place[] {
-  const { places, flagship } = c.state;
-  return places
-    .filter((p) => p.held && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p)))
-    .sort((a, b) => hexDistance(a, flagship) - hexDistance(b, flagship));
-}
-
 /** Raiders set out from the flagship now and then, once the Dominion is alarmed enough. */
 function sendRaiders(c: Campaign): void {
   const {
@@ -224,6 +216,14 @@ function sendRaiders(c: Campaign): void {
     goal: { row: target.row, col: target.col },
     raid: true,
   });
+}
+
+/** The places held that nobody is on the way to, the nearest to the flagship first. */
+function targets(c: Campaign): Place[] {
+  const { places, flagship } = c.state;
+  return places
+    .filter((p) => p.held && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p)))
+    .sort((a, b) => hexDistance(a, flagship) - hexDistance(b, flagship));
 }
 
 /** Say where each patrol goes next: on to its goal, where the ark was seen if they hunt it, or somewhere else once it is there. */

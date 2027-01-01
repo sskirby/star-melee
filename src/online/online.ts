@@ -511,42 +511,6 @@ export class OnlineSession {
     );
   }
 
-  /** A frame of `dt` seconds is over, in which the fight stood `still` or not. Has it for too long, though everyone's page is there and in sight? */
-  private checkFight(still: boolean, dt: number): void {
-    this.stillFor = still && !this.somebodyIsAway ? this.stillFor + dt : 0; // (from when they are back: their first keys are still on their way)
-    if (this.stillFor >= STUCK_SECONDS) this.noteStuck('fight');
-    else if (!still && this.stuck === 'fight') this.noteStuck(null);
-  }
-
-  /** The other player is known to be gone, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
-  private get somebodyIsAway(): boolean {
-    return (
-      (!this.linkLost && this.quiet(this.link)) ||
-      this.theirAway ||
-      this.absent ||
-      (this.watching && !this.inMelee && this.away[1])
-    );
-  }
-
-  /** Host: has everyone been ready for too long? (Not while this player changes the config: maybeStart.) */
-  private checkDue(): void {
-    const { game: g } = this,
-      now = performance.now();
-    const due =
-      this.me === 0 &&
-      !this.melee &&
-      !this.waiting &&
-      !this.absence &&
-      !this.mixed &&
-      this.betweenMatches &&
-      g.overlay !== 'tweaks' &&
-      g.picks.every((p) => p.ready);
-    this.dueSince = due ? (this.dueSince ?? now) : null;
-    if (this.dueSince !== null && now - this.dueSince >= STUCK_SECONDS * 1000 && !this.quiet(this.link))
-      this.noteStuck('start');
-    else if (!due && this.stuck === 'start') this.noteStuck(null);
-  }
-
   /** Both browsers are connected: start listening and say hello. Call once game.online is this session. */
   begin(): void {
     const { game, me } = this;
@@ -779,6 +743,25 @@ export class OnlineSession {
     this.melee?.seatLate();
   }
 
+  /** Host: has everyone been ready for too long? (Not while this player changes the config: maybeStart.) */
+  private checkDue(): void {
+    const { game: g } = this,
+      now = performance.now();
+    const due =
+      this.me === 0 &&
+      !this.melee &&
+      !this.waiting &&
+      !this.absence &&
+      !this.mixed &&
+      this.betweenMatches &&
+      g.overlay !== 'tweaks' &&
+      g.picks.every((p) => p.ready);
+    this.dueSince = due ? (this.dueSince ?? now) : null;
+    if (this.dueSince !== null && now - this.dueSince >= STUCK_SECONDS * 1000 && !this.quiet(this.link))
+      this.noteStuck('start');
+    else if (!due && this.stuck === 'start') this.noteStuck(null);
+  }
+
   /** If our own page was asleep until now, what the others said meanwhile is still to be read. */
   private excuseSleep(now: number): void {
     if (now - this.lastBeat <= ASLEEP_PINGS * this.game.config.net.pingSeconds * 1000) return;
@@ -853,17 +836,6 @@ export class OnlineSession {
     return this.spectators.filter((sp) => sp.came > this.heard && sp.ch.token === token).at(-1);
   }
 
-  /** Guest, in a gauntlet: likewise, but the fight stays on screen meanwhile, as this player may rather play on alone (OnlineGauntlet.carryOn). */
-  private partedFromHost(reason: string, closed: boolean): void {
-    const returns = !!this.link.token && !!this.game.config.net.rejoinSeconds;
-    this.close(returns);
-    this.game.stayBehind(reason, { ...this.mayReturn, returns });
-    if (!returns) return;
-    countEvent('online/coming-back');
-    this.note('coming-back');
-    this.game.lobby.comeBackBehind(this.code, { closed });
-  }
-
   /**
    * Guest or spectator: we have lost the host, so join again by ourselves, to get back into the match, or the room. `closed`: their page has
    * closed, perhaps to reload. A result stays on screen meanwhile.
@@ -890,6 +862,17 @@ export class OnlineSession {
     g.leaveOnline({ keepInvite: true });
     if (closed) g.lobby.waitForReload(this.code, reason);
     else g.lobby.comeBack(this.code);
+  }
+
+  /** Guest, in a gauntlet: likewise, but the fight stays on screen meanwhile, as this player may rather play on alone (OnlineGauntlet.carryOn). */
+  private partedFromHost(reason: string, closed: boolean): void {
+    const returns = !!this.link.token && !!this.game.config.net.rejoinSeconds;
+    this.close(returns);
+    this.game.stayBehind(reason, { ...this.mayReturn, returns });
+    if (!returns) return;
+    countEvent('online/coming-back');
+    this.note('coming-back');
+    this.game.lobby.comeBackBehind(this.code, { closed });
   }
 
   // ------------------------------------------------------------ host: over a reload of its page
@@ -3012,6 +2995,23 @@ export class OnlineSession {
     this.pace.stood(still, dt);
     this.checkFight(still, dt);
     if (!long && this.longStalled && this.gauntlet.mayCarryOn) this.game.dialogGrace = DIALOG_GRACE_SECONDS; // (it is offered unasked)
+  }
+
+  /** A frame of `dt` seconds is over, in which the fight stood `still` or not. Has it for too long, though everyone's page is there and in sight? */
+  private checkFight(still: boolean, dt: number): void {
+    this.stillFor = still && !this.somebodyIsAway ? this.stillFor + dt : 0; // (from when they are back: their first keys are still on their way)
+    if (this.stillFor >= STUCK_SECONDS) this.noteStuck('fight');
+    else if (!still && this.stuck === 'fight') this.noteStuck(null);
+  }
+
+  /** The other player is known to be gone, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
+  private get somebodyIsAway(): boolean {
+    return (
+      (!this.linkLost && this.quiet(this.link)) ||
+      this.theirAway ||
+      this.absent ||
+      (this.watching && !this.inMelee && this.away[1])
+    );
   }
 
   private endIfOver(hostTicks: HostTicks, world: Fight): void {

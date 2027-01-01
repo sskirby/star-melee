@@ -216,6 +216,33 @@ if (typeof window !== 'undefined')
     { capture: true, passive: true },
   );
 
+/** Did the finger lift over what it pressed, rather than slide off it first? */
+export function endedOn(e: ReactTouchEvent): boolean {
+  const { clientX: x, clientY: y } = e.changedTouches[0];
+  const r = e.currentTarget.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+/** A button. `big` is the screen's main action; `selected` rings the one the keyboard has picked (the pause menu). */
+export function Button({
+  big,
+  selected,
+  className,
+  ...props
+}: ComponentProps<'button'> & { big?: boolean; selected?: boolean }) {
+  return (
+    <button
+      {...useTapWithoutClick()}
+      {...props}
+      className={cx(
+        big && 'border-accent-edge bg-accent px-8 py-2.5 text-xl',
+        selected && 'sel outline-2 outline-offset-2 outline-focus',
+        className,
+      )}
+    />
+  );
+}
+
 /** A press that lasts longer than this, in ms, clicks without the browser. Safari on an iPhone sends no click after about 1.5 s. */
 const LONG_PRESS = 500;
 
@@ -275,33 +302,6 @@ function useTapWithoutClick() {
 function clickAt(el: Element, { clientX, clientY }: { clientX: number; clientY: number }): void {
   el.dispatchEvent(
     new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }),
-  );
-}
-
-/** Did the finger lift over what it pressed, rather than slide off it first? */
-export function endedOn(e: ReactTouchEvent): boolean {
-  const { clientX: x, clientY: y } = e.changedTouches[0];
-  const r = e.currentTarget.getBoundingClientRect();
-  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-}
-
-/** A button. `big` is the screen's main action; `selected` rings the one the keyboard has picked (the pause menu). */
-export function Button({
-  big,
-  selected,
-  className,
-  ...props
-}: ComponentProps<'button'> & { big?: boolean; selected?: boolean }) {
-  return (
-    <button
-      {...useTapWithoutClick()}
-      {...props}
-      className={cx(
-        big && 'border-accent-edge bg-accent px-8 py-2.5 text-xl',
-        selected && 'sel outline-2 outline-offset-2 outline-focus',
-        className,
-      )}
-    />
   );
 }
 

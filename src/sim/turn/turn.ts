@@ -120,6 +120,19 @@ function recordTrail(world: World, s: Ship, trail: NonNullable<Ship['trail']>): 
   if (trail.length > s.trailMax) trail.shift();
 }
 
+/** The second part: what changes the ship itself, or where it is. */
+function switchOn(world: World, s: Ship, keys: Keys): void {
+  const landed = runSpool(world, s);
+  const input = obeyed(s, keys);
+  let used: Ability['type'] | null = null;
+  for (const slot of SLOTS) {
+    const ab = s.cfg[slot];
+    if (!ab || !input[slot] || !isSwitchedOn(ab) || waitsForShot(s, slot, input) || rulesOut(used, ab.type)) continue;
+    if (landed && ab.type === 'teleport' && ab.wayBack > 0) continue; // (its way back only opens, or closes, at the end of this step)
+    if (useAbility(world, s, slot, justPressed(s, slot))) used = ab.type;
+  }
+}
+
 /** A jump drive that is spooling up has a step less to go, and jumps once it is ready. True if the ship jumped. */
 function runSpool(world: World, s: Ship): boolean {
   if (!s.spool) return false;
@@ -140,19 +153,6 @@ function runSpool(world: World, s: Ship): boolean {
  */
 const rulesOut = (used: Ability['type'] | null, type: Ability['type']): boolean =>
   !!used && (used === 'teleport' || used === type);
-
-/** The second part: what changes the ship itself, or where it is. */
-function switchOn(world: World, s: Ship, keys: Keys): void {
-  const landed = runSpool(world, s);
-  const input = obeyed(s, keys);
-  let used: Ability['type'] | null = null;
-  for (const slot of SLOTS) {
-    const ab = s.cfg[slot];
-    if (!ab || !input[slot] || !isSwitchedOn(ab) || waitsForShot(s, slot, input) || rulesOut(used, ab.type)) continue;
-    if (landed && ab.type === 'teleport' && ab.wayBack > 0) continue; // (its way back only opens, or closes, at the end of this step)
-    if (useAbility(world, s, slot, justPressed(s, slot))) used = ab.type;
-  }
-}
 
 /** Whether what this slot switches on would move, hide or change the ship while its key to attack is down too: then it fires first, from where it was. */
 function waitsForShot(s: Ship, slot: Slot, input: Keys): boolean {

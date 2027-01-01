@@ -45,76 +45,6 @@ const setText = (el: Element | null, text: string): void => {
   if (el && el.textContent !== text) el.textContent = text;
 };
 
-/** Is one of these ships behind a player's box, or behind its status words, which in a duel hang outside it? */
-function hasShipBehind(panel: Element, ships: readonly Spot[]): boolean {
-  const boxes = [panel, panel.querySelector('.status:not([hidden])')].flatMap((el) =>
-    el ? [el.getBoundingClientRect()] : [],
-  );
-  return ships.some((ship) => boxes.some((box) => circleMeetsBox(ship, box)));
-}
-
-/** Show the pointer with this id as pointing to `at`, and add it to `pointers`; or hide it if there is no way to point. */
-function fillPointer(pointers: Pointer[], id: string, at: OutOfView[number] | undefined, color = '', name = ''): void {
-  const el = document.getElementById(id),
-    way = at?.way;
-  if (!el) return;
-  el.hidden = !way;
-  if (!way) return;
-  el.style.color = color;
-  const label = el.querySelector('.name')!;
-  if (label.textContent !== name) label.textContent = name;
-  el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
-  pointers.push({ el, way });
-}
-
-/** Put the pointers at the edge of the screen. Everything is measured first and moved after, so that the page is laid out once. */
-function movePointers(pointers: readonly Pointer[]): void {
-  const taken = keptClear();
-  const spots = placePointers(
-    pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })),
-    { width: window.innerWidth, height: window.innerHeight },
-    taken,
-  );
-  pointers.forEach(({ el }, i) => {
-    el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`;
-  });
-}
-
-/** Show a rock's mark, its seconds in the colour for how soon that is; or hide it if there is none. */
-function writeRockMark(el: HTMLElement, mark: ReturnType<Game['renderer']['rockMarks']>[number] | undefined): void {
-  el.hidden = !mark;
-  if (!mark) return;
-  const { x, y, way, seconds } = mark,
-    [arrow, text] = el.querySelectorAll<HTMLElement>('span');
-  el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
-  el.style.transform = `translate(${x}px, ${y}px)`;
-  arrow.hidden = way === null;
-  if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
-  text.style.transform = secondsPlace(way);
-  setText(text, String(Math.max(1, Math.ceil(seconds))));
-}
-
-/** Where a mark's seconds stand: on the spot, or with an arrow on the path behind it, where there is room. */
-function secondsPlace(way: number | null): string {
-  const onArrow = way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`;
-  return `translate(-50%, -50%)${onArrow}`;
-}
-
-/** Where an element belongs on the screen. (`offset...` leave a move out.) */
-function homeOf(el: HTMLElement): Box {
-  const area = el.offsetParent!.getBoundingClientRect();
-  return {
-    left: area.left + el.offsetLeft,
-    top: area.top + el.offsetTop,
-    width: el.offsetWidth,
-    height: el.offsetHeight,
-  };
-}
-
-/** The box where it is, or null while a ship is under it. */
-const unlessCovered = (box: Box, ships: readonly Spot[]): Box | null =>
-  ships.some((ship) => circleMeetsBox(ship, box)) ? null : box;
-
 /** How long what a hit took stays on a crew bar, pale, before it drains, in seconds... */
 const PALE_HOLD = 0.5;
 /** ...how fast it then does, in whole bars a second... */
@@ -188,36 +118,6 @@ export function statusesUnder(s: Pick<Ship, 'status' | 'alive'>): { kind: Status
     kind,
     words: `${STATUS_NAMES[kind]} ${Math.ceil(s.status[kind])}`,
   }));
-}
-
-/** The crew bar, with the pale part that shows what hits took, red once the crew is low. */
-function writeCrewBar(part: Part, s: Ship, trail: CrewTrail): void {
-  const crewLeft = s.crew / s.cfg.crew;
-  part('.crew .fill').style.width = `${100 * crewLeft}%`;
-  part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
-  part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
-  part('.crew .label').textContent = `Crew ${s.crew}`;
-}
-
-function writeEnergyBar(part: Part, s: Ship, energy: number): void {
-  part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
-  part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
-}
-
-/** The power-up a ship has, and its seconds. */
-function writeBoost(boost: HTMLElement, s: Ship): void {
-  boost.hidden = !s.alive || !s.boost;
-  if (!s.boost) return;
-  boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
-  boost.style.color = s.boost.what.color;
-}
-
-function writeStatus(status: HTMLElement, s: Ship): void {
-  const under = statusesUnder(s);
-  status.hidden = !under.length;
-  if (!under.length) return;
-  setText(status, under.map((u) => u.words).join(' · '));
-  status.style.color = STATUS_COLORS[under[0].kind];
 }
 
 /** Writes into the HUD what changes every frame. */
@@ -365,6 +265,21 @@ export class HudUpdates implements Hud {
     }
   }
 
+  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
+  updateTouch() {
+    const world = this.g.shown,
+      s = world?.ships[this.g.playersHere()[0]];
+    if (!world || !s) return;
+    const rest = document.getElementById('touch-rest');
+    if (rest) this.placeStickHint(rest, world, s);
+    for (const slot of ['primary', 'secondary'] as const) {
+      const button = document.getElementById(`touch-${slot}`),
+        names = modeNames(s, slot);
+      button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
+      if (names) setText(button, names.button);
+    }
+  }
+
   /**
    * Keep the resting stick and its words clear of the ships: hidden while one of them is under it, but moved to a free
    * spot by someone who has never touched it, who needs it just as their own ship starts there.
@@ -382,19 +297,104 @@ export class HudUpdates implements Hud {
     rest.toggleAttribute('data-over-ship', !spot);
     rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';
   }
-
-  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
-  updateTouch() {
-    const world = this.g.shown,
-      s = world?.ships[this.g.playersHere()[0]];
-    if (!world || !s) return;
-    const rest = document.getElementById('touch-rest');
-    if (rest) this.placeStickHint(rest, world, s);
-    for (const slot of ['primary', 'secondary'] as const) {
-      const button = document.getElementById(`touch-${slot}`),
-        names = modeNames(s, slot);
-      button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
-      if (names) setText(button, names.button);
-    }
-  }
 }
+
+/** The crew bar, with the pale part that shows what hits took, red once the crew is low. */
+function writeCrewBar(part: Part, s: Ship, trail: CrewTrail): void {
+  const crewLeft = s.crew / s.cfg.crew;
+  part('.crew .fill').style.width = `${100 * crewLeft}%`;
+  part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
+  part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
+  part('.crew .label').textContent = `Crew ${s.crew}`;
+}
+
+function writeEnergyBar(part: Part, s: Ship, energy: number): void {
+  part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
+  part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
+}
+
+/** The power-up a ship has, and its seconds. */
+function writeBoost(boost: HTMLElement, s: Ship): void {
+  boost.hidden = !s.alive || !s.boost;
+  if (!s.boost) return;
+  boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
+  boost.style.color = s.boost.what.color;
+}
+
+function writeStatus(status: HTMLElement, s: Ship): void {
+  const under = statusesUnder(s);
+  status.hidden = !under.length;
+  if (!under.length) return;
+  setText(status, under.map((u) => u.words).join(' · '));
+  status.style.color = STATUS_COLORS[under[0].kind];
+}
+
+/** Is one of these ships behind a player's box, or behind its status words, which in a duel hang outside it? */
+function hasShipBehind(panel: Element, ships: readonly Spot[]): boolean {
+  const boxes = [panel, panel.querySelector('.status:not([hidden])')].flatMap((el) =>
+    el ? [el.getBoundingClientRect()] : [],
+  );
+  return ships.some((ship) => boxes.some((box) => circleMeetsBox(ship, box)));
+}
+
+/** Show the pointer with this id as pointing to `at`, and add it to `pointers`; or hide it if there is no way to point. */
+function fillPointer(pointers: Pointer[], id: string, at: OutOfView[number] | undefined, color = '', name = ''): void {
+  const el = document.getElementById(id),
+    way = at?.way;
+  if (!el) return;
+  el.hidden = !way;
+  if (!way) return;
+  el.style.color = color;
+  const label = el.querySelector('.name')!;
+  if (label.textContent !== name) label.textContent = name;
+  el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
+  pointers.push({ el, way });
+}
+
+/** Put the pointers at the edge of the screen. Everything is measured first and moved after, so that the page is laid out once. */
+function movePointers(pointers: readonly Pointer[]): void {
+  const taken = keptClear();
+  const spots = placePointers(
+    pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })),
+    { width: window.innerWidth, height: window.innerHeight },
+    taken,
+  );
+  pointers.forEach(({ el }, i) => {
+    el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`;
+  });
+}
+
+/** Show a rock's mark, its seconds in the colour for how soon that is; or hide it if there is none. */
+function writeRockMark(el: HTMLElement, mark: ReturnType<Game['renderer']['rockMarks']>[number] | undefined): void {
+  el.hidden = !mark;
+  if (!mark) return;
+  const { x, y, way, seconds } = mark,
+    [arrow, text] = el.querySelectorAll<HTMLElement>('span');
+  el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
+  el.style.transform = `translate(${x}px, ${y}px)`;
+  arrow.hidden = way === null;
+  if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
+  text.style.transform = secondsPlace(way);
+  setText(text, String(Math.max(1, Math.ceil(seconds))));
+}
+
+/** Where a mark's seconds stand: on the spot, or with an arrow on the path behind it, where there is room. */
+function secondsPlace(way: number | null): string {
+  const onArrow = way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`;
+  return `translate(-50%, -50%)${onArrow}`;
+}
+
+/** Where an element belongs on the screen. (`offset...` leave a move out.) */
+function homeOf(el: HTMLElement): Box {
+  const area = el.offsetParent!.getBoundingClientRect();
+  return {
+    left: area.left + el.offsetLeft,
+    top: area.top + el.offsetTop,
+    width: el.offsetWidth,
+    height: el.offsetHeight,
+  };
+}
+
+/** The box where it is, or null while a ship is under it. */
+const unlessCovered = (box: Box, ships: readonly Spot[]): Box | null =>
+  ships.some((ship) => circleMeetsBox(ship, box)) ? null : box;

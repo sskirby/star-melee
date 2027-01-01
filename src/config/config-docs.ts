@@ -14,10 +14,6 @@ export interface FieldHelp {
   doc: string;
 }
 
-const isShipFile = (file: string) => /^config\/ships\/(?!index\.json$)[^/]+\.json$/.test(file);
-const own = (obj: Json, k: string | number): Json =>
-  obj !== null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
-
 /**
  * What the field at `path` in config file `file` is for. `value` is the file's
  * content (to tell which type an ability is), or undefined if it doesn't parse.
@@ -29,6 +25,8 @@ export function fieldHelp(file: string, path: (string | number)[], value: Json):
   return path.length ? describeField(docs, path) : { field: file, doc: docs.about };
 }
 
+const isShipFile = (file: string) => /^config\/ships\/(?!index\.json$)[^/]+\.json$/.test(file);
+
 function shipHelp(path: (string | number)[], ship: Json): FieldHelp | null {
   const [top, field] = path;
   if (typeof top !== 'string') return null;
@@ -39,6 +37,9 @@ function shipHelp(path: (string | number)[], ship: Json): FieldHelp | null {
   if (sub) return { field: `${top}.${field}`, doc: sub };
   return { field: top, doc: SHIP_FIELDS[top as keyof typeof SHIP_FIELDS] };
 }
+
+const own = (obj: Json, k: string | number): Json =>
+  obj !== null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
 
 /** What a field of an ability is for, if it is of this type. */
 function aboutAbility(type: Json, field: string): string {

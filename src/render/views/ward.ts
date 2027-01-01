@@ -66,22 +66,6 @@ void main() {
   gl_FragColor = vec4(vColor, alpha);
 }`;
 
-/** A path from where it ends back to the rock, in no more points than are drawn, as seen from `e`: each the short way from the one before. */
-function traceBack(arena: Arena, e: Point, path: readonly Point[]): Point[] {
-  const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))),
-    at: Point[] = [];
-  let last = path[path.length - 1],
-    x = arena.dx(e, last),
-    y = arena.dy(e, last);
-  for (let i = path.length - 1; ; i = Math.max(0, i - step)) {
-    x += arena.dx(last, path[i]);
-    y += arena.dy(last, path[i]);
-    last = path[i];
-    at.push({ x, y });
-    if (!i) return at;
-  }
-}
-
 /** The paths of all the rocks, as one mesh. */
 class Lanes {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -198,12 +182,21 @@ class Lanes {
   }
 }
 
-/** A ring round a ship with radius `r`, drawn clockwise from the top. */
-const ringRound = (r: number, look: THREE.MeshBasicMaterialParameters) =>
-  new THREE.Mesh(
-    new THREE.RingGeometry(r * RING.out, r * (RING.out + RING.width), RING.pieces, 1, QUARTER_TURN, -FULL_TURN),
-    new THREE.MeshBasicMaterial({ ...look, transparent: true, depthWrite: false, side: THREE.BackSide }),
-  );
+/** A path from where it ends back to the rock, in no more points than are drawn, as seen from `e`: each the short way from the one before. */
+function traceBack(arena: Arena, e: Point, path: readonly Point[]): Point[] {
+  const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))),
+    at: Point[] = [];
+  let last = path[path.length - 1],
+    x = arena.dx(e, last),
+    y = arena.dy(e, last);
+  for (let i = path.length - 1; ; i = Math.max(0, i - step)) {
+    x += arena.dx(last, path[i]);
+    y += arena.dy(last, path[i]);
+    last = path[i];
+    at.push({ x, y });
+    if (!i) return at;
+  }
+}
 
 export class WardView implements EntityView<Ward> {
   obj = new THREE.Group();
@@ -271,3 +264,10 @@ export class WardView implements EntityView<Ward> {
     freeTree(this.obj);
   }
 }
+
+/** A ring round a ship with radius `r`, drawn clockwise from the top. */
+const ringRound = (r: number, look: THREE.MeshBasicMaterialParameters) =>
+  new THREE.Mesh(
+    new THREE.RingGeometry(r * RING.out, r * (RING.out + RING.width), RING.pieces, 1, QUARTER_TURN, -FULL_TURN),
+    new THREE.MeshBasicMaterial({ ...look, transparent: true, depthWrite: false, side: THREE.BackSide }),
+  );

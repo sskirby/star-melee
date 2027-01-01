@@ -78,13 +78,6 @@ function spendRam(s: Ship): void {
   spendFlagshipRam(s);
 }
 
-/** A ship's ram hits another ship, unless that has one built in there too, and is spent on it. */
-function ramShip(world: World, s: Ship, other: Ship, amount: number): void {
-  if (!builtInRam(world, other, s)) knock(world, other, amount, s);
-  spendRam(s);
-  world.emit({ type: 'ram', id: s.id, x: other.x, y: other.y });
-}
-
 /** If a ship has just died against this other one, it takes that along with what it does then (kamikaze). */
 function lastBlow(world: World, s: Ship, other: Ship): void {
   const amount = s.alive ? 0 : Math.max(0, ...abilitiesOfType(s.cfg, 'buff').map((ab) => ab.kamikaze));
@@ -125,6 +118,13 @@ export function shipsBump(world: World, ships: Ship[]): void {
       }
     }
   }
+}
+
+/** A ship's ram hits another ship, unless that has one built in there too, and is spent on it. */
+function ramShip(world: World, s: Ship, other: Ship, amount: number): void {
+  if (!builtInRam(world, other, s)) knock(world, other, amount, s);
+  spendRam(s);
+  world.emit({ type: 'ram', id: s.id, x: other.x, y: other.y });
 }
 
 /**

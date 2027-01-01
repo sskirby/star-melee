@@ -36,14 +36,6 @@ const FACE_SIZE = { low: 256, high: 512 };
 /** The first pictures shown have this share of the pixels each way: they are ready at once, and the full ones replace them within a second or two. */
 const SKETCH = 1 / 4;
 
-/** What lights up on the night side: its colour where it is faint and where it is brightest. */
-function glowColors(p: Theme['centralBody']): [THREE.Color, THREE.Color] {
-  if (p.look === 'magma') return [new THREE.Color(p.colors[2] ?? '#ff5a1a'), new THREE.Color(p.colors[3] ?? '#ffd060')];
-  if (p.look === 'water') return [new THREE.Color('#0a8f9a'), new THREE.Color('#48ffe0')];
-  if (p.look === 'ice') return [new THREE.Color('#1060a0'), new THREE.Color('#70d8ff')];
-  return [new THREE.Color('#ff9038'), new THREE.Color('#ffd8a0')];
-}
-
 const VERTEX = /* glsl */ `
   uniform vec3 sun; uniform float radius;
   varying vec3 vAt; varying vec3 vSun; varying vec3 vEye;
@@ -208,52 +200,6 @@ export function ringPixels(colors: string[], seed: number): Uint8Array {
   return out;
 }
 
-const freeAll = (t: PlanetTextures): void => {
-  t.surface.dispose();
-  t.relief.dispose();
-  t.clouds?.dispose();
-};
-
-function ringPicture({ colors, seed }: Theme['centralBody']): THREE.DataTexture {
-  const map = new THREE.DataTexture(ringPixels(colors, seed), RING_PIXELS, 1);
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
-
-/** The rings of a planet this big. */
-function ringsRound(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(radius * RING_INNER, radius * RING_OUTER, 128).rotateX(-Math.PI / 2),
-    new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: RING_VERTEX,
-      fragmentShader: RING_SURFACE,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
-  ring.renderOrder = -10; // before anything else see-through: smoke, sparks and glows keep no depth to hide the rings with
-  return ring;
-}
-
-/** The glow of the air round a planet this big. */
-function halo(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
-  return new THREE.Mesh(
-    new THREE.SphereGeometry(radius * AIR, 64, 48),
-    new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: VERTEX,
-      fragmentShader: HALO,
-      side: THREE.BackSide,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-}
-
 export class PlanetLook {
   /** Everything there is to see. Out of sight until the first pictures arrive from the workers (a moment at most). */
   obj = new THREE.Group();
@@ -354,3 +300,57 @@ export class PlanetLook {
     freeTree(this.obj);
   }
 }
+
+/** What lights up on the night side: its colour where it is faint and where it is brightest. */
+function glowColors(p: Theme['centralBody']): [THREE.Color, THREE.Color] {
+  if (p.look === 'magma') return [new THREE.Color(p.colors[2] ?? '#ff5a1a'), new THREE.Color(p.colors[3] ?? '#ffd060')];
+  if (p.look === 'water') return [new THREE.Color('#0a8f9a'), new THREE.Color('#48ffe0')];
+  if (p.look === 'ice') return [new THREE.Color('#1060a0'), new THREE.Color('#70d8ff')];
+  return [new THREE.Color('#ff9038'), new THREE.Color('#ffd8a0')];
+}
+
+function ringPicture({ colors, seed }: Theme['centralBody']): THREE.DataTexture {
+  const map = new THREE.DataTexture(ringPixels(colors, seed), RING_PIXELS, 1);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+/** The rings of a planet this big. */
+function ringsRound(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(radius * RING_INNER, radius * RING_OUTER, 128).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: RING_VERTEX,
+      fragmentShader: RING_SURFACE,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  ring.renderOrder = -10; // before anything else see-through: smoke, sparks and glows keep no depth to hide the rings with
+  return ring;
+}
+
+/** The glow of the air round a planet this big. */
+function halo(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius * AIR, 64, 48),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: VERTEX,
+      fragmentShader: HALO,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+}
+
+const freeAll = (t: PlanetTextures): void => {
+  t.surface.dispose();
+  t.relief.dispose();
+  t.clouds?.dispose();
+};

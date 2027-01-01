@@ -50,18 +50,6 @@ export const parseSecrets = (text: string | null): SecretOfRun[] =>
 type Beside = Pick<SecretOfRun, 'beside' | 'besideFirst' | 'besideHere'>;
 
 /**
- * What the other player of a run of two is called on the list, which has it as `listed`. They may have changed it since it was sent, or the service
- * has left player 2's out, as it wasn't fit to show. As it was sent if `listed` doesn't tell.
- */
-function besideNow({ beside, besideFirst }: Beside, listed: string | undefined): string | undefined {
-  if (listed === undefined || (!beside && !besideFirst)) return beside;
-  if (beside && (besideFirst ? listed.startsWith(`${beside} & `) : listed.endsWith(` & ${beside}`))) return beside;
-  const parts = listed.split(' & ');
-  if (parts.length > 2 && beside) return beside;
-  return besideFirst ? parts.slice(0, Math.max(1, parts.length - 1)).join(' & ') : parts[1];
-}
-
-/**
  * The names that this run goes under, player 1's first, with `name` for this browser's player. `listed`: both, as the list has them now.
  * `partner`: what player 2 at this keyboard is called now, which counts for a run that two flew here.
  * Null if player 1's isn't known here: they had none as the run ended, and the list has a placeholder.
@@ -76,6 +64,18 @@ export function namesIn(
   const beside = run && besideNow(run, listed);
   if (!run?.besideFirst) return [name, beside];
   return beside ? [beside, name] : null;
+}
+
+/**
+ * What the other player of a run of two is called on the list, which has it as `listed`. They may have changed it since it was sent, or the service
+ * has left player 2's out, as it wasn't fit to show. As it was sent if `listed` doesn't tell.
+ */
+function besideNow({ beside, besideFirst }: Beside, listed: string | undefined): string | undefined {
+  if (listed === undefined || (!beside && !besideFirst)) return beside;
+  if (beside && (besideFirst ? listed.startsWith(`${beside} & `) : listed.endsWith(` & ${beside}`))) return beside;
+  const parts = listed.split(' & ');
+  if (parts.length > 2 && beside) return beside;
+  return besideFirst ? parts.slice(0, Math.max(1, parts.length - 1)).join(' & ') : parts[1];
 }
 
 /** So long after a run was shared with this browser, it has arrived if it ever will: the leaderboard refuses older ones. */

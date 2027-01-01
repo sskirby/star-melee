@@ -55,24 +55,6 @@ export function matchInfo(world: World, seat: number, rules: { stepsPerDecision:
   };
 }
 
-/** Whether the enemy can be seen: it is alive, and shows or is near enough to be spotted cloaked. */
-const seesEnemy = (world: World, me: Ship, enemy: Ship): boolean =>
-  enemy.alive && (enemy.cloak <= 0 || world.arena.distance(me, enemy) <= CLOAK_SPOTTING_RANGE + enemy.r);
-
-/** How far a hazard's front has gone, if it is a flare that fires, and how long it has left. */
-function frontAndLeft(world: World, h: Hazard): { front: number; left: number } {
-  const flare = h.type === 'flare' && h.phase === 'firing' ? world.game.centralBody.solarFlares : undefined;
-  if (!flare) return { front: 0, left: thousandth(h.t) };
-  const toGo = Math.max(0, reachIn(world.arena, flare.reach) - h.front);
-  return { front: hundredth(h.front), left: thousandth(toGo / flare.speed) };
-}
-
-/** How long a power-up has left, and how long until it has arrived. (Its own clock starts then.) */
-function powerUpClock(world: World, p: PowerUp): { left: number; arriving: number } {
-  const arriving = (1 - p.presence) * world.game.powerUps.arrivalSeconds;
-  return { left: thousandth(arriving + p.t), arriving: thousandth(arriving) };
-}
-
 /** What a pilot sees now, from its seat (its place in World.ships). */
 export function pilotView(world: World, seat: number) {
   const me = world.ships[seat],
@@ -136,6 +118,24 @@ export function pilotView(world: World, seat: number) {
       .filter((p) => p.alive)
       .map((p) => ({ name: p.what.name, ...moving(p), r: p.r, ...powerUpClock(world, p) })),
   };
+}
+
+/** Whether the enemy can be seen: it is alive, and shows or is near enough to be spotted cloaked. */
+const seesEnemy = (world: World, me: Ship, enemy: Ship): boolean =>
+  enemy.alive && (enemy.cloak <= 0 || world.arena.distance(me, enemy) <= CLOAK_SPOTTING_RANGE + enemy.r);
+
+/** How far a hazard's front has gone, if it is a flare that fires, and how long it has left. */
+function frontAndLeft(world: World, h: Hazard): { front: number; left: number } {
+  const flare = h.type === 'flare' && h.phase === 'firing' ? world.game.centralBody.solarFlares : undefined;
+  if (!flare) return { front: 0, left: thousandth(h.t) };
+  const toGo = Math.max(0, reachIn(world.arena, flare.reach) - h.front);
+  return { front: hundredth(h.front), left: thousandth(toGo / flare.speed) };
+}
+
+/** How long a power-up has left, and how long until it has arrived. (Its own clock starts then.) */
+function powerUpClock(world: World, p: PowerUp): { left: number; arriving: number } {
+  const arriving = (1 - p.presence) * world.game.powerUps.arrivalSeconds;
+  return { left: thousandth(arriving + p.t), arriving: thousandth(arriving) };
 }
 
 /** A ship as it is now, but for where it is. */

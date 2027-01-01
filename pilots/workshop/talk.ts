@@ -59,7 +59,6 @@ export interface Talk {
 }
 
 export type Ask = (c: Contestant, messages: readonly unknown[], manner: Manner) => Promise<Answer>;
-const ASK: Ask = (c, messages, manner) => askModel(c, messages, undefined, manner);
 
 export const spentBy = (t: Talk): number => t.lost + t.out + t.answers.reduce((sum, a) => sum + a.dollars, 0);
 
@@ -73,70 +72,7 @@ export async function loadTalk(folder: string, name: string): Promise<Talk | nul
   return text === null ? null : (JSON.parse(text) as Talk);
 }
 
-async function save(folder: string, t: Talk): Promise<void> {
-  await writeFile(`${fileOf(folder, t.name)}.new`, JSON.stringify(t));
-  await rename(`${fileOf(folder, t.name)}.new`, fileOf(folder, t.name));
-}
-
 const says = (...texts: string[]) => texts.map((text) => ({ type: 'text', text }));
-
-/** The most tokens that the next answer may have with this much money left, and what asking for that many can cost. */
-function nextQuestion(c: Contestant, t: Talk, tools: unknown, left: number): { most: number; mayCost: number } {
-  // It has stored what it read for its last answer, so that costs little now. That answer itself is stored only now, with what was
-  // said since, which has fewer tokens than one for every two characters.
-  const since = JSON.stringify(t.heard ? t.messages.slice(t.heard) : [t.messages, tools]).length / 2;
-  const tokens = { read: 0, stored: t.wrote + since, cached: t.length - t.wrote },
-    reading = costOf(c, { ...tokens, written: 0 }),
-    each = costOf(c, { ...tokens, written: 1000 }) - reading;
-  const most = Math.min(MOST_WRITTEN, Math.floor(((left - reading) / each) * 1000));
-  return { most, mayCost: reading + (each * most) / 1000 };
-}
-
-/** A talk that is yet to begin: the brief is all that has been said. */
-async function newTalk(name: string, c: Contestant, budget: number, effort: Effort): Promise<Talk> {
-  return {
-    name,
-    contestant: c.id,
-    budget,
-    effort,
-    messages: [{ role: 'user', content: says(await brief(budget)) }],
-    calls: [],
-    cut: false,
-    answers: [],
-    length: 0,
-    wrote: 0,
-    heard: 0,
-    lost: 0,
-    out: 0,
-    stopped: 0,
-    sentBack: 0,
-    ended: null,
-  };
-}
-
-/** Takes a talk up again, with this much money in all. Throws if it was with another author, or another effort. */
-function takeUp(t: Talk, c: Contestant, budget: number, effort: Effort): void {
-  if (t.contestant !== c.id) throw new Error(`${t.name} is by ${t.contestant}, not ${c.id}`);
-  if (t.effort !== effort) throw new Error(`${t.name} was begun with ${t.effort} thinking, not ${effort}`);
-  // (It may be given more, or less, as it goes on.)
-  if (t.ended === 'money' && budget > t.budget) t.ended = null;
-  // (If tools are still to be used, what they say comes first, with what is left.)
-  if (budget !== t.budget && !t.ended && !t.calls.length)
-    t.messages.push({
-      role: 'user',
-      content: says(`You now have $${budget} in all, and $${(budget - spentBy(t)).toFixed(2)} of it left. Go on.`),
-    });
-  t.budget = budget;
-  // (It was out when somebody died, and may have been charged for.)
-  t.lost += t.out;
-  t.out = 0;
-}
-
-/** The question that is out failed: counts what it may have cost. */
-function countLost(t: Talk, failure: unknown): void {
-  t.lost += failure instanceof Failed && !failure.charged ? failure.spent : t.out;
-  t.out = 0;
-}
 
 /** The talk with this author, from where it was to its end. It costs no more than `budget` dollars, unless the service forgets the talk and reads it all anew. */
 export async function build(
@@ -194,6 +130,71 @@ export async function build(
   }
   await save(folder, t);
   return t;
+}
+
+const ASK: Ask = (c, messages, manner) => askModel(c, messages, undefined, manner);
+
+/** A talk that is yet to begin: the brief is all that has been said. */
+async function newTalk(name: string, c: Contestant, budget: number, effort: Effort): Promise<Talk> {
+  return {
+    name,
+    contestant: c.id,
+    budget,
+    effort,
+    messages: [{ role: 'user', content: says(await brief(budget)) }],
+    calls: [],
+    cut: false,
+    answers: [],
+    length: 0,
+    wrote: 0,
+    heard: 0,
+    lost: 0,
+    out: 0,
+    stopped: 0,
+    sentBack: 0,
+    ended: null,
+  };
+}
+
+/** Takes a talk up again, with this much money in all. Throws if it was with another author, or another effort. */
+function takeUp(t: Talk, c: Contestant, budget: number, effort: Effort): void {
+  if (t.contestant !== c.id) throw new Error(`${t.name} is by ${t.contestant}, not ${c.id}`);
+  if (t.effort !== effort) throw new Error(`${t.name} was begun with ${t.effort} thinking, not ${effort}`);
+  // (It may be given more, or less, as it goes on.)
+  if (t.ended === 'money' && budget > t.budget) t.ended = null;
+  // (If tools are still to be used, what they say comes first, with what is left.)
+  if (budget !== t.budget && !t.ended && !t.calls.length)
+    t.messages.push({
+      role: 'user',
+      content: says(`You now have $${budget} in all, and $${(budget - spentBy(t)).toFixed(2)} of it left. Go on.`),
+    });
+  t.budget = budget;
+  // (It was out when somebody died, and may have been charged for.)
+  t.lost += t.out;
+  t.out = 0;
+}
+
+async function save(folder: string, t: Talk): Promise<void> {
+  await writeFile(`${fileOf(folder, t.name)}.new`, JSON.stringify(t));
+  await rename(`${fileOf(folder, t.name)}.new`, fileOf(folder, t.name));
+}
+
+/** The most tokens that the next answer may have with this much money left, and what asking for that many can cost. */
+function nextQuestion(c: Contestant, t: Talk, tools: unknown, left: number): { most: number; mayCost: number } {
+  // It has stored what it read for its last answer, so that costs little now. That answer itself is stored only now, with what was
+  // said since, which has fewer tokens than one for every two characters.
+  const since = JSON.stringify(t.heard ? t.messages.slice(t.heard) : [t.messages, tools]).length / 2;
+  const tokens = { read: 0, stored: t.wrote + since, cached: t.length - t.wrote },
+    reading = costOf(c, { ...tokens, written: 0 }),
+    each = costOf(c, { ...tokens, written: 1000 }) - reading;
+  const most = Math.min(MOST_WRITTEN, Math.floor(((left - reading) / each) * 1000));
+  return { most, mayCost: reading + (each * most) / 1000 };
+}
+
+/** The question that is out failed: counts what it may have cost. */
+function countLost(t: Talk, failure: unknown): void {
+  t.lost += failure instanceof Failed && !failure.charged ? failure.spent : t.out;
+  t.out = 0;
 }
 
 /** Takes in an answer: what it wants done is for the next turn. */

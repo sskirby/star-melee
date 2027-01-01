@@ -24,17 +24,6 @@ const LINES = [
   [0.95, 0.085, 0.118, -0.095],
   [1.03, 0.078, 0.125, -0.09],
 ] as const;
-/** The half width and deck height at x. */
-function deckAt(x: number): [number, number] {
-  const i = Math.max(
-      1,
-      LINES.findIndex(([at]) => at >= x),
-    ),
-    a = LINES[i - 1],
-    b = LINES[i],
-    t = (x - a[0]) / (b[0] - a[0]);
-  return [lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
 
 export const battleship: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -505,3 +494,15 @@ export const battleship: HullBuilder = (m, k) => {
     },
   };
 };
+
+/** The half width and deck height at x. */
+function deckAt(x: number): [number, number] {
+  const i = Math.max(
+      1,
+      LINES.findIndex(([at]) => at >= x),
+    ),
+    a = LINES[i - 1],
+    b = LINES[i],
+    t = (x - a[0]) / (b[0] - a[0]);
+  return [lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}

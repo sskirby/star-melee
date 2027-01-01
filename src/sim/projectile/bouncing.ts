@@ -16,6 +16,16 @@ export const banks = (p: Projectile, body: Body | SolidBody): boolean =>
   !(p.orbit && !p.launched) &&
   (body.kind === 'centralBody' || body.kind === 'well' || !(p.pierces || p.piercesRocks || p.explode?.chain));
 
+/** Bounce a projectile off a round body (central body, singularity or asteroid), mirror-like. */
+export function ricochet(world: World, p: Projectile, body: Body | SolidBody): void {
+  mirrorOff(world, p, body);
+  if (banks(p, body)) {
+    p.banks!--;
+    bankOff(world, p, body);
+  } else if (p.bounces > 0) p.bounces--;
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+}
+
 /** A projectile has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder from its first bounce on, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
 function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
   const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody, speedOf(p)),
@@ -29,16 +39,6 @@ function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
   if (!p.fuse && !p.orbit) p.age = 0;
   p.noFriendly = true;
   if (p.explode?.hurtsOwner) p.explode = { ...p.explode, hurtsOwner: false };
-}
-
-/** Bounce a projectile off a round body (central body, singularity or asteroid), mirror-like. */
-export function ricochet(world: World, p: Projectile, body: Body | SolidBody): void {
-  mirrorOff(world, p, body);
-  if (banks(p, body)) {
-    p.banks!--;
-    bankOff(world, p, body);
-  } else if (p.bounces > 0) p.bounces--;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
 }
 
 /** Turn a projectile's way about the face of a round body that it hit, and put it just outside. */

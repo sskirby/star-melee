@@ -35,16 +35,6 @@ const ENGINES: Line = [
   [STERN, 0],
 ];
 
-/** The same outline drawn in, towards its own middle. */
-const drawnIn = (line: Line, by: number): Line => {
-  const mx = line.reduce((sum, [x]) => sum + x, 0) / line.length,
-    my = line.reduce((sum, [, y]) => sum + y, 0) / line.length;
-  return line.map(([x, y]) => {
-    const d = Math.hypot(x - mx, y - my) || 1;
-    return [x + ((mx - x) / d) * by, y === 0 ? 0 : y + ((my - y) / d) * by];
-  });
-};
-
 export const flagship: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const H = k.hull(m.color),
@@ -333,4 +323,14 @@ export const flagship: HullBuilder = (m, k) => {
       embers.opacity = 0.6 + 0.4 * wave(time, PI * 3);
     },
   };
+};
+
+/** The same outline drawn in, towards its own middle. */
+const drawnIn = (line: Line, by: number): Line => {
+  const mx = line.reduce((sum, [x]) => sum + x, 0) / line.length,
+    my = line.reduce((sum, [, y]) => sum + y, 0) / line.length;
+  return line.map(([x, y]) => {
+    const d = Math.hypot(x - mx, y - my) || 1;
+    return [x + ((mx - x) / d) * by, y === 0 ? 0 : y + ((my - y) / d) * by];
+  });
 };

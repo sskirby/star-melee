@@ -11,16 +11,6 @@ import { collar, dish, hatch, jets, mast, pipe, plate, row, steel, vent, ring } 
 import { loft } from '../shapes.ts';
 import { wave } from '../../../maths/curves.ts';
 
-/** A cross-section with cut corners, `w` by `h` in half sizes. */
-const chamfered = (w: number, h: number): [number, number][] => [
-  [0, -h],
-  [w * 0.62, -h],
-  [w, -h * 0.4],
-  [w, h * 0.4],
-  [w * 0.62, h],
-  [0, h],
-];
-
 export const corvette: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const shade = (f: number) => k.hull(new THREE.Color(m.color).multiplyScalar(f), { metalness: 0.4 });
@@ -290,3 +280,13 @@ export const corvette: HullBuilder = (m, k) => {
     },
   };
 };
+
+/** A cross-section with cut corners, `w` by `h` in half sizes. */
+const chamfered = (w: number, h: number): [number, number][] => [
+  [0, -h],
+  [w * 0.62, -h],
+  [w, -h * 0.4],
+  [w, h * 0.4],
+  [w * 0.62, h],
+  [0, h],
+];

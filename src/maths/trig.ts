@@ -26,6 +26,29 @@ const QUARTER_3 = 2.02226624879595063154e-21;
 /** Past this the reduction below loses digits (2^19 quarter turns); no angle in a fight comes near it. */
 const LARGE_ANGLE = 823549;
 
+/** The sine of `angle` turned on by `quarters` quarter turns. */
+function sinFrom(angle: number, quarters: number): number {
+  const x = Math.abs(angle) > LARGE_ANGLE ? angle % (2 * Math.PI) : angle;
+  // Take off whole quarter turns, keeping what the subtraction rounds away in `tail`.
+  const n = Math.round(x * QUARTERS_PER_RADIAN);
+  const t = x - n * QUARTER_1;
+  const w = n * QUARTER_2;
+  const r = t - w;
+  const lost = n * QUARTER_3 - (t - r - w);
+  const rest = r - lost,
+    tail = r - rest - lost;
+  switch ((n + quarters) & 3) {
+    case 0:
+      return sinNearZero(rest, tail);
+    case 1:
+      return cosNearZero(rest, tail);
+    case 2:
+      return -sinNearZero(rest, tail);
+    default:
+      return -cosNearZero(rest, tail);
+  }
+}
+
 /** The sine of `x + tail`, for `x` within an eighth of a turn of 0. */
 function sinNearZero(x: number, tail: number): number {
   const z = x * x,
@@ -54,29 +77,6 @@ function cosNearZero(x: number, tail: number): number {
   return w + (1 - w - half + (z * r - x * tail));
 }
 
-/** The sine of `angle` turned on by `quarters` quarter turns. */
-function sinFrom(angle: number, quarters: number): number {
-  const x = Math.abs(angle) > LARGE_ANGLE ? angle % (2 * Math.PI) : angle;
-  // Take off whole quarter turns, keeping what the subtraction rounds away in `tail`.
-  const n = Math.round(x * QUARTERS_PER_RADIAN);
-  const t = x - n * QUARTER_1;
-  const w = n * QUARTER_2;
-  const r = t - w;
-  const lost = n * QUARTER_3 - (t - r - w);
-  const rest = r - lost,
-    tail = r - rest - lost;
-  switch ((n + quarters) & 3) {
-    case 0:
-      return sinNearZero(rest, tail);
-    case 1:
-      return cosNearZero(rest, tail);
-    case 2:
-      return -sinNearZero(rest, tail);
-    default:
-      return -cosNearZero(rest, tail);
-  }
-}
-
 /** `Math.sin`, the same on every computer. */
 export function sin(angle: number): number {
   return sinFrom(angle, 0);
@@ -85,6 +85,18 @@ export function sin(angle: number): number {
 /** `Math.cos`, the same on every computer. */
 export function cos(angle: number): number {
   return sinFrom(angle, 1);
+}
+
+/** `Math.atan2`, the same on every computer: the angle of the arrow (x, y). */
+export function atan2(y: number, x: number): number {
+  // Along an axis (and at 0, 0) there is nothing to round, so Math's own answer is exact and has the right signs.
+  if (x === 0 || y === 0) return Math.atan2(y, x);
+  if (Math.abs(x) === Infinity && Math.abs(y) === Infinity) return atan2(Math.sign(y), Math.sign(x));
+  const steepness = Math.abs(y / x);
+  if (steepness > 1e18) return y < 0 ? -Math.PI / 2 : Math.PI / 2;
+  const a = atanOfPositive(steepness);
+  const angle = x > 0 ? a : Math.PI - (a - 1.2246467991473531772e-16);
+  return y < 0 ? -angle : angle;
 }
 
 /** The arctangent of `x`, which is 0 or more. */
@@ -127,18 +139,6 @@ function atanOfPositive(x: number): number {
         (-1.1111110405462355788e-1 +
           w * (-7.69187620504482999495e-2 + w * (-5.83357013379057348645e-2 + w * -3.6531572744216915527e-2))));
   return hi === 0 ? r - r * (odd + even) : hi - (r * (odd + even) - lo - r);
-}
-
-/** `Math.atan2`, the same on every computer: the angle of the arrow (x, y). */
-export function atan2(y: number, x: number): number {
-  // Along an axis (and at 0, 0) there is nothing to round, so Math's own answer is exact and has the right signs.
-  if (x === 0 || y === 0) return Math.atan2(y, x);
-  if (Math.abs(x) === Infinity && Math.abs(y) === Infinity) return atan2(Math.sign(y), Math.sign(x));
-  const steepness = Math.abs(y / x);
-  if (steepness > 1e18) return y < 0 ? -Math.PI / 2 : Math.PI / 2;
-  const a = atanOfPositive(steepness);
-  const angle = x > 0 ? a : Math.PI - (a - 1.2246467991473531772e-16);
-  return y < 0 ? -angle : angle;
 }
 
 /** `Math.hypot` of two numbers, the same on every computer: how long the arrow (x, y) is (Infinity past about 1e154). */

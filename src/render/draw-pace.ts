@@ -22,9 +22,6 @@ export interface Moment {
   looks: readonly unknown[];
 }
 
-const alike = (a: readonly unknown[], b: readonly unknown[]): boolean =>
-  a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
-
 export class DrawPace {
   /** Since the last picture. */
   #real = 0;
@@ -54,3 +51,6 @@ export class DrawPace {
     return since;
   }
 }
+
+const alike = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((one, i) => Object.is(one, b[i]));

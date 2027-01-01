@@ -52,8 +52,14 @@ export function forecast(
   return { hits: false, path, seconds: LOOK_AHEAD, miss };
 }
 
-/** In the same place, going the same way at the same speed. */
-const sameFlight = (a: Moving, b: Moving): boolean => a.x === b.x && a.y === b.y && a.vx === b.vx && a.vy === b.vy;
+/** Will this asteroid hit the ward, as things are, before that can jump away? */
+export const willHit = (world: World, asteroid: Asteroid): boolean => !!arrival(world, asteroid);
+export function arrival(world: World, asteroid: Asteroid): Incoming | null {
+  const [w] = world.wards;
+  if (!w || world.held || world.endTimer !== null || !asteroid.alive || asteroid.leaving || asteroid.held) return null;
+  const found = foreseen(world, asteroid, w);
+  return found && found.seconds < (secondsToHold(world) ?? Infinity) ? found : null;
+}
 
 /** The forecast of each asteroid, for as long as nothing has changed it: every computer pilot asks for the same ones. */
 const known = new WeakMap<Asteroid, { of: Moving; w: Ward; found: Incoming | null }>();
@@ -67,14 +73,8 @@ function foreseen(world: World, asteroid: Asteroid, w: Ward): Incoming | null {
   return found;
 }
 
-/** Will this asteroid hit the ward, as things are, before that can jump away? */
-export const willHit = (world: World, asteroid: Asteroid): boolean => !!arrival(world, asteroid);
-export function arrival(world: World, asteroid: Asteroid): Incoming | null {
-  const [w] = world.wards;
-  if (!w || world.held || world.endTimer !== null || !asteroid.alive || asteroid.leaving || asteroid.held) return null;
-  const found = foreseen(world, asteroid, w);
-  return found && found.seconds < (secondsToHold(world) ?? Infinity) ? found : null;
-}
+/** In the same place, going the same way at the same speed. */
+const sameFlight = (a: Moving, b: Moving): boolean => a.x === b.x && a.y === b.y && a.vx === b.vx && a.vy === b.vy;
 
 /** What is left of a forecast that was made this many seconds ago: from where the asteroid is by now. */
 export function fromNow(world: World, { asteroid, seconds, path }: Incoming, ago: number): Incoming {

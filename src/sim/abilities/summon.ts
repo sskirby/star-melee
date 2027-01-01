@@ -44,31 +44,6 @@ function launchSize(world: World, s: Ship, ab: SummonAbility): number {
   return ab.maxActive ? Math.min(count, ab.maxActive - countActive(world, s, ab)) : count;
 }
 
-/** How many more of these fighters circle one way than the other. (Those on their way home circle no more.) */
-const moreOneWay = (world: World, s: Ship, ab: SummonAbility): number =>
-  world.drones.reduce((sum, d) => (d.alive && !d.returning && isOwn(d, s, ab) ? sum + d.orbitWay : sum), 0);
-
-/** Which way the `nth` drone out flies off: from the ship's sides if it has any, one after another, or else straight ahead. */
-const launchWay = (s: Ship, { sides }: SummonAbility, nth: number): Radians =>
-  sides ? turned(s.angle, toRadians(sides[nth % sides.length])) : s.angle;
-
-/** How far round the hull from its launchWay the `i`th of a launch starts, in radians: beside the nose, or with more drones than sides, next to each other. */
-const asideBy = ({ sides }: SummonAbility, i: number): number =>
-  sides ? Math.floor(i / sides.length) * 0.4 : 0.6 + i * 0.2;
-
-/** A decoy looks just like the ship and flies off ahead of it. */
-function passForShip(d: Drone, s: Ship, speed: number): void {
-  Object.assign(d, {
-    x: s.x,
-    y: s.y,
-    angle: s.angle,
-    r: s.r,
-    mass: s.mass,
-    vx: s.vx + cos(s.angle) * speed,
-    vy: s.vy + sin(s.angle) * speed,
-  });
-}
-
 export function summon(world: World, s: Ship, ab: SummonAbility): void {
   if (s.recalled && !fightersOut(world, s, ab)) s.recalled = false; // (new ones go for the enemy)
   const size = launchSize(world, s, ab);
@@ -112,4 +87,29 @@ export function summon(world: World, s: Ship, ab: SummonAbility): void {
     world.add(world.drones, d);
   }
   world.emit({ type: 'impact', x: s.x, y: s.y, color: ab.color });
+}
+
+/** How many more of these fighters circle one way than the other. (Those on their way home circle no more.) */
+const moreOneWay = (world: World, s: Ship, ab: SummonAbility): number =>
+  world.drones.reduce((sum, d) => (d.alive && !d.returning && isOwn(d, s, ab) ? sum + d.orbitWay : sum), 0);
+
+/** Which way the `nth` drone out flies off: from the ship's sides if it has any, one after another, or else straight ahead. */
+const launchWay = (s: Ship, { sides }: SummonAbility, nth: number): Radians =>
+  sides ? turned(s.angle, toRadians(sides[nth % sides.length])) : s.angle;
+
+/** How far round the hull from its launchWay the `i`th of a launch starts, in radians: beside the nose, or with more drones than sides, next to each other. */
+const asideBy = ({ sides }: SummonAbility, i: number): number =>
+  sides ? Math.floor(i / sides.length) * 0.4 : 0.6 + i * 0.2;
+
+/** A decoy looks just like the ship and flies off ahead of it. */
+function passForShip(d: Drone, s: Ship, speed: number): void {
+  Object.assign(d, {
+    x: s.x,
+    y: s.y,
+    angle: s.angle,
+    r: s.r,
+    mass: s.mass,
+    vx: s.vx + cos(s.angle) * speed,
+    vy: s.vy + sin(s.angle) * speed,
+  });
 }

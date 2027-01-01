@@ -4,15 +4,6 @@
 import type { GauntletRun } from './gauntlet.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
 
-const signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en')}`;
-
-/** What made the last stop worth more or less than its pilot. */
-function oddsOf({ fight: { ship, stop }, base }: GauntletRun): string {
-  if (stop.kind === 'boss') return 'boss';
-  if (stop.mission) return 'mission';
-  return ship.score > base.score ? 'stronger ship' : 'weaker ship';
-}
-
 /** "Normal pilot 200, stronger ship +54, crew left +31", or '' if the last stop brought no points. */
 export function pointsParts(run: GauntletRun): string {
   const { points } = run.gained;
@@ -32,3 +23,12 @@ export function pointsParts(run: GauntletRun): string {
     .filter(Boolean)
     .join(', ');
 }
+
+/** What made the last stop worth more or less than its pilot. */
+function oddsOf({ fight: { ship, stop }, base }: GauntletRun): string {
+  if (stop.kind === 'boss') return 'boss';
+  if (stop.mission) return 'mission';
+  return ship.score > base.score ? 'stronger ship' : 'weaker ship';
+}
+
+const signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en')}`;

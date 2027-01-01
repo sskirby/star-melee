@@ -47,9 +47,6 @@ export interface Model {
 /** What the pictures are drawn with: the game's renderer, or a page's own. */
 export type Studio = Pick<Renderer, 'gl' | 'prepare'> & { scene: Pick<THREE.Scene, 'environment'> };
 
-/** (The flagship has the id of the ship it is made from.) */
-const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
-
 export class Portraits {
   private readonly made = new Map<string, Portrait>();
   private readonly waiting = new Map<string, () => Model>();
@@ -169,6 +166,9 @@ export class Portraits {
     return { scene, camera, holder };
   }
 }
+
+/** (The flagship has the id of the ship it is made from.) */
+const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
 
 /** What the camera sees of the scene on nothing, `pixels` square, as the GPU gives it. Leaves `gl` as it found it. */
 function photograph(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, pixels: number): Uint8Array {

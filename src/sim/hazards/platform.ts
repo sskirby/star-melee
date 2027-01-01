@@ -105,18 +105,8 @@ export function placeDefenses(world: World, seed = world.seed): void {
 /** Does it belong to no player, and so fire at everyone? */
 export const isNeutral = (p: Platform): boolean => p.side === NOBODY;
 
-/** Is there anybody to give the word to fire? One of nobody's needs no word, but holds its fire once the fight is decided, as mines do. */
-const isManned = (world: World, p: Platform): boolean =>
-  isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side);
-
 /** The line its beam would go along now, from the muzzle. */
 export const aimingLine = (world: World, p: Platform): Ray => fromNose(world, p, p.angle);
-
-/** On its way up or down it turns its nose the way it goes. */
-function faceWay(p: Platform, dt: number): void {
-  if (!p.vx && !p.vy) return;
-  p.angle = turnToward(p.angle, courseOf(p), turnIn(LEAN, dt));
-}
 
 /** Every platform goes on round its orbit, turns its gun on an enemy, aims and fires. */
 export function advancePlatforms(world: World): void {
@@ -140,6 +130,16 @@ export function advancePlatforms(world: World): void {
     else restThenAim(world, p, enemy, off);
   }
 }
+
+/** On its way up or down it turns its nose the way it goes. */
+function faceWay(p: Platform, dt: number): void {
+  if (!p.vx && !p.vy) return;
+  p.angle = turnToward(p.angle, courseOf(p), turnIn(LEAN, dt));
+}
+
+/** Is there anybody to give the word to fire? One of nobody's needs no word, but holds its fire once the fight is decided, as mines do. */
+const isManned = (world: World, p: Platform): boolean =>
+  isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side);
 
 function goRound(world: World, p: Platform): void {
   p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, world.dt));

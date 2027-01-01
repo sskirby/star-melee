@@ -34,14 +34,6 @@ const WAYS = [
 const horn = () => new THREE.CylinderGeometry(0.09, 0.16, 0.36, 8),
   lamp = () => new THREE.SphereGeometry(0.11, 8, 6);
 
-/** One of these on every horn, this far from the middle and turned outward. */
-const eachWay = (make: () => THREE.BufferGeometry, far: number) =>
-  WAYS.map((way) =>
-    make()
-      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way))
-      .translate(way.x * far, way.y * far, way.z * far),
-  );
-
 /** The mine itself, a unit in size, and what its lights are made of. */
 export function mineModel(color: Color): { body: THREE.Group; light: THREE.MeshBasicMaterial } {
   const body = new THREE.Group(),
@@ -52,6 +44,14 @@ export function mineModel(color: Color): { body: THREE.Group; light: THREE.MeshB
   );
   return { body, light };
 }
+
+/** One of these on every horn, this far from the middle and turned outward. */
+const eachWay = (make: () => THREE.BufferGeometry, far: number) =>
+  WAYS.map((way) =>
+    make()
+      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way))
+      .translate(way.x * far, way.y * far, way.z * far),
+  );
 
 export class MineView implements EntityView<Mine> {
   obj = new THREE.Group();

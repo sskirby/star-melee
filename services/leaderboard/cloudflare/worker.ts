@@ -134,66 +134,6 @@ async function dayRun(env: Env, day: number, two: boolean): Promise<DayRun | nul
   return row && { ...row, opponents: JSON.parse(row.opponents) as string[] };
 }
 
-/** The ships of the days that are still kept, of one player or of two. */
-async function flownLately(env: Env, today: number, two: boolean): Promise<(string | undefined)[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT ship${two ? ', partner FROM days_of_two' : ' FROM days'} WHERE day >= ?`,
-  )
-    .bind(firstKept(today))
-    .all<{ ship: string; partner?: string }>();
-  return results.flatMap((r) => [r.ship, r.partner]);
-}
-
-/** A run for a day, for one or for two, with none of the ships `flown` as a player's. */
-function drawDayRun(day: number, two: boolean, flown: readonly (string | undefined)[]): DayRun {
-  const [seed] = crypto.getRandomValues(new Uint32Array(1)),
-    rng = makeRng(seed),
-    fresh = SHIPS.filter((s) => !flown.includes(s.id));
-  const [ship] = fresh.splice(Math.floor(rng() * fresh.length), 1),
-    partner = two ? fresh[Math.floor(rng() * fresh.length)] : null;
-  const opponents = partner ? drawPairs([ship, partner], SHIPS, FIGHTS, rng) : drawOpponents(ship, SHIPS, FIGHTS, rng);
-  return { day, seed, ship: ship.id, opponents: opponents.map((s) => s.id), ...(partner && { partner: partner.id }) };
-}
-
-/** Keep the run of a day, unless the day has one already: two may ask at the same moment, and the first one's counts. */
-async function keepDayRun(env: Env, { day, seed, ship, opponents, partner }: DayRun): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO ${partner ? 'days_of_two (day, seed, ship, opponents, partner) VALUES (?, ?, ?, ?, ?)' : 'days (day, seed, ship, opponents) VALUES (?, ?, ?, ?)'} ON CONFLICT DO NOTHING RETURNING day`,
-  )
-    .bind(day, seed, ship, JSON.stringify(opponents), ...(partner ? [partner] : []))
-    .first();
-}
-
-/** Today's, for one or for two, drawn by whoever asks first. Its ships are none of the last few days'. (Nobody can know it, or practise, before the day.) */
-async function todaysRun(env: Env, today: number, two: boolean): Promise<DayRun> {
-  const drawn = await dayRun(env, today, two);
-  if (drawn) return drawn;
-  await keepDayRun(env, drawDayRun(today, two, await flownLately(env, today, two)));
-  return (await dayRun(env, today, two))!;
-}
-
-/** Each name's best run of a day, best first. */
-async function bestOfDay(env: Env, day: number, two: boolean): Promise<ShownRun[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown' AND partner IS ${two ? 'NOT NULL' : 'NULL'}) WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
-  )
-    .bind(day)
-    .all<ShownRow & { place?: number }>();
-  return results.map(({ place, ...r }) => asShown(r));
-}
-
-/** The list of a day: each name's best run. `left`: how long today still lasts, in ms, as the player's clock may be wrong. */
-async function daily(env: Env, asked: string | null, two: boolean): Promise<Response> {
-  const now = Date.now(),
-    today = dayAt(now),
-    day = asked === null ? today : Number(asked);
-  if (!Number.isInteger(day) || day < firstKept(today) || day > today) return answer(400, { error: 'day' });
-  const run = day === today ? await todaysRun(env, today, two) : await dayRun(env, day, two);
-  const runs = run ? await known(env, `day ${day}${two ? ' two' : ''}`, () => bestOfDay(env, day, two)) : [];
-  const left = endOf(today) - now;
-  return answer(200, { today, left, run, runs }, `public, max-age=${Math.min(60, Math.floor(left / 1000))}`);
-}
-
 const HOUR_MS = 60 * 60_000,
   DAY_MS = 24 * HOUR_MS;
 /** How far apart the timer's ticks are. */
@@ -256,32 +196,6 @@ const rowsOf = async <T>(env: Env, sql: string, ...values: number[]): Promise<T[
 
 const seconds = (ms: number): number => Math.round(ms / 1000);
 
-/** The runs that wait for their check, those of `which` (a condition in SQL) alone. */
-async function uncheckedRuns(env: Env, which: string, now: number): Promise<Counts['waiting']> {
-  const [{ runs, first }] = await rowsOf<{ runs: number; first: number | null }>(
-    env,
-    `SELECT COUNT(*) AS runs, MIN(sent_at) AS first FROM runs WHERE status = 'unchecked' AND ${which}`,
-  );
-  // (One may have come since the timer went off.)
-  return { runs, oldest: first === null ? null : Math.max(0, seconds(now - first)) };
-}
-
-/** The runs that went live since then. */
-async function wentLive(env: Env, since: number): Promise<Counts['live']> {
-  const live = await rowsOf<{ ms: number; breakdowns: number }>(
-    env,
-    `SELECT checked_at - sent_at AS ms, breakdowns FROM runs WHERE status = 'shown' AND checked_at >= ? ORDER BY ms`,
-    since,
-  );
-  const took = live.filter((r) => !r.breakdowns).map((r) => seconds(r.ms));
-  return {
-    runs: live.length,
-    retried: live.length - took.length,
-    median: took[took.length >> 1] ?? null,
-    slowest: took.at(-1) ?? null,
-  };
-}
-
 /** Count how the leaderboard is doing. It reads every run, so only the timer does it, and whoever asks gets what it noted. */
 async function count(env: Env, now: number): Promise<void> {
   const since = now - DAY_MS;
@@ -309,17 +223,30 @@ async function count(env: Env, now: number): Promise<void> {
   await note(env, 'runs', now, counts);
 }
 
-async function healthOf(env: Env): Promise<Health> {
-  const { results } = await env.DB.prepare('SELECT part, at, said FROM health').all<{
-    part: keyof Health;
-    at: number;
-    said: string;
-  }>();
+/** The runs that went live since then. */
+async function wentLive(env: Env, since: number): Promise<Counts['live']> {
+  const live = await rowsOf<{ ms: number; breakdowns: number }>(
+    env,
+    `SELECT checked_at - sent_at AS ms, breakdowns FROM runs WHERE status = 'shown' AND checked_at >= ? ORDER BY ms`,
+    since,
+  );
+  const took = live.filter((r) => !r.breakdowns).map((r) => seconds(r.ms));
   return {
-    runs: null,
-    cleanUp: null,
-    ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])),
+    runs: live.length,
+    retried: live.length - took.length,
+    median: took[took.length >> 1] ?? null,
+    slowest: took.at(-1) ?? null,
   };
+}
+
+/** The runs that wait for their check, those of `which` (a condition in SQL) alone. */
+async function uncheckedRuns(env: Env, which: string, now: number): Promise<Counts['waiting']> {
+  const [{ runs, first }] = await rowsOf<{ runs: number; first: number | null }>(
+    env,
+    `SELECT COUNT(*) AS runs, MIN(sent_at) AS first FROM runs WHERE status = 'unchecked' AND ${which}`,
+  );
+  // (One may have come since the timer went off.)
+  return { runs, oldest: first === null ? null : Math.max(0, seconds(now - first)) };
 }
 
 /** The workflow that checks runs. */
@@ -380,6 +307,137 @@ function namesTyped(name: unknown, beside: unknown): string {
   return isRude(both) ? own : both;
 }
 
+type Entry = Awaited<ReturnType<typeof asEntry>>;
+
+/** Are these secrets of runs, and no more than may come at once? */
+const areSecrets = (list: unknown): list is string[] =>
+  Array.isArray(list) && list.length <= MAX_DELETED && list.every(isSecret);
+
+async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
+  const { pathname, searchParams } = new URL(request.url),
+    two = searchParams.get('players') === '2';
+  switch (`${request.method} ${pathname}`) {
+    case 'GET /runs':
+      return seasonList(env, searchParams.get('season'), two);
+    case 'GET /runs/daily':
+      return daily(env, searchParams.get('day'), two);
+    case 'GET /runs/health':
+      return answer(200, await healthOf(env));
+    case 'POST /runs':
+      // (Sent as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.)
+      return take(request, env, context);
+    case 'POST /runs/rename':
+      return rename(request, env, context);
+    case 'POST /runs/delete':
+      return erase(request, env);
+  }
+  return ADDRESSES.includes(pathname) ? answer(405, { error: 'method' }) : answer(404, { error: 'not-found' });
+}
+
+/** A season's list, if `asked` is a season that has one. */
+function seasonList(env: Env, asked: string | null, two: boolean): Response | Promise<Response> {
+  const season = Number(asked);
+  return Number.isInteger(season) && season > 0 && season <= SEASON
+    ? list(env, season, two)
+    : answer(400, { error: 'season' });
+}
+
+/** The list of a day: each name's best run. `left`: how long today still lasts, in ms, as the player's clock may be wrong. */
+async function daily(env: Env, asked: string | null, two: boolean): Promise<Response> {
+  const now = Date.now(),
+    today = dayAt(now),
+    day = asked === null ? today : Number(asked);
+  if (!Number.isInteger(day) || day < firstKept(today) || day > today) return answer(400, { error: 'day' });
+  const run = day === today ? await todaysRun(env, today, two) : await dayRun(env, day, two);
+  const runs = run ? await known(env, `day ${day}${two ? ' two' : ''}`, () => bestOfDay(env, day, two)) : [];
+  const left = endOf(today) - now;
+  return answer(200, { today, left, run, runs }, `public, max-age=${Math.min(60, Math.floor(left / 1000))}`);
+}
+
+/** Today's, for one or for two, drawn by whoever asks first. Its ships are none of the last few days'. (Nobody can know it, or practise, before the day.) */
+async function todaysRun(env: Env, today: number, two: boolean): Promise<DayRun> {
+  const drawn = await dayRun(env, today, two);
+  if (drawn) return drawn;
+  await keepDayRun(env, drawDayRun(today, two, await flownLately(env, today, two)));
+  return (await dayRun(env, today, two))!;
+}
+
+/** Keep the run of a day, unless the day has one already: two may ask at the same moment, and the first one's counts. */
+async function keepDayRun(env: Env, { day, seed, ship, opponents, partner }: DayRun): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO ${partner ? 'days_of_two (day, seed, ship, opponents, partner) VALUES (?, ?, ?, ?, ?)' : 'days (day, seed, ship, opponents) VALUES (?, ?, ?, ?)'} ON CONFLICT DO NOTHING RETURNING day`,
+  )
+    .bind(day, seed, ship, JSON.stringify(opponents), ...(partner ? [partner] : []))
+    .first();
+}
+
+/** A run for a day, for one or for two, with none of the ships `flown` as a player's. */
+function drawDayRun(day: number, two: boolean, flown: readonly (string | undefined)[]): DayRun {
+  const [seed] = crypto.getRandomValues(new Uint32Array(1)),
+    rng = makeRng(seed),
+    fresh = SHIPS.filter((s) => !flown.includes(s.id));
+  const [ship] = fresh.splice(Math.floor(rng() * fresh.length), 1),
+    partner = two ? fresh[Math.floor(rng() * fresh.length)] : null;
+  const opponents = partner ? drawPairs([ship, partner], SHIPS, FIGHTS, rng) : drawOpponents(ship, SHIPS, FIGHTS, rng);
+  return { day, seed, ship: ship.id, opponents: opponents.map((s) => s.id), ...(partner && { partner: partner.id }) };
+}
+
+/** The ships of the days that are still kept, of one player or of two. */
+async function flownLately(env: Env, today: number, two: boolean): Promise<(string | undefined)[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ship${two ? ', partner FROM days_of_two' : ' FROM days'} WHERE day >= ?`,
+  )
+    .bind(firstKept(today))
+    .all<{ ship: string; partner?: string }>();
+  return results.flatMap((r) => [r.ship, r.partner]);
+}
+
+/** Each name's best run of a day, best first. */
+async function bestOfDay(env: Env, day: number, two: boolean): Promise<ShownRun[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown' AND partner IS ${two ? 'NOT NULL' : 'NULL'}) WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
+  )
+    .bind(day)
+    .all<ShownRow & { place?: number }>();
+  return results.map(({ place, ...r }) => asShown(r));
+}
+
+async function healthOf(env: Env): Promise<Health> {
+  const { results } = await env.DB.prepare('SELECT part, at, said FROM health').all<{
+    part: keyof Health;
+    at: number;
+    said: string;
+  }>();
+  return {
+    runs: null,
+    cleanUp: null,
+    ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])),
+  };
+}
+
+async function take(request: Request, env: Env, context: Context): Promise<Response> {
+  // (Cloudflare sets this header. The address is only counted, never kept.)
+  const { success } = await env.SENDING.limit(senderIn(request));
+  if (!success) return refuse(429, 'too-often');
+  const sent = await jsonOf(request, MAX_BODY);
+  const run = asSentRun(sent);
+  if (!run) return refuse(400, 'not-a-run');
+  const { name: typed, beside, secret } = sent as { name?: unknown; beside?: unknown; secret?: unknown },
+    name = namesTyped(typed, run.partner && !run.partner.computer && beside);
+  if (!name) return refuse(400, 'name');
+  if (run.day !== undefined) {
+    const refusal = await refusalOfDayRun(env, run, run.day);
+    if (refusal) return refusal;
+  }
+  const entry = await asEntry(run, name, secret);
+  // (`deletable`: the player can delete it with this secret. Not a run that somebody else sent, or that came without one.)
+  const stored = await store(env, entry);
+  if (!stored) return answerUnstored(env, context, entry);
+  // (Only the first in line asks, so a flood of runs asks once. The timer below sees to any that its check doesn't take.)
+  if ((await waiting(env, Date.now())).first === stored.id) context.waitUntil(startCheck(env, false));
+  return answer(202, { taken: true, deletable: !!entry.hash });
+}
+
 /** Why a run of the day can't be taken, or null. */
 async function refusalOfDayRun(env: Env, run: SentRun, day: number): Promise<Response | null> {
   const today = dayAt(Date.now()),
@@ -400,7 +458,6 @@ const asEntry = async (run: SentRun, name: string, secret: unknown) => ({
   hash: isSecret(secret) ? await hashOf(secret) : null,
   fingerprint: run.day === undefined ? null : await hashOf(run.keys + (run.partner?.keys ?? '')),
 });
-type Entry = Awaited<ReturnType<typeof asEntry>>;
 
 /** Keep a run until it is checked, unless it is there already or too many are waiting: then null. */
 const store = (env: Env, { run, name, day, picks, partner, hash, fingerprint }: Entry) =>
@@ -453,32 +510,29 @@ async function answerUnstored(
     : answer(409, { error: 'sent-before' satisfies Refusal, deletable });
 }
 
-async function take(request: Request, env: Env, context: Context): Promise<Response> {
-  // (Cloudflare sets this header. The address is only counted, never kept.)
-  const { success } = await env.SENDING.limit(senderIn(request));
-  if (!success) return refuse(429, 'too-often');
-  const sent = await jsonOf(request, MAX_BODY);
-  const run = asSentRun(sent);
-  if (!run) return refuse(400, 'not-a-run');
-  const { name: typed, beside, secret } = sent as { name?: unknown; beside?: unknown; secret?: unknown },
-    name = namesTyped(typed, run.partner && !run.partner.computer && beside);
-  if (!name) return refuse(400, 'name');
-  if (run.day !== undefined) {
-    const refusal = await refusalOfDayRun(env, run, run.day);
-    if (refusal) return refusal;
-  }
-  const entry = await asEntry(run, name, secret);
-  // (`deletable`: the player can delete it with this secret. Not a run that somebody else sent, or that came without one.)
-  const stored = await store(env, entry);
-  if (!stored) return answerUnstored(env, context, entry);
-  // (Only the first in line asks, so a flood of runs asks once. The timer below sees to any that its check doesn't take.)
-  if ((await waiting(env, Date.now())).first === stored.id) context.waitUntil(startCheck(env, false));
-  return answer(202, { taken: true, deletable: !!entry.hash });
+/**
+ * Take another name for the run that was sent with this secret, but not one that was found rude on it. Claude judges it before anyone sees it.
+ * `sameDay`: the secrets of other runs of that day from the same browser. Those with the same name get the new one too, or the day's list would have the player twice.
+ */
+async function rename(request: Request, env: Env, context: Context): Promise<Response> {
+  if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
+  const asked = (await jsonOf(request, MAX_BODY)) ?? {},
+    { secret, name: typed, beside, sameDay = [] } = asked as Partial<Record<string, unknown>>;
+  if (!isSecret(secret) || !areSecrets(sameDay)) return answer(400, { error: 'secret' });
+  const [alone, both] = [namesTyped(typed, null), namesTyped(typed, beside)];
+  if (!alone) return refuse(400, 'name');
+  const hash = await hashOf(secret);
+  const run = await listedRun(env, hash, alone, both);
+  if (!run) return answer(200, { renamed: false });
+  const name = run.two ? both : alone;
+  if (run.rude) return refuse(400, 'name');
+  const others = await unjudged(env, Date.now());
+  await wantName(env, name, hash, run, sameDay);
+  lists.delete(env.DB);
+  // (As for new runs: only the first in line asks, and the timer sees to the rest.)
+  if (!others) context.waitUntil(startCheck(env, false));
+  return answer(200, { renamed: true });
 }
-
-/** Are these secrets of runs, and no more than may come at once? */
-const areSecrets = (list: unknown): list is string[] =>
-  Array.isArray(list) && list.length <= MAX_DELETED && list.every(isSecret);
 
 /** Whether a second player has a name on a run, which a computer hasn't. */
 const BESIDE = `(partner IS NOT NULL AND partner ->> '$.computer' IS NULL)`;
@@ -506,30 +560,6 @@ async function wantName(
     .all();
 }
 
-/**
- * Take another name for the run that was sent with this secret, but not one that was found rude on it. Claude judges it before anyone sees it.
- * `sameDay`: the secrets of other runs of that day from the same browser. Those with the same name get the new one too, or the day's list would have the player twice.
- */
-async function rename(request: Request, env: Env, context: Context): Promise<Response> {
-  if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const asked = (await jsonOf(request, MAX_BODY)) ?? {},
-    { secret, name: typed, beside, sameDay = [] } = asked as Partial<Record<string, unknown>>;
-  if (!isSecret(secret) || !areSecrets(sameDay)) return answer(400, { error: 'secret' });
-  const [alone, both] = [namesTyped(typed, null), namesTyped(typed, beside)];
-  if (!alone) return refuse(400, 'name');
-  const hash = await hashOf(secret);
-  const run = await listedRun(env, hash, alone, both);
-  if (!run) return answer(200, { renamed: false });
-  const name = run.two ? both : alone;
-  if (run.rude) return refuse(400, 'name');
-  const others = await unjudged(env, Date.now());
-  await wantName(env, name, hash, run, sameDay);
-  lists.delete(env.DB);
-  // (As for new runs: only the first in line asks, and the timer sees to the rest.)
-  if (!others) context.waitUntil(startCheck(env, false));
-  return answer(200, { renamed: true });
-}
-
 /** Erase the runs that were sent with these secrets, whatever came of them. Those that no run has don't matter. */
 async function erase(request: Request, env: Env): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
@@ -544,34 +574,6 @@ async function erase(request: Request, env: Env): Promise<Response> {
   return answer(200, { deleted: results.map((r) => r.id) });
 }
 
-/** A season's list, if `asked` is a season that has one. */
-function seasonList(env: Env, asked: string | null, two: boolean): Response | Promise<Response> {
-  const season = Number(asked);
-  return Number.isInteger(season) && season > 0 && season <= SEASON
-    ? list(env, season, two)
-    : answer(400, { error: 'season' });
-}
-
-async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
-  const { pathname, searchParams } = new URL(request.url),
-    two = searchParams.get('players') === '2';
-  switch (`${request.method} ${pathname}`) {
-    case 'GET /runs':
-      return seasonList(env, searchParams.get('season'), two);
-    case 'GET /runs/daily':
-      return daily(env, searchParams.get('day'), two);
-    case 'GET /runs/health':
-      return answer(200, await healthOf(env));
-    case 'POST /runs':
-      // (Sent as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.)
-      return take(request, env, context);
-    case 'POST /runs/rename':
-      return rename(request, env, context);
-    case 'POST /runs/delete':
-      return erase(request, env);
-  }
-  return ADDRESSES.includes(pathname) ? answer(405, { error: 'method' }) : answer(404, { error: 'not-found' });
-}
 /** All there are: another method is refused at these, and nothing is found anywhere else. */
 const ADDRESSES: readonly string[] = ['/runs', '/runs/daily', '/runs/health', '/runs/rename', '/runs/delete'];
 

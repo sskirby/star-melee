@@ -121,23 +121,14 @@ interface ListOf {
   season: number;
   two: boolean;
 }
-const keyOf = ({ season, two }: ListOf): string => `${season}${two ? ' two' : ''}`;
-const addressOf = ({ season, two }: ListOf): string => `${LEADERBOARD_URL}?season=${season}${two ? '&players=2' : ''}`;
 /** Where the list of a day is (null: today), of runs of two or of one. */
 export function dayAddress(day: number | null, two: boolean): string {
   const asked = [...(day === null ? [] : [`day=${day}`]), ...(two ? ['players=2'] : [])].join('&');
   return `${LEADERBOARD_URL}/daily${asked && `?${asked}`}`;
 }
-/** The runs in the service's answer that belong on this list. (A service from before there were runs of two would give those of one.) */
-const runsOf = ({ two }: ListOf, answer: unknown): ShownRun[] => shownRuns(answer).filter((r) => !!r.partner === two);
 
 /** A run on a list, as far as its name goes. */
 type Named = Pick<ShownRun, 'mark' | 'standIn'> & { name?: string };
-/** What the list calls a run, if that is what its players are called. */
-const listedAs = ({ name, standIn }: Omit<Named, 'mark'>): string | undefined => (standIn ? undefined : name);
-
-/** The mark that the list shows for the run with this secret. */
-const markOf = async (secret: string): Promise<string> => (await hashOf(secret)).slice(0, MARK_LENGTH);
 
 export class Leaderboard {
   /** The season whose list is on show. */
@@ -625,42 +616,6 @@ export class Leaderboard {
     this.changed();
   }
 
-  /** A try to send a run is over. Keep its secret only if that is of use. */
-  private async afterSending(secret: SecretOfRun, outcome: Outcome, deletable: boolean): Promise<void> {
-    const arrived = outcome === 'taken' || outcome === 'sent-before';
-    if (outcome === 'not-a-run' || outcome === 'day-over' || (arrived && !deletable)) this.sent.forget([secret.secret]);
-    // Another tab deleted the runs meanwhile, perhaps before this one arrived. If this fails, the player can do it again.
-    else if (arrived && (this.sent.has(secret) || (await this.erase([secret.secret])) !== 'deleted'))
-      this.sent.markArrived(secret);
-  }
-
-  private isUnderWay(run: SentRun): boolean {
-    return [...this.underWay.keys()].some((r) => sameRun(r, run));
-  }
-
-  /** What the player still has to be told of a run that a try to send ended this way, or null. `waiting`: it, unless it waits no more. */
-  private overAfter(outcome: Outcome, waiting: UnsentRun | undefined): Over | null {
-    if (outcome === 'not-a-run') return 'refused';
-    if (outcome === 'day-over') return 'old';
-    return outcome === 'taken' && waiting && this.sentLate(waiting) ? 'late' : null;
-  }
-
-  /** (The leaderboard counts from when the run's release was replaced, which this page doesn't know.) */
-  private sentLate({ run, at }: UnsentRun): boolean {
-    return run.release !== this.release.id && Date.now() - at > TOO_OLD_MS;
-  }
-
-  /** Trying without being asked has not got this run through. After TRIES_ALONE of those that are ours to mend, say so. */
-  private countFailedTry({ run, tries: before, excused = 0 }: UnsentRun, outcome: Outcome, status: number): void {
-    const tries = before + 1;
-    if (isServicesTrouble(status)) this.unsent.change(run, { tries, excused: excused + 1 });
-    else {
-      if (tries - excused === TRIES_ALONE)
-        reportError(new Error("A run can't be sent to the leaderboard"), { why: outcome });
-      this.unsent.change(run, { tries });
-    }
-  }
-
   /** Send an unsent run, and see what became of it. `alone`: nobody asked for it. `othersSent`: some have just been taken. */
   private async deliver({ run, name }: UnsentRun, alone: boolean, othersSent = false): Promise<Outcome | null> {
     if (this.isUnderWay(run)) return null;
@@ -689,7 +644,56 @@ export class Leaderboard {
     this.changed();
     return outcome;
   }
+
+  private isUnderWay(run: SentRun): boolean {
+    return [...this.underWay.keys()].some((r) => sameRun(r, run));
+  }
+
+  /** A try to send a run is over. Keep its secret only if that is of use. */
+  private async afterSending(secret: SecretOfRun, outcome: Outcome, deletable: boolean): Promise<void> {
+    const arrived = outcome === 'taken' || outcome === 'sent-before';
+    if (outcome === 'not-a-run' || outcome === 'day-over' || (arrived && !deletable)) this.sent.forget([secret.secret]);
+    // Another tab deleted the runs meanwhile, perhaps before this one arrived. If this fails, the player can do it again.
+    else if (arrived && (this.sent.has(secret) || (await this.erase([secret.secret])) !== 'deleted'))
+      this.sent.markArrived(secret);
+  }
+
+  /** What the player still has to be told of a run that a try to send ended this way, or null. `waiting`: it, unless it waits no more. */
+  private overAfter(outcome: Outcome, waiting: UnsentRun | undefined): Over | null {
+    if (outcome === 'not-a-run') return 'refused';
+    if (outcome === 'day-over') return 'old';
+    return outcome === 'taken' && waiting && this.sentLate(waiting) ? 'late' : null;
+  }
+
+  /** (The leaderboard counts from when the run's release was replaced, which this page doesn't know.) */
+  private sentLate({ run, at }: UnsentRun): boolean {
+    return run.release !== this.release.id && Date.now() - at > TOO_OLD_MS;
+  }
+
+  /** Trying without being asked has not got this run through. After TRIES_ALONE of those that are ours to mend, say so. */
+  private countFailedTry({ run, tries: before, excused = 0 }: UnsentRun, outcome: Outcome, status: number): void {
+    const tries = before + 1;
+    if (isServicesTrouble(status)) this.unsent.change(run, { tries, excused: excused + 1 });
+    else {
+      if (tries - excused === TRIES_ALONE)
+        reportError(new Error("A run can't be sent to the leaderboard"), { why: outcome });
+      this.unsent.change(run, { tries });
+    }
+  }
 }
+
+const keyOf = ({ season, two }: ListOf): string => `${season}${two ? ' two' : ''}`;
+
+const addressOf = ({ season, two }: ListOf): string => `${LEADERBOARD_URL}?season=${season}${two ? '&players=2' : ''}`;
+
+/** The runs in the service's answer that belong on this list. (A service from before there were runs of two would give those of one.) */
+const runsOf = ({ two }: ListOf, answer: unknown): ShownRun[] => shownRuns(answer).filter((r) => !!r.partner === two);
+
+/** The mark that the list shows for the run with this secret. */
+const markOf = async (secret: string): Promise<string> => (await hashOf(secret)).slice(0, MARK_LENGTH);
+
+/** What the list calls a run, if that is what its players are called. */
+const listedAs = ({ name, standIn }: Omit<Named, 'mark'>): string | undefined => (standIn ? undefined : name);
 
 /** Send a run. `deletable`: the service has it, with this secret. `status`: of its answer (0: none came). */
 async function post(

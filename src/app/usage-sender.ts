@@ -53,17 +53,14 @@ export function deviceOf(userAgent: string, touch: boolean): Pick<VisitRow, 'bro
   return { browser: first(BROWSERS), operating_system: system === 'macos' && touch ? 'ipados' : system };
 }
 
-function hostOf(address: string): string {
-  let host = '';
-  try {
-    host = new URL(address).hostname;
-  } catch {
-    /* there is none */
-  }
-  return host.startsWith('[') ? 'other' : host || 'none'; // (a bare IPv6 address says nothing)
-}
-
 let row: VisitRow | null = null;
+
+/** This page has been opened. Call it once, before any match. */
+export function sendVisit(page: VisitRow['page_name']): void {
+  if (!reports) return;
+  row = visitRow(page);
+  send(null);
+}
 
 /** This visit, as it is when the page opens. */
 function visitRow(page: VisitRow['page_name']): VisitRow {
@@ -85,11 +82,14 @@ function visitRow(page: VisitRow['page_name']): VisitRow {
   };
 }
 
-/** This page has been opened. Call it once, before any match. */
-export function sendVisit(page: VisitRow['page_name']): void {
-  if (!reports) return;
-  row = visitRow(page);
-  send(null);
+function hostOf(address: string): string {
+  let host = '';
+  try {
+    host = new URL(address).hostname;
+  } catch {
+    /* there is none */
+  }
+  return host.startsWith('[') ? 'other' : host || 'none'; // (a bare IPv6 address says nothing)
 }
 
 /** A match has ended, or was left. (The visit goes along, in case its own message was lost.) */

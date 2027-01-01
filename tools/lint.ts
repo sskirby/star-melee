@@ -3,7 +3,7 @@
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
 // aren't named after a file. And files that are too long, words that have given way to another (tools/retired-words.ts),
-// and what Biome's linter finds (tools/biome.ts).
+// functions above their only caller (tools/callers-first.ts), and what Biome's linter finds (tools/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
 import { biomeFaults } from './biome.ts';
+import { earlySteps, withStepsMoved } from './callers-first.ts';
 import { retiredWordsIn } from './retired-words.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -135,6 +136,7 @@ export const RULES = {
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
+  'callers-first': 'put it below its only caller, so that the file reads from the top down',
   'retired-word': 'write the word that took its place (.claude/rules/words.md)',
   color:
     'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
@@ -171,14 +173,14 @@ export interface Fault {
 /** A node of the tree. What it holds depends on its type, which each check looks at first. */
 type Node = any;
 
-const isNode = (x: unknown): x is Node => typeof (x as Node)?.type === 'string';
-
 function walk(node: Node, visit: (node: Node) => void): void {
   visit(node);
   for (const value of Object.values(node)) {
     for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child, visit);
   }
 }
+
+const isNode = (x: unknown): x is Node => typeof (x as Node)?.type === 'string';
 
 /** What is inside any brackets around it. */
 const bare = (n: Node): Node => (n.type === 'ParenthesizedExpression' ? bare(n.expression) : n);
@@ -203,89 +205,17 @@ function called(n: Node): string | undefined {
   if (n.callee.type === 'Identifier') return n.callee.name;
   return n.callee.object?.name === 'Math' ? n.callee.property.name : undefined;
 }
-/** The number that is written there, with its sign. */
-function literal(n: Node): number | undefined {
-  const x = bare(n);
-  if (x.type === 'UnaryExpression' && x.operator === '-') {
-    const v = literal(x.argument);
-    return v === undefined ? v : -v;
-  }
-  return x.type === 'Literal' && typeof x.value === 'number' ? x.value : undefined;
-}
 /** The `*`s and `/`s of one chain, from the outermost in, whatever brackets are in it: three for `a * (b / c) * d`. */
 function chain(node: Node): Node[] {
   const n = bare(node);
   return isBinary(n, '*', '/') ? [n, ...chain(n.left), ...chain(n.right)] : [];
 }
 
-/** What such a chain multiplies (`over`) and divides by (`under`). */
-function factors(node: Node, over: Node[] = [], under: Node[] = []): { over: Node[]; under: Node[] } {
-  const n = bare(node);
-  if (!isBinary(n, '*', '/')) {
-    over.push(n);
-    return { over, under };
-  }
-  factors(n.left, over, under);
-  if (n.operator === '*') factors(n.right, over, under);
-  else factors(n.right, under, over);
-  return { over, under };
-}
-
-// ---- The rules ----
+// ---- What the rules look for ----
 
 type Report = (rule: Rule, at: { start: number; end: number }, fix?: string, ...imports: Import[]) => void;
 /** What is written there, without the brackets around it. */
 type Text = (n: Node) => string;
-
-/** The turn in `x * PI * 2`, `2 * PI` and so on. Doubling is exact, so with FULL_TURN there instead, the result stays the same to the last bit. */
-function turnIn(n: Node): { start: number; end: number } | undefined {
-  if (n.operator !== '*') return undefined;
-  const last = bare(n.right),
-    left = n.left,
-    before = isBinary(left, '*') ? left.right : left;
-  return (isPi(last) && isNumber(before, 2)) || (isNumber(last, 2) && isPi(before))
-    ? { start: before.start, end: n.end }
-    : undefined;
-}
-
-/** What `x * over / under` or `x / under * over` converts, if that is what this is. */
-function converted(n: Node, over: (n: Node) => boolean, under: (n: Node) => boolean): Node | undefined {
-  const left = bare(n.left);
-  if (n.operator === '/' && under(n.right) && isBinary(left, '*')) {
-    if (over(left.right)) return left.left;
-    return over(left.left) ? left.right : undefined;
-  }
-  return n.operator === '*' && over(n.right) && isBinary(left, '/') && under(left.right) ? left.left : undefined;
-}
-
-function checkProduct(n: Node, text: Text, report: Report): void {
-  const { over, under } = factors(n),
-    is = (value: number) => (x: Node) => isNumber(x, value),
-    is180 = is(180);
-  if ((over.some(isPi) && under.some(is180)) || (under.some(isPi) && over.some(is180))) {
-    for (const part of chain(n)) {
-      const degrees = converted(part, isPi, is180),
-        radians = converted(part, is180, isPi);
-      if (degrees)
-        return report('degrees', part, `fromDegrees(${text(degrees)})`, ['fromDegrees', 'src/maths/angles.ts']);
-      if (radians)
-        return report(
-          'degrees',
-          part,
-          `toDegrees(radians(${text(radians)}))`,
-          ['toDegrees', 'src/maths/angles.ts'],
-          ['radians', 'src/maths/angles.ts'],
-        );
-    }
-    report('degrees', n);
-  } else if ((over.some(isPi) && over.some(is(2))) || (under.some(isPi) && under.some(is(2)))) {
-    const turn = chain(n)
-      .map(turnIn)
-      .find((t) => t);
-    if (turn) report('full-turn', turn, 'FULL_TURN', ['FULL_TURN', 'src/maths/angles.ts']);
-    else report('full-turn', n);
-  }
-}
 
 /** The function that labels an angle with each of its units. */
 const LABELS = new Map([
@@ -293,179 +223,11 @@ const LABELS = new Map([
   ['Degrees', 'degrees'],
 ]);
 
-/** `x as Radians`. */
-function checkLabel(n: Node, text: Text, report: Report): void {
-  const type = n.typeAnnotation.typeName?.name,
-    label = LABELS.get(type);
-  // (After `x as unknown` the helper wouldn't take it.)
-  if (label)
-    report(
-      'as-angle',
-      n,
-      bare(n.expression).type === 'TSAsExpression' ? undefined : `${label}(${text(n.expression)})`,
-      [label, 'src/maths/angles.ts'],
-    );
-}
-
-/** Whether it is the same thing each time it is read: `w.ships[0]`, not `shots.pop()`. */
-function isPlace(n: Node): boolean {
-  if (n.type === 'TSNonNullExpression') return isPlace(n.expression);
-  if (n.type === 'MemberExpression') return isPlace(n.object) && (!n.computed || isPlace(n.property));
-  if (n.type === 'BinaryExpression') return isPlace(n.left) && isPlace(n.right);
-  return ['Identifier', 'ThisExpression', 'Literal'].includes(n.type);
-}
-
-/** The length or the direction of one body's velocity. */
-function checkSpeed(n: Node, text: Text, report: Report): void {
-  const write = (helper: string, body: Node) =>
-    report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/sim/space/motion.ts']);
-  /** The body, `s` for `s.vx` and `s.vy`. */
-  const mover = (x: Node, y: Node): Node | undefined =>
-    x.type === 'MemberExpression' &&
-    y.type === 'MemberExpression' &&
-    !x.computed &&
-    !y.computed &&
-    x.property.name === 'vx' &&
-    y.property.name === 'vy' &&
-    text(x.object) === text(y.object)
-      ? x.object
-      : undefined;
-  const name = called(n),
-    [a, b] = n.arguments;
-  if (n.arguments.length !== 2) return;
-  const fast = name === 'hypot' ? (mover(a, b) ?? mover(b, a)) : undefined,
-    course = (name === 'atan2' && mover(b, a)) || (name === 'angleOf' && mover(a, b));
-  if (fast) write('speedOf', fast);
-  if (course) write('courseOf', course);
-}
-
 /** Names of what goes on as time passes. (Not `t`, which is as often a place along a line.) */
 const TIMES = ['time', 'now', 'elapsed', 'clock'];
 
-/** `sin(time * rate + phase)`. */
-function checkWave(n: Node, _text: Text, report: Report): void {
-  if (called(n) !== 'sin' && called(n) !== 'cos') return;
-  const parts = (x: Node): Node[] =>
-    isBinary(bare(x), '*', '/', '+', '-') ? [...parts(bare(x).left), ...parts(bare(x).right)] : [bare(x)];
-  const isTime = (x: Node): boolean => TIMES.includes(x.type === 'MemberExpression' ? x.property.name : x.name);
-  if (n.arguments.length === 1 && parts(n.arguments[0]).some(isTime)) report('wave', n);
-}
-
-/** Of the two arguments of a `Math.min` or a `Math.max`, the number written there and the other one. */
-function bound(n: Node, name: 'min' | 'max'): { value: number; other: Node } | undefined {
-  if (called(n) !== name || n.arguments.length !== 2) return undefined;
-  const [a, b] = n.arguments,
-    first = literal(a),
-    second = literal(b);
-  if (first !== undefined && second === undefined) return { value: first, other: bare(b) };
-  return second !== undefined && first === undefined ? { value: second, other: bare(a) } : undefined;
-}
-
-/** A value kept between two numbers, or one that rises to 1 or falls to 0. */
-function checkLimits(n: Node, text: Text, report: Report): void {
-  const most = bound(n, 'min'),
-    least = bound(n, 'max');
-  const low = least ?? (most && bound(most.other, 'max')),
-    high = most ?? (least && bound(least.other, 'min'));
-  if (low && high && low.value < high.value) {
-    const inner = text((most ? low : high).other);
-    if (low.value === 0 && high.value === 1)
-      report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/maths/curves.ts']);
-    else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/maths/util.ts']);
-  } else if (most?.value === 1 && isBinary(most.other, '/') && called(bare(most.other.right)) !== 'max') {
-    // (Not one that is divided by the largest of something, which scales that down to a limit.)
-    report('ramp', n, `rampUp(${text(most.other.left)}, ${text(most.other.right)})`, ['rampUp', 'src/maths/curves.ts']);
-  } else if (least?.value === 0 && isBinary(least.other, '-') && isNumber(least.other.left, 1)) {
-    const share = bare(least.other.right);
-    if (isBinary(share, '/'))
-      report('ramp', n, `rampDown(${text(share.left)}, ${text(share.right)})`, ['rampDown', 'src/maths/curves.ts']);
-  }
-}
-
-/** Whether it is a loop that looks at something each time round, and not one that only counts or goes through a list. */
-function isLooking(n: Node): boolean {
-  if (/^(While|DoWhile)Statement$/.test(n.type)) return true;
-  if (!/^For(Of|In)?Statement$/.test(n.type)) return false;
-  let leaves = false;
-  walk(n.body, (x) => {
-    leaves ||= ['BreakStatement', 'ReturnStatement'].includes(x.type);
-  });
-  return leaves || (n.type === 'ForStatement' && (!n.test || n.test.type !== 'BinaryExpression'));
-}
-/** Whether something is called there by this name, whatever it belongs to. */
-function calls(n: Node, name: string): boolean {
-  let found = false;
-  walk(n, (x) => {
-    found ||= x.type === 'CallExpression' && (x.callee.name ?? x.callee.property?.name) === name;
-  });
-  return found;
-}
-
-/** The names that Node's own setTimeout that gives a promise goes by in a file. */
-const sleepsOf = (program: Node): string[] =>
-  importsOf(program)
-    .filter((n) => n.source.value === 'node:timers/promises')
-    .flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
 /** Whether it is some time, and not only the next turn of the event loop. */
 const isWait = (ms?: Node): boolean => !!ms && !isNumber(ms, 0);
-
-const isPlaywrightsWait = (n: Node): boolean =>
-  n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout';
-const isSleep = (n: Node, sleeps: string[]): boolean =>
-  n.type === 'CallExpression' && sleeps.includes(n.callee.name) && isWait(n.arguments[0]);
-const stepsInPoll = (n: Node): boolean =>
-  n.type === 'CallExpression' &&
-  n.callee.property?.name === 'poll' &&
-  n.callee.object.name === 'expect' &&
-  n.arguments[0] &&
-  calls(n.arguments[0], 'tick');
-const isNewPromise = (n: Node): boolean =>
-  n.type === 'NewExpression' && n.callee.name === 'Promise' && n.arguments[0] && isFunction(n.arguments[0]);
-
-/** The one thing that a function does, if it does only one. */
-function onlyStep(f: Node): Node | undefined {
-  if (!isFunction(f)) return undefined;
-  if (f.body.type !== 'BlockStatement') return f.body;
-  return f.body.body.length === 1 ? f.body.body[0].expression : undefined;
-}
-
-/** Whether `f` is `done`, or a function that does nothing but call it. */
-function ends(f: Node, done: Node | undefined): boolean {
-  if (!done || !f) return false;
-  if (f.type === 'Identifier') return f.name === done.name;
-  const does = onlyStep(f);
-  return does?.type === 'CallExpression' && does.callee.name === done.name;
-}
-
-/** A promise that a setTimeout keeps once its time has passed. */
-function checkTimedPromise(promise: Node, report: Report): void {
-  const [done] = bare(promise.arguments[0]).params;
-  walk(promise.arguments[0], (x) => {
-    if (
-      x.type === 'CallExpression' &&
-      (x.callee.name ?? x.callee.property?.name) === 'setTimeout' &&
-      ends(x.arguments[0], done) &&
-      isWait(x.arguments[1])
-    )
-      report('sleep', promise);
-  });
-}
-
-/** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop that looks at something waits between two looks, which is fine. */
-function checkWaits(program: Node, report: Report): void {
-  const inLoops = new Set<Node>();
-  const sleeps = sleepsOf(program);
-  walk(program, (n) => {
-    if (isLooking(n))
-      walk(n.body, (x) => {
-        if (['NewExpression', 'CallExpression'].includes(x.type)) inLoops.add(x);
-      });
-    if (isPlaywrightsWait(n)) report('sleep', n);
-    if (isSleep(n, sleeps) && !inLoops.has(n)) report('sleep', n);
-    if (stepsInPoll(n)) report('step-in-poll', n);
-    if (isNewPromise(n) && !inLoops.has(n)) checkTimedPromise(n, report);
-  });
-}
 
 /** The names of the colours in the theme (src/pages/shared/theme.css), by their value. */
 export function themeColors(css: string): Map<string, string> {
@@ -481,23 +243,6 @@ const TOOL_PAGES = 'src/pages/tools/';
 const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:!])\[[\w-]+:)[^\]\s]*\](?!:)/g;
 /** A colour, and not the id of something: `url(#fade)`, `[id=#add]`. */
 const HEX = /(?<!url\(|=)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![a-z\d-])/gi;
-
-/** The colours in the class names of a piece of text that starts at `start`. */
-function checkClasses(written: string, start: number, colors: Map<string, string>, report: Report): void {
-  for (const { 0: brackets, index } of written.matchAll(BRACKETS)) {
-    for (const { 0: hex, index: within } of brackets.matchAll(HEX)) {
-      const name = colors.get(long(hex)),
-        at = start + index + within;
-      // The colour is all there is in the brackets: text-[#fff] is text-white.
-      const alone = brackets === `[${hex}]`,
-        whole = alone ? { start: at - 1, end: at + hex.length + 1 } : { start: at, end: at + hex.length };
-      report('color', whole, name && (alone ? name : `var(--color-${name})`));
-    }
-  }
-}
-
-/** The directories of the simulation are one layer for its tests, which set up a whole Fight, whatever part of it they are about. */
-const asTested = (file: string): string => file.replace(/^src\/sim\/.*\//, 'src/sim/');
 
 /** The place in LAYERS of a file's directory, the innermost that is there: -1 if none is. (Each directory of the simulation has to be there itself, or it would count as the top of it.) */
 export const layerOf = (file: string): number => {
@@ -539,60 +284,116 @@ function testMayImport(file: string, other: string): boolean {
   );
 }
 
-/** Whether there is a file that this unit test is named after, once the subjects at its end are taken off: claw.ts for claw.chain.test.ts. */
-function isNamedAfterAFile(file: string): boolean {
-  const names = basename(file, '.test.ts').split('.'),
-    folder = dirname(file);
-  // (A helper of the unit tests is in unit/ itself.)
-  const there = [folder.replace(/^unit(\/|$)/, ''), folder]
-    .map((at) => join(ROOT, at))
-    .flatMap((at) => (existsSync(at) ? readdirSync(at, { withFileTypes: true }) : []))
-    .filter((f) => f.isFile())
-    .map((f) => parse(f.name).name);
-  return names.some((_, i) => there.includes(names.slice(0, i + 1).join('.')));
-}
+/** The directories of the simulation are one layer for its tests, which set up a whole Fight, whatever part of it they are about. */
+const asTested = (file: string): string => file.replace(/^src\/sim\/.*\//, 'src/sim/');
 
 /** Text that is written out in full: 'a', or `a` with nothing to fill in. */
 const wholeText = (n?: Node): unknown =>
   n?.type === 'TemplateLiteral' && !n.expressions.length ? n.quasis[0].value.cooked : n?.value;
-/** `new URL('./a.ts', import.meta.url)`: the address of a file next to this one, such as a worker. */
-const isFileUrl = (n: Node): boolean =>
-  n.type === 'NewExpression' &&
-  n.callee.name === 'URL' &&
-  n.arguments[1]?.object?.type === 'MetaProperty' &&
-  n.arguments[1].property.name === 'url';
 
 /** What this imports, in any way, also if only its types. */
 const importedBy = (n: Node): unknown => (/^(Import|Export|TSImport)/.test(n.type) ? wholeText(n.source) : undefined);
 
-/** A test that imports what it may not. (It may read any file.) */
-function checkTestLayers(file: string, n: Node, report: Report): void {
-  const from = importedBy(n);
-  if (typeof from === 'string' && from.startsWith('.') && !testMayImport(file, join(dirname(file), from)))
-    report('test-layers', n);
-}
-
-/** A file of src/ that uses another: an import, or the address of a worker. */
-function checkLayers(file: string, n: Node, report: Report): void {
-  const from = importedBy(n) ?? (isFileUrl(n) ? wholeText(n.arguments[0]) : undefined);
-  if (typeof from === 'string' && from.startsWith('.') && !mayImport(file, join(dirname(file), from)))
-    report('layers', n);
-}
-
-/** The rules that only tests and their helpers have. */
-function checkTest(file: string, program: Node, report: Report): void {
-  checkWaits(program, report);
-  walk(program, (n) => checkTestLayers(file, n, report));
-  if (/^unit\/.*\.test\.ts$/.test(file) && !ABOUT_MORE.includes(file) && !isNamedAfterAFile(file))
-    report('test-name', program.body[0] ?? program);
-}
-
-function checkLength(file: string, source: string, report: Report): void {
-  if ([...TOO_LONG, ...LEFT_ALONE].includes(file)) return;
-  if (linesOf(source) > MOST_LINES) report('long-file', { start: 0, end: 0 });
-}
-
 export const linesOf = (source: string) => source.split('\n').length - 1;
+
+// ---- A file as a whole ----
+
+const importsOf = (program: Node): Node[] => program.body.filter((n: Node) => n.type === 'ImportDeclaration');
+/** How a file names another in its imports. */
+function moduleOf(file: string, from: string): string {
+  const path = relative(dirname(file), from);
+  return path.startsWith('.') ? path : `./${path}`;
+}
+
+/** A comment that allows what a rule finds, and the reason. */
+const ALLOWED = /^\s*lint-ok\b\s*([\w-]*)\s*(?::\s*(\S.*))?/;
+
+/** A file that isn't code, or not yet. */
+class Unreadable extends Error {}
+
+/** Where each line of a text starts, and the number of the line that a place in it is on. */
+function linesIn(source: string) {
+  const starts = [0, ...[...source.matchAll(/\n/g)].map((m) => m.index + 1)];
+  const lineOf = (at: number): number => starts.findLastIndex((start) => start <= at) + 1;
+  return { starts, lineOf };
+}
+type Lines = ReturnType<typeof linesIn>;
+type Comments = { value: string; start: number; end: number }[];
+
+/** A comment that lets a rule be broken on `line`, and in the comments from `from` down to it. `used`: whether something there does. */
+interface Allowance {
+  rule: string;
+  reason: string | undefined;
+  from: number;
+  line: number;
+  start: number;
+  used: boolean;
+}
+
+/** What is written out by hand in a file, given its path from the repository's root, and the colours that have a name. */
+export function lint(file: string, source: string, colors: Map<string, string>): Fault[] {
+  const page = file.endsWith('.html'),
+    { program, comments, errors } = page ? { comments: pageComments(source), errors: [] } : parseSync(file, source);
+  if (errors.length) throw new Unreadable(errors[0].message);
+  const lines = linesIn(source);
+  const fault = (rule: Fault['rule'], at: number, message: string, fix?: Fix): Fault => ({
+    rule,
+    line: lines.lineOf(at),
+    column: at - lines.starts[lines.lineOf(at) - 1] + 1,
+    message,
+    fix,
+  });
+
+  const allowed = allowancesIn(source, comments, lines);
+  const found = [
+      ...findings(file, source, colors, program),
+      ...(program ? [...earlyStepFindings(file, program), ...retiredWordFindings(file, program, comments)] : []),
+    ],
+    excused = excusedBy(found, allowed, lines);
+  const faults = found
+    .filter((f) => !excused.has(f))
+    .map(({ rule, start, fix, message }) => {
+      const safe =
+        fix &&
+        !comments.some((c) => c.start < fix.end && c.end > fix.start) &&
+        (!program || canImport(file, program, fix.imports));
+      return fault(rule, start, message ?? RULES[rule], safe ? fix : undefined);
+    });
+  for (const a of allowed) {
+    const wrong = wrongWith(a);
+    if (wrong) faults.push(fault('lint-ok', a.start, wrong));
+  }
+  return faults.sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
+const pageComments = (source: string) =>
+  [...source.matchAll(/<!--([^]*?)-->/g)].map((m) => ({ value: m[1], start: m.index, end: m.index + m[0].length }));
+
+function allowancesIn(source: string, comments: Comments, lines: Lines): Allowance[] {
+  const alone = commentsAlone(source, comments, lines);
+  return comments.flatMap(({ value, start }) => {
+    const m = ALLOWED.exec(value);
+    if (!m) return [];
+    const from = lines.lineOf(start);
+    let line = from;
+    while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
+    return [{ rule: m[1], reason: m[2]?.trim(), from, line, start, used: false }];
+  });
+}
+
+/** The last line of each comment that has its lines to itself, by its first. (In JSX it stands in braces.) */
+const commentsAlone = (source: string, comments: Comments, { starts, lineOf }: Lines): Map<number, number> =>
+  new Map(
+    comments.flatMap(({ start, end }): [number, number][] => {
+      const before = source.slice(starts[lineOf(start) - 1], start),
+        after = source.slice(end, starts[lineOf(end - 1)] ?? source.length);
+      return [before, after].every((s) => /^[\s{}]*$/.test(s.replace(/\/\*.*?\*\//g, '')))
+        ? [[lineOf(start), lineOf(end - 1)]]
+        : [];
+    }),
+  );
+
+// ---- The rules ----
 
 function findings(file: string, source: string, colors: Map<string, string>, program?: Node): Finding[] {
   const found: Finding[] = [];
@@ -646,6 +447,322 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   return found;
 }
 
+/** The colours in the class names of a piece of text that starts at `start`. */
+function checkClasses(written: string, start: number, colors: Map<string, string>, report: Report): void {
+  for (const { 0: brackets, index } of written.matchAll(BRACKETS)) {
+    for (const { 0: hex, index: within } of brackets.matchAll(HEX)) {
+      const name = colors.get(long(hex)),
+        at = start + index + within;
+      // The colour is all there is in the brackets: text-[#fff] is text-white.
+      const alone = brackets === `[${hex}]`,
+        whole = alone ? { start: at - 1, end: at + hex.length + 1 } : { start: at, end: at + hex.length };
+      report('color', whole, name && (alone ? name : `var(--color-${name})`));
+    }
+  }
+}
+
+function checkLength(file: string, source: string, report: Report): void {
+  if ([...TOO_LONG, ...LEFT_ALONE].includes(file)) return;
+  if (linesOf(source) > MOST_LINES) report('long-file', { start: 0, end: 0 });
+}
+
+/** The rules that only tests and their helpers have. */
+function checkTest(file: string, program: Node, report: Report): void {
+  checkWaits(program, report);
+  walk(program, (n) => checkTestLayers(file, n, report));
+  if (/^unit\/.*\.test\.ts$/.test(file) && !ABOUT_MORE.includes(file) && !isNamedAfterAFile(file))
+    report('test-name', program.body[0] ?? program);
+}
+
+/** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop that looks at something waits between two looks, which is fine. */
+function checkWaits(program: Node, report: Report): void {
+  const inLoops = new Set<Node>();
+  const sleeps = sleepsOf(program);
+  walk(program, (n) => {
+    if (isLooking(n))
+      walk(n.body, (x) => {
+        if (['NewExpression', 'CallExpression'].includes(x.type)) inLoops.add(x);
+      });
+    if (isPlaywrightsWait(n)) report('sleep', n);
+    if (isSleep(n, sleeps) && !inLoops.has(n)) report('sleep', n);
+    if (stepsInPoll(n)) report('step-in-poll', n);
+    if (isNewPromise(n) && !inLoops.has(n)) checkTimedPromise(n, report);
+  });
+}
+
+/** The names that Node's own setTimeout that gives a promise goes by in a file. */
+const sleepsOf = (program: Node): string[] =>
+  importsOf(program)
+    .filter((n) => n.source.value === 'node:timers/promises')
+    .flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
+
+/** Whether it is a loop that looks at something each time round, and not one that only counts or goes through a list. */
+function isLooking(n: Node): boolean {
+  if (/^(While|DoWhile)Statement$/.test(n.type)) return true;
+  if (!/^For(Of|In)?Statement$/.test(n.type)) return false;
+  let leaves = false;
+  walk(n.body, (x) => {
+    leaves ||= ['BreakStatement', 'ReturnStatement'].includes(x.type);
+  });
+  return leaves || (n.type === 'ForStatement' && (!n.test || n.test.type !== 'BinaryExpression'));
+}
+
+const isPlaywrightsWait = (n: Node): boolean =>
+  n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout';
+
+const isSleep = (n: Node, sleeps: string[]): boolean =>
+  n.type === 'CallExpression' && sleeps.includes(n.callee.name) && isWait(n.arguments[0]);
+
+const stepsInPoll = (n: Node): boolean =>
+  n.type === 'CallExpression' &&
+  n.callee.property?.name === 'poll' &&
+  n.callee.object.name === 'expect' &&
+  n.arguments[0] &&
+  calls(n.arguments[0], 'tick');
+
+/** Whether something is called there by this name, whatever it belongs to. */
+function calls(n: Node, name: string): boolean {
+  let found = false;
+  walk(n, (x) => {
+    found ||= x.type === 'CallExpression' && (x.callee.name ?? x.callee.property?.name) === name;
+  });
+  return found;
+}
+
+const isNewPromise = (n: Node): boolean =>
+  n.type === 'NewExpression' && n.callee.name === 'Promise' && n.arguments[0] && isFunction(n.arguments[0]);
+
+/** A promise that a setTimeout keeps once its time has passed. */
+function checkTimedPromise(promise: Node, report: Report): void {
+  const [done] = bare(promise.arguments[0]).params;
+  walk(promise.arguments[0], (x) => {
+    if (
+      x.type === 'CallExpression' &&
+      (x.callee.name ?? x.callee.property?.name) === 'setTimeout' &&
+      ends(x.arguments[0], done) &&
+      isWait(x.arguments[1])
+    )
+      report('sleep', promise);
+  });
+}
+
+/** Whether `f` is `done`, or a function that does nothing but call it. */
+function ends(f: Node, done: Node | undefined): boolean {
+  if (!done || !f) return false;
+  if (f.type === 'Identifier') return f.name === done.name;
+  const does = onlyStep(f);
+  return does?.type === 'CallExpression' && does.callee.name === done.name;
+}
+
+/** The one thing that a function does, if it does only one. */
+function onlyStep(f: Node): Node | undefined {
+  if (!isFunction(f)) return undefined;
+  if (f.body.type !== 'BlockStatement') return f.body;
+  return f.body.body.length === 1 ? f.body.body[0].expression : undefined;
+}
+
+/** A test that imports what it may not. (It may read any file.) */
+function checkTestLayers(file: string, n: Node, report: Report): void {
+  const from = importedBy(n);
+  if (typeof from === 'string' && from.startsWith('.') && !testMayImport(file, join(dirname(file), from)))
+    report('test-layers', n);
+}
+
+/** Whether there is a file that this unit test is named after, once the subjects at its end are taken off: claw.ts for claw.chain.test.ts. */
+function isNamedAfterAFile(file: string): boolean {
+  const names = basename(file, '.test.ts').split('.'),
+    folder = dirname(file);
+  // (A helper of the unit tests is in unit/ itself.)
+  const there = [folder.replace(/^unit(\/|$)/, ''), folder]
+    .map((at) => join(ROOT, at))
+    .flatMap((at) => (existsSync(at) ? readdirSync(at, { withFileTypes: true }) : []))
+    .filter((f) => f.isFile())
+    .map((f) => parse(f.name).name);
+  return names.some((_, i) => there.includes(names.slice(0, i + 1).join('.')));
+}
+
+/** A file of src/ that uses another: an import, or the address of a worker. */
+function checkLayers(file: string, n: Node, report: Report): void {
+  const from = importedBy(n) ?? (isFileUrl(n) ? wholeText(n.arguments[0]) : undefined);
+  if (typeof from === 'string' && from.startsWith('.') && !mayImport(file, join(dirname(file), from)))
+    report('layers', n);
+}
+
+/** `new URL('./a.ts', import.meta.url)`: the address of a file next to this one, such as a worker. */
+const isFileUrl = (n: Node): boolean =>
+  n.type === 'NewExpression' &&
+  n.callee.name === 'URL' &&
+  n.arguments[1]?.object?.type === 'MetaProperty' &&
+  n.arguments[1].property.name === 'url';
+
+function checkProduct(n: Node, text: Text, report: Report): void {
+  const { over, under } = factors(n),
+    is = (value: number) => (x: Node) => isNumber(x, value),
+    is180 = is(180);
+  if ((over.some(isPi) && under.some(is180)) || (under.some(isPi) && over.some(is180))) {
+    for (const part of chain(n)) {
+      const degrees = converted(part, isPi, is180),
+        radians = converted(part, is180, isPi);
+      if (degrees)
+        return report('degrees', part, `fromDegrees(${text(degrees)})`, ['fromDegrees', 'src/maths/angles.ts']);
+      if (radians)
+        return report(
+          'degrees',
+          part,
+          `toDegrees(radians(${text(radians)}))`,
+          ['toDegrees', 'src/maths/angles.ts'],
+          ['radians', 'src/maths/angles.ts'],
+        );
+    }
+    report('degrees', n);
+  } else if ((over.some(isPi) && over.some(is(2))) || (under.some(isPi) && under.some(is(2)))) {
+    const turn = chain(n)
+      .map(turnIn)
+      .find((t) => t);
+    if (turn) report('full-turn', turn, 'FULL_TURN', ['FULL_TURN', 'src/maths/angles.ts']);
+    else report('full-turn', n);
+  }
+}
+
+/** What such a chain multiplies (`over`) and divides by (`under`). */
+function factors(node: Node, over: Node[] = [], under: Node[] = []): { over: Node[]; under: Node[] } {
+  const n = bare(node);
+  if (!isBinary(n, '*', '/')) {
+    over.push(n);
+    return { over, under };
+  }
+  factors(n.left, over, under);
+  if (n.operator === '*') factors(n.right, over, under);
+  else factors(n.right, under, over);
+  return { over, under };
+}
+
+/** What `x * over / under` or `x / under * over` converts, if that is what this is. */
+function converted(n: Node, over: (n: Node) => boolean, under: (n: Node) => boolean): Node | undefined {
+  const left = bare(n.left);
+  if (n.operator === '/' && under(n.right) && isBinary(left, '*')) {
+    if (over(left.right)) return left.left;
+    return over(left.left) ? left.right : undefined;
+  }
+  return n.operator === '*' && over(n.right) && isBinary(left, '/') && under(left.right) ? left.left : undefined;
+}
+
+/** The turn in `x * PI * 2`, `2 * PI` and so on. Doubling is exact, so with FULL_TURN there instead, the result stays the same to the last bit. */
+function turnIn(n: Node): { start: number; end: number } | undefined {
+  if (n.operator !== '*') return undefined;
+  const last = bare(n.right),
+    left = n.left,
+    before = isBinary(left, '*') ? left.right : left;
+  return (isPi(last) && isNumber(before, 2)) || (isNumber(last, 2) && isPi(before))
+    ? { start: before.start, end: n.end }
+    : undefined;
+}
+
+/** `x as Radians`. */
+function checkLabel(n: Node, text: Text, report: Report): void {
+  const type = n.typeAnnotation.typeName?.name,
+    label = LABELS.get(type);
+  // (After `x as unknown` the helper wouldn't take it.)
+  if (label)
+    report(
+      'as-angle',
+      n,
+      bare(n.expression).type === 'TSAsExpression' ? undefined : `${label}(${text(n.expression)})`,
+      [label, 'src/maths/angles.ts'],
+    );
+}
+
+/** The length or the direction of one body's velocity. */
+function checkSpeed(n: Node, text: Text, report: Report): void {
+  const write = (helper: string, body: Node) =>
+    report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/sim/space/motion.ts']);
+  /** The body, `s` for `s.vx` and `s.vy`. */
+  const mover = (x: Node, y: Node): Node | undefined =>
+    x.type === 'MemberExpression' &&
+    y.type === 'MemberExpression' &&
+    !x.computed &&
+    !y.computed &&
+    x.property.name === 'vx' &&
+    y.property.name === 'vy' &&
+    text(x.object) === text(y.object)
+      ? x.object
+      : undefined;
+  const name = called(n),
+    [a, b] = n.arguments;
+  if (n.arguments.length !== 2) return;
+  const fast = name === 'hypot' ? (mover(a, b) ?? mover(b, a)) : undefined,
+    course = (name === 'atan2' && mover(b, a)) || (name === 'angleOf' && mover(a, b));
+  if (fast) write('speedOf', fast);
+  if (course) write('courseOf', course);
+}
+
+/** Whether it is the same thing each time it is read: `w.ships[0]`, not `shots.pop()`. */
+function isPlace(n: Node): boolean {
+  if (n.type === 'TSNonNullExpression') return isPlace(n.expression);
+  if (n.type === 'MemberExpression') return isPlace(n.object) && (!n.computed || isPlace(n.property));
+  if (n.type === 'BinaryExpression') return isPlace(n.left) && isPlace(n.right);
+  return ['Identifier', 'ThisExpression', 'Literal'].includes(n.type);
+}
+
+/** `sin(time * rate + phase)`. */
+function checkWave(n: Node, _text: Text, report: Report): void {
+  if (called(n) !== 'sin' && called(n) !== 'cos') return;
+  const parts = (x: Node): Node[] =>
+    isBinary(bare(x), '*', '/', '+', '-') ? [...parts(bare(x).left), ...parts(bare(x).right)] : [bare(x)];
+  const isTime = (x: Node): boolean => TIMES.includes(x.type === 'MemberExpression' ? x.property.name : x.name);
+  if (n.arguments.length === 1 && parts(n.arguments[0]).some(isTime)) report('wave', n);
+}
+
+/** A value kept between two numbers, or one that rises to 1 or falls to 0. */
+function checkLimits(n: Node, text: Text, report: Report): void {
+  const most = bound(n, 'min'),
+    least = bound(n, 'max');
+  const low = least ?? (most && bound(most.other, 'max')),
+    high = most ?? (least && bound(least.other, 'min'));
+  if (low && high && low.value < high.value) {
+    const inner = text((most ? low : high).other);
+    if (low.value === 0 && high.value === 1)
+      report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/maths/curves.ts']);
+    else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/maths/util.ts']);
+  } else if (most?.value === 1 && isBinary(most.other, '/') && called(bare(most.other.right)) !== 'max') {
+    // (Not one that is divided by the largest of something, which scales that down to a limit.)
+    report('ramp', n, `rampUp(${text(most.other.left)}, ${text(most.other.right)})`, ['rampUp', 'src/maths/curves.ts']);
+  } else if (least?.value === 0 && isBinary(least.other, '-') && isNumber(least.other.left, 1)) {
+    const share = bare(least.other.right);
+    if (isBinary(share, '/'))
+      report('ramp', n, `rampDown(${text(share.left)}, ${text(share.right)})`, ['rampDown', 'src/maths/curves.ts']);
+  }
+}
+
+/** Of the two arguments of a `Math.min` or a `Math.max`, the number written there and the other one. */
+function bound(n: Node, name: 'min' | 'max'): { value: number; other: Node } | undefined {
+  if (called(n) !== name || n.arguments.length !== 2) return undefined;
+  const [a, b] = n.arguments,
+    first = literal(a),
+    second = literal(b);
+  if (first !== undefined && second === undefined) return { value: first, other: bare(b) };
+  return second !== undefined && first === undefined ? { value: second, other: bare(a) } : undefined;
+}
+
+/** The number that is written there, with its sign. */
+function literal(n: Node): number | undefined {
+  const x = bare(n);
+  if (x.type === 'UnaryExpression' && x.operator === '-') {
+    const v = literal(x.argument);
+    return v === undefined ? v : -v;
+  }
+  return x.type === 'Literal' && typeof x.value === 'number' ? x.value : undefined;
+}
+
+/** Not in tests, where a set-up comes before the tests that use it. */
+function earlyStepFindings(file: string, program: Node): Finding[] {
+  if (TESTS.test(file) || LEFT_ALONE.includes(file)) return [];
+  return earlySteps(program).map(({ name, caller, start, end }) => {
+    const message = `put ${name} below ${caller}, its only caller, so that the file reads from the top down`;
+    return { rule: 'callers-first', start, end, message };
+  });
+}
+
 /** Comments that let something be aren't looked at, as their reason may have to say the word. */
 function retiredWordFindings(file: string, program: Node, comments: Comments): Finding[] {
   const nodes: Node[] = [];
@@ -654,32 +771,24 @@ function retiredWordFindings(file: string, program: Node, comments: Comments): F
   return retiredWordsIn(file, nodes, others).map((use) => ({ rule: 'retired-word', ...use }));
 }
 
-// ---- A file as a whole ----
+// ---- What is let be, and what is rewritten ----
 
-/** The names that a file gives to things of its own, for which a helper of that name can't be used there. */
-function ownNames(program: Node): Set<string> {
-  const names = new Set<string>();
-  const add = (n?: Node) => {
-    if (n)
-      walk(n, (x) => {
-        if (x.type === 'Identifier') names.add(x.name);
-      });
-  };
-  walk(program, (n) => {
-    if (n.type === 'VariableDeclarator') add(n.id);
-    if (Array.isArray(n.params)) {
-      add(n.id);
-      n.params.forEach(add);
+/** What these comments let be, each marked as used if it was needed. */
+function excusedBy(found: Finding[], allowed: Allowance[], { lineOf }: Lines): Set<Finding> {
+  const excused = new Set<Finding>();
+  for (const a of allowed) {
+    // What starts on the line, or else the innermost that goes on over it.
+    const same = found.filter((f) => f.rule === a.rule),
+      here = same.filter((f) => lineOf(f.start) >= a.from && lineOf(f.start) <= a.line);
+    const around = same
+      .filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line)
+      .sort((f, g) => f.end - f.start - (g.end - g.start));
+    for (const f of here.length ? here : around.slice(0, 1)) {
+      a.used ||= !excused.has(f);
+      excused.add(f);
     }
-  });
-  return names;
-}
-
-const importsOf = (program: Node): Node[] => program.body.filter((n: Node) => n.type === 'ImportDeclaration');
-/** How a file names another in its imports. */
-function moduleOf(file: string, from: string): string {
-  const path = relative(dirname(file), from);
-  return path.startsWith('.') ? path : `./${path}`;
+  }
+  return excused;
 }
 
 /** Whether a file can have these helpers, or has them. */
@@ -703,74 +812,23 @@ function canImport(file: string, program: Node, imports: Import[]): boolean {
   );
 }
 
-/** A comment that allows what a rule finds, and the reason. */
-const ALLOWED = /^\s*lint-ok\b\s*([\w-]*)\s*(?::\s*(\S.*))?/;
-
-/** A file that isn't code, or not yet. */
-class Unreadable extends Error {}
-
-const pageComments = (source: string) =>
-  [...source.matchAll(/<!--([^]*?)-->/g)].map((m) => ({ value: m[1], start: m.index, end: m.index + m[0].length }));
-
-/** Where each line of a text starts, and the number of the line that a place in it is on. */
-function linesIn(source: string) {
-  const starts = [0, ...[...source.matchAll(/\n/g)].map((m) => m.index + 1)];
-  const lineOf = (at: number): number => starts.findLastIndex((start) => start <= at) + 1;
-  return { starts, lineOf };
-}
-type Lines = ReturnType<typeof linesIn>;
-type Comments = { value: string; start: number; end: number }[];
-
-/** The last line of each comment that has its lines to itself, by its first. (In JSX it stands in braces.) */
-const commentsAlone = (source: string, comments: Comments, { starts, lineOf }: Lines): Map<number, number> =>
-  new Map(
-    comments.flatMap(({ start, end }): [number, number][] => {
-      const before = source.slice(starts[lineOf(start) - 1], start),
-        after = source.slice(end, starts[lineOf(end - 1)] ?? source.length);
-      return [before, after].every((s) => /^[\s{}]*$/.test(s.replace(/\/\*.*?\*\//g, '')))
-        ? [[lineOf(start), lineOf(end - 1)]]
-        : [];
-    }),
-  );
-
-/** A comment that lets a rule be broken on `line`, and in the comments from `from` down to it. `used`: whether something there does. */
-interface Allowance {
-  rule: string;
-  reason: string | undefined;
-  from: number;
-  line: number;
-  start: number;
-  used: boolean;
-}
-
-function allowancesIn(source: string, comments: Comments, lines: Lines): Allowance[] {
-  const alone = commentsAlone(source, comments, lines);
-  return comments.flatMap(({ value, start }) => {
-    const m = ALLOWED.exec(value);
-    if (!m) return [];
-    const from = lines.lineOf(start);
-    let line = from;
-    while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
-    return [{ rule: m[1], reason: m[2]?.trim(), from, line, start, used: false }];
-  });
-}
-
-/** What these comments let be, each marked as used if it was needed. */
-function excusedBy(found: Finding[], allowed: Allowance[], { lineOf }: Lines): Set<Finding> {
-  const excused = new Set<Finding>();
-  for (const a of allowed) {
-    // What starts on the line, or else the innermost that goes on over it.
-    const same = found.filter((f) => f.rule === a.rule),
-      here = same.filter((f) => lineOf(f.start) >= a.from && lineOf(f.start) <= a.line);
-    const around = same
-      .filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line)
-      .sort((f, g) => f.end - f.start - (g.end - g.start));
-    for (const f of here.length ? here : around.slice(0, 1)) {
-      a.used ||= !excused.has(f);
-      excused.add(f);
+/** The names that a file gives to things of its own, for which a helper of that name can't be used there. */
+function ownNames(program: Node): Set<string> {
+  const names = new Set<string>();
+  const add = (n?: Node) => {
+    if (n)
+      walk(n, (x) => {
+        if (x.type === 'Identifier') names.add(x.name);
+      });
+  };
+  walk(program, (n) => {
+    if (n.type === 'VariableDeclarator') add(n.id);
+    if (Array.isArray(n.params)) {
+      add(n.id);
+      n.params.forEach(add);
     }
-  }
-  return excused;
+  });
+  return names;
 }
 
 /** What is wrong with such a comment, if anything. */
@@ -780,44 +838,27 @@ function wrongWith({ rule, reason, used }: Allowance): string | undefined {
   if (!reason) return `say why: // lint-ok ${rule}: <reason>`;
 }
 
-/** What is written out by hand in a file, given its path from the repository's root, and the colours that have a name. */
-export function lint(file: string, source: string, colors: Map<string, string>): Fault[] {
-  const page = file.endsWith('.html'),
-    { program, comments, errors } = page ? { comments: pageComments(source), errors: [] } : parseSync(file, source);
-  if (errors.length) throw new Unreadable(errors[0].message);
-  const lines = linesIn(source);
-  const fault = (rule: Fault['rule'], at: number, message: string, fix?: Fix): Fault => ({
-    rule,
-    line: lines.lineOf(at),
-    column: at - lines.starts[lines.lineOf(at) - 1] + 1,
-    message,
-    fix,
-  });
+/** The file with all rewritten that can be. */
+export const fixed = (file: string, before: string, colors: Map<string, string>): string =>
+  withCallersFirst(file, withHelpers(file, before, colors), colors);
 
-  const allowed = allowancesIn(source, comments, lines);
-  const found = [
-      ...findings(file, source, colors, program),
-      ...(program ? retiredWordFindings(file, program, comments) : []),
-    ],
-    excused = excusedBy(found, allowed, lines);
-  const faults = found
-    .filter((f) => !excused.has(f))
-    .map(({ rule, start, fix, message }) => {
-      const safe =
-        fix &&
-        !comments.some((c) => c.start < fix.end && c.end > fix.start) &&
-        (!program || canImport(file, program, fix.imports));
-      return fault(rule, start, message ?? RULES[rule], safe ? fix : undefined);
-    });
-  for (const a of allowed) {
-    const wrong = wrongWith(a);
-    if (wrong) faults.push(fault('lint-ok', a.start, wrong));
+/** The file with each step below its only caller, but for those that may stay where they are. */
+function withCallersFirst(file: string, before: string, colors: Map<string, string>): string {
+  let source = before;
+  for (;;) {
+    const toMove = lint(file, source, colors)
+      .filter((f) => f.rule === 'callers-first')
+      .map((f) => linesIn(source).starts[f.line - 1] + f.column - 1);
+    if (!toMove.length) return source;
+    const { program, comments } = parseSync(file, source);
+    const after = withStepsMoved({ source, program, comments }, (start) => toMove.includes(start));
+    if (after === undefined) return source;
+    source = after;
   }
-  return faults.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-/** The file with all rewritten that can be. */
-export function fixed(file: string, before: string, colors: Map<string, string>): string {
+/** The file with what is written out by hand as the helpers say it. */
+function withHelpers(file: string, before: string, colors: Map<string, string>): string {
   let source = before;
   for (;;) {
     // From the end, so that places further up stay where they are. Of two that overlap, the inner one waits for the next round.

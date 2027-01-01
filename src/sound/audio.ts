@@ -33,8 +33,6 @@ interface LastingSound {
 /** The simulation's events of these types. */
 type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
 
-const shipOf = (world: World, id: number): Ship | undefined => world.ships.find((s) => s.id === id);
-
 const chargeKey = (ship: number, slot: Slot) => `charge:${ship}:${slot}`,
   spoolKey = (ship: number) => `spool:${ship}`;
 const hazardKey = (hazard: Hazard['type'], phase: Hazard['phase']) => `${phase}:${hazard}`;
@@ -42,29 +40,6 @@ const hazardKey = (hazard: Hazard['type'], phase: Hazard['phase']) => `${phase}:
 const hazardLasts = (hazard: Hazard['type'], phase: Hazard['phase']) =>
   phase === 'warning' || (phase === 'firing' && hazard === 'jets');
 
-/** Shots that charge, jumps that spool up, flares and jets that give warning, jets that fire, and gates that open. */
-function* whatLasts(world: World): Generator<Lasting> {
-  for (const { alive, id, x, charging, holdCharge, spool } of world.ships) {
-    if (!alive) continue;
-    if (charging) yield { key: chargeKey(id, charging.slot), event: 'charge', x, left: charging.t };
-    if (holdCharge)
-      yield {
-        key: chargeKey(id, holdCharge.slot),
-        event: 'charge',
-        x,
-        left: holdCharge.ab.holdCharge!.maxTime - holdCharge.t,
-      };
-    if (spool) yield { key: spoolKey(id), event: 'spool', x, left: spool.t };
-  }
-  for (const h of world.hazards)
-    if (hazardLasts(h.type, h.phase))
-      yield { key: hazardKey(h.type, h.phase), event: `hazard.${h.type}.${h.phase}`, x: h.x, left: h.t };
-  // (Those that go back to closed do so in silence: all of them once the fight is decided, or one whose side is leaving.)
-  if (world.endTimer === null)
-    for (const g of world.gates)
-      if (g.t > 0 && (g.exit || world.sides[g.player] !== world.leaving))
-        yield { key: `gate:${g.player}`, event: 'gate.opening', x: g.x, left: g.t };
-}
 /** Seconds such a sound takes to fade when it is cut short, and how near its end it counts as finished. */
 const LASTING_FADE = 0.05;
 const LASTING_MARGIN = 0.1;
@@ -336,10 +311,6 @@ export class Sound {
   private loudest(): number {
     return this.muted ? 0 : this.cfg.masterVolume * loudness(this.volume);
   }
-  /** The same for all but the music, which the demo behind the menu doesn't make any quieter. */
-  private level(): number {
-    return this.loudest() * (this.ambient ? this.cfg.menuVolume : 1);
-  }
 
   applyVolume(instant = false): void {
     if (this.aside) this.aside.master.gain.value = this.level();
@@ -351,6 +322,11 @@ export class Sound {
     g.cancelScheduledValues(this.ctx.currentTime);
     if (instant) g.value = v;
     else g.setTargetAtTime(v, this.ctx.currentTime, fade);
+  }
+
+  /** The same for all but the music, which the demo behind the menu doesn't make any quieter. */
+  private level(): number {
+    return this.loudest() * (this.ambient ? this.cfg.menuVolume : 1);
   }
 
   /** Another fight starts, with these players flying from this screen. */
@@ -724,6 +700,32 @@ export class Sound {
     else synth.oneShot(r, 0, 0, { time, intensity }, this.cfg.vary);
     return ctx.startRendering();
   }
+}
+
+const shipOf = (world: World, id: number): Ship | undefined => world.ships.find((s) => s.id === id);
+
+/** Shots that charge, jumps that spool up, flares and jets that give warning, jets that fire, and gates that open. */
+function* whatLasts(world: World): Generator<Lasting> {
+  for (const { alive, id, x, charging, holdCharge, spool } of world.ships) {
+    if (!alive) continue;
+    if (charging) yield { key: chargeKey(id, charging.slot), event: 'charge', x, left: charging.t };
+    if (holdCharge)
+      yield {
+        key: chargeKey(id, holdCharge.slot),
+        event: 'charge',
+        x,
+        left: holdCharge.ab.holdCharge!.maxTime - holdCharge.t,
+      };
+    if (spool) yield { key: spoolKey(id), event: 'spool', x, left: spool.t };
+  }
+  for (const h of world.hazards)
+    if (hazardLasts(h.type, h.phase))
+      yield { key: hazardKey(h.type, h.phase), event: `hazard.${h.type}.${h.phase}`, x: h.x, left: h.t };
+  // (Those that go back to closed do so in silence: all of them once the fight is decided, or one whose side is leaving.)
+  if (world.endTimer === null)
+    for (const g of world.gates)
+      if (g.t > 0 && (g.exit || world.sides[g.player] !== world.leaving))
+        yield { key: `gate:${g.player}`, event: 'gate.opening', x: g.x, left: g.t };
 }
 
 /** The event whose sound runs for as long as this is held. */

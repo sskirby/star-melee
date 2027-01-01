@@ -59,23 +59,6 @@ interface Move {
   now: Pose;
 }
 
-function copyPose(to: Pose, from: Pose): void {
-  to.x = from.x;
-  to.y = from.y;
-  to.angle = from.angle;
-  for (const k of AMOUNTS) to[k] = from[k];
-}
-
-/** Put a thing back as it was, without giving it anything it doesn't have. */
-function restore(thing: Thing, now: Pose): void {
-  if (now.x !== undefined) {
-    thing.x = now.x;
-    thing.y = now.y;
-  }
-  if (now.angle !== undefined) thing.angle = now.angle;
-  for (const k of AMOUNTS) if (now[k] !== undefined) thing[k] = now[k];
-}
-
 export class BetweenSteps {
   world: World;
   /** Everything as it was before the last step: the first `count` of these (the rest are spare, to be used again). */
@@ -201,6 +184,23 @@ export class BetweenSteps {
       dy = arena.dy(from, to);
     if (dx || dy) arena.place(thing as typeof to, from.x + dx * share, from.y + dy * share);
   }
+}
+
+function copyPose(to: Pose, from: Pose): void {
+  to.x = from.x;
+  to.y = from.y;
+  to.angle = from.angle;
+  for (const k of AMOUNTS) to[k] = from[k];
+}
+
+/** Put a thing back as it was, without giving it anything it doesn't have. */
+function restore(thing: Thing, now: Pose): void {
+  if (now.x !== undefined) {
+    thing.x = now.x;
+    thing.y = now.y;
+  }
+  if (now.angle !== undefined) thing.angle = now.angle;
+  for (const k of AMOUNTS) if (now[k] !== undefined) thing[k] = now[k];
 }
 
 /** How far from its place a ship is drawn. */

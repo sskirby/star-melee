@@ -11,19 +11,6 @@ import { blocks, pipe, plate, row, steel, vent } from '../parts.ts';
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-/** A pitched roof with its ridge along X, `length` by `width` and `height` tall, standing on z = 0. */
-function gable(length: number, width: number, height: number): THREE.BufferGeometry {
-  const end = new THREE.Shape([
-    new THREE.Vector2(-width / 2, 0),
-    new THREE.Vector2(width / 2, 0),
-    new THREE.Vector2(0, height),
-  ]);
-  // Drawn in XY and extruded along Z, then stood up: x -> y, y -> z, z -> x.
-  return new THREE.ExtrudeGeometry(end, { depth: length, bevelEnabled: false })
-    .translate(0, 0, -length / 2)
-    .applyMatrix4(new THREE.Matrix4().makeBasis(V3(0, 1, 0), V3(0, 0, 1), V3(1, 0, 0)));
-}
-
 export const cathedral: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const shade = (f: number) => k.hull(new THREE.Color(m.color).multiplyScalar(f));
@@ -412,3 +399,16 @@ export const cathedral: HullBuilder = (m, k) => {
     },
   };
 };
+
+/** A pitched roof with its ridge along X, `length` by `width` and `height` tall, standing on z = 0. */
+function gable(length: number, width: number, height: number): THREE.BufferGeometry {
+  const end = new THREE.Shape([
+    new THREE.Vector2(-width / 2, 0),
+    new THREE.Vector2(width / 2, 0),
+    new THREE.Vector2(0, height),
+  ]);
+  // Drawn in XY and extruded along Z, then stood up: x -> y, y -> z, z -> x.
+  return new THREE.ExtrudeGeometry(end, { depth: length, bevelEnabled: false })
+    .translate(0, 0, -length / 2)
+    .applyMatrix4(new THREE.Matrix4().makeBasis(V3(0, 1, 0), V3(0, 0, 1), V3(1, 0, 0)));
+}

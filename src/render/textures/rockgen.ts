@@ -166,15 +166,6 @@ function writeNormal(out: Uint8ClampedArray, i: number, x: number, y: number, z:
 const pixelOf = (f: number, i: number, j: number): number =>
   ((Math.floor(f / 3) * FACE + j) * ROCK_W + (f % 3) * FACE + i) * 4;
 
-/** Call `at` for every pixel of the pictures, with its face, column and row there, and its place in the arrays. */
-function eachPixel(at: (f: number, i: number, j: number, px: number) => void): void {
-  for (let f = 0; f < 6; f++)
-    for (let j = 0; j < FACE; j++)
-      for (let i = 0; i < FACE; i++) {
-        at(f, i, j, pixelOf(f, i, j));
-      }
-}
-
 /** The normal map of the plain ball, for a rock whose own isn't ready yet. */
 export function ballNormals(): Uint8ClampedArray {
   const out = new Uint8ClampedArray(ROCK_W * ROCK_H * 4),
@@ -184,6 +175,15 @@ export function ballNormals(): Uint8ClampedArray {
     writeNormal(out, px, ...d);
   });
   return out;
+}
+
+/** Call `at` for every pixel of the pictures, with its face, column and row there, and its place in the arrays. */
+function eachPixel(at: (f: number, i: number, j: number, px: number) => void): void {
+  for (let f = 0; f < 6; f++)
+    for (let j = 0; j < FACE; j++)
+      for (let i = 0; i < FACE; i++) {
+        at(f, i, j, pixelOf(f, i, j));
+      }
 }
 
 // ---------------------------------------------------------------- what rocks are made of
@@ -455,20 +455,37 @@ export const ROCK_BRIGHTEST = 1.8;
 /** How far round each spot is looked at (in pixels) to tell a hollow from a ridge. */
 const HOLLOW_REACH = 5;
 
-/** A linear 0..1 brightness as an sRGB byte. */
-const toByte = (v: number) => clamp01(v) ** (1 / 2.2) * 255;
+type Pictures = Pick<RockPixels, 'map' | 'normal' | 'finish' | 'heat'>;
 
-/** Average each value with those up to `n` either side along the rows (`step` 1) or columns (`step` the width). */
-function smear(from: Float32Array, size: number, n: number, step: number): Float32Array {
-  const out = new Float32Array(from.length);
-  const line = step === 1 ? size : 1;
-  for (let l = 0; l < size; l++)
-    for (let i = n; i < size - n; i++) {
-      let sum = 0;
-      for (let k = -n; k <= n; k++) sum += from[l * line + (i + k) * step];
-      out[l * line + i * step] = sum / (2 * n + 1);
-    }
-  return out;
+/** Each face is measured this far past its picture, to know the lie of the land at its edge. */
+const MARGIN = HOLLOW_REACH;
+/** Places along one side of what is measured of a face. */
+const MEASURED = FACE + 2 * MARGIN;
+
+/** What is measured of one face: for each place how far out it is, where that is, and how it looks (the rest of its `Spot`). */
+interface Ground {
+  reach: Float32Array;
+  place: Float32Array;
+  look: Float32Array;
+}
+
+/** Make one rock's mesh and pictures. */
+export function rockPixels({ kind, seed }: RockSpec): RockPixels {
+  const surface = surfaces[kind](makeNoise(seed), makeRng(seed + 1000));
+  // Written over for every place of the surface that is looked at.
+  const spot: Spot = { r: 1, red: 1, green: 1, blue: 1, rough: 1, metal: 0, crack: 0 };
+  const position = rockMesh(surface, spot),
+    pictures = blankPictures();
+  const ground: Ground = {
+    reach: new Float32Array(MEASURED * MEASURED),
+    place: new Float32Array(MEASURED * MEASURED * 3),
+    look: new Float32Array(MEASURED * MEASURED * 6),
+  };
+  for (let f = 0; f < 6; f++) {
+    measureFace(ground, surface, spot, f);
+    paintFace(pictures, ground, f);
+  }
+  return { position, ...pictures };
 }
 
 /** The rock's mesh: the plain ball's corners pushed out to its surface, and sized to an average radius of 1. */
@@ -485,22 +502,9 @@ function rockMesh(surface: Surface, spot: Spot): Float32Array {
   return position;
 }
 
-type Pictures = Pick<RockPixels, 'map' | 'normal' | 'finish' | 'heat'>;
 function blankPictures(): Pictures {
   const pixels = () => new Uint8ClampedArray(ROCK_W * ROCK_H * 4);
   return { map: pixels(), normal: pixels(), finish: pixels(), heat: pixels() };
-}
-
-/** Each face is measured this far past its picture, to know the lie of the land at its edge. */
-const MARGIN = HOLLOW_REACH;
-/** Places along one side of what is measured of a face. */
-const MEASURED = FACE + 2 * MARGIN;
-
-/** What is measured of one face: for each place how far out it is, where that is, and how it looks (the rest of its `Spot`). */
-interface Ground {
-  reach: Float32Array;
-  place: Float32Array;
-  look: Float32Array;
 }
 
 function measureFace(ground: Ground, surface: Surface, spot: Spot, f: number): void {
@@ -545,21 +549,18 @@ function paintFace({ map, normal, finish, heat }: Pictures, { reach, place, look
     }
 }
 
-/** Make one rock's mesh and pictures. */
-export function rockPixels({ kind, seed }: RockSpec): RockPixels {
-  const surface = surfaces[kind](makeNoise(seed), makeRng(seed + 1000));
-  // Written over for every place of the surface that is looked at.
-  const spot: Spot = { r: 1, red: 1, green: 1, blue: 1, rough: 1, metal: 0, crack: 0 };
-  const position = rockMesh(surface, spot),
-    pictures = blankPictures();
-  const ground: Ground = {
-    reach: new Float32Array(MEASURED * MEASURED),
-    place: new Float32Array(MEASURED * MEASURED * 3),
-    look: new Float32Array(MEASURED * MEASURED * 6),
-  };
-  for (let f = 0; f < 6; f++) {
-    measureFace(ground, surface, spot, f);
-    paintFace(pictures, ground, f);
-  }
-  return { position, ...pictures };
+/** Average each value with those up to `n` either side along the rows (`step` 1) or columns (`step` the width). */
+function smear(from: Float32Array, size: number, n: number, step: number): Float32Array {
+  const out = new Float32Array(from.length);
+  const line = step === 1 ? size : 1;
+  for (let l = 0; l < size; l++)
+    for (let i = n; i < size - n; i++) {
+      let sum = 0;
+      for (let k = -n; k <= n; k++) sum += from[l * line + (i + k) * step];
+      out[l * line + i * step] = sum / (2 * n + 1);
+    }
+  return out;
 }
+
+/** A linear 0..1 brightness as an sRGB byte. */
+const toByte = (v: number) => clamp01(v) ** (1 / 2.2) * 255;

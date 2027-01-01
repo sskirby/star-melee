@@ -23,18 +23,6 @@ const HIDDEN = 1.6,
 /** Which side of the line is drawn: 1 where it has still to come, -1 where it has been, 0 both. */
 const SIDE_SHOWN = { from: 1, to: -1, only: 0 };
 
-/**
- * A dashed circle this far out, as one shape: one draw, and it reaches the GPU whole
- * (as separate meshes, each dash was uploaded only once it came into view).
- */
-function dashesAround(r: number): THREE.BufferGeometry {
-  const dashes = 48,
-    dash = FULL_TURN / dashes;
-  return joined(
-    Array.from({ length: dashes }, (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55)),
-  );
-}
-
 export class CentralBodyView {
   obj = new THREE.Group();
   body: Theme['centralBody'];
@@ -139,4 +127,16 @@ export class CentralBodyView {
     this.planet?.dispose();
     freeTree(this.obj);
   }
+}
+
+/**
+ * A dashed circle this far out, as one shape: one draw, and it reaches the GPU whole
+ * (as separate meshes, each dash was uploaded only once it came into view).
+ */
+function dashesAround(r: number): THREE.BufferGeometry {
+  const dashes = 48,
+    dash = FULL_TURN / dashes;
+  return joined(
+    Array.from({ length: dashes }, (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55)),
+  );
 }

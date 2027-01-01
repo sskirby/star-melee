@@ -26,6 +26,13 @@ const BITS = 14;
 const EYE = 1.42,
   STERN = 0.8;
 
+/** The dead ship itself, a unit in size, and the lights on it that flicker. */
+export function wreckModel(color: Color): { body: THREE.Group; lamps: THREE.MeshBasicMaterial[] } {
+  const body = new THREE.Group();
+  addWreck(body);
+  return { body, lamps: addLamps(body, color) };
+}
+
 /** The bow and the stern are whole. Between them only the keel, the ribs and scraps of plating are left. */
 function addWreck(body: THREE.Group): void {
   const { hull, dark, lathe } = kit;
@@ -107,51 +114,6 @@ function addLamps(body: THREE.Group, color: Color): THREE.MeshBasicMaterial[] {
     );
     return m;
   });
-}
-
-/** What drifts along, about the wreck. */
-function addBits(bits: THREE.Group, rng: Rng): void {
-  addJoined(
-    bits,
-    kit.dark({ color: '#5a606c' }),
-    Array.from({ length: BITS }, () => {
-      const way = rng.range(0, FULL_TURN),
-        out = rng.range(0.55, 1.15),
-        size = rng.range(0.03, 0.09);
-      return box([size * rng.range(1, 2.4), size, size * 0.5])
-        .rotateZ(rng.range(0, 3))
-        .translate(Math.cos(way) * out * 0.8, Math.sin(way) * out, rng.range(-0.1, 0.3));
-    }),
-  );
-}
-
-/** The ring that says how close to come to hook it. */
-function reachRing(e: Wreck): ReachRing {
-  const out = e.r + e.spec.reach;
-  return new THREE.Mesh(
-    new THREE.RingGeometry(out - 2.5, out, 64),
-    new THREE.MeshBasicMaterial({ color: hot(e.spec.color, 1.4), transparent: true, depthWrite: false }),
-  );
-}
-
-/** The pieces of a cable, each to be laid where it goes (showCable). */
-function cableFor(e: Wreck): THREE.InstancedMesh {
-  const cable = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: '#ffffff' }),
-    CABLE.pieces,
-  );
-  cable.visible = false;
-  // (A pull moves with neither end, and is never long: with a sphere this big it is drawn whenever either could be seen.)
-  cable.boundingSphere = new THREE.Sphere(new THREE.Vector3(), e.spec.snaps + e.r * EYE);
-  return cable;
-}
-
-/** The dead ship itself, a unit in size, and the lights on it that flicker. */
-export function wreckModel(color: Color): { body: THREE.Group; lamps: THREE.MeshBasicMaterial[] } {
-  const body = new THREE.Group();
-  addWreck(body);
-  return { body, lamps: addLamps(body, color) };
 }
 
 export class WreckView implements EntityView<Wreck> {
@@ -236,4 +198,42 @@ export class WreckView implements EntityView<Wreck> {
     this.cable.dispose();
     freeTree(this.obj);
   }
+}
+
+/** What drifts along, about the wreck. */
+function addBits(bits: THREE.Group, rng: Rng): void {
+  addJoined(
+    bits,
+    kit.dark({ color: '#5a606c' }),
+    Array.from({ length: BITS }, () => {
+      const way = rng.range(0, FULL_TURN),
+        out = rng.range(0.55, 1.15),
+        size = rng.range(0.03, 0.09);
+      return box([size * rng.range(1, 2.4), size, size * 0.5])
+        .rotateZ(rng.range(0, 3))
+        .translate(Math.cos(way) * out * 0.8, Math.sin(way) * out, rng.range(-0.1, 0.3));
+    }),
+  );
+}
+
+/** The ring that says how close to come to hook it. */
+function reachRing(e: Wreck): ReachRing {
+  const out = e.r + e.spec.reach;
+  return new THREE.Mesh(
+    new THREE.RingGeometry(out - 2.5, out, 64),
+    new THREE.MeshBasicMaterial({ color: hot(e.spec.color, 1.4), transparent: true, depthWrite: false }),
+  );
+}
+
+/** The pieces of a cable, each to be laid where it goes (showCable). */
+function cableFor(e: Wreck): THREE.InstancedMesh {
+  const cable = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    CABLE.pieces,
+  );
+  cable.visible = false;
+  // (A pull moves with neither end, and is never long: with a sphere this big it is drawn whenever either could be seen.)
+  cable.boundingSphere = new THREE.Sphere(new THREE.Vector3(), e.spec.snaps + e.r * EYE);
+  return cable;
 }

@@ -75,25 +75,11 @@ export const newMods = (c: Campaign, ids: readonly string[]): ArkMod[] =>
   ids
     .flatMap((id) => openMods(c).find((m) => m.id === id && !m.rare && !levelOf(c, id)) ?? [])
     .slice(0, c.rules.arkMods.choices);
-/** Is there a rare mod among those to pick from now? Only in some campaigns, and there once: the first time that the ark is far enough. */
-function isRareDue(c: Campaign): boolean {
-  const {
-    rules: {
-      arkMods: { rare },
-      map: { width },
-    },
-    state: { seed, ark, rareOffered },
-  } = c;
-  return !rareOffered && ark.col / (width - 1) >= rare.from && makeRng(seed + RARE_SEED)() < rare.chance;
-}
 export const hasModsToOffer = (c: Campaign): boolean => openMods(c).some((m) => !m.rare);
 
 /** Does a mod make a difference in every fight? */
 const isForFights = ({ levels: [{ adds, help, lone, phoenix }] }: ArkMod): boolean =>
   !!adds?.wing || !!help || !!lone || !!phoenix;
-
-const hasModForFights = (c: Campaign): boolean =>
-  modsAboard(c).some(({ mod }) => isForFights(mod) && !isForOnePlayer(c, mod));
 
 /** Let the player pick one of a few, so many times. As long as the ark has none that is for fights, one of them is, also for two players. Once in some campaigns, one is rare. Returns whether there is anything to pick. */
 export function offerMods(c: Campaign, count = 1): boolean {
@@ -116,6 +102,21 @@ function drawModOffer(c: Campaign, rng: Rng): string[] {
   if (rare.length) c.state.rareOffered = true;
   const drawn = [...(first ? [first] : []), ...rare, ...open.filter((m) => m !== first)];
   return [...shuffled(drawn.slice(0, choices), rng), ...drawn.slice(choices, choices + 1)].map((m) => m.id);
+}
+
+const hasModForFights = (c: Campaign): boolean =>
+  modsAboard(c).some(({ mod }) => isForFights(mod) && !isForOnePlayer(c, mod));
+
+/** Is there a rare mod among those to pick from now? Only in some campaigns, and there once: the first time that the ark is far enough. */
+function isRareDue(c: Campaign): boolean {
+  const {
+    rules: {
+      arkMods: { rare },
+      map: { width },
+    },
+    state: { seed, ark, rareOffered },
+  } = c;
+  return !rareOffered && ark.col / (width - 1) >= rare.from && makeRng(seed + RARE_SEED)() < rare.chance;
 }
 
 /** What there is to pick from now: of the first offer, those that are still of use. Empty if there is nothing to pick. */

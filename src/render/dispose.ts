@@ -39,25 +39,6 @@ export function forgetKept(): void {
 }
 
 /**
- * Whether to keep this material rather than free it, because it is the first
- * one freed for a shader it was drawn with (a material can be drawn with more
- * than one, as lights or settings change).
- */
-function keeps(m: THREE.Material): boolean {
-  if (!renderer) return false;
-  if (kept.has(m)) return true;
-  const programs = (renderer.properties.get(m) as { programs?: Map<string, unknown> }).programs;
-  let keep = false;
-  for (const key of programs?.keys() ?? []) {
-    if (keptShaders.has(key)) continue;
-    keptShaders.add(key);
-    keep = true;
-  }
-  if (keep) kept.add(m);
-  return keep;
-}
-
-/**
  * Free the geometry and materials under `obj` that belong to it alone: what
  * `markShared` marked stays, and so does one material per shader (see
  * `keepShadersOf`). Textures stay too: the only ones on things in the arena
@@ -93,4 +74,23 @@ function freePictures(m: THREE.Material & { map?: THREE.Texture | null }): void 
 /** Free a material, unless it is the one kept for its shader (see `keepShadersOf`). */
 export function freeMaterial(m: THREE.Material): void {
   if (!keeps(m)) m.dispose();
+}
+
+/**
+ * Whether to keep this material rather than free it, because it is the first
+ * one freed for a shader it was drawn with (a material can be drawn with more
+ * than one, as lights or settings change).
+ */
+function keeps(m: THREE.Material): boolean {
+  if (!renderer) return false;
+  if (kept.has(m)) return true;
+  const programs = (renderer.properties.get(m) as { programs?: Map<string, unknown> }).programs;
+  let keep = false;
+  for (const key of programs?.keys() ?? []) {
+    if (keptShaders.has(key)) continue;
+    keptShaders.add(key);
+    keep = true;
+  }
+  if (keep) kept.add(m);
+  return keep;
 }

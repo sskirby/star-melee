@@ -43,22 +43,6 @@ export function normalPixels(h: Float32Array, N: number, strength: number): Uint
   return data;
 }
 
-/** How dark the deepest groove of a skin is painted. */
-const GROOVE_SHADE = 0.42;
-
-/** A grey colour map from a height field: low places dark, high ones pale, with the few most extreme heights left out of the range. */
-function groovePixels(h: Float32Array, N: number): Uint8ClampedArray {
-  const sorted = h.filter((_, i) => i % 16 === 0).sort();
-  const low = sorted[Math.floor(sorted.length * 0.02)],
-    high = sorted[Math.floor(sorted.length * 0.9)];
-  const data = new Uint8ClampedArray(N * N * 4);
-  for (let k = 0; k < N * N; k++) {
-    data[k * 4] = data[k * 4 + 1] = data[k * 4 + 2] = lerp(GROOVE_SHADE, 1, clamp01((h[k] - low) / (high - low))) * 255;
-    data[k * 4 + 3] = 255;
-  }
-  return data;
-}
-
 /** Soften a height field with a wrapping 3x3 box blur. */
 export function blur(h: Float32Array, N: number): Float32Array {
   const out = new Float32Array(N * N);
@@ -94,6 +78,40 @@ export function tileNoise(
   };
   return (u: number, v: number) =>
     f(u, v) * (1 - u) * (1 - v) + f(u - 1, v) * u * (1 - v) + f(u, v - 1) * (1 - u) * v + f(u - 1, v - 1) * u * v;
+}
+
+/** How high a surface stands at each place of the unit square. */
+type Relief = (u: number, v: number) => number;
+
+/** Detail maps: `flesh` (wrinkled), `chitin` (ridged shell), `filigree`
+ *  (flowing lines engraved into smooth, faintly hammered metal, for ornate
+ *  alien hulls), `circuit` (panels and right-angled traces) and `nacre` (domed, overlapping plates). */
+export function skinPixels(kind: SkinKind): SkinPixels {
+  const N = SKIN_SIZE;
+  const maps = (h: Float32Array, strength: number): SkinPixels => ({
+    normal: normalPixels(h, N, strength),
+    map: groovePixels(h, N),
+  });
+  if (kind === 'circuit') return maps(blur(circuitHeight(N), N), 10);
+  if (kind === 'nacre') return maps(nacreHeight(N), 6);
+  const relief = { flesh: fleshRelief, chitin: chitinRelief, filigree: filigreeRelief }[kind];
+  return maps(heightField(relief(), N), { flesh: 3, chitin: 4, filigree: 5 }[kind]);
+}
+
+/** How dark the deepest groove of a skin is painted. */
+const GROOVE_SHADE = 0.42;
+
+/** A grey colour map from a height field: low places dark, high ones pale, with the few most extreme heights left out of the range. */
+function groovePixels(h: Float32Array, N: number): Uint8ClampedArray {
+  const sorted = h.filter((_, i) => i % 16 === 0).sort();
+  const low = sorted[Math.floor(sorted.length * 0.02)],
+    high = sorted[Math.floor(sorted.length * 0.9)];
+  const data = new Uint8ClampedArray(N * N * 4);
+  for (let k = 0; k < N * N; k++) {
+    data[k * 4] = data[k * 4 + 1] = data[k * 4 + 2] = lerp(GROOVE_SHADE, 1, clamp01((h[k] - low) / (high - low))) * 255;
+    data[k * 4 + 3] = 255;
+  }
+  return data;
 }
 
 /** Circuit skin: square panels split by fine seams, with traces running
@@ -201,9 +219,6 @@ function nacreHeight(N: number): Float32Array {
   return h;
 }
 
-/** How high a surface stands at each place of the unit square. */
-type Relief = (u: number, v: number) => number;
-
 function fleshRelief(): Relief {
   const a = tileNoise(21, 14, 3, true),
     b = tileNoise(22, 32, 2);
@@ -244,19 +259,4 @@ function heightField(relief: Relief, N: number): Float32Array {
   const h = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = relief(i / N, j / N);
   return h;
-}
-
-/** Detail maps: `flesh` (wrinkled), `chitin` (ridged shell), `filigree`
- *  (flowing lines engraved into smooth, faintly hammered metal, for ornate
- *  alien hulls), `circuit` (panels and right-angled traces) and `nacre` (domed, overlapping plates). */
-export function skinPixels(kind: SkinKind): SkinPixels {
-  const N = SKIN_SIZE;
-  const maps = (h: Float32Array, strength: number): SkinPixels => ({
-    normal: normalPixels(h, N, strength),
-    map: groovePixels(h, N),
-  });
-  if (kind === 'circuit') return maps(blur(circuitHeight(N), N), 10);
-  if (kind === 'nacre') return maps(nacreHeight(N), 6);
-  const relief = { flesh: fleshRelief, chitin: chitinRelief, filigree: filigreeRelief }[kind];
-  return maps(heightField(relief(), N), { flesh: 3, chitin: 4, filigree: 5 }[kind]);
 }

@@ -18,59 +18,7 @@ const PLAYERS = { false: 'One player', true: 'Two players' },
 export const boardNews = ({ gauntlet: { board } }: Game): string =>
   `Leaderboard: ${PLAYERS[`${board.two}`].toLowerCase()}, ${RUNS[`${board.today}`].toLowerCase()}.`;
 
-/** One of the two things that the lists differ in. */
-const Switch = ({
-  label,
-  names,
-  on,
-  pick,
-}: {
-  label: string;
-  names: Record<'true' | 'false', string>;
-  on: boolean;
-  pick: (value: boolean) => void;
-}) => (
-  <div
-    role="group"
-    aria-label={label}
-    className="flex [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-sm phone:[&>button]:px-2 phone:[&>button]:py-1 phone:[&>button]:text-xs"
-  >
-    {Object.entries(names).map(([value, name]) => (
-      <SwitchButton key={value} pressed={`${on}` === value} onClick={() => pick(value === 'true')}>
-        {name}
-      </SwitchButton>
-    ))}
-  </div>
-);
-
 const LIST = 'min-h-16 flex-1 phone:flex-none phone:overflow-visible';
-
-/** One of the lists with its name. On a phone all of it scrolls, elsewhere the list in it. (`relative`: what is only for a screen reader scrolls along.) */
-const Runs = ({
-  id,
-  title,
-  aside,
-  children,
-}: {
-  id: string;
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) => (
-  <section
-    id={id}
-    aria-labelledby={`${id}-title`}
-    className="runs relative flex min-w-0 flex-1 flex-col overflow-y-auto rounded-md border border-line px-3 py-2.5 phone:px-2 phone:py-1.5"
-  >
-    <div className="mb-2 flex flex-none items-center justify-between gap-2 phone:mb-1">
-      <h3 id={`${id}-title`} className="m-0 text-md font-bold text-gold phone:text-sm">
-        {title}
-      </h3>
-      {aside}
-    </div>
-    {children}
-  </section>
-);
 
 export function LeaderboardPanel({ g }: GameProps) {
   const { board, boardMode: mode } = g.gauntlet,
@@ -109,3 +57,55 @@ export function LeaderboardPanel({ g }: GameProps) {
     </PanelBox>
   );
 }
+
+/** One of the two things that the lists differ in. */
+const Switch = ({
+  label,
+  names,
+  on,
+  pick,
+}: {
+  label: string;
+  names: Record<'true' | 'false', string>;
+  on: boolean;
+  pick: (value: boolean) => void;
+}) => (
+  <div
+    role="group"
+    aria-label={label}
+    className="flex [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-sm phone:[&>button]:px-2 phone:[&>button]:py-1 phone:[&>button]:text-xs"
+  >
+    {Object.entries(names).map(([value, name]) => (
+      <SwitchButton key={value} pressed={`${on}` === value} onClick={() => pick(value === 'true')}>
+        {name}
+      </SwitchButton>
+    ))}
+  </div>
+);
+
+/** One of the lists with its name. On a phone all of it scrolls, elsewhere the list in it. (`relative`: what is only for a screen reader scrolls along.) */
+const Runs = ({
+  id,
+  title,
+  aside,
+  children,
+}: {
+  id: string;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) => (
+  <section
+    id={id}
+    aria-labelledby={`${id}-title`}
+    className="runs relative flex min-w-0 flex-1 flex-col overflow-y-auto rounded-md border border-line px-3 py-2.5 phone:px-2 phone:py-1.5"
+  >
+    <div className="mb-2 flex flex-none items-center justify-between gap-2 phone:mb-1">
+      <h3 id={`${id}-title`} className="m-0 text-md font-bold text-gold phone:text-sm">
+        {title}
+      </h3>
+      {aside}
+    </div>
+    {children}
+  </section>
+);

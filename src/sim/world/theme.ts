@@ -63,16 +63,6 @@ export interface Theme {
 
 const pick = <T>(rng: Rng, list: T[]): T => list[Math.floor(rng() * list.length)];
 
-/** The numbers from 0 up to `length`, in an order that `rng` rolls. */
-function rollOrder(rng: Rng, length: number): number[] {
-  const order = Array.from({ length }, (_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order;
-}
-
 /**
  * `base` to the power `exponent`, without leaning on `Math.pow`, whose last
  * bit differs from one engine version to the next (Node 22 and Node 26
@@ -144,27 +134,6 @@ export function smallestBeltRadius(game: GameConfig): number {
   );
 }
 
-function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () => number): AsteroidField {
-  const belt = game.asteroids.layouts.belt;
-  const smallest = belt ? smallestBeltRadius(game) : 0,
-    largest = belt ? largestBeltRadius(game) : 0;
-  // With no belt set up, or no room for one between the central body and this arena's edges, there's only the shower.
-  if (layout === 'shower' || !belt || smallest > largest)
-    return { layout: 'shower', heading: radians(roll() * FULL_TURN) };
-  const held = (r: number) => Math.min(Math.max(r, smallest), largest);
-  const lo = held(belt.radius[0]),
-    hi = held(belt.radius[1]);
-  return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
-}
-
-/** One of the layouts that have a weight, rolled by it: none if there is no such layout. */
-function rollLayout(rng: Rng, layouts: GameConfig['asteroids']['layouts']): AsteroidLayout | undefined {
-  const choices = (Object.entries(layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
-    (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
-  );
-  return rollByWeight(rng, choices, ([, l]) => l.weight)?.[0];
-}
-
 /**
  * How many asteroids a fight has and how they are laid out, rolled from its
  * seed (with its own generator, so the central body and sky rolls stay put).
@@ -176,6 +145,27 @@ export function rollAsteroids(game: GameConfig, seed: number): Pick<Theme, 'aste
   const asteroidCount = lo + Math.floor(rng() * (hi - lo + 1));
   const layout = (a.layout !== 'random' && a.layout) || rollLayout(rng, a.layouts);
   return { asteroidCount, asteroidField: fieldOf(game, layout, rng) };
+}
+
+/** One of the layouts that have a weight, rolled by it: none if there is no such layout. */
+function rollLayout(rng: Rng, layouts: GameConfig['asteroids']['layouts']): AsteroidLayout | undefined {
+  const choices = (Object.entries(layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
+    (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
+  );
+  return rollByWeight(rng, choices, ([, l]) => l.weight)?.[0];
+}
+
+function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () => number): AsteroidField {
+  const belt = game.asteroids.layouts.belt;
+  const smallest = belt ? smallestBeltRadius(game) : 0,
+    largest = belt ? largestBeltRadius(game) : 0;
+  // With no belt set up, or no room for one between the central body and this arena's edges, there's only the shower.
+  if (layout === 'shower' || !belt || smallest > largest)
+    return { layout: 'shower', heading: radians(roll() * FULL_TURN) };
+  const held = (r: number) => Math.min(Math.max(r, smallest), largest);
+  const lo = held(belt.radius[0]),
+    hi = held(belt.radius[1]);
+  return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
 }
 
 /** What a type that leaves a look out gets. */
@@ -211,6 +201,16 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
     asteroidColor: type.asteroidColors?.length ? pick(rng, type.asteroidColors) : '#888888',
     background: { seed: Math.floor(rng() * 1e6), palettes: nPal ? order.slice(0, nPal) : null },
   };
+}
+
+/** The numbers from 0 up to `length`, in an order that `rng` rolls. */
+function rollOrder(rng: Rng, length: number): number[] {
+  const order = Array.from({ length }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
 }
 
 /** The central body of this type and size: its colours, its name and its own seed are rolled, in that order. */

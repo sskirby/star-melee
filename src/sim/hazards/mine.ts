@@ -78,10 +78,6 @@ export function placePlanetMines(world: World, seed = world.seed): void {
   if (roll() < share) placeMines(world, { count, spec }, roll);
 }
 
-/** Is a ship close enough to set it off? */
-const isSensed = (world: World, m: Mine): boolean =>
-  world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
-
 /** Every mine goes on round its orbit, and goes off at an asteroid, or a while after a ship came near. */
 export function advanceMines(world: World): void {
   const { dt, arena } = world,
@@ -101,6 +97,10 @@ export function advanceMines(world: World): void {
     } else if (world.endTimer === null && isSensed(world, m)) m.fuse = m.spec.fuseSeconds;
   }
 }
+
+/** Is a ship close enough to set it off? */
+const isSensed = (world: World, m: Mine): boolean =>
+  world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
 export function damageMine(world: World, m: Mine, amount: number): void {
   if (!m.alive) return;

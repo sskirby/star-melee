@@ -28,8 +28,6 @@ const JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e05
 const CACHE = join(ROOT, 'node_modules', '.cache', 'tla');
 const JAR = join(CACHE, `tla2tools-${TLA_VERSION}.jar`);
 
-const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
-
 async function jar(): Promise<string> {
   if (existsSync(JAR) && sha256(readFileSync(JAR)) === JAR_SHA256) return JAR;
   console.log(`Downloading TLA+ tools ${TLA_VERSION}...`);
@@ -41,6 +39,8 @@ async function jar(): Promise<string> {
   writeFileSync(JAR, data);
   return JAR;
 }
+
+const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
 const java = spawnSync('java', ['-version'], { encoding: 'utf8' });
 if (java.error) {

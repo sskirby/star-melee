@@ -134,12 +134,6 @@ export function shipsDown(world: World): number {
 export const avengesNow = (world: World, help: ArkHelp, fired: number): boolean =>
   !!help.avenges && hasHelp(help, 'volley') && fired < shipsDown(world) && canHelp(world, 'volley');
 
-/** Is what the ark sent last still under way? A crate, a ship, or shells, which nothing but their look tells from a ship's own. */
-const helpUnderWay = (world: World, help: ArkHelp): boolean =>
-  world.powerUps.some((p) => p.alive && p.sent) ||
-  world.ships.some((s) => s.side === ARKS && s.onCall === 'called') ||
-  world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color);
-
 const CREW_ASKS: readonly HelpKind[] = ['turncoat', 'crate', 'reserve', 'volley'];
 /** What a crew that flies by itself calls for now, once the ship in front has lost half its people: the codes or a crate if the ark has any, or else what it has, and one thing at a time. */
 export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
@@ -147,6 +141,12 @@ export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   if (!ship.alive || ship.crew > ship.crewMax / 2 || helpUnderWay(world, help)) return null;
   return CREW_ASKS.find((kind) => hasHelp(help, kind) && canHelp(world, kind)) ?? null;
 }
+
+/** Is what the ark sent last still under way? A crate, a ship, or shells, which nothing but their look tells from a ship's own. */
+const helpUnderWay = (world: World, help: ArkHelp): boolean =>
+  world.powerUps.some((p) => p.alive && p.sent) ||
+  world.ships.some((s) => s.side === ARKS && s.onCall === 'called') ||
+  world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color);
 
 /** A repair crate drifts in ahead of the ship, or to a side of it if the central body or a singularity is there. */
 function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: CampaignHelp['crate']): void {

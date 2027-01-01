@@ -106,11 +106,6 @@ export function inputDelayFor(
   return delayTicksFor(rttMs + net.delayMarginMs, net, dt);
 }
 
-/** What is kept by tick, without what is of a tick before `t`. */
-function forgetBefore(kept: Map<number, unknown>, t: number): void {
-  for (const k of kept.keys()) if (k < t) kept.delete(k);
-}
-
 /** The share of moments in a second at which a guest's keys may be late for the host (KeyTiming). */
 const LATE_KEYS_SHARE = 0.05;
 
@@ -118,10 +113,6 @@ const LATE_KEYS_SHARE = 0.05;
 const RECENT_WORDS = 30;
 /** ...and what one message calls for is set against the last few, so that a slip of either clock upsets no more than those. */
 const LAST_WORDS = 5;
-
-/** The value that `share` of `ticks` are at most. */
-const atMost = (ticks: readonly number[], share: number) =>
-  ticks.slice().sort((a, b) => a - b)[Math.floor((ticks.length - 1) * share)];
 
 /**
  * Guest: the input delay its keys need to reach the host in time, measured rather than worked out from the ping, so
@@ -169,6 +160,10 @@ export class KeyTiming {
     return slowest[slowest.length > 2 ? 1 : 0] + atMost(this.#backlogs, 0.5);
   }
 }
+
+/** The value that `share` of `ticks` are at most. */
+const atMost = (ticks: readonly number[], share: number) =>
+  ticks.slice().sort((a, b) => a - b)[Math.floor((ticks.length - 1) * share)];
 
 /** What the host keeps of each guest: how far the two have heard each other, and how the guest's keys fare. */
 class Guest {
@@ -564,46 +559,6 @@ export class HostTicks {
     this.scheduledTo = t + 1;
   }
 
-  /** Host: decide on every player's input for this tick, with what is here. (A ship that none of them flies holds no keys yet: flyForThem.) */
-  private settle(): void {
-    const t = this.tick,
-      [mine] = this.inputs;
-    const ask = this.guests.every((g) => g.gone || t >= g.pauseFrom) ? this.takeRequest() : 0;
-    mine.set(t, (mine.get(t) ?? 0) | ask);
-    for (const g of this.guests) this.settleFor(g);
-  }
-
-  /** Host: ...and on a guest's. */
-  private settleFor(g: Guest): void {
-    const t = this.tick,
-      theirs = this.inputs[g.player];
-    if (g.gone) {
-      // (Something is there already if the match is paused in its name: pauseFor.)
-      if (!theirs.has(t)) theirs.set(t, 0);
-      return;
-    }
-    const came = theirs.get(t);
-    if (came !== undefined) g.held = came & CONTROL_BITS;
-    // (Only others can keep us playing for this long without its keys: its ship drifts.)
-    else if (this.several && t - g.keysCame >= this.patience) g.held = 0;
-    g.missed = came === undefined;
-    // (Asked for something else since, in time, they mean that.)
-    const late = came !== undefined && came & ~CONTROL_BITS ? g.late & CONTROL_BITS : g.late;
-    const bits = (came ?? g.held) | late;
-    // Let go of and pressed again, all too late: a tick without it first, and the press with the next.
-    const again = bits & g.lapsed;
-    theirs.set(t, bits & ~again);
-    g.late = again;
-    g.lapsed = 0;
-  }
-
-  /** Host: the `autopilot` says what the ships do that no player flies, once it is known that the world moves in this tick. It is asked only then, so that what it does follows from the fight alone. */
-  private flyForThem(): void {
-    if (this.autopilot && !this.still)
-      for (const g of this.guests)
-        if (g.gone) this.inputs[g.player].set(this.tick, packInput(this.autopilot(g.player)));
-  }
-
   /**
    * Aim for an input delay of `ticks`. A longer delay starts at once (the next input goes
    * further ahead, and the last one fills the gap). A shorter one comes a tick at a time
@@ -643,6 +598,46 @@ export class HostTicks {
     if (this.pendingSnapshot && this.pendingSnapshot.n === this.tick) this.applySnapshot(this.pendingSnapshot);
     if (this.tick % this.hashEvery === 0 && !this.replaying) this.compareWorlds();
     for (const g of behind) this.onLeftBehind(g.player);
+  }
+
+  /** Host: decide on every player's input for this tick, with what is here. (A ship that none of them flies holds no keys yet: flyForThem.) */
+  private settle(): void {
+    const t = this.tick,
+      [mine] = this.inputs;
+    const ask = this.guests.every((g) => g.gone || t >= g.pauseFrom) ? this.takeRequest() : 0;
+    mine.set(t, (mine.get(t) ?? 0) | ask);
+    for (const g of this.guests) this.settleFor(g);
+  }
+
+  /** Host: ...and on a guest's. */
+  private settleFor(g: Guest): void {
+    const t = this.tick,
+      theirs = this.inputs[g.player];
+    if (g.gone) {
+      // (Something is there already if the match is paused in its name: pauseFor.)
+      if (!theirs.has(t)) theirs.set(t, 0);
+      return;
+    }
+    const came = theirs.get(t);
+    if (came !== undefined) g.held = came & CONTROL_BITS;
+    // (Only others can keep us playing for this long without its keys: its ship drifts.)
+    else if (this.several && t - g.keysCame >= this.patience) g.held = 0;
+    g.missed = came === undefined;
+    // (Asked for something else since, in time, they mean that.)
+    const late = came !== undefined && came & ~CONTROL_BITS ? g.late & CONTROL_BITS : g.late;
+    const bits = (came ?? g.held) | late;
+    // Let go of and pressed again, all too late: a tick without it first, and the press with the next.
+    const again = bits & g.lapsed;
+    theirs.set(t, bits & ~again);
+    g.late = again;
+    g.lapsed = 0;
+  }
+
+  /** Host: the `autopilot` says what the ships do that no player flies, once it is known that the world moves in this tick. It is asked only then, so that what it does follows from the fight alone. */
+  private flyForThem(): void {
+    if (this.autopilot && !this.still)
+      for (const g of this.guests)
+        if (g.gone) this.inputs[g.player].set(this.tick, packInput(this.autopilot(g.player)));
   }
 
   /** The match pauses or goes on with this tick, if that is what the players' inputs for it ask for. */
@@ -1010,4 +1005,9 @@ export class HostTicks {
     }
     this.replaying = false;
   }
+}
+
+/** What is kept by tick, without what is of a tick before `t`. */
+function forgetBefore(kept: Map<number, unknown>, t: number): void {
+  for (const k of kept.keys()) if (k < t) kept.delete(k);
 }

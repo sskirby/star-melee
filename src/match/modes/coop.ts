@@ -29,18 +29,6 @@ import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { clamp } from '../../maths/util.ts';
 
-/** The seats of a fight, each with who flies there and what they are called. Online the players have `names`, and all keys come from the host. */
-function namedSeats(seats: readonly Seat[], names?: readonly string[]): Seat[] {
-  const places = placesInTeam(seats.map((s) => s.side!)),
-    player = (seat: Seat, i: number) => names?.[i] ?? seat.name,
-    foe = (seat: Seat, i: number) => seat.name ?? `Computer ${places[i] + 1}`;
-  return seats.map((seat, i) => ({
-    ...seat,
-    human: !!names || !!seat.human,
-    name: seat.side ? foe(seat, i) : player(seat, i),
-  }));
-}
-
 export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   readonly id = 'coop';
   run: CoopRun | null = null;
@@ -492,4 +480,16 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   winners(): number[] {
     return this.run!.cleared ? [0, 1] : [2, 3];
   }
+}
+
+/** The seats of a fight, each with who flies there and what they are called. Online the players have `names`, and all keys come from the host. */
+function namedSeats(seats: readonly Seat[], names?: readonly string[]): Seat[] {
+  const places = placesInTeam(seats.map((s) => s.side!)),
+    player = (seat: Seat, i: number) => names?.[i] ?? seat.name,
+    foe = (seat: Seat, i: number) => seat.name ?? `Computer ${places[i] + 1}`;
+  return seats.map((seat, i) => ({
+    ...seat,
+    human: !!names || !!seat.human,
+    name: seat.side ? foe(seat, i) : player(seat, i),
+  }));
 }

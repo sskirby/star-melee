@@ -34,15 +34,19 @@ export interface Rock {
 }
 let rocks: Rock[] | null = null;
 
-function picture(pixels: Uint8ClampedArray, colorSpace: THREE.ColorSpace = THREE.NoColorSpace): THREE.DataTexture {
-  const t = new THREE.DataTexture(pixels as Uint8ClampedArray<ArrayBuffer>, ROCK_W, ROCK_H);
-  t.colorSpace = colorSpace;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
+/** Start making every rock now (in the workers), so they're ready by the first match, and hand their pictures to the GPU as they arrive, not in the middle of a fight. Until a rock is ready, it is a plain grey ball. */
+export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
+  if (rocks) return rocks;
+  const ball = plainBall();
+  rocks = ROCKS.map((spec) => {
+    const { rock, position } = greyRock(ball);
+    runJob({ kind: 'rock', rock: spec }).then(
+      (px) => giveShape(rock, position, px, gl),
+      (err) => reportSurvived(`Could not make the ${spec.kind} rock`, err, 'picture-failed'),
+    );
+    return rock;
+  });
+  return rocks;
 }
 
 /** What every rock is until its own shape and pictures arrive, and the parts of it that they all share. */
@@ -90,6 +94,17 @@ function greyRock(ball: ReturnType<typeof plainBall>): { rock: Rock; position: T
   return { rock, position };
 }
 
+function picture(pixels: Uint8ClampedArray, colorSpace: THREE.ColorSpace = THREE.NoColorSpace): THREE.DataTexture {
+  const t = new THREE.DataTexture(pixels as Uint8ClampedArray<ArrayBuffer>, ROCK_W, ROCK_H);
+  t.colorSpace = colorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** Turns a grey ball into the rock that was made for it, and hands its pictures to the GPU. */
 function giveShape(rock: Rock, position: THREE.BufferAttribute, px: RockPixels, gl?: THREE.WebGLRenderer): void {
   position.array.set(px.position);
@@ -101,21 +116,6 @@ function giveShape(rock: Rock, position: THREE.BufferAttribute, px: RockPixels, 
     rock[layer].needsUpdate = true;
     gl?.initTexture(rock[layer]);
   }
-}
-
-/** Start making every rock now (in the workers), so they're ready by the first match, and hand their pictures to the GPU as they arrive, not in the middle of a fight. Until a rock is ready, it is a plain grey ball. */
-export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
-  if (rocks) return rocks;
-  const ball = plainBall();
-  rocks = ROCKS.map((spec) => {
-    const { rock, position } = greyRock(ball);
-    runJob({ kind: 'rock', rock: spec }).then(
-      (px) => giveShape(rock, position, px, gl),
-      (err) => reportSurvived(`Could not make the ${spec.kind} rock`, err, 'picture-failed'),
-    );
-    return rock;
-  });
-  return rocks;
 }
 
 /** A rock of radius 1, to be scaled to `radius`: number `which` of ROCKS (see pickRock), in this colour. Its cracks glow with `emissiveIntensity`, 0 to begin with. */

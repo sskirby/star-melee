@@ -19,19 +19,6 @@ export interface View {
 
 const sizeOf = (obj: THREE.Object3D): THREE.Box3 => new THREE.Box3().setFromObject(obj, true);
 
-/** How far a model reaches from `middle`, which is that of `box`: for what lies, however it is turned. */
-function reachOf(root: THREE.Object3D, box: THREE.Box3, turns: boolean): number {
-  const size = box.getSize(new THREE.Vector3()),
-    reach = Math.max(size.x, size.y) / 2;
-  if (!turns) return reach;
-  const turned = new THREE.Group().add(root);
-  turned.rotation.z = QUARTER_TURN / 2;
-  const { min, max } = sizeOf(turned),
-    middle = box.getCenter(new THREE.Vector3()).applyEuler(turned.rotation);
-  turned.remove(root);
-  return Math.max(reach, max.x - middle.x, middle.x - min.x, max.y - middle.y, middle.y - min.y);
-}
-
 export class Turntable {
   /** It reaches 1 from its middle. */
   readonly obj = new THREE.Group();
@@ -70,4 +57,17 @@ export class Turntable {
   free(): void {
     this.built.free();
   }
+}
+
+/** How far a model reaches from `middle`, which is that of `box`: for what lies, however it is turned. */
+function reachOf(root: THREE.Object3D, box: THREE.Box3, turns: boolean): number {
+  const size = box.getSize(new THREE.Vector3()),
+    reach = Math.max(size.x, size.y) / 2;
+  if (!turns) return reach;
+  const turned = new THREE.Group().add(root);
+  turned.rotation.z = QUARTER_TURN / 2;
+  const { min, max } = sizeOf(turned),
+    middle = box.getCenter(new THREE.Vector3()).applyEuler(turned.rotation);
+  turned.remove(root);
+  return Math.max(reach, max.x - middle.x, middle.x - min.x, max.y - middle.y, middle.y - min.y);
 }

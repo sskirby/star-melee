@@ -40,15 +40,18 @@ export type Json = string | number | boolean | null | Json[] | { [key: string]: 
 export const MAX_JSON = 8000;
 /** The most lists and objects in each other. (SQLite refuses JSON with more than 1,000.) */
 const MAX_DEPTH = 5;
-/** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
-const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
+const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
+
 function plain(v: unknown, depth = MAX_DEPTH): boolean {
   if (typeof v === 'string') return isPath(v);
   if (typeof v === 'object' && v)
     return depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1));
   return v === null || typeof v === 'boolean' || typeof v === 'number';
 }
-const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
+
+/** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
+const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
+
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
 /** The most settings of a match: far more than the game has. (Counting the totals goes through each.) */
@@ -194,20 +197,6 @@ export const MAX_ONLINE_STEPS = 100;
 /** The most characters in a message. */
 export const MAX_USAGE_LENGTH = 200_000;
 
-/** The columns that are missing in what should be a row, or hold what they may not. */
-const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
-  Object.entries(columns)
-    .filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column]))
-    .map(([column]) => `${name}.${column}`);
-/** Are two of these rows the same one to the database, by these columns? (Those that are no numbers are wrong anyway.) */
-function twice(rows: readonly unknown[], ...key: string[]): boolean {
-  const keys = rows
-    .map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k]))
-    .filter((k) => k.every((v) => typeof v === 'number'));
-  return new Set(keys.map((k) => k.join())).size < keys.length;
-}
-const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
-
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
 export function wrongInUsage(sent: unknown): string[] {
   const { is_trial, visit, match, online_steps = [] } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
@@ -239,4 +228,20 @@ export function wrongInUsage(sent: unknown): string[] {
     for (const ship of own) wrong.push(...wrongIn('ship', FIGHT_SHIP, ship));
   }
   return [...new Set(wrong)];
+}
+
+/** The columns that are missing in what should be a row, or hold what they may not. */
+const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
+  Object.entries(columns)
+    .filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column]))
+    .map(([column]) => `${name}.${column}`);
+
+const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
+
+/** Are two of these rows the same one to the database, by these columns? (Those that are no numbers are wrong anyway.) */
+function twice(rows: readonly unknown[], ...key: string[]): boolean {
+  const keys = rows
+    .map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k]))
+    .filter((k) => k.every((v) => typeof v === 'number'));
+  return new Set(keys.map((k) => k.join())).size < keys.length;
 }

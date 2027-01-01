@@ -68,9 +68,6 @@ export function withRecord(body: string, record: Record): string {
     : [...lines.slice(0, first), lineOf(record), '', ...lines.slice(first)].join('\n');
 }
 
-const total = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
-const share = (part: number, all: number) => (all ? ` (${Math.round((100 * part) / all)}%)` : '');
-
 /** What all these records say together, in words. */
 export function sumOf(records: { number: number; record: Record }[]): string {
   if (!records.length) return 'No pull request with a record.';
@@ -90,6 +87,10 @@ export function sumOf(records: { number: number; record: Record }[]): string {
   ].join('\n');
 }
 
+const total = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+
+const share = (part: number, all: number) => (all ? ` (${Math.round((100 * part) / all)}%)` : '');
+
 /** What a run printed, as the record has it. */
 export const runIn = (output: string): Totals | string =>
   recordIn(output) ?? (output.trim().split('\n').at(-1) || 'it printed nothing');
@@ -105,31 +106,9 @@ export interface Pull {
 const gh = <T>(...args: string[]) =>
   JSON.parse(execFileSync('gh', ['api', ...args], { ...GH_FROM, encoding: 'utf8', maxBuffer: 1e9 })) as T;
 
-function fail(why: string): never {
-  console.error(why);
-  process.exit(1);
-}
-
 /** Which of these count: those merged since then, and only ours, as anyone can open one here and write a record in it. */
 export const counted = (pulls: Pull[], since: number): Pull[] =>
   pulls.filter((p) => p.merged_at && Date.parse(p.merged_at) >= since && byUs(p));
-
-/** The pull requests that count, from GitHub. */
-function mergedSince(since: number): Pull[] {
-  const out: Pull[] = [];
-  for (let page = 1; ; page++) {
-    const pulls = gh<Pull[]>(`${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`);
-    out.push(...counted(pulls, since));
-    if (pulls.length < 100 || Date.parse(pulls.at(-1)!.updated_at) < since) return out;
-  }
-}
-
-/** The records of the pull requests that were merged since then. */
-const recordsSince = (since: number) =>
-  mergedSince(since).flatMap(({ number, body }) => {
-    const record = recordOf(body ?? '');
-    return record ? [{ number, record }] : [];
-  });
 
 function main(): void {
   const {
@@ -161,6 +140,28 @@ function main(): void {
   const { body } = gh<Pull>(`${REPO}/pulls/${number}`);
   gh<Pull>('-X', 'PATCH', `${REPO}/pulls/${number}`, '-f', `body=${withRecord(body ?? '', record)}`);
   console.log(lineOf(record));
+}
+
+/** The records of the pull requests that were merged since then. */
+const recordsSince = (since: number) =>
+  mergedSince(since).flatMap(({ number, body }) => {
+    const record = recordOf(body ?? '');
+    return record ? [{ number, record }] : [];
+  });
+
+/** The pull requests that count, from GitHub. */
+function mergedSince(since: number): Pull[] {
+  const out: Pull[] = [];
+  for (let page = 1; ; page++) {
+    const pulls = gh<Pull[]>(`${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`);
+    out.push(...counted(pulls, since));
+    if (pulls.length < 100 || Date.parse(pulls.at(-1)!.updated_at) < since) return out;
+  }
+}
+
+function fail(why: string): never {
+  console.error(why);
+  process.exit(1);
 }
 
 if (import.meta.main) main();

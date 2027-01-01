@@ -40,16 +40,6 @@ const { config, problem } = pageConfig(location.search);
 const mine = new Sound({ ...config.sound, enabled: false });
 // What a sound is compared with: main's on the dev server, the game's own on the site.
 const other = import.meta.env.DEV ? 'main' : 'default';
-const loadOther = async (): Promise<Sound> => {
-  if (theirs) return theirs;
-  let cfg: SoundSettings;
-  if (other === 'main') {
-    const res = await fetch(MAIN_URL, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`main's sound.json: HTTP ${res.status}`);
-    cfg = (await res.json()) as SoundSettings;
-  } else cfg = loadConfig(readShipped).sound;
-  return (theirs = new Sound({ ...cfg, enabled: false }));
-};
 const shipped = loadConfig(readShipped).sound;
 // (The master chain, the variation and the volume change how every sound plays.)
 const allChanged = (['master', 'vary', 'masterVolume'] as const).some((key) => !sameJson(mine.cfg[key], shipped[key]));
@@ -193,6 +183,17 @@ function compareButton(name: string, card: HTMLElement): HTMLButtonElement {
   });
   return button;
 }
+
+const loadOther = async (): Promise<Sound> => {
+  if (theirs) return theirs;
+  let cfg: SoundSettings;
+  if (other === 'main') {
+    const res = await fetch(MAIN_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`main's sound.json: HTTP ${res.status}`);
+    cfg = (await res.json()) as SoundSettings;
+  } else cfg = loadConfig(readShipped).sound;
+  return (theirs = new Sound({ ...cfg, enabled: false }));
+};
 
 /** A new element with these classes, and maybe this text. */
 function element<K extends keyof HTMLElementTagNameMap>(

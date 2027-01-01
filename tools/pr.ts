@@ -172,30 +172,6 @@ const run = (cmd: string, args: string[], cwd?: string): string =>
   }).trim();
 const succeeds = (cmd: string, args: string[], cwd?: string): boolean => spawnSync(cmd, args, { cwd }).status === 0;
 
-/** The process ids of the game's servers (tools/serve.ts) running in a folder or one inside it. */
-function serversIn(folder: string): number[] {
-  // lsof fails when it finds nothing, or anything it may not look at.
-  const { stdout, error } = spawnSync('lsof', ['-a', '-d', 'cwd', '-c', 'node', '-Fpn'], { encoding: 'utf8' });
-  if (error) {
-    console.log("lsof is missing, so stop the branch's server by hand if it has one.");
-    return [];
-  }
-  const pids: number[] = [];
-  let pid = 0;
-  for (const line of stdout.split('\n')) {
-    if (line[0] === 'p') pid = Number(line.slice(1));
-    else if (
-      line[0] === 'n' &&
-      `${line.slice(1)}/`.startsWith(`${folder}/`) &&
-      /serve\.ts/.test(spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout)
-    )
-      pids.push(pid);
-  }
-  return pids;
-}
-
-const folderOf = (tree: string[]): string => tree[0].slice('worktree '.length);
-
 /**
  * Removes what is left of a merged branch in the clone at `root`: its server, worktree and local branch. `merged` are the
  * last commit its PR had and, if the merge queue rebased it, the last one before that. Throws, having touched nothing, if that would lose work or the branch is checked out in `root` itself.
@@ -238,6 +214,30 @@ export function cleanUp(root: string, branch: string, ...merged: string[]): stri
     if (t.includes('detached') && t.includes(`HEAD ${tip}`))
       did.push(`left ${folderOf(t)}, which has its last commit checked out but not the branch`);
   return did;
+}
+
+const folderOf = (tree: string[]): string => tree[0].slice('worktree '.length);
+
+/** The process ids of the game's servers (tools/serve.ts) running in a folder or one inside it. */
+function serversIn(folder: string): number[] {
+  // lsof fails when it finds nothing, or anything it may not look at.
+  const { stdout, error } = spawnSync('lsof', ['-a', '-d', 'cwd', '-c', 'node', '-Fpn'], { encoding: 'utf8' });
+  if (error) {
+    console.log("lsof is missing, so stop the branch's server by hand if it has one.");
+    return [];
+  }
+  const pids: number[] = [];
+  let pid = 0;
+  for (const line of stdout.split('\n')) {
+    if (line[0] === 'p') pid = Number(line.slice(1));
+    else if (
+      line[0] === 'n' &&
+      `${line.slice(1)}/`.startsWith(`${folder}/`) &&
+      /serve\.ts/.test(spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout)
+    )
+      pids.push(pid);
+  }
+  return pids;
 }
 
 // ---- The commands ----
@@ -366,11 +366,6 @@ async function checked(number: string, needed: string[], head?: string): Promise
   });
   if (failed.length) throw new Stop(`Failed on ${pr.head.sha.slice(0, 7)} (PR ${number}):\n\n${await explain(failed)}`);
   return pr;
-}
-
-async function ci(number: string): Promise<void> {
-  const pr = await checked(number, [CI]);
-  console.log(`CI passed on ${pr.head.sha.slice(0, 7)} (PR ${number}).`);
 }
 
 async function live(commit: string): Promise<void> {
@@ -597,6 +592,25 @@ async function finishMove(pr: Pull): Promise<boolean> {
   return true;
 }
 
+const USAGE = `Usage: node tools/pr.ts ci <PR number>
+       node tools/pr.ts merge <PR number> [--read-checks]
+       node tools/pr.ts live <commit, all 40 digits>
+       node tools/pr.ts clean <branch>`;
+
+async function main([what, which = '', ...flags]: string[]): Promise<void> {
+  const number = /^\d+$/.test(which);
+  if (what === 'ci' && number && !flags.length) return ci(which);
+  if (what === 'merge' && number && flags.every((f) => f === '--read-checks')) return merge(which, flags.length > 0);
+  if (what === 'live' && /^[0-9a-f]{40}$/.test(which) && !flags.length) return live(which);
+  if (what === 'clean' && /^[^-]/.test(which) && !flags.length) return clean(which);
+  throw new Stop(USAGE);
+}
+
+async function ci(number: string): Promise<void> {
+  const pr = await checked(number, [CI]);
+  console.log(`CI passed on ${pr.head.sha.slice(0, 7)} (PR ${number}).`);
+}
+
 async function clean(branch: string): Promise<void> {
   const pulls = await json<{ merged_at: string | null; head: { sha: string }; number: number; body: string | null }[]>(
     `pulls?state=all&head={owner}:${encodeURIComponent(branch)}&per_page=100`,
@@ -620,20 +634,6 @@ async function clean(branch: string): Promise<void> {
   }
   const did = cleanUp(root, branch, ...merged);
   console.log(did.length ? `Cleaned up: ${did.join(', ')}.` : `Nothing of ${branch} is left here.`);
-}
-
-const USAGE = `Usage: node tools/pr.ts ci <PR number>
-       node tools/pr.ts merge <PR number> [--read-checks]
-       node tools/pr.ts live <commit, all 40 digits>
-       node tools/pr.ts clean <branch>`;
-
-async function main([what, which = '', ...flags]: string[]): Promise<void> {
-  const number = /^\d+$/.test(which);
-  if (what === 'ci' && number && !flags.length) return ci(which);
-  if (what === 'merge' && number && flags.every((f) => f === '--read-checks')) return merge(which, flags.length > 0);
-  if (what === 'live' && /^[0-9a-f]{40}$/.test(which) && !flags.length) return live(which);
-  if (what === 'clean' && /^[^-]/.test(which) && !flags.length) return clean(which);
-  throw new Stop(USAGE);
 }
 
 if (import.meta.main) {

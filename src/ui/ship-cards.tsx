@@ -16,16 +16,6 @@ type PlayerProps = { g: Game; i: number };
 
 /** Is the window wide enough for the picked ships' cards beside the columns (ShipCards)? (On a phone the columns take the whole width: `phone` in styles.css.) */
 const PHONE = '(pointer: coarse) and (max-height: 500px)';
-const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not (${PHONE}))`);
-const useRoomForCards = () =>
-  useSyncExternalStore(
-    (changed) => {
-      roomQuery.addEventListener('change', changed);
-      return () => roomQuery.removeEventListener('change', changed);
-    },
-    () => roomQuery.matches,
-    () => roomQuery.matches,
-  );
 
 /**
  * A sheet too tall for the room it has first does without its picture, then without its words (keeping the numbers, and the
@@ -70,8 +60,35 @@ export function fitPauseSheets(screen: HTMLElement): void {
   }
 }
 
-/** Is this a phone held sideways? Its cards have no room for a picture. (`phone` in styles.css.) */
-const onPhone = () => window.matchMedia(PHONE).matches;
+/**
+ * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
+ * column, if the window has room. Hovering any ship in a list, or tapping it, shows that ship's beside the list, or
+ * in place of the picked one's.
+ */
+export function ShipCards({ g }: GameProps) {
+  const tip = useRef<HTMLDivElement>(null),
+    hover = useHoveredShip(tip);
+  const roomy = useRoomForCards(),
+    { cards } = menuScreens(g);
+  const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
+  // Measured after drawing, since that's when the card has a size.
+  useLayoutEffect(() => {
+    if (hover && tip.current) placeBesideRow(tip.current, hover.el);
+  }, [hover]);
+  if (picking) return <PickedSheets g={g} ids={cards(g)} hover={hover} />;
+  return hover && <HoveredSheet g={g} ref={tip} hover={hover} />;
+}
+
+const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not (${PHONE}))`);
+const useRoomForCards = () =>
+  useSyncExternalStore(
+    (changed) => {
+      roomQuery.addEventListener('change', changed);
+      return () => roomQuery.removeEventListener('change', changed);
+    },
+    () => roomQuery.matches,
+    () => roomQuery.matches,
+  );
 
 /** Put the card beside the player's column, level with this row of it (placeShipTip), or beside the campaign's map. */
 function placeBesideRow(card: HTMLElement, row: HTMLElement): void {
@@ -105,25 +122,6 @@ function placeBesideRow(card: HTMLElement, row: HTMLElement): void {
 /** Set these of an element's styles, in pixels. */
 function putAt({ style }: HTMLElement, at: Partial<Record<'left' | 'top' | 'width' | 'maxHeight', number>>): void {
   for (const [name, px] of Object.entries(at)) style[name as keyof typeof at] = `${px}px`;
-}
-
-/**
- * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
- * column, if the window has room. Hovering any ship in a list, or tapping it, shows that ship's beside the list, or
- * in place of the picked one's.
- */
-export function ShipCards({ g }: GameProps) {
-  const tip = useRef<HTMLDivElement>(null),
-    hover = useHoveredShip(tip);
-  const roomy = useRoomForCards(),
-    { cards } = menuScreens(g);
-  const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
-  // Measured after drawing, since that's when the card has a size.
-  useLayoutEffect(() => {
-    if (hover && tip.current) placeBesideRow(tip.current, hover.el);
-  }, [hover]);
-  if (picking) return <PickedSheets g={g} ids={cards(g)} hover={hover} />;
-  return hover && <HoveredSheet g={g} ref={tip} hover={hover} />;
 }
 
 /** The sheet of the ship in a list that the mouse is on, or that was tapped. */
@@ -197,8 +195,6 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
   );
 }
 
-// What each ability type's stat sheet shows: [field, label, unit]. Zero / false values are left out.
-const fmt = (v: unknown, unit = '') => (v === true ? 'yes' : `${typeof v === 'number' ? short(v) : v}${unit}`);
 /** How many characters fit on one line of a stat sheet's column. */
 const COLUMN_CHARS = 18;
 /** A stat: its label and value in one column, or across both when they are too long for that. A long value is text to read, so it isn't bold. */
@@ -224,42 +220,12 @@ function Stat({ label, v, unit }: { label: string; v: unknown; unit?: string }) 
     </div>
   );
 }
+
+// What each ability type's stat sheet shows: [field, label, unit]. Zero / false values are left out.
+const fmt = (v: unknown, unit = '') => (v === true ? 'yes' : `${typeof v === 'number' ? short(v) : v}${unit}`);
+
 /** Dense: a short stat moves up into the gap that a full-width one leaves beside the stat before it. A narrow card (PickedSheet, the only one that is a container) has one column. */
 const STATS = 'grid grid-flow-dense grid-cols-2 gap-x-3.5 @max-[230px]:grid-cols-1';
-
-function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
-  if (!ab) return null;
-  return (
-    <>
-      <h4 className="mt-2 mb-0.5 text-xs text-gold">
-        {slot}: {ab.name ?? ab.type}
-      </h4>
-      <div className={STATS}>
-        <Stat label="Energy" v={ab.energyCost} />
-        {cardRows(ab).map(([label, v, unit]) => (
-          <Stat key={label} label={label} v={v} unit={unit} />
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** How long a card shows a ship before its picture is asked for, in ms: none is drawn for those that a list passes on its way. */
-const REST_MS = 150;
-
-/** The ship seen from above, in the corner of its sheet. */
-function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
-  const url = g.portraits.drawnShip(s)?.url;
-  useEffect(() => {
-    if (url) return;
-    const due = setTimeout(() => g.portraits.ship(s), REST_MS);
-    return () => clearTimeout(due);
-  }, [s.id, g.config.ships, url]);
-  // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
-  const size =
-    'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[230px]:float-none @max-[230px]:mx-auto @max-[230px]:ml-auto @max-[230px]:block @max-[230px]:size-14 in-data-bare:[display:none]!';
-  return <Picture url={url} className={cx('portrait', size)} />;
-}
 
 /** The full stat sheet of a ship. */
 export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
@@ -286,6 +252,43 @@ export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
       </div>
       <AbilitySheet slot="Primary" ab={s.primary} />
       <AbilitySheet slot="Special" ab={s.secondary} />
+    </>
+  );
+}
+
+/** Is this a phone held sideways? Its cards have no room for a picture. (`phone` in styles.css.) */
+const onPhone = () => window.matchMedia(PHONE).matches;
+
+/** How long a card shows a ship before its picture is asked for, in ms: none is drawn for those that a list passes on its way. */
+const REST_MS = 150;
+
+/** The ship seen from above, in the corner of its sheet. */
+function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
+  const url = g.portraits.drawnShip(s)?.url;
+  useEffect(() => {
+    if (url) return;
+    const due = setTimeout(() => g.portraits.ship(s), REST_MS);
+    return () => clearTimeout(due);
+  }, [s.id, g.config.ships, url]);
+  // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
+  const size =
+    'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[230px]:float-none @max-[230px]:mx-auto @max-[230px]:ml-auto @max-[230px]:block @max-[230px]:size-14 in-data-bare:[display:none]!';
+  return <Picture url={url} className={cx('portrait', size)} />;
+}
+
+function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
+  if (!ab) return null;
+  return (
+    <>
+      <h4 className="mt-2 mb-0.5 text-xs text-gold">
+        {slot}: {ab.name ?? ab.type}
+      </h4>
+      <div className={STATS}>
+        <Stat label="Energy" v={ab.energyCost} />
+        {cardRows(ab).map(([label, v, unit]) => (
+          <Stat key={label} label={label} v={v} unit={unit} />
+        ))}
+      </div>
     </>
   );
 }

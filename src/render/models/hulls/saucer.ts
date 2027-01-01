@@ -10,18 +10,6 @@ import { radiusAt } from '../shapes.ts';
 import { lerp } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-/**
- * A group to build a pylon flat in, with its span along +y: tilted up about x so that +y runs from `root` to `tip`
- * (each [y, z]), and mirrored to starboard. Also how long that span is.
- */
-function tilted(side: number, root: [number, number], tip: [number, number]) {
-  const pylon = new THREE.Group();
-  pylon.position.set(0, root[0], root[1]);
-  pylon.scale.y = side;
-  pylon.rotation.x = Math.atan2(tip[1] - root[1], Math.abs(tip[0] - root[0])) * side;
-  return { pylon, span: Math.hypot(tip[0] - root[0], tip[1] - root[1]) };
-}
-
 export const saucer: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const paint = new THREE.Color(m.color).multiplyScalar(0.85);
@@ -276,3 +264,15 @@ export const saucer: HullBuilder = (m, k) => {
   }
   return { group: g, engines };
 };
+
+/**
+ * A group to build a pylon flat in, with its span along +y: tilted up about x so that +y runs from `root` to `tip`
+ * (each [y, z]), and mirrored to starboard. Also how long that span is.
+ */
+function tilted(side: number, root: [number, number], tip: [number, number]) {
+  const pylon = new THREE.Group();
+  pylon.position.set(0, root[0], root[1]);
+  pylon.scale.y = side;
+  pylon.rotation.x = Math.atan2(tip[1] - root[1], Math.abs(tip[0] - root[0])) * side;
+  return { pylon, span: Math.hypot(tip[0] - root[0], tip[1] - root[1]) };
+}

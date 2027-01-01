@@ -36,41 +36,6 @@ const GUNS = {
   battery: { barrels: [-0.32, 0, 0.32], long: 1.35, thick: 0.17, scale: 0.1 },
 };
 
-/** A gun on the deck of a hull of this size. */
-function gunOf(
-  { barrels, long, thick, scale }: (typeof GUNS)[keyof typeof GUNS],
-  size: number,
-  color: Color,
-): THREE.Group {
-  const gun = new THREE.Group(),
-    ring = new THREE.CylinderGeometry(1, 1.08, 0.3, 24).rotateX(Math.PI / 2),
-    barrel = [
-      ring,
-      ...barrels.map((y) => box([long, thick, thick], [0.6 + long / 2, y, 0.42])),
-      ...barrels.map((y) => box([0.22, thick * 1.5, thick * 1.5], [0.5 + long, y, 0.42])),
-    ],
-    turret = [box([1.3, 1.5, 0.5], [-0.05, 0, 0.36]), box([0.7, 1, 0.2], [-0.3, 0, 0.7])];
-  gun.add(
-    new THREE.Mesh(joined(barrel), kit.dark({ color: '#30353f' })),
-    new THREE.Mesh(joined(turret), kit.hull(new THREE.Color(color).multiplyScalar(1.15))),
-  );
-  gun.scale.setScalar(size * scale);
-  gun.position.z = size * DECK;
-  return gun;
-}
-
-/** The glow at the muzzle of the nose gun as it is about to fire. */
-const chargeIn = (color: Color) =>
-  new THREE.Mesh(
-    new THREE.SphereGeometry(0.6, 14, 10).translate(2.6, 0, 0.42),
-    new THREE.MeshBasicMaterial({
-      color: hot(color, 3),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-
 export class PartView implements EntityView<Part> {
   obj = new THREE.Group();
   private readonly gun?: THREE.Group;
@@ -136,3 +101,38 @@ export class PartView implements EntityView<Part> {
     freeTree(this.obj);
   }
 }
+
+/** A gun on the deck of a hull of this size. */
+function gunOf(
+  { barrels, long, thick, scale }: (typeof GUNS)[keyof typeof GUNS],
+  size: number,
+  color: Color,
+): THREE.Group {
+  const gun = new THREE.Group(),
+    ring = new THREE.CylinderGeometry(1, 1.08, 0.3, 24).rotateX(Math.PI / 2),
+    barrel = [
+      ring,
+      ...barrels.map((y) => box([long, thick, thick], [0.6 + long / 2, y, 0.42])),
+      ...barrels.map((y) => box([0.22, thick * 1.5, thick * 1.5], [0.5 + long, y, 0.42])),
+    ],
+    turret = [box([1.3, 1.5, 0.5], [-0.05, 0, 0.36]), box([0.7, 1, 0.2], [-0.3, 0, 0.7])];
+  gun.add(
+    new THREE.Mesh(joined(barrel), kit.dark({ color: '#30353f' })),
+    new THREE.Mesh(joined(turret), kit.hull(new THREE.Color(color).multiplyScalar(1.15))),
+  );
+  gun.scale.setScalar(size * scale);
+  gun.position.z = size * DECK;
+  return gun;
+}
+
+/** The glow at the muzzle of the nose gun as it is about to fire. */
+const chargeIn = (color: Color) =>
+  new THREE.Mesh(
+    new THREE.SphereGeometry(0.6, 14, 10).translate(2.6, 0, 0.42),
+    new THREE.MeshBasicMaterial({
+      color: hot(color, 3),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );

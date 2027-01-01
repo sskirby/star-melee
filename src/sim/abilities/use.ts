@@ -75,16 +75,6 @@ export function spend(world: World, s: Ship, slot: Slot, ab: Ability, pressed = 
   return true;
 }
 
-/** Is what this ability did last still going on: a cloak, a shield, a buff, a sweeping beam or a salvo? */
-function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
-  // A cloak comes off by attacking or when it runs out, never by its own key.
-  if (ab.type === 'cloak') return s.cloak > 0;
-  if (ab.type === 'shield') return s.shield > 0;
-  if (ab.type === 'buff') return !!s.buff;
-  if (ab.type === 'beam') return !!s.sweep;
-  return ab.type === 'projectile' && !!s.salvo[slot];
-}
-
 /** `pressed` is true on the step the key went down (for transformations, and for telling the player there isn't the energy). */
 export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): boolean {
   const ab = s.cfg[slot];
@@ -141,6 +131,16 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (isSwitchedOn(ab) && ab.type !== 'improbability') afterTurns(world, use);
   else use();
   return true;
+}
+
+/** Is what this ability did last still going on: a cloak, a shield, a buff, a sweeping beam or a salvo? */
+function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
+  // A cloak comes off by attacking or when it runs out, never by its own key.
+  if (ab.type === 'cloak') return s.cloak > 0;
+  if (ab.type === 'shield') return s.shield > 0;
+  if (ab.type === 'buff') return !!s.buff;
+  if (ab.type === 'beam') return !!s.sweep;
+  return ab.type === 'projectile' && !!s.salvo[slot];
 }
 
 /** Does this type of ability change the ship itself, or where it is? */

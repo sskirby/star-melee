@@ -54,28 +54,6 @@ const Topic = ({ title, className, children }: { title: string; className?: stri
   </Section>
 );
 
-/** What a hazard does, beside a small fight in which one catches a ship. */
-const Hazard = ({ g, of, children }: { g: Game; of: MiniatureHazard; children: ReactNode }) => (
-  <div className="flex items-center gap-2.5" data-hazard={of}>
-    {hasHazard(g.config, of) && <HazardPicture g={g} of={of} />}
-    <p className="min-w-0 flex-1">{children}</p>
-  </div>
-);
-
-function HazardPicture({ g, of }: { g: Game; of: MiniatureHazard }) {
-  const canvas = useRef<HTMLCanvasElement>(null),
-    { config } = g;
-  useEffect(() => g.addMiniature(canvas.current!, of), [g, config, of]);
-  return (
-    <canvas
-      ref={canvas}
-      aria-hidden="true"
-      style={MINIATURE}
-      className="flex-none rounded-md border border-line bg-space"
-    />
-  );
-}
-
 /** What the screen is split into (Game.howTab), and what its two tabs say. */
 const TABS: Record<Game['howTab'], string> = { basics: 'Basics', modes: 'Modes' };
 
@@ -174,6 +152,28 @@ const Basics = ({ g }: { g: Game }) => (
   </Grid>
 );
 
+/** What a hazard does, beside a small fight in which one catches a ship. */
+const Hazard = ({ g, of, children }: { g: Game; of: MiniatureHazard; children: ReactNode }) => (
+  <div className="flex items-center gap-2.5" data-hazard={of}>
+    {hasHazard(g.config, of) && <HazardPicture g={g} of={of} />}
+    <p className="min-w-0 flex-1">{children}</p>
+  </div>
+);
+
+function HazardPicture({ g, of }: { g: Game; of: MiniatureHazard }) {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    { config } = g;
+  useEffect(() => g.addMiniature(canvas.current!, of), [g, config, of]);
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      style={MINIATURE}
+      className="flex-none rounded-md border border-line bg-space"
+    />
+  );
+}
+
 /** The ways to play that have rules of their own. In four columns the melee and the gauntlet stand side by side, over the scores and the campaign. */
 function Modes({ g }: { g: Game }) {
   const { gauntlet, teams, missions } = g.config;
@@ -263,13 +263,6 @@ function PowerUps({ g }: { g: Game }) {
   );
 }
 
-/** The colours of the players' keys. (A team's colours are for those who are there: without a player 2 theirs is the usual one, unless player 1 has that.) */
-function keyColors(g: Game) {
-  if (!g.seating.inTeams || g.seating.crowd[1]?.human) return g.colors;
-  const [first, second] = g.config.game.render.playerColors;
-  return [g.colors[0], g.colors[0] === second ? first : second];
-}
-
 /** What each player's keys do in a fight. Online a player flies with either set. */
 function KeysHelp({ g }: { g: Game }) {
   const { players, pause } = g.config.controls;
@@ -312,6 +305,13 @@ function KeysHelp({ g }: { g: Game }) {
       </p>
     </>
   );
+}
+
+/** The colours of the players' keys. (A team's colours are for those who are there: without a player 2 theirs is the usual one, unless player 1 has that.) */
+function keyColors(g: Game) {
+  if (!g.seating.inTeams || g.seating.crowd[1]?.human) return g.colors;
+  const [first, second] = g.config.game.render.playerColors;
+  return [g.colors[0], g.colors[0] === second ? first : second];
 }
 
 const TouchHelp = () => (

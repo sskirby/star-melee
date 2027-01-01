@@ -5,6 +5,31 @@
 /** An array or object that the text is in: its key or index there. */
 type Frame = { arr: boolean; key: string | null; index: number };
 
+/** The path to the value (or key) at `offset`, e.g. ['primary', 'homing', 'turnRate'] or ['effects', 0, 'kind']. */
+export function jsonPathAt(text: string, offset: number): (string | number)[] {
+  const stack: Frame[] = [];
+  let i = 0;
+  while (i < text.length && i < offset) {
+    const c = text[i];
+    const top = stack[stack.length - 1];
+    if (c === '"') {
+      const [str, end] = readString(text, i);
+      if (top && !top.arr && colonAfter(text, end)) top.key = str;
+      if (end > offset) break; // the cursor is inside this string
+      i = end;
+      continue;
+    }
+    if (c === '{' || c === '[') stack.push({ arr: c === '[', key: null, index: 0 });
+    else if (c === '}' || c === ']') stack.pop();
+    else if (c === ',' && top) {
+      if (top.arr) top.index++;
+      else top.key = null;
+    }
+    i++;
+  }
+  return pathOf(stack);
+}
+
 /** Read the string starting at the quote at `from`; returns its value and the index after it. */
 function readString(text: string, from: number): [string, number] {
   let j = from + 1;
@@ -36,29 +61,4 @@ function pathOf(stack: readonly Frame[]): (string | number)[] {
     else path.push(f.key);
   }
   return path;
-}
-
-/** The path to the value (or key) at `offset`, e.g. ['primary', 'homing', 'turnRate'] or ['effects', 0, 'kind']. */
-export function jsonPathAt(text: string, offset: number): (string | number)[] {
-  const stack: Frame[] = [];
-  let i = 0;
-  while (i < text.length && i < offset) {
-    const c = text[i];
-    const top = stack[stack.length - 1];
-    if (c === '"') {
-      const [str, end] = readString(text, i);
-      if (top && !top.arr && colonAfter(text, end)) top.key = str;
-      if (end > offset) break; // the cursor is inside this string
-      i = end;
-      continue;
-    }
-    if (c === '{' || c === '[') stack.push({ arr: c === '[', key: null, index: 0 });
-    else if (c === '}' || c === ']') stack.pop();
-    else if (c === ',' && top) {
-      if (top.arr) top.index++;
-      else top.key = null;
-    }
-    i++;
-  }
-  return pathOf(stack);
 }

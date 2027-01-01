@@ -18,10 +18,11 @@ export const startOf = (rules: CampaignConfig, id: string | undefined): Campaign
 
 /** A kind of thing that unlocks a start. Trust is another one for each faction (id). */
 type Feat = Exclude<CampaignFeat, 'trust'> | `trust:${string}`;
-/** What unlocks this start, which has to be a locked one. */
-const featOf = ({ unlock, patron }: CampaignStart): Feat => (unlock!.by === 'trust' ? `trust:${patron}` : unlock!.by);
 /** The most the player has done in one campaign of what unlocks this start. */
 export const doneOf = ({ best }: StartsRecord, start: CampaignStart): number => best[featOf(start)] ?? 0;
+
+/** What unlocks this start, which has to be a locked one. */
+const featOf = ({ unlock, patron }: CampaignStart): Feat => (unlock!.by === 'trust' ? `trust:${patron}` : unlock!.by);
 
 /** What the player has done so far. */
 export interface StartsRecord {
@@ -50,17 +51,6 @@ const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => 
   worlds: (c) => c.state.places.filter((p) => p.held && (c.kindOf(p).weakens || c.kindOf(p).finalFight)).length,
 };
 
-/** The same wins and this one. */
-function withWin(
-  wins: StartsRecord['wins'],
-  { rules, state: { start, turn, ...state } }: Campaign,
-): StartsRecord['wins'] {
-  const { id } = startOf(rules, start),
-    difficulty: Skill = state.difficulty ?? 'normal',
-    fewest = wins[id]?.[difficulty];
-  return { ...wins, [id]: { ...wins[id], [difficulty]: fewest ? Math.min(fewest, turn) : turn } };
-}
-
 /** What the player has done, once this campaign counts too as it stands now. */
 export function withCampaign(record: StartsRecord, c: Campaign): StartsRecord {
   const wins = c.state.over === 'won' ? withWin(record.wins, c) : record.wins;
@@ -78,6 +68,17 @@ export function withCampaign(record: StartsRecord, c: Campaign): StartsRecord {
         .map((s) => s.id),
     ],
   };
+}
+
+/** The same wins and this one. */
+function withWin(
+  wins: StartsRecord['wins'],
+  { rules, state: { start, turn, ...state } }: Campaign,
+): StartsRecord['wins'] {
+  const { id } = startOf(rules, start),
+    difficulty: Skill = state.difficulty ?? 'normal',
+    fewest = wins[id]?.[difficulty];
+  return { ...wins, [id]: { ...wins[id], [difficulty]: fewest ? Math.min(fewest, turn) : turn } };
 }
 
 export const isOpen = ({ unlocked }: StartsRecord, { id, unlock }: CampaignStart): boolean =>

@@ -37,11 +37,6 @@ const FAR_OFF = 10,
 const ENOUGH_SPECIAL_FIGHTS = 30;
 
 type PartOfSlice = Omit<Slice, 'age'> & { age?: number };
-const isIn = ({ days, balance, players, device }: Picked, s: PartOfSlice): boolean =>
-  (s.age === undefined || AGES[s.age] <= days) &&
-  (balance === 'all' || s.balance_version === balance) &&
-  (players === 'all' || s.is_new === (players === 'new' ? 1 : 0)) &&
-  (device === 'all' || !!s.has_touch_screen === (device === 'touch'));
 
 /** These rows added up by `key`, column by column. */
 function addUp<R extends PartOfSlice, C extends keyof R & string>(
@@ -59,6 +54,12 @@ function addUp<R extends PartOfSlice, C extends keyof R & string>(
   }
   return sums;
 }
+
+const isIn = ({ days, balance, players, device }: Picked, s: PartOfSlice): boolean =>
+  (s.age === undefined || AGES[s.age] <= days) &&
+  (balance === 'all' || s.balance_version === balance) &&
+  (players === 'all' || s.is_new === (players === 'new' ? 1 : 0)) &&
+  (device === 'all' || !!s.has_touch_screen === (device === 'touch'));
 
 /** Where chance could put a share of `n`, 19 times out of 20 (Wilson's interval), from 0 to 1. */
 export function chanceRange(share: number, n: number): [low: number, high: number] {
@@ -84,42 +85,6 @@ export interface ShipFigures {
   opponents: number;
   predicted: number;
   verdict: 'too strong' | 'too weak' | 'as its score says' | 'not sure yet';
-}
-function shipFigures(
-  id: string,
-  {
-    fights,
-    won,
-    drawn,
-    scores,
-    opponent_scores,
-    visits,
-  }: Record<'fights' | 'won' | 'drawn' | 'scores' | 'opponent_scores' | 'visits', number>,
-): ShipFigures {
-  const share = (won + drawn / 2) / fights,
-    [low, high] = chanceRange(share, fights),
-    score = scores / fights,
-    opponents = opponent_scores / fights,
-    predicted = winRateAgainst(ROSTER_LINE, score, opponents);
-  return {
-    id,
-    fights,
-    visits,
-    won: 100 * share,
-    low: 100 * low,
-    high: 100 * high,
-    score,
-    opponents,
-    predicted: 100 * predicted,
-    verdict: shipVerdict(100 * (share - predicted), fights, visits),
-  };
-}
-
-/** `off`: by how many points it wins more often than predicted. */
-function shipVerdict(off: number, fights: number, visits: number): ShipFigures['verdict'] {
-  if (fights < ENOUGH_FIGHTS || visits < ENOUGH_SHIP_VISITS) return 'not sure yet';
-  if (Math.abs(off) < FAR_OFF) return 'as its score says';
-  return off > 0 ? 'too strong' : 'too weak';
 }
 
 /** What is said of an option. */
@@ -164,40 +129,6 @@ export const SETTING_LABELS = {
   volume: 'Volume',
   muted: 'Sound off',
 };
-/** These are on for one match, and these values are no single choice, so neither can be a default. */
-const FOR_ONE_MATCH: readonly string[] = [
-    'daily_run',
-    'tweaks',
-    'budgets',
-    'extra_points',
-    'ships_kept',
-  ] satisfies Option[],
-  NO_CHOICE = ['mixed', 'custom', 'tweaked'];
-const SWITCHED: Record<string, string> = { 1: 'on', 0: 'off' };
-
-function optionFigures(
-  id: string,
-  label: string,
-  visits: number,
-  changedVisits: number,
-  matches: number,
-  values: readonly [value: string, matches: number][],
-): OptionFigures {
-  const changed = visits ? changedVisits / visits : 0,
-    [top, most] = values.reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0]);
-  const about = { id, label, visits, changed: 100 * changed };
-  if (matches >= ENOUGH_MATCHES && most > MOST * matches && !FOR_ONE_MATCH.includes(id) && !NO_CHOICE.includes(top))
-    return {
-      ...about,
-      verdict: 'another default',
-      says: `Most matches have "${SWITCHED[top] ?? top}", so try that as the default`,
-    };
-  if (visits < ENOUGH_VISITS)
-    return { ...about, verdict: 'not sure yet', says: `Only ${visits} ${visits === 1 ? 'visit' : 'visits'} so far` };
-  if (changed < HARDLY_USED)
-    return { ...about, verdict: 'hardly used', says: 'Hardly used: rework it, move it or remove it' };
-  return { ...about, verdict: 'earns its place', says: 'Earns its place' };
-}
 
 const MODE_LABELS: Record<string, string> = {
   duel: 'Duel',
@@ -253,6 +184,25 @@ export function percent(n: number, all: number): string {
   return n < all && p > 99 ? 'over 99%' : `${Math.round(p)}%`;
 }
 
+export function figuresOf(totals: Totals, picked: Picked): Figures {
+  const visits = visitSums(totals, picked),
+    modes = modeSums(totals, picked),
+    ships = allShipFigures(totals, picked);
+  return {
+    visits: visits.visits,
+    matches: modes.reduce((sum, [, m]) => sum + m.matches, 0),
+    hours: inHours(modes.reduce((sum, [, m]) => sum + m.seconds, 0)),
+    fightsBetweenPeople: ships.reduce((sum, s) => sum + s.fights, 0) / 2, // (each fight is counted for both its ships)
+    ships: ships.sort(furthestOffFirst),
+    modes: hoursByMode(modes),
+    days: lastDays(totals, picked),
+    options: optionsToActOnFirst(totals, picked, visits),
+    steps: stepsOf(visits),
+    online: onlineFigures(totals, picked),
+    specials: unusedSpecials(totals, picked),
+  };
+}
+
 function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {
   const games = addUp(totals.online, picked, (o) => `${o.outcome}/${o.trouble}`, 'games'),
     of = (outcome: string, trouble: OnlineTrouble | null = null) => games.get(`${outcome}/${trouble}`)?.games ?? 0;
@@ -271,25 +221,6 @@ function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {
     wentWrong,
     nobodyCame: of('nobody-came'),
     troubles,
-  };
-}
-
-export function figuresOf(totals: Totals, picked: Picked): Figures {
-  const visits = visitSums(totals, picked),
-    modes = modeSums(totals, picked),
-    ships = allShipFigures(totals, picked);
-  return {
-    visits: visits.visits,
-    matches: modes.reduce((sum, [, m]) => sum + m.matches, 0),
-    hours: inHours(modes.reduce((sum, [, m]) => sum + m.seconds, 0)),
-    fightsBetweenPeople: ships.reduce((sum, s) => sum + s.fights, 0) / 2, // (each fight is counted for both its ships)
-    ships: ships.sort(furthestOffFirst),
-    modes: hoursByMode(modes),
-    days: lastDays(totals, picked),
-    options: optionsToActOnFirst(totals, picked, visits),
-    steps: stepsOf(visits),
-    online: onlineFigures(totals, picked),
-    specials: unusedSpecials(totals, picked),
   };
 }
 
@@ -322,6 +253,43 @@ function allShipFigures(totals: Totals, picked: Picked): ShipFigures[] {
   return [
     ...addUp(totals.ships, picked, (s) => s.ship_id, 'fights', 'won', 'drawn', 'scores', 'opponent_scores', 'visits'),
   ].map(([id, sums]) => shipFigures(id, sums));
+}
+
+function shipFigures(
+  id: string,
+  {
+    fights,
+    won,
+    drawn,
+    scores,
+    opponent_scores,
+    visits,
+  }: Record<'fights' | 'won' | 'drawn' | 'scores' | 'opponent_scores' | 'visits', number>,
+): ShipFigures {
+  const share = (won + drawn / 2) / fights,
+    [low, high] = chanceRange(share, fights),
+    score = scores / fights,
+    opponents = opponent_scores / fights,
+    predicted = winRateAgainst(ROSTER_LINE, score, opponents);
+  return {
+    id,
+    fights,
+    visits,
+    won: 100 * share,
+    low: 100 * low,
+    high: 100 * high,
+    score,
+    opponents,
+    predicted: 100 * predicted,
+    verdict: shipVerdict(100 * (share - predicted), fights, visits),
+  };
+}
+
+/** `off`: by how many points it wins more often than predicted. */
+function shipVerdict(off: number, fights: number, visits: number): ShipFigures['verdict'] {
+  if (fights < ENOUGH_FIGHTS || visits < ENOUGH_SHIP_VISITS) return 'not sure yet';
+  if (Math.abs(off) < FAR_OFF) return 'as its score says';
+  return off > 0 ? 'too strong' : 'too weak';
 }
 
 /** Those that can be judged before those that can't, and among each the furthest from what their score predicts. */
@@ -372,6 +340,41 @@ function optionsToActOnFirst(totals: Totals, picked: Picked, visits: VisitSums):
   return [...options, ...settings].sort(
     (a, b) => FIRST.indexOf(a.verdict) - FIRST.indexOf(b.verdict) || a.changed - b.changed || b.visits - a.visits,
   );
+}
+
+/** These are on for one match, and these values are no single choice, so neither can be a default. */
+const FOR_ONE_MATCH: readonly string[] = [
+    'daily_run',
+    'tweaks',
+    'budgets',
+    'extra_points',
+    'ships_kept',
+  ] satisfies Option[],
+  NO_CHOICE = ['mixed', 'custom', 'tweaked'];
+const SWITCHED: Record<string, string> = { 1: 'on', 0: 'off' };
+
+function optionFigures(
+  id: string,
+  label: string,
+  visits: number,
+  changedVisits: number,
+  matches: number,
+  values: readonly [value: string, matches: number][],
+): OptionFigures {
+  const changed = visits ? changedVisits / visits : 0,
+    [top, most] = values.reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0]);
+  const about = { id, label, visits, changed: 100 * changed };
+  if (matches >= ENOUGH_MATCHES && most > MOST * matches && !FOR_ONE_MATCH.includes(id) && !NO_CHOICE.includes(top))
+    return {
+      ...about,
+      verdict: 'another default',
+      says: `Most matches have "${SWITCHED[top] ?? top}", so try that as the default`,
+    };
+  if (visits < ENOUGH_VISITS)
+    return { ...about, verdict: 'not sure yet', says: `Only ${visits} ${visits === 1 ? 'visit' : 'visits'} so far` };
+  if (changed < HARDLY_USED)
+    return { ...about, verdict: 'hardly used', says: 'Hardly used: rework it, move it or remove it' };
+  return { ...about, verdict: 'earns its place', says: 'Earns its place' };
 }
 
 /** How far the visits got. */

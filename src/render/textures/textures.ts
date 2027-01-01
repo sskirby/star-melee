@@ -19,20 +19,6 @@ export function context2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-function canvas(w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
-function toTexture(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
 // ---------------------------------------------------------------- planet
 
 /** A planet's cube maps (see PlanetPixels in src/render/textures/planetgen.ts for what they hold). */
@@ -40,28 +26,6 @@ export interface PlanetTextures {
   surface: THREE.CubeTexture;
   relief: THREE.CubeTexture;
   clouds: THREE.CubeTexture | null;
-}
-
-/** A cube map from the pixels of its six faces. */
-function cubeTexture(
-  faces: Uint8ClampedArray[],
-  size: number,
-  format: THREE.PixelFormat,
-  colorSpace: THREE.ColorSpace,
-): THREE.CubeTexture {
-  const t = new THREE.CubeTexture(
-    faces.map((px) => {
-      const face = new THREE.DataTexture(new Uint8Array(px.buffer as ArrayBuffer), size, size, format);
-      face.colorSpace = colorSpace;
-      return face;
-    }),
-  );
-  t.format = format;
-  t.colorSpace = colorSpace;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.needsUpdate = true;
-  return t;
 }
 
 /**
@@ -102,6 +66,28 @@ export async function planetTextures(
         THREE.NoColorSpace,
       ),
   };
+}
+
+/** A cube map from the pixels of its six faces. */
+function cubeTexture(
+  faces: Uint8ClampedArray[],
+  size: number,
+  format: THREE.PixelFormat,
+  colorSpace: THREE.ColorSpace,
+): THREE.CubeTexture {
+  const t = new THREE.CubeTexture(
+    faces.map((px) => {
+      const face = new THREE.DataTexture(new Uint8Array(px.buffer as ArrayBuffer), size, size, format);
+      face.colorSpace = colorSpace;
+      return face;
+    }),
+  );
+  t.format = format;
+  t.colorSpace = colorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
 }
 
 // ---------------------------------------------------------------- space
@@ -147,4 +133,18 @@ export function glowSprite(size = 64): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   return toTexture(c, false);
+}
+
+function canvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function toTexture(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }

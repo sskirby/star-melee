@@ -10,9 +10,6 @@ const SETTLE_MS = 350;
 /** The time left between two ships for a few frames to be drawn (ms). */
 const BREATHER_MS = 60;
 
-/** The same for two ships that look the same in every way. */
-const keyOf = (cfg: ModelledShip): string => JSON.stringify([cfg.id, cfg.radius, cfg.model, cfg.secondary?.color]);
-
 export class ShipYard {
   /** Built and not yet taken. (Never drawn, so there is nothing on the GPU to free when one is let go.) */
   ready: { key: string; model: ShipModel }[] = [];
@@ -70,3 +67,6 @@ export class ShipYard {
     return i < 0 ? buildShipModel(cfg) : this.ready.splice(i, 1)[0].model;
   }
 }
+
+/** The same for two ships that look the same in every way. */
+const keyOf = (cfg: ModelledShip): string => JSON.stringify([cfg.id, cfg.radius, cfg.model, cfg.secondary?.color]);

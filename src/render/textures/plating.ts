@@ -247,56 +247,6 @@ function grille(t: Tile, x: number, y: number, w: number, h: number): void {
   }
 }
 
-/** A bay of exposed machinery: a sunken tray full of little blocks and runs of pipe. */
-function machinery(t: Tile, rng: Rng, x: number, y: number, w: number, h: number): void {
-  t.rect(x, y, w, h, -0.16, 0.6);
-  for (let n = (w * h) / 260; n > 0; n--) {
-    const bw = 5 + Math.floor(rng() * 16),
-      bh = 5 + Math.floor(rng() * 16);
-    if (bw > w - 6 || bh > h - 6) continue;
-    t.rect(
-      x + 3 + Math.floor(rng() * (w - bw - 6)),
-      y + 3 + Math.floor(rng() * (h - bh - 6)),
-      bw,
-      bh,
-      0.05 + rng() * 0.05,
-      0.92 + rng() * 0.3,
-    );
-  }
-  for (let p = 6; p < Math.min(w, h) - 8; p += 14 + Math.floor(rng() * 20)) {
-    if (w > h) t.rect(x + 2, y + p, w - 4, 4, 0.12, 1.25);
-    else t.rect(x + p, y + 2, 4, h - 4, 0.12, 1.25);
-  }
-}
-
-/** Painted marks: a few dashes of stencilled lettering, too small to read. */
-function stencil(t: Tile, rng: Rng, x: number, y: number, w: number): void {
-  const shade = rng() < 0.6 ? 0.45 : 1.25;
-  for (let row = 0; row < 2; row++)
-    for (let i = 0; i < w; ) {
-      const len = 3 + Math.floor(rng() * 9);
-      if (i + len < w) t.rect(x + i, y + row * 8, len, 4, 0, shade);
-      i += len + 3;
-    }
-}
-
-/** An access hatch, bolted down, with a handle. */
-function accessHatch(t: Tile, x: number, y: number, w: number, h: number): void {
-  const m = 16;
-  t.rect(x + m, y + m, w - 2 * m, h - 2 * m, 0.07, 1.06);
-  t.rect(x + m + 5, y + m + 5, w - 2 * m - 10, h - 2 * m - 10, -0.035, 0.96);
-  t.bolts(x + m - 6, y + m - 6, w - 2 * m + 12, h - 2 * m + 12, 9, 22);
-  t.rect(x + (w >> 1) - 10, y + (h >> 1) - 2, 20, 5, 0.08, 0.6);
-}
-
-/** A round port with a bolted collar. */
-function boltedPort(t: Tile, cx: number, cy: number, r: number): void {
-  t.round(cx, cy, r, 0.08, 1.05, false);
-  t.round(cx, cy, r * 0.68, -0.14, 0.6, false);
-  for (let i = 0; i < 8; i++)
-    t.round(cx + Math.cos((i * Math.PI) / 4) * r * 0.84, cy + Math.sin((i * Math.PI) / 4) * r * 0.84, 2.2, 0.07);
-}
-
 interface Box {
   x: number;
   y: number;
@@ -304,26 +254,8 @@ interface Box {
   h: number;
 }
 
-/** A plain plate, scored into smaller ones. */
-function scoredPlate(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
-  const s = Math.round((0.3 + rng() * 0.4) * (w > h ? w : h));
-  if (w > h) t.rect(x + s, y + 4, 2, h - 4, -0.1, 0.6);
-  else t.rect(x + 4, y + s, w - 4, 2, -0.1, 0.6);
-  if (rng() < 0.45) stencil(t, rng, x + 14, y + 14, Math.min(60, w - 28));
-}
-
-/** What is on a plate of heavy armour, by chance and if it is big enough: a hatch, a vent, machinery, a port, or only lines. */
-function fitOut(t: Tile, rng: Rng, plate: Box): void {
-  const { x, y, w, h } = plate,
-    roll = rng(),
-    small = Math.min(w, h);
-  if (roll < 0.2 && small > 70) accessHatch(t, x, y, w, h);
-  else if (roll < 0.36 && small > 44) {
-    const m = 14 + Math.floor(rng() * 6);
-    grille(t, x + m, y + m, w - 2 * m, Math.min(h - 2 * m, 60));
-  } else if (roll < 0.5 && small > 60) machinery(t, rng, x + 13, y + 13, w - 26, h - 26);
-  else if (roll < 0.58 && small > 60) boltedPort(t, x + (w >> 1), y + (h >> 1), Math.min(30, small * 0.3));
-  else if (small > 56) scoredPlate(t, rng, plate);
+export function platingPixels(kind: PlatingKind): PlatingPixels {
+  return { armour, sleek, scrap }[kind]();
 }
 
 function armour(): PlatingPixels {
@@ -363,29 +295,76 @@ function armour(): PlatingPixels {
   return t.pixels(blotches(9, 20, 4), 0.2, 7, [1, 1, 1]);
 }
 
-/** The seams along the top and left of a sleek tile, which nearly touches the next ones. */
-function softenSeams(t: Tile, { x, y, w, h }: Box): void {
-  for (let i = 0; i < w; i++) for (const j of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
-  for (let j = 0; j < h; j++) for (const i of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
+/** What is on a plate of heavy armour, by chance and if it is big enough: a hatch, a vent, machinery, a port, or only lines. */
+function fitOut(t: Tile, rng: Rng, plate: Box): void {
+  const { x, y, w, h } = plate,
+    roll = rng(),
+    small = Math.min(w, h);
+  if (roll < 0.2 && small > 70) accessHatch(t, x, y, w, h);
+  else if (roll < 0.36 && small > 44) {
+    const m = 14 + Math.floor(rng() * 6);
+    grille(t, x + m, y + m, w - 2 * m, Math.min(h - 2 * m, 60));
+  } else if (roll < 0.5 && small > 60) machinery(t, rng, x + 13, y + 13, w - 26, h - 26);
+  else if (roll < 0.58 && small > 60) boltedPort(t, x + (w >> 1), y + (h >> 1), Math.min(30, small * 0.3));
+  else if (small > 56) scoredPlate(t, rng, plate);
 }
 
-/** An interlocking notch on one side of a tile, in the neighbour's shade. */
-function notch(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
-  const nw = w >> 1,
-    nh = h >> 2,
-    right = rng() < 0.5;
-  t.rect(right ? x + w - nw : x + 2, y + (h >> 1) - (nh >> 1), nw - 2, nh, 0.008, rng() < 0.5 ? 0.92 : 1.08);
+/** An access hatch, bolted down, with a handle. */
+function accessHatch(t: Tile, x: number, y: number, w: number, h: number): void {
+  const m = 16;
+  t.rect(x + m, y + m, w - 2 * m, h - 2 * m, 0.07, 1.06);
+  t.rect(x + m + 5, y + m + 5, w - 2 * m - 10, h - 2 * m - 10, -0.035, 0.96);
+  t.bolts(x + m - 6, y + m - 6, w - 2 * m + 12, h - 2 * m + 12, 9, 22);
+  t.rect(x + (w >> 1) - 10, y + (h >> 1) - 2, 20, 5, 0.08, 0.6);
 }
 
-/** A small round stud in a hollow. */
-function sunkenStud(t: Tile, cx: number, cy: number): void {
-  t.round(cx, cy, 9, -0.05, 0.7, false);
-  t.round(cx, cy, 5, 0.04, 1.2);
+/** A bay of exposed machinery: a sunken tray full of little blocks and runs of pipe. */
+function machinery(t: Tile, rng: Rng, x: number, y: number, w: number, h: number): void {
+  t.rect(x, y, w, h, -0.16, 0.6);
+  for (let n = (w * h) / 260; n > 0; n--) {
+    const bw = 5 + Math.floor(rng() * 16),
+      bh = 5 + Math.floor(rng() * 16);
+    if (bw > w - 6 || bh > h - 6) continue;
+    t.rect(
+      x + 3 + Math.floor(rng() * (w - bw - 6)),
+      y + 3 + Math.floor(rng() * (h - bh - 6)),
+      bw,
+      bh,
+      0.05 + rng() * 0.05,
+      0.92 + rng() * 0.3,
+    );
+  }
+  for (let p = 6; p < Math.min(w, h) - 8; p += 14 + Math.floor(rng() * 20)) {
+    if (w > h) t.rect(x + 2, y + p, w - 4, 4, 0.12, 1.25);
+    else t.rect(x + p, y + 2, 4, h - 4, 0.12, 1.25);
+  }
 }
 
-/** Four short slots side by side. */
-function slots(t: Tile, x: number, y: number): void {
-  for (let i = 0; i < 4; i++) t.rect(x + i * 10, y, 6, 3, -0.05, 0.55);
+/** A round port with a bolted collar. */
+function boltedPort(t: Tile, cx: number, cy: number, r: number): void {
+  t.round(cx, cy, r, 0.08, 1.05, false);
+  t.round(cx, cy, r * 0.68, -0.14, 0.6, false);
+  for (let i = 0; i < 8; i++)
+    t.round(cx + Math.cos((i * Math.PI) / 4) * r * 0.84, cy + Math.sin((i * Math.PI) / 4) * r * 0.84, 2.2, 0.07);
+}
+
+/** A plain plate, scored into smaller ones. */
+function scoredPlate(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
+  const s = Math.round((0.3 + rng() * 0.4) * (w > h ? w : h));
+  if (w > h) t.rect(x + s, y + 4, 2, h - 4, -0.1, 0.6);
+  else t.rect(x + 4, y + s, w - 4, 2, -0.1, 0.6);
+  if (rng() < 0.45) stencil(t, rng, x + 14, y + 14, Math.min(60, w - 28));
+}
+
+/** Painted marks: a few dashes of stencilled lettering, too small to read. */
+function stencil(t: Tile, rng: Rng, x: number, y: number, w: number): void {
+  const shade = rng() < 0.6 ? 0.45 : 1.25;
+  for (let row = 0; row < 2; row++)
+    for (let i = 0; i < w; ) {
+      const len = 3 + Math.floor(rng() * 9);
+      if (i + len < w) t.rect(x + i, y + row * 8, len, 4, 0, shade);
+      i += len + 3;
+    }
 }
 
 function sleek(): PlatingPixels {
@@ -412,34 +391,29 @@ function sleek(): PlatingPixels {
   return t.pixels(blotches(9, 16, 3), 0.07, 6, [1, 1, 1]);
 }
 
-/** Patches slapped over the joins, each welded on with a lumpy bead. */
-function weldPatches(t: Tile, rng: Rng): void {
-  for (let n = 0; n < 34; n++) {
-    const w = 50 + Math.floor(rng() * 110),
-      h = 40 + Math.floor(rng() * 90),
-      x = Math.floor(rng() * N),
-      y = Math.floor(rng() * N);
-    const shade = 0.7 + rng() * 0.45;
-    t.patch(x, y, w, h, shade);
-    t.bead(x, y, w, h);
-    if (rng() < 0.5) t.bolts(x, y, w, h, 14, 24, 3.6);
-    else if (w > 70 && h > 60) grille(t, x + 16, y + 16, w - 32, h - 32);
-  }
+/** The seams along the top and left of a sleek tile, which nearly touches the next ones. */
+function softenSeams(t: Tile, { x, y, w, h }: Box): void {
+  for (let i = 0; i < w; i++) for (const j of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
+  for (let j = 0; j < h; j++) for (const i of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
 }
 
-/** Rust blooms in blotches, thickest where the plates sit low, and dents everywhere. */
-function bloomRust(t: Tile, rust: (u: number, v: number) => number, dents: (u: number, v: number) => number): void {
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const k = y * N + x,
-        u = x / N,
-        v = y / N;
-      const r = clamp01((rust(u, v) + (0.5 - t.height[k]) * 0.9 - 0.04) * 3.2);
-      t.warmth[k] = r;
-      t.tone[k] *= 1 - r * 0.2;
-      t.rough[k] = lerp(t.rough[k], 1, r);
-      t.height[k] += dents(u, v) * 0.22;
-    }
+/** An interlocking notch on one side of a tile, in the neighbour's shade. */
+function notch(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
+  const nw = w >> 1,
+    nh = h >> 2,
+    right = rng() < 0.5;
+  t.rect(right ? x + w - nw : x + 2, y + (h >> 1) - (nh >> 1), nw - 2, nh, 0.008, rng() < 0.5 ? 0.92 : 1.08);
+}
+
+/** A small round stud in a hollow. */
+function sunkenStud(t: Tile, cx: number, cy: number): void {
+  t.round(cx, cy, 9, -0.05, 0.7, false);
+  t.round(cx, cy, 5, 0.04, 1.2);
+}
+
+/** Four short slots side by side. */
+function slots(t: Tile, x: number, y: number): void {
+  for (let i = 0; i < 4; i++) t.rect(x + i * 10, y, 6, 3, -0.05, 0.55);
 }
 
 function scrap(): PlatingPixels {
@@ -474,6 +448,32 @@ function scrap(): PlatingPixels {
   return t.pixels(blotches(9, 26, 4), 0.35, 7, [1, 0.62, 0.4]);
 }
 
-export function platingPixels(kind: PlatingKind): PlatingPixels {
-  return { armour, sleek, scrap }[kind]();
+/** Patches slapped over the joins, each welded on with a lumpy bead. */
+function weldPatches(t: Tile, rng: Rng): void {
+  for (let n = 0; n < 34; n++) {
+    const w = 50 + Math.floor(rng() * 110),
+      h = 40 + Math.floor(rng() * 90),
+      x = Math.floor(rng() * N),
+      y = Math.floor(rng() * N);
+    const shade = 0.7 + rng() * 0.45;
+    t.patch(x, y, w, h, shade);
+    t.bead(x, y, w, h);
+    if (rng() < 0.5) t.bolts(x, y, w, h, 14, 24, 3.6);
+    else if (w > 70 && h > 60) grille(t, x + 16, y + 16, w - 32, h - 32);
+  }
+}
+
+/** Rust blooms in blotches, thickest where the plates sit low, and dents everywhere. */
+function bloomRust(t: Tile, rust: (u: number, v: number) => number, dents: (u: number, v: number) => number): void {
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const k = y * N + x,
+        u = x / N,
+        v = y / N;
+      const r = clamp01((rust(u, v) + (0.5 - t.height[k]) * 0.9 - 0.04) * 3.2);
+      t.warmth[k] = r;
+      t.tone[k] *= 1 - r * 0.2;
+      t.rough[k] = lerp(t.rough[k], 1, r);
+      t.height[k] += dents(u, v) * 0.22;
+    }
 }
