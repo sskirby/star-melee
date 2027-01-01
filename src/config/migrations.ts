@@ -52,6 +52,22 @@ const FLAME_SOUND = {
   minInterval: 0.05,
 };
 
+/** The recipe config/sound.json had as "status" until each status effect got one of its own. */
+const STATUS_SOUND = {
+  layers: [
+    {
+      wave: 'sawtooth',
+      freq: [400, 60],
+      duration: 0.4,
+      volume: 0.112,
+      ring: { freq: [40, 8], mix: 0.9 },
+      filter: { type: 'lowpass', freq: [3000, 300] },
+    },
+  ],
+  reverb: 0.2,
+  minInterval: 0.15,
+};
+
 /** Whether a ship's tweak sets any ability's `sound` to this one, however deep the ability is. */
 const namesSound = (v: unknown, name: string): boolean =>
   typeof v === 'object' &&
@@ -1070,6 +1086,40 @@ export const MIGRATIONS: Migration[] = [
       const file = 'config/campaign.json';
       m.drop(file, 'refits', 'the ark has slots for mods in place of parts, in arkMods');
       if (m.files[file]) m.files[file] = withArkMods(m.files[file]);
+    },
+  },
+  {
+    note: 'each status effect has a sound of its own: the events "status.invert", "status.scramble", "status.freeze" and "status.shutdown" are in place of "status"',
+    run: (m) => {
+      const file = 'config/sound.json';
+      const patch = isObj(m.files[file]) ? m.files[file] : {};
+      const events = isObj(patch.events) ? patch.events : {},
+        sounds = isObj(patch.sounds) ? patch.sounds : {};
+      const tweaked = events.status !== undefined || sounds.status !== undefined;
+      // What they heard for all four: their own choice of sound (none, if they removed the line), or the one there was.
+      let which = events.status === undefined ? 'status' : (events.status ?? false);
+      if (which === 'status' && sounds.status === null) which = false;
+      // The old sound is kept if it still plays: for the four, or for anything else of theirs that names it.
+      const used =
+        (tweaked && which === 'status') ||
+        Object.entries(events).some(([event, name]) => event !== 'status' && name === 'status') ||
+        Object.values(sounds).some((r) => isObj(r) && r.start === 'status') ||
+        m.paths('config/ships/*.json').some((path) => namesSound(m.files[path], 'status'));
+      if (!tweaked && !used) return;
+      if (tweaked) {
+        delete events.status;
+        for (const kind of ['invert', 'scramble', 'freeze', 'shutdown']) events[`status.${kind}`] = which;
+        patch.events = events;
+      }
+      const deleted = sounds.status === null;
+      if (deleted) delete sounds.status;
+      if (used && !deleted) {
+        sounds.status = { ...STATUS_SOUND, ...(isObj(sounds.status) ? sounds.status : {}) };
+        patch.sounds = sounds;
+      }
+      if (patch.sounds && !Object.keys(patch.sounds).length) delete patch.sounds;
+      m.files[file] = patch;
+      if (!used && sounds.status !== undefined) m.drop(file, 'sounds.status', 'nothing plays it');
     },
   },
 ];

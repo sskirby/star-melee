@@ -81,7 +81,12 @@ test('each kind of event plays its sound', () => {
     heal: [[{ type: 'heal', ...ship }, ['heal']]],
     phase: [[{ type: 'phase', ...ship }, ['phase']]],
     board: [[{ type: 'board', ...ship }, ['klawHit']]],
-    status: [[{ type: 'status', kind: 'shutdown', ...ship }, ['status']]],
+    status: [
+      [{ type: 'status', kind: 'invert', ...ship }, ['statusReversed']],
+      [{ type: 'status', kind: 'scramble', ...ship }, ['statusScrambled']],
+      [{ type: 'status', kind: 'freeze', ...ship }, ['statusFrozen']],
+      [{ type: 'status', kind: 'shutdown', ...ship }, ['statusShutDown']],
+    ],
     hazard: [
       [hazard('flare', 'warning'), []],
       [hazard('flare', 'firing'), ['flareBurst']],

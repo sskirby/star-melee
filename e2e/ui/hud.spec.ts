@@ -282,3 +282,66 @@ for (const [player, side] of [
     expect(await crewBar(page, player, 0.5, 300)).toEqual([0.5, 1, 0]);
   });
 }
+
+test('the status a ship is under is said by its box, which keeps its size: under it in a duel, over its name in a melee', async ({
+  page,
+}) => {
+  await openGame(page);
+  for (const count of [2, 4]) {
+    await page.evaluate((count) => {
+      const k = window.starMelee,
+        { ships } = k.config;
+      k.setRendering(false);
+      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
+      if (count > 2) {
+        k.newWorld(
+          ships.slice(0, count).map((ship, i) => ({ ship, human: !i })),
+          5,
+        );
+        k.fightCrowd = Array.from({ length: count }, () => ({ ...k.pair[0] }));
+        k.beginPlaying();
+      }
+      k.tick(1 / 60);
+    }, count);
+    // (The second ship's box is on the right, mirrored.)
+    for (const player of [0, 1]) {
+      const box = page.locator(`#hud .p${player}`),
+        status = box.locator('.status');
+      await expect(status).toBeHidden();
+      const before = (await box.boundingBox())!;
+      await page.evaluate((player) => {
+        const k = window.starMelee;
+        k.world!.ships[player].status.freeze = 2.5;
+        k.tick(1 / 60);
+      }, player);
+      await expect(status).toHaveText('Frozen 3');
+      await expect(status).toHaveCSS('color', 'rgb(191, 232, 255)');
+      const after = (await box.boundingBox())!,
+        label = (await status.boundingBox())!;
+      expect(after, 'the box is as it was').toEqual(before);
+      if (count > 2) {
+        expect(label.y + label.height, 'inside the box').toBeLessThanOrEqual(before.y + before.height);
+        expect(label.x).toBeGreaterThanOrEqual(before.x);
+        expect(label.x + label.width).toBeLessThanOrEqual(before.x + before.width);
+      } else {
+        expect(label.y, 'under the box').toBeGreaterThanOrEqual(before.y + before.height);
+        const edge = player ? before.x + before.width - label.x - label.width : label.x - before.x;
+        expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
+        // A ship behind the words alone fades the box, and they with it.
+        await page.evaluate(
+          ({ x, y }) => {
+            const k = window.starMelee;
+            k.renderer.shipSpots = () => [{ x, y, r: 1 }];
+            k.tick(1 / 60);
+          },
+          { x: label.x + label.width / 2, y: label.y + label.height - 2 },
+        );
+        await expect(box).toHaveAttribute('data-behind');
+        await page.evaluate(() => {
+          window.starMelee.renderer.shipSpots = () => [];
+          window.starMelee.tick(1 / 60);
+        });
+      }
+    }
+  }
+});

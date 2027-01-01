@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, duel } from '../sim/arena.ts';
-import { followCrew, modeNames, type CrewTrail } from '../../../src/ui/hud.ts';
+import { followCrew, modeNames, statusesUnder, type CrewTrail } from '../../../src/ui/hud.ts';
 import type { Drone, Ship } from '../../../src/sim/entities.ts';
 
 /** A ship that transforms with its primary ability, which has no name (a tweak can do that). */
@@ -132,4 +132,33 @@ for (const [jump, time] of [
 test('another ship in the box starts with no pale part', () => {
   const { s, at } = crewBar();
   assert.equal(at(0.1, 12, [], { ...s }), 12);
+});
+
+const under = (status: Partial<Record<'invert' | 'scramble' | 'freeze' | 'shutdown', number>>, alive = true) =>
+  statusesUnder({ alive, status: { invert: 0, scramble: 0, freeze: 0, shutdown: 0, ...status } }).map((s) => s.words);
+
+for (const [kind, words] of [
+  ['invert', 'Reversed 3'],
+  ['scramble', 'Scrambled 3'],
+  ['freeze', 'Frozen 3'],
+  ['shutdown', 'Shut down 3'],
+] as const)
+  test(`a ship's box says "${words}" with the seconds left rounded up`, () => {
+    assert.deepEqual(under({ [kind]: 2.2 }), [words]);
+  });
+
+test('a ship under no status has nothing said of it', () => {
+  assert.deepEqual(under({}), []);
+});
+
+test('two statuses are told together, the worse first', () => {
+  assert.deepEqual(under({ invert: 1, shutdown: 2 }), ['Shut down 2', 'Reversed 1']);
+});
+
+test('a reversal is not told beside a scramble, which reverses the helm too', () => {
+  assert.deepEqual(under({ invert: 3, scramble: 2 }), ['Scrambled 2']);
+});
+
+test('a ship that is gone has no status told', () => {
+  assert.deepEqual(under({ freeze: 2 }, false), []);
 });

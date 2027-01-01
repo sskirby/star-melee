@@ -1,6 +1,7 @@
 // What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the looks of abilities and of ships, their gauges and fires, the central bodies,
 // the arrows out of a gravity well, what is built ahead or kept by a new renderer, and what is pointed to out of view. The rest of it: the files beside it.
 // Nothing is drawn (integration/support/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
+import * as THREE from 'three';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, MeshBasicMaterial, Vector3 } from 'three';
@@ -14,6 +15,7 @@ import { withUpgrade } from '../../src/fight-setup/upgrades.ts';
 import type { PropView } from '../../src/render/views/props.ts';
 import { TEAR_CLOSES } from '../../src/sim/fields.ts';
 import { FireView, FoldView, TearView } from '../../src/render/views/fields.ts';
+import { STATUS_COLORS } from '../../src/render/views/view.ts';
 import type { PowerUp } from '../../src/sim/entities.ts';
 import type { PowerUpKind, TweakFiles } from '../../src/config/types.ts';
 import { NO_KEYS, fight, fighting, near, play, shared, use } from '../support/scene-game.ts';
@@ -56,21 +58,137 @@ for (const [name, look] of Object.entries(LOOKS))
     assert.equal(fx.transients.length, 0);
   });
 
-// Reversed controls (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
-for (const kind of ['invert', 'scramble', 'freeze', 'shutdown'] as const)
-  test(`${kind} status draws its own look, not the plain halo ring`, async () => {
-    const { k, w, r } = await fighting(),
-      [, s] = w.ships;
-    const look = () => [
-      !!r.abilityFx.auras.get(s.id)?.layers.get(kind === 'scramble' ? 'invert' : kind)?.obj.visible,
-      r.shipView(s.id)!.model.halo.visible,
-    ];
+// Reversed controls and scrambled ones (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
+const STATUSES = ['invert', 'scramble', 'freeze', 'shutdown'] as const;
+
+/** A fight, with the second ship to put a status on, and which status looks it shows. */
+async function ailing(ships?: [string, string]) {
+  const { k, w, r } = await fighting(ships),
+    [, s] = w.ships;
+  const shown = () => STATUSES.filter((kind) => r.abilityFx.auras.get(s.id)?.layers.get(kind)?.obj.visible);
+  return { k, w, r, s, shown };
+}
+
+for (const kind of STATUSES)
+  test(`${kind} status draws its own look and no other, not the plain halo ring`, async () => {
+    const { k, r, s, shown } = await ailing();
+    const look = () => [shown(), r.shipView(s.id)!.model.halo.visible];
     s.status[kind] = 2.5;
     k.tick(1 / 20);
-    assert.deepEqual(look(), [true, false]);
+    assert.deepEqual(look(), [[kind], false]);
     play(k, 70, 20); // runs out, then the look fades
-    assert.deepEqual(look(), [false, false]);
+    assert.deepEqual(look(), [[], false]);
   });
+
+test('a ship both scrambled and reversed shows only the scramble, which reverses the helm too', async () => {
+  const { k, s, shown } = await ailing();
+  Object.assign(s.status, { invert: 2, scramble: 2 });
+  k.tick(1 / 20);
+  assert.deepEqual(shown(), ['scramble']);
+});
+
+test('the dark paint over a shut-down hull comes off as the shutdown ends', async () => {
+  const { k, r, s } = await ailing();
+  k.tick(1 / 20);
+  const meshes = () => {
+    let n = 0;
+    r.shipView(s.id)!.model.body.traverse((o) => void (o instanceof THREE.Mesh && n++));
+    return n;
+  };
+  const bare = meshes();
+  s.status.shutdown = 1;
+  k.tick(1 / 20);
+  assert.ok(meshes() > bare);
+  play(k, 60, 20);
+  assert.equal(meshes(), bare);
+});
+
+test('a shut-down ship has arcs on it, and dark paint that covers its hull', async () => {
+  const { k, r, s } = await ailing();
+  s.status.shutdown = 2;
+  k.tick(1 / 20);
+  const aura = r.abilityFx.auras.get(s.id)!;
+  assert.equal(aura.layers.get('shutdown')!.obj.parent, r.shipView(s.id)!.model.root);
+  assert.equal((aura.blackout![0].material as THREE.Material).blending, THREE.NormalBlending);
+});
+
+// (The Shard Lattice's crystals are drawn late.)
+test('the dark paint is drawn over each part it covers, under the arcs and under the flash of a hit', async () => {
+  const { k, r, s } = await ailing(['bastion_carrier', 'shard_lattice']);
+  s.status.shutdown = 2;
+  k.tick(1 / 20);
+  r.shipView(s.id)!.hit(6, false);
+  k.tick(1 / 20);
+  const paint = r.abilityFx.auras.get(s.id)!.blackout!;
+  assert.ok(paint.some((m) => m.parent!.renderOrder > 0));
+  for (const m of paint) {
+    const flash = m.parent!.children.find((c) => c !== m && c.userData.fxSkip)!;
+    assert.equal(m.renderOrder, m.parent!.renderOrder);
+    assert.ok(m.renderOrder < flash.renderOrder);
+    assert.ok(m.renderOrder < r.abilityFx.auras.get(s.id)!.layers.get('shutdown')!.obj.renderOrder);
+  }
+});
+
+test('a cloaked ship that is shut down throws no sparks', async () => {
+  const { k, r, s } = await ailing();
+  let sparks = 0;
+  const spawn = r.spawnParticles.bind(r);
+  r.spawnParticles = (...args: Parameters<typeof spawn>) => {
+    if (args[3] === STATUS_COLORS.shutdown) sparks++;
+    spawn(...args);
+  };
+  const shudder = () => {
+    sparks = 0;
+    for (let i = 0; i < 20; i++) {
+      s.status.shutdown = 2;
+      k.tick(1 / 20);
+    }
+    return sparks > 0;
+  };
+  assert.equal(shudder(), true);
+  s.cloak = 99;
+  assert.equal(shudder(), false);
+});
+
+test('the ghost of a reversed ship rolls over', async () => {
+  const { k, r, s } = await ailing();
+  s.status.invert = 2;
+  const roll = () => {
+    k.tick(1 / 20);
+    return r.abilityFx.auras.get(s.id)!.layers.get('invert')!.obj.children[0].scale.y;
+  };
+  assert.notEqual(roll(), roll());
+});
+
+test('the torn copies of a scrambled ship jump about', async () => {
+  const { k, r, s } = await ailing();
+  s.status.scramble = 2;
+  const place = () => {
+    play(k, 4, 20);
+    return r.abilityFx.auras.get(s.id)!.layers.get('scramble')!.obj.children[0].position.x;
+  };
+  assert.notEqual(place(), place());
+});
+
+for (const kind of STATUSES)
+  test(`a cloaked ship does not give itself away by its ${kind} status`, async () => {
+    const { k, s, shown } = await ailing();
+    s.status[kind] = 2;
+    s.cloak = 5;
+    k.tick(1 / 20);
+    assert.deepEqual(shown(), []);
+  });
+
+test('a status that starts while the hull is out of sight still has its copy of the hull', async () => {
+  const { k, r, w, s } = await ailing();
+  k.tick(1 / 20);
+  const { model } = r.shipView(s.id)!;
+  model.body.visible = false;
+  s.status.scramble = 2;
+  r.abilityFx.ship(model, s, w, 1 / 20);
+  const [copy] = r.abilityFx.auras.get(s.id)!.layers.get('scramble')!.obj.children;
+  assert.equal(copy.visible, true);
+});
 
 /** Notes whether each blink was drawn in its own look (not the plain flash), and how many effects it left. */
 function watchBlinks(k: Game) {

@@ -48,9 +48,9 @@ const quad = markShared(new THREE.PlaneGeometry(2, 2));
 
 /**
  * A flat quad whose fragment `body` sets `vec4 c` (rgb, a) from `p` (-1..1),
- * uTime, uK (0..1 progress) and uColor. Drawn additively; uAlpha scales it all.
+ * uTime, uK (0..1 progress) and uColor. Drawn additively (or, with `covers`, over what is behind it); uAlpha scales it all.
  */
-export function plane(body: string, color: Color, extra: Record<string, THREE.IUniform> = {}): FxMesh {
+export function plane(body: string, color: Color, extra: Record<string, THREE.IUniform> = {}, covers = false): FxMesh {
   const mat = new THREE.ShaderMaterial({
     uniforms: uniforms(color, extra),
     vertexShader: /* glsl */ `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -65,11 +65,11 @@ export function plane(body: string, color: Color, extra: Record<string, THREE.IU
         vec2 p = vP; float r = length(p), a = atan(p.y, p.x);
         vec4 c = vec4(0.0);
         ${body}
-        gl_FragColor = vec4(c.rgb * c.a * uAlpha, 1.0);
+        gl_FragColor = ${covers ? 'vec4(c.rgb, c.a * uAlpha)' : 'vec4(c.rgb * c.a * uAlpha, 1.0)'};
       }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: covers ? THREE.NormalBlending : THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   }) as FxMaterial;
   return new THREE.Mesh(quad, mat);
@@ -114,17 +114,13 @@ const HULL_BODIES = {
     float glint = pow(noise(q.xy * 45.0 + floor(uTime * 6.0) * 7.0), 14.0) * 5.0;
     vec3 ice = mix(uColor * 0.8, vec3(1.6), facet * 0.4 + glint * 0.4);
     c = vec4(ice * (0.35 + 1.1 * f), cover * (0.12 + 0.55 * facet + 0.35 * f + glint));`,
-  /** Power out: dim static bands rolling over the hull, the whole thing stuttering. */
-  static: `
-    float row = floor(q.y * 18.0 + q.x * 3.0);
-    float band = step(0.62, noise(vec2(row, floor(uTime * 14.0))));
-    float snow = noise(q.xy * 70.0 + vec2(uTime * 90.0, uTime * 37.0));
-    float stutter = 0.35 + 0.65 * step(0.35, noise(vec2(uTime * 11.0, 3.7)));
-    c = vec4(uColor * (0.6 + 1.8 * f), (0.12 + 0.8 * band * snow + 0.45 * f) * stutter);`,
+  /** Power out: the hull goes dark, covering what is under it. */
+  dead: `c = vec4(uColor * (0.5 + 0.9 * f), 0.86);`,
 } as const;
 export type HullLook = keyof typeof HULL_BODIES;
 
 export function hullMaterial(kind: HullLook, color: Color): FxMaterial {
+  const covers = kind === 'dead'; // painted over the hull, not added to its light
   return new THREE.ShaderMaterial({
     uniforms: uniforms(color),
     vertexShader: /* glsl */ `
@@ -144,11 +140,13 @@ export function hullMaterial(kind: HullLook, color: Color): FxMaterial {
         float f = max(0.0, 1.0 - abs(dot(n, normalize(vV)))); // (rounding can put the dot above 1)
         vec4 c = vec4(0.0);
         ${HULL_BODIES[kind]}
-        gl_FragColor = vec4(c.rgb * c.a * uAlpha, 1.0);
+        gl_FragColor = ${covers ? 'vec4(c.rgb, c.a * uAlpha)' : 'vec4(c.rgb * c.a * uAlpha, 1.0)'};
       }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: covers ? THREE.NormalBlending : THREE.AdditiveBlending,
+    polygonOffset: covers,
+    polygonOffsetFactor: -1,
   }) as FxMaterial;
 }
 
@@ -169,6 +167,7 @@ export function coverHull(model: ShipModel, mat: FxMaterial): THREE.Mesh[] {
     const m = new THREE.Mesh(t.geometry, mat);
     m.userData.fxSkip = true;
     m.scale.setScalar(1.04);
+    m.renderOrder = t.renderOrder + 0.5; // over its own mesh, and over dark paint on it (auras.ts)
     t.add(m);
     return m;
   });

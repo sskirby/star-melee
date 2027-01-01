@@ -397,7 +397,7 @@ export class ShipView implements EntityView<Ship> {
       Math.max(0, ...world.ships.map((s) => (s === e ? 0 : (s.channel?.damagePerSecond ?? 0)))),
     );
     const halo = e.buff && !drawn ? e.buff.ab : null;
-    if (e.alive) this.shutdownSparks(e, frameDt);
+    if (e.alive && !cloaked) this.shutdownSparks(e, frameDt); // (on a cloaked ship they would give it away)
     m.halo.visible = !!halo;
     if (halo) {
       m.halo.material.color.set(halo.color ?? '#ffffff');
