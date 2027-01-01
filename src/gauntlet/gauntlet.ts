@@ -8,7 +8,7 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import { clamp, makeRng, hashText } from '../maths/util.ts';
+import { makeRng, hashText } from '../maths/util.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { drawOpponents } from './opponents.ts';
@@ -378,7 +378,7 @@ export class GauntletRun {
     const before = this.ship.crew;
     this.ship = improved(this.base, this.fitted);
     const { crew, crewMax = crew } = this.ship;
-    this.crew = clamp(this.crew + Math.max(0, crew - before), 1, crewMax);
+    this.crew = Math.max(1, Math.min(crewMax, this.crew + Math.max(0, crew - before)));
   }
 }
 
@@ -452,7 +452,7 @@ function parsed(text: string | null): unknown {
   }
 }
 
-/** A run as it was saved, or null if it makes no sense. What came later than the first lists may be missing. */
+/** A run as it was saved, or null if it makes no sense. Upgrades or repairs that make none count as none. */
 function savedRun(r: Partial<RunRecord> | null): RunRecord | null {
   if (!r || typeof r.ship !== 'string' || !isCount(r.at) || !isCount(r.points) || !isCount(r.won) || !isCount(r.of))
     return null;

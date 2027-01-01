@@ -356,6 +356,13 @@ test('in a convoy raid the player is the one who attacks', () => {
   assert.deepEqual([convoy.count, convoy.wins], [gauntlet.convoy.transports, gauntlet.convoy.stop]);
 });
 
+test('the transports of a convoy raid have more crew against two players than against one', () => {
+  const { one, more } = gauntlet.convoy.hp,
+    alone = at('mission', { id: 'convoy' }).start,
+    together = atForTwo('mission', { id: 'convoy' }).start;
+  assert.deepEqual([alone.convoy?.spec.hp, together.convoy?.spec.hp], [one, one + more]);
+});
+
 test('a tug of war has a wreck between the two', () => {
   const world = worldAt('mission', { id: 'tug' });
   assert.deepEqual([world.wrecks.length, world.ships.length], [1, 2]);

@@ -57,19 +57,15 @@ export function missionAt(
 
 /** What the fight at this stop is started with. */
 export function stopFight(config: StopRules, { mission }: Stop, fighters: Fighters): StopFight {
-  const special = mission && missionAt(config, mission);
-  if (special) return specialMission(config, special, fighters);
+  const listed = mission && missionAt(config, mission);
+  if (listed) return listedMission(config, listed, fighters);
   if (mission?.id === RAID) return { ...sideAgainstSide(fighters), convoy: convoyToRaid(config, fighters.ours.length) };
   if (mission?.id === TUG) return { ...sideAgainstSide(fighters), tug: { side: OURS, spec: config.missions.tugs } };
   return fighters.ours.length === 1 ? oneAgainstOne(fighters) : sideAgainstSide(fighters);
 }
 
 /** One of the missions of config/missions.json, which brings its own enemies. */
-function specialMission(
-  config: StopRules,
-  mission: MissionConfig,
-  { ours, skill, hazards, seed }: Fighters,
-): StopFight {
+function listedMission(config: StopRules, mission: MissionConfig, { ours, skill, hazards, seed }: Fighters): StopFight {
   const { seats, ...fight } = missionFight(
     rulesWith(config, mission),
     config.ships,
@@ -88,7 +84,7 @@ function specialMission(
   };
 }
 
-/** The rules of the missions, with this one in place of the one of the same name. */
+/** The rules of the missions, with this one in place of the one with its id. */
 const rulesWith = (config: StopRules, mission: MissionConfig) => ({
   ...missionRules(config),
   list: config.missions.list.map((m) => (m.id === mission.id ? mission : m)),
