@@ -130,6 +130,30 @@ for (const [what, comes, id, over, change] of [
   ["a quest about a ship that isn't there doesn't come up", false, 'last-duel', { ship: 'nobody' }, noChange],
   ["a duel without a ship to be about doesn't come up", false, 'last-duel', { ship: undefined }, noChange],
   ["a quest with nothing to do doesn't come up", false, 'lifeboat', { steps: [{ text: 'nothing to do' }] }, noChange],
+  [
+    "a quest with two things to do in its last step doesn't come up",
+    false,
+    'lifeboat',
+    {
+      steps: [
+        { text: 'hold', hold: 1 },
+        { text: 'hold and lend', hold: 1, lend: 1 },
+      ],
+    },
+    noChange,
+  ],
+  [
+    'a quest with one thing to do in each step comes up',
+    true,
+    'lifeboat',
+    {
+      steps: [
+        { text: 'hold', hold: 1 },
+        { text: 'lend', lend: 1 },
+      ],
+    },
+    noChange,
+  ],
 ] as const) {
   test(what, () => {
     const card = { ...shipped.quests.list.find((q) => q.id === id)!, ...over } as CampaignQuest;

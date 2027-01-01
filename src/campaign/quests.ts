@@ -2,9 +2,9 @@
 // (quests.list) of up to three steps. Here is what becomes of the cards the player has taken on, which are in the
 // campaign's state; `Campaign` (src/campaign/campaign.ts) has the map and the fleet, and asks here, as do the fights (src/campaign/campaign-fight.ts).
 //
-// A step is one of seven kinds: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
+// A step is of one kind: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
-// (src/config/types.ts), what begins and ends it here, and its button in `questActions` (src/campaign/campaign-words.ts).
+// (src/config/types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/campaign-words.ts), and what begins and ends it here.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { hasModsToOffer } from './ark-mods.ts';
@@ -20,7 +20,7 @@ import type {
   CampaignStep,
   FittedShip,
 } from '../config/types.ts';
-import { gifts, isOneKind, isSolid, speaksOfShip } from '../config/campaign-rules.ts';
+import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
 
 /** A quest that somebody calls for. */
 export interface Call {
@@ -179,7 +179,7 @@ const makesSense = (c: Campaign, card: CampaignQuest): boolean =>
 /** Does this card make sense by itself? If it speaks of a ship it has one, each of its steps is of one kind, and only a fight that one ship flies has rounds. */
 const isWhole = (card: CampaignQuest): boolean =>
   (card.ship !== undefined || !speaksOfShip(card)) &&
-  card.steps.every((s) => isOneKind(s) && (!s.fight?.rounds || s.fight.fly === 'first'));
+  card.steps.every((s) => kindsOf(s).length === 1 && (!s.fight?.rounds || s.fight.fly === 'first'));
 
 /** Is there terrain for each step that needs some? For the first one, the nearest has to be as far as it says: any of it ends the step. */
 const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean =>

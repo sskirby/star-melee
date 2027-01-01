@@ -83,7 +83,7 @@ export const gifts = ({ steps, gives }: CampaignQuest): CampaignGift[] => [
 ];
 
 /** What there can be to do in a step of a quest. */
-type StepKind = Exclude<keyof CampaignStep, 'text'>;
+export type StepKind = Exclude<keyof CampaignStep, 'text'>;
 const STEP_KINDS: Readonly<Record<StepKind, true>> = {
   go: true,
   track: true,
@@ -95,8 +95,8 @@ const STEP_KINDS: Readonly<Record<StepKind, true>> = {
 };
 export const stepKinds = Object.keys(STEP_KINDS) as StepKind[];
 
-/** Is there one thing to do in this step, and no more? Otherwise its quest never comes up. */
-export const isOneKind = (step: CampaignStep): boolean => stepKinds.filter((kind) => step[kind]).length === 1;
+/** What there is to do in this step: one thing, or its quest never comes up. */
+export const kindsOf = (step: CampaignStep): StepKind[] => stepKinds.filter((kind) => step[kind]);
 
 /** Does a quest need a ship to be about? */
 export const speaksOfShip = (card: CampaignQuest): boolean =>

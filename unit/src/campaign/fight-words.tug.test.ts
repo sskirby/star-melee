@@ -1,9 +1,10 @@
 // What the player reads of how a tug of war ended (src/campaign/fight-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightHeadline } from '../../../src/campaign/fight-words.ts';
+import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
+import { fight } from '../sim/missions/tug.set-up.ts';
 import { atWreck, theyTowed } from './tug.set-up.ts';
-import { LOST } from './fight-result.set-up.ts';
+import { LOST, WON } from './fight-result.set-up.ts';
 
 test('the result says that the others got the wreck', () => {
   const { c } = theyTowed();
@@ -13,4 +14,17 @@ test('the result says that the others got the wreck', () => {
 test('the ark falls back from a wreck that burned up', () => {
   const { sub } = fightHeadline(atWreck().c, { ...LOST, task: { kind: 'wreck', to: 'nobody' } });
   assert.ok(sub.endsWith('The ark falls back.'), sub);
+});
+
+test('the ark stays where its ships have towed the wreck away', () => {
+  const { c } = atWreck();
+  assert.equal(fightHeadline(c, { ...WON, task: { kind: 'wreck', to: 'us' } }).sub, '3 ships left.');
+});
+
+test('over a wreck that nobody has, the player reads to fly there', () => {
+  assert.equal(holdText(fight()), 'Fly to the wreck to hook it');
+});
+
+test('over a wreck that is falling, the player reads to hook it in time', () => {
+  assert.equal(holdText(fight({ falls: true })), 'Hook the ship before it falls');
 });

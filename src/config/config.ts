@@ -36,7 +36,7 @@ import type {
 } from './types.ts';
 import { OWN_MISSIONS, SURPRISE } from './reserved-ids.ts';
 import {
-  isOneKind,
+  kindsOf,
   isSolid,
   wreckOf,
   captainsOption,
@@ -645,7 +645,7 @@ function checkStep({ terrain: kinds }: CampaignConfig, step: CampaignStep, say: 
     say('.go.terrain', `is "${terrain}", which is not in terrain, so the quest never comes up`);
   if (lies?.blocks) say('.go.terrain', `is "${terrain}", which the ark can't enter`);
   if (lies?.drifts) say('.go.terrain', `is "${terrain}", which drifts away from where the map marks it`);
-  if (!isOneKind(step)) say('', `needs one of ${listed(stepKinds)}, so the quest never comes up`);
+  if (kindsOf(step).length !== 1) say('', `needs one of ${listed(stepKinds)}, so the quest never comes up`);
   if (step.fight) checkQuestFight(step.fight, say);
 }
 

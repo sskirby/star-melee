@@ -17,10 +17,18 @@ import type { CrewLoss, FightResult, TaskResult, Who } from './fight-result.ts';
 export const holdText = (world: World | null | undefined, here: readonly number[] = [0]): string =>
   world ? [world.leaving !== null && wayOutText(world), toDoText(world, here)].filter(Boolean).join('\n') : '';
 
+/** How long it is until the way out opens, and then how many ships still have to fly into it. (Short, for the room between a phone's buttons.) */
+function wayOutText(world: World): string {
+  const gate = wayOutOf(world, world.leaving!),
+    here = stillHere(world);
+  if (!gate || !here || world.endTimer !== null) return '';
+  return gate.t > 0 ? `Gate opens in ${Math.ceil(gate.t)} s` : `Into the gate: ${here} to go`;
+}
+
 /** What there is to do in a fight and how that stands: its task, or else what to do about the flagship. (Also as ours leave: those that stay can still do it.) */
 function toDoText(world: World, here: readonly number[]): string {
   const kind = taskKindOf(world);
-  return (kind && TO_DO[kind](world, here)) || flagshipText(world);
+  return kind ? TO_DO[kind](world, here) : flagshipText(world);
 }
 
 /** ...for each kind of task. '' once it is decided. */
@@ -53,14 +61,6 @@ function tugText(world: World, h: Wreck, here: readonly number[]): string {
   if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
   if (tower.side !== 0) return 'They have the wreck: stop them';
   return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
-}
-
-/** How long it is until the way out opens, and then how many ships still have to fly into it. (Short, for the room between a phone's buttons.) */
-function wayOutText(world: World): string {
-  const gate = wayOutOf(world, world.leaving!),
-    here = stillHere(world);
-  if (!gate || !here || world.endTimer !== null) return '';
-  return gate.t > 0 ? `Gate opens in ${Math.ceil(gate.t)} s` : `Into the gate: ${here} to go`;
 }
 
 /** What to do about the flagship in this phase of its fight, if it is there. */
@@ -124,7 +124,7 @@ function taskHeadline(c: Campaign, task: TaskResult, won: boolean, left: string)
     case 'none':
       return null;
     case 'lasted':
-      return won ? { title: 'You held out', sub: left } : null;
+      return { title: 'You held out', sub: left };
     case 'ward':
       return task.safe
         ? { title: 'It got away safely', sub: left }

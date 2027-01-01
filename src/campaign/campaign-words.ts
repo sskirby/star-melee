@@ -49,6 +49,7 @@ import {
 } from './factions.ts';
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
+import { kindsOf, type StepKind } from '../config/campaign-rules.ts';
 import { listed, counted } from '../maths/util.ts';
 import {
   difficultyOf,
@@ -996,30 +997,28 @@ const shipName = (c: Campaign, id: string): string => c.ships.find((s) => s.id =
 const theShip = (ace: string | undefined, kind: string): string => `${ace ? `${ace}, the ` : 'the '}${kind}`;
 
 /** What can be done for a quest where the ark is. */
-function questActions(c: Campaign, q: QuestState): MapAction[] {
-  const { fight, give, lend: turns, choose: endings } = stepOf(c, q);
-  if (fight) return fightActions(c, q, fight);
-  if (give) return giveActions(c, q, give);
-  if (turns) return lendActions(c, q);
-  return (endings ?? []).map((e, i) => ({
-    id: `quest-${q.id}-${i}`,
-    label: questText(c, q, e.name),
-    run: (x) => choose(x, q, i),
-  }));
-}
+const questActions = (c: Campaign, q: QuestState): MapAction[] =>
+  kindsOf(stepOf(c, q)).flatMap((kind) => STEP_ACTIONS[kind](c, q));
+
+/** ...in each kind of step. None in those that are done by going somewhere, or by waiting. */
+const STEP_ACTIONS: Readonly<Record<StepKind, (c: Campaign, q: QuestState) => MapAction[]>> = {
+  go: () => [],
+  track: () => [],
+  hold: () => [],
+  fight: fightActions,
+  give: giveActions,
+  lend: lendActions,
+  choose: endingActions,
+};
 
 /** To fight for a quest, and to walk away from its rounds. */
-function fightActions(
-  c: Campaign,
-  q: QuestState,
-  fight: NonNullable<CampaignQuest['steps'][number]['fight']>,
-): MapAction[] {
+function fightActions(c: Campaign, q: QuestState): MapAction[] {
   return [
     ...(mayFight(c, q)
       ? [
           {
             id: `quest-${q.id}`,
-            label: questText(c, q, fight.name),
+            label: questText(c, q, stepOf(c, q).fight!.name),
             fights: hasFoes(c, q),
             run: (x: Campaign) => x.fightFor(q),
           },
@@ -1032,12 +1031,9 @@ function fightActions(
 }
 
 /** To hand over what a quest asks for. */
-function giveActions(
-  c: Campaign,
-  q: QuestState,
-  give: NonNullable<CampaignQuest['steps'][number]['give']>,
-): MapAction[] {
+function giveActions(c: Campaign, q: QuestState): MapAction[] {
   if (!mayGive(c, q)) return [];
+  const give = stepOf(c, q).give!;
   const label = `${questText(c, q, give.name)}${goodsText(give) && ` (${goodsText(give)})`}`;
   return [{ id: `quest-${q.id}`, label, run: (x) => giveFor(x, q) ?? true }];
 }
@@ -1049,6 +1045,15 @@ function lendActions(c: Campaign, q: QuestState): MapAction[] {
     id: `lend-${id}`,
     label: `Lend ${theShip(toLend(c, id)?.name, shipName(c, id))}`,
     run: (x) => lend(x, q, id),
+  }));
+}
+
+/** To choose how a quest ends. */
+function endingActions(c: Campaign, q: QuestState): MapAction[] {
+  return stepOf(c, q).choose!.map((e, i) => ({
+    id: `quest-${q.id}-${i}`,
+    label: questText(c, q, e.name),
+    run: (x) => choose(x, q, i),
   }));
 }
 

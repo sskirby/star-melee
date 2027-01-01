@@ -6,7 +6,7 @@ import type { FittedShip } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { byId, decoyAt, duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
 import * as convoy from '../sim/missions/convoy.set-up.ts';
-import { heldOut } from '../sim/missions/hold-out.set-up.ts';
+import * as holdOut from '../sim/missions/hold-out.set-up.ts';
 import * as tug from '../sim/missions/tug.set-up.ts';
 import * as ward from '../sim/missions/ward.set-up.ts';
 import { fight as withWayOut, fightLeft, oneAway } from '../sim/gates/way-out.set-up.ts';
@@ -32,7 +32,7 @@ for (const [name, who, lost] of [
 }
 
 test('ours lasted once the time is up', () => {
-  assert.deepEqual(fightResultOf(heldOut()).task, { kind: 'lasted' });
+  assert.deepEqual(fightResultOf(holdOut.heldOut()).task, { kind: 'lasted' });
 });
 
 test('a convoy is over once every transport is stopped', () => {
@@ -59,6 +59,13 @@ for (const [name, towedBy, to] of [
     assert.deepEqual(fightResultOf(w).task, { kind: 'wreck', to });
   });
 }
+
+test('ours who were lost before the time was up have not lasted', () => {
+  const w = holdOut.fight();
+  outOfShips(w, ...w.ships.filter((s) => s.side === 0));
+  playOut(w);
+  assert.deepEqual([w.winner, fightResultOf(w).task], [1, { kind: 'none' }]);
+});
 
 test('a tug of war that is decided by who is left says nothing of the wreck', () => {
   const w = tug.fight();
