@@ -582,7 +582,7 @@ for (const [menu, open] of [
     );
   });
 
-  test(`on the menu of ${menu}, so is one of player 2's`, async () => {
+  test(`on the menu of ${menu}, a name of player 2's that the leaderboard would refuse is said to be one`, async () => {
     const p = await open();
     p.game.coop.setPartnerName('fuck');
     assert.deepEqual(
@@ -773,6 +773,15 @@ test("player 2's later name goes on a run from one keyboard too", async () => {
   assert.deepEqual([renames[0].name, renames[0].beside], ['Sean', 'Zed']);
 });
 
+test('the last name that player 2 gave a sent run stays on it once their box is empty', async () => {
+  const { p, run } = await listedOfSeanAndBen();
+  p.game.coop.setPartnerName('Zed');
+  await p.game.gauntlet.rename(run);
+  p.game.coop.setPartnerName('');
+  await p.game.gauntlet.rename({ ...run, name: 'Pilot 1234', standIn: true });
+  assert.deepEqual([renames[1].name, renames[1].beside], ['Sean', 'Zed']);
+});
+
 test("player 2's name stays on a sent run while their box is empty", async () => {
   const { p, run } = await listedOfSeanAndBen();
   p.game.coop.setPartnerName('');
@@ -789,6 +798,18 @@ test('a run from one keyboard whose names were refused says where player 2 chang
     htmlOf(RunList<ShownRun>, { g: p.game, className: '', runs: listed, first: run.id, marked: () => true } as never),
   );
   assert.ok(line.includes("Player 2's name is changed on the menu for two."), line);
+});
+
+test('a run from one keyboard that is not renamed for want of a connection says only that', async () => {
+  const { p, run } = await listedOfSeanAndBen();
+  listed = [run];
+  await p.game.gauntlet.leaderboard.open(true);
+  p.game.coop.setPartnerName('Zed');
+  p.game.gauntlet.leaderboard.renaming = { id: run.id, name: 'Sean', how: 'down' };
+  const line = words(
+    htmlOf(RunList<ShownRun>, { g: p.game, className: '', runs: listed, first: run.id, marked: () => true } as never),
+  );
+  assert.ok(line.includes("can't be reached") && !line.includes("Player 2's name is changed"), line);
 });
 
 test("player 2 at this keyboard has no say in a guest's name on a run online", async () => {

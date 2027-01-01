@@ -158,6 +158,25 @@ test('a name changed elsewhere is in the box on the menu too', async ({ page }) 
   await expect(box).toHaveValue('Cleo');
 });
 
+test('a refused name moves nothing on the menu, by touch either', async ({ page }) => {
+  await menuForTwo(page);
+  const tops = () =>
+    page.locator('#players .ships').evaluateAll((lists) => lists.map((l) => l.getBoundingClientRect().top));
+  for (const touch of [false, true]) {
+    await page.evaluate((touch) => {
+      const g = window.starMelee;
+      g.touchUi = touch;
+      g.coop.setPartnerName('');
+      g.render();
+    }, touch);
+    const before = await tops();
+    expect(before).toHaveLength(2);
+    await page.evaluate(() => window.starMelee.coop.setPartnerName('fuck'));
+    await expect(page.locator('.name-refused')).toBeVisible();
+    expect(await tops()).toEqual(before);
+  }
+});
+
 test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {
   await menuForTwo(page);
   await page.evaluate(() =>

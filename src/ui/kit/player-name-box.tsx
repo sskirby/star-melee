@@ -104,7 +104,8 @@ export function PlayerNameBox({
       onBlur={() => {
         inUse = null;
         setTyped(null);
-        if (g.overlay === 'menu') g.gauntlet.nameGiven();
+        // (Not if it is the whole window that was left: the name may be half typed.)
+        if (g.overlay === 'menu' && document.hasFocus()) g.gauntlet.nameGiven();
         g.online?.sayName();
       }}
     />

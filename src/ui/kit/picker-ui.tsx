@@ -90,7 +90,7 @@ interface ColumnProps extends PlayerProps {
   corner?: ReactNode;
   person?: boolean;
   list?: ReactNode;
-  /** Said in place of the keys. */
+  /** Said in place of the keys. Null if there is nothing to say yet: its room is kept, by touch too. */
   warning?: ReactNode;
 }
 
@@ -177,7 +177,7 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
                 )}
               </div>
             )}
-            {!list && (!g.touchUi || warning) && (
+            {!list && (!g.touchUi || warning !== undefined) && (
               // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
               <div className={cx(keys, 'grid phone:basis-full', !warning && 'opacity-80')}>
                 {warning && <div className="col-start-1 row-start-1">{warning}</div>}
@@ -186,7 +186,7 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
                     <p
                       key={`${p} ${at}`}
                       className="col-start-1 row-start-1 m-0"
-                      style={{ visibility: !warning && p === i && at === g.mode ? 'visible' : 'hidden' }}
+                      style={{ visibility: !g.touchUi && !warning && p === i && at === g.mode ? 'visible' : 'hidden' }}
                     >
                       <PickerKeys g={g} i={p} at={at} />
                     </p>

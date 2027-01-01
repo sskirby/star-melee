@@ -882,7 +882,9 @@ function RenameRun({
             : refused
               ? NOT_RENAMED.name
               : 'This name is a placeholder, as the one on this run looked rude.'}
-          {leaderboard.flownHere(run) && " Player 2's name is changed on the menu for two."}
+          {leaderboard.flownHere(run) &&
+            (how ? how === 'name' : run.standIn) &&
+            " Player 2's name is changed on the menu for two."}
         </span>
       )}
       {/* (Never `disabled`: see SendRun.) */}

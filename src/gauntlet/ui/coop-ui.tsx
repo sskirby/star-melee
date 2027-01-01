@@ -324,7 +324,7 @@ function columns(g: Game) {
   const { coop, online } = g,
     { today } = coop,
     nameBox = (i: number) => !online && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
-    warning = (i: number) => !online && seatNameRefused(g, i);
+    warning = (i: number) => (online ? undefined : seatNameRefused(g, i));
   return [
     <PlayerColumn
       key={0}
