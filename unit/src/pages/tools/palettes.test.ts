@@ -1,5 +1,6 @@
 // The planets that the model gallery shows (src/pages/tools/palettes.ts).
 
+import '../../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inEachPalette } from '../../../../src/pages/tools/palettes.ts';

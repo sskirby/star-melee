@@ -1,4 +1,5 @@
 // What a run sent to the leaderboard has to be (src/leaderboard/sent-run.ts).
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asSentRun, besideAI, MAX_KEYS_LENGTH, type SentRun } from '../../../src/leaderboard/sent-run.ts';

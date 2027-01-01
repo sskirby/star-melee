@@ -1,4 +1,5 @@
 // The record of how well the mutation testing works (tools/untested-record.ts): its line on a pull request, and the sum of those.
+import '../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withStamp } from '../../tools/stamp.ts';

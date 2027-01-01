@@ -1,4 +1,5 @@
 // The migrations of saved tweaks to config/sound.json.
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -1,5 +1,6 @@
 // Small maths helpers (src/maths/util.ts).
 
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { counted, rollByWeight, type Rng } from '../../../src/maths/util.ts';

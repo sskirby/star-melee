@@ -1,4 +1,4 @@
-// That no test reaches the network (unit/support/no-network.ts).
+// That `fetch` in a test reaches no other computer (unit/support/no-network.ts).
 import './no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,11 +24,18 @@ test('a test may ask a server of its own', async (t) => {
   assert.equal(await answer.text(), 'hello');
 });
 
-test('every test file with code that uses the network has unit/support/no-network.ts', () => {
+// (no server there, as not every machine has IPv6: `fetch` itself says so, and not the guard)
+for (const name of ['localhost', '[::1]'])
+  test(`${name} is this computer too`, () => assert.rejects(fetch(`http://${name}:1/`), { message: 'fetch failed' }));
+
+test('every test file with code that speaks of fetch has unit/support/no-network.ts', () => {
   const asks = new Set(
     filesWith(
-      globSync('{src,services,tools,pilots}/**/*.{ts,tsx}', { cwd: ROOT, exclude: ['**/node_modules/**'] }),
-      /\bfetch\(/,
+      globSync('{src,services,tools,pilots,evals,unit,integration}/**/*.{ts,tsx}', {
+        cwd: ROOT,
+        exclude: ['**/node_modules/**'],
+      }),
+      /\bfetch\b/,
     ),
   );
   const without = globSync(TEST_FILES, { cwd: ROOT }).filter((f) => {

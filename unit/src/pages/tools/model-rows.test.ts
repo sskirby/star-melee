@@ -1,5 +1,6 @@
 // How the model gallery's stage divides its room (src/pages/tools/model-rows.ts).
 
+import '../../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rowsFor } from '../../../../src/pages/tools/model-rows.ts';
