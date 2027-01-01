@@ -12,7 +12,8 @@ import { readJson, memoryStorage } from '../../support/helpers.ts';
 import { assertSays } from '../../support/says.ts';
 
 const TALON = 'config/ships/talon_interceptor.json',
-  TEAMS = 'config/teams.json';
+  TEAMS = 'config/teams.json',
+  SOUND = 'config/sound.json';
 
 /** The game's files, each read from the disk once. */
 const texts = new Map<string, string>();
@@ -1025,4 +1026,166 @@ test('the editor explains the field under the cursor, in every kind of file', ()
   explains('"gravitySoftening"', 'physics.gravitySoftening', 'Softens gravity');
   tab.change('{', '{,'); // half-typed
   explains('"gravitySoftening"', 'physics.gravitySoftening', 'Softens gravity');
+});
+
+/** The player has saved a copy of the Talon as a ship of their own, which is on show, and another change. */
+function ownShipSaved() {
+  const b = new Browser({ [TEAMS]: { budgetStep: 10 } }),
+    tab = b.edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.save();
+  return { b, tab };
+}
+
+test('a ship exported alone is added beside the ships of whoever imports it, and the other tweaks are not', async () => {
+  const { tab } = ownShipSaved(),
+    friend = new Browser(JSON.parse(ownShip('theirs', 20)).files);
+  await friend.edit(TALON).import(tab.edits.exportShip()!);
+  assert.equal(ship(friend.config(), 'mine')?.name, `${shipped(TALON).name} II`);
+  assert.equal(ship(friend.config(), 'theirs')?.crew, 20);
+  assert.equal(friend.tweaks()?.[TEAMS], undefined);
+});
+
+test('a ship is exported as it is saved, which the editor says if it has been edited since', () => {
+  const { tab } = ownShipSaved();
+  tab.crew(40);
+  assert.equal(JSON.parse(tab.edits.exportShip()!).files['config/ships/mine.json'].crew, 12);
+  assertSaid(tab, 'Exported mine as it is saved (unsaved edits are not included)');
+});
+
+test('a copied ship has to be saved before it can be exported', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'Save mine first');
+});
+
+test("a ship of the game's that was not changed has nothing to export", () => {
+  const tab = new Browser().edit(TALON);
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'as the game ships it', 'Change it or copy it first');
+});
+
+test("a ship can't be exported here from tweaks that a newer version of the game saved", () => {
+  const { tab } = newerSaved();
+  assert.equal(tab.edits.exportShip(), null);
+  assert.ok(tab.said.includes('only that version can export them'), tab.said);
+});
+
+/** An own ship that no crew can be made for is saved, which the game lets be as long as it is off the ship list. */
+function brokenShipOffTheList() {
+  const broken = { ...shipped(TALON), id: 'mine', crew: -5 };
+  return new Browser({ 'config/ships/mine.json': broken }).edit('config/ships/mine.json');
+}
+
+test('a ship that is off the ship list with a mistake in it is not exported, as nobody could import it', () => {
+  const tab = brokenShipOffTheList();
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'Not exported: nobody could import mine', 'crew must be more than 0');
+});
+
+test('a question about an import stays while a ship is exported', async () => {
+  const { tab } = await clashing();
+  assert.ok(tab.edits.exportShip());
+  assertSaid(tab, 'whose should count?');
+});
+
+test('a ship with nothing to export says so over a question about an import, which stays', async () => {
+  const tab = new Browser({ [TEAMS]: { budgetStep: 10 } }).edit(TALON);
+  await tab.import(exported({ [TEAMS]: { budgetStep: 20 } }));
+  assertSaid(tab, 'whose should count?');
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'as the game ships it', 'whose should count?');
+  assert.equal(tab.edits.said.offer, 'pickSide');
+});
+
+test('a ship that another tab has saved since is exported without a word of unsaved edits', () => {
+  const b = new Browser({ [TALON]: { crew: 20 } }),
+    tab = b.edit(TALON);
+  b.put({ [TALON]: { crew: 30 } });
+  assert.equal(JSON.parse(tab.edits.exportShip()!).files[TALON].crew, 30);
+  assertSaid(tab, 'A friend can add it');
+});
+
+test('a ship whose tweak another tab has removed is not said to need saving', () => {
+  const b = new Browser({ [TALON]: { crew: 20 } }),
+    tab = b.edit(TALON);
+  b.put({ [TEAMS]: { budgetStep: 10 } });
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'as the game ships it');
+});
+
+test('a copied ship that was deleted before it was saved is not said to be one of the game', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.edits.restoreDefault();
+  tab.edits.select('config/ships/mine.json');
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'mine is not saved');
+});
+
+test("a ship is not said to need saving if only its file's layout has changed", () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.edit(`${tab.text}\n`);
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'as the game ships it');
+});
+
+test('a ship is not said to need saving because of a half-typed edit of the sounds', () => {
+  const tab = new Browser().edit(SOUND);
+  tab.change('{', '{,');
+  tab.edits.select(TALON);
+  assert.equal(tab.edits.exportShip(), null);
+  assertSaid(tab, 'as the game ships it');
+});
+
+/** The player has saved a Talon that plays a sound of their own, and has the sounds on show. */
+function ownSoundSaved() {
+  const zap = { ...Object.values<Json>(shipped(SOUND).sounds)[0], start: 'before' },
+    primary = { ...shipped(TALON).primary, sound: 'zap' };
+  return new Browser({ [TALON]: { primary }, [SOUND]: { sounds: { zap } } }).edit(SOUND);
+}
+
+test('a ship exported with a sound that has been edited since says that the edits are not included', () => {
+  const tab = ownSoundSaved();
+  tab.change('"start": "before"', '"start": "after"');
+  tab.edits.select(TALON);
+  assert.ok(tab.edits.exportShip()!.includes('"before"'));
+  assertSaid(tab, 'unsaved edits are not included');
+});
+
+test('an edit of the sounds that is not about the ship is not mentioned when it is exported', () => {
+  const tab = ownSoundSaved();
+  tab.change('"masterVolume": 0.8', '"masterVolume": 0.5');
+  tab.edits.select(TALON);
+  assert.ok(tab.edits.exportShip());
+  assertSaid(tab, 'A friend can add it');
+});
+
+test('exporting all tweaks says so', () => {
+  const tab = new Browser({ [TALON]: { crew: 20 } }).edit(TALON);
+  tab.edits.export();
+  assert.equal(tab.said, 'Exported your saved tweaks.');
+});
+
+test('exporting all tweaks says that unsaved edits are left out', () => {
+  const tab = new Browser({ [TALON]: { crew: 20 } }).edit(TALON);
+  tab.crew(40);
+  tab.edits.export();
+  assert.equal(tab.said, 'Exported your saved tweaks (unsaved edits are not included).');
+});
+
+test('exporting all tweaks says nothing of an edit that was undone by hand', () => {
+  const tab = new Browser({ [TALON]: { crew: 20 } }).edit(TALON),
+    before = tab.text;
+  tab.crew(40);
+  tab.edits.edit(before);
+  tab.edits.export();
+  assert.equal(tab.said, 'Exported your saved tweaks.');
+});
+
+test('with no saved tweaks there is nothing to export', () => {
+  const tab = new Browser().edit(TALON);
+  assert.equal(tab.edits.export(), null);
+  assert.equal(tab.said, 'You have no saved tweaks to export yet.');
 });

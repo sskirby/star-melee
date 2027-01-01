@@ -197,7 +197,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
   A ruler on the right shows every change in the file; click a mark to jump to it.
 - **Copy ship** (on a ship's page) adds a new ship based on that one.
 - **Restore default** undoes your changes to one file; **Reset all tweaks**, held for a second, undoes all of them.
-- **Export tweaks** downloads them as one JSON file; **Import tweaks** adds such a file to yours. If both changed the same thing, it lists what, and asks whose should count.
+- **Export tweaks** downloads them as one JSON file, and **Export this ship**, beside a ship, only that ship, to share; **Import tweaks** adds such a file to yours. If both changed the same thing, it lists what, and asks whose should count.
 - Online, the host's config wins: when you join a game, the host's tweaks are sent
   to you and you play with them until you leave (your own saved tweaks are not
   changed). Your controls and sound settings stay your own. Only the host has
