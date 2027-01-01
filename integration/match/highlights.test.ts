@@ -425,6 +425,14 @@ test('a ship is lost in the replay just as its joke is told', async () => {
   assert.equal(ship().alive, false);
 });
 
+/** Play on to the result without a look at the screen on the way (BareGame.tick), where no button is for the keys yet. */
+function playToResult(game: BareGame['game']): void {
+  for (let i = 0; game.state !== 'over'; i++) {
+    assert.ok(i < 600, 'a result within 600 frames');
+    game.tick(1 / 60);
+  }
+}
+
 test('no highlights are played once the opponent has left', async () => {
   const p = await openGame({ highlights: true }),
     { game } = p;
@@ -432,6 +440,6 @@ test('no highlights are played once the opponent has left', async () => {
   p.tick(200);
   crashIntoThePlanet(game.world!, 1);
   game.parted = { reason: 'They left.' };
-  while (game.state !== 'over') game.tick(1 / 60); // (not p.tick, which finds no button for its keys until the result is up)
+  playToResult(game);
   assert.ok(p.shows('over'));
 });

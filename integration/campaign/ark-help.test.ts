@@ -141,6 +141,13 @@ async function askedByTouch() {
   return { p, world };
 }
 
+test('the button of the reserve changes as soon as that ship has come in', async () => {
+  const { p, world } = await asked();
+  for (const s of world.ships) s.onCall = undefined;
+  p.tick();
+  assert.equal(p.text('btn-help-reserve'), 'No reserve left (3)');
+});
+
 test('by touch the buttons of the crate and the reserve go by short names', async () => {
   const { p } = await askedByTouch();
   assert.deepEqual(

@@ -626,6 +626,23 @@ for (const [how, what] of [
   });
 }
 
+/** A guest whose host has gone quiet has opened the box to leave from, with Esc. */
+async function askedToKeepWaiting() {
+  const p = await justOfferedToCarryOn('quiet');
+  p.tick(70);
+  p.press('Escape');
+  p.tick(2);
+  assert.equal(p.game.waitMenu, true);
+  return p;
+}
+
+test('in the box to leave from, Enter keeps waiting instead of carrying on', async () => {
+  const p = await askedToKeepWaiting();
+  p.press('Enter');
+  p.tick(2);
+  assert.deepEqual([p.game.waitMenu, p.game.online!.gauntlet.covered], [false, false]);
+});
+
 /** A guest who flies on alone, having lost their host, in a pause. */
 async function pausedFlyingOnAlone() {
   const { p, r } = await seated('guest'),

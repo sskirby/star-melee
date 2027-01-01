@@ -7,6 +7,9 @@ paths:
   - "src/editor/**"
   - "src/app/main.ts"
   - "src/app/rewatch.ts"
+  - "src/app/screen-keys.ts"
+  - "src/match/screen-keys.ts"
+  - "src/match/modes/**"
   - "src/settings/touch.ts"
   - "src/gauntlet/gauntlet-words.ts"
 ---

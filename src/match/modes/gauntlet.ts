@@ -174,7 +174,6 @@ export class GauntletMode extends RunMode<GauntletRun> {
     return [ship, ...nextStarts.flatMap(({ seats }) => seats.slice(1).map((s) => s.ship))];
   }
 
-  /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
   /** Take what is highlighted... */
   private readonly take = act(() => this.choose(this.choice));
   /** ...or go to that stop. */
@@ -186,7 +185,8 @@ export class GauntletMode extends RunMode<GauntletRun> {
     ];
   }
 
-  choosingKeys(): void {
+  /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
+  override choosingKeys(): boolean {
     const { keys, steering } = this.game,
       run = this.run!,
       last = Math.max(0, (run.offers.length || run.ways.length) - 1);
@@ -199,6 +199,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
       this.choice = choice;
       this.game.render();
     }
+    return false; // (Enter takes what is highlighted by then)
   }
 
   /** Take what a win offered, or a way, and on to whatever is next to pick, or the next fight. (With nothing left to take, that fight failed to start: try again.) */

@@ -70,8 +70,10 @@ export abstract class GameMode {
   /** ...before the key that pauses a fight, which may be one of them. */
   readonly keysFirst: boolean = false;
 
-  /** The keys that move the highlight there, or that only one player has. */
-  choosingKeys(): void {}
+  /** The keys that move the highlight there, or that only one player has. Returns whether it moved, if that matters to a `KeyUse` there (`unlessMoved`). */
+  choosingKeys(): boolean {
+    return false;
+  }
 
   /** Can this be done now, that takes holding a button or its key? (Of what is this mode's own.) */
   mayHold(_action: HeldAction): boolean {

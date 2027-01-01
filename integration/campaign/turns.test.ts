@@ -29,6 +29,17 @@ test('Space takes the ark to the hex under the cursor', async () => {
   assert.equal(p.game.campaign.mapCursor, null, 'on to where the ark is');
 });
 
+test('Space does nothing to a hex that the cursor leaves in the same frame', async () => {
+  const { p, c } = await campaign(),
+    { row, col } = c.state.ark;
+  p.press('KeyD');
+  p.down('KeyD');
+  p.down('Space');
+  p.tick();
+  assert.deepEqual(c.state.ark, { row, col });
+  assert.deepEqual(p.game.campaign.cursor, { row, col: col + 2 });
+});
+
 test('the cursor stops at the edge of the map', async () => {
   const { p } = await campaign();
   for (let i = 0; i < 30; i++) p.press('KeyA');

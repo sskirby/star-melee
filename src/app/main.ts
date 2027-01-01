@@ -893,11 +893,11 @@ export class Game extends MatchFlow {
     }
   }
 
-  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. */
-  private steerHighlight(): void {
+  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.unlessMoved). */
+  steerHighlight(): boolean {
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
-    if (this.choosing && !this.parted) this.current?.choosingKeys();
     if (this.state === 'menu') this.menuKeys();
+    return this.choosing && !this.parted && !!this.current?.choosingKeys();
   }
 
   /**
@@ -1164,7 +1164,6 @@ export class Game extends MatchFlow {
       this.render();
     }
     this.acts.press();
-    this.steerHighlight();
     if (this.state === 'playing') this.current?.followFight();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.runMode.today) this.runMode.daily.keepUp();
     if (this.sidePage === 'leaderboard' && this.gauntlet.board.today) this.gauntlet.boardMode.daily.keepUp();

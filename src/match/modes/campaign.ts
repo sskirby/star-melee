@@ -557,10 +557,11 @@ export class CampaignMode extends GameMode {
       may = !listed && actionsAt(campaign, this.cursor, this.probing).length > 0,
       ends = !listed && !this.probing && mayEndTurn(campaign);
     return [
-      { key: 'Space', act: may ? this.doFirst : NOTHING, noButton: !may },
+      { key: 'Space', act: may ? this.doFirst : NOTHING, unlessMoved: true, noButton: !may },
       {
         key: 'Enter',
         act: this.mayHold('endTurn') ? this.holdEndTurn : ends ? this.endTurn : NOTHING,
+        unlessMoved: true,
         noButton: !ends,
       },
       { key: 'Escape', act: listed || this.probing ? this.putAway : this.toMenu },
@@ -573,9 +574,11 @@ export class CampaignMode extends GameMode {
   }
 
   /** Either player's keys move the cursor over the map. */
-  choosingKeys(): void {
+  override choosingKeys(): boolean {
     const to = this.cursorByKeys(this.run!.rules.map);
-    if (!sameHex(to, this.cursor)) this.pointAt(to);
+    if (sameHex(to, this.cursor)) return false;
+    this.pointAt(to);
+    return true;
   }
 
   /** The hex that the cursor comes to by the keys that either player has pressed. */

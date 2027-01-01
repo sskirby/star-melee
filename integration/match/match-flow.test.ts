@@ -415,6 +415,50 @@ test('holding a picker key repeats it, as the system repeats the key', async () 
   assert.equal(index(), (before + 4) % list.length);
 });
 
+/** The settings lie over the menu. */
+async function settingsOverMenu() {
+  const p = await openGame();
+  p.game.toggleSettings();
+  p.tick();
+  return { p, game: p.game };
+}
+
+/** Press two keys so quickly that one frame sees both. */
+function pressTogether(p: BareGame, ...keys: [string, string]): void {
+  for (const key of keys) p.down(key);
+  for (const key of keys) p.up(key);
+  p.tick();
+}
+
+test('holding a picker key behind the settings picks nothing', async () => {
+  const { p, game } = await settingsOverMenu(),
+    { ship } = game.picks[0];
+  holdRepeating(p, 'KeyS', 4);
+  assert.equal(game.picks[0].ship, ship);
+});
+
+test('a highlight moves before Enter takes it, if both are pressed in one frame', async () => {
+  const p = await duel();
+  p.press('Escape');
+  pressTogether(p, 'KeyS', 'Enter'); // (down to the button that leaves)
+  assert.equal(p.game.state, 'menu');
+});
+
+test('Esc and the key that pauses, pressed in one frame, pause once', async () => {
+  const p = await openGame({ tweaks: { 'config/controls.json': { pause: 'KeyP' } } });
+  p.startDuelOfTwo();
+  pressTogether(p, 'KeyP', 'Escape');
+  assert.equal(p.game.state, 'paused');
+});
+
+test('a player can fly with the key that also mutes', async () => {
+  const p = await openGame({ tweaks: { 'config/controls.json': { mute: 'KeyW' } } });
+  p.startDuelOfTwo();
+  p.down('KeyW');
+  p.tick();
+  assert.equal(p.game.keys.player(0).thrust, true);
+});
+
 /** Two people at this keyboard in a melee, with player 2's keys on their budget. */
 async function onTheBudget() {
   const p = await openGame(),

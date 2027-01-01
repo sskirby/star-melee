@@ -117,7 +117,7 @@ class Screen {
 /** Every key that does what a button is for stands on that button. */
 function assertKeysShown({ acts, touchUi }: RealGame, html: string): void {
   if (touchUi) return;
-  const shown = words(html);
+  const shown = words(html.replace(/<small class="invisible">.*?<\/small>/g, ''));
   for (const { key, act, tap, noButton } of acts.now) {
     const name = acts.nameFor(act);
     if (noButton || !key || !name) continue;

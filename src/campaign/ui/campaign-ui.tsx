@@ -628,7 +628,7 @@ function TopBar({ g, c }: MapProps) {
         </span>{' '}
         <small className="min-w-0 truncate opacity-70">{alarmText(c)}</small>
       </span>
-      <KeyButton id="btn-map-menu" className="ml-auto flex-none phone:py-1" g={g} act={g.campaign.toMenu}>
+      <KeyButton id="btn-map-menu" className="ml-auto flex-none phone:py-1" g={g} act={g.campaign.toMenu} room="Escape">
         Menu
       </KeyButton>
     </div>

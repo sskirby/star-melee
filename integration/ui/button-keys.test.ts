@@ -48,7 +48,7 @@ async function shipsToBuild() {
 test('while a list is open on the map, Esc is for its Done and not for the menu', async () => {
   const p = await shipsToBuild();
   assert.equal(p.text('map-build-done'), 'Done (Esc)');
-  assert.equal(p.text('btn-map-menu'), 'Menu');
+  assert.ok(p.html('id="btn-map-menu"').includes('<small class="invisible"> (Esc)</small>'), 'but leaves room for it');
 });
 
 test('once that list is closed, Esc is for the menu again', async () => {

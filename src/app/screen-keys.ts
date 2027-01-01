@@ -53,34 +53,43 @@ export class ScreenKeys {
 
   /** Do what the keys pressed since the last frame are for. Under a dialog or a page nothing else hears of any key. */
   press(): void {
-    if (!this.g.keys.anyPressed) return;
     const { dialog } = this;
     if (dialog) {
-      this.pressOne(dialog);
+      this.do(this.take(dialog));
       this.g.keys.clearPressed();
-    } else while (!this.dialog && this.pressOne(this.screen)); // (each may bring another screen)
+      return;
+    }
+    let use = this.take(this.screen); // before the highlight moves, or a player who steers with this key would only move it
+    const moved = this.g.steerHighlight();
+    if (!(moved && use?.unlessMoved)) this.do(use);
+    while (use && !this.dialog) this.do((use = this.take(this.screen))); // (each may bring another screen)
   }
 
-  /** Returns whether any of these was pressed. */
-  private pressOne(uses: readonly KeyUse[]): boolean {
-    const pressed = uses.find((use) => this.pressed(use));
-    if (pressed && !pressed.tooSoon) this.do(pressed);
-    return !!pressed;
+  /** The first of these whose key was pressed, and takes the press. */
+  private take(uses: readonly KeyUse[]): KeyUse | undefined {
+    return this.g.keys.anyPressed ? uses.find((use) => this.pressed(use)) : undefined;
   }
 
-  private do({ key, act: { run, holds }, tap }: KeyUse): void {
+  private do(use: KeyUse | undefined): void {
+    if (!use || use.tooSoon) return;
+    const {
+      key,
+      act: { run, holds },
+      tap,
+    } = use;
     run();
     if (!holds) return;
     const by = key === 'Escape' ? 'Esc' : key === 'Enter' ? 'Enter' : 'key';
     this.g.hold = { action: holds, by, seconds: 0, tap };
   }
 
-  private pressed({ key, act: { holds } }: KeyUse): boolean {
+  private pressed({ key, act }: KeyUse): boolean {
     const { keys, config } = this.g;
     if (key === undefined) return false;
     if (key === 'Enter') return keys.consumeEnter();
-    if (key === 'Escape') return keys.consume(config.controls.pause) || keys.consume('Escape');
-    return holds ? keys.consume(key) /* (it has to stay down) */ : keys.consumeForScreen(key);
+    if (key === 'Escape') return [config.controls.pause, 'Escape'].filter((k) => keys.consume(k)).length > 0;
+    const staysDown = act.holds || act === this.mute; // (a player may also fly with the key that mutes)
+    return staysDown ? keys.consume(key) : keys.consumeForScreen(key);
   }
 
   // ---------------------------------------------------------------- what the labels say
@@ -103,7 +112,7 @@ export class ScreenKeys {
 
   private keyFor(is: (act: Act) => boolean): KeyCode | undefined {
     const { dialog, screen, g } = this;
-    if (!dialog) return keyFor(screen, is);
+    if (!dialog) return keyFor(g.overlay === 'over' && g.rewatch.replay ? this.underReplay : screen, is);
     // (The menu stays in view under a box that lies over it, and its buttons stay as they are.)
     return keyFor(dialog, is) ?? (g.overMenu ? keyFor(screen, is) : undefined);
   }
@@ -148,6 +157,7 @@ export class ScreenKeys {
       ...(choosing && !choosing.keysFirst ? choosing.choosingUses() : []),
       ...(g.state === 'menu' ? this.onMenu : []),
       ...(g.state === 'over' ? this.onResult : []),
+      ...(g.state === 'over' && !rewatch.replay ? this.toWatch : []),
       ...(g.state === 'playing' && current ? current.fightUses() : []),
       ...this.everywhere,
       ...(g.state === 'menu' && !g.online ? g.picked.menuUses() : []),
@@ -176,8 +186,7 @@ export class ScreenKeys {
 
   private get onResult(): KeyUse[] {
     const { g } = this,
-      again = !g.online || g.online.sameAgain,
-      watched = g.rewatch.replay ? [] : this.toWatch;
+      again = !g.online || g.online.sameAgain;
     return [
       {
         key: 'Enter',
@@ -186,8 +195,12 @@ export class ScreenKeys {
         noButton: g.spectating,
       },
       { key: 'Escape', act: this.toMenu, noButton: g.spectating },
-      ...watched,
     ];
+  }
+
+  /** What the buttons of the result say while a replay gets ready to come up over them: the same as before. */
+  private get underReplay(): KeyUse[] {
+    return [...this.onResult, ...this.toWatch];
   }
 
   private get toWatch(): KeyUse[] {
