@@ -181,6 +181,12 @@ const STARTS = "import { World } from '../sim/sim.ts';\nconst start = () => new 
 test('code that only gets other imports and the new name of a class is no change of the balance', () =>
   assert.equal(addedByCode(STARTS, RENAMED), 0));
 
+test('another rule that is imported by the same name counts', () =>
+  assert.equal(
+    addedByCode("import { low as odds } from './odds.ts';\n", "import { high as odds } from './odds.ts';\n"),
+    1,
+  ));
+
 test('a rule that changes along with the name of a class counts', () =>
   assert.equal(addedByCode(STARTS, RENAMED.replace('(1)', '(2)')), 1));
 

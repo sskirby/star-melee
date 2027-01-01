@@ -84,11 +84,11 @@ const RENAMED = [
 
 /** Classes renamed with no change to any fight: [was, is]. A commit that only gives a file's code such a name, or other imports, changes no rule in it. */
 const RENAMED_CLASSES = [['World', 'Fight']];
-/** Code without its imports, by the newest names. */
+/** Code without its imports, by the newest names. (An import that gives a thing another name stays: that can swap one rule for another.) */
 const byNewNames = (code: string): string =>
   RENAMED_CLASSES.reduce(
     (text, [was, is]) => text.replace(new RegExp(`\\b${was}\\b`, 'g'), is),
-    code.replace(/^import\s[^;]*;\n/gm, ''),
+    code.replace(/^import\s(?![^;]*\sas\s)[^;]*;\n/gm, ''),
   );
 
 /** A file's settings without the looks. Of the campaign's only those that a gauntlet has too: with `map`, also its flagship and gate. */
