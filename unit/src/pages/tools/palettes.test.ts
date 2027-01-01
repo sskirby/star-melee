@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inEachPalette } from '../../../../src/pages/tools/palettes.ts';
+import { inEachPalette, paletteLabel } from '../../../../src/pages/tools/palettes.ts';
 
 const RED = ['#ff0000'];
 const BLUE = ['#0000ff'];
@@ -39,4 +39,16 @@ test("a planet type without atmospheres is left with the game's own", () => {
 test("a planet type with an empty list of atmospheres is left with the game's own", () => {
   const [shown] = inEachPalette({ type: 'mine_own', palettes: [RED], atmosphereColors: [] });
   assert.equal(shown.atmosphereColors, undefined);
+});
+
+test('a planet type with several palettes is labelled with the number of the variation', () => {
+  assert.equal(paletteLabel({ type: 'ice', palettes: [RED, BLUE] }, 1), 'ice, variation 2');
+});
+
+test('a planet type with one palette is labelled with the type alone', () => {
+  assert.equal(paletteLabel({ type: 'ice', palettes: [RED] }, 0), 'ice');
+});
+
+test('a planet type without palettes is labelled with the type alone', () => {
+  assert.equal(paletteLabel({ type: 'mine_own' }, 0), 'mine_own');
 });

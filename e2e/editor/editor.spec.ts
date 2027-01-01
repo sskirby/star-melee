@@ -860,7 +860,7 @@ test('the hull gallery shows a planet type that a tweak adds without any colours
   });
   await noPixels(page);
   await page.goto('tools/ship-gallery.html?planets');
-  await expect(page.locator('#labels')).toHaveText('mine_own (mine_own)', { timeout: 60_000 });
+  await expect(page.locator('#labels')).toHaveText('mine_own', { timeout: 60_000 });
 });
 
 test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {

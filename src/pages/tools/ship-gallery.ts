@@ -19,7 +19,7 @@ import { clamp } from '../../maths/util.ts';
 import { $ } from '../../browser/element.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { HULLS } from '../../render/models/hulls/index.ts';
-import { inEachPalette } from './palettes.ts';
+import { inEachPalette, paletteLabel } from './palettes.ts';
 import { pageConfig } from '../shared/page-config.ts';
 import { openGpu } from '../../telemetry/gpu-reports.ts';
 import { freeTree } from '../../render/dispose.ts';
@@ -152,7 +152,7 @@ function planetItems(): Item[] {
       const look = new PlanetLook({ ...centralBody, radius: SIZE }, false),
         turn = toRadians(centralBody.rotationSpeed);
       return {
-        name: `${type.type} (${centralBody.name})`,
+        name: paletteLabel(type, i),
         root: look.obj,
         upright: true,
         update: (t: number, dt: number) => look.update(t, times(turn, dt)),

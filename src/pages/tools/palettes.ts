@@ -12,3 +12,7 @@ export function inEachPalette(type: CentralBodyType): CentralBodyType[] {
     atmosphereColors: air?.length ? [air[i % air.length]] : undefined,
   }));
 }
+
+/** What is said under the type in the palette at this place in its list. */
+export const paletteLabel = ({ type, palettes }: CentralBodyType, i: number): string =>
+  (palettes?.length ?? 0) > 1 ? `${type}, variation ${i + 1}` : type;
