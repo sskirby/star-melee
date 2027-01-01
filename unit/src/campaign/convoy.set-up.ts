@@ -6,7 +6,7 @@ import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, convoyOver } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 import { onlyPlace } from './state.set-up.ts';
 

@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { fightResult, optionText } from '../../../src/campaign/campaign-words.ts';
+import { fightHeadline, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
-import { WON } from './fight-end.set-up.ts';
+import { WON } from './fight-result.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -37,6 +37,6 @@ test('where the fight goes to the end, the choice says only that the ships are t
 
 test('the result says whether you held out or beat them all', () => {
   const { c } = heldStation();
-  assert.equal(fightResult(c, { ...WON, task: { kind: 'lasted' } }).title, 'You held out');
-  assert.equal(fightResult(c, WON).title, 'Fight won');
+  assert.equal(fightHeadline(c, { ...WON, task: { kind: 'lasted' } }).title, 'You held out');
+  assert.equal(fightHeadline(c, WON).title, 'Fight won');
 });

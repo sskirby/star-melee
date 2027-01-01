@@ -56,7 +56,7 @@ import {
   type TrustNews,
 } from './factions.ts';
 import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
-import type { FightEnd } from './fight-end.ts';
+import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
@@ -1276,10 +1276,10 @@ export class Campaign {
   }
 
   /** The fight is over, and ended like this. Returns what came of it. */
-  settle(end: FightEnd): Outcome {
+  settle(result: FightResult): Outcome {
     const { state } = this,
       before = this.takeBackWait === null ? structuredClone(state) : undefined;
-    const came = both(settled(this, end), this.board())!; // (once all that came of it is in the fleet)
+    const came = both(settled(this, result), this.board())!; // (once all that came of it is in the fleet)
     if (came.lostFight && before) state.before = before;
     this.allSettleIn();
     return came;

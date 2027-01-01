@@ -11,7 +11,7 @@ import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/camp
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
-import { endFight, convoyOver } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';

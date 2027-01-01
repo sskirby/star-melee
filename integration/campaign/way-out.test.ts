@@ -90,6 +90,11 @@ test('whoever flies into the gate has got away, and the result says so', async (
   p.assertSays('over', 'You got away', `${count - 1} ships left. The ark falls back.`);
 });
 
+test('the result of a retreat is gold, neither won nor lost', async () => {
+  const { p } = await gotAway();
+  assert.equal(p.titleColor('over'), 'gold');
+});
+
 test("after a retreat the fleet has lost what didn't get away, and the ark has left the place", async () => {
   const { c, count } = await gotAway();
   assert.equal(c.state.fleet.length, count - 1);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, RingGeometry } from 'three';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
-import { crewLeft } from '../../src/campaign/fight-end.ts';
+import { crewLeft } from '../../src/campaign/fight-result.ts';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { LOOK_AHEAD } from '../../src/sim/asteroid/forecast.ts';
 import type { WardView } from '../../src/render/views/ward.ts';

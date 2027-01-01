@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { fightEndOf } from '../../../src/campaign/fight-end.ts';
-import { fightResult, holdText } from '../../../src/campaign/campaign-words.ts';
+import { fightResultOf } from '../../../src/campaign/fight-result.ts';
+import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -11,7 +11,7 @@ import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
-import { endFight, WON } from './fight-end.set-up.ts';
+import { endFight, LOST, WON } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -31,7 +31,7 @@ test('when its drive is ready it jumps away and the fight is won, also with nobo
   assert.deepEqual([w.wards.length, wardLost(w), gone.includes('gate'), holdText(w)], [0, false, true, '']);
   until(w, () => w.over);
   assert.equal(w.winner, 0);
-  assert.deepEqual(fightEndOf(w), {
+  assert.deepEqual(fightResultOf(w), {
     crew: { ours: [A.crew], theirs: [] },
     flew: 1,
     rebels: [],
@@ -49,7 +49,7 @@ test('if it is destroyed the fight is lost, though our ships are there and the t
   assert.deepEqual(incoming(w), []);
   until(w, () => w.over);
   assert.deepEqual([w.winner, w.held], [-1, false]);
-  const { winner, task } = fightEndOf(w);
+  const { winner, task } = fightResultOf(w);
   assert.deepEqual([winner, task], ['them', { kind: 'ward', safe: false }]);
 });
 
@@ -71,23 +71,23 @@ test('the quest is a fight with nobody but us, round a planet', () => {
   );
 });
 
-for (const [saved, how, title] of [
-  [true, 'done', 'It got away safely'],
-  [false, 'failed', 'The ship was destroyed'],
+for (const [name, result, how, paid] of [
+  ['the quest is done when the ship is saved', { ...WON, task: { kind: 'ward', safe: true } }, 'done', true],
+  [
+    'the quest has failed when the ship is destroyed',
+    { ...LOST, task: { kind: 'ward', safe: false } },
+    'failed',
+    false,
+  ],
 ] as const) {
-  test(`the quest is ${how} when the ship is ${saved ? 'saved' : 'destroyed'}`, () => {
+  test(name, () => {
     const { c, metal } = coldStart(),
-      task = { kind: 'ward', safe: saved } as const,
-      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, task });
+      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, task: result.task });
     assert.deepEqual(
       came.quests!.map((one) => one.how),
       [how],
     );
-    assert.equal(c.state.metal > metal, saved);
-    assert.equal(
-      fightResult(c, { ...WON, winner: saved ? 'us' : 'them', task }, how === 'done' ? 'won' : 'failed').title,
-      title,
-    );
+    assert.equal(c.state.metal > metal, paid);
   });
 }
 

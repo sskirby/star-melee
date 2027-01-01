@@ -7,7 +7,7 @@ import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { giveFor, stepOf, walkAway, type QuestState } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight } from './fight-end.set-up.ts';
+import { crews, endFight } from './fight-result.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';
 import {
   ALL_MODS,

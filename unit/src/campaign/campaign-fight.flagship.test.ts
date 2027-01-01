@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
-import { crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/fight-end.ts';
+import { crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/fight-result.ts';
 import { nextInReserve, sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -18,7 +18,7 @@ import { readJson } from '../../support/helpers.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/turn/flagship.set-up.ts';
 import { inFinalFight, beforeFinalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { foretell } from './quests.set-up.ts';
 

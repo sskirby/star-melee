@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, foesWith, convoyOver } from './fight-end.set-up.ts';
+import { endFight, foesWith, convoyOver } from './fight-result.set-up.ts';
 import { cameOfAct, endTurns, guards, place, readBack, rules, shipped, ships, there } from './campaign.set-up.ts';
 
 test('a place that nobody guards gives what it has once, raises the alarm and ends the moves of the turn', () => {

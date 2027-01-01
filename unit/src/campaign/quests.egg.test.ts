@@ -8,7 +8,7 @@ import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { endFight, noneLeft } from './fight-end.set-up.ts';
+import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';
 import { callOf, places, shipped, ships, upgrades } from './quests.set-up.ts';
 

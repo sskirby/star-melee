@@ -10,7 +10,7 @@ import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
 import { fight, stop } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, convoyOver } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),

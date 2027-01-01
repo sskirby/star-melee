@@ -6,7 +6,7 @@ import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 import { onlyPlace } from './state.set-up.ts';
 

@@ -5,7 +5,7 @@ import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../../../src/fi
 import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../../../src/campaign/ark-mods.ts';
 import type { Campaign } from '../../../src/campaign/campaign.ts';
 import type { CampaignFight } from '../../../src/campaign/campaign-fight.ts';
-import { type FightEnd, fightEndOf } from '../../../src/campaign/fight-end.ts';
+import { type FightResult, fightResultOf } from '../../../src/campaign/fight-result.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import {
   canHear,
@@ -47,8 +47,8 @@ export const worldOf = (
     theme: fightTheme(game, hazards, seed, setting),
   });
 
-/** Fly a fight with computers on both sides, and return the crew that is left, and how many of the first side came in. */
-export function flyFight(game: GameConfig, fight: CampaignFight): FightEnd {
+/** Fly a fight with computers on both sides, and return how it ended. */
+export function flyFight(game: GameConfig, fight: CampaignFight): FightResult {
   const world = worldOf(game, fight),
     pilots = world.ships.map((s, i) => new AIPilot(world, s, fight.seats[i].skill));
   let { help } = fight,
@@ -59,10 +59,10 @@ export function flyFight(game: GameConfig, fight: CampaignFight): FightEnd {
     if (fight.help && avengesNow(world, fight.help, avenged) && sendHelp(world, 'volley', fight.help)) avenged++;
     world.step(pilots.map((p) => p.update()));
   }
-  return fightEndOf(world);
+  return fightResultOf(world);
 }
 
-type Fly = (fight: CampaignFight) => FightEnd;
+type Fly = (fight: CampaignFight) => FightResult;
 
 /** How far each hex is from a goal, as far as a player can see: around stars and black holes, and better not through rocks. */
 function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {

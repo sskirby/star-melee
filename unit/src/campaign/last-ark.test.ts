@@ -12,7 +12,7 @@ import { hexDistance } from '../../../src/maths/hex.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { begin, wreckOf } from './last-ark.set-up.ts';

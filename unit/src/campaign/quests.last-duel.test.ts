@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, stepOf } from '../../../src/campaign/quests.ts';
 import { equip } from './equipped.ts';
-import { crews, endFight } from './fight-end.set-up.ts';
+import { crews, endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { go, lastDuel } from './quests.set-up.ts';
 

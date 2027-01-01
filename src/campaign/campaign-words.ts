@@ -70,7 +70,7 @@ import {
 } from './campaign.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
 import { caughtBy, surprise } from './campaign-fight.ts';
-import type { FightEnd, Who } from './fight-end.ts';
+import type { FightResult, Who } from './fight-result.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -1395,26 +1395,24 @@ interface Headline {
 }
 
 /** How a trial went, for the headline of its result. */
-export const trialResult = (passed: boolean): Headline => ({
+export const trialHeadline = (passed: boolean): Headline => ({
   title: passed ? 'Trial passed' : 'Trial failed',
   sub: 'None of your ships was at stake.',
 });
 
 /** How a campaign that is over ended, for the headline of the result. */
-export const overResult = (over: 'won' | 'lost'): Headline =>
+export const overHeadline = (over: 'won' | 'lost'): Headline =>
   over === 'won'
     ? { title: 'The galaxy is free!', sub: 'The flagship is beaten.' }
     : { title: 'The ark is lost', sub: 'The flagship finished it.' };
 
 /** What the fight of a quest did for it, if it was one. */
-export type QuestEnd = 'won' | 'failed' | undefined;
-/** Is this a fight that the player won? (A quest may ask for something else than to beat the others.) */
-export const wasWon = ({ winner }: FightEnd, quest?: QuestEnd): boolean => quest === 'won' || winner === 'us';
+export type QuestResult = 'won' | 'failed' | undefined;
 
 /** How a fight went, for the headline of its result. */
-export function fightResult(c: Campaign, end: FightEnd, quest?: QuestEnd): Headline {
-  const { winner, gotAway, task } = end,
-    won = wasWon(end, quest),
+export function fightHeadline(c: Campaign, result: FightResult, quest?: QuestResult): Headline {
+  const { winner, gotAway, task } = result,
+    won = wasWon(result, quest),
     left = `${shipsText(shipsLeft(c))} left.`;
   if (gotAway && !won) return { title: 'You got away', sub: `${left} ${FALLS_BACK}` };
   if (task.kind === 'ward')
@@ -1440,6 +1438,9 @@ const WRECK_TITLES: Record<Who, string> = {
   them: 'They got the wreck',
   nobody: 'It burned up',
 };
+
+/** Is this a fight that the player won? (A quest may ask for something else than to beat the others.) */
+export const wasWon = ({ winner }: FightResult, quest?: QuestResult): boolean => quest === 'won' || winner === 'us';
 
 /** The most names that a line of the recap has room for. */
 const MOST_NAMES = 5;

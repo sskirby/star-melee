@@ -1,5 +1,5 @@
 // How a fight of the campaign ended, read off its world in one place: what the campaign settles its losses and gains by
-// (`Campaign.settle`), and what the headline of its result says (`fightResult` in src/campaign/campaign-words.ts).
+// (`Campaign.settle`), and what the headline of its result says (`fightHeadline` in src/campaign/campaign-words.ts).
 
 import { returningCrew } from '../sim/gates/phoenix.ts';
 import { wardLost } from '../sim/missions/ward.ts';
@@ -12,7 +12,7 @@ import type { World } from '../sim/world/world.ts';
 export type Who = 'us' | 'them' | 'nobody';
 
 /** What became of what there was to do in a fight besides beating the others. */
-export type TaskEnd =
+export type TaskResult =
   /** There was nothing else to do, or the fight was decided without it. */
   | { kind: 'none' }
   /** Ours lasted until the time was up. */
@@ -24,7 +24,7 @@ export type TaskEnd =
   /** Whether the ship to protect is safe. */
   | { kind: 'ward'; safe: boolean };
 
-export interface FightEnd {
+export interface FightResult {
   /** The crew left in each ship of both sides: see `crewLeft`. */
   crew: { ours: readonly number[]; theirs: readonly number[] };
   /** How many of our ships came in. */
@@ -34,16 +34,16 @@ export interface FightEnd {
   winner: Who;
   /** Ships of ours, not only of those who joined in, flew out through the way out. */
   gotAway: boolean;
-  task: TaskEnd;
+  task: TaskResult;
 }
 
-export const fightEndOf = (world: World): FightEnd => ({
+export const fightResultOf = (world: World): FightResult => ({
   crew: { ours: crewLeft(world, 0), theirs: crewLeft(world, 1) },
   flew: flewIn(world, 0),
   rebels: rebelsLeft(world),
   winner: winnerOf(world),
   gotAway: ownShipsGotAway(world),
-  task: taskEndOf(world),
+  task: taskResultOf(world),
 });
 
 /**
@@ -93,7 +93,7 @@ function winnerOf({ winner, ward }: World): Who {
 const ownShipsGotAway = (world: World): boolean =>
   !world.held && world.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
 
-function taskEndOf(world: World): TaskEnd {
+function taskResultOf(world: World): TaskResult {
   const {
     held,
     towedBy,
@@ -101,19 +101,19 @@ function taskEndOf(world: World): TaskEnd {
   } = world;
   if (world.ward && held) return { kind: 'ward', safe: true };
   if (wardLost(world)) return { kind: 'ward', safe: false };
-  if (towedBy !== null) return { kind: 'wreck', to: towerOf(towedBy) };
+  if (towedBy !== null) return { kind: 'wreck', to: whoGotIt(towedBy) };
   if (convoy) return { kind: 'convoy', stopped: convoy.caught, over: held };
   return { kind: held ? 'lasted' : 'none' };
 }
 
 /** Who a wreck went to, by `World.towedBy`. */
-function towerOf(towedBy: number): Who {
+function whoGotIt(towedBy: number): Who {
   if (towedBy < 0) return 'nobody';
   return towedBy === 0 ? 'us' : 'them';
 }
 
 /** Have ours done what there was to do? Of a convoy, some have to be stopped, and the rest be through. */
-export function isTaskDone(task: TaskEnd): boolean {
+export function isTaskDone(task: TaskResult): boolean {
   switch (task.kind) {
     case 'none':
       return false;

@@ -1,13 +1,13 @@
 // The fights of a campaign (src/campaign/campaign.ts): who fights in them, and what comes of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crewLeft } from '../../../src/campaign/fight-end.ts';
+import { crewLeft } from '../../../src/campaign/fight-result.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards, PlaceGuards } from '../../../src/config/types.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { calm, destroy, run, seated } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, convoyOver } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import {
   game,

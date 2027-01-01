@@ -16,7 +16,7 @@ import {
   alarmSteps,
   alarmText,
   atOnceText,
-  fightResult,
+  fightHeadline,
   END_TURN,
   enteredText,
   goodsText,
@@ -33,7 +33,7 @@ import {
   signalText,
   TAKE_BACK,
   outcomeText,
-  overResult,
+  overHeadline,
   modHints,
   modNow,
   modsNews,
@@ -41,13 +41,13 @@ import {
   slotsText,
   pickText,
   progressText,
-  type QuestEnd,
+  type QuestResult,
   startText,
   PROBE_TEXT,
   probeWayText,
   scansText,
   shipsLeft,
-  trialResult,
+  trialHeadline,
   trustText,
   turnsText,
   wasWon,
@@ -77,7 +77,7 @@ import {
   switchedOffBy,
   workingOf,
 } from '../ark-mods.ts';
-import { fightEndOf, type FightEnd } from '../fight-end.ts';
+import { fightResultOf, type FightResult } from '../fight-result.ts';
 import { hardestWin, isOpen } from '../campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../market.ts';
@@ -2274,28 +2274,28 @@ function campaignResult(g: Game): Result | null {
     { over } = c.state;
   if (news && 'trial' in news) {
     const passed = news.trial === 'passed';
-    return { ...trialResult(passed), color: passed ? WON_COLOR : LOST_COLOR };
+    return { ...trialHeadline(passed), color: passed ? WON_COLOR : LOST_COLOR };
   }
-  if (over) return { ...overResult(over), color: over === 'won' ? WON_COLOR : LOST_COLOR };
+  if (over) return { ...overHeadline(over), color: over === 'won' ? WON_COLOR : LOST_COLOR };
   if (!g.world) return null;
-  const end = fightEndOf(g.world),
-    quest = questEndIn(news);
-  return { ...fightResult(c, end, quest), color: fightColor(end, quest) };
+  const result = fightResultOf(g.world),
+    quest = questResultIn(news);
+  return { ...fightHeadline(c, result, quest), color: fightColor(result, quest) };
+}
+
+/** What the news of a fight says that it did for a quest. */
+function questResultIn(news: Game['campaign']['news']): QuestResult {
+  if (!news || 'caught' in news) return undefined;
+  if (news.won) return 'won';
+  return news.quests?.some((q) => q.how === 'failed') ? 'failed' : undefined;
 }
 
 const WON_COLOR = 'var(--color-crew)',
   GOT_AWAY_COLOR = 'var(--color-gold)',
   LOST_COLOR = 'var(--color-muted)';
-function fightColor(end: FightEnd, quest: QuestEnd): string {
-  if (wasWon(end, quest)) return WON_COLOR;
-  return end.gotAway ? GOT_AWAY_COLOR : LOST_COLOR;
-}
-
-/** What the news of a fight says that it did for a quest. */
-function questEndIn(news: Game['campaign']['news']): QuestEnd {
-  if (!news || 'caught' in news) return undefined;
-  if (news.won) return 'won';
-  return news.quests?.some((q) => q.how === 'failed') ? 'failed' : undefined;
+function fightColor(result: FightResult, quest: QuestResult): string {
+  if (wasWon(result, quest)) return WON_COLOR;
+  return result.gotAway ? GOT_AWAY_COLOR : LOST_COLOR;
 }
 
 /** The whole campaign once it is over, in place of who fought in its final fight: what it came to, beside the map as it was at the end. */

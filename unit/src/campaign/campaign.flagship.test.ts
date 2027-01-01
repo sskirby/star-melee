@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { sameHex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, noneLeft } from './fight-end.set-up.ts';
+import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { attacksFlagship, guards, place, rules, shipped, ships, there } from './campaign.set-up.ts';
 
 test('each place that weakens the flagship does so while it is held', () => {

@@ -27,7 +27,7 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../../../src/camp
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight, noneLeft, convoyOver } from './fight-end.set-up.ts';
+import { crews, endFight, noneLeft, convoyOver } from './fight-result.set-up.ts';
 import { upgraded } from '../../../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../../../src/config/types.ts';
 import { told, infoAt } from './words.set-up.ts';

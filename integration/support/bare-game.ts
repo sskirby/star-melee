@@ -256,9 +256,16 @@ export class BareGame {
 
   /** The heading of the element with this id. */
   title(id: string): string {
+    return words(this.heading(id));
+  }
+  /** The name of that heading's colour in the theme, such as `gold`. */
+  titleColor(id: string): string | undefined {
+    return /color:var\(--color-(\w+)\)/.exec(this.heading(id))?.[1];
+  }
+  private heading(id: string): string {
     const heading = /<h([12])\b.*?<\/h\1>/s.exec(this.html(`id="${id}"`));
     assert.ok(heading, `a heading in ${id}`);
-    return words(heading[0]);
+    return heading[0];
   }
 
   /** What the campaign's panel lists of the hex under the cursor, such as `{ Talk: '3 places marked on your map' }`. */

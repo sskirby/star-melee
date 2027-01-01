@@ -5,7 +5,7 @@ import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, lend, nothing, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight, foesWith } from './fight-end.set-up.ts';
+import { crews, endFight, foesWith } from './fight-result.set-up.ts';
 import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
 

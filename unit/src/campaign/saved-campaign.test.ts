@@ -12,11 +12,11 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Campaign, parseCampaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
-import { type FightEnd, fightEndOf } from '../../../src/campaign/fight-end.ts';
+import { type FightResult, fightResultOf } from '../../../src/campaign/fight-result.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { endFight, noneLeft } from './fight-end.set-up.ts';
+import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -96,13 +96,13 @@ function withRareMods(): CampaignState[] {
   return all;
 }
 /** A fight that is broken off as soon as it begins, which takes no time. */
-const brokenOff = (fight: CampaignFight) => fightEndOf(worldOf(game, fight));
+const brokenOff = (fight: CampaignFight) => fightResultOf(worldOf(game, fight));
 /** Such a fight as if it had been won. `costly`: with the loss of the first ship, if there is more than one. */
-function wonAtOnce(fight: CampaignFight, costly: boolean): FightEnd {
-  const end = brokenOff(fight),
-    { ours, theirs } = end.crew,
+function wonAtOnce(fight: CampaignFight, costly: boolean): FightResult {
+  const result = brokenOff(fight),
+    { ours, theirs } = result.crew,
     left = ours.map((crew, i) => (i === 0 && ours.length > 1 && costly ? 0 : crew));
-  return { ...end, crew: { ours: left, theirs: theirs.map(() => 0) } };
+  return { ...result, crew: { ours: left, theirs: theirs.map(() => 0) } };
 }
 
 /** Plays the campaigns, and saves those that have something new, in a file named after the last commit. */

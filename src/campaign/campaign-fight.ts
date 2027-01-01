@@ -1,5 +1,5 @@
 // The fights of a campaign: what the one that is on starts with, by what it is for and where the ark is (`planFight`), and what
-// comes of it for the ark, its fleet and the place, once it is flown (`settled`). How it ended: src/campaign/fight-end.ts.
+// comes of it for the ark, its fleet and the place, once it is flown (`settled`). How it ended: src/campaign/fight-result.ts.
 // `Campaign` (src/campaign/campaign.ts) has the state, and says when a fight begins. The rounds of a quest's: src/campaign/quests.ts.
 
 import { upgraded } from '../fight-setup/upgrades.ts';
@@ -27,7 +27,7 @@ import {
   stepOf,
   winQuest,
 } from './quests.ts';
-import { type FightEnd, isTaskDone, type TaskEnd } from './fight-end.ts';
+import { type FightResult, isTaskDone, type TaskResult } from './fight-result.ts';
 import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
 import { betterAce, SCAVENGERS } from './last-ark.ts';
@@ -400,34 +400,34 @@ interface Aftermath {
 }
 
 /** What came of the fight that is on, which is over: see `Campaign.settle`. */
-export function settled(c: Campaign, end: FightEnd): Outcome {
+export function settled(c: Campaign, result: FightResult): Outcome {
   const { state } = c,
     cause = state.fight,
-    { ours, theirs } = end.crew,
-    { task } = end;
+    { ours, theirs } = result.crew,
+    { task } = result;
   if (!cause) throw new Error('There is no fight to settle.');
   const quest = questOf(c, cause);
   delete state.odd;
-  if (quest) return settleQuest(c, quest, end);
+  if (quest) return settleQuest(c, quest, result);
   state.fight = null;
   const at = foughtAt(c, cause);
   if (at && c.isTrial(at.place, at.option)) return settleVault(c, at, ours[0] > 0, theirs[0] > 0);
   const { fallen } = state,
-    won = isWon(end),
-    home = comeHome(c, ours, end.flew, won),
+    won = isWon(result),
+    home = comeHome(c, ours, result.flew, won),
     beaten = beatenOf(c, at, theirs),
     spoils = mayTakeSpoils(c, at, theirs) ? takeSpoils(c, beaten, won) : null,
     after: Aftermath = { home, beaten, spoils };
-  if (!at) return settleFlagship(c, theirs, end.rebels, after);
+  if (!at) return settleFlagship(c, theirs, result.rebels, after);
   if (captainFought(c, at)) return settleCaptain(c, at.place, [ours[0], theirs[0]], fallen, after);
   if (task.kind === 'wreck' && task.to === 'them') return loseWreck(c, at.place, after);
   const guards = at.place.guards[at.option];
-  thinGuards(c, at, end);
-  return isPlaceLost(c, at, task) ? losePlace(c, at, after) : winPlace(c, at, guards, task, after);
+  thinGuards(c, at, result);
+  return isPlaceLost(c, at, task) ? losePlace(c, at, task, after) : winPlace(c, at, guards, task, after);
 }
 
 /** Have ours done what there was to do, or beaten everybody? (With a convoy, that isn't enough.) */
-const isWon = ({ task, crew }: FightEnd): boolean =>
+const isWon = ({ task, crew }: FightResult): boolean =>
   isTaskDone(task) || (task.kind !== 'convoy' && crew.theirs.every((n) => !(n > 0)));
 
 /** Their ships (ids) that have nobody left aboard, but for the flagship. */
@@ -519,7 +519,7 @@ function loseWreck(c: Campaign, place: Place, after: Aftermath): Outcome {
 }
 
 /** Only those who have crew left guard the place from now on, or nobody if ours have done what there was to do. (A convoy that is through or lost transports is off, with its escort.) */
-function thinGuards(c: Campaign, { place, option }: FoughtAt, { task, crew }: FightEnd): void {
+function thinGuards(c: Campaign, { place, option }: FoughtAt, { task, crew }: FightResult): void {
   const areGone = task.kind === 'convoy' ? task.over || task.stopped > 0 : isTaskDone(task);
   place.guards[option] = areGone ? [] : place.guards[option].filter((_, i) => crew.theirs[i] > 0);
   shareGuards(c, place, option);
@@ -527,17 +527,16 @@ function thinGuards(c: Campaign, { place, option }: FoughtAt, { task, crew }: Fi
 }
 
 /** Is there still somebody in the way at the place, or nobody of ours to go there? Of a convoy, if ours were lost before they had stopped any. */
-function isPlaceLost(c: Campaign, { place, option }: FoughtAt, task: TaskEnd): boolean {
+function isPlaceLost(c: Campaign, { place, option }: FoughtAt, task: TaskResult): boolean {
   if (task.kind === 'convoy') return !task.over && !task.stopped;
   return !c.state.fleet.length || place.guards[option].length > 0;
 }
 
 /** The ark leaves the place to those who guard it. */
-function losePlace(c: Campaign, at: FoughtAt, after: Aftermath): Outcome {
+function losePlace(c: Campaign, at: FoughtAt, task: TaskResult, after: Aftermath): Outcome {
   const { place, option } = at,
-    { convoy } = guardsAt(c, at),
     areGone = !place.guards[option].length;
-  if (convoy && areGone) c.remove(place); // (nobody is left to stop the transports, or to guard them: they are off)
+  if (task.kind === 'convoy' && areGone) c.remove(place); // (nobody is left to stop the transports, or to guard them: they are off)
   // (They have what they were after, or are gone themselves.)
   const taken = areGone ? null : loseTo(c, place),
     came = withdraw(c, at);
@@ -550,7 +549,7 @@ function winPlace(
   c: Campaign,
   at: FoughtAt,
   guards: string[],
-  task: TaskEnd,
+  task: TaskResult,
   { home: { lost, rescued, ...home }, beaten, spoils }: Aftermath,
 ): Outcome {
   const { place, option } = at,
@@ -683,7 +682,7 @@ function drawTowed(c: Campaign, beaten: readonly string[]): string | undefined {
 }
 
 /** The fight of a quest is over. If it isn't won, that was the quest. */
-function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew, task }: FightEnd): Outcome {
+function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew, task }: FightResult): Outcome {
   const { fly, ship } = stepOf(c, q).fight!,
     isBorrowed = fly === 'ship',
     beaten = [...(ship ? [q.ship!] : []), ...q.guards!].filter((_, i) => !(theirs[i] > 0)),
@@ -709,13 +708,12 @@ function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew,
 }
 
 /** Is the fight of a quest won? It is once all others are gone, or ours have done what it asks for. A ship that is borrowed for it, or that has more rounds to fly, has to be still there. */
-function isQuestWon(c: Campaign, q: QuestState, firstIsLeft: boolean, allBeaten: boolean, task: TaskEnd): boolean {
+function isQuestWon(c: Campaign, q: QuestState, firstIsLeft: boolean, allBeaten: boolean, task: TaskResult): boolean {
   const { fly, rounds } = stepOf(c, q).fight!,
     { holdOut, tug } = guardsNow(c, q);
   const needsFirst = fly === 'ship' || !!rounds,
-    isDone = task.kind === 'convoy' ? task.over : isTaskDone(task), // (only a mod has a convoy in a quest)
     onlyByLasting = holdOut ? holdOut.toTheEnd : tug?.falls;
-  return (isDone || (allBeaten && !onlyByLasting)) && (firstIsLeft || !needsFirst);
+  return (isTaskDone(task) || (allBeaten && !onlyByLasting)) && (firstIsLeft || !needsFirst);
 }
 
 /** The ark goes out of the way of whom it lost to: beside them if they have caught it, or else back to where it came from. */

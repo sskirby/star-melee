@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { fightResult, holdText } from '../../../src/campaign/campaign-words.ts';
+import { fightHeadline, holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
 import { run, playOut, lose } from '../sim/arena.ts';
-import { endFight, WON } from './fight-end.set-up.ts';
+import { endFight, WON } from './fight-result.set-up.ts';
 import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
@@ -69,7 +69,7 @@ test('whoever tows a wreck away has what it holds', () => {
 test('a wreck that was towed away is gone from the map, and the result says so', () => {
   const { c, y } = wonTug();
   assert.ok(!c.state.places.includes(y));
-  assert.equal(fightResult(c, { ...WON, task: { kind: 'wreck', to: 'us' } }).title, 'Towed away');
+  assert.equal(fightHeadline(c, { ...WON, task: { kind: 'wreck', to: 'us' } }).title, 'Towed away');
 });
 
 test('a wreck that the others tow away brings nothing', () => {

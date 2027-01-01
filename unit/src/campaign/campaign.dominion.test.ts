@@ -7,7 +7,7 @@ import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import {
   base,
   cameOfMove,

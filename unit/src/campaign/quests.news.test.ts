@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { both, nothing } from '../../../src/campaign/quests.ts';
-import { endFight, foesWith } from './fight-end.set-up.ts';
+import { endFight, foesWith } from './fight-result.set-up.ts';
 import { answerCall, entered, go, round, shipped, start } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';
 

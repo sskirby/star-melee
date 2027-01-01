@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCampaign } from '../../../src/campaign/campaign.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { guarded, raider, readBack, ships, swarm, there } from './campaign.set-up.ts';
 
 test('a campaign that was kept goes on as it was, even in the middle of a fight', () => {
