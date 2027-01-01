@@ -2,7 +2,7 @@
 // Each mode's are in its own *-ui.tsx, and src/ui/mode-screens.ts has the list. The menu and the result screen themselves, which
 // are the same for all, are in src/ui/ui.tsx.
 
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';
 import type { Color } from '../../config/types.ts';
 
@@ -24,11 +24,12 @@ export interface ModeScreens {
   /** What it is, in a line or two over the columns. `introClass`: how wide, if not as the others. */
   intro: (g: Game) => string;
   introClass?: string;
-  /** What there is to choose about it as a whole, a row (SwitchRow) for each: its tab opens them. And what is picked, in the few words that fit under the tab's name: '' if there is nothing to choose for now. */
-  Options?: Screen;
+  /**
+   * What there is to choose about it as a whole, a row (SwitchRow) for each: its tab opens them. And what is picked, in the few words that fit under the tab's name: '' if there is nothing to choose for now.
+   * `about` is what `intro` says, which the open options lie over: each puts it right under the rows that change it.
+   */
+  Options?: ComponentType<{ g: Game; about: ReactNode }>;
   picked?: (g: Game) => string;
-  /** Do those choices change what `intro` says? Then it stands under them too. */
-  introVaries?: boolean;
   /**
    * What there is to pick, side by side, each with a key. A player's own (PlayerColumn) has their number for one in every mode, so that it stays the same
    * one when the mode changes, with the place their list is at and what they are typing. `columnsClass`: for more of them than two.

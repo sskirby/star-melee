@@ -56,7 +56,6 @@ export const PracticeBar = ({ g }: GameProps) => {
 export const DUEL_SCREENS: ModeScreens = {
   intro: () => 'One ship each, one fight. Each player picks a ship; the number on each ship is its balance score.',
   Options: MeleeOptions,
-  introVaries: true,
   picked: pickedSides,
   columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} />),
   menuNews: playersNews,

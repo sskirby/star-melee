@@ -125,9 +125,28 @@ test('the options of a melee say what a fight with the picked sides is about', a
   p.assertSays('mode-options', 'Everyone on one team against a mission.');
 });
 
+test('the words about the fight stand under the sides and the goal, which they explain, and over the arena', async () => {
+  const p = await open();
+  p.game.pickSides('teams');
+  p.game.seating.setGoal({ kind: 'tug' });
+  p.assertSays('mode-options', 'Sides', 'Goal', 'The first team to tow', 'Hazards', 'Rules');
+});
+
 test('the options of a duel say what it is about, as another pick of sides changes that', async () => {
   (await open()).assertSays('mode-options', 'One ship each');
 });
+
+for (const [what, together, says] of [
+  ['one', false, 'Cross a map'],
+  ['two', true, 'Two players side by side'],
+] as const)
+  test(`the options of a gauntlet for ${what} say what it is about, under the number of players`, async () => {
+    const p = await openGame();
+    p.game.setMode('gauntlet');
+    p.game.coop.setTogether(together);
+    p.game.showOptions(true);
+    p.assertSays('mode-options', 'Players', says);
+  });
 
 /** The sides whose button is pressed, of all there are. */
 const sidesShown = (p: BareGame) =>
