@@ -1,6 +1,6 @@
 // The stat sheets of ships: beside the columns of the menu for what is picked, and beside any ship in a list that the mouse is on or that was tapped.
 
-import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore, type RefObject } from 'react';
 import { menuScreens } from './mode-screens.ts';
 import { cardRows } from '../config/abilities/index.ts';
 import { shipCard } from '../campaign/campaign-words.ts';
@@ -72,15 +72,35 @@ export function fitPauseSheets(screen: HTMLElement): void {
 /** Is this a phone held sideways? Its cards have no room for a picture. (`phone` in styles.css.) */
 const onPhone = () => window.matchMedia(PHONE).matches;
 
+/** The ship whose sheet is up, by its row in a list. `tapped`: a tap opened it. */
+interface Hovered {
+  id: string;
+  el: HTMLElement;
+  tapped: boolean;
+}
+type Card = RefObject<HTMLDivElement | null>;
+
+const rowAt = (target: EventTarget | null): HTMLElement | null =>
+  (target as Element | null)?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
+/** The row that a tap there is for: none if it is on something that has a use of its own. */
+const tappedRow = (target: EventTarget | null): HTMLElement | null =>
+  (target as Element | null)?.closest?.('[data-no-tip]') ? null : rowAt(target);
+
+const isIn = (card: Card, target: EventTarget | null): boolean => !!card.current?.contains(target as Node);
+/** Is this within the card's edges, whatever it is on? */
+function isOver(card: Card, { clientX: x, clientY: y }: MouseEvent): boolean {
+  const box = card.current?.getBoundingClientRect();
+  return !!box && x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+}
+/** A pen touches the screen, or the mouse has its main button down. (The button on a pen's side still hovers.) */
+const isPressed = (e: PointerEvent): boolean => (e.buttons & 1) > 0;
+
 /**
- * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
- * column, if the window has room. Hovering any ship in a list shows that ship's beside the list, or
- * in place of the picked one's. A finger can't hover: tapping a ship shows its sheet, and the next tap
- * anywhere else (the sheet itself too) closes it. A mouse on a touch screen still hovers.
+ * The ship in a list whose sheet `card` is to show, as the mouse, a finger or a pen says. A finger can't hover: tapping a ship
+ * shows its sheet, and the next tap anywhere else (the sheet itself too) closes it. A mouse on a touch screen still hovers.
  */
-export function ShipCards({ g }: GameProps) {
-  const [hover, setHover] = useState<{ id: string; el: HTMLElement; tapped?: boolean } | null>(null);
-  const tip = useRef<HTMLDivElement>(null);
+function useHoveredShip(card: Card): Hovered | null {
+  const [hover, setHover] = useState<Hovered | null>(null);
   const shown = useRef<HTMLElement | null>(null),
     byTap = useRef(false);
   const show = (el: HTMLElement | null, tapped = false) => {
@@ -95,23 +115,17 @@ export function ShipCards({ g }: GameProps) {
       pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
     let pressed = false; // the last press was on the card, by the only finger down (with two, no browser makes a click)
     const pointer = (e: PointerEvent) => {
-      if (e.type === 'pointerdown') pressed = e.isPrimary && !!tip.current?.contains(e.target as Node);
+      if (e.type === 'pointerdown') pressed = e.isPrimary && isIn(card, e.target);
       // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
       // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
-      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || ((e.buttons & 1) > 0 && e.pointerType === 'pen')))
-        return;
+      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (isPressed(e) && e.pointerType === 'pen'))) return;
       pen = e.pointerType === 'pen';
-      touch = e.pointerType === 'touch' || (pen && (e.type === 'pointerdown' || (e.buttons & 1) > 0)); // (1 is the tip: the button on its side still hovers)
+      touch = e.pointerType === 'touch' || (pen && (e.type === 'pointerdown' || isPressed(e)));
     };
     // A card the mouse opened lets a finger through to what's under it. A tap on the card only closes it, as on any other.
-    const onMouseCard = (e: MouseEvent) => {
-      const card = touch && !byTap.current ? tip.current?.getBoundingClientRect() : undefined;
-      return (
-        !!card && e.clientX >= card.left && e.clientX < card.right && e.clientY >= card.top && e.clientY < card.bottom
-      );
-    };
+    const onMouseCard = (e: MouseEvent) => touch && !byTap.current && isOver(card, e);
     // Safari on a phone gives a tap near the card's edge to a button that shows beside it: that tap is the card's all the same.
-    const besideCard = (e: MouseEvent) => pressed && byTap.current && !tip.current?.contains(e.target as Node);
+    const besideCard = (e: MouseEvent) => pressed && byTap.current && !isIn(card, e.target);
     const press = (e: MouseEvent) => {
       if (onMouseCard(e) || besideCard(e)) e.preventDefault();
     }; // (or a text box under it takes the focus)
@@ -136,112 +150,118 @@ export function ShipCards({ g }: GameProps) {
         shut(e);
         return;
       }
-      const on = e.target as Element | null;
-      const el = on?.closest?.('[data-no-tip]') ? null : (on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null);
+      const el = tappedRow(e.target);
       // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
       if (!(pen && el === shown.current) && onMouseCard(e)) {
         e.stopPropagation();
         shut(e);
-        return;
-      }
-      if (!el || (el === shown.current && byTap.current)) {
-        shut(e);
-        return;
-      }
-      show(el, true);
+      } else if (!el || (el === shown.current && byTap.current)) shut(e);
+      else show(el, true);
     };
     const over = (e: MouseEvent) => {
       const at = `${e.screenX} ${e.screenY}`;
       if (at !== mouse) resting = false;
       mouse = at;
       // (A pen on its way to tap a card shut mustn't close it first, and leave the tap to what's under it.)
-      if (touch || resting || (pen && byTap.current && tip.current?.contains(e.target as Node))) return;
-      const el = (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
+      if (touch || resting || (pen && byTap.current && isIn(card, e.target))) return;
+      const el = rowAt(e.target);
       if (el !== closed) closed = null;
       else if (pen && el) return;
-      if (el === shown.current) return;
-      show(el);
+      if (el !== shown.current) show(el);
     };
-    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
-      document.addEventListener(type, pointer, true);
-    document.addEventListener('mousedown', press, true);
-    document.addEventListener('click', tap, true);
     const key = () => {
       resting = true;
       hide();
     };
-    for (const type of ['mouseover', 'mousemove'] as const) document.addEventListener(type, over);
-    document.addEventListener('keydown', key, true); // (before a filter box keeps it from the game)
     // The wheel moves the list under a still mouse on purpose.
     const wheel = () => {
       resting = false;
     };
-    document.addEventListener('wheel', wheel, { passive: true });
     const leave = () => {
       closed = null;
       hide();
     };
-    document.documentElement.addEventListener('mouseleave', leave);
-    return () => {
-      for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
-        document.removeEventListener(type, pointer, true);
-      document.removeEventListener('mousedown', press, true);
-      document.removeEventListener('click', tap, true);
-      for (const type of ['mouseover', 'mousemove'] as const) document.removeEventListener(type, over);
-      document.removeEventListener('keydown', key, true);
-      document.removeEventListener('wheel', wheel);
-      document.documentElement.removeEventListener('mouseleave', leave);
-    };
+    const until = new AbortController(),
+      { signal } = until,
+      first = { signal, capture: true };
+    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
+      document.addEventListener(type, pointer, first);
+    document.addEventListener('mousedown', press, first);
+    document.addEventListener('click', tap, first);
+    for (const type of ['mouseover', 'mousemove'] as const) document.addEventListener(type, over, { signal });
+    document.addEventListener('keydown', key, first); // (before a filter box keeps it from the game)
+    document.addEventListener('wheel', wheel, { signal, passive: true });
+    document.documentElement.addEventListener('mouseleave', leave, { signal });
+    return () => until.abort();
   }, []);
   // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
   useLayoutEffect(() => {
     if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide();
   });
+  return hover;
+}
+
+/** Put the card beside the player's column, level with this row of it (placeShipTip), or beside the campaign's map. */
+function placeBesideRow(card: HTMLElement, row: HTMLElement): void {
+  const map = row.closest('#map-panel');
+  // In #ui, which is as large as the window but for what a phone with a notch wants kept clear.
+  const ui = document.getElementById('ui')!.getBoundingClientRect();
+  const within = (el: Element) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return { left: left - ui.left, top: top - ui.top, width, height };
+  };
+  const boxes = () => ({
+    card: within(card),
+    row: within(row),
+    column: within(map ?? row.closest('.player, .side') ?? row),
+    screen: ui,
+  });
+  card.removeAttribute('style');
+  delete card.dataset.brief;
+  delete card.dataset.bare;
+  if (!map) {
+    if (card.scrollHeight > card.clientHeight) card.dataset.bare = '';
+    putAt(card, placeShipTip(boxes()));
+    return;
+  }
+  const { width, maxHeight } = placeTipLeft(boxes());
+  putAt(card, { width, maxHeight });
+  fitSheet(card);
+  putAt(card, placeTipLeft(boxes()));
+}
+
+/** Set these of an element's styles, in pixels. */
+function putAt({ style }: HTMLElement, at: Partial<Record<'left' | 'top' | 'width' | 'maxHeight', number>>): void {
+  for (const [name, px] of Object.entries(at)) style[name as keyof typeof at] = `${px}px`;
+}
+
+/**
+ * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
+ * column, if the window has room. Hovering any ship in a list, or tapping it, shows that ship's beside the list, or
+ * in place of the picked one's.
+ */
+export function ShipCards({ g }: GameProps) {
+  const tip = useRef<HTMLDivElement>(null),
+    hover = useHoveredShip(tip);
   const roomy = useRoomForCards(),
     { cards } = menuScreens(g);
   const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
-  const hovered = picking && hover ? Number(hover.el.closest<HTMLElement>('.player')?.dataset.player) : null;
-  const sheets = picking ? cards(g).map((id, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : id) })) : [];
-  // Beside the player's column, level with the row (placeShipTip); measured after drawing, since that's when the card has a size.
+  // Measured after drawing, since that's when the card has a size.
   useLayoutEffect(() => {
-    if (!hover || !tip.current) return;
-    const card = tip.current,
-      map = hover.el.closest('#map-panel');
-    // In #ui, which is as large as the window but for what a phone with a notch wants kept clear.
-    const ui = document.getElementById('ui')!.getBoundingClientRect();
-    const within = (el: Element) => {
-      const { left, top, width, height } = el.getBoundingClientRect();
-      return { left: left - ui.left, top: top - ui.top, width, height };
-    };
-    const boxes = () => ({
-      card: within(card),
-      row: within(hover.el),
-      column: within(map ?? hover.el.closest('.player, .side') ?? hover.el),
-      screen: ui,
-    });
-    const put = (at: Record<string, number>) => {
-      for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`);
-    };
-    card.removeAttribute('style');
-    delete card.dataset.brief;
-    delete card.dataset.bare;
-    if (!map) {
-      if (card.scrollHeight > card.clientHeight) card.dataset.bare = '';
-      put(placeShipTip(boxes()));
-      return;
-    }
-    const { width, maxHeight } = placeTipLeft(boxes());
-    put({ width, maxHeight });
-    fitSheet(card);
-    put(placeTipLeft(boxes()));
+    if (hover && tip.current) placeBesideRow(tip.current, hover.el);
   }, [hover]);
-  const { ship: s = null, top = [] } = hover ? (shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {}) : {};
-  if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
-  if (!s || !hover) return null;
+  if (picking) return <PickedSheets g={g} ids={cards(g)} hover={hover} />;
+  return hover && <HoveredSheet g={g} ref={tip} hover={hover} />;
+}
+
+/** The sheet of the ship in a list that the mouse is on, or that was tapped. */
+function HoveredSheet({ g, ref, hover }: GameProps & { ref: Card; hover: Hovered }) {
+  const { ship = null, top = [] } = shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {};
+  if (!ship) return null;
   return (
     <SheetBox
       id="ship-tip"
-      ref={tip}
+      ref={ref}
       className={cx(
         'absolute z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
         // One a tap opened takes the next tap, to close. One the mouse is showing lets the mouse through to the ship under it,
@@ -251,9 +271,19 @@ export function ShipCards({ g }: GameProps) {
     >
       {hover.tapped && <div className="-mt-1 mb-0.5 text-right text-2xs opacity-60">Tap to close ✕</div>}
       {top.length > 0 && <p className="m-0 mb-1 text-gold">{top.join(', ')}</p>}
-      <ShipSheet g={g} s={s} />
+      <ShipSheet g={g} s={ship} />
     </SheetBox>
   );
+}
+
+/** The sheets of the picked ships (`ids`), or for one player in place of it that of the ship that the mouse is on in their list. */
+function PickedSheets({ g, ids, hover }: GameProps & { ids: string[]; hover: Hovered | null }) {
+  const at = hover && Number(hover.el.closest<HTMLElement>('.player')?.dataset.player);
+  return ids.map((id, i) => {
+    const hovered = i === at,
+      s = g.shipById(hovered ? hover!.id : id);
+    return s && <PickedSheet key={i} g={g} i={i} s={s} hovered={hovered} />;
+  });
 }
 
 /** The sheet that stays beside player i's column: of the ship they picked, or the one the mouse is on. */

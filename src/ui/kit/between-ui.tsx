@@ -38,15 +38,19 @@ export function whoIsLost(g: Game, short?: boolean): string | null {
 }
 
 /** Why the match stands still. `short`: see whoIsLost. */
-export const waitReason = (g: Game, short?: boolean): string =>
-  whoIsLost(g, short) ??
-  (whoIsAway(g)
-    ? `${whoIsAway(g)} switched away`
-    : g.spectating
-      ? 'Waiting for the host...'
-      : g.online?.melee
-        ? `Waiting for ${listed(g.online.hostTicks!.unheard.map((i) => g.online!.nameOf(i))) || 'the others'}...`
-        : `Waiting for ${g.online?.names[g.online.across] || (g.mode === 'melee' ? 'the host' : g.online?.otherIs)}...`);
+export function waitReason(g: Game, short?: boolean): string {
+  const lost = whoIsLost(g, short);
+  if (lost !== null) return lost;
+  const away = whoIsAway(g);
+  if (away) return `${away} switched away`;
+  return `Waiting for ${g.spectating ? 'the host' : whoIsAwaited(g)}...`;
+}
+
+/** Whose keys the match waits for. */
+function whoIsAwaited({ online: o, mode }: Game): string | undefined {
+  if (o?.melee) return listed(o.hostTicks!.unheard.map((i) => o.nameOf(i))) || 'the others';
+  return o?.names[o.across] || (mode === 'melee' ? 'the host' : o?.otherIs);
+}
 
 /** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
 export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) =>

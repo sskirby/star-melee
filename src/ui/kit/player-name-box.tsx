@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { isFunctionKey } from '../../settings/input.ts';
 import type { Game } from '../../app/main.ts';
 import { typedName } from '../../settings/player-name.ts';
-import { TextInput } from './ui-kit.tsx';
+import { leavesTextBox, TextInput } from './ui-kit.tsx';
 
 /** The box with the focus: what is in it, and when that last changed. Still so as its screen makes way for another. */
 let inUse: { text: string; typedAt: number; second: boolean } | null = null;
@@ -18,10 +18,6 @@ const stillTyping = (second: boolean) =>
 
 /** A box has the focus, which nothing that comes up may take from it. */
 export const nameBoxInUse = (): boolean => inUse !== null;
-
-/** Enter or Esc, but not one that is an input method's. (229: Safari's Enter that accepts what was composed.) */
-const leavesTheBox = (e: KeyboardEvent): boolean =>
-  !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape');
 
 /** Cut what is typed to what a name may hold, with the cursor staying where it was. */
 function cutToName(el: HTMLInputElement): void {
@@ -36,7 +32,7 @@ function cutToName(el: HTMLInputElement): void {
 function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | null): void {
   if (isFunctionKey(e.code)) return;
   e.stopPropagation();
-  if (!leavesTheBox(e)) return;
+  if (!leavesTextBox(e)) return;
   e.preventDefault();
   e.currentTarget.blur();
   if (e.key === 'Enter') next?.()?.focus();

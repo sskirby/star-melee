@@ -13,7 +13,7 @@
 // ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its "Reset all tweaks".
 
 import { useLayoutEffect, useRef, useState, useEffect } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
 import { LEADER } from '../ai/arena-results.ts';
@@ -80,8 +80,11 @@ import {
   Title,
   useKeysTakeFocus,
   useTooHigh,
+  whenLifted,
 } from './kit/ui-kit.tsx';
 import type { Ui } from '../app/screens.ts';
+import type { Spot } from '../sim/world/framing.ts';
+import type { Point } from '../sim/space/motion.ts';
 import { connectionText, netInfoText, pingText, roomText } from '../online/net-info.ts';
 
 type GameProps = { g: Game };
@@ -91,8 +94,23 @@ let mounted: Root | null = null;
 
 /** Draw the UI for this game into `container`. Call render() after any change to the game's state. */
 export function mountUi(container: HTMLElement, game: Game): Ui {
-  // React hands an error thrown while drawing to `onUncaughtError`, after taking the UI down, rather than throwing it
-  // on to whoever asked for the drawing. render() does that instead, so that an error at startup is seen as one.
+  const { root, draw } = openRoot(container, game);
+  guardClicks(() => game.everyClickCounts);
+  leaveButtonsToKeyboard(container);
+  markLastPointer();
+  // Once the "could not start" screen has taken over, whatever the game still does draws nothing.
+  return {
+    render: () => {
+      if (mounted === root) draw();
+    },
+  };
+}
+
+/**
+ * Where React draws this game. It hands an error thrown while drawing to `onUncaughtError`, after taking the UI down, rather than throwing it
+ * on to whoever asked for the drawing. `draw` does that instead, so that an error at startup is seen as one.
+ */
+function openRoot(container: HTMLElement, game: Game): { root: Root; draw: () => void } {
   let drawing = false;
   let thrown: { err: unknown } | null = null;
   const root = (mounted = createRoot(container, {
@@ -114,7 +132,11 @@ export function mountUi(container: HTMLElement, game: Game): Ui {
       throw err;
     }
   };
-  guardClicks(() => game.everyClickCounts);
+  return { root, draw };
+}
+
+/** The focus is for the keyboard, which presses a button once. */
+function leaveButtonsToKeyboard(container: HTMLElement): void {
   const onButton = (e: Event) => !!(e.target as Element | null)?.closest?.('button, a');
   // Enter presses the button that Tab moved to, but once: held down, it would go on to press what the next screen puts there.
   container.addEventListener('keydown', (e) => {
@@ -127,8 +149,13 @@ export function mountUi(container: HTMLElement, game: Game): Ui {
       (document.activeElement as HTMLElement | null)?.blur();
     }
   });
-  // Screens give a button the focus for the keyboard, and browsers ring it even after a tap or a click. styles.css leaves
-  // the ring out while a pointer was used last. A touch screen starts that way: no key has been pressed yet.
+}
+
+/**
+ * Have the page say which pointer was used last (`data-pointer`), until a key is. Screens give a button the focus for the keyboard, and browsers ring it even after a tap or a click. styles.css leaves
+ * the ring out while a pointer was used last. A touch screen starts that way: no key has been pressed yet.
+ */
+function markLastPointer(): void {
   const page = document.documentElement;
   if (window.matchMedia('(pointer: coarse)').matches) page.dataset.pointer = 'touch';
   window.addEventListener(
@@ -148,12 +175,6 @@ export function mountUi(container: HTMLElement, game: Game): Ui {
     },
     true,
   );
-  // Once the "could not start" screen has taken over, whatever the game still does draws nothing.
-  return {
-    render: () => {
-      if (mounted === root) draw();
-    },
-  };
 }
 
 /** The "could not start" screen (or "the game stopped"), for when there is no game to show. It takes the place of a menu that is already up. */
@@ -217,9 +238,20 @@ type SidePageName = Game['sidePage'];
 /** The side page that one is opened over, where there is one. */
 const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings' };
 
+/** The page that was opened over what is up now, if `before` is being closed and `now` is the way back. Else null. */
+function closedOver(before: SidePageName, now: SidePageName): SidePageName {
+  let closed = before;
+  while (closed && (OVER[closed] ?? null) !== now) closed = OVER[closed] ?? null;
+  return closed;
+}
+
+/** Give the focus back to what had it. (The mode's options, where that was, may have closed: then to their tab.) */
+const focusAgain = (id: string): void =>
+  (document.getElementById(id) ?? document.querySelector<HTMLElement>(TAB_ON))?.focus();
+
 /**
  * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
- * focus back on that button as they close it. (The mouse and a finger give no button the focus, see mountUi, and leave it
+ * focus back on that button as they close it. (The mouse and a finger give no button the focus, see leaveButtonsToKeyboard, and leave it
  * alone: Enter is for Fight! then.)
  */
 function useReturnFocus(g: Game): void {
@@ -239,15 +271,14 @@ function useReturnFocus(g: Game): void {
     }
     if (before === page) return;
     was.current = page;
-    let closed = before; // the one that was opened over what is up now, if this is the way back
-    while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
+    const closed = closedOver(before, page);
     if (closed) {
       const from = openers.current.get(closed);
       forEditor.current = g.overlay === 'tweaks' ? closed : null;
       if (!forEditor.current) openers.current.delete(closed);
       // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
       if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer)
-        (document.getElementById(from.id) ?? document.querySelector<HTMLElement>(TAB_ON))?.focus(); // (the mode's options, where it was, may have closed: then on their tab)
+        focusAgain(from.id);
     } else if (page) {
       // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
       const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
@@ -290,35 +321,14 @@ export function App({ g }: GameProps) {
       <div className="contents" inert={ov === 'tweaks' && !!g.editor}>
         <Hud g={g} hidden={!hud} low={paused} />
         {g.practice.on && ov === null && <PracticeBar g={g} />}
-        {hud &&
-          ov === null &&
-          (g.shown?.holdOut ||
-            !!g.shown?.convoys.length ||
-            !!g.shown?.hulks.length ||
-            g.shown?.ships.some((s) => s.cfg.flagship) ||
-            typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
+        {hud && ov === null && hasClock(g.shown) && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
         {((ov === null && !g.onlinePaused && !g.skipping) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && !g.onlinePaused && <OutNote g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && (
-          <Float
-            id="fight-rule"
-            at="bottom"
-            className={
-              cx(
-                'pointer-events-none w-max max-w-[calc(60*var(--vw))] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100*var(--vw)-22.5rem)] phone:py-1 phone:text-xs',
-                g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14',
-                g.practice.on ? 'phone:top-27' : 'phone:top-14',
-                (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */,
-              ) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */
-            }
-          >
-            <b className="text-gold">{g.newRule.name}</b> {g.newRule.text}
-          </Float>
-        )}
+        {ov === null && !g.onlinePaused && g.newRule && <FightRule g={g} rule={g.newRule} />}
         {/* (The menu stays as it is under the panels that lie over it, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.overMenu) && (
           <div className="contents" inert={g.overMenu}>
@@ -336,50 +346,7 @@ export function App({ g }: GameProps) {
         {g.netWaiting() && !g.onlinePaused && (
           <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />
         )}
-        {g.toastText && (
-          <Float
-            id="toast"
-            at="top"
-            onClick={
-              closes && !g.toastAction
-                ? () => {
-                    if (!getSelection()?.toString()) g.closeToast();
-                  }
-                : undefined
-            }
-            className={cx(
-              'flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2',
-              ov === 'menu' && 'phone:top-auto phone:bottom-14' /* clear of the switches */,
-              ov === null && g.touchUi && 'phone:max-w-[calc(100*var(--vw)-22.5rem)]' /* between the ships' boxes */,
-              ov === null &&
-                g.touchUi &&
-                (g.campaign.mayAskArk || g.campaign.mayRetreat
-                  ? 'phone:top-22' /* under the ark's buttons */
-                  : g.practice.on
-                    ? 'phone:top-27' /* under the buttons for another ship */
-                    : 'phone:top-14') /* under the pause button */,
-              // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
-              '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3',
-            )}
-          >
-            <span className="whitespace-pre-line select-text">{g.toastText}</span>
-            {g.toastAction && (
-              <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>
-                {g.toastAction.label}
-              </Button>
-            )}
-            {closes && (
-              <Button
-                id="btn-toast-close"
-                aria-label="Close"
-                className="shrink-0 px-2 py-0.5"
-                onClick={() => g.closeToast()}
-              >
-                ✕
-              </Button>
-            )}
-          </Float>
-        )}
+        {g.toastText && <Toast g={g} closes={closes} />}
         {/* (A phone has no room for them beside a panel over the menu. On the campaign's map "End turn" has the corner: they are on the menu.) */}
         {!onMap && (
           <div
@@ -395,23 +362,7 @@ export function App({ g }: GameProps) {
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
         {/* (The settings have one of their own.) */}
-        {(ov ? g.replayed && !g.sidePage : !g.onlinePaused) && (
-          <FrameRate
-            className={cx(
-              'fixed left-1/2 z-30 -translate-x-1/2',
-              g.touchUi && !ov
-                ? cx(
-                    'bottom-28',
-                    g.online && g.clockText
-                      ? 'phone:bottom-27' /* over the clock, which is over the ping */
-                      : 'phone:bottom-16',
-                  ) /* between the thumbs, as the top is full */
-                : g.world?.convoys[0]?.wins
-                  ? 'top-28'
-                  : 'top-19' /* under the clock, and how far a run is */,
-            )}
-          />
-        )}
+        {(ov ? g.replayed && !g.sidePage : !g.onlinePaused) && <FightFrameRate g={g} />}
       </div>
       {g.editor?.resetPlace &&
         createPortal(
@@ -424,6 +375,89 @@ export function App({ g }: GameProps) {
       <RotateNote />
     </>
   );
+}
+
+/** Is the fight one with a clock, or something else that HoldClock tells? */
+const hasClock = (world: Game['shown']): boolean =>
+  !!world &&
+  (!!world.holdOut ||
+    !!world.convoys.length ||
+    !!world.hulks.length ||
+    world.ships.some((s) => s.cfg.flagship) ||
+    typeof world.leaving === 'number');
+
+/** The special rule that a fight begins with. */
+const FightRule = ({ g, rule }: GameProps & { rule: NonNullable<Game['newRule']> }) => (
+  <Float
+    id="fight-rule"
+    at="bottom"
+    className={
+      cx(
+        'pointer-events-none w-max max-w-[calc(60*var(--vw))] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100*var(--vw)-22.5rem)] phone:py-1 phone:text-xs',
+        g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14',
+        g.practice.on ? 'phone:top-27' : 'phone:top-14',
+        (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */,
+      ) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */
+    }
+  >
+    <b className="text-gold">{rule.name}</b> {rule.text}
+  </Float>
+);
+
+/** A message. `closes`: a tap on it, or on its ✕, does away with it. */
+const Toast = ({ g, closes }: GameProps & { closes: boolean }) => (
+  <Float
+    id="toast"
+    at="top"
+    onClick={
+      closes && !g.toastAction
+        ? () => {
+            if (!getSelection()?.toString()) g.closeToast();
+          }
+        : undefined
+    }
+    className={cx(
+      'flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2',
+      g.overlay === 'menu' && 'phone:top-auto phone:bottom-14' /* clear of the switches */,
+      g.overlay === null && g.touchUi && 'phone:max-w-[calc(100*var(--vw)-22.5rem)]' /* between the ships' boxes */,
+      g.overlay === null && g.touchUi && underTopButtons(g),
+      // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
+      '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3',
+    )}
+  >
+    <span className="whitespace-pre-line select-text">{g.toastText}</span>
+    {g.toastAction && (
+      <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>
+        {g.toastAction.label}
+      </Button>
+    )}
+    {closes && (
+      <Button id="btn-toast-close" aria-label="Close" className="shrink-0 px-2 py-0.5" onClick={() => g.closeToast()}>
+        ✕
+      </Button>
+    )}
+  </Float>
+);
+
+/** On a phone, a place for a message below the buttons that a fight has at the top. */
+function underTopButtons(g: Game): string {
+  if (g.campaign.mayAskArk || g.campaign.mayRetreat) return 'phone:top-22'; // the ark's
+  if (g.practice.on) return 'phone:top-27'; // those for another ship
+  return 'phone:top-14'; // the pause button
+}
+
+/** The frame rate over a fight, clear of what else is there. */
+const FightFrameRate = ({ g }: GameProps) => (
+  <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', frameRatePlace(g))} />
+);
+function frameRatePlace(g: Game): string {
+  // (By touch between the thumbs, as the top is full.)
+  if (g.touchUi && !g.overlay)
+    return cx(
+      'bottom-28',
+      g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16',
+    );
+  return g.world?.convoys[0]?.wins ? 'top-28' : 'top-19'; // under the clock, and how far a run is
 }
 
 /** Says which ship a player who lost theirs gets, and then that they fly it. (Below the clock and the frame rate, between the ships' boxes. At the bottom above the clock where there is no room between them, or the ark's buttons are at the top. Said by the Announcer.) */
@@ -465,6 +499,10 @@ const LAUNCHED_PAIR = ['left-[35%]', 'left-[65%]'].map(
   (left) => `top-[max(40%,min(330px,83%))] ${left} text-[min(180px,13vw,30vh)]/none`,
 );
 
+/** Is the one to the right of the other, and not just above or below it? */
+const isRightOf = (one: Spot, other: Spot): boolean =>
+  one.x - other.x > Math.min(window.innerWidth, window.innerHeight) / 8;
+
 /**
  * 3, 2, 1, Go! over the arena as a fight begins or goes on after a pause, for each player here, in their colour, or once for whoever only watches. (Out of the way of fingers, and not
  * for the Announcer. Below the HUD's cards in a small window.)
@@ -472,7 +510,7 @@ const LAUNCHED_PAIR = ['left-[35%]', 'left-[65%]'].map(
 function StartCountdown({ g }: GameProps) {
   const own = g.playersHere(),
     [one, two] = own.map((p) => g.launchSpot(p));
-  if (one && two && one.x - two.x > Math.min(window.innerWidth, window.innerHeight) / 8) own.reverse(); // (each on the side of their ship; one above the other, player 1 is on the left)
+  if (one && two && isRightOf(one, two)) own.reverse(); // (each on the side of their ship; one above the other, player 1 is on the left)
   return (
     <div id="countdown" aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
       {!own.length && <Launch g={g} p={null} at={LAUNCHED_ALONE} />}
@@ -481,6 +519,20 @@ function StartCountdown({ g }: GameProps) {
       ))}
     </div>
   );
+}
+
+/** For the styles of a number that shoots out of a ship: where that is, and how far off and which way it is from where the number comes to rest. */
+function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
+  const dx = ship.x - rest.x,
+    dy = ship.y - rest.y;
+  return {
+    '--x': `${ship.x}px`,
+    '--y': `${ship.y}px`,
+    '--dx': `${dx}px`,
+    '--dy': `${dy}px`,
+    '--far': `${Math.hypot(dx, dy)}px`,
+    '--turn': `${Math.atan2(-dy, -dx)}rad`,
+  };
 }
 
 /**
@@ -496,17 +548,8 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
   useLayoutEffect(() => {
     if (!spot || !box.current || !number.current) return;
     const { offsetLeft, offsetTop } = number.current; // (where its middle comes to rest, wherever its animation has it)
-    const dx = spot.x - offsetLeft,
-      dy = spot.y - offsetTop;
-    const vars = {
-      '--x': `${spot.x}px`,
-      '--y': `${spot.y}px`,
-      '--dx': `${dx}px`,
-      '--dy': `${dy}px`,
-      '--far': `${Math.hypot(dx, dy)}px`,
-      '--turn': `${Math.atan2(-dy, -dx)}rad`,
-    };
-    for (const [name, value] of Object.entries(vars)) box.current.style.setProperty(name, value);
+    const way = wayOfLaunch(spot, { x: offsetLeft, y: offsetTop });
+    for (const [name, value] of Object.entries(way)) box.current.style.setProperty(name, value);
   }, [text, launched]); // (from where the ship is as the number appears)
   const go = text === 'Go!';
   return (
@@ -629,9 +672,7 @@ function waitNews(g: Game): { wait: string; end: string; box: string } {
     wait: waiting && !said ? waitReason(g) : '',
     end:
       waiting && o.givesUpIn != null
-        ? g.spectating
-          ? 'You leave the game if this takes too long.'
-          : 'The match ends if this takes too long.'
+        ? (g.spectating ? 'You leave the game' : 'The match ends') + ' if this takes too long.'
         : '',
     box: g.waitMenu ? 'Keep waiting, or leave the online game?' : '',
   };
@@ -732,30 +773,32 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 );
 
 /** What Game.sidePage says. `wait`: as SidePage takes it. */
-const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
-  g.sidePage === 'arena' ? (
-    <ArenaPanel g={g} />
-  ) : g.sidePage === 'customHazards' ? (
-    <CustomHazardsPanel g={g} />
-  ) : g.sidePage === 'leaderboard' ? (
-    <LeaderboardPanel g={g} />
-  ) : g.sidePage === 'settings' ? (
-    <SettingsPage g={g} wait={wait} />
-  ) : g.sidePage === 'keys' ? (
-    <KeysPage g={g} wait={wait} />
-  ) : (
-    <HowToPlay g={g} wait={wait} />
-  );
+function SidePages({ g, wait }: GameProps & { wait?: ReactNode }) {
+  switch (g.sidePage) {
+    case 'arena':
+      return <ArenaPanel g={g} />;
+    case 'customHazards':
+      return <CustomHazardsPanel g={g} />;
+    case 'leaderboard':
+      return <LeaderboardPanel g={g} />;
+    case 'settings':
+      return <SettingsPage g={g} wait={wait} />;
+    case 'keys':
+      return <KeysPage g={g} wait={wait} />;
+    default:
+      return <HowToPlay g={g} wait={wait} />;
+  }
+}
+
+/** What a spectator hears once a player has left. */
+const SEAT_IS_FREE = 'The other player left: take their place, or stay and watch whoever does.';
 
 /** What a screen reader hears of what a spectator in the picker can do. On screen the players' picks show it, and the button for a free seat. */
-const watchingNote = (g: Game): string =>
-  `You're watching this game. ${
-    g.mode === 'melee'
-      ? 'You play as soon as there is a free seat.'
-      : g.online?.waiting
-        ? 'The other player left: take their place, or stay and watch whoever does.'
-        : 'The match starts when both players are ready.'
-  }`;
+const watchingNote = (g: Game): string => `You're watching this game. ${whenToPlay(g)}`;
+function whenToPlay(g: Game): string {
+  if (g.mode === 'melee') return 'You play as soon as there is a free seat.';
+  return g.online?.waiting ? SEAT_IS_FREE : 'The match starts when both players are ready.';
+}
 
 function Menu({ g }: GameProps) {
   const room = useRef<HTMLDivElement>(null),
@@ -994,15 +1037,19 @@ const leastPhonePickerHeight = (g: Game): string => {
 
 // ---------------------------------------------------------------- overlays
 
-function Pause({ g }: GameProps) {
-  const ships = g.world?.ships ?? [];
-  // The ships show through the pause screen's dimming, so players can find theirs: the holes follow the window's size.
+/** Draw this again whenever the window changes its size. */
+function useRedrawOnResize(): void {
   const [, resized] = useState(0);
   useEffect(() => {
     const onResize = () => resized((n) => n + 1);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+}
+
+function Pause({ g }: GameProps) {
+  const ships = g.world?.ships ?? [];
+  useRedrawOnResize(); // (the ships show through the pause screen's dimming, so players can find theirs: the holes follow the window's size)
   useLayoutEffect(() => {
     const screen = document.querySelector<HTMLElement>('#pause');
     if (screen) fitPauseSheets(screen);
@@ -1066,22 +1113,23 @@ function pauseNote(g: Game): string {
   return `${by === o.me ? 'You' : o.opponent} ${what} Either of you can resume.`;
 }
 
+/** What these keys are called, one after the other. */
+const keyNames = (codes: (string | undefined)[]): string =>
+  codes
+    .filter((c): c is string => !!c)
+    .map(keyLabel)
+    .join(' / ');
+
+/** Highlight this button of the pause screen: 0 to go on, 1 to quit. */
+function highlight(g: Game, choice: Game['pauseChoice']): void {
+  if (g.pauseChoice === choice) return;
+  g.pauseChoice = choice;
+  g.render();
+}
+
 /** The pause screen's title and buttons. */
 function PauseMenu({ g }: GameProps) {
-  const players = g.config.controls.players;
-  const keys = (codes: (string | undefined)[]) =>
-    codes
-      .filter((c): c is string => !!c)
-      .map(keyLabel)
-      .join(' / ');
-  const up = keys(players.map((k) => k.thrust)),
-    down = keys(players.map((k) => k.down));
-  const choose = (choice: number) => {
-    if (g.pauseChoice !== choice) {
-      g.pauseChoice = choice;
-      g.render();
-    }
-  };
+  const { players } = g.config.controls;
   useKeysTakeFocus(g.steering.flatMap((k) => [k.thrust, k.down]));
   return (
     <>
@@ -1116,7 +1164,7 @@ function PauseMenu({ g }: GameProps) {
           className="disabled:opacity-50"
           disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */}
           selected={g.pauseChoice === 0}
-          onFocus={() => choose(0)}
+          onFocus={() => highlight(g, 0)}
           g={g}
           act={g.acts.resume}
         >
@@ -1129,7 +1177,7 @@ function PauseMenu({ g }: GameProps) {
           id="btn-quit"
           className="col-start-2"
           selected={g.pauseChoice === 1}
-          onFocus={() => choose(1)}
+          onFocus={() => highlight(g, 1)}
           onClick={() => g.quitMatch()}
         >
           {offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}
@@ -1141,7 +1189,7 @@ function PauseMenu({ g }: GameProps) {
       <HomeScreenHint g={g} />
       {!g.spectating && !g.touchUi && (
         <Hint>
-          {up} and {down} choose, Enter confirms.
+          {keyNames(players.map((k) => k.thrust))} and {keyNames(players.map((k) => k.down))} choose, Enter confirms.
         </Hint>
       )}
     </>
@@ -1153,10 +1201,7 @@ function rematchNote(g: Game): string {
   const o = g.online;
   if (!o) return '';
   if (o.inMelee) return rematchCrowdNote(g);
-  if (o.watching)
-    return o.waiting
-      ? 'The other player left: take their place, or stay and watch whoever does.'
-      : 'Waiting for the players to start the next match...';
+  if (o.watching) return o.waiting ? SEAT_IS_FREE : 'Waiting for the players to start the next match...';
   if (g.picks[o.me].ready) return waitingForThem(o);
   if (!o.matches && o.me) return `${o.opponent} is back, and is in the picker.`; // the host has reloaded
   if (!o.matches) return `${o.names[1 - o.me] || 'Someone else'} has joined, and is in the picker.`;
@@ -1406,29 +1451,67 @@ function LoadingEditor({ g }: GameProps) {
   );
 }
 
+/** Copy the link to the room, or where the browser won't, select it for the player to copy. */
+async function copyLink(lobby: Game['lobby']): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(lobby.link);
+    lobby.setStatus('Link copied.');
+  } catch {
+    document.querySelector<HTMLInputElement>('#invite-link')?.select();
+  }
+}
+
+async function shareLink(lobby: Game['lobby']): Promise<void> {
+  const { status } = lobby;
+  try {
+    await navigator.share({ title: 'Star Melee', text: 'Fight me in Star Melee!', url: lobby.link });
+  } catch (err) {
+    const closed =
+      err instanceof DOMException &&
+      (err.name === 'AbortError' || err.name === 'InvalidStateError') /* it is up already */;
+    if (!closed && lobby.status === status /* or there is worse news */)
+      lobby.setStatus('Could not share the link. Copy it instead.', true);
+  }
+}
+
+/** Is this a key that would put something in a text box? */
+const types = ({ key, code }: { key: string; code: string }): boolean =>
+  !['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(key) && !isFunctionKey(code);
+
+/** The code of the room that is open, and the link to it. */
+const RoomCode = ({ g }: GameProps) => (
+  <div className="flex flex-col items-center gap-1.5 phone:gap-0.5">
+    <Sub>Your room code</Sub>
+    <div
+      id="room-code"
+      className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_var(--color-code-glow)]"
+    >
+      {g.lobby.code}
+    </div>
+    <Sub>Send your friend the code, or this link:</Sub>
+    <div className="flex gap-1.5">
+      <TextInput id="invite-link" className="w-[340px] text-xs" readOnly value={g.lobby.link} />
+      <Button
+        id="btn-copy-link"
+        autoFocus={
+          g.dialogGrace <= 0 /* one that comes up unasked would get an Enter meant for the match */ && !nameBoxInUse()
+        }
+        onClick={() => void copyLink(g.lobby)}
+      >
+        Copy
+      </Button>
+      {'share' in navigator && (
+        <Button id="btn-share-link" onClick={() => void shareLink(g.lobby)}>
+          Share
+        </Button>
+      )}
+    </div>
+  </div>
+);
+
 /** Host a game or join one by its room code. The first button takes the focus, for the keyboard (unless an invite link is being followed, or the dialog came up by itself). */
 function Online({ g }: GameProps) {
   const u = g.lobby;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(u.link);
-      u.setStatus('Link copied.');
-    } catch {
-      document.querySelector<HTMLInputElement>('#invite-link')?.select();
-    }
-  };
-  const share = async () => {
-    const { status } = u;
-    try {
-      await navigator.share({ title: 'Star Melee', text: 'Fight me in Star Melee!', url: u.link });
-    } catch (err) {
-      const closed =
-        err instanceof DOMException &&
-        (err.name === 'AbortError' || err.name === 'InvalidStateError') /* it is up already */;
-      if (!closed && u.status === status /* or there is worse news */)
-        u.setStatus('Could not share the link. Copy it instead.', true);
-    }
-  };
   // A phone's keyboard covers the lower half or more of the screen, and the page can't count on being moved out of
   // its way. So while the code is typed the dialog scrolls the box to the top (the spacer at its end gives the room).
   const [typing, setTyping] = useState(false);
@@ -1446,34 +1529,7 @@ function Online({ g }: GameProps) {
         Your name <PlayerNameBox g={g} id="lobby-name" className="w-[190px]" placeholder="Optional" />
       </label>
       {u.code ? (
-        <div className="flex flex-col items-center gap-1.5 phone:gap-0.5">
-          <Sub>Your room code</Sub>
-          <div
-            id="room-code"
-            className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_var(--color-code-glow)]"
-          >
-            {u.code}
-          </div>
-          <Sub>Send your friend the code, or this link:</Sub>
-          <div className="flex gap-1.5">
-            <TextInput id="invite-link" className="w-[340px] text-xs" readOnly value={u.link} />
-            <Button
-              id="btn-copy-link"
-              autoFocus={
-                g.dialogGrace <= 0 /* one that comes up unasked would get an Enter meant for the match */ &&
-                !nameBoxInUse()
-              }
-              onClick={copy}
-            >
-              Copy
-            </Button>
-            {'share' in navigator && (
-              <Button id="btn-share-link" onClick={share}>
-                Share
-              </Button>
-            )}
-          </div>
-        </div>
+        <RoomCode g={g} />
       ) : u.again && u.pending ? null /* our room from before a reload is being opened again */ : (
         <div className="flex flex-col items-center gap-2.5">
           {u.roomToReopen ? (
@@ -1507,12 +1563,7 @@ function Online({ g }: GameProps) {
             }}
             // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
             onKeyDown={(e) => {
-              if (
-                e.target !== e.currentTarget ||
-                ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) ||
-                isFunctionKey(e.code)
-              )
-                return;
+              if (e.target !== e.currentTarget || !types(e)) return;
               e.stopPropagation();
               if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
             }}
@@ -1628,46 +1679,33 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
 const CLICK_WAIT = 400;
 
 /**
- * Corner speaker icon: shows muted / waiting-for-a-key / on, and toggles on click. Its volume slider shows above it
- * while the mouse is over it. By touch, once sound is on, the first tap opens the slider and the next one mutes, except
- * in a fight, where the fire buttons are over that corner: there a tap mutes, and the slider waits for a pause.
+ * Whether a press is on, or its click is still to come, that began while sound waited for one. It can let sound start before it lifts. The label of SoundToggle, and so its size and the place of the gear beside
+ * it, stays until the press is over, or a click on either lands on whatever is behind where it was.
  */
-function SoundToggle({ g, short }: GameProps & { short: boolean }) {
-  const st = g.sound.status;
-  const key = g.acts.nameFor(g.acts.mute),
-    muteKey = key ? ` (${key})` : '';
-  // A press can let sound start before it lifts. The label, and so the size of this button and the place of the gear beside
-  // it, stays until the press is over, or a click on either lands on whatever is behind where it was.
-  const [pressed, setPressed] = useState(false);
-  const shown = pressed && st === 'on' ? 'locked' : st;
-  // (Beside a replay and the highlights without its key, whose name can be long: the title has it.)
-  const label =
-    shown === 'muted'
-      ? `Muted${g.replayed ? '' : muteKey}`
-      : shown === 'locked'
-        ? g.touchUi
-          ? 'Tap for sound'
-          : 'Press any key for sound'
-        : '';
-  const press = ({ pointerId, target }: PointerEvent) => {
-    if (g.sound.status !== 'locked' || !box.current!.parentElement!.contains(target as Node)) return;
-    setPressed(true);
-    // The click comes just after the finger lifts, if it comes at all.
-    const lifted = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return; // a thumb resting elsewhere may lift first
-      for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, lifted);
-      setTimeout(() => setPressed(false), CLICK_WAIT);
-    };
-    for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, lifted);
-  };
+function usePressedWhileLocked(g: Game, box: RefObject<HTMLDivElement | null>) {
+  const state = useState(false),
+    [, setPressed] = state;
   useEffect(() => {
+    const press = ({ pointerId, target }: PointerEvent) => {
+      if (g.sound.status !== 'locked' || !box.current!.parentElement!.contains(target as Node)) return;
+      setPressed(true);
+      const until = new AbortController();
+      const lifted = () => {
+        until.abort();
+        setTimeout(() => setPressed(false), CLICK_WAIT); // (the click comes just after the finger lifts, if it comes at all)
+      };
+      whenLifted(pointerId, lifted, until.signal); // (a thumb resting elsewhere may lift first)
+    };
     window.addEventListener('pointerdown', press, true); // (first of all, before it lets sound start)
     return () => window.removeEventListener('pointerdown', press, true);
   }, []);
-  const box = useRef<HTMLDivElement>(null);
-  const [tapped, setTapped] = useState(false);
-  const inFight = () => g.touchPlayer() !== null && !g.onlinePaused,
-    fighting = inFight();
+  return state;
+}
+
+/** Whether a tap has opened the volume slider in the box. A press anywhere else closes it, and so does a fight. */
+function useOpenedByTap(box: RefObject<HTMLDivElement | null>, fighting: boolean) {
+  const state = useState(false),
+    [tapped, setTapped] = state;
   useEffect(() => {
     if (fighting) setTapped(false);
   }, [fighting]);
@@ -1679,6 +1717,39 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
   }, [tapped]);
+  return state;
+}
+
+/** What the sound button says beside its icon. */
+function soundLabel(g: Game, shown: Game['sound']['status'], muteKey: string): string {
+  // (Beside a replay and the highlights without its key, whose name can be long: the title has it.)
+  if (shown === 'muted') return `Muted${g.replayed ? '' : muteKey}`;
+  if (shown === 'locked') return g.touchUi ? 'Tap for sound' : 'Press any key for sound';
+  return '';
+}
+
+/** In which windows the words beside the gear have no room, and only a screen reader has them. */
+function noRoomBesideGear(g: Game, shown: Game['sound']['status']): string {
+  if (shown === 'muted' && g.overlay === 'replay' && !g.online /* (there the bar is above these) */)
+    return 'max-[620px]:sr-only min-[800px]:max-[1279px]:sr-only'; // or the gear is over the replay's Back, once its bar is beside them
+  if (shown === 'locked' && !g.touchUi) return 'max-[900px]:sr-only'; // or, online, the gear is over Leave
+  return 'max-[620px]:sr-only'; // (the smallest phones and windows)
+}
+
+/**
+ * Corner speaker icon: shows muted / waiting-for-a-key / on, and toggles on click. Its volume slider shows above it
+ * while the mouse is over it. By touch, once sound is on, the first tap opens the slider and the next one mutes, except
+ * in a fight, where the fire buttons are over that corner: there a tap mutes, and the slider waits for a pause.
+ */
+function SoundToggle({ g, short }: GameProps & { short: boolean }) {
+  const st = g.sound.status;
+  const key = g.acts.nameFor(g.acts.mute),
+    muteKey = key ? ` (${key})` : '';
+  const box = useRef<HTMLDivElement>(null),
+    [pressed, setPressed] = usePressedWhileLocked(g, box);
+  const inFight = () => g.touchPlayer() !== null && !g.onlinePaused,
+    [tapped, setTapped] = useOpenedByTap(box, inFight());
+  const shown = pressed && st === 'on' ? 'locked' : st;
   // The press or key that first lets the browser play sound does only that: by the time it is a click, sound is on, and it would mute it again.
   const unlocking = useRef(false);
   const locked = () => g.sound.status === 'locked'; // (asked at the press: sound may be on before the button is drawn again)
@@ -1726,22 +1797,16 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
             <path className={st === 'locked' ? 'opacity-35' : ''} d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
           )}
         </svg>
-        {/* (The smallest phones and windows have no room for the words beside the gear.) */}
         <span
           className={cx(
             g.online &&
               g.touchUi &&
               shown === 'locked' &&
               'max-[760px]:sr-only' /* nor beside the online status line */,
-            short &&
-              (shown === 'muted' && g.overlay === 'replay' && !g.online /* (there the bar is above these) */
-                ? 'max-[620px]:sr-only min-[800px]:max-[1279px]:sr-only' /* or the gear is over the replay's Back, once its bar is beside them */
-                : shown === 'locked' && !g.touchUi
-                  ? 'max-[900px]:sr-only' /* or, online, the gear is over Leave */
-                  : 'max-[620px]:sr-only'),
+            short && noRoomBesideGear(g, shown),
           )}
         >
-          {label}
+          {soundLabel(g, shown, muteKey)}
         </span>
       </Button>
       {/* The gap below it is padding, so the mouse can cross to it without leaving. */}
@@ -1749,10 +1814,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
       <div
         id="volume"
         onFocus={() => {
-          if (g.pauseChoice && !g.spectating) {
-            g.pauseChoice = 0;
-            g.render();
-          }
+          if (!g.spectating) highlight(g, 0);
         }}
         className={cx(
           'absolute right-0 bottom-full pb-1.5 group-hover:visible group-focus-within:visible',
