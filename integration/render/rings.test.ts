@@ -134,7 +134,7 @@ test("the start ring is on the ships that people fly, not on the computer's", as
 
 test('a target to practise on has no start ring', async () => {
   const { game: k } = await openGame();
-  k.setHuman(0, true);
+  k.choosePilot(0, 'human');
   k.setTarget();
   k.startMatch();
   assert.ok(k.practice.on);

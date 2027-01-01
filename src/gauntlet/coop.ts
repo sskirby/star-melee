@@ -200,6 +200,11 @@ export class CoopRun {
     return true;
   }
 
+  /** Player i has settled on none of them yet. */
+  unsettle(i: number): void {
+    this.picked[i] = null;
+  }
+
   /** Each gets what they have settled on, once both have: which those were. Of two ways it is one, drawn by the seed: the same on every screen. Null before that. */
   take(): [number, number] | null {
     const [a, b] = this.picked;

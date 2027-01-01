@@ -485,7 +485,7 @@ export class CampaignMode extends GameMode {
 
   /** Do the first thing there is to do at the cursor. */
   readonly doFirst = act(() => {
-    const [first] = actionsAt(this.run!, this.cursor, this.probing);
+    const [first] = actionsAt(this.run!, this.cursor, { probing: this.probing });
     if (first) this.doOnMap(first);
   });
   readonly endTurn = act(() => this.onMap(END_TURN.run));
@@ -502,7 +502,7 @@ export class CampaignMode extends GameMode {
   override choosingUses(): KeyUse[] {
     const campaign = this.run!,
       { listed } = this,
-      may = !listed && actionsAt(campaign, this.cursor, this.probing).length > 0,
+      may = !listed && actionsAt(campaign, this.cursor, { probing: this.probing }).length > 0,
       ends = !listed && !this.probing && mayEndTurn(campaign);
     const endTurn = ends ? this.endTurn : NOTHING;
     return [

@@ -369,7 +369,7 @@ test('a match sent to a spectator without the world it has reached is not begun'
   const r = await duelUnderway();
   r.watch(await browser());
   const late = r.watchers[0].online!;
-  const { s, ...match } = r.host.online!.matchMessage(true) as Extract<NetMessage, { type: 'match' }>;
+  const { s, ...match } = r.host.online!.matchMessage({ withWorld: true }) as Extract<NetMessage, { type: 'match' }>;
   assert.ok(s && match.n > 0);
   late.receive(match);
   assert.deepEqual([late.hostTicks, r.watchers[0].state], [null, 'menu']);

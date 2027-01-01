@@ -46,28 +46,30 @@ function encoder(world: World) {
   const listed = new Set<object>(ENTITY_LISTS.flatMap((k): object[] => world[k]));
   const orphans = new Map<number, Json>();
 
-  const enc = (v: Json, top = false): Json => {
+  const encode = (v: Json): Json => {
     // (JSON would make -0 a plain 0, which hashWorld and atan2 tell apart.)
     if (Object.is(v, -0)) return { $n: '-0' };
     if (typeof v === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
     if (v === null || typeof v !== 'object') return v;
     if (cfg.has(v)) return { $cfg: cfg.get(v) };
     if (v === world.centralBody) return { $centralBody: 1 };
-    if (!top && ENTITY_KINDS.has(v.kind) && typeof v.id === 'number') {
+    if (ENTITY_KINDS.has(v.kind) && typeof v.id === 'number') {
       if (!listed.has(v) && !orphans.has(v.id)) {
         orphans.set(v.id, null);
         orphans.set(v.id, encodeThing(v));
       }
       return { $e: v.id };
     }
-    if (v instanceof Set) return { $set: [...v].map((x) => enc(x)) };
-    if (Array.isArray(v)) return v.map((x) => enc(x));
+    if (v instanceof Set) return { $set: [...v].map((x) => encode(x)) };
+    if (Array.isArray(v)) return v.map((x) => encode(x));
+    return encodeThing(v);
+  };
+  const encodeThing = (e: Json): Json => {
     const out: Record<string, Json> = {};
-    for (const [k, x] of Object.entries(v)) if (x !== undefined && typeof x !== 'function') out[k] = enc(x);
+    for (const [k, x] of Object.entries(e)) if (x !== undefined && typeof x !== 'function') out[k] = encode(x);
     return out;
   };
-  const encodeThing = (e: Json) => enc(e, true);
-  return { encode: (v: Json) => enc(v), encodeThing, orphans };
+  return { encode, encodeThing, orphans };
 }
 
 /** Map every object inside the configs the world was built from to a path, so they can be sent by name. */

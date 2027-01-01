@@ -132,7 +132,7 @@ export function bringIn(world: World, p: Projectile, c: Cargo): void {
   c.vx = s.vx;
   c.vy = s.vy; // it has stopped at the hull, so its splinters don't fly on through
   s.energy = Math.min(s.cfg.energy.max, s.energy + (p.tether!.crushEnergy ?? 0));
-  destroyAsteroid(world, c, false);
+  destroyAsteroid(world, c, { canSplit: false });
 }
 
 /** The asteroids that a ship's claw whirls round it, which it can let fly. */

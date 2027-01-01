@@ -209,7 +209,7 @@ export class PlanetLook {
   private rings: THREE.Texture | null = null;
   private disposed = false;
 
-  constructor(p: Theme['centralBody'], lowPower: boolean) {
+  constructor(p: Theme['centralBody'], { lowPower }: { lowPower: boolean }) {
     const [glowFaint, glowBright] = glowColors(p);
     const shared = { sun: { value: SUN }, radius: { value: p.radius } },
       air = { value: new THREE.Color(p.atmosphereColor) };

@@ -90,7 +90,7 @@ export const fighter: HullBuilder = (m, k) => {
   );
   // The back: an open bay of machinery with pipes over it, a vent, an access hatch, a red spine.
   k.mesh(new THREE.BoxGeometry(0.34, 0.2, 0.02), black, [-0.24, 0, 0.1], g);
-  k.greebles(g, 16, [-0.38, -0.1], [0.03, 0.085], 0.108, 0.035, true, grey);
+  k.greebles(g, 16, [-0.38, -0.1], [0.03, 0.085], 0.108, 0.035, { material: grey });
   k.mesh(k.rbox(0.4, 0.035, 0.05, 0.01), A, [-0.22, 0, 0.12], g);
   for (const y of [0.06, -0.06])
     pipe(

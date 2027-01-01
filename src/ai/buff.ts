@@ -94,8 +94,8 @@ function chargeLands(pilot: AIPilot, charging: Ship, ab: BuffAbility, enemy: Shi
     const heading = chargeHeading(w, us, them);
     us.angle = turnToward(us.angle, heading, turn);
     if (within(normAngle(heading - us.angle), THRUST_CONE)) burnEngine(w, us, us, RAM_FORECAST_STEP);
-    flyOn(w, us, !ab.ignoreGravity, RAM_FORECAST_STEP);
-    flyOn(w, them, theyFall, RAM_FORECAST_STEP);
+    flyOn(w, us, { gravity: !ab.ignoreGravity, seconds: RAM_FORECAST_STEP });
+    flyOn(w, them, { gravity: theyFall, seconds: RAM_FORECAST_STEP });
     if (solid.some((b) => w.arena.touching(us, b))) return false;
     if (w.arena.touching(us, them)) return closingSpeed(w, us, them) >= w.game.collisions.minDamageSpeed;
   }

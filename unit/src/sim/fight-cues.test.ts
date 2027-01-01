@@ -183,7 +183,7 @@ for (const [when, winners, here, draw, cue] of [
   ['nobody won, and it was a duel that sounds its own end', [], [], true, 'over.duel'],
 ] as const)
   test(`the end of a duel sounds like what it means to the players at this screen: ${when}`, () => {
-    assert.equal(resultCue([...winners], [...here], draw), cue);
+    assert.equal(resultCue([...winners], [...here], { moreToCome: draw }), cue);
   });
 
 // isPowered: whether a phone's button for the ability is lit or dimmed.

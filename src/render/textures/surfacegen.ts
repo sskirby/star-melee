@@ -61,7 +61,7 @@ export function tileNoise(
   seed: number,
   freq: number,
   octaves: number,
-  ridged = false,
+  { ridged = false }: { ridged?: boolean } = {},
 ): (u: number, v: number) => number {
   const n = makeNoise(seed);
   const f = (x: number, y: number) => {
@@ -220,13 +220,13 @@ function nacreHeight(N: number): Float32Array {
 }
 
 function fleshRelief(): Relief {
-  const a = tileNoise(21, 14, 3, true),
+  const a = tileNoise(21, 14, 3, { ridged: true }),
     b = tileNoise(22, 32, 2);
   return (u, v) => a(u, v) * 0.6 + b(u, v) * 0.4;
 }
 
 function chitinRelief(): Relief {
-  const a = tileNoise(33, 10, 3, true),
+  const a = tileNoise(33, 10, 3, { ridged: true }),
     b = tileNoise(34, 32, 2);
   return (u, v) => Math.pow(Math.max(0, a(u, v)), 3) * 0.8 + b(u, v) * 0.15;
 }

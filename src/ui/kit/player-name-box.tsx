@@ -51,7 +51,7 @@ export function PlayerNameBox({
         g.online?.sayName();
       });
   }, [g, second]);
-  const change = (el: HTMLInputElement, composing: boolean) => {
+  const change = (el: HTMLInputElement, { composing }: { composing: boolean }) => {
     if (!composing) cutToName(el); // (cutting short what an input method composes would double its letters)
     setTyped(el.value);
     inUse = { text: el.value, typedAt: performance.now(), second };
@@ -70,9 +70,9 @@ export function PlayerNameBox({
       spellCheck="false"
       enterKeyHint="done"
       value={typed ?? name}
-      onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)}
+      onChange={(e) => change(e.target, { composing: (e.nativeEvent as InputEvent).isComposing })}
       onKeyDown={(e) => nameKey(e, next)}
-      onCompositionEnd={(e) => change(e.currentTarget, false)}
+      onCompositionEnd={(e) => change(e.currentTarget, { composing: false })}
       onFocus={() => {
         inUse ??= { text: typed ?? name, typedAt: -Infinity, second };
         setTyped(inUse.text);

@@ -132,7 +132,7 @@ function coastsClear(world: World, s: Ship, clear: number, nearest: number): boo
   // A ship falls faster than plain gravity takes it (flyOn), so its fall is played out. The climb is an ordinary orbit.
   for (let t = 0; at.climb < 0; t += FALL_STEP) {
     if (at.d < nearest || t > FALL_LONGEST) return false;
-    flyOn(world, ghost, true, FALL_STEP);
+    flyOn(world, ghost, { gravity: true, seconds: FALL_STEP });
     at = height();
   }
   return furthestOut(world.GM, at.d, speedOf(ghost), at.spin) >= clear;

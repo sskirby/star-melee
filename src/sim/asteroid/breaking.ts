@@ -9,10 +9,10 @@ import { spawnAsteroid } from './supply.ts';
 export function damageAsteroid(world: World, a: Asteroid, amount: number): void {
   if (!a.alive) return;
   a.hp -= amount;
-  if (a.hp <= 0) destroyAsteroid(world, a, true);
+  if (a.hp <= 0) destroyAsteroid(world, a, { canSplit: true });
 }
 
-export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): void {
+export function destroyAsteroid(world: World, a: Asteroid, { canSplit }: { canSplit: boolean }): void {
   a.alive = false;
   world.turns?.destroyed.add(a);
   const pieces: number[] = [];

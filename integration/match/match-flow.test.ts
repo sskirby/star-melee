@@ -11,7 +11,7 @@ import type { Point } from '../../src/sim/space/motion.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
 const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => {
-  p.game.setHuman(i, name === 'Human');
+  p.game.choosePilot(i, name === 'Human' ? 'human' : 'computer');
   p.tick();
 };
 const clickShip = (p: BareGame, i: number, id: string) => p.game.choose(i, id);
@@ -728,7 +728,7 @@ for (const [fight, set, players] of [
     'a melee against computers',
     (game) => {
       game.setMode('melee');
-      game.setHuman(1, false);
+      game.choosePilot(1, 'computer');
     },
     [0],
   ],

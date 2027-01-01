@@ -252,9 +252,9 @@ export function willTrip(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): bo
     them = { x: enemy.x, y: enemy.y, vx: enemy.vx, vy: enemy.vy },
     falls = !pilot.isTransport(enemy);
   for (let t = step; t < Math.min(projectileLifetime(s, ab) || Infinity, BOMB_LOOK_AHEAD_MAX); t += step) {
-    w.integrate(bomb, ab.gravity, step);
-    flyOn(w, us, true, step);
-    flyOn(w, them, falls, step);
+    w.integrate(bomb, { gravity: ab.gravity, seconds: step });
+    flyOn(w, us, { gravity: true, seconds: step });
+    flyOn(w, them, { gravity: falls, seconds: step });
     if (w.solidBodies().some((b) => lasts(b, t) && arena.touching({ ...bomb, r: ab.radius }, b))) return false;
     const clear = !ab.explode!.hurtsOwner || arena.distance(bomb, us) > ab.explode!.radius + s.r;
     if (clear && t > w.game.combat.projectileArmTime && arena.distance(bomb, them) < (near + enemy.r) * TRIP_AIM)
@@ -332,11 +332,11 @@ function blastCatchesUs(pilot: AIPilot, ab: ProjectileAbility, shots: readonly P
     stopped =
       inTheWay.some((b) => t <= b.left && meetsSoon(pilot, bomb, b)) ||
       walls.some((wall) => t <= wall.t && wallDist(w, wall, bomb) < ab.radius + SHOT_TOUCH_ROOM);
-    w.integrate(bomb, ab.gravity, step);
-    flyOn(w, us, true, step);
+    w.integrate(bomb, { gravity: ab.gravity, seconds: step });
+    flyOn(w, us, { gravity: true, seconds: step });
     for (const b of inTheWay) {
-      if (b.ship) flyOn(w, b, b.falls, step);
-      else w.integrate(b, b.falls, step);
+      if (b.ship) flyOn(w, b, { gravity: b.falls, seconds: step });
+      else w.integrate(b, { gravity: b.falls, seconds: step });
     }
   }
   return w.arena.distance(bomb, us) < ab.explode!.radius + s.r + OWN_BLAST_ROOM;
@@ -344,7 +344,11 @@ function blastCatchesUs(pilot: AIPilot, ab: ProjectileAbility, shots: readonly P
 
 /** All that this bomb could go off on, as it is now: bodies, these `shots` and clouds of flak, and unless it is on a timer, and flies on through those, enemies and rocks. */
 function obstacles({ world: w, ship: s }: AIPilot, ab: ProjectileAbility, shots: readonly Projectile[]): Obstacle[] {
-  const drifting = (b: Moving & { speed?: number }, r: number, falls: boolean, left = Infinity, ship = false) => ({
+  const drifting = (
+    b: Moving & { speed?: number },
+    r: number,
+    { falls, left = Infinity, isShip = false }: { falls: boolean; left?: number; isShip?: boolean },
+  ) => ({
     speed: b.speed,
     x: b.x,
     y: b.y,
@@ -353,18 +357,23 @@ function obstacles({ world: w, ship: s }: AIPilot, ab: ProjectileAbility, shots:
     reach: r + ab.radius,
     falls,
     left,
-    ship,
+    ship: isShip,
   });
   return [
-    ...w.solidBodies().map((b) => drifting(b, b.r, false, b.kind === 'well' ? b.t : Infinity)),
-    ...shots.map((p) => drifting(p, p.r + SHOT_TOUCH_ROOM, p.gravity, p.lifetime ? p.lifetime - p.age : Infinity)),
+    ...w.solidBodies().map((b) => drifting(b, b.r, { falls: false, left: b.kind === 'well' ? b.t : Infinity })),
+    ...shots.map((p) =>
+      drifting(p, p.r + SHOT_TOUCH_ROOM, { falls: p.gravity, left: p.lifetime ? p.lifetime - p.age : Infinity }),
+    ),
     ...w.zones
       .filter((z) => z.shredsProjectiles && z.owner.side !== s.side)
-      .map((z) => drifting(z, z.radius, false, z.t)),
+      .map((z) => drifting(z, z.radius, { falls: false, left: z.t })),
     ...(ab.fuse ? [] : w.hostileTargets(s)).map((b) =>
-      drifting(b, b.r, b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'), Infinity, b.kind === 'ship'),
+      drifting(b, b.r, {
+        falls: b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'),
+        isShip: b.kind === 'ship',
+      }),
     ), // other drones fly
-    ...(ab.fuse ? [] : w.solidAsteroids()).map((a) => drifting(a, a.r, true)),
+    ...(ab.fuse ? [] : w.solidAsteroids()).map((a) => drifting(a, a.r, { falls: true })),
   ];
 }
 

@@ -32,7 +32,7 @@ function land(
   to: Point,
   color: Color,
   by: TeleportAbility | ImprobabilityAbility,
-  open = true,
+  { open = true }: { open?: boolean } = {},
 ): void {
   afterTurns(world, () => {
     const { x: fromX, y: fromY } = s;
@@ -98,7 +98,7 @@ export function spoolBack(world: World, s: Ship, way: Zone, slot: Slot, ab: Tele
 export function jumpBack(world: World, s: Ship, ab: TeleportAbility, to: Point): void {
   const way = wayBackOf(world, s, ab);
   if (way) way.alive = false;
-  land(world, s, outOfSolidBodies(world, s, to), ab.color, ab, false);
+  land(world, s, outOfSolidBodies(world, s, to), ab.color, ab, { open: false });
 }
 
 /** The spot itself, or one right beside the central body or singularity that the ship would be inside there. */

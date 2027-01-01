@@ -40,7 +40,7 @@ function payForCharge(world: World, s: Ship, ab: BeamAbility, charging: NonNulla
   if (s.energy < cost - CHARGED) {
     s.charging = null;
     s.ranDry[charging.slot] = true;
-    refuse(world, s, charging.slot, true);
+    refuse(world, s, charging.slot, { pressed: true });
     return false;
   }
   world.useEnergy(s, Math.min(cost, s.energy));

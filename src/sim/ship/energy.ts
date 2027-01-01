@@ -16,7 +16,7 @@ export const paysByCharge = (ab: Ability): ab is BeamAbility =>
 const SHORT_CHARGE = 0.05;
 
 /** There isn't the energy for this ability: say so if its key has only just gone down, not at every step of a held one. */
-export function refuse(world: World, s: Ship, slot: Slot, pressed: boolean): void {
+export function refuse(world: World, s: Ship, slot: Slot, { pressed }: { pressed: boolean }): void {
   if (pressed) world.emit({ type: 'refused', id: s.id, slot });
 }
 

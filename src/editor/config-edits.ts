@@ -257,7 +257,7 @@ export class ConfigEdits {
   }
 
   /** Say this, and offer this with it. What the last message offered is off. */
-  status(text: string, isError = false, offer?: Offer): void {
+  status(text: string, { isError = false, offer }: { isError?: boolean; offer?: Offer } = {}): void {
     if (offer !== 'pickSide') this.clashing = null;
     this.said = { text, isError, offer };
     this.view.showStatus(this.said);
@@ -270,7 +270,7 @@ export class ConfigEdits {
 
   setDraft(path: string, value: Json): void {
     if (path === SHIP_LIST) this.startList(pretty(this.savedList(this.saved)));
-    this.drafts.set(path, value === null ? '' : `${JSON.stringify(value, null, 2)}\n`);
+    this.drafts.set(path, `${JSON.stringify(value, null, 2)}\n`);
   }
 
   restoreDefault(): void {
@@ -289,11 +289,16 @@ export class ConfigEdits {
   private deleteShip(path: string): void {
     const index = this.shipList(); // before anything changes
     if (!index) return;
-    this.setDraft(path, null);
+    this.draftRemoval(path);
     index.ships = index.ships.filter((id: string) => shipPath(id) !== path);
     this.setDraft(SHIP_LIST, index);
     this.select(SHIP_LIST);
     this.status(`Ship removed. ${this.saveName} to keep it that way.`);
+  }
+
+  /** An empty draft takes the file away. */
+  private draftRemoval(path: string): void {
+    this.drafts.set(path, '');
   }
 
   /** The current draft of a file, parsed, or its effective value. */
@@ -313,7 +318,7 @@ export class ConfigEdits {
       if (!(e instanceof SyntaxError)) throw e;
       wrong = e.message;
     }
-    this.status(`Fix the ship list first: ${wrong}.`, true);
+    this.status(`Fix the ship list first: ${wrong}.`, { isError: true });
     return null;
   }
 
@@ -341,7 +346,7 @@ export class ConfigEdits {
   /** Draft the file being edited as a new ship. Whether it could. */
   copyShip(id: string): boolean {
     if (!/^[a-z0-9_-]+$/i.test(id)) {
-      this.status('Give the new ship an id made of letters, digits, _ or -.', true);
+      this.status('Give the new ship an id made of letters, digits, _ or -.', { isError: true });
       return false;
     }
     const ship = this.shipToCopy();
@@ -349,7 +354,7 @@ export class ConfigEdits {
     const index = this.shipList();
     if (!index) return false;
     if (this.isTaken(id, index.ships)) {
-      this.status(`There is already a ship called "${id}".`, true);
+      this.status(`There is already a ship called "${id}".`, { isError: true });
       return false;
     }
     this.addShip(id, ship, index);
@@ -362,11 +367,11 @@ export class ConfigEdits {
     try {
       ship = JSON.parse(this.text);
     } catch (e) {
-      this.status(`Fix this file first: ${(e as Error).message}`, true);
+      this.status(`Fix this file first: ${(e as Error).message}`, { isError: true });
       return null;
     }
     if (!isObject(ship)) {
-      this.status('Fix this file first: a ship is an object, in { }.', true);
+      this.status('Fix this file first: a ship is an object, in { }.', { isError: true });
       return null;
     }
     return ship;
@@ -457,10 +462,9 @@ export class ConfigEdits {
       this.doubts = [...e.accepted, ...e.problems.map(problemText)];
       this.status(
         `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`,
-        true,
-        'saveAnyway',
+        { isError: true, offer: 'saveAnyway' },
       );
-    } else this.status(e.message, true);
+    } else this.status(e.message, { isError: true });
   }
 
   /** The tweaks saved in this browser at this moment, to save others on top of. Throws if that would lose some. */
@@ -476,7 +480,7 @@ export class ConfigEdits {
   /** Save the drafts, and play with them. `accepted`: mistakes to save all the same. */
   save(accepted: string[] = []): void {
     if (this.reading) {
-      this.status('Still reading the file to import. Save once it is in.', true);
+      this.status('Still reading the file to import. Save once it is in.', { isError: true });
       return;
     } // (the reload would lose it)
     if (this.clashing) {
@@ -549,7 +553,7 @@ export class ConfigEdits {
       if (!clashes.length || sameJson(clashes, asked)) this.playWithImport(imported, files);
       else this.askForSide(imported, clashes); // (another tab has saved something meanwhile)
     } catch (e) {
-      this.status(`${(e as Error).message}\nYou can still pick the other one.`, true, 'pickSide');
+      this.status(`${(e as Error).message}\nYou can still pick the other one.`, { isError: true, offer: 'pickSide' });
     }
   }
 
@@ -570,7 +574,7 @@ export class ConfigEdits {
     // Show what an older export lost, or what has no effect, before reloading away from it.
     this.saved = files;
     this.select(this.current!);
-    this.status(`Imported. ${notes.join('\n')}\nPress ${this.saveName} to play with them.`, true);
+    this.status(`Imported. ${notes.join('\n')}\nPress ${this.saveName} to play with them.`, { isError: true });
   }
 
   private askForSide(imported: Imported, clashes: Clash[]): void {
@@ -580,8 +584,7 @@ export class ConfigEdits {
     this.clashing = { imported, clashes };
     this.status(
       `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`,
-      true,
-      'pickSide',
+      { isError: true, offer: 'pickSide' },
     );
   }
 
@@ -635,14 +638,13 @@ export class ConfigEdits {
   export(): string | null {
     const files = this.store.load();
     if (this.store.newer) {
-      this.status(
-        'Your saved tweaks come from a newer version of the game, so only that version can export them.',
-        true,
-      );
+      this.status('Your saved tweaks come from a newer version of the game, so only that version can export them.', {
+        isError: true,
+      });
       return null;
     }
     if (!Object.keys(files).length) {
-      this.status('You have no saved tweaks to export yet.', true);
+      this.status('You have no saved tweaks to export yet.', { isError: true });
       return null;
     }
     if (this.clashing) return exportText(files); // (the question stays)

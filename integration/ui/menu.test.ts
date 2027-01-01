@@ -316,7 +316,7 @@ async function changedMenu() {
     start = shown(p);
   p.game.choose(0, 'red_marlin'); // by mouse
   p.press('KeyI'); // by key
-  p.game.setHuman(1, true);
+  p.game.choosePilot(1, 'human');
   const duel = shown(p).picks;
   p.game.pickSides('free');
   p.game.seating.stepBudget(1, -1);
@@ -541,7 +541,7 @@ test('on a touch screen player 2 is the computer or a target, never a human', as
 
 test('on a touch screen asking for a human as player 2 changes nothing', async () => {
   const p = await touchMenu();
-  p.game.setHuman(1, true);
+  p.game.choosePilot(1, 'human');
   assert.deepEqual(pilots(p), ['human', 'computer']);
 });
 
@@ -553,7 +553,7 @@ test('on a touch screen a target to practise on is no second human', async () =>
 
 test('on a touch screen both players may be computers, to watch', async () => {
   const p = await touchMenu();
-  p.game.setHuman(0, false);
+  p.game.choosePilot(0, 'computer');
   assert.deepEqual(pilots(p), ['computer', 'computer']);
 });
 
@@ -564,7 +564,7 @@ test('a tablet with a keyboard has room for two from the first key press, even o
   p.page.window.send('pointerdown', { pointerType: 'touch' });
   assert.ok(game.touchUi);
   assert.deepEqual(pilotButtons(p, 1), ['Human', 'Computer', 'Target']);
-  game.setHuman(1, true);
+  game.choosePilot(1, 'human');
   assert.deepEqual(pilots(p), ['human', 'human']);
 });
 
@@ -668,7 +668,7 @@ test('what is picked online is neither kept nor remembered', async () => {
   assert.deepEqual(shown(p), first, 'with nothing chosen before');
   assert.equal(localStorage.getItem(PICKS), null);
   game.choose(1, 'talon_interceptor');
-  game.setHuman(1, true);
+  game.choosePilot(1, 'human');
   const mine = shown(p),
     before = localStorage.getItem(PICKS);
   pickOnlineAndLeave(p);
@@ -680,7 +680,7 @@ test('Cancel in Play online leaves the picks as they were', async () => {
   const p = await openGame(),
     { game } = p;
   game.choose(1, 'red_marlin');
-  game.setHuman(1, true);
+  game.choosePilot(1, 'human');
   game.lobby.open();
   game.leaveOnline();
   const { ship, human } = game.picks[1];

@@ -238,7 +238,7 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     const { game } = this;
     game.state = 'between';
     game.showUnasked('gauntlet');
-    game.playResult(resultCue([], [], true));
+    game.playResult(resultCue([], [], { moreToCome: true }));
   }
 }
 

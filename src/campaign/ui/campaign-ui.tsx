@@ -681,15 +681,15 @@ function GalaxyMap({ g, c }: MapProps) {
     clicked = useRef<Click & { left: number; top: number }>(null);
   const { cursor } = g.campaign;
   /** Keep a hex in view on a map that is larger than its room. */
-  const reveal = (h: typeof cursor, middle = false) => {
-    if (room.current && size.current) scrollToHex(room.current, size.current, h, middle);
+  const reveal = (h: typeof cursor, { inTheMiddle = false }: { inTheMiddle?: boolean } = {}) => {
+    if (room.current && size.current) scrollToHex(room.current, size.current, h, inTheMiddle);
   };
   useLayoutEffect(() => {
     const p = (painter.current = new MapPainter(canvas.current!)),
       box = room.current!;
     const fit = () => {
       size.current = p.fit({ width: box.clientWidth, height: box.clientHeight }, c.rules.map);
-      reveal(c.state.ark, true);
+      reveal(c.state.ark, { inTheMiddle: true });
     };
     fit();
     const watch = new ResizeObserver(fit);
@@ -1006,7 +1006,7 @@ function ProbePanel({ g, c }: MapProps) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
-        {actionsAt(c, g.campaign.cursor, true).map((a, i) => (
+        {actionsAt(c, g.campaign.cursor, { probing: true }).map((a, i) => (
           <ActionButton key={a.id} g={g} a={a} first={!i} />
         ))}
         <KeyButton id="map-aim-off" g={g} act={g.campaign.putAway}>

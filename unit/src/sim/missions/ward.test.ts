@@ -319,7 +319,7 @@ test("the pieces of an asteroid that was sent don't count as the arena's own", (
     { nextId } = w,
     big = w.asteroids.find((a) => a.sent)!;
   w.step();
-  destroyAsteroid(w, Object.assign(big, { r: 50 }), true);
+  destroyAsteroid(w, Object.assign(big, { r: 50 }), { canSplit: true });
   const pieces = w.asteroids.filter((a) => a.id >= nextId);
   assert.ok(pieces.length > 1 && pieces.every((a) => a.sent));
 });

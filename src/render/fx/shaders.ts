@@ -50,7 +50,12 @@ const quad = markShared(new THREE.PlaneGeometry(2, 2));
  * A flat quad whose fragment `body` sets `vec4 c` (rgb, a) from `p` (-1..1),
  * uTime, uK (0..1 progress) and uColor. Drawn additively (or, with `covers`, over what is behind it); uAlpha scales it all.
  */
-export function plane(body: string, color: Color, extra: Record<string, THREE.IUniform> = {}, covers = false): FxMesh {
+export function plane(
+  body: string,
+  color: Color,
+  extra: Record<string, THREE.IUniform> = {},
+  { covers = false }: { covers?: boolean } = {},
+): FxMesh {
   const mat = new THREE.ShaderMaterial({
     uniforms: uniforms(color, extra),
     vertexShader: /* glsl */ `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,

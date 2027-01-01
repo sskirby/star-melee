@@ -232,7 +232,7 @@ test('the remembered seats are kept by a visit that never looks at them', async 
   game.setMode('duel');
   const q = await p.nextVisit();
   assert.equal(q.game.seating.crowd.length, 0);
-  q.game.setHuman(1, true);
+  q.game.choosePilot(1, 'human');
   assert.deepEqual(remembered(q), remembered(p));
 });
 

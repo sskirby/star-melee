@@ -164,8 +164,8 @@ Somebody should follow a function without opening what it calls. The review hold
   A comment that has to explain a name asks for a better one.
 - **A step gets a function of its own when its name says more than its code.** If readers have to open it to know what it does, mend the name or put the code back.
 - **Don't bury the lede:** the caller comes first and its steps below it, in the order it calls them, so that a file reads from the top down. What a file is for comes before its helpers. A function that several others use may stand anywhere. `mise run lint --fix` moves those that only one uses.
-- **No bare `true`, `false` or `null` among other arguments** (`destroyDrone(world, d, true)`): write two functions, or a named option.
-  This is about functions of our own: give none a new parameter that is passed so. One more call of an older one is no fault.
+- **No bare `true`, `false` or `null` among other arguments** (`destroyAsteroid(world, a, false)`): write two functions, or a named option (`{ canSplit: false }`).
+  `mise run lint` finds those of our own functions.
 - **At most six parameters.** Values that always travel together are a concept: name it.
 - **One word, one meaning** within an area, and one word for one thing: `.claude/rules/words.md`.
 - **Split a file before you add a new subject to it.**
@@ -220,7 +220,7 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
-  Also words that have given way to another (`tools/retired-words.ts`), functions above the only one that uses them (`tools/callers-first.ts`; not in tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
+  Also words that have given way to another (`tools/retired-words.ts`), functions above the only one that uses them (`tools/callers-first.ts`; not in tests), a bare `true`, `false` or `null` among arguments (`tools/bare-flags.ts`; not in tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
   more than six parameters (but in models and textures) and a function of more than 60 lines (but in tests, models and textures).
 - `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
   It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.

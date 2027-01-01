@@ -112,7 +112,7 @@ async function twoTeams() {
     { game } = p;
   game.setMode('melee');
   game.seating.addSeat('computer');
-  game.setHuman(1, true);
+  game.choosePilot(1, 'human');
   game.seating.setSides('teams');
   if (game.seating.crowd[1].side === 0) game.seating.switchSide(1);
   game.seating.stepSideBudget(1, 1);

@@ -102,7 +102,7 @@ export class SkyView {
 
     this.picture = pictureOfNebulas();
     this.obj.add(this.picture);
-    this.paintNebulas(skyPalettes(r.nebulaPalettes, bg.palettes, rng), rng);
+    this.paintNebulas(skyPalettes(r.nebulaPalettes, rng, bg.palettes), rng);
     this.addGalaxies(Math.min(MAX_GALAXIES, r.galaxyCount), Math.min(MAX_GALAXIES, r.distantGalaxyCount), rng);
     this.stars = this.scatterStars(Math.min(MAX_STARS, r.starCount), rng);
     this.obj.add(...this.stars);
@@ -315,7 +315,7 @@ export class SkyView {
 }
 
 /** The colour sets for one sky: those `picked` for the match (indexes), or with none picked, all of them from a random one on, so that each gets its turn. */
-export function skyPalettes(all: string[][], picked: number[] | null, rng: Rng): string[][] {
+export function skyPalettes(all: string[][], rng: Rng, picked?: number[] | null): string[][] {
   const first = Math.floor(rng() * all.length);
   return (picked ? picked.map((i) => all[i]) : [...all.slice(first), ...all.slice(0, first)]).filter((p) => p.length);
 }

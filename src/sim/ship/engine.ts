@@ -33,15 +33,19 @@ export function burnEngine(world: World, s: Ship, body: Moving, dt: number): voi
 const ORBITING = 0.3;
 
 /**
- * Moves a ship on by one step (of `dt` seconds), under gravity or not: the ship itself, or a copy of it in a forecast.
+ * Moves a ship on by one step (of so many `seconds`), under gravity or not: the ship itself, or a copy of it in a forecast.
  * In the slingshot zone the central body pulls a ship harder while it falls, and as usual while it climbs, so a dive
  * leaves it faster than it came. The steeper the fall, the more of the extra it gets: a ship that circles gets none, or
  * each time round would add speed until it crashed or was flung out.
  */
-export function flyOn(world: World, body: Moving, gravity: boolean, dt = world.dt): void {
+export function flyOn(
+  world: World,
+  body: Moving,
+  { gravity, seconds = world.dt }: { gravity: boolean; seconds?: number },
+): void {
   const extra = (world.game.centralBody.slingshot?.fallMultiplier ?? 1) - 1;
-  if (gravity && extra && world.inSlingshotZone(body)) pullIntoDive(world, body, extra, dt);
-  world.integrate(body, gravity, dt);
+  if (gravity && extra && world.inSlingshotZone(body)) pullIntoDive(world, body, extra, seconds);
+  world.integrate(body, { gravity, seconds });
 }
 
 /** The pull on top of gravity's that a dive in the slingshot zone gets: `extra` times as much again for a fall straight down. */

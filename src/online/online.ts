@@ -656,7 +656,7 @@ export class OnlineSession {
     }
     if (this.melee) this.melee.hostAway(hidden);
     else {
-      this.setAway(me, hidden);
+      this.setAway(me, { away: hidden });
       this.link.send({ type: 'away', who: me, away: hidden });
     }
     if (!this.hostTicks || this.game.state !== 'playing') return;
@@ -714,7 +714,7 @@ export class OnlineSession {
     if (line) this.game.toast(line);
   }
 
-  setAway(who: number, away: boolean): void {
+  setAway(who: number, { away }: { away: boolean }): void {
     this.away[who] = away;
     if (away) this.wentAway[who] = true;
     if (this.me === 0) this.broadcast({ type: 'away', who, away });
@@ -850,7 +850,7 @@ export class OnlineSession {
    * Guest or spectator: we have lost the host, so join again by ourselves, to get back into the match, or the room. `closed`: their page has
    * closed, perhaps to reload. A result stays on screen meanwhile.
    */
-  private hostGone(reason: string, closed = false): void {
+  private hostGone(reason: string, { closed = false }: { closed?: boolean } = {}): void {
     const g = this.game,
       seconds = g.config.net.rejoinSeconds;
     if (this.gauntlet.inRun) {
@@ -901,7 +901,7 @@ export class OnlineSession {
       between = g.state === 'between',
       world = g.world;
     if (!this.inMatch || !world || (!between && !this.hostTicks)) return { mode };
-    const match = between ? this.endedMatch(world) : this.matchMessage(true);
+    const match = between ? this.endedMatch(world) : this.matchMessage({ withWorld: true });
     return {
       mode,
       match,
@@ -1015,7 +1015,7 @@ export class OnlineSession {
     countEvent('online/held');
     this.seat = new HeldSeat({ goneFor, seconds, shutOut: !reached, kept });
     this.rtt = null;
-    this.setAway(1, false); // (nobody knows)
+    this.setAway(1, { away: false }); // (nobody knows)
     if (!this.gauntlet.covered) {
       // (else the match goes on: they were on their way back to it)
       this.resumed = false;
@@ -1080,7 +1080,7 @@ export class OnlineSession {
       hostTicks.startAt(hostTicks.tick, hostTicks.paused, hostTicks.pausedBy, hostTicks.goesAt);
       this.start = { ...this.start!, delayTicks: this.guestDelay() };
       this.resumed = true;
-      this.link.send(this.matchMessage(true));
+      this.link.send(this.matchMessage({ withWorld: true }));
     } else {
       this.sendEnded(this.link);
     }
@@ -1385,7 +1385,7 @@ export class OnlineSession {
     // (The guest of our match, whom we have yet to miss, only waits for its seat here, and may go on with another release.)
     const guest =
       this.inMatch && !!ch.token && (this.melee ? this.melee.isTheirs(ch.token) : ch.token === this.link.token);
-    this.greet(ch, !guest);
+    this.greet(ch, { otherRelease: !guest });
     if (mayPlay) this.offerSeat(sp);
     return true;
   }
@@ -1405,12 +1405,12 @@ export class OnlineSession {
     return watching < this.game.config.net.maxSpectators + seats;
   }
 
-  /** Host: hello to a spectator. If it names another `release` than theirs, their page tells them to reload, and leaves. */
-  greet(ch: Channel, release: boolean): void {
+  /** Host: hello to a spectator. If it names an `otherRelease` than theirs, their page tells them to reload, and leaves. */
+  greet(ch: Channel, { otherRelease }: { otherRelease: boolean }): void {
     ch.send({
       type: 'hello',
       v: PROTOCOL_VERSION,
-      ...(release && { release: this.game.release }),
+      ...(otherRelease && { release: this.game.release }),
       config: this.configHash,
       n: 0,
       ...this.roomId,
@@ -1521,7 +1521,7 @@ export class OnlineSession {
     }
     this.names.forEach((name, who) => ch.send({ type: 'name', who, name }));
     ch.send(this.view());
-    if (this.hostTicks && this.game.state === 'playing' && this.start) ch.send(this.matchMessage(true));
+    if (this.hostTicks && this.game.state === 'playing' && this.start) ch.send(this.matchMessage({ withWorld: true }));
     else this.sendEnded(ch);
     if (this.absence || this.resumed)
       ch.send({ type: 'absent', absent: !!this.awaited, covered: this.gauntlet.covered });
@@ -1632,10 +1632,10 @@ export class OnlineSession {
     };
   }
 
-  /** Host: the running match for spectators; `now` sends the world as it is (for someone arriving mid-match). */
-  matchMessage(now = false, to?: Channel): NetMessage {
+  /** Host: the running match for spectators; `withWorld` sends the world as it is (for someone arriving mid-match). */
+  matchMessage({ withWorld = false, to }: { withWorld?: boolean; to?: Channel } = {}): NetMessage {
     const hostTicks = this.hostTicks!;
-    const mid = now && hostTicks.tick > 0;
+    const mid = withWorld && hostTicks.tick > 0;
     return {
       type: 'match',
       start: this.start!,
@@ -2011,7 +2011,7 @@ export class OnlineSession {
       this.outOfTurn(msg);
       return;
     }
-    this.setAway(who, away);
+    this.setAway(who, { away });
     // Their page asks for a pause with its last keys, but those can get lost, and it sends no more while out of sight.
     if (this.me === 0 && away) this.hostTicks?.guestLooksAway();
   }
@@ -2046,7 +2046,8 @@ export class OnlineSession {
         rejoin: this.code,
       });
     else if (closing === true) {
-      if (this.hostMovedOn()) this.hostGone(`${this.watching ? 'The host' : this.opponent}'s page closed.`, true);
+      if (this.hostMovedOn())
+        this.hostGone(`${this.watching ? 'The host' : this.opponent}'s page closed.`, { closed: true });
     } else if (this.me === 1 && stopped === true)
       this.endHere('The host stopped waiting for you. Join again with the same code to play on.', this.mayReturn);
     else this.endHere(this.watching ? 'The host left, so the game is over.' : `${this.opponent} left the game.`);
@@ -2258,7 +2259,7 @@ export class OnlineSession {
     const g = this.game;
     let changed = false;
     g.seating.crowd = picks.map((sent, i) => {
-      const old = g.seating.crowd[i] ?? g.seating.newcomer(true),
+      const old = g.seating.crowd[i] ?? g.seating.newcomer('human'),
         checked = checkPick(g, sent, old);
       if (i !== you || !mine) return shownPick(sent, old, checked);
       changed = this.keepMyPick(mine, sent, checked, heard);
@@ -2748,7 +2749,7 @@ export class OnlineSession {
   private seatPilots({ teams, pilots }: StartInfo, sides: number[] | undefined): void {
     const { seating } = this.game;
     seating.crowd = pilots!.map((pilot, i) => ({
-      ...(seating.crowd[i] ?? seating.newcomer(true)),
+      ...(seating.crowd[i] ?? seating.newcomer('human')),
       ...pilot,
       ...(sides ? { side: sides[i] } : { team: teams![i].slice() }),
       ready: false,

@@ -130,7 +130,7 @@ function blastAsteroids(world: World, p: Projectile, at: Blast): void {
   for (const a of world.solidAsteroids()) {
     if (!inBlast(world, at, a)) continue;
     if (p.explode!.chain) {
-      destroyAsteroid(world, a, false);
+      destroyAsteroid(world, a, { canSplit: false });
       continue;
     }
     shove(world, p, at, a, 0.5);

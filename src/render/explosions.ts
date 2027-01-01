@@ -680,16 +680,17 @@ function solidParts(body: THREE.Object3D): HullPiece[] {
   body.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.visible || !obj.material?.isMeshStandardMaterial) return;
     const material = obj.material as THREE.MeshStandardMaterial;
-    const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, own: boolean) => {
+    const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, { isItsOwn }: { isItsOwn: boolean }) => {
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const r = sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix).radius;
-      parts.push({ geometry, material, matrix, r, own });
+      parts.push({ geometry, material, matrix, r, own: isItsOwn });
     };
     // A merged hull comes apart into what it was built from.
     const pieces = partsOf(obj);
     if (pieces)
-      for (const p of pieces) add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), true);
-    else add(obj.geometry, obj.matrixWorld, false);
+      for (const p of pieces)
+        add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), { isItsOwn: true });
+    else add(obj.geometry, obj.matrixWorld, { isItsOwn: false });
   });
   return parts.sort((a, b) => b.r - a.r);
 }

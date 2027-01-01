@@ -603,7 +603,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       g,
     );
     k.mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 28), k.glow(AMBER, 1.5, 1), [0.02, -0.62, -0.24], g);
-    k.greebles(g, 5, [0.2, 0.6], [0.05, 0.35], -0.2, 0.1, false);
+    k.greebles(g, 5, [0.2, 0.6], [0.05, 0.35], -0.2, 0.1, { mirror: false });
   },
 
   // Freighters of all makes round one trading hall, with a lit roof, coloured lamps and goods lying about.

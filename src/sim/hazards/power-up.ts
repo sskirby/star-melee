@@ -22,9 +22,9 @@ import type { World } from '../world/world.ts';
 const PLACES = 32;
 
 /** How long until the next one starts to arrive, or the first of a duel. */
-export function powerUpWait(world: World, first = false): number {
+export function powerUpWait(world: World, { isFirst = false }: { isFirst?: boolean } = {}): number {
   const { firstInterval, interval } = world.game.powerUps,
-    [least, most] = first ? firstInterval : interval;
+    [least, most] = isFirst ? firstInterval : interval;
   return world.rng.range(least, most) / (world.theme.powerUps ?? 1);
 }
 
@@ -46,7 +46,7 @@ export function advancePowerUps(world: World): void {
 /** A power-up flies on for a step: still arriving, or there for the taking until its time is up. */
 function driftPowerUp(world: World, p: PowerUp): void {
   easePull(world, p);
-  world.integrate(p, true);
+  world.integrate(p, { gravity: true });
   if (isWhole(p)) {
     drawIn(world, p);
     const taker = whoTakes(world, p);

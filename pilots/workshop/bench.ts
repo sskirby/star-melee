@@ -505,7 +505,9 @@ export class Workbench {
     // (One that hangs is noted too: with checks for nothing an author could find out about the ships.)
     checks.push({
       hash: me.hash!,
-      got: disqualified.length ? null : { aside: sharesIn(results, true), practised: sharesIn(results, false) },
+      got: disqualified.length
+        ? null
+        : { aside: sharesIn(results, { aside: true }), practised: sharesIn(results, { aside: false }) },
       wrong: results.some((r) => r.faults[seatOf(r, 0)].count > 0),
     });
   }
@@ -730,7 +732,7 @@ function checkBouts(pairs: readonly (readonly [string, string])[], foes: number,
 }
 
 /** What the checked pilot got in each arena of the ships set aside, or of the practice ships, in order. */
-const sharesIn = (results: readonly Result[], aside: boolean): number[] =>
+const sharesIn = (results: readonly Result[], { aside }: { aside: boolean }): number[] =>
   [
     ...byArena(
       results.filter((r) => r.arena < CHECK_ARENAS === aside),

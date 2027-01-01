@@ -288,7 +288,7 @@ test('a melee of two teams under a tweaked convoy is reported as tweaked only wi
 
 test('a gauntlet is counted as one, whoever is picked for a duel', async () => {
   const { game } = await openGame();
-  game.setHuman(1, true); // of the duel, who has no part in this
+  game.choosePilot(1, 'human'); // of the duel, who has no part in this
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   assert.ok(counted.includes('match/gauntlet/vs-ai'));

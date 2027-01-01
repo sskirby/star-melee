@@ -72,7 +72,7 @@ export const dart: HullBuilder = (m, k) => {
   k.mesh(new THREE.SphereGeometry(0.009, 10, 8), black, [-0.012, 0, 0.142], g);
   // Machinery bay down the back: tanks and boxes in a dark well, pipes over it, a vent at the end.
   wrap(k, g, body, flat, [-0.62, -0.14], 0, 1.0, black, 0.003);
-  k.greebles(g, 12, [-0.54, -0.2], [0.012, 0.045], 0.108, 0.036, true, grey);
+  k.greebles(g, 12, [-0.54, -0.2], [0.012, 0.045], 0.108, 0.036, { material: grey });
   for (const y of [0.066, -0.066])
     pipe(
       k,
@@ -140,7 +140,7 @@ export const dart: HullBuilder = (m, k) => {
       0.012,
       0.03,
       H,
-      false,
+      { mirror: false },
     );
     // Squadron bands, an armour panel between nacelle and bands, and a control surface along the trailing edge.
     plate(
@@ -155,7 +155,7 @@ export const dart: HullBuilder = (m, k) => {
       0.031,
       0.012,
       A,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -169,7 +169,7 @@ export const dart: HullBuilder = (m, k) => {
       0.031,
       0.012,
       A,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -183,7 +183,7 @@ export const dart: HullBuilder = (m, k) => {
       0.03,
       0.012,
       grey,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -197,7 +197,7 @@ export const dart: HullBuilder = (m, k) => {
       0.03,
       0.012,
       H,
-      false,
+      { mirror: false },
     );
     row(k, wing, [-0.35, 0.507, 0.044], [-0.49, 0.507, 0.044], 6, [0.012, 0.075, 0.008], metal);
     // Fuel lines and a louvred heat sink between fuselage and nacelle.

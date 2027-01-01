@@ -675,7 +675,7 @@ function gainedFalling(tear: boolean): number {
   s.y = 1500;
   put(t, body.x + body.r + 60, body.y, { vx: -100 });
   if (tear) tearEverywhere(w, s, t);
-  flyOn(w, t, true, 0.01);
+  flyOn(w, t, { gravity: true, seconds: 0.01 });
   return -t.vx - 100;
 }
 

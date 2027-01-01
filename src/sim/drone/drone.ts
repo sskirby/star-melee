@@ -36,7 +36,7 @@ export function advanceDrone(world: World, d: Drone): void {
   }
   if (d.type === 'decoy') {
     // A decoy just coasts, falling like a ship would, for enemy seekers to chase.
-    world.integrate(d, true);
+    world.integrate(d, { gravity: true });
     return;
   }
   if (d.attached && (d.type === 'boarder' || d.type === 'leech')) {

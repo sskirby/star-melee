@@ -567,7 +567,7 @@ test('the ship lists of two players are side by side in every mode, however long
       },
     },
   });
-  await page.evaluate(() => window.starMelee.setHuman(1, true));
+  await page.evaluate(() => window.starMelee.choosePilot(1, 'human'));
   const tops = () => topsOf(page, '#players .player > :last-child');
   const duel = await tops();
   expect(duel[0]).toBe(duel[1]);
@@ -617,7 +617,7 @@ test('each computer player has its own skill, which reaches its pilot and is rem
   const lists = () => topsOf(page, '#players .ships');
   const before = await lists();
   expect(before[0]).toBe(before[1]);
-  await page.evaluate(() => window.starMelee.setHuman(0, false));
+  await page.evaluate(() => window.starMelee.choosePilot(0, 'computer'));
   expect(await lists(), 'the switch takes the place of the flight keys').toEqual(before);
   await skill(0).getByRole('button', { name: 'Hard' }).click();
   await skill(1).getByRole('button', { name: 'Normal' }).click();
@@ -671,7 +671,7 @@ test('a visit without tweaks does not forget what was picked with them', async (
   await page.evaluate((p) => localStorage.setItem('starMelee.picks', p), picks);
   await page.reload();
   await waitForGame(page);
-  await page.evaluate(() => window.starMelee.setHuman(1, true));
+  await page.evaluate(() => window.starMelee.choosePilot(1, 'human'));
   expect(await page.evaluate(() => localStorage.getItem('starMelee.picks'))).toBe(picks);
 });
 

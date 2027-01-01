@@ -53,7 +53,7 @@ export class ModelStage {
   private readonly portraits: Portraits;
   private at?: Place;
   private spots: Spot[] = [];
-  private rows: Rows = rowsFor(0, 1, 1, false);
+  private rows: Rows = rowsFor(0, 1, 1, { named: false });
   /** How far everything has been turned and tilted by hand. */
   private yaw = 0;
   private tilt = 0;
@@ -180,7 +180,7 @@ export class ModelStage {
     camera.position.z = dist;
     camera.updateProjectionMatrix();
 
-    this.rows = rowsFor(spots.length, width, height, !this.at?.model);
+    this.rows = rowsFor(spots.length, width, height, { named: !this.at?.model });
     this.bloom.strength = clamp((BLOOM.most * BLOOM.size) / this.rows.size, BLOOM.least, BLOOM.most);
     spots.forEach(({ holder, label }, i) => {
       const { x, y } = this.rows.spots[i];
@@ -243,7 +243,7 @@ export class ModelStage {
     const { fromAbove = false, worn = false } = this.at ?? {};
     this.spots.forEach(({ table }, i) => {
       table?.pose({ fromAbove, turn: time * this.spin + i * 0.5, yaw: this.yaw, tilt: this.tilt });
-      table?.update(time, dt, worn);
+      table?.update(time, dt, { worn });
     });
     this.composer.render();
   }
@@ -266,7 +266,7 @@ function pictured(model: Model): Pictured {
   const built = model.build(true),
     table = new Turntable(model, built),
     obj = new THREE.Group().add(table.obj);
-  table.update(0, 0, false);
+  table.update(0, 0, { worn: false });
   table.pose({ fromAbove: false, turn: PICTURE_TURN, yaw: 0, tilt: 0 });
   obj.scale.setScalar(PICTURE_REACH);
   return { obj, across: 2 * PICTURE_REACH, free: () => table.free() };

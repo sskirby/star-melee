@@ -300,8 +300,8 @@ export class AbilityFx {
 
   // ---------------------------------------------------------------- hull copies
 
-  /** A copy of the hull in one material; `world` scales it to sit in the arena rather than under the ship. */
-  hullCopy(model: ShipModel, mat: FxMaterial, world: boolean): THREE.Object3D {
+  /** A copy of the hull in one material; `inArena` scales it to sit in the arena rather than under the ship. */
+  hullCopy(model: ShipModel, mat: FxMaterial, { inArena }: { inArena: boolean }): THREE.Object3D {
     markUncopied(model);
     const g = model.body.clone();
     g.rotation.x = 0;
@@ -310,7 +310,7 @@ export class AbilityFx {
       else if (o instanceof THREE.Mesh) o.material = mat;
       else if (o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite) o.visible = false;
     });
-    if (!world) return g;
+    if (!inArena) return g;
     const wrap = new THREE.Group();
     wrap.add(g);
     wrap.scale.copy(model.root.scale);
@@ -319,7 +319,7 @@ export class AbilityFx {
 
   /** A copy of the hull as it is now, left behind in the arena at (x, y). Whoever asks for it adds it. */
   private afterimage(aura: Aura, mat: FxMaterial, x: number, y: number, angle: number): THREE.Object3D {
-    const g = this.hullCopy(aura.model, mat, true);
+    const g = this.hullCopy(aura.model, mat, { inArena: true });
     g.position.set(x, y, 2);
     g.rotation.z = angle;
     return g;
@@ -419,7 +419,7 @@ export class AbilityFx {
     if (!aura || !s) return;
     const color = (abilityOfType(s.cfg, 'cloak') ?? s.cfg.secondary)?.color ?? '#88ffcc';
     const mat = hullMaterial('dissolve', color),
-      ghost = this.hullCopy(aura.model, mat, false);
+      ghost = this.hullCopy(aura.model, mat, { inArena: false });
     ghost.scale.setScalar(1.02);
     this.add(aura.model.root, ghost, [mat], cloaks ? 0.7 : 0.55, (k, dt) => playOn(mat, k, dt));
     if (!cloaks) this.flashHull(aura, 'shell', color, 0.4);
@@ -671,7 +671,7 @@ export class AbilityFx {
     const g = new THREE.Group();
     const mats = colors.map((color) => {
       const mat = hullMaterial(look, color);
-      const copy = this.hullCopy(model, mat, false);
+      const copy = this.hullCopy(model, mat, { inArena: false });
       copy.traverse((o) => void (o.renderOrder += OVER_PAINT)); // (a ship may be shut down too)
       copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
       g.add(copy);
@@ -718,10 +718,10 @@ export class AbilityFx {
 
   private iceOver(model: AuraModel): Omit<Layer, 'level'> {
     const g = new THREE.Group();
-    const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, true);
+    const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, { covers: true });
     spikes.scale.setScalar(2.5);
     const frost = hullMaterial('frost', STATUS_COLORS.freeze);
-    const hull = this.hullCopy(model, frost, false);
+    const hull = this.hullCopy(model, frost, { inArena: false });
     hull.visible = true;
     hull.scale.setScalar(1.05);
     g.add(spikes, hull);
@@ -872,7 +872,7 @@ export class AbilityFx {
     const g = new THREE.Group();
     const mats = HOLO_PLACES.map(() => {
       const mat = hullMaterial('holo', color);
-      g.add(this.hullCopy(model, mat, false));
+      g.add(this.hullCopy(model, mat, { inArena: false }));
       return mat;
     });
     model.root.add(g);
@@ -965,7 +965,7 @@ export class AbilityFx {
   private showCloakHaze(aura: Aura, e: Ship, t: number, dt: number, revealed: boolean): void {
     const haze = this.lit(aura, 'cloak', e.alive && e.cloak > 0, dt, 6, () => {
       const mat = hullMaterial('holo', abilityOfType(e.cfg, 'cloak')?.color ?? '#88ffcc');
-      const g = this.hullCopy(aura.model, mat, false);
+      const g = this.hullCopy(aura.model, mat, { inArena: false });
       aura.model.root.add(g);
       return { obj: g, mats: [mat] };
     });

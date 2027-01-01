@@ -74,7 +74,7 @@ test('a target is announced', async () => {
 
 test('choosing the target makes player 1 a person', async () => {
   const p = await openGame();
-  p.game.setHuman(0, false);
+  p.game.choosePilot(0, 'computer');
   p.game.setTarget();
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
@@ -87,7 +87,7 @@ test('the target goes when the computer flies for player 1', async () => {
 
 test('a click on Computer takes the target away', async () => {
   const p = await targetPicked();
-  p.game.setHuman(1, false);
+  p.game.choosePilot(1, 'computer');
   assert.deepEqual(pilots(p), ['human', 'computer']);
 });
 
@@ -235,7 +235,7 @@ test('a duel after practising is an ordinary one', async () => {
   const p = await onTheRange(),
     { game } = p;
   game.showMenu();
-  game.setHuman(1, false);
+  game.choosePilot(1, 'computer');
   p.press('Enter');
   assert.equal(p.shows('practice-bar'), false);
   p.destroy(1);

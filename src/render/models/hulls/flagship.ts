@@ -56,10 +56,10 @@ export const flagship: HullBuilder = (m, k) => {
     g.add(parts[name], wounds[name]);
   }
 
-  /** The decks of a part of the hull: two of armour, and between them a band of machinery. `both`: its outline is half of it, up to the middle line. */
-  const decks = (to: THREE.Object3D, line: Line, both: boolean, side = 1) => {
+  /** The decks of a part of the hull: two of armour, and between them a band of machinery. `isHalf`: its outline is half of it, up to the middle line. */
+  const decks = (to: THREE.Object3D, line: Line, { isHalf, side = 1 }: { isHalf: boolean; side?: number }) => {
     const shape = (l: Line) =>
-      both ? k.mirrored(l) : k.outline(side > 0 ? l : l.map(([x, y]): [number, number] => [x, -y]));
+      isHalf ? k.mirrored(l) : k.outline(side > 0 ? l : l.map(([x, y]): [number, number] => [x, -y]));
     k.mesh(k.slab(shape(drawnIn(line, 0.008)), 0.045, 0.008), H, [0, 0, 0.05], to);
     k.mesh(k.slab(shape(drawnIn(line, 0.025)), 0.06, 0.008), dark, [0, 0, 0], to);
     k.mesh(k.slab(shape(drawnIn(line, 0.008)), 0.045, 0.008), worn, [0, 0, -0.05], to);
@@ -110,7 +110,7 @@ export const flagship: HullBuilder = (m, k) => {
   };
 
   // The middle, which its pilot flies: terraces up to the command tower.
-  decks(g, MIDDLE, true);
+  decks(g, MIDDLE, { isHalf: true });
   k.mesh(
     k.slab(
       k.mirrored([
@@ -209,7 +209,7 @@ export const flagship: HullBuilder = (m, k) => {
 
   // The nose: a spine of armour with the heavy gun's emitters sunk into it.
   const nose = parts.nose;
-  decks(nose, NOSE, true);
+  decks(nose, NOSE, { isHalf: true });
   k.mesh(
     k.slab(
       k.mirrored([
@@ -239,7 +239,7 @@ export const flagship: HullBuilder = (m, k) => {
 
   // The hangar: a deck open on both flanks, with the light of its bays coming out.
   const hangar = parts.hangar;
-  decks(hangar, HANGAR, true);
+  decks(hangar, HANGAR, { isHalf: true });
   k.mesh(k.rbox(0.24, 0.24, 0.05, 0.015), A, [0.42, 0, 0.125], hangar);
   for (const y of [-0.055, 0.055]) {
     k.mesh(new THREE.BoxGeometry(0.19, 0.075, 0.012), k.dark({ color: '#0d0f12' }), [0.42, y, 0.152], hangar);
@@ -283,9 +283,11 @@ export const flagship: HullBuilder = (m, k) => {
   ] as const) {
     const corner = parts[name],
       at = (line: Line): Line => line.map(([x, y]) => [x, side * y]);
-    decks(corner, CORNER, false, side);
+    decks(corner, CORNER, { isHalf: false, side });
     rim(corner, -0.18, STERN + 0.02, side);
-    plate(k, corner, at([edge(-0.3, 0.05), edge(-0.7, 0.05), [-0.7, 0.42], [-0.34, 0.33]]), 0.12, 0.02, A, false);
+    plate(k, corner, at([edge(-0.3, 0.05), edge(-0.7, 0.05), [-0.7, 0.42], [-0.34, 0.33]]), 0.12, 0.02, A, {
+      mirror: false,
+    });
     for (let i = 0; i < 4; i++)
       k.turret(corner, [-0.3 - i * 0.12, side * (halfAt(-0.3 - i * 0.12) - 0.04), 0.115], 0.013, side * 0.9);
     vent(k, corner, [-0.66, side * 0.36, 0.115], 0.1, 0.06, 6);
@@ -297,7 +299,7 @@ export const flagship: HullBuilder = (m, k) => {
   // The engines: three big bells under an armoured shroud.
   const { engines: stern } = parts,
     engines = [];
-  decks(stern, ENGINES, true);
+  decks(stern, ENGINES, { isHalf: true });
   k.mesh(k.rbox(0.16, 0.5, 0.05, 0.015), A, [-0.63, 0, 0.125], stern);
   row(k, stern, [-0.57, 0, 0.155], [-0.69, 0, 0.155], 5, [0.01, 0.42, 0.02], metal);
   for (const [y, r] of [

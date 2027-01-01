@@ -66,7 +66,7 @@ export class Daily {
   /** The days of runs of two, which are others than those of one. */
   private readonly two: boolean;
 
-  constructor(changed: () => void, prepare: (today: number) => Promise<void>, two = false) {
+  constructor(changed: () => void, prepare: (today: number) => Promise<void>, { two = false }: { two?: boolean } = {}) {
     this.two = two;
     this.changed = changed;
     this.prepare = prepare;
@@ -117,11 +117,11 @@ export class Daily {
 
   /** Today's run is on screen: when the day is over, see what the next one brings. */
   keepUp(): void {
-    if (!this.run && !this.underWay && Date.now() >= this.waitUntil) void this.load(undefined, null);
+    if (!this.run && !this.underWay && Date.now() >= this.waitUntil) void this.load({ day: null });
   }
 
   /** Load the day on show, or this one (null: today), again if it is there already. `cache`: whether one that the browser has kept will do. */
-  async load(cache?: RequestCache, day = this.looking): Promise<void> {
+  async load({ cache, day = this.looking }: { cache?: RequestCache; day?: number | null } = {}): Promise<void> {
     const mine = { day };
     if (this.underWay && this.underWay.day === mine.day) return;
     this.underWay = mine;
@@ -183,6 +183,6 @@ export class Daily {
   async reload(): Promise<void> {
     if (this.today === null) return;
     for (const day of [...this.days.keys()]) if (day !== this.day && day !== this.today) this.days.delete(day);
-    await this.load('reload');
+    await this.load({ cache: 'reload' });
   }
 }

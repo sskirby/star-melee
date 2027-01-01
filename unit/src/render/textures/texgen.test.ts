@@ -222,7 +222,7 @@ test('with no colour sets picked for a match, all of them get their turn in ever
   const rng = makeRng(1),
     seen = [0, 1, 2].map(() => new Set<string>());
   for (let i = 0; i < 100; i++)
-    skyPalettes(FIVE_SETS, null, rng)
+    skyPalettes(FIVE_SETS, rng)
       .slice(0, 3)
       .forEach((p, part) => seen[part].add(p[0]));
   assert.deepEqual(
@@ -232,11 +232,11 @@ test('with no colour sets picked for a match, all of them get their turn in ever
 });
 
 test('the colour sets picked for a match are the ones painted with', () => {
-  assert.deepEqual(skyPalettes(FIVE_SETS, [3, 0], makeRng(1)), [FIVE_SETS[3], FIVE_SETS[0]]);
+  assert.deepEqual(skyPalettes(FIVE_SETS, makeRng(1), [3, 0]), [FIVE_SETS[3], FIVE_SETS[0]]);
 });
 
 test('a sky with no colour sets to choose from gets none', () => {
-  assert.deepEqual(skyPalettes([], null, makeRng(1)), []);
+  assert.deepEqual(skyPalettes([], makeRng(1)), []);
 });
 
 test('a sky can be painted from a single colour', () => {

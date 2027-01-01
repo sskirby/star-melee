@@ -152,7 +152,7 @@ export const marlin: HullBuilder = (m, k) => {
       0.002,
       0.018,
       deep,
-      false,
+      { mirror: false },
     );
     for (const x of [-0.13, -0.22, -0.31])
       k.mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 12), metal, [x, 0.26, 0.004], wing);
@@ -168,7 +168,7 @@ export const marlin: HullBuilder = (m, k) => {
       0.004,
       0.012,
       R,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -182,7 +182,7 @@ export const marlin: HullBuilder = (m, k) => {
       0.002,
       0.012,
       deep,
-      false,
+      { mirror: false },
     );
     vent(k, wing, [-0.13, 0.325, 0.002], 0.12, 0.05, 5);
     // Tip: a pod with a canted fin standing on it.

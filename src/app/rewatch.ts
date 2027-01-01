@@ -49,7 +49,7 @@ export class Rewatch {
     this.highlights = this.possible ? this.pickHighlights() : null;
     if (!this.hasHighlights || skipped || !settings().highlights || this.g.parted) return false;
     countEvent('highlights');
-    this.playHighlights(then, false);
+    this.playHighlights(then, { again: false });
     return true;
   }
 
@@ -62,10 +62,10 @@ export class Rewatch {
   watchHighlights(): void {
     if (!this.hasHighlights || this.replay) return;
     countEvent('highlights/again');
-    this.playHighlights(() => this.g.setOverlay('over'), true);
+    this.playHighlights(() => this.g.setOverlay('over'), { again: true });
   }
 
-  private playHighlights(then: () => void, again: boolean): void {
+  private playHighlights(then: () => void, { again }: { again: boolean }): void {
     this.replay = new Replay(this.g.recording!);
     this.reel = { clips: this.highlights!, at: 0, then, again };
     this.playClip(0);

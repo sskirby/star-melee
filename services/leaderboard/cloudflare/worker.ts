@@ -254,10 +254,13 @@ const CHECK = 'https://api.github.com/repos/sskirby/star-melee/actions/workflows
 
 /**
  * Have the waiting runs checked now, unless a check is on its way or at work. Not after one that failed either, until
- * it is `time` to try again, or each run sent would start another while something is wrong. (If two ask at the same moment, GitHub
+ * it `isTimeToRetry`, or each run sent would start another while something is wrong. (If two ask at the same moment, GitHub
  * still runs one at a time: `concurrency` in the workflow.)
  */
-async function startCheck({ GITHUB_TOKEN, VERSION }: Env, time: boolean): Promise<void> {
+async function startCheck(
+  { GITHUB_TOKEN, VERSION }: Env,
+  { isTimeToRetry }: { isTimeToRetry: boolean },
+): Promise<void> {
   if (!GITHUB_TOKEN) return;
   // (GitHub answers nobody who doesn't say who they are.)
   const headers = {
@@ -270,12 +273,12 @@ async function startCheck({ GITHUB_TOKEN, VERSION }: Env, time: boolean): Promis
     const {
       workflow_runs: [run],
     } = (await latest.json()) as { workflow_runs: { status: string; conclusion: string | null }[] };
-    if (run && (run.status !== 'completed' || (run.conclusion !== 'success' && !time))) return;
+    if (run && (run.status !== 'completed' || (run.conclusion !== 'success' && !isTimeToRetry))) return;
   }
   const res = await fetch(`${CHECK}/dispatches`, { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) });
   if (res.ok) return;
   console.error(`GitHub did not start the check: ${res.status}`); // (in the Worker's log; the timer below asks again)
-  if (time)
+  if (isTimeToRetry)
     await report(
       'check-not-started',
       `GitHub does not start the leaderboard's check: ${res.status}`,
@@ -300,7 +303,7 @@ const unjudged = async (env: Env, now: number): Promise<number> =>
 const senderIn = (request: Request) => ({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
 
 /** What to call a run: the player's name, with that of whoever flew `beside` them. '' if theirs isn't fit to show. (The other's, which they didn't choose, is then just left out, also if only the two together are rude.) */
-function namesTyped(name: unknown, beside: unknown): string {
+function namesTyped(name: unknown, beside?: unknown): string {
   const own = nameToShow(name);
   if (!own) return '';
   const both = namesOf(own, nameToShow(beside) ?? '');
@@ -434,7 +437,8 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   const stored = await store(env, entry);
   if (!stored) return answerUnstored(env, context, entry);
   // (Only the first in line asks, so a flood of runs asks once. The timer below sees to any that its check doesn't take.)
-  if ((await waiting(env, Date.now())).first === stored.id) context.waitUntil(startCheck(env, false));
+  if ((await waiting(env, Date.now())).first === stored.id)
+    context.waitUntil(startCheck(env, { isTimeToRetry: false }));
   return answer(202, { taken: true, deletable: !!entry.hash });
 }
 
@@ -519,7 +523,7 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
   const asked = (await jsonOf(request, MAX_BODY)) ?? {},
     { secret, name: typed, beside, sameDay = [] } = asked as Partial<Record<string, unknown>>;
   if (!isSecret(secret) || !areSecrets(sameDay)) return answer(400, { error: 'secret' });
-  const [alone, both] = [namesTyped(typed, null), namesTyped(typed, beside)];
+  const [alone, both] = [namesTyped(typed), namesTyped(typed, beside)];
   if (!alone) return refuse(400, 'name');
   const hash = await hashOf(secret);
   const run = await listedRun(env, hash, alone, both);
@@ -530,7 +534,7 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
   await wantName(env, name, hash, run, sameDay);
   lists.delete(env.DB);
   // (As for new runs: only the first in line asks, and the timer sees to the rest.)
-  if (!others) context.waitUntil(startCheck(env, false));
+  if (!others) context.waitUntil(startCheck(env, { isTimeToRetry: false }));
   return answer(200, { renamed: true });
 }
 
@@ -623,7 +627,7 @@ export default {
     };
     await attempt('start the check', async () => {
       if ((await waiting(env, scheduledTime)).ready || (await unjudged(env, scheduledTime)))
-        await startCheck(env, onTheHour);
+        await startCheck(env, { isTimeToRetry: onTheHour });
     });
     if (!onTheHour) return;
     await attempt('delete old days', () => deleteOldDays(env, scheduledTime));

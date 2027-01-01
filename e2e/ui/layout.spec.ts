@@ -591,7 +591,7 @@ for (const device of ['computer', 'touch'] as const)
         const g = window.starMelee;
         g.showMenu();
         g.setMode('duel');
-        g.setHuman(0, true);
+        g.choosePilot(0, 'human');
       });
     /** Back on the menu, for a melee of all against all: two players and two computers. */
     const menuOfAFreeMelee = (page: Page) =>
@@ -600,7 +600,7 @@ for (const device of ['computer', 'touch'] as const)
         g.showMenu();
         g.setMode('melee');
         g.seating.setSides('free');
-        g.setHuman(0, true);
+        g.choosePilot(0, 'human');
         g.seating.addSeat('player 2');
         for (let i = 0; i < 2; i++) g.seating.addSeat('computer');
       });
@@ -610,7 +610,7 @@ for (const device of ['computer', 'touch'] as const)
         const g = window.starMelee;
         g.showMenu();
         g.setMode('melee');
-        g.setHuman(0, true);
+        g.choosePilot(0, 'human');
         g.seating.setSides('pve');
         g.seating.setMission({ id: 'storm' });
       });
@@ -622,7 +622,7 @@ for (const device of ['computer', 'touch'] as const)
         g.setMode('melee');
         g.seating.setSides('teams');
         g.seating.setGoal({ kind });
-        g.setHuman(0, true);
+        g.choosePilot(0, 'human');
       }, kind);
     /** Each player picks one of the ships with the longest names. */
     const pickLongNames = (page: Page) =>

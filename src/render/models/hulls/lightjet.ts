@@ -139,7 +139,7 @@ export const lightjet: HullBuilder = (m, k) => {
       0.058,
       0.02,
       panel,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -153,7 +153,7 @@ export const lightjet: HullBuilder = (m, k) => {
       0.058,
       0.02,
       high,
-      false,
+      { mirror: false },
     );
     plate(
       k,
@@ -167,7 +167,7 @@ export const lightjet: HullBuilder = (m, k) => {
       0.058,
       0.02,
       panel,
-      false,
+      { mirror: false },
     );
     strip(
       S([

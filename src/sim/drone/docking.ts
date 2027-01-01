@@ -34,7 +34,7 @@ export function flyHome(world: World, d: Drone): void {
     turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turnIn(d.ab.turnRate, dt));
   setCourse(d, heading, speed);
   d.angle = heading;
-  world.integrate(d, false);
+  world.integrate(d, { gravity: false });
 }
 
 export function dock(world: World, d: Drone): void {

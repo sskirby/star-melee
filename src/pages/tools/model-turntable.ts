@@ -50,7 +50,7 @@ export class Turntable {
   }
 
   /** Move what moves by itself. */
-  update(time: number, dt: number, worn: boolean): void {
+  update(time: number, dt: number, { worn }: { worn: boolean }): void {
     this.built.update?.(time, dt, worn);
   }
 

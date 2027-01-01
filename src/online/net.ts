@@ -438,7 +438,7 @@ export class NetLink implements Channel {
   #knocked(conn: DataConnection, onConnected: () => void): void {
     // (With the seat taken, this is a spectator, or the guest coming back: what they ask with tells.)
     if (!this.joined) this.knocks.add(conn);
-    this.attach(conn, false).then(
+    this.attach(conn, { asGuest: false }).then(
       (role) => {
         if (role === 'watch') this.knocks.delete(conn);
         else this.#seatTaken(onConnected);
@@ -581,7 +581,7 @@ export class NetLink implements Channel {
     welcome.catch(() => {}); // reported below, unless connecting fails first
     this.onStage('connect');
     const conn = this.peer.connect(this.net.roomPrefix + code, { reliable: true, serialization: 'json' });
-    await this.attach(conn, true);
+    await this.attach(conn, { asGuest: true });
     this.onStage('answer');
     const timer = setTimeout(
       () => this.#welcome?.reject(new JoinError('answer', 'timeout', NO_ANSWER)),
@@ -641,7 +641,7 @@ export class NetLink implements Channel {
    * broker saying there is no such host. Resolves with 'watch' for the host when someone else
    * got the seat first, and this one was let in to watch or told that the room is full.
    */
-  attach(conn: DataConnection, guest: boolean): Promise<'play' | 'watch'> {
+  attach(conn: DataConnection, { asGuest }: { asGuest: boolean }): Promise<'play' | 'watch'> {
     return new Promise((resolve, reject) => {
       const peer = this.peer!;
       let settled = false;
@@ -661,7 +661,7 @@ export class NetLink implements Channel {
         if (err?.type === 'peer-unavailable') done(err);
         else if (!this.conn?.open) done(err);
       };
-      if (guest) peer.on('error', onPeerError);
+      if (asGuest) peer.on('error', onPeerError);
       let keys: RTCDataChannel;
       try {
         keys = conn.peerConnection.createDataChannel('keys', KEYS_CHANNEL);
@@ -687,9 +687,9 @@ export class NetLink implements Channel {
         done,
         ready,
       };
-      if (!guest) whenAsked(conn, (token, watch) => this.#seatOrAdmit(opening, token, watch));
+      if (!asGuest) whenAsked(conn, (token, watch) => this.#seatOrAdmit(opening, token, watch));
       conn.on('open', () => {
-        if (guest && !settled) this.#askToJoin(opening);
+        if (asGuest && !settled) this.#askToJoin(opening);
       });
       keys.addEventListener('open', () => {
         keysOpen = true;

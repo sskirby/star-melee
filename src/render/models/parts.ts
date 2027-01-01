@@ -83,7 +83,7 @@ export function plate(
   z: number,
   thick: number,
   material: THREE.Material,
-  mirror = true,
+  { mirror = true }: { mirror?: boolean } = {},
 ): void {
   const geo = k.slab(k.outline(points), thick, thick * 0.4, 1);
   k.mesh(geo, material, [0, 0, z], g);

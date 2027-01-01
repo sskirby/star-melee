@@ -100,7 +100,7 @@ export function eatAsteroids(world: World, ships: readonly Ship[], asteroids: re
       (s) => asteroid.alive && world.arena.touching(s, asteroid) && bites(world, s, asteroid),
     );
     for (const s of eaters) swallow(world, s, asteroid);
-    if (eaters.length) destroyAsteroid(world, asteroid, false);
+    if (eaters.length) destroyAsteroid(world, asteroid, { canSplit: false });
   }
 }
 

@@ -111,18 +111,19 @@ async function frame(dt = 1 / FPS) {
   if (!ffmpeg.stdin.write(jpg)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
   frames++;
 }
-const caption = (html: string | null, show = true) =>
-  page.evaluate(
-    ([h, s]) => {
-      const c = document.querySelector<HTMLElement>('#reel-caption')!;
-      if (h !== null) c.innerHTML = h;
-      c.style.opacity = s ? '1' : '0';
-    },
-    [html, show] as const,
-  );
+const showCaption = (html: string) =>
+  page.evaluate((h) => {
+    const c = document.querySelector<HTMLElement>('#reel-caption')!;
+    c.innerHTML = h;
+    c.style.opacity = '1';
+  }, html);
+const hideCaption = () =>
+  page.evaluate(() => {
+    document.querySelector<HTMLElement>('#reel-caption')!.style.opacity = '0';
+  });
 
 // Title: the menu, with the AI demo fight playing behind it.
-await caption(null, false);
+await hideCaption();
 for (let i = 0; i < FPS * 3; i++) await frame();
 
 for (const [n, m] of MATCHES.entries()) {
@@ -131,7 +132,7 @@ for (const [n, m] of MATCHES.entries()) {
     (mm) => window.starMelee.startMatch({ ships: mm.ships, humans: [false, false], seed: mm.seed }),
     m,
   );
-  await caption(
+  await showCaption(
     `<b style="color:#4fd1ff">${names[0]}</b> vs <b style="color:#ff7a59">${names[1]}</b><br><span style="font-size:15px;opacity:.75">${m.caption}</span>`,
   );
   let t = 0,
@@ -139,7 +140,7 @@ for (const [n, m] of MATCHES.entries()) {
   for (;;) {
     await frame();
     t += 1 / FPS;
-    if (t > 3.5) await caption(null, false);
+    if (t > 3.5) await hideCaption();
     const state = await page.evaluate(() => ({
       over: window.starMelee.world!.over,
       alive: window.starMelee.world!.ships.filter((s) => s.alive).length,

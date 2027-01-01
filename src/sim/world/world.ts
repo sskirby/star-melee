@@ -377,7 +377,7 @@ export abstract class World {
   }
 
   /** Move a body on by one step (of so many `seconds`), under gravity or not. Less time goes by for it in an enemy's tear. */
-  integrate(e: Moving, gravity: boolean, seconds = this.dt): void {
+  integrate(e: Moving, { gravity, seconds = this.dt }: { gravity: boolean; seconds?: number }): void {
     const dt = seconds * paceOf(this, e);
     if (gravity) this.applyGravity(e, dt);
     const top = this.game.physics.absoluteMaxSpeed;

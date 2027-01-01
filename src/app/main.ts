@@ -258,7 +258,7 @@ export class Game extends MatchFlow {
     this.sound.onChange = () => this.render();
     window.addEventListener('pagehide', (e) => {
       if (this.played < 2 && performance.now() - this.last < LEFT_WITHIN_MS) this.isUp(); // (from the second frame on, `frame` knows better)
-      this.endUsage(false, { mayGoOn: e.persisted });
+      this.endUsage({ finished: false, mayGoOn: e.persisted });
       this.pageClosing(e.persisted);
     });
     window.addEventListener('pageshow', (e) => {
@@ -541,7 +541,7 @@ export class Game extends MatchFlow {
         ? `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`
         : 'Something went wrong in the tweaks editor, so it could not open.',
       15000,
-      missing && !this.online,
+      { offerReload: missing && !this.online },
     );
   }
 
@@ -771,7 +771,7 @@ export class Game extends MatchFlow {
       leaveTrail(`match ${how}`);
     }
     this.matchStats = null;
-    this.endUsage(how === 'finished');
+    this.endUsage({ finished: how === 'finished' });
   }
 
   usageFromPage(): FromPage {
@@ -1082,13 +1082,13 @@ export class Game extends MatchFlow {
       }
     }
     const stopped = this.failedFrames >= MOST_FAILED_FRAMES;
-    this.reportOnce(err, stopped);
+    this.reportOnce(err, { stopped });
     if (stopped) this.stopWith(err);
     return !stopped;
   }
 
   /** Report what went wrong in a frame to the browser, as if nobody had caught it, but for what it has heard of. */
-  private reportOnce(err: unknown, stopped: boolean): void {
+  private reportOnce(err: unknown, { stopped }: { stopped: boolean }): void {
     const what = String(err);
     if (this.reported.has(what) || (!stopped && this.reported.size >= MOST_REPORTED)) return;
     this.reported.add(what);
@@ -1123,7 +1123,7 @@ export class Game extends MatchFlow {
         this.keys.clearPressed();
         this.render();
       } catch (err) {
-        this.reportOnce(err, false); // (drawing the UI may be what fails: Esc works all the same)
+        this.reportOnce(err, { stopped: false }); // (drawing the UI may be what fails: Esc works all the same)
       }
     });
   }
@@ -1518,9 +1518,9 @@ export class Game extends MatchFlow {
     forgetInvite();
   }
 
-  toast(text: string, ms = 6000, offerReload = false): void {
+  toast(text: string, ms = 6000, { offerReload = false }: { offerReload?: boolean } = {}): void {
     if (this.behindEditor) {
-      this.toastBehindEditor = () => this.toast(text, ms, offerReload); // (the editor would cover it)
+      this.toastBehindEditor = () => this.toast(text, ms, { offerReload }); // (the editor would cover it)
       return;
     }
     this.toastText = text;

@@ -17,7 +17,7 @@ export interface Rows {
 }
 
 /** Room for `count` models, as large as they can be in this many pixels. `named`: with names under them. What is left over in the last row is at both its ends. */
-export function rowsFor(count: number, width: number, height: number, named: boolean): Rows {
+export function rowsFor(count: number, width: number, height: number, { named }: { named: boolean }): Rows {
   const into = (cols: number): Omit<Rows, 'spots'> => {
     const cell = { width: width / cols, height: height / Math.ceil(count / cols) },
       font = fontFor(cell.width),
