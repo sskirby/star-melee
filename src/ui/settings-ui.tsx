@@ -80,6 +80,12 @@ function tweaksNote(g: Game): string {
   return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;
 }
 
+/** That tweaks are on, and where to change them, for who can't do that here. */
+function tweaksOnNote(g: Game): string {
+  if (tweaksOf(g) === 'host') return "The host's tweaks are on.";
+  return mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.';
+}
+
 /** Over the gear's lower right, while tweaks are played with. */
 const Wrench = () => (
   <svg
@@ -208,8 +214,8 @@ function Tweaks({ g }: GameProps) {
   );
 }
 
-export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
-  // Whether the camera shakes follows the system's own setting until the player says otherwise.
+/** Draw this again as the system begins or ends to ask for less motion. */
+function useRedrawWithMotion(): void {
   const [, redraw] = useState(0);
   useEffect(() => {
     const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)'),
@@ -217,6 +223,10 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
     lessMotion.addEventListener('change', changed);
     return () => lessMotion.removeEventListener('change', changed);
   }, []);
+}
+
+export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
+  useRedrawWithMotion(); // (whether the camera shakes follows the system's own setting until the player says otherwise)
   const { batterySaver } = g.config.game.render,
     silent = g.sound.status === 'off'; // (the config has no sound at all)
   return (
@@ -299,11 +309,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         {g.overlay !== 'menu' && tweaksOf(g) && (
           <span id="tweaks-on" className="text-gold">
             {' '}
-            {tweaksOf(g) === 'host'
-              ? "The host's tweaks are on."
-              : mayEdit(g)
-                ? 'Your tweaks are on: change them from the main menu.'
-                : 'Your tweaks are on.'}
+            {tweaksOnNote(g)}
           </span>
         )}
       </p>

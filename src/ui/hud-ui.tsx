@@ -106,48 +106,19 @@ const besideArk = (g: Game) =>
 
 /** The boxes of a melee: those of whoever flies from this screen as in a duel, the others small under one another on the right. A spectator has two small ones on each side. */
 function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
-  const { ships } = g.world!,
-    own = g.playersHere(),
+  const own = g.playersHere(),
     [left, right] = sidesOfHud(g, own);
-  const { teamed } = g.world!,
-    box = (i: number, onRight: boolean, nth: number) => {
-      const ship = ships[i],
-        small = !own.includes(i),
-        first = !nth,
-        name = othersName(g, i);
-      return (
-        <HudPanel
-          key={i}
-          g={g}
-          i={i}
-          color={g.colors[i]}
-          right={onRight}
-          small={small}
-          crowd
-          spare={isGuest(g.world!.seats[i]) || (onRight && nth > 2)}
-        >
-          <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
-            <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}>
-              <MarkIcon player={i} severalFly={g.severalFly} />
-              <span className="font-bold text-(--pc)">
-                {name || `P${g.playerAt(i) + 1}`}
-                {small && playerTag(g, i)}
-              </span>{' '}
-              {name !== ship.cfg.name /* a monster goes by the name of its ship */ && (
-                <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>
-              )}
-              {!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}
-            </span>
-            {(!teamed || first) && <ShipsLeft g={g} i={i} />}
-          </div>
-          <HudBar kind="crew" right={onRight} small={small} />
-          <HudBar kind="energy" right={onRight} small={small} />
-          <div className="boost mt-1 text-2xs tabular-nums leading-4 font-bold" hidden></div>
-          {labelled.includes(i) &&
-            SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={ship.cfg} right={onRight} />)}
-        </HudPanel>
-      );
-    };
+  const box = (i: number, onRight: boolean, nth: number) => (
+    <CrowdPanel
+      key={i}
+      g={g}
+      i={i}
+      right={onRight}
+      nth={nth}
+      small={!own.includes(i)}
+      labelled={labelled.includes(i)}
+    />
+  );
   return (
     <div
       id="hud"
@@ -162,6 +133,51 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
       <div className="flex flex-col items-end gap-1.5 phone:gap-1">{right.map((i, k) => box(i, true, k))}</div>
       <RunLine g={g} />
     </div>
+  );
+}
+
+/** One of them, the `nth` on its side. */
+function CrowdPanel({
+  g,
+  i,
+  right,
+  nth,
+  small,
+  labelled,
+}: PlayerProps & { right: boolean; nth: number; small: boolean; labelled: boolean }) {
+  const { ships, seats, teamed } = g.world!,
+    ship = ships[i],
+    name = othersName(g, i);
+  return (
+    <HudPanel
+      g={g}
+      i={i}
+      color={g.colors[i]}
+      right={right}
+      small={small}
+      crowd
+      spare={isGuest(seats[i]) || (right && nth > 2)}
+    >
+      <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
+        <span className={cx('min-w-0 flex-1 truncate', right && 'order-2')}>
+          <MarkIcon player={i} severalFly={g.severalFly} />
+          <span className="font-bold text-(--pc)">
+            {name || `P${g.playerAt(i) + 1}`}
+            {small && playerTag(g, i)}
+          </span>{' '}
+          {name !== ship.cfg.name /* a monster goes by the name of its ship */ && (
+            <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>
+          )}
+          {!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}
+        </span>
+        {(!teamed || !nth) && <ShipsLeft g={g} i={i} />}
+      </div>
+      <HudBar kind="crew" right={right} small={small} />
+      <HudBar kind="energy" right={right} small={small} />
+      <div className="boost mt-1 text-2xs tabular-nums leading-4 font-bold" hidden></div>
+      {labelled &&
+        SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={ship.cfg} right={right} />)}
+    </HudPanel>
   );
 }
 
@@ -218,6 +234,15 @@ const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
   </div>
 );
 
+/** How large a player's box is: wider by the mark if that is shown, so that it takes nothing from the name. */
+const boxSize = (marked: boolean): string =>
+  cx(
+    marked ? 'w-[274px]' : 'w-[260px]',
+    'py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)',
+  );
+const smallBoxSize = (marked: boolean): string =>
+  marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]';
+
 /** One player's HUD box, mirrored for Player 2. On a phone it is small (and clear of the pause button), just the name and two thin bars, so that it covers less of the fight. A `spare` one has no room on a low screen. HudUpdates finds it as `.p0` / `.p1` and adds `dead`. */
 function HudPanel({
   g,
@@ -237,14 +262,16 @@ function HudPanel({
   crowd?: boolean;
   children: ReactNode;
 }) {
-  const marked = marksShown(g.severalFly); // (wider by the mark, so that it takes nothing from the name)
+  const marked = marksShown(g.severalFly);
   const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
   return (
     <div
       data-keep-clear
       data-panel
       className={cx(
-        `p${i} relative rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`,
+        `p${i} relative rounded-md border border-line bg-space/60 px-2`,
+        small ? smallBoxSize(marked) : boxSize(marked),
+        'phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30',
         edge,
         spare && '[@media(max-height:600px)]:[display:none]',
       )}

@@ -21,6 +21,7 @@ import {
   saveHomeHintClosed,
   saveRoomToReopen,
   takeRoomToReopen,
+  type RoomToReopen,
 } from '../match/choices.ts';
 import { Renderer, type Gpu } from '../render/render.ts';
 import { DrawPace } from '../render/draw-pace.ts';
@@ -99,6 +100,8 @@ const SLOW_MOTION = 0.5;
 /** The game stops for good once this many frames have failed without STEADY_SECONDS of good ones since. (Not in a row: many a frame does nothing that could fail.) */
 const MOST_FAILED_FRAMES = 10;
 const STEADY_SECONDS = 1;
+/** No frame plays more than this many seconds, however long the page stood still. */
+const LONGEST_FRAME = 0.1;
 /** How long the bar of a button that was let go too early stays. */
 const BAR_STAYS_SECONDS = 0.3;
 /** What its bar shows at least, even if no frame was played while it was down. */
@@ -112,6 +115,17 @@ const LEFT_WITHIN_MS = 5000;
 
 /** The screens with ships' pictures on them: stat cards, and the campaign's map and lists. */
 const CARD_SCREENS: readonly Overlay[] = ['menu', 'pause', 'gauntlet', 'campaign', 'over'];
+
+type Hold = NonNullable<Game['hold']>;
+
+/** Where each ship of the world is drawn, to a tenth of its units. Ships can move though no time passes: in an online pause a guest's glide to where they really were. */
+const placesIn = (world: World | null, drift?: ReadonlyMap<number, Drift>): string | undefined =>
+  world?.ships
+    .map((s) => {
+      const d = drift?.get(s.id);
+      return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1));
+    })
+    .join();
 
 /** The match flow (match-flow.ts) with a page: what draws and sounds it, the keys, and the loop that plays it. */
 export class Game extends MatchFlow {
@@ -295,15 +309,20 @@ export class Game extends MatchFlow {
       return;
     }
     if (!world || this.manual || !this.rendering) return; // (the demo comes first)
-    // In a fight, each player's next ship: it has to be there the moment its gate lets it out. And those that the first frame is still to take.
-    // On the practice range also those a key away.
-    const inFight = () => [
+    shipYard.order(fighting ? this.shipsToComeIn(world) : this.nextShips());
+  }
+
+  /**
+   * In a fight, each player's next ship: it has to be there the moment its gate lets it out. And those that the first frame is still to take.
+   * On the practice range also those a key away.
+   */
+  private shipsToComeIn(world: World): ShipConfig[] {
+    return [
       ...world.ships.flatMap((s) =>
         [...(this.renderer.views.has(s.id) ? [] : [s.cfg]), shipAfter(world, s) ?? []].flat(),
       ),
       ...(this.current?.shipsBeside() ?? []),
     ];
-    shipYard.order(fighting ? inFight() : this.nextShips());
   }
 
   /** The ships the next match (or the next fight of the one that is on) will be between, as far as this browser knows. */
@@ -432,18 +451,20 @@ export class Game extends MatchFlow {
     this.useKeys(); // (which another tab may have changed: it comes along)
     if (key === 'letters' && !this.rebinding) this.keyNote = ''; // (it says the old names)
     if (savingBattery() !== saving) this.renderer.resize();
-    // The rest of how finely to draw is settled as a renderer is made.
-    if (lowDetail() !== this.renderer.lowPower) {
-      const rocks = this.renderer.brokenRocks(),
-        world = this.shown;
-      this.renewRenderer();
-      this.renderer.rockPieces = rocks;
-      if (world) this.dressArena(world);
-      describeDevice();
-      leaveTrail('draw quality changed', { quality: this.drawnAs() });
-    }
+    if (lowDetail() !== this.renderer.lowPower) this.changeDetail();
     if (this.drawnAs() !== drawnAs) this.matchStats?.changeQuality(this.drawnAs());
     this.render();
+  }
+
+  /** Draw finely from now on, or no longer: but for what saves battery, that is settled as a renderer is made. */
+  private changeDetail(): void {
+    const rocks = this.renderer.brokenRocks(),
+      world = this.shown;
+    this.renewRenderer();
+    this.renderer.rockPieces = rocks;
+    if (world) this.dressArena(world);
+    describeDevice();
+    leaveTrail('draw quality changed', { quality: this.drawnAs() });
   }
 
   setOverlay(name: Overlay): void {
@@ -492,24 +513,29 @@ export class Game extends MatchFlow {
       const code = await this.loadEditor();
       this.editor ??= new code.ConfigEditor(this.editorOptions());
     } catch (cause) {
-      const missing = notDownloaded(cause); // or the editor has a bug
-      if (missing) reportPlayerProblem(new Error('The config editor did not load', { cause }), {});
-      else reportError(cause, { where: 'config editor' });
-      if (this.overlay !== 'tweaks') return;
-      this.closeEditor();
-      // (The file is gone, too, once a new release has replaced the one this page is from.)
-      this.toast(
-        !missing
-          ? 'Something went wrong in the tweaks editor, so it could not open.'
-          : `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`,
-        15000,
-        missing && !this.online,
-      );
+      this.editorFailed(cause);
       return;
     }
     if (this.overlay !== 'tweaks') return; // the player has gone elsewhere meanwhile
     this.render();
     this.showEditor(this.editor);
+  }
+
+  /** The editor's code did not come, or has a bug. */
+  private editorFailed(cause: unknown): void {
+    const missing = notDownloaded(cause);
+    if (missing) reportPlayerProblem(new Error('The config editor did not load', { cause }), {});
+    else reportError(cause, { where: 'config editor' });
+    if (this.overlay !== 'tweaks') return;
+    this.closeEditor();
+    // (The file is gone, too, once a new release has replaced the one this page is from.)
+    this.toast(
+      !missing
+        ? 'Something went wrong in the tweaks editor, so it could not open.'
+        : `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`,
+      15000,
+      missing && !this.online,
+    );
   }
 
   /** Close the editor, or stop waiting for it. */
@@ -671,24 +697,10 @@ export class Game extends MatchFlow {
   trackMatch(): void {
     this.endTracking('quit');
     const mode = this.current!,
-      humans = mode.people();
-    const who = this.practice.on
-      ? 'practice'
-      : this.online
-        ? this.online.watching
-          ? 'watching'
-          : 'online'
-        : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
-    const quality = this.drawnAs();
-    countEvent(
-      `match/${this.mode}${this.seating.inMission ? '-pve' : this.seating.hasGoal ? `-${this.seating.goal.kind}` : this.seating.inTeams ? '-teams' : ''}/${who}`,
-    );
-    if (!isAgainstComputer(this.mode)) {
-      if (isCustom(this.arena.hazards)) countEvent('arena/custom');
-      const rule = this.reportedRule(this.arena.rule);
-      if (rule !== 'none') countEvent(`arena/rule/${rule}`);
-      if (this.arena.changing && this.mayChangeBody) countEvent('arena/changing');
-    }
+      who = this.whoPlays(mode.people()),
+      quality = this.drawnAs();
+    countEvent(`match/${this.countedAs}/${who}`);
+    if (!isAgainstComputer(this.mode)) this.countArena();
     this.matchStats = new MatchStats(
       {
         mode: this.mode,
@@ -705,6 +717,29 @@ export class Game extends MatchFlow {
       },
       who === 'online' ? new NetStats() : undefined,
     );
+  }
+
+  /** Who plays the match that starts, for the reports. `humans`: how many people fly in it here. */
+  private whoPlays(humans: number): string {
+    if (this.practice.on) return 'practice';
+    if (this.online) return this.online.watching ? 'watching' : 'online';
+    return ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
+  }
+
+  /** What kind of match it is, for the count of them. */
+  private get countedAs(): string {
+    const { mode, seating } = this;
+    if (seating.inMission) return `${mode}-pve`;
+    if (seating.hasGoal) return `${mode}-${seating.goal.kind}`;
+    return seating.inTeams ? `${mode}-teams` : mode;
+  }
+
+  /** Count what is unusual about the arena that is picked. */
+  private countArena(): void {
+    if (isCustom(this.arena.hazards)) countEvent('arena/custom');
+    const rule = this.reportedRule(this.arena.rule);
+    if (rule !== 'none') countEvent(`arena/rule/${rule}`);
+    if (this.arena.changing && this.mayChangeBody) countEvent('arena/changing');
   }
 
   /** The match being measured is over: send its numbers. */
@@ -805,12 +840,13 @@ export class Game extends MatchFlow {
 
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
   holdSound(): void {
-    this.sound.hold(
-      this.state === 'paused' ||
-        this.onlinePaused ||
-        this.resuming ||
-        (!!this.rewatch.replay && (this.rewatch.replay.still || !!this.sidePage)),
-    );
+    this.sound.hold(this.state === 'paused' || this.onlinePaused || this.resuming || this.replayStands);
+  }
+
+  /** A replay is watched, and stands still: paused, or behind the settings. */
+  private get replayStands(): boolean {
+    const { replay } = this.rewatch;
+    return !!replay && (replay.still || !!this.sidePage);
   }
 
   /** Whoever plays here can't just now (see watchLookAway): a local match, or a replay, waits until they say to go on. */
@@ -960,35 +996,49 @@ export class Game extends MatchFlow {
 
   /** `at`: when the browser says this frame began. That can be before the last thing here to look at the clock, and time never runs backwards. */
   frame(at: number): void {
-    const now = Math.max(at, this.last);
+    const now = Math.max(at, this.last),
+      dt = this.timeFrame(at, now);
+    this.countFrameRate(now);
+    try {
+      this.playOneFrame(dt);
+    } catch (err) {
+      if (!this.goesOn(err)) return;
+    }
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** The seconds to play in the frame that began `at`, and is played `now`. What measures the frames hears of it. */
+  private timeFrame(at: number, now: number): number {
     if (this.played && now - this.last < UP_WITHIN_MS) this.isUp();
     if (this.matchStats && this.fighting && this.startsIn <= 0 && !this.skipping)
       this.matchStats.frame(now - this.last);
     this.frameMs = at - this.last;
     const passed = (now - this.last) / 1000,
-      dt = Math.min(0.1, passed);
+      dt = Math.min(LONGEST_FRAME, passed);
     if (this.online) this.online.pace.asleep += passed - dt;
     this.last = now;
+    return dt;
+  }
+
+  /** Twice a second, say how many frames were drawn in the last half. */
+  private countFrameRate(now: number): void {
     const f = this.fps;
-    if (now - f.since >= 500) {
-      f.text = `${Math.round(Math.min((f.frames * 1000) / (now - f.since), this.mostPictures))} fps`;
-      f.frames = 0;
-      f.since = now;
+    if (now - f.since < 500) return;
+    f.text = `${Math.round(Math.min((f.frames * 1000) / (now - f.since), this.mostPictures))} fps`;
+    f.frames = 0;
+    f.since = now;
+  }
+
+  private playOneFrame(dt: number): void {
+    if (this.renderer.followWindow()) this.redraw = true;
+    if (this.redraw) {
+      this.render();
+      this.redraw = false;
     }
-    try {
-      if (this.renderer.followWindow()) this.redraw = true;
-      if (this.redraw) {
-        this.render();
-        this.redraw = false;
-      }
-      if (!this.manual) this.tick(dt);
-      this.played++;
-      this.steady += dt;
-      if (this.steady >= STEADY_SECONDS) this.failedFrames = 0;
-    } catch (err) {
-      if (!this.goesOn(err)) return;
-    }
-    requestAnimationFrame((t) => this.frame(t));
+    if (!this.manual) this.tick(dt);
+    this.played++;
+    this.steady += dt;
+    if (this.steady >= STEADY_SECONDS) this.failedFrames = 0;
   }
 
   /**
@@ -1011,13 +1061,22 @@ export class Game extends MatchFlow {
         err = leaving;
       }
     }
-    const what = String(err),
-      stopped = this.failedFrames >= MOST_FAILED_FRAMES;
-    if (!this.reported.has(what) && (stopped || this.reported.size < MOST_REPORTED)) {
-      this.reported.add(what);
-      globalThis.reportError(err); // to the browser, as if nobody had caught it
-    }
-    if (!stopped) return true;
+    const stopped = this.failedFrames >= MOST_FAILED_FRAMES;
+    this.reportOnce(err, stopped);
+    if (stopped) this.stopWith(err);
+    return !stopped;
+  }
+
+  /** Report what went wrong in a frame to the browser, as if nobody had caught it, but for what it has heard of. */
+  private reportOnce(err: unknown, stopped: boolean): void {
+    const what = String(err);
+    if (this.reported.has(what) || (!stopped && this.reported.size >= MOST_REPORTED)) return;
+    this.reported.add(what);
+    globalThis.reportError(err);
+  }
+
+  /** The game stops for good with this error, or as soon as the player has finished in the config editor. */
+  private stopWith(err: unknown): void {
     this.sound.reset();
     const stop = () => {
       this.online?.close();
@@ -1029,7 +1088,6 @@ export class Game extends MatchFlow {
       if (this.overlay === 'tweaks') this.overlay = 'menu'; // or it would still open once it has come (not drawn: that may be what fails)
       stop();
     }
-    return false;
   }
 
   /** The game can be used now. */
@@ -1097,7 +1155,7 @@ export class Game extends MatchFlow {
     if (this.hold?.by === 'button' && this.hold.action === action) this.letGo(this.hold);
   }
 
-  private letGo(hold: NonNullable<Game['hold']>): void {
+  private letGo(hold: Hold): void {
     hold.letGo ??= 0;
     hold.seconds = Math.max(hold.seconds, LEAST_BAR_SECONDS);
   }
@@ -1109,72 +1167,99 @@ export class Game extends MatchFlow {
   holdOn(dt: number): void {
     const { hold } = this;
     if (!hold) return;
-    const { action, by } = hold;
-    if (!this.mayDo(action)) {
-      this.hold = null;
-      return;
+    if (!this.mayDo(hold.action)) this.hold = null;
+    else if (hold.letGo !== undefined) this.keepBar(hold, hold.letGo + dt);
+    else if (this.stillHeld(hold.by)) this.fillBar(hold, dt);
+    else this.stopHolding(hold);
+  }
+
+  /** The bar of what was let go too early has now stayed this long. */
+  private keepBar(hold: Hold, seconds: number): void {
+    hold.letGo = seconds;
+    if (seconds >= BAR_STAYS_SECONDS) this.hold = null;
+  }
+
+  /** Is the key that began a hold still down? (A button says itself when it is let go.) */
+  private stillHeld(by: Hold['by']): boolean {
+    switch (by) {
+      case 'button':
+        return true;
+      case 'Enter':
+        return this.keys.enterHeld;
+      case 'key':
+        return this.keys.isDown(this.campaign.retreatKey);
+      case 'Esc':
+        return this.escapeKeys.some((k) => this.keys.isDown(k));
     }
-    if (hold.letGo !== undefined) {
-      hold.letGo += dt;
-      if (hold.letGo >= BAR_STAYS_SECONDS) this.hold = null;
-      return;
+  }
+
+  private get escapeKeys(): (KeyCode | undefined)[] {
+    return [this.config.controls.pause, 'Escape'];
+  }
+
+  /** It is held `dt` seconds more: once that is long enough, do what it is held for. */
+  private fillBar(hold: Hold, dt: number): void {
+    const { action } = hold;
+    hold.seconds += dt;
+    if (this.holdProgress(action) < 1) return;
+    this.hold = null;
+    switch (action) {
+      case 'stopWaiting':
+        this.online!.stopWaiting();
+        break;
+      case 'leave':
+      case 'hangUp':
+        this.quitMatch();
+        break;
+      case 'resetTweaks':
+        this.editor!.edits.reset();
+        break;
+      default:
+        (this.current ?? this.picked).held(action);
     }
-    const keys = [this.config.controls.pause, 'Escape'];
-    if (
-      by === 'button' ||
-      (by === 'Enter'
-        ? this.keys.enterHeld
-        : by === 'key'
-          ? this.keys.isDown(this.campaign.retreatKey)
-          : keys.some((k) => this.keys.isDown(k)))
-    ) {
-      hold.seconds += dt;
-      if (this.holdProgress(action) < 1) return;
-      this.hold = null;
-      switch (action) {
-        case 'stopWaiting':
-          this.online!.stopWaiting();
-          break;
-        case 'leave':
-        case 'hangUp':
-          this.quitMatch();
-          break;
-        case 'resetTweaks':
-          this.editor!.edits.reset();
-          break;
-        default:
-          (this.current ?? this.picked).held(action);
-      }
-      return;
-    }
-    if (by === 'Enter' || by === 'key') {
+  }
+
+  /** Its key is no longer down. */
+  private stopHolding(hold: Hold): void {
+    if (hold.by !== 'Esc') {
       this.letGo(hold);
       return;
     }
     this.hold = null;
-    if (!keys.some((k) => k !== undefined && this.keys.released.has(k))) return; // cut short, not let go
+    if (!this.escapeKeys.some((k) => k !== undefined && this.keys.released.has(k))) return; // cut short, not let go
     hold.tap?.run();
   }
 
   tick(dt: number): void {
     if (!this.rewatch.replay) this.dialogGrace -= dt; // (what came up behind one is seen only after it)
     this.resultGrace -= dt;
-    if (this.waitMenu && (this.onlinePaused || !this.netWaiting())) {
-      this.waitMenu = false;
-      this.render();
-    }
+    this.closeWaitMenuOnceOver();
     this.acts.press();
     if (this.state === 'playing') this.current?.followFight();
-    if (this.state === 'menu' && this.mode === 'gauntlet' && this.runMode.today) this.runMode.daily.keepUp();
-    if (this.sidePage === 'leaderboard' && this.gauntlet.board.today) this.gauntlet.boardMode.daily.keepUp();
+    this.keepUpWithToday();
     this.holdOn(dt);
     this.keys.clearPressed();
+    this.playAndShow(dt);
+  }
 
-    const real = dt;
-    if (this.rewatch.replay?.slow) dt *= SLOW_MOTION;
-    const running = !(this.rewatch.replay && (this.rewatch.replay.still || this.sidePage)) && this.running;
+  /** The box to leave from goes once the match no longer waits, or is paused. */
+  private closeWaitMenuOnceOver(): void {
+    if (!this.waitMenu || (!this.onlinePaused && this.netWaiting())) return;
+    this.waitMenu = false;
+    this.render();
+  }
+
+  /** While today's run is on a screen, have it be that of the day it is by now. */
+  private keepUpWithToday(): void {
+    if (this.state === 'menu' && this.mode === 'gauntlet' && this.runMode.today) this.runMode.daily.keepUp();
+    if (this.sidePage === 'leaderboard' && this.gauntlet.board.today) this.gauntlet.boardMode.daily.keepUp();
+  }
+
+  /** `real` seconds have gone by: play on for as long, or in a replay in slow motion for half of that, and show what came of it. */
+  private playAndShow(real: number): void {
+    const dt = this.rewatch.replay?.slow ? real * SLOW_MOTION : real,
+      running = !this.replayStands && this.running;
     this.advance(dt);
-
     if (this.online) this.online.playable(() => this.show(dt, running, real));
     else this.show(dt, running, real);
   }
@@ -1196,15 +1281,7 @@ export class Game extends MatchFlow {
   ): { real: number; passed: number } | null {
     const r = this.renderer,
       world = this.shown;
-    // Ships can still move though no time passes: in an online pause a guest's glide to where they really were.
-    const places = passed
-      ? ''
-      : world?.ships
-          .map((s) => {
-            const d = drift?.get(s.id);
-            return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1));
-          })
-          .join();
+    const places = passed ? '' : placesIn(world, drift);
     const due = this.pace.due({
       real,
       passed,
@@ -1225,66 +1302,104 @@ export class Game extends MatchFlow {
   /** Draw the world, play its sounds and bring the HUD up to date. `running`: time passes in this state. */
   show(dt: number, running: boolean, real = dt): void {
     if (this.rewatch.replay?.jumped && this.replayed && this.world === this.rewatch.replay.world) return; // it is between two moments: keep the picture of the last
-    // A paused picture holds still, the camera too (and a shake would go on where it stands, never dying away),
-    // so the ships stay where the pause screen leaves them clear. One waiting for an opponent gone quiet
-    // moves only as far as the match does.
     const standstill = this.onlinePaused || this.netWaiting();
-    const passed =
-      (!running && !this.choosing) /* the last explosion still fades */ || this.onlinePaused || this.resuming
-        ? 0
-        : standstill
-          ? this.online!.played
-          : dt;
+    this.drawFrame(real, this.timeInPicture(dt, running, standstill));
+    this.playSounds(running, standstill);
+    this.hud.update();
+    this.updates.look();
+    this.renderIfChanged();
+  }
+
+  /**
+   * How many of these `dt` seconds go by in the picture. A paused one holds still, the camera too (and a shake would go on where it stands, never dying away),
+   * so the ships stay where the pause screen leaves them clear. One waiting for an opponent gone quiet
+   * moves only as far as the match does.
+   */
+  private timeInPicture(dt: number, running: boolean, standstill: boolean): number {
+    const moves = running || this.choosing; // (between two fights the last explosion still fades)
+    if (!moves || this.onlinePaused || this.resuming) return 0;
+    return standstill ? this.online!.played : dt;
+  }
+
+  /** Draw the arena if it is due, `real` seconds after the last frame, in which `passed` went by in the picture. */
+  private drawFrame(real: number, passed: number): void {
     const settling = !passed && this.renderer.shake !== 0;
     if (!passed) this.renderer.shake = 0;
+    this.tellRenderer();
+    // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
+    const world = this.shown,
+      ahead = world !== this.world ? this.online!.ahead! : null;
+    if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
+    if (this.rendering && this.showsCards) this.portraits.work(); // (the pictures that these screens asked for)
+    const drawing = this.rendering && this.arenaInView,
+      due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
+    if (!drawing) this.fps.frames++;
+    if (!due) return;
+    this.drawMiniatures(due.real); // (first: they draw where the frame then goes)
+    this.renderer.render(world, due.passed, due.real, this.stepShare, ahead?.drift);
+  }
+
+  /** Tell the renderer whose ships to mark, which to show though cloaked, and how far the countdown is. */
+  private tellRenderer(): void {
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
     this.renderer.wingman = this.online?.gauntlet.wingman ?? null;
     this.renderer.severalFly = this.severalFly;
     this.renderer.steered = this.state === 'playing' || this.state === 'paused' ? this.renderer.ownSeats : NOBODY;
     this.renderer.waited = this.replayed || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
-    // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
-    const world = this.shown,
-      ahead = world !== this.world ? this.online!.ahead! : null;
-    if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
-    if (
-      this.rendering &&
-      (CARD_SCREENS.includes(this.overlay) || this.onlinePaused) /* (its pause screen is up over no overlay) */
-    )
-      this.portraits.work(); // (the pictures that these screens asked for)
-    // (The campaign's map hides the arena. While a fight is worked out unseen the last picture stays, but a pause is drawn.)
-    const drawing = this.rendering && this.overlay !== 'campaign' && !(this.skipping && this.state === 'playing');
-    const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
-    if (!drawing) this.fps.frames++;
-    if (due) {
-      for (const m of this.miniatures) {
-        // (first: they draw where the frame then goes)
-        try {
-          m.show(due.real);
-        } catch (err) {
-          this.miniatures.delete(m);
-          globalThis.reportError(err);
-        } // the game does without it
+  }
+
+  /** A screen with ships' pictures is up. (An online pause has its screen up over no overlay.) */
+  private get showsCards(): boolean {
+    return CARD_SCREENS.includes(this.overlay) || this.onlinePaused;
+  }
+
+  /** The campaign's map hides the arena. While a fight is worked out unseen the last picture stays, but a pause is drawn. */
+  private get arenaInView(): boolean {
+    return this.overlay !== 'campaign' && !(this.skipping && this.state === 'playing');
+  }
+
+  /** Draw the little fights, `real` seconds on. The game does without one that fails. */
+  private drawMiniatures(real: number): void {
+    for (const m of this.miniatures) {
+      try {
+        m.show(real);
+      } catch (err) {
+        this.miniatures.delete(m);
+        globalThis.reportError(err);
       }
-      this.renderer.render(world, due.passed, due.real, this.stepShare, ahead?.drift);
     }
+  }
+
+  private playSounds(running: boolean, standstill: boolean): void {
     this.sound.setAmbient(this.state === 'menu');
     this.holdSound();
-    if (this.onlinePaused || this.resuming) {
-      /* the sound is held */
-    } else if (standstill || this.choosing || this.skipping) this.sound.reset();
+    if (this.onlinePaused || this.resuming) return; // the sound is held
+    if (standstill || this.choosing || this.skipping) this.sound.reset();
     else if (running) {
       const v = this.renderer.view;
       this.sound.update(
-        world,
+        this.shown,
         v && { x: v.x, width: v.h * (this.renderer.aspect ?? 16 / 9) },
         this.world?.ships,
         this.rewatch.replay?.slow ? SLOW_MOTION : 1,
       );
     }
-    this.hud.update();
-    this.updates.look();
-    // Redraw the UI when something that changes on its own does: what the keys on the buttons go by (the state), which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [
+  }
+
+  /** Redraw the UI when something on it that changes on its own did. */
+  private renderIfChanged(): void {
+    const live = this.changesByItself();
+    if (live === this.live) return;
+    this.live = live;
+    this.render();
+  }
+
+  /**
+   * What changes on its own, all of it: what the keys on the buttons go by (the state), which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button),
+   * the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
+   */
+  private changesByItself(): string {
+    return [
       this.state,
       this.world?.ships.map((s) => (s.returns ? 'back' : s.id)),
       this.rewatch.toldMoment?.at,
@@ -1301,10 +1416,6 @@ export class Game extends MatchFlow {
       this.online && netInfoText(this.online),
       this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled],
     ].join('|');
-    if (live !== this.live) {
-      this.live = live;
-      this.render();
-    }
   }
 
   // ---------------------------------------------------------------- online (see online.ts)
@@ -1316,11 +1427,7 @@ export class Game extends MatchFlow {
    * host: the others are told so too, and the room, with the match in it, is kept for the page that comes back.
    */
   pageClosing(kept: boolean): void {
-    const room =
-      this.parted?.reopen ??
-      this.lobby.roomToReopen ??
-      this.lobby.again ??
-      (kept ? null : this.online ? this.online.roomToReopen : this.lobby.openRoom);
+    const room = this.roomAfter(kept);
     const back = !!room && saveRoomToReopen({ ...room, id: this.onlineLog.room ?? undefined });
     if (this.online && !this.online.closed) this.online.note('left', { reason: 'page-closed' });
     if (!kept) this.lobby.givesUp('page-closed');
@@ -1333,6 +1440,13 @@ export class Game extends MatchFlow {
     if (kept)
       this.leaveParted(); // (with the invite, if it still leads to a room we lost touch with)
     else this.online.close(back);
+  }
+
+  /** The room that the next page may open again, if there is one. */
+  private roomAfter(kept: boolean): RoomToReopen | null {
+    const before = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
+    if (before || kept) return before ?? null;
+    return this.online ? this.online.roomToReopen : this.lobby.openRoom;
   }
 
   dropInvite(): void {

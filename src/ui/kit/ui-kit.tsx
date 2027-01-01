@@ -9,11 +9,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   ComponentProps,
   CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
   Ref,
   TouchEvent as ReactTouchEvent,
 } from 'react';
+import { isComposed } from '../../settings/input.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import type { Color } from '../../config/types.ts';
 import type { Spot } from '../../sim/world/framing.ts';
@@ -404,7 +406,7 @@ export function HoldButton({
 }
 
 /** Call `then` as this pointer lifts or is taken away, until `signal` aborts. (On the window: a finger or mouse can be let go anywhere.) */
-function whenLifted(pointer: number | undefined, then: () => void, signal: AbortSignal): void {
+export function whenLifted(pointer: number | undefined, then: () => void, signal: AbortSignal): void {
   for (const type of ['pointerup', 'pointercancel'] as const)
     window.addEventListener(
       type,
@@ -571,6 +573,10 @@ export const TextInput = ({ className, ...props }: ComponentProps<'input'>) => (
     )}
   />
 );
+
+/** Does this key leave the text box it was pressed in? Enter and Esc do, but not one that is an input method's. */
+export const leavesTextBox = (e: ReactKeyboardEvent): boolean =>
+  !isComposed(e.nativeEvent) && (e.key === 'Enter' || e.key === 'Escape');
 
 // ---------------------------------------------------------------- panels and cards
 

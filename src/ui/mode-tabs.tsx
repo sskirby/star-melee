@@ -68,6 +68,13 @@ export function ModeTabs({ g }: GameProps) {
   );
 }
 
+/** Give the focus to what is picked of the options, so that a second press changes nothing, or else to the first of them. */
+const focusPicked = (options: HTMLElement | null): void =>
+  (
+    options?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ??
+    options?.querySelector<HTMLElement>('button:enabled')
+  )?.focus();
+
 /** What the mode has to choose from. A press anywhere else closes it, and still does what it is for. So does the keyboard's focus, once it is on something else: that may lie under it. */
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   const { Options, intro } = menuScreens(g),
@@ -79,11 +86,7 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   useLayoutEffect(() => {
     const opened = open && !was.current;
     was.current = open;
-    if (opened && document.activeElement?.matches(TAB_ON))
-      (
-        box.current?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ??
-        box.current?.querySelector<HTMLElement>('button:enabled')
-      )?.focus(); // (what is picked, so that a second press changes nothing)
+    if (opened && document.activeElement?.matches(TAB_ON)) focusPicked(box.current);
     // (Another player's change can take away or disable the button that has the focus. The tab then has it, where a press changes nothing for the other.)
     const lost = open && inside && !document.activeElement?.matches('#mode-options :enabled');
     if ((hadFocus || lost) && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();

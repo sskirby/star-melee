@@ -482,7 +482,7 @@ const OPENERS: Record<List, string> = {
  * The map's panel starts at its top for another hex or list, and not where the last one was scrolled to. Where the focus goes:
  * a button that opens or closes a list of the panel goes as it does so, and so does one that picks something from it. If it had
  * the focus, that goes to the list's first button, which closes it, or back to the button that opened it. (A mouse gives no
- * button the focus: see mountUi.) Where that one has gone too, and for a button that goes as it is pressed, such as "Move here",
+ * button the focus: see leaveButtonsToKeyboard.) Where that one has gone too, and for a button that goes as it is pressed, such as "Move here",
  * "Build ships" is as good: from nowhere, Enter would end the turn, and the next button in line may start a battle.
  * (A probe's panel only gives it back, to who keeps the probe by key: Space is to send it, and a second Enter is not. Not once
  * it is sent, as Space may still be down.)

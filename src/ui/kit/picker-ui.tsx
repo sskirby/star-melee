@@ -21,6 +21,7 @@ import {
   cx,
   Detail,
   Key,
+  leavesTextBox,
   Panel,
   Role,
   SwitchButton,
@@ -37,31 +38,44 @@ type PlayerProps = GameProps & { i: number };
 export function pickNews(g: Game, i: number): string {
   const pick = g.picks[i],
     o = g.online,
-    theirs = !!o && (o.watching || i !== o.me);
-  if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
-  const kept = theirs ? [] : g.seating.keptOf(pick);
-  const picked =
-    g.mode === 'melee'
-      ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}`
-      : g.coop.today
-        ? "today's ship"
-        : pick.ship === RANDOM_SHIP
-          ? 'Random'
-          : g.shipById(pick.ship)?.name;
-  return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
-    theirs && pick.human && !pick.ready ? 'choosing' : picked,
-    o
-      ? !pick.human && `skill ${SKILL_NAMES[pick.skill]}`
-      : g.practising && i === 1
-        ? 'target'
-        : pick.human || g.mode === 'gauntlet'
-          ? 'human'
-          : `computer (${SKILL_NAMES[pick.skill]})`,
-    theirs && !o.watching && (g.mode === 'melee' ? pick.away : o.theirAway) && 'switched away',
+    theirs = isTheirs(g, i);
+  if (theirs && o!.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
+  return `${columnName(g, i)}: ${[
+    theirs && pick.human && !pick.ready ? 'choosing' : pickedWords(g, i),
+    pilotWords(g, i),
+    theirs && !o!.watching && (g.mode === 'melee' ? pick.away : o!.theirAway) && 'switched away',
     pick.ready && 'ready',
   ]
     .filter(Boolean)
     .join(', ')}.`;
+}
+
+/** Online, somebody else sits in this seat. */
+const isTheirs = ({ online }: Game, i: number): boolean => !!online && (online.watching || i !== online.me);
+
+function columnName(g: Game, i: number): string {
+  if (isTheirs(g, i)) return g.online!.nameOf(i);
+  return `${g.mode === 'melee' && !g.picks[i].human ? 'Computer' : 'Player'} ${i + 1}`;
+}
+
+/** What player i has picked. */
+function pickedWords(g: Game, i: number): string | undefined {
+  const pick = g.picks[i];
+  if (g.mode === 'melee') {
+    const kept = isTheirs(g, i) ? [] : g.seating.keptOf(pick);
+    return `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}`;
+  }
+  if (g.coop.today) return "today's ship";
+  return pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
+}
+
+/** Who flies for player i. Online that is only said of a computer. */
+function pilotWords(g: Game, i: number): string | false {
+  const pick = g.picks[i],
+    skill = SKILL_NAMES[pick.skill];
+  if (g.online) return !pick.human && `skill ${skill}`;
+  if (g.practising && i === 1) return 'target';
+  return pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${skill})`;
 }
 
 /** Every player's column, for a screen reader. */
@@ -95,6 +109,59 @@ interface ColumnProps extends PlayerProps {
   warning?: ReactNode;
 }
 
+/** Online, who this player is, as the end of their name. By the READY tag there is less room. */
+function whoItIs(g: Game, i: number): string {
+  const o = g.online,
+    { ready } = g.picks[i];
+  if (!o || o.watching) return '';
+  if (i === o.me) return ready ? '' : ' (you)';
+  if (!o.theirAway) return ' (online)';
+  return ready ? ' (away)' : ' (online, switched away)';
+}
+
+/** Who flies for player i: a person, the computer, or for player 2 of a duel nobody: a target. */
+const PilotSwitch = ({ g, i, target }: PlayerProps & { target: boolean }) => (
+  <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
+    {g.mayBeHuman(i) && (
+      <SwitchButton pressed={g.picks[i].human} onClick={() => g.setHuman(i, true)}>
+        Human
+      </SwitchButton>
+    )}
+    <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.setHuman(i, false)}>
+      Computer
+    </SwitchButton>
+    {i === 1 && g.mode === 'duel' && (
+      <SwitchButton pressed={target} onClick={() => g.setTarget()}>
+        Target
+      </SwitchButton>
+    )}
+  </div>
+);
+
+/**
+ * What player i's keys do in the picker, or `warning` in place of that. By touch there are no keys, and the room is kept for a warning.
+ * Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
+ */
+const KeyLines = ({ g, i, warning }: PlayerProps & Pick<ColumnProps, 'warning'>) => {
+  const shown = (player: number, at: Mode) => !g.touchUi && !warning && player === i && at === g.mode;
+  return (
+    <div className={cx('m-0 mb-2 text-xs grid phone:basis-full', !warning && 'opacity-80')}>
+      {warning && <div className="col-start-1 row-start-1">{warning}</div>}
+      {g.config.controls.players.flatMap((_, p) =>
+        MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
+          <p
+            key={`${p} ${at}`}
+            className="col-start-1 row-start-1 m-0"
+            style={{ visibility: shown(p, at) ? 'visible' : 'hidden' }}
+          >
+            <PickerKeys g={g} i={p} at={at} />
+          </p>
+        )),
+      )}
+    </div>
+  );
+};
+
 /** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
 export function PlayerColumn({ g, i, title, person, corner, list, warning }: ColumnProps) {
   const pick = g.picks[i];
@@ -102,7 +169,6 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
   const mine = !o || i === o.me;
   const target = g.practising && i === 1,
     human = pick.human || person;
-  const keys = 'm-0 mb-2 text-xs';
   return (
     <Panel
       color={g.colors[i]}
@@ -139,19 +205,7 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
             )}
           >
             <span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span>
-            <span className="shrink-0">
-              {!o || o.watching
-                ? ''
-                : mine
-                  ? pick.ready
-                    ? ''
-                    : ' (you)'
-                  : o.theirAway
-                    ? pick.ready
-                      ? ' (away)'
-                      : ' (online, switched away)'
-                    : ' (online)'}
-            </span>
+            <span className="shrink-0">{whoItIs(g, i)}</span>
           </h2>
           {i === 0 && recordsCount(g) && (
             <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />
@@ -161,40 +215,8 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
         </div>
         {!o && (
           <>
-            {!person && (
-              <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
-                {g.mayBeHuman(i) && (
-                  <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>
-                    Human
-                  </SwitchButton>
-                )}
-                <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>
-                  Computer
-                </SwitchButton>
-                {i === 1 && g.mode === 'duel' && (
-                  <SwitchButton pressed={target} onClick={() => g.setTarget()}>
-                    Target
-                  </SwitchButton>
-                )}
-              </div>
-            )}
-            {!list && (!g.touchUi || warning !== undefined) && (
-              // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
-              <div className={cx(keys, 'grid phone:basis-full', !warning && 'opacity-80')}>
-                {warning && <div className="col-start-1 row-start-1">{warning}</div>}
-                {g.config.controls.players.flatMap((_, p) =>
-                  MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
-                    <p
-                      key={`${p} ${at}`}
-                      className="col-start-1 row-start-1 m-0"
-                      style={{ visibility: !g.touchUi && !warning && p === i && at === g.mode ? 'visible' : 'hidden' }}
-                    >
-                      <PickerKeys g={g} i={p} at={at} />
-                    </p>
-                  )),
-                )}
-              </div>
-            )}
+            {!person && <PilotSwitch g={g} i={i} target={target} />}
+            {!list && (!g.touchUi || warning !== undefined) && <KeyLines g={g} i={i} warning={warning} />}
           </>
         )}
         {/* (Out of sight for a person or a target, to hold the room, so that switching to the computer moves nothing.) */}
@@ -296,6 +318,12 @@ export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: bool
   </div>
 );
 
+/** What player i's key for their special does in this mode. */
+function whatSpecialSwitches(g: Game, i: number, at: Mode | 'budget'): string {
+  if (at === 'gauntlet') return "today's run";
+  return at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU';
+}
+
 /** What player i's keys do in their column of the picker, in this mode, or on the budget of a melee. */
 export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
   const k = g.config.controls.players[i],
@@ -335,12 +363,7 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
       {g.mode !== 'melee' && (
         <span className={cx(g.coop.isPicked && i > 0 && 'invisible')}>
           {' '}
-          · <Key code={k.secondary} />{' '}
-          {at === 'gauntlet'
-            ? "today's run"
-            : at === 'duel' && i === 1 && g.picks[0].human
-              ? 'human/CPU/target'
-              : 'human/CPU'}
+          · <Key code={k.secondary} /> {whatSpecialSwitches(g, i, at)}
         </span>
       )}
     </>
@@ -375,6 +398,11 @@ export function pickerHeight(g: Game, list = '46vh'): string {
   return `calc(${list} + ${rest}px)`;
 }
 
+/** Scroll a list alone to just show this row of it. */
+function scrollListTo(list: Element, row: Element): void {
+  list.scrollTop += scrollToShow(row.getBoundingClientRect(), list.getBoundingClientRect());
+}
+
 /** The duel picker: a filter box and the ways to sort, over the ships. All but the biggest phones, with no height to spare, show the ships alone. */
 function ShipList({ g, i }: PlayerProps) {
   const pick = g.picks[i];
@@ -397,7 +425,7 @@ function ShipList({ g, i }: PlayerProps) {
     }
     const card = selected.current,
       list = ships.current;
-    if (card && list) list.scrollTop += scrollToShow(card.getBoundingClientRect(), list.getBoundingClientRect());
+    if (card && list) scrollListTo(list, card);
     if (drawn.current !== null && drawn.current !== pick.ship && mine && !g.touchUi)
       card?.scrollIntoView({ block: 'nearest' });
     drawn.current = pick.ship;
@@ -469,8 +497,7 @@ function ShipList({ g, i }: PlayerProps) {
 function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) {
   if (isFunctionKey(e.code)) return;
   e.stopPropagation();
-  // (229: Safari's Enter that accepts what an input method composed.)
-  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+  if (!leavesTextBox(e)) return;
   e.preventDefault();
   if (e.key === 'Enter') g.chooseFiltered(i);
   else g.setFilter(i, '');
@@ -522,8 +549,7 @@ export function TeamPick({
   useLayoutEffect(() => {
     const moved = rows.find((row, k) => row !== drawn.current[k]),
       at = ships.current?.children[(moved ?? rows[0]) - 1]; // (of two partners' rows, the one that moved)
-    if (at)
-      ships.current!.scrollTop += scrollToShow(at.getBoundingClientRect(), ships.current!.getBoundingClientRect());
+    if (at) scrollListTo(ships.current!, at);
     if (moved !== undefined) (at ?? budget.current)?.scrollIntoView({ block: 'nearest' });
     drawn.current = rows;
   }, [String(rows)]);

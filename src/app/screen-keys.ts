@@ -231,19 +231,19 @@ export class ScreenKeys {
 
   /** The other side is gone: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
   private get onceParted(): KeyUse[] {
-    const { online, parted, dialogGrace } = this.g,
-      tooSoon = dialogGrace > 0;
-    const goOn = online?.gauntlet.mayCarryOn
-      ? this.carryOn
-      : online?.waiting
-        ? this.waitForNext
-        : parted?.rejoin
-          ? this.rejoin
-          : this.leaveParted;
+    const tooSoon = this.g.dialogGrace > 0;
     return [
-      { key: 'Enter', act: goOn, tooSoon },
+      { key: 'Enter', act: this.goOnOnceParted, tooSoon },
       { key: 'Escape', act: this.leaveParted, tooSoon },
     ];
+  }
+
+  /** What Enter does once the other side has gone: carry on, wait for the next, go back to the room or leave. */
+  private get goOnOnceParted(): Act {
+    const { online, parted } = this.g;
+    if (online?.gauntlet.mayCarryOn) return this.carryOn;
+    if (online?.waiting) return this.waitForNext;
+    return parted?.rejoin ? this.rejoin : this.leaveParted;
   }
 
   /** Esc, where neither a replay's end nor the other side's leaving comes first. */

@@ -61,11 +61,7 @@ export class Keyboard {
         return;
       }
       // So does Shift+F10, which opens a menu, and an F10 that an input method turns what is being typed into other letters with.
-      if (
-        isFunctionKey(e.code) &&
-        (e.isComposing || e.keyCode === 229 || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))
-      )
-        return;
+      if (isFunctionKey(e.code) && (isComposed(e) || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))) return;
       if (!e.repeat) this.spent.delete(e.code);
       if (pressesButton(e)) {
         this.spent.add(e.code);
@@ -282,6 +278,10 @@ export const HOLD_SECONDS = 1;
 const pressesButton = (e: KeyboardEvent): boolean =>
   (e.target instanceof HTMLButtonElement || (e.target instanceof HTMLAnchorElement && e.code !== 'Space')) &&
   ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
+
+/** Is this key an input method's, which turns what is being typed into other letters? (229: Safari's Enter that accepts them.) */
+export const isComposed = (e: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean =>
+  e.isComposing || e.keyCode === 229;
 
 /** F1, F10 and such, which type nothing: a text box leaves them to the game. */
 export const isFunctionKey = (code: string): boolean => /^F\d/.test(code);
