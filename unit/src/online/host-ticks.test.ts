@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { MAX_BODIES } from '../../../src/sim/world/world.ts';
+import { MAX_THINGS } from '../../../src/sim/world/world.ts';
 import { KeyTiming, HostTicks, inputDelayFor } from '../../../src/online/host-ticks.ts';
 import { packInput, unpackInput } from '../../../src/replay/packed-input.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';
@@ -54,14 +54,14 @@ function pair({
   hashEvery = 60,
   lose = (_n: number, _from: number): boolean => false,
   jitter = 0,
-  maxBodies = Infinity,
+  maxThings = Infinity,
 } = {}) {
   const queues: { at: number; m: NetMessage }[][] = [[], []];
   const keysSent = [0, 0];
   const rng = makeRng(99);
   let frame = 0;
   const mk = (me: 0 | 1) => {
-    const world = new Fight(game, [ships[2], ships[5]], { seed: 77, maxBodies });
+    const world = new Fight(game, [ships[2], ships[5]], { seed: 77, maxThings });
     return new HostTicks({
       world,
       me,
@@ -1013,7 +1013,7 @@ test('after a pause and a resume both worlds go on as one', () => {
 
 /** A guest 50 ticks into a duel, both worlds with the limits of an online match, that has asked for the host's world, and that world. */
 function awaiting() {
-  const { sides, run } = pair({ maxBodies: MAX_BODIES });
+  const { sides, run } = pair({ maxThings: MAX_THINGS });
   run(25);
   const [host, guest] = sides;
   catchUp(host, guest);

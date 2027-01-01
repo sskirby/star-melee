@@ -4,7 +4,7 @@ import { abilitiesOfType } from '../../config/abilities/index.ts';
 import type { BeamAbility } from '../../config/types.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
-import { beamReach } from '../space/beam-shape.ts';
+import { beamHalfWidth } from '../space/beam-shape.ts';
 import type { Point } from '../space/motion.ts';
 import { Ray } from '../space/ray.ts';
 import { hullId, isExposed, isLoose, isSolidBody } from '../world/bodies.ts';
@@ -29,7 +29,7 @@ import { bankCourse, hardnessOf } from '../ship/gear.ts';
 import { evades, isGuarded, isSoaked } from '../ship/hull.ts';
 import { applyStatus } from '../ship/status.ts';
 import { shootDown } from '../projectile/hits.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 import { chainArc } from './arcs.ts';
 
 type OnBounce = (angle: Radians, length: number, on: number | null) => void;
@@ -191,7 +191,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
   for (const h of beamHits(world, s, ab, ray, stretch.width)) {
     if (h.t === stretch.off) continue;
     if (isSolidBody(h.t)) {
-      const body = idOfBody(h.t);
+      const body = idOfSolidBody(h.t);
       if (!met.has(body)) first ??= { ...ray.pointAt(h.at), r: 0 };
       met.add(body); // a sweep arcs on from it only once
       return { end: h, first };
@@ -285,7 +285,7 @@ function beamHit(
     return;
   }
   if (t.kind === 'drone') {
-    if (t.alive) killDrone(world, t, true);
+    if (t.alive) destroyDrone(world, t, true);
     return;
   }
   if (t.kind === 'asteroid') {
@@ -342,8 +342,8 @@ export function beamHits(world: World, s: { side: number }, ab: BeamSpec, ray: R
 
 /** Does this beam, `drawn` this wide, reach that? It hurts whatever the bright part of its drawn band touches; only its line stops on the central body or a singularity. */
 export function touches(ray: Ray, t: BeamTarget, ab: Pick<BeamSpec, 'look' | 'range'>, drawn: number): boolean {
-  const reach = isSolidBody(t) ? 0 : beamReach(ab.look, drawn, ray.along(t), ab.range);
-  return ray.entry(t, t.r + reach, ab.range) !== null;
+  const halfWidth = isSolidBody(t) ? 0 : beamHalfWidth(ab.look, drawn, ray.along(t), ab.range);
+  return ray.entry(t, t.r + halfWidth, ab.range) !== null;
 }
 
 /** What an arc leaves from: a thing that lightning struck, or the place where it struck the central body or a singularity. */
@@ -353,10 +353,10 @@ export type ArcSource = Point & { id?: number; kind?: string; r: number };
 const CENTRAL_BODY = -1;
 
 /** What the central body or a singularity goes by among those ids. */
-const idOfBody = (body: SolidBody): number => (body.kind === 'well' ? body.id : CENTRAL_BODY);
+const idOfSolidBody = (body: SolidBody): number => (body.kind === 'well' ? body.id : CENTRAL_BODY);
 
 /** Is the central body or a singularity in the way of an arc from one to the other? */
-export function bodyBetween(world: World, from: Point, to: Point): boolean {
+export function solidBodyBetween(world: World, from: Point, to: Point): boolean {
   const { arena } = world,
     line = new Ray(arena, from.x, from.y, arena.bearing(from, to)),
     length = arena.distance(from, to);
@@ -422,7 +422,7 @@ export function glowsBurn(world: World): void {
     const burnt = glowing.flatMap((s) => payToBurn(world, s));
     for (const e of burnt) {
       if (e.kind === 'projectile') shootDown(world, e);
-      else if (e.alive) killDrone(world, e, true);
+      else if (e.alive) destroyDrone(world, e, true);
     }
   });
 }

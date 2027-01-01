@@ -11,7 +11,7 @@
 
 import type { PowerUpKind } from '../../config/types.ts';
 import { FULL_TURN, radians } from '../../maths/angles.ts';
-import { drawByWeight } from '../../maths/util.ts';
+import { rollByWeight } from '../../maths/util.ts';
 import { pullPerDistance } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
 import { isWhole, orbitVelocity } from '../world/bodies.ts';
@@ -59,7 +59,7 @@ function driftPowerUp(world: World, p: PowerUp): void {
     }
     p.t -= world.dt;
   }
-  if (p.t <= 0 || !world.clearOfBodies(p, p.r)) {
+  if (p.t <= 0 || !world.clearOfSolidBodies(p, p.r)) {
     p.alive = false;
     world.emit({ type: 'powerUp', phase: 'gone', x: p.x, y: p.y, color: p.what.color });
   }
@@ -150,7 +150,7 @@ export function spawnPowerUp(world: World, what: PowerUpKind | null = rollKind(w
 function rollKind(world: World): PowerUpKind | null {
   const { kinds } = world.game.powerUps;
   const given = kinds.filter((k) => k.weight > 0);
-  return given.length ? drawByWeight(world.rng, given, (k) => k.weight)! : null;
+  return given.length ? rollByWeight(world.rng, given, (k) => k.weight)! : null;
 }
 
 /** Somewhere `distance` from the central body, about as far from every ship, and not on a singularity (if there is anywhere else). */

@@ -1,4 +1,4 @@
-// What goes on on a ship for a while: corrosion, scrambled or frozen controls, its cloak, a burst that is under way.
+// What goes on on a ship for a while: corrosion, scrambled or frozen controls, its cloak, a salvo that is under way.
 
 import { abilityOfType } from '../../config/abilities/index.ts';
 import type { Color, StatusConfig } from '../../config/types.ts';
@@ -15,7 +15,7 @@ export function endCloak(world: World, s: Ship): number {
 }
 
 /** Stop firing: on a cloak, a jump or a charging beam, and when it shuts down or dies. */
-export function endBursts(s: Ship): void {
+export function endSalvos(s: Ship): void {
   s.salvo.primary = s.salvo.secondary = null;
 }
 

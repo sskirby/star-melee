@@ -22,7 +22,7 @@ import {
   stillRock,
   steps,
 } from '../arena.ts';
-import { beamReach } from '../../../../src/sim/space/beam-shape.ts';
+import { beamHalfWidth } from '../../../../src/sim/space/beam-shape.ts';
 import { attachTether } from '../../../../src/sim/ship/tether.ts';
 import { together } from '../../../../src/sim/world/turns.ts';
 import { arcsOnTo, trackedTarget } from '../../../../src/sim/beam/targets.ts';
@@ -44,7 +44,7 @@ function putBeside({ s, t }: Duel, off: number) {
 /** Puts something at rest `ahead` of `s`'s nose, its edge one unit inside the reach of the glow of `s`'s beam. */
 function putGrazing(thing: Ship | Projectile | Drone, s: Ship, ahead: number) {
   const beam = ability(s.cfg, 'primary', 'beam');
-  put(thing, s.x + s.r + ahead, s.y + thing.r + beamReach(beam.look, beam.width!, ahead, beam.range) - 1);
+  put(thing, s.x + s.r + ahead, s.y + thing.r + beamHalfWidth(beam.look, beam.width!, ahead, beam.range) - 1);
 }
 
 /** The seeker torpedo that `t`, 600 ahead and facing back, has just launched. */
@@ -110,11 +110,11 @@ test('siphon beam steals crew', () => {
 
 test('a siphon tendril hits what its writhing band touches, not just its centre line', () => {
   const beam = ability(byId('mire_leech'), 'primary', 'beam');
-  const reach = beamReach(beam.look, beam.width, 120, beam.range);
-  assert.ok(reach > 20, `reach ${reach}`);
+  const halfWidth = beamHalfWidth(beam.look, beam.width, 120, beam.range);
+  assert.ok(halfWidth > 20, `halfWidth ${halfWidth}`);
   for (const [off, hit] of [
-    [reach - 4, true],
-    [reach + 8, false],
+    [halfWidth - 4, true],
+    [halfWidth + 8, false],
   ] as const) {
     const d = duel('mire_leech', 'dominion_wedge');
     putBeside(d, off);
@@ -127,18 +127,18 @@ test('a plain beam of the width of a siphon tendril reaches only as far as its b
   const beam = ability(byId('mire_leech'), 'primary', 'beam');
   const laser = withAbility('mire_leech', 'primary', { look: 'laser' });
   const d = duel('mire_leech', 'dominion_wedge', { aCfg: laser });
-  putBeside(d, beamReach('laser', beam.width, 120, beam.range) + 2);
+  putBeside(d, beamHalfWidth('laser', beam.width, 120, beam.range) + 2);
   d.w.step([{ primary: true }]);
   assert.equal(crewLost(d.t), 0);
 });
 
 test('a beam hurts what its glow touches, as wide as it is drawn', () => {
   const beam = ability(byId('ragnarok_ark'), 'primary', 'beam');
-  const reach = beamReach(beam.look, beam.width!, 120, beam.range);
-  assert.ok(reach > 4, `reach ${reach}`);
+  const halfWidth = beamHalfWidth(beam.look, beam.width!, 120, beam.range);
+  assert.ok(halfWidth > 4, `halfWidth ${halfWidth}`);
   for (const [off, hit] of [
-    [reach - 1, true],
-    [reach + 1, false],
+    [halfWidth - 1, true],
+    [halfWidth + 1, false],
   ] as const) {
     const d = duel('ragnarok_ark', 'dominion_wedge');
     putBeside(d, off);
@@ -197,7 +197,7 @@ test('a beam that grazes a missile or a drone takes it down', () => {
   const torp = w.projectiles.find((p) => p.shootable)!;
   const beam = ability(s.cfg, 'primary', 'beam');
   torp.x = s.r + 150;
-  torp.y = 400 + torp.r + beamReach(beam.look, beam.width!, 150, beam.range) - 1;
+  torp.y = 400 + torp.r + beamHalfWidth(beam.look, beam.width!, 150, beam.range) - 1;
   torp.vx = torp.vy = 0;
   t.x = 300;
   w.fireBeam(s, beam, s.angle);
@@ -218,7 +218,7 @@ test('a beam that grazes a missile or a drone takes it down', () => {
   const [d, ...rest] = w2.drones as [Drone, ...Drone[]];
   for (const r of rest) r.alive = false;
   d.x = g.x + g.r + 100;
-  d.y = g.y + d.r + beamReach(beam.look, beam.width!, 100, beam.range) - 1;
+  d.y = g.y + d.r + beamHalfWidth(beam.look, beam.width!, 100, beam.range) - 1;
   d.vx = d.vy = 0;
   d.crew = beam.damage;
   w2.fireBeam(g, beam, g.angle);

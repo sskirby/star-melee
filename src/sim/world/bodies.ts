@@ -39,7 +39,7 @@ export const clearLength = (world: World, line: Ray, range: number): number =>
 export const isOwn = (e: Projectile | Drone, s: Ship, ab: Ability) =>
   e.owner === s && (e.launcher ?? s) === s && (e.kind === 'drone' ? e.ab : e.ability) === ab;
 
-/** How many of the shots and drones it launched with an ability a ship has out, for maxActive. Stolen ones don't count. */
+/** How many of the shots and drones it launched with an ability a ship has out, for maxActive. Subverted ones don't count. */
 export function countActive(world: World, s: Ship, ab: Ability): number {
   let n = 0;
   for (const p of world.projectiles) if (p.alive && isOwn(p, s, ab)) n++;

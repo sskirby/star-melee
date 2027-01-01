@@ -434,7 +434,7 @@ export interface Sight {
   square: View;
 }
 
-/** Views for a match that is just starting, snapped onto the ships as the camera is. */
+/** Views for a fight that is just starting, snapped onto the ships as the camera is. */
 export function newSight(arena: Arena, ships: readonly Framed[], cam: CameraConfig): Sight {
   const sight = { wide: { x: 0, y: 0, h: 0 }, square: { x: 0, y: 0, h: 0 } };
   followSight(sight, arena, ships, cam, 0, true);

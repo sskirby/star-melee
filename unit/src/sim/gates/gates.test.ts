@@ -500,10 +500,10 @@ test('a saved world without its list of gates is refused', () => {
 
 test('gates count among the things in a world', () => {
   const w = four(),
-    bodies = w.bodies();
+    things = w.thingCount();
   lose(w, 0);
   run(w, waitSeconds - openSeconds + 0.1);
-  assert.equal(w.bodies(), bodies + 1);
+  assert.equal(w.thingCount(), things + 1);
 });
 
 test("where a gate is counts in the world's fingerprint", () => {
@@ -722,7 +722,7 @@ function gateBy(hole?: Point) {
 test('no gate opens on a singularity', () => {
   const { x, y } = gateBy(),
     other = gateBy({ x, y });
-  assert.ok(other.w.clearOfBodies(other, MARLIN.radius), `${other.x}, ${other.y}`);
+  assert.ok(other.w.clearOfSolidBodies(other, MARLIN.radius), `${other.x}, ${other.y}`);
 });
 
 test('a player with a ship to come is not out, though theirs is lost', () => {

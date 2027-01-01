@@ -47,7 +47,7 @@ import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
 import { Fight } from '../sim/fight.ts';
-import { MAX_BODIES, type World, type WorldOptions } from '../sim/world/world.ts';
+import { MAX_THINGS, type World, type WorldOptions } from '../sim/world/world.ts';
 import { isSkill } from '../config/skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
 import type { Seat } from '../sim/world/seats.ts';
@@ -137,7 +137,7 @@ export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> &
   Partial<Pick<Config, 'gauntlet' | 'campaign' | 'missions'>> & { tweaks?: number };
 
 /** What else a fight starts with than who sits where. */
-export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxBodies'> {
+export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxThings'> {
   /** (Default: as the menu has them, with its special rule.) */
   hazards?: HazardLevel;
   /** What is special about the arena, in a battle of the campaign, and what the ark's help does. */
@@ -931,7 +931,7 @@ export abstract class MatchFlow {
       game: this.config.game,
       seats,
       help,
-      options: { ...rules, endless: practice, hazardLevel, theme, maxBodies: this.online ? MAX_BODIES : undefined },
+      options: { ...rules, endless: practice, hazardLevel, theme, maxThings: this.online ? MAX_THINGS : undefined },
     };
     const world = new Fight(setup.game, setup.seats, { ...setup.options, seed });
     this.world = world;

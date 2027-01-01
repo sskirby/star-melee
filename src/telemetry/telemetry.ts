@@ -511,7 +511,7 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
 
 /**
  * An online game went over one of the limits on what the other browser may ask of this one, and ended:
- * counted in Sentry as match.online.over_limit, by which `limit` (things: over MAX_BODIES in the world;
+ * counted in Sentry as match.online.over_limit, by which `limit` (things: over MAX_THINGS in the world;
  * time: too much of this page's), the match (`info`) and `where` it showed.
  */
 export function reportOverLimit(

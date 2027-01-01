@@ -1449,8 +1449,8 @@ test('Round trip: the way back goes with the ship', () => {
   assert.equal(w.zones.length, 0);
 });
 
-/** A Navigator with the Mine layer that takes its way back in the middle of a burst, and how many mines it had laid before. */
-function backMidBurst() {
+/** A Navigator with the Mine layer that takes its way back in the middle of a salvo, and how many mines it had laid before. */
+function backMidSalvo() {
   const { w, s } = folded(withMineLayer(signed('fold_navigator')));
   const mines = () => w.projectiles.filter((p) => p.look === 'mine').length,
     laid = mines();
@@ -1467,16 +1467,16 @@ function backMidBurst() {
   return { w, s, newMines: () => mines() - laid };
 }
 
-test('Round trip: the way back ends a burst', () => {
-  assert.equal(backMidBurst().s.salvo.primary, null);
+test('Round trip: the way back ends a salvo', () => {
+  assert.equal(backMidSalvo().s.salvo.primary, null);
 });
 
 test('Round trip: with the Mine layer the way back leaves a mine', () => {
-  assert.equal(backMidBurst().newMines(), 1);
+  assert.equal(backMidSalvo().newMines(), 1);
 });
 
 test('Round trip: the way back is marked until the ship lands', () => {
-  const { w } = backMidBurst();
+  const { w } = backMidSalvo();
   run(w, 0.5);
   assert.equal(w.zones.length, 1);
 });

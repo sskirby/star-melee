@@ -72,8 +72,8 @@ function aimNose(world: World, s: Ship, p: Part): void {
   const { nose } = s.cfg.flagship!,
     { dt } = world,
     arc = toRadians(times(nose.arc, 0.5));
-  const foe = targetOf(world, p, s.angle, arc, nose.range);
-  const wanted = foe ? world.arena.bearing(p, foe) : p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
+  const enemy = targetOf(world, p, s.angle, arc, nose.range);
+  const wanted = enemy ? world.arena.bearing(p, enemy) : p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
   const off = normAngle(wanted - p.angle);
   p.angle = turnToward(p.angle, wanted, turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt));
   keepInArc(p, s.angle, arc);
@@ -82,7 +82,7 @@ function aimNose(world: World, s: Ship, p: Part): void {
     return;
   }
   p.rest = drain(p.rest, dt);
-  if (p.rest > 0 || !foe || !within(off, ON_TARGET) || s.energy < nose.energyCost) return;
+  if (p.rest > 0 || !enemy || !within(off, ON_TARGET) || s.energy < nose.energyCost) return;
   world.useEnergy(s, nose.energyCost);
   p.aim = nose.aimSeconds;
 }
@@ -120,12 +120,12 @@ export const isInNoseLine = (world: World, p: Part, { x, y, r }: Point & { r: nu
 function fireBattery(world: World, s: Ship, p: Part): void {
   const { battery: b } = s.cfg.flagship!,
     middle = facingOf(s, p);
-  const foe = targetOf(world, p, middle, BATTERY_ARC, b.range);
+  const enemy = targetOf(world, p, middle, BATTERY_ARC, b.range);
   p.rest = drain(p.rest, world.dt);
-  p.angle = foe
-    ? aimAgainstDrift(world.arena.dx(p, foe), world.arena.dy(p, foe), s.vx - foe.vx, s.vy - foe.vy, b.speed)
+  p.angle = enemy
+    ? aimAgainstDrift(world.arena.dx(p, enemy), world.arena.dy(p, enemy), s.vx - enemy.vx, s.vy - enemy.vy, b.speed)
     : middle;
-  if (!foe || p.rest > 0 || s.energy < b.energyCost) return;
+  if (!enemy || p.rest > 0 || s.energy < b.energyCost) return;
   world.useEnergy(s, b.energyCost);
   p.rest = b.every;
   fireFan(world, s, p);
@@ -199,6 +199,6 @@ function launchFighters(world: World, s: Ship): void {
   if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
 }
 
-/** How many fighters it has out. (Those that were turned are the enemy's.) */
+/** How many fighters it has out. (Those that were subverted are the enemy's.) */
 const countFighters = (world: World, s: Ship): number =>
   world.drones.filter((d) => d.alive && d.type === 'fighter' && d.owner === s).length;

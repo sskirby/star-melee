@@ -299,7 +299,7 @@ function powerUpArrival(w: Fight) {
 test('no power-up arrives on it', () => {
   const { w, well } = scene();
   Object.assign(well, powerUpArrival(w));
-  assert.ok(w.clearOfBodies(powerUpArrival(w), w.game.powerUps.radius));
+  assert.ok(w.clearOfSolidBodies(powerUpArrival(w), w.game.powerUps.radius));
 });
 
 /**
@@ -322,7 +322,7 @@ test('a boarder let go between the central body and a singularity is put down cl
   const { w, s, d } = boardedBetween(0, 700);
   w.step([]);
   assert.equal(d.attached, null);
-  assert.ok(d.alive && w.clearOfBodies(d, d.r), `at ${d.x}, ${d.y}`);
+  assert.ok(d.alive && w.clearOfSolidBodies(d, d.r), `at ${d.x}, ${d.y}`);
   run(w, 9);
   assert.ok(docked(w, s));
 });
@@ -330,7 +330,7 @@ test('a boarder let go between the central body and a singularity is put down cl
 test('a boarder let go between the central body and a singularity goes where there is room, though its ship is beyond the singularity', () => {
   const { w, d } = boardedBetween(700, 0);
   w.step([]);
-  assert.ok(d.alive && w.clearOfBodies(d, d.r), `at ${d.x}, ${d.y}`);
+  assert.ok(d.alive && w.clearOfSolidBodies(d, d.r), `at ${d.x}, ${d.y}`);
 });
 
 for (const [dx, dy] of [

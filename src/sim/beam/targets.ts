@@ -55,7 +55,7 @@ function passedOver(hits: BeamHit[], hit: ReadonlySet<number>, ab: BeamAbility):
  * Would the central body or a singularity stop a beam that leaves the nose this way before it gets to this target? Only those count:
  * a beam breaks most asteroids at once, so firing at one that is in the way clears it.
  */
-export function stopsOnBody(
+export function stopsOnSolidBody(
   world: World,
   s: Ship,
   target: Point & { r: number },
@@ -68,12 +68,12 @@ export function stopsOnBody(
 }
 
 /** Do the central body and singularities cover the whole of this target from the ship's beams, both edges of its hull as well as its middle? */
-export function behindBody(world: World, s: Ship, target: Point & { r: number }, range: number): boolean {
+export function behindSolidBody(world: World, s: Ship, target: Point & { r: number }, range: number): boolean {
   const { arena } = world,
     distance = arena.distance(s, target),
     toMiddle = arena.bearing(s, target);
   const toEdge = angularRadius(target.r, Math.sqrt(Math.max(0, distance * distance - target.r * target.r)));
-  return [-1, 0, 1].every((side) => stopsOnBody(world, s, target, range, turned(toMiddle, times(toEdge, side))));
+  return [-1, 0, 1].every((side) => stopsOnSolidBody(world, s, target, range, turned(toMiddle, times(toEdge, side))));
 }
 
 export function inRange(world: World, s: Ship, t: Target | null, range: number): boolean {
@@ -97,7 +97,7 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
   };
   const shots = inReach(world.projectiles.filter(isLoose));
   const rocks = ab.everyAsteroid
-    ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, a, ab.range, world.arena.bearing(s, a)))
+    ? inReach(world.solidAsteroids()).filter((a) => !stopsOnSolidBody(world, s, a, ab.range, world.arena.bearing(s, a)))
     : [];
   if (ab.everyShot && shots.length) return [...shots, ...rocks];
   for (const list of [shots, inReach(world.drones.filter(isExposed)), inReach(world.ships), inReach(structures(world))])

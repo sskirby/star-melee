@@ -98,7 +98,7 @@ test('swinging gun: shots and beams swing to both sides and back in a sine wave,
 /** How far round each step of a swing of three steps is from the one before. */
 const SWING_STEP = gearOf('swing').swing!.angle * Math.SQRT1_2;
 
-test('swinging gun: each volley of a burst is a step of its own', () => {
+test('swinging gun: each volley of a salvo is a step of its own', () => {
   const { w, s, t } = pair(withAbility('variable_kestrel', 'primary', { jitter: 0 }), ['swing']);
   put(t, -900, -900);
   w.useAbility(s, 'primary');

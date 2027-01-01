@@ -17,13 +17,13 @@ export function advanceDrone(world: World, d: Drone): void {
   const dt = world.dt;
   if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) {
-    killDrone(world, d, false);
+    destroyDrone(world, d, false);
     return;
   }
   if (d.life <= 0) {
     // Crewed drones fly home when their time is up; the rest just expire.
     if (!d.ab.crewFromShip) {
-      killDrone(world, d, false, LATCHING.has(d.type) && !d.attached && !d.returning);
+      destroyDrone(world, d, false, LATCHING.has(d.type) && !d.attached && !d.returning);
       return;
     }
     if (d.attached) goHome(world, d, d.attached);
@@ -40,7 +40,7 @@ export function advanceDrone(world: World, d: Drone): void {
   }
   if (d.attached && (d.type === 'boarder' || d.type === 'leech')) {
     if (d.type === 'boarder') board(world, d, d.attached);
-    else if (!d.attached.alive) killDrone(world, d, false);
+    else if (!d.attached.alive) destroyDrone(world, d, false);
     else ride(world, d, d.attached);
     return;
   }
@@ -54,14 +54,14 @@ export function dropFriends(world: World): void {
     if (d.ab.crewFromShip) {
       goHome(world, d, d.attached);
       d.returning = true;
-    } else killDrone(world, d, false);
+    } else destroyDrone(world, d, false);
   }
 }
 
 /** `spent`: its time ran out before it got to do anything. */
-export function killDrone(world: World, d: Drone, violent: boolean, spent = false): void {
+export function destroyDrone(world: World, d: Drone, violent: boolean, spent = false): void {
   d.alive = false;
-  if (violent) world.turns?.wrecks.add(d);
+  if (violent) world.turns?.destroyed.add(d);
   world.emit({
     type: violent ? 'explosion' : 'fizzle',
     id: d.id,

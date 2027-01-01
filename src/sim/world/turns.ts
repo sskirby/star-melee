@@ -1,4 +1,4 @@
-// What happens together in a step: every ship takes its turn, all shots move, all fields burn. Nothing may hang on which of them
+// What happens together in a step: every ship takes its turn, all shots move, all zones burn. Nothing may hang on which of them
 // comes first, so what one does to anything the others could notice waits until all have done the same part (`afterTurns`, `Turns`).
 // This only keeps the order. What waits is handed in by the files that know what it does: this one knows no kind of thing.
 
@@ -11,7 +11,7 @@ export const newTurns = (world: World, strikes: Turns['strikes'] = null): Turns 
   strikes,
   dying: new Map(),
   firstNew: world.nextId,
-  wrecks: new Set(),
+  destroyed: new Set(),
   chains: [],
   spreadChains: null,
 });
@@ -29,7 +29,7 @@ export function settle(turns: Turns): void {
 }
 
 /**
- * Do this for everything of a kind (all lingering fields burn, all shots move, all drones move, all shots hit), so that nothing hangs on which comes first: a ship
+ * Do this for everything of a kind (all zones burn, all shots move, all drones move, all shots hit), so that nothing hangs on which comes first: a ship
  * they destroy still counts as there until all have had their go, as in the ships' own turns.
  */
 export function together(world: World, act: () => void): void {
@@ -43,7 +43,7 @@ export function together(world: World, act: () => void): void {
 /**
  * Do something at once or, while the ships take their turns, when every ship has done this part of its own. It waits
  * `rounds` rounds, so that nothing hangs on which of two things in the same round comes first. From an attack, they are:
- * 1. hits, pushes and recoil; 2. bombs shot down going off, pulses; 3. effectors turning shots, crew stolen; 4. a ship
+ * 1. hits, pushes and recoil; 2. bombs shot down going off, pulses; 3. effectors subverting shots, crew stolen; 4. a ship
  * uses what waited for its own shot; 5. that takes effect; 6. what such a dive meets; 7. an improbable swap; 8. what else an improbability does to others.
  */
 export function afterTurns(world: World, act: () => void, rounds = 1): void {

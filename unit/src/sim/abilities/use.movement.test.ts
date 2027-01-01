@@ -157,8 +157,8 @@ test('folding space with a cloaked enemy does not go to the same place each time
   assert.equal(new Set(landings).size, 3);
 });
 
-/** The way a shot of the enemy's heads once the effector has turned it: it was coming up at the Agreement from below. */
-function headingOfTurnedShot(cloaked: boolean): number {
+/** The way a shot of the enemy's heads once the effector has subverted it: it was coming up at the Agreement from below. */
+function headingOfSubvertedShot(cloaked: boolean): number {
   const { w, s, t } = duel('polite_disagreement', 'kharr_raptor');
   t.x = 700;
   w.step([{}, { primary: true }]);
@@ -169,12 +169,12 @@ function headingOfTurnedShot(cloaked: boolean): number {
   return shot.angle;
 }
 
-test('a shot turned by the effector goes at the maker that it can see', () => {
-  near(headingOfTurnedShot(false), 0, 0.3, 'at the enemy, to the right');
+test('a shot subverted by the effector goes at the maker that it can see', () => {
+  near(headingOfSubvertedShot(false), 0, 0.3, 'at the enemy, to the right');
 });
 
-test('a shot turned by the effector goes back the way it came if its maker is cloaked', () => {
-  near(headingOfTurnedShot(true), Math.PI / 2, 0.1, 'back up');
+test('a shot subverted by the effector goes back the way it came if its maker is cloaked', () => {
+  near(headingOfSubvertedShot(true), Math.PI / 2, 0.1, 'back up');
 });
 
 /** Flies on for a while and returns where the ship was after each step. */
@@ -266,7 +266,7 @@ for (const [from, to, mode, rounds] of [
   ['Fighter', 'Guardian', 0, [1, 1.1]],
   ['Guardian', 'Fighter', 1, [2, 0.55]],
 ] as const)
-  test(`a burst begun in ${from} mode keeps its damage and range through a change to ${to} mode`, () => {
+  test(`a salvo begun in ${from} mode keeps its damage and range through a change to ${to} mode`, () => {
     const { w, s } = duel('variable_kestrel', 'dominion_wedge', { rules: weightless });
     if (mode) {
       w.step([{ secondary: true }]);

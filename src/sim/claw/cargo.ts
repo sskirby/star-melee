@@ -13,7 +13,7 @@ import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
 import { shotBy } from '../projectile/hits.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 import { take } from '../hazards/power-up.ts';
 
 /** What a claw can carry home. */
@@ -87,11 +87,11 @@ export function smash(world: World, p: Projectile): void {
   for (const q of world.projectiles) {
     if (!isLoose(q) || q.tether || q.owner.side === side || !arena.touching(p, q)) continue;
     q.alive = false;
-    world.turns?.wrecks.add(q);
+    world.turns?.destroyed.add(q);
     world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: shotBy(p) });
   }
   for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) killDrone(world, d, true);
+    if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) destroyDrone(world, d, true);
 }
 
 export function hangOn(world: World, p: Projectile, c: Cargo): void {

@@ -77,7 +77,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   if (s.trail) recordTrail(world, s, s.trail);
 }
 
-/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a burst or a jump's spool, keeps its own time.) */
+/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a salvo or a jump's spool, keeps its own time.) */
 function runDownTimers(world: World, s: Ship): void {
   const { dt } = world;
   s.cd.primary = drain(s.cd.primary, dt);
@@ -228,7 +228,7 @@ function rememberKeys(s: Ship, input: Keys, pressing: Keys): void {
   s.prev = { ...input };
 }
 
-/** Attacks that play out over time go on for a step: charging beams, sweeps and bursts of shots. */
+/** Attacks that play out over time go on for a step: charging beams, sweeps and salvos. */
 export function carryOnAttacks(world: World, s: Ship, input: Keys): void {
   chargeBeam(world, s, !!s.charging && !!input[s.charging.slot]);
   if (s.sweep) sweepBeam(world, s, s.sweep);

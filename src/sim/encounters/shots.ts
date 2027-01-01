@@ -13,7 +13,7 @@ import { afflict, push, shootDown, shotBy, spendOnShot } from '../projectile/hit
 import { isArmedMine, setOffMine } from '../projectile/laid-mine.ts';
 import { endShot, stopShot } from '../projectile/projectile.ts';
 import { clampOn, latchTo } from '../drone/boarding.ts';
-import { LATCHING, killDrone } from '../drone/drone.ts';
+import { LATCHING, destroyDrone } from '../drone/drone.ts';
 
 /** A flagship's own drones pass its parts, and one that latches on passes any flagship's. */
 export const fliesThrough = (d: Drone, a: Asteroid | ReturnType<typeof solidStructures>[number]): boolean =>
@@ -36,7 +36,7 @@ export function dronesLatchOn(world: World, ships: Ship[]): void {
 
 /** A swarmer blows itself up on a hull. */
 function goOffOn(world: World, d: Drone, s: Ship): void {
-  killDrone(world, d, true);
+  destroyDrone(world, d, true);
   damageShip(world, s, d.ab.damage, d.x, d.y, null, undefined, false, d.owner);
 }
 
@@ -88,18 +88,18 @@ const destroys = (a: Projectile, b: Projectile): boolean => a.destroysProjectile
 
 /** Two shots meet: each shoots the other down, if it can, and is used up by doing so. */
 function clash(world: World, a: Projectile, b: Projectile): void {
-  const killB = destroys(a, b),
-    killA = destroys(b, a);
+  const destroyB = destroys(a, b),
+    destroyA = destroys(b, a);
   world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
-  if (killB) shootDown(world, b);
-  if (killA) shootDown(world, a);
+  if (destroyB) shootDown(world, b);
+  if (destroyA) shootDown(world, a);
   else spendOnShot(world, a, b);
-  if (!killB) spendOnShot(world, b, a);
+  if (!destroyB) spendOnShot(world, b, a);
 }
 
 /** One shot against the `solid` bodies, ships, drones, platforms and asteroids. */
 export function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]): void {
-  if (hitBody(world, p, solid)) return;
+  if (hitSolidBody(world, p, solid)) return;
   if (goOffAtRock(world, p)) return;
   if (p.triggerRadius || p.fuse) return; // but for rocks, mines go off by proximity, fused bombs on their timer
   // (A disc that turns back is still there to hit what comes next.)
@@ -113,7 +113,7 @@ export function shotHits(world: World, p: Projectile, ships: Ship[], solid: Soli
 const bouncesOff = (p: Projectile, body: Body | SolidBody): boolean => banks(p, body) || p.bounces > 0 || !!p.returns;
 
 /** The central body or a singularity in a shot's way bounces it off or stops it. Says if one was. */
-function hitBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
+function hitSolidBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
   const body = solid.find((b) => world.arena.touching(p, b));
   if (!body) return false;
   if (bouncesOff(p, body)) ricochet(world, p, body);

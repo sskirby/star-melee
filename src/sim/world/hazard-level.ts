@@ -1,5 +1,5 @@
 // How busy the arena is: the hazard level picked on the menu (low, normal or
-// high) scales the config for one match. Each level is a multiplier from
+// high) scales the config for one fight. Each level is a multiplier from
 // game.json `hazardMultipliers`; the multiplier makes stars and black holes come
 // up more often (their weight), lets the central body grow bigger (the top of
 // its size range, by the square root of the multiplier, since gravity grows
@@ -40,7 +40,7 @@ export function hazardMultiplier(game: GameConfig, level: Hazards): number {
 
 /**
  * `game` with its hazards scaled for `level`, or as they were picked one by one. At a multiplier of 1 (normal)
- * it is `game` itself, untouched, so a normal match is exactly what the config says.
+ * it is `game` itself, untouched, so a normal fight is exactly what the config says.
  */
 export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
   if (typeof level === 'object') return withCustomHazards(game, level);

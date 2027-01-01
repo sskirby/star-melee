@@ -1,4 +1,4 @@
-// Where asteroids come from and where they go: the match's asteroid field
+// Where asteroids come from and where they go: the fight's asteroid field
 // (a belt or a shower, rolled in src/sim/world/theme.ts) decides where a new
 // rock appears and how it moves; a shower's rocks wrap round like everything
 // else, and once they have, leave where nobody sees them go while new ones come
@@ -36,8 +36,8 @@ const PLACE_TRIES = 30;
 const PLAIN_SHOWER = { speed: [100, 150], spread: degrees(0) } as const;
 
 /**
- * A new asteroid: at a given place and speed, or where the match's asteroid
- * field puts one (placeAsteroid), at the start of the match or arriving later.
+ * A new asteroid: at a given place and speed, or where the fight's asteroid
+ * field puts one (placeAsteroid), at the start of the fight or arriving later.
  */
 export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: 'start' | 'later' = 'later'): Asteroid {
   const a = world.game.asteroids;
@@ -69,7 +69,7 @@ export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: '
 
 /**
  * Where a new asteroid of radius `r` goes and how fast it moves, for the
- * match's asteroid field: at the start of the match, or arriving later (a
+ * fight's asteroid field: at the start of the fight, or arriving later (a
  * shower's later rocks come in at the upwind edge).
  */
 export function placeAsteroid(world: World, r: number, when: 'start' | 'later'): Moving {
@@ -104,7 +104,7 @@ function beltPlace(
   return { x, y, vx: (-dy / d) * v * field.turn, vy: (dx / d) * v * field.turn };
 }
 
-/** How near and how far from the central body's centre the match's belt can reach (see beltReachAt). Null for a shower. */
+/** How near and how far from the central body's centre the fight's belt can reach (see beltReachAt). Null for a shower. */
 export function beltReach(world: World): { inner: number; outer: number } | null {
   const field = world.theme.asteroidField;
   if (field.layout !== 'belt' || !world.game.asteroids.layouts.belt) return null;
@@ -116,7 +116,7 @@ export function beltReach(world: World): { inner: number; outer: number } | null
  * it moves along the same line from the central body to just inside or just outside
  * the belt, whichever is nearer its spot and fits: inside means not too close
  * to the central body, and outside means still nearer the other ship through the
- * middle than round the arena's edges. `r` is the biggest hull in the match,
+ * middle than round the arena's edges. `r` is the biggest hull in the fight,
  * so every ship is placed the same way, on the same side of the belt.
  */
 export function startClearOfBelt(world: World, p: Point, r: number): Point {
@@ -161,7 +161,7 @@ function showerVelocity(world: World): { vx: number; vy: number } {
   return { vx: cos(course) * speed, vy: sin(course) * speed };
 }
 
-/** A shower at the start of a match is already under way: rocks anywhere clear of the central body and ships. */
+/** A shower at the start of a fight is already under way: rocks anywhere clear of the central body and ships. */
 function showerStart(world: World, r: number): Moving {
   const minDist = world.game.asteroids.spawnMinDistanceFromCentralBody + r;
   let p: Point = { x: 0, y: 0 };
@@ -255,7 +255,7 @@ export function boulderRadius({ theme: { storm }, time, rng }: World): number | 
     : null;
 }
 
-/** Rocks that count toward the match's number: alive, not on their way out of a shower, and not sent besides the others. */
+/** Rocks that count toward the fight's number: alive, not on their way out of a shower, and not sent besides the others. */
 const inPlay = (world: World): number => world.asteroids.filter((a) => a.alive && !a.leaving && !a.sent).length;
 
 /** A new rock where the field puts one (a shower's at the upwind edge), growing in rather than popping up. */

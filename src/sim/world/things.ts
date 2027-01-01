@@ -41,7 +41,7 @@ const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['ki
     weight: 1 / 10,
     numbers: ({ walls }) => [walls.length, ...walls.flatMap((w) => [w.x, w.y, w.t])],
   },
-  // A match has its hazard from start to end, or as long as its central body is the same, whose numbers follow: so not how many there are.
+  // A fight has its hazard from start to end, or as long as its central body is the same, whose numbers follow: so not how many there are.
   hazards: {
     kind: 'hazard',
     numbers: (w) => [
@@ -69,7 +69,7 @@ const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['ki
   parts: { kind: 'part', numbers: ({ parts }) => parts.flatMap((p) => [p.id, p.x, p.y, p.angle, p.hp, p.aim, p.rest]) },
 };
 
-/** The central body's, in a match where it changes. */
+/** The central body's, in a fight where it changes. */
 function bodyNumbers(w: World): number[] {
   if (!w.bodyChanges) return [];
   return [
@@ -95,10 +95,10 @@ export const numbersOf = (w: World): number[] =>
   });
 
 /** How many things there are in a world, or a saved one. */
-export function bodiesIn(w: Record<ListName | 'asteroidRespawnTimers', readonly unknown[]>): number {
-  let bodies = w.asteroidRespawnTimers.length;
-  for (const l of LISTS) bodies += w[l].length * (THINGS[l].weight ?? 1);
-  return bodies;
+export function countThings(w: Record<ListName | 'asteroidRespawnTimers', readonly unknown[]>): number {
+  let count = w.asteroidRespawnTimers.length;
+  for (const l of LISTS) count += w[l].length * (THINGS[l].weight ?? 1);
+  return count;
 }
 
 /** Everything in a world. */
@@ -113,7 +113,7 @@ type MethodName = {
     : never;
 }[keyof World];
 type FieldName = Exclude<keyof World, ListName | MethodName>;
-/** Every other field of a World: does a saved one have it, by its name? What changes during a match, and changes how it goes on, has to be true or be saved in another way. */
+/** Every other field of a World: does a saved one have it, by its name? What changes during a fight, and changes how it goes on, has to be true or be saved in another way. */
 const FIELDS: Record<FieldName, boolean> = {
   time: true,
   nextId: true,
@@ -145,7 +145,7 @@ const FIELDS: Record<FieldName, boolean> = {
   repeatInterval: false,
   heldRestartSeconds: false,
   seed: false,
-  maxBodies: false,
+  maxThings: false,
   seats: false,
   late: false,
   holdOut: false,

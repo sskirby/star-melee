@@ -1,7 +1,7 @@
 // Convoys (WorldOptions.convoy): unarmed transports of one side come in through a gate, one after another, and fly
 // straight across the arena to another gate, past the central body. Whoever shoots one's engines out has it: it leaves
 // through a gate of theirs. The fight is over once every transport has been stopped or has got away, and then the escort
-// leaves too. Beating the escort doesn't end it. In a match between two teams (`wins`), it is over as soon as so many were stopped,
+// leaves too. Beating the escort doesn't end it. In a fight between two teams (`wins`), it is over as soon as so many were stopped,
 // or too many got away for that, and whoever has no ship left has lost, the escort too. Nobody flies the transports, and nothing pushes them off their way.
 
 import { HALF_TURN, radians } from '../../maths/angles.ts';
@@ -114,7 +114,7 @@ export function damageTransport(world: World, t: Transport, amount: number): voi
   t.hp -= amount;
   if (t.hp > 0) return;
   t.alive = false;
-  world.turns?.wrecks.add(t);
+  world.turns?.destroyed.add(t);
   const c = world.convoys.find((one) => one.side === t.side)!;
   c.caught++;
   const player = heard(world, huntersOf(world, c)!, t);

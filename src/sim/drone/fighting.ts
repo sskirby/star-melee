@@ -9,7 +9,7 @@ import type { Drone, Projectile, SolidBody, Target } from '../world/entities.ts'
 import type { World } from '../world/world.ts';
 import { quarryOf } from '../ship/targets.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
-import { circling, clearOfBody, roundBodies } from './flying.ts';
+import { circling, clearOfSolidBody, roundSolidBodies } from './flying.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;
@@ -66,7 +66,8 @@ export function guard(world: World, d: Drone): void {
   // (Fast enough to keep up with its mothership.)
   const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED),
     turn = turnIn(d.ab.turnRate, world.dt);
-  const heading = clearOfBody(world, d, speed) ?? turnToward(courseOf(d), roundBodies(world, d, tx, ty), turn);
+  const heading =
+    clearOfSolidBody(world, d, speed) ?? turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turn);
   const threat = nearestThreat(world, d) ?? quarryOf(world, home, d);
   if (threat && !isCloaked(threat)) shootAt(world, d, threat, true);
   setCourse(d, heading, speed);

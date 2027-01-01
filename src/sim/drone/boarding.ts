@@ -6,9 +6,9 @@ import type { Drone, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, isGuarded } from '../ship/hull.ts';
 import { holdOn, placeOn } from '../ship/limpets.ts';
-import { killDrone } from './drone.ts';
+import { destroyDrone } from './drone.ts';
 import { nearestFirst } from './fighting.ts';
-import { clearOfHull, wayOffBodies } from './flying.ts';
+import { clearOfHull, wayOffSolidBodies } from './flying.ts';
 
 /** Latch on to the hull here. */
 export function latchTo(world: World, d: Drone, s: Ship): void {
@@ -20,7 +20,7 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet,
     on = s.limpets ?? [];
   if (!does || isGuarded(s) || on.length >= does.most) {
-    killDrone(world, d, false);
+    destroyDrone(world, d, false);
     return;
   }
   const [x, y] = holdOn(world, s, d);
@@ -80,7 +80,7 @@ function letGo(world: World, d: Drone, t: Ship): void {
   const circle = (2 * d.ab.speed) / Math.max(1e-6, toRadians(d.ab.turnRate)),
     near = nearestFirst(world, d).filter((b) => world.arena.touching(d, b, circle));
   if (near.length) {
-    away = wayOffBodies(world, d, t, near);
+    away = wayOffSolidBodies(world, d, t, near);
     world.arena.placeFrom(d, t, away, clearOfHull(world, d, t, away));
   }
   setCourse(d, away, d.ab.speed);
@@ -99,7 +99,7 @@ export function leechesDrain(world: World): void {
     const share = all > t.energy ? t.energy / all : 1;
     for (const d of on) {
       d.drain -= wants(d) * share;
-      if (d.drain <= 0) killDrone(world, d, false);
+      if (d.drain <= 0) destroyDrone(world, d, false);
     }
     t.energy = Math.max(0, t.energy - all);
   }

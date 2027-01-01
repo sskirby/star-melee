@@ -52,7 +52,7 @@ test('the gauss flayer drains energy as well as crew', () => {
 const wayOf = (p: Projectile) => Math.round(toDegrees(courseOf(p)) + 360) % 360;
 
 /** One press of the PDCs, followed until all its bullets are out: those from the nose and from the tail. */
-const pdcBurst = () => {
+const pdcSalvo = () => {
   const { w, s } = duel('torch_corvette', 'iron_swarm', { rules: weightless });
   const ab = ability(s.cfg, 'primary', 'projectile');
   const shots = new Map<number, { way: number; ahead: number; step: number }>(),
@@ -69,20 +69,20 @@ const pdcBurst = () => {
 
 test('one press of the PDCs fires 8 bullets from the nose, each 20 degrees further round than the last', () => {
   assert.deepEqual(
-    pdcBurst().nose.map((p) => p.way),
+    pdcSalvo().nose.map((p) => p.way),
     [0, 20, 40, 60, 80, 100, 120, 140],
   );
 });
 
 test('one press of the PDCs fires 8 bullets from the tail, each 20 degrees further round than the last', () => {
   assert.deepEqual(
-    pdcBurst().tail.map((p) => p.way),
+    pdcSalvo().tail.map((p) => p.way),
     [180, 200, 220, 240, 260, 280, 300, 320],
   );
 });
 
 test('both PDC cannons fire together, one bullet after another', () => {
-  const { ab, nose, tail } = pdcBurst();
+  const { ab, nose, tail } = pdcSalvo();
   assert.deepEqual(
     nose.map((p) => p.step),
     tail.map((p) => p.step),
@@ -90,13 +90,13 @@ test('both PDC cannons fire together, one bullet after another', () => {
   assert.equal(new Set(nose.map((p) => p.step)).size, ab.salvo!.count);
 });
 
-test('a whole burst of the PDCs is paid for once', () => {
-  const { s, ab, before } = pdcBurst();
+test('a whole salvo of the PDCs is paid for once', () => {
+  const { s, ab, before } = pdcSalvo();
   assert.ok(s.energy > before - ab.energyCost, `${s.energy} of ${before}`);
 });
 
 test('the next press of the PDCs starts from the nose and the tail again', () => {
-  const { w, s } = pdcBurst();
+  const { w, s } = pdcSalvo();
   run(w, 0.5);
   w.step([{ primary: true }]);
   assert.deepEqual(shotsOf(w, s).map(wayOf), [0, 180]);

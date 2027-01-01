@@ -579,9 +579,9 @@ test('two sides notice when they disagree about when the next power-up comes', (
 
 test('power-ups count towards the most a world may hold', () => {
   const { a } = savedAndLoaded(),
-    bodies = a.bodies();
+    things = a.thingCount();
   spawnPowerUp(a);
-  assert.equal(a.bodies(), bodies + 1);
+  assert.equal(a.thingCount(), things + 1);
 });
 
 /** What this world saves, but for its list of power-ups. */

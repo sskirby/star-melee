@@ -607,7 +607,7 @@
     "interval"
    ],
    "additionalProperties": false,
-   "description": "A burst: so many volleys, this far apart (s), each turned this much further round from the nose than the one before.",
+   "description": "A salvo: so many volleys, this far apart (s), each turned this much further round from the nose than the one before.",
    "patternProperties": {
     "^_": {}
    }

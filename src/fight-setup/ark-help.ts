@@ -178,7 +178,7 @@ function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: C
 function crateSpot(world: World, s: Ship): Point {
   const { arena, centralBody } = world,
     { radius } = world.game.powerUps;
-  const clear = (at: Point) => world.clearOfBodies(at, radius + CRATE_ROOM);
+  const clear = (at: Point) => world.clearOfSolidBodies(at, radius + CRATE_ROOM);
   const spots = [
     s.angle,
     turned(s.angle, QUARTER_TURN),

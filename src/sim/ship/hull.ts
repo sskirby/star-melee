@@ -5,7 +5,7 @@ import { shipLost } from '../world/central-body.ts';
 import type { HitBy, HurtBy, Ship } from '../world/entities.ts';
 import { convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
-import { decloak, endBursts } from './status.ts';
+import { decloak, endSalvos } from './status.ts';
 
 /** Holo-field: a ship with an evading buff shrugs off a hit by chance. */
 export function evades(world: World, t: Ship, x: number, y: number): boolean {
@@ -65,7 +65,7 @@ function soakOnSide(s: Ship, amount: number): number {
 
 /** A ship with no crew left is destroyed: at once or, while things happen together, once all have had their go. */
 function loseLastCrew(world: World, s: Ship, crash: Ship['crashedInto']): void {
-  world.turns?.wrecks.add(s);
+  world.turns?.destroyed.add(s);
   if (world.spares) {
     world.spared = true;
     return;
@@ -98,7 +98,7 @@ export function endAll(s: Ship): void {
   s.tractorTarget = null;
   s.charging = null;
   s.sweep = null;
-  endBursts(s);
+  endSalvos(s);
   s.spool = null;
 }
 

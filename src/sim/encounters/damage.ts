@@ -4,7 +4,7 @@ import type { HitBy, Ship, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damagePart, isPartGuarded } from '../ship/flagship-hull.ts';
 import { damageShip } from '../ship/hull.ts';
-import { killDrone } from '../drone/drone.ts';
+import { destroyDrone } from '../drone/drone.ts';
 import { damageMine } from '../hazards/mine.ts';
 import { damagePlatform } from '../hazards/platform.ts';
 import { damageTransport } from '../missions/convoy.ts';
@@ -24,7 +24,7 @@ export function damage(
     if (!t.alive) return;
     t.crew -= amount;
     world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
-    if (t.crew <= 0) killDrone(world, t, true);
+    if (t.crew <= 0) destroyDrone(world, t, true);
   } else if (t.kind === 'part') {
     if (!t.alive) return;
     if (isPartGuarded(t)) {

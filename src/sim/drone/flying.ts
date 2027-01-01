@@ -1,4 +1,4 @@
-// How drones fly: after something, round something, and clear of the central body and hulls.
+// How drones fly: after something, round something, and clear of solid bodies and hulls.
 
 import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turnIn, turned } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
@@ -12,11 +12,11 @@ import { visibleQuarry } from '../ship/targets.ts';
 import { LATCHING } from './drone.ts';
 import { guard, nearestFirst, shootAt } from './fighting.ts';
 
-/** Room that a fighter on guard leaves between itself and the central body as it turns away from it. */
+/** Room that a fighter on guard leaves between itself and a solid body as it turns away from it. */
 const TURN_AWAY_ROOM = 12;
 
-/** Room a drone leaves between itself and the central body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
-const ROUND_BODY_ROOM = 25;
+/** Room a drone leaves between itself and a solid body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
+const ROUND_SOLID_BODY_ROOM = 25;
 
 /** How far from the ship's middle a drone is clear of the hull, this way. (A flagship's parts stick out further than its middle does.) */
 export function clearOfHull(world: World, d: Drone, t: Ship, way: Radians): number {
@@ -26,7 +26,7 @@ export function clearOfHull(world: World, d: Drone, t: Ship, way: Radians): numb
 }
 
 /** Which way off the hull leaves a drone the most room from the bodies `near` it. */
-export function wayOffBodies(world: World, d: Drone, t: Ship, near: SolidBody[]): Radians {
+export function wayOffSolidBodies(world: World, d: Drone, t: Ship, near: SolidBody[]): Radians {
   // (Between two of them, off whichever side has the most room: straight away from one can be straight into the other. Where that is about the same, on the side nearer home.)
   const ways = near.map((b) => world.arena.bearing(b, t));
   if (near.length > 1) ways.push(turned(ways[0], QUARTER_TURN), turned(ways[0], times(QUARTER_TURN, -1)));
@@ -72,7 +72,7 @@ export function circling(d: Drone, round: Target, tx: number, ty: number): [numb
 }
 
 /** The way to turn, away from the central body or a singularity, if this is the last moment at which that keeps the drone clear of it. Null if there is no hurry yet. */
-export function clearOfBody(world: World, d: Drone, speed: number): Radians | null {
+export function clearOfSolidBody(world: World, d: Drone, speed: number): Radians | null {
   const { arena } = world,
     course = courseOf(d),
     circle = speed / Math.max(1e-6, toRadians(d.ab.turnRate));
@@ -90,7 +90,7 @@ export function clearOfBody(world: World, d: Drone, speed: number): Radians | nu
 }
 
 /** Which way to fly to something (tx, ty) away: straight there, or past the edge of the central body or a singularity if that is in between. */
-export function roundBodies(world: World, d: Drone, tx: number, ty: number): Radians {
+export function roundSolidBodies(world: World, d: Drone, tx: number, ty: number): Radians {
   const straight = angleOf(tx, ty),
     bodies = nearestFirst(world, d).map((body) => edgesOf(world, d, body, tx, ty));
   const first = bodies.find((b) => b.between);
@@ -112,7 +112,7 @@ function edgesOf(world: World, d: Drone, body: SolidBody, tx: number, ty: number
   const bx = world.arena.dx(d, body),
     by = world.arena.dy(d, body);
   const along = clamp((bx * tx + by * ty) / Math.max(1e-6, tx * tx + ty * ty), 0, 1);
-  const room = body.r + d.r + ROUND_BODY_ROOM;
+  const room = body.r + d.r + ROUND_SOLID_BODY_ROOM;
   // (At along 0 it is behind us.)
   const between = along > 0 && hypot(bx - tx * along, by - ty * along) < room,
     beyond = hypot(bx, by) - room > hypot(tx, ty);

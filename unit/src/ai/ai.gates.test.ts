@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
-import { MAX_BODIES } from '../../../src/sim/world/world.ts';
+import { MAX_THINGS } from '../../../src/sim/world/world.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { calm, config, run, ships, seated, lose } from '../sim/arena.ts';
@@ -51,7 +51,7 @@ function fourFleets() {
         [ships[15], ships[16]],
       ],
     }),
-    { seed: 11, maxBodies: MAX_BODIES },
+    { seed: 11, maxThings: MAX_THINGS },
   );
   return { w, pilots: w.ships.map((s) => new AIPilot(w, s)) };
 }

@@ -1,4 +1,4 @@
-// Pulses round the ship: they push, hurt, sweep away shots and drones, or turn them on their makers.
+// Pulses round the ship: they push, hurt, sweep away shots and drones, or subvert them.
 
 import type { AreaAbility } from '../../config/types.ts';
 import { HALF_TURN, turned } from '../../maths/angles.ts';
@@ -63,7 +63,7 @@ function shove(world: World, s: Ship, e: Body, ab: AreaAbility, k = 1): boolean 
   return true;
 }
 
-/** An effector turns the drones and shots it reaches on a ship as it flies on from this step, pushed and all. (Two effectors turn each other's.) */
+/** An effector subverts the drones and shots it reaches, which go for a ship as it flies on from this step, pushed and all. (Two effectors subvert each other's.) */
 function subvertCaught(world: World, s: Ship, drones: Drone[], shots: Projectile[], ab: AreaAbility): void {
   const reaches = (e: Body) => isWithin(world, s, e, ab.radius);
   const caught = { drones: drones.filter(reaches), shots: shots.filter(reaches) };
@@ -89,7 +89,7 @@ export function subvertShot(world: World, s: Ship, p: Projectile, ab: AreaAbilit
   world.emit({ type: 'subvert', x: p.x, y: p.y, color: ab.color });
 }
 
-/** A shot that `s` has turned flies off from it at the enemy, or back the way it came if there is none to see. */
+/** A shot that `s` has subverted flies off from it at the enemy, or back the way it came if there is none to see. */
 function sendBack(world: World, s: Ship, p: Projectile): void {
   const t = enemyToSeek(world, s, p);
   const sp = Math.max(hypot(p.vx - s.vx, p.vy - s.vy), p.speed || 0, 200);

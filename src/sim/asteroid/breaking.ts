@@ -14,7 +14,7 @@ export function damageAsteroid(world: World, a: Asteroid, amount: number): void 
 
 export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): void {
   a.alive = false;
-  world.turns?.wrecks.add(a);
+  world.turns?.destroyed.add(a);
   const pieces: number[] = [];
   world.emit({
     type: 'explosion',

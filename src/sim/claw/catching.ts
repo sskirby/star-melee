@@ -14,7 +14,7 @@ export function clawsCatch(world: World, ships: Ship[]): void {
   for (const p of world.projectiles) if (p.tether && isLoose(p)) smash(world, p);
   const claws = world.projectiles.filter((p) => p.tether && isLoose(p) && !p.whirl && !p.spun);
   if (!claws.length) return;
-  turnBackAtBodies(world, claws);
+  turnBackAtSolidBodies(world, claws);
   turnBackAtStructures(world, claws);
   grabCargo(world, claws);
   for (const p of claws) catchShip(world, p, ships);
@@ -22,9 +22,9 @@ export function clawsCatch(world: World, ships: Ship[]): void {
 }
 
 /** A claw goes no further than the central body or a singularity. */
-function turnBackAtBodies(world: World, claws: Projectile[]): void {
+function turnBackAtSolidBodies(world: World, claws: Projectile[]): void {
   for (const p of claws) {
-    if (p.returning || world.clearOfBodies(p, p.r)) continue;
+    if (p.returning || world.clearOfSolidBodies(p, p.r)) continue;
     p.returning = true;
     world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
   }

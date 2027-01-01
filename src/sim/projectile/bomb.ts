@@ -94,7 +94,7 @@ export function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>)
   for (const q of world.projectiles) {
     if (!isLoose(q) || q === p || q.owner.side === owner.side || !inBlast(world, at, q)) continue;
     q.alive = false;
-    world.turns?.wrecks.add(q);
+    world.turns?.destroyed.add(q);
     world.emit({ type: 'fizzle', x: q.x, y: q.y, color: q.color });
   }
   for (const a of world.solidAsteroids()) {

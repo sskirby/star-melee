@@ -55,8 +55,8 @@ export const shuffled = <T>(list: readonly T[], rng: Rng): T[] =>
     .sort((a, b) => a.at - b.at)
     .map(({ item }) => item);
 
-/** One of the items (undefined only if there are none), drawn with one call of `rng`, each as likely as its weight (none below 0). The last one, if the weights add up to nothing. */
-export function drawByWeight<T>(rng: Rng, items: readonly T[], weightOf: (item: T) => number): T | undefined {
+/** One of the items (undefined only if there are none), rolled with one call of `rng`, each as likely as its weight (none below 0). The last one, if the weights add up to nothing. */
+export function rollByWeight<T>(rng: Rng, items: readonly T[], weightOf: (item: T) => number): T | undefined {
   let roll = rng() * items.reduce((sum, item) => sum + weightOf(item), 0);
   for (const item of items) {
     roll -= weightOf(item);

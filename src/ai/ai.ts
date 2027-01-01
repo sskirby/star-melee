@@ -996,7 +996,7 @@ export class AIPilot {
       if (a.held || time > soonest) continue;
       const meet = { x: a.x, y: a.y };
       w.arena.shift(meet, a.vx * time, a.vy * time);
-      if (!w.clearOfBodies(meet, s.r + ROCK_ROOM)) continue;
+      if (!w.clearOfSolidBodies(meet, s.r + ROCK_ROOM)) continue;
       best = meet;
       soonest = time;
     }
