@@ -271,7 +271,7 @@ function CoopBetween({ g }: GameProps) {
             <FlyThere
               g={g}
               run={run}
-              act={() => g.coop.fly()}
+              act={g.coop.flyThere}
               className={
                 g.online ? 'phone:fixed phone:bottom-2.5 phone:left-[calc(var(--notch-left)+0.75rem)]' : undefined
               }

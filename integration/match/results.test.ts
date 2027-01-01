@@ -214,6 +214,19 @@ test('a second Esc then leaves for the menu', async () => {
   assert.equal(p.game.state, 'menu');
 });
 
+/** The opponent left during a replay, which then ended. */
+async function leftDuringReplayThatEnded() {
+  const p = await leftDuringReplay();
+  p.game.rewatch.end();
+  return p;
+}
+
+test('a key pressed as that replay ends does not leave yet', async () => {
+  const p = await leftDuringReplayThatEnded();
+  p.press('Escape');
+  p.assertSays('over', LEFT);
+});
+
 /** The result of a fight against the computer. */
 async function resultOfFight() {
   const p = await openGame();
@@ -235,6 +248,14 @@ test('the replay button names its key', async () => {
 
 test('R on the result screen watches the replay', async () => {
   assert.ok((await watchingByKey()).shows('replay'));
+});
+
+test('the keys stay on the buttons while the replay gets ready', async () => {
+  const p = await resultOfFight();
+  p.game.rewatch.watch();
+  p.game.render();
+  p.assertSays('over', 'Rematch (Enter)');
+  p.assertSays('over', 'Watch replay (R)');
 });
 
 test('R does not start over a replay that is on, and Esc still goes back to the result', async () => {

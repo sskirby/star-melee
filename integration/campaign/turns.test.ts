@@ -29,6 +29,26 @@ test('Space takes the ark to the hex under the cursor', async () => {
   assert.equal(p.game.campaign.mapCursor, null, 'on to where the ark is');
 });
 
+test('Space does nothing to a hex that the cursor leaves in the same frame', async () => {
+  const { p, c } = await campaign(),
+    { row, col } = c.state.ark;
+  p.press('KeyD');
+  p.down('KeyD');
+  p.down('Space');
+  p.tick();
+  assert.deepEqual(c.state.ark, { row, col });
+  assert.deepEqual(p.game.campaign.cursor, { row, col: col + 2 });
+});
+
+test('Enter pressed in the same frame as Space does not end the turn too', async () => {
+  const { p } = await campaign();
+  p.press('KeyD');
+  p.down('Space');
+  p.down('Enter');
+  p.tick();
+  assert.equal(p.game.hold, null);
+});
+
 test('the cursor stops at the edge of the map', async () => {
   const { p } = await campaign();
   for (let i = 0; i < 30; i++) p.press('KeyA');
@@ -235,7 +255,13 @@ test("holding the numpad's Enter ends the turn too, also after one that was let 
 for (const [what, open] of [
   ['the settings are opened', ({ game }: BareGame) => game.openSidePage('settings')],
   ['a probe is aimed', ({ game }: BareGame) => game.campaign.aimProbe(true)],
-  ['the improvements are shown', ({ game }: BareGame) => game.campaign.showImprovements('')],
+  [
+    'the improvements are shown',
+    ({ game }: BareGame) => {
+      game.campaign.run!.state.offers = [['engine']];
+      game.campaign.showImprovements('');
+    },
+  ],
 ] as const) {
   test(`a hold ends no turn once ${what}`, async () => {
     const { p, hold } = await byAPlanetAndAMine();

@@ -62,11 +62,11 @@ import {
   type GameNow,
 } from '../telemetry/telemetry.ts';
 import { Rewatch } from './rewatch.ts';
+import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
 import { writeFight } from '../replay/fight-report.ts';
 import { MatchFlow, type HeldAction, type Overlay, type TweakInfo } from '../match/match-flow.ts';
 import { COOP_SIDES } from '../gauntlet/coop.ts';
-import type { GameMode } from '../match/modes/mode.ts';
 import { Portraits } from '../render/models/portraits.ts';
 import { rampUp } from '../maths/curves.ts';
 import type { Spot } from '../sim/world/framing.ts';
@@ -200,6 +200,8 @@ export class Game extends MatchFlow {
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
   screenLight = new ScreenLight();
+  /** What the keys do on the screen that is up, and what the buttons with a key do. */
+  readonly acts = new ScreenKeys(this);
   private readonly back = new BackGesture(() => {
     this.keys.tap('Escape');
   });
@@ -335,7 +337,7 @@ export class Game extends MatchFlow {
   /** The key that does what the gear in the corner does: none if a player flies with it, or it does something else, if only on this screen. */
   get settingsKey(): string | undefined {
     const { settings: key, pause, mute, mode, replay, ark } = this.config.controls;
-    const here = this.rewatch.replay ? ['Space', 'KeyH'] : this.current?.keysFirst && this.choosing ? ['Space'] : []; // (see tick and CampaignMode.choosingKeys)
+    const here = this.rewatch.replay ? ['Space', 'KeyH'] : this.current?.keysFirst && this.choosing ? ['Space'] : []; // (see ScreenKeys and CampaignMode.choosingUses)
     return [pause, mute, mode, replay, ark, ...here].includes(key) ? undefined : this.unlessFlown(key);
   }
 
@@ -878,18 +880,12 @@ export class Game extends MatchFlow {
     return this.state === 'playing' && !this.onlinePaused;
   }
 
-  /** Either player moves the pause menu's highlight (or that of the box while waiting) with their up / down keys; Enter presses it. */
-  pauseKeys() {
-    const enter = this.keys.consumeEnter(); // first, or it only moves the highlight for a player who flies with it
+  /** Either player moves the pause menu's highlight (or that of the box while waiting) with their up / down keys. */
+  private pauseKeys() {
     let choice = this.pauseChoice;
     for (const k of this.steering) {
       if (this.keys.consume(k.thrust)) choice = 0;
       if (k.down && this.keys.consume(k.down)) choice = 1;
-    }
-    if (enter) {
-      if (choice === 0) this.resume();
-      else this.quitMatch();
-      return;
     }
     if (choice !== this.pauseChoice) {
       this.pauseChoice = choice;
@@ -897,17 +893,20 @@ export class Game extends MatchFlow {
     }
   }
 
+  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.onItsOwn). */
+  steerHighlight(): boolean {
+    if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
+    if (this.state === 'menu') this.menuKeys();
+    return this.choosing && !this.parted && !!this.current?.choosingKeys();
+  }
+
   /**
    * Whether Enter takes a gauntlet's offer to fly on without the other player. Not in a pause where it is for the highlighted
    * button, or where they are only slow to answer or looking elsewhere: for a guest there is no way back from it.
    */
   get enterCarriesOn(): boolean {
-    return !this.onlinePaused || (this.pauseChoice === 0 && !!this.online?.awaited);
-  }
-
-  private choosingKeys(mode: GameMode, dt: number): void {
-    this.dialogGrace -= dt;
-    mode.choosingKeys();
+    if (!this.online?.gauntlet.mayCarryOn) return false;
+    return !this.onlinePaused || (this.pauseChoice === 0 && !!this.online.awaited);
   }
 
   // ---------------------------------------------------------------- watching a fight again (src/app/rewatch.ts)
@@ -1069,11 +1068,6 @@ export class Game extends MatchFlow {
     this.rendering = on;
   }
 
-  /** The pause key was pressed, or Esc: the buttons say "(Esc)" whatever the pause key is. */
-  pausePressed(): boolean {
-    return this.keys.consume(this.config.controls.pause) || this.keys.consume('Escape');
-  }
-
   /** Can this be done now? */
   private mayDo(action: HeldAction): boolean {
     switch (action) {
@@ -1159,77 +1153,21 @@ export class Game extends MatchFlow {
     }
     this.hold = null;
     if (!keys.some((k) => k !== undefined && this.keys.released.has(k))) return; // cut short, not let go
-    if (action === 'stopWaiting' && this.state !== 'between') this.pauseOrWait();
+    hold.tap?.run();
   }
 
   tick(dt: number): void {
-    // The config editor owns the keyboard (it closes itself on Esc).
-    if (this.overlay === 'tweaks') {
-      if (this.pausePressed()) this.closeEditor();
-      this.keys.clearPressed();
-    }
-    if (this.overlay === 'online' && !this.sidePage) {
-      // The host / join dialog owns the keyboard: Esc closes it, the mute key still mutes, the settings still open,
-      // nothing else reaches the picker. (Of what is typed in the room-code field, only Esc and the function keys get here.)
-      this.dialogGrace -= dt;
-      if (this.pausePressed() && this.dialogGrace <= 0) this.leaveOnline();
-      if (this.keys.consume(this.config.controls.mute)) this.sound.muteKey();
-      if (this.keys.consume(this.settingsKey)) this.toggleSettings();
-      this.keys.clearPressed();
-    }
-    if (this.sidePage) {
-      // Nor does anything here reach the picker or the pause behind it: Esc and Enter go back, the mute key still mutes, and the settings' own key opens or closes them.
-      if (this.pausePressed() || this.keys.consumeEnter()) this.leaveSidePage();
-      if (this.keys.consume(this.config.controls.mute)) this.sound.muteKey();
-      if (this.keys.consume(this.settingsKey)) this.toggleSettings();
-      this.keys.clearPressed();
-    }
-    // Before the keys of controls.json, which may be the same: the replay's buttons name these.
-    if (this.rewatch.replay) {
-      const shown = this.overlay === 'replay'; // (not still getting ready)
-      if (this.keys.consume('Space') && shown) this.rewatch.pause();
-      if (this.keys.consume('KeyH') && shown) this.rewatch.slow();
-      if (this.keys.consumeEnter() /* not a rematch, from here */) this.rewatch.skip();
-    }
-    if (this.current?.keysFirst && this.choosing) this.choosingKeys(this.current, dt);
-    if (this.parted && !this.rewatch.replay) this.partedKeys(dt); // (in a replay, Esc goes back to the result first)
+    if (!this.rewatch.replay) this.dialogGrace -= dt; // (what came up behind one is seen only after it)
+    this.resultGrace -= dt;
     if (this.waitMenu && (this.onlinePaused || !this.netWaiting())) {
       this.waitMenu = false;
       this.render();
     }
-    if (this.online?.gauntlet.mayCarryOn && !this.parted && !this.waitMenu) {
-      // the match stands still
-      if (this.state === 'playing') this.dialogGrace -= dt; // (else it is done with choosingKeys)
-      if (this.enterCarriesOn && this.keys.consumeEnter() && this.dialogGrace <= 0) this.online.gauntlet.carryOn();
-    }
-    if (this.pausePressed()) {
-      if (this.optionsOpen) this.showOptions(false);
-      else if (this.online?.mayStopWaiting) this.hold = { action: 'stopWaiting', by: 'Esc', seconds: 0 };
-      else if (this.state === 'playing' || this.state === 'paused') this.pauseOrWait();
-      else if (this.rewatch.reel) this.rewatch.skip();
-      else if (this.rewatch.replay) this.rewatch.end();
-      else if (this.state === 'over') this.showMenu();
-      else if (this.state === 'between' && !this.current?.back())
-        this.hold = { action: 'leave', by: 'Esc', seconds: 0 };
-    }
-    if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
-    if (this.current && !this.current.keysFirst && this.choosing && !this.parted) this.choosingKeys(this.current, dt);
-    if (this.state === 'menu' || this.state === 'over') {
-      this.resultGrace -= dt;
-      if (this.keys.consumeEnter() && (this.state === 'menu' || this.resultGrace <= 0)) this.startMatch();
-    }
-    if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
-    if (this.rewatch.possible && !this.rewatch.replay && this.keys.consume(this.replayKey)) this.rewatch.watch();
-    if (this.rewatch.hasHighlights && !this.rewatch.replay && this.keys.consume(this.highlightsKey))
-      this.rewatch.watchHighlights();
-    if (this.state === 'playing') this.current?.fightKeys();
+    this.acts.press();
+    if (this.state === 'playing') this.current?.followFight();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.runMode.today) this.runMode.daily.keepUp();
     if (this.sidePage === 'leaderboard' && this.gauntlet.board.today) this.gauntlet.boardMode.daily.keepUp();
     this.holdOn(dt);
-    const muteKey = this.config.controls.mute;
-    if (muteKey && this.keys.consume(muteKey)) this.sound.muteKey();
-    if (this.keys.consume(this.settingsKey)) this.toggleSettings(); // (openSidePage leaves a fight alone)
-    if (this.state === 'menu') this.menuKeys();
     this.keys.clearPressed();
 
     const real = dt;
@@ -1345,8 +1283,9 @@ export class Game extends MatchFlow {
     }
     this.hud.update();
     this.updates.look();
-    // Redraw the UI when something that changes on its own does: which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
+    // Redraw the UI when something that changes on its own does: what the keys on the buttons go by (the state), which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
     const live = [
+      this.state,
       this.world?.ships.map((s) => (s.returns ? 'back' : s.id)),
       this.rewatch.toldMoment?.at,
       this.campaign.mayRetreat,
@@ -1369,18 +1308,6 @@ export class Game extends MatchFlow {
   }
 
   // ---------------------------------------------------------------- online (see online.ts)
-
-  /** The other side is gone: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
-  partedKeys(dt: number): void {
-    this.dialogGrace -= dt;
-    const esc = this.pausePressed(),
-      enter = this.keys.consumeEnter();
-    if (this.dialogGrace > 0) return;
-    if (enter && this.online?.gauntlet.mayCarryOn) this.online.gauntlet.carryOn();
-    else if (enter && this.online?.waiting) this.waitForNext();
-    else if (enter && this.parted?.rejoin) this.rejoinParted();
-    else if (enter || esc) this.leaveParted();
-  }
 
   /**
    * The tab is closing or going to another page: say goodbye now, as the other side can't tell that from a

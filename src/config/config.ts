@@ -164,7 +164,7 @@ function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retrea
     const other = usedBy.get(key);
     if (other !== undefined && (use === 'ark' || use === 'retreat')) return []; // (it goes without one, and says so in the fight: whoever has given its key to something else may not even know it)
     if (other !== undefined) return problem(`is "${key}", the same key as ${other}`);
-    if (key === 'Escape' && use !== 'pause') return problem('is "Escape", which always pauses too'); // (Game.pausePressed)
+    if (key === 'Escape' && use !== 'pause') return problem('is "Escape", which always pauses too'); // (ScreenKeys)
     usedBy.set(key, use);
     return [];
   });

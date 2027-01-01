@@ -18,6 +18,7 @@ import { keyLabel } from '../../settings/key-letters.ts';
 import type { Color } from '../../config/types.ts';
 import type { Spot } from '../../sim/world/framing.ts';
 import type { Game } from '../../app/main.ts';
+import type { Act } from '../../match/screen-keys.ts';
 import type { HeldAction } from '../../match/match-flow.ts';
 
 type Children = { children?: ReactNode };
@@ -306,17 +307,42 @@ export function Button({
   );
 }
 
+/** The key that does this on the screen that is up, in brackets, as the end of a button's words. Nothing if it has none, or by touch. */
+export function KeyOf({ g, act, room }: { g: Game; act: Act | undefined; room?: string }) {
+  const key = g.acts.nameFor(act),
+    name = key ?? (room && !g.touchUi && keyLabel(room));
+  return name ? (
+    <>
+      {' '}
+      <small className={key ? undefined : 'invisible'}>({name})</small>
+    </>
+  ) : null;
+}
+
+/** A button for what a key may do too (src/match/screen-keys.ts). If one does, it says which, by itself. `room`: the key it has most of the time. While that is for something else the button stays as wide. */
+export const KeyButton = ({
+  g,
+  act,
+  room,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'onClick'> & { g: Game; act: Act; room?: string }) => (
+  <Button {...props} onClick={act.run}>
+    {children}
+    <KeyOf g={g} act={act} room={room} />
+  </Button>
+);
+
 /**
  * A button for what can't be undone: only holding it for a second does it (`HeldAction` in match-flow.ts says what), with
  * the mouse, a finger, Enter or Space. It fills up meanwhile. A click or a tap does nothing but show the start of that bar.
- * `hotkey`: this key, held, does it too, wherever the focus is (Enter: unless that is on another button, which it presses). The game times them all (`Game.holdOn`).
+ * If a key does it too (ScreenKeys), held, the button says which, and it does so wherever the focus is (Enter: unless that is on another button, which it presses). The game times them all (`Game.holdOn`).
  * `atOnce`: for now a click is enough, and does this. It stays the same button on the page, so it keeps the focus.
  * While `aria-disabled` it can't be held. `steady`: it is as wide then as before.
  */
 export function HoldButton({
   g,
   action,
-  hotkey,
   atOnce,
   steady,
   className,
@@ -325,12 +351,12 @@ export function HoldButton({
 }: Omit<ComponentProps<typeof Button>, 'onClick' | 'style'> & {
   g: Game;
   action: HeldAction;
-  hotkey?: string;
-  atOnce?: () => void;
+  atOnce?: Act;
   steady?: boolean;
 }) {
   const off = !!props['aria-disabled'],
-    filled = g.holdProgress(action) * 100;
+    filled = g.holdProgress(action) * 100,
+    key = g.acts.nameToHold(action);
   const pressedBy = useRef<number>(undefined); // the pointer that holds it; none when a key does
   const wasHeld = useRef(false); // the press that is on, or was last, began as a hold: letting go of it is no click
   const start = (finger?: number) => {
@@ -385,7 +411,7 @@ export function HoldButton({
           g.releaseButton(action); /* (a mouse that presses the button takes its focus away) */
       }}
       onClick={() => {
-        if (atOnce && !wasHeld.current) atOnce();
+        if (atOnce && !wasHeld.current) atOnce.run();
         wasHeld.current = false;
       }}
       onKeyDown={(e) => {
@@ -396,12 +422,9 @@ export function HoldButton({
       {children}
       {/* On a touch screen the bar says it. */}
       {(!off || steady) && !atOnce && (
-        <small className={cx(g.touchUi && 'sr-only', off && 'invisible')}>
-          {' '}
-          (hold{hotkey && !g.touchUi && ` ${hotkey}`})
-        </small>
+        <small className={cx(g.touchUi && 'sr-only', off && 'invisible')}> (hold{key && ` ${key}`})</small>
       )}
-      {atOnce && hotkey && !g.touchUi && <small> ({hotkey})</small>}
+      <KeyOf g={g} act={atOnce} />
     </Button>
   );
 }

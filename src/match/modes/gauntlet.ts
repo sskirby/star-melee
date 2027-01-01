@@ -22,6 +22,7 @@ import type { SentRun } from '../../leaderboard/sent-run.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
+import { act, type KeyUse } from '../screen-keys.ts';
 import { RunMode, stopInfo } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 
@@ -84,16 +85,18 @@ export class GauntletMode extends RunMode<GauntletRun> {
     return this.board.two ? this.game.coop : this;
   }
 
-  /** The other player's key brings them in: then it is a gauntlet for two. */
+  /** Another player comes in: then it is a gauntlet for two. */
+  readonly addPlayer = act(() => this.game.coop.setTogether(true));
+
+  /** Their own key does it. */
+  override menuUses(): KeyUse[] {
+    return [{ key: this.game.config.controls.players[1].secondary, act: this.addPlayer }];
+  }
+
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this,
       { keys } = game;
-    if (i) {
-      if (!keys.consume(k.secondary)) return false;
-      game.coop.together = true;
-      game.pickKeys(pick, k);
-      return true;
-    }
+    if (i) return false;
     const changed = !this.today && game.pickKeys(pick, k);
     if (!keys.consume(k.secondary)) return changed;
     this.todayPicked = !this.todayPicked;
@@ -171,12 +174,22 @@ export class GauntletMode extends RunMode<GauntletRun> {
     return [ship, ...nextStarts.flatMap(({ seats }) => seats.slice(1).map((s) => s.ship))];
   }
 
+  /** Take what is highlighted... */
+  private readonly take = act(() => this.choose(this.choice));
+  /** ...or go to that stop. */
+  readonly flyThere = act(() => this.choose(this.choice));
+
+  override choosingUses(): KeyUse[] {
+    return [
+      this.run!.ways.length ? { key: 'Enter', act: this.flyThere } : { key: 'Enter', act: this.take, noButton: true },
+    ];
+  }
+
   /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
-  choosingKeys(): void {
+  override choosingKeys(): boolean {
     const { keys, steering } = this.game,
       run = this.run!,
       last = Math.max(0, (run.offers.length || run.ways.length) - 1);
-    const enter = keys.consumeEnter(); // first, as in Game.pauseKeys
     let { choice } = this;
     for (const k of steering) {
       if (keys.consume(k.left) || keys.consume(k.thrust)) choice = Math.max(0, choice - 1);
@@ -186,7 +199,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
       this.choice = choice;
       this.game.render();
     }
-    if (enter) this.choose(choice);
+    return false; // (Enter takes what is highlighted by then)
   }
 
   /** Take what a win offered, or a way, and on to whatever is next to pick, or the next fight. (With nothing left to take, that fight failed to start: try again.) */

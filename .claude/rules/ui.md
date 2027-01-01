@@ -7,6 +7,9 @@ paths:
   - "src/editor/**"
   - "src/app/main.ts"
   - "src/app/rewatch.ts"
+  - "src/app/screen-keys.ts"
+  - "src/match/screen-keys.ts"
+  - "src/match/modes/**"
   - "src/settings/touch.ts"
   - "src/gauntlet/gauntlet-words.ts"
 ---
@@ -20,6 +23,11 @@ DOM from `main.ts`, except the tab's title. What changes every frame, `src/ui/hu
 HUD bars, the dimming of its ability labels and the touch controls, the pointers at the edges. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
 (`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
 editor is first opened: import nothing of it at the start.
+
+A button that a key presses too is a `KeyButton` with the `Act` that it does, or a `HoldButton`, and never has the key's name in its words: the
+label adds that by itself, from what the keys do on the screen that is up. What they do is said once, in a list of `KeyUse`s: `ScreenKeys` (`src/app/screen-keys.ts`), or
+for what only one mode has, `choosingUses`, `fightUses` and `menuUses` in its file in `src/match/modes/`. So a new key goes there, with an `Act` of its own, and its button takes that. A key
+whose button is missing fails the integration tests, whichever of them opens that screen; if it has none on purpose, its `KeyUse` says `noButton`.
 
 They are styled with Tailwind utility classes in the markup (Tailwind 4 through
 its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,

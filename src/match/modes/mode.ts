@@ -3,6 +3,7 @@
 // the one that is on. Like MatchFlow they never touch the page. What a mode looks like is in its own *-ui.tsx (src/ui/kit/mode-ui.ts).
 
 import type { HeldAction, MatchFlow } from '../match-flow.ts';
+import type { KeyUse } from '../screen-keys.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import type { World } from '../../sim/world/world.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
@@ -36,6 +37,11 @@ export abstract class GameMode {
     return true;
   }
 
+  /** What the keys do that the menu has for it alone, besides those of the players' columns. Not online. */
+  menuUses(): KeyUse[] {
+    return [];
+  }
+
   /** Fight! may start a match of it now. */
   mayStart(): boolean {
     return true;
@@ -57,12 +63,15 @@ export abstract class GameMode {
     this.game.showResult();
   }
 
-  /** Between two fights the players choose something, for as long as they like: the keys of that screen. `keysFirst`: before the one that pauses a fight, which may be one of them. */
-  choosingKeys(): void {}
+  /** Between two fights the players choose something, for as long as they like: what the keys of that screen do. Esc, held, leaves the match if it is none of them. */
+  choosingUses(): KeyUse[] {
+    return [];
+  }
+  /** ...before the key that pauses a fight, which may be one of them. */
   readonly keysFirst: boolean = false;
 
-  /** Esc on that screen. Returns whether it did something: if not, holding it leaves the match. */
-  back(): boolean {
+  /** The keys that move the highlight there, or that only one player has. Returns whether it moved, if that matters to a `KeyUse` there (`onItsOwn`). */
+  choosingKeys(): boolean {
     return false;
   }
 
@@ -112,8 +121,13 @@ export abstract class GameMode {
     return {};
   }
 
-  /** Its own keys while a fight is on. */
-  fightKeys(): void {}
+  /** What its own keys do while a fight is on. */
+  fightUses(): KeyUse[] {
+    return [];
+  }
+
+  /** A frame of its fight, whether or not that stands still. */
+  followFight(): void {}
 
   /** The ship that seat i flies, for the panels. */
   flown(world: World, i: number): ShipConfig | undefined {

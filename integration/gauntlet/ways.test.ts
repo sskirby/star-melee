@@ -341,3 +341,38 @@ test('either of two at one keyboard is told where to tow the wreck', async () =>
   wreck.by = world.ships[1].id;
   assert.equal(p.game.clockText, 'Tow it into your gate');
 });
+
+test('an Enter pressed just as a fight for two ends flies nowhere yet', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true });
+  p.game.dialogGrace = 0.5; // (as when a fight that leaves nothing to pick has just ended)
+  p.press('Enter');
+  assert.equal(p.game.state, 'between');
+});
+
+/** Two choose their way, and this is a key of player 1. */
+async function withKey(use: 'primary' | 'secondary', key: string) {
+  const p = await onTheWay(['ship', 'ace'], { two: true }),
+    { game } = p;
+  game.config.controls.players[0][use] = key;
+  game.keys.use(game.config.controls);
+  game.render();
+  p.tick(70);
+  return p;
+}
+
+test("with Enter as a player's fire key, the one of the number pad flies there", async () => {
+  const p = await withKey('primary', 'Enter');
+  p.press('NumpadEnter');
+  assert.equal(p.game.state, 'playing');
+});
+
+test("Enter flies there even if it is a player's key for their special", async () => {
+  const p = await withKey('secondary', 'Enter');
+  p.press('Enter');
+  assert.equal(p.game.state, 'playing');
+});
+
+test('the button names the Enter that flies there', async () => {
+  const p = await withKey('primary', 'Enter');
+  assert.equal(p.text('btn-fly'), 'Fly there (pad Enter)');
+});
