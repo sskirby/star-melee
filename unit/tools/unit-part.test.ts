@@ -54,6 +54,8 @@ test('the list of slow unit test files names real ones', () => {
   );
 });
 
+const CACHE = fileURLToPath(new URL('node_modules/.cache/node-compile', root));
+
 const PASSES = "test('fine', () => {});",
   FAILS = "test('bad', () => { throw new Error('no energy'); });";
 
@@ -70,7 +72,7 @@ function smallFolder(t: TestContext, files: Record<string, string>, slow = {}) {
 
 /** Runs the tool in that folder. */
 function tool(cwd: string, ...args: string[]) {
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
+  const { NODE_TEST_CONTEXT: _, NODE_COMPILE_CACHE: __, ...env } = process.env; // (or it would think that it is a test file itself, and take our cache from us)
   return spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), ...args], {
     cwd,
     encoding: 'utf8',
@@ -79,11 +81,25 @@ function tool(cwd: string, ...args: string[]) {
   });
 }
 
+/** A test that fails if its process keeps no compiled code in our own folder for it. */
+const KEEPS = `const { getCompileCacheDir } = await import('node:module');
+  test('keeps', () => { if (!getCompileCacheDir()?.startsWith(${JSON.stringify(CACHE)})) throw new Error('kept in ' + getCompileCacheDir()); });`;
+
 /** Runs a part of these test files, as a machine of CI does. */
 const runPart = (t: TestContext, files: Record<string, string>, part = '1', parts = '1', slow = {}) =>
   tool(smallFolder(t, files, slow), part, parts);
 
 test('a machine whose tests all pass, passes', (t) => assert.equal(runPart(t, { a: PASSES }).status, 0));
+
+test('test files share the code that they compiled', (t) => {
+  const { status, stdout } = runPart(t, { a: KEEPS });
+  assert.equal(status, 0, stdout);
+});
+
+test('test files share it while they are timed, too', (t) => {
+  const { status, stderr } = tool(smallFolder(t, { a: KEEPS }), 'times');
+  assert.equal(status, 0, stderr);
+});
 
 test('the slowest file starts first, whatever its name', (t) => {
   const { stdout } = runPart(t, { a: "test('quick', () => {});", z: "test('slow', () => {});" }, '1', '1', {

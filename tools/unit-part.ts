@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
 import { run } from 'node:test';
 import { spec } from 'node:test/reporters';
 import { noted, shareOf } from './deal.ts';
@@ -35,6 +36,13 @@ const PATIENCE = 8 * 60;
 export const TEST_FILES = '{unit,integration}/**/*.test.ts';
 export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
+/** The environment of the test files' processes. Each leaves the code that it compiled for the others, as starting one is mostly compiling: with the
+ *  whole game 1 s of the processor, or 0.5 s with this. Node compiles a changed file anew, and leaves this out by itself while it measures coverage. */
+export const testEnv = (): NodeJS.ProcessEnv => ({
+  NODE_COMPILE_CACHE: join(import.meta.dirname, '../node_modules/.cache/node-compile'),
+  ...process.env,
+});
+
 /** The files that part `part` (from 1) of `parts` runs, slowest first, given how many seconds the slow ones take. */
 export const dealFiles = (
   files: string[],
@@ -48,7 +56,7 @@ async function runInOrder(files: string[], patience: number): Promise<boolean> {
   let passed = false;
   const stop = new AbortController(),
     running = new Set<string>();
-  const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal });
+  const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal, env: testEnv() });
   // (These two come at once. The rest is held back until the files before it have ended.)
   tests.on('test:dequeue', ({ name, nesting }) => {
     if (!nesting && files.includes(name)) running.add(name);
@@ -87,7 +95,10 @@ async function timeFiles(files: string[]): Promise<Record<string, number>> {
   await Promise.all(
     Array.from({ length: CI_CORES }, async () => {
       for (let file = left.shift(); file && !failed.length; file = left.shift()) {
-        const child = spawn('bash', ['-c', TIMED, process.execPath, file], { stdio: ['ignore', 'ignore', 'pipe'] });
+        const child = spawn('bash', ['-c', TIMED, process.execPath, file], {
+          stdio: ['ignore', 'ignore', 'pipe'],
+          env: testEnv(),
+        });
         let said = '';
         child.stderr.on('data', (data) => {
           said += data;
