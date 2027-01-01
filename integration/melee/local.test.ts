@@ -32,7 +32,7 @@ test('a melee starts with player 1 and two computers', async () => {
   assert.deepEqual(seats(p), ['person', 'normal', 'normal']);
   assertStarts(p.playerColumns()[0], 'Player 1');
   assert.ok(p.playerColumns()[0].includes('new team'), p.playerColumns()[0]);
-  assertStarts(p.playerColumns()[1], 'Computer 2EasyNormalHard✕');
+  assertStarts(p.playerColumns()[1], 'Computer 2✕EasyNormalHard');
 });
 
 test('a melee starts with one open seat, for player 2 or a computer', async () => {
