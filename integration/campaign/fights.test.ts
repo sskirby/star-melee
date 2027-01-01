@@ -366,7 +366,7 @@ test('the panel tells that the flagship hunts the ark, and where it is headed', 
 
 test('a hunted ark can still end its turn', async () => {
   const { p } = await flagshipHunting();
-  assert.ok(p.text('map-end').startsWith('End turn'));
+  p.assertStarts('map-end', 'End turn');
 });
 
 test('the news and the panel tell that the flagship has caught the ark', async () => {

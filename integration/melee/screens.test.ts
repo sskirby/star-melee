@@ -278,10 +278,8 @@ async function anaWon() {
 }
 
 test('the result of a melee says who won, and with what left', async () => {
-  const { p } = await anaWon(),
-    over = p.text('over');
-  assertStarts(over, 'Ana wins!');
-  assert.ok(over.includes('left'), over);
+  const { p } = await anaWon();
+  p.assertStarts('over', 'Ana wins!', 'left');
 });
 
 const teamsListed = (p: BareGame) => p.html('id="over"').match(/class="[^"]*\bside\b/g)!.length;

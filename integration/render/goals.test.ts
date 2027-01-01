@@ -279,7 +279,7 @@ const shieldDown = shared(async () => {
 test("while the flagship's shield is up, the HUD says to beat its escorts, and a hit on the shield does not blind anyone", async () => {
   const { p, k, w, boss, part } = await shieldUp(),
     port = part('port');
-  assert.ok(p.text('hold-clock').startsWith('Shielded: beat its'), p.text('hold-clock'));
+  p.assertStarts('hold-clock', 'Shielded: beat its');
   damage(w, port, 1, port.x, port.y);
   k.renderer.abilityFx.handleEvents(w.events, w);
   const flare = k.renderer.abilityFx.auras.get(boss.id)!.layers.get('shield')!.mats[0].uniforms.uHit.value as number;

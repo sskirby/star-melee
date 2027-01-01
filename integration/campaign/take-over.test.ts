@@ -357,7 +357,7 @@ for (const who of ['one', 'two'] as const) {
   test(`everything stands still for a countdown when a ship is taken over, and then goes on ${flying}`, async (t) => {
     const { p, world } = await handedOver(t),
       { time } = world;
-    assert.ok(p.text('countdown').startsWith('3'), p.text('countdown'));
+    p.assertStarts('countdown', '3');
     p.tick(170);
     assert.equal(world.time, time);
     p.tick(20);

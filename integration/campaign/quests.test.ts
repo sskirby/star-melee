@@ -12,6 +12,7 @@ import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
 import { endBattle } from '../../unit/src/campaign/battle-end.set-up.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const { keptCampaignNews } = await import('../../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -205,7 +206,7 @@ async function cargoHeld() {
 async function caughtWithCargo() {
   const s = await cargoHeld(),
     { p, c } = s;
-  const patrol = c.state.places.find((x) => c.kindOf(x).id === 'patrol')!,
+  const patrol = placeOf(c, 'patrol'),
     { row, col } = c.state.ark,
     rule = oddityOf(c)!;
   c.state.places = [{ ...patrol, row, col: col + 1, goal: { row, col } }];
@@ -303,7 +304,7 @@ async function onlyTheShipInIt() {
   const s = await secondRound(),
     { p, c, q } = s;
   const [raider, brawler] = c.state.fleet,
-    patrol = { ...c.state.places.find((x) => c.kindOf(x).id === 'patrol')!, row: q.at.row, col: q.at.col },
+    patrol = { ...placeOf(c, 'patrol'), row: q.at.row, col: q.at.col },
     places = c.state.places;
   Object.assign(c.state, { fleet: [], places: [...places, patrol], acted: false });
   p.game.render();
