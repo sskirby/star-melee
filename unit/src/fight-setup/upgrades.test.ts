@@ -5,6 +5,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { suits, withUpgrade } from '../../../src/fight-setup/upgrades.ts';
 import type { Ability, ProjectileAbility } from '../../../src/config/types.ts';
 import { near, readJson } from '../../support/helpers.ts';
+import { firesUpTo } from '../ai/ai.set-up.ts';
 import { byId } from '../sim/arena.ts';
 
 const {
@@ -78,3 +79,17 @@ for (const [what, primary] of Object.entries(REACHES_NOWHERE))
     const barrel = upgrades.find((u) => u.id === 'barrel')!;
     assert.ok(!suits({ ...byId('talon_interceptor'), primary }, barrel));
   });
+
+test('longer main gun range: two of them count together', () => {
+  assert.equal(withUpgrade(reaching('kharr_raptor', 2), { multiply: { primaryRange: 1.5 } }).rangeGained, 3);
+});
+
+// (They need the energy for when the fight gets close: firing from further off, they win less.)
+for (const id of ['kharr_raptor', 'dominion_wedge', 'hive_kraken', 'paradox_box'])
+  test(`longer main gun range: the computer in a ${id} fires from no further`, () => {
+    assert.equal(firesUpTo(reaching(id, 1.4)), firesUpTo(byId(id)));
+  });
+
+test('longer main gun range: the computer in a ship that gains by long shots fires from further', () => {
+  assert.ok(firesUpTo(reaching('scrap_krusha', 1.4)) > firesUpTo(byId('scrap_krusha')));
+});

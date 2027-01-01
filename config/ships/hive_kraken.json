@@ -66,6 +66,7 @@
     }
   },
   "ai": {
-    "preferredRange": 403
+    "preferredRange": 403,
+    "savesLongShots": true
   }
 }

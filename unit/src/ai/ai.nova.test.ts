@@ -1,6 +1,17 @@
 // When the computer pilot throws the bomb of a Nova Ascendant, and what it forecasts of where that goes off.
 import { type DroneType, type ShipConfig } from '../../../src/config/types.ts';
-import { SLOW_NOVA, both, checkRow, droneAt, enemyAt, rowName, scene, shotAhead, type Scene } from './ai.set-up.ts';
+import {
+  SLOW_NOVA,
+  both,
+  checkRow,
+  droneAt,
+  enemyAt,
+  exact,
+  rowName,
+  scene,
+  shotAhead,
+  type Scene,
+} from './ai.set-up.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { fromDegrees, radians } from '../../../src/maths/angles.ts';
 import assert from 'node:assert/strict';
@@ -224,4 +235,16 @@ test('the forecast that a nova will trip on the enemy knows the time it takes to
   Object.assign(t, { x: 200, y: 1000 });
   assert.equal(trips(quick), false, 'gone before it is armed');
   assert.equal(trips({ ...quick, lifetime: 0.5 }), true);
+});
+
+test('the pilot holds its nova where a lengthened gun of another enemy reaches, also if the computer would save that shot', () => {
+  const raptor = { ...withAbility('kharr_raptor', 'primary', { lifetime: 1.68 }), rangeGained: 1.4 },
+    w = new Fight(exact, [byId('nova_ascendant'), byId('mire_leech'), raptor], {
+      seed: 2,
+    }),
+    [nova, leech, other] = w.ships;
+  put(nova, 0, 1100, { angle: radians(0) });
+  put(leech, 500, 1100, { angle: radians(0) });
+  put(other, 0, 2100, { angle: radians(-Math.PI / 2) });
+  assert.equal(bombsUs(new AIPilot(w, nova), ability(nova.cfg, 'secondary', 'projectile'), leech), true);
 });

@@ -213,7 +213,7 @@ export interface ShipConfig {
   maxSpeed: NonNegative;
   turnRate: Degrees;
   model: ModelConfig;
-  ai: { preferredRange: NonNegative };
+  ai: { preferredRange: NonNegative; savesLongShots?: boolean };
   primary?: Ability;
   secondary?: Ability;
   signature?: ShipSignature;
@@ -741,6 +741,8 @@ export type FittedShip = ShipConfig & {
   gear?: Gear & SignatureGear;
   /** It is the Dominion's flagship. */
   flagship?: FlagshipFit;
+  /** How many times as far its main gun reaches as the one it came with, if an upgrade has lengthened it. */
+  rangeGained?: number;
   /** The crew it still has as it enters the fight, if not all of them. (A campaign's ships are fitted so, as those in reserve have lost some too.) */
   aboard?: number;
 };

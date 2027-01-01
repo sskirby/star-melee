@@ -64,6 +64,9 @@
    "properties": {
     "preferredRange": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "savesLongShots": {
+     "type": "boolean"
     }
    },
    "additionalProperties": false,
