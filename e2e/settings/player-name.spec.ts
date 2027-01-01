@@ -177,7 +177,8 @@ test('a refused name moves nothing on the menu, by touch either', async ({ page 
   }
 });
 
-test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {
+/** ...where a run waits for a name. Returns how many do. */
+const holdingARun = async (page: Page) => {
   await menuForTwo(page);
   await page.evaluate(() =>
     window.starMelee.gauntlet.leaderboard.hold({
@@ -189,11 +190,26 @@ test('leaving the box on the menu sends the runs that waited for a name', async 
       points: 9,
     }),
   );
-  const held = () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.read().length);
+  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.read().length);
+};
+
+test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {
+  const held = await holdingARun(page);
   await page.getByLabel("Player 1's name").pressSequentially('Sean');
   expect(await held()).toBe(1); // (it may be half typed)
   await page.keyboard.press('Enter');
   expect(await held()).toBe(0);
+});
+
+test('leaving the whole window while typing a name sends no run yet', async ({ page }) => {
+  const held = await holdingARun(page);
+  const box = page.getByLabel("Player 1's name");
+  await box.pressSequentially('Se');
+  await box.evaluate((el) => {
+    document.hasFocus = () => false; // (a headless browser always says that it has it)
+    el.blur();
+  });
+  expect(await held()).toBe(1);
 });
 
 test('a player still typing as the opponent joins goes on in the picker, and one still typing as the match starts is heard all the same', async ({
