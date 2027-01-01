@@ -19,6 +19,7 @@ import { clamp } from '../../maths/util.ts';
 import { $ } from '../../browser/element.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { HULLS } from '../../render/models/hulls/index.ts';
+import { inEachPalette } from './palettes.ts';
 import { pageConfig } from '../shared/page-config.ts';
 import { openGpu } from '../../telemetry/gpu-reports.ts';
 import { freeTree } from '../../render/dispose.ts';
@@ -143,12 +144,7 @@ function shotItem(look: string, shipId: string, slot: 'primary' | 'secondary' = 
 function planetItems(): Item[] {
   const types = game.variety!.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet');
   return types.flatMap((type) =>
-    type.palettes!.map((palette, i) => {
-      const only = {
-        ...type,
-        palettes: [palette],
-        atmosphereColors: [type.atmosphereColors![i % type.atmosphereColors!.length]],
-      };
+    inEachPalette(type).map((only, i) => {
       const { centralBody } = rollTheme(
         { ...game, variety: { ...game.variety!, centralBodyTypes: [only] } },
         Number(params.get('seed') ?? 1) + i,
@@ -287,15 +283,17 @@ addEventListener('resize', resize);
 resize();
 
 // Drag to turn the ships (left/right) and tilt them (up/down); a click
-// without dragging shows the ship under the pointer on its own.
+// without dragging shows the ship under the pointer on its own. Only the
+// left button does either (or a pen, or the first finger).
 const canvas = gl.domElement;
 let yaw = 0,
   tilt = 0,
-  drag: { x: number; y: number; x0: number; y0: number } | null = null;
+  drag: { pointer: number; x: number; y: number; x0: number; y0: number } | null = null;
 canvas.style.cursor = 'grab';
 canvas.style.touchAction = 'none';
 canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  if (e.button !== 0 || !e.isPrimary) return;
+  drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
 });
@@ -304,20 +302,23 @@ canvas.addEventListener('pointermove', (e) => {
     canvas.style.cursor = shipAt(e.clientX, e.clientY) ? 'pointer' : 'grab';
     return;
   }
+  if (e.pointerId !== drag.pointer) return;
   yaw += (e.clientX - drag.x) * 0.01;
   tilt = clamp(tilt + (e.clientY - drag.y) * 0.01, -Math.PI / 2, Math.PI / 2);
   drag.x = e.clientX;
   drag.y = e.clientY;
 });
 canvas.addEventListener('pointerup', (e) => {
-  const moved = drag && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4;
+  if (e.pointerId !== drag?.pointer) return;
+  const moved = e.button !== 0 || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4;
   drag = null;
   canvas.style.cursor = 'grab';
   if (moved) return;
   const m = shipAt(e.clientX, e.clientY);
   if (m && models.length > 1) location.search = addressFor(m.item.id!);
 });
-canvas.addEventListener('pointercancel', () => {
+canvas.addEventListener('pointercancel', (e) => {
+  if (e.pointerId !== drag?.pointer) return;
   drag = null;
   canvas.style.cursor = 'grab';
 });

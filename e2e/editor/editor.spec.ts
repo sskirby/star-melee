@@ -791,6 +791,20 @@ test.describe('the hull gallery on a phone', () => {
     await page.getByRole('button', { name: 'Previous ship' }).tap();
     await showsHull(page, 'talon_interceptor');
   });
+
+  test('a second finger opens no ship', async ({ page }) => {
+    const opened = await twoHulls(page);
+    const [x, y] = await hullSpot(page, 'talon_interceptor');
+    const wedge = await hullSpot(page, 'dominion_wedge');
+    const resting = { x: 5, y: 150, id: 1 }; // (beside the ships, and lifted last, as the ids say)
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting, { x, y, id: 0 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.touchscreen.tap(...wedge);
+    await showsHull(page, 'dominion_wedge');
+    expect(opened).toEqual(['dominion_wedge']);
+  });
 });
 
 test('the right and left keys show the next ship and the previous one in the hull gallery', async ({ page }) => {
@@ -799,6 +813,54 @@ test('the right and left keys show the next ship and the previous one in the hul
   await showsHull(page, shipAfter('talon_interceptor'));
   await page.keyboard.press('ArrowLeft');
   await showsHull(page, 'talon_interceptor');
+});
+
+/** The hull gallery with a Talon Interceptor and a Dominion Wedge. Gives the ships that are opened alone from then on. */
+async function twoHulls(page: Page): Promise<string[]> {
+  await noPixels(page);
+  await page.goto('tools/ship-gallery.html?spin=0&only=talon_interceptor,dominion_wedge');
+  await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
+  const opened: string[] = [];
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) opened.push(new URL(r.url()).searchParams.get('only')!);
+  });
+  return opened;
+}
+
+/** Where a ship of the gallery is, by its name under it. */
+async function hullSpot(page: Page, id: string) {
+  const name = SHIPS.find((s) => s.id === id)!.name;
+  const box = (await page.locator('#labels div', { hasText: name }).boundingBox())!;
+  return [box.x + box.width / 2, box.y - 20] as const;
+}
+
+// (The gallery is slow to open, so these tests try all that should open nothing at once.)
+test('only the left button, without a drag, opens a ship of the hull gallery alone', async ({ page }) => {
+  const opened = await twoHulls(page);
+  const talon = await hullSpot(page, 'talon_interceptor'),
+    wedge = await hullSpot(page, 'dominion_wedge');
+  await page.mouse.click(...talon, { button: 'right' });
+  await page.mouse.click(...talon, { button: 'middle' });
+  await page.mouse.move(talon[0] - 40, talon[1]);
+  await page.mouse.down();
+  await page.mouse.move(...talon);
+  await page.mouse.up();
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await page.mouse.click(...wedge);
+  await showsHull(page, 'dominion_wedge');
+  expect(opened).toEqual(['dominion_wedge']);
+});
+
+test('the hull gallery shows a planet type that a tweak adds without any colours', async ({ page }) => {
+  await savedBeforeLoad(page, {
+    'config/game.json': { variety: { centralBodyTypes: [{ type: 'mine_own' }] } },
+  });
+  await noPixels(page);
+  await page.goto('tools/ship-gallery.html?planets');
+  await expect(page.locator('#labels')).toHaveText('mine_own (mine_own)', { timeout: 60_000 });
 });
 
 test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {
@@ -821,4 +883,80 @@ test('the sound board says when each sound plays', async ({ page }) => {
   await expect(page.locator('.card[data-name="shellThump"] .when')).toHaveText(
     "Fired: the Chrome Raider's Blast Shells.",
   );
+});
+
+test('a sound of the sound board plays on by itself when its button is pressed during Play all', async ({ page }) => {
+  await page.goto('tools/sound-board.html');
+  const playing = page.locator('.card.playing');
+  await page.getByRole('button', { name: 'Play all' }).click();
+  await expect(playing).toHaveCount(1);
+  const card = page.locator('.card[data-name="shellThump"]');
+  await card.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(playing).toHaveAttribute('data-name', 'shellThump');
+  await expect(playing).toHaveCount(0);
+  await page.waitForTimeout(400); // lint-ok sleep: the next sound of Play all
+  await expect(playing).toHaveCount(0);
+});
+
+/** The sound board with this on top of the game's sounds. */
+async function soundBoard(page: Page, tweak: object) {
+  await savedBeforeLoad(page, { 'config/sound.json': tweak });
+  await page.goto('tools/sound-board.html');
+}
+
+/** Presses a button of a sound's card, and gives what the card then says of how long and how loud it is. (How loud changes a little each time, by chance.) */
+async function played(page: Page, name: string, button: string) {
+  const card = page.locator(`.card[data-name="${name}"]`);
+  await card.getByRole('button', { name: button, exact: true }).click();
+  await expect(page.locator('.card.playing')).toHaveAttribute('data-name', name);
+  const [, seconds, peak] = /^([\d.]+) s, peak ([\d.]+)$/.exec(await card.locator('.stats').innerText())!;
+  return { seconds: Number(seconds), peak: Number(peak) };
+}
+
+const tone = (duration: number | 'time') => ({ layers: [{ wave: 'sine', freq: 440, duration }] });
+
+test("the sound board's Compare button plays the game's own sound, and says so", async ({ page }) => {
+  await soundBoard(page, { sounds: { blaster: tone(1.5) } });
+  const mine = await played(page, 'blaster', 'Play');
+  await expect(page.locator('.card.playing')).toHaveCount(0);
+  const theirs = await played(page, 'blaster', 'Compare with default');
+  expect(theirs.seconds).toBeLessThan(mine.seconds);
+  await expect(page.locator('#status')).toHaveText('blaster: default');
+});
+
+test('the sound board charges for a second what lasts as long as the charge', async ({ page }) => {
+  await soundBoard(page, { sounds: { charged: tone('time'), second: tone(1) } });
+  const charged = await played(page, 'charged', 'Play');
+  const second = await played(page, 'second', 'Play');
+  expect(charged.seconds).toBe(second.seconds);
+});
+
+test("the sound board's sounds are heard at the master volume", async ({ page }) => {
+  // What goes to the speakers passes a meter on its way.
+  await page.addInitScript(() => {
+    const speakers = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'destination')!;
+    let meter: AnalyserNode | undefined;
+    Object.defineProperty(AudioContext.prototype, 'destination', {
+      get(this: AudioContext) {
+        if (!meter) {
+          meter = new AnalyserNode(this, { fftSize: 32768 });
+          meter.connect(speakers.get!.call(this) as AudioNode);
+        }
+        return meter;
+      },
+    });
+    Object.assign(window, {
+      loudest: () => {
+        const wave = new Float32Array(32768);
+        meter!.getFloatTimeDomainData(wave);
+        return Math.max(...wave);
+      },
+    });
+  });
+  // (As loud for seven seconds, however late the meter is read.)
+  const long = { layers: [{ wave: 'sine', freq: 440, duration: 8, hold: 7 }] };
+  await soundBoard(page, { masterVolume: 0.25, sounds: { long } });
+  const { peak } = await played(page, 'long', 'Play');
+  const heard = () => page.evaluate(() => (window as unknown as { loudest(): number }).loudest());
+  await expect.poll(async () => (await heard()) / peak).toBeCloseTo(0.25, 1);
 });
