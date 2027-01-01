@@ -16,6 +16,7 @@ import type { Color, DroneType, ModelConfig } from '../../config/types.ts';
 import { wave } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { ring } from './parts.ts';
+import { PI, V3 } from './hulls/kit.ts';
 
 /** How a moving part of a drone or projectile animates (see animateParts). */
 export type PartAnim =
@@ -41,8 +42,6 @@ type DroneBuilder = (hullColor: Color, owner: Color) => THREE.Object3D;
 type ProjectileBuilder = (color: Color, hullColor: Color, owner?: Color) => THREE.Object3D;
 
 const { hull, organic, plain, dark, glass, glow, lathe, slab, mirrored, taperTube, mesh } = kit;
-const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const PI = Math.PI;
 
 // ---------------------------------------------------------------- drones
 

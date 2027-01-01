@@ -9,8 +9,9 @@ import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { LaunchFlame, ringShows } from '../fx/launch-flame.ts';
 import { kit } from '../models/models.ts';
 import { grown } from '../../sim/hazards/launch.ts';
-import { hot, type EntityView, type ViewHost } from './view.ts';
+import type { EntityView, ViewHost } from './view.ts';
 import type { Mine, World } from '../../sim/world/world.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** How strongly the ring shows while the mine sleeps, and at most once it is set off. */
 const FAINT = 0.24,

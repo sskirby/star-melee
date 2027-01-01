@@ -19,7 +19,7 @@ import { launcherOf, type EntityView, type ViewHost } from './view.ts';
 
 export { AsteroidView, rockLook } from './asteroid.ts';
 export { ShipView } from './ship.ts';
-export { hot, STATUS_COLORS, type EntityView, type GlowMesh, type SolidMesh, type ViewHost } from './view.ts';
+export { STATUS_COLORS, type EntityView, type GlowMesh, type SolidMesh, type ViewHost } from './view.ts';
 
 /** How a kind of thing is drawn. */
 interface Drawn<T> {

@@ -34,7 +34,6 @@ import {
   builtFrom,
   makeView,
   rockLook,
-  hot,
   STATUS_COLORS,
   type EntityView,
   AsteroidView,
@@ -76,6 +75,7 @@ import { GpuWatch, openGpu } from '../telemetry/gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
 import { zoomed } from '../browser/screen.ts';
 import type { Box } from '../browser/element.ts';
+import { hot } from './fx/shaders.ts';
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {

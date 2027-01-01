@@ -13,7 +13,7 @@
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
 import { CONFIG_VERSION, migrateTweaks, type Migration, type MovedSettings } from './migrations.ts';
-import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
+import { diffPatch, mergePatch, sameJson, isObj } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from '../browser/storage.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
@@ -23,8 +23,6 @@ export const TWEAKS_FORMAT = 'star-melee-tweaks';
 /** What files exported before 2026-12-31 say instead, when the game had another name. Players still have them. */
 const OLD_TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
-
-const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
  * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.

@@ -23,6 +23,7 @@ import type { Ship } from '../../sim/world/world.ts';
 import { lerp } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';
+import { PI, V2, V3 } from './hulls/kit.ts';
 
 /** A point in model space. */
 export type XYZ = [number, number, number];
@@ -50,10 +51,6 @@ export interface ShipModel {
 }
 /** Settings shared by every three.js material constructor used here. */
 type MaterialOptions = THREE.MeshStandardMaterialParameters;
-
-const V2 = (x: number, y: number) => new THREE.Vector2(x, y);
-const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const PI = Math.PI;
 
 // ---------------------------------------------------------------- surface detail
 //

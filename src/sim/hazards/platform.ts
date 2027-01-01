@@ -15,7 +15,7 @@ import { clearLength, isCloaked, isWhole } from '../world/bodies.ts';
 import type { EveryField, Platform, Ship } from '../world/entities.ts';
 import type { PlatformGuard } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
-import { shootAlong } from '../beam/beam.ts';
+import { shootAlong, fromNose } from '../beam/beam.ts';
 import { placeInOrbit } from './launch.ts';
 import { NOBODY } from './mine.ts';
 
@@ -110,8 +110,7 @@ const isManned = (world: World, p: Platform): boolean =>
   isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side);
 
 /** The line its beam would go along now, from the muzzle. */
-export const aimingLine = (world: World, p: Platform): Ray =>
-  new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+export const aimingLine = (world: World, p: Platform): Ray => fromNose(world, p, p.angle);
 
 /** On its way up or down it turns its nose the way it goes. */
 function faceWay(p: Platform, dt: number): void {

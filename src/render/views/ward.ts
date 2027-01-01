@@ -12,9 +12,10 @@ import { markHue, nearness } from '../rock-marks.ts';
 import { fromNow, type Incoming } from '../../sim/asteroid/forecast.ts';
 import { incoming } from '../../sim/missions/ward.ts';
 import { healthBar } from './health-bar.ts';
-import { hot, type EntityView, type ViewHost } from './view.ts';
+import type { EntityView, ViewHost } from './view.ts';
 import type { Point } from '../../sim/space/motion.ts';
 import type { Ward, World } from '../../sim/world/world.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** The bar, in radii of the ship: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.9, height: 0.13, below: 1.75 };

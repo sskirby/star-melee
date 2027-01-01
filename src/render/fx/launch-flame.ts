@@ -6,8 +6,9 @@ import { clamp01 } from '../../maths/curves.ts';
 import { Emission } from '../emission.ts';
 import { speedOf } from '../../sim/space/motion.ts';
 import { isWhole } from '../../sim/world/bodies.ts';
-import { hot, type ViewHost } from '../views/view.ts';
+import type { ViewHost } from '../views/view.ts';
 import type { Mine, Platform } from '../../sim/world/entities.ts';
+import { hot } from './shaders.ts';
 
 const COLOR = '#ffb060';
 /** Sparks a second, how fast they spread, and how long the longest last. */

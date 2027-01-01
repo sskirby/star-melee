@@ -264,9 +264,9 @@ export function shootAlong(world: World, s: Gunner, ab: BeamSpec, ray: Ray, angl
 /** Which thing it is, and where now. */
 const placeOf = ({ id, x, y }: Exclude<BeamTarget, SolidBody>) => ({ id, x, y });
 
-/** The line of a beam that leaves from the ship's nose, turned this way. */
-export const fromNose = (world: World, s: Ship, angle: Radians): Ray =>
-  new Ray(world.arena, s.x + cos(angle) * s.r, s.y + sin(angle) * s.r, angle);
+/** The line of a beam that leaves from the nose of a ship, a platform or a part, turned this way. */
+export const fromNose = (world: World, { x, y, r }: Point & { r: number }, angle: Radians): Ray =>
+  new Ray(world.arena, x + cos(angle) * r, y + sin(angle) * r, angle);
 
 /** What a beam along this `line` does to the thing it hit at (x, y). */
 function beamHit(

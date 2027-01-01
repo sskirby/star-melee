@@ -12,8 +12,9 @@ import { grown } from '../../sim/hazards/launch.ts';
 import { isNeutral, reachOf } from '../../sim/hazards/platform.ts';
 import type { Platform, World } from '../../sim/world/world.ts';
 import { healthBar } from './health-bar.ts';
-import { hot, type EntityView, type ViewHost } from './view.ts';
+import type { EntityView, ViewHost } from './view.ts';
 import type { Color } from '../../config/types.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** The bar, in radii of the platform: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.16, below: 1.75 };

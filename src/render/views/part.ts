@@ -15,8 +15,9 @@ import { partReach } from '../../sim/turn/flagship.ts';
 import { PARTS } from '../../sim/world/parts.ts';
 import type { Part, World } from '../../sim/world/world.ts';
 import { healthBar } from './health-bar.ts';
-import { hot, type EntityView, type ViewHost } from './view.ts';
+import type { EntityView, ViewHost } from './view.ts';
 import type { Color } from '../../config/types.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** The bar, in arena units. */
 const BAR = { width: 46, height: 5, lift: 0 };

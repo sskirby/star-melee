@@ -6,13 +6,14 @@ import type { BuffAbility } from '../config/types.ts';
 import type { Moving } from '../sim/space/motion.ts';
 import { shipsToCome } from '../sim/world/fleets.ts';
 import { isGuarded } from '../sim/ship/hull.ts';
-import { aimAgainstDrift, speedAlong, turnToward } from '../sim/space/motion.ts';
+import { aimAgainstDrift, turnToward } from '../sim/space/motion.ts';
 import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
 import type { AbilityRules } from './rule.ts';
 import { THRUST_CONE, type Situation } from './situation.ts';
 import { guardLeft, topSpeed } from './weapons.ts';
 import { beamOnMe, incoming } from './threats.ts';
 import type { AIPilot } from './ai.ts';
+import { closingSpeed } from '../sim/encounters/bumps.ts';
 
 /** Start an evasive buff when a shot is this many seconds from hitting: sooner than a shield (SHIELD_WARNING), since one may still get through it. */
 const EVADE_WARNING = 0.4;
@@ -95,15 +96,9 @@ function chargeLands(pilot: AIPilot, charging: Ship, ab: BuffAbility, enemy: Shi
     flyOn(w, us, !ab.ignoreGravity, RAM_FORECAST_STEP);
     flyOn(w, them, theyFall, RAM_FORECAST_STEP);
     if (solid.some((b) => w.arena.touching(us, b))) return false;
-    if (w.arena.touching(us, them)) return impactSpeed(w, us, them) >= w.game.collisions.minDamageSpeed;
+    if (w.arena.touching(us, them)) return closingSpeed(w, us, them) >= w.game.collisions.minDamageSpeed;
   }
   return false;
-}
-
-/** How fast these two that touch run into each other. */
-function impactSpeed({ arena }: World, us: Moving, them: Moving): number {
-  const apart = arena.distance(us, them) || 1;
-  return speedAlong(us, them, arena.dx(us, them) / apart, arena.dy(us, them) / apart);
 }
 
 /** Is it time to die ramming this enemy? Only if that takes them along, or as the last of our side, with no more to come; not while there is a power-up to fetch. */

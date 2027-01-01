@@ -2,7 +2,7 @@
 
 import { abilitiesOfType } from '../../config/abilities/index.ts';
 import { inverseMass, speedAlong } from '../space/motion.ts';
-import type { Point } from '../space/motion.ts';
+import type { Moving, Point } from '../space/motion.ts';
 import { bounce, isExposed, solidStructures } from '../world/bodies.ts';
 import type { Asteroid, Body, Drone, Ship, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
@@ -143,7 +143,7 @@ function rockHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: 
 }
 
 /** How fast two bodies close on each other along the line between them. */
-function closingSpeed({ arena }: World, a: Body, b: Body): number {
+export function closingSpeed({ arena }: World, a: Moving, b: Moving): number {
   const apart = arena.distance(a, b) || 1;
   return speedAlong(a, b, arena.dx(a, b) / apart, arena.dy(a, b) / apart);
 }

@@ -3,7 +3,9 @@
 
 import type { Json } from './types.ts';
 
-const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Is it a plain object, and no list? */
+export const isObj = (v: unknown): v is Record<string, Json> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Apply a JSON Merge Patch: objects merge, null deletes, anything else replaces. */
 export function mergePatch(target: Json, patch: Json): Json {
@@ -34,6 +36,7 @@ export function diffPatch(base: Json, edited: Json): Json {
   return Object.keys(patch).length ? patch : undefined;
 }
 
+/** Do they come to the same text as JSON? (Which also minds the order of an object's fields.) */
 export function sameJson(a: Json, b: Json): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }

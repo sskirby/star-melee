@@ -18,6 +18,7 @@ import ship from '../../schemas/ship.json' with { type: 'json' };
 import shipList from '../../schemas/ship-list.json' with { type: 'json' };
 import sound from '../../schemas/sound.json' with { type: 'json' };
 import teams from '../../schemas/teams.json' with { type: 'json' };
+import { isObj } from './merge-patch.ts';
 
 /** The JSON Schema keywords the checker knows. unit/src/config/schema.test.ts fails if a schema uses another. */
 export interface Schema {
@@ -137,7 +138,6 @@ export function describeProblems(problems: Problem[], most = MOST_LISTED): strin
 }
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** A value, as short as an error message needs it. */
 function show(v: unknown): string {

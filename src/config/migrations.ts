@@ -23,7 +23,7 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
-import { diffPatch } from './merge-patch.ts';
+import { diffPatch, isObj, sameJson } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
 import type { PlayerKeys } from './types.ts';
 import { checkKeys, checkPlayer, GAME_KEYS, type OwnKeys } from './key-names.ts';
@@ -1145,7 +1145,6 @@ const inPlaceOf = (was: Json, value: Json): Json =>
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
 
-const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const split = (field: string): string[] => (field ? field.split('.') : []);
 
 function getAt(obj: Json, keys: string[]): Json {
@@ -2003,7 +2002,6 @@ const MOD_PRICES: { was: Json; now: Json }[] = [
   { was: { metal: 60 }, now: { metal: 40 } },
   { was: { metal: 40, crew: 10 }, now: { metal: 25, crew: 10 } },
 ];
-const same = (a: Json, b: Json): boolean => JSON.stringify(a) === JSON.stringify(b);
 const DOMINION_WORLDS = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
 /** The same tweak with picks of a mod wherever it had a part of the ark, or the plans of one: in what places, quests and markets give, and in the starts. A Dominion world has one to pick, too. */
 function withArkMods(v: Json, inside = ''): Json {
@@ -2021,8 +2019,8 @@ function withArkMods(v: Json, inside = ''): Json {
     picks = count(refits) + count(refit) + count(plans);
   if (['gives', 'all'].includes(inside) && picks) out.mods = picks;
   if (isObj(out.gives) && isObj(v.gives) && v.gives.refit)
-    out.takes = MOD_PRICES.find(({ was }) => same(was, v.takes))?.now ?? out.takes;
-  if (inside === 'options' && v.name === 'Take the yard' && same(v.gives, { refits: 1 }))
+    out.takes = MOD_PRICES.find(({ was }) => sameJson(was, v.takes))?.now ?? out.takes;
+  if (inside === 'options' && v.name === 'Take the yard' && sameJson(v.gives, { refits: 1 }))
     out.gives = { mods: 1, metal: 25 };
   if (inside === 'starts' && Array.isArray(refits))
     out.mods = fromParts(refits.filter((id) => typeof id === 'string')).map((m) => m.id);
