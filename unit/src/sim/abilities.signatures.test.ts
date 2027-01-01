@@ -26,7 +26,7 @@ import { World } from '../../../src/sim/sim.ts';
 import { isPowered, useAbility } from '../../../src/sim/abilities.ts';
 import { fireBeam } from '../../../src/sim/beams.ts';
 import { damageShip, settle } from '../../../src/sim/damage.ts';
-import { updateDrone } from '../../../src/sim/drones.ts';
+import { advanceDrone } from '../../../src/sim/drones.ts';
 import { collideWalls, openWayBack, paceOf, TEAR_CLOSES } from '../../../src/sim/fields.ts';
 import { afterTurns } from '../../../src/sim/common.ts';
 import { flyOn } from '../../../src/sim/ships.ts';
@@ -864,7 +864,7 @@ const firstShot = (set: (at: ReturnType<typeof launched>) => void) => {
   put(w.drones[0], s.x + 150, s.y, { fireCd: 0 });
   set(at);
   const before = new Set(w.projectiles);
-  updateDrone(w, w.drones[0]);
+  advanceDrone(w, w.drones[0]);
   return w.projectiles.find((p) => !before.has(p) && p.owner === s);
 };
 

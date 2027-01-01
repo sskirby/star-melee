@@ -17,7 +17,6 @@ import { endsOnRelease } from '../config/abilities/projectile.ts';
 import { EMPTY_INPUT, TRAIL_STEP, afterTurns } from './common.ts';
 import {
   continueSalvo,
-  endBursts,
   chargeBeam,
   chargeShot,
   useAbility,
@@ -27,11 +26,11 @@ import {
   jump,
   jumpBack,
 } from './abilities.ts';
-import { updateGear } from './gear.ts';
+import { advanceGear } from './gear.ts';
 import { fireBeam } from './beams.ts';
 import { flagshipMultiplier } from './flagship.ts';
 import { paceOf } from './fields.ts';
-import { damageShip, isGuarded, settle } from './damage.ts';
+import { damageShip, endAll, isGuarded, settle } from './damage.ts';
 import type { World } from './sim.ts';
 import type {
   Ability,
@@ -101,14 +100,14 @@ const STATUSES = Object.keys({
 function moveShip(world: World, s: Ship, keys: Keys): void {
   runDownTimers(world, s);
   regainEnergy(world, s);
-  updateDots(world, s);
+  corrode(world, s);
   if (s.status.shutdown > 0) s.holdCharge = null; // a charge being built up drains away
   const input = obeyed(s, keys);
   steer(world, s, input);
   s.thrusting = !!input.thrust;
   if (s.thrusting) burnEngine(world, s, s, world.dt);
   flyOn(world, s, !s.buff?.ab.ignoreGravity);
-  if (s.cfg.gear) updateGear(world, s);
+  if (s.cfg.gear) advanceGear(world, s);
   if (s.trail) recordTrail(world, s, s.trail);
 }
 
@@ -155,32 +154,35 @@ function recordTrail(world: World, s: Ship, trail: NonNullable<Ship['trail']>): 
   if (trail.length > s.trailMax) trail.shift();
 }
 
+/** A jump drive that is spooling up has a step less to go, and jumps once it is ready. True if the ship jumped. */
+function runSpool(world: World, s: Ship): boolean {
+  if (!s.spool) return false;
+  s.spool.t -= world.dt;
+  if (s.spool.t <= 0) {
+    const { ab, back } = s.spool;
+    s.spool = null;
+    if (back) jumpBack(world, s, ab, back);
+    else jump(world, s, ab, ab);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Whether what one key has switched on in this step (`used`) leaves the other no room for `type`. (What the first does
+ * counts only once both ships are done, so this is judged as the keys are read.)
+ */
+const rulesOut = (used: Ability['type'] | null, type: Ability['type']): boolean =>
+  !!used && (used === 'teleport' || used === type);
+
 /** The second part: what changes the ship itself, or where it is. */
 function switchOn(world: World, s: Ship, keys: Keys): void {
-  let landed = false;
-  if (s.spool) {
-    s.spool.t -= world.dt;
-    if (s.spool.t <= 0) {
-      const { ab, back } = s.spool;
-      s.spool = null;
-      landed = true;
-      if (back) jumpBack(world, s, ab, back);
-      else jump(world, s, ab, ab);
-    }
-  }
+  const landed = runSpool(world, s);
   const input = obeyed(s, keys);
   let used: Ability['type'] | null = null;
   for (const slot of SLOTS) {
     const ab = s.cfg[slot];
-    // (What the first does counts only once both ships are done, so what it rules out is judged here.)
-    if (
-      !ab ||
-      !input[slot] ||
-      !isSwitchedOn(ab) ||
-      waitsForShot(s, slot, input) ||
-      (used && (used === 'teleport' || used === ab.type))
-    )
-      continue;
+    if (!ab || !input[slot] || !isSwitchedOn(ab) || waitsForShot(s, slot, input) || rulesOut(used, ab.type)) continue;
     if (landed && ab.type === 'teleport' && ab.wayBack > 0) continue; // (its way back only opens, or closes, at the end of this step)
     if (useAbility(world, s, slot, justPressed(s, slot))) used = ab.type;
   }
@@ -199,48 +201,64 @@ export const justPressed = (s: Ship, slot: Slot) => !s.prev[slot] && !s.heldOver
 
 /** The last part: everything that does something to others. */
 function attack(world: World, s: Ship, keys: Keys): void {
-  const c = s.cfg,
-    input = obeyed(s, keys),
+  const input = obeyed(s, keys),
     pressing = swapped(s, keys);
   let after: { slot: Slot; pressed: boolean } | null = null;
-  updateOngoing(world, s, input);
+  carryOnAttacks(world, s, input);
   for (const slot of SLOTS) {
-    const ab = c[slot];
+    const ab = s.cfg[slot];
     if (!ab) continue;
     if (isSwitchedOn(ab)) {
       if (input[slot] && waitsForShot(s, slot, input)) after = { slot, pressed: justPressed(s, slot) };
       continue;
     }
-    const held = !!input[slot],
-      was = !!s.prev[slot],
-      pressed = held && justPressed(s, slot);
-    if (ab.type === 'channel') {
-      // One held ability at a time: while both keys are down, the primary's.
-      const waits = slot === 'secondary' && c.primary?.type === 'channel' && !!input.primary;
-      channel(world, s, ab, slot, held && !waits, pressed);
-    } else if (ab.type === 'projectile' && ab.holdCharge) {
-      chargeShot(world, s, ab, slot, held);
-    } else if (held && !s.heldShot[slot]) {
-      // A shot that bursts or opens on release is one per press: holding the
-      // key keeps that one flying instead of auto-repeating.
-      if (useAbility(world, s, slot, pressed) && ab.type === 'projectile' && ab.burstOnRelease) s.heldShot[slot] = true;
-    }
-    // (A shutdown lets go of the shot in flight, but a key still down after it doesn't fire another.)
-    const down = ab.type === 'projectile' && endsOnRelease(ab) ? !!pressing[slot] : held;
-    if (!down) s.heldShot[slot] = false;
-    if (!held && was) release(world, s, slot);
+    pressAttack(world, s, slot, ab, input);
+    letGoOfKey(world, s, slot, input, pressing);
   }
-  // (Unless a hit destroys it or shuts it down first.)
-  if (after) {
-    const { slot, pressed } = after;
-    afterTurns(
-      world,
-      () => {
-        if (s.alive && s.status.shutdown <= 0) useAbility(world, s, slot, pressed);
-      },
-      4,
-    );
+  if (after) useAfterShot(world, s, after.slot, after.pressed);
+  rememberKeys(s, input, pressing);
+}
+
+/** What the key to an attack does in this step, held or not: its ability runs, charges or is used. */
+function pressAttack(world: World, s: Ship, slot: Slot, ab: Ability, input: Keys): void {
+  const held = !!input[slot],
+    pressed = held && justPressed(s, slot);
+  if (ab.type === 'channel') {
+    // One held ability at a time: while both keys are down, the primary's.
+    const waits = slot === 'secondary' && s.cfg.primary?.type === 'channel' && !!input.primary;
+    channel(world, s, ab, slot, held && !waits, pressed);
+  } else if (ab.type === 'projectile' && ab.holdCharge) {
+    chargeShot(world, s, ab, slot, held);
+  } else if (held && !s.heldShot[slot]) {
+    // A shot that bursts or opens on release is one per press: holding the
+    // key keeps that one flying instead of auto-repeating.
+    if (useAbility(world, s, slot, pressed) && ab.type === 'projectile' && ab.burstOnRelease) s.heldShot[slot] = true;
   }
+}
+
+/** The key to an attack is up, or has just been let go: what was held for it ends. `pressing` is what the pilot presses, shut down or not. */
+function letGoOfKey(world: World, s: Ship, slot: Slot, input: Keys, pressing: Keys): void {
+  const ab = s.cfg[slot]!,
+    held = !!input[slot];
+  // (A shutdown lets go of the shot in flight, but a key still down after it doesn't fire another.)
+  const down = ab.type === 'projectile' && endsOnRelease(ab) ? !!pressing[slot] : held;
+  if (!down) s.heldShot[slot] = false;
+  if (!held && !!s.prev[slot]) release(world, s, slot);
+}
+
+/** What waited for the ship's own shot is used after it. (Unless a hit destroys the ship or shuts it down first.) */
+function useAfterShot(world: World, s: Ship, slot: Slot, pressed: boolean): void {
+  afterTurns(
+    world,
+    () => {
+      if (s.alive && s.status.shutdown <= 0) useAbility(world, s, slot, pressed);
+    },
+    4,
+  );
+}
+
+/** Keep what the keys were in this step, to tell a new press by in the next. */
+function rememberKeys(s: Ship, input: Keys, pressing: Keys): void {
   // A shutdown lets go of every key for the pilot. One that was down before it and still is hasn't been pressed anew.
   const heldOver = (slot: Slot) => !!pressing[slot] && (!!s.prev[slot] || !!s.heldOver?.[slot]);
   s.heldOver = s.status.shutdown > 0 ? { primary: heldOver('primary'), secondary: heldOver('secondary') } : null;
@@ -278,25 +296,28 @@ const ORBITING = 0.3;
  */
 export function flyOn(world: World, body: Moving, gravity: boolean, dt = world.dt): void {
   const extra = (world.game.centralBody.slingshot?.fallMultiplier ?? 1) - 1;
-  if (gravity && extra && world.inSlingshotZone(body)) {
-    const dx = world.arena.dx(body, world.centralBody),
-      dy = world.arena.dy(body, world.centralBody);
-    const distance = hypot(dx, dy),
-      falling = speedToward(body.vx, body.vy, dx, dy, distance);
-    const steepness = falling > 0 ? (falling / speedOf(body) - ORBITING) / (1 - ORBITING) : 0;
-    if (steepness > 0)
-      kick(
-        body,
-        dx,
-        dy,
-        pullPerDistance(world.GM, distance * distance, world.game.physics.gravitySoftening) *
-          extra *
-          steepness *
-          dt *
-          paceOf(world, body),
-      );
-  }
+  if (gravity && extra && world.inSlingshotZone(body)) pullIntoDive(world, body, extra, dt);
   world.integrate(body, gravity, dt);
+}
+
+/** The pull on top of gravity's that a dive in the slingshot zone gets: `extra` times as much again for a fall straight down. */
+function pullIntoDive(world: World, body: Moving, extra: number, dt: number): void {
+  const dx = world.arena.dx(body, world.centralBody),
+    dy = world.arena.dy(body, world.centralBody);
+  const distance = hypot(dx, dy),
+    falling = speedToward(body.vx, body.vy, dx, dy, distance);
+  const steepness = falling > 0 ? (falling / speedOf(body) - ORBITING) / (1 - ORBITING) : 0;
+  if (steepness > 0)
+    kick(
+      body,
+      dx,
+      dy,
+      pullPerDistance(world.GM, distance * distance, world.game.physics.gravitySoftening) *
+        extra *
+        steepness *
+        dt *
+        paceOf(world, body),
+    );
 }
 
 /** Buffs, a transformed mode, power-ups, limpets, boarders and the state of a flagship multiply a ship's thrust, top speed, turning and damage. */
@@ -316,7 +337,7 @@ export function shotLifetime(s: Ship, ab: ProjectileAbility): number {
 }
 
 /** Damage over time (corrosion) ticking away on a ship. */
-export function updateDots(world: World, s: Ship): void {
+export function corrode(world: World, s: Ship): void {
   if (!s.dots.length) return;
   for (const d of s.dots) {
     d.next -= world.dt;
@@ -335,34 +356,29 @@ export function applyStatus(world: World, at: Target, st: StatusConfig | null | 
   const t = at.kind === 'part' ? at.owner : at; // (what hits a part of the flagship works on all of it)
   if (!st || t.kind !== 'ship' || !t.alive || isGuarded(t)) return;
   t.status[st.kind] = Math.max(t.status[st.kind] ?? 0, st.duration);
-  if (st.kind === 'shutdown') {
-    t.channel = null;
-    t.tractorTarget = null;
-    t.charging = null;
-    t.sweep = null;
-    endBursts(t);
-    t.spool = null;
-  }
+  if (st.kind === 'shutdown') endAll(t); // it stops all it is doing
   world.emit({ type: 'status', id: t.id, kind: st.kind, x: t.x, y: t.y, color });
 }
 
-/** Attacks that play out over time: charging beams, sweeps and bursts of shots. */
-export function updateOngoing(world: World, s: Ship, input: Keys): void {
-  const dt = world.dt;
+/** Attacks that play out over time go on for a step: charging beams, sweeps and bursts of shots. */
+export function carryOnAttacks(world: World, s: Ship, input: Keys): void {
   chargeBeam(world, s, !!s.charging && !!input[s.charging.slot]);
-  if (s.sweep) {
-    const sw = s.sweep;
-    sw.t += dt;
-    const k = rampUp(sw.t, sw.ab.sweepTime);
-    const angle = turned(s.angle, toRadians(degrees(sw.ab.sweepArc / 2 - sw.ab.sweepArc * k)));
-    fireBeam(world, s, sw.ab, sw.off ? turned(angle, sw.off) : angle, {
-      hitSet: sw.hit,
-      visualDuration: dt * 2.5,
-      mult: sw.mult,
-    });
-    if (k >= 1) s.sweep = null;
-  }
+  if (s.sweep) sweepBeam(world, s, s.sweep);
   for (const slot of SLOTS) continueSalvo(world, s, slot);
+}
+
+/** A sweeping beam swings on across its arc, from one side of the nose to the other, and ends there. */
+function sweepBeam(world: World, s: Ship, sw: NonNullable<Ship['sweep']>): void {
+  const dt = world.dt;
+  sw.t += dt;
+  const k = rampUp(sw.t, sw.ab.sweepTime);
+  const angle = turned(s.angle, toRadians(degrees(sw.ab.sweepArc / 2 - sw.ab.sweepArc * k)));
+  fireBeam(world, s, sw.ab, sw.off ? turned(angle, sw.off) : angle, {
+    hitSet: sw.hit,
+    visualDuration: dt * 2.5,
+    mult: sw.mult,
+  });
+  if (k >= 1) s.sweep = null;
 }
 
 /** A grapple line from `owner` to `target`, reeled in over time. */
@@ -379,7 +395,7 @@ export function attachTether(world: World, owner: Ship, target: Ship, cfg: Tethe
 }
 
 /** The line can't stretch: when taut it stops the two drifting apart and reels them together. */
-export function updateTether(world: World, s: Ship): void {
+export function reelTether(world: World, s: Ship): void {
   const T = s.tether!,
     t = T.target;
   T.t -= world.dt;

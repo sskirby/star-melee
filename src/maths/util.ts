@@ -55,6 +55,16 @@ export const shuffled = <T>(list: readonly T[], rng: Rng): T[] =>
     .sort((a, b) => a.at - b.at)
     .map(({ item }) => item);
 
+/** One of the items (undefined only if there are none), drawn with one call of `rng`, each as likely as its weight (none below 0). The last one, if the weights add up to nothing. */
+export function drawByWeight<T>(rng: Rng, items: readonly T[], weightOf: (item: T) => number): T | undefined {
+  let roll = rng() * items.reduce((sum, item) => sum + weightOf(item), 0);
+  for (const item of items) {
+    roll -= weightOf(item);
+    if (roll < 0) return item;
+  }
+  return items[items.length - 1];
+}
+
 /** The table's own entry of this name. A plain `table[name]` also finds what every object has, such as `constructor`: use this for a name from a config file. */
 export function lookUp<T>(table: Record<string, T>, name: string): T | undefined {
   return Object.hasOwn(table, name) ? table[name] : undefined;

@@ -7,7 +7,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { World, type Mine, type Ship } from '../../../src/sim/sim.ts';
 import { damage } from '../../../src/sim/damage.ts';
-import { updateMines } from '../../../src/sim/mines.ts';
+import { advanceMines } from '../../../src/sim/mines.ts';
 import type { Count, MineConfig } from '../../../src/config/types.ts';
 import { byId, crewLost, put, run, weightless, sendWorld, stillRock } from './arena.ts';
 import { ability, near, readJson } from '../../support/helpers.ts';
@@ -241,13 +241,13 @@ function rockBetweenTwo() {
 test('a rock that is still growing in sets no mine off', () => {
   const { w, a, b, rock } = rockBetweenTwo();
   rock.presence = 0.5;
-  updateMines(w);
+  advanceMines(w);
   assert.deepEqual([a.alive, b.alive], [true, true], 'growing in');
 });
 
 test('a rock that has broken on one mine sets off no second one', () => {
   const { w, a, b } = rockBetweenTwo();
-  updateMines(w);
+  advanceMines(w);
   assert.deepEqual([a.alive, b.alive, b.fuse], [false, true, spec.fuseSeconds - w.dt], 'the second only by the blast');
 });
 

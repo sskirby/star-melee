@@ -73,7 +73,7 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 ### Where new code goes
 
 - **Simulation step:** a plain function taking the world first
-  (`updateProjectile(world, p)`), in `src/sim/<topic>.ts`. The `World` class
+  (`advanceProjectile(world, p)`), in `src/sim/<topic>.ts`. The `World` class
   (`src/sim/sim.ts`) holds the state, the order of a step and what every body shares
   (gravity, movement). Types of ships, shots, drones and events:
   `src/sim/entities.ts`.

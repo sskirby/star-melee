@@ -10,7 +10,9 @@ import { MOST_ASTEROIDS } from './hazard-level.ts';
 import { beltReachAt } from './theme.ts';
 import { rampUp } from '../maths/curves.ts';
 import type { World } from './sim.ts';
-import type { Moving, Point } from './entities.ts';
+import type { Asteroid, Moving, Point } from './entities.ts';
+import type { GameConfig } from '../config/types.ts';
+import type { AsteroidField } from './theme.ts';
 import { unseen } from './framing.ts';
 import { willHit } from './ward.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
@@ -42,10 +44,19 @@ export function placeAsteroid(world: World, r: number, when: 'start' | 'later'):
   if (field.layout === 'shower') return when === 'start' ? showerStart(world, r) : showerEntry(world, r);
   const belt = world.game.asteroids.layouts.belt;
   if (!belt) return showerStart(world, r); // the theme only rolls a belt when there is one
+  return beltPlace(world, r, field, belt);
+}
+
+/** A spot in the belt's ring, clear of the ships and the other rocks, on a near-circular orbit: all the same way round. */
+function beltPlace(
+  world: World,
+  r: number,
+  field: Extract<AsteroidField, { layout: 'belt' }>,
+  belt: NonNullable<GameConfig['asteroids']['layouts']['belt']>,
+): Moving {
   const rng = world.rng;
   let x = 0,
     y = 0;
-  // Pick a spot in the belt's ring, clear of the ships and the other rocks.
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     const dist = field.radius + (rng() - 0.5) * belt.width;
     const th = rng() * FULL_TURN;
@@ -53,7 +64,6 @@ export function placeAsteroid(world: World, r: number, when: 'start' | 'later'):
     y = world.centralBody.y + sin(th) * dist;
     if (clearSpot(world, { x, y, r })) break;
   }
-  // On a near-circular orbit, all the same way round.
   const dx = x - world.centralBody.x,
     dy = y - world.centralBody.y;
   const d = hypot(dx, dy);
@@ -169,20 +179,29 @@ export function moveAsteroids(world: World): void {
     // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed rock.
     if (!a.alive) continue;
     if (shower && world.arena.crossedEdge(before, a)) a.lapped = true;
-    // (One that is marked as on its way to a ship to protect gets there.)
-    if (a.lapped && !a.leaving && hidden(world, a) && !willHit(world, a)) {
-      a.leaving = true;
-      arriving++;
-    }
-    if (a.leaving) {
-      a.presence -= fade;
-      if (a.presence <= 0) a.alive = false;
-    } else if (!isWhole(a)) a.presence = Math.min(1, a.presence + fade);
+    if (startLeaving(world, a)) arriving++;
+    growOrShrink(a, fade);
   }
   // Each rock that passed through makes way for a new one upwind, at once
   // (unless fragments already make up the number).
   for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < rocksWanted(world); arriving--)
     arrive(world);
+}
+
+/** A rock that has passed through leaves, once nobody can see it go. Returns whether it has just begun to. */
+function startLeaving(world: World, a: Asteroid): boolean {
+  // (One that is marked as on its way to a ship to protect gets there.)
+  if (!a.lapped || a.leaving || !hidden(world, a) || willHit(world, a)) return false;
+  a.leaving = true;
+  return true;
+}
+
+/** One that is leaving shrinks away and is gone, and a new one grows in. `fade`: how much of its size that takes in this step. */
+function growOrShrink(a: Asteroid, fade: number): void {
+  if (a.leaving) {
+    a.presence -= fade;
+    if (a.presence <= 0) a.alive = false;
+  } else if (!isWhole(a)) a.presence = Math.min(1, a.presence + fade);
 }
 
 /** How many times as much of something there is by now, in a storm that has `most` times as much at its worst: 1 without one. */
@@ -216,15 +235,25 @@ function arrive(world: World): void {
  * seconds later, if asteroids.respawn is on: where the field puts new ones, so
  * a shower's come in at the upwind edge. In a storm there are more to come, and they come sooner.
  */
-export function updateAsteroidSupply(world: World): void {
+export function replaceLostRocks(world: World): void {
   const cfg = world.game.asteroids;
   if (!cfg.respawn) return;
-  const pending = world.asteroidRespawnTimers.length,
-    wanted = rocksWanted(world),
+  const wanted = rocksWanted(world),
     delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
-  for (let i = inPlay(world) + pending; i < wanted; i++) world.add(world.asteroidRespawnTimers, delay);
+  queueMissing(world, wanted, delay);
+  for (let due = countDownRespawns(world); due > 0 && inPlay(world) < wanted; due--) arrive(world);
+}
+
+/** Every rock that is wanted and neither in play nor on its way is to arrive `delay` seconds from now. */
+function queueMissing(world: World, wanted: number, delay: number): void {
+  for (let i = inPlay(world) + world.asteroidRespawnTimers.length; i < wanted; i++)
+    world.add(world.asteroidRespawnTimers, delay);
+}
+
+/** One step of the wait for the rocks that are on their way. Returns how many are due. */
+function countDownRespawns(world: World): number {
   const timers = world.asteroidRespawnTimers.map((t) => t - world.dt),
     waiting = timers.filter((t) => t > 0);
   world.asteroidRespawnTimers = waiting;
-  for (let due = timers.length - waiting.length; due > 0 && inPlay(world) < wanted; due--) arrive(world);
+  return timers.length - waiting.length;
 }

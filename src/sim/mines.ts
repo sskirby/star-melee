@@ -4,7 +4,7 @@
 // there. Shooting it does the same at once, and so does a rock that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
-import { FULL_TURN, radians, turned, turnIn } from '../maths/angles.ts';
+import { FULL_TURN, radians, turned, turnIn, type Radians } from '../maths/angles.ts';
 import { drain } from '../maths/curves.ts';
 import { makeRng } from '../maths/util.ts';
 import { afterTurns, isExposed, isWhole, NOBODY } from './common.ts';
@@ -31,31 +31,42 @@ export function placeMines(world: World, { count, spec }: Minefield, rng: () => 
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count),
       out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
-    const m: EveryField<Mine> = {
-      id: world.nextId++,
-      kind: 'mine',
-      side: NOBODY,
-      spec,
-      orbit,
-      out,
-      x: 0,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      r: spec.radius,
-      mass: 0,
-      alive: true,
-      hp: spec.hp,
-      fuse: 0,
-      presence: 1,
-      leaving: undefined,
-    };
-    placeInOrbit(world, m);
-    if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
-    if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)
-    if (world.platforms.some((p) => world.arena.touching(m, p))) continue; // (it would stay there, inside it)
+    const m = newMine(world, spec, orbit, out);
+    if (isBadPlace(world, m)) continue;
     world.add(world.mines, m);
   }
+}
+
+/** A mine at its place on the way round, `out` from the central body's middle. */
+function newMine(world: World, spec: MineConfig, orbit: Radians, out: number): Mine {
+  const m: EveryField<Mine> = {
+    id: world.nextId++,
+    kind: 'mine',
+    side: NOBODY,
+    spec,
+    orbit,
+    out,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    r: spec.radius,
+    mass: 0,
+    alive: true,
+    hp: spec.hp,
+    fuse: 0,
+    presence: 1,
+    leaving: undefined,
+  };
+  placeInOrbit(world, m);
+  return m;
+}
+
+/** Would a mine here go off as the fight starts, or be stuck? */
+function isBadPlace(world: World, m: Mine): boolean {
+  if (world.ships.some((s) => world.arena.distance(m, s) < m.spec.trigger + s.r + START_CLEARANCE)) return true;
+  if (world.asteroids.some((a) => world.arena.touching(m, a))) return true; // (it would go off at once)
+  return world.platforms.some((p) => world.arena.touching(m, p)); // (it would stay there, inside it)
 }
 
 /** Sets the draws of which planets have a minefield, and where its mines are, apart from a match's other draws. */
@@ -74,7 +85,8 @@ export function placePlanetMines(world: World, seed = world.seed): void {
 const isSensed = (world: World, m: Mine): boolean =>
   world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
-export function updateMines(world: World): void {
+/** Every mine goes on round its orbit, and goes off at a rock, or a while after a ship came near. */
+export function advanceMines(world: World): void {
   const { dt, arena } = world,
     rocks = world.mines.length ? world.solidAsteroids() : [];
   for (const m of world.mines) {
@@ -101,18 +113,30 @@ export function damageMine(world: World, m: Mine, amount: number): void {
 
 function blowUp(world: World, m: Mine): void {
   const {
-      spec: { blast, damage: harm, color, fuseSeconds },
-    } = m,
-    { x, y } = m,
-    near = (o: { x: number; y: number; r: number }) => world.arena.distance(m, o) < blast + o.r;
+    spec: { blast, color },
+    x,
+    y,
+  } = m;
   m.alive = false;
   world.emit({ type: 'explosion', x, y, size: blast, color, debris: true, what: 'mine' });
   // (With the shots of the step, so that two ships in the same blast both feel it.)
-  afterTurns(world, () => {
-    for (const s of world.ships) if (s.alive && near(s)) damage(world, s, harm, s.x, s.y);
-    for (const d of world.drones) if (isExposed(d) && near(d)) damage(world, d, harm, d.x, d.y);
-  });
+  afterTurns(world, () => hurtByBlast(world, m));
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
+  lightMinesNear(world, m);
+}
+
+const inBlast = (world: World, m: Mine, o: { x: number; y: number; r: number }): boolean =>
+  world.arena.distance(m, o) < m.spec.blast + o.r;
+
+/** Every ship and drone near a mine that blows up feels it. */
+function hurtByBlast(world: World, m: Mine): void {
+  const harm = m.spec.damage;
+  for (const s of world.ships) if (s.alive && inBlast(world, m, s)) damage(world, s, harm, s.x, s.y);
+  for (const d of world.drones) if (isExposed(d) && inBlast(world, m, d)) damage(world, d, harm, d.x, d.y);
+}
+
+/** The other mines in the blast are set off too. */
+function lightMinesNear(world: World, m: Mine): void {
   for (const other of world.mines)
-    if (other.alive && isWhole(other) && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
+    if (other.alive && isWhole(other) && other.fuse <= 0 && inBlast(world, m, other)) other.fuse = m.spec.fuseSeconds;
 }

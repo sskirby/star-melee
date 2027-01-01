@@ -251,6 +251,11 @@ export class Replay {
     const seen = this.world.events.length;
     this.world.step(inputs);
     this.step++;
+    this.noteRockOrigins(seen);
+  }
+
+  /** Take down which rock the pieces of each one that broke came from, from the world's events after the first `seen`. */
+  private noteRockOrigins(seen: number): void {
     for (const ev of this.world.events.slice(seen)) {
       if (ev.type === 'explosion' && ev.id !== undefined)
         for (const id of ev.pieces ?? []) this.rockOrigins.set(id, this.rockOrigins.get(ev.id) ?? ev.id);
@@ -261,6 +266,11 @@ export class Replay {
   seek(position: number): void {
     this.jumped = true;
     this.target = Math.round(clamp01(position) * this.recording.steps);
+    this.restoreNearer();
+  }
+
+  /** Go to the last checkpoint before the run-in, if the run-in is behind or that checkpoint is ahead of where it is. */
+  private restoreNearer(): void {
     const nearest = Math.min(Math.floor(this.runIn / CHECKPOINT_STEPS), this.checkpoints.length - 1);
     if (this.runIn < this.step || nearest * CHECKPOINT_STEPS > this.step) this.restore(nearest);
   }

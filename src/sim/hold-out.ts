@@ -39,7 +39,7 @@ export const secondsToHold = ({
   !holdOut || held || endTimer !== null ? null : Math.max(0, holdOut.seconds - time);
 
 /** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. Or their own way out opens. */
-export function updateHoldOut(world: World): void {
+export function endHoldOut(world: World): void {
   const { holdOut } = world;
   if (!holdOut || secondsToHold(world) !== 0 || wardLost(world) || !world.sidesLeft().includes(holdOut.side)) return;
   if (holdOut.exit) callWayOut(world, holdOut.side);

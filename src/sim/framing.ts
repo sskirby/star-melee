@@ -80,6 +80,17 @@ function frameShips(
   const a = ships[0],
     wreck = ships.some((s) => !s.alive),
     was = wreck && before?.[0]?.id === a.id ? before : null;
+  const frame = boxAround(arena, ships, waysTo(arena, ships, was), cam, aspect);
+  if (wreck) shiftToLiving(frame, ships, cam, aspect);
+  // (Until here its middle was measured from the first ship.)
+  frame.x = a.x + frame.x;
+  frame.y = a.y + frame.y;
+  return frame;
+}
+
+/** The way from the first thing to each of them: on from the way it was (`was`), if that is to be kept. */
+function waysTo(arena: Arena, ships: readonly Framed[], was: readonly Way[] | null): Way[] {
+  const a = ships[0];
   // (A ship or gate that wasn't there yet comes the way round that is nearest the middle of those that were.)
   const middle = (axis: 'x' | 'y') => {
     const all = was!.map((w) => w[axis]);
@@ -93,6 +104,11 @@ function frameShips(
     return { id: s.id, x: old.x + arena.shortX(x - old.x), y: old.y + arena.shortY(y - old.y) };
   });
   if (!was && ships.length > 2) ways = arena.closest(ways).map((way, i) => ({ id: ships[i].id, ...way }));
+  return ways;
+}
+
+/** The box round the ships with the margin, its middle still measured from the first of them, and not shifted. */
+function boxAround(arena: Arena, ships: readonly Framed[], ways: Way[], cam: CameraConfig, aspect: number): Frame {
   let minX = 0,
     maxX = 0,
     minY = 0,
@@ -106,28 +122,27 @@ function frameShips(
   });
   const needH = Math.max(maxY - minY + 2 * cam.margin, (maxX - minX + 2 * cam.margin) / aspect);
   const height = Math.min(maxViewHeight(arena, aspect), Math.max(cam.minViewHeight, needH));
-  const x = (minX + maxX) / 2,
-    y = (minY + maxY) / 2;
-  let shiftX = 0,
-    shiftY = 0;
-  if (wreck) {
-    let left = -Infinity,
-      right = Infinity,
-      low = -Infinity,
-      high = Infinity; // where the centre has all that is alive in view
-    ships.forEach((s, i) => {
-      if (!s.alive) return;
-      const roomX = Math.max(0, (height * aspect) / 2 - cam.margin - s.r),
-        roomY = Math.max(0, height / 2 - cam.margin - s.r);
-      left = Math.max(left, ways[i].x - roomX);
-      right = Math.min(right, ways[i].x + roomX);
-      low = Math.max(low, ways[i].y - roomY);
-      high = Math.min(high, ways[i].y + roomY);
-    });
-    shiftX = (left > right ? (left + right) / 2 : clamp(x, left, right)) - x;
-    shiftY = (low > high ? (low + high) / 2 : clamp(y, low, high)) - y;
-  }
-  return { x: a.x + x, y: a.y + y, height, shiftX, shiftY, ways };
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, height, shiftX: 0, shiftY: 0, ways };
+}
+
+/** Shift a box (boxAround) too small for all of them as far as it takes to have the ships still alive in it. */
+function shiftToLiving(frame: Frame, ships: readonly Framed[], cam: CameraConfig, aspect: number): void {
+  const { x, y, height, ways } = frame;
+  let left = -Infinity,
+    right = Infinity,
+    low = -Infinity,
+    high = Infinity; // where the centre has all that is alive in view
+  ships.forEach((s, i) => {
+    if (!s.alive) return;
+    const roomX = Math.max(0, (height * aspect) / 2 - cam.margin - s.r),
+      roomY = Math.max(0, height / 2 - cam.margin - s.r);
+    left = Math.max(left, ways[i].x - roomX);
+    right = Math.min(right, ways[i].x + roomX);
+    low = Math.max(low, ways[i].y - roomY);
+    high = Math.min(high, ways[i].y + roomY);
+  });
+  frame.shiftX = (left > right ? (left + right) / 2 : clamp(x, left, right)) - x;
+  frame.shiftY = (low > high ? (low + high) / 2 : clamp(y, low, high)) - y;
 }
 
 /**
@@ -183,6 +198,10 @@ function atMost(most: number, step: Point): Point {
 /** The height of a view on its way to `to`, a share `k` of it in this time, but no faster than the camera may zoom. */
 const zoomed = (h: number, to: number, k: number, cam: CameraConfig, dt: number): number =>
   clamp(h + (to - h) * k, h * exp(-cam.zoomSpeed * dt), h * exp(cam.zoomSpeed * dt));
+
+/** The height of a view zooming out, faster than it follows the ships, to `hold` one that is about to leave it. */
+const zoomedOut = (h: number, hold: number, cam: CameraConfig, dt: number): number =>
+  Math.min(h + (hold - h) * shareClosed(cam.followSpeed * ZOOM_OUT, dt), h * exp(MAX_ZOOM_OUT * dt));
 
 /** A ship that is further than this from where it was a frame ago has jumped there... */
 const LEAP = 20;
@@ -257,11 +276,7 @@ export function follow(
       { h } = view;
     view.h = zoomed(h, Math.max(frame.height, hold), k, cam, dt);
     // A ship about to leave the view, or one that has jumped out of it, can't wait for that.
-    if (hold > h)
-      view.h = Math.max(
-        view.h,
-        Math.min(h + (hold - h) * shareClosed(cam.followSpeed * ZOOM_OUT, dt), h * exp(MAX_ZOOM_OUT * dt)),
-      );
+    if (hold > h) view.h = Math.max(view.h, zoomedOut(h, hold, cam, dt));
     view.h = Math.min(view.h, maxViewHeight(arena, aspect)); // (a window that was another shape)
   }
   view.shiftX = shiftX;
@@ -332,15 +347,7 @@ export class OwnView implements View {
       );
     // How far off the middle of its own view the ship may be. Within that, the view is the middle of `all`.
     // In a duel a ship that has jumped far out of view is brought well into it, and quickly. (After a short jump, zooming out does.)
-    const jumped =
-      !snap &&
-      !!own &&
-      !crowd &&
-      this.mine?.id === own.id &&
-      (this.mine.jumped ||
-        (!flew(arena, this.mine, own, dt) &&
-          (Math.abs(arena.dx(this, own)) > (this.h * aspect) / 2 + cam.margin ||
-            Math.abs(arena.dy(this, own)) > this.h / 2 + cam.margin)));
+    const jumped = !snap && !!own && !crowd && this.isCatchingUp(arena, own, cam, aspect, dt);
     const kept = (own?.r ?? 0) + (crowd || jumped ? cam.margin : 0),
       roomX = Math.max(0, (this.h * aspect) / 2 - kept),
       roomY = Math.max(0, this.h / 2 - kept);
@@ -372,6 +379,24 @@ export class OwnView implements View {
     this.y = arena.shortY(from.y + at.y + step.y);
     this.held = ship?.id;
     this.was = { x: from.x, y: from.y, h: height };
+  }
+
+  /** Whether the player's ship has jumped out of view since the last frame, or did before that and the view isn't there yet. */
+  private isCatchingUp(
+    arena: Arena,
+    own: Point & { id: number },
+    cam: CameraConfig,
+    aspect: number,
+    dt: number,
+  ): boolean {
+    const { mine } = this;
+    if (mine?.id !== own.id) return false;
+    return (
+      mine.jumped ||
+      (!flew(arena, mine, own, dt) &&
+        (Math.abs(arena.dx(this, own)) > (this.h * aspect) / 2 + cam.margin ||
+          Math.abs(arena.dy(this, own)) > this.h / 2 + cam.margin))
+    );
   }
 }
 

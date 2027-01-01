@@ -96,7 +96,8 @@ export function chasesDecoys(d: Drone): boolean {
   return !d.returning && !d.attached && d.type !== 'decoy';
 }
 
-export function updateDrone(world: World, d: Drone): void {
+/** One step in the life of a drone. */
+export function advanceDrone(world: World, d: Drone): void {
   const dt = world.dt;
   if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) {
@@ -135,16 +136,22 @@ const LATCHED_AT = 0.8;
 /** Where on the hull something that touches it here holds on, in the ship's own frame: a little way in towards the middle of the ship, or of the part of a flagship that it touched. */
 function holdOn(world: World, d: Point & { r: number }, s: Ship): [number, number] {
   const { arena } = world,
-    touched = s.flagship ? partsOf(world, s).filter((p) => arena.touching(d, p)) : [];
-  const on = touched.reduce<Ship | Part>(
-    (best, p) => (best === s || arena.distance(d, p) / p.r < arena.distance(d, best) / best.r ? p : best),
-    s,
-  );
+    on = touchedPart(world, d, s);
   return rotated(
     arena.dx(s, on) + arena.dx(on, d) * LATCHED_AT,
     arena.dy(s, on) + arena.dy(on, d) * LATCHED_AT,
     s.angle,
     -1,
+  );
+}
+
+/** The part of a flagship that this touches, the one whose middle it is furthest into for its size; the ship itself if it touches none. */
+function touchedPart(world: World, d: Point & { r: number }, s: Ship): Ship | Part {
+  const { arena } = world,
+    touched = s.flagship ? partsOf(world, s).filter((p) => arena.touching(d, p)) : [];
+  return touched.reduce<Ship | Part>(
+    (best, p) => (best === s || arena.distance(d, p) / p.r < arena.distance(d, best) / best.r ? p : best),
+    s,
   );
 }
 
@@ -193,10 +200,7 @@ function regripOn(world: World, s: Ship): void {
   const moved = (x: number, y: number, r: number): [number, number] | null => {
     const at = { ...placeOnHull(world, s, x, y), r };
     if (touchesHull(world, at, s)) return null;
-    const near = partsOf(world, s).reduce<Ship | Part>(
-      (best, p) => (arena.distance(at, p) - p.r < arena.distance(at, best) - best.r ? p : best),
-      s,
-    );
+    const near = nearestPart(world, at, s);
     return holdOn(world, { ...arena.pointFrom(near, arena.bearing(near, at), near.r), r }, s);
   };
   for (const d of world.drones)
@@ -208,6 +212,15 @@ function regripOn(world: World, s: Ship): void {
     });
 }
 
+/** The part of a flagship, or its middle, whose edge is nearest to here. */
+function nearestPart(world: World, at: Point, s: Ship): Ship | Part {
+  const { arena } = world;
+  return partsOf(world, s).reduce<Ship | Part>(
+    (best, p) => (arena.distance(at, p) - p.r < arena.distance(at, best) - best.r ? p : best),
+    s,
+  );
+}
+
 /** Destroy the limpets on this hull that are caught in something, and say whether there were any. The others stay on. */
 export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: number }) => boolean): boolean {
   if (!s.limpets) return false;
@@ -215,21 +228,25 @@ export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: numb
   const left = s.limpets.filter((l) => {
     const at = limpetPlace(world, s, l);
     if (!caught(at)) return true;
-    world.emit({
-      type: 'explosion',
-      id: l.id,
-      x: at.x,
-      y: at.y,
-      size: LOST_LIMPET_SIZE,
-      color: l.hull,
-      debris: true,
-      what: 'drone',
-    });
+    blowUpLimpet(world, l, at);
     return false;
   });
   if (left.length) s.limpets = left;
   else s.limpets = undefined;
   return left.length < on;
+}
+
+function blowUpLimpet(world: World, l: Limpet, at: Point): void {
+  world.emit({
+    type: 'explosion',
+    id: l.id,
+    x: at.x,
+    y: at.y,
+    size: LOST_LIMPET_SIZE,
+    color: l.hull,
+    debris: true,
+    what: 'drone',
+  });
 }
 
 /** Turned by an angle, or back by it (`way` -1). */
@@ -257,9 +274,15 @@ function board(world: World, d: Drone, t: Ship): void {
     goHome(world, d, t);
     return;
   }
-  const dt = world.dt;
   ride(world, d, t);
-  d.acc += d.ab.crewPerSecond * dt;
+  killCrew(world, d, t);
+  d.drain -= world.dt;
+  if (d.drain <= 0) goHome(world, d, t);
+}
+
+/** The boarders kill the crew a whole one at a time, and take them captive if that is what they came for. */
+function killCrew(world: World, d: Drone, t: Ship): void {
+  d.acc += d.ab.crewPerSecond * world.dt;
   const whole = Math.floor(d.acc);
   if (whole > 0) {
     const before = t.crew;
@@ -267,8 +290,6 @@ function board(world: World, d: Drone, t: Ship): void {
     damageShip(world, t, whole, d.x, d.y, null, undefined, true, d.owner);
     if (d.ab.captives && t.crew < before) d.captives = (d.captives ?? 0) + before - t.crew;
   }
-  d.drain -= dt;
-  if (d.drain <= 0) goHome(world, d, t);
 }
 
 function goHome(world: World, d: Drone, t: Ship): void {
@@ -281,32 +302,38 @@ function letGo(world: World, d: Drone, t: Ship): void {
   d.attached = null;
   const [x, y] = placeOn(d, t);
   let away = angleOf(x, y);
-  /** How far from the ship's middle it is clear of the hull, this way. (A flagship's parts stick out further than its middle does.) */
-  const clear = (way: Radians) => {
-    let off = t.r + d.r + 6;
-    while (t.flagship && touchesHull(world, { ...world.arena.pointFrom(t, way, off), r: d.r }, t)) off += d.r;
-    return off;
-  };
-  world.arena.placeFrom(d, t, away, clear(away));
+  world.arena.placeFrom(d, t, away, clearOfHull(world, d, t, away));
   // With the central body or a singularity nearer than the drone's turning circle is wide, off the side away from it instead.
   const circle = (2 * d.ab.speed) / Math.max(1e-6, toRadians(d.ab.turnRate)),
     near = nearestFirst(world, d).filter((b) => world.arena.touching(d, b, circle));
   if (near.length) {
-    // (Between two of them, off whichever side has the most room: straight away from one can be straight into the other. Where that is about the same, on the side nearer home.)
-    const ways = near.map((b) => world.arena.bearing(b, t));
-    if (near.length > 1) ways.push(turned(ways[0], QUARTER_TURN), turned(ways[0], times(QUARTER_TURN, -1)));
-    const home = world.arena.bearing(t, d.owner),
-      fromHome = (way: Radians) => Math.abs(normAngle(way - home));
-    const room = (way: Radians) => {
-      const at = world.arena.pointFrom(t, way, clear(way));
-      return Math.min(...near.map((b) => world.arena.distance(at, b) - b.r));
-    };
-    away = ways
-      .sort((a, b) => fromHome(a) - fromHome(b))
-      .reduce((best, way) => (room(way) > room(best) + d.r ? way : best));
-    world.arena.placeFrom(d, t, away, clear(away));
+    away = wayOffBodies(world, d, t, near);
+    world.arena.placeFrom(d, t, away, clearOfHull(world, d, t, away));
   }
   setCourse(d, away, d.ab.speed);
+}
+
+/** How far from the ship's middle a drone is clear of the hull, this way. (A flagship's parts stick out further than its middle does.) */
+function clearOfHull(world: World, d: Drone, t: Ship, way: Radians): number {
+  let off = t.r + d.r + 6;
+  while (t.flagship && touchesHull(world, { ...world.arena.pointFrom(t, way, off), r: d.r }, t)) off += d.r;
+  return off;
+}
+
+/** Which way off the hull leaves a drone the most room from the bodies `near` it. */
+function wayOffBodies(world: World, d: Drone, t: Ship, near: SolidBody[]): Radians {
+  // (Between two of them, off whichever side has the most room: straight away from one can be straight into the other. Where that is about the same, on the side nearer home.)
+  const ways = near.map((b) => world.arena.bearing(b, t));
+  if (near.length > 1) ways.push(turned(ways[0], QUARTER_TURN), turned(ways[0], times(QUARTER_TURN, -1)));
+  const home = world.arena.bearing(t, d.owner),
+    fromHome = (way: Radians) => Math.abs(normAngle(way - home));
+  const room = (way: Radians) => {
+    const at = world.arena.pointFrom(t, way, clearOfHull(world, d, t, way));
+    return Math.min(...near.map((b) => world.arena.distance(at, b) - b.r));
+  };
+  return ways
+    .sort((a, b) => fromHome(a) - fromHome(b))
+    .reduce((best, way) => (room(way) > room(best) + d.r ? way : best));
 }
 
 /**
@@ -370,6 +397,10 @@ function shootAt(world: World, d: Drone, target: Target | Projectile, lead = fal
     : aimAgainstDrift(ax, ay, d.vx, d.vy, FIGHTER_BOLT_SPEED);
   if (d.fireCd > 0 || !boltReaches(d, { r: target.r, vx, vy }, ax, ay, angle)) return;
   d.fireCd = d.ab.fireCooldown;
+  fireBolt(world, d, angle);
+}
+
+function fireBolt(world: World, d: Drone, angle: Radians): void {
   spawnProjectile(world, d.owner, {
     x: d.x,
     y: d.y,

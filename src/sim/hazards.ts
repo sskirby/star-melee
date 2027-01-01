@@ -13,7 +13,7 @@ import { dropLimpets, killDrone } from './drones.ts';
 import { isLoose } from './common.ts';
 import type { World } from './sim.ts';
 import type { IonJetConfig, SolarFlareConfig } from '../config/types.ts';
-import type { Hazard, Point } from './entities.ts';
+import type { Hazard, Point, Projectile } from './entities.ts';
 
 /** How big a shot looks as it burns up, whatever its own size. */
 const BURNT_SHOT_SIZE = 22;
@@ -21,12 +21,7 @@ const BURNT_SHOT_SIZE = 22;
 /** The hazard a match's central body has, if any (stars flare, black holes jet). */
 export function makeHazard(world: World): Hazard | null {
   const kind = world.theme.centralBody.kind;
-  const cfg =
-    kind === 'star'
-      ? world.game.centralBody.solarFlares
-      : kind === 'blackHole'
-        ? world.game.centralBody.ionJets
-        : undefined;
+  const cfg = configFor(world, kind);
   if (!cfg) return null;
   const calm = world.rng.range(cfg.interval[0], cfg.interval[1]);
   return {
@@ -47,6 +42,13 @@ export function makeHazard(world: World): Hazard | null {
   };
 }
 
+/** What the config says of the hazard that a central body of this kind has, if any. */
+function configFor(world: World, kind: string | undefined): SolarFlareConfig | IonJetConfig | undefined {
+  if (kind === 'star') return world.game.centralBody.solarFlares;
+  if (kind === 'blackHole') return world.game.centralBody.ionJets;
+  return undefined;
+}
+
 /**
  * How far a hazard really reaches: its configured reach, but never past the
  * arena's nearer edges. Beyond them distances are measured the short way
@@ -65,18 +67,12 @@ function jetConfig(world: World): IonJetConfig {
 }
 
 /** Move every hazard on by one step: phases, the flare's front, the jets' turning axis. */
-export function updateHazards(world: World): void {
+export function advanceHazards(world: World): void {
   for (const h of world.hazards) {
-    const cfg = h.type === 'flare' ? flareConfig(world) : jetConfig(world);
-    if (h.type === 'jets')
-      h.angle = normAngle(turned(h.angle, turnIn(jetConfig(world).precessionDegreesPerSecond, world.dt)));
+    if (h.type === 'jets') precess(world, h);
     if (h.phase === 'firing' && h.type === 'jets') burnUp(world, h);
     if (h.phase === 'firing' && h.type === 'flare') {
-      const f = flareConfig(world);
-      h.front += f.speed * world.dt;
-      catchInFlare(world, h, f);
-      burnUp(world, h);
-      if (h.front >= reachIn(world.arena, f.reach)) calm(world, h);
+      rollFront(world, h);
       continue;
     }
     h.t -= world.dt;
@@ -86,33 +82,59 @@ export function updateHazards(world: World): void {
       continue;
     }
     const phase = h.phase === 'calm' ? 'warning' : 'firing';
-    if (phase === 'warning') {
-      // A flare can erupt anywhere round the star; the jets keep to their axis.
-      if (h.type === 'flare') h.angle = normAngle(world.rng() * FULL_TURN);
-      setPhase(h, phase, cfg.warning);
-    } else {
-      h.front = world.centralBody.r;
-      h.caught = [];
-      // A flare lasts as long as its front takes to cross its reach.
-      setPhase(
-        h,
-        phase,
-        h.type === 'jets'
-          ? jetConfig(world).duration
-          : (reachIn(world.arena, flareConfig(world).reach) - h.front) / flareConfig(world).speed,
-      );
-    }
-    world.emit({
-      type: 'hazard',
-      hazard: h.type,
-      phase,
-      angle: h.angle,
-      time: h.duration,
-      x: h.x,
-      y: h.y,
-      color: h.color,
-    });
+    if (phase === 'warning') warn(world, h);
+    else erupt(world, h);
+    announce(world, h, phase);
   }
+}
+
+/** The jets' axis turns slowly. */
+function precess(world: World, h: Hazard): void {
+  h.angle = normAngle(turned(h.angle, turnIn(jetConfig(world).precessionDegreesPerSecond, world.dt)));
+}
+
+/** A flare's front rolls outward, until it has crossed its reach. */
+function rollFront(world: World, h: Hazard): void {
+  const f = flareConfig(world);
+  h.front += f.speed * world.dt;
+  catchInFlare(world, h, f);
+  burnUp(world, h);
+  if (h.front >= reachIn(world.arena, f.reach)) calm(world, h);
+}
+
+/** The warning starts, for all to see. */
+function warn(world: World, h: Hazard): void {
+  // A flare can erupt anywhere round the star; the jets keep to their axis.
+  if (h.type === 'flare') h.angle = normAngle(world.rng() * FULL_TURN);
+  const cfg = h.type === 'flare' ? flareConfig(world) : jetConfig(world);
+  setPhase(h, 'warning', cfg.warning);
+}
+
+/** The real thing starts. */
+function erupt(world: World, h: Hazard): void {
+  h.front = world.centralBody.r;
+  h.caught = [];
+  // A flare lasts as long as its front takes to cross its reach.
+  setPhase(
+    h,
+    'firing',
+    h.type === 'jets'
+      ? jetConfig(world).duration
+      : (reachIn(world.arena, flareConfig(world).reach) - h.front) / flareConfig(world).speed,
+  );
+}
+
+function announce(world: World, h: Hazard, phase: 'warning' | 'firing'): void {
+  world.emit({
+    type: 'hazard',
+    hazard: h.type,
+    phase,
+    angle: h.angle,
+    time: h.duration,
+    x: h.x,
+    y: h.y,
+    color: h.color,
+  });
 }
 
 function setPhase(h: Hazard, phase: Hazard['phase'], seconds: number): void {
@@ -150,21 +172,15 @@ function inFlareFront(world: World, h: Hazard, b: Point & { r: number }): boolea
 function burnUp(world: World, h: Hazard): void {
   const caught = (b: Point & { r: number }) =>
     h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r);
-  for (const p of world.projectiles) {
-    if (!isLoose(p) || !p.shootable || !caught(p)) continue;
-    p.alive = false;
-    world.emit({
-      type: 'explosion',
-      x: p.x,
-      y: p.y,
-      size: BURNT_SHOT_SIZE,
-      color: h.color,
-      debris: true,
-      what: 'shot',
-    });
-  }
+  for (const p of world.projectiles) if (isLoose(p) && p.shootable && caught(p)) burnShot(world, h, p);
   for (const d of world.drones) if (d.alive && caught(d)) killDrone(world, d, true);
   for (const s of world.ships) if (s.alive) dropLimpets(world, s, caught);
+}
+
+/** A shot bursts in the fire, without going off. */
+function burnShot(world: World, h: Hazard, p: Projectile): void {
+  p.alive = false;
+  world.emit({ type: 'explosion', x: p.x, y: p.y, size: BURNT_SHOT_SIZE, color: h.color, debris: true, what: 'shot' });
 }
 
 /** Whether something of `radius` at `p` is inside a flare's wedge (at any distance). */

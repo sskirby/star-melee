@@ -4,7 +4,7 @@
 //
 // Pure data: no three.js, so the headless simulator can use it too.
 
-import { MOST_ASTEROIDS, sooner } from './hazard-level.ts';
+import { scaleAsteroids, sooner } from './hazard-level.ts';
 import type { GameConfig, Range } from '../config/types.ts';
 
 /** What there is to pick, and from what. */
@@ -64,31 +64,40 @@ const PLATFORMS = { none: 0, one: 1, two: 2 } as const;
 /** `game` with these hazards. */
 export function withCustomHazards(game: GameConfig, pick: CustomHazards): GameConfig {
   const g = structuredClone(game),
-    { variety: v, centralBody: cb, asteroids: a, powerUps, customHazards: by } = g;
+    { variety: v, centralBody: cb } = g;
   const kinds = v.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === pick.centre);
   if (kinds.length) v.centralBodyTypes = kinds;
-  if (pick.size !== 'any') {
-    const [lo, hi] = v.centralBodyRadiusMultiplier,
-      third = (hi - lo) / 3,
-      n = THIRDS[pick.size];
-    v.centralBodyRadiusMultiplier = [lo + third * n, n === 2 ? hi : lo + third * (n + 1)];
-  }
-  if (pick.layout !== 'any') a.layout = pick.layout;
-  if (pick.asteroids === 'none') a.count = [0, 0];
-  else if (pick.asteroids !== 'normal') {
-    const m = by.asteroidMultipliers[pick.asteroids];
-    a.count = a.count.map((n) => Math.min(MOST_ASTEROIDS, Math.round(n * m))) as Range;
-    a.respawnDelay /= m;
-  }
+  if (pick.size !== 'any') v.centralBodyRadiusMultiplier = thirdOf(v.centralBodyRadiusMultiplier, THIRDS[pick.size]);
+  if (pick.layout !== 'any') g.asteroids.layout = pick.layout;
+  setAsteroids(g, pick.asteroids);
   if (cb.minefield && pick.minefield !== 'maybe') cb.minefield.share = pick.minefield === 'on' ? 1 : 0;
   if (cb.defensePlatforms && pick.platforms !== 'maybe') cb.defensePlatforms.perPlanet = PLATFORMS[pick.platforms];
-  if (pick.flares === 'off') {
-    delete cb.solarFlares;
-    delete cb.ionJets;
-  } else if (pick.flares !== 'normal') sooner(g, by.flareMultipliers[pick.flares]);
-  if (pick.powerUps === 'off') powerUps.enabled = false;
-  else if (pick.powerUps === 'many')
-    for (const key of ['firstInterval', 'interval'] as const)
-      powerUps[key] = powerUps[key].map((s) => s / by.powerUpMultiplier) as Range;
+  setFlares(g, pick.flares);
+  setPowerUps(g, pick.powerUps);
   return g;
+}
+
+/** A third of a range: the first (0), the middle (1) or the last (2). */
+function thirdOf([lo, hi]: Range, n: number): Range {
+  const third = (hi - lo) / 3;
+  return [lo + third * n, n === 2 ? hi : lo + third * (n + 1)];
+}
+
+function setAsteroids(g: GameConfig, pick: CustomHazards['asteroids']): void {
+  if (pick === 'none') g.asteroids.count = [0, 0];
+  else if (pick !== 'normal') scaleAsteroids(g.asteroids, g.customHazards.asteroidMultipliers[pick]);
+}
+
+function setFlares(g: GameConfig, pick: CustomHazards['flares']): void {
+  if (pick === 'off') {
+    delete g.centralBody.solarFlares;
+    delete g.centralBody.ionJets;
+  } else if (pick !== 'normal') sooner(g, g.customHazards.flareMultipliers[pick]);
+}
+
+function setPowerUps({ powerUps, customHazards }: GameConfig, pick: CustomHazards['powerUps']): void {
+  if (pick === 'off') powerUps.enabled = false;
+  else if (pick === 'many')
+    for (const key of ['firstInterval', 'interval'] as const)
+      powerUps[key] = powerUps[key].map((s) => s / customHazards.powerUpMultiplier) as Range;
 }

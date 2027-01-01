@@ -5,15 +5,15 @@
 // Also swapping a ship for another in flight, on the practice range.
 // The wait and the rest are in game.json (match.gate).
 
-import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned } from '../maths/angles.ts';
+import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned, type Radians } from '../maths/angles.ts';
 import { flank, type AmbushPlan } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { structures } from './platforms.ts';
-import { updateWayOut } from './way-out.ts';
+import { leaveByWayOut } from './way-out.ts';
 import type { World } from './sim.ts';
 import type { Gate, Point, Ship } from './entities.ts';
 import type { ShipConfig } from '../config/types.ts';
-import { cos, sin } from '../maths/trig.ts';
+import { setCourse } from './motion.ts';
 import { drain } from '../maths/curves.ts';
 import { makeRng, type Rng } from '../maths/util.ts';
 
@@ -43,12 +43,7 @@ function placeAfter(world: World, s: Ship): number {
   if (s.returns) return s.nth;
   const partners = partnersOf(world, s),
     flown = lastFlown(partners);
-  const first = (p: Ship) =>
-    !p.alive &&
-    !p.returns &&
-    p.onCall !== 'free' &&
-    (s.alive || s.onCall === 'free' || p.lostFor > s.lostFor || (p.lostFor === s.lostFor && p.player < s.player));
-  const ahead = partners.filter(first),
+  const ahead = partners.filter((p) => takesBefore(p, s)),
     due = partners.filter((p) => isDue(world, p)),
     dueAhead = ahead.filter((p) => due.includes(p)).length,
     lostAhead = ahead.length - dueAhead;
@@ -59,6 +54,13 @@ function placeAfter(world: World, s: Ship): number {
   if (!s.alive && s.onCall !== 'free' && !due.includes(s) && lostAhead >= leftOver) return length;
   return flown + 1 + dueAhead + Math.min(lostAhead, leftOver);
 }
+
+/** Does this partner, waiting for a ship, take one before this one does? */
+const takesBefore = (p: Ship, s: Ship): boolean =>
+  !p.alive &&
+  !p.returns &&
+  p.onCall !== 'free' &&
+  (s.alive || s.onCall === 'free' || p.lostFor > s.lostFor || (p.lostFor === s.lostFor && p.player < s.player));
 
 /** Is this seat still empty, for a ship that comes at a time of its own? */
 const isDue = (world: World, s: Ship): boolean =>
@@ -94,14 +96,18 @@ export function shipAfter(world: World, s: Ship): ShipConfig | undefined {
 export function swapShip(world: World, seat: number, cfg: ShipConfig): void {
   const was = world.ships[seat];
   world.fleets[seat] = [cfg];
-  // (A gate that is open already fits the new ship. It is another gate, as one is drawn at the size it opened with.)
-  world.gates = world.gates.map((g) =>
-    g.player === was.player && g.t > 0 && !g.exit ? { ...g, id: world.nextId++, r: gateSize(cfg) } : g,
-  );
+  refitGate(world, was.player, cfg);
   if (!was.alive) return;
   const { x, y, vx, vy, angle } = was;
   was.alive = false; // (what belongs to it goes as if it were lost: its drones, and the knives round it)
   world.ships[seat] = Object.assign(another(world, was, cfg), { x, y, vx, vy, angle });
+}
+
+/** A gate that is open already fits the new ship. It is another gate, as one is drawn at the size it opened with. */
+function refitGate(world: World, player: number, cfg: ShipConfig): void {
+  world.gates = world.gates.map((g) =>
+    g.player === player && g.t > 0 && !g.exit ? { ...g, id: world.nextId++, r: gateSize(cfg) } : g,
+  );
 }
 
 /** How long after a ship is lost its player's next one comes in, in seconds. */
@@ -117,20 +123,33 @@ const gateSize = (cfg: ShipConfig): number => cfg.radius * SIZE;
 export const stands = (g: Gate): boolean => !!(g.exit || g.goal);
 
 /** One step of the gates: open them for the ships that were lost, send the next ones through, and close them. */
-export function updateGates(world: World): void {
-  const { openSeconds } = world.game.match.gate,
-    over = world.held || world.endTimer !== null;
+export function advanceGates(world: World): void {
+  const over = world.held || world.endTimer !== null;
+  runGateClocks(world, over);
+  leaveByWayOut(world);
+  markReturning(world);
+  for (const s of world.ships) if (!s.alive) s.lostFor += world.dt; // (of all before any, as who has waited longest comes first)
+  if (over) return;
+  sendNextShips(world);
+  // (Last, as a new gate keeps away from where the ships are going.)
+  openDueGates(world);
+}
+
+/** Every gate gets nearer to its ship, or to standing open, and those that have closed go. */
+function runGateClocks(world: World, over: boolean): void {
+  const { openSeconds } = world.game.match.gate;
   // (Once the fight is decided, or their side is leaving it, nobody comes through any more: a gate that was opening goes back to closed.)
   const inVain = (g: Gate) => over || (!stands(g) && world.sides[g.player] === world.leaving);
   for (const g of world.gates)
     g.t = stands(g) && !over ? drain(g.t, world.dt) : g.t + (inVain(g) && g.t > 0 ? world.dt : -world.dt);
   world.gates = world.gates.filter((g) => g.t > -CLOSING_SECONDS && !(inVain(g) && g.t >= (g.open ?? openSeconds)));
-  updateWayOut(world);
+}
+
+/** The next ship of each player whose gate has finished opening comes through it. */
+function sendNextShips(world: World): void {
   const arrived: Ship[] = [];
-  markReturning(world);
-  for (const s of world.ships) if (!s.alive) s.lostFor += world.dt; // (of all before any, as who has waited longest comes first)
   world.ships.forEach((s, seat) => {
-    if (s.alive || over || shipsToCome(world, s) <= 0) return;
+    if (s.alive || shipsToCome(world, s) <= 0) return;
     const gate = gateOf(world, s);
     if (gate && gate.t <= 0) arrived.push((world.ships[seat] = nextShip(world, s, gate)));
   });
@@ -139,9 +158,13 @@ export function updateGates(world: World): void {
     shootOut(world, s);
     world.emit({ type: 'gate', player: s.player, x: s.x, y: s.y });
   }
-  // (Last, as a new gate keeps away from where the ships are going. It takes a step at least, or its ship would never find it.)
+}
+
+/** A gate opens for every player who is waiting for a ship, once it is time. (It takes a step at least, or its ship would never find it.) */
+function openDueGates(world: World): void {
+  const { openSeconds } = world.game.match.gate;
   for (const s of world.ships) {
-    if (s.alive || s.onCall === 'free' || over || shipsToCome(world, s) <= 0 || gateOf(world, s)) continue;
+    if (s.alive || s.onCall === 'free' || shipsToCome(world, s) <= 0 || gateOf(world, s)) continue;
     const ambush = isDue(world, s) && world.ambush?.side === s.side ? world.ambush : undefined,
       warning = ambush?.spec.warning ?? openSeconds,
       waitSeconds = waitOf(world, s);
@@ -172,24 +195,15 @@ function open(world: World, lost: Ship, t: number, ambush?: AmbushPlan): void {
  * own random numbers (and for an ambush, on where the others are): an online guest, who sees a guess at the fight (src/online/foresight.ts), then mostly sees the gate where the host will have it.
  */
 function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
-  const lead = world.seats[world.ships.indexOf(lost)].joins
-    ? world.ships.find((s) => s.alive && s.side === lost.side)
-    : undefined;
-  const rng: Rng = makeRng(world.seed + (lost.player + 1) * 7919 + (lost.nth + 1) * 104729);
+  const lead = leadOf(world, lost);
+  const rng = gateRng(world, lost);
   let best = world.arena.pointAt(0, 0),
     room = -1;
   for (let i = 0; i < TRIES; i++) {
-    const at =
-      (ambush && flank(world, ambush, lost, rng)) ??
-      (lead && world.arena.pointFrom(lead, radians(rng() * FULL_TURN), FROM_SHIPS + rng() * BESIDE)) ??
-      world.arena.pointAt(rng(), rng());
+    const at = placeToTry(world, lost, lead, rng, ambush);
     if (!world.clearOfBodies(at, FROM_BODY)) continue;
     const alone = nearestShip(world, at);
-    if (
-      alone > FROM_SHIPS &&
-      [...world.asteroids, ...structures(world)].every((a) => world.arena.distance(at, a) > a.r + FROM_ROCKS)
-    )
-      return at;
+    if (alone > FROM_SHIPS && isClearOfRocks(world, at)) return at;
     if (alone > room) {
       room = alone;
       best = at;
@@ -197,6 +211,24 @@ function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
   }
   return best;
 }
+
+/** For a player who joins their side with ships of their own: the ship of that side that their gate opens beside. */
+const leadOf = (world: World, lost: Ship): Ship | undefined =>
+  world.seats[world.ships.indexOf(lost)].joins ? world.ships.find((s) => s.alive && s.side === lost.side) : undefined;
+
+/** The random numbers that the gate of this ship is placed with. */
+const gateRng = (world: World, lost: Ship): Rng =>
+  makeRng(world.seed + (lost.player + 1) * 7919 + (lost.nth + 1) * 104729);
+
+/** The next place to try: by the one that an ambush is after, else beside the `lead`, else anywhere. */
+const placeToTry = (world: World, lost: Ship, lead: Ship | undefined, rng: Rng, ambush?: AmbushPlan): Point =>
+  (ambush && flank(world, ambush, lost, rng)) ??
+  (lead && world.arena.pointFrom(lead, radians(rng() * FULL_TURN), FROM_SHIPS + rng() * BESIDE)) ??
+  world.arena.pointAt(rng(), rng());
+
+/** Is there room for a gate here, clear of every rock and structure? */
+const isClearOfRocks = (world: World, at: Point): boolean =>
+  [...world.asteroids, ...structures(world)].every((a) => world.arena.distance(at, a) > a.r + FROM_ROCKS);
 
 /** How far it is to the nearest ship, as they will be in a second, or gate. */
 function nearestShip(world: World, at: Point): number {
@@ -232,17 +264,16 @@ function another(world: World, was: Ship, cfg: ShipConfig): Ship {
  */
 function shootOut(world: World, s: Ship): void {
   if (world.endless) {
-    s.angle = normAngle(turned(world.arena.bearing(world.centralBody, s), QUARTER_TURN));
+    s.angle = roundTheBody(world, s);
     world.setOff(s);
     return;
   }
   const speed = s.cfg.maxSpeed * world.game.match.gate.topSpeedFraction,
-    { arena } = world,
     enemy = world.enemyOf(s);
-  s.angle =
-    enemy && enemy.cloak <= 0
-      ? arena.bearing(s, enemy)
-      : normAngle(turned(arena.bearing(world.centralBody, s), QUARTER_TURN));
-  s.vx = cos(s.angle) * speed;
-  s.vy = sin(s.angle) * speed;
+  s.angle = enemy && enemy.cloak <= 0 ? world.arena.bearing(s, enemy) : roundTheBody(world, s);
+  setCourse(s, s.angle, speed);
 }
+
+/** The way round the central body that ships start in, from where this one is. */
+const roundTheBody = (world: World, s: Ship): Radians =>
+  normAngle(turned(world.arena.bearing(world.centralBody, s), QUARTER_TURN));

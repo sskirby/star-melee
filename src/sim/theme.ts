@@ -5,7 +5,7 @@
 //
 // Pure data: no three.js, so the headless simulator can use it too.
 
-import { makeRng, type Rng } from '../maths/util.ts';
+import { drawByWeight, makeRng, type Rng } from '../maths/util.ts';
 import { FULL_TURN, degrees, radians, type Degrees, type Radians } from '../maths/angles.ts';
 import type {
   AsteroidLayout,
@@ -60,6 +60,16 @@ export interface Theme {
 }
 
 const pick = <T>(rng: Rng, list: T[]): T => list[Math.floor(rng() * list.length)];
+
+/** The numbers from 0 up to `length`, in an order that `rng` draws. */
+function drawOrder(rng: Rng, length: number): number[] {
+  const order = Array.from({ length }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 /**
  * `base` to the power `exponent`, without leaning on `Math.pow`, whose last
@@ -145,6 +155,14 @@ function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () 
   return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
 }
 
+/** One of the layouts that have a weight, drawn by it: none if there is no such layout. */
+function drawLayout(rng: Rng, layouts: GameConfig['asteroids']['layouts']): AsteroidLayout | undefined {
+  const choices = (Object.entries(layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
+    (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
+  );
+  return drawByWeight(rng, choices, ([, l]) => l.weight)?.[0];
+}
+
 /**
  * How many asteroids a match has and how they are laid out, rolled from its
  * seed (with its own generator, so the central body and sky rolls stay put).
@@ -154,19 +172,7 @@ export function rollAsteroids(game: GameConfig, seed: number): Pick<Theme, 'aste
   const a = game.asteroids;
   const [lo, hi] = a.count;
   const asteroidCount = lo + Math.floor(rng() * (hi - lo + 1));
-  let layout = a.layout === 'random' ? undefined : a.layout;
-  if (!layout) {
-    const choices = (Object.entries(a.layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
-      (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
-    );
-    const total = choices.reduce((sum, [, l]) => sum + l.weight, 0);
-    let roll = rng() * total;
-    for (const [name, l] of choices) {
-      roll -= l.weight;
-      layout = name;
-      if (roll < 0) break;
-    }
-  }
+  const layout = (a.layout !== 'random' && a.layout) || drawLayout(rng, a.layouts);
   return { asteroidCount, asteroidField: fieldOf(game, layout, rng) };
 }
 
@@ -188,16 +194,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
   // doesn't reshuffle everything else a seed produces.
   const rng = makeRng((seed ^ 0x5bd1e995) >>> 0);
   const types = v.centralBodyTypes.length ? v.centralBodyTypes : [DEFAULT_TYPE];
-  const total = types.reduce((sum, t) => sum + (t.weight ?? 1), 0);
-  let roll = rng() * total,
-    type = types[types.length - 1];
-  for (const t of types) {
-    roll -= t.weight ?? 1;
-    if (roll < 0) {
-      type = t;
-      break;
-    }
-  }
+  const type = drawByWeight(rng, types, (t) => t.weight ?? 1)!;
 
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   const size = lo + (hi - lo) * rng();
@@ -207,11 +204,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
 
   const palettes = game.render.nebulaPalettes;
   const nPal = Math.min(palettes.length, v.nebulaPalettes);
-  const order = palettes.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  const order = drawOrder(rng, palettes.length);
 
   // The atmosphere goes with the palette: same position in its list, wrapping.
   const pal = type.palettes?.length ? Math.floor(rng() * type.palettes.length) : -1;

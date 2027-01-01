@@ -7,9 +7,9 @@
 // as soon as one is through.
 // In such a job so many that burn up may win it for the others (`burns`), and then beating the others wins as well.
 
-import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../maths/angles.ts';
+import { degrees, FULL_TURN, radians, turned, turnIn } from '../maths/angles.ts';
 import { cos, sin } from '../maths/trig.ts';
-import { kick } from './motion.ts';
+import { kick, turnToward } from './motion.ts';
 import { bounce } from './collisions.ts';
 import { flyOff } from './hold-out.ts';
 import { tighten } from './ships.ts';
@@ -38,23 +38,25 @@ const TUMBLE = degrees(12),
 const BOUNCE = 0.5;
 
 export function placeTug(world: World, plan: TugPlan): void {
-  const { arena, centralBody: body } = world,
-    { side, spec, falls } = plan;
+  const { side, spec, falls } = plan;
   placeWreck(world, plan);
-  for (const one of new Set(world.sides)) {
-    if (falls && one !== side) continue;
-    const player = world.sides.indexOf(one),
-      left = arena.dx(body, world.ships[player]) < 0;
-    world.add(world.gates, {
-      id: world.nextId++,
-      kind: 'gate',
-      goal: true,
-      player,
-      ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2),
-      r: spec.gate,
-      t: 0,
-    });
-  }
+  for (const one of new Set(world.sides)) if (!falls || one === side) placeGoal(world, one, spec.gate);
+}
+
+/** This side's own gate, at the end of the arena where its first ship starts. */
+function placeGoal(world: World, side: number, r: number): void {
+  const { arena, centralBody: body } = world,
+    player = world.sides.indexOf(side),
+    left = arena.dx(body, world.ships[player]) < 0;
+  world.add(world.gates, {
+    id: world.nextId++,
+    kind: 'gate',
+    goal: true,
+    player,
+    ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2),
+    r,
+    t: 0,
+  });
 }
 
 function placeWreck(world: World, { spec, falls }: TugPlan): void {
@@ -98,29 +100,39 @@ export function shareOfPush(world: World, s: Ship): number {
   return h ? s.mass / (s.mass + h.mass) : 1;
 }
 
-export function updateTug(world: World): void {
+/** One step of the wrecks: who has each on a line, how it drifts, and whether it is through a gate or has burned up. */
+export function towWrecks(world: World): void {
   for (const h of world.hulks) {
-    const { arena, centralBody: body, dt } = world,
-      { spec } = h,
-      tower = towerOf(world, h);
-    if (h.by !== null && (!tower || arena.distance(h, tower) > spec.snaps)) letGo(world, h);
-    if (h.by === null) hook(world, h);
+    snapOrHook(world, h);
     const by = towerOf(world, h);
-    // (What is left of the air up there slows it down, and so brings it down, unless somebody pulls.)
-    if (!by && world.tug!.falls) kick(h, h.vx, h.vy, -spec.drag * dt);
-    world.integrate(h, true);
-    if (by) {
-      tighten(world, by, h, h.length, 0);
-      const off = normAngle(arena.bearing(h, by) - h.angle),
-        most = turnIn(SWING, dt);
-      h.angle = turned(h.angle, within(off, most) ? off : times(most, Math.sign(off)));
-    } else h.angle = turned(h.angle, turnIn(TUMBLE, dt));
-    if (world.tug!.falls && arena.touching(h, body)) burnUp(world, h);
+    drift(world, h, by);
+    if (by) trailBehind(world, h, by);
+    else h.angle = turned(h.angle, turnIn(TUMBLE, world.dt));
+    if (world.tug!.falls && world.arena.touching(h, world.centralBody)) burnUp(world, h);
     else for (const solid of world.solidBodies()) bounce(world, h, solid, BOUNCE);
-    const gate = world.gates.find((g) => g.goal && arena.distance(g, h) < g.r);
+    const gate = world.gates.find((g) => g.goal && world.arena.distance(g, h) < g.r);
     if (gate && h.alive && world.endTimer === null) bringIn(world, h, gate);
   }
   world.hulks = world.hulks.filter((h) => h.alive);
+}
+
+/** The line snaps if the ship that tows is lost or too far off, and a wreck that nobody has goes to who is close. */
+function snapOrHook(world: World, h: Hulk): void {
+  const tower = towerOf(world, h);
+  if (h.by !== null && (!tower || world.arena.distance(h, tower) > h.spec.snaps)) letGo(world, h);
+  if (h.by === null) hook(world, h);
+}
+
+function drift(world: World, h: Hulk, by: Ship | undefined): void {
+  // (What is left of the air up there slows it down, and so brings it down, unless somebody pulls.)
+  if (!by && world.tug!.falls) kick(h, h.vx, h.vy, -h.spec.drag * world.dt);
+  world.integrate(h, true);
+}
+
+/** It stays on the line, and swings round behind the ship that has it. */
+function trailBehind(world: World, h: Hulk, by: Ship): void {
+  tighten(world, by, h, h.length, 0);
+  h.angle = turnToward(h.angle, world.arena.bearing(h, by), turnIn(SWING, world.dt));
 }
 
 /** The nearest ship that comes close to it has it, if its side has a gate to take it to. */

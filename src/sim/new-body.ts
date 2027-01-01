@@ -62,7 +62,8 @@ export function shipLost(world: World): void {
   world.bodyChange = { from: world.theme.centralBody, to: nextBody(world), since: -cfg.delaySeconds, started: false };
 }
 
-export function updateBodyChange(world: World): void {
+/** One step of a change of the central body, if there is one. */
+export function advanceBodyChange(world: World): void {
   changeBody(world);
   moveThings(world); // (after it, so that nothing touches one from the step that it leaves its orbit in)
 }
@@ -80,15 +81,25 @@ function changeBody(world: World): void {
     before = c.since;
   c.since += world.dt;
   if (c.since < 0) return;
-  if (!c.started) {
-    c.started = true;
-    world.theme = { ...world.theme, centralBody: c.to };
-    world.hazards = [];
-    const { asteroidField: field } = rollAsteroids(world.game, bodySeed(world, world.bodiesSoFar));
-    if (field.layout !== world.theme.asteroidField.layout) bendTo(world, field);
-    for (const thing of [...world.mines, ...world.platforms]) thing.leaving ??= isWhole(thing) ? 'dive' : 'back';
-    for (const m of world.mines) m.fuse = 0;
-  }
+  if (!c.started) startChange(world, c);
+  reshapeBody(world, c, seconds);
+  if (before < seconds / 2 && c.since >= seconds / 2) raiseThings(world);
+  if (c.since >= seconds) finishChange(world);
+}
+
+/** The old body begins to go: its hazards stop, its mines and platforms dive into it, and the rocks bend to the new one's ways. */
+function startChange(world: World, c: BodyChange): void {
+  c.started = true;
+  world.theme = { ...world.theme, centralBody: c.to };
+  world.hazards = [];
+  const { asteroidField: field } = rollAsteroids(world.game, bodySeed(world, world.bodiesSoFar));
+  if (field.layout !== world.theme.asteroidField.layout) bendTo(world, field);
+  for (const thing of [...world.mines, ...world.platforms]) thing.leaving ??= isWhole(thing) ? 'dive' : 'back';
+  for (const m of world.mines) m.fuse = 0;
+}
+
+/** Give the body the size and pull it has this far into its change. */
+function reshapeBody(world: World, c: BodyChange, seconds: number): void {
   const k = changed(c, seconds),
     { centralBody: body, GM: was } = world,
     between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
@@ -96,12 +107,13 @@ function changeBody(world: World): void {
   body.mass = between(c.from.mass, c.to.mass);
   world.GM = world.game.physics.gravitationalConstant * body.mass;
   if (c.from.mass > 0 && c.to.mass > 0) keepOrbits(world, was); // (without any pull they go on as they were)
-  if (before < seconds / 2 && c.since >= seconds / 2) raiseThings(world);
-  if (c.since >= seconds) {
-    world.bodyChange = null;
-    const hazard = makeHazard(world);
-    if (hazard) world.add(world.hazards, hazard);
-  }
+}
+
+/** The new body is whole: its flares or jets come. */
+function finishChange(world: World): void {
+  world.bodyChange = null;
+  const hazard = makeHazard(world);
+  if (hazard) world.add(world.hazards, hazard);
 }
 
 /** Power-ups and the rocks of a belt go round as fast as the pull of the moment asks for, or they would fall onto a heavier body and fly away from a lighter one. */

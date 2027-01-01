@@ -8,7 +8,7 @@
 
 import { degrees, normAngle, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
 import { drain } from '../maths/curves.ts';
-import { aimAgainstDrift, pointAheadAndLeft } from './motion.ts';
+import { aimAgainstDrift, pointAheadAndLeft, turnToward } from './motion.ts';
 import { Ray } from './ray.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { shootAlong } from './beams.ts';
@@ -134,7 +134,7 @@ export function moveParts(world: World): void {
 }
 
 /** One step of every flagship, once the ships have moved: its phases, its guns and its hangar. */
-export function updateFlagships(world: World): void {
+export function advanceFlagships(world: World): void {
   for (const s of world.ships) if (s.alive && s.cfg.flagship && !s.flagship) fitFlagship(world, s);
   moveParts(world);
   for (const s of world.ships) {
@@ -208,23 +208,32 @@ function aimNose(world: World, s: Ship, p: Part): void {
     arc = toRadians(times(nose.arc, 0.5));
   const foe = targetOf(world, p, s.angle, arc, nose.range);
   const wanted = foe ? world.arena.bearing(p, foe) : p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
-  const off = normAngle(wanted - p.angle),
-    most = turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt);
-  p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
-  const swung = normAngle(p.angle - s.angle);
-  if (!within(swung, arc)) p.angle = turned(s.angle, times(arc, Math.sign(swung))); // (the ship turns under it)
+  const off = normAngle(wanted - p.angle);
+  p.angle = turnToward(p.angle, wanted, turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt));
+  keepInArc(p, s.angle, arc);
   if (p.aim > 0) {
-    p.aim = drain(p.aim, dt);
-    if (p.aim > 0) return;
-    p.rest = nose.restSeconds;
-    const { damage, range, width, color } = nose;
-    shootAlong(world, s, { damage, range, width, color, look: 'ion', pierces: false }, partLine(world, p), p.angle);
+    aimNoseThenFire(world, s, p);
     return;
   }
   p.rest = drain(p.rest, dt);
   if (p.rest > 0 || !foe || !within(off, ON_TARGET) || s.energy < nose.energyCost) return;
   world.useEnergy(s, nose.energyCost);
   p.aim = nose.aimSeconds;
+}
+
+/** A gun turns no further than `arc` from `middle`, also as the ship turns under it. */
+function keepInArc(p: Part, middle: Radians, arc: Radians): void {
+  const swung = normAngle(p.angle - middle);
+  if (!within(swung, arc)) p.angle = turned(middle, times(arc, Math.sign(swung)));
+}
+
+/** The nose gun shows where it will fire, and then fires there. */
+function aimNoseThenFire(world: World, s: Ship, p: Part): void {
+  p.aim = drain(p.aim, world.dt);
+  if (p.aim > 0) return;
+  const { damage, range, width, color, restSeconds } = s.cfg.flagship!.nose;
+  p.rest = restSeconds;
+  shootAlong(world, s, { damage, range, width, color, look: 'ion', pierces: false }, partLine(world, p), p.angle);
 }
 
 /** The line that the nose gun's beam would go along now, from its muzzle. */
@@ -244,7 +253,7 @@ export const isInNoseLine = (world: World, p: Part, { x, y, r }: Point & { r: nu
 /** A battery fires a fan of bolts at the nearest enemy on its side of the ship. */
 function fireBattery(world: World, s: Ship, p: Part): void {
   const { battery: b } = s.cfg.flagship!,
-    middle = turned(s.angle, toRadians(degrees(PARTS[p.name as 'port'].faces)));
+    middle = facingOf(s, p);
   const foe = targetOf(world, p, middle, BATTERY_ARC, b.range);
   p.rest = drain(p.rest, world.dt);
   p.angle = foe
@@ -253,6 +262,15 @@ function fireBattery(world: World, s: Ship, p: Part): void {
   if (!foe || p.rest > 0 || s.energy < b.energyCost) return;
   world.useEnergy(s, b.energyCost);
   p.rest = b.every;
+  fireFan(world, s, p);
+}
+
+/** The middle of what a battery can fire at. */
+const facingOf = (s: Ship, p: Part): Radians => turned(s.angle, toRadians(degrees(PARTS[p.name as 'port'].faces)));
+
+/** A battery's bolts, spread round the way it points. */
+function fireFan(world: World, s: Ship, p: Part): void {
+  const { battery: b } = s.cfg.flagship!;
   for (let i = 0; i < b.shots; i++) {
     const a = turned(p.angle, times(toRadians(b.spread), b.shots > 1 ? i / (b.shots - 1) - 0.5 : 0));
     spawnProjectile(world, s, {
@@ -311,12 +329,13 @@ function launchFighters(world: World, s: Ship): void {
   f.launch = drain(f.launch, world.dt);
   if (f.launch > 0) return;
   f.launch = hangar.every;
-  const out = world.drones.filter(
-      (d) => d.alive && d.type === 'fighter' && d.owner === s /* (those that were turned are the enemy's) */,
-    ).length,
-    count = Math.min(hangar.count, hangar.maxActive - out);
+  const count = Math.min(hangar.count, hangar.maxActive - countFighters(world, s));
   if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
 }
+
+/** How many fighters it has out. (Those that were turned are the enemy's.) */
+const countFighters = (world: World, s: Ship): number =>
+  world.drones.filter((d) => d.alive && d.type === 'fighter' && d.owner === s).length;
 
 /** Is this the flagship or a part of it, while its escorts keep its shield up? Nothing that aims by itself aims at it then. */
 export const isShieldedHull = (t: { kind: string }): boolean =>

@@ -10,8 +10,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { Synth } from '../../../src/sound/synth.ts';
 import { degrees, toRadians } from '../../../src/maths/angles.ts';
 import { summon } from '../../../src/sim/abilities.ts';
-import { leechesDrain, updateDrone } from '../../../src/sim/drones.ts';
-import { spawnProjectile, updateProjectile } from '../../../src/sim/projectiles.ts';
+import { leechesDrain, advanceDrone } from '../../../src/sim/drones.ts';
+import { spawnProjectile, advanceProjectile } from '../../../src/sim/projectiles.ts';
 import type { SimEvent } from '../../../src/sim/sim.ts';
 import type { Drone, Hazard } from '../../../src/sim/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../../../src/config/types.ts';
@@ -158,7 +158,7 @@ test('a shot whose time runs out is silent, unless something comes of it', () =>
     // (Going away from both ships, high above the planet.)
     const p = spawnProjectile(w, s, { x: 0, y: 1000, angle: toRadians(degrees(90)), ab, ability: ab });
     p.age = p.lifetime - w.dt / 2;
-    updateProjectile(w, p);
+    advanceProjectile(w, p);
     assert.equal(p.alive, false);
     for (const e of w.events) sound.onEvent(e, w);
     return [w.events.map((e) => e.type), names.splice(0)];
@@ -183,7 +183,7 @@ function droneEnds(
   const d = w.drones[0];
   Object.assign(d, { x: 0, y: 1000, life: w.dt / 2, offX: 0, offY: 0, ...on(fight) });
   w.events.length = 0;
-  updateDrone(w, d);
+  advanceDrone(w, d);
   leechesDrain(w);
   assert.equal(d.alive, false);
   for (const e of w.events) sound.onEvent(e, w);

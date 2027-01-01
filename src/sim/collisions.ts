@@ -36,7 +36,7 @@ import { abilitiesOfType } from '../config/abilities/index.ts';
 import { hypot } from '../maths/trig.ts';
 import { isChanging } from './new-body.ts';
 import type { World } from './sim.ts';
-import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from './entities.ts';
+import type { Asteroid, Body, Drone, Point, Projectile, Ship, SolidBody } from './entities.ts';
 
 /** Bounce two bodies apart; returns the closing speed along the normal (0 if not touching). */
 export function bounce(world: World, a: Body, b: Body | SolidBody, restitution: number): number {
@@ -114,21 +114,7 @@ function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
   for (const s of ships) {
     if (!s.alive) continue;
     const sp = bounce(world, s, body, pl.restitution);
-    if (sp > 30 && s.centralBodyHitCooldown <= 0) {
-      s.centralBodyHitCooldown = 0.4;
-      if (body.kind === 'centralBody' && isChanging(world)) continue; // (the body may have grown into it)
-      damageShip(
-        world,
-        s,
-        Math.max(pl.minDamage, Math.round(sp * pl.damagePerSpeed)),
-        s.x,
-        s.y,
-        body.kind === 'well'
-          ? { what: 'singularity', speed: sp }
-          : { what: 'centralBody', speed: sp, name: world.theme.centralBody.name },
-      );
-      world.emit({ type: 'impact', x: s.x, y: s.y, color: '#ffffff' });
-    }
+    if (sp > 30 && s.centralBodyHitCooldown <= 0) crashOnBody(world, s, body, sp);
   }
   for (const a of world.solidAsteroids()) {
     if (world.arena.touching(a, body)) destroyAsteroid(world, a, false);
@@ -136,6 +122,24 @@ function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
   for (const d of world.drones) {
     if (isExposed(d) && world.arena.touching(d, body)) killDrone(world, d, true);
   }
+}
+
+/** A ship that flies into the central body or a singularity is hurt, and not again for a moment. */
+function crashOnBody(world: World, s: Ship, body: SolidBody, speed: number): void {
+  const pl = world.game.centralBody;
+  s.centralBodyHitCooldown = 0.4;
+  if (body.kind === 'centralBody' && isChanging(world)) return; // (the body may have grown into it)
+  damageShip(
+    world,
+    s,
+    Math.max(pl.minDamage, Math.round(speed * pl.damagePerSpeed)),
+    s.x,
+    s.y,
+    body.kind === 'well'
+      ? { what: 'singularity', speed }
+      : { what: 'centralBody', speed, name: world.theme.centralBody.name },
+  );
+  world.emit({ type: 'impact', x: s.x, y: s.y, color: '#ffffff' });
 }
 
 /** The damage `s` does by ramming `other`, on top of the knock itself, which only `other` then feels: with a ramming buff, with a ram built in (gear) if it is what hit, and for a flagship that is desperate. */
@@ -172,7 +176,7 @@ function shipsBump(world: World, ships: Ship[]): void {
       world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp });
       if (a.side === b.side && (a.flagship || b.flagship)) continue; // (its own escorts only bump into it)
       const dmg = collisionDamage(world, sp),
-        wreck = [a, b].find((s) => !s.alive);
+        wrecked = !a.alive || !b.alive;
       // A ship with a ramming buff deals its ram damage, takes none, and the buff is spent. Allies only bump.
       // Behind a built-in ram, not even another ship's ramming hurts.
       const hard = sp >= world.game.collisions.minDamageSpeed && a.side !== b.side;
@@ -188,12 +192,10 @@ function shipsBump(world: World, ships: Ship[]): void {
         spendRam(b);
         world.emit({ type: 'ram', id: b.id, x: a.x, y: a.y });
       } else if (dmg && !ramA) knock(world, b, a, dmg);
-      if (a.side !== b.side && !wreck)
-        for (const [s, other] of [
-          [a, b],
-          [b, a],
-        ])
-          lastBlow(world, s, other);
+      if (a.side !== b.side && !wrecked) {
+        lastBlow(world, a, b);
+        lastBlow(world, b, a);
+      }
     }
   }
 }
@@ -204,23 +206,29 @@ function shipsBump(world: World, ships: Ship[]): void {
  * `bounce` does, and whether a drone took the blow, which the ship then doesn't feel.
  */
 function rockHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: number; taken: boolean } {
-  const { arena } = world,
-    { minDamageSpeed, restitution } = world.game.collisions;
-  const apart = arena.distance(body, a) || 1,
-    closing = speedAlong(body, a, arena.dx(body, a) / apart, arena.dy(body, a) / apart);
-  let taken = false;
-  if (closing >= minDamageSpeed) {
-    // (before the bounce moves them apart)
-    // What is on a hull sits a little way in, deeper on a big one: the rock meets it at the edge.
-    const caught = (b: Point & { r: number }) => {
-      const edge = arena.distance(body, b) < body.r ? arena.pointFrom(body, arena.bearing(body, b), body.r) : b;
-      return arena.touching({ x: edge.x, y: edge.y, r: b.r }, a);
-    };
-    const hit = world.drones.filter((d) => d.alive && d.attached === s && caught(d));
-    for (const d of hit) killDrone(world, d, true);
-    taken = dropLimpets(world, s, caught) || hit.length > 0;
-  }
+  const { minDamageSpeed, restitution } = world.game.collisions;
+  // (before the bounce moves them apart)
+  const taken = closingSpeed(world, body, a) >= minDamageSpeed && crushDrones(world, s, body, a);
   return { speed: bounce(world, body, a, restitution), taken };
+}
+
+/** How fast two bodies close on each other along the line between them. */
+function closingSpeed({ arena }: World, a: Body, b: Body): number {
+  const apart = arena.distance(a, b) || 1;
+  return speedAlong(a, b, arena.dx(a, b) / apart, arena.dy(a, b) / apart);
+}
+
+/** A hard knock destroys the drones on a hull where the rock touches it, limpets too. Says if one was there to take the blow. */
+function crushDrones(world: World, s: Ship, body: Body, a: Asteroid): boolean {
+  const { arena } = world;
+  // What is on a hull sits a little way in, deeper on a big one: the rock meets it at the edge.
+  const caught = (b: Point & { r: number }) => {
+    const edge = arena.distance(body, b) < body.r ? arena.pointFrom(body, arena.bearing(body, b), body.r) : b;
+    return arena.touching({ x: edge.x, y: edge.y, r: b.r }, a);
+  };
+  const hit = world.drones.filter((d) => d.alive && d.attached === s && caught(d));
+  for (const d of hit) killDrone(world, d, true);
+  return dropLimpets(world, s, caught) || hit.length > 0;
 }
 
 /** Ships against asteroids (a ramming prow smashes rocks unharmed), and asteroids against each other. */
@@ -316,21 +324,26 @@ function dronesBump(world: World, rocks: Asteroid[]): void {
   const inTheWay = [...rocks, ...solidStructures(world)];
   for (const d of world.drones) {
     if (!isExposed(d)) continue;
-    // (A swarmer goes off on a transport, as on a ship.)
-    const at =
-      d.type === 'swarmer' &&
-      !d.returning &&
-      world.transports.find((t) => t.alive && t.side !== d.owner.side && world.arena.touching(d, t));
+    const at = rammedTransport(world, d);
     if (at) {
       killDrone(world, d, true);
       damage(world, at, d.ab.damage, d.x, d.y, d.owner);
       continue;
     }
     for (const a of inTheWay)
-      if (a.alive && !(a.kind === 'part' && (a.side === d.owner.side || LATCHING.has(d.type))))
-        bounce(world, d, a, world.game.collisions.restitution);
+      if (a.alive && !fliesThrough(d, a)) bounce(world, d, a, world.game.collisions.restitution);
   }
 }
+
+/** The enemy transport that a swarmer has flown into: it goes off on one, as on a ship. */
+function rammedTransport(world: World, d: Drone) {
+  if (d.type !== 'swarmer' || d.returning) return undefined;
+  return world.transports.find((t) => t.alive && t.side !== d.owner.side && world.arena.touching(d, t));
+}
+
+/** A flagship's own drones pass its parts, and one that latches on passes any flagship's. */
+const fliesThrough = (d: Drone, a: Asteroid | ReturnType<typeof solidStructures>[number]): boolean =>
+  a.kind === 'part' && (a.side === d.owner.side || LATCHING.has(d.type));
 
 /** Leeches, boarders and limpets latch on to enemy ships, swarmers blow themselves up on them; fighters just fly. */
 function dronesLatchOn(world: World, ships: Ship[]): void {
@@ -339,23 +352,27 @@ function dronesLatchOn(world: World, ships: Ship[]): void {
     for (const s of ships) {
       if (s.side === d.owner.side || !s.alive) continue;
       if (!touchesHull(world, d, s)) continue;
-      if (d.type === 'swarmer') {
-        killDrone(world, d, true);
-        damageShip(world, s, d.ab.damage, d.x, d.y, null, undefined, false, d.owner);
-        break;
-      }
-      if (d.type === 'limpet') {
-        clampOn(world, d, s);
-        break;
-      }
-      d.attached = s;
-      latchTo(world, d, s);
-      d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainPerSecond > 0 ? d.ab.drainTotal : 0; // (one that drains nothing lets go at once)
-      d.acc = 0;
-      world.emit({ type: d.type === 'boarder' ? 'board' : 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
+      if (d.type === 'swarmer') goOffOn(world, d, s);
+      else if (d.type === 'limpet') clampOn(world, d, s);
+      else takeHold(world, d, s);
       break;
     }
   }
+}
+
+/** A swarmer blows itself up on a hull. */
+function goOffOn(world: World, d: Drone, s: Ship): void {
+  killDrone(world, d, true);
+  damageShip(world, s, d.ab.damage, d.x, d.y, null, undefined, false, d.owner);
+}
+
+/** A leech or a boarder fastens on to a hull, with so much to drain, or so long to board. */
+function takeHold(world: World, d: Drone, s: Ship): void {
+  d.attached = s;
+  latchTo(world, d, s);
+  d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainPerSecond > 0 ? d.ab.drainTotal : 0; // (one that drains nothing lets go at once)
+  d.acc = 0;
+  world.emit({ type: d.type === 'boarder' ? 'board' : 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
 }
 
 /** How near two shots have to pass to hit each other, on top of their sizes. */
@@ -381,16 +398,10 @@ function shotsHitShots(world: World): void {
     for (let j = i + 1; j < shots.length; j++) {
       const b = shots[j];
       if (!isLoose(b) || b.tether || a.owner.side === b.owner.side) continue;
-      const killB = a.destroysProjectiles || b.shootable || b.stoppedByShots,
-        killA = b.destroysProjectiles || a.shootable || a.stoppedByShots;
-      if (!killA && !killB) continue;
+      if (!destroys(a, b) && !destroys(b, a)) continue;
       if (a.struckBy?.has(b.id) || b.struckBy?.has(a.id)) continue; // (they have hit each other, and are still passing)
       if (metInStep(world, a, b, SHOT_ROOM)) {
-        world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
-        if (killB) shootDown(world, b);
-        if (killA) shootDown(world, a);
-        else spendOnShot(world, a, b);
-        if (!killB) spendOnShot(world, b, a);
+        clash(world, a, b);
         if (!a.alive) break;
         if (b.alive) (a.struckBy ??= new Set()).add(b.id);
       }
@@ -398,65 +409,106 @@ function shotsHitShots(world: World): void {
   }
 }
 
+/** Does one shot, meeting another, destroy it (or take one of the hits it can take)? */
+const destroys = (a: Projectile, b: Projectile): boolean => a.destroysProjectiles || b.shootable || b.stoppedByShots;
+
+/** Two shots meet: each shoots the other down, if it can, and is used up by doing so. */
+function clash(world: World, a: Projectile, b: Projectile): void {
+  const killB = destroys(a, b),
+    killA = destroys(b, a);
+  world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
+  if (killB) shootDown(world, b);
+  if (killA) shootDown(world, a);
+  else spendOnShot(world, a, b);
+  if (!killB) spendOnShot(world, b, a);
+}
+
 /** One shot against the `solid` bodies, ships, drones, platforms and asteroids. */
 function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]): void {
-  const combat = world.game.combat;
-  const body = solid.find((b) => world.arena.touching(p, b));
-  if (body) {
-    if (banks(p, body) || p.bounces > 0 || p.returns) {
-      ricochet(world, p, body);
-      return;
-    }
-    stopShot(world, p);
-    return;
-  }
-  if (isArmedMine(world, p) && !p.piercesRocks && !(p.orbit && !p.launched) && world.endTimer === null) {
-    const a = world.solidAsteroids().find((a) => a.held?.side !== p.owner.side && world.arena.touching(p, a));
-    if (a) {
-      setOffMine(world, p);
-      damageAsteroid(world, a, p.damage);
-      return;
-    }
-  }
+  if (hitBody(world, p, solid)) return;
+  if (goOffAtRock(world, p)) return;
   if (p.triggerRadius || p.fuse) return; // but for rocks, mines go off by proximity, fused bombs on their timer
+  // (A disc that turns back is still there to hit what comes next.)
+  hitShips(world, p, ships);
+  if (p.alive) hitDrones(world, p);
+  if (p.alive) hitStructures(world, p);
+  if (p.alive) hitRocks(world, p);
+}
+
+/** Whether a shot bounces off what it can't go through (the central body, a singularity or a rock), rather than stopping there. */
+const bouncesOff = (p: Projectile, body: Body | SolidBody): boolean => banks(p, body) || p.bounces > 0 || !!p.returns;
+
+/** The central body or a singularity in a shot's way bounces it off or stops it. Says if one was. */
+function hitBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
+  const body = solid.find((b) => world.arena.touching(p, b));
+  if (!body) return false;
+  if (bouncesOff(p, body)) ricochet(world, p, body);
+  else stopShot(world, p);
+  return true;
+}
+
+/** An armed mine goes off against a rock that its own side's claw isn't holding. Says if it did. */
+function goOffAtRock(world: World, p: Projectile): boolean {
+  if (!isArmedMine(world, p) || p.piercesRocks || (p.orbit && !p.launched) || world.endTimer !== null) return false;
+  const a = world.solidAsteroids().find((a) => a.held?.side !== p.owner.side && world.arena.touching(p, a));
+  if (!a) return false;
+  setOffMine(world, p);
+  damageAsteroid(world, a, p.damage);
+  return true;
+}
+
+/** Whether a shot leaves this ship be: its own side's, but for the ship that fired it, once the shot is armed, where own shots hurt. */
+function sparesShip(world: World, p: Projectile, s: Ship): boolean {
+  const combat = world.game.combat;
+  return (
+    s.side === p.owner.side &&
+    (p.noFriendly || !combat.ownShotsHurt || s !== p.owner || p.age < combat.projectileArmTime)
+  );
+}
+
+/** A holo-field can let a shot pass straight through. It is rolled for once per shot, and `p` remembers whom it missed. */
+function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
+  if (p.missed === s.id) return true;
+  if (s.side === p.owner.side || !evades(world, s, p.x, p.y)) return false;
+  p.missed = s.id;
+  return true;
+}
+
+function hitShips(world: World, p: Projectile, ships: Ship[]): void {
   for (const s of ships) {
-    if (!s.alive || !p.alive) continue;
-    if (
-      s.side === p.owner.side &&
-      (p.noFriendly || !combat.ownShotsHurt || s !== p.owner || p.age < combat.projectileArmTime)
-    )
-      continue;
+    if (!s.alive || !p.alive || sparesShip(world, p, s)) continue;
     if (p.hits?.has(s.id) || (p.returning && p.hitId === s.id)) continue;
-    if (world.arena.touching(p, s)) {
-      // A holo-field can let a shot pass straight through (one roll per shot).
-      if (p.missed === s.id) continue;
-      if (s.side !== p.owner.side && evades(world, s, p.x, p.y)) {
-        p.missed = s.id;
-        continue;
-      }
-      if (p.explode || p.flak) {
-        goOff(world, p);
-        break;
-      }
-      push(s, p);
-      const soaked = isSoaked(world, s, p.damage, p.x, p.y);
-      damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
-      if (s !== p.owner && !soaked) afflict(world, s, p);
-      if (p.pierces) {
-        p.hits!.add(s.id);
-        continue;
-      }
-      if (p.returns) {
-        p.returning = true;
-        p.hitId = s.id;
-        if (s.flagship) (p.hits ??= new Set()).add(s.id); /* (nor does it hit its parts on the way back) */
-        break;
-      }
-      endShot(world, p);
+    if (!world.arena.touching(p, s)) continue;
+    if (rollToEvade(world, p, s)) continue;
+    if (p.explode || p.flak) {
+      goOff(world, p);
       break;
     }
+    strikeShip(world, p, s);
+    if (p.pierces) {
+      p.hits!.add(s.id);
+      continue;
+    }
+    if (p.returns) {
+      p.returning = true;
+      p.hitId = s.id;
+      if (s.flagship) (p.hits ??= new Set()).add(s.id); /* (nor does it hit its parts on the way back) */
+      break;
+    }
+    endShot(world, p);
+    break;
   }
-  if (!p.alive) return;
+}
+
+/** A shot strikes a hull: it shoves the ship and hurts it, and leaves on another's what it carries. */
+function strikeShip(world: World, p: Projectile, s: Ship): void {
+  push(s, p);
+  const soaked = isSoaked(world, s, p.damage, p.x, p.y);
+  damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
+  if (s !== p.owner && !soaked) afflict(world, s, p);
+}
+
+function hitDrones(world: World, p: Projectile): void {
   for (const d of world.drones) {
     if (!isExposed(d) || d.owner.side === p.owner.side || p.hits?.has(d.id)) continue;
     if (world.arena.touching(p, d)) {
@@ -477,7 +529,10 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
       break;
     }
   }
-  if (!p.alive) return;
+}
+
+/** Platforms, transports and the parts of a flagship. */
+function hitStructures(world: World, p: Projectile): void {
   for (const d of structures(world)) {
     if (!d.alive || d.side === p.owner.side || p.hits?.has(hullId(d)!) || !world.arena.touching(p, d)) continue;
     if (p.explode || p.flak) {
@@ -498,7 +553,9 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
     endShot(world, p);
     break;
   }
-  if (!p.alive) return;
+}
+
+function hitRocks(world: World, p: Projectile): void {
   const rocks = world.asteroids,
     many = rocks.length; // (not the pieces that it breaks off them)
   for (let i = 0; i < many; i++) {
@@ -509,7 +566,7 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
         goOff(world, p);
         break;
       }
-      if (!p.piercesRocks && (banks(p, a) || p.bounces > 0 || p.returns)) {
+      if (!p.piercesRocks && bouncesOff(p, a)) {
         damageAsteroid(world, a, p.damage);
         ricochet(world, p, a);
         break;

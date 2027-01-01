@@ -22,7 +22,7 @@ import { hullId, oncePerHull } from './flagship.ts';
 import { visibleQuarry } from './drones.ts';
 import { bankOff, banks, canBank, swing } from './gear.ts';
 import { countActive } from './abilities.ts';
-import { updateClaw } from './claw.ts';
+import { returnClaw } from './claw.ts';
 import { flakHits, paceOf } from './fields.ts';
 import { damage, damageShip, damageAsteroid, destroyAsteroid, isGuarded, shotBy, together, BLAST } from './damage.ts';
 import { structures } from './platforms.ts';
@@ -46,11 +46,11 @@ import type {
 import { rampDown } from '../maths/curves.ts';
 
 /** One step in the life of a shot. */
-export function updateProjectile(world: World, p: Projectile): void {
+export function advanceProjectile(world: World, p: Projectile): void {
   p.age += world.dt;
   if (p.tether && (!p.owner.alive || isTimeUp(p))) p.returning = true; // a claw doesn't burst or fade at the end of its time: it goes home
   if (p.tether && p.returning) {
-    updateClaw(world, p);
+    returnClaw(world, p);
     return;
   }
   if (isTimeUp(p)) {
@@ -81,16 +81,13 @@ function flyBack(world: World, p: Projectile): void {
   const o = p.owner,
     back = p.returns!;
   if (!o.alive) {
-    p.alive = false;
-    world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
+    loseShot(world, p);
     return;
   }
   const dx = world.arena.dx(p, o),
     dy = world.arena.dy(p, o);
   if (hypot(dx, dy) < o.r + p.r + CATCH_REACH) {
-    p.alive = false;
-    o.energy = Math.min(o.cfg.energy.max, o.energy + (back.refund ?? 0));
-    world.emit({ type: 'catch', id: o.id, x: p.x, y: p.y, color: p.color });
+    catchDisc(world, p);
     return;
   }
   const heading = turnToward(courseOf(p), angleOf(dx, dy), turnIn(back.turnRate ?? degrees(360), world.dt));
@@ -100,6 +97,20 @@ function flyBack(world: World, p: Projectile): void {
 const CATCH_REACH = 4;
 /** How many times as fast as its ship a disc flies back at least, to catch up with it. */
 const CATCH_UP = 1.3;
+
+/** The ship takes its disc back, and with it some of the energy it cost. */
+function catchDisc(world: World, p: Projectile): void {
+  const o = p.owner;
+  p.alive = false;
+  o.energy = Math.min(o.cfg.energy.max, o.energy + (p.returns!.refund ?? 0));
+  world.emit({ type: 'catch', id: o.id, x: p.x, y: p.y, color: p.color });
+}
+
+/** The ship that a shot goes round, or back to, is gone, and so is the shot. */
+function loseShot(world: World, p: Projectile): void {
+  p.alive = false;
+  world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
+}
 
 /** A homing shot turns toward its target, as far as it can in a step, and speeds up. With none to see it flies straight on. */
 function homeIn(world: World, p: Projectile): void {
@@ -131,7 +142,7 @@ function driftToEnemy(world: World, p: Projectile): void {
 /** The shot flies on for a step, under gravity if it feels any, with its nose the way it goes. */
 function moveShot(world: World, p: Projectile): void {
   if (p.tether) {
-    // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (updateClaw).
+    // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (returnClaw).
     const slowed = world.dt * paceOf(world, p);
     if (p.gravity) world.applyGravity(p, slowed);
     world.arena.shift(p, p.vx * slowed, p.vy * slowed);
@@ -185,21 +196,26 @@ export function runOut(world: World, p: Projectile): void {
  * what is left of its lifetime since it was thrown, whichever is less.
  */
 export function orbitProjectile(world: World, p: Projectile): void {
-  const o = p.owner,
-    ob = p.orbit!;
+  const o = p.owner;
   if (!o.alive) {
-    p.alive = false;
-    world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
+    loseShot(world, p);
     return;
   }
+  goRoundShip(world, p);
+  const t = visibleQuarry(world, o, p);
+  if (t && world.arena.distance(p, t) <= p.orbit!.strikeRange) strikeAt(world, p, t);
+}
+
+/** A knife goes a step further round its ship, its nose the way it circles. */
+function goRoundShip(world: World, p: Projectile): void {
+  const o = p.owner,
+    ob = p.orbit!;
   p.theta = normAngle(p.theta + turnIn(ob.degPerSecond, world.dt));
   const w = toRadians(ob.degPerSecond);
   world.arena.placeFrom(p, o, p.theta, ob.radius);
   p.vx = o.vx - sin(p.theta) * ob.radius * w;
   p.vy = o.vy + cos(p.theta) * ob.radius * w;
   p.angle = angleOf(p.vx - o.vx, p.vy - o.vy);
-  const t = visibleQuarry(world, o, p);
-  if (t && world.arena.distance(p, t) <= ob.strikeRange) strikeAt(world, p, t);
 }
 
 /** A knife that circles its ship breaks off, straight at this target. */
@@ -757,16 +773,15 @@ export function openWell(world: World, p: Projectile): void {
 /** Corrosion and status effects a shot leaves on the ship it hit. */
 export function afflict(world: World, s: Ship, p: Projectile): void {
   if (!s.alive || s.crew <= 0 || isGuarded(s)) return;
-  if (p.corrode) world.record?.corrode(s, p.owner);
-  if (p.corrode)
-    s.dots.push({
-      damage: p.corrode.damage * p.mult,
-      left: p.corrode.ticks,
-      interval: p.corrode.interval,
-      next: p.corrode.interval,
-      color: p.color,
-    });
+  if (p.corrode) startCorroding(world, s, p);
   applyStatus(world, s, p.status, p.color);
+}
+
+/** The shot's acid goes on eating at the ship, a tick at a time. */
+function startCorroding(world: World, s: Ship, p: Projectile): void {
+  const { damage, ticks, interval } = p.corrode!;
+  world.record?.corrode(s, p.owner);
+  s.dots.push({ damage: damage * p.mult, left: ticks, interval, next: interval, color: p.color });
 }
 
 /** A shot that stops against the central body or a singularity: bombs blow, storms open, flak bursts, the rest just stop. */
@@ -799,6 +814,16 @@ export function spendOnShot(world: World, p: Projectile, on: Projectile): void {
 
 /** Bounce a shot off a round body (central body, singularity or rock), mirror-like. */
 export function ricochet(world: World, p: Projectile, body: Body | SolidBody): void {
+  mirrorOff(world, p, body);
+  if (banks(p, body)) {
+    p.banks!--;
+    bankOff(world, p, body);
+  } else if (p.bounces > 0) p.bounces--;
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
+}
+
+/** Turn a shot's way about the face of a round body that it hit, and put it just outside. */
+function mirrorOff(world: World, p: Projectile, body: Body | SolidBody): void {
   const dx = world.arena.dx(body, p),
     dy = world.arena.dy(body, p);
   const d = hypot(dx, dy) || 1,
@@ -808,11 +833,6 @@ export function ricochet(world: World, p: Projectile, body: Body | SolidBody): v
   if (away < 0) kick(p, nx, ny, -2 * away);
   const out = body.r + p.r + 1 - d;
   if (out > 0) world.arena.shift(p, nx * out, ny * out);
-  if (banks(p, body)) {
-    p.banks!--;
-    bankOff(world, p, body);
-  } else if (p.bounces > 0) p.bounces--;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
 }
 
 /** Momentum transfer from a kinetic projectile (mass 0 = energy weapon, no push). */
