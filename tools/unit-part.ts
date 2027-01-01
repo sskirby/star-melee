@@ -12,7 +12,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { run } from 'node:test';
@@ -36,12 +36,23 @@ const PATIENCE = 8 * 60;
 export const TEST_FILES = '{unit,integration}/**/*.test.ts';
 export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
-/** The environment of the test files' processes. Each leaves the code that it compiled for the others, as starting one is mostly compiling: with the
- *  whole game 1 s of the processor, or 0.5 s with this. Node compiles a changed file anew, and leaves this out by itself while it measures coverage. */
-export const testEnv = (): NodeJS.ProcessEnv => ({
-  NODE_COMPILE_CACHE: join(import.meta.dirname, '../node_modules/.cache/node-compile'),
-  ...process.env,
-});
+/** Where the test files' processes leave the code that they compiled for each other. */
+const COMPILED = join(import.meta.dirname, '../node_modules/.cache/node-compile');
+/** That folder is emptied when it has more files than this. A run of all tests leaves about 4,000, and adds some hundreds each time, for what tests write in new folders. */
+const MOST_COMPILED = 12_000;
+
+/** Empties this folder if it holds more than `most` files. */
+export function emptyIfFull(folder: string, most: number): void {
+  const held = globSync('**', { cwd: folder, withFileTypes: true }).filter((f) => f.isFile()).length;
+  if (held > most) rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); // (another run may be writing there)
+}
+
+/** The environment of the test files' processes, which share the code they compile, as starting one is mostly compiling: with the whole game 1 s of
+ *  the processor, or 0.5 s with this. Node compiles a changed file anew, and leaves this out by itself while it measures coverage. */
+export function testEnv(): NodeJS.ProcessEnv {
+  emptyIfFull(COMPILED, MOST_COMPILED);
+  return { NODE_COMPILE_CACHE: COMPILED, ...process.env };
+}
 
 /** The files that part `part` (from 1) of `parts` runs, slowest first, given how many seconds the slow ones take. */
 export const dealFiles = (
@@ -90,6 +101,7 @@ export function coreSeconds(printed: string): number {
 /** How many seconds of one core each file takes, with others beside it. */
 async function timeFiles(files: string[]): Promise<Record<string, number>> {
   const left = [...files],
+    env = testEnv(),
     took: Record<string, number> = {},
     failed: string[] = [];
   await Promise.all(
@@ -97,7 +109,7 @@ async function timeFiles(files: string[]): Promise<Record<string, number>> {
       for (let file = left.shift(); file && !failed.length; file = left.shift()) {
         const child = spawn('bash', ['-c', TIMED, process.execPath, file], {
           stdio: ['ignore', 'ignore', 'pipe'],
-          env: testEnv(),
+          env,
         });
         let said = '';
         child.stderr.on('data', (data) => {

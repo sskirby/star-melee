@@ -13,8 +13,12 @@ const file = (name: string, code: string) => {
 };
 /** Where and in what environment somebody runs tools/test.ts by hand, or CI does. */
 function asRunBy(ci: string) {
-  const { NODE_TEST_CONTEXT: _, NODE_COMPILE_CACHE: __, ...env } = process.env; // (or node thinks that it is one of our own test files, and gets the cache from us)
-  return { cwd: new URL('../../', import.meta.url), env: { ...env, CI: ci }, encoding: 'utf8' as const };
+  const { NODE_TEST_CONTEXT: _, NODE_COMPILE_CACHE: __, ...env } = process.env; // (or node thinks that it is one of our own test files, and shares compiled code as they do)
+  return {
+    cwd: new URL('../../', import.meta.url),
+    env: { ...env, CI: ci, NODE_V8_COVERAGE: undefined },
+    encoding: 'utf8' as const,
+  };
 }
 /** Runs tools/test.ts as somebody would by hand, or on CI. */
 function run(args: string[], ci = '') {
