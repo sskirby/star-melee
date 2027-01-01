@@ -3,7 +3,7 @@
 // src/campaign/ui/campaign-map.ts. src/match/modes/campaign.ts runs it.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react';
 import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../../fight-setup/ark-help.ts';
 import { clickOf, isAgain, type Click } from '../../browser/double-clicks.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
@@ -78,10 +78,10 @@ import { hardestWin, isOpen } from '../campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../market.ts';
 import { shipTrade } from '../rival.ts';
-import { factionCard, knownFactions, shipPick, SIZES } from '../factions.ts';
+import { factionCard, knownFactions, shipPick, type ShipPick, SIZES } from '../factions.ts';
 import { listed } from '../../maths/util.ts';
 import { Icon } from '../../gauntlet/ui/gauntlet-ui.tsx';
-import { sameHex } from '../../maths/hex.ts';
+import { sameHex, type Hex } from '../../maths/hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
 import { canGraft, type Improvement } from '../../fight-setup/improvements.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
@@ -108,6 +108,7 @@ import type { Game } from '../../app/main.ts';
 import type { ArkMod, CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from '../../config/types.ts';
 import { Fleets } from '../../melee/ui/melee-ui.tsx';
 import { wardLost } from '../../sim/missions/ward.ts';
+import type { World } from '../../sim/world/world.ts';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { startsOf } from '../../config/campaign-rules.ts';
 
@@ -377,43 +378,40 @@ function CampaignPanel({ g }: GameProps) {
 
 // ---------------------------------------------------------------- the map
 
-/** What a screen reader hears as the map changes: what came of the last step, and the hex under the cursor. */
-function campaignNews(g: Game): string {
-  const c = g.campaign.run;
-  if (!c) return '';
-  if (g.campaign.list === 'ace' && c.newAce)
-    return [
-      g.campaign.improvedNow,
-      news(g),
-      aceText(c, c.newAce.ship),
-      ...c.newAce.perks.map((one) => `${one.name}: ${one.description}.`),
-    ]
-      .filter(Boolean)
-      .join(' ');
-  const pick = g.campaign.list === 'pick' && shipPick(c);
-  if (pick)
-    return [news(g), `${pick.faction.name}: choose a ship. ${pickText(pick)}`, ...pick.ships.map((s) => `${s.name}.`)]
-      .filter(Boolean)
-      .join(' ');
-  if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
-  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), modsNews(c)].filter(Boolean).join(' ');
-  if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
-  if (g.campaign.list === 'rival' && shipTrade(c))
-    return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
-  if (g.campaign.improving !== null)
-    return [
-      g.campaign.improvedNow,
-      news(g),
-      'Improve a blueprint.',
-      ...c.choices.map(
-        (one) =>
-          `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : one.graft ? `, a graft from the ${one.graft.from.name}` : ''}: ${one.description}.`,
-      ),
-    ]
-      .filter(Boolean)
-      .join(' ');
-  if (g.campaign.probing)
-    return ['Send a probe.', PROBE_TEXT, probeWayText(c, g.campaign.cursor)].filter(Boolean).join(' ');
+/** What a screen reader hears of a new ace, and of the perks to pick from. */
+function aceNews(g: Game, c: Campaign): string {
+  const { ship, perks } = c.newAce!;
+  return [g.campaign.improvedNow, news(g), aceText(c, ship), ...perks.map((one) => `${one.name}: ${one.description}.`)]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** What a screen reader hears of the ships that a faction shares. */
+const pickNews = (g: Game, pick: ShipPick): string =>
+  [news(g), `${pick.faction.name}: choose a ship. ${pickText(pick)}`, ...pick.ships.map((s) => `${s.name}.`)]
+    .filter(Boolean)
+    .join(' ');
+
+/** One improvement to choose, with which ships can have it if not all. */
+function improvementNews(g: Game, one: Improvement): string {
+  const only = one.signature
+    ? `, only for the ${g.shipById(one.signature.ship)!.name}`
+    : one.graft
+      ? `, a graft from the ${one.graft.from.name}`
+      : '';
+  return `${one.name}${only}: ${one.description}.`;
+}
+
+const improveNews = (g: Game, c: Campaign): string =>
+  [g.campaign.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => improvementNews(g, one))]
+    .filter(Boolean)
+    .join(' ');
+
+const probeNews = (g: Game, c: Campaign): string =>
+  ['Send a probe.', PROBE_TEXT, probeWayText(c, g.campaign.cursor)].filter(Boolean).join(' ');
+
+/** What a screen reader hears of the hex under the cursor, and of what came of the last step. */
+function hexNews(g: Game, c: Campaign): string {
   const { title, text, facts, ships, atOnce, quest } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id));
   return [
     g.campaign.improvedNow,
@@ -429,6 +427,23 @@ function campaignNews(g: Game): string {
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** What a screen reader hears as the map changes: what is up in the map's panel. */
+function campaignNews(g: Game): string {
+  const c = g.campaign.run;
+  if (!c) return '';
+  if (g.campaign.list === 'ace' && c.newAce) return aceNews(g, c);
+  const pick = g.campaign.list === 'pick' && shipPick(c);
+  if (pick) return pickNews(g, pick);
+  if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
+  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), modsNews(c)].filter(Boolean).join(' ');
+  if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
+  if (g.campaign.list === 'rival' && shipTrade(c))
+    return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
+  if (g.campaign.improving !== null) return improveNews(g, c);
+  if (g.campaign.probing) return probeNews(g, c);
+  return hexNews(g, c);
 }
 
 const unlockedText = ({ campaign: { unlockedNow } }: Game): string =>
@@ -618,6 +633,27 @@ function TopBar({ g, c }: MapProps) {
   );
 }
 
+/** Scroll a map that is larger than its room so that a hex is in view: with some way to spare, or in the `middle`. */
+function scrollToHex(box: HTMLElement, size: MapSize, h: Hex, middle: boolean): void {
+  const { x, y } = placeOf(h, size),
+    least = size.hex * 2.5;
+  const to = (at: number, from: number, length: number) =>
+    middle ? at - length / 2 : Math.max(at + least - length, Math.min(at - least, from));
+  box.scrollTo({ left: to(x, box.scrollLeft, box.clientWidth), top: to(y, box.scrollTop, box.clientHeight) });
+}
+
+/** Space does what there is to do on the map, and scrolls nothing. (A button that Tab moved to is pressed with it.) */
+function useSpaceForMap(g: Game, room: RefObject<HTMLDivElement | null>): void {
+  useEffect(() => {
+    const noScroll = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && (e.target === document.body || e.target === room.current) && !g.sidePage)
+        e.preventDefault();
+    };
+    window.addEventListener('keydown', noScroll);
+    return () => window.removeEventListener('keydown', noScroll);
+  }, [g]);
+}
+
 function GalaxyMap({ g, c }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null),
     room = useRef<HTMLDivElement>(null),
@@ -627,14 +663,7 @@ function GalaxyMap({ g, c }: MapProps) {
   const { cursor } = g.campaign;
   /** Keep a hex in view on a map that is larger than its room. */
   const reveal = (h: typeof cursor, middle = false) => {
-    const box = room.current,
-      s = size.current;
-    if (!box || !s) return;
-    const { x, y } = placeOf(h, s),
-      least = s.hex * 2.5;
-    const to = (at: number, from: number, length: number) =>
-      middle ? at - length / 2 : Math.max(at + least - length, Math.min(at - least, from));
-    box.scrollTo({ left: to(x, box.scrollLeft, box.clientWidth), top: to(y, box.scrollTop, box.clientHeight) });
+    if (room.current && size.current) scrollToHex(room.current, size.current, h, middle);
   };
   useLayoutEffect(() => {
     const p = (painter.current = new MapPainter(canvas.current!)),
@@ -663,15 +692,15 @@ function GalaxyMap({ g, c }: MapProps) {
   });
   useEffect(() => reveal(cursor), [cursor.row, cursor.col]);
   useKeysTakeFocus(g.steering.flatMap((k) => [k.left, k.right, k.thrust, k.down]));
-  useEffect(() => {
-    // Space does what there is to do, and scrolls nothing. (A button that Tab moved to is pressed with it.)
-    const noScroll = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && (e.target === document.body || e.target === room.current) && !g.sidePage)
-        e.preventDefault();
-    };
-    window.addEventListener('keydown', noScroll);
-    return () => window.removeEventListener('keydown', noScroll);
-  }, [g]);
+  useSpaceForMap(g, room);
+  /** The hex that was clicked, if any. */
+  const hexClicked = (e: MouseEvent<HTMLCanvasElement>) => {
+    // (The first click of a double one may have scrolled the map to keep its hex in view: the second is for what was there before that.)
+    const click = clickOf(e),
+      { left, top } = isAgain(click, clicked.current) ? clicked.current : e.currentTarget.getBoundingClientRect();
+    clicked.current = { ...click, left, top };
+    return hexAt(c.rules.map, size.current!, click.x - left, click.y - top, placesWithFact(c));
+  };
   return (
     <div ref={room} id="map-room" className="flex min-h-0 min-w-0 flex-1 overflow-auto">
       <canvas
@@ -681,11 +710,7 @@ function GalaxyMap({ g, c }: MapProps) {
         aria-label="Map of the galaxy"
         className="m-auto block flex-none cursor-pointer"
         onClick={(e) => {
-          // (The first click of a double one may have scrolled the map to keep its hex in view: the second is for what was there before that.)
-          const click = clickOf(e),
-            { left, top } = isAgain(click, clicked.current) ? clicked.current : e.currentTarget.getBoundingClientRect();
-          clicked.current = { ...click, left, top };
-          const h = hexAt(c.rules.map, size.current!, click.x - left, click.y - top, placesWithFact(c));
+          const h = hexClicked(e);
           if (h) g.campaign.pointAt(h);
         }}
         onDoubleClick={() => {
@@ -1027,6 +1052,13 @@ function CrewButton({
   );
 }
 
+/** Who flies the ship at a place in the fleet. `wing`: how many of it fly at a time. */
+function roleText(g: Game, at: number, wing: number): string {
+  if (at < (g.campaign.twoFly ? 2 : 0)) return `Player ${at + 1}`;
+  if (!at && !g.campaign.crewFlies) return 'You';
+  return at < wing ? 'Wing' : 'Reserve';
+}
+
 /** The fleet: who flies, who waits in reserve, and the crew each ship has left. */
 function FleetList({ g, c }: MapProps) {
   const { fleet, crew } = c.state,
@@ -1059,22 +1091,7 @@ function FleetList({ g, c }: MapProps) {
       {fleet.length === 0 && <p className="m-0">{shipsLeft(c) ? 'No others. Build some.' : 'No ships. Build some.'}</p>}
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {fleet.map((f, i) => (
-          <FleetCard
-            key={i}
-            g={g}
-            c={c}
-            f={f}
-            role={
-              i < (g.campaign.twoFly ? 2 : 0)
-                ? `Player ${i + 1}`
-                : !i && !g.campaign.crewFlies
-                  ? 'You'
-                  : i < wing
-                    ? 'Wing'
-                    : 'Reserve'
-            }
-            at={i}
-          />
+          <FleetCard key={i} g={g} c={c} f={f} role={roleText(g, i, wing)} at={i} />
         ))}
       </CardList>
       {(c.state.waiting ?? []).map((ace, i) => (
@@ -1240,6 +1257,33 @@ const DOCKING_MS = 500;
 /** The docks stay in sight while the list scrolls under them, unless there are more than this: they would take too much of the panel. */
 const MOST_IN_SIGHT = 12;
 
+/** A ship that has just been built flies to its dock from `from`, where its picture was in the list. */
+function flyIn(ship: Element, from: DOMRect): void {
+  const to = ship.getBoundingClientRect(),
+    x = from.x + from.width / 2 - to.x - to.width / 2,
+    y = from.y + from.height / 2 - to.y - to.height / 2,
+    k = from.width / to.width;
+  ship.animate(
+    [
+      { transform: `translate(${x}px, ${y}px) scale(${k})` },
+      { transform: `translate(${x * 0.6}px, ${y * 0.45}px) scale(${k * 1.35})` },
+      { transform: 'none' },
+    ],
+    { duration: DOCKING_MS, easing: 'ease-in-out' },
+  );
+}
+
+/** A dock glows as a ship comes into it, after `delay` ms. */
+function flashDock(dock: Element, delay: number): void {
+  dock.animate(
+    [
+      { boxShadow: '0 0 0 2px var(--color-gold), 0 0 20px var(--color-gold)' },
+      { boxShadow: '0 0 0 0 transparent, 0 0 0 transparent' },
+    ],
+    { duration: 900, delay, easing: 'ease-out' },
+  );
+}
+
 /** The ark's docks with the ships in them, over the list of ships to build. One just built flies there from its row of the list. */
 function Docks({ g, c }: MapProps) {
   const { fleet } = c.state,
@@ -1270,29 +1314,10 @@ function Docks({ g, c }: MapProps) {
     if (!built || !dock || !ship) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const from = document
-        .querySelector(`[data-builds="${CSS.escape(last!.id)}"]`)
-        ?.firstElementChild?.getBoundingClientRect(),
-      to = ship.getBoundingClientRect();
-    if (from && !still && ship.tagName === 'IMG' /* drawn by now */) {
-      const x = from.x + from.width / 2 - to.x - to.width / 2,
-        y = from.y + from.height / 2 - to.y - to.height / 2,
-        k = from.width / to.width;
-      ship.animate(
-        [
-          { transform: `translate(${x}px, ${y}px) scale(${k})` },
-          { transform: `translate(${x * 0.6}px, ${y * 0.45}px) scale(${k * 1.35})` },
-          { transform: 'none' },
-        ],
-        { duration: DOCKING_MS, easing: 'ease-in-out' },
-      );
-    }
-    dock.animate(
-      [
-        { boxShadow: '0 0 0 2px var(--color-gold), 0 0 20px var(--color-gold)' },
-        { boxShadow: '0 0 0 0 transparent, 0 0 0 transparent' },
-      ],
-      { duration: 900, delay: still ? 0 : DOCKING_MS, easing: 'ease-out' },
-    );
+      .querySelector(`[data-builds="${CSS.escape(last!.id)}"]`)
+      ?.firstElementChild?.getBoundingClientRect();
+    if (from && !still && ship.tagName === 'IMG' /* drawn by now */) flyIn(ship, from);
+    flashDock(dock, still ? 0 : DOCKING_MS);
   }, [fleet.length]);
   return (
     <ul
@@ -1834,9 +1859,18 @@ function TradePanel({ g, c }: MapProps) {
   );
 }
 
-const aceText = (c: Campaign, ship: FleetShip) => {
+/** What becomes of an ace if the ship is lost. */
+function aceLossText(c: Campaign): string {
   const pods = Math.max(0, ...workingOf(c).map((m) => m.pods ?? 0));
-  return `${ship.perk ? `${ship.name} has won ${ship.wins} battles. Pick another perk for it.` : `${ship.name} is an ace. Pick a perk that is all its own.`} ${pods >= 1 ? 'If the ship is lost, it gets home in its pod.' : pods ? 'If the ship is lost, it may get home in its pod.' : 'It is lost with the ship, so bring it home.'}`;
+  if (pods >= 1) return 'If the ship is lost, it gets home in its pod.';
+  return pods ? 'If the ship is lost, it may get home in its pod.' : 'It is lost with the ship, so bring it home.';
+}
+
+const aceText = (c: Campaign, ship: FleetShip) => {
+  const why = ship.perk
+    ? `${ship.name} has won ${ship.wins} battles. Pick another perk for it.`
+    : `${ship.name} is an ace. Pick a perk that is all its own.`;
+  return `${why} ${aceLossText(c)}`;
 };
 
 /** A ship has won enough battles: which perk does it get? */
@@ -2135,6 +2169,17 @@ function ImproveList({ g, c }: MapProps) {
 
 // ---------------------------------------------------------------- results
 
+/** Did ships of our own, not of those who joined in, fly into the way out? (Not if it was `held`: then it is the ships of the others that were sent off.) */
+const ownShipsGotAway = (world: World | null | undefined): boolean =>
+  !world?.held && !!world?.ships.some((s, i) => s.side === 0 && s.left && !isGuest(world.seats[i]));
+
+/** Whether the ship to protect is safe. Null if there was none, or it is still there but ours aren't. */
+function wardSaved(world: World | null | undefined, won: boolean): boolean | null {
+  if (!world?.ward) return null;
+  if (won) return true;
+  return wardLost(world) ? false : null;
+}
+
 function campaignResult(g: Game): Result | null {
   const c = g.campaign.run;
   if (!c) return null;
@@ -2149,12 +2194,7 @@ function campaignResult(g: Game): Result | null {
     };
   const went = quest || winner === 0 ? 'won' : winner || g.world?.ward ? 'lost' : 'drawn',
     good = (c.state.over ?? went) === 'won';
-  // (Of our own, not of those who joined in. Only ships that flew into the way out have left: `held` sends off those of the others.)
-  const gotAway =
-    went !== 'won' &&
-    !c.state.over &&
-    !g.world?.held &&
-    !!g.world?.ships.some((s, i) => s.side === 0 && s.left && !isGuest(g.world!.seats[i]));
+  const gotAway = went !== 'won' && !c.state.over && ownShipsGotAway(g.world);
   return {
     ...battleResult(
       c,
@@ -2164,7 +2204,7 @@ function campaignResult(g: Game): Result | null {
       questLost,
       gotAway,
       g.world?.towedBy,
-      g.world?.ward ? went === 'won' || (wardLost(g.world) ? false : null) : null,
+      wardSaved(g.world, went === 'won'),
     ),
     color: good ? 'var(--color-crew)' : gotAway ? 'var(--color-gold)' : 'var(--color-muted)',
   };

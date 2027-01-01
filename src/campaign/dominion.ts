@@ -103,38 +103,7 @@ export function dominionMoves(c: Campaign): DominionNews {
     news: DominionNews = { taken: [], raids: [], caught: false },
     known = c.patrols.filter((p) => c.isSeen(p));
   let came: Outcome | null = null;
-  for (const p of c.patrols) {
-    if (!state.places.includes(p)) continue; // (called off by what another did)
-    const hidden = c.hidden && !p.after;
-    for (let left = c.kindOf(p).moves!; left > 0; left--) {
-      const next = wayOf(c, p)[0],
-        peaceful = c.kindOf(p).peaceful,
-        hunts = !p.raid && !hidden && !next && sameHex(p, state.ark) && sameHex(p.goal ?? p, state.ark);
-      // (They pass an ark by that they don't see, but not if it is where they are to raid.)
-      const meets = !!next && sameHex(next, state.ark) && (!hidden || (!!p.raid && sameHex(next, p.goal!)));
-      // (An ark without ships gets out of their way.)
-      if (peaceful && next && sameHex(next, state.ark)) break; // (they wait for it to go away)
-      if ((meets || hunts) && !peaceful && state.fleet.length) {
-        if (!state.battle) c.begin({ caughtBy: { row: p.row, col: p.col } });
-        break;
-      }
-      if ((meets || hunts) && p.after) {
-        came = both(came, loseTo(c, p));
-        break;
-      } // (nobody is there to stop them)
-      if (!next) break;
-      const there = c.placeAt(next);
-      if (p.raid && there?.held && sameHex(next, p.goal!)) {
-        c.retake(there, p);
-        came = both(came, lostHome(c, there));
-        news.taken.push(there.name);
-        break;
-      }
-      if (c.isTaken(next)) break; // (the ark was there when it was seen)
-      Object.assign(p, { row: next.row, col: next.col });
-      if (p.after) c.uncover(p);
-    }
-  }
+  for (const p of c.patrols) if (state.places.includes(p)) came = both(came, patrolMoves(c, p, news.taken)); // (not if it was called off by what another did)
   came = both(came, flagshipMoves(c));
   if (!state.battle) came = both(came, c.drift()); // (a battle is fought where it began)
   sendRaiders(c);
@@ -144,33 +113,80 @@ export function dominionMoves(c: Campaign): DominionNews {
   if (c.hunted && !state.hunt) news.hunt = true;
   aim(c);
   news.caught = state.battle === 'flagship' ? 'flagship' : !!state.battle && foeName(c);
-  for (const p of c.patrols)
-    if (p.raid && c.isSeen(p) && !known.includes(p) && turnsOf(c, p))
-      news.raids.push({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) });
+  news.raids = raidsInSight(c, known);
   return news;
 }
 
-/** The flagship goes after the ark. If it catches it, that is the last battle, or the end if there is no ship left to fly it. Returns what came of quests: ships that are away for them come back if there is no other. */
+/** Ships that go about take their moves of a turn, up to the ark or the place that they are to raid. Returns what came of quests. `taken`: the names of the places that were taken back, to add to. */
+function patrolMoves(c: Campaign, p: Place, taken: string[]): Outcome | null {
+  const { state } = c,
+    { moves, peaceful } = c.kindOf(p);
+  for (let left = moves!; left > 0; left--) {
+    const next: Hex | undefined = wayOf(c, p)[0],
+      meets = meetsArk(c, p, next);
+    if (peaceful && next && sameHex(next, state.ark)) return null; // (they wait for it to go away)
+    if (meets && !peaceful && state.fleet.length) {
+      if (!state.battle) c.begin({ caughtBy: { row: p.row, col: p.col } });
+      return null;
+    }
+    // (An ark without ships gets out of their way, and nobody is there to stop them.)
+    if (meets && p.after) return loseTo(c, p);
+    if (!next) return null;
+    const there = c.placeAt(next);
+    if (p.raid && there?.held && sameHex(next, p.goal!)) return retakePlace(c, there, p, taken);
+    if (c.isTaken(next)) return null; // (the ark was there when it was seen)
+    Object.assign(p, { row: next.row, col: next.col });
+    if (p.after) c.uncover(p);
+  }
+  return null;
+}
+
+/** Do these ships come upon the ark, which is on the `next` hex of their way, or where they have been looking for it? They pass it by if they don't see it, but not if it is where they are to raid. */
+function meetsArk(c: Campaign, p: Place, next: Hex | undefined): boolean {
+  const { ark } = c.state,
+    hidden = c.hidden && !p.after;
+  if (next) return sameHex(next, ark) && (!hidden || (!!p.raid && sameHex(next, p.goal!)));
+  return !p.raid && !hidden && sameHex(p, ark) && sameHex(p.goal ?? p, ark);
+}
+
+/** Raiders take a place back from the ark, and its name is added to those `taken`. Returns what its faction makes of that. */
+function retakePlace(c: Campaign, place: Place, raiders: Place, taken: string[]): Outcome | null {
+  c.retake(place, raiders);
+  taken.push(place.name);
+  return lostHome(c, place);
+}
+
+/** The raiders that the player sees now, but for those already `known`. */
+function raidsInSight(c: Campaign, known: readonly Place[]): DominionNews['raids'] {
+  return c.patrols
+    .filter((p) => p.raid && c.isSeen(p) && !known.includes(p) && turnsOf(c, p))
+    .map((p) => ({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) }));
+}
+
+/** The flagship goes after the ark. If it catches it, that is the last battle, or the end. Returns what came of quests. */
 function flagshipMoves(c: Campaign): Outcome | null {
   const { state, hidden } = c;
   for (let left = c.rules.flagship.moves; left > 0 && c.hunter; left--) {
     const next = wayOf(c, c.hunter)[0],
       meets = [state.flagship, next].some((h) => h && sameHex(h, state.ark));
-    if (meets && !hidden) {
-      if (state.battle) return null; // (it waits its turn)
-      const quests = state.fleet.length
-        ? []
-        : questsOf(c)
-            .filter((q) => q.entered || q.lent)
-            .map((q) => fail(c, q, 'off'));
-      if (state.fleet.length) c.begin('flagship');
-      else state.over = 'lost';
-      return quests.length ? { ...nothing(), quests } : null;
-    }
+    if (meets && !hidden) return state.battle ? null : flagshipCatchesArk(c); // (it waits its turn)
     if (!next || c.isTaken(next)) return null;
     Object.assign(state.flagship, { row: next.row, col: next.col });
   }
   return null;
+}
+
+/** The last battle begins, or it is the end if there is no ship left to fly it. Returns what came of quests: ships that are away for them come back if there is no other. */
+function flagshipCatchesArk(c: Campaign): Outcome | null {
+  const { state } = c,
+    quests = state.fleet.length
+      ? []
+      : questsOf(c)
+          .filter((q) => q.entered || q.lent)
+          .map((q) => fail(c, q, 'off'));
+  if (state.fleet.length) c.begin('flagship');
+  else state.over = 'lost';
+  return quests.length ? { ...nothing(), quests } : null;
 }
 
 /** The places held that nobody is on the way to, the nearest to the flagship first. */
@@ -207,23 +223,12 @@ function sendRaiders(c: Campaign): void {
 
 /** Say where each patrol goes next: on to its goal, where the ark was seen if they hunt it, or somewhere else once it is there. */
 export function aim(c: Campaign): void {
-  const {
-      state,
-      rules: { patrols },
-    } = c,
-    { huntFrom } = patrols,
-    { ark } = state,
-    wanted = questsOf(c).some((q) => cardOf(c, q.id).hunted);
-  const sight = Math.max(
-    Math.min(1, patrols.sight),
-    workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), patrols.sight),
-  );
-  // (Seen by those who look for it now, or gone from where they looked.)
-  const hunters = c.patrols.filter((p) => !c.kindOf(p).peaceful && !p.after),
-    eyes: Hex[] = [...hunters, ...(state.hunt ? [state.flagship] : [])];
-  if (!c.hidden && (wanted || eyes.some((h) => hexDistance(h, ark) <= sight))) c.spot();
-  else if (state.trail && eyes.some((h) => hexDistance(h, state.trail!) <= 1)) state.trail = null;
+  const { state } = c,
+    wanted = questsOf(c).some((q) => cardOf(c, q.id).hunted),
+    hunters = c.patrols.filter((p) => !c.kindOf(p).peaceful && !p.after);
+  lookForArk(c, hunters, wanted);
   if (c.hunted) aimFlagship(c);
+  const hunt = wanted || c.hunted || state.alarm >= c.rules.patrols.huntFrom;
   for (const p of c.patrols) {
     if (p.after) continue; // (they know, see `look` in src/campaign/campaign.ts)
     if (p.raid && c.placeAt(p.goal!)?.held) continue;
@@ -231,20 +236,35 @@ export function aim(c: Campaign): void {
       p.raid = false;
       p.goal = undefined;
     }
-    if (
-      hunters.includes(p) &&
-      (wanted || c.hunted || state.alarm >= huntFrom) &&
-      state.trail &&
-      canReach(c, p, state.trail)
-    ) {
-      p.goal = { ...state.trail };
-      continue;
-    }
-    const inTheWay = (h: Hex) => !hunters.includes(p) && sameHex(h, ark); // (for one that waits until the ark is gone)
-    if (p.goal && !inTheWay(p.goal) && !c.isTaken(p.goal) && !c.keepsOut(p.goal) && wayOf(c, p).length) continue;
-    p.goal = somewhere(c, p, inTheWay);
+    const isHunter = hunters.includes(p);
+    if (isHunter && hunt && state.trail && canReach(c, p, state.trail)) p.goal = { ...state.trail };
+    else if (!canGoOn(c, p, isHunter)) p.goal = somewhere(c, p, (h) => isInTheWay(c, h, isHunter));
   }
 }
+
+/** The Dominion sees the ark if one of these, or the flagship once it hunts, is near enough, or if it is `wanted`. Those who are where it was last seen find it gone. */
+function lookForArk(c: Campaign, hunters: readonly Place[], wanted: boolean): void {
+  const { state } = c,
+    eyes: Hex[] = [...hunters, ...(state.hunt ? [state.flagship] : [])],
+    sight = sightOf(c);
+  if (!c.hidden && (wanted || eyes.some((h) => hexDistance(h, state.ark) <= sight))) c.spot();
+  else if (state.trail && eyes.some((h) => hexDistance(h, state.trail!) <= 1)) state.trail = null;
+}
+
+/** How many hexes away the Dominion's ships see the ark: less far with some of its mods, but always beside them. */
+function sightOf(c: Campaign): number {
+  const { sight } = c.rules.patrols;
+  return Math.max(
+    Math.min(1, sight),
+    workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), sight),
+  );
+}
+
+/** Can this patrol still go on to its goal? */
+const canGoOn = (c: Campaign, p: Place, isHunter: boolean): boolean =>
+  !!p.goal && !isInTheWay(c, p.goal, isHunter) && !c.isTaken(p.goal) && !c.keepsOut(p.goal) && wayOf(c, p).length > 0;
+/** Is the ark on this hex, for a patrol that waits until it is gone? */
+const isInTheWay = (c: Campaign, at: Hex, isHunter: boolean): boolean => !isHunter && sameHex(at, c.state.ark);
 
 /** The flagship goes where the ark was last seen. If nobody finds it there, it looks elsewhere. */
 function aimFlagship(c: Campaign): void {

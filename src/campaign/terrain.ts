@@ -34,24 +34,18 @@ export function drawTerrain(
   const rng = makeRng((seed ^ TERRAIN_SEED) >>> 0),
     all: Terrain[] = [],
     solid: Hex[] = [];
-  const along = (h: Hex) => hexDistance(h, ark) / (hexDistance(h, ark) + hexDistance(h, flagship));
+  const along = (h: Hex) => hexDistance(h, ark) / (hexDistance(h, ark) + hexDistance(h, flagship)),
+    isIn = (h: Hex, [from, to]: readonly [number, number]) => along(h) >= from && along(h) <= to;
+  const isFree = (h: Hex) =>
+      hexDistance(h, ark) > CLEAR && !sameHex(h, flagship) && !all.some((t) => t.hexes.some((o) => sameHex(o, h))),
+    standsAlone = (h: Hex) => !taken.some((o) => sameHex(o, h)) && !solid.some((o) => hexDistance(o, h) < 2);
   // (Solid ones first, while there is room, and never two side by side: that could shut the ark in.)
   for (const kind of [...terrain].sort((a, b) => Number(isSolid(b)) - Number(isSolid(a)))) {
     for (let i = 0; i < kind.count; i++) {
-      const free = shuffled(hexesOf(map), rng).filter(
-        (h) =>
-          hexDistance(h, ark) > CLEAR &&
-          !sameHex(h, flagship) &&
-          !all.some((t) => t.hexes.some((o) => sameHex(o, h))) &&
-          along(h) >= kind.where[0] &&
-          along(h) <= kind.where[1] &&
-          (!isSolid(kind) || (![...taken].some((o) => sameHex(o, h)) && !solid.some((o) => hexDistance(o, h) < 2))),
-      );
-      const hexes = kind.leads
-        ? pairOf(free)
-        : isSolid(kind)
-          ? free.slice(0, 1)
-          : grow(free, kind.hexes, kind.look === 'belt', rng);
+      const open = shuffled(hexesOf(map), rng).filter(
+          (h) => isFree(h) && isIn(h, kind.where) && (!isSolid(kind) || standsAlone(h)),
+        ),
+        hexes = spread(kind, open, rng);
       if (!hexes.length) continue;
       if (isSolid(kind)) solid.push(...hexes);
       all.push({ kind: kind.id, hexes, ...(kind.drifts && !isSolid(kind) ? { heading: rng() < 0.5 ? 1 : -1 } : {}) });
@@ -60,8 +54,14 @@ export function drawTerrain(
   return all;
 }
 
+/** The hexes that terrain of this kind lies on, of those that are open. */
+function spread(kind: CampaignTerrain, open: readonly Hex[], rng: Rng): Hex[] {
+  if (kind.leads) return pairOf(open);
+  return isSolid(kind) ? open.slice(0, 1) : grow(open, kind.hexes, kind.look === 'belt', rng);
+}
+
 /** Two hexes far from each other. None if there is no such pair. */
-function pairOf([first, ...others]: Hex[]): Hex[] {
+function pairOf([first, ...others]: readonly Hex[]): Hex[] {
   const far = others.sort((a, b) => hexDistance(b, first) - hexDistance(a, first))[0];
   return far && hexDistance(far, first) > CLEAR ? [first, far] : [];
 }
@@ -98,16 +98,21 @@ export function drifted(
     { drifts } = kind;
   if (!heading || !drifts || isSolid(kind)) return t;
   const moved = t.hexes.map(({ row, col }) => ({ row, col: col + heading * drifts })),
-    cols = moved.map((h) => h.col),
-    rows = moved.map((h) => h.row);
-  if (Math.max(...cols) >= 0 && Math.min(...cols) < width) return { ...t, hexes: moved };
+    isOnMap = moved.some((h) => h.col >= 0) && moved.some((h) => h.col < width);
+  return { ...t, hexes: isOnMap ? moved : comeInAgain(moved, heading, width, height, rng) };
+}
+
+/** What has left the map on one side, on its first hexes of the other. */
+function comeInAgain(hexes: readonly Hex[], heading: 1 | -1, width: number, height: number, rng: Rng): Hex[] {
+  const cols = hexes.map((h) => h.col),
+    rows = hexes.map((h) => h.row);
   const over = heading > 0 ? -Math.max(...cols) : width - 1 - Math.min(...cols),
     top = Math.min(...rows),
     high = Math.max(...rows) - top;
   // (By an even number of rows, or every second one would be half a hex off.)
   const choices = Math.floor((height - 1 - high - (top & 1)) / 2) + 1,
     down = choices > 0 ? 2 * Math.floor(rng() * choices) + (top & 1) - top : 0;
-  return { ...t, hexes: moved.map(({ row, col }) => ({ row: row + down, col: col + over })) };
+  return hexes.map(({ row, col }) => ({ row: row + down, col: col + over }));
 }
 
 /** Is this terrain that these rules could have laid? May throw if it is nothing like it. */

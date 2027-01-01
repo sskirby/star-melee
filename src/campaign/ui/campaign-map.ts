@@ -145,6 +145,29 @@ function flatSpot(x: number, y: number, { hex, width, top, across, deep }: MapSi
   return { x: (x - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, y: down * deep - 1 - MARGIN };
 }
 
+/** The place, of these, whose fact is written over this spot. */
+const factAt = (places: readonly Hex[], size: MapSize, x: number, y: number): Hex | undefined =>
+  places.find((p) => {
+    const at = placeOf(p, size),
+      up = (at.y - y) / at.hex;
+    return up > FACT.from && up < FACT.to && Math.abs(x - at.x) < FACT.beside * at.hex;
+  });
+
+/** The hex whose middle is nearest to a spot of the flat map, if that is within a hex's size of one. */
+function nearestHex(map: { width: number; height: number }, spot: { x: number; y: number }): Hex | null {
+  let best: Hex | null = null,
+    least = 1;
+  for (const h of hexesOf(map)) {
+    const at = hexCentre(h),
+      d = Math.hypot(at.x - spot.x, at.y - spot.y);
+    if (d < least) {
+      least = d;
+      best = h;
+    }
+  }
+  return best;
+}
+
 /** The hex at a spot on the map, or null outside it. `places`: those whose fact is written over them, which stands out over the hexes behind. */
 export function hexAt(
   map: { width: number; height: number },
@@ -153,24 +176,9 @@ export function hexAt(
   y: number,
   places: readonly Hex[] = [],
 ): Hex | null {
-  const over = places.find((p) => {
-    const at = placeOf(p, size),
-      up = (at.y - y) / at.hex;
-    return up > FACT.from && up < FACT.to && Math.abs(x - at.x) < FACT.beside * at.hex;
-  });
+  const over = factAt(places, size, x, y);
   if (over) return { row: over.row, col: over.col };
-  const flat = flatSpot(x, y, size);
-  let best: Hex | null = null,
-    least = 1;
-  for (const h of hexesOf(map)) {
-    const at = hexCentre(h),
-      d = Math.hypot(at.x - flat.x, at.y - flat.y);
-    if (d < least) {
-      least = d;
-      best = h;
-    }
-  }
-  return best;
+  return nearestHex(map, flatSpot(x, y, size));
 }
 
 /** Which way a ship points that goes from one spot to another, clockwise from up the page. Null if it goes nowhere. */
@@ -329,17 +337,33 @@ export class MapPainter {
     const g = this.canvas.getContext('2d'),
       {
         view,
-        size,
-        size: { width, height },
+        size: { width },
       } = this;
     if (!g || !view) return;
     const { campaign: c, cursor } = view,
-      { state } = c,
-      hexes = hexesOf(c.rules.map),
-      inReach = c.reach,
-      at = (h: Hex) => placeOf(h, size);
+      hexes = hexesOf(c.rules.map);
     const ratio = this.canvas.width / width;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.paintBackdrop(g);
+    this.paintClouds(g);
+    this.paintCloud(g, hexes);
+    this.paintGrid(g, hexes);
+    this.paintSpace(g, hexes);
+    this.paintTerrain(g);
+    this.paintSignals(g);
+    if (view.probing && !sameHex(cursor, c.state.ark)) this.paintWays(g);
+    this.paintCursor(g);
+    this.paintHeadings(g);
+    this.paintPlaces(g);
+    this.paintQuestMarks(g);
+    this.paintFlagship(g);
+    this.paintArk(g);
+    this.paintReadings(g);
+  }
+
+  /** Empty space with the galaxy in it, dimmed. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
+    const { width, height } = this.size;
     g.fillStyle = EMPTY_SPACE;
     g.fillRect(0, 0, width, height);
     if (this.sky) {
@@ -350,13 +374,16 @@ export class MapPainter {
     }
     g.fillStyle = DIMMED;
     g.fillRect(0, 0, width, height);
-    this.paintClouds(g);
-    this.paintCloud(g, hexes);
+  }
 
+  /** The lines between the hexes, and the light in those the ark can reach and in the flagship's. */
+  private paintGrid(g: CanvasRenderingContext2D, hexes: readonly Hex[]): void {
+    const { campaign: c } = this.view!,
+      inReach = c.reach;
     hexes.forEach((h, i) => {
       const reach = inReach.has(i),
-        boss = sameHex(h, state.flagship);
-      outline(g, h, size, 0.97);
+        boss = sameHex(h, c.state.flagship);
+      outline(g, h, this.size, 0.97);
       if (reach || boss) {
         g.fillStyle = boss ? 'rgba(255,90,70,0.2)' : 'rgba(95,168,255,0.12)';
         g.fill();
@@ -365,58 +392,76 @@ export class MapPainter {
       g.lineWidth = reach ? 1.6 : 1;
       g.stroke();
     });
+  }
 
-    this.paintSpace(g, hexes);
-    this.paintTerrain(g);
-    this.paintSignals(g);
-    if (view.probing && !sameHex(cursor, state.ark)) this.paintWays(g);
-    outline(g, cursor, size, 0.9);
+  private paintCursor(g: CanvasRenderingContext2D): void {
+    outline(g, this.view!.cursor, this.size, 0.9);
     g.strokeStyle = GOODS;
     g.lineWidth = 2.5;
     g.stroke();
+  }
+
+  /** Where the ships of the Dominion that the player can see are headed, and the flagship once it hunts. */
+  private paintHeadings(g: CanvasRenderingContext2D): void {
+    const { campaign: c, cursor } = this.view!;
     for (const p of [...c.patrols.filter((one) => c.isSeen(one)), ...(c.hunter ? [c.hunter] : [])])
       this.paintHeading(g, p, sameHex(p, cursor) || (!!p.goal && sameHex(p.goal, cursor)));
-    for (const place of [...state.places].sort((a, b) => a.row - b.row)) {
+  }
+
+  /** The places that are seen, and a "?" where there is only something to be noticed. */
+  private paintPlaces(g: CanvasRenderingContext2D): void {
+    const { campaign: c } = this.view!;
+    for (const place of [...c.state.places].sort((a, b) => a.row - b.row)) {
       // (what is nearer goes over what is behind it)
-      const spot = spotOf(this.patrols.get(place) ?? hexCentre(place), size),
+      const spot = spotOf(this.patrols.get(place) ?? hexCentre(place), this.size),
         { x, y, hex: s } = spot;
       if (c.isSeen(place)) this.paintPlace(g, place, spot);
       else if (c.isNoticed(place)) write(g, '?', x, y + s * 0.28, s * 0.85, GOODS, true);
     }
+  }
+
+  /** A dashed ring where a quest goes on, with its name where nothing else has one. */
+  private paintQuestMarks(g: CanvasRenderingContext2D): void {
+    const { campaign: c, wordless } = this.view!;
     for (const q of questsOf(c)) {
-      const { x, y, hex: s } = at(q.at),
+      const spot = placeOf(q.at, this.size),
+        { x, y, hex: s } = spot,
         place = c.placeAt(q.at);
       if (!hasSpot(q)) continue;
-      onMap(g, at(q.at), () => {
-        g.beginPath();
-        g.arc(0, 0, s * 0.6, 0, FULL_TURN);
-        g.strokeStyle = GOODS;
-        g.lineWidth = 2;
-        g.setLineDash([s * 0.2, s * 0.14]);
-        g.stroke();
-        g.setLineDash([]);
-      });
-      if (sameHex(q.at, state.ark) || (place && c.isSeen(place))) continue; // (which has a name there itself)
+      ring(g, spot, 0.6, GOODS, 2, [s * 0.2, s * 0.14]);
+      if (sameHex(q.at, c.state.ark) || (place && c.isSeen(place))) continue; // (which has a name there itself)
       if (!place || !c.isNoticed(place)) write(g, '!', x, y + s * 0.26, s * 0.85, GOODS, true); // (or it has a '?')
-      if (!view.wordless) write(g, cardOf(c, q.id).name, x, y + s * 0.84, s * 0.3, GOODS, false, s * 1.75);
+      if (!wordless) write(g, cardOf(c, q.id).name, x, y + s * 0.84, s * 0.3, GOODS, false, s * 1.75);
     }
-    const home = spotOf(this.patrols.get(state.flagship) ?? hexCentre(state.flagship), size);
-    shadow(g, home, 0.6);
-    picture(g, view.portraits.ship(c.flagship), home.x, home.y - home.hex * HOVER, home.hex * 1.6, -QUARTER_TURN);
-    if (!view.wordless) write(g, 'Flagship', home.x, home.y + home.hex * 0.82, home.hex * 0.32, DANGER, true);
+  }
 
+  private paintFlagship(g: CanvasRenderingContext2D): void {
+    const { campaign: c, portraits, wordless } = this.view!,
+      { flagship } = c.state,
+      home = spotOf(this.patrols.get(flagship) ?? hexCentre(flagship), this.size);
+    shadow(g, home, 0.6);
+    picture(g, portraits.ship(c.flagship), home.x, home.y - home.hex * HOVER, home.hex * 1.6, -QUARTER_TURN);
+    if (!wordless) write(g, 'Flagship', home.x, home.y + home.hex * 0.82, home.hex * 0.32, DANGER, true);
+  }
+
+  private paintArk(g: CanvasRenderingContext2D): void {
+    const { campaign: c, portraits, ships, wordless } = this.view!;
     // (In the corner of a place it is at, which stays in sight.)
-    const ark = spotOf(this.ark, size),
+    const ark = spotOf(this.ark, this.size),
       { hex: s } = ark,
       own = c.rules.ark.ship,
-      look = view.ships.find((q) => q.id === own);
+      look = ships.find((q) => q.id === own);
     onMap(g, ark, () => glow(g, s * 1.1, 'rgba(95,168,255,0.45)'));
     shadow(g, ark, 0.55);
-    if (look) picture(g, view.portraits.ship(look), ark.x, ark.y - s * HOVER, s * 1.5, this.ark.turn);
-    if (!view.wordless && !c.placeAt(state.ark)) write(g, 'Ark', ark.x, ark.y + s * 0.88, s * 0.34, '#bfe0ff', true);
+    if (look) picture(g, portraits.ship(look), ark.x, ark.y - s * HOVER, s * 1.5, this.ark.turn);
+    if (!wordless && !c.placeAt(c.state.ark)) write(g, 'Ark', ark.x, ark.y + s * 0.88, s * 0.34, '#bfe0ff', true);
+  }
+
+  /** How far away each signal was heard from, on the hexes where readings were taken. */
+  private paintReadings(g: CanvasRenderingContext2D): void {
     this.tracked.forEach((q, i) =>
       q.readings!.forEach((r) => {
-        const { x, y, hex } = at(r);
+        const { x, y, hex } = placeOf(r, this.size);
         write(
           g,
           String(r.away),
@@ -507,35 +552,47 @@ export class MapPainter {
 
   /** Stars, black holes, rocks, and the lightning of storms. */
   private paintTerrain(g: CanvasRenderingContext2D): void {
-    const { campaign: c, portraits, game } = this.view!;
+    const { campaign: c } = this.view!;
     for (const { t, h, kind, own } of this.terrainInSight('star', 'blackHole', 'belt', 'storm')) {
       const rng = makeRng(own),
-        spot = placeOf(h, this.size),
-        { x, hex: s } = spot,
-        y = spot.y - s * HOVER;
+        spot = placeOf(h, this.size);
       if (kind.look === 'star' || kind.look === 'blackHole') {
-        const look = portraits.body(game, own, kind.look),
-          size = s * (kind.look === 'star' ? 3 : 2.4);
-        if (kind.look === 'blackHole') picture(g, look, x, y, size);
-        g.save();
-        g.globalCompositeOperation = 'lighter'; // (as bright as in a battle, where they glow)
-        picture(g, look, x, y, size);
-        g.restore();
+        this.paintBody(g, spot, kind.look, own);
         const [one, two] = t.hexes;
         if (kind.leads && c.isCharted(h) && sameHex(h, one)) this.dotted(g, one, two);
-      } else if (kind.look === 'belt') {
-        for (let k = 0; k < ROCKS_IN_HEX; k++) {
-          const way = rng() * FULL_TURN,
-            far = Math.sqrt(rng()) * ROCK.within,
-            dx = Math.cos(way) * far,
-            dy = Math.sin(way) * far * spot.flat,
-            size = lerp(ROCK.least, ROCK.most, rng() ** 3);
-          g.globalAlpha = rng.range(0.65, 1);
-          picture(g, portraits.rock((own % 40) + (k % 5)), x + dx * s, spot.y + dy * s, size * s, own + k);
-        }
-        g.globalAlpha = 1;
-      } else if (rng() < STRUCK) this.paintLightning(g, spot, rng);
+      } else if (kind.look === 'belt') this.paintRocks(g, spot, own, rng);
+      else if (rng() < STRUCK) this.paintLightning(g, spot, rng);
     }
+  }
+
+  /** A star or a black hole, over its hex. */
+  private paintBody(g: CanvasRenderingContext2D, spot: Spot, body: 'star' | 'blackHole', own: number): void {
+    const { portraits, game } = this.view!,
+      { x, hex: s } = spot,
+      y = spot.y - s * HOVER,
+      look = portraits.body(game, own, body),
+      size = s * (body === 'star' ? 3 : 2.4);
+    if (body === 'blackHole') picture(g, look, x, y, size);
+    g.save();
+    g.globalCompositeOperation = 'lighter'; // (as bright as in a battle, where they glow)
+    picture(g, look, x, y, size);
+    g.restore();
+  }
+
+  /** The rocks of a hex of a belt. */
+  private paintRocks(g: CanvasRenderingContext2D, spot: Spot, own: number, rng: Rng): void {
+    const { portraits } = this.view!,
+      { x, hex: s } = spot;
+    for (let k = 0; k < ROCKS_IN_HEX; k++) {
+      const way = rng() * FULL_TURN,
+        far = Math.sqrt(rng()) * ROCK.within,
+        dx = Math.cos(way) * far,
+        dy = Math.sin(way) * far * spot.flat,
+        size = lerp(ROCK.least, ROCK.most, rng() ** 3);
+      g.globalAlpha = rng.range(0.65, 1);
+      picture(g, portraits.rock((own % 40) + (k % 5)), x + dx * s, spot.y + dy * s, size * s, own + k);
+    }
+    g.globalAlpha = 1;
   }
 
   /** A bolt across a hex of a storm, with a glow where it starts. */
@@ -572,12 +629,8 @@ export class MapPainter {
     g.fillStyle = '#b9a5ff';
     g.globalAlpha = 0.6;
     for (let k = 2; k < n - 1; k++) {
-      const dot = spotOf({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, this.size);
-      onMap(g, dot, () => {
-        g.beginPath();
-        g.arc(0, 0, dot.hex * 0.07, 0, FULL_TURN);
-        g.fill();
-      });
+      const spot = spotOf({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, this.size);
+      dot(g, spot, 0.07);
     }
     g.restore();
   }
@@ -632,38 +685,33 @@ export class MapPainter {
         this.patrols.get('kind' in patrol ? patrol : c.state.flagship) ?? hexCentre(patrol),
         ...way.map(hexCentre),
       ],
-      end = spotOf(spots.at(-1)!, this.size),
-      { hex: s } = end;
+      end = spotOf(spots.at(-1)!, this.size);
     g.save();
     g.globalAlpha = chosen ? 1 : 0.55;
     g.fillStyle = DANGER;
+    this.paintSteps(g, spots, patrol, way, whole);
+    if (whole) paintSight(g, end);
+    g.restore();
+  }
+
+  /** Dots along the way, from hex to hex. `spots`: where it is on screen, and then each hex of `way`. `whole`: the way ends where it is headed. */
+  private paintSteps(
+    g: CanvasRenderingContext2D,
+    spots: readonly { x: number; y: number }[],
+    patrol: Mover,
+    way: readonly Hex[],
+    whole: boolean,
+  ): void {
     for (let leg = 1; leg < spots.length; leg++) {
       if (hexDistance(way[leg - 1], way[leg - 2] ?? patrol) > 1) continue; // (through a gate)
       const [from, to] = [spots[leg - 1], spots[leg]];
       for (const t of [0.25, 0.5, 0.75, 1]) {
         const last = whole && leg === spots.length - 1;
         if ((leg === 1 && t < 0.5) || (last && t > 0.5)) continue; // (clear of the ships and of the mark)
-        const dot = spotOf({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, this.size);
-        onMap(g, dot, () => {
-          g.beginPath();
-          g.arc(0, 0, dot.hex * 0.06, 0, FULL_TURN);
-          g.fill();
-        });
+        const spot = spotOf({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, this.size);
+        dot(g, spot, 0.06);
       }
     }
-    // Four corners around the hex's middle, as of a sight.
-    if (whole)
-      onMap(g, end, () => {
-        g.strokeStyle = DANGER;
-        g.lineWidth = 2;
-        for (let k = 0; k < 4; k++) {
-          const a = (FULL_TURN * (k + 0.5)) / 4;
-          g.beginPath();
-          g.arc(0, 0, s * 0.42, a - 0.45, a + 0.45);
-          g.stroke();
-        }
-      });
-    g.restore();
   }
 
   /** Whose space the hexes are in, as far as they are uncovered: a tint, with no edge, as the hexes have theirs. */
@@ -684,13 +732,7 @@ export class MapPainter {
   private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
     const { name, color } = factionCard(this.view!.campaign, id),
       { x, y, hex: s } = spot;
-    onMap(g, spot, () => {
-      g.beginPath();
-      g.arc(0, 0, s * 0.84, 0, FULL_TURN);
-      g.strokeStyle = color;
-      g.lineWidth = 2.5;
-      g.stroke();
-    });
+    ring(g, spot, 0.84, color, 2.5);
     if (!this.view!.wordless)
       write(
         g,
@@ -705,81 +747,102 @@ export class MapPainter {
   }
 
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
-    const { campaign: c, portraits, game, ships } = this.view!,
-      { x, hex: s } = spot,
-      y = spot.y - s * HOVER,
-      kind = c.kindOf(place),
-      here = sameHex(place, c.state.ark);
-    // (The number of a place changes when another is used up, its spot on the map doesn't.)
-    const own = (c.state.seed % 1000) + place.row * 31 + place.col * 7,
-      ship = (id?: string) => {
-        const cfg = ships.find((q) => q.id === id);
-        return cfg ? portraits.ship(cfg) : null;
-      };
-    const wreck = c.rules.dominion[own % Math.max(1, c.rules.dominion.length)];
-    if (place.held)
-      onMap(g, spot, () => {
-        g.beginPath();
-        g.arc(0, 0, s * 0.74, 0, FULL_TURN);
-        g.strokeStyle = OURS;
-        g.lineWidth = 2;
-        g.stroke();
-      });
+    const { campaign: c } = this.view!,
+      { x, hex: s } = spot;
+    if (place.held) ring(g, spot, 0.74, OURS, 2);
     shadow(g, spot, 0.5);
-    if (here) g.globalAlpha = 0.55; // the ark is over it
-    if (hasPlaceModel(kind.look)) picture(g, portraits.place(kind.look, own), x, y - s * 0.04, s * PLACE_SIZE);
-    else if (kind.look === 'planet') picture(g, portraits.planet(game, own, kind.planet), x, y, s * 1.35);
-    else if (kind.look === 'rival') {
-      g.save();
-      g.translate(x, y);
-      glow(g, s * 0.8, 'rgba(255,215,106,0.35)');
-      g.restore();
-      guardsOf(c, place)
-        .slice(0, 1)
-        .forEach((id) => picture(g, ship(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4));
-    } else if (kind.look === 'lastArk') brokenShip(g, ship(c.rules.ark.ship), x, y, s * 1.45);
-    else if (kind.look === 'derelict') {
-      g.globalAlpha *= 0.6;
-      picture(g, ship(wreck), x, y, s * 1.2, own);
-    } else if (kind.look === 'wrecks')
-      for (const [k, dx, dy, big] of [
-        [0, -0.22, 0.12, 1.05],
-        [1, 0.36, -0.22, 0.85],
-      ] as const)
-        brokenShip(
-          g,
-          ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]),
-          x + dx * s,
-          y + dy * s,
-          s * big,
-        );
-    else
-      guardsOf(c, place)
-        .slice(0, 2)
-        .forEach((id, k) =>
-          picture(
-            g,
-            ship(id),
-            x + (k ? 0.34 : -0.26) * s,
-            y + (k ? 0.18 : -0.12) * s,
-            s * (k ? 0.75 : 0.95),
-            -QUARTER_TURN,
-          ),
-        );
-    // (The beast lies in the middle of its nest.)
-    if (kind.look === 'nest')
-      guardsOf(c, place)
-        .slice(0, 1)
-        .forEach((id) => picture(g, ship(id), x, y - s * 0.1, s * 1.25, -QUARTER_TURN * 0.6));
+    if (sameHex(place, c.state.ark)) g.globalAlpha = 0.55; // the ark is over it
+    this.paintLook(g, place, spot);
     g.globalAlpha = 1;
-    const owner = factionsOf(c).find((f) => sameHex(f.home, place) && kind.homeworld);
+    const { homeworld } = c.kindOf(place),
+      owner = factionsOf(c).find((f) => sameHex(f.home, place) && homeworld);
     if (owner) this.paintHome(g, owner, spot);
     const fact = factOf(c, place);
     if (this.view!.wordless) return;
     if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
     write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
   }
+
+  /** What stands at a place, by what kind it is. */
+  private paintLook(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
+    const { campaign: c, portraits, game } = this.view!,
+      { x, hex: s } = spot,
+      y = spot.y - s * HOVER,
+      kind = c.kindOf(place);
+    // (The number of a place changes when another is used up, its spot on the map doesn't.)
+    const own = (c.state.seed % 1000) + place.row * 31 + place.col * 7;
+    if (hasPlaceModel(kind.look)) picture(g, portraits.place(kind.look, own), x, y - s * 0.04, s * PLACE_SIZE);
+    else if (kind.look === 'planet') picture(g, portraits.planet(game, own, kind.planet), x, y, s * 1.35);
+    else if (kind.look === 'rival') this.paintCaptain(g, place, spot);
+    else if (kind.look === 'lastArk') brokenShip(g, this.shipPicture(c.rules.ark.ship), x, y, s * 1.45);
+    else if (kind.look === 'derelict') {
+      g.globalAlpha *= 0.6;
+      picture(g, this.shipPicture(dominionShip(c, own)), x, y, s * 1.2, own);
+    } else if (kind.look === 'wrecks') this.paintWrecks(g, spot, own);
+    else this.paintGuards(g, place, spot);
+    // (The beast lies in the middle of its nest.)
+    if (kind.look === 'nest') this.paintBeast(g, place, spot);
+  }
+
+  /** The picture of a ship (id), if there is such a ship. */
+  private shipPicture(id: string | undefined) {
+    const { ships, portraits } = this.view!,
+      cfg = ships.find((q) => q.id === id);
+    return cfg ? portraits.ship(cfg) : null;
+  }
+
+  /** A rival captain's ship, in a golden light. */
+  private paintCaptain(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
+    const { x, hex: s } = spot,
+      y = spot.y - s * HOVER,
+      [id] = guardsOf(this.view!.campaign, place);
+    g.save();
+    g.translate(x, y);
+    glow(g, s * 0.8, 'rgba(255,215,106,0.35)');
+    g.restore();
+    if (id) picture(g, this.shipPicture(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4);
+  }
+
+  /** Two broken ships of the Dominion. */
+  private paintWrecks(g: CanvasRenderingContext2D, spot: Spot, own: number): void {
+    const { campaign: c } = this.view!,
+      { x, hex: s } = spot,
+      y = spot.y - s * HOVER;
+    for (const [k, dx, dy, big] of [
+      [0, -0.22, 0.12, 1.05],
+      [1, 0.36, -0.22, 0.85],
+    ] as const)
+      brokenShip(g, this.shipPicture(dominionShip(c, own + k)), x + dx * s, y + dy * s, s * big);
+  }
+
+  /** The first two ships that guard a place. */
+  private paintGuards(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
+    const { x, hex: s } = spot,
+      y = spot.y - s * HOVER;
+    guardsOf(this.view!.campaign, place)
+      .slice(0, 2)
+      .forEach((id, k) =>
+        picture(
+          g,
+          this.shipPicture(id),
+          x + (k ? 0.34 : -0.26) * s,
+          y + (k ? 0.18 : -0.12) * s,
+          s * (k ? 0.75 : 0.95),
+          -QUARTER_TURN,
+        ),
+      );
+  }
+
+  private paintBeast(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
+    const { x, hex: s } = spot,
+      y = spot.y - s * HOVER,
+      [id] = guardsOf(this.view!.campaign, place);
+    if (id) picture(g, this.shipPicture(id), x, y - s * 0.1, s * 1.25, -QUARTER_TURN * 0.6);
+  }
 }
+
+/** The ship (id) of the Dominion that a number picks. */
+const dominionShip = (c: Campaign, n: number): string => c.rules.dominion[n % Math.max(1, c.rules.dominion.length)];
 
 /** Seconds from `last` to a frame. (A frame's own time is that of its start, which can be before `last`: time never runs back.) */
 export const frameTime = (last: number, now: number): number => clamp((now - last) / 1000, 0, 0.1);
@@ -834,6 +897,49 @@ function onMap(g: CanvasRenderingContext2D, { x, y, flat }: Spot, draw: () => vo
   g.scale(1, flat);
   draw();
   g.restore();
+}
+
+/** A circle that lies flat on the map, `radius` in hexes. `dash`: how long its strokes and the gaps are, if it isn't whole. */
+function ring(
+  g: CanvasRenderingContext2D,
+  spot: Spot,
+  radius: number,
+  color: Color,
+  wide: number,
+  dash?: number[],
+): void {
+  onMap(g, spot, () => {
+    g.beginPath();
+    g.arc(0, 0, spot.hex * radius, 0, FULL_TURN);
+    g.strokeStyle = color;
+    g.lineWidth = wide;
+    if (dash) g.setLineDash(dash);
+    g.stroke();
+    if (dash) g.setLineDash([]);
+  });
+}
+
+/** A dot that lies flat on the map, `radius` in hexes, in the colour that is set. */
+function dot(g: CanvasRenderingContext2D, spot: Spot, radius: number): void {
+  onMap(g, spot, () => {
+    g.beginPath();
+    g.arc(0, 0, spot.hex * radius, 0, FULL_TURN);
+    g.fill();
+  });
+}
+
+/** Four corners around a hex's middle, as of a sight: where ships are headed. */
+function paintSight(g: CanvasRenderingContext2D, spot: Spot): void {
+  onMap(g, spot, () => {
+    g.strokeStyle = DANGER;
+    g.lineWidth = 2;
+    for (let k = 0; k < 4; k++) {
+      const a = (FULL_TURN * (k + 0.5)) / 4;
+      g.beginPath();
+      g.arc(0, 0, spot.hex * 0.42, a - 0.45, a + 0.45);
+      g.stroke();
+    }
+  });
 }
 
 /** Under a thing that hovers over the map: `size` is how far it reaches, in hexes. */
