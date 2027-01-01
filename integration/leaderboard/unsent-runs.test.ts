@@ -113,7 +113,7 @@ test('a run that went by itself is counted, and leaves no button', async () => {
     counted.filter((c) => c.includes('leaderboard')),
     ['leaderboard/sent'],
   );
-  assert.ok(!p.shows('btn-resend'));
+  assert.ok(!p.board().shows('btn-resend'));
 });
 
 test('a run that went by itself is not sent again', async () => {
@@ -174,7 +174,7 @@ test('there is no button before a run has failed three times', async () => {
   await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
   for (const seconds of [10, 60]) {
     await pass(seconds);
-    assert.ok(!p.shows('btn-resend'));
+    assert.ok(!p.board().shows('btn-resend'));
   }
   assert.equal(asked.length, 3);
 });
@@ -255,27 +255,36 @@ test('the owner hears of a run that is always sent too often', async () => {
   );
 });
 
-test('after failing for long, the menu says that a run has not arrived', async () => {
+test('after failing for long, the leaderboard says that a run has not arrived', async () => {
   const p = await failedForLong();
-  p.assertSays('gauntlet', "A run you sent hasn't reached the leaderboard yet.");
+  p.board().assertSays('leaderboard', "A run you sent hasn't reached the leaderboard yet.");
   p.assertSays('announcer', "hasn't reached");
 });
 
-test('two players have their ship lists in the place of the word on unsent runs', async () => {
+test('while the leaderboard is closed, its button is marked if a run has not arrived', async () => {
   const p = await failedForLong();
-  p.game.coop.setTogether(true);
+  p.assertSays('btn-board', 'Leaderboard!: there is news of a run you sent');
   p.assertNeverSays('announcer', "hasn't reached");
+});
+
+test('the button is marked, too, if a run was given up', async () => {
+  const p = await menu(saved({ run: run(1), name: 'Ann', at: AT, tries: 1, over: 'refused' }));
+  p.assertSays('btn-board', 'Leaderboard!');
+});
+
+test('the button of the leaderboard has no mark while all is well', async () => {
+  assert.equal((await menu()).text('btn-board'), 'Leaderboard');
 });
 
 test('one button stands for all the runs that have not arrived', async () => {
   const p = await twoStuck();
-  p.assertSays('gauntlet', "2 runs you sent haven't reached");
-  assert.equal(p.all('id="btn-resend"').length, 1);
+  p.board().assertSays('leaderboard', "2 runs you sent haven't reached");
+  assert.equal(p.board().all('id="btn-resend"').length, 1);
 });
 
 test('while the button sends the runs it is off, and pressing it again sends nothing more', async () => {
   const p = await sendingAgain(),
-    button = p.html('id="btn-resend"');
+    button = p.board().html('id="btn-resend"');
   assert.ok(button.includes('aria-disabled="true"') && button.includes('Sending…'), button);
   p.game.gauntlet.resend();
   await settle();
@@ -288,22 +297,22 @@ test('while the button sends the runs it is off, and pressing it again sends not
 test('pressed in vain, the button stays', async () => {
   const p = await sendingAgain();
   await settle();
-  const button = p.html('id="btn-resend"');
+  const button = p.board().html('id="btn-resend"');
   assert.ok(button.includes('aria-disabled="false"') && button.includes('Send again'), button);
 });
 
 test('a press that gets through sends every run, says so, and takes the button away', async () => {
   const p = await allSent();
   assert.deepEqual(inBrowser(p), []);
-  assert.ok(!p.shows('btn-resend'));
-  p.assertSays('gauntlet', 'All your runs are sent');
+  assert.ok(!p.board().shows('btn-resend'));
+  p.board().assertSays('leaderboard', 'All your runs are sent');
 });
 
 test('that all runs are sent is no longer said after the next run', async () => {
   const p = await allSent();
   p.game.gauntlet.leaderboard.nextRun();
   p.game.render();
-  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.board().assertNeverSays('leaderboard', 'All your runs are sent');
 });
 
 test('that all runs are sent is said for a few seconds only', async () => {
@@ -313,30 +322,30 @@ test('that all runs are sent is said for a few seconds only', async () => {
       p.game.gauntlet.leaderboard.unsent.change(run(seed), { tries: 3 });
       p.game.gauntlet.resend();
       await settle();
-      p.assertSays('gauntlet', 'All your runs are sent');
+      p.board().assertSays('leaderboard', 'All your runs are sent');
     };
   answer = taken;
   await send(1);
   await pass(5);
-  p.assertSays('gauntlet', 'All your runs are sent');
+  p.board().assertSays('leaderboard', 'All your runs are sent');
   await send(2); // said anew, for as long again
   await pass(5);
-  p.assertSays('gauntlet', 'All your runs are sent');
+  p.board().assertSays('leaderboard', 'All your runs are sent');
   await pass(1);
-  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.board().assertNeverSays('leaderboard', 'All your runs are sent');
 });
 
 test('failed tries count from one visit to the next, and it goes on trying', async () => {
   const p = await menu(saved({ run: run(1), name: 'Ann', at: AT, tries: 2 }));
-  assert.ok(!p.shows('btn-resend'));
+  assert.ok(!p.board().shows('btn-resend'));
   await pass(3);
-  assert.ok(p.shows('btn-resend'));
+  assert.ok(p.board().shows('btn-resend'));
   await pass(59);
   assert.equal(asked.length, 1);
   answer = taken;
   await pass(1);
   assert.equal(asked.length, 2);
-  assert.ok(!p.shows('btn-resend'));
+  assert.ok(!p.board().shows('btn-resend'));
 });
 
 test('a connection that is back is used at once', async () => {
@@ -395,7 +404,7 @@ test('a refusal that goes for every run ends the round, any other does not', asy
     inBrowser(p).map((u) => [u.run.seed, u.over]),
     [[1, 'refused']],
   );
-  p.assertSays('gauntlet', "The leaderboard can't take a run you sent.");
+  p.board().assertSays('leaderboard', "The leaderboard can't take a run you sent.");
   assert.deepEqual(
     errors.map(({ err }) => err.message),
     ['The leaderboard refused a run of this game'],
@@ -418,8 +427,8 @@ async function sendAs(p: BareGame, name: string) {
 
 test('a refused name is said, with a box for another and the button', async () => {
   const p = await nameRefused();
-  p.assertSays('gauntlet', 'The leaderboard refuses the name on a run you sent. Try another');
-  assert.ok(p.shows('unsent-name') && p.shows('btn-resend'));
+  p.board().assertSays('leaderboard', 'The leaderboard refuses the name on a run you sent. Try another');
+  assert.ok(p.shows('unsent-name') && p.board().shows('btn-resend'));
 });
 
 test('a run with a refused name is not tried alone', async () => {
@@ -432,14 +441,14 @@ test('a run with a refused name is not sent again without a name', async () => {
   const p = await nameRefused();
   await sendAs(p, '');
   assert.equal(asked.length, 1);
-  p.assertSays('gauntlet', 'Type a name first');
+  p.board().assertSays('leaderboard', 'Type a name first');
 });
 
 test('a run with a refused name is sent once another is given', async () => {
   const p = await nameRefused();
   await sendAs(p, 'Bob');
   assert.deepEqual([asked.at(-1), inBrowser(p)], [[1, 'Bob'], []]);
-  p.assertSays('gauntlet', 'All your runs are sent');
+  p.board().assertSays('leaderboard', 'All your runs are sent');
 });
 
 test("a good name goes on every refused run at once, and those that one press doesn't get sent go by themselves", async () => {
@@ -454,7 +463,7 @@ test("a good name goes on every refused run at once, and those that one press do
     inBrowser(p).map((u) => [u.run.seed, u.name, u.badName]),
     [3, 4, 5].map((seed) => [seed, 'Ann', undefined]),
   );
-  p.assertNeverSays('gauntlet', 'refuses the name');
+  p.board().assertNeverSays('leaderboard', 'refuses the name');
   answer = taken;
   await pass(60);
   assert.deepEqual(inBrowser(p), []);
@@ -518,7 +527,7 @@ test('a run that the leaderboard no longer takes is given up, and the player tol
     [1, 2, 3, 2, 3],
     'the third was sent after this page was released: perhaps from a newer one',
   );
-  p.assertSays('gauntlet', 'A run you sent is too old for the leaderboard now.OK');
+  p.board().assertSays('leaderboard', 'A run you sent is too old for the leaderboard now.OK');
 });
 
 test("a run that was given up is in nobody's way", async () => {
@@ -528,9 +537,9 @@ test("a run that was given up is in nobody's way", async () => {
 
 test('that a run was given up is said on later visits too, until the player has read it', async () => {
   const p = await visitAfterGivingUp();
-  p.assertSays('gauntlet', 'too old');
+  p.board().assertSays('leaderboard', 'too old');
   p.game.gauntlet.leaderboard.forgetOver();
-  p.assertNeverSays('gauntlet', 'too old', 'OK');
+  p.board().assertNeverSays('leaderboard', 'too old', 'OK');
   assert.deepEqual(inBrowser(p), []);
 });
 
@@ -578,7 +587,7 @@ test('a service that is full is asked less and less often, however many runs wai
   await pass(3);
   for (let i = 0; i < 60; i++) await pass(10);
   assert.equal(asked.length, 4, 'in ten minutes');
-  assert.ok(p.shows('btn-resend'));
+  assert.ok(p.board().shows('btn-resend'));
 });
 
 test('sending too often is no failure while runs get through, and waits a minute', async () => {
@@ -592,13 +601,13 @@ test('sending too often is no failure while runs get through, and waits a minute
   for (let i = 0; i < 2; i++) {
     left = 2;
     await pass(60);
-    assert.ok(!p.shows('btn-resend'));
+    assert.ok(!p.board().shows('btn-resend'));
   }
   assert.deepEqual([inBrowser(p), errors], [[], []]);
   // Nothing gets through at all: somebody else sends from this address.
   await p.game.gauntlet.leaderboard.send(run(7), 'Ann');
   for (let i = 0; i < 3; i++) await pass(60);
-  assert.ok(p.shows('btn-resend'));
+  assert.ok(p.board().shows('btn-resend'));
 });
 
 test('a connection that comes back during a round counts, and brings what another tab left', async () => {
@@ -689,8 +698,8 @@ test('what was sent late may not count, and the player is told', async () => {
   answer = taken;
   p.game.gauntlet.resend();
   await settle();
-  p.assertSays('gauntlet', 'An older run has reached the leaderboard, perhaps too late to count.');
-  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.board().assertSays('leaderboard', 'An older run has reached the leaderboard, perhaps too late to count.');
+  p.board().assertNeverSays('leaderboard', 'All your runs are sent');
   p.assertSays('announcer', 'too late to count');
 });
 
@@ -701,12 +710,12 @@ test('a refused name is not blamed for the other runs', async () => {
       { run: run(2), name: 'Ann', at: AT, tries: 1 },
     ),
   );
-  p.assertSays('gauntlet', 'refuses the name on a run you sent');
-  p.assertNeverSays('gauntlet', '2 runs', 'reached');
+  p.board().assertSays('leaderboard', 'refuses the name on a run you sent');
+  p.board().assertNeverSays('leaderboard', '2 runs', 'reached');
   await pass(3);
   await pass(60);
-  p.assertSays(
-    'gauntlet',
+  p.board().assertSays(
+    'leaderboard',
     "A run you sent hasn't reached the leaderboard yet. The leaderboard refuses the name on a run",
   );
   assert.deepEqual(
@@ -823,7 +832,7 @@ async function onlyRunRefused() {
 
 test('after "Send again" the menu says that a run is still to be sent', async () => {
   const p = await oneLeft();
-  p.assertSays('gauntlet', 'A run is still to be sent. It goes by itself.');
+  p.board().assertSays('leaderboard', 'A run is still to be sent. It goes by itself.');
 });
 
 test('once the last run has gone by itself, nothing more is said', async () => {
@@ -831,23 +840,26 @@ test('once the last run has gone by itself, nothing more is said', async () => {
   answer = taken;
   await pass(60);
   assert.deepEqual(inBrowser(p), []);
-  p.assertNeverSays('gauntlet', 'to be sent', 'are sent');
+  p.board().assertNeverSays('leaderboard', 'to be sent', 'are sent');
 });
 
 test('with one run refused and two to go, OK is beside the words that are there to read', async () => {
   const p = await threeWaiting();
   await sendAllAgain(p, (seed) => (seed === 901 ? { error: 'not-a-run' } : new Error('offline')));
-  p.assertSays('gauntlet', "can't take a run you sent. 2 runs are still to be sent. They go by themselves.OK");
+  p.board().assertSays(
+    'leaderboard',
+    "can't take a run you sent. 2 runs are still to be sent. They go by themselves.OK",
+  );
 });
 
 test("a run that can't be sent at all is said so", async () => {
-  (await onlyRunRefused()).assertSays('gauntlet', "can't take a run you sent.OK");
+  (await onlyRunRefused()).board().assertSays('leaderboard', "can't take a run you sent.OK");
 });
 
 test("a run that can't be sent is never said to be sent, not after OK either", async () => {
   const p = await onlyRunRefused();
   p.game.gauntlet.leaderboard.forgetOver();
-  p.assertNeverSays('gauntlet', 'are sent', "can't take");
+  p.board().assertNeverSays('leaderboard', 'are sent', "can't take");
 });
 
 for (const [name, said, words] of [
@@ -860,12 +872,12 @@ for (const [name, said, words] of [
     p.game.gauntlet.send();
     await settle();
     answer = () => said;
-    assert.ok(p.shows('btn-resend'));
+    assert.ok(p.board().shows('btn-resend'));
     p.game.gauntlet.resend();
     await settle();
     p.assertSays('send-run', words);
     p.assertSays('announcer', words);
-    assert.ok(!p.shows('btn-resend'));
+    assert.ok(!p.board().shows('btn-resend'));
   });
 }
 
@@ -886,8 +898,8 @@ test('a run on screen that is refused after failing for long says so', async () 
 test("the menu says too that the run of the last result can't be taken", async () => {
   const p = await resultRefused();
   p.game.showMenu();
-  p.assertSays('gauntlet', "can't take a run you sent");
-  p.assertNeverSays('gauntlet', 'are sent');
+  p.board().assertSays('leaderboard', "can't take a run you sent");
+  p.board().assertNeverSays('leaderboard', 'are sent');
 });
 
 test('that older runs are sent is not said beside a run that is still to go', async () => {
@@ -910,7 +922,7 @@ test('a new name that could not be sent yet goes by itself', async () => {
   const p = await menu(saved({ run: run(1), name: 'Rude', at: AT, tries: 0, badName: true }));
   p.game.gauntlet.resend();
   await settle();
-  p.assertSays('gauntlet', 'A run is still to be sent. It goes by itself');
+  p.board().assertSays('leaderboard', 'A run is still to be sent. It goes by itself');
   answer = taken;
   await pass(60);
   assert.deepEqual(

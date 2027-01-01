@@ -537,8 +537,8 @@ export class HostTicks {
     this.scheduledTo = t + 1;
   }
 
-  /** Host: decide on every player's input for this tick, with what is here. */
-  settle(): void {
+  /** Host: decide on every player's input for this tick, with what is here. (A ship that none of them flies holds no keys yet: flyForThem.) */
+  private settle(): void {
     const t = this.tick,
       [mine] = this.inputs;
     const ask = this.guests.every((g) => g.gone || t >= g.pauseFrom) ? this.takeRequest() : 0;
@@ -552,7 +552,7 @@ export class HostTicks {
       theirs = this.inputs[g.player];
     if (g.gone) {
       // (Something is there already if the match is paused in its name: pauseFor.)
-      if (!theirs.has(t)) theirs.set(t, this.autopilot && !this.still ? packInput(this.autopilot(g.player)) : 0);
+      if (!theirs.has(t)) theirs.set(t, 0);
       return;
     }
     const came = theirs.get(t);
@@ -568,6 +568,13 @@ export class HostTicks {
     theirs.set(t, bits & ~again);
     g.late = again;
     g.lapsed = 0;
+  }
+
+  /** Host: the `autopilot` says what the ships do that no player flies, once it is known that the world moves in this tick. It is asked only then, so that what it does follows from the fight alone. */
+  private flyForThem(): void {
+    if (this.autopilot && !this.still)
+      for (const g of this.guests)
+        if (g.gone) this.inputs[g.player].set(this.tick, packInput(this.autopilot(g.player)));
   }
 
   /**
@@ -595,14 +602,18 @@ export class HostTicks {
     for (const g of behind) this.leave(g.player);
     if (pausedFor !== undefined) this.inputs[pausedFor].set(t, PAUSE_BIT);
     if (this.me === 0) this.settle();
-    const ins = this.inputs.map((keys) => keys.get(t)!);
-    const flip = pauseFlip(ins, this.paused);
+    const flip = pauseFlip(
+      this.inputs.map((keys) => keys.get(t)!),
+      this.paused,
+    );
     if (flip >= 0) {
       this.paused = !this.paused;
       this.pausedBy = flip;
       if (!this.paused) this.goesAt = t + this.countdown;
       if (!this.replaying) this.onPause();
     }
+    this.flyForThem();
+    const ins = this.inputs.map((keys) => keys.get(t)!);
     if (!this.replaying) this.onTick?.(t, ...ins);
     if (!this.still) {
       if (!this.replaying) this.flownTicks++;

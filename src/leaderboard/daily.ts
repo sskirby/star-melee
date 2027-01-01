@@ -2,7 +2,7 @@
 // service draws the runs and says which day it is (services/leaderboard/worker.ts), so a player's clock may be wrong.
 
 import { firstKept, type DayRun } from './day.ts';
-import { LEADERBOARD_URL, saidIn, ServiceTrouble, shownRuns } from './leaderboard.ts';
+import { dayAddress, saidIn, ServiceTrouble, shownRuns } from './leaderboard.ts';
 import type { ShownRun } from './sent-run.ts';
 import { reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 
@@ -20,7 +20,7 @@ const RETRY_MS = [10_000, 60_000, 300_000, 600_000];
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
 /** The service's answer, checked. Throws if it makes no sense. */
-export function readDay(answer: unknown): DayList & { today: number; left: number } {
+export function readDay(answer: unknown, two = false): DayList & { today: number; left: number } {
   const { today, left, run } = (answer ?? {}) as { today?: unknown; left?: unknown; run?: Partial<DayRun> | null };
   if (!whole(today) || !whole(left) || run === undefined) throw new Error('No day');
   if (
@@ -31,10 +31,13 @@ export function readDay(answer: unknown): DayList & { today: number; left: numbe
       typeof run.ship === 'string' &&
       Array.isArray(run.opponents) &&
       run.opponents.length &&
-      run.opponents.every((id) => typeof id === 'string')
+      run.opponents.every((id) => typeof id === 'string') &&
+      (run.partner === undefined || typeof run.partner === 'string')
     )
   )
     throw new Error('No run of the day');
+  // (A service from before there were days for two gives the run of one. That is mended within minutes, as both come with the same release.)
+  if (two && run && !run.partner) throw new ServiceTrouble('No run for two');
   return { today, left, run: run as DayRun | null, runs: shownRuns(answer) };
 }
 
@@ -59,7 +62,11 @@ export class Daily {
   /** Done before a list is seen. */
   private readonly prepare: (today: number) => Promise<void>;
 
-  constructor(changed: () => void, prepare: (today: number) => Promise<void>) {
+  /** The days of runs of two, which are others than those of one. */
+  private readonly two: boolean;
+
+  constructor(changed: () => void, prepare: (today: number) => Promise<void>, two = false) {
+    this.two = two;
     this.changed = changed;
     this.prepare = prepare;
   }
@@ -132,7 +139,7 @@ export class Daily {
     let failed = false,
       answered = false;
     try {
-      const res = await fetch(`${LEADERBOARD_URL}/daily${mine.day === null ? '' : `?day=${mine.day}`}`, {
+      const res = await fetch(dayAddress(mine.day, this.two), {
         cache,
         signal: AbortSignal.timeout(GIVE_UP_MS),
       });
@@ -145,7 +152,7 @@ export class Daily {
         await this.loadToday();
         return;
       }
-      const { today, left, run, runs } = readDay(saidIn(res, text));
+      const { today, left, run, runs } = readDay(saidIn(res, text), this.two);
       await this.prepare(today);
       this.days.set(mine.day ?? today, { run, runs });
       // (An answer about another day may be older than the one that said when today ends.)

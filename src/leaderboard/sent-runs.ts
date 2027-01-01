@@ -2,6 +2,7 @@
 // (localStorage). There are no accounts: whoever has a run's secret can delete it. The service only has a hash of it
 // (services/leaderboard/worker.ts), and each run has a secret of its own, so none says that two runs are the same player's.
 
+import { cleanName } from '../settings/player-name.ts';
 import { newId } from '../maths/util.ts';
 import { parseList, SavedList } from '../browser/saved-list.ts';
 import { isSecret, type SentRun } from './sent-run.ts';
@@ -12,8 +13,16 @@ export interface SecretOfRun {
   seed: number;
   secret: string;
   arrived?: true;
+  /** When another browser shared it with this one: it can't be told here whether the run has arrived. */
+  sharedAt?: number;
+  /** The player has deleted it, but it may not have arrived by then: it is deleted again on later visits. */
+  unwanted?: true;
   /** The day it is of, if it is a daily run. */
   day?: number;
+  /** Who flew beside this player, in a run of two: their name is on the list too. */
+  beside?: string;
+  /** Theirs comes first there: they are player 1, and sent it. */
+  besideFirst?: true;
 }
 
 export const parseSecrets = (text: string | null): SecretOfRun[] =>
@@ -25,11 +34,42 @@ export const parseSecrets = (text: string | null): SecretOfRun[] =>
             seed: s.seed!,
             secret: s.secret,
             ...(s.arrived === true && { arrived: true as const }),
+            ...(Number.isFinite(s.sharedAt) && { sharedAt: s.sharedAt }),
+            ...(s.unwanted === true && { unwanted: true as const }),
             ...(Number.isSafeInteger(s.day) && { day: s.day }),
+            ...(cleanName(s.beside) && { beside: cleanName(s.beside) }),
+            ...(s.besideFirst === true && { besideFirst: true as const }),
           },
         ]
       : [],
   );
+
+type Beside = Pick<SecretOfRun, 'beside' | 'besideFirst'>;
+
+/**
+ * What the other player of a run of two is called on the list, which has it as `listed`. They may have changed it since it was sent, or the service
+ * has left player 2's out, as it wasn't fit to show. As it was sent if `listed` doesn't tell.
+ */
+function besideNow({ beside, besideFirst }: Beside, listed: string | undefined): string | undefined {
+  if (listed === undefined || (!beside && !besideFirst)) return beside;
+  if (beside && (besideFirst ? listed.startsWith(`${beside} & `) : listed.endsWith(` & ${beside}`))) return beside;
+  const parts = listed.split(' & ');
+  if (parts.length > 2 && beside) return beside;
+  return besideFirst ? parts.slice(0, Math.max(1, parts.length - 1)).join(' & ') : parts[1];
+}
+
+/**
+ * The names that this run goes under, player 1's first, with `name` for this browser's player. `listed`: both, as the list has them now.
+ * Null if player 1's isn't known here: they had none as the run ended, and the list has a placeholder.
+ */
+export function namesIn(run: Beside | undefined, name: string, listed?: string): [string, string?] | null {
+  const beside = run && besideNow(run, listed);
+  if (!run?.besideFirst) return [name, beside];
+  return beside ? [beside, name] : null;
+}
+
+/** So long after a run was shared with this browser, it has arrived if it ever will: the leaderboard refuses older ones. */
+const SHARED_MS = 8 * 24 * 60 * 60_000;
 
 export class SentRuns extends SavedList<SecretOfRun> {
   constructor() {
@@ -43,6 +83,35 @@ export class SentRuns extends SavedList<SecretOfRun> {
     const made = { ship, seed, secret: newId(16), ...(day !== undefined && { day }) };
     this.write([...this.all, made]);
     return made;
+  }
+
+  /** The run with this secret goes under the name of player 2 too. */
+  nameBeside(secret: string, beside: string): void {
+    this.write(
+      this.read().map(({ besideFirst, ...s }) =>
+        s.secret === secret ? { ...s, beside } : { ...s, ...(besideFirst && { besideFirst }) },
+      ),
+    );
+  }
+
+  /** A run that the other player of two sends: with its secret, this one may rename or delete it too. */
+  addShared(shared: Omit<SecretOfRun, 'arrived' | 'sharedAt'>): void {
+    this.write([...this.read().filter((s) => s.secret !== shared.secret), { ...shared, sharedAt: Date.now() }]);
+  }
+
+  /** The secrets of the runs that may yet arrive without this browser's hearing of it. */
+  get mayYetArrive(): string[] {
+    return this.all.filter((s) => s.sharedAt && Date.now() - s.sharedAt < SHARED_MS).map((s) => s.secret);
+  }
+
+  /** ...which the player doesn't want on the leaderboard any more. */
+  rememberUnwanted(secrets: readonly string[]): void {
+    this.write(this.read().map((s) => (secrets.includes(s.secret) ? { ...s, unwanted: true } : s)));
+  }
+
+  /** The runs that the player knows of. */
+  get wanted(): readonly SecretOfRun[] {
+    return this.all.filter((s) => !s.unwanted);
   }
 
   /** Is this run's secret still kept? Not if another tab deleted the runs meanwhile. */

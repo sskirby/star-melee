@@ -53,6 +53,7 @@
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
 import { loadConfig } from '../config/config.ts';
+import { unpackInput } from '../replay/packed-input.ts';
 import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } from '../config/tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from '../config/migrations.ts';
 import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
@@ -1803,6 +1804,7 @@ export class OnlineSession {
       case 'duel':
       case 'choose':
       case 'fight':
+      case 'sent':
         this.gauntlet.receive(msg);
         break;
       case 'seat':
@@ -2214,8 +2216,11 @@ export class OnlineSession {
       keys = g.keys;
     let changed = false;
     for (const k of g.config.controls.players) {
-      changed = g.pickKeys(pick, k) || changed;
-      if (keys.consume(k.secondary) && g.seating.inTeams) g.seating.switchSide(this.me); // (no human/computer switch online)
+      const coop = g.coop.isPicked;
+      changed = (coop ? g.coop.pickKeys(pick, k) : g.pickKeys(pick, k)) || changed;
+      if (!keys.consume(k.secondary)) continue; // (no human/computer switch online)
+      if (g.seating.inTeams) g.seating.switchSide(this.me);
+      else if (coop) g.coop.setToday(!g.coop.today);
     }
     return changed;
   }
@@ -2324,11 +2329,19 @@ export class OnlineSession {
 
   /** Fight / Rematch / Enter online: this player is ready. */
   setReady(): void {
-    if (this.watching) return;
+    if (this.watching || !this.game.picked.mayStart()) return;
     this.game.picks[this.me].ready = true;
     this.sendPick();
     this.game.render();
     this.maybeStart();
+  }
+
+  /** What this player was ready for is not what would come now. */
+  unready(): void {
+    if (this.watching || !this.game.picks[this.me].ready) return;
+    this.game.picks[this.me].ready = false;
+    this.sendPick();
+    this.game.render();
   }
 
   /** A round trip to the other side took `ms`. */
@@ -2396,7 +2409,12 @@ export class OnlineSession {
     )
       return;
     if (g.overlay === 'tweaks') return; // the host is changing the config (see Game.openEditor)
-    const sides = g.seating.inTeams ? g.seating.crowd.map((p) => p.side!) : undefined;
+    if (!g.picked.mayStart()) {
+      this.unready(); // (today's run has ended since)
+      return;
+    }
+    const sides = g.seating.inTeams ? g.seating.crowd.map((p) => p.side!) : undefined,
+      daily = g.coop.today ? g.coop.daily.run : null;
     const start: StartInfo = {
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
       mode: matchMode(g),
@@ -2407,7 +2425,9 @@ export class OnlineSession {
           )
         : this.melee
           ? g.seating.crowd.map((p) => p.team[0])
-          : g.resolveShips(), // the host draws Random picks for both
+          : daily
+            ? [daily.ship, daily.partner!]
+            : g.resolveShips(), // the host draws Random picks for both
       teams: !this.melee ? null : sides ? g.seating.fleets.map((f) => f.team) : g.seating.crowd.map((p) => p.team),
       arena: g.arena,
       // Within what the guest accepts (checkStart), or it would ignore the start and leave us waiting.
@@ -2424,6 +2444,7 @@ export class OnlineSession {
       ...(this.melee && { pilots: this.melee.pilotInfo }),
       ...(sides && (g.seating.inMission ? { mission: g.seating.mission } : { sides, goal: g.seating.goal })),
       ...(g.mode === 'gauntlet' && { at: Date.now() }),
+      ...(daily && { daily }),
     };
     this.noteMatch(start);
     if (this.melee) {
@@ -2454,7 +2475,7 @@ export class OnlineSession {
       return;
     }
     ships.forEach((id, i) => {
-      if (g.picks[i].ship !== RANDOM_SHIP) g.picks[i].ship = id;
+      if (g.picks[i].ship !== RANDOM_SHIP && !start.daily) g.picks[i].ship = id; // (nobody picked the day's)
       g.picks[i].human = true;
     });
     for (const p of g.picks) p.ready = false;
@@ -2599,6 +2620,7 @@ export class OnlineSession {
     hostTicks.onTick = (t, ...keys) => {
       if (!hostTicks.still) {
         recording?.add(keys);
+        if (this.me === 0 && !world.over) g.current?.played(keys.map(unpackInput));
         g.usage?.step();
       }
       if (this.me !== 0 || !this.watcherCount) return;

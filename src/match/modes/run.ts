@@ -2,13 +2,17 @@
 // with something to choose after each, and a list of this browser's best runs.
 
 import { resultCue } from '../../sim/fight-cues.ts';
-import type { RunRecord } from '../../gauntlet/gauntlet.ts';
+import { rulesHash, type RunRecord } from '../../gauntlet/gauntlet.ts';
+import { asSentRun, MAX_RUN_STEPS, namesOf, type SentRun, type ShownRun } from '../../leaderboard/sent-run.ts';
+import type { KeyLog } from '../../replay/run-keys.ts';
 import type { StopFight } from '../../gauntlet/gauntlet-fights.ts';
 import type { HeldAction } from '../match-flow.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Stop } from '../../gauntlet/gauntlet-map.ts';
-import type { GauntletMission } from '../../config/types.ts';
+import type { Daily } from '../../leaderboard/daily.ts';
+import type { DayRun } from '../../leaderboard/day.ts';
+import type { Config, GauntletMission, ShipConfig } from '../../config/types.ts';
 import { GameMode } from './mode.ts';
 
 /** What a fight at this stop is about, for the usage service. */
@@ -17,10 +21,26 @@ export const stopInfo = ({ kind, mission }: Stop) => ({
   ...(mission && { mission_id: mission.id }),
 });
 
-export abstract class RunMode extends GameMode {
+/** What everyone flies today, with the ships of this copy of the game. */
+export interface TodaysRun<R> {
+  /** Each player's. */
+  ships: ShipConfig[];
+  opponents: ShipConfig[];
+  /** It before anyone has flown it, for its map. */
+  ahead: R;
+}
+
+export abstract class RunMode<
+  R extends { readonly over: boolean; readonly cleared: boolean } = {
+    readonly over: boolean;
+    readonly cleared: boolean;
+  },
+> extends GameMode {
   override readonly inParts = true;
   /** The run being flown, or whose result is on screen. */
-  abstract readonly run: { readonly over: boolean; readonly cleared: boolean } | null;
+  abstract readonly run: R | null;
+  /** The day of the run being flown, if it is a daily run, and a number that tells this try from others. */
+  runOf: { day: number; attempt: number } | null = null;
   /** When it began: which run it is in the list of best runs. */
   protected startedAt = 0;
 
@@ -35,6 +55,114 @@ export abstract class RunMode extends GameMode {
   /** Are runs kept in the list of best runs? Not with tweaked rules or ships: they could be made as easy as you like. */
   get keepsRuns(): boolean {
     return !this.game.tweaksInUse;
+  }
+
+  // ---------------------------------------------------------------- today's run
+
+  /** What everyone flies today, and the best runs of each day. */
+  abstract readonly daily: Daily;
+  /** What is on the menu is today's run. */
+  abstract get today(): boolean;
+  /** ...or is not any more. */
+  abstract setToday(on: boolean): void;
+  /** This browser's best runs of a day. */
+  abstract bestOf(day: number): readonly RunRecord[];
+  /** The run of a day, with its ships. */
+  protected abstract runOn(of: DayRun, ships: ShipConfig[], opponents: ShipConfig[]): R;
+
+  /** Today's run. Null until it is known, or if this copy of the game hasn't got all its ships: it may be an old one, or tweaked. */
+  get todays(): TodaysRun<R> | null {
+    const { run } = this.daily;
+    return run && this.withShips(run);
+  }
+
+  /** What is flown on a day, or null if a ship of it is missing here. */
+  withShips(run: DayRun): TodaysRun<R> | null {
+    const { game } = this,
+      ids = [run.ship, ...(run.partner ? [run.partner] : [])],
+      [ships, opponents] = [ids, run.opponents].map((of) => of.flatMap((id) => game.shipById(id) ?? []));
+    if (ships.length !== ids.length || opponents.length !== run.opponents.length) return null;
+    // (Kept, as the menu asks for it again and again.)
+    if (this.known?.of !== run || this.known.config !== game.config)
+      this.known = { of: run, config: game.config, run: this.runOn(run, ships, opponents) };
+    return { ships, opponents, ahead: this.known.run };
+  }
+  private known?: { of: DayRun; config: Config; run: R };
+
+  /** Not until today's run is known. */
+  override mayStart(): boolean {
+    if (!this.today || this.todays) return true;
+    const { game } = this;
+    if (game.state !== 'menu') game.showMenu(); // the day is over: see what the new one brings
+    void this.daily.loadToday();
+    return false;
+  }
+
+  // ---------------------------------------------------------------- the shared leaderboard
+
+  /** The finished run on screen, as the shared leaderboard takes it, or null if it can't. */
+  toSend: SentRun | null = null;
+  /** The list that the finished run on screen would go on, as it was when it ended: what its place is told from. */
+  listThen: readonly ShownRun[] | 'loading' | 'down' | null = null;
+
+  /** What the run on screen is called on the list. */
+  get listedName(): string {
+    return namesOf(this.game.myName, this.beside);
+  }
+
+  /** Whose name the run on screen goes under beside this player's. */
+  protected beside = '';
+  /** Done once that is known for sure. */
+  protected shared?: Promise<void>;
+
+  /** Another run begins. */
+  protected nothingSent(): void {
+    this.toSend = this.listThen = null;
+    this.beside = '';
+    this.shared = undefined;
+    this.game.gauntlet.leaderboard.nextRun();
+  }
+
+  /**
+   * A finished run as the shared leaderboard takes it, with the `keys` pressed in it. Null if it can't: a tweaked one, a copy of the game that no release
+   * is known of or that didn't load that release's own config, no win, or too long.
+   */
+  protected asReleased(
+    { won, points }: { won: number; points: number },
+    keys: readonly KeyLog[],
+    sent: Omit<SentRun, 'release' | 'points'>,
+  ): SentRun | null {
+    const { release, config } = this.game;
+    if (!won || !this.keepsRuns || release.rules !== rulesHash(config) || keys.some((k) => k.steps > MAX_RUN_STEPS))
+      return null;
+    return asSentRun({ ...sent, release: release.id, points });
+  }
+
+  /** The run is over: show how it went, and send it, or keep it until there is a name to send it under. */
+  protected sendEnded(run: SentRun | null): void {
+    const { game } = this;
+    this.toSend = run;
+    game.showResult();
+    if (!run) return;
+    if (game.myName) this.send(true);
+    else game.gauntlet.leaderboard.hold(run);
+    void this.lookUp(run);
+  }
+
+  /** Get the list that this run would go on. */
+  private async lookUp(run: SentRun): Promise<void> {
+    this.listThen = 'loading';
+    this.game.render();
+    const runs = await this.game.gauntlet.leaderboard.listNow(run);
+    if (this.toSend !== run) return; // another run is on by now
+    this.listThen = runs ?? 'down';
+    this.game.render();
+  }
+
+  /** Send the finished run to the shared leaderboard, under this player's name. It goes `byItself` if they have one as it ends. */
+  send(byItself = false): void {
+    const { game } = this;
+    if (this.toSend) void game.gauntlet.leaderboard.send(this.toSend, game.myName, byItself, this.shared);
   }
 
   // (Its button is on the gauntlet's menu, whether for one or two.)

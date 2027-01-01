@@ -38,6 +38,8 @@ export interface OnlineRoom extends SeatingRoom {
   readonly gauntlet: {
     readonly alone: boolean;
     readonly wingman: number | null;
+    readonly guestName: string;
+    share(secret: string): Promise<boolean>;
     choose(index: number): void;
     inputsAlone(): Input[];
     fightOver(run: CoopRun): void;
@@ -71,6 +73,7 @@ export interface OnlineRoom extends SeatingRoom {
   waitAgain(game: unknown, picked: string, token?: string): void;
   note(step: 'left'): void;
   sendPick(): void;
+  unready(): void;
   setReady(): void;
   settingChanged(what: 'mode' | 'arena'): void;
   menuKeys(pick: PlayerPick): boolean;

@@ -1,31 +1,80 @@
 // The gauntlet for two, side by side against pairs of computers: at one keyboard, or online (src/online/online-gauntlet.ts, which says when a
 // fight begins there). How a run goes is in src/gauntlet/coop.ts, and its screens are in src/gauntlet/ui/coop-ui.tsx.
 
-import { loadCoopRuns, saveCoopRun } from '../choices.ts';
+import { loadCoopDayRuns, loadCoopRuns, saveCoopDayRun, saveCoopRun, type DayRuns } from '../choices.ts';
+import { Daily } from '../../leaderboard/daily.ts';
+import type { DayRun } from '../../leaderboard/day.ts';
 import { coopRecord, CoopRun, type CoopRecord } from '../../gauntlet/coop.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { placesInTeam } from '../../sim/world/sides.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
+import { packInput } from '../../replay/packed-input.ts';
+import { KeyLog } from '../../replay/run-keys.ts';
+import type { SentRun } from '../../leaderboard/sent-run.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
-import type { PlayerKeys, ShipConfig } from '../../config/types.ts';
+import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import { RunMode, stopInfo } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 
-export class CoopMode extends RunMode {
+export class CoopMode extends RunMode<CoopRun> {
   readonly id = 'coop';
   run: CoopRun | null = null;
   /** On the menu, the gauntlet is for two players rather than one. */
   together = false;
   /** The highlighted choice of each player between two fights. */
   readonly choice = [0, 0];
+  /** Every key that each player pressed in it, or null if this page doesn't have them all. */
+  private keys: readonly [KeyLog, KeyLog] | null = null;
   /** This browser's best runs of two players, best first. */
   bestRuns: CoopRecord[] = loadCoopRuns();
+  /** The same for the daily runs of the last days. */
+  dayRuns: DayRuns<CoopRecord>[] = loadCoopDayRuns();
+  readonly daily = new Daily(
+    () => {
+      const { today } = this.daily;
+      if (today !== this.seenDay && this.today) this.game.online?.unready(); // (that was for other ships, or ones not seen yet)
+      this.seenDay = today;
+      this.game.render();
+    },
+    (today) => this.game.gauntlet.leaderboard.onDay(today),
+    true,
+  );
+
+  /** The day whose run the menu has shown last. */
+  private seenDay: number | null = null;
 
   // ---------------------------------------------------------------- menu
 
   /** What is on the menu is a gauntlet for two: online it always is. */
   get isPicked(): boolean {
     return this.game.mode === 'gauntlet' && (this.together || !!this.game.online);
+  }
+
+  /** What is on the menu is today's run, for two. Online either player picks it, for both. */
+  get today(): boolean {
+    const { online, arena, gauntlet } = this.game;
+    return this.isPicked && (online ? !!arena.today : gauntlet.todayPicked);
+  }
+
+  /** Today's run, the same for everyone, or ships of the players' own. */
+  setToday(on: boolean): void {
+    if (this.game.online) this.game.setArena({ today: on });
+    else this.game.gauntlet.setToday(on);
+  }
+
+  protected runOn({ seed }: DayRun, ships: ShipConfig[], opponents: ShipConfig[]): CoopRun {
+    return new CoopRun(ships, this.game.config, seed, opponents);
+  }
+
+  /** Online a guest may be ready without knowing it, as the host's word counts: their page may not reach the leaderboard. */
+  override mayStart(): boolean {
+    const { down, today } = this.daily;
+    return (!!this.game.online?.me && (down || today === null)) || super.mayStart();
+  }
+
+  /** The keys go through the ships, unless everyone flies the same today. */
+  pickKeys(pick: PlayerPick, k: PlayerKeys): boolean {
+    return !this.today && this.game.pickKeys(pick, k);
   }
 
   /** Two players side by side, or one. */
@@ -35,15 +84,17 @@ export class CoopMode extends RunMode {
     this.game.render();
   }
 
-  /** Player 2's key sends them off again. */
+  /** Player 2's key sends them off again, and player 1's is for today's run, as when they are alone. */
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
-    if (!i || !game.keys.consume(k.secondary)) return game.pickKeys(pick, k);
-    this.together = false;
+    if (!game.keys.consume(k.secondary)) return this.pickKeys(pick, k);
+    if (i) this.together = false;
+    else game.gauntlet.todayPicked = !this.today;
     return true;
   }
 
   shipsToStart(): ShipConfig[] {
+    if (this.today) return this.todays?.ships ?? [];
     return [0, 1].map((i) => this.game.ship(this.game.upcoming(i)));
   }
 
@@ -51,30 +102,53 @@ export class CoopMode extends RunMode {
 
   /** One run for two, each with the ship of their column. The same seed brings the same pairs and offers. */
   start(seed = newSeed()): void {
-    const { game } = this;
+    const { game } = this,
+      todays = this.today ? this.daily.run : null;
     game.enter(this);
     game.trackMatch();
     game.gauntlet.nameGiven();
-    this.begin(
-      new CoopRun(
-        game.resolveShips().map((id) => game.ship(id)),
-        game.config,
-        seed,
-      ),
-      Date.now(),
-    );
+    if (todays) countEvent('gauntlet/coop-daily');
+    this.begin(this.newRun(game.resolveShips(), seed, todays), Date.now(), {
+      of: todays && { day: todays.day, attempt: seed },
+    });
     this.startFight(this.run!);
   }
 
-  /** This run, which began `at`, is on: here, or in what an online host has sent of it. */
-  begin(run: CoopRun, at: number): void {
+  /** A run from its beginning: one of a day, or with these ships and this seed. */
+  newRun(ships: readonly string[], seed: number, day?: DayRun | null): CoopRun {
+    const { game } = this,
+      todays = day && this.withShips(day);
+    return todays
+      ? this.runOn(day, todays.ships, todays.opponents)
+      : new CoopRun(
+          ships.map((id) => game.ship(id)),
+          game.config,
+          seed,
+        );
+  }
+
+  /** This run, which began `at`, is on: here, or in what an online host has sent of it. `of`: its day, if it is a daily one. `whole`: from its first fight. */
+  begin(run: CoopRun, at: number, { of = null, whole = true }: { of?: CoopMode['runOf']; whole?: boolean } = {}): void {
     this.game.enter(this);
+    this.nothingSent();
+    // (Of an online run it is the host who sends it: only their page plays just what counted, and flies the computers.)
+    this.keys = whole && !this.game.online?.me ? [new KeyLog(), new KeyLog()] : null;
     this.run = run;
+    this.runOf = of;
     this.startedAt = at;
   }
 
   clear(): void {
-    this.run = null;
+    this.run = this.runOf = this.keys = this.toSend = this.listThen = null;
+  }
+
+  played(inputs: readonly Input[]): void {
+    this.keys?.forEach((log, i) => log.add(packInput(inputs[i])));
+  }
+
+  /** From here on the run can't be played again from its keys. */
+  forgetKeys(): void {
+    this.keys = null;
   }
 
   private startFight(run: CoopRun): void {
@@ -111,7 +185,7 @@ export class CoopMode extends RunMode {
     if (counts) this.countMission(mission, run, 'coop-');
     if (run.over) {
       if (counts) countEvent(`gauntlet/coop-won-${run.won}`);
-      this.game.showResult();
+      this.sendEnded(this.sentRun(run));
     } else {
       this.choice.fill(0);
       this.offer();
@@ -130,12 +204,67 @@ export class CoopMode extends RunMode {
   }
 
   save(run: CoopRun): void {
-    if (run.won && this.keepsRuns && !this.game.spectating)
-      this.bestRuns = saveCoopRun(coopRecord(run, this.startedAt), this.bestRuns);
+    if (!run.won || !this.keepsRuns || this.game.spectating) return;
+    const record = coopRecord(run, this.startedAt);
+    if (this.runOf) this.dayRuns = saveCoopDayRun(this.runOf.day, record, this.dayRuns);
+    else this.bestRuns = saveCoopRun(record, this.bestRuns);
+  }
+
+  /** This finished run, as it is sent. Null if this page doesn't have all of it. */
+  private sentRun(run: CoopRun): SentRun | null {
+    if (!this.keys) return null;
+    const [own, partner] = run.runs.map(({ base, picks }, i) => ({
+      ship: base.id,
+      picks,
+      keys: this.keys![i].text(),
+    }));
+    return this.asReleased(run, this.keys, {
+      ...own,
+      seed: this.runOf?.attempt ?? run.runs[0].seed,
+      day: this.runOf?.day,
+      partner: { ...partner, ...(this.game.online && { online: true }) },
+    });
+  }
+
+  /**
+   * Online the host sends it, under the name of the guest who has flown it to its end too, as soon as their page says that it has the means to take
+   * that off again. (So it is shared now, while they are there, even if the host has no name to send it under yet.)
+   */
+  protected override sendEnded(run: SentRun | null): void {
+    const { online, gauntlet } = this.game,
+      guest = online?.gauntlet.guestName;
+    if (run && guest) {
+      const { sent } = gauntlet.leaderboard,
+        { secret } = sent.secretOf(run);
+      this.beside = guest;
+      this.shared = online.gauntlet.share(secret).then((theyHaveIt) => {
+        if (theyHaveIt) sent.nameBeside(secret, guest);
+        else if (this.toSend === run) this.beside = '';
+      });
+    }
+    super.sendEnded(run);
+  }
+
+  /** Online guest: the host sends the run on screen, under both names, with this secret. */
+  sentByHost(secret: string, beside: string): void {
+    const { base, seed } = this.run!.runs[0],
+      { runOf } = this;
+    this.game.gauntlet.leaderboard.sent.addShared({
+      ship: base.id,
+      seed: runOf?.attempt ?? seed,
+      secret,
+      beside,
+      besideFirst: true,
+      ...(runOf && { day: runOf.day }),
+    });
+  }
+
+  bestOf(day: number): readonly CoopRecord[] {
+    return this.dayRuns.find((d) => d.day === day)?.runs ?? [];
   }
 
   get itsBestRuns(): readonly CoopRecord[] {
-    return this.bestRuns;
+    return this.runOf ? this.bestOf(this.runOf.day) : this.bestRuns;
   }
 
   shipsToCome(): ShipConfig[] {

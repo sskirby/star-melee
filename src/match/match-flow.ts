@@ -206,7 +206,7 @@ export abstract class MatchFlow {
   /** The screen that is up. */
   overlay: Overlay = 'menu';
   /** This is up in place of whichever screen that is (`overlay` stays as it was). */
-  sidePage: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards' | null = null;
+  sidePage: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards' | 'leaderboard' | null = null;
   /** Are the options of the mode open, under its tab on the menu? */
   optionsOpen = false;
   /** Which part of How to play is up: what every fight needs, or what each way to play adds. */
@@ -511,6 +511,7 @@ export abstract class MatchFlow {
   restoreChoices(): void {
     const { mode, melee = false, today = false, together = false, players } = this.localChoices;
     this.mode = mode ?? 'duel';
+    this.closeBoard();
     this.lastFight = melee ? 'melee' : 'duel';
     this.optionsOpen = false;
     this.seating.restore(this.localChoices);
@@ -547,6 +548,18 @@ export abstract class MatchFlow {
     if (!this.online && this.seating.crowd[1]) this.seating.crowd[1].human = false;
   }
 
+  /** The gauntlet that is on, or else the one on its menu: for one player or for two. */
+  get runMode(): GauntletMode | CoopMode {
+    return this.coop.run || (!this.gauntlet.run && this.coop.isPicked) ? this.coop : this.gauntlet;
+  }
+
+  /** The menu may be of another mode now, which has no leaderboard. */
+  private closeBoard(): void {
+    if (this.mode === 'gauntlet') return;
+    this.gauntlet.leaderboard.leftAt = null;
+    if (this.sidePage === 'leaderboard') this.sidePage = null;
+  }
+
   setMode(mode: unknown, { fromNet = false } = {}): void {
     if (!isMode(mode) || (this.online && !isOnlineMode(mode))) return;
     if (!fromNet && mode !== this.mode) {
@@ -562,6 +575,7 @@ export abstract class MatchFlow {
       this.mode = mode;
       if (mode === 'melee') this.seating.open();
       if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
+      this.closeBoard();
       for (const p of this.picks) p.ready = false;
       if (!fromNet) this.online?.settingChanged('mode');
       this.rememberChoices();
@@ -649,6 +663,11 @@ export abstract class MatchFlow {
   /** Is the panel with the special rules up, or the one for each hazard? */
   get pickingArena(): boolean {
     return this.sidePage === 'arena' || this.sidePage === 'customHazards';
+  }
+
+  /** Is a panel up that lies over the menu? */
+  get overMenu(): boolean {
+    return this.pickingArena || this.sidePage === 'leaderboard';
   }
 
   /** This player typed a name. It is saved as it is typed; the other side hears of it once it is done (OnlineSession.sayName). */
@@ -838,6 +857,14 @@ export abstract class MatchFlow {
   openSidePage(page: MatchFlow['sidePage']): void {
     if (page && !this.maySidePage) return;
     if (this.sidePage === 'settings' && page !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
+    const { leaderboard } = this.gauntlet;
+    if (this.overlay === 'menu' && leaderboard.leftAt !== null) {
+      // (Whoever went from a run on the leaderboard to the settings, for another name, goes back to it.)
+      const onTheWay = (p: typeof page) => p === 'settings' || p === 'keys';
+      if (!page && this.sidePage === 'settings') page = 'leaderboard';
+      else if (!onTheWay(page) || (this.sidePage !== 'leaderboard' && !onTheWay(this.sidePage)))
+        leaderboard.leftAt = null;
+    }
     this.sidePage = page;
     if (page && !this.pickingArena) this.optionsOpen = false; // (the arena is one of them)
     // From the menu of a way to play that has rules of its own, open on those. A pause is for looking up the flying.
@@ -1274,9 +1301,9 @@ export abstract class MatchFlow {
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
     const isNew = !this.online?.waiting || this.online.link !== link,
       melee = me === 0 && (isNew ? this.mode === 'melee' : this.online!.meleeNext),
-      coop = this.coop.isPicked;
+      gauntlet = this.gauntletGoesOnline;
     if (isNew) this.newSession(link, me, code);
-    if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !coop)) this.mode = 'duel'; // (a run for one stays here)
+    if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !gauntlet)) this.mode = 'duel';
     this.lastFight = 'duel'; // (the same for everyone, also for a host who was waiting for this one)
     const session = this.online!;
     session.meleeNext = false;
@@ -1290,6 +1317,11 @@ export abstract class MatchFlow {
       this.render();
     } else this.showMenu();
     if (melee && this.online === session) this.setMode('melee'); // the host's mode is everyone's
+  }
+
+  /** Online a gauntlet is for two, so a run for one stays here. (By touch the menu has no other, and its open seat is for somebody online.) */
+  private get gauntletGoesOnline(): boolean {
+    return this.coop.isPicked || this.touchOnly;
   }
 
   private newSession(link: Link, me: number, code: string): void {
@@ -1306,7 +1338,7 @@ export abstract class MatchFlow {
    * it can't go on) the room waits for a guest, as when one has left.
    */
   reopenOnline(link: Link, { code, token, game }: RoomToReopen): boolean {
-    const picked = this.mode === 'gauntlet' && !this.coop.isPicked ? 'duel' : this.mode; // (a run for one stays here)
+    const picked = this.mode === 'gauntlet' && !this.gauntletGoesOnline ? 'duel' : this.mode;
     this.newSession(link, 0, code);
     try {
       if (this.online!.restore(game, token)) return true;

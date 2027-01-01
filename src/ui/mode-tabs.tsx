@@ -15,7 +15,7 @@ const TAB_NAMES: Readonly<Record<Tab, string>> = { melee: 'Melee', gauntlet: 'Ga
 /** The tab that is on. */
 export const TAB_ON = '#mode-tabs [aria-pressed="true"]';
 
-/** Are the options of the mode up? (A gauntlet online has none.) */
+/** Are the options of the mode up? */
 export const optionsUp = (g: Game): boolean => g.optionsOpen && !!menuScreens(g).picked?.(g);
 
 /** Each is as wide and as high whichever is on, so that they stay under the finger. Where they have little room the melee's is the widest, for the longest of its options. */

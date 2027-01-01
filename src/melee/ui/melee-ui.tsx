@@ -17,6 +17,7 @@ import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { Shortcut, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import {
+  OpenSeats,
   OwnTeam,
   PickerKeys,
   playersNews,
@@ -309,7 +310,7 @@ const ChipButton = ({
 );
 
 /** The seats that nobody has: how to fill them. */
-function OpenSeats({ g }: GameProps) {
+function FreeSeats({ g }: GameProps) {
   const o = g.online,
     free = MELEE_SEATS - g.seating.crowd.length;
   if (free <= 0) return null;
@@ -323,21 +324,19 @@ function OpenSeats({ g }: GameProps) {
     }
   };
   return (
-    <Panel
-      color="var(--color-edge)"
-      id="open-seats"
-      className="flex min-w-[190px] flex-1 flex-col items-center justify-center gap-3 border-dashed phone:min-w-[140px] px-3 py-3 text-center phone:gap-1.5 phone:px-2 phone:py-1.5"
-    >
-      <h2 className="m-0 text-lg phone:text-sm">{free === 1 ? '1 open seat' : `${free} open seats`}</h2>
-      <p className="m-0 text-sm opacity-75 phone:text-2xs">
-        {!o
+    <OpenSeats
+      className="min-w-[190px] flex-1 phone:min-w-[140px]"
+      title={free === 1 ? '1 open seat' : `${free} open seats`}
+      note={
+        !o
           ? g.seating.maySeatPlayer2
             ? 'For computers, or someone at this keyboard'
             : 'For computers'
           : o.codeGone
             ? 'Your room code has stopped working: host again to let others in'
-            : 'Friends can join with the room code'}
-      </p>
+            : 'Friends can join with the room code'
+      }
+    >
       {o && !o.codeGone && (
         <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>
       )}
@@ -366,7 +365,7 @@ function OpenSeats({ g }: GameProps) {
           </Button>
         </>
       )}
-    </Panel>
+    </OpenSeats>
   );
 }
 
@@ -802,7 +801,7 @@ const columns = (g: Game) => [
     ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />)
     : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)),
   ...(g.seating.inMission ? [<MissionColumn key="mission" g={g} />] : []),
-  <OpenSeats key="open" g={g} />,
+  <FreeSeats key="open" g={g} />,
 ];
 
 const menuNews = (g: Game): Record<string, string> =>

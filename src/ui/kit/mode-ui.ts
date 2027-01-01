@@ -38,6 +38,8 @@ export interface ModeScreens {
   columnsClass?: string;
   /** What of that a screen reader reads out as it changes. The keys are any names. */
   menuNews: (g: Game) => Record<string, string>;
+  /** A button of its own beside the big one. */
+  Beside?: Screen;
   /** The big button. (Default: Fight!) */
   go?: (g: Game) => string;
   /** It can't start yet. */

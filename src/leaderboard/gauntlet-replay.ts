@@ -7,6 +7,7 @@ import { stopWorld } from '../gauntlet/gauntlet-fights.ts';
 import { GauntletRun, type RunConfig } from '../gauntlet/gauntlet.ts';
 import { unpackInput } from '../replay/packed-input.ts';
 import { readKeys } from '../replay/run-keys.ts';
+import { playCoopRun } from './coop-replay.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
 import { resultOf } from '../fight-setup/teams.ts';
@@ -20,13 +21,14 @@ export interface PlayedRun {
   of: number;
   upgrades: string[];
   repairs: number;
+  /** What player 2 flew and picked, in a run of two. */
+  partner?: { ship: string; upgrades: string[]; repairs: number };
 }
 
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
-export function playRun(
-  config: RunConfig & Pick<Config, 'game'>,
-  { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun },
-): PlayedRun {
+export function playRun(config: RunConfig & Pick<Config, 'game'>, sent: SentRun & { of?: DayRun }): PlayedRun {
+  const { ship: id, seed, picks, keys: text, day, of, partner } = sent;
+  if (partner) return playCoopRun(config, { ...sent, partner }, of);
   const find = (id: string) => {
     const ship = config.ships.find((s) => s.id === id);
     if (!ship) throw new Error('no such ship');

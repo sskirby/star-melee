@@ -26,4 +26,6 @@ export interface DayRun {
   /** The ids of the ship, and of the ships that come. */
   ship: string;
   opponents: string[];
+  /** In the day's run of two, which is another one: player 2's ship. Two opponents then come to each fight. */
+  partner?: string;
 }

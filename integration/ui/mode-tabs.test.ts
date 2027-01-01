@@ -64,13 +64,13 @@ for (const [what, says, set] of [
       g.pickSides('duel');
     },
   ],
-  ['a gauntlet for one', 'Gauntlet▾One player', (g) => g.setMode('gauntlet')],
+  ["a gauntlet with the players' own ships", 'Gauntlet▾Custom run', (g) => g.setMode('gauntlet')],
   [
-    'a gauntlet for two',
-    'Gauntlet▾Two players',
+    "today's gauntlet",
+    "Gauntlet▾Today's run",
     (g) => {
       g.setMode('gauntlet');
-      g.coop.setTogether(true);
+      g.gauntlet.setToday(true);
     },
   ],
   ['a campaign, which has no options', 'Campaign', (g) => g.setMode('campaign')],
@@ -81,11 +81,11 @@ for (const [what, says, set] of [
     assert.equal(tabOn(p), says);
   });
 
-test('the tab of a gauntlet online has nothing to open, as that is always for two', async () => {
+test('online the tab of a gauntlet opens its runs too', async () => {
   const p = await openGame();
   p.goOnline();
   p.game.setMode('gauntlet');
-  assert.equal(tabOn(p), 'Gauntlet');
+  assert.equal(tabOn(p), 'Gauntlet▾Custom run');
 });
 
 /** A duel's options are open. */
@@ -139,12 +139,12 @@ for (const [what, together, says] of [
   ['one', false, 'Cross a map'],
   ['two', true, 'Two players side by side'],
 ] as const)
-  test(`the options of a gauntlet for ${what} say what it is about, under the number of players`, async () => {
+  test(`the options of a gauntlet for ${what} say what it is about, under the runs`, async () => {
     const p = await openGame();
     p.game.setMode('gauntlet');
     p.game.coop.setTogether(together);
     p.game.showOptions(true);
-    p.assertSays('mode-options', 'Players', says);
+    p.assertSays('mode-options', 'Run', "Today's run", 'Custom run', says);
   });
 
 /** The sides whose button is pressed, of all there are. */

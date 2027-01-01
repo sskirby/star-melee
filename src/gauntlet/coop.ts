@@ -8,12 +8,23 @@
 import { GauntletRun, parseRuns, withRun, type Offer, type RunConfig, type RunRecord } from './gauntlet.ts';
 import { stopFight, type StopFight } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
-import { drawOpponents } from './opponents.ts';
+import { drawPairs } from './opponents.ts';
+import { AIPilot } from '../ai/ai.ts';
+import type { World } from '../sim/world/world.ts';
 import { makeRng, hashText } from '../maths/util.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 
 /** Which side each ship is on (src/sim/world/sides.ts) in a fight of two against two: the players', then the computer's. */
 export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
+
+/**
+ * Computers for all ships of a fight online, where one page flies them for everyone. The world's chance is the same on every screen, so they can't draw
+ * from it, and each draws its own, so that one that takes a player's place halfway changes nothing for the others.
+ */
+export const pilotsApart = (world: World, { seats }: StopFight): AIPilot[] =>
+  world.ships.map((s, i) =>
+    Object.assign(new AIPilot(world, s, seats[i].skill), { rng: makeRng((world.seed + i) >>> 0) }),
+  );
 
 /** Sets the draw between two ways apart from those of what the computer picks. */
 const WAY_SEED = 0x77a1;
@@ -37,26 +48,21 @@ export class CoopRun {
   towed: readonly boolean[] = [false, false];
   private readonly config: RunConfig;
 
-  /** The pairs are drawn as the ships of a run for one are, without either player's own, from the same scores. */
-  constructor([a, b]: readonly ShipConfig[], config: RunConfig, seed: number) {
+  /** `pairs`: who comes, two to a fight, if that is settled already (the run of a day). Otherwise they are drawn (drawPairs). */
+  constructor([a, b]: readonly ShipConfig[], config: RunConfig, seed: number, pairs?: readonly ShipConfig[]) {
     const { ships, gauntlet: rules } = config;
     this.config = config;
-    const others = ships.filter((s) => s.id !== b.id);
-    const pairs = drawOpponents(
-      a,
-      others.length ? others : ships,
-      rules.fights.flatMap((f) => [f, f]),
-      makeRng(seed >>> 0),
-    );
-    const map = drawMap(rules, seed >>> 0),
-      aces = drawAces(ships, rules, [a, b, ...pairs], seed >>> 0, 2);
+    pairs ??= drawPairs([a, b], ships, rules.fights, makeRng(seed >>> 0));
+    const fights = rules.fights.slice(0, pairs.length / 2), // (as in a run of one: GauntletRun)
+      map = drawMap({ ...rules, fights }, seed >>> 0),
+      aces = drawAces(ships, { fights }, [a, b, ...pairs], seed >>> 0, 2);
     // (The seeds differ, or both would be offered the same.)
     const run = (ship: ShipConfig, i: number) =>
       new GauntletRun(
         ship,
         config,
         i ? parseInt(hashText(`${seed} ${i}`), 16) : seed,
-        pairs.filter((_, k) => k % 2 === i),
+        pairs!.filter((_, k) => k % 2 === i),
         { map, aces: aces.map((two) => two[i]) },
       );
     this.runs = [run(a, 0), run(b, 1)];

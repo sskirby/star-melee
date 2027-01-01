@@ -604,3 +604,11 @@ test('the owner can let a name through after all, for later runs too', async (t)
   await l.check([2]);
   assert.deepEqual(await l.names(), ['bad name', 'bad name']);
 });
+
+test('a refused name is refused again, also with a capital that SQLite knows no small letter for', async (t) => {
+  const l = leaderboard(t);
+  await l.send(1, 'Ann');
+  await l.check([1]);
+  await l.query("UPDATE runs SET refused = 'Ärgerlich' WHERE id = 1");
+  assert.equal((await l.rename(1, 'Ärgerlich')).status, 400);
+});

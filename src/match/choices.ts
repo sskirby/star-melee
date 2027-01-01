@@ -34,7 +34,8 @@ const NAME_KEY = 'starMelee.name';
 const RUNS_KEY = 'starMelee.gauntlet';
 const SHIP_RECORDS_KEY = 'starMelee.gauntletShips';
 const COOP_RUNS_KEY = 'starMelee.coopRuns';
-const DAY_RUNS_KEY = 'starMelee.dayRuns';
+const DAY_RUNS_KEY = 'starMelee.dayRuns',
+  COOP_DAY_RUNS_KEY = 'starMelee.coopDayRuns';
 const HOME_HINT_KEY = 'starMelee.homeScreenHint';
 /** In the tab's own storage, which a reload keeps, and in the browser's, for a tab that was closed: another tab may play in another room. */
 const SEAT_KEY = 'starMelee.seat';
@@ -110,39 +111,50 @@ export function saveCoopRun(run: CoopRecord, known: readonly CoopRecord[]): Coop
 }
 
 /** The best runs of a day (src/leaderboard/day.ts) played in this browser, best first. */
-export interface DayRuns {
+export interface DayRuns<R = RunRecord> {
   day: number;
-  runs: RunRecord[];
+  runs: R[];
 }
 
-export function parseDayRuns(text: string | null): DayRuns[] {
-  return (parseList(text) as (Partial<Record<keyof DayRuns, unknown>> | null)[]).flatMap((d) =>
-    Number.isSafeInteger(d?.day) ? [{ day: d!.day as number, runs: parseRuns(JSON.stringify(d!.runs ?? null)) }] : [],
+const parseDays = <R>(text: string | null, parse: (runs: string) => R[]): DayRuns<R>[] =>
+  (parseList(text) as (Partial<Record<keyof DayRuns, unknown>> | null)[]).flatMap((d) =>
+    Number.isSafeInteger(d?.day) ? [{ day: d!.day as number, runs: parse(JSON.stringify(d!.runs ?? null)) }] : [],
   );
-}
+export const parseDayRuns = (text: string | null): DayRuns[] => parseDays(text, parseRuns);
 
 /** The best runs of the last days played in this browser, the newest day first. */
 export const loadDayRuns = (): DayRuns[] => parseDayRuns(readKept(DAY_RUNS_KEY));
 
 /** The same once this run is among its day's, which is saved. `known`: as in saveBestRun. */
-export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[]): DayRuns[] {
-  const saved = loadDayRuns(),
-    all = [...known, ...saved];
+export const saveDayRun = (day: number, run: RunRecord, known: readonly DayRuns[]): DayRuns[] =>
+  keepDays(DAY_RUNS_KEY, [...known, ...loadDayRuns()], day, run, withRun);
+
+/** The best runs for two of the last days, and the same once this run is among them. */
+export const loadCoopDayRuns = (): DayRuns<CoopRecord>[] => parseDays(readKept(COOP_DAY_RUNS_KEY), parseCoopRuns);
+export const saveCoopDayRun = (
+  day: number,
+  run: CoopRecord,
+  known: readonly DayRuns<CoopRecord>[],
+): DayRuns<CoopRecord>[] => keepDays(COOP_DAY_RUNS_KEY, [...known, ...loadCoopDayRuns()], day, run, withCoopRun);
+
+/** Keep the last days of `all`, with this run in the list of its day (`adding` says how). */
+function keepDays<R>(
+  key: string,
+  all: readonly DayRuns<R>[],
+  day: number,
+  run: R,
+  adding: (runs: readonly R[], run: R) => R[],
+): DayRuns<R>[] {
   const days = [...new Set([day, ...all.map((d) => d.day)])]
     .sort((a, b) => b - a)
     .slice(0, DAYS_KEPT)
     .map((d) => ({
       day: d,
-      runs: withAll(
-        all.flatMap((o) => (o.day === d ? o.runs : [])),
-        d === day ? run : undefined,
-      ),
+      runs: [...all.flatMap((o) => (o.day === d ? o.runs : [])), ...(d === day ? [run] : [])].reduce<R[]>(adding, []),
     }));
-  keep(DAY_RUNS_KEY, JSON.stringify(days));
+  keep(key, JSON.stringify(days));
   return days;
 }
-const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] =>
-  [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
 
 /** Has this browser's player closed the "Add to Home Screen" hint? */
 export const homeHintClosed = (): boolean => readKept(HOME_HINT_KEY) === 'closed';

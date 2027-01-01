@@ -262,7 +262,9 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
   // After every drawing, as the column moves with whatever else the menu shows.
   const place = () => {
     const el = box.current,
-      column = document.querySelector(`.player[data-player="${i}"]`)?.getBoundingClientRect();
+      column = document
+        .querySelector(`.player[data-player="${i}"], [data-in-place-of="${i}"]`)
+        ?.getBoundingClientRect();
     if (!el || !column) return;
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const { left, width } = pickedCardSide({ column, screen });

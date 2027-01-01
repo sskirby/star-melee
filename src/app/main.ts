@@ -519,8 +519,11 @@ export class Game extends MatchFlow {
   private editorClosed(): void {
     if (this.stoppedBehindEditor) this.stoppedBehindEditor();
     else {
+      const { leaderboard } = this.gauntlet,
+        { leftAt } = leaderboard;
       this.showMenu();
       this.openSidePage(this.editorFrom); // (null: it was opened from the menu itself)
+      if (this.editorFrom) leaderboard.leftAt = leftAt; // (the way back from there is still to that run)
     }
   }
 
@@ -1220,7 +1223,8 @@ export class Game extends MatchFlow {
     if (this.rewatch.hasHighlights && !this.rewatch.replay && this.keys.consume(this.highlightsKey))
       this.rewatch.watchHighlights();
     if (this.state === 'playing') this.current?.fightKeys();
-    if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
+    if (this.state === 'menu' && this.mode === 'gauntlet' && this.runMode.today) this.runMode.daily.keepUp();
+    if (this.sidePage === 'leaderboard' && this.gauntlet.board.today) this.gauntlet.boardMode.daily.keepUp();
     this.holdOn(dt);
     const muteKey = this.config.controls.mute;
     if (muteKey && this.keys.consume(muteKey)) this.sound.muteKey();

@@ -25,9 +25,9 @@ test('an element with nothing in it is found too', async () => {
 test('the screen is what the game last drew, not what it should have drawn', async () => {
   const p = await openGame();
   p.game.mode = 'gauntlet';
-  assert.equal(p.shows('gauntlet'), false);
+  assert.equal(p.shows('btn-board'), false);
   p.game.render();
-  assert.equal(p.shows('gauntlet'), true);
+  assert.equal(p.shows('btn-board'), true);
 });
 
 test('a ship that is to be destroyed is, whatever protects it', async () => {

@@ -2,9 +2,10 @@
 //
 //   GET  /runs?season=1   the best runs of a season that have been checked, and the best on its newest balance version
 //   GET  /runs/daily      what everyone flies today, and the best run of each player who has. ?day=20811 for one of the days before
+//                         (?players=2 with either: the same of runs of two)
 //   GET  /runs/health     whether runs get through and old ones are deleted, in numbers (Health below), for whoever looks after the game
-//   POST /runs            a finished run ({ name, secret, ...SentRun }), which nobody sees until its replay came to the same points
-//   POST /runs/rename     { secret, name, sameDay }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether it is on the list })
+//   POST /runs            a finished run ({ name, beside, secret, ...SentRun }; `beside`: the name of the other player, in a run of two), which nobody sees until its replay came to the same points
+//   POST /runs/rename     { secret, name, beside, sameDay }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether it is on the list })
 //   POST /runs/delete     { secrets }: erases the runs that were sent with these, and says which those were ({ deleted: ids })
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
@@ -20,13 +21,14 @@ import {
   MAX_DELETED,
   MAX_KEYS_LENGTH,
   MARK_LENGTH,
+  namesOf,
   SEASON,
   type Refusal,
   type ShownRun,
 } from '../../src/leaderboard/sent-run.ts';
 import { dayAt, endOf, firstKept, type DayRun } from '../../src/leaderboard/day.ts';
-import { drawOpponents } from '../../src/gauntlet/opponents.ts';
-import { nameToShow } from '../../src/leaderboard/rude-names.ts';
+import { drawOpponents, drawPairs } from '../../src/gauntlet/opponents.ts';
+import { isRude, nameToShow } from '../../src/leaderboard/rude-names.ts';
 import { isKeyLog } from '../../src/replay/run-keys.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import { jsonOf } from '../shared/body.ts';
@@ -62,7 +64,7 @@ interface Context {
 /** How many runs may wait to be checked, so that nobody can fill the database, or keep the job busy for days. */
 const MAX_WAITING = 500;
 /** More than any run takes with its name around it. */
-const MAX_BODY = MAX_KEYS_LENGTH + 2000;
+const MAX_BODY = 2 * MAX_KEYS_LENGTH + 2000;
 
 const answer = (status: number, body: unknown, cache = 'no-store') =>
   new Response(JSON.stringify(body), {
@@ -85,25 +87,31 @@ async function known(env: Env, key: string, ask: () => Promise<ShownRun[]>): Pro
   return latest.runs;
 }
 
-const list = async (env: Env, season: number): Promise<Response> =>
-  answer(200, { runs: await known(env, `season ${season}`, () => best(env, season)) }, 'public, max-age=60');
+const list = async (env: Env, season: number, two: boolean): Promise<Response> =>
+  answer(
+    200,
+    { runs: await known(env, `season ${season}${two ? ' two' : ''}`, () => best(env, season, two)) },
+    'public, max-age=60',
+  );
 
 /** The columns of a list. */
-const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, stand_in AS standIn, wanted IS NOT NULL AS renaming`;
-type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn' | 'renaming'> & {
+const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, partner_result AS partner, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, stand_in AS standIn, wanted IS NOT NULL AS renaming`;
+type ShownRow = Omit<ShownRun, 'upgrades' | 'partner' | 'standIn' | 'renaming'> & {
   upgrades: string;
+  partner: string | null;
   standIn: number;
   renaming: number;
 };
-const asShown = ({ standIn, renaming, ...r }: ShownRow): ShownRun => ({
+const asShown = ({ partner, standIn, renaming, ...r }: ShownRow): ShownRun => ({
   ...r,
   upgrades: JSON.parse(r.upgrades) as string[],
+  ...(partner && { partner: JSON.parse(partner) as ShownRun['partner'] }),
   ...(standIn && { standIn: true as const }),
   ...(renaming && { renaming: true as const }),
 });
 
-async function best(env: Env, season: number): Promise<ShownRun[]> {
-  const shown = `FROM runs WHERE status = 'shown' AND season = ? AND day IS NULL`;
+async function best(env: Env, season: number, two: boolean): Promise<ShownRun[]> {
+  const shown = `FROM runs WHERE status = 'shown' AND season = ? AND day IS NULL AND partner IS ${two ? 'NOT NULL' : 'NULL'}`;
   const top = async (which: string, ...values: number[]) =>
     (
       await env.DB.prepare(`SELECT ${SHOWN} ${shown} ${which} ORDER BY points DESC, id LIMIT ${LISTED}`)
@@ -116,46 +124,51 @@ async function best(env: Env, season: number): Promise<ShownRun[]> {
 }
 
 /** What everyone flies on a day, if there is anything. */
-async function dayRun(env: Env, day: number): Promise<DayRun | null> {
-  const row = await env.DB.prepare('SELECT day, seed, ship, opponents FROM days WHERE day = ?')
+async function dayRun(env: Env, day: number, two: boolean): Promise<DayRun | null> {
+  const row = await env.DB.prepare(
+    `SELECT day, seed, ship, opponents${two ? ', partner FROM days_of_two' : ' FROM days'} WHERE day = ?`,
+  )
     .bind(day)
     .first<Omit<DayRun, 'opponents'> & { opponents: string }>();
   return row && { ...row, opponents: JSON.parse(row.opponents) as string[] };
 }
 
-/** Today's, drawn by whoever asks first. Its ship is none of the last few days'. (Nobody can know it, or practise, before the day.) */
-async function todaysRun(env: Env, today: number): Promise<DayRun> {
-  const drawn = await dayRun(env, today);
+/** Today's, for one or for two, drawn by whoever asks first. Its ships are none of the last few days'. (Nobody can know it, or practise, before the day.) */
+async function todaysRun(env: Env, today: number, two: boolean): Promise<DayRun> {
+  const drawn = await dayRun(env, today, two);
   if (drawn) return drawn;
   const flown = (
-    await env.DB.prepare('SELECT ship FROM days WHERE day >= ?').bind(firstKept(today)).all<{ ship: string }>()
-  ).results.map((r) => r.ship);
+    await env.DB.prepare(`SELECT ship${two ? ', partner FROM days_of_two' : ' FROM days'} WHERE day >= ?`)
+      .bind(firstKept(today))
+      .all<{ ship: string; partner?: string }>()
+  ).results.flatMap((r) => [r.ship, r.partner]);
   const [seed] = crypto.getRandomValues(new Uint32Array(1)),
     rng = makeRng(seed),
     fresh = SHIPS.filter((s) => !flown.includes(s.id));
-  const ship = fresh[Math.floor(rng() * fresh.length)];
-  const opponents = drawOpponents(ship, SHIPS, FIGHTS, rng).map((s) => s.id);
+  const [ship] = fresh.splice(Math.floor(rng() * fresh.length), 1),
+    partner = two ? fresh[Math.floor(rng() * fresh.length)] : null;
+  const opponents = partner ? drawPairs([ship, partner], SHIPS, FIGHTS, rng) : drawOpponents(ship, SHIPS, FIGHTS, rng);
   // (Two may ask at the same moment: the first one's counts.)
   await env.DB.prepare(
-    'INSERT INTO days (day, seed, ship, opponents) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING day',
+    `INSERT INTO ${partner ? 'days_of_two (day, seed, ship, opponents, partner) VALUES (?, ?, ?, ?, ?)' : 'days (day, seed, ship, opponents) VALUES (?, ?, ?, ?)'} ON CONFLICT DO NOTHING RETURNING day`,
   )
-    .bind(today, seed, ship.id, JSON.stringify(opponents))
+    .bind(today, seed, ship.id, JSON.stringify(opponents.map((s) => s.id)), ...(partner ? [partner.id] : []))
     .first();
-  return (await dayRun(env, today))!;
+  return (await dayRun(env, today, two))!;
 }
 
 /** The list of a day: each name's best run. `left`: how long today still lasts, in ms, as the player's clock may be wrong. */
-async function daily(env: Env, asked: string | null): Promise<Response> {
+async function daily(env: Env, asked: string | null, two: boolean): Promise<Response> {
   const now = Date.now(),
     today = dayAt(now),
     day = asked === null ? today : Number(asked);
   if (!Number.isInteger(day) || day < firstKept(today) || day > today) return answer(400, { error: 'day' });
-  const run = day === today ? await todaysRun(env, today) : await dayRun(env, day);
+  const run = day === today ? await todaysRun(env, today, two) : await dayRun(env, day, two);
   const runs = run
-    ? await known(env, `day ${day}`, async () =>
+    ? await known(env, `day ${day}${two ? ' two' : ''}`, async () =>
         (
           await env.DB.prepare(
-            `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown') WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
+            `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown' AND partner IS ${two ? 'NOT NULL' : 'NULL'}) WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
           )
             .bind(day)
             .all<ShownRow & { place?: number }>()
@@ -171,7 +184,7 @@ const HOUR_MS = 60 * 60_000,
 /** How far apart the timer's ticks are. */
 const TICK_MS = 5 * 60_000;
 
-/** So many of a season's best runs are kept, and as many of the best on its newest balance version: more than are listed, to take the place of those that players delete. */
+/** So many of a season's best runs are kept, of one player and of two, and as many of the best on its newest balance version: more than are listed, to take the place of those that players delete. */
 const KEPT = 500;
 /** The others go so many days after they were sent. */
 const KEPT_DAYS = 30;
@@ -180,9 +193,9 @@ const KEPT_DAYS = 30;
 async function tidy(env: Env, now: number): Promise<void> {
   const { results } = await env.DB.prepare(
     `DELETE FROM runs WHERE id IN (SELECT id FROM (
-     SELECT id, sent_at, balance, MAX(balance) OVER (PARTITION BY season) AS newest,
-       ROW_NUMBER() OVER (PARTITION BY season ORDER BY points DESC, id) AS place,
-       ROW_NUMBER() OVER (PARTITION BY season, balance ORDER BY points DESC, id) AS place_on_version
+     SELECT id, sent_at, balance, MAX(balance) OVER (PARTITION BY season, partner IS NULL) AS newest,
+       ROW_NUMBER() OVER (PARTITION BY season, partner IS NULL ORDER BY points DESC, id) AS place,
+       ROW_NUMBER() OVER (PARTITION BY season, partner IS NULL, balance ORDER BY points DESC, id) AS place_on_version
      FROM runs WHERE status = 'shown' AND day IS NULL
    ) WHERE sent_at < ? AND place > ${KEPT} AND NOT (balance IS newest AND place_on_version <= ${KEPT})) RETURNING id`,
   )
@@ -241,7 +254,7 @@ async function count(env: Env, now: number): Promise<void> {
   );
   const took = live.filter((r) => !r.breakdowns).map((r) => seconds(r.ms));
   const [overdue] = await all<Counts['overdue']>(
-    'SELECT (SELECT COUNT(*) FROM runs WHERE day < ?1) AS runs, (SELECT COUNT(*) FROM days WHERE day < ?1) AS days',
+    'SELECT (SELECT COUNT(*) FROM runs WHERE day < ?1) AS runs, (SELECT COUNT(*) FROM (SELECT day FROM days UNION ALL SELECT day FROM days_of_two) WHERE day < ?1) AS days',
     firstKept(dayAt(now)),
   );
   const counts: Counts = {
@@ -258,7 +271,7 @@ async function count(env: Env, now: number): Promise<void> {
       since,
     ),
     stored: await all(
-      'SELECT status, COUNT(*) AS runs, COUNT(day) AS daily, SUM(LENGTH(keys)) AS bytes FROM runs GROUP BY status ORDER BY status',
+      'SELECT status, COUNT(*) AS runs, COUNT(day) AS daily, SUM(LENGTH(keys) + COALESCE(LENGTH(partner), 0)) AS bytes FROM runs GROUP BY status ORDER BY status',
     ),
     overdue,
   };
@@ -328,6 +341,13 @@ const unjudged = async (env: Env, now: number): Promise<number> =>
 
 const senderIn = (request: Request) => ({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
 
+/** What to call a run: the player's name, with that of whoever flew `beside` them. '' if theirs isn't fit to show. (The other's, which they didn't choose, is then just left out, also if only the two together are rude.) */
+function namesTyped(name: unknown, beside: unknown): string {
+  const own = nameToShow(name),
+    both = namesOf(own ?? '', nameToShow(beside) ?? '');
+  return own ? (isRude(both) ? own : both) : '';
+}
+
 async function take(request: Request, env: Env, context: Context): Promise<Response> {
   // (Cloudflare sets this header. The address is only counted, never kept.)
   const { success } = await env.SENDING.limit(senderIn(request));
@@ -335,31 +355,46 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   const sent = await jsonOf(request, MAX_BODY);
   const run = asSentRun(sent);
   if (!run) return refuse(400, 'not-a-run');
-  const { name: typed, secret } = sent as { name?: unknown; secret?: unknown },
-    name = nameToShow(typed);
+  const { name: typed, beside, secret } = sent as { name?: unknown; beside?: unknown; secret?: unknown },
+    name = namesTyped(typed, run.partner && beside);
   if (!name) return refuse(400, 'name');
   const day = run.day ?? null;
   if (day !== null) {
     const today = dayAt(Date.now()),
-      of = day >= firstKept(today) && day <= today ? await dayRun(env, day) : null;
+      of = day >= firstKept(today) && day <= today ? await dayRun(env, day, !!run.partner) : null;
     if (!of) return refuse(410, 'day-over');
-    if (of.ship !== run.ship || !isKeyLog(run.keys)) return refuse(400, 'not-a-run');
+    if (of.ship !== run.ship || of.partner !== run.partner?.ship) return refuse(400, 'not-a-run');
+    if (!isKeyLog(run.keys) || (run.partner && !isKeyLog(run.partner.keys))) return refuse(400, 'not-a-run');
   }
-  const picks = JSON.stringify(run.picks);
+  const picks = JSON.stringify(run.picks),
+    partner = run.partner ? JSON.stringify(run.partner) : null;
   const hash = isSecret(secret) ? await hashOf(secret) : null,
-    fingerprint = day === null ? null : await hashOf(run.keys);
+    fingerprint = day === null ? null : await hashOf(run.keys + (run.partner?.keys ?? ''));
   // (`deletable`: the player can delete it with this secret. Not a run that somebody else sent, or that came without one.)
   const stored = await env.DB.prepare(
-    `INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at, secret_hash, day, fingerprint) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    `INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at, secret_hash, day, fingerprint, partner) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE (SELECT COUNT(*) FROM runs WHERE status = 'unchecked') < ${MAX_WAITING} ON CONFLICT DO NOTHING RETURNING id`,
   )
-    .bind(name, run.release, run.ship, run.seed, picks, run.keys, run.points, Date.now(), hash, day, fingerprint)
+    .bind(
+      name,
+      run.release,
+      run.ship,
+      run.seed,
+      picks,
+      run.keys,
+      run.points,
+      Date.now(),
+      hash,
+      day,
+      fingerprint,
+      partner,
+    )
     .first<{ id: number }>();
   if (!stored) {
     const before = await env.DB.prepare(
-      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
+      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AND partner IS ?11 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
     )
-      .bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint)
+      .bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint, partner)
       .first<{ same: number; theirs: number | null }>();
     if (!before) {
       context.waitUntil(
@@ -390,21 +425,28 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
   const {
-      secret,
-      name: typed,
-      sameDay = [],
-    } = ((await jsonOf(request, MAX_BODY)) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown },
-    name = nameToShow(typed);
+    secret,
+    name: typed,
+    beside,
+    sameDay = [],
+  } = ((await jsonOf(request, MAX_BODY)) ?? {}) as {
+    secret?: unknown;
+    name?: unknown;
+    beside?: unknown;
+    sameDay?: unknown;
+  };
   if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret))
     return answer(400, { error: 'secret' });
-  if (!name) return refuse(400, 'name');
+  const [alone, both] = [namesTyped(typed, null), namesTyped(typed, beside)];
+  if (!alone) return refuse(400, 'name');
   const hash = await hashOf(secret);
   const run = await env.DB.prepare(
-    `SELECT name, day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`,
+    `SELECT name, day, lower(refused) IS lower(CASE WHEN partner IS NULL THEN ?2 ELSE ?3 END) AS rude, partner IS NOT NULL AS two FROM runs WHERE status = 'shown' AND secret_hash = ?1`,
   )
-    .bind(name, hash)
-    .first<{ name: string; day: number | null; rude: number }>();
+    .bind(hash, alone, both)
+    .first<{ name: string; day: number | null; rude: number; two: number }>();
   if (!run) return answer(200, { renamed: false });
+  const name = run.two ? both : alone;
   if (run.rude) return refuse(400, 'name');
   const others = await unjudged(env, Date.now());
   await env.DB.prepare(
@@ -434,20 +476,21 @@ async function erase(request: Request, env: Env): Promise<Response> {
 }
 
 async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
-  const url = new URL(request.url);
+  const url = new URL(request.url),
+    two = url.searchParams.get('players') === '2';
   if (url.pathname === '/runs/delete')
     return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
   if (url.pathname === '/runs/rename')
     return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
   if (url.pathname === '/runs/daily')
-    return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
+    return request.method === 'GET' ? daily(env, url.searchParams.get('day'), two) : answer(405, { error: 'method' });
   if (url.pathname === '/runs/health')
     return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
   if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
   if (request.method === 'GET') {
     const season = Number(url.searchParams.get('season'));
     return Number.isInteger(season) && season > 0 && season <= SEASON
-      ? list(env, season)
+      ? list(env, season, two)
       : answer(400, { error: 'season' });
   }
   // The game sends its run as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
@@ -497,7 +540,7 @@ export default {
     });
     if (!onTheHour) return;
     await attempt('delete old days', async () => {
-      for (const table of ['runs', 'days'])
+      for (const table of ['runs', 'days', 'days_of_two'])
         await env.DB.prepare(`DELETE FROM ${table} WHERE day < ?`)
           .bind(firstKept(dayAt(scheduledTime)))
           .all();

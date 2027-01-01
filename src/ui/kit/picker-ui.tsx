@@ -8,7 +8,7 @@ import { MODES, type Mode } from '../../config/modes.ts';
 import { isFilter } from '../../match/picks.ts';
 import { SHIP_SORTS } from '../../melee/ship-sort.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
-import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
+import { ClearedCount, recordsCount, RecordLine } from './ship-record-ui.tsx';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { scoreText, teamScore } from '../../fight-setup/teams.ts';
 import type { ShipConfig } from '../../config/types.ts';
@@ -42,9 +42,11 @@ export function pickNews(g: Game, i: number): string {
   const picked =
     g.mode === 'melee'
       ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}`
-      : pick.ship === RANDOM_SHIP
-        ? 'Random'
-        : g.shipById(pick.ship)?.name;
+      : g.coop.today
+        ? "today's ship"
+        : pick.ship === RANDOM_SHIP
+          ? 'Random'
+          : g.shipById(pick.ship)?.name;
   return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
     theirs && pick.human && !pick.ready ? 'choosing' : picked,
     o
@@ -81,16 +83,17 @@ export function rowNews(g: Game, i: number): string {
   return `Player ${i + 1} is on ${row ? g.ship(g.seating.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
-/** A mode's own column: what it is called, `switches` in place of Human and Computer (null: nobody else can fly here, so not even room for them), `person`: a computer never flies, and what there is to pick, in place of the list of ships. */
+/** A mode's own column: what it is called, `person`: a computer never flies here, so there is no switch for one, and what is shown in place of the list of ships, which then has no keys either. */
 interface ColumnProps extends PlayerProps {
   title?: string;
-  switches?: ReactNode;
+  /** At the right of the name. */
+  corner?: ReactNode;
   person?: boolean;
   list?: ReactNode;
 }
 
 /** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
-export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProps) {
+export function PlayerColumn({ g, i, title, person, corner, list }: ColumnProps) {
   const pick = g.picks[i];
   const o = g.online;
   const mine = !o || i === o.me;
@@ -147,33 +150,32 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
                     : ' (online)'}
             </span>
           </h2>
-          {i === 0 && <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />}
+          {i === 0 && recordsCount(g) && (
+            <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />
+          )}
+          {corner}
           {o && mine && <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />}
         </div>
         {!o && (
           <>
-            {switches !== null && (
+            {!person && (
               <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
-                {switches ?? (
-                  <>
-                    {g.mayBeHuman(i) && (
-                      <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>
-                        Human
-                      </SwitchButton>
-                    )}
-                    <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>
-                      Computer
-                    </SwitchButton>
-                    {i === 1 && g.mode === 'duel' && (
-                      <SwitchButton pressed={target} onClick={() => g.setTarget()}>
-                        Target
-                      </SwitchButton>
-                    )}
-                  </>
+                {g.mayBeHuman(i) && (
+                  <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>
+                    Human
+                  </SwitchButton>
+                )}
+                <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>
+                  Computer
+                </SwitchButton>
+                {i === 1 && g.mode === 'duel' && (
+                  <SwitchButton pressed={target} onClick={() => g.setTarget()}>
+                    Target
+                  </SwitchButton>
                 )}
               </div>
             )}
-            {!g.touchUi && (
+            {!list && !g.touchUi && (
               // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
               <div className={cx(keys, 'grid opacity-80 phone:basis-full')}>
                 {g.config.controls.players.flatMap((_, p) =>
@@ -192,7 +194,7 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
           </>
         )}
         {/* (Out of sight for a person or a target, to hold the room, so that switching to the computer moves nothing.) */}
-        {switches !== null && (
+        {!person && (
           <div
             className={cx(
               'grid items-center phone:flex-1 phone:max-[800px]:basis-full',
@@ -208,6 +210,32 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
     </Panel>
   );
 }
+
+/** The room of the seats that nobody has: how to fill them. */
+export const OpenSeats = ({
+  title,
+  note,
+  className,
+  children,
+}: {
+  title: string;
+  note: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <Panel
+    color="var(--color-edge)"
+    id="open-seats"
+    className={cx(
+      'flex flex-col items-center justify-center gap-3 border-dashed px-3 py-3 text-center phone:gap-1.5 phone:px-2.5 phone:py-1.5',
+      className,
+    )}
+  >
+    <h2 className="m-0 text-lg phone:text-sm">{title}</h2>
+    <p className="m-0 text-sm text-pretty opacity-75 phone:text-2xs">{note}</p>
+    {children}
+  </Panel>
+);
 
 /** By touch, how to pick a ship, and a team. */
 export const SHIP_TAP_HINT = 'Tap a ship to pick it and see its stats.';
@@ -269,12 +297,6 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
   const k = g.config.controls.players[i],
     down = k.down ?? k.right;
   const teams = at === 'melee';
-  if (at === 'gauntlet' && g.gauntlet.today)
-    return (
-      <>
-        <Key code={k.secondary} /> to pick a ship of your own
-      </>
-    );
   return (
     <>
       {teams || at === 'budget' ? (
@@ -305,9 +327,9 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
           · <Key code={k.secondary} /> other team
         </>
       )}
-      {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
+      {/* (Player 2's in the gauntlet sends them off again, but the line stays as high.) */}
       {g.mode !== 'melee' && (
-        <span className={cx(g.coop.isPicked && 'invisible')}>
+        <span className={cx(g.coop.isPicked && i > 0 && 'invisible')}>
           {' '}
           · <Key code={k.secondary} />{' '}
           {at === 'gauntlet'

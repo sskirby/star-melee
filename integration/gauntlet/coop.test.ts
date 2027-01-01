@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
+import { browser, meet } from '../../unit/src/online/room.ts';
 import type { NetLink } from '../../src/online/net.ts';
 
 const CONCORD = 'concord_explorer',
@@ -88,7 +89,20 @@ const states = (p: BareGame) => p.all('class="state').map(words);
 test("the gauntlet's menu starts out for one player", async () => {
   const p = await menuForOne();
   assert.equal(columns(p).length, 1);
-  assert.ok(p.shows('gauntlet'), 'with the best runs of one');
+  p.assertSays('open-seats', '1 open seat', 'Add player 2');
+});
+
+test("player 2's seat is open beside today's ship too", async () => {
+  const p = await menuForOne();
+  p.game.gauntlet.daily.today = null;
+  p.game.gauntlet.setToday(true);
+  p.assertSays('open-seats', 'Add player 2');
+});
+
+test('once player 2 has the seat, it is theirs to leave again', async () => {
+  const p = await menuForTwo();
+  assert.ok(!p.shows('open-seats'));
+  assert.ok(p.shows('btn-remove-player'));
 });
 
 test("player 2's special key brings them into the gauntlet", async () => {
@@ -105,8 +119,8 @@ test("player 2's special key brings them into the gauntlet", async () => {
 
 test('the menu for two leaves out what is only for one', async () => {
   const p = await menuForTwo();
-  assert.ok(!p.shows('gauntlet'), 'no best runs of one');
-  for (const column of columns(p)) assert.doesNotMatch(column, /Today's run|Human|Computer|Skill/);
+  const switches = p.all('aria-pressed=').map(words);
+  for (const name of ['Human', 'Computer']) assert.ok(!switches.includes(name), name);
 });
 
 test('each of the two picks a ship with their own keys', async () => {
@@ -118,11 +132,10 @@ test('each of the two picks a ship with their own keys', async () => {
   assert.notEqual(p.game.pair[1].ship, TALON);
 });
 
-test("player 1's special key has nothing to switch in a gauntlet for two", async () => {
+test("player 1's special key leaves player 2 their seat", async () => {
   const p = await menuForTwo();
   p.press('KeyG');
   assert.ok(p.game.coop.isPicked);
-  assert.ok(!p.game.gauntlet.today);
 });
 
 test("player 2's special key sends them off again", async () => {
@@ -185,13 +198,21 @@ async function touchMenu(): Promise<BareGame> {
   return p;
 }
 
-test('by touch alone the gauntlet is for one', async () => {
+test('by touch alone the gauntlet is for one, and the open seat leads online', async () => {
   const p = await touchMenu();
   assert.ok(!p.game.coop.isPicked);
-  p.game.showOptions(true);
-  assert.ok(!p.shows('players-switch'));
+  p.assertSays('open-seats', 'Play online');
+  assert.ok(!p.shows('btn-add-player'));
   p.game.coop.setTogether(true);
   assert.ok(!p.game.coop.isPicked);
+});
+
+test('a gauntlet on a phone goes online as one for two', async () => {
+  const p = await touchMenu(),
+    other = await browser();
+  const r = await meet(p.game, other);
+  r.settle();
+  assert.deepEqual([p.game.mode, other.mode, p.game.coop.isPicked], ['gauntlet', 'gauntlet', true]);
 });
 
 test('on a touch screen Enter starts the run for one that the menu shows, though it is a key', async () => {
@@ -207,8 +228,7 @@ test('on a touch screen with a keyboard a second player can join', async () => {
   const p = await touchMenu();
   p.press('Quote');
   assert.ok(p.game.coop.isPicked);
-  p.game.showOptions(true);
-  assert.ok(p.shows('players-switch'));
+  assert.ok(p.shows('btn-remove-player'));
 });
 
 // ---------------------------------------------------------------- the leaderboard, which is for one
@@ -228,13 +248,13 @@ async function unsentRun(): Promise<BareGame> {
   return p;
 }
 
-test('news of the leaderboard is not for two', async () => {
-  const p = await unsentRun(),
+test('news of the leaderboard is only read out while it is open', async () => {
+  const p = (await unsentRun()).board(),
     { game } = p;
   Object.assign(game.gauntlet.leaderboard, { deleting: 'deleted' });
   game.render();
   p.assertSays('announcer', 'Your runs are deleted');
-  game.coop.setTogether(true);
+  game.openSidePage(null);
   p.assertNeverSays('announcer', 'Your runs are deleted');
 });
 

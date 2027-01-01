@@ -4,11 +4,11 @@ import type { Game } from '../../app/main.ts';
 import { cx } from './ui-kit.tsx';
 
 /** The records are of runs for one, so only that gauntlet's menu shows them. */
-const shown = (g: Game): boolean => g.mode === 'gauntlet' && !g.coop.isPicked && !g.online;
+export const recordsCount = (g: Game): boolean => g.mode === 'gauntlet' && !g.coop.isPicked && !g.online;
 
 /** On a ship's card: its best points, and that it got past every stop. Nothing for a ship without a run. */
 export function RecordLine({ g, ship }: { g: Game; ship: string }) {
-  const record = shown(g) ? g.gauntlet.shipRecords[ship] : undefined;
+  const record = recordsCount(g) ? g.gauntlet.shipRecords[ship] : undefined;
   if (!record) return null;
   return (
     <span
@@ -24,7 +24,7 @@ export function RecordLine({ g, ship }: { g: Game; ship: string }) {
 
 /** "7 of 36 cleared", once there is a record at all. */
 export function ClearedCount({ g, className }: { g: Game; className?: string }) {
-  if (!shown(g) || !Object.keys(g.gauntlet.shipRecords).length) return null;
+  if (!Object.keys(g.gauntlet.shipRecords).length) return null;
   const cleared = g.config.ships.filter((s) => g.gauntlet.shipRecords[s.id]?.cleared).length;
   return (
     <p className={cx('cleared-count text-xs whitespace-nowrap text-gold', className)}>

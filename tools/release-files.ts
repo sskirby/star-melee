@@ -7,6 +7,7 @@ import path from 'node:path';
 const PLACES = {
   config: ['src/config/config.ts', 'src/config.ts'],
   replay: ['src/leaderboard/gauntlet-replay.ts', 'src/gauntlet-replay.ts'],
+  two: ['src/leaderboard/coop-replay.ts'],
   day: ['src/leaderboard/day.ts', 'src/day.ts'],
 };
 

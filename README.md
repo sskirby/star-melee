@@ -400,13 +400,13 @@ run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
-have left. Missions and bosses have a score of their own for this. Between two fights, a line under the points says how much came from each. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Each ship's card shows the best points you have made with it,
+have left. Missions and bosses have a score of their own for this. Between two fights, a line under the points says how much came from each. The leaderboard has the best ten runs played in this browser beside everyone's; press one to see the upgrades and repairs picked in it. Each ship's card shows the best points you have made with it,
 and a tick once it has cleared the gauntlet, with how many ships have beside **Your ship**. Runs with tweaked rules or ships are not kept.
 
-**Today's run**, above the ship list, is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
-(05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
+The Gauntlet tab opens a choice of two: a **Custom run**, with a ship of your own, and **Today's run**, which is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
+(05:00 UTC). Fly it as often as you like. It has leaderboards of its own with each player's best run, and the arrows above them lead to the six days before.
 
-**Leaderboard**, next to that list, has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
+**Leaderboard**, beside **Fight!**, opens over the menu on the list of what is picked there. There are four, for one or two players and for today's or custom runs, and the switches above them lead from one to another without changing what is picked. Each has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
 above it lead to the seasons before. When a run with at least one win ends, the result screen says where it would stand on the list, and it is
 sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
 A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
@@ -414,13 +414,13 @@ Change or clear the name above the leaderboard (it is the one you have in online
 the same points, usually within a few minutes ([how it works](services/leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
-**Two players** can fly it side by side at one keyboard: press **Two** among the options that the Gauntlet tab opens, or player 2's special key. Computer ships and aces come in pairs,
+**Two players** can fly it side by side at one keyboard: press **Add player 2** in the open seat beside your ship, or player 2's special key, and ✕ or that key again to send them off. Computer ships and aces come in pairs,
 both of a pair from the scores of that stop, or the nearest if those ships have all come, and missions and bosses are made for two. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
 down keys and settles it with their fire key, and it goes on once both have. They fly the same way over the map: if they settle on two, chance decides. Their shots pass through each other, but hard bumps hurt. A ship that is lost
-while its partner's isn't is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best
-runs of their own on the result screen. There is no daily run and no leaderboard for two, and on a touch screen without a keyboard they need a device each, online.
+while its partner's isn't is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and best
+runs, a daily run (the same two ships for everyone) and leaderboards of their own. On a touch screen without a keyboard they need a device each, online.
 
-**Online** the gauntlet is always the one for two: pick it in the room, and each flies from their own device, by keys or touch, and picks their own repairs and upgrades.
+**Online** the gauntlet is always the one for two: pick it in the room, and each flies from their own device, by keys or touch, and picks their own repairs and upgrades. Either player can switch to today's run. The host's browser sends the run to the leaderboard, under both names, and either player can rename or delete it there. It can't be sent if the host's page was reloaded halfway.
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
 

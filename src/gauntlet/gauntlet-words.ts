@@ -18,6 +18,8 @@ export const coopHelp = (fights: number): string =>
   `Two players side by side ${fights === 1 ? 'against a pair of computer ships' : `over a map of ${fights} ever harder stops. Each has their own crew and upgrades`}. ` +
   'A ship that is lost is towed home if its partner wins. With both lost, the run is over.';
 
-/** How the daily run differs (src/leaderboard/day.ts). */
-export const DAILY_HELP =
-  'Everyone flies the same ship today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
+const daily = (ships: string): string =>
+  `Everyone flies the same ${ships} today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.`;
+/** How the daily run differs (src/leaderboard/day.ts), and that for two. */
+export const DAILY_HELP = daily('ship'),
+  COOP_DAILY_HELP = daily('two ships');

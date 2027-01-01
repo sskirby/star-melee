@@ -185,7 +185,7 @@ test('a day with fewer opponents than there are fights shows a map of as many st
     { fights } = p.game.config.gauntlet;
   p.game.config = { ...p.game.config, gauntlet: { ...p.game.config.gauntlet, fights: [...fights, fights[1]] } };
   p.assertSays('players', '8Boss: The flagship');
-  assert.equal(p.game.gauntlet.todaysShips!.ahead.map.length, 8);
+  assert.equal(p.game.gauntlet.todays!.ahead.map.length, 8);
 });
 
 /** The menu, looking back at the list of the day before. */
@@ -198,8 +198,8 @@ async function dayBefore(): Promise<BareGame> {
 
 test("with today's run the list is the day's, and says when the next run comes", async () => {
   const p = await openToday();
-  p.assertSays('gauntlet', `Today, ${dayName(DAY)}`, 'Ann', '2 of 8300');
-  p.assertSays('gauntlet', 'Next run in 1 h 0 min.');
+  p.board().assertSays('leaderboard', `Today, ${dayName(DAY)}`, 'Ann', '2 of 8300');
+  p.board().assertSays('leaderboard', 'Next run in 1 h 0 min.');
 });
 
 test("there is no looking ahead to tomorrow's list", async () => {
@@ -211,13 +211,13 @@ test("there is no looking ahead to tomorrow's list", async () => {
 test("the list of the day before has that day's ship, and no time to the next run", async () => {
   const p = await dayBefore();
   assert.equal(asked.at(-1)!.url, `/runs/daily?day=${DAY - 1}`);
-  p.assertSays('gauntlet', `${dayName(DAY - 1)} · Red Marlin`, 'Nobody is on the list of that day');
-  p.assertNeverSays('gauntlet', 'Next run');
+  p.board().assertSays('leaderboard', `${dayName(DAY - 1)} · Red Marlin`, 'Nobody is on the list of that day');
+  p.board().assertNeverSays('leaderboard', 'Next run');
 });
 
 test("looking back changes nothing about today's run", async () => {
   const { game } = await dayBefore();
-  assert.equal(game.gauntlet.todaysShips!.ship.id, RUN.ship);
+  assert.equal(game.gauntlet.todays!.ships[0].id, RUN.ship);
 });
 
 test('the lists go back as many days as are kept, and no further', async () => {
@@ -229,7 +229,7 @@ test('the lists go back as many days as are kept, and no further', async () => {
 test("with a ship of one's own the list is that of all runs", async () => {
   const p = await dayBefore();
   p.game.gauntlet.setToday(false);
-  p.assertNeverSays('gauntlet', 'Dec');
+  p.board().assertNeverSays('leaderboard', 'Dec');
   assert.match(p.text('players'), /Find|Random/);
 });
 
@@ -287,7 +287,7 @@ test("while today's run loads there is nothing to try again", async () => {
 
 test("nothing follows today's date", async () => {
   const p = await openToday();
-  p.assertNeverSays('gauntlet', `${dayName(DAY)} ·`);
+  p.board().assertNeverSays('leaderboard', `${dayName(DAY)} ·`);
 });
 
 test("a ship of one's own needs no service", async () => {
@@ -338,7 +338,7 @@ for (const [shows, back] of [
     await loaded(p);
     assert.equal(asked.length, 1);
     p.assertSays('players', 'Red Marlin', 'Everyone flies this ship today');
-    p.assertSays('gauntlet', `Today, ${dayName(DAY + 1)}`, 'Next run in 1 h');
+    p.board().assertSays('leaderboard', `Today, ${dayName(DAY + 1)}`, 'Next run in 1 h');
     p.assertSays('announcer', "Today's run: you fly the Red Marlin. The map: Iron Swarm, then ");
   });
 }
@@ -370,8 +370,8 @@ test('while the service is down as a day ends, an open menu asks less and less o
   // (one test: an hour of the menu takes about a second)
   const { p, times } = await downForAnHour(t);
   assert.ok(times > 4 && times < 12, `${times} times in an hour`);
-  p.assertNeverSays('gauntlet', 'Next run');
-  p.assertNeverSays('gauntlet', 'Today,');
+  p.board().assertNeverSays('leaderboard', 'Next run');
+  p.board().assertNeverSays('leaderboard', 'Today,');
   p.assertSays('players', "can't be reached right now. Try again");
   assert.deepEqual(
     [errors.map((e) => e.err.message), logs.length],
@@ -437,7 +437,7 @@ test('a day that has gone leads back to today, and trouble with one day says not
   days = () => new Error('offline');
   daily.go(-2);
   await loaded(p);
-  p.assertSays('gauntlet', "can't be reached right now. Try again");
+  p.board().assertSays('leaderboard', "can't be reached right now. Try again");
   days = () => ({ today: DAY + 1, left: HOUR, run: null, runs: [] });
   daily.go(2);
   await loaded(p);
@@ -451,10 +451,10 @@ test('a day that has gone leads back to today, and trouble with one day says not
   };
   daily.go(-2);
   await answered();
-  p.assertSays('gauntlet', 'Loading…'); // (another try, which may do better)
+  p.board().assertSays('leaderboard', 'Loading…'); // (another try, which may do better)
   answer();
   await loaded(p);
-  p.assertSays('gauntlet', 'Nobody is on the list of that day');
+  p.board().assertSays('leaderboard', 'Nobody is on the list of that day');
 });
 
 test("while today's run can't be loaded, the player is left alone with an earlier day", async (t) => {
@@ -470,7 +470,7 @@ test("while today's run can't be loaded, the player is left alone with an earlie
   await loaded(p);
   assert.deepEqual([daily.day, daily.down, daily.listDown], [DAY - 1, true, false]);
   p.assertSays('players', "can't be reached right now. Try again");
-  p.assertSays('gauntlet', 'Nobody is on the list of that day');
+  p.board().assertSays('leaderboard', 'Nobody is on the list of that day');
 });
 
 test('an answer that comes late changes nothing about the day on show, or about which day it is', async () => {
@@ -519,7 +519,7 @@ test('an arrow pressed while the new day loads in the background is obeyed at on
   p.tick();
   await answered();
   daily.go(1);
-  p.assertSays('gauntlet', dayName(DAY)); // (to today, which is loading already)
+  p.board().assertSays('leaderboard', dayName(DAY)); // (to today, which is loading already)
   daily.go(-2);
   await answered();
   answers.get(DAY + 1)!();
@@ -527,7 +527,7 @@ test('an arrow pressed while the new day loads in the background is obeyed at on
   assert.deepEqual([daily.day, daily.down, daily.run?.day], [DAY - 2, false, DAY + 1]);
   answers.get(DAY - 2)!();
   await loaded(p);
-  p.assertSays('gauntlet', dayName(DAY - 2));
+  p.board().assertSays('leaderboard', dayName(DAY - 2));
 });
 
 test("today's run is seen when it comes, also after the day that was asked for later", async (t) => {
@@ -554,16 +554,16 @@ test("today's run is seen when it comes, also after the day that was asked for l
   answers.get(null)!();
   await answered();
   p.assertSays('players', 'Nova Ascendant', 'Everyone flies this ship today');
-  p.assertSays('gauntlet', dayName(DAY - 1));
+  p.board().assertSays('leaderboard', dayName(DAY - 1));
 });
 
 test("deleted runs leave the day's list at once, and it is loaded again", async () => {
   const p = await openToday(),
     { game } = p;
-  p.assertSays('gauntlet', 'Ann');
+  p.board().assertSays('leaderboard', 'Ann');
   game.gauntlet.leaderboard.gone.add(SHOWN.id);
   game.render();
-  p.assertNeverSays('gauntlet', 'Ann');
+  p.board().assertNeverSays('leaderboard', 'Ann');
   asked = [];
   game.gauntlet.deleteSent();
   while (game.gauntlet.leaderboard.deleting === 'deleting') await sleep(1);

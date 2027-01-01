@@ -44,7 +44,8 @@ import { headline } from './kit/mode-ui.ts';
 import { settings } from '../settings/settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './kit/picker-ui.tsx';
 import { pickedNews } from '../gauntlet/ui/coop-ui.tsx';
-import { deletingNews, sendingNews, unsentNews } from '../gauntlet/ui/gauntlet-ui.tsx';
+import { boardNews, LeaderboardPanel } from '../gauntlet/ui/leaderboard-ui.tsx';
+import { deletingNews, listsUp, sendingNews, unsentNews } from '../gauntlet/ui/gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from '../campaign/ui/campaign-ui.tsx';
 import { guardClicks } from '../browser/double-clicks.ts';
 import { outNews, OutNote, rematchCrowdNote } from '../melee/ui/melee-ui.tsx';
@@ -317,9 +318,9 @@ export function App({ g }: GameProps) {
             <b className="text-gold">{g.newRule.name}</b> {g.newRule.text}
           </Float>
         )}
-        {/* (The menu stays as it is under the arena's panels, its lists where they were scrolled to.) */}
-        {(!g.sidePage || g.pickingArena) && (
-          <div className="contents" inert={g.pickingArena}>
+        {/* (The menu stays as it is under the panels that lie over it, its lists where they were scrolled to.) */}
+        {(!g.sidePage || g.overMenu) && (
+          <div className="contents" inert={g.overMenu}>
             <Screen g={g} paused={paused} />
           </div>
         )}
@@ -327,7 +328,7 @@ export function App({ g }: GameProps) {
           <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />
         )}
         {/* (The menu has it beside its tabs.) */}
-        {!(ov === 'menu' && (!g.sidePage || g.pickingArena)) && g.online && !g.online.closed && ov !== 'online' && (
+        {!(ov === 'menu' && (!g.sidePage || g.overMenu)) && g.online && !g.online.closed && ov !== 'online' && (
           <NetInfo g={g} flying={flying} />
         )}
         {/* (While paused it has its place on that screen.) */}
@@ -378,14 +379,11 @@ export function App({ g }: GameProps) {
             )}
           </Float>
         )}
-        {/* (A phone has no room for them beside the arena's panels. On the campaign's map "End turn" has the corner: they are on the menu.) */}
+        {/* (A phone has no room for them beside a panel over the menu. On the campaign's map "End turn" has the corner: they are on the menu.) */}
         {!onMap && (
           <div
             data-keep-clear
-            className={cx(
-              'absolute right-3 bottom-3 z-5 flex items-end gap-1.5',
-              g.pickingArena && 'phone:[display:none]',
-            )}
+            className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.overMenu && 'phone:[display:none]')}
           >
             {gear && <SettingsGear g={g} />}
             {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
@@ -604,7 +602,7 @@ function Announcer({ g }: GameProps) {
     tally: onResult ? matchScreens(g).scoreNews(g) : '',
     sending: onResult ? sendingNews(g) : '',
     unsent: unsentNews(g),
-    deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
+    deleting: listsUp(g) ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
     note: noteNews(g),
     hint: g.overlay === 'online' ? watchersNote(g) : '',
@@ -651,6 +649,7 @@ function screenNews(g: Game): string {
       howToPlay: 'How to play.',
       arena: 'Special rules.',
       customHazards: 'Custom hazards.',
+      leaderboard: boardNews(g),
     }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused)
     return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
@@ -738,6 +737,8 @@ const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
     <ArenaPanel g={g} />
   ) : g.sidePage === 'customHazards' ? (
     <CustomHazardsPanel g={g} />
+  ) : g.sidePage === 'leaderboard' ? (
+    <LeaderboardPanel g={g} />
   ) : g.sidePage === 'settings' ? (
     <SettingsPage g={g} wait={wait} />
   ) : g.sidePage === 'keys' ? (
@@ -759,7 +760,7 @@ const watchingNote = (g: Game): string =>
 function Menu({ g }: GameProps) {
   const room = useRef<HTMLDivElement>(null),
     tooLow = useTooHigh(() => room.current);
-  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g);
+  const { intro, introClass, columns, columnsClass, go, notYet, tapHint, Beside } = menuScreens(g);
   return (
     <Overlay id="menu" dim="dark" dense>
       <HowToPlayButton g={g} />
@@ -796,7 +797,7 @@ function Menu({ g }: GameProps) {
         <div
           id="players"
           className={cx(
-            'flex max-w-[calc(96*var(--vw))] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2',
+            'flex max-w-[calc(96*var(--vw))] gap-7 outline-none narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2',
             columnsClass,
           )}
           style={
@@ -819,7 +820,7 @@ function Menu({ g }: GameProps) {
           'max-[960px]:pb-10 phone:pb-0' /* (there the corners reach under the buttons) */,
         )}
       >
-        <div className="flex items-center gap-3 phone:col-start-2">
+        <div className="relative flex items-center gap-3 phone:col-start-2">
           {!g.spectating && (
             <Button
               id="btn-fight"
@@ -838,6 +839,7 @@ function Menu({ g }: GameProps) {
             </Button>
           )}
           <TakeSeat g={g} className={BAR_BUTTON} />
+          {Beside && <Beside g={g} />}
           {/* (A spectator has no button until a seat is free: its room is kept, so that the ships' lists stay clear of the corner and nothing moves once it comes.) */}
           {g.spectating && !g.online?.waiting && (
             <span aria-hidden="true" className={cx('seat-room invisible border px-8 py-2.5 text-xl', BAR_BUTTON)}>
@@ -1226,11 +1228,14 @@ function Over({ g }: GameProps) {
           </>
         )
       )}
-      {/* (All in one row on a phone, where a second one would be out of sight, with room to scroll it above the buttons in the corner. The big one stands by itself, to stay in view.) */}
+      {/* (All in one row on a phone, where a second one would be out of sight, with room to scroll it above the buttons in the corner, which online the bar leaves anyway. The big one stands by itself, to stay in view.) */}
       <div
         className={
           again
-            ? 'flex flex-col items-center gap-3.5 empty:hidden phone:flex-row phone:flex-wrap phone:justify-center phone:gap-2 phone:pb-11'
+            ? cx(
+                'flex flex-col items-center gap-3.5 empty:hidden phone:flex-row phone:flex-wrap phone:justify-center phone:gap-2',
+                !g.online && 'phone:pb-11',
+              )
             : 'contents'
         }
       >

@@ -27,11 +27,11 @@ test.describe('on a phone', () => {
     ).toBe('object');
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
     await page.locator('[data-hazard="platforms"] [data-choice="two"]').tap();
-    await page.locator('#btn-arena-done').tap();
+    await page.locator('#btn-panel-done').tap();
     await page.locator('#btn-arena').tap();
     await page.locator('[data-changing="true"]').tap();
     await page.locator('[data-rule="slippery"]').tap();
-    await page.locator('#btn-arena-done').tap();
+    await page.locator('#btn-panel-done').tap();
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
     await expect(page.locator('#fight-rule')).toContainText('Slippery space');
@@ -45,7 +45,7 @@ test('on a computer Done has the focus, and the menu under the panel is out of r
   await openGame(page);
   await page.locator('[data-mode="melee"]').click();
   await page.locator('#btn-arena').click();
-  await expect(page.locator('#btn-arena-done')).toBeFocused();
+  await expect(page.locator('#btn-panel-done')).toBeFocused();
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement!.closest('#menu')), `after ${i + 1}`).toBe(false);
@@ -63,6 +63,6 @@ test('the lists of ships are where they were scrolled to, under the panel and af
   await page.locator('[data-mode="melee"]').click();
   await page.locator('#btn-arena').click();
   expect(await at()).toBe(300);
-  await page.locator('#btn-arena-done').click();
+  await page.locator('#btn-panel-done').click();
   expect(await at()).toBe(300);
 });

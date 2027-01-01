@@ -12,6 +12,7 @@ import type { GoalChoice } from '../melee/goals.ts';
 import type { MissionChoice } from '../fight-setup/missions.ts';
 import type { WorldState } from '../sim/netstate.ts';
 import type { DelayTuning, TweakFiles, Skill } from '../config/types.ts';
+import type { DayRun } from '../leaderboard/day.ts';
 import type { ArenaChoice } from '../melee/arena-choice.ts';
 import type { Release } from '../browser/release.ts';
 import type { MatchMode } from '../config/modes.ts';
@@ -170,7 +171,8 @@ import type { MatchMode } from '../config/modes.ts';
 // 149: the host's hello says what the reports call its room
 // 150: the computer pilot rams only when it forecasts that the charge will hit
 // 151: the gauntlet offers the long barrel, which makes the main gun reach further
-export const PROTOCOL_VERSION = 151;
+// 152: the host gives the guest the secret of a gauntlet run that it sent to the leaderboard, and today's run can be picked for two
+export const PROTOCOL_VERSION = 152;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
@@ -271,6 +273,8 @@ export type SessionMessage =
   | { type: 'choose'; who: number; k: number; pick: number | null }
   /** Host, gauntlets: both had settled, on these, so it goes on: to the next thing to pick, or to the next fight. `k` as in 'choose'. Only the host says so, and whatever the guest changes its mind to meanwhile comes too late. */
   | { type: 'fight'; k: number; picks: [number, number] }
+  /** Host, gauntlets: it has sent the finished run to the shared leaderboard, under both names. With the run's secret the guest can rename or delete it there too. */
+  | { type: 'sent'; secret: string }
   /** Player `who`'s page went out of sight (another tab or app, a sleeping phone), or is back. Each player says so of themselves; the host tells the spectators of both. */
   | { type: 'away'; who: number; away: boolean }
   /** Player `who`'s name ('' if none), on connecting and when it changes. Each player says so of themselves; the host tells the spectators both. */
@@ -378,6 +382,8 @@ export interface StartInfo {
   goal?: GoalChoice;
   /** Gauntlets: when the run began, by the host's clock (Date.now()): which one it is in either player's list of best runs. */
   at?: number;
+  /** ...and what everyone flies today, if it is that. `seed` then only tells this try from others. */
+  daily?: DayRun;
 }
 
 export type NetMessage = HostTicksMessage | SessionMessage;
@@ -425,6 +431,7 @@ const TYPES = new Set<string>(
     name: 1,
     choose: 1,
     fight: 1,
+    sent: 1,
   } satisfies Record<Exclude<NetMessage['type'], 'ask'>, 1>),
 );
 
