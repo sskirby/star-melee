@@ -55,6 +55,8 @@ const LEFT: Record<string, string> = {
   'a field with the name of a function': 'function step() {}\nexport const all = (x: X) => x.step;\n',
   'a function that only a type names': 'export type T = ReturnType<typeof other>;\nfunction other() {}\n',
   'an attribute with the name of a function': 'const title = () => 1;\nexport const A = () => <b title="x" />;\n',
+  'a function with overloads':
+    'function step(a: string): void;\nfunction step(a: any) {}\nexport function all() { step(1); }\n',
   'a getter and its setter':
     'export class A {\n  private get at() { return 1; }\n  private set at(x) {}\n  all() { this.at = 2; }\n}\n',
 };
@@ -66,6 +68,9 @@ test('a constant that is needed while the file loads stays above what needs it',
 
 const AT_ONCE: Record<string, string> = {
   'a static field': 'const step = () => 1;\nexport class A { static one = step(); }\n',
+  'a static field that the class makes by itself':
+    'const step = () => 1;\nexport class A { static one = this.make(); static make() { return step(); } }\n',
+  'the name that it gives a method': 'const step = () => "k";\nexport class A { [step()]() {} }\n',
   'what the class extends': 'const step = () => B;\nexport class A extends step() {}\n',
 };
 for (const [what, source] of Object.entries(AT_ONCE))
@@ -117,6 +122,11 @@ test('a constant that others use too stays', () =>
     inOrder(`const MOST = 3;\n\nfunction step() {\n  f(MOST);\n}\n\n${ALL}\nexport const TWICE = 2 * MOST;\n`),
     `const MOST = 3;\n\n${ALL}\nfunction step() {\n  f(MOST);\n}\n\nexport const TWICE = 2 * MOST;\n`,
   ));
+
+test('a constant stays for another that uses it, whatever its name', () => {
+  const source = `const $most = 3;\nfunction step() {\n  f($most);\n}\n\nexport const TWICE = 2 * $most;\n\n${ALL}`;
+  assert.ok(inOrder(source).startsWith('const $most = 3;'), inOrder(source));
+});
 
 test('a constant stays if the file calls its step while it loads', () => {
   const source = `const MOST = 3;\n\nfunction step() {\n  f(MOST);\n}\n\nall();\n\n${ALL}`;

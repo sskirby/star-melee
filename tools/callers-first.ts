@@ -94,7 +94,8 @@ type Named = Omit<Part, 'uses' | 'usesAtOnce'>;
 function statement(node: Node): Named {
   const n = declared(node),
     isOpen = n !== node;
-  if (n.type === 'FunctionDeclaration' && n.id) return { node, id: n.id, isOpen, isConst: false };
+  if (/^(FunctionDeclaration|TSDeclareFunction)$/.test(n.type) && n.id)
+    return { node, id: n.id, isOpen, isConst: false };
   if (n.type === 'ClassDeclaration' && n.id) return { node, id: n.id, isOpen: true, isConst: true };
   const [only, ...others] = n.type === 'VariableDeclaration' ? n.declarations : [];
   const isFunction = only?.init && !others.length && isFunctionNode(only.init) && only.id.type === 'Identifier';
@@ -111,7 +112,7 @@ function member(node: Node): Named {
   return { node, id: isMethod ? node.key : undefined, isOpen, isConst: false };
 }
 
-/** Each with what it uses of the others. Those that share a name, as a getter and its setter, have none here. */
+/** Each with what it uses of the others. Those that share a name, as a getter and its setter or the overloads of a function, have none here. */
 function partsOf(all: Named[]): Part[] {
   const names = all.flatMap(({ id }) => id?.name ?? []),
     own = new Set(names.filter((name, i) => names.indexOf(name) === i && names.lastIndexOf(name) === i));
@@ -130,7 +131,17 @@ function runAtOnce({ node, id }: Named): Node[] {
   const ofItself = body.body.filter(
     (m: Node) => m.type === 'StaticBlock' || (m.static && m.value?.type !== 'FunctionExpression'),
   );
-  return [...(superClass ? [superClass] : []), ...ofItself.map((m: Node) => m.value ?? m)];
+  const keys = body.body.filter((m: Node) => m.computed).map((m: Node) => m.key);
+  const own = ofItself.some((m: Node) => hasThis(m)) ? [id] : []; // (`this` is the class there)
+  return [...(superClass ? [superClass] : []), ...keys, ...ofItself.map((m: Node) => m.value ?? m), ...own];
+}
+
+function hasThis(node: Node): boolean {
+  let found = false;
+  walk(node, undefined, (n) => {
+    found ||= n.type === 'ThisExpression';
+  });
+  return found;
 }
 
 /** Which of these names a part uses, and where first. */
@@ -242,7 +253,7 @@ function mentions({ source, comments }: Text, { node }: Part, word: string): boo
   let code = source.slice(node.start, node.end);
   for (const c of comments.filter((c) => c.start >= node.start && c.end <= node.end).toReversed())
     code = code.slice(0, c.start - node.start) + code.slice(c.end - node.start);
-  return new RegExp(`(?<![\\w$])${word}(?![\\w$])`).test(code);
+  return new RegExp(`(?<![\\w$])${word.replaceAll('$', '\\$')}(?![\\w$])`).test(code);
 }
 
 /** The source with these steps right below their caller, each with what moves along with it and the comments on all that. */
