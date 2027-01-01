@@ -216,16 +216,15 @@ function startFilm(file: string) {
   return { add, end: () => ffmpeg.stdin.end(), done };
 }
 
-export async function openKit({
+/** The game in a browser, with what shows it: its page, what went wrong on that so far, and the way to close it all. `url`: a server that has it, or else one of our own. */
+async function openPage({
   url = process.env.VERIFY_URL,
-  out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'),
   tweaks,
   query,
   setUp,
   context,
   asAPlayer = process.env.VERIFY_SIDE !== 'before',
-}: KitOptions = {}) {
-  mkdirSync(out, { recursive: true });
+}: KitOptions) {
   let server: PreviewServer | undefined;
   if (!url) {
     server = await serveBuild();
@@ -251,7 +250,19 @@ export async function openKit({
   await openGame(page, { tweaks, site, query });
   await showSameDemoFight(page);
   await step(page, 0);
+  const close = async () => {
+    await browser.close();
+    await server?.close();
+  };
+  return { page, errors, close };
+}
 
+export async function openKit({
+  out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'),
+  ...options
+}: KitOptions = {}) {
+  mkdirSync(out, { recursive: true });
+  const { page, errors, close } = await openPage(options);
   let film: ((jpg: Buffer) => Promise<void>) | null = null;
 
   const kit = {
@@ -275,7 +286,7 @@ export async function openKit({
       await page.evaluate((at) => {
         const k = window.starMelee;
         at.forEach((p, i) => Object.assign(k.world!.ships[i], p));
-        k.renderer.updateCamera(k.world, 0, true);
+        k.renderer.updateCamera(k.world, 'at once');
       }, at);
     },
 
@@ -320,8 +331,7 @@ export async function openKit({
 
     /** Close the browser. Fails if the page reported any error on the way. */
     async close(): Promise<void> {
-      await browser.close();
-      await server?.close();
+      await close();
       if (errors.length) throw new Error(`the page reported errors:\n${errors.join('\n')}`);
     },
   };

@@ -13,6 +13,7 @@ import { destroyLimpets } from '../../src/sim/ship/limpets.ts';
 import { destroyDrone } from '../../src/sim/drone/drone.ts';
 import { spawnPowerUp } from '../../src/sim/hazards/power-up.ts';
 import { radians } from '../../src/maths/angles.ts';
+import type { Point } from '../../src/sim/space/motion.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { AsteroidView } from '../../src/render/views/asteroid.ts';
 import type { PowerUpView } from '../../src/render/views/power-up.ts';
@@ -122,8 +123,8 @@ const limpetsOn = (r: Renderer, s: Ship): Object3D[] =>
 const placeOf = (o: Object3D) => o.getWorldPosition(new Vector3());
 /** The bursts that the renderer shows from now on, and no longer draws: where each is. */
 function watchBursts(t: TestContext, r: Renderer) {
-  const { mock } = t.mock.method(r, 'flash', (_x: number, _y: number) => {});
-  return () => mock.calls.map((call) => [call.arguments[0], call.arguments[1]]);
+  const { mock } = t.mock.method(r, 'flash', (_at: Point) => {});
+  return () => mock.calls.map((call) => call.arguments[0]);
 }
 
 /** Three limpets hold a ship, all of which came at it from one side. */
@@ -392,20 +393,20 @@ test('a leech that a rock takes off a hull bursts where it was drawn', async (t)
   w.step([NO_KEYS, NO_KEYS]);
   assert.equal(d.alive, false);
   r.render(w, 0);
-  const off = Math.min(...bursts().map(([x, y]) => Math.hypot(x - was.x, y - was.y)));
+  const off = Math.min(...bursts().map(({ x, y }) => Math.hypot(x - was.x, y - was.y)));
   assert.ok(off < 3, `${off} from where it was`);
 });
 
 test('a leech that is spent goes out where it was drawn', async (t) => {
   const { w, r, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50),
     was = at.clone(),
-    { mock } = t.mock.method(r, 'spawnParticles', (_x: number, _y: number) => {});
+    { mock } = t.mock.method(r, 'spawnParticles', (_at: Point) => {});
   destroyDrone(w, d, false);
   r.render(w, 0);
-  const sparks = mock.calls.map((call) => [call.arguments[0], call.arguments[1]]);
+  const sparks = mock.calls.map((call) => call.arguments[0]);
   assert.ok(
-    sparks.some(([x, y]) => Math.hypot(x - was.x, y - was.y) < 3),
-    `at ${sparks}, not ${was.x}, ${was.y}`,
+    sparks.some(({ x, y }) => Math.hypot(x - was.x, y - was.y) < 3),
+    `at ${JSON.stringify(sparks)}, not ${was.x}, ${was.y}`,
   );
 });
 
@@ -419,8 +420,8 @@ test('a limpet that is knocked off a hull bursts where it was drawn', async (t) 
   destroyLimpets(w, ship, () => true);
   r.render(w, 0);
   assert.equal(bursts().length, 1);
-  near(bursts()[0][0], was.x, 3);
-  near(bursts()[0][1], was.y, 3);
+  near(bursts()[0].x, was.x, 3);
+  near(bursts()[0].y, was.y, 3);
 });
 
 test('a limpet keeps clear of a bigger leech that was there first', async () => {

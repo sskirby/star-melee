@@ -59,6 +59,7 @@ import {
   OwnView,
   screenSpots,
   wayOut,
+  type Pace,
   type Spot,
   type View,
 } from '../sim/world/framing.ts';
@@ -68,6 +69,7 @@ import { towerOf } from '../sim/missions/tug.ts';
 import type { Ship, SimEvent, World } from '../sim/world/world.ts';
 import type { BeamLine, HitBy } from '../sim/world/entities.ts';
 import type { Point } from '../sim/space/motion.ts';
+import { STILL, type Velocity } from './particle-pool.ts';
 import type { BodyChange } from '../sim/world/plans.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from '../config/types.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';
@@ -148,6 +150,28 @@ function deflectColor(world: World, id: number): Color {
     by = s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary);
   return by?.color ?? '#88bbff';
 }
+
+interface PuffLook {
+  count: number;
+  color?: Color;
+  speed: number;
+  life: number;
+}
+/** The events of which only sparks are seen, in the event's own colour if none is given here. */
+const PUFFS = {
+  heal: { count: 12, color: '#7dff8a', speed: 60, life: 0.6 },
+  phase: { count: 10, speed: 70, life: 0.35 }, // a shot passing through a holo-field
+  drain: { count: 6, speed: 50, life: 0.5 },
+  tether: { count: 16, color: '#ffd27a', speed: 110, life: 0.4 },
+  snap: { count: 6, color: '#bbbbbb', speed: 60, life: 0.3 },
+  catch: { count: 8, speed: 70, life: 0.3 },
+  launch: { count: 8, speed: 70, life: 0.3 },
+  board: { count: 20, color: '#ffb060', speed: 100, life: 0.5 },
+  cloak: { count: 30, speed: 90, life: 0.5 },
+  decloak: { count: 30, color: '#88ffcc', speed: 90, life: 0.5 },
+} satisfies Partial<Record<SimEvent['type'], PuffLook>>;
+type Puff = EventOf<keyof typeof PUFFS>;
+const isPuff = (e: SimEvent): e is Puff => e.type in PUFFS;
 
 /** The colour of the sparks as something deeply unlikely happens. */
 function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
@@ -562,9 +586,7 @@ export class Renderer {
       this.arena,
       this.view,
       view.marked(world),
-      window.innerWidth,
-      window.innerHeight,
-      taken(),
+      { width: window.innerWidth, height: window.innerHeight, taken: taken() },
       this.markSides,
     );
   }
@@ -575,19 +597,20 @@ export class Renderer {
   }
 
   /** Frame the ships in play (framed, taking the short way across the wrap), easing toward the target. */
-  updateCamera(world: World | null | undefined, dt: number, snap = false): void {
-    if (!world) return follow((this.view = this.everyone), this.arena, [], this.camCfg, this.aspect, dt, snap);
-    followWorld(this.everyone, world, this.camCfg, this.aspect, dt, snap);
+  updateCamera(world: World | null | undefined, pace: Pace): void {
+    if (!world) return follow((this.view = this.everyone), this.arena, [], this.camCfg, this.aspect, pace);
+    followWorld(this.everyone, world, this.camCfg, this.aspect, pace);
     this.view = this.own;
     this.own.update(
-      this.everyone,
+      {
+        all: this.everyone,
+        own: this.followed === null ? undefined : heldBy(world, this.followed),
+        crowd: isCrowd(world),
+      },
       this.arena,
-      this.followed === null ? undefined : heldBy(world, this.followed),
       this.camCfg,
       this.aspect,
-      dt,
-      snap,
-      isCrowd(world),
+      pace,
     );
   }
 
@@ -701,23 +724,22 @@ export class Renderer {
 
   // ---------------------------------------------------------------- effects
 
+  /** Set glowing sparks flying (SpawnParticles). */
   spawnParticles(
-    x: number,
-    y: number,
+    { x, y }: Point,
     count: number,
     color: Color,
     speed: number,
     life: number,
-    baseVx = 0,
-    baseVy = 0,
+    { vx, vy }: Velocity = STILL,
   ): void {
     const c = new THREE.Color(color);
     for (let i = 0; i < Math.min(count, MAX_PARTICLES); i++) {
       const d = this.pool.add();
       const a = this.rng() * FULL_TURN;
       const s = speed * (0.2 + this.rng() * 0.8);
-      d.vx = baseVx + Math.cos(a) * s;
-      d.vy = baseVy + Math.sin(a) * s;
+      d.vx = vx + Math.cos(a) * s;
+      d.vy = vy + Math.sin(a) * s;
       d.max = d.life = life * (0.5 + this.rng() * 0.5);
       const v = 0.7 + this.rng() * 0.3;
       d.r = c.r * v * 1.8;
@@ -728,8 +750,8 @@ export class Renderer {
     }
   }
 
-  /** A burst of light at (x, y): a soft glow, drawn over whatever is there, that grows to 1.3 times `radius` as it fades. */
-  flash(x: number, y: number, radius: number, color: Color, duration: number): void {
+  /** A burst of light: a soft glow, drawn over whatever is there, that grows to 1.3 times `radius` as it fades. */
+  flash({ x, y }: Point, radius: number, color: Color, duration: number): void {
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.sprite,
@@ -766,32 +788,32 @@ export class Renderer {
       // A ship breaks apart inside a fireball (see explosions.ts).
       const ship = world?.ships.find((x) => x.id === e.id);
       const view = e.id === undefined ? undefined : this.shipView(e.id);
-      this.explosions.ship(e.x, e.y, e.size, e.color, view?.model?.body, ship?.vx ?? 0, ship?.vy ?? 0);
-      this.spawnParticles(e.x, e.y, 160, '#ffb060', 260, 1.4);
-      this.spawnParticles(e.x, e.y, 60, e.color, 200, 1.0);
-      this.flash(e.x, e.y, e.size * 0.25, '#fff0d0', 0.18);
+      this.explosions.ship(e, e.size, e.color, view?.model?.body, ship);
+      this.spawnParticles(e, 160, '#ffb060', 260, 1.4);
+      this.spawnParticles(e, 60, e.color, 200, 1.0);
+      this.flash(e, e.size * 0.25, '#fff0d0', 0.18);
       this.shakeAtLeast(14);
     } else if (e.what === 'blast') {
       // Bombs: a fireball and a shockwave as wide as the blast.
-      this.explosions.small(e.x, e.y, Math.min(e.size, 90));
-      this.explosions.wave(e.x, e.y, e.size, e.color, 0.5);
-      this.spawnParticles(e.x, e.y, 30 + e.size * 0.3, e.color, e.size * 1.5, 0.6);
-      this.flash(e.x, e.y, e.size * 0.5, e.color, 0.25);
+      this.explosions.small(e, Math.min(e.size, 90));
+      this.explosions.wave(e, e.size, e.color, 0.5);
+      this.spawnParticles(e, 30 + e.size * 0.3, e.color, e.size * 1.5, 0.6);
+      this.flash(e, e.size * 0.5, e.color, 0.25);
       this.shakeAtLeast(Math.min(12, e.size / 20));
     } else if (e.what === 'mine') {
-      this.explosions.small(e.x, e.y, e.size);
-      this.spawnParticles(e.x, e.y, 40, '#bba98f', 90, 0.9);
+      this.explosions.small(e, e.size);
+      this.spawnParticles(e, 40, '#bba98f', 90, 0.9);
       this.shakeAtLeast(4);
     } else if (e.what === 'shot') {
       // A missile or mine that a solar flare or an ion jet burnt up.
-      this.explosions.small(e.x, e.y, e.size);
-      this.spawnParticles(e.x, e.y, 24, e.color, 110, 0.5);
+      this.explosions.small(e, e.size);
+      this.spawnParticles(e, 24, e.color, 110, 0.5);
     } else if (e.what === 'asteroid') {
       this.breakRock(e);
     } else {
       // Something small, such as a drone.
-      this.spawnParticles(e.x, e.y, 50, '#bba98f', 90, 0.9);
-      this.flash(e.x, e.y, e.size, '#c8b8a0', 0.3);
+      this.spawnParticles(e, 50, '#bba98f', 90, 0.9);
+      this.flash(e, e.size, '#c8b8a0', 0.3);
       this.shakeAtLeast(3);
     }
   }
@@ -802,10 +824,10 @@ export class Renderer {
       color = look?.color ?? new THREE.Color(e.color),
       { vx = 0, vy = 0 } = e;
     if (look) for (const id of e.pieces ?? []) this.rockPieces.set(id, { kind: look.kind, color });
-    this.rockChunks.burst(e.x, e.y, e.size, color, vx, vy);
-    this.explosions.dust(e.x, e.y, e.size, color, vx, vy);
-    this.spawnParticles(e.x, e.y, 24, '#ffb070', 120, 0.5, vx, vy);
-    this.explosions.fireball(e.x, e.y, e.size * 0.16, 4, vx, vy, 0);
+    this.rockChunks.burst(e, e.size, color, { vx, vy });
+    this.explosions.dust(e, e.size, color, { vx, vy });
+    this.spawnParticles(e, 24, '#ffb070', 120, 0.5, { vx, vy });
+    this.explosions.fireball(e, e.size * 0.16, 4, { vx, vy });
     this.shakeAtLeast(3);
   }
 
@@ -832,131 +854,123 @@ export class Renderer {
   handleEvents(events: SimEvent[], world: World): void {
     this.abilityFx.handleEvents(events, world);
     for (const e of events) {
-      switch (e.type) {
-        case 'explosion':
-          this.explode(e.what === 'drone' ? { ...e, ...this.seatedAt(e, world) } : e, world);
-          break;
-        case 'hit': {
-          const { x, y } = this.struckAt(e);
-          this.spawnParticles(x, y, 10 + e.amount * 6, '#ffcf8a', 120, 0.45);
-          this.shakeAtLeast(Math.min(6, e.amount * 1.5));
-          this.shipView(e.id)?.hit(e.amount, e.by?.look === 'beam');
-          break;
-        }
-        case 'refused':
-          if (world.ships.some((s) => s.id === e.id && this.ownSeats.has(s.player))) this.shipView(e.id)?.refuse();
-          break;
-        case 'deflect': {
-          const { x, y } = this.struckAt(e);
-          this.spawnParticles(x, y, 14, deflectColor(world, e.id), 140, 0.4);
-          break;
-        }
-        case 'impact': {
-          const { x, y } = this.struckAt(e);
-          this.spawnParticles(x, y, 8, e.color, 80, 0.35);
-          break;
-        }
-        case 'fizzle': {
-          const { x, y } = this.seatedAt(e, world);
-          this.spawnParticles(x, y, 3, e.color, 30, 0.25);
-          break;
-        }
-        case 'blink':
-          if (this.abilityFx.blink(e, world)) break;
-          this.spawnParticles(e.fromX, e.fromY, 40, e.color, 120, 0.6);
-          this.spawnParticles(e.x, e.y, 40, e.color, 160, 0.6);
-          this.flash(e.x, e.y, 40, e.color, 0.25);
-          break;
-        case 'pulse':
-          this.pulses.spawn(e.x, e.y, e.radius, e.color, e.look);
-          this.spawnParticles(e.x, e.y, 40, e.color, e.radius * 2, 0.4);
-          break;
-        case 'heal':
-          this.spawnParticles(e.x, e.y, 12, '#7dff8a', 60, 0.6);
-          break;
-        case 'phase': // a shot passing through a holo-field
-          this.spawnParticles(e.x, e.y, 10, e.color, 70, 0.35);
-          break;
-        case 'drain':
-          this.spawnParticles(e.x, e.y, 6, e.color, 50, 0.5);
-          break;
-        case 'tether':
-          this.spawnParticles(e.x, e.y, 16, '#ffd27a', 110, 0.4);
-          break;
-        case 'snap':
-          this.spawnParticles(e.x, e.y, 6, '#bbbbbb', 60, 0.3);
-          break;
-        case 'ram':
-          this.spawnParticles(e.x, e.y, 70, '#ffd090', 220, 0.7);
-          this.flash(e.x, e.y, 60, '#ffd090', 0.3);
-          this.shakeAtLeast(10);
-          break;
-        case 'well':
-          this.explosions.wave(e.x, e.y, e.radius * 0.5, e.color, 0.5);
-          break;
-        case 'collapse':
-          // The well snaps shut: a flash and a ring of light thrown back out.
-          this.flash(e.x, e.y, 50, e.color, 0.35);
-          this.explosions.wave(e.x, e.y, 120, e.color, 0.35);
-          this.spawnParticles(e.x, e.y, 40, e.color, 160, 0.5);
-          break;
-        case 'status':
-          this.spawnParticles(e.x, e.y, 24, STATUS_COLORS[e.kind] ?? e.color, 110, 0.5);
-          break;
-        case 'improbable':
-          this.flash(e.x, e.y, 90, '#ff9ae0', 0.35);
-          this.spawnParticles(e.x, e.y, 60, improbableColor(e), 200, 0.8);
-          break;
-        case 'zone':
-          this.explosions.wave(e.x, e.y, e.radius, e.color, 0.4);
-          break;
-        case 'flak':
-          // A shell bursts: a flash, then shrapnel flying out through its cloud.
-          this.flash(e.x, e.y, e.radius * 0.3, '#ffb060', 0.1);
-          this.explosions.sparkBurst(e.x, e.y, 14, e.radius * 3, 0, 0);
-          this.shakeAtLeast(1.5);
-          break;
-        case 'subvert':
-          this.spawnParticles(e.x, e.y, 14, e.color, 90, 0.4);
-          this.flash(e.x, e.y, 18, e.color, 0.2);
-          break;
-        case 'transform': {
-          const s = world.ships.find((sh) => sh.id === e.id);
-          this.spawnParticles(e.x, e.y, 26, e.color, 120, 0.35, s?.vx ?? 0, s?.vy ?? 0);
-          break;
-        }
-        case 'catch':
-        case 'launch':
-          this.spawnParticles(e.x, e.y, 8, e.color, 70, 0.3);
-          break;
-        case 'board':
-          this.spawnParticles(e.x, e.y, 20, '#ffb060', 100, 0.5);
-          break;
-        case 'powerUp':
-          if (e.phase === 'gone') this.spawnParticles(e.x, e.y, 10, e.color, 40, 0.5);
-          if (e.phase !== 'taken') break;
-          this.flash(e.x, e.y, 50, e.color, 0.3);
-          this.explosions.wave(e.x, e.y, 110, e.color, 0.4);
-          this.spawnParticles(e.x, e.y, 40, e.color, 130, 0.6);
-          break;
-        case 'dock':
-          this.spawnParticles(e.x, e.y, 10, e.color, 50, 0.5);
-          this.spawnParticles(e.x, e.y, 6 + e.crew * 3, '#7dff8a', 60, 0.6);
-          break;
-        case 'cloak':
-        case 'decloak':
-          this.spawnParticles(e.x, e.y, 30, e.type === 'cloak' ? e.color : '#88ffcc', 90, 0.5);
-          break;
-        case 'buff': {
-          const s = world.ships.find((sh) => sh.id === e.id);
-          if (s) this.spawnParticles(s.x, s.y, 20, e.color, 100, 0.4);
-          break;
-        }
-        case 'beam':
-          this.showBeam(e, world);
-          break;
-      }
+      if (isPuff(e)) this.puff(e);
+      else this.showOnThings(e, world);
     }
+  }
+
+  /** Of some events only sparks are seen. */
+  private puff(e: Puff): void {
+    const { count, color, speed, life }: PuffLook = PUFFS[e.type];
+    this.spawnParticles(e, count, color ?? ('color' in e ? e.color : '#ffffff'), speed, life);
+  }
+
+  /** What is seen of an event on the very thing it happened to. Of the rest: showInSpace. */
+  private showOnThings(e: SimEvent, world: World): void {
+    const ship = () => world.ships.find((s) => 'id' in e && s.id === e.id);
+    switch (e.type) {
+      case 'explosion':
+        this.explode(e.what === 'drone' ? { ...e, ...this.seatedAt(e, world) } : e, world);
+        break;
+      case 'hit':
+        this.spawnParticles(this.struckAt(e), 10 + e.amount * 6, '#ffcf8a', 120, 0.45);
+        this.shakeAtLeast(Math.min(6, e.amount * 1.5));
+        this.shipView(e.id)?.hit(e.amount, e.by?.look === 'beam');
+        break;
+      case 'refused': {
+        const s = ship();
+        if (s && this.ownSeats.has(s.player)) this.shipView(e.id)?.refuse();
+        break;
+      }
+      case 'deflect':
+        this.spawnParticles(this.struckAt(e), 14, deflectColor(world, e.id), 140, 0.4);
+        break;
+      case 'impact':
+        this.spawnParticles(this.struckAt(e), 8, e.color, 80, 0.35);
+        break;
+      case 'fizzle':
+        this.spawnParticles(this.seatedAt(e, world), 3, e.color, 30, 0.25);
+        break;
+      case 'transform':
+        this.spawnParticles(e, 26, e.color, 120, 0.35, ship());
+        break;
+      case 'buff': {
+        const s = ship();
+        if (s) this.spawnParticles(s, 20, e.color, 100, 0.4);
+        break;
+      }
+      case 'beam':
+        this.showBeam(e, world);
+        break;
+      default:
+        this.showInSpace(e, world);
+    }
+  }
+
+  /** What is seen of an event at the place where it happened. */
+  private showInSpace(e: SimEvent, world: World): void {
+    switch (e.type) {
+      case 'blink':
+        if (this.abilityFx.blink(e, world)) break;
+        this.spawnParticles({ x: e.fromX, y: e.fromY }, 40, e.color, 120, 0.6);
+        this.spawnParticles(e, 40, e.color, 160, 0.6);
+        this.flash(e, 40, e.color, 0.25);
+        break;
+      case 'pulse':
+        this.pulses.spawn(e, e.radius, e.color, e.look);
+        this.spawnParticles(e, 40, e.color, e.radius * 2, 0.4);
+        break;
+      case 'ram':
+        this.spawnParticles(e, 70, '#ffd090', 220, 0.7);
+        this.flash(e, 60, '#ffd090', 0.3);
+        this.shakeAtLeast(10);
+        break;
+      case 'well':
+        this.explosions.wave(e, e.radius * 0.5, e.color, 0.5);
+        break;
+      case 'collapse':
+        // The well snaps shut: a flash and a ring of light thrown back out.
+        this.flash(e, 50, e.color, 0.35);
+        this.explosions.wave(e, 120, e.color, 0.35);
+        this.spawnParticles(e, 40, e.color, 160, 0.5);
+        break;
+      case 'status':
+        this.spawnParticles(e, 24, STATUS_COLORS[e.kind] ?? e.color, 110, 0.5);
+        break;
+      case 'improbable':
+        this.flash(e, 90, '#ff9ae0', 0.35);
+        this.spawnParticles(e, 60, improbableColor(e), 200, 0.8);
+        break;
+      case 'zone':
+        this.explosions.wave(e, e.radius, e.color, 0.4);
+        break;
+      case 'flak':
+        // A shell bursts: a flash, then shrapnel flying out through its cloud.
+        this.flash(e, e.radius * 0.3, '#ffb060', 0.1);
+        this.explosions.sparkBurst(e, 14, e.radius * 3);
+        this.shakeAtLeast(1.5);
+        break;
+      case 'subvert':
+        this.spawnParticles(e, 14, e.color, 90, 0.4);
+        this.flash(e, 18, e.color, 0.2);
+        break;
+      case 'powerUp':
+        this.showPowerUp(e);
+        break;
+      case 'dock':
+        this.spawnParticles(e, 10, e.color, 50, 0.5);
+        this.spawnParticles(e, 6 + e.crew * 3, '#7dff8a', 60, 0.6);
+        break;
+    }
+  }
+
+  /** A power-up is taken, or goes because nobody did in time. */
+  private showPowerUp(e: EventOf<'powerUp'>): void {
+    if (e.phase === 'gone') this.spawnParticles(e, 10, e.color, 40, 0.5);
+    if (e.phase !== 'taken') return;
+    this.flash(e, 50, e.color, 0.3);
+    this.explosions.wave(e, 110, e.color, 0.4);
+    this.spawnParticles(e, 40, e.color, 130, 0.6);
   }
 
   /** A beam was fired: it fades on the spot of the hull that it left, with sparks where it hit. */
@@ -972,7 +986,13 @@ export class Renderer {
         follow?.(fx.obj);
       },
     });
-    this.spawnParticles(e.x + Math.cos(e.angle) * length, e.y + Math.sin(e.angle) * length, 6, e.color, 80, 0.3);
+    this.spawnParticles(
+      { x: e.x + Math.cos(e.angle) * length, y: e.y + Math.sin(e.angle) * length },
+      6,
+      e.color,
+      80,
+      0.3,
+    );
   }
 
   /** Views are about to be made for this world. */

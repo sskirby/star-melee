@@ -53,7 +53,11 @@ function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, c
   const k = hc.maxTime > 0 ? charged / hc.maxTime : 1;
   const m = 1 + ((hc.maxMultiplier ?? 1) - 1) * k;
   // (Let go of in the middle of a jump or a charging beam, only its first volley comes out.)
-  fireGun(world, s, ab, slot, m * endCloak(world, s) * statMultiplier(s, 'damageMultiplier'), Math.sqrt(m), !isBusy(s));
+  fireGun(world, s, ab, slot, {
+    mult: m * endCloak(world, s) * statMultiplier(s, 'damageMultiplier'),
+    size: Math.sqrt(m),
+    wholeSalvo: !isBusy(s),
+  });
   if (slot === 'secondary') layMine(world, s);
   world.emit({ type: 'ability', id: s.id, slot, ability: ab.type, look: ab.look, charge: k });
 }
@@ -72,19 +76,17 @@ export function hasTarget(world: World, s: Ship, ab: ProjectileAbility): boolean
   return ab.spawnAt !== 'enemy' || inRange(world, s, world.enemyOf(s), ab.range ?? 0);
 }
 
-/** Fire a projectile weapon that has been paid for: one volley, or the first of a salvo of them if it is to be `whole`. */
+/** Fire a projectile weapon that has been paid for: one volley, and the rest of its salvo after it if the `wholeSalvo` is to come. */
 export function fireGun(
   world: World,
   s: Ship,
   ab: ProjectileAbility,
   slot: Slot,
-  mult: number,
-  size = 1,
-  whole = true,
+  { mult, size = 1, wholeSalvo = true }: { mult: number; size?: number; wholeSalvo?: boolean },
 ): void {
   const lifetime = projectileLifetime(s, ab);
-  fireProjectiles(world, s, ab, mult, size, 0, lifetime);
-  if (ab.salvo && ab.salvo.count > 1 && whole)
+  fireProjectiles(world, s, ab, { mult, size, lifetime });
+  if (ab.salvo && ab.salvo.count > 1 && wholeSalvo)
     s.salvo[slot] = { ab, left: ab.salvo.count - 1, t: ab.salvo.interval, mult, size, lifetime };
 }
 
@@ -102,7 +104,8 @@ export function continueSalvo(world: World, s: Ship, slot: Slot): void {
       salvo.left = 0;
       break;
     }
-    fireProjectiles(world, s, ab, salvo.mult, salvo.size, ab.salvo!.count - salvo.left, salvo.lifetime);
+    const { mult, size, lifetime, left } = salvo;
+    fireProjectiles(world, s, ab, { mult, size, lifetime, volleysBefore: ab.salvo!.count - left });
     world.emit({ type: 'ability', id: s.id, slot, ability: ab.type, goesOn: true });
     salvo.left--;
     salvo.t += ab.salvo!.interval;

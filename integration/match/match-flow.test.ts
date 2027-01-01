@@ -293,7 +293,7 @@ test('the camera keeps a ship that explodes in view until the result shows', asy
     [survivor, wreck] = world.ships;
   Object.assign(survivor, { x: -1500, y: 900, vx: -500, vy: 0 }); // flying away from where the other dies
   Object.assign(wreck, { x: -1300, y: 900 });
-  r.updateCamera(world, 0, true);
+  r.updateCamera(world, 'at once');
   destroy(world, wreck);
   for (let s = 0.25; s <= 2; s += 0.25) {
     p.tick(15);

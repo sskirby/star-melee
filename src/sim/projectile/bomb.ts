@@ -82,7 +82,7 @@ function blastShips(world: World, p: Projectile, at: Blast, hurt: Set<number>, c
     if (t.side === owner.side && !(p.explode!.hurtsOwner && t === owner)) continue;
     hurt.add(t.id);
     shove(world, p, at, t);
-    damageShip(world, t, blastDamage(p), t.x, t.y, null, BLAST, false, owner);
+    damageShip(world, t, blastDamage(p), { by: BLAST, from: owner });
   }
 }
 
@@ -90,7 +90,7 @@ function blastDrones(world: World, p: Projectile, at: Blast, hurt: Set<number>):
   for (const d of world.drones) {
     if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== p.owner.side && inBlast(world, at, d)) {
       hurt.add(d.id);
-      world.damage(d, blastDamage(p), d.x, d.y, p.owner, BLAST);
+      world.damage(d, blastDamage(p), { by: BLAST, from: p.owner });
     }
   }
 }
@@ -113,7 +113,7 @@ function blastStructures(
       continue;
     hurt.add(hullId(d)!);
     if (d.kind === 'part') shove(world, p, at, d.owner);
-    world.damage(d, blastDamage(p), d.x, d.y, p.owner, BLAST);
+    world.damage(d, blastDamage(p), { by: BLAST, from: p.owner });
   }
 }
 

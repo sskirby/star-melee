@@ -434,7 +434,7 @@ for (const cfg of ships) {
         .map((p) => p.geometry),
     );
     const ex = new Explosions(scene, game, () => {}, new Ground(new Arena(4800, 2700), game.centralBody));
-    ex.breakApart(ship.root, 0, 0, 40, 0, 0);
+    ex.breakApart(ship.root, { x: 0, y: 0 }, 40, { vx: 0, vy: 0 });
     const wreckage = ex.debris.map((d) => d.obj),
       own = wreckage.filter((m) => parts.has(m.geometry)).length;
     assert.ok(own > 5, `only ${own} of its parts`);

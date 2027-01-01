@@ -220,6 +220,19 @@ function gpuOrWhyNot(): ReturnType<typeof openGpu> | string {
   }
 }
 
+const BackToAll = ({ at, go }: { at: Place; go: (to: Place) => void }) => (
+  <div className="absolute right-4 bottom-2.5 flex items-center gap-1.5 low:right-2 low:bottom-1.5">
+    <GoLink
+      id="all"
+      to={{ ...at, model: undefined }}
+      go={go}
+      className={cx(BUTTON, 'border-edge bg-btn text-ink hover:border-edge-hover')}
+    >
+      All {at.kind.name.toLowerCase()}
+    </GoLink>
+  </div>
+);
+
 function Gallery() {
   const [at, setAt] = useState(() => placeAt(KINDS, location.search));
   const [stage, setStage] = useState<ModelStage>();
@@ -292,18 +305,7 @@ function Gallery() {
           </p>
         )}
         {at.model && <About at={at} model={at.model} go={open} />}
-        {at.model && (
-          <div className="absolute right-4 bottom-2.5 flex items-center gap-1.5 low:right-2 low:bottom-1.5">
-            <GoLink
-              id="all"
-              to={{ ...at, model: undefined }}
-              go={open}
-              className={cx(BUTTON, 'border-edge bg-btn text-ink hover:border-edge-hover')}
-            >
-              All {at.kind.name.toLowerCase()}
-            </GoLink>
-          </div>
-        )}
+        {at.model && <BackToAll at={at} go={open} />}
         <Ways at={at} go={(to) => go(to, 'replaceState')} />
       </main>
       {at.model && <Strip at={at} model={at.model} go={open} stage={stage} />}

@@ -635,12 +635,17 @@ test("a file that can't be read doesn't keep --fix from the next", (t) => {
 // ---- Biome's rules ----
 
 const BY_BIOME = [
+  ['noExcessiveLinesPerFunction', `export const a = 1;\nexport function f() {\n${'  a();\n'.repeat(61)}}\n`],
   ['noNestedTernary', 'export const f = (a: number) =>\n  a < 0 ? -1 : a > 0 ? 1 : 0;\n'],
   ['noNegationElse', 'export const f = (a: number) =>\n  a !== 0 ? 1 : 2;\n'],
   ['noParameterAssign', 'export function f(a: number) {\n  a = 2;\n  return a;\n}\n'],
   ['noUnusedFunctionParameters', 'export function f(\n  a: number) {}\n'],
   ['noUnusedImports', "f();\nimport { a } from './b.ts';\n"],
   ['noUnusedVariables', 'export function f() {\n  const a = 1;\n}\n'],
+  [
+    'useMaxParams',
+    'export const a = 1;\nexport function f(_a = 1, _b = 1, _c = 1, _d = 1, _e = 1, _f = 1, _g = 1) {}\n',
+  ],
 ];
 for (const [rule, source] of BY_BIOME)
   test(`the command reports ${rule}, with its line`, (t) => {

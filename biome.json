@@ -7,7 +7,20 @@
   "overrides": [
     {
       "includes": ["**/campaign/**", "**/campaign*.ts"],
-      "linter": { "rules": { "style": { "noNestedTernary": "off", "noNegationElse": "off" } } }
+      "linter": {
+        "rules": {
+          "complexity": { "noExcessiveLinesPerFunction": "off", "useMaxParams": "off" },
+          "style": { "noNestedTernary": "off", "noNegationElse": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["src/render/models/**", "src/render/textures/**"],
+      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off", "useMaxParams": "off" } } }
+    },
+    {
+      "includes": ["unit/**", "integration/**", "e2e/**", "live/**"],
+      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } }
     },
     {
       "includes": ["src/config/migrations.ts", "pilots/examples/*.js"],
@@ -15,6 +28,7 @@
     },
     {
       "includes": ["src/pages/shared/page-start.js"],
+      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } },
       "javascript": { "formatter": { "trailingCommas": "none" } }
     }
   ],
@@ -22,6 +36,10 @@
     "enabled": true,
     "rules": {
       "preset": "none",
+      "complexity": {
+        "noExcessiveLinesPerFunction": { "level": "error", "options": { "maxLines": 60, "skipBlankLines": true } },
+        "useMaxParams": { "level": "error", "options": { "max": 6 } }
+      },
       "correctness": {
         "noUnusedFunctionParameters": "error",
         "noUnusedImports": "error",

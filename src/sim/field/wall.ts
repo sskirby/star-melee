@@ -40,7 +40,7 @@ function breakOnShip(world: World, w: Wall): void {
     if (s.wallHitCooldown > 0) return;
     s.wallHitCooldown = WALL_HIT_EVERY;
     const at = world.arena.nearestOnSegment(s, w, w.dx, w.dy);
-    damageShip(world, s, w.damage, at.x, at.y, null, undefined, false, w.owner);
+    damageShip(world, s, w.damage, { at, from: w.owner });
     world.emit({ type: 'impact', x: s.x, y: s.y, color: w.color });
     return;
   }
@@ -59,7 +59,7 @@ function breakOnDrone(world: World, w: Wall): void {
   for (const d of world.drones) {
     if (!isExposed(d) || d.owner.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
     w.alive = false;
-    world.damage(d, w.damage, d.x, d.y, w.owner);
+    world.damage(d, w.damage, { from: w.owner });
     return;
   }
 }
@@ -74,7 +74,7 @@ function breakOnStructure(world: World, w: Wall): void {
       if (d.owner.wallHitCooldown > 0) return;
       d.owner.wallHitCooldown = WALL_HIT_EVERY;
     }
-    world.damage(d, w.damage, d.x, d.y, w.owner);
+    world.damage(d, w.damage, { from: w.owner });
     return;
   }
 }

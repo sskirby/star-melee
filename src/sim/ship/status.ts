@@ -27,7 +27,7 @@ export function corrode(world: World, s: Ship): void {
     if (d.next <= 0) {
       d.next += d.interval;
       d.left--;
-      damageShip(world, s, d.damage, s.x, s.y, null, undefined, false, 'corrosion');
+      damageShip(world, s, d.damage, { from: 'corrosion' });
       world.emit({ type: 'drain', id: s.id, x: s.x, y: s.y, color: d.color });
     }
   }

@@ -19,6 +19,7 @@
 // additively in over-bright colors so the bloom pass makes them glow. Each view
 // has `update(time, life)`, where life runs 0..1 from creation to the end.
 
+import type { Point } from '../../sim/space/motion.ts';
 import * as THREE from 'three';
 import { FBM_ROUND, SQ } from './glsl.ts';
 import { makeRng, type Rng, clamp } from '../../maths/util.ts';
@@ -431,7 +432,7 @@ export class Pulses {
     parent.add(this.root);
   }
 
-  spawn(x: number, y: number, radius: number, color: THREE.ColorRepresentation, look: PulseLook): void {
+  spawn({ x, y }: Point, radius: number, color: THREE.ColorRepresentation, look: PulseLook): void {
     const c = new THREE.Color(color);
     const u = { color: { value: c }, k: { value: 0 }, time: { value: this.time }, look: { value: LOOKS[look] } };
     const obj = new THREE.Group();

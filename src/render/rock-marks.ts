@@ -37,8 +37,15 @@ export interface MarkSpot extends Point {
   way: Radians | null;
 }
 
+/** The window, and what else is `taken` by something on the page. */
+export interface Screen {
+  width: number;
+  height: number;
+  taken: readonly Box[];
+}
+
 /** Where the path's points are in the window, from the rock to where it hits. Each lies the short way from the one after it, so that a path across the arena's edge stays in one piece. */
-function onScreen(arena: Arena, view: View, { path }: Incoming, width: number, height: number): Point[] {
+function onScreen(arena: Arena, view: View, { path }: Incoming, { width, height }: Screen): Point[] {
   const scale = height / view.h,
     end = path[path.length - 1],
     spots: Point[] = [{ x: width / 2 + arena.dx(view, end) * scale, y: height / 2 - arena.dy(view, end) * scale }];
@@ -61,7 +68,7 @@ const SIDES: readonly (readonly [x: number, y: number])[] = [
 export type Sides = WeakMap<Asteroid, number>;
 
 /** Whether it is in the window, at least `margin` from its edges (or, below 0, no further out than that). */
-const inWindow = ({ x, y }: Point, width: number, height: number, margin: number): boolean =>
+const inWindow = ({ x, y }: Point, { width, height }: Screen, margin: number): boolean =>
   x > margin && x < width - margin && y > margin && y < height - margin;
 
 /** What this spot is too near to, if anything. */
@@ -75,18 +82,16 @@ function besideRock(
   rock: Point,
   by: number,
   [dx, dy]: readonly [x: number, y: number],
-  width: number,
-  height: number,
-  taken: readonly Box[],
+  screen: Screen,
 ): (Point & { more: number }) | null {
   const at = { x: rock.x + dx * by, y: rock.y + dy * by };
   // Past the edge of each thing in the way, to the pixel: so the seconds stand still there while the rock moves.
-  for (let box = inTheWay(at, taken); box; box = inTheWay(at, taken)) {
+  for (let box = inTheWay(at, screen.taken); box; box = inTheWay(at, screen.taken)) {
     if (dx) at.x = dx > 0 ? box.left + box.width + CLEAR : box.left - CLEAR;
     else at.y = dy > 0 ? box.top + box.height + CLEAR : box.top - CLEAR;
   }
   const more = Math.abs(at.x - rock.x) + Math.abs(at.y - rock.y) - by;
-  return more <= FARTHEST && inWindow(at, width, height, EDGE) ? { ...at, more } : null;
+  return more <= FARTHEST && inWindow(at, screen, EDGE) ? { ...at, more } : null;
 }
 
 /** Which of these spots, one for each of SIDES, is nearest to the rock, with a head start for the side they were on `last`. */
@@ -113,15 +118,13 @@ export function markSpots(
   arena: Arena,
   view: View,
   rocks: readonly Incoming[],
-  width: number,
-  height: number,
-  taken: readonly Box[],
+  screen: Screen,
   sides: Sides,
 ): (MarkSpot & { seconds: number })[] {
   const others: Box[] = [],
     spots: (MarkSpot & { seconds: number })[] = [];
   for (const one of rocks) {
-    const spot = markSpot(arena, view, one, width, height, taken, sides, others);
+    const spot = markSpot(arena, view, one, screen, sides, others);
     if (!spot) continue;
     spots.push({ ...spot, seconds: one.seconds });
     if (spot.way === null) others.push({ left: spot.x, top: spot.y, width: 0, height: 0 });
@@ -129,23 +132,22 @@ export function markSpots(
   return spots;
 }
 
-/** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. `others`: the seconds by other rocks. */
+/** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `others`: the seconds by other rocks. */
 export function markSpot(
   arena: Arena,
   view: View,
   one: Incoming,
-  width: number,
-  height: number,
-  taken: readonly Box[] = [],
+  screen: Screen,
   sides: Sides = new WeakMap(),
   others: readonly Box[] = [],
 ): MarkSpot | null {
-  const spots = onScreen(arena, view, one, width, height),
+  const spots = onScreen(arena, view, one, screen),
+    { width, height, taken } = screen,
     [rock] = spots,
     r = (one.asteroid.r * height) / view.h;
-  if (!inWindow(rock, width, height, -r))
-    return whereItComesIn(spots, (spot) => inWindow(spot, width, height, EDGE) && !inTheWay(spot, taken));
-  const found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, [...taken, ...others])),
+  if (!inWindow(rock, screen, -r))
+    return whereItComesIn(spots, (spot) => inWindow(spot, screen, EDGE) && !inTheWay(spot, taken));
+  const found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, { width, height, taken: [...taken, ...others] })),
     side = nearestSide(found, sides.get(one.asteroid)),
     { x, y } = found[side] ?? { x: rock.x, y: rock.y - r - ABOVE };
   sides.set(one.asteroid, side);

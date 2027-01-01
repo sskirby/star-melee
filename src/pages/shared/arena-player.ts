@@ -140,7 +140,7 @@ export class ArenaPlayer {
     renderer.buildTheme(); // (the rocks go by its colours)
     renderer.cut(world, replay.rockOrigins);
     replay.land((seconds) => renderer.runOn(world, seconds));
-    renderer.updateCamera(world, 0, true);
+    renderer.updateCamera(world, 'at once');
     this.acc = this.since = 0;
   }
 

@@ -38,7 +38,7 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
   if (!enemy || !target || !hasSuperweaponEnergy(pilot, ab)) return false;
   if (wouldHit(pilot, ab, sit, target)) return true;
   // Lightning gets to it as well from a rock, a drone, a shot or the central body, which is no use while it is shielded.
-  return guardLeft(enemy) <= 0 && arcsOnTo(pilot.world, pilot.ship, enemy, ab, pilot.ship.angle, ab.width);
+  return guardLeft(enemy) <= 0 && arcsOnTo(pilot.world, pilot.ship, enemy, ab, pilot.ship.angle);
 }
 
 /** Is what a beam that aims itself would go for worth its energy? */

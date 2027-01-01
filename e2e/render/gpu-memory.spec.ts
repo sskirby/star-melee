@@ -185,9 +185,9 @@ const drawEveryShapeAndHandOn = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee,
       old = k.renderer;
-    old.flash(0, 0, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
-    old.explosions.fireball(0, 0, 40, 12, 0, 0, 0);
-    old.explosions.wave(0, 0, 100, '#ffffff', 5);
+    old.flash({ x: 0, y: 0 }, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
+    old.explosions.fireball({ x: 0, y: 0 }, 40, 12);
+    old.explosions.wave({ x: 0, y: 0 }, 100, '#ffffff', 5);
     const addCloudsOfBothLooks = () => {
       for (const look of ['flak', 'fire'] as const)
         k.world!.zones.push({
@@ -220,8 +220,8 @@ const drawEveryShapeAndHandOn = (page: Page) =>
     /** The puffs appear a moment apart, each with one of a few pictures. */
     const puffAndSmoke = () => {
       for (let i = 0; i < 10; i++) {
-        old.explosions.sparkBurst(0, 0, 20, 50, 0, 0);
-        old.explosions.smokeAt(0, 0, 0, 0);
+        old.explosions.sparkBurst({ x: 0, y: 0 }, 20, 50);
+        old.explosions.smokeAt({ x: 0, y: 0 }, { vx: 0, vy: 0 });
         k.tick(1 / 60);
       }
     };

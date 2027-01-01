@@ -37,7 +37,7 @@ export function dronesLatchOn(world: World, ships: Ship[]): void {
 /** A swarmer blows itself up on a hull. */
 function goOffOn(world: World, d: Drone, s: Ship): void {
   destroyDrone(world, d, true);
-  damageShip(world, s, d.ab.damage, d.x, d.y, null, undefined, false, d.owner);
+  damageShip(world, s, d.ab.damage, { at: d, from: d.owner });
 }
 
 /** A leech or a boarder fastens on to a hull, with so much to drain, or so long to board. */
@@ -178,7 +178,7 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
 function strikeShip(world: World, p: Projectile, s: Ship): void {
   push(p, s);
   const soaked = isSoaked(world, s, p.damage, p.x, p.y);
-  damageShip(world, s, p.damage, p.x, p.y, null, hitByProjectile(p), false, p.owner);
+  damageShip(world, s, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
   if (s !== p.owner && !soaked) afflict(world, p, s);
 }
 
@@ -190,7 +190,7 @@ function hitDrones(world: World, p: Projectile): void {
         goOff(world, p);
         break;
       }
-      world.damage(d, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
+      world.damage(d, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
       if (p.pierces) {
         p.hits!.add(d.id);
         continue;
@@ -213,7 +213,7 @@ function hitStructures(world: World, p: Projectile): void {
       goOff(world, p);
       break;
     }
-    world.damage(d, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
+    world.damage(d, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
     if (d.kind === 'part') afflict(world, p, d.owner);
     if (p.pierces) {
       p.hits!.add(hullId(d)!);

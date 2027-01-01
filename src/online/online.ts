@@ -1783,21 +1783,6 @@ export class OnlineSession {
         if (isNum(msg.ts) && this.pings.delete(msg.ts)) this.measured(performance.now() - msg.ts);
         else this.outOfTurn(msg); // no ping of ours
         break;
-      case 'pick':
-        this.pickCame(msg, them);
-        break;
-      case 'start':
-        this.startCame(msg);
-        break;
-      case 'mode':
-        this.modeCame(msg, them);
-        break;
-      case 'ask-mode':
-        this.askedForMode(msg);
-        break;
-      case 'arena':
-        this.arenaCame(msg, them);
-        break;
       case 'duel':
       case 'choose':
       case 'fight':
@@ -1820,6 +1805,27 @@ export class OnlineSession {
         this.byeCame(msg);
         break;
       default:
+        this.takeChoice(msg, them);
+    }
+  }
+
+  /** Act on what the other side (`them`) chose for the next match. */
+  private takeChoice(msg: Received, them: number): void {
+    switch (msg.type) {
+      case 'pick':
+        this.pickCame(msg, them);
+        break;
+      case 'start':
+        this.startCame(msg);
+        break;
+      case 'mode':
+        this.modeCame(msg, them);
+        break;
+      case 'ask-mode':
+        this.askedForMode(msg);
+        break;
+      case 'arena':
+        this.arenaCame(msg, them);
         break;
     }
   }

@@ -226,7 +226,7 @@ test('lightning that strikes it arcs on from there, and the pilot knows', () => 
     chain: { jumps: 1, range: 400 },
     damage: 2,
   };
-  assert.equal(arcsOnTo(w, s, t, beam, radians(0), 3), true);
+  assert.equal(arcsOnTo(w, s, t, beam, radians(0)), true);
   // A sweep arcs on from it only once, also if it has been over the central body (-1) before.
   const hitSet = new Set([-1]);
   fireBeam(w, s, beam, radians(0), { hitSet });

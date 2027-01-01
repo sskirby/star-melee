@@ -38,7 +38,7 @@ function turnBackAtStructures(world: World, claws: Projectile[]): void {
       : structures(world).find((d) => d.alive && d.side !== p.owner.side && world.arena.touching(p, d));
     if (!at) continue;
     p.returning = true;
-    world.damage(at, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
+    world.damage(at, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
   }
 }
 
@@ -62,7 +62,7 @@ function catchShip(world: World, p: Projectile, ships: Ship[]): void {
     p.hits!.add(s.id); // once it has let go of a ship (or missed it), it doesn't catch that one again
     if (evades(world, s, p.x, p.y)) continue;
     push(p, s);
-    damageShip(world, s, p.damage, p.x, p.y, null, hitByProjectile(p), false, p.owner);
+    damageShip(world, s, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
     afflict(world, p, s);
     p.returning = true;
     if (s.crew > 0 && p.owner.alive && !p.owner.tether) {

@@ -289,7 +289,7 @@ test('a ship that flew into something is told what that was', async () => {
   const { p, sent } = await duel(),
     [me] = p.game.world!.ships;
   pastCountdown(p);
-  p.game.world!.damageShip(me, 999, me.x, me.y, { what: 'asteroid', speed: 99 });
+  p.game.world!.damageShip(me, 999, { crash: { what: 'asteroid', speed: 99 } });
   p.tickUntil(() => sent.length > 0, 600);
   assert.equal(sent[0].fights[0].ships[0].destroyed_by, 'asteroid');
 });
@@ -297,7 +297,7 @@ test('a ship that flew into something is told what that was', async () => {
 test('a ship that shot another down is named as what destroyed it', async () => {
   const { p, sent } = await duel(),
     w = p.game.world!;
-  w.damage(w.ships[1], 10_000, 0, 0, w.ships[0]);
+  w.damage(w.ships[1], 10_000, { at: { x: 0, y: 0 }, from: w.ships[0] });
   p.tickUntil(() => sent.length > 0, 600);
   assert.deepEqual(each(sent[0].fights[0].ships, 'destroyed_by'), ['nothing', EXPLORER]);
 });

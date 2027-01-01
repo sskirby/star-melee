@@ -12,7 +12,7 @@ const winByACrash = (page: Page) =>
     const w = k.world!,
       s = w.ships[1];
     Object.assign(s, { shield: 0, invuln: 0 });
-    w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
+    w.damageShip(s, 999, { crash: { what: 'centralBody', speed: 999 } });
     for (let i = 0; i < 900 && !k.rewatch.toldMoment; i++) k.tick(1 / 60);
   });
 

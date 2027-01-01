@@ -15,23 +15,12 @@ import type { Color, GameConfig, Range, ExplosionConfig } from '../config/types.
 import { FULL_TURN } from '../maths/angles.ts';
 import { freeMaterial, freeTree, markShared } from './dispose.ts';
 import { partsOf } from './models/hull-merge.ts';
-import { ParticlePool, type Particle } from './particle-pool.ts';
+import type { Point } from '../sim/space/motion.ts';
+import { ParticlePool, STILL, type Velocity, type Particle, type SpawnParticles } from './particle-pool.ts';
 import { lerp, rampUp, rampDown, wave } from '../maths/curves.ts';
 import { Emission } from './emission.ts';
 import type { Ground } from './fx/ground.ts';
 import { reportSurvived } from '../telemetry/telemetry.ts';
-
-/** Emits glowing particles (the renderer's spark system): x, y, count, color, speed, life, vx, vy. */
-export type SpawnParticles = (
-  x: number,
-  y: number,
-  count: number,
-  color: Color,
-  speed: number,
-  life: number,
-  vx?: number,
-  vy?: number,
-) => void;
 
 /** A flame or smoke puff, before it is drawn. */
 interface PuffSpec {
@@ -327,28 +316,21 @@ export class Explosions {
     this.smoke = new ParticlePool(MAX_SMOKE, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0 }));
   }
 
-  /** Blow up a ship: `body` is its model group, (vx, vy) its velocity. */
-  ship(
-    x: number,
-    y: number,
-    size: number,
-    color: Color,
-    body: THREE.Object3D | null | undefined,
-    vx = 0,
-    vy = 0,
-  ): void {
-    const c = this.cfg;
-    if (body) this.breakApart(body, x, y, size, vx, vy);
-    this.fireball(x, y, size * 0.32, c.fireballPuffs, vx * 0.3, vy * 0.3, 0);
-    this.fireball(x, y, size * 0.2, 4, vx * 0.3, vy * 0.3, 0, color);
-    this.lightFuses(x, y, size, vx, vy);
-    this.sparkBurst(x, y, c.sparks, size * 3, vx, vy);
-    this.wave(x, y, size * 2.4, '#ffc890', 0.8);
-    this.wave(x, y, size * 1.4, color, 0.55);
+  /** Blow up a ship: `body` is its model group. */
+  ship(at: Point, size: number, color: Color, body: THREE.Object3D | null | undefined, drift: Velocity = STILL): void {
+    const c = this.cfg,
+      slower = { vx: drift.vx * 0.3, vy: drift.vy * 0.3 };
+    if (body) this.breakApart(body, at, size, drift);
+    this.fireball(at, size * 0.32, c.fireballPuffs, slower);
+    this.fireball(at, size * 0.2, 4, slower, color);
+    this.lightFuses(at, size, drift);
+    this.sparkBurst(at, c.sparks, size * 3, drift);
+    this.wave(at, size * 2.4, '#ffc890', 0.8);
+    this.wave(at, size * 1.4, color, 0.55);
   }
 
   /** Secondary blasts go off all about a ship in the next second. */
-  private lightFuses(x: number, y: number, size: number, vx: number, vy: number): void {
+  private lightFuses({ x, y }: Point, size: number, { vx, vy }: Velocity): void {
     const rng = this.rng;
     for (let i = 0; i < this.cfg.secondaryBlasts; i++) {
       const a = rng() * FULL_TURN,
@@ -365,23 +347,15 @@ export class Explosions {
   }
 
   /** A smaller blast (mines and the like). */
-  small(x: number, y: number, size: number): void {
-    this.fireball(x, y, size * 0.35, 6, 0, 0, 0);
-    this.sparkBurst(x, y, 30, size * 4, 0, 0);
-    this.wave(x, y, size * 1.6, '#ffc890', 0.45);
+  small(at: Point, size: number): void {
+    this.fireball(at, size * 0.35, 6);
+    this.sparkBurst(at, 30, size * 4);
+    this.wave(at, size * 1.6, '#ffc890', 0.45);
   }
 
-  /** A cluster of flame puffs (and later smoke) around (x, y). */
-  fireball(
-    x: number,
-    y: number,
-    radius: number,
-    count: number,
-    vx: number,
-    vy: number,
-    delay: number,
-    tint: Color | null = null,
-  ): void {
+  /** A cluster of flame puffs (and later smoke). */
+  fireball({ x, y }: Point, radius: number, count: number, drift: Velocity = STILL, tint: Color | null = null): void {
+    const { vx, vy } = drift;
     const rng = this.rng;
     for (let i = 0; i < count; i++) {
       const a = rng() * FULL_TURN,
@@ -396,7 +370,7 @@ export class Explosions {
         s0: radius * (0.5 + rng() * 0.4),
         s1: radius * (1.6 + rng() * 1.2),
         life: 0.7 + rng() * 0.7,
-        delay: delay + rng() * 0.12,
+        delay: rng() * 0.12,
         flame: true,
         tint,
       });
@@ -410,7 +384,7 @@ export class Explosions {
           s0: radius * 0.8,
           s1: radius * (2.4 + rng()),
           life: 1.6 + rng() * 1.2,
-          delay: delay + 0.25 + rng() * 0.2,
+          delay: 0.25 + rng() * 0.2,
           flame: false,
         });
       }
@@ -418,7 +392,7 @@ export class Explosions {
   }
 
   /** The dust of a rock breaking up, drifting on with it. */
-  dust(x: number, y: number, size: number, color: THREE.Color, vx: number, vy: number): void {
+  dust({ x, y }: Point, size: number, color: THREE.Color, { vx, vy }: Velocity): void {
     const rng = this.rng;
     for (let i = 0; i < DUST_PUFFS; i++) {
       const a = rng() * FULL_TURN,
@@ -455,7 +429,7 @@ export class Explosions {
     this.sprites.push({ ...p, obj: s, t: -p.delay, spin: (this.rng() - 0.5) * 1.5 });
   }
 
-  sparkBurst(x: number, y: number, count: number, speed: number, vx: number, vy: number): void {
+  sparkBurst({ x, y }: Point, count: number, speed: number, { vx, vy }: Velocity = STILL): void {
     for (let i = 0; i < count; i++) {
       const d = this.sparks.add();
       const a = this.rng() * FULL_TURN,
@@ -468,7 +442,7 @@ export class Explosions {
     }
   }
 
-  wave(x: number, y: number, radius: number, color: Color, duration: number): void {
+  wave({ x, y }: Point, radius: number, color: Color, duration: number): void {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
       new THREE.MeshBasicMaterial({
@@ -485,7 +459,7 @@ export class Explosions {
   }
 
   /** Turn the ship's meshes into loose, tumbling, burning debris. */
-  breakApart(body: THREE.Object3D, x: number, y: number, size: number, vx: number, vy: number): void {
+  breakApart(body: THREE.Object3D, at: Point, size: number, drift: Velocity): void {
     this.root.updateMatrixWorld(true);
     body.updateMatrixWorld(true);
     const rootInv = this.root.matrixWorld.clone().invert(),
@@ -493,10 +467,10 @@ export class Explosions {
     for (const { geometry, material, matrix, own } of parts) {
       const piece = new THREE.Mesh(geometry, wreckOf(material, geometry));
       new THREE.Matrix4().multiplyMatrices(rootInv, matrix).decompose(piece.position, piece.quaternion, piece.scale);
-      this.addDebris(piece, x, y, size, vx, vy, own);
+      this.addDebris(piece, at, size, drift, own);
     }
     if (parts.length)
-      for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, x, y, size, vx, vy);
+      for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, at, size, drift);
   }
 
   /** Extra jagged fragments from all over a hull, so that even simple ones shatter convincingly. One at a time: each is thrown by the same chance (`rng`) that shapes the next. */
@@ -513,10 +487,11 @@ export class Explosions {
     }
   }
 
-  addDebris(piece: Debris['obj'], x: number, y: number, size: number, vx: number, vy: number, ownShape = false): void {
+  /** A piece of what blew up `at` this place flies off. */
+  addDebris(piece: Debris['obj'], at: Point, size: number, { vx, vy }: Velocity, ownShape = false): void {
     const c = this.cfg,
       rng = this.rng;
-    const [dx, dy] = this.outward(piece.position.x - x, piece.position.y - y);
+    const [dx, dy] = this.outward(piece.position.x - at.x, piece.position.y - at.y);
     // Smaller parts fly faster.
     const speed = range(rng, c.debrisSpeed) * (0.6 + rng() * 0.8);
     const mat = piece.material;
@@ -594,8 +569,8 @@ export class Explosions {
       b.y += b.vy * dt;
       this.ground.keepOut(b, b);
       if (b.t > 0) return true;
-      this.fireball(b.x, b.y, b.size, 5, b.vx * 0.5, b.vy * 0.5, 0);
-      this.sparkBurst(b.x, b.y, 25, b.size * 8, b.vx, b.vy);
+      this.fireball(b, b.size, 5, { vx: b.vx * 0.5, vy: b.vy * 0.5 });
+      this.sparkBurst(b, 25, b.size * 8, b);
       return false;
     });
   }
@@ -656,10 +631,10 @@ export class Explosions {
 
   /** Fire and smoke behind a piece of debris, less as it cools. */
   private trailFire(d: Debris, k: number, dt: number): void {
-    const { x, y } = d.obj.position;
+    const at = d.obj.position;
     for (let n = d.trail.due(TRAIL_RATE * d.burn * (1 - k), dt); n > 0; n--) {
-      this.spawnParticles(x, y, 1, '#ff8a30', 20, 0.45, d.vx * 0.3, d.vy * 0.3);
-      if (this.cfg.smoke) this.smokeAt(x, y, d.vx * 0.2, d.vy * 0.2);
+      this.spawnParticles(at, 1, '#ff8a30', 20, 0.45, { vx: d.vx * 0.3, vy: d.vy * 0.3 });
+      if (this.cfg.smoke) this.smokeAt(at, { vx: d.vx * 0.2, vy: d.vy * 0.2 });
     }
   }
 
@@ -677,7 +652,7 @@ export class Explosions {
     });
   }
 
-  smokeAt(x: number, y: number, vx: number, vy: number): void {
+  smokeAt({ x, y }: Point, { vx, vy }: Velocity): void {
     const d = this.smoke.add();
     d.x = x;
     d.y = y;

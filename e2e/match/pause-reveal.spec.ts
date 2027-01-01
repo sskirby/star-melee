@@ -51,7 +51,7 @@ async function duelUnderThePauseMenu(page: Page) {
       s.vx = s.vy = 0;
     });
     k.renderer.shake = 0;
-    k.renderer.updateCamera(k.world, 0, true);
+    k.renderer.updateCamera(k.world, 'at once');
     k.renderer.render(k.world, 0);
   });
   // The ships' and central body's textures are made in workers, and each changes the picture when it arrives.

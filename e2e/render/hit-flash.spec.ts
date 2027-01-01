@@ -29,7 +29,7 @@ const hitAShip = (page: Page) =>
     /** How bright the picture is over the middle of each ship. */
     const look = (dt: number) => {
       r.shake = 0;
-      r.updateCamera(w, 0, true);
+      r.updateCamera(w, 'at once');
       r.render(w, dt);
       ctx.drawImage(canvas, 0, 0); // read in the same task as the draw, before the browser clears it
       return r.shipSpots(w).map(({ x, y }) => {

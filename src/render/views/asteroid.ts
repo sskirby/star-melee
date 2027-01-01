@@ -88,7 +88,7 @@ export class AsteroidView implements EntityView<Asteroid> {
   private noticeHits(e: Asteroid): void {
     if (this.lastHp !== undefined && e.hp < this.lastHp) {
       this.glow = HIT_GLOW_TIME;
-      this.host.spawnParticles(e.x, e.y, 6 + 3 * (this.lastHp - e.hp), '#b8a890', 70, 0.5);
+      this.host.spawnParticles(e, 6 + 3 * (this.lastHp - e.hp), '#b8a890', 70, 0.5);
     }
     this.lastHp = e.hp;
   }

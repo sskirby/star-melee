@@ -720,7 +720,7 @@ for (const device of ['computer', 'touch'] as const)
           const w = g.world!;
           for (const s of g.seating.inMission ? w.ships : w.ships.slice(1)) {
             s.invuln = 0;
-            w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 });
+            w.damageShip(s, 9999, { crash: { what: 'centralBody', speed: 999 } });
           }
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
         }
@@ -887,7 +887,7 @@ for (const device of ['computer', 'touch'] as const)
         g.startMatch({ seed: 5 });
         const w = g.world!,
           [me] = w.ships;
-        w.damageShip(me, 999, me.x, me.y, { what: 'centralBody', speed: 999 });
+        w.damageShip(me, 999, { crash: { what: 'centralBody', speed: 999 } });
         for (let i = 0; i < 230; i++) g.tick(1 / 60);
         const run = (g.gauntlet.toSend = {
             release: 'a'.repeat(40),
@@ -1799,7 +1799,7 @@ for (const device of ['computer', 'touch'] as const)
           w = g.world!,
           s = w.ships[1];
         Object.assign(s, { shield: 0, invuln: 0 });
-        w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
+        w.damageShip(s, 999, { crash: { what: 'centralBody', speed: 999 } });
         for (let i = 0; i < 900 && !g.rewatch.toldMoment; i++) g.tick(1 / 60);
       });
     };

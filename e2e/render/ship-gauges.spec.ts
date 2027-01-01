@@ -19,7 +19,7 @@ async function startStill(page: Page): Promise<void> {
       s.angle = (i ? 2 : -1) as typeof s.angle;
     });
     k.renderer.shake = 0;
-    k.renderer.updateCamera(k.world, 0, true);
+    k.renderer.updateCamera(k.world, 'at once');
     window.unpainted(() => k.renderer.render(k.world, 0));
   });
 }

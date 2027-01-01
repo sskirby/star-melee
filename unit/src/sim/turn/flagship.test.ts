@@ -76,7 +76,7 @@ test('the flagship is huge, with five parts round its middle that go where it go
 
 test('while an escort is left, nothing hurts the flagship or its parts', () => {
   const { w, b, part } = escorted();
-  for (const at of [b, part('port')]) damage(w, at, 50, at.x, at.y);
+  for (const at of [b, part('port')]) damage(w, at, 50);
   assert.deepEqual([crewLost(b), part('port').hp], [0, fit.hp.battery]);
 });
 
@@ -88,7 +88,7 @@ test('while an escort is left, only the nose gun fires', () => {
 
 test('once the last escort is beaten, the parts can be shot', () => {
   const { w, part } = escortBeaten();
-  damage(w, part('port'), 1, 0, 0);
+  damage(w, part('port'), 1);
   assert.equal(part('port').hp, fit.hp.battery - 1);
 });
 /** Then, with its nose gun ready, it stayed so for as long as its shield lasts. `each` looks after every step. */
@@ -133,7 +133,7 @@ function shotOff(name: PartName) {
   standStill(all.w, 0.1);
   const p = all.part(name),
     before = all.b.crew;
-  damage(all.w, p, 1000, p.x, p.y);
+  damage(all.w, p, 1000);
   all.w.step([{}]);
   return { ...all, gone: p, before };
 }
@@ -199,7 +199,7 @@ test('lost engines stay lost when the flagship is desperate', () => {
 test('with every part gone it fights on', () => {
   const { w, b, part } = facing();
   standStill(w, 0.1);
-  for (const name of PART_NAMES) damage(w, part(name), 1000, 0, 0);
+  for (const name of PART_NAMES) damage(w, part(name), 1000);
   standStill(w, 0.1);
   assert.deepEqual(
     [w.parts.length, b.alive, b.flagship!.phase],
@@ -394,7 +394,7 @@ function copied() {
   const { w, b, part } = facing({ escort: true });
   standStill(w, 3);
   beat(w, w.ships[2]);
-  damage(w, part('port'), 1000, 0, 0);
+  damage(w, part('port'), 1000);
   standStill(w, 1);
   const copy = facing({ escort: true }).w;
   sendWorld(w, copy);
@@ -789,7 +789,7 @@ function latchedAt(kind: keyof typeof LAUNCHERS, x: number, y: number, angle = 0
   const place = () => (b.limpets ? limpetPlace(w, b, b.limpets[0]) : { ...on(d.offX!, d.offY!), r: d.r });
   /** These parts are shot off, in one step. */
   const lose = (...names: PartName[]) => {
-    for (const name of names) damage(w, part(name), 1000, part(name).x, part(name).y);
+    for (const name of names) damage(w, part(name), 1000);
     standStill(w, w.dt);
     assert.deepEqual(b.flagship!.lost, names);
   };

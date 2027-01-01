@@ -5,7 +5,7 @@ import type { BeamAbility, GameConfig, Input, Slot } from '../config/types.ts';
 import type { Radians } from '../maths/angles.ts';
 import type { Moving, Point } from './space/motion.ts';
 import { living } from './world/bodies.ts';
-import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target } from './world/entities.ts';
+import type { Asteroid, Hit, Projectile, Ship, Target } from './world/entities.ts';
 import { followSight, framed, newSight } from './world/framing.ts';
 import type { Seated } from './world/seats.ts';
 import { convoyWonBy } from './world/task.ts';
@@ -223,11 +223,11 @@ export class Fight extends World {
   quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null {
     return quarryOf(this, owner, from, shipsOnly);
   }
-  damage(t: Target, amount: number, x?: number, y?: number, source?: Ship, by?: HitBy, past = false): void {
-    damage(this, t, amount, x, y, source, by, past);
+  damage(t: Target, amount: number, hit?: Hit): void {
+    damage(this, t, amount, hit);
   }
-  damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, from: HurtBy = null): void {
-    damageShip(this, s, amount, x, y, crash, undefined, false, from);
+  damageShip(s: Ship, amount: number, hit?: Hit): void {
+    damageShip(this, s, amount, hit);
   }
   damageAsteroid(a: Asteroid, amount: number): void {
     damageAsteroid(this, a, amount);

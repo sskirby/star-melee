@@ -22,7 +22,7 @@ export function playerCameras(w: Fight) {
   const aspects = [3 / 4, 4 / 3, 16 / 9, 21 / 9, 32 / 9];
   const views = aspects.map((aspect) => {
     const view = { x: 0, y: 0, h: 0 };
-    followWorld(view, w, w.camera, aspect, 0, true);
+    followWorld(view, w, w.camera, aspect, 'at once');
     return { aspect, view };
   });
   const shows = ({ aspect, view }: (typeof views)[number], a: Point & { r: number }) =>

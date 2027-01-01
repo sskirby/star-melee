@@ -6,7 +6,7 @@ import { cos, hypot, sin } from '../../maths/trig.ts';
 import { pointAheadAndLeft } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
 import { bounce, escortsLeft, isBehindEscorts } from '../world/bodies.ts';
-import type { Part, Ship, SolidBody } from '../world/entities.ts';
+import type { HurtBy, Part, Ship, SolidBody } from '../world/entities.ts';
 import { PARTS, PART_NAMES } from '../world/parts.ts';
 import type { PartName } from '../world/parts.ts';
 import type { World } from '../world/world.ts';
@@ -139,7 +139,7 @@ export function pushOut(world: World, s: Ship, o: Ship): void {
 }
 
 /** A part that runs out of armour is gone, with some of the crew. */
-export function damagePart(world: World, p: Part, amount: number, from: Ship | null = null): void {
+export function damagePart(world: World, p: Part, amount: number, from?: HurtBy): void {
   const { owner: s } = p;
   if (!p.alive || !s.alive) return;
   p.hp -= amount;
@@ -148,7 +148,7 @@ export function damagePart(world: World, p: Part, amount: number, from: Ship | n
   s.flagship!.lost.push(p.name);
   world.turns?.destroyed.add(p);
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: s.cfg.model.engine, what: 'ship' });
-  damageShip(world, s, s.cfg.flagship!.crewPerPart, p.x, p.y, null, undefined, false, from);
+  damageShip(world, s, s.cfg.flagship!.crewPerPart, { at: p, from });
 }
 
 /** Whether anything can hurt it: not behind the flagship's shield. */

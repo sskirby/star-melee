@@ -15,6 +15,8 @@ import { freeMaterial, markShared } from '../dispose.ts';
 import type { Arena } from '../../sim/space/arena.ts';
 import { approach, flicker, lerp, wave } from '../../maths/curves.ts';
 import { Emission } from '../emission.ts';
+import type { SpawnParticles } from '../particle-pool.ts';
+import type { Point } from '../../sim/space/motion.ts';
 import { lookUp } from '../../maths/util.ts';
 import { CLAW_EYE, CLAW_HEIGHT, CLAW_SCALE } from '../models/claw-shape.ts';
 
@@ -299,17 +301,14 @@ function bent(len: number, turn: Radians, len2: number, segs: number): number[] 
   return p;
 }
 
-/** A jagged bolt from (x0, y0) to (x1, y1) by midpoint displacement. */
+/** A jagged bolt from one point to another by midpoint displacement: x and y of each corner in turn. */
 export function boltPath(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
+  ends: readonly [x0: number, y0: number, x1: number, y1: number],
   rng: () => number,
   rough = 0.32,
   levels = 5,
 ): number[] {
-  let pts = [x0, y0, x1, y1];
+  let pts: number[] = [...ends];
   for (let l = 0; l < levels; l++) {
     const next: number[] = [];
     for (let i = 0; i < pts.length - 2; i += 2) {
@@ -336,16 +335,7 @@ export interface FxHost {
   root: THREE.Object3D;
   sprite: THREE.Texture;
   rng: () => number;
-  particles: (
-    x: number,
-    y: number,
-    count: number,
-    color: Color,
-    speed: number,
-    life: number,
-    vx?: number,
-    vy?: number,
-  ) => void;
+  particles: SpawnParticles;
   arena: Arena;
   /** How long to draw a beam that the simulation ended after `length`, at the edge of the thing with the id `on`, so that it reaches it. */
   toHull: (on: number | null | undefined, x: number, y: number, angle: number, length: number) => number;
@@ -408,7 +398,7 @@ function boltStriker(
   return (t) => {
     if (t < next) return;
     next = t + 0.045;
-    const p = boltPath(0, 0, len, 0, rng);
+    const p = boltPath([0, 0, len, 0], rng);
     layRibbon(main, p, (s, total) => hw * (1 - (BOLT_TAPER * s) / total));
     forks.forEach((f, i) => {
       const at = Math.floor((0.25 + 0.45 * rng()) * 32) * 2;
@@ -418,7 +408,7 @@ function boltStriker(
       const fa = (i ? 1 : -1) * (0.35 + 0.45 * rng());
       layRibbon(
         f,
-        boltPath(fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl, rng, 0.4, 4),
+        boltPath([fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl], rng, 0.4, 4),
         (s, total) => hw * 0.6 * (1 - s / total),
       );
     });
@@ -447,7 +437,7 @@ function shedDust(host: FxHost, e: BeamShot, style: BeamStyle, len: number): voi
     sn = Math.sin(e.angle);
   for (let i = 0; i < (style.dust ?? 0); i++) {
     const d = len * host.rng();
-    host.particles(e.x + c * d, e.y + sn * d, 1, style.dustColor ?? e.color, 40, 0.45);
+    host.particles({ x: e.x + c * d, y: e.y + sn * d }, 1, style.dustColor ?? e.color, 40, 0.45);
   }
 }
 
@@ -618,18 +608,14 @@ export class HeldBeam {
     u.uStrands.value.set(strands[0], strands[1], strands[2]);
   }
 
-  /** How long to draw its last leg, from (x, y), which the simulation ended after `length` on the thing `on`. */
+  /** How long to draw its last leg, which the simulation ended after `length` on the thing `on`. */
   private follow(
-    on: number | null,
-    bounced: boolean,
-    x: number,
-    y: number,
-    angle: number,
-    length: number,
+    from: Point,
+    { on, angle, length }: { on: number | null; angle: number; length: number },
     dt: number,
   ): number {
-    const extra = this.host.toHull(on, x, y, angle, length) - length,
-      onto = `${on}:${bounced}`;
+    const extra = this.host.toHull(on, from.x, from.y, angle, length) - length,
+      onto = `${on}:${this.leg.bounces}`;
     this.extra = onto === this.onto ? approach(this.extra, extra, FOLLOW_RATE, dt) : extra;
     this.onto = onto;
     return Math.max(0, length + this.extra);
@@ -664,7 +650,7 @@ export class HeldBeam {
     this.leaveHull(s, dt);
     if (bounce) this.turnOff(bounce, dt);
     leg.near = leg.far = width * (lookUp(BEAM_GLOW, this.lookName) ?? BEAM_GLOW.projector);
-    this.host.particles(leg.endX, leg.endY, this.sparks.due(BURN_SPARK_RATE, dt), ch.color, 80, 0.3);
+    this.host.particles({ x: leg.endX, y: leg.endY }, this.sparks.due(BURN_SPARK_RATE, dt), ch.color, 80, 0.3);
 
     this.group.position.z = BEAM_HEIGHT;
     this.tip.visible = true;
@@ -680,10 +666,8 @@ export class HeldBeam {
     leg.x = s.x + Math.cos(leg.angle) * s.r;
     leg.y = s.y + Math.sin(leg.angle) * s.r;
     leg.bounces = !!s.channelBounce;
-    leg.length = Math.max(
-      1,
-      leg.bounces ? s.channelLength : this.follow(s.channelOn, false, leg.x, leg.y, leg.angle, s.channelLength, dt),
-    );
+    const straight = { on: s.channelOn, angle: leg.angle, length: s.channelLength };
+    leg.length = Math.max(1, leg.bounces ? s.channelLength : this.follow(leg, straight, dt));
     leg.bend = radians(0);
     leg.onward = 0;
     leg.endX = leg.x + Math.cos(leg.angle) * leg.length;
@@ -694,7 +678,7 @@ export class HeldBeam {
   private turnOff(bounce: NonNullable<Ship['channelBounce']>, dt: number): void {
     const { leg } = this;
     leg.bend = normAngle(bounce.angle - leg.angle);
-    leg.onward = this.follow(bounce.on, true, leg.endX, leg.endY, bounce.angle, bounce.length, dt);
+    leg.onward = this.follow({ x: leg.endX, y: leg.endY }, bounce, dt);
     leg.endX += Math.cos(bounce.angle) * leg.onward;
     leg.endY += Math.sin(bounce.angle) * leg.onward;
   }

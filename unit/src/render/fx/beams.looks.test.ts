@@ -65,7 +65,7 @@ function heldPhaser() {
   const at = { sparks: { x: 0, y: 0 }, further: 0 };
   const beam = new HeldBeam(
     standInHost({
-      particles: (x, y) => {
+      particles: ({ x, y }) => {
         at.sparks = { x, y };
       },
       arena: w.arena,

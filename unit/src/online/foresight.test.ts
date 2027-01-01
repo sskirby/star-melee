@@ -664,7 +664,7 @@ test("what happened while the guest's page stood still is shown all the same", a
     const heard = events(r.guest, 'ability'),
       fired = events(r.host, 'ability');
     r.host.held = keys({ primary: true });
-    r.play(2.5, 60, 0.005, undefined, 1, 1, guestStandsStill(0.5, still));
+    r.play(2.5, 60, 0.005, undefined, { stands: guestStandsStill(0.5, still) });
     r.host.held = keys();
     r.play(0.5, 60, 0.005);
     assert.ok(fired.length > 3, `${fired.length} shots`);

@@ -193,7 +193,7 @@ for (const what of ['mines', 'platforms'] as const) {
   test(`the sparks of ${what} come from the flame`, async () => {
     const { e, r, obj, flame, play } = await launched(2.5),
       sparks: { x: number; y: number }[] = [];
-    r.spawnParticles = (x, y) => {
+    r.spawnParticles = ({ x, y }) => {
       sparks.push({ x: x - e.x, y: y - e.y });
     };
     play(1 / 60);

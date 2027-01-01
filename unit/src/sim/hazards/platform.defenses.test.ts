@@ -19,7 +19,7 @@ const counts = (game: GameConfig, matches: number, opts = {}) =>
 const ONE_SHOT = shipped.aimSeconds + 0.2;
 /** Does a platform the damage that destroys it, which is `by`'s doing, and lets it go. */
 function shootDown(w: Fight, p: Platform, by: Ship): void {
-  damage(w, p, shipped.hp, p.x, p.y, by);
+  damage(w, p, shipped.hp, { from: by });
   run(w, 0.1);
 }
 

@@ -17,7 +17,7 @@ function frame(draw: (clouds: Clouds) => void, clouds = new Clouds(new Group()))
 }
 /** The clouds of a frame with fire at these places. */
 const fires = (places: [number, number][], clouds?: Clouds): Clouds =>
-  frame((c) => places.forEach(([x, y], id) => c.fire(x, y, 10, RED, id, 0.5, 0.2)), clouds);
+  frame((c) => places.forEach(([x, y], id) => c.fire({ x, y, radius: 10, id }, RED, 0.5, 0.2)), clouds);
 const row = (n: number) => Array.from({ length: n }, (_, i): [number, number] => [i * 10, 0]);
 const drawn = ({ mesh }: CloudBatch) => (mesh?.visible ? mesh.geometry.instanceCount : 0);
 type Numbers = 'place' | 'moment' | 'look';
@@ -28,7 +28,7 @@ const told = ({ mesh }: CloudBatch, name: Numbers, i = 0) => {
 };
 /** One flak burst of radius 10 at (3, 4), blue, this far through a life of 2 seconds. */
 const flak = (life: number, id = 2): Clouds =>
-  frame((c) => c.flak(3, 4, 10, new Color(0, 0.25, 1), id, life * 2, life));
+  frame((c) => c.flak({ x: 3, y: 4, radius: 10, id }, new Color(0, 0.25, 1), life * 2, life));
 
 test('a hundred fires are one mesh', () => {
   const clouds = fires(row(100));
@@ -38,7 +38,7 @@ test('a hundred fires are one mesh', () => {
 
 test('a hundred flak bursts are two meshes: their smoke and their flash', () => {
   const clouds = frame((c) => {
-    for (let id = 0; id < 100; id++) c.flak(id, 0, 10, RED, id, 0.5, 0.2);
+    for (let id = 0; id < 100; id++) c.flak({ x: id, y: 0, radius: 10, id }, RED, 0.5, 0.2);
   });
   assert.deepEqual([drawn(clouds.smoke), drawn(clouds.flash)], [100, 100]);
   assert.equal(clouds.smoke.root.children.length, 2);
@@ -119,7 +119,7 @@ for (const [when, life, moment] of [
   ['is gone at its end', 1, [2, 0, 1, 0]],
 ] as const)
   test(`a fire ${when}`, () => {
-    const clouds = frame((c) => c.fire(0, 0, 10, RED, 1, life * 2, life));
+    const clouds = frame((c) => c.fire({ x: 0, y: 0, radius: 10, id: 1 }, RED, life * 2, life));
     assert.deepEqual(told(clouds.flames, 'moment'), moment);
   });
 

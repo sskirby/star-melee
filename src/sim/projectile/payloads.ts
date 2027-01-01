@@ -28,7 +28,7 @@ export function flakHits(world: World, z: Zone): void {
     for (const t of targetsIn(world, z)) {
       if (z.hit[hullId(t)!]) continue;
       z.hit[hullId(t)!] = true;
-      world.damage(t, z.damage, t.x, t.y, z.owner, FLAK);
+      world.damage(t, z.damage, { by: FLAK, from: z.owner });
     }
     for (const a of world.solidAsteroids()) {
       if (!a.alive || z.hit[a.id] || world.arena.distance(z, a) > z.radius + a.r) continue;

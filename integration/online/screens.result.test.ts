@@ -173,7 +173,7 @@ function fliesIntoPlanet(w: Fight, i: number, after: number): void {
   w.step = (...keys) => {
     if (w.time > after && s.alive) {
       Object.assign(s, { shield: 0, invuln: 0 });
-      w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 9999 });
+      w.damageShip(s, 999, { crash: { what: 'centralBody', speed: 9999 } });
     }
     step(...keys);
   };

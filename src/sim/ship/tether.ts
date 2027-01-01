@@ -45,7 +45,7 @@ export function tighten(world: World, s: Body, t: Body, length: number, want: nu
     ib = inverseMass(t),
     tot = ia + ib;
   const over = (d - length) * 0.5; // ease back to length over a few steps
-  moveApart(world.arena, s, t, nx, ny, -over, ia / tot, ib / tot);
+  moveApart(world.arena, s, t, nx * -over, ny * -over, [ia / tot, ib / tot]);
   // Relative speed along the line: positive means drifting apart. Reeling wants them closing.
   const sep = speedAlong(t, s, nx, ny);
   if (sep <= want) return;

@@ -28,7 +28,7 @@ const placeBesideThePowerUp = (page: Page, x: number) =>
       w = k.world!;
     w.ships.forEach((s, i) => Object.assign(s, { x: x + i * 300, y: 700, vx: 0, vy: 0 }));
     Object.assign(w.powerUps[0], { x: 0, y: 700, vx: 0, vy: 0, presence: 1 });
-    k.renderer.updateCamera(w, 0, true);
+    k.renderer.updateCamera(w, 'at once');
     k.tick(1 / 60);
   }, x);
 
@@ -77,7 +77,7 @@ const placeFourShips = (page: Page, y: number) =>
       [100, -800],
       [300, 0],
     ].forEach(([x, y], i) => Object.assign(w.ships[i], { x, y, vx: 0, vy: 0 }));
-    k.renderer.updateCamera(w, 0, true);
+    k.renderer.updateCamera(w, 'at once');
     k.tick(1 / 60);
   }, y);
 

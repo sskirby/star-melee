@@ -42,7 +42,7 @@ export interface BeamHit {
 }
 
 /** One straight stretch of a beam: how it is fired (see fireBeam), and what it has met on the way. */
-interface Stretch {
+export interface Stretch {
   ray: Ray;
   angle: Radians;
   /** What a bank shot bounced off to make it, 'platform' for a platform's beam (src/sim/hazards/platform.ts), else null. */
@@ -139,8 +139,7 @@ function shine(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): number 
   stretch.onStop?.(on?.id ?? null);
   if (stretch.off) return length;
   const dmg = ab.damage * stretch.mult * (bank?.harder ?? 1); // (the arcs hit harder too: whom they hit, the bounce passes over)
-  if (ab.chain && first && dmg > 0 && s.kind === 'ship')
-    chainArc(world, s, first, ab, dmg, stretch.met, stretch.dodged);
+  if (ab.chain && first && dmg > 0 && s.kind === 'ship') chainArc(world, s, first, ab, dmg, stretch);
   if (bank) bounceOn(world, s, ab, stretch, bank);
   return length;
 }
@@ -212,7 +211,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     met.add(id);
     // (A held beam does no damage between its ticks, but still destroys what it burns up.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
-    if (burnsUp(t) || dmg > 0) afterTurns(world, () => beamHit(world, s, t, ab, dmg, mult, hx, hy, line));
+    if (burnsUp(t) || dmg > 0) afterTurns(world, () => strike(world, s, t, ab, { mult, at: { x: hx, y: hy }, line }));
     first ??= t;
     if (!ab.pierces) return { end: h, first };
   }
@@ -268,18 +267,16 @@ const placeOf = ({ id, x, y }: Exclude<BeamTarget, SolidBody>) => ({ id, x, y })
 export const fromNose = (world: World, { x, y, r }: Point & { r: number }, angle: Radians): Ray =>
   new Ray(world.arena, x + cos(angle) * r, y + sin(angle) * r, angle);
 
-/** What a beam along this `line` does to the thing it hit at (x, y). */
-function beamHit(
+/** A beam along this `line` does to the thing it hit what it does, `mult` times as hard. */
+function strike(
   world: World,
   s: Gunner,
   t: Exclude<BeamTarget, SolidBody>,
   ab: BeamSpec,
-  dmg: number,
-  mult: number,
-  x: number,
-  y: number,
-  line: BeamLine,
+  { mult, at, line }: { mult: number; at: Point; line: BeamLine },
 ): void {
+  const { x, y } = at,
+    dmg = ab.damage * mult;
   if (t.kind === 'projectile') {
     shootDown(world, t, x, y);
     return;
@@ -294,7 +291,7 @@ function beamHit(
   }
   const of = t.kind === 'part' ? t.owner : t; // (its parts are the flagship's too)
   const stopped = of.kind === 'ship' && isSoaked(world, of, dmg, x, y);
-  world.damage(t, dmg, x, y, s.kind === 'ship' ? s : undefined, { ...BEAM, beam: line });
+  world.damage(t, dmg, { at, by: { ...BEAM, beam: line }, from: s.kind === 'ship' ? s : undefined });
   if (!stopped) applyStatus(world, t, ab.status, ab.color);
   if (of.kind !== 'ship' || stopped || isGuarded(of)) return;
   if (ab.energyDrain) {

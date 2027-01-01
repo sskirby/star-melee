@@ -151,7 +151,7 @@ class Lanes {
         ny = (b.x - a.x) / d;
       if (i) along += Math.hypot(p.x - a.x, p.y - a.y);
       reach = Math.max(reach, Math.hypot(p.x, p.y) + r);
-      for (const side of [-1, 1]) this.corner(p.x + nx * r * side, p.y + ny * r * side, along, side, r, soon, 0);
+      for (const side of [-1, 1]) this.corner(p.x + nx * r * side, p.y + ny * r * side, along, side, [r, soon, 0]);
       if (i) this.quad(this.vertices - 4);
     });
     this.addCircle(at[0], r, soon);
@@ -166,17 +166,24 @@ class Lanes {
       [1, -1],
       [1, 1],
     ])
-      this.corner(end.x + dx * r, end.y + dy * r, dx * r, dy, r, soon, 1);
+      this.corner(end.x + dx * r, end.y + dy * r, dx * r, dy, [r, soon, 1]);
     this.quad(this.vertices - 4);
   }
 
-  private corner(x: number, y: number, along: number, side: number, r: number, soon: number, circle: number): void {
+  /** One corner of a stretch of the path, or of the circle at its end: where it is, how far along and to which side of the middle, and what the shader is told of the rock. */
+  private corner(
+    x: number,
+    y: number,
+    along: number,
+    side: number,
+    rock: readonly [r: number, soon: number, inCircle: 0 | 1],
+  ): void {
     const { position, aAlong, aSide, aRock, aColor } = this.data,
       i = this.vertices++;
     position.set([x, y, BEAM_HEIGHT], i * 3);
     aAlong[i] = along;
     aSide[i] = side;
-    aRock.set([r, soon, circle], i * 3);
+    aRock.set(rock, i * 3);
     this.color.toArray(aColor, i * 3);
   }
 

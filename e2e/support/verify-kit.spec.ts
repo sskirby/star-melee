@@ -51,7 +51,12 @@ const blowUpFarFromTheCamera = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
     k.world!.ships.forEach((s, i) => Object.assign(s, { x: 900 + 300 * i, y: 600, vx: 0, vy: 0 }));
-    k.renderer.explosions.ship(900, 600, 50, '#ffffff', k.renderer.shipView(k.world!.ships[0].id)!.obj.clone());
+    k.renderer.explosions.ship(
+      { x: 900, y: 600 },
+      50,
+      '#ffffff',
+      k.renderer.shipView(k.world!.ships[0].id)!.obj.clone(),
+    );
   });
 
 const debrisFlying = (page: Page) => page.evaluate(() => window.starMelee.renderer.explosions.debris.length);
@@ -61,7 +66,7 @@ const cameraStillToGo = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee,
       was = { ...k.renderer.view };
-    k.renderer.updateCamera(k.world, 0, true);
+    k.renderer.updateCamera(k.world, 'at once');
     const to = { ...k.renderer.view };
     Object.assign(k.renderer.view, was);
     return Math.hypot(to.x - was.x, to.y - was.y);

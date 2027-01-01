@@ -52,7 +52,7 @@ function dive(world: World, s: Ship, ab: BlinkAbility, path: Ray, distance: numb
     afterTurns(world, () => {
       if (t.kind === 'projectile') shootDown(world, t, hx, hy);
       else if (t.kind === 'asteroid') damageAsteroid(world, t, ab.pathDamage);
-      else world.damage(t, ab.pathDamage, hx, hy, s);
+      else world.damage(t, ab.pathDamage, { at: { x: hx, y: hy }, from: s });
     });
   }
 }

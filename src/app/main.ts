@@ -651,7 +651,7 @@ export class Game extends MatchFlow {
   private dressArena(world: World): void {
     this.renderer.setTheme(world.theme);
     this.showOwn();
-    this.renderer.updateCamera(world, 0, true);
+    this.renderer.updateCamera(world, 'at once');
   }
 
   startDemo(): void {
@@ -1001,7 +1001,7 @@ export class Game extends MatchFlow {
   skippedTo(world: World): void {
     world.drainEvents();
     this.renderer.cut(world, new Map());
-    this.renderer.updateCamera(world, 0, true);
+    this.renderer.updateCamera(world, 'at once');
     this.sound.newFight(this.renderer.ownSeats); // (or what went on unheard would sound now)
   }
   forgetReplay(): void {
@@ -1017,7 +1017,7 @@ export class Game extends MatchFlow {
     this.world = world;
     this.acc = 0;
     this.renderer.reset();
-    this.renderer.updateCamera(world, 0, true);
+    this.renderer.updateCamera(world, 'at once');
     this.sound.newFight(this.renderer.ownSeats); // (it is the same fight)
   }
 

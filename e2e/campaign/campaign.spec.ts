@@ -508,7 +508,7 @@ const cameraAsWithShipsAt = (page: Page, x: number, y: number) =>
         { ships } = g.world!,
         were = ships.map(({ x, y }) => ({ x, y }));
       for (const s of ships) Object.assign(s, { x, y });
-      g.renderer.updateCamera(g.world!, 1, true);
+      g.renderer.updateCamera(g.world!, 'at once');
       g.hud.updatePointers();
       ships.forEach((s, i) => Object.assign(s, were[i]));
     },

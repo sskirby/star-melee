@@ -205,6 +205,20 @@ export interface FlagshipState {
 /** Whose doing it is that a ship loses crew: a ship's, nobody's (an asteroid, a mine), or that of whoever's projectile had left the corrosion on it (HitRecord.corrode). */
 export type HurtBy = Ship | 'corrosion' | null;
 
+/** How something is hit. */
+export interface Hit {
+  /** Where: in its middle, if left out, as a crash or a blast that has no place of its own on the hull. */
+  at?: Point;
+  /** What struck it, so that the hit sounds like it. */
+  by?: HitBy;
+  /** Whose doing it is, for the record (World.record). */
+  from?: HurtBy;
+  /** It gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside. */
+  past?: boolean;
+  /** It flew into something, so a fatal crash can get a joke. */
+  crash?: Ship['crashedInto'];
+}
+
 /** Is told who hits whom in a fight. */
 export interface HitRecord {
   /** A ship is hit, and loses this many crew. */

@@ -164,10 +164,15 @@ const STREAMS: Record<string, (k: Game, first: boolean) => void> = {
   },
   'wreckage trailing fire and smoke': (k, first) => {
     if (first)
-      k.renderer.explosions.ship(0, 900, 100, '#ffffff', k.renderer.shipView(k.world!.ships[0].id)!.model.body);
+      k.renderer.explosions.ship(
+        { x: 0, y: 900 },
+        100,
+        '#ffffff',
+        k.renderer.shipView(k.world!.ships[0].id)!.model.body,
+      );
   },
   'arcs of an EMP': (k, first) => {
-    if (first) for (let i = 0; i < 10; i++) k.renderer.pulses.spawn(0, 900, 200, '#ffffff', 'emp');
+    if (first) for (let i = 0; i < 10; i++) k.renderer.pulses.spawn({ x: 0, y: 900 }, 200, '#ffffff', 'emp');
   },
 };
 

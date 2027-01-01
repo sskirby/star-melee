@@ -36,6 +36,21 @@ export function makeShip(world: World, cfg: FittedShip, player: number, biggestH
     crewMax: cfg.crewMax ?? cfg.crew,
     energy: cfg.energy.max,
     cd: { primary: 0, secondary: 0 },
+    gear: cfg.gear ? { mine: 0, fire: 0, shots: 0 } : undefined,
+    ...nothingUnderWay(),
+  };
+  const rewind = abilityOfType(cfg, 'rewind');
+  if (rewind) {
+    ship.trail = [];
+    ship.trailMax = Math.ceil(rewind.seconds / TRAIL_STEP) + 1;
+  }
+  setOff(world, ship);
+  return ship;
+}
+
+/** What may be under way on a ship, or have happened to it, none of which has yet. */
+const nothingUnderWay = () =>
+  ({
     shield: 0,
     invuln: 0,
     arriving: 0,
@@ -73,7 +88,6 @@ export function makeShip(world: World, cfg: FittedShip, player: number, biggestH
     thrusting: false,
     alive: true,
     muzzleIndex: 0,
-    gear: cfg.gear ? { mine: 0, fire: 0, shots: 0 } : undefined,
     towing: undefined,
     flagship: undefined,
     limpets: undefined,
@@ -86,15 +100,7 @@ export function makeShip(world: World, cfg: FittedShip, player: number, biggestH
     flewOff: undefined,
     changedSides: undefined,
     returns: undefined,
-  };
-  const rewind = abilityOfType(cfg, 'rewind');
-  if (rewind) {
-    ship.trail = [];
-    ship.trailMax = Math.ceil(rewind.seconds / TRAIL_STEP) + 1;
-  }
-  setOff(world, ship);
-  return ship;
-}
+  }) satisfies Partial<EveryField<Ship>>;
 
 /** Have a new ship move as ships start: on a circular counter-clockwise orbit so nobody falls straight in, or at rest. */
 export function setOff(world: World, ship: Ship): void {

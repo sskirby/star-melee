@@ -306,9 +306,11 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     rate: number,
     lag: number | ((at: number) => number),
     seen: () => void = () => {},
-    guestFrames = 1,
-    hostFrames = 1,
-    stands: (at: number, player: number) => boolean = () => false,
+    {
+      guestFrames = 1,
+      hostFrames = 1,
+      stands = () => false,
+    }: { guestFrames?: number; hostFrames?: number; stands?: (at: number, player: number) => boolean } = {},
   ): void {
     const missed = [0, 0];
     const tick = (p: 0 | 1, dt: number) => {

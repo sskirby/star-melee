@@ -10,6 +10,7 @@ import type { Clouds } from '../fx/clouds.ts';
 import type { ShipModel } from '../models/models.ts';
 import type { HullSeats } from './hull-seats.ts';
 import type { RockKind } from '../textures/rockgen.ts';
+import type { SpawnParticles } from '../particle-pool.ts';
 import type { ShipYard } from '../models/ship-yard.ts';
 import type { Drone, Projectile, Ship, World } from '../../sim/world/world.ts';
 import type { Theme } from '../../sim/world/theme.ts';
@@ -59,16 +60,7 @@ export interface ViewHost {
   /** The renderer's own random numbers (never the simulation's). */
   rng: () => number;
   /** Set `count` sparks flying. For a steady stream, ask an `Emission` (src/render/emission.ts) how many are due this frame. */
-  spawnParticles(
-    x: number,
-    y: number,
-    count: number,
-    color: Color,
-    speed: number,
-    life: number,
-    baseVx?: number,
-    baseVy?: number,
-  ): void;
+  spawnParticles: SpawnParticles;
   /** A shared material for this colour: `glow` adds light, `solid` is lit metal. */
   material(color: Color, kind: 'glow' | 'solid'): THREE.Material;
   /** Ships drawn in full although cloaked: a player's own, while a local match is paused, so they can find it. */

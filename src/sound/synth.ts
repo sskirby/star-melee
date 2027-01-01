@@ -19,6 +19,19 @@ export type SoundContext = {
 /** A source to start and stop, with where to start reading a noise buffer. */
 type Started = { node: AudioScheduledSourceNode; offset?: number };
 
+/** When one note of a layer sounds, and how high. */
+interface Tone {
+  t0: number;
+  /** Undefined: it runs until it is stopped (loops). */
+  t1: number | undefined;
+  /** In cents. */
+  detune: number;
+  /** Scales every frequency. */
+  pitch: number;
+  /** What has to be started and stopped with it: whatever makes an oscillator or noise adds it here. */
+  sources: Started[];
+}
+
 /** A one-shot sound under way: its volume, its output (dry and reverb both hang off it), and when it ends (ctx time). */
 export interface PlayedSound {
   gain: GainNode;
@@ -116,15 +129,20 @@ export class Synth {
       if (i > 0) start += (rep!.every ?? 0.05) * (1 + (rep!.jitter ?? 0) * (Math.random() * 2 - 1));
       const k = i === 0 ? 1 : (rep!.decay ?? 1) ** i;
       const cents = i === 0 ? 0 : (rep!.detune ?? 0) * (Math.random() * 2 - 1);
-      end = Math.max(end, this.note(v, out, start, dur, vol * k, detune + cents, ev.filterK ?? 1));
+      const how = { t0: start, dur, vol: vol * k, detune: detune + cents, filterK: ev.filterK ?? 1 };
+      end = Math.max(end, this.note(v, out, how));
     }
     return end;
   }
 
   /** One note of a layer with its volume envelope. Returns its end time. */
-  note(v: Voice, out: AudioNode, t0: number, dur: number, vol: number, detune: number, fk = 1): number {
+  note(
+    v: Voice,
+    out: AudioNode,
+    { t0, dur, vol, detune, filterK }: { t0: number; dur: number; vol: number; detune: number; filterK: number },
+  ): number {
     const t1 = t0 + dur;
-    const { node, sources } = this.build(v, t0, t1, detune, 1, fk);
+    const { node, sources } = this.build(v, { t0, t1, detune, pitch: 1 }, filterK);
     const g = envelope(this.ctx, v, t0, dur, vol);
     node.connect(g);
     this.place(g, v.pan).connect(out);
@@ -145,36 +163,23 @@ export class Synth {
 
   /**
    * The sources of a layer and what shapes them: unison copies, drive,
-   * filter and tremolo. `t1` undefined means it runs until stopped (loops);
-   * `pitch` scales every frequency, `fk` the filter cutoffs (vary).
+   * filter and tremolo. `filterK` scales the filter cutoffs (vary).
    */
-  build(
-    v: Voice,
-    t0: number,
-    t1: number | undefined,
-    detune: number,
-    pitch: number,
-    fk = 1,
-  ): { node: AudioNode; sources: Started[] } {
-    const sources: Started[] = [];
-    let node: AudioNode = this.unison(v, [t0, t1], detune, pitch, sources);
+  build(v: Voice, tone: Omit<Tone, 'sources'>, filterK = 1): { node: AudioNode; sources: Started[] } {
+    const sources: Started[] = [],
+      sounding: Tone = { ...tone, sources };
+    let node: AudioNode = this.unison(v, sounding);
     if (v.drive) node = this.overdrive(v.drive, node);
     if (v.crush) node = this.crush(v.crush, node);
-    if (v.ring) node = this.ring(v, node, t0, t1, detune, pitch, sources);
-    if (v.resonate?.freqs?.length) node = this.resonate(v.resonate, node, detune, pitch);
-    if (v.filter) node = this.filter(v.filter, node, t0, t1, pitch * fk, sources);
+    if (v.ring) node = this.ring(v, v.ring, node, sounding);
+    if (v.resonate?.freqs?.length) node = this.resonate(v.resonate, node, sounding);
+    if (v.filter) node = this.filter(v.filter, node, { ...sounding, pitch: tone.pitch * filterK });
     if (v.tremolo) node = this.tremolo(v.tremolo, node, sources);
     return { node, sources };
   }
 
   /** The copies of a layer's source, spread in pitch and from side to side, mixed into one. */
-  private unison(
-    v: Voice,
-    [t0, t1]: readonly [start: number, end: number | undefined],
-    detune: number,
-    pitch: number,
-    sources: Started[],
-  ): GainNode {
+  private unison(v: Voice, tone: Tone): GainNode {
     const ctx = this.ctx;
     const n = Math.max(1, Math.min(MAX_UNISON, Math.round(v.unison ?? 1)));
     const spread = v.spread ?? 15;
@@ -183,7 +188,7 @@ export class Synth {
     mix.gain.value = 1 / Math.sqrt(n);
     for (let k = 0; k < n; k++) {
       const off = n > 1 ? (k / (n - 1)) * 2 - 1 : 0;
-      const src = this.source(v, t0, t1, detune + (off * spread) / 2, pitch, sources);
+      const src = this.source(v, { ...tone, detune: tone.detune + (off * spread) / 2 });
       if (off && width) {
         const p = ctx.createStereoPanner();
         p.pan.value = off * Math.min(1, width);
@@ -211,7 +216,7 @@ export class Synth {
   }
 
   /** A struck-metal body: narrow bands that ring along with it, at the pitch it is played at. */
-  private resonate(body: NonNullable<Voice['resonate']>, input: AudioNode, detune: number, pitch: number): AudioNode {
+  private resonate(body: NonNullable<Voice['resonate']>, input: AudioNode, { detune, pitch }: Tone): AudioNode {
     const q = body.q ?? 40;
     const sum = this.ctx.createGain();
     // A narrow band passes little energy: make up for it so `volume` stays meaningful.
@@ -241,10 +246,10 @@ export class Synth {
     return input.connect(g);
   }
 
-  /** One oscillator (with its vibrato and FM) or noise source; adds what must be started to `sources`. */
-  source(v: Voice, t0: number, t1: number | undefined, detune: number, pitch: number, sources: Started[]): AudioNode {
-    if (v.wave === 'noise' || v.wave === 'pink' || v.wave === 'brown')
-      return this.noiseSource(v.wave, detune, pitch, sources);
+  /** One oscillator (with its vibrato and FM) or noise source. */
+  source(v: Voice, tone: Tone): AudioNode {
+    const { t0, t1, detune, pitch, sources } = tone;
+    if (v.wave === 'noise' || v.wave === 'pink' || v.wave === 'brown') return this.noiseSource(v.wave, tone);
     const osc = this.ctx.createOscillator();
     osc.type = v.wave ?? 'sine';
     const [f0, f1] = pair(v.freq ?? 440);
@@ -252,11 +257,11 @@ export class Synth {
     osc.detune.value = detune;
     sources.push({ node: osc });
     if (v.vibrato) this.vibrate(osc, v.vibrato, pitch, sources);
-    if (v.fm) this.modulate(osc, v, v.fm, [t0, t1], detune, pitch, sources);
+    if (v.fm) this.modulate(osc, v, v.fm, tone);
     return osc;
   }
 
-  private noiseSource(color: NoiseColor, detune: number, pitch: number, sources: Started[]): AudioNode {
+  private noiseSource(color: NoiseColor, { detune, pitch, sources }: Tone): AudioNode {
     const src = this.ctx.createBufferSource();
     const buf = this.noise[color];
     src.buffer = buf;
@@ -283,10 +288,7 @@ export class Synth {
     osc: OscillatorNode,
     v: Voice,
     fm: NonNullable<Voice['fm']>,
-    [t0, t1]: readonly [start: number, end: number | undefined],
-    detune: number,
-    pitch: number,
-    sources: Started[],
+    { t0, t1, detune, pitch, sources }: Tone,
   ): void {
     const mod = this.ctx.createOscillator();
     mod.type = fm.wave ?? 'sine';
@@ -303,14 +305,7 @@ export class Synth {
     sources.push({ node: mod });
   }
 
-  filter(
-    f: NonNullable<Voice['filter']>,
-    input: AudioNode,
-    t0: number,
-    t1: number | undefined,
-    pitch: number,
-    sources: Started[],
-  ): BiquadFilterNode {
+  filter(f: NonNullable<Voice['filter']>, input: AudioNode, { t0, t1, pitch, sources }: Tone): BiquadFilterNode {
     const biquad = this.ctx.createBiquadFilter();
     biquad.type = f.type ?? 'lowpass';
     biquad.Q.value = f.q ?? 1;
@@ -329,17 +324,8 @@ export class Synth {
   }
 
   /** Ring modulation: the layer times an oscillator, blended with the dry layer by `mix`. */
-  ring(
-    v: Voice,
-    input: AudioNode,
-    t0: number,
-    t1: number | undefined,
-    detune: number,
-    pitch: number,
-    sources: Started[],
-  ): AudioNode {
+  ring(v: Voice, r: NonNullable<Voice['ring']>, input: AudioNode, { t0, t1, detune, pitch, sources }: Tone): AudioNode {
     const ctx = this.ctx;
-    const r = v.ring!;
     const mix = clamp01(r.mix ?? 1);
     const g = ctx.createGain();
     g.gain.value = 1 - mix;
@@ -402,7 +388,7 @@ export class Synth {
     node.connect(pan);
     const all: AudioScheduledSourceNode[] = [];
     for (const layer of r.layers ?? [r]) {
-      const { node: out, sources } = this.build(layer, t0, undefined, 0, pitch);
+      const { node: out, sources } = this.build(layer, { t0, t1: undefined, detune: 0, pitch });
       const g = ctx.createGain();
       g.gain.value = layer.volume ?? 0.1;
       out.connect(g);

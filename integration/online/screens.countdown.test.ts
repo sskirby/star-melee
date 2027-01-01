@@ -179,7 +179,7 @@ function assertStandStill(r: Room, time: number, when: string): void {
 function playAsTheGuestStalls(r: Room, seen: (frame: number) => void): void {
   let frame = 0;
   const stalls = (when: number, player: number) => player === 1 && when < 0.6;
-  r.play(1.6, 60, 0.05, () => seen(frame++), 1, 1, stalls);
+  r.play(1.6, 60, 0.05, () => seen(frame++), { stands: stalls });
 }
 
 test("a guest whose page stalls as the match goes on, and a spectator who takes the host's world anew, stand still through the countdown too", async () => {

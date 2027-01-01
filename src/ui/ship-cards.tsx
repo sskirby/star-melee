@@ -1,11 +1,12 @@
 // The stat sheets of ships: beside the columns of the menu for what is picked, and beside any ship in a list that the mouse is on or that was tapped.
 
-import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { menuScreens } from './mode-screens.ts';
 import { cardRows } from '../config/abilities/index.ts';
 import { shipCard } from '../campaign/campaign-words.ts';
 import { pickedCardHeights, pickedCardSide, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './kit/ui-layout.ts';
 import { short } from '../maths/util.ts';
+import { useHoveredShip, type Card, type Hovered } from './hovered-ship.ts';
 import { Badge, cx, Picture, SheetBox } from './kit/ui-kit.tsx';
 import type { Game } from '../app/main.ts';
 import type { Ability, ShipConfig } from '../config/types.ts';
@@ -71,135 +72,6 @@ export function fitPauseSheets(screen: HTMLElement): void {
 
 /** Is this a phone held sideways? Its cards have no room for a picture. (`phone` in styles.css.) */
 const onPhone = () => window.matchMedia(PHONE).matches;
-
-/** The ship whose sheet is up, by its row in a list. `tapped`: a tap opened it. */
-interface Hovered {
-  id: string;
-  el: HTMLElement;
-  tapped: boolean;
-}
-type Card = RefObject<HTMLDivElement | null>;
-
-const rowAt = (target: EventTarget | null): HTMLElement | null =>
-  (target as Element | null)?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
-/** The row that a tap there is for: none if it is on something that has a use of its own. */
-const tappedRow = (target: EventTarget | null): HTMLElement | null =>
-  (target as Element | null)?.closest?.('[data-no-tip]') ? null : rowAt(target);
-
-const isIn = (card: Card, target: EventTarget | null): boolean => !!card.current?.contains(target as Node);
-/** Is this within the card's edges, whatever it is on? */
-function isOver(card: Card, { clientX: x, clientY: y }: MouseEvent): boolean {
-  const box = card.current?.getBoundingClientRect();
-  return !!box && x >= box.left && x < box.right && y >= box.top && y < box.bottom;
-}
-/** A pen touches the screen, or the mouse has its main button down. (The button on a pen's side still hovers.) */
-const isPressed = (e: PointerEvent): boolean => (e.buttons & 1) > 0;
-
-/**
- * The ship in a list whose sheet `card` is to show, as the mouse, a finger or a pen says. A finger can't hover: tapping a ship
- * shows its sheet, and the next tap anywhere else (the sheet itself too) closes it. A mouse on a touch screen still hovers.
- */
-function useHoveredShip(card: Card): Hovered | null {
-  const [hover, setHover] = useState<Hovered | null>(null);
-  const shown = useRef<HTMLElement | null>(null),
-    byTap = useRef(false);
-  const show = (el: HTMLElement | null, tapped = false) => {
-    shown.current = el;
-    byTap.current = tapped;
-    setHover(el && { id: el.dataset.tipShip ?? '', el, tapped });
-  };
-  const hide = () => show(null);
-  useEffect(() => {
-    // A finger taps and a mouse hovers. A pen does both: it taps as a finger does when it presses, and hovers as a mouse does above the screen.
-    let touch = false,
-      pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
-    let pressed = false; // the last press was on the card, by the only finger down (with two, no browser makes a click)
-    const pointer = (e: PointerEvent) => {
-      if (e.type === 'pointerdown') pressed = e.isPrimary && isIn(card, e.target);
-      // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
-      // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
-      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (isPressed(e) && e.pointerType === 'pen'))) return;
-      pen = e.pointerType === 'pen';
-      touch = e.pointerType === 'touch' || (pen && (e.type === 'pointerdown' || isPressed(e)));
-    };
-    // A card the mouse opened lets a finger through to what's under it. A tap on the card only closes it, as on any other.
-    const onMouseCard = (e: MouseEvent) => touch && !byTap.current && isOver(card, e);
-    // Safari on a phone gives a tap near the card's edge to a button that shows beside it: that tap is the card's all the same.
-    const besideCard = (e: MouseEvent) => pressed && byTap.current && !isIn(card, e.target);
-    const press = (e: MouseEvent) => {
-      if (onMouseCard(e) || besideCard(e)) e.preventDefault();
-    }; // (or a text box under it takes the focus)
-    // A tap that closes a card keeps it closed while a stylus stays above the ship under it.
-    let closed: Element | null = null;
-    const shut = ({ clientX, clientY }: MouseEvent) => {
-      const under = pen ? document.elementsFromPoint(clientX, clientY).find((n) => n.matches('[data-tip-ship]')) : null;
-      hide();
-      closed = under ?? null;
-    };
-    // After a click or a key press the mouse counts again once it moves: until then, only the page may be changing, under it.
-    let mouse = '',
-      resting = false;
-    const tap = (e: MouseEvent) => {
-      if (!touch) {
-        resting = true;
-        return;
-      }
-      if (besideCard(e)) {
-        e.preventDefault();
-        e.stopPropagation();
-        shut(e);
-        return;
-      }
-      const el = tappedRow(e.target);
-      // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
-      if (!(pen && el === shown.current) && onMouseCard(e)) {
-        e.stopPropagation();
-        shut(e);
-      } else if (!el || (el === shown.current && byTap.current)) shut(e);
-      else show(el, true);
-    };
-    const over = (e: MouseEvent) => {
-      const at = `${e.screenX} ${e.screenY}`;
-      if (at !== mouse) resting = false;
-      mouse = at;
-      // (A pen on its way to tap a card shut mustn't close it first, and leave the tap to what's under it.)
-      if (touch || resting || (pen && byTap.current && isIn(card, e.target))) return;
-      const el = rowAt(e.target);
-      if (el !== closed) closed = null;
-      else if (pen && el) return;
-      if (el !== shown.current) show(el);
-    };
-    const key = () => {
-      resting = true;
-      hide();
-    };
-    // The wheel moves the list under a still mouse on purpose.
-    const wheel = () => {
-      resting = false;
-    };
-    const leave = () => {
-      closed = null;
-      hide();
-    };
-    const until = new AbortController(),
-      { signal } = until,
-      first = { signal, capture: true };
-    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
-      document.addEventListener(type, pointer, first);
-    document.addEventListener('mousedown', press, first);
-    document.addEventListener('click', tap, first);
-    for (const type of ['mouseover', 'mousemove'] as const) document.addEventListener(type, over, { signal });
-    document.addEventListener('keydown', key, first); // (before a filter box keeps it from the game)
-    document.addEventListener('wheel', wheel, { signal, passive: true });
-    document.documentElement.addEventListener('mouseleave', leave, { signal });
-    return () => until.abort();
-  }, []);
-  // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
-  useLayoutEffect(() => {
-    if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide();
-  });
-  return hover;
-}
 
 /** Put the card beside the player's column, level with this row of it (placeShipTip), or beside the campaign's map. */
 function placeBesideRow(card: HTMLElement, row: HTMLElement): void {

@@ -95,15 +95,23 @@ function whyNoProgram({ code, cut, written }: Round): string | null {
   return cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
 }
 
-/** What its author hears of a round. `results` are the fights of its pilot, in the version `flown`, and `foe` says who the others in them were. */
+/** How a pilot did in the fights of a round. */
+interface Flown {
+  results: readonly Result[];
+  /** Which of the entrants it was. */
+  pilot: number;
+  /** Who another entrant was. */
+  foe: (entrant: number) => string;
+  disqualified: boolean;
+  /** Which version of it flew: the one just sent, if left out. */
+  flown?: number;
+}
+
+/** What its author hears of a round. */
 export function report(
   last: Round,
   version: number,
-  results: readonly Result[],
-  pilot: number,
-  foe: (entrant: number) => string,
-  disqualified: boolean,
-  flown = version,
+  { results, pilot, foe, disqualified, flown = version }: Flown,
 ): string {
   const left = ROUNDS - version;
   const next =

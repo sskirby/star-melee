@@ -44,16 +44,10 @@ export class WellView implements EntityView<Well> {
     const outX = Math.cos(angle),
       outY = Math.sin(angle);
     // Inward at `speed`, with a sideways part that makes it spiral; it lives just long enough to arrive.
-    this.host.spawnParticles(
-      e.x + outX * distance,
-      e.y + outY * distance,
-      1,
-      e.color,
-      5,
-      distance / speed,
-      -outX * speed - outY * speed * 0.6,
-      -outY * speed + outX * speed * 0.6,
-    );
+    this.host.spawnParticles({ x: e.x + outX * distance, y: e.y + outY * distance }, 1, e.color, 5, distance / speed, {
+      vx: -outX * speed - outY * speed * 0.6,
+      vy: -outY * speed + outX * speed * 0.6,
+    });
   }
 
   dispose(): void {
@@ -96,14 +90,14 @@ class CloudView {
 
 export class FlakView extends CloudView implements EntityView<Zone> {
   update(e: Zone): void {
-    this.host.clouds.flak(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e));
+    this.host.clouds.flak(e, this.color, e.duration - e.t, lifeSpent(e));
   }
 }
 
 /** A bit of the burning trail behind a ship with a hot exhaust. */
 export class FireView extends CloudView implements EntityView<Zone> {
   update(e: Zone): void {
-    this.host.clouds.fire(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e));
+    this.host.clouds.fire(e, this.color, e.duration - e.t, lifeSpent(e));
   }
 }
 

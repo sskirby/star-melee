@@ -60,7 +60,7 @@ function killCrew(world: World, d: Drone, t: Ship): void {
   if (whole > 0) {
     const before = t.crew;
     d.acc -= whole;
-    damageShip(world, t, whole, d.x, d.y, null, undefined, true, d.owner);
+    damageShip(world, t, whole, { at: d, from: d.owner, past: true });
     if (d.ab.captives && t.crew < before) d.captives = (d.captives ?? 0) + before - t.crew;
   }
 }

@@ -80,7 +80,8 @@ export function bounce(world: World, a: Body, b: Body | SolidBody, restitution: 
   const total = ima + imb;
   if (total === 0) return 0;
   // Push apart so they no longer overlap, the lighter one further.
-  moveApart(world.arena, a, b, nx, ny, minD - d, ima / total, imb / total);
+  const overlap = minD - d;
+  moveApart(world.arena, a, b, nx * overlap, ny * overlap, [ima / total, imb / total]);
   const closing = speedAlong(a, b, nx, ny);
   if (closing <= 0) return 0;
   // Then each bounces back along the line between them, the lighter one faster.

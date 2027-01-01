@@ -158,12 +158,11 @@ function lightningFinds(pilot: AIPilot, enemy: Ship, beam: BeamAbility): boolean
         pilot.ship,
         beam,
         w.arena.bearing(enemy, target),
-        beam.width,
         new Set(targets.slice(0, i).map((t) => t.id)),
       ),
     ); // (it passes the shots that those before it hit)
   }
-  return arcsOnTo(w, enemy, pilot.ship, beam, enemy.angle, beam.width);
+  return arcsOnTo(w, enemy, pilot.ship, beam, enemy.angle);
 }
 
 /**

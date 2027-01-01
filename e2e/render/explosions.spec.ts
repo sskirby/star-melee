@@ -12,7 +12,7 @@ const drawAFlash = (page: Page) =>
       r = k.renderer;
     k.setRendering(true);
     r.reset();
-    r.flash(0, 0, 300, '#ffb060', 0.25);
+    r.flash({ x: 0, y: 0 }, 300, '#ffb060', 0.25);
     const flash = r.effects[0].obj as THREE.Sprite;
     /** Something dark standing above the flash, as a hull's tower does. */
     const towerAboveIt = () => {
