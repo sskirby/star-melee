@@ -1400,6 +1400,9 @@
       },
       "primaryCost": {
        "$ref": "#/definitions/Positive"
+      },
+      "primaryRange": {
+       "$ref": "#/definitions/Positive"
       }
      },
      "additionalProperties": false,

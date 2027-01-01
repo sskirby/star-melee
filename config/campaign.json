@@ -92,7 +92,7 @@
       "wraithsong_corsair": "Makes most shots and beams miss you for a moment",
       "zealot_lantern": "Hold it for a beam that burns what is ahead of you",
       "dawnstar_battleship": "Pours your whole battery into one piercing beam"
-    } }, "upgrades": ["reactor", "battery", "focus", "bunks", "engine", "gyros", "stripped", "armor", "swing", "bank", "mines", "exhaust", "ram"], "rare": ["swing", "bank", "mines", "exhaust", "ram"] },
+    } }, "upgrades": ["reactor", "battery", "focus", "bunks", "engine", "gyros", "stripped", "armor", "barrel", "swing", "bank", "mines", "exhaust", "ram"], "rare": ["swing", "bank", "mines", "exhaust", "ram"] },
   "improvements": [
     { "id": "automation", "name": "Automation", "icon": "M4 7h16v12H4zM6.500 10v3h3.500v-3zM14 10v3h3.500v-3zM8 15.500v1.500h8v-1.500zM11 2h2v4h-2zM1 11h2v5H1zM21 11h2v5h-2z", "description": "Takes a third less crew to build, and flies with as many", "build": { "metal": 1, "crew": 0.67 }, "room": 1 },
     { "id": "mass", "name": "Mass production", "icon": "M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM16.500 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z", "description": "A quarter less metal to build, but takes the room of two improvements", "build": { "metal": 0.75, "crew": 1 }, "room": 2 }

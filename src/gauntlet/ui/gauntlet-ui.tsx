@@ -979,6 +979,7 @@ const STAT_NAMES: Record<keyof UpgradeStats, string> = {
   regen: 'energy refill',
   abilityCost: 'ability costs',
   primaryCost: 'main gun cost',
+  primaryRange: 'main gun range',
   thrust: 'thrust',
   maxSpeed: 'top speed',
   turnRate: 'turning',

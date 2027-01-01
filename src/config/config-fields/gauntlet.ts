@@ -84,6 +84,8 @@ export const GAUNTLET_DOCS: FileDocs = {
     'upgrades[].multiply.abilityCost':
       'The energy both abilities take, for a use and while held, and what a caught disc gives back. Below 1 is cheaper. A cannon that pours in the whole battery (scalesWithEnergy) still does, and does more damage for it.',
     'upgrades[].multiply.primaryCost': 'The same for the main gun alone. With abilityCost too, both count.',
+    'upgrades[].multiply.primaryRange':
+      'How far the main gun reaches: its beam, how long its shots fly, or how near an enemy its circling knives strike at.',
     'upgrades[].fit':
       'What it builds into the ship that changes how it plays. A ship it would do nothing for is never offered it, and picking the same one twice adds nothing, so give it a limit of 1.',
     'upgrades[].fit.swing':
