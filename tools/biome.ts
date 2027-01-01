@@ -30,10 +30,10 @@ interface Diagnostic {
   location: { path: string; start: { line: number; column: number } };
 }
 
-/** The faults in these files and folders, or in the whole repository if none are named. What Biome can't read is left out. */
+/** The faults in these files and folders, or in the whole repository if none are named. */
 export function biomeFaults(named: string[]): BiomeFault[] {
   return diagnosticsIn(named)
-    .filter((d) => d.category !== 'parse')
+    .filter((d) => !(d.category === 'parse' && /\.tsx?$/.test(d.location.path))) // (tools/lint.ts reads those itself, and says so)
     .map(({ category, message, location }) => {
       const rule = category.slice(category.lastIndexOf('/') + 1);
       return { file: location.path, ...location.start, rule, message: ADVICE[rule] ?? message };

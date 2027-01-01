@@ -894,7 +894,7 @@ function main(): void {
   if (!count && !process.exitCode) return console.log(`Nothing to mend in ${files.length} files.`);
   if (count)
     console.log(
-      `${count} to mend.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`,
+      `${count} to mend.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason> (for what Biome found: // biome-ignore lint: <reason>)`,
     );
   process.exitCode = 1;
 }

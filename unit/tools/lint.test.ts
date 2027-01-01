@@ -647,6 +647,17 @@ for (const [rule, source] of BY_BIOME)
     assert.match(stdout, new RegExp(`^in/a\\.ts:2:\\d+ ${rule}: `));
   });
 
+test("the command fails on a .js file that can't be read", (t) => {
+  const { status, stdout } = run(t, { 'in/a.js': 'f(;' }, 'in');
+  assert.equal(status, 1);
+  assert.ok(stdout.startsWith('in/a.js:1:3 parse: '), stdout);
+});
+
+test('biome-ignore allows what Biome finds', (t) => {
+  const source = 'export function f(a: number) {\n  // biome-ignore lint: wanted\n  a = 2;\n  return a;\n}\n';
+  assert.equal(run(t, { 'a.ts': source }, 'a.ts').status, 0);
+});
+
 test("what Biome finds doesn't keep --fix from rewriting", (t) => {
   const { status, now } = run(t, { 'a.ts': "import { a } from './b.ts';\nf(x as Radians);\n" }, '--fix', 'a.ts');
   assert.equal(status, 1);
