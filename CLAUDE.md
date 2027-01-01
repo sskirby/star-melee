@@ -31,7 +31,7 @@ the one you need before you change such files, or review a change to them:
 | `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `src/pages/` with its style sheets |
-| `words.md` | `src/`: which word means what in each area, and words not to use for it |
+| `words.md` | `src/`, `unit/src/`: which word means what in each area, and words not to use for it |
 
 ## TypeScript
 
