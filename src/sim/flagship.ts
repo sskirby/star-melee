@@ -134,7 +134,7 @@ export function moveParts(world: World): void {
 }
 
 /** One step of every flagship, once the ships have moved: its phases, its guns and its hangar. */
-export function updateFlagships(world: World): void {
+export function advanceFlagships(world: World): void {
   for (const s of world.ships) if (s.alive && s.cfg.flagship && !s.flagship) fitFlagship(world, s);
   moveParts(world);
   for (const s of world.ships) {
@@ -212,7 +212,7 @@ function aimNose(world: World, s: Ship, p: Part): void {
   p.angle = turnToward(p.angle, wanted, turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt));
   keepInArc(p, s.angle, arc);
   if (p.aim > 0) {
-    holdNoseAim(world, s, p);
+    aimNoseThenFire(world, s, p);
     return;
   }
   p.rest = drain(p.rest, dt);
@@ -228,7 +228,7 @@ function keepInArc(p: Part, middle: Radians, arc: Radians): void {
 }
 
 /** The nose gun shows where it will fire, and then fires there. */
-function holdNoseAim(world: World, s: Ship, p: Part): void {
+function aimNoseThenFire(world: World, s: Ship, p: Part): void {
   p.aim = drain(p.aim, world.dt);
   if (p.aim > 0) return;
   const { damage, range, width, color, restSeconds } = s.cfg.flagship!.nose;
@@ -329,12 +329,12 @@ function launchFighters(world: World, s: Ship): void {
   f.launch = drain(f.launch, world.dt);
   if (f.launch > 0) return;
   f.launch = hangar.every;
-  const count = Math.min(hangar.count, hangar.maxActive - fightersOut(world, s));
+  const count = Math.min(hangar.count, hangar.maxActive - countFighters(world, s));
   if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
 }
 
 /** How many fighters it has out. (Those that were turned are the enemy's.) */
-const fightersOut = (world: World, s: Ship): number =>
+const countFighters = (world: World, s: Ship): number =>
   world.drones.filter((d) => d.alive && d.type === 'fighter' && d.owner === s).length;
 
 /** Is this the flagship or a part of it, while its escorts keep its shield up? Nothing that aims by itself aims at it then. */

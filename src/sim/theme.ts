@@ -194,7 +194,7 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
   // doesn't reshuffle everything else a seed produces.
   const rng = makeRng((seed ^ 0x5bd1e995) >>> 0);
   const types = v.centralBodyTypes.length ? v.centralBodyTypes : [DEFAULT_TYPE];
-  const type = drawByWeight(rng, types, (t) => t.weight ?? 1);
+  const type = drawByWeight(rng, types, (t) => t.weight ?? 1)!;
 
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   const size = lo + (hi - lo) * rng();

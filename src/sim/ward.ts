@@ -71,7 +71,8 @@ export function placeWard(world: World, { side, spec, look }: WardPlan): void {
 /** It was there to be protected, and it is gone, not by its own jump. */
 export const wardLost = (world: World): boolean => !!world.ward && !world.wards.length && !world.held;
 
-export function updateWards(world: World): void {
+/** One step of what there is to protect: rocks strike it, more are sent at it, and it jumps away once it has been protected. */
+export function advanceWards(world: World): void {
   for (const w of world.wards) {
     if (world.held) {
       jump(world, w);

@@ -85,7 +85,8 @@ export function placePlanetMines(world: World, seed = world.seed): void {
 const isSensed = (world: World, m: Mine): boolean =>
   world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
-export function updateMines(world: World): void {
+/** Every mine goes on round its orbit, and goes off at a rock, or a while after a ship came near. */
+export function advanceMines(world: World): void {
   const { dt, arena } = world,
     rocks = world.mines.length ? world.solidAsteroids() : [];
   for (const m of world.mines) {

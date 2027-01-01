@@ -9,7 +9,7 @@ import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned, type Radians } fro
 import { flank, type AmbushPlan } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { structures } from './platforms.ts';
-import { updateWayOut } from './way-out.ts';
+import { leaveByWayOut } from './way-out.ts';
 import type { World } from './sim.ts';
 import type { Gate, Point, Ship } from './entities.ts';
 import type { ShipConfig } from '../config/types.ts';
@@ -123,10 +123,10 @@ const gateSize = (cfg: ShipConfig): number => cfg.radius * SIZE;
 export const stands = (g: Gate): boolean => !!(g.exit || g.goal);
 
 /** One step of the gates: open them for the ships that were lost, send the next ones through, and close them. */
-export function bringShipsThroughGates(world: World): void {
+export function advanceGates(world: World): void {
   const over = world.held || world.endTimer !== null;
   runGateClocks(world, over);
-  updateWayOut(world);
+  leaveByWayOut(world);
   markReturning(world);
   for (const s of world.ships) if (!s.alive) s.lostFor += world.dt; // (of all before any, as who has waited longest comes first)
   if (over) return;

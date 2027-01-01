@@ -103,7 +103,7 @@ export function shareOfPush(world: World, s: Ship): number {
 /** One step of the wrecks: who has each on a line, how it drifts, and whether it is through a gate or has burned up. */
 export function towWrecks(world: World): void {
   for (const h of world.hulks) {
-    passLine(world, h);
+    snapOrHook(world, h);
     const by = towerOf(world, h);
     drift(world, h, by);
     if (by) trailBehind(world, h, by);
@@ -117,7 +117,7 @@ export function towWrecks(world: World): void {
 }
 
 /** The line snaps if the ship that tows is lost or too far off, and a wreck that nobody has goes to who is close. */
-function passLine(world: World, h: Hulk): void {
+function snapOrHook(world: World, h: Hulk): void {
   const tower = towerOf(world, h);
   if (h.by !== null && (!tower || world.arena.distance(h, tower) > h.spec.snaps)) letGo(world, h);
   if (h.by === null) hook(world, h);

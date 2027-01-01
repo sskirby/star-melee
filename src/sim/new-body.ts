@@ -62,7 +62,8 @@ export function shipLost(world: World): void {
   world.bodyChange = { from: world.theme.centralBody, to: nextBody(world), since: -cfg.delaySeconds, started: false };
 }
 
-export function updateBodyChange(world: World): void {
+/** One step of a change of the central body, if there is one. */
+export function advanceBodyChange(world: World): void {
   changeBody(world);
   moveThings(world); // (after it, so that nothing touches one from the step that it leaves its orbit in)
 }

@@ -1,6 +1,6 @@
 // The claw on a chain (a shot with `tether`): it flies out, turns back as soon as it has caught something, at the end of its
 // time or against the central body, and grabs the ships and rocks it touches on either way. A ship it catches it holds on to: the chain
-// reels the two together (updateTether, ships.ts) until the hold ends, and then the claw goes home. Rocks hang on to it as cargo.
+// reels the two together (reelTether, ships.ts) until the hold ends, and then the claw goes home. Rocks hang on to it as cargo.
 // Back at the ship the claw whirls them round it (`tether.spin`). Those that last all the turns are crushed at the hull
 // for energy, unless the pilot presses the key again first: then they fly off the way they were going.
 // A power-up it brings along too, which is the ship's as soon as the claw is back.
@@ -37,7 +37,7 @@ const cargoOf = (world: World, p: Projectile): Cargo[] =>
   everyCargo(world).filter((c) => c.alive && c.held?.by === p.id);
 
 /** One step of a claw that is on its way home, or holds on to a ship. (On its way out it flies like any other shot.) */
-export function updateClaw(world: World, p: Projectile): void {
+export function returnClaw(world: World, p: Projectile): void {
   const o = p.owner,
     { arena } = world,
     tether = p.tether!;

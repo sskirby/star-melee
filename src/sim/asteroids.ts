@@ -179,7 +179,7 @@ export function moveAsteroids(world: World): void {
     // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed rock.
     if (!a.alive) continue;
     if (shower && world.arena.crossedEdge(before, a)) a.lapped = true;
-    if (beginsToLeave(world, a)) arriving++;
+    if (startLeaving(world, a)) arriving++;
     growOrShrink(a, fade);
   }
   // Each rock that passed through makes way for a new one upwind, at once
@@ -189,7 +189,7 @@ export function moveAsteroids(world: World): void {
 }
 
 /** A rock that has passed through leaves, once nobody can see it go. Returns whether it has just begun to. */
-function beginsToLeave(world: World, a: Asteroid): boolean {
+function startLeaving(world: World, a: Asteroid): boolean {
   // (One that is marked as on its way to a ship to protect gets there.)
   if (!a.lapped || a.leaving || !hidden(world, a) || willHit(world, a)) return false;
   a.leaving = true;

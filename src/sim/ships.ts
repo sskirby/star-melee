@@ -26,7 +26,7 @@ import {
   jump,
   jumpBack,
 } from './abilities.ts';
-import { updateGear } from './gear.ts';
+import { advanceGear } from './gear.ts';
 import { fireBeam } from './beams.ts';
 import { flagshipMultiplier } from './flagship.ts';
 import { paceOf } from './fields.ts';
@@ -100,14 +100,14 @@ const STATUSES = Object.keys({
 function moveShip(world: World, s: Ship, keys: Keys): void {
   runDownTimers(world, s);
   regainEnergy(world, s);
-  updateDots(world, s);
+  corrode(world, s);
   if (s.status.shutdown > 0) s.holdCharge = null; // a charge being built up drains away
   const input = obeyed(s, keys);
   steer(world, s, input);
   s.thrusting = !!input.thrust;
   if (s.thrusting) burnEngine(world, s, s, world.dt);
   flyOn(world, s, !s.buff?.ab.ignoreGravity);
-  if (s.cfg.gear) updateGear(world, s);
+  if (s.cfg.gear) advanceGear(world, s);
   if (s.trail) recordTrail(world, s, s.trail);
 }
 
@@ -155,7 +155,7 @@ function recordTrail(world: World, s: Ship, trail: NonNullable<Ship['trail']>): 
 }
 
 /** A jump drive that is spooling up has a step less to go, and jumps once it is ready. True if the ship jumped. */
-function finishSpool(world: World, s: Ship): boolean {
+function runSpool(world: World, s: Ship): boolean {
   if (!s.spool) return false;
   s.spool.t -= world.dt;
   if (s.spool.t <= 0) {
@@ -177,7 +177,7 @@ const rulesOut = (used: Ability['type'] | null, type: Ability['type']): boolean 
 
 /** The second part: what changes the ship itself, or where it is. */
 function switchOn(world: World, s: Ship, keys: Keys): void {
-  const landed = finishSpool(world, s);
+  const landed = runSpool(world, s);
   const input = obeyed(s, keys);
   let used: Ability['type'] | null = null;
   for (const slot of SLOTS) {
@@ -337,7 +337,7 @@ export function shotLifetime(s: Ship, ab: ProjectileAbility): number {
 }
 
 /** Damage over time (corrosion) ticking away on a ship. */
-export function updateDots(world: World, s: Ship): void {
+export function corrode(world: World, s: Ship): void {
   if (!s.dots.length) return;
   for (const d of s.dots) {
     d.next -= world.dt;
@@ -395,7 +395,7 @@ export function attachTether(world: World, owner: Ship, target: Ship, cfg: Tethe
 }
 
 /** The line can't stretch: when taut it stops the two drifting apart and reels them together. */
-export function updateTether(world: World, s: Ship): void {
+export function reelTether(world: World, s: Ship): void {
   const T = s.tether!,
     t = T.target;
   T.t -= world.dt;

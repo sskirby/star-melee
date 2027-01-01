@@ -68,7 +68,8 @@ export function convoyWonBy(world: World): number | undefined {
   return c.away >= toGetAway(c) ? c.side : undefined;
 }
 
-export function updateConvoys(world: World): void {
+/** Each convoy sends its next transport once it is time, and those on their way fly on, until they are away. */
+export function advanceConvoys(world: World): void {
   for (const c of world.convoys) {
     c.t = drain(c.t, world.dt);
     if (c.sent < c.count && c.t <= 0 && world.endTimer === null) sendOne(world, c);

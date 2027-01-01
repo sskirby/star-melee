@@ -96,7 +96,8 @@ export function chasesDecoys(d: Drone): boolean {
   return !d.returning && !d.attached && d.type !== 'decoy';
 }
 
-export function updateDrone(world: World, d: Drone): void {
+/** One step in the life of a drone. */
+export function advanceDrone(world: World, d: Drone): void {
   const dt = world.dt;
   if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) {

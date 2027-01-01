@@ -29,7 +29,7 @@ export function powerUpWait(world: World, first = false): number {
 }
 
 /** One step of the wait for a power-up, and of the one that is here. */
-export function updatePowerUps(world: World): void {
+export function advancePowerUps(world: World): void {
   const cfg = world.game.powerUps,
     { dt } = world;
   for (const p of world.powerUps) {
@@ -160,7 +160,7 @@ export function spawnPowerUp(world: World, what: PowerUpKind | null = rollKind(w
 function rollKind(world: World): PowerUpKind | null {
   const { kinds } = world.game.powerUps;
   const given = kinds.filter((k) => k.weight > 0);
-  return given.length ? drawByWeight(world.rng, given, (k) => k.weight) : null;
+  return given.length ? drawByWeight(world.rng, given, (k) => k.weight)! : null;
 }
 
 /** Somewhere `distance` from the central body, about as far from every ship, and not on a singularity (if there is anywhere else). */

@@ -12,7 +12,7 @@ const ITEMS = [
   { name: 'never', weight: 0 },
   { name: 'common', weight: 3 },
 ];
-const drawn = (n: number) => drawByWeight(drawing(n), ITEMS, (i) => i.weight).name;
+const drawn = (n: number) => drawByWeight(drawing(n), ITEMS, (i) => i.weight)!.name;
 
 const DRAWS: [string, number, string][] = [
   ['the lowest draw takes the first item', 0, 'rare'],
@@ -33,4 +33,11 @@ test('one draw is taken from the generator', () => {
   let draws = 0;
   drawByWeight((() => ++draws && 0.5) as Rng, ITEMS, (i) => i.weight);
   assert.equal(draws, 1);
+});
+
+test('no items give nothing', () => {
+  assert.equal(
+    drawByWeight(drawing(0.5), [], () => 1),
+    undefined,
+  );
 });

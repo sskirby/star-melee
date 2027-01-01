@@ -35,7 +35,7 @@ const MAW_COLOR = '#ff6bd0';
 const BEHIND = 10;
 
 /** Each step of a ship with gear, once it has moved: its timers, and the fire behind its engine. */
-export function updateGear(world: World, s: Ship): void {
+export function advanceGear(world: World, s: Ship): void {
   const g = s.gear!,
     { hotExhaust: fire } = s.cfg.gear!;
   g.mine = drain(g.mine, world.dt);

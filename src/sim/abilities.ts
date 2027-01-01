@@ -307,9 +307,9 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
     if (s.ranDry[slot]) return false;
   }
 
-  if (isStillRunning(s, slot, ab)) return false;
   // Abilities that last a while can't be renewed early: a held key fires
   // again only once the current one has run out.
+  if (isStillRunning(s, slot, ab)) return false;
   if (ab.type === 'projectile' && ab.tether) {
     if (pressed && letFly(world, s, ab)) return true;
     if (s.tether) return false;
@@ -571,7 +571,7 @@ const canRestart = (world: World, s: Ship, ab: ChannelAbility): boolean =>
 /** A held beam burns whatever is in front of the ship, as long as it is held. One that tracks (trackArc) swings to stay on an enemy there. */
 function burn(world: World, s: Ship, ab: ChannelAbility): void {
   if (s.cloak > 0) afterTurns(world, () => decloak(world, s));
-  const whole = wholeDamage(world, s, ab);
+  const whole = payOutDamage(world, s, ab);
   const { type: _, ...beam } = ab;
   s.channelAim = trackedTarget(world, s, ab)?.aim ?? radians(0);
   let bounced = false;
@@ -601,7 +601,7 @@ function burn(world: World, s: Ship, ab: ChannelAbility): void {
  * The damage a held beam does in this step. It is paid out in whole crew as it builds up. What is left over on release
  * counts toward the next press, so that short presses are worth the energy they take.
  */
-function wholeDamage(world: World, s: Ship, ab: ChannelAbility): number {
+function payOutDamage(world: World, s: Ship, ab: ChannelAbility): number {
   s.channelAcc += ab.damagePerSecond * statMultiplier(s, 'damageMultiplier') * world.dt;
   const whole = Math.floor(s.channelAcc);
   s.channelAcc -= whole;
@@ -645,7 +645,7 @@ function tractor(world: World, s: Ship, ab: ChannelAbility): void {
  */
 export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): void {
   const effects: ImprobabilityAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'jump', weight: 1 }];
-  const { kind } = drawByWeight(world.rng, effects, (e) => e.weight ?? 1);
+  const { kind } = drawByWeight(world.rng, effects, (e) => e.weight ?? 1)!;
   // Its own ship jumps or gets its energy as others switch theirs on; what it does to others comes once all attacks have landed.
   // (Swaps go before the rest, so that two in one step come out the same whichever ship is first.)
   const { turns } = world,

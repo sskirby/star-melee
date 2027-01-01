@@ -89,7 +89,7 @@ function hasRoom(world: World, at: Point, radius: number, least: number): boolea
 }
 
 /** Ships that reach their way out while it is open are away. */
-export function updateWayOut(world: World): void {
+export function leaveByWayOut(world: World): void {
   const gate = world.leaving === null || world.endTimer !== null ? undefined : wayOutOf(world, world.leaving);
   if (!gate || gate.t > 0) return;
   for (const s of world.ships)

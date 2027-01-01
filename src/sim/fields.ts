@@ -31,7 +31,7 @@ export function fadeSpentWalls(world: World): void {
 }
 
 /** Lingering areas run down, and do their harm to what is in them. */
-export function zonesTakeEffect(world: World): void {
+export function advanceZones(world: World): void {
   for (const z of world.zones) {
     z.t -= world.dt;
     if (z.t <= 0 || (z.look === 'fold' && !z.owner.alive)) {

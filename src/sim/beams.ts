@@ -54,12 +54,16 @@ interface Stretch {
   onStop?: OnStop;
   /** What it has hit or been dodged by, which it doesn't hit again once it has bounced. */
   met: Set<number>;
-  /** Ships that had dodged the beam when this stretch set out: it goes past them. */
+  /** Ships that had dodged when the beam was fired: it goes past them. */
   passes: Set<number>;
   /** Ships that dodged this beam, or one it goes with, which its arcs can't hit either. */
   dodged: Set<number>;
-  /** The first thing it hit, where a chain beam arcs on from. */
-  first: ArcSource | null;
+}
+
+/** What a stretch ran into: the thing it ends on, if it doesn't go its whole range, and the first that it hit, where a chain beam arcs on from. */
+interface Traced {
+  end?: BeamHit;
+  first?: ArcSource;
 }
 
 /** What every beam destroys at a touch, whatever is left of it: enemy shots and drones. */
@@ -107,7 +111,7 @@ export function fireBeam(
     angle,
     off: null,
     mult,
-    width: width ?? ab.width ?? 3,
+    width: width ?? drawnWidth(ab),
     visualDuration,
     emit,
     onBounce,
@@ -115,77 +119,85 @@ export function fireBeam(
     met: hitSet ?? new Set<number>(),
     passes: new Set(dodged),
     dodged,
-    first: null,
   });
 }
 
+/** How wide a beam is drawn, unless it is told otherwise. */
+const drawnWidth = (ab: BeamSpec): number => ab.width ?? 3;
+
 /** One stretch of a beam: what it hurts, how it shows, and where it arcs and bounces on to. Returns how far it reached. */
 function shine(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): number {
-  const end = traceBeam(world, s, ab, stretch);
+  const { end, first } = traceBeam(world, s, ab, stretch);
   const length = end?.at ?? ab.range;
-  const stopped = end && (isSolidBody(end.t) || end.t.kind === 'asteroid') ? end.t : null; // a body it ended on, which a bank shot bounces off
-  const on = end && !isSolidBody(end.t) ? end.t : null; // what it ended on
-  // Which way a bank shot goes on. (It bounces only once.)
-  const at = stretch.ray.pointAt(length),
-    bank = !stretch.off && s.kind === 'ship' ? s.cfg.gear?.bankShot : undefined,
-    way =
-      bank && stopped && (stretch.emit || stretch.onBounce) && s.kind === 'ship'
-        ? bankCourse(world, s, at, stopped)
-        : null;
+  const on = end && !isSolidBody(end.t) ? end.t : null;
+  const bank = bounceOf(world, s, stretch, end);
   // (One that bounces turns at the edge of what it hit, so it isn't drawn any further.)
-  if (stretch.emit) showBeam(world, s, ab, stretch, length, way === null ? on : null);
+  if (stretch.emit) showBeam(world, s, ab, stretch, length, bank ? null : on);
   stretch.onStop?.(on?.id ?? null);
   if (stretch.off) return length;
-  const harder = bank && way !== null ? hardnessOf(bank) : 1; // (its arcs too: whom they hit, the bounce passes over)
-  const dmg = ab.damage * stretch.mult,
-    { first, met, dodged } = stretch;
-  if (ab.chain && first && dmg > 0 && s.kind === 'ship') chainArc(world, s, ab, first, dmg * harder, met, dodged);
-  if (bank && stopped && way !== null) {
-    const next = bounced(stretch, new Ray(world.arena, at.x, at.y, way), way, stopped, harder);
-    let struck: number | null = null;
-    next.onStop = (id) => {
-      struck = id;
-    };
-    const further = shine(world, s, ab, next);
-    for (const id of next.dodged) dodged.add(id);
-    stretch.onBounce?.(way, further, struck);
-  }
+  const dmg = ab.damage * stretch.mult * (bank?.harder ?? 1); // (the arcs hit harder too: whom they hit, the bounce passes over)
+  if (ab.chain && first && dmg > 0 && s.kind === 'ship')
+    chainArc(world, s, ab, first, dmg, stretch.met, stretch.dodged);
+  if (bank) bounceOn(world, s, ab, stretch, bank);
   return length;
 }
 
-/** The stretch that a bank shot goes on along, off what it bounced on. What it has met counts for the whole beam. */
-function bounced(stretch: Stretch, ray: Ray, angle: Radians, off: Asteroid | SolidBody, harder: number): Stretch {
-  const missed = new Set(stretch.passes);
-  return {
+/** How a bank shot goes on: from where, which way, off what, and how many times as hard. */
+interface Bank {
+  from: Point;
+  way: Radians;
+  off: Asteroid | SolidBody;
+  harder: number;
+}
+
+/** The bounce of a stretch that ends on a body, for a ship with a bank shot. (It bounces only once.) */
+function bounceOf(world: World, s: Gunner, stretch: Stretch, end: BeamHit | undefined): Bank | null {
+  if (stretch.off || s.kind !== 'ship' || !(stretch.emit || stretch.onBounce)) return null;
+  const bank = s.cfg.gear?.bankShot;
+  if (!bank || !end || !(isSolidBody(end.t) || end.t.kind === 'asteroid')) return null;
+  const from = stretch.ray.pointAt(end.at),
+    way = bankCourse(world, s, from, end.t);
+  return way === null ? null : { from, way, off: end.t, harder: hardnessOf(bank) };
+}
+
+/** The beam goes on along its bounce. What it has met counts for the whole beam, and so does who dodges it there. */
+function bounceOn(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch, { from, way, off, harder }: Bank): void {
+  const dodged = new Set(stretch.passes); // (grows on the way, while `passes` stays as it was when the beam was fired)
+  let struck: number | null = null;
+  const length = shine(world, s, ab, {
     ...stretch,
-    ray,
-    angle,
+    ray: new Ray(world.arena, from.x, from.y, way),
+    angle: way,
     off,
     mult: stretch.mult * harder,
     onBounce: undefined,
-    passes: new Set(missed),
-    dodged: missed,
-    first: null,
-  };
+    onStop: (id) => {
+      struck = id;
+    },
+    dodged,
+  });
+  for (const id of dodged) stretch.dodged.add(id);
+  stretch.onBounce?.(way, length, struck);
 }
 
-/** Runs a stretch of beam into what is in its way, hurting what it meets. Returns what it ends on, undefined if it goes its whole range. */
-function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): BeamHit | undefined {
+/** Runs a stretch of beam into what is in its way, hurting what it meets. */
+function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Traced {
   const { ray, angle, mult, met, passes, dodged } = stretch;
   const dmg = ab.damage * mult;
+  let first: ArcSource | undefined;
   for (const h of beamHits(world, s, ab, ray, stretch.width)) {
     if (h.t === stretch.off) continue;
     if (isSolidBody(h.t)) {
       const body = idOfBody(h.t);
-      if (!met.has(body)) stretch.first ??= { ...ray.pointAt(h.at), r: 0 };
+      if (!met.has(body)) first ??= { ...ray.pointAt(h.at), r: 0 };
       met.add(body); // a sweep arcs on from it only once
-      return h;
+      return { end: h, first };
     }
     const t = h.t;
     const id = hullId(t)!;
     if (met.has(id)) {
       if (ab.pierces || passes.has(id) || burnsUp(t)) continue; // (a shot or drone that it met is gone)
-      return h;
+      return { end: h, first };
     }
     const { x: hx, y: hy } = ray.pointAt(h.at);
     // A ship behind a holo-field may not be where the beam thinks it is.
@@ -198,10 +210,10 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Bea
     // (A held beam does no damage between its ticks, but still destroys what it burns up.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
     if (burnsUp(t) || dmg > 0) afterTurns(world, () => beamHit(world, s, ab, t, dmg, mult, hx, hy, line));
-    stretch.first ??= t;
-    if (!ab.pierces) return h;
+    first ??= t;
+    if (!ab.pierces) return { end: h, first };
   }
-  return undefined;
+  return { first };
 }
 
 /** A stretch of beam is drawn, `length` long. `on`: what it ends on, if it doesn't bounce off that. */
@@ -237,13 +249,12 @@ export function shootAlong(world: World, s: Gunner, ab: BeamSpec, ray: Ray, angl
     angle,
     off: 'platform',
     mult: 1,
-    width: ab.width ?? 3,
+    width: drawnWidth(ab),
     visualDuration: null,
     emit: true,
     met: new Set(),
     passes: new Set(),
     dodged: new Set(),
-    first: null,
   });
 }
 
@@ -461,22 +472,22 @@ export function arcsOnTo(
 ): boolean {
   if (!ab.chain) return false;
   const ray = fromNose(world, s, angle),
-    hits = beamHits(world, s, ab, ray, width).filter(({ t }) => stillInWay(ab, t, hit)),
+    hits = beamHits(world, s, ab, ray, width).filter(({ t }) => stillInWay(t, hit, ab)),
     first = hits[0];
   const isTarget = (t: object) => 'id' in t && t.id === target.id; // (the pilot has a stand-in for a transport)
   if (!first || isTarget(first.t) || (!isSolidBody(first.t) && hit.has(hullId(first.t)!))) return false;
   const from = isSolidBody(first.t) ? { ...ray.pointAt(first.at), r: 0 } : first.t;
-  const passed = passedOver(ab, hits, hit);
+  const passed = passedOver(hits, hit, ab);
   for (const next of arcs(world, s, ab.chain, from, passed)) if (isTarget(next)) return true;
   return false;
 }
 
 /** Does a beam still meet this, when the beams it goes with have `hit` these? */
-const stillInWay = (ab: BeamAbility, t: BeamTarget, hit: ReadonlySet<number>): boolean =>
+const stillInWay = (t: BeamTarget, hit: ReadonlySet<number>, ab: BeamAbility): boolean =>
   isSolidBody(t) || (t.kind === 'asteroid' && !ab.pierces) || !hit.has(hullId(t)!);
 
 /** What no arc goes to: what the beam goes through itself (of the `hits` in its way), or another has `hit`. */
-function passedOver(ab: BeamAbility, hits: BeamHit[], hit: ReadonlySet<number>): Set<number> {
+function passedOver(hits: BeamHit[], hit: ReadonlySet<number>, ab: BeamAbility): Set<number> {
   const passed = new Set(hit);
   if (ab.pierces)
     for (const { t } of hits) {

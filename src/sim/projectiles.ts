@@ -22,7 +22,7 @@ import { hullId, oncePerHull } from './flagship.ts';
 import { visibleQuarry } from './drones.ts';
 import { bankOff, banks, canBank, swing } from './gear.ts';
 import { countActive } from './abilities.ts';
-import { updateClaw } from './claw.ts';
+import { returnClaw } from './claw.ts';
 import { flakHits, paceOf } from './fields.ts';
 import { damage, damageShip, damageAsteroid, destroyAsteroid, isGuarded, shotBy, together, BLAST } from './damage.ts';
 import { structures } from './platforms.ts';
@@ -46,11 +46,11 @@ import type {
 import { rampDown } from '../maths/curves.ts';
 
 /** One step in the life of a shot. */
-export function updateProjectile(world: World, p: Projectile): void {
+export function advanceProjectile(world: World, p: Projectile): void {
   p.age += world.dt;
   if (p.tether && (!p.owner.alive || isTimeUp(p))) p.returning = true; // a claw doesn't burst or fade at the end of its time: it goes home
   if (p.tether && p.returning) {
-    updateClaw(world, p);
+    returnClaw(world, p);
     return;
   }
   if (isTimeUp(p)) {
@@ -142,7 +142,7 @@ function driftToEnemy(world: World, p: Projectile): void {
 /** The shot flies on for a step, under gravity if it feels any, with its nose the way it goes. */
 function moveShot(world: World, p: Projectile): void {
   if (p.tether) {
-    // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (updateClaw).
+    // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (returnClaw).
     const slowed = world.dt * paceOf(world, p);
     if (p.gravity) world.applyGravity(p, slowed);
     world.arena.shift(p, p.vx * slowed, p.vy * slowed);

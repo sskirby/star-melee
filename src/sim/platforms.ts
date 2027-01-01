@@ -134,7 +134,7 @@ function faceWay(p: Platform, dt: number): void {
 }
 
 /** Every platform goes on round its orbit, turns its gun on an enemy, aims and fires. */
-export function orbitAndFirePlatforms(world: World): void {
+export function advancePlatforms(world: World): void {
   const { dt } = world;
   for (const p of world.platforms) {
     if (!p.alive) continue;
@@ -151,7 +151,7 @@ export function orbitAndFirePlatforms(world: World): void {
       continue;
     }
     const off = turnGun(world, p, foe);
-    if (p.aim > 0) holdAim(world, p);
+    if (p.aim > 0) aimThenFire(world, p);
     else restThenAim(world, p, foe, off);
   }
 }
@@ -170,7 +170,7 @@ function turnGun(world: World, p: Platform, foe: Ship): Radians {
 }
 
 /** The aiming line shows for a while, and then the beam goes down it. */
-function holdAim(world: World, p: Platform): void {
+function aimThenFire(world: World, p: Platform): void {
   p.aim = drain(p.aim, world.dt);
   if (p.aim > 0) return;
   p.rest = p.spec.restSeconds;

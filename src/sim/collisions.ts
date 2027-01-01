@@ -425,8 +425,8 @@ function clash(world: World, a: Projectile, b: Projectile): void {
 
 /** One shot against the `solid` bodies, ships, drones, platforms and asteroids. */
 function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]): void {
-  if (hitsBody(world, p, solid)) return;
-  if (setsOffAtRock(world, p)) return;
+  if (hitBody(world, p, solid)) return;
+  if (goOffAtRock(world, p)) return;
   if (p.triggerRadius || p.fuse) return; // but for rocks, mines go off by proximity, fused bombs on their timer
   // (A disc that turns back is still there to hit what comes next.)
   hitShips(world, p, ships);
@@ -439,7 +439,7 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
 const bouncesOff = (p: Projectile, body: Body | SolidBody): boolean => banks(p, body) || p.bounces > 0 || !!p.returns;
 
 /** The central body or a singularity in a shot's way bounces it off or stops it. Says if one was. */
-function hitsBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
+function hitBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
   const body = solid.find((b) => world.arena.touching(p, b));
   if (!body) return false;
   if (bouncesOff(p, body)) ricochet(world, p, body);
@@ -448,7 +448,7 @@ function hitsBody(world: World, p: Projectile, solid: SolidBody[]): boolean {
 }
 
 /** An armed mine goes off against a rock that its own side's claw isn't holding. Says if it did. */
-function setsOffAtRock(world: World, p: Projectile): boolean {
+function goOffAtRock(world: World, p: Projectile): boolean {
   if (!isArmedMine(world, p) || p.piercesRocks || (p.orbit && !p.launched) || world.endTimer !== null) return false;
   const a = world.solidAsteroids().find((a) => a.held?.side !== p.owner.side && world.arena.touching(p, a));
   if (!a) return false;
@@ -466,8 +466,8 @@ function sparesShip(world: World, p: Projectile, s: Ship): boolean {
   );
 }
 
-/** A holo-field can let a shot pass straight through (one roll per shot). */
-function slipsPast(world: World, p: Projectile, s: Ship): boolean {
+/** A holo-field can let a shot pass straight through. It is rolled for once per shot, and `p` remembers whom it missed. */
+function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
   if (p.missed === s.id) return true;
   if (s.side === p.owner.side || !evades(world, s, p.x, p.y)) return false;
   p.missed = s.id;
@@ -478,7 +478,8 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
   for (const s of ships) {
     if (!s.alive || !p.alive || sparesShip(world, p, s)) continue;
     if (p.hits?.has(s.id) || (p.returning && p.hitId === s.id)) continue;
-    if (!world.arena.touching(p, s) || slipsPast(world, p, s)) continue;
+    if (!world.arena.touching(p, s)) continue;
+    if (rollToEvade(world, p, s)) continue;
     if (p.explode || p.flak) {
       goOff(world, p);
       break;

@@ -17,7 +17,7 @@ import {
   touchesHull,
   type PartName,
 } from '../../../src/sim/flagship.ts';
-import { latchTo, limpetPlace, updateDrone } from '../../../src/sim/drones.ts';
+import { latchTo, limpetPlace, advanceDrone } from '../../../src/sim/drones.ts';
 import { cos, sin } from '../../../src/maths/trig.ts';
 import { statMultiplier } from '../../../src/sim/ships.ts';
 import { byId, hold, run, put, crewLost, fieldAt, stillShot, wallAt, weightless, seated, sendWorld } from './arena.ts';
@@ -716,7 +716,7 @@ test('a drone that latched on to its nose lets go at the hull', () => {
 function latchAndLetGo(w: World, d: Drone, b: Ship) {
   latchTo(w, d, b);
   Object.assign(d, { attached: b, returning: false, drain: 0, life: 9 });
-  updateDrone(w, d);
+  advanceDrone(w, d);
 }
 
 for (const name of ['nose', 'hangar', 'port', 'starboard', 'engines'] as const) {
@@ -851,7 +851,7 @@ for (const kind of ['leech', 'limpet'] as const)
 test('a boarder lets go on the side of the flagship that it was on', () => {
   const { w, b, d, part } = latchedAt('boarder', PARTS.port.x * fit.size, (PARTS.port.y + PARTS.port.r) * fit.size);
   Object.assign(d, { drain: 0 });
-  updateDrone(w, d);
+  advanceDrone(w, d);
   assert.ok(!d.attached && w.arena.distance(d, part('port')) < w.arena.distance(d, b));
 });
 
