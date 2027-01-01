@@ -726,8 +726,10 @@ export abstract class MatchFlow {
       return;
     }
     // The page is about to load afresh. Until then the ship is not in the config, so the menu can't show it.
-    const [first, ...others] = this.localChoices.players;
-    saveLocalChoices({ ...this.localChoices, players: [{ ...first, ship: id }, ...others] });
+    // Nor does this page's menu count: another tab may have saved a newer one, and with the tweaks off it lacks the player's own ships.
+    const saved = loadLocalChoices(),
+      [first, ...others] = saved.players;
+    saveLocalChoices({ ...saved, players: [{ ...first, ship: id }, ...others] });
   }
 
   /** Whether a person can fly for player i of a duel here: by touch alone only for player 1. */

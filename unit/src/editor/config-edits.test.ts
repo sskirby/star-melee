@@ -59,6 +59,8 @@ class Browser {
   }
 }
 
+type TabStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
 class Tab {
   edits: ConfigEdits;
   reloads = 0;
@@ -70,9 +72,9 @@ class Tab {
 
   private readonly browser: Browser;
   /** What the browser keeps for this tab alone. */
-  private readonly storage: ReturnType<typeof memoryStorage>;
+  readonly storage: TabStorage;
 
-  constructor(browser: Browser, storage = memoryStorage(new Map())) {
+  constructor(browser: Browser, storage: TabStorage = memoryStorage(new Map())) {
     this.browser = browser;
     this.storage = storage;
     this.edits = new ConfigEdits({
@@ -1274,4 +1276,63 @@ test('a new ship is not told of while the game can not play with it, but once it
   tab.edits.apply = apply;
   tab.save();
   assert.deepEqual(tab.newShips, ['mine']);
+});
+
+test('of several copied ships the last that is still there is the new ship', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.edits.copyShip('second');
+  tab.edits.copyShip('third');
+  tab.edits.restoreDefault();
+  tab.save();
+  assert.deepEqual(tab.newShips, ['second']);
+});
+
+test('a copied ship that was taken off the ship list is no new ship', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.edits.select(SHIP_LIST);
+  tab.edits.restoreDefault();
+  tab.save();
+  assert.deepEqual(tab.newShips, []);
+});
+
+test('a copied ship that was given another id in its file is the new ship by that id', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.change('"id": "mine"', '"id": "other"');
+  tab.save();
+  assert.deepEqual(tab.newShips, ['other']);
+});
+
+test('the editor opens on the file that was open last, also if it was not saved', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.select(SOUND);
+  assert.equal(tab.reloaded().edits.current, SOUND);
+});
+
+test('the editor opens on the first file if what the browser kept is no file', () => {
+  const tab = new Browser().edit(TALON);
+  tab.storage.setItem('starMelee.tweakedFile', 'constructor');
+  assert.equal(tab.reloaded().edits.current, 'config/game.json');
+});
+
+/** What a tab has to keep things in, in a browser that refuses to. */
+const refusing: TabStorage = {
+  getItem() {
+    throw new Error('refused');
+  },
+  setItem() {
+    throw new Error('refused');
+  },
+};
+
+test('tweaks are saved and played with in a browser that refuses to remember which file was open', () => {
+  const b = new Browser(),
+    tab = new Tab(b, refusing);
+  tab.edits.open();
+  tab.edits.select(TALON);
+  tab.crew(30);
+  tab.saveAndReload();
+  assert.equal(b.tweaks()?.[TALON].crew, 30);
 });
