@@ -8,17 +8,19 @@ import { keepPrivate, reportPlayerProblem, reportSurvived, warnOnlyHere } from '
 /** Where there is music of its own. The map is also any other screen between two fights. */
 export type MusicPlace = 'menu' | 'map' | 'fight';
 
-/** A recording. `loop`: the seconds after which it repeats itself, in a file that goes on for EXTRA seconds more: an MP3 has a gap at its ends, which would be heard each time around. */
+/** A recording. `title`: what players are told it is called. `loop`: the seconds after which it repeats itself, in a file that goes on for EXTRA seconds more: an MP3 has a gap at its ends, which would be heard each time around. */
 interface Piece {
+  title: string;
   url: string;
-  loop?: number;
+  loop: number;
 }
 
 /** The game's own pieces, by the names that config/sound.json has for them. */
-const PIECES: Record<string, Piece> = {
-  anthem: { url: new URL('./music/anthem.mp3', import.meta.url).href, loop: 56.84210884 },
-  voyage: { url: new URL('./music/voyage.mp3', import.meta.url).href, loop: 51.42857143 },
-  stations: { url: new URL('./music/stations.mp3', import.meta.url).href, loop: 41.14285714 },
+export const PIECES: Readonly<Record<string, Piece>> = {
+  anthem: { title: 'Anthem', url: new URL('./music/anthem.mp3', import.meta.url).href, loop: 56.84210884 },
+  voyage: { title: 'Long voyage', url: new URL('./music/voyage.mp3', import.meta.url).href, loop: 51.42857143 },
+  // lint-ok retired-word: the name of the piece
+  stations: { title: 'Battle stations', url: new URL('./music/stations.mp3', import.meta.url).href, loop: 41.14285714 },
 };
 
 const EXTRA = 0.5;
@@ -51,10 +53,7 @@ export class Music {
   private coming: { place: MusicPlace } | null = null;
   /** The place whose piece could not be played: it is tried again when the player next comes there. */
   private failed: MusicPlace | null = null;
-  /** The files that were downloaded, still packed: unpacked, a minute of music takes 20 MB. */
-  private readonly files = new Map<string, Promise<ArrayBuffer>>();
-  /** The pieces that were said not to play. */
-  private readonly told = new Set<string>();
+  private readonly downloads = new Downloads();
   /** How far into its piece each place was left. */
   private readonly leftAt = new Map<MusicPlace, number>();
 
@@ -87,43 +86,23 @@ export class Music {
   private async begin(ctx: AudioContext, place: MusicPlace): Promise<void> {
     const name = this.cfg[place];
     if (!name) return;
-    const piece = PIECES[name] ?? { url: name },
-      coming = (this.coming = { place });
-    try {
-      if (!(name in PIECES)) checkOwn(name);
-      const file = await this.file(piece.url),
-        buffer = await ctx.decodeAudioData(file.slice(0)); // (which takes what it is given away)
-      if (this.coming === coming) this.start(ctx, place, buffer, piece.loop);
-    } catch (cause) {
-      this.files.delete(piece.url);
-      if (this.coming === coming) this.failed = place;
-      if (!this.told.has(name)) tell(name, cause);
-      this.told.add(name);
-    } finally {
-      if (this.coming === coming) this.coming = null;
-    }
+    const coming = (this.coming = { place }),
+      buffer = await this.downloads.unpacked(ctx, name);
+    if (this.coming !== coming) return;
+    this.coming = null;
+    if (buffer) this.start(ctx, place, loopOf(ctx, name, buffer));
+    else this.failed = place;
   }
 
-  private file(url: string): Promise<ArrayBuffer> {
-    let file = this.files.get(url);
-    if (!file) this.files.set(url, (file = download(url)));
-    return file;
-  }
-
-  private start(ctx: AudioContext, place: MusicPlace, buffer: AudioBuffer, loop = buffer.duration): void {
+  private start(ctx: AudioContext, place: MusicPlace, { source, seconds: loop }: Loop): void {
     if (!this.out) {
       this.out = ctx.createGain();
       this.out.gain.value = this.level;
       this.out.connect(ctx.destination);
     }
-    const source = ctx.createBufferSource(),
-      gain = ctx.createGain(),
+    const gain = ctx.createGain(),
       since = ctx.currentTime,
       offset = this.leftAt.get(place) ?? 0;
-    source.buffer = buffer;
-    source.loop = true;
-    source.loopStart = loop < buffer.duration ? EXTRA / 2 : 0;
-    source.loopEnd = source.loopStart + loop;
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(1, since, FADE_IN);
     source.connect(gain).connect(this.out);
@@ -149,6 +128,51 @@ export class Music {
     gain.gain.setTargetAtTime(0, now, FADE_OUT);
     source.onended = () => gain.disconnect();
     source.stop(now + FADE_OUT * 6);
+  }
+}
+
+/** A piece that goes round and round once it is started. `seconds`: how long each round is. */
+interface Loop {
+  source: AudioBufferSourceNode;
+  seconds: number;
+}
+
+/** What plays this piece, a player's own from end to end. */
+export function loopOf(ctx: AudioContext, name: string, buffer: AudioBuffer): Loop {
+  const source = ctx.createBufferSource(),
+    seconds = PIECES[name]?.loop ?? buffer.duration;
+  source.buffer = buffer;
+  source.loop = true;
+  source.loopStart = seconds < buffer.duration ? EXTRA / 2 : 0;
+  source.loopEnd = source.loopStart + seconds;
+  return { source, seconds };
+}
+
+/** The pieces that were downloaded. */
+export class Downloads {
+  /** The files are kept still packed: unpacked, a minute of music takes 20 MB. */
+  private readonly files = new Map<string, Promise<ArrayBuffer>>();
+  /** The pieces that were said not to play. */
+  private readonly told = new Set<string>();
+
+  /** This piece (a name or an address, as config/sound.json has it), ready to play. null if it can't be played, which is then reported, and a later call tries again. */
+  async unpacked(ctx: BaseAudioContext, name: string): Promise<AudioBuffer | null> {
+    try {
+      if (!(name in PIECES)) checkOwn(name);
+      const file = await this.file(name);
+      return await ctx.decodeAudioData(file.slice(0)); // (which takes what it is given away)
+    } catch (cause) {
+      this.files.delete(name);
+      if (!this.told.has(name)) tell(name, cause);
+      this.told.add(name);
+      return null;
+    }
+  }
+
+  private file(name: string): Promise<ArrayBuffer> {
+    let file = this.files.get(name);
+    if (!file) this.files.set(name, (file = download(PIECES[name]?.url ?? name)));
+    return file;
   }
 }
 

@@ -657,27 +657,31 @@ test('of the camera shake, only that a player set it themselves otherwise is tol
   assert.deepEqual(changedSettings(), { cameraShake: false });
 });
 
-/** The link to the model gallery, if there is one. */
-const galleryLink = (p: BareGame) => p.html('id="settings"').includes('href="tools/model-gallery.html"');
+/** Which of the pages with models and sounds the settings link to. */
+const pagesLinked = (p: BareGame) =>
+  ['tools/model-gallery.html', 'tools/sound-board.html'].filter((page) =>
+    p.html('id="settings"').includes(`href="${page}"`),
+  );
 
-test('the settings over the menu lead to the model gallery', async () => {
-  assert.ok(galleryLink(await settingsOverMenu()));
+test('the settings over the menu lead to the model gallery and the sound board', async () => {
+  assert.deepEqual(pagesLinked(await settingsOverMenu()), ['tools/model-gallery.html', 'tools/sound-board.html']);
 });
 
-test('the way to the model gallery has a section of its own, apart from what is said of the settings', async () => {
-  (await settingsOverMenu()).assertSays('settings', 'every player has their own.', 'Model gallery', 'Open the gallery');
+test('the ways to the models and sounds have a section of their own, apart from what is said of the settings', async () => {
+  const p = await settingsOverMenu();
+  p.assertSays('settings', 'every player has their own.', 'Models and sounds', 'Model gallery', 'Sound board');
 });
 
-test('the settings over a paused fight do not lead to the model gallery, which would end it', async () => {
+test('the settings over a paused fight do not lead to the models and sounds, which would end it', async () => {
   const p = await paused();
   p.game.openSidePage('settings');
-  assert.ok(!galleryLink(p));
+  assert.deepEqual(pagesLinked(p), []);
 });
 
-test('the settings of someone online do not lead to the model gallery, which would end the connection', async () => {
+test('the settings of someone online do not lead to the models and sounds, which would end the connection', async () => {
   const p = await openGame();
   p.goOnline();
   p.game.openSidePage('settings');
   assert.ok(p.shows('settings'));
-  assert.ok(!galleryLink(p));
+  assert.deepEqual(pagesLinked(p), []);
 });

@@ -12,6 +12,9 @@
 /* The usage page, where its columns no longer fit side by side. */
 @custom-variant slim (@media (max-width: 760px));
 
+/* In the sound board's bar, while the page is scrolled down (music-bar.ts). */
+@custom-variant shrunk (&:is([data-shrunk] *));
+
 /* The model gallery: on a phone held sideways, and where there is room for its tabs beside its name. */
 @custom-variant low (@media (max-height: 500px));
 @custom-variant broad (@media (min-width: 1500px));

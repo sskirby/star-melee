@@ -835,8 +835,8 @@ test('the sound file links to the sound board, which plays the recipes', async (
   await openGame(page);
   await openEditor(page, 'config/sound.json');
   const [board] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
-  await board.locator('.card button').first().click();
-  await expect(board.locator('.card .stats').first()).toContainText('peak');
+  await board.locator('#board .card button').first().click();
+  await expect(board.locator('#board .card .stats').first()).toContainText('peak');
   await selectFile(page, 'config/game.json');
   await expect(page.locator('#tweaks .preview')).toBeHidden();
 });
@@ -874,6 +874,54 @@ test('a sound of the sound board plays on by itself when its button is pressed d
   await expect(playing).toHaveCount(0);
   await page.waitForTimeout(400); // lint-ok sleep: the next sound of Play all
   await expect(playing).toHaveCount(0);
+});
+
+test('a player goes from the settings to the sound board, plays its music under a sound, and goes back', async ({
+  page,
+}) => {
+  await openGame(page);
+  await page.click('#btn-settings');
+  await page.click('#sound-board-link');
+  const music = page.locator('#music .card[data-name="voyage"]'),
+    sound = page.locator('.card[data-name="shellThump"]'),
+    playing = page.locator('.card.playing');
+  await music.getByRole('button', { name: 'Play' }).click();
+  await expect(music.locator('.stats')).toHaveText('0:01 / 0:51');
+  await sound.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(playing).toHaveCount(2);
+  await music.getByRole('button', { name: 'Stop' }).click();
+  await expect(playing).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to the game' }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('the music of the sound board stays in view, and smaller, as the page is scrolled', async ({ page }) => {
+  await page.goto('tools/sound-board.html');
+  const bar = page.locator('#bar'),
+    stop = page.locator('#music .card[data-name="stations"]').getByRole('button'),
+    large = (await bar.boundingBox())!.height;
+  await page.locator('#board .card').last().scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(large / 1.8);
+  await expect(page.locator('#music canvas').last()).toBeInViewport();
+  await stop.click();
+  await expect(stop).toHaveText('Stop');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBe(large);
+});
+
+test('the search box of the sound board leaves the sounds it finds, in view', async ({ page }) => {
+  await page.goto('tools/sound-board.html');
+  const shown = page.locator('#board .card:visible');
+  await page.locator('#board .card').last().scrollIntoViewIfNeeded();
+  await page.fill('#search', 'ability.projectile');
+  await expect(shown.first()).toHaveAttribute('data-name', 'blaster');
+  await expect(shown.first().getByRole('button').first()).toBeInViewport();
+  await page.fill('#search', 'campaign quest');
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toHaveAttribute('data-name', 'questDone');
+  await expect(page.locator('#status')).toContainText('1 of ');
+  await page.fill('#search', '');
+  await expect(page.locator('.card[data-name="blaster"]')).toBeVisible();
 });
 
 /** The sound board with this on top of the game's sounds. */
