@@ -1,4 +1,5 @@
 // Where a label about a ship goes (src/ui/kit/beside-ship.ts). The real page: e2e/match/match-flow.spec.ts.
+import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { placeBesideShip } from '../../../../src/ui/kit/beside-ship.ts';

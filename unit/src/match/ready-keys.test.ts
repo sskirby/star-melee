@@ -1,4 +1,5 @@
 // Who is ready for the fight to begin, by what they pressed in its countdown (src/match/ready-keys.ts).
+import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadyKeys } from '../../../src/match/ready-keys.ts';
