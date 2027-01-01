@@ -1,5 +1,7 @@
 // What each field of config/campaign.json is for (see game.ts for how these are used).
 
+import { listed } from '../../maths/util.ts';
+import { stepKinds } from '../campaign-rules.ts';
 import type { FileDocs } from './index.ts';
 
 export const CAMPAIGN_DOCS: FileDocs = {
@@ -315,8 +317,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
       'Others come up near the ark as the quest is taken on and while it lasts, and go after it wherever it hides. If they beat it, or find it without a ship, the quest is over.',
     'quests.list[].chased.by': 'Who comes: the `id` of one of the places, one with `moves` and guards.',
     'quests.list[].chased.every': 'After how many turns another one comes.',
-    'quests.list[].steps':
-      'What there is to do, one after the other. Each step has one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose`.',
+    'quests.list[].steps': `What there is to do, one after the other. Each step has one of ${listed(stepKinds.map((kind) => `\`${kind}\``))}.`,
     'quests.list[].steps[].text': 'What the player reads while this step is next.',
     'quests.list[].steps[].go': 'Go to a hex, which is marked on the map.',
     'quests.list[].steps[].go.distance': '[nearest, furthest] it is, in hexes from the ark.',

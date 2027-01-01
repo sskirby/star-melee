@@ -7,7 +7,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
 import { crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/fight-result.ts';
 import { nextInReserve, sendHelp } from '../../../src/fight-setup/ark-help.ts';
-import { holdText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/fight-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { isPartGuarded } from '../../../src/sim/ship/flagship-hull.ts';

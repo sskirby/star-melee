@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { fightHeadline, holdText } from '../../../src/campaign/campaign-words.ts';
+import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';

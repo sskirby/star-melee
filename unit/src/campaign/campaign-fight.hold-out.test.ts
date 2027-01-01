@@ -5,7 +5,7 @@ import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/fight-result.ts';
-import { holdText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/fight-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, run, lose, playOut } from '../sim/arena.ts';

@@ -1,12 +1,6 @@
 // What the campaign's map says and offers: the words for a hex and what is there, and the buttons for it
 // (src/campaign/ui/campaign-ui.tsx draws them, Space presses the first of them, and Enter ends the turn). No page here, so the tests read it as it is.
 
-import { underWay } from '../sim/missions/convoy.ts';
-import { escortsLeft } from '../sim/world/bodies.ts';
-import { secondsToHold } from '../sim/world/task.ts';
-import { towerOf } from '../sim/missions/tug.ts';
-import { stillHere, wayOutOf } from '../sim/gates/way-out.ts';
-import type { Wreck, World } from '../sim/world/world.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
   canHear,
@@ -55,6 +49,7 @@ import {
 } from './factions.ts';
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
+import { kindsOf, type StepKind } from '../config/campaign-rules.ts';
 import { listed, counted } from '../maths/util.ts';
 import {
   difficultyOf,
@@ -70,7 +65,6 @@ import {
 } from './campaign.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
 import { caughtBy, surprise } from './campaign-fight.ts';
-import type { CrewLoss, FightResult, Who } from './fight-result.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -1002,31 +996,32 @@ const shipName = (c: Campaign, id: string): string => c.ships.find((s) => s.id =
 /** A ship within a sentence, with its ace's name if it has one. */
 const theShip = (ace: string | undefined, kind: string): string => `${ace ? `${ace}, the ` : 'the '}${kind}`;
 
-/** What can be done for a quest where the ark is. */
+/** What can be done for a quest where the ark is. (A tweak may have given its step a second kind since it was called for: only the first of STEP_ACTIONS counts then.) */
 function questActions(c: Campaign, q: QuestState): MapAction[] {
-  const { fight, give, lend: turns, choose: endings } = stepOf(c, q);
-  if (fight) return fightActions(c, q, fight);
-  if (give) return giveActions(c, q, give);
-  if (turns) return lendActions(c, q);
-  return (endings ?? []).map((e, i) => ({
-    id: `quest-${q.id}-${i}`,
-    label: questText(c, q, e.name),
-    run: (x) => choose(x, q, i),
-  }));
+  const kinds = kindsOf(stepOf(c, q)),
+    kind = (Object.keys(STEP_ACTIONS) as StepKind[]).find((one) => kinds.includes(one));
+  return kind ? STEP_ACTIONS[kind](c, q) : [];
 }
 
+/** ...in each kind of step. None in those that are done by going somewhere, or by waiting. */
+const STEP_ACTIONS: Readonly<Record<StepKind, (c: Campaign, q: QuestState) => MapAction[]>> = {
+  fight: fightActions,
+  give: giveActions,
+  lend: lendActions,
+  choose: endingActions,
+  go: () => [],
+  track: () => [],
+  hold: () => [],
+};
+
 /** To fight for a quest, and to walk away from its rounds. */
-function fightActions(
-  c: Campaign,
-  q: QuestState,
-  fight: NonNullable<CampaignQuest['steps'][number]['fight']>,
-): MapAction[] {
+function fightActions(c: Campaign, q: QuestState): MapAction[] {
   return [
     ...(mayFight(c, q)
       ? [
           {
             id: `quest-${q.id}`,
-            label: questText(c, q, fight.name),
+            label: questText(c, q, stepOf(c, q).fight!.name),
             fights: hasFoes(c, q),
             run: (x: Campaign) => x.fightFor(q),
           },
@@ -1039,12 +1034,9 @@ function fightActions(
 }
 
 /** To hand over what a quest asks for. */
-function giveActions(
-  c: Campaign,
-  q: QuestState,
-  give: NonNullable<CampaignQuest['steps'][number]['give']>,
-): MapAction[] {
+function giveActions(c: Campaign, q: QuestState): MapAction[] {
   if (!mayGive(c, q)) return [];
+  const give = stepOf(c, q).give!;
   const label = `${questText(c, q, give.name)}${goodsText(give) && ` (${goodsText(give)})`}`;
   return [{ id: `quest-${q.id}`, label, run: (x) => giveFor(x, q) ?? true }];
 }
@@ -1056,6 +1048,15 @@ function lendActions(c: Campaign, q: QuestState): MapAction[] {
     id: `lend-${id}`,
     label: `Lend ${theShip(toLend(c, id)?.name, shipName(c, id))}`,
     run: (x) => lend(x, q, id),
+  }));
+}
+
+/** To choose how a quest ends. */
+function endingActions(c: Campaign, q: QuestState): MapAction[] {
+  return stepOf(c, q).choose!.map((e, i) => ({
+    id: `quest-${q.id}-${i}`,
+    label: questText(c, q, e.name),
+    run: (x) => choose(x, q, i),
   }));
 }
 
@@ -1397,63 +1398,6 @@ function rivalText({ name, how, gave }: RivalNews, names: (ids: string[]) => str
 /** How many ships the ark has, with one that waits for the next round of a quest's, but not those that are lent. */
 export const shipsLeft = (c: Campaign): number => c.state.fleet.length + questsOf(c).filter((q) => q.entered).length;
 
-/** The headline of a result, and the line below it. */
-interface Headline {
-  title: string;
-  sub: string;
-}
-
-/** How a trial went, for the headline of its result. */
-export const trialHeadline = (passed: boolean): Headline => ({
-  title: passed ? 'Trial passed' : 'Trial failed',
-  sub: 'None of your ships was at stake.',
-});
-
-/** How a campaign that is over ended, for the headline of the result. */
-export const overHeadline = (over: 'won' | 'lost'): Headline =>
-  over === 'won'
-    ? { title: 'The galaxy is free!', sub: 'The flagship is beaten.' }
-    : { title: 'The ark is lost', sub: 'The flagship finished it.' };
-
-/** What a fight cost a ship, beside its name. */
-export const crewLossText = ({ before, after }: CrewLoss): string => `${before} to ${after}`;
-
-/** What the fight of a quest did for it, if it was one. */
-export type QuestResult = 'won' | 'failed' | undefined;
-
-/** How a fight went, for the headline of its result. */
-export function fightHeadline(c: Campaign, result: FightResult, quest?: QuestResult): Headline {
-  const { winner, gotAway, task } = result,
-    won = wasWon(result, quest),
-    left = `${shipsText(shipsLeft(c))} left.`;
-  if (gotAway && !won) return { title: 'You got away', sub: `${left} ${FALLS_BACK}` };
-  if (task.kind === 'ward')
-    return task.safe
-      ? { title: 'It got away safely', sub: left }
-      : { title: 'The ship was destroyed', sub: shipsLeft(c) ? `${left} ${FALLS_BACK}` : NONE_LEFT };
-  if (task.kind === 'wreck')
-    return { title: WRECK_TITLES[task.to], sub: task.to === 'nobody' ? `${left} ${FALLS_BACK}` : left };
-  if (task.kind === 'convoy' && task.over) return { title: won ? 'Convoy stopped' : 'The convoy got away', sub: left };
-  if (won) return { title: task.kind === 'lasted' ? 'You held out' : 'Fight won', sub: left };
-  if (winner === 'nobody' && c.state.fleet.length && task.kind !== 'convoy' && quest !== 'failed')
-    return { title: 'Neither came home', sub: left }; // (a duel for a place: nobody guards it any more)
-  return {
-    title: winner === 'nobody' ? 'Nobody is left' : 'Fight lost',
-    sub: shipsLeft(c) ? FALLS_BACK : NONE_LEFT,
-  };
-}
-const FALLS_BACK = 'The ark falls back.',
-  NONE_LEFT = 'The ark falls back, without a ship left. Build more.';
-/** What became of a wreck that both sides were after, by who got it. */
-const WRECK_TITLES: Record<Who, string> = {
-  us: 'Towed away',
-  them: 'They got the wreck',
-  nobody: 'It burned up',
-};
-
-/** Is this a fight that the player won? (A quest may ask for something else than to beat the others.) */
-export const wasWon = ({ winner }: FightResult, quest?: QuestResult): boolean => quest === 'won' || winner === 'us';
-
 /** What a campaign that is over came to, line by line. `fewestBefore`: see CampaignMode. */
 export function recapFacts(c: Campaign, fewestBefore?: number): [string, string][] {
   const { state } = c,
@@ -1505,61 +1449,6 @@ const someOf = (names: string[]): string =>
 export function oddText(c: Campaign): string {
   const odd = oddityOf(c);
   return odd ? `Next fight: ${odd.name}. ${odd.text}` : '';
-}
-
-/** What stands over a fight that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. `here`: who plays on this screen. */
-export const holdText = (world: World | null | undefined, here: readonly number[] = [0]): string =>
-  [world && world.leaving !== null && wayOutText(world), goalText(world, here)].filter(Boolean).join('\n');
-
-/** How long to last, how a convoy fares, who has the wreck, when the ship to protect can jump, or what to do about the flagship. (Also as ours leave: those that stay can still do it.) */
-function goalText(world: World | null | undefined, here: readonly number[]): string {
-  const left = world ? secondsToHold(world) : null,
-    convoy = world?.convoys[0];
-  if (world?.wrecks.length) return world.endTimer === null ? tugText(world, world.wrecks[0], here) : '';
-  if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
-  if (convoy) return world.held || world.endTimer !== null ? '' : convoyText(convoy);
-  if (left === null) return flagshipText(world);
-  return left > 0 || !world!.holdOut!.exit ? `Hold out: ${Math.ceil(left)} s` : '';
-}
-
-/** How many transports there are left to stop, and how the others fared. (Short: small screens have little room.) */
-const convoyText = (convoy: World['convoys'][number]): string =>
-  [
-    convoy.caught || convoy.away ? `${underWay(convoy)} to stop` : `${counted(convoy.count, 'transport')} to stop`,
-    convoy.caught && `${convoy.caught} stopped`,
-    convoy.away && `${convoy.away} got away`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-/** Who has the wreck, and what to do about it. (Short, as above.) */
-function tugText(world: World, h: Wreck, here: readonly number[]): string {
-  const tower = towerOf(world, h);
-  if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
-  if (tower.side !== 0) return 'They have the wreck: stop them';
-  return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
-}
-
-/** How long it is until the way out opens, and then how many ships still have to fly into it. (Short, for the room between a phone's buttons.) */
-function wayOutText(world: World): string {
-  const gate = wayOutOf(world, world.leaving!),
-    here = stillHere(world);
-  if (!gate || !here || world.endTimer !== null) return '';
-  return gate.t > 0 ? `Gate opens in ${Math.ceil(gate.t)} s` : `Into the gate: ${here} to go`;
-}
-
-/** What to do about the flagship in this phase of its fight, if it is there. */
-function flagshipText(world: World | null | undefined): string {
-  const boss = world?.ships.find((s) => s.flagship);
-  if (!world || !boss?.alive || world.endTimer !== null) return '';
-  const { phase } = boss.flagship!,
-    escorts = escortsLeft(world, boss);
-  return [
-    '',
-    `Shielded: beat its ${escorts === 1 ? 'last escort' : `${escorts} escorts`}`,
-    'Shield down: shoot it apart',
-    "Desperate: don't get rammed",
-  ][phase === 1 && !escorts ? 2 : phase]; // (the last escort can go before the flagship has noticed)
 }
 
 /**

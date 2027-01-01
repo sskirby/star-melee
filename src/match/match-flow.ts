@@ -37,7 +37,7 @@ import { DuelMode, PracticeMode } from './modes/duel.ts';
 import { GauntletMode } from './modes/gauntlet.ts';
 import { MeleeMode } from './modes/melee.ts';
 import { MeleeSeating, type MeleeSides } from '../melee/melee-seating.ts';
-import { holdText } from '../campaign/campaign-words.ts';
+import { holdText } from '../campaign/fight-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';

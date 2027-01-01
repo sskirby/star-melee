@@ -2,7 +2,8 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightHeadline, outcomeText } from '../../src/campaign/campaign-words.ts';
+import { outcomeText } from '../../src/campaign/campaign-words.ts';
+import { fightHeadline } from '../../src/campaign/fight-words.ts';
 import { hexDistance, sameHex } from '../../src/maths/hex.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../../src/campaign/quests.ts';
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
