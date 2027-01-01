@@ -169,8 +169,8 @@ function countPictures(game: BareGame['game']) {
 }
 
 /** A fight that has gone on for a moment, all of whose pictures have been made, and the count of them from there on. */
-async function fighting(p?: BareGame) {
-  p ??= await openGame();
+async function fighting(opened?: BareGame) {
+  const p = opened ?? (await openGame());
   const { game } = p;
   game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
   game.setRendering(true);

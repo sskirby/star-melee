@@ -390,8 +390,9 @@ function resolve(schema: Schema, root: Schema): Resolved {
 }
 
 /** Follow a $ref to what it stands for, within any narrower limits set beside it, and the name of its type. */
-function follow(schema: Schema, root: Schema): Resolved {
-  let name: string | undefined;
+function follow(from: Schema, root: Schema): Resolved {
+  let schema = from,
+    name: string | undefined;
   while (schema.$ref) {
     name ??= schema.$ref.replace('#/definitions/', '');
     const { $ref, minimum, maximum, exclusiveMinimum, exclusiveMaximum } = schema;

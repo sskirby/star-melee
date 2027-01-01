@@ -239,10 +239,10 @@ export abstract class World {
   /** Called as each step begins (the renderer remembers where everything was: src/render/between-steps.ts). */
   beforeStep?: () => void;
 
-  /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
-  constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
+  /** `rules` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
+  constructor(rules: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
     this.maxThings = opts.maxThings ?? Infinity;
-    game = withHazardLevel(game, opts.hazardLevel ?? 'normal');
+    const game = withHazardLevel(rules, opts.hazardLevel ?? 'normal');
     this.game = game;
     this.arena = new Arena(game.arena.width, game.arena.height);
     this.dt = game.physics.timestep;
@@ -386,9 +386,9 @@ export abstract class World {
     kick(e, ax, ay, dt);
   }
 
-  /** Move a body on by one step (of `dt` seconds), under gravity or not. Less time goes by for it in an enemy's tear. */
-  integrate(e: Moving, gravity: boolean, dt = this.dt): void {
-    dt *= paceOf(this, e);
+  /** Move a body on by one step (of so many `seconds`), under gravity or not. Less time goes by for it in an enemy's tear. */
+  integrate(e: Moving, gravity: boolean, seconds = this.dt): void {
+    const dt = seconds * paceOf(this, e);
     if (gravity) this.applyGravity(e, dt);
     const top = this.game.physics.absoluteMaxSpeed;
     limitSpeed(e, 'speed' in e && typeof e.speed === 'number' ? Math.max(top, e.speed) : top); // (a projectile made to fly faster than that does)

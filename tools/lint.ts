@@ -764,7 +764,8 @@ export function lint(file: string, source: string, colors: Map<string, string>):
 }
 
 /** The file with all rewritten that can be. */
-export function fixed(file: string, source: string, colors: Map<string, string>): string {
+export function fixed(file: string, before: string, colors: Map<string, string>): string {
+  let source = before;
   for (;;) {
     // From the end, so that places further up stay where they are. Of two that overlap, the inner one waits for the next round.
     const fixes = lint(file, source, colors)

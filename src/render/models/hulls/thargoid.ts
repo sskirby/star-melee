@@ -210,7 +210,7 @@ export const thargoid: HullBuilder = (m, k) => {
           -0.02 - 0.1 * Math.sqrt(1 - (1 - u) ** 2) - 0.012 * Math.cos(a * 8) * u * (1 - u) * 4,
         ];
       },
-      (u, v) => deep.clone().lerp(mid, 0.5 + 0.4 * Math.cos(v * PI * 16)),
+      (_, v) => deep.clone().lerp(mid, 0.5 + 0.4 * Math.cos(v * PI * 16)),
     ),
     shell,
     [0, 0, 0],

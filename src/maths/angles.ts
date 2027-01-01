@@ -90,7 +90,6 @@ export function within(angle: Radians, limit: number): boolean {
 
 /** Bring an angle into (-PI, PI], so that differences between angles compare the short way round. */
 export function normAngle(a: number): Radians {
-  a = (a + Math.PI) % FULL_TURN;
-  if (a < 0) a += FULL_TURN;
-  return (a - Math.PI) as Radians;
+  const past = (a + Math.PI) % FULL_TURN;
+  return ((past < 0 ? past + FULL_TURN : past) - Math.PI) as Radians;
 }

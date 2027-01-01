@@ -151,8 +151,11 @@ function gradientNoise(seed: number): Noise3 {
 }
 
 /** `octaves` layers of a noise, each half as strong and twice as fine as the last. */
-function fbm(noise: Noise3, x: number, y: number, z: number, octaves: number): number {
-  let sum = 0,
+function fbm(noise: Noise3, x0: number, y0: number, z0: number, octaves: number): number {
+  let x = x0,
+    y = y0,
+    z = z0,
+    sum = 0,
     amp = 0.6;
   for (let i = 0; i < octaves; i++) {
     sum += amp * noise(x, y, z);
@@ -165,8 +168,11 @@ function fbm(noise: Noise3, x: number, y: number, z: number, octaves: number): n
 }
 
 /** Mountain chains: sharp crests, 0 to about 1, with the finer ones on the flanks of the bigger. */
-function ridges(noise: Noise3, x: number, y: number, z: number, octaves: number): number {
-  let sum = 0,
+function ridges(noise: Noise3, x0: number, y0: number, z0: number, octaves: number): number {
+  let x = x0,
+    y = y0,
+    z = z0,
+    sum = 0,
     amp = 0.55,
     on = 1;
   for (let i = 0; i < octaves; i++) {

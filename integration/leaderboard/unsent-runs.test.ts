@@ -69,7 +69,8 @@ const passTimes = async (times: number, seconds: number) => {
 const bySeed = (said: Record<number, object | Error | Promise<object>>) => (seed: number) => said[seed] ?? taken();
 /** The service takes this many more runs, and says of the rest that they came too often. */
 function takesOnly(count: number): void {
-  answer = () => (count-- > 0 ? taken() : { error: 'too-often' });
+  let left = count;
+  answer = () => (left-- > 0 ? taken() : { error: 'too-often' });
 }
 /** The service keeps to itself what it has to say, until what this returns tells it to whoever asked last. */
 function holdAnswers(): (said: object) => void {

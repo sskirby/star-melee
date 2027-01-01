@@ -88,6 +88,9 @@ test('the tests that show whether fights are the same on every processor run on 
 test('CI looks for maths and colours written out by hand', () =>
   assert.ok(workflow.includes('        run: node tools/lint.ts\n')));
 
+test('CI looks for what Biome finds hard to read', () =>
+  assert.ok(workflow.includes('        run: npx biome lint --reporter=summary\n')));
+
 test('CI looks for code that is not formatted', () =>
   assert.ok(workflow.includes('        run: npx biome format --reporter=summary\n')));
 

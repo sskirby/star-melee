@@ -131,12 +131,13 @@ class Party {
 
   /** Up to `n` messages arrive, one from each connection in turn. */
   arrive(n: number): void {
-    for (let moved = true; moved && n > 0; ) {
+    let left = n;
+    for (let moved = true; moved && left > 0; ) {
       moved = false;
       for (const l of this.room.links)
-        if (n > 0 && l.deliver()) {
+        if (left > 0 && l.deliver()) {
           moved = true;
-          n--;
+          left--;
         }
       if (!moved)
         for (const g of this.here)

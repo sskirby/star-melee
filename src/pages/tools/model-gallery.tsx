@@ -51,7 +51,7 @@ const GoLink = ({ to, go, ...props }: GoLinkProps) => (
 /** Keep what is picked in view, in a row that scrolls sideways. */
 function useInView(picked: string) {
   const row = useRef<HTMLElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: it is for when another is picked
+  // (For when another is picked.)
   useEffect(() => {
     const on = row.current?.querySelector<HTMLElement>('[aria-current]');
     if (on) row.current!.scrollLeft = on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2;

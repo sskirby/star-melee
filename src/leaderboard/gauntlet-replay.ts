@@ -25,11 +25,12 @@ export interface PlayedRun {
   partner?: { ship: string; upgrades: string[]; repairs: number; computer?: Skill };
 }
 
-/** Fly the fight that the run has come to, by the keys from `step` on. Returns where those of the next one begin. */
-function playFight(run: GauntletRun, game: Config['game'], keys: Uint8Array, step: number): number {
+/** Fly the fight that the run has come to, by the keys from step `first` on. Returns where those of the next one begin. */
+function playFight(run: GauntletRun, game: Config['game'], keys: Uint8Array, first: number): number {
   const { start } = run,
     world = stopWorld(game, start),
     pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
+  let step = first;
   while (!world.over) {
     if (step >= keys.length) throw new Error('the keys end before the run does');
     world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);

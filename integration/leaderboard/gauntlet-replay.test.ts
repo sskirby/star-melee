@@ -76,8 +76,8 @@ test('a run with a failed mission comes to the same when it is played again', as
 });
 
 /** Fly runs, from this seed on, until one can be sent. Returns its seed. */
-function flyToASendableRun(p: BareGame, seed: number): number {
-  for (; ; seed++) {
+function flyToASendableRun(p: BareGame, first: number): number {
+  for (let seed = first; ; seed++) {
     flyRun(p, seed);
     if (p.game.gauntlet.toSend) return seed;
   }

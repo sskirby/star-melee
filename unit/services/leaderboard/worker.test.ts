@@ -348,7 +348,8 @@ test('runs that a check had no time for are as good as new', async () => {
 });
 
 /** Runs checks, a day apart, until one run is left waiting: a check that has run `bad` dies. Returns how many it took. */
-async function checkUntilOneWaits(query: Query, waiting: number, bad: number): Promise<number> {
+async function checkUntilOneWaits(query: Query, runs: number, bad: number): Promise<number> {
+  let waiting = runs;
   let x = 1,
     checks = 0;
   const random = () => (x = (x * 16807) % 2147483647) / 2147483647;

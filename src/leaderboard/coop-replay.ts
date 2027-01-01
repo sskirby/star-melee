@@ -21,15 +21,22 @@ const asPlayed = ({ base, upgrades, repairs }: CoopRun['runs'][number]) => ({
 });
 
 /**
- * Fly the fight that the run has come to, by the keys of both from `step` on. Returns where those of the next one begin.
+ * Fly the fight that the run has come to, by the keys of both from step `first` on. Returns where those of the next one begin.
  * `online`: they played over the network (SentPartner).
  */
-function playCoopFight(run: CoopRun, game: Config['game'], held: Uint8Array[], step: number, online?: boolean): number {
+function playCoopFight(
+  run: CoopRun,
+  game: Config['game'],
+  held: Uint8Array[],
+  first: number,
+  online?: boolean,
+): number {
   const { start } = run,
     world = stopWorld(game, start);
   const pilots = online
     ? pilotsApart(world, start)
     : world.ships.map((s, i) => new AIPilot(world, s, start.seats[i].skill));
+  let step = first;
   while (!world.over) {
     if (step >= held[0].length) throw new Error('the keys end before the run does');
     world.step([...held.map((of) => unpackInput(of[step])), ...pilots.slice(held.length).map((p) => p.update())]);
