@@ -1,6 +1,6 @@
 // The gauntlet's map in the real game (integration/support/bare-game.ts): choosing a way after a stop, what the screens say of missions, aces,
 // bosses and the dock, for one player and for two, and today's map on the menu. (The rules: unit/src/gauntlet/gauntlet-map.test.ts. Online: unit/src/online/online-gauntlet.test.ts.)
-import { test, type TestContext } from 'node:test';
+import { mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import type { StopKind } from '../../src/config/types.ts';
@@ -90,6 +90,14 @@ test('a card says who waits at each stop, and what it brings', async () => {
   const run = p.game.gauntlet.run!;
   assert.ok(ace.startsWith(`Ace: ${run.aces[1].name}Normal pilot`) && ace.includes('2 upgrades or repairs'), ace);
   assert.ok(ship.startsWith(`${run.opponents[1].name}Easy pilot`) && ship.includes('Upgrade or repair'), ship);
+});
+
+test('picking a way is not heard as an upgrade', async () => {
+  const p = await onTheWay(['ship', 'ace']),
+    acted = mock.method(p.game.sound, 'acted', () => {}).mock;
+  p.game.gauntlet.choose(0);
+  assert.equal(p.game.state, 'playing');
+  assert.equal(acted.callCount(), 0);
 });
 
 test('the keys move the highlight between the ways, and Enter flies the highlighted one', async () => {

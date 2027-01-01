@@ -1088,6 +1088,7 @@ export class Game extends MatchFlow {
   /** The game stops for good with this error, or as soon as the player has finished in the config editor. */
   private stopWith(err: unknown): void {
     this.sound.reset();
+    this.sound.setMusic(null);
     const stop = () => {
       this.online?.close();
       this.onStopped?.(err);

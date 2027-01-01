@@ -149,6 +149,7 @@ const OPTION_LABELS: Record<Option, string> = {
 };
 /** The settings, by the words of the Settings page. */
 export const SETTING_LABELS = {
+  music: 'Music',
   cameraShake: 'Camera shake',
   detail: 'Detail',
   frameRate: 'Show frame rate',

@@ -86,6 +86,16 @@ test('a few failed frames do not stop a local match, and each error is reported 
   assert.ok(p.shows('pause'));
 });
 
+test('the music ends with a game that has stopped', async () => {
+  const { p, k } = await running();
+  const places: unknown[] = [];
+  k.sound.setMusic = (place) => void places.push(place);
+  k.tick = fails();
+  loop(p, 1000);
+  assert.equal(goesOn, false);
+  assert.equal(places.at(-1), null);
+});
+
 test('an error in every frame stops the game, and is reported though five other kinds were before', async () => {
   const { p, k, stopped } = await running();
   let n = 0;

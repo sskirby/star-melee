@@ -141,10 +141,7 @@ export interface MasterSettings {
   reverb: ReverbSettings | false;
 }
 
-/**
- * The music of a place: one of the game's own pieces (anthem, uncharted, stations), or the address of a sound file of your own. false for none.
- * @minLength 1
- */
+/** The music of a place: one of the game's own pieces (anthem, uncharted, stations), or the address of a sound file of your own. false for none. */
 export type MusicPiece = string | false;
 
 export interface MusicSettings {

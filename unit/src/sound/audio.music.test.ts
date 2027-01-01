@@ -1,11 +1,12 @@
 // When the music may be heard, and how loud (src/sound/audio.ts). Which piece plays: unit/src/sound/music.test.ts.
 
+import '../../support/chance.ts';
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { rereadSettings, setSetting } from '../../../src/settings/settings.ts';
 import type { MusicPlace } from '../../../src/sound/music.ts';
 import { fakeSound } from './fakes/synth.ts';
-import { FakeAudio, musicFile } from './fakes/audio.ts';
+import { FakeAudio, musicFile, type FakeNode } from './fakes/audio.ts';
 
 const page = { visibilityState: 'visible' };
 Object.assign(globalThis, { document: page });
@@ -15,13 +16,13 @@ beforeEach(() => {
   rereadSettings();
 });
 
-/** Sound that is on, at full volume, with music at half of it. `at`: the player is at this place for a while. */
-function withMusic(t: TestContext) {
+/** Sound that is on, at full volume, with music at half of it (or at `volume`). `at`: the player is at this place for a while. */
+function withMusic(t: TestContext, volume = 0.5) {
   const { sound } = fakeSound({
       masterVolume: 0.8,
-      music: { volume: 0.5, menu: 'anthem', map: false, fight: 'stations' },
+      music: { volume, menu: 'anthem', map: false, fight: 'stations' },
     }),
-    audio = Object.assign(new FakeAudio(1000), { state: 'running', suspend: async () => {}, resume: async () => {} });
+    audio = Object.assign(new FakeAudio(1000), { suspend: async () => {}, resume: async () => {} });
   sound.ctx = audio as unknown as AudioContext;
   sound.master = audio.createGain() as unknown as GainNode;
   sound.volume = 1;
@@ -37,7 +38,7 @@ function withMusic(t: TestContext) {
       const { gain } = audio.destination.from[0];
       return gain.told.at(-1)?.[1] ?? gain.value;
     };
-  return { sound, at, heard, level, downloads: () => fetched.callCount() };
+  return { sound, audio, at, heard, level, downloads: () => fetched.callCount() };
 }
 
 test('no music is downloaded before the first key or click, as nothing can sound until then', async (t) => {
@@ -49,6 +50,19 @@ test('no music is downloaded before the first key or click, as nothing can sound
   sound.ctx = ctx;
   await at('menu');
   assert.equal(downloads(), 1);
+});
+
+test('no music is downloaded while the browser still holds the sound back', async (t) => {
+  const { audio, at, downloads } = withMusic(t);
+  audio.state = 'suspended';
+  await at('menu');
+  assert.equal(downloads(), 0);
+});
+
+test('no music is downloaded by a config with its volume at 0', async (t) => {
+  const { at, downloads } = withMusic(t, 0);
+  await at('menu');
+  assert.equal(downloads(), 0);
 });
 
 test('no music is downloaded for a player who has turned it off', async (t) => {
@@ -74,16 +88,54 @@ test('music that is turned off in Settings stops', async (t) => {
   assert.equal(heard(), 0);
 });
 
-test('music stops while the page is out of sight', async (t) => {
-  const { sound, at, heard } = withMusic(t);
-  await at('menu');
+/** The player has gone to another tab, with the music playing. */
+async function hidden(t: TestContext) {
+  const s = withMusic(t);
+  await s.at('menu');
+  assert.equal(s.heard(), 1);
   page.visibilityState = 'hidden';
-  sound.pageHidden();
+  s.sound.pageHidden();
+  return s;
+}
+
+test('music stops as the page goes out of sight', async (t) => {
+  const { heard } = await hidden(t);
   assert.equal(heard(), 0);
-  await at('menu'); // (an online match goes on in a hidden page)
+});
+
+test('no music begins out of sight, where an online match goes on', async (t) => {
+  const { at, heard } = await hidden(t);
+  await at('fight');
   assert.equal(heard(), 0);
+});
+
+test('music comes back with the page', async (t) => {
+  const { at, heard } = await hidden(t);
   page.visibilityState = 'visible';
   await at('menu');
+  assert.equal(heard(), 1);
+});
+
+/** A fight is paused, for so long that the sound has been put to sleep. */
+async function asleep(t: TestContext) {
+  const s = withMusic(t);
+  await s.at('fight');
+  s.sound.hold(true);
+  s.audio.state = 'suspended';
+  return s;
+}
+
+test('the music of a fight that is left in its pause is not heard again', async (t) => {
+  const { audio, at } = await asleep(t),
+    [volume] = audio.all('noise')[0].to as FakeNode[];
+  await at('menu');
+  assert.deepEqual(volume.to, []);
+});
+
+test('a pause keeps its music through a look at another tab', async (t) => {
+  const { sound, heard } = await asleep(t);
+  page.visibilityState = 'hidden';
+  sound.pageHidden();
   assert.equal(heard(), 1);
 });
 

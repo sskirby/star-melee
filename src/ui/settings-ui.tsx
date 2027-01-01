@@ -126,14 +126,23 @@ export const SettingsGear = ({ g }: GameProps) => {
 /** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
+interface RowProps {
+  label: string;
+  hint?: ReactNode;
+  /** It shares its line with another, where there is room for both. */
+  shares?: boolean;
+}
 /** One setting: its name, a word on it, and what sets it, which goes below where there is no room beside. */
-const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
+const Row = ({ label, hint, shares, children }: RowProps & { children: ReactNode }) => (
   <div
     role="group"
     aria-label={label}
-    className="flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2"
+    className={cx(
+      'flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2',
+      shares && 'flex-auto gap-x-2',
+    )}
   >
-    <div className="min-w-20 flex-1">
+    <div className={cx('flex-1', !shares && 'min-w-20')}>
       <div className="text-sm font-semibold">{label}</div>
       {hint && <div className="text-xs opacity-65 phone:text-2xs">{hint}</div>}
     </div>
@@ -146,8 +155,8 @@ const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; child
 /** The settings that are on or off. */
 type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
-const OnOff = ({ g, of, label, hint }: GameProps & { of: Switch; label: string; hint?: ReactNode }) => (
-  <Row label={label} hint={hint}>
+const OnOff = ({ g, of, ...row }: GameProps & RowProps & { of: Switch }) => (
+  <Row {...row}>
     {[true, false].map((on) => (
       <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>
         {on ? 'On' : 'Off'}
@@ -258,10 +267,12 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </Section>
           {!silent && (
             <Section title="Sound" className={cx(LOW, 'flex-1')}>
-              <Row label="Volume">
-                <VolumeSlider g={g} />
-              </Row>
-              <OnOff g={g} of="music" label="Music" />
+              <div className="flex flex-wrap gap-x-5 phone:gap-x-3">
+                <Row label="Volume" shares>
+                  <VolumeSlider g={g} />
+                </Row>
+                <OnOff g={g} of="music" label="Music" shares />
+              </div>
             </Section>
           )}
         </div>

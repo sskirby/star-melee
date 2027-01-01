@@ -674,6 +674,15 @@ const metalAndCrew = (page: Page) =>
     const { metal, crew } = window.starMelee.campaign.run!.state;
     return [metal, crew];
   });
+/** The sounds of what the player does from here on. */
+async function actionsHeard(page: Page) {
+  const cues = await page.evaluateHandle(() => {
+    const heard: string[] = [];
+    window.starMelee.sound.acted = (cue) => void heard.push(cue);
+    return heard;
+  });
+  return () => cues.jsonValue();
+}
 const blueprintsOwned = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.blueprints.join());
 
 test("the smugglers' market by mouse: a deal, a swap, a blueprint for another, and the shop", async ({ page }) => {
@@ -681,7 +690,8 @@ test("the smugglers' market by mouse: a deal, a swap, a blueprint for another, a
   await openGame(page);
   await setOut(page);
   await arriveAtAMarket(page);
-  const said = page.locator('#market-said');
+  const said = page.locator('#market-said'),
+    heard = await actionsHeard(page);
   await page.locator('#map-trade').click();
   await page.locator('#market-deal').dblclick();
   expect(await metalAndCrew(page)).toEqual([35, 67]);
@@ -705,6 +715,7 @@ test("the smugglers' market by mouse: a deal, a swap, a blueprint for another, a
   expect(await metalAndCrew(page)).toEqual([45, 52]);
   await page.locator('#market-buy-0').click();
   expect(await metalAndCrew(page)).toEqual([39, 55]);
+  expect(await heard(), 'a sound for each').toEqual(Array(5).fill('bought'));
   await page.locator('#map-market-done').click();
   await expect(page.locator('#map-trade')).toBeVisible();
   // By keyboard the focus goes in and comes back.

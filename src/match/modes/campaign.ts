@@ -341,7 +341,7 @@ export class CampaignMode extends GameMode {
     this.pickedStart = this.pickedDifficulty = null;
     this.unlockedNow = [];
     this.freshStarts = [];
-    this.unfit = false;
+    this.unfit = this.questWon = false;
     this.keep(this.kept);
     this.news = this.kept.state.lastArk ? { ...nothing(), wreckAhead: true } : null;
     this.alarmedNow = '';
@@ -560,6 +560,7 @@ export class CampaignMode extends GameMode {
       return;
     }
     countEvent('campaign/taken-back');
+    this.questWon = false;
     this.keep(campaign);
     this.showMap(campaign);
     this.startBattle();

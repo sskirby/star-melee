@@ -164,6 +164,23 @@ test("a picture that can't be made is one error a visit, with its cause", (t) =>
   assert.equal(mock.callCount(), 3, 'times on the console');
 });
 
+test('a piece of music that is broken is one error a visit, with its cause', async (t) => {
+  quiet(t);
+  const { game } = await openGame(),
+    { sound } = game,
+    cause = new Error('not a sound file');
+  t.mock.method(globalThis, 'fetch', async () => new Response(new ArrayBuffer(8)));
+  sound.ctx = { state: 'running', decodeAudioData: () => Promise.reject(cause) } as unknown as AudioContext;
+  for (const place of ['menu', 'map', 'menu'] as const) {
+    sound.setMusic(place);
+    await new Promise(setImmediate);
+  }
+  assert.deepEqual(
+    errors.map((e) => [e.err.message, e.tags.survived]),
+    [['The music: not a sound file', 'yes']],
+  );
+});
+
 /** A renderer whose driver says this of the fragment shader called `name`, on its second line of code. Returns what three.js calls as one fails. */
 function failingShader(says: string, { name = 'glow', lost = false, report = reportShaders } = {}): () => void {
   const renderer = report({ debug: {} } as THREE.WebGLRenderer);

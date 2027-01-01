@@ -4,8 +4,18 @@ import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
 import type { ActionCue } from '../../src/sound/audio.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
+import { levelOf, modsAboard } from '../../src/campaign/ark-mods.ts';
 import { buy, marketOf } from '../../src/campaign/market.ts';
-import { arkAt, dealtGame, campaign, haveMoved, lose, pressWhenReady, theirSeats } from '../support/campaign-game.ts';
+import {
+  arkAt,
+  dealtGame,
+  campaign,
+  haveMoved,
+  lose,
+  planetWon,
+  pressWhenReady,
+  theirSeats,
+} from '../support/campaign-game.ts';
 
 /** The sounds of what is done from now on. */
 function sounds(p: BareGame): ActionCue[] {
@@ -104,6 +114,39 @@ test('a quest that a battle finished is heard once the map is back', async () =>
   assert.deepEqual(cues, ['questDone']);
 });
 
+test('a battle without a quest brings no sound to the map', async () => {
+  const { p } = await planetWon(),
+    cues = sounds(p);
+  pressWhenReady(p);
+  assert.ok(p.game.choosing);
+  assert.deepEqual(cues, []);
+});
+
+test('a quest of the last campaign is not heard on the map of a new one', async () => {
+  const p = await leechSaved(),
+    cues = sounds(p);
+  p.game.campaign.startNew(8);
+  assert.deepEqual(cues, []);
+});
+
+test('a quest is not heard when the battle that finished it is taken back', async () => {
+  const p = await leechSaved(),
+    c = p.game.campaign.run!,
+    cues = sounds(p);
+  c.takeBack = () => true;
+  p.game.campaign.takeBack();
+  assert.deepEqual(cues, []);
+});
+
+test('a campaign that ends on the map is not heard as a move', async () => {
+  const { p, cues } = await onMap();
+  p.game.campaign.onMap((c) => {
+    c.state.ark = { row: 0, col: 0 };
+    c.state.over = 'lost';
+  });
+  assert.deepEqual(cues, []);
+});
+
 test('an improvement that is given is heard', async () => {
   const { p, c, cues } = await onMap();
   c.state.offers = [['bunks', 'armor', 'mass']];
@@ -116,5 +159,21 @@ test('a mod that is picked for the ark is heard', async () => {
   const { p, c, cues } = await onMap();
   c.state.modOffers = [['guns', 'crates', 'drive']];
   p.game.campaign.pickMod('guns');
+  assert.deepEqual(cues, ['upgraded']);
+});
+
+test('a mod that is taken out of the ark makes no sound of an improvement', async () => {
+  const { p, c, cues } = await onMap();
+  const [{ mod }] = modsAboard(c);
+  p.game.campaign.held(`take out ${mod.id}`);
+  assert.equal(levelOf(c, mod.id), 0);
+  assert.deepEqual(cues, []);
+});
+
+test('the perk of an ace is heard', async () => {
+  const { p, c, cues } = await onMap();
+  c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks);
+  c.honourAll();
+  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
   assert.deepEqual(cues, ['upgraded']);
 });

@@ -3,7 +3,7 @@
 // They were written for the game and played with FluidSynth by the FluidR3 instruments, whose licence goes with them: public/fluidr3-license.txt.
 
 import type { MusicSettings } from '../config/sound-recipe.ts';
-import { reportPlayerProblem, reportSurvived } from '../telemetry/telemetry.ts';
+import { keepPrivate, reportPlayerProblem, reportSurvived, warnOnlyHere } from '../telemetry/telemetry.ts';
 
 /** Where there is music of its own. The map is also any other screen between two fights. */
 export type MusicPlace = 'menu' | 'map' | 'fight';
@@ -53,6 +53,8 @@ export class Music {
   private failed: MusicPlace | null = null;
   /** The files that were downloaded, still packed: unpacked, a minute of music takes 20 MB. */
   private readonly files = new Map<string, Promise<ArrayBuffer>>();
+  /** The pieces that were said not to play. */
+  private readonly told = new Set<string>();
   /** How far into its piece each place was left. */
   private readonly leftAt = new Map<MusicPlace, number>();
 
@@ -88,13 +90,15 @@ export class Music {
     const piece = PIECES[name] ?? { url: name },
       coming = (this.coming = { place });
     try {
+      if (!(name in PIECES)) checkOwn(name);
       const file = await this.file(piece.url),
         buffer = await ctx.decodeAudioData(file.slice(0)); // (which takes what it is given away)
       if (this.coming === coming) this.start(ctx, place, buffer, piece.loop);
     } catch (cause) {
       this.files.delete(piece.url);
       if (this.coming === coming) this.failed = place;
-      tell(name, cause);
+      if (!this.told.has(name)) tell(name, cause);
+      this.told.add(name);
     } finally {
       if (this.coming === coming) this.coming = null;
     }
@@ -135,11 +139,23 @@ export class Music {
       now = ctx.currentTime;
     this.playing = null;
     this.leftAt.set(place, (offset + now - since) % loop);
+    if (ctx.state !== 'running') {
+      // In a pause the clock stands still: a fade would only be heard once that is over.
+      source.stop();
+      gain.disconnect();
+      return;
+    }
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(0, now, FADE_OUT);
     source.onended = () => gain.disconnect();
     source.stop(now + FADE_OUT * 6);
   }
+}
+
+/** A player's own piece is an address. Anything else is a misspelt name. */
+function checkOwn(name: string): void {
+  if (!/[/:]/.test(name)) throw new NotDownloaded(`it has to be ${Object.keys(PIECES).join(', ')} or an address`);
+  keepPrivate(name);
 }
 
 async function download(url: string): Promise<ArrayBuffer> {
@@ -161,6 +177,6 @@ function tell(name: string, cause: unknown): void {
     reportSurvived('The music', cause, 'music');
     return;
   }
-  console.warn(`No music: "${name}" can't be played.`, cause);
+  warnOnlyHere(`No music: "${name}" can't be played: ${String(cause)}`, 'music did not play');
   reportPlayerProblem(new Error('The music did not play'), { piece: ours ? name : 'their own', why: String(cause) });
 }

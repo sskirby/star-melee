@@ -93,13 +93,16 @@ export class FakeNode {
     to.from.push(this);
     return to;
   }
-  disconnect(): void {}
+  disconnect(): void {
+    for (const to of this.to) to.from = to.from.filter((node) => node !== this);
+    this.to = [];
+  }
   start(at: number, offset?: number): void {
     check(at, offset ?? 0);
     this.started = at;
     this.offset = offset;
   }
-  stop(at: number): void {
+  stop(at = 0): void {
     check(at);
     this.stopped = at;
   }
@@ -128,6 +131,7 @@ export class FakeAudio {
   destination = new FakeNode('speakers');
   /** Move it by hand to let time pass. */
   currentTime = 0;
+  state: AudioContextState = 'running';
 
   constructor(sampleRate: number) {
     this.sampleRate = sampleRate;
@@ -165,9 +169,9 @@ export class FakeAudio {
     return new FakeBuffer(channels, length, rate);
   }
 
-  /** A file is as long as it says: see `musicFile`. */
+  /** A file is as long as it says: see `musicFile`. As in a browser, whoever gave it has it no more. */
   decodeAudioData(file: ArrayBuffer): Promise<FakeBuffer> {
-    const [seconds] = new Float64Array(file);
+    const [seconds] = new Float64Array(structuredClone(file, { transfer: [file] }));
     return seconds ? Promise.resolve(new FakeBuffer(1, seconds, 1)) : Promise.reject(new Error('no sound file'));
   }
 

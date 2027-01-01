@@ -249,9 +249,9 @@ export class Sound {
 
   /** Nothing is drawn while the page is hidden, so nothing else would stop an engine, a beam or the music sounding. */
   pageHidden(): void {
-    if (this.ctx) this.music.stop(this.ctx);
     if (!this.paused) {
       this.reset();
+      if (this.ctx) this.music.stop(this.ctx);
       return;
     }
     this.sleep(); // at once: timers run late on a hidden page
