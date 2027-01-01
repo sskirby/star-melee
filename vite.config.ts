@@ -53,6 +53,19 @@ const releaseName = (): Plugin => ({
   },
 });
 
+/** Has Vite's command line and dev server work on the whole repository, as if that were its root. */
+const wholeRepository = (): Plugin => ({
+  name: 'whole-repository',
+  config({ build: { outDir = 'dist', emptyOutDir } = {} }) {
+    const folder = path.resolve(root, outDir);
+    // (By itself, Vite would also leave old files in dist/, which is outside its root. Other folders it leaves as they are, and says so.)
+    return { build: { outDir: folder, emptyOutDir: emptyOutDir ?? (folder.startsWith(root + path.sep) || undefined) } };
+  },
+  // So that a page finds a file that is made only after something imports it.
+  configureServer: ({ watcher }) =>
+    void watcher.add(['src', 'config', 'pilots', 'services'].map((folder) => path.join(root, folder))),
+});
+
 /** On the dev server, has the pages find their font, which is outside Vite's root, where its styles do. (A build finds it by itself.) */
 const fontInDev = (): Plugin => ({
   name: 'font-in-dev',
@@ -112,8 +125,6 @@ export default defineConfig({
   appType: 'mpa',
   publicDir: path.join(root, 'public'), // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
   build: {
-    outDir: path.join(root, 'dist'),
-    emptyOutDir: true, // (Vite leaves a folder outside its root as it is, unless told)
     sourcemap: true,
     chunkSizeWarningLimit: 2000, // the game is ~1000 kB minified, three.js ~600
     // three.js, React, Sentry, CodeMirror and the config files get a file each, which keeps its name, and so its place in players' browsers, when a release
@@ -153,5 +164,5 @@ export default defineConfig({
     __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
   },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), pageStart(), releaseName(), fontInDev(), sidePages()],
+  plugins: [wholeRepository(), tailwindcss(), pageStart(), releaseName(), fontInDev(), sidePages()],
 });

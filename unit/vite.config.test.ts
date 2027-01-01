@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, createServer, loadConfigFromFile, type Rolldown } from 'vite';
+import { build, createServer, loadConfigFromFile, resolveConfig, type InlineConfig, type Rolldown } from 'vite';
 import { rulesHash } from '../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { releaseIn } from '../src/browser/release.ts';
@@ -166,7 +166,15 @@ test('what the page loads at the start leaves out the config editor, with the no
   );
 });
 
-const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'];
+/** Each page, and what it can't do without. */
+const NEEDS = {
+  'index.html': ['/index.ts', '/shared/styles.css'],
+  'arena.html': ['/arena.tsx', '/shared/styles.css'],
+  'tools/ship-gallery.html': ['/tools/ship-gallery.ts'],
+  'tools/sound-board.html': ['/tools/sound-board.ts'],
+  'tools/usage.html': ['/tools/usage.tsx'],
+};
+const PAGES = Object.keys(NEEDS);
 /** The whole site, in a folder of its own. */
 const siteFolder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
 after(() => rmSync(siteFolder, { recursive: true }));
@@ -218,28 +226,28 @@ test('no file that the game needs has a name that ad blockers stop', async () =>
 });
 
 /** The dev server, for this test only, with nothing kept. */
-async function devServer(t: TestContext): Promise<string> {
+async function devServer(t: TestContext, options: InlineConfig['server']) {
   const cacheDir = mkdtempSync(path.join(tmpdir(), 'vite-dev-'));
   const server = await createServer({
     configFile: FILE,
     logLevel: 'silent',
     cacheDir,
     optimizeDeps: { noDiscovery: true },
-    server: { port: 0, host: '127.0.0.1', watch: null, ws: false },
+    server: { port: 0, host: '127.0.0.1', ws: false, ...options },
   });
   t.after(async () => {
     await server.close();
     rmSync(cacheDir, { recursive: true });
   });
-  await server.listen();
-  return server.resolvedUrls!.local[0];
+  return server;
 }
 
 // (One test for all the pages, as the server takes a while to start.)
 test('the dev server has every page at its address on the site, with the font, styles and code that it asks for', async (t) => {
-  const base = await devServer(t),
+  const server = await (await devServer(t, { watch: null })).listen(),
+    base = server.resolvedUrls!.local[0],
     missing: string[] = [];
-  for (const page of PAGES) {
+  for (const [page, needs] of Object.entries(NEEDS)) {
     const at = new URL(page, base),
       answer = await fetch(at);
     if (!answer.ok) {
@@ -250,12 +258,40 @@ test('the dev server has every page at its address on the site, with the font, s
       ...(await answer.text()).matchAll(
         /<(?:link rel="(?:preload|stylesheet|icon)" href|script type="module" src)="([^"]+)"/g,
       ),
-    ].map(([, url]) => url);
-    assert.ok(wanted.length, page);
-    for (const url of wanted) if (!(await fetch(new URL(url, at))).ok) missing.push(`${url} of ${page}`);
+    ].map(([, url]) => new URL(url, at));
+    for (const url of wanted) if (!(await fetch(url)).ok) missing.push(`${url.pathname} of ${page}`);
+    const asked = wanted.map((url) => url.pathname);
+    missing.push(...needs.filter((path) => !asked.includes(path)).map((path) => `${path} in ${page}`));
   }
   assert.deepEqual(missing, []);
 });
+
+test('the dev server notices a new file in any folder that the pages load from', { timeout: 5_000 }, async (t) => {
+  const { watcher } = await devServer(t, {});
+  const waiting = new Set(
+    ['src/ui', 'config/ships', 'pilots/arena', 'services/usage'].map((f) => path.join(path.dirname(FILE), f)),
+  );
+  while (waiting.size) {
+    t.signal.throwIfAborted();
+    for (const folder of Object.keys(watcher.getWatched())) waiting.delete(folder);
+    await new Promise((next) => setImmediate(next));
+  }
+});
+
+/** Where a build with this --outDir goes, from the repository's folder, and whether it empties that first. */
+async function output(outDir?: string) {
+  const { root, build: to } = await resolveConfig({ configFile: FILE, logLevel: 'silent', build: { outDir } }, 'build');
+  return { folder: path.relative(path.dirname(FILE), path.resolve(root, to.outDir)), emptied: !!to.emptyOutDir };
+}
+
+test('a build goes into dist/, in place of the one before', async () =>
+  assert.deepEqual(await output(), { folder: 'dist', emptied: true }));
+
+test('a build into another folder finds it from the repository', async () =>
+  assert.equal((await output('elsewhere')).folder, 'elsewhere'));
+
+test('a build into a folder outside the repository leaves what is there', async () =>
+  assert.equal((await output(path.join(tmpdir(), 'not-ours'))).emptied, false));
 
 const inRepository = (file: string) => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
 
