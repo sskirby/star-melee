@@ -54,49 +54,74 @@ test('a computer makes way when a second person at the keyboard leaves its team 
   assert.deepEqual(sided(true, person(0), person(), computer(0), computer(1)), [0, 0, 1, 1]);
 });
 
-test('both teams have what the larger one would without teams, and more or less by hand within the limits', () => {
+test('both teams have what the larger one would have without teams', () => {
   const crowd = [person(0), computer(1), computer(1), computer(1)];
   assert.deepEqual(
     [0, 1].map((side) => sideBudget(crowd, side, 0, rules)),
     [Math.min(rules.maxBudget, 3 * usual), Math.min(rules.maxBudget, 3 * usual)],
   );
+});
+
+test("a team's budget is raised or lowered by hand within the limits, which leave enough for a ship each", () => {
   const two = [person(0), computer(1), computer(1)];
   assert.equal(sideBudget(two, 0, 10, rules), 2 * usual + 10);
   assert.equal(sideBudget(two, 0, 1e6, rules), rules.maxBudget);
   assert.deepEqual(
     [0, 1].map((side) => sideBudget(two, side, -1e6, rules)),
     [rules.minBudget, 2 * rules.minBudget],
-    'enough for a ship each',
   );
 });
 
-test('a team has a ship for each of its players, and stays as it is while it fits', () => {
+/** Three against one, with the fleets that the teams are first given. */
+function threeAgainstOne() {
   const crowd = [person(0), computer(0), computer(0), computer(1)],
-    none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 })),
-    start = fitFleets(none, crowd, ships, rules);
+    none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 }));
+  return { crowd, start: fitFleets(none, crowd, ships, rules) };
+}
+
+test('a team has a ship for each of its players', () => {
+  const { crowd, start } = threeAgainstOne();
   assert.deepEqual(sideSizes(crowd), [3, 1]);
   start.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, ships, rules, sideSizes(crowd)[side])));
+});
+
+test('a team stays as it is while it fits', () => {
+  const { crowd, start } = threeAgainstOne();
   assert.deepEqual(
     fitFleets(start, crowd, ships, rules).map((f, i) => f === start[i]),
     [true, true],
   );
+});
+
+test('a team that has too few ships for its players gets more', () => {
+  const { crowd, start } = threeAgainstOne();
   const short: SideFleet = { ...start[0], team: start[0].team.slice(0, 2) };
   assert.ok(fitFleets([short, start[1]], crowd, ships, rules)[0].team.length >= 3);
 });
 
-test('a new draw leaves the ships that are kept, until they are let go', () => {
+/** A drawn fleet, of which the first two ships are then kept. */
+function twoKept(): SideFleet {
   const fleet: SideFleet = { budget: 2 * usual, team: [], extra: 0 };
   drawFleet(fleet, ships, rules, 2);
   toggleKept(fleet, 1);
   toggleKept(fleet, 0);
+  return fleet;
+}
+
+test('a new draw leaves the ships that are kept, until they are let go', () => {
+  const fleet = twoKept();
   const [first, second] = fleet.team;
   for (let i = 0; i < 10; i++) drawFleet(fleet, ships, rules, 2);
   assert.deepEqual(fleet.team.slice(0, 2), [first, second]);
   assert.deepEqual(keptOf(fleet), [0, 1]);
   toggleKept(fleet, 0);
   assert.deepEqual(keptOf(fleet), [1]);
-  fleet.team = fleet.team.toReversed().concat(first);
-  assert.deepEqual(keptOf(fleet), [], 'said of other ships');
+});
+
+test('what was kept of other ships keeps nothing', () => {
+  const fleet = twoKept();
+  fleet.team = fleet.team.toReversed().concat(fleet.team[0]);
+  assert.deepEqual(keptOf(fleet), []);
 });
 
 test('fleets kept over a reload are read back as they were', () => {

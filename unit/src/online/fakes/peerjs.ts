@@ -2,6 +2,8 @@
 // Each peer runs FakePeer.server's script as it is made (by default it reaches the matchmaking
 // server at once); a connection and its keys channel open when the test calls opens().
 import { Emitter, JsonConnection } from '../../../support/emitter.ts';
+import { PeerChannel } from '../../../../src/online/net.ts';
+import type { DataConnection } from 'peerjs';
 
 /** The keys channel NetLink adds on the connection: it opens with it. */
 export class FakeChannel extends EventTarget {
@@ -14,6 +16,10 @@ export class FakeChannel extends EventTarget {
   opens(): void {
     this.readyState = 'open';
     this.dispatchEvent(new Event('open'));
+  }
+  /** The other side sent this on it. */
+  hears(data: unknown): void {
+    this.dispatchEvent(Object.assign(new Event('message'), { data }));
   }
   closes(): void {
     this.readyState = 'closed';
@@ -37,11 +43,22 @@ export class FakeConn extends JsonConnection {
   }
   /** The connection gets through: PeerJS's channel, and the keys channel beside it. */
   opens(): void {
-    this.open = true;
-    this.emit('open');
+    this.opensWithoutKeys();
     this.keys?.opens();
   }
+  /** ...or only PeerJS's channel. */
+  opensWithoutKeys(): void {
+    this.open = true;
+    this.emit('open');
+  }
+  /** The browser at the other end asks to be let in. */
+  asks(more: object = {}): void {
+    this.emit('data', { type: 'ask', ...more });
+  }
 }
+
+/** A host's channel to whoever is on `conn`, as it has one to each spectator. */
+export const channelOn = (conn: FakeConn): PeerChannel => new PeerChannel(conn as unknown as DataConnection);
 
 export class FakePeer extends Emitter {
   /** Every peer made, oldest first. */

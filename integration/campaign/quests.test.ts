@@ -1,5 +1,5 @@
 // The quests of a campaign as its map tells them.
-// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/campaign.test.ts. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
+// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { battleResult, outcomeText } from '../../src/campaign/campaign-words.ts';

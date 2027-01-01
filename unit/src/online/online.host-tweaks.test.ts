@@ -2,10 +2,23 @@
 // Rooms as in unit/src/online/online.test.ts. (The host's config editor: integration/online/tweaks.test.ts.)
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, shipped, Room } from './room.ts';
-import { PROTOCOL_VERSION, type Received } from '../../../src/online/protocol.ts';
+import { room, browser, muteChannel, shipped, Room } from './room.ts';
+import { PROTOCOL_VERSION, type NetMessage, type Received } from '../../../src/online/protocol.ts';
 import type { Channel } from '../../../src/online/net.ts';
-import { TALON, assertSays, assertStarts, hostSaves, inStep, pickOf, readies, states, width } from './online-room.ts';
+import type { TweakFiles } from '../../../src/config/types.ts';
+import {
+  TALON,
+  assertSays,
+  assertStarts,
+  hostSaves,
+  inStep,
+  pickOf,
+  readies,
+  startsAsIfReady,
+  states,
+  watchedRoom,
+  width,
+} from './online-room.ts';
 
 /** A host with a wider arena, a guest with a tweak of its own, and a spectator. */
 async function underHostTweaks(): Promise<Room> {
@@ -71,32 +84,27 @@ test('the host sends its tweaks once for each config, however often it is told o
   const r = await room({ host: { [TALON]: { crew: 21 } } });
   const o = r.host.online!,
     sent = { guest: 0, spectator: 0 };
+  const count = (to: keyof typeof sent, m: NetMessage) => {
+    if (m.type === 'tweaks') sent[to]++;
+  };
   r.hostLink.loses = (m) => {
-    if (m.type === 'tweaks') sent.guest++;
+    count('guest', m);
     return false;
   };
   // A spectator's end of a connection, talking for itself.
-  const spec: Channel = {
-    send: (m) => {
-      if (m.type === 'tweaks') sent.spectator++;
-    },
-    close() {},
-    onMessage() {},
-    onClose() {},
-  };
+  const spec: Channel = { ...muteChannel(), send: (m) => count('spectator', m) };
   o.addSpectator(spec);
   for (let i = 0; i < 20; i++) {
-    o.receive({ type: 'hello', v: PROTOCOL_VERSION, config: `other ${i}` });
-    spec.onMessage({ type: 'hello', v: PROTOCOL_VERSION, config: `other ${i}` });
+    const hello: Received = { type: 'hello', v: PROTOCOL_VERSION, config: `other ${i}` };
+    o.receive(hello);
+    spec.onMessage(hello);
   }
   assert.deepEqual(sent, { guest: 0, spectator: 1 }, 'the guest already has them; the spectator gets them once');
 });
 
 /** What a guest, or a spectator, is told as it leaves over these tweaks from the host. */
 async function leftOver(watching: boolean, files: unknown, configVersion: unknown = 1) {
-  const r = await room();
-  if (watching) r.watch(await browser());
-  r.settle();
+  const r = watching ? await watchedRoom() : await room();
   const g = watching ? r.watchers[0] : r.guest;
   g.online!.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
   assert.equal(g.online, null);
@@ -151,8 +159,8 @@ async function tweaksOnTheirWay() {
   r.settle();
   r.guest.online!.setReady();
   r.settle();
-  const late = [r.hostLink, theirs.other].map((link) => ({ link, deliver: link.deliver }));
-  for (const { link } of late) link.deliver = () => false;
+  const late = [r.hostLink, theirs.other]; // the host's ends
+  for (const link of late) link.stuck = true;
   await hostSaves(r, width(3000));
   return {
     r,
@@ -160,7 +168,7 @@ async function tweaksOnTheirWay() {
     host: r.host,
     guest: r.guest,
     arrive() {
-      for (const { link, deliver } of late) link.deliver = deliver;
+      for (const link of late) link.stuck = false;
       r.settle();
     },
   };
@@ -186,8 +194,7 @@ test('a "watch" from before the host\'s latest tweaks does not count, though it 
 
 test("no match starts on a guest without the host's latest tweaks, though the host believes it to be ready", async () => {
   const { host } = await tweaksOnTheirWay();
-  for (const p of host.picks) p.ready = true;
-  host.online!.maybeStart();
+  startsAsIfReady(host);
   assert.equal(host.state, 'menu');
 });
 
@@ -205,27 +212,26 @@ test("once the host's new tweaks arrive, the guest is told of them, and all play
 
 test('a spectator who hears late that the host changed its tweaks and put them back sees the match that has begun, under them', async () => {
   const r = await room();
-  const theirs = r.watch(await browser());
+  const fromWatcher = r.watch(await browser()),
+    toWatcher = fromWatcher.other;
   r.settle();
   const [watcher] = r.watchers;
   // The spectator has these, but its hello is still on its way when the host saves others, and then these again.
-  const { deliver } = theirs,
-    hold = () => false;
-  theirs.deliver = hold;
+  fromWatcher.stuck = true;
   for (const w of [3000, 3200]) {
     await hostSaves(r, width(w));
     r.settleTo(() => watcher.config.game.arena.width === w, 'the spectator has them');
   }
-  theirs.other.deliver = hold;
+  toWatcher.stuck = true;
   await hostSaves(r, width(3000));
-  theirs.deliver = deliver;
+  fromWatcher.stuck = false;
   r.settleTo(
     () => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash,
     'the guest has them',
   );
   r.ready();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
-  theirs.other.deliver = deliver;
+  toWatcher.stuck = false;
   r.settle();
   assert.equal(watcher.state, 'playing');
   assert.equal(watcher.world!.game.arena.width, 3000);
@@ -235,9 +241,7 @@ test('a spectator who hears late that the host changed its tweaks and put them b
 });
 
 test('a spectator with tweaks on their way as a player comes back is told once it has them', async () => {
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
+  const r = await watchedRoom();
   r.guest.hide();
   r.settle();
   const [watcher] = r.watchers,
@@ -253,14 +257,10 @@ test('a spectator with tweaks on their way as a player comes back is told once i
 });
 
 test('tweaks the host saves while it waits for another player reach the spectators at once, and the next guest', async () => {
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
+  const r = await watchedRoom();
   r.guest.leaveOnline();
   r.settle();
-  r.host.tweaks = { files: width(3000) };
-  r.host.useGameConfig((await browser(width(3000))).config);
-  r.host.online!.configChanged();
+  await hostSaves(r, width(3000));
   r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator has the tweaks');
   assert.equal(r.watchers[0].config.game.arena.width, 3000);
   const next = await browser();
@@ -276,10 +276,14 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
   assert.ok(r.watchers[0].online!.waiting);
 });
 
+/** What a host sends as it saves these tweaks. */
+async function tweaksMessage(files: TweakFiles): Promise<Received> {
+  const { host } = await room({ host: files });
+  return { type: 'tweaks', files, config: host.online!.configHash } as Received;
+}
+
 test('tweaks that come during a match are left alone', async () => {
-  // What the host sends when it saves these.
-  const { host } = await room({ host: width(3000) }),
-    other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
+  const other = await tweaksMessage(width(3000));
   const r = await room(),
     session = r.guest.online!,
     applied = mock.method(r.guest, 'useGameConfig');
@@ -296,9 +300,7 @@ test('tweaks that come during a match are left alone', async () => {
 });
 
 test('tweaks that reach a spectator during a match are not loaded', async () => {
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
+  const r = await watchedRoom();
   r.ready();
   const session = r.watchers[0].online!,
     applied = mock.method(r.watchers[0], 'useGameConfig');

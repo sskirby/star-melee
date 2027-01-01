@@ -9,6 +9,7 @@ import { powerUpWait } from '../../../src/sim/power-ups.ts';
 import { byId, calm } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { arkAt } from './ark.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -30,7 +31,7 @@ function there(id: string, terrain?: string, change: (rules: CampaignRules) => v
   change(rules);
   const c = Campaign.start(rules, ships, 1),
     [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
+  arkAt(c, p);
   if (terrain) {
     rules.terrain.push(...campaign.terrain.filter((t) => t.id === terrain));
     c.state.terrain = [{ kind: terrain, hexes: [{ row: p.row, col: p.col }] }];
@@ -43,57 +44,62 @@ const fight = (c: Campaign) => {
   return c.battle!;
 };
 
-test('whoever is aboard a derelict lies in wait, and so do those who guard a place in a nebula', () => {
-  for (const [id, terrain, waits] of [
-    ['derelict', undefined, true],
-    ['mine', undefined, false],
-    ['mine', 'nebula', true],
-    ['colony', 'nebula', false],
-    ['mine', 'belt', false],
-    ['station', 'nebula', false],
-    ['barracks', 'nebula', false],
-    ['convoy', 'nebula', false],
-  ] as const) {
+for (const [id, terrain, waits] of [
+  ['derelict', undefined, true],
+  ['mine', undefined, false],
+  ['mine', 'nebula', true],
+  ['colony', 'nebula', false],
+  ['mine', 'belt', false],
+  ['station', 'nebula', false],
+  ['barracks', 'nebula', false],
+  ['convoy', 'nebula', false],
+] as const) {
+  const where = terrain ? ` in a ${terrain}` : '';
+  test(`those who guard a ${id}${where} ${waits ? 'lie in wait' : "don't lie in wait"}`, () => {
     const b = fight(there(id, terrain));
-    assert.equal(!!b.ambush, waits, `${id} in ${terrain}`);
+    assert.equal(!!b.ambush, waits);
     if (waits)
       assert.deepEqual(
         b.seats.map((s) => s.arrives),
         b.seats.map((s) => (s.side ? spec.after : undefined)),
       );
     assert.ok(!('ambush' in (b.setting ?? {})));
-  }
+  });
+}
+
+test('a place can do without the ambush of its nebula', () => {
+  const c = there('mine', 'nebula', (rules) => {
+    rules.places[0].options.find((o) => o.guards)!.guards!.ambush = false;
+  });
+  assert.equal(fight(c).ambush, undefined);
 });
 
-test('a place can do without the ambush of its nebula, and other battles in one have none', () => {
-  const guards = (rules: CampaignRules) => rules.places[0].options.find((o) => o.guards)!.guards!;
-  assert.equal(
-    fight(
-      there('mine', 'nebula', (rules) => {
-        guards(rules).ambush = false;
-      }),
-    ).ambush,
-    undefined,
-  );
+test('a duel in a nebula has no ambush', () => {
   const post = there('listening-post', 'nebula');
   post.state.places[0].guards = [[A.id]];
   assert.equal(fight(post).ambush, undefined, 'a duel is as it is');
+});
+
+test('the last battle has no ambush, also in a nebula', () => {
   const c = there('mine', 'nebula');
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   c.state.terrain![0].hexes.push({ ...c.state.flagship });
   assert.ok(c.attackFlagship());
   assert.deepEqual([c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)], [undefined, false]);
 });
 
-test('power-ups come twice as often at a shipyard, and nowhere else', () => {
+/** How long it takes for a power-up to come, in a battle whose setting asks for this many times as many. */
+const powerUpWaitWith = (powerUps?: number) =>
+  powerUpWait(new World(calm, [A, B], { seed: 5, theme: battleTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }));
+
+test('a battle at a shipyard is set to have twice the power-ups, and one elsewhere is not', () => {
   const yard = fight(there('shipyard')),
     mine = fight(there('mine'));
   assert.equal(yard.setting?.powerUps, 2);
   assert.equal(mine.setting?.powerUps, undefined);
-  const wait = (powerUps?: number) =>
-    powerUpWait(
-      new World(calm, [A, B], { seed: 5, theme: battleTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }),
-    );
-  assert.equal(wait(2), wait() / 2);
+});
+
+test('power-ups come as many times as often as the setting of a battle says', () => {
+  assert.equal(powerUpWaitWith(2), powerUpWaitWith() / 2);
   assert.equal(battleTheme(calm, 'normal', 5, { powerUps: 3 })?.powerUps, 3);
 });

@@ -5,6 +5,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 
 const loaded = loadConfig(readJson),
@@ -24,13 +26,11 @@ export function there(guards = [A.id, C.id], change: (rules: CampaignRules) => v
   change(rules);
   const c = wellEquipped(Campaign.start(rules, ships, 1)),
     [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
+  arkAt(c, p);
   p.guards = [guards];
   return c;
 }
 export const beside = (c: Campaign, at: Hex) => hexesOf(c.rules.map).find((h) => hexDistance(h, at) === 1)!;
-
-const full = (c: Campaign) => c.state.fleet.map((s) => s.crew);
 
 /** The ark's ships have fought a convoy, lost none, and stopped this many of its transports. */
 export function stoppedConvoy(stopped: number) {
@@ -38,7 +38,7 @@ export function stoppedConvoy(stopped: number) {
     had = c.state.crew;
   c.act(0);
   const fought = c.battle!.convoy,
-    came = c.settle([full(c), [A.crew, 0]], 2, true, stopped);
+    came = endBattle(c, { theirs: [A.crew, 0], flew: 2, held: true, stopped });
   return { c, had, fought, came };
 }
 

@@ -17,6 +17,7 @@ import { difficultyText, fewestTurnsText } from '../../../src/campaign/campaign-
 import { loadConfig } from '../../../src/config/config.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
 import { equip } from './equipped.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
@@ -38,17 +39,15 @@ function pilots(difficulty: Skill, guards: Skill = 'normal') {
   const c = Campaign.start(structuredClone(rules), ships, 7, upgrades, undefined, undefined, difficulty),
     place = c.state.places.find((p) => p.guards[0]?.length)!;
   c.kindOf(place).options[0].guards!.skill = guards;
-  c.state.ark = { row: place.row, col: place.col };
+  arkAt(c, place);
   c.state.battle = { option: 0 };
   return c.battle!.seats;
 }
-const skillsOf = (side: number, ...of: Parameters<typeof pilots>) => [
-  ...new Set(
-    pilots(...of)
-      .filter((s) => s.side === side)
-      .map((s) => s.skill),
-  ),
+/** The skills that the pilots of a side have, each once. */
+const skills = (seats: ReturnType<typeof pilots>, side: number) => [
+  ...new Set(seats.filter((s) => s.side === side).map((s) => s.skill)),
 ];
+const skillsOf = (side: number, ...of: Parameters<typeof pilots>) => skills(pilots(...of), side);
 
 for (const [difficulty, guards, theirs] of [
   ['easy', 'normal', 'easy'],
@@ -70,7 +69,7 @@ for (const difficulty of SKILLS) {
 test('the flagship is flown worse on easy', () => {
   const c = begin('easy');
   c.state.battle = 'flagship';
-  assert.deepEqual([...new Set(c.battle!.seats.filter((s) => s.side === 1).map((s) => s.skill))], ['easy']);
+  assert.deepEqual(skills(c.battle!.seats, 1), ['easy']);
 });
 
 /** How much the alarm rises in a turn. */
@@ -110,12 +109,17 @@ test('a difficulty that a tweak has made like normal says nothing', () => {
 
 // ---------------------------------------------------------------- what the player has won
 
+/** The record after this campaign was won, too. */
+const winning = (record: StartsRecord, c: Campaign) => {
+  c.state.over = 'won';
+  return withCampaign(record, c);
+};
 /** The record after a win from the first start in so many turns, for each of these. */
 const afterWins = (...wins: [Skill, number][]): StartsRecord =>
   wins.reduce((record, [difficulty, turn]) => {
     const c = begin(difficulty);
-    Object.assign(c.state, { over: 'won', turn });
-    return withCampaign(record, c);
+    c.state.turn = turn;
+    return winning(record, c);
   }, NO_RECORD);
 
 test('the fewest turns of a win are kept for each difficulty', () => {
@@ -133,11 +137,10 @@ test('a campaign that was lost is no win', () => {
 test('wins on easy unlock starts as any others do', () => {
   const unlock = rules.starts.find((s) => s.unlock?.by === 'starts')!,
     from = startsOf(rules).slice(0, unlock.unlock!.count);
-  const record = from.reduce((r, start) => {
-    const c = Campaign.start(rules, ships, 7, upgrades, start, undefined, 'easy');
-    c.state.over = 'won';
-    return withCampaign(r, c);
-  }, NO_RECORD);
+  const record = from.reduce(
+    (r, start) => winning(r, Campaign.start(rules, ships, 7, upgrades, start, undefined, 'easy')),
+    NO_RECORD,
+  );
   assert.ok(isOpen(record, unlock));
 });
 
@@ -173,8 +176,8 @@ test('a win from before turns were kept says nothing of them', () =>
 
 test('the next win gives such an old one its turns', () => {
   const c = begin();
-  Object.assign(c.state, { over: 'won', turn: 33 });
-  assert.deepEqual(withCampaign(parseRecord(OLD), c).wins[FIRST_START], { normal: 33 });
+  c.state.turn = 33;
+  assert.deepEqual(winning(parseRecord(OLD), c).wins[FIRST_START], { normal: 33 });
 });
 
 test('wins are the same once they are kept and read again', () => {

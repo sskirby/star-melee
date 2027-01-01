@@ -122,55 +122,62 @@ const LIKES = [
   'lab',
 ];
 
-/** Play one turn. `bold`: how many ships it wants before it goes for the flagship by itself. Once that hunts it, all docks full will do. */
-export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
-  const { state } = c,
-    isReady = () => state.fleet.length >= (c.hunted ? Math.min(bold, c.ark.docks) : bold);
-  const spend = () => {
-    // The first improvement that is any good to a ship: one it has in the fleet if there is one.
-    while (c.choices.length) {
-      const ids = [...state.fleet.map((s) => s.id), ...state.blueprints],
-        pick = c.choices.flatMap(({ id }) => ids.flatMap((ship) => (c.canImprove(ship, id) ? [{ ship, id }] : [])))[0];
-      if (!pick || !c.improve(pick.ship, pick.id)) break;
-    }
-    while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
-    // The strongest ship that a faction shares.
-    for (let pick = shipPick(c); pick; pick = shipPick(c))
-      pickShip(c, pick.ships.reduce((a, b) => (b.score > a.score ? b : a)).id);
-    c.fillAll();
-    // Of the mods to pick from, the one that it thinks most of. It raises those once there is no dock free for a ship, but a launch bay as soon as a ship waits for one.
-    while (modChoices(c).length) {
-      const picked = [...modChoices(c)]
-        .sort((a, b) => LIKES.indexOf(a.id) - LIKES.indexOf(b.id))
-        .some((m) => pickMod(c, m.id));
-      if (!picked) skipMods(c);
-    }
-    for (const {
-      mod: { id },
-    } of modsAboard(c))
-      if (state.fleet.length >= (id === 'bays' ? c.launches + 1 : c.ark.docks)) raiseMod(c, id);
-    for (;;) {
-      const best = state.blueprints
-        .filter((id) => c.canBuild(id) && state.crew >= c.costOf(id).crew)
-        .sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
-      if (!best) return;
-      c.build(best);
-    }
-  };
-  const fight = () => {
-    while (c.battle) {
-      c.settle(...fly(c.battle));
-      if (c.canTakeBack) c.takeBack();
-    }
-  };
-  spend();
-  if (c.canAttackFlagship && isReady()) {
-    c.attackFlagship();
-    fight();
-    return;
+/** Spends what the ark has and takes what it is offered: improvements, perks, shared ships, crew, mods and new ships. */
+function spend(c: Campaign): void {
+  const { state } = c;
+  // The first improvement that is any good to a ship: one it has in the fleet if there is one.
+  while (c.choices.length) {
+    const ids = [...state.fleet.map((s) => s.id), ...state.blueprints],
+      pick = c.choices.flatMap(({ id }) => ids.flatMap((ship) => (c.canImprove(ship, id) ? [{ ship, id }] : [])))[0];
+    if (!pick || !c.improve(pick.ship, pick.id)) break;
   }
-  const crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
-  const goals: Hex[] = isReady()
+  while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
+  // The strongest ship that a faction shares.
+  for (let pick = shipPick(c); pick; pick = shipPick(c))
+    pickShip(c, pick.ships.reduce((a, b) => (b.score > a.score ? b : a)).id);
+  c.fillAll();
+  takeMods(c);
+  buildShips(c);
+}
+
+/** Of the mods to pick from, the one that it thinks most of. It raises those once there is no dock free for a ship, but a launch bay as soon as a ship waits for one. */
+function takeMods(c: Campaign): void {
+  while (modChoices(c).length) {
+    const picked = [...modChoices(c)]
+      .sort((a, b) => LIKES.indexOf(a.id) - LIKES.indexOf(b.id))
+      .some((m) => pickMod(c, m.id));
+    if (!picked) skipMods(c);
+  }
+  for (const {
+    mod: { id },
+  } of modsAboard(c))
+    if (c.state.fleet.length >= (id === 'bays' ? c.launches + 1 : c.ark.docks)) raiseMod(c, id);
+}
+
+/** The dearest ship that it has the metal and the people for, again and again. */
+function buildShips(c: Campaign): void {
+  for (;;) {
+    const best = c.state.blueprints
+      .filter((id) => c.canBuild(id) && c.state.crew >= c.costOf(id).crew)
+      .sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
+    if (!best) return;
+    c.build(best);
+  }
+}
+
+/** Flies every battle that is on. */
+function fightOn(c: Campaign, fly: Fly): void {
+  while (c.battle) {
+    c.settle(...fly(c.battle));
+    if (c.canTakeBack) c.takeBack();
+  }
+}
+
+/** The nearest of the places and quests that it would go to, or the flagship once it is ready for that. */
+function goalOf(c: Campaign, ready: boolean): Hex {
+  const { state } = c,
+    crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
+  const goals: Hex[] = ready
     ? [state.flagship]
     : state.places.filter(
         (p) =>
@@ -189,13 +196,20 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
       .filter((q) => q.signal)
       .map((q) => lookAt(c, q)),
   );
-  const goal = goals.sort((a, b) => hexDistance(state.ark, a) - hexDistance(state.ark, b))[0] ?? {
-    row: state.ark.row,
-    col: Math.min(c.rules.map.width - 1, state.ark.col + 2),
-  };
+  return (
+    goals.sort((a, b) => hexDistance(state.ark, a) - hexDistance(state.ark, b))[0] ?? {
+      row: state.ark.row,
+      col: Math.min(c.rules.map.width - 1, state.ark.col + 2),
+    }
+  );
+}
+
+/** Goes as far toward it as the turn's moves take the ark, jumping if that is too far and it can. */
+function goToward(c: Campaign, goal: Hex, fly: Fly): void {
+  const { state } = c;
   if (hexDistance(state.ark, goal) > c.movesLeft && c.canJump(goal)) {
     c.jump(goal);
-    fight();
+    fightOn(c, fly);
   }
   for (let far = wayFrom(c, goal), i = 0; i < 2; i++) {
     // (a second time, past a star)
@@ -204,26 +218,42 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
       .sort((a, b) => far(a) - far(b))[0];
     if (step && far(step) < far(state.ark)) {
       c.move(step);
-      fight();
+      fightOn(c, fly);
     } // (if it goes for ships of the Dominion, or runs into them)
   }
+}
+
+/** Takes the first way on with a quest where the ark is, and fights what that brings. */
+function doQuest(c: Campaign, fly: Fly): void {
   const [job] = questsHere(c);
-  if (job) {
-    choose(c, job, 0);
-    giveFor(c, job);
-    lend(c, job, state.fleet.at(-1)?.id ?? '');
-    while (c.fightFor(job)) {
-      fight();
-      if (!job.entered) break;
-    }
+  if (!job) return;
+  choose(c, job, 0);
+  giveFor(c, job);
+  lend(c, job, c.state.fleet.at(-1)?.id ?? '');
+  while (c.fightFor(job)) {
+    fightOn(c, fly);
+    if (!job.entered) break;
   }
+}
+
+/** Play one turn. `bold`: how many ships it wants before it goes for the flagship by itself. Once that hunts it, all docks full will do. */
+export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
+  const ready = () => c.state.fleet.length >= (c.hunted ? Math.min(bold, c.ark.docks) : bold);
+  spend(c);
+  if (c.canAttackFlagship && ready()) {
+    c.attackFlagship();
+    fightOn(c, fly);
+    return;
+  }
+  goToward(c, goalOf(c, ready()), fly);
+  doQuest(c, fly);
   const [signal] = canHear(c);
-  if (signal && !c.placeAt(state.ark)) takeReading(c, signal);
+  if (signal && !c.placeAt(c.state.ark)) takeReading(c, signal);
   if (c.options.length) {
     c.act(c.options.length - 1);
-    fight();
+    fightOn(c, fly);
   }
-  spend();
+  spend(c);
   c.endTurn();
-  fight(); // (if ships of the Dominion caught it)
+  fightOn(c, fly); // (if ships of the Dominion caught it)
 }

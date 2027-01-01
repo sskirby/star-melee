@@ -21,18 +21,30 @@ test('nothing on the map moves away from where it is going when a frame began be
   assert.deepEqual([frameTime(500, 200), frameTime(500, 516), frameTime(500, 9000)], [0, 0.016, 0.1]);
 });
 
-test('the map fits its room, and the hex under the pointer is the one drawn there', () => {
+const ROOMS = [
+  { width: 940, height: 620 },
+  { width: 400, height: 900 },
+  { width: 300, height: 200 },
+];
+
+test('the map fills its room, with every hex on it', () => {
   const map = { width: 14, height: 9 };
-  for (const room of [
-    { width: 940, height: 620 },
-    { width: 400, height: 900 },
-    { width: 300, height: 200 },
-  ]) {
+  for (const room of ROOMS) {
     const size = mapSize(map, room);
     assert.ok(size.width >= room.width && size.height >= room.height);
     for (const h of hexesOf(map)) {
       const { x, y, hex, flat } = placeOf(h, size);
       assert.ok(x - hex * 0.8 > 0 && x + hex * 0.8 < size.width && y - hex * flat > 0 && y + hex * flat < size.height);
+    }
+  }
+});
+
+test('the hex under the pointer is the one drawn there', () => {
+  const map = { width: 14, height: 9 };
+  for (const room of ROOMS) {
+    const size = mapSize(map, room);
+    for (const h of hexesOf(map)) {
+      const { x, y, hex, flat } = placeOf(h, size);
       for (const [dx, dy] of [
         [0, 0],
         [0.4, -0.4],

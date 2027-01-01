@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type CampaignState, parseCampaign, type Place } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-battle.ts';
 import { actionsAt, hexInfo, outcomeText } from '../../../src/campaign/campaign-words.ts';
@@ -11,7 +11,10 @@ import { type LastArk, leftBy } from '../../../src/campaign/last-ark.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle, reload } from './battle-end.set-up.ts';
 import { equip } from './equipped.ts';
+import { loadedWith } from './state.set-up.ts';
 import { begin } from './last-ark.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -115,7 +118,7 @@ function lastBattle(crew: number[], more: Partial<CampaignState> = {}): Campaign
   Object.assign(state, { ...more, hunt: { goal: state.ark }, ark: { ...state.flagship } });
   state.fleet = crew.map((_, i) => ({ id: 'chrome_raider', crew: 5, ...(i ? {} : { ...PENNY, wins: 4 }) }));
   assert.ok(c.attackFlagship());
-  c.settle([crew, [50]]);
+  endBattle(c, { ours: crew, theirs: [50] });
   return c;
 }
 
@@ -135,9 +138,9 @@ test('an ace who got out in a pod is not among the lost', () => {
   assert.equal(state.fallen, undefined);
 });
 
-test('an ace who lost a duel went with the captain who won it, and is not in the wreck', () => {
-  const c = begin(),
-    rival = rules.places.find((p) => p.id === 'rival')!,
+/** A rival captain is where the ark is. Returns the choice of a duel in which the one who wins takes the ace of the other. */
+function meetRival(c: Campaign): number {
+  const rival = rules.places.find((p) => p.id === 'rival')!,
     duel = rival.options.findIndex((o) => o.guards?.joins),
     [at] = c.state.places;
   Object.assign(at, {
@@ -146,9 +149,15 @@ test('an ace who lost a duel went with the captain who won it, and is not in the
     name: 'Magpie',
     guards: rival.options.map((_, i) => (i === duel ? ['chrome_raider'] : [])),
   });
+  return duel;
+}
+
+test('an ace who lost a duel went with the captain who won it, and is not in the wreck', () => {
+  const c = begin(),
+    duel = meetRival(c);
   Object.assign(c.state.fleet[0], { ...PENNY, wins: 4 });
   assert.equal(c.act(duel), 'battle');
-  c.settle([[0], [5]], 1);
+  endBattle(c, { ours: [0], theirs: [5], flew: 1 });
   assert.equal(c.state.fleet.length, 2);
   assert.equal(c.state.fallen, undefined);
 });
@@ -168,7 +177,7 @@ function atWreck(last: LastArk = RICH, { guarded = false } = {}): Campaign {
   delete c.state.factions;
   c.state.places = [wreck];
   c.state.noticed = [];
-  c.state.ark = { row: wreck.row, col: wreck.col };
+  arkAt(c, wreck);
   wreck.visited = true;
   c.uncover(wreck);
   if (!guarded) wreck.guards = wreck.guards.map(() => []);
@@ -204,10 +213,12 @@ test('a map without a field of wrecks has no room for it', () => {
   assert.equal(c.state.lastArk, undefined);
 });
 
+/** Forty campaigns, each the one that follows the loss of this ark, if there is one. */
+const startsAfter = (last?: LastArk) =>
+  Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, undefined, last));
+
 test('a wreck far from the start has more guards than one near it', () => {
-  const guards = Array.from({ length: 40 }, (_, seed) =>
-    Campaign.start(rules, ships, seed, upgrades, undefined, RICH),
-  ).map((c) => {
+  const guards = startsAfter(RICH).map((c) => {
     const at = wreckOf(c),
       from = hexDistance(at, c.state.ark);
     return { along: from / (from + hexDistance(at, c.state.flagship)), n: at.guards[0].length };
@@ -217,29 +228,24 @@ test('a wreck far from the start has more guards than one near it', () => {
 
 test('a rival captain has another name than the ace in the wreck', () => {
   const name = rules.places.find((p) => p.id === 'rival')!.names[0],
-    withRival = (last?: LastArk) =>
-      Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, undefined, last)).flatMap(
-        (c) => c.state.places.filter((p) => p.kind === 'rival'),
-      );
+    withRival = (last?: LastArk) => startsAfter(last).flatMap((c) => c.state.places.filter((p) => p.kind === 'rival'));
   assert.ok(withRival().some((p) => p.name === name));
   assert.ok(!withRival({ ...RICH, ace: { name } }).some((p) => p.name === name));
 });
 
 test("a wreck that names what a tweak took away since doesn't spoil the campaign", () => {
-  const { state } = begin({ ace: { name: 'Plan B', perk: 'gone' }, blueprints: ['gone'], mods: ['gone'] });
-  assert.ok(parseCampaign(JSON.stringify(state), rules, ships, upgrades));
+  assert.ok(reload(begin({ ace: { name: 'Plan B', perk: 'gone' }, blueprints: ['gone'], mods: ['gone'] })));
 });
 
 test('junk in place of what is in the wreck is no campaign', () => {
-  const { state } = begin(RICH);
-  assert.equal(parseCampaign(JSON.stringify({ ...state, lastArk: { blueprints: [3] } }), rules, ships, upgrades), null);
-  for (const fallen of [{ name: 3 }, { name: 'Plan B', perk: 5 }])
-    assert.equal(parseCampaign(JSON.stringify({ ...state, fallen }), rules, ships, upgrades), null);
+  const c = begin(RICH);
+  assert.equal(loadedWith(c, { lastArk: { blueprints: [3] } }), null);
+  for (const fallen of [{ name: 3 }, { name: 'Plan B', perk: 5 }]) assert.equal(loadedWith(c, { fallen }), null);
 });
 
 test('a campaign with a wreck is the same after it was kept', () => {
-  const { state } = begin(RICH);
-  assert.deepEqual(parseCampaign(JSON.stringify(state), rules, ships, upgrades)?.state, state);
+  const c = begin(RICH);
+  assert.deepEqual(reload(c)?.state, c.state);
 });
 
 test('the same scavengers guard all that is in the wreck', () => {
@@ -348,12 +354,9 @@ test("a rare mod can't be got out of the wreck", () => {
 });
 
 test('what is left of an ark from before there were mods is as many as its parts come to', () => {
-  const { state } = begin(RICH),
-    old = { ...state, lastArk: { ...state.lastArk, mods: undefined, refits: ['smelter', 'plating', 'jammer'] } };
-  assert.deepEqual(parseCampaign(JSON.stringify(old), rules, ships, upgrades)!.state.lastArk!.mods, [
-    'salvage',
-    'stealth',
-  ]);
+  const c = begin(RICH),
+    lastArk = { ...c.state.lastArk, mods: undefined, refits: ['smelter', 'plating', 'jammer'] };
+  assert.deepEqual(loadedWith(c, { lastArk })!.state.lastArk!.mods, ['salvage', 'stealth']);
 });
 
 for (const [what, option] of [
@@ -389,7 +392,7 @@ test('those who guard the wreck are scavengers, not the Dominion', () => {
 test('the scavengers have to be beaten first', () => {
   const c = atWreck(RICH, { guarded: true });
   assert.equal(c.act(MOD), 'battle');
-  const came = c.settle([[5], wreckOf(c).guards[MOD].map(() => 0)], 1);
+  const came = endBattle(c, { ours: [5], theirs: wreckOf(c).guards[MOD].map(() => 0), flew: 1 });
   assert.ok(came.mods);
 });
 
@@ -399,7 +402,7 @@ test("if the guards' scans already gave what the player fought for, the rest is 
   wreck.guards = wreck.guards.map(() => ['scrap_krusha']);
   c.state.scans = { scrap_krusha: rules.blueprints.scans - 1 };
   c.act(PLANS);
-  c.settle([[5], [0]], 1);
+  endBattle(c, { ours: [5], theirs: [0], flew: 1 });
   assert.ok(c.state.blueprints.includes('scrap_krusha'));
   c.endTurn();
   assert.deepEqual(labels(c), ['Wake the ace', 'Take out one of its mods']);

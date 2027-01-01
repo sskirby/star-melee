@@ -8,20 +8,31 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
   campaign = campaignRules(loaded);
 
+const colony = campaign.places.find((p) => p.id === 'colony')!,
+  ONE_COLONY = { ...campaign, terrain: [], places: [{ ...colony, count: 1 }] };
+
+/** The ark at the only colony of the campaign with this seed, which these ships guard. */
+function atColony(seed: number, guards: string[]) {
+  const c = Campaign.start(ONE_COLONY, ships, seed),
+    [p] = c.state.places;
+  arkAt(c, p);
+  p.guards = [guards];
+  return { c, p };
+}
+/** The names of what the panel lists of it. */
+const facts = ({ c, p }: ReturnType<typeof atColony>) =>
+  hexInfo(c, p, (id) => ships.find((s) => s.id === id)).facts.map(([name]) => name);
+
 test('none is laid where a ship starts, not even with the ships in the belt', () => {
-  const kind = campaign.places.find((p) => p.id === 'colony')!,
-    rules = { ...campaign, terrain: [], places: [{ ...kind, count: 1 }] };
   let inBelt = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const c = Campaign.start(rules, ships, seed),
-      [p] = c.state.places;
-    c.state.ark = { row: p.row, col: p.col };
-    p.guards = [['iron_swarm', 'chrome_raider']];
+    const { c } = atColony(seed, ['iron_swarm', 'chrome_raider']);
     c.act(0);
     const w = worldOf(game, c.battle!);
     if (w.mines.length < 16) inBelt++;
@@ -36,24 +47,16 @@ test('none is laid where a ship starts, not even with the ships in the belt', ()
   assert.ok(inBelt > 5, `${inBelt}`);
 });
 
-test('colonies have them in place of platforms, and the panel says so while they are guarded', () => {
-  const c = Campaign.start(
-      {
-        ...structuredClone(campaign),
-        terrain: [],
-        places: campaign.places.filter((p) => p.id === 'colony').map((p) => ({ ...p, count: 1 })),
-      },
-      ships,
-      1,
-    ),
-    [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
-  p.guards = [['iron_swarm']];
-  c.uncover(p);
-  const facts = () => hexInfo(c, p, (id) => ships.find((s) => s.id === id)).facts.map(([name]) => name);
-  assert.ok(facts().includes('Minefield') && !facts().includes('Defenses'));
+test('colonies have mines in place of platforms', () => {
+  const { c } = atColony(1, ['iron_swarm']);
   c.act(0);
   assert.deepEqual([c.battle!.mines?.count, c.battle!.platforms], [16, undefined]);
-  p.guards = [[]];
-  assert.ok(!facts().includes('Minefield'));
+});
+
+test('the panel says that a colony has a minefield while it is guarded', () => {
+  const at = atColony(1, ['iron_swarm']);
+  at.c.uncover(at.p);
+  assert.ok(facts(at).includes('Minefield') && !facts(at).includes('Defenses'));
+  at.p.guards = [[]];
+  assert.ok(!facts(at).includes('Minefield'));
 });

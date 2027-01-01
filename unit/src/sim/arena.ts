@@ -272,3 +272,13 @@ export const stillRock = (w: World, x: number, y: number, r: number): Asteroid =
 
 /** Makes `other` the same as this world, sent to it over the network. */
 export const sendWorld = (w: World, other: World): void => loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
+
+/** These ships are gone without a blow, and nobody else of their fleets is to come. */
+export function outOfShips(w: World, ...ships: Ship[]): void {
+  for (const s of ships) {
+    (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1;
+    s.arriving = 0;
+    s.crew = 0;
+    s.alive = false;
+  }
+}

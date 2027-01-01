@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
+import { arkAt } from './ark.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 
@@ -22,8 +23,7 @@ export function* everyGuardedBattle() {
       const c = Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades),
         at = c.state.places.findIndex((p) => p.kind === kind.id);
       if (at < 0) continue;
-      const { row, col } = c.state.places[at];
-      Object.assign(c.state, { ark: { row, col } });
+      arkAt(c, c.state.places[at]);
       c.state.places[at].visited = true;
       c.uncover(c.state.ark);
       c.act(option);

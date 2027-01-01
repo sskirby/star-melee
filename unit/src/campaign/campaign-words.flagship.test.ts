@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { hexInfo, holdText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -18,20 +18,21 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 test("the map says that the flagship's shield holds until its escorts are gone", () => {
-  const { c } = lastFight(),
-    { text } = hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
+  const { text } = told(lastFight().c);
   assert.ok(text.includes('shield holds until its escorts'), text);
 });
 
-test("the words don't speak of escorts or a shield that aren't there", () => {
+test("the words over the fight don't speak of a shield once the escort is beaten", () => {
   const { w, e } = facing({ escort: true });
   damage(w, e, 1000, e.x, e.y);
   assert.equal(holdText(w), 'Shield down: shoot it apart', 'before the flagship takes notice');
-  const c = Campaign.start(campaign, ships, 3, upgrades),
-    text = () => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text;
-  assert.match(text(), /shield/);
+});
+
+test("the map doesn't speak of a shield once the flagship has no escorts", () => {
+  const c = Campaign.start(campaign, ships, 3, upgrades);
+  assert.match(told(c).text, /shield/);
   c.state.escorts = [];
-  assert.doesNotMatch(text(), /shield/);
+  assert.doesNotMatch(told(c).text, /shield/);
 });
 const onYourSide = (c: Campaign) => told(c).facts!.find(([name]) => name === 'On your side');
 

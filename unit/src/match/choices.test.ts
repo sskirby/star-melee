@@ -1,7 +1,7 @@
 // The remembered menu choices (src/match/choices.ts): whatever a browser hands back, only what makes sense is used.
 import { full } from '../telemetry/storage.set-up.ts'; // (first: see unit/src/telemetry/fakes/reports.ts)
 import '../../support/chance.ts';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   loadBestRuns,
@@ -15,6 +15,7 @@ import {
 } from '../../../src/match/choices.ts';
 import { newId } from '../../../src/maths/util.ts';
 import { checkGoal } from '../../../src/melee/goals.ts';
+import { memoryStorage } from '../../support/helpers.ts';
 
 test('local choices read back as they were saved', () => {
   const saved = {
@@ -66,64 +67,82 @@ test('a budget saved for a player of a duel, as older releases did, is not kept'
   });
 });
 
-test("a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser's last", () => {
-  const store = (kept: Map<string, string>) =>
-    ({
-      getItem: (k: string) => kept.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        kept.set(k, v);
-      },
-    }) as Storage;
+/** Forget what the page holds in memory of its seat, as a reload does. */
+function forgetSeat(): void {
+  const s = memoryStorage(new Map()) as Storage,
+    { localStorage, sessionStorage } = globalThis;
+  globalThis.localStorage = globalThis.sessionStorage = s;
+  rememberSeat('OTHER', 'x');
+  Object.assign(globalThis, { localStorage, sessionStorage });
+}
+
+/** A browser in whose first tab someone plays in room A, and in whose second in room B. Returns how to go to a tab. */
+function twoTabsPlaying() {
   const browser = new Map<string, string>(),
     tabs = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
   const inTab = (i: number) => {
-    globalThis.localStorage = store(browser);
-    globalThis.sessionStorage = store(tabs[i]);
-  };
-  /** What a page that was reloaded no longer has in memory. */
-  const forget = () => {
-    const s = store(new Map()),
-      { localStorage, sessionStorage } = globalThis;
-    globalThis.localStorage = globalThis.sessionStorage = s;
-    rememberSeat('OTHER', 'x');
-    Object.assign(globalThis, { localStorage, sessionStorage });
+    globalThis.localStorage = memoryStorage(browser) as Storage;
+    globalThis.sessionStorage = memoryStorage(tabs[i]) as Storage;
   };
   inTab(0);
   rememberSeat('ROOMA', 'a');
   inTab(1);
   rememberSeat('ROOMB', 'b');
-  forget();
+  forgetSeat();
+  return inTab;
+}
+
+test('a tab asks for its own seat again, whichever room another tab plays in', () => {
+  const inTab = twoTabsPlaying();
   inTab(0);
   assert.equal(seatToken('ROOMA'), 'a');
+});
+
+test('a tab gets a token of its own for a room where it has had no seat', () => {
+  const inTab = twoTabsPlaying();
+  inTab(0);
   assert.match(seatToken('ROOMC'), /^[0-9a-f]{32}$/);
+});
+
+test("a new tab asks for the browser's last seat", () => {
+  const inTab = twoTabsPlaying();
   inTab(2);
   assert.equal(seatToken('ROOMB'), 'b');
 });
 
-test('the room to open again after a reload is asked for once, and only just after', (t) => {
+/** A tab's storage, and a clock that only moves when told. */
+function tabWithClock(t: TestContext) {
   const kept = new Map<string, string>();
-  globalThis.sessionStorage = {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      kept.set(k, v);
-    },
-    removeItem: (k: string) => {
-      kept.delete(k);
-    },
-  } as Storage;
+  globalThis.sessionStorage = memoryStorage(kept) as Storage;
   let now = 1e12;
   t.mock.method(Date, 'now', () => now);
+  const pass = (ms: number) => {
+    now += ms;
+  };
+  return { kept, pass, now: () => now };
+}
+
+test('the room to open again after a reload is asked for once', (t) => {
+  const { pass } = tabWithClock(t);
   assert.equal(takeRoomToReopen(), null);
   for (const room of [{ code: 'ABCDE' }, { code: 'ABCDE', token: 'x' }, { code: 'ABCDE', id: newId() }]) {
     saveRoomToReopen(room);
-    now += 5000;
+    pass(5000);
     assert.deepEqual(takeRoomToReopen(), room);
     assert.equal(takeRoomToReopen(), null);
   }
+});
+
+test('a tab opened again much later has no room to open again', (t) => {
+  const { pass } = tabWithClock(t);
   saveRoomToReopen({ code: 'ABCDE' });
-  now += 61_000;
-  assert.equal(takeRoomToReopen(), null, 'a tab opened again much later');
-  for (const junk of ['[broken', 'null', '7', `{"code":5,"at":${now}}`, '{"code":"ABCDE"}']) {
+  pass(61_000);
+  assert.equal(takeRoomToReopen(), null);
+});
+
+test('what makes no sense, where the room to open again is kept, is no room', (t) => {
+  const { kept, now } = tabWithClock(t);
+  for (const junk of ['[broken', 'null', '7', `{"code":5,"at":${now()}}`, '{"code":"ABCDE"}']) {
     kept.set('starMelee.room', junk);
     assert.equal(takeRoomToReopen(), null, junk);
   }
@@ -162,18 +181,16 @@ test('a browser that keeps nothing has no room to open again, and says so', () =
   assert.equal(takeRoomToReopen(), null);
 });
 
-test('a run joins the best runs another tab saved meanwhile, and those of this page when nothing can be stored', () => {
-  const run = (at: number) => ({ at, ship: 'talon_interceptor', points: at, won: 1, of: 8, upgrades: [], repairs: 0 });
-  const kept = new Map<string, string>();
-  globalThis.localStorage = {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      kept.set(k, v);
-    },
-  } as Storage;
+const run = (at: number) => ({ at, ship: 'talon_interceptor', points: at, won: 1, of: 8, upgrades: [], repairs: 0 });
+
+test('a run joins the best runs another tab saved meanwhile', () => {
+  globalThis.localStorage = memoryStorage(new Map()) as Storage;
   saveBestRun(run(1), []);
   assert.deepEqual(saveBestRun(run(2), []), [run(2), run(1)]);
   assert.deepEqual(loadBestRuns(), [run(2), run(1)]);
+});
+
+test('a run joins the best runs of this page when nothing can be stored', () => {
   const blocked = () => {
     throw new Error('blocked');
   };

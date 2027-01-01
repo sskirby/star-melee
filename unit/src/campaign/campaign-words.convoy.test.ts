@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { headingText, hexInfo, holdText, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
-import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
@@ -12,6 +11,8 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
 import { battle } from '../sim/convoy.set-up.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -25,9 +26,9 @@ test("a convoy that is headed for the hex where the ark is, or was, isn't said t
     [p] = c.state.places,
     goal = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 4)!;
   p.goal = { ...goal };
-  c.state.ark = { ...goal };
+  arkAt(c, goal);
   assert.match(headingText(c, p), /^where the ark is, /);
-  c.state.ark = { ...beside(c, goal) };
+  arkAt(c, beside(c, goal));
   c.state.trail = { ...goal };
   assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
@@ -43,14 +44,13 @@ test('the text over the fight counts them, until it is over', () => {
   until(w, () => w.held, 120);
   assert.equal(holdText(w), '');
 });
-const full = (c: Campaign) => c.state.fleet.map((s) => s.crew),
-  { transports } = kind.options[0].guards!.convoy!;
+const { transports } = kind.options[0].guards!.convoy!;
 
 /** A convoy that the ark sees from 3 rows away. */
 function fromAfar() {
   const c = there(),
     [p] = c.state.places;
-  c.state.ark = { row: (p.row + 3) % c.rules.map.height, col: p.col };
+  arkAt(c, { row: (p.row + 3) % c.rules.map.height, col: p.col });
   c.uncover(p);
   return { c, p };
 }
@@ -94,6 +94,7 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
   const c = there();
   for (const s of c.state.fleet) s.name = 'Ace';
   c.act(0);
-  const says = outcomeText(c.settle([full(c), [0, 0]], 2, true, transports), ship, campaign.quests.list);
+  const came = endBattle(c, { theirs: [0, 0], flew: 2, held: true, stopped: transports }),
+    says = outcomeText(came, ship, campaign.quests.list);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });

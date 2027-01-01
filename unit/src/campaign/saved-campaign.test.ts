@@ -15,6 +15,7 @@ import { type CampaignBattle, howItWent } from '../../../src/campaign/campaign-b
 import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
+import { endBattle } from './battle-end.set-up.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -65,14 +66,7 @@ function playSome(): CampaignState[] {
         c,
         (battle) => {
           keep();
-          const [[ours, theirs], ...rest] = brokenOff(battle);
-          return [
-            [
-              ours.map((crew, i) => (i === 0 && ours.length > 1 && c.state.battles % 3 === 0 ? 0 : crew)),
-              theirs.map(() => 0),
-            ],
-            ...rest,
-          ];
+          return wonAtOnce(battle, c.state.battles % 3 === 0);
         },
         bold,
       );
@@ -94,7 +88,7 @@ function withRareMods(): CampaignState[] {
   ];
   c.state.seen.push(flagship.row * rules.map.width + flagship.col);
   c.jump(flagship);
-  c.settle([c.state.fleet.map(() => 0), c.battle!.teamFleets[1].map((s) => s.crew)]);
+  endBattle(c, { ours: c.state.fleet.map(() => 0), theirs: c.battle!.teamFleets[1].map((s) => s.crew) });
   keep();
   c.takeBack();
   keep();
@@ -102,8 +96,15 @@ function withRareMods(): CampaignState[] {
 }
 /** A battle that is broken off as soon as it begins, which takes no time. */
 const brokenOff = (battle: CampaignBattle) => howItWent(worldOf(game, battle));
+/** Such a battle as if it had been won. `costly`: with the loss of the first ship, if there is more than one. */
+function wonAtOnce(battle: CampaignBattle, costly: boolean): ReturnType<typeof brokenOff> {
+  const [[ours, theirs], ...rest] = brokenOff(battle),
+    left = ours.map((crew, i) => (i === 0 && ours.length > 1 && costly ? 0 : crew));
+  return [[left, theirs.map(() => 0)], ...rest];
+}
 
-if (process.env.RECORD_CAMPAIGN) {
+/** Plays the campaigns, and saves those that have something new, in a file named after the last commit. */
+async function record(): Promise<void> {
   const [date, hash] = execFileSync('git', ['show', '-s', '--date=format:%Y-%m-%d-%H%M', '--format=%cd %h'], {
     encoding: 'utf8',
   })
@@ -116,6 +117,8 @@ if (process.env.RECORD_CAMPAIGN) {
       .join(',\n')}\n]\n`,
   );
 }
+if (process.env.RECORD_CAMPAIGN) await record();
+
 const saves = new Map<string, CampaignState[]>();
 for (const file of (await readdir(FOLDER)).sort())
   saves.set(file.replace('.json', ''), JSON.parse(await readFile(new URL(file, FOLDER), 'utf8')) as CampaignState[]);
@@ -221,18 +224,26 @@ function lostOf(saved: CampaignState): string[] {
   const c = load(saved),
     now = JSON.parse(JSON.stringify(c.state)) as CampaignState,
     was = structuredClone(saved);
-  // A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more.
+  allowOtherCrews(was, now, c);
+  allowScansUsed(was, now);
+  asMods(was);
+  return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
+}
+
+/** A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more. */
+function allowOtherCrews(was: CampaignState, now: CampaignState, c: Campaign): void {
   const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])],
     full = c.allShips.map((ship) => c.builtAs(ship).crew);
   for (const [i, ship] of shipsOf(was).entries()) {
     const { crew } = shipsOf(now)[i];
-    if (saved.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
+    if (was.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
   }
-  // Scans that are enough by now have become a blueprint.
+}
+
+/** Scans that are enough by now have become a blueprint. */
+function allowScansUsed(was: CampaignState, now: CampaignState): void {
   for (const [id, n] of Object.entries(was.scans ?? {}))
     if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
-  asMods(was);
-  return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
 }
 
 /** Before the ark had mods it had parts, plans of others, and a market that sold them: these are mods and picks now. */

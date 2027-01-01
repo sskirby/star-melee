@@ -1,0 +1,21 @@
+// What happens on a certain step of a world, in the tests of online play.
+import type { World } from '../../../src/sim/sim.ts';
+
+/** `then` happens once, right after the world's next step. */
+export function onNextStep(world: World, then: (w: World) => void): void {
+  const { step } = world;
+  world.step = (inputs) => {
+    world.step = step;
+    step.call(world, inputs);
+    then(world);
+  };
+}
+
+/** `then` happens each time the world has just played its step number `n` (again too, after it was put right). */
+export function atStep(world: World, n: number, then: (w: World) => void): void {
+  const step = world.step.bind(world);
+  world.step = (inputs) => {
+    step(inputs);
+    if (Math.round(world.time / world.dt) === n) then(world);
+  };
+}

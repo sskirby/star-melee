@@ -8,13 +8,13 @@ import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { PROTOCOL_VERSION, SPECTATOR } from '../../../src/online/protocol.ts';
 import { newPage } from '../../support/fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
+import { allPaused, destroy, goesOnAlone, pause, resume, tickUntil, watchedRoom } from './online-room.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 
 beforeEach(() => {
   newPage();
 }); // or the best runs of the test before would be there
 
-const all = (r: Room) => r.all((g) => g);
 const worldOf = (g: FakeGame) => JSON.stringify(saveWorld(g.world!));
 
 /** Both in a match in this mode, with someone watching. The guest's page has a token for its seat. */
@@ -52,13 +52,12 @@ async function everyoneBack(r: Room) {
 }
 /** Everyone's match goes on, the same on every screen. */
 function goesOn(r: Room): void {
-  const { time } = r.host.world!,
-    { hostTicks } = r.host.online!;
-  hostTicks!.request = 'resume';
+  const { time } = r.host.world!;
+  resume(r.host);
   r.run(120);
   assert.ok(r.host.world!.time > time + 1, 'it goes on');
-  hostTicks!.request = 'pause';
-  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all are paused');
+  pause(r.host);
+  r.runUntil(() => allPaused(r), 'all are paused');
   r.run(10);
   assert.equal(new Set(r.all((g) => hashWorld(g.world!))).size, 1);
   assert.deepEqual(
@@ -68,8 +67,7 @@ function goesOn(r: Room): void {
 }
 /** The host's ship wins the fight, on every screen. */
 function hostWins(r: Room, enemies: number[], then: string): void {
-  for (const i of enemies) r.host.world!.ships[i].alive = false;
-  r.host.world!.endTimer = 0.5 * r.host.world!.dt;
+  for (const i of enemies) destroy(r.host, i);
   r.runUntil(() => r.all((g) => g.state).every((s) => s === then), `all are ${then}`);
 }
 
@@ -121,7 +119,7 @@ test('everyone is back in the fight where it stood, paused', async () => {
     { time } = r.host.world!;
   r.run(30);
   assert.equal(r.host.world!.time, time);
-  assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
+  assert.ok(allPaused(r));
   assert.equal(new Set(r.all((g) => hashWorld(g.world!))).size, 1);
 });
 
@@ -136,7 +134,7 @@ test("the running score outlasts the host's reload", async () => {
   r.ready();
   r.run(30);
   await everyoneBack(r);
-  r.host.online!.hostTicks!.request = 'resume';
+  resume(r.host);
   hostWins(r, [1], 'over');
   assert.deepEqual(
     r.all((g) => g.tally.wins),
@@ -164,14 +162,17 @@ test('under other rules than the fight began with, a reloaded host only has the 
   assert.deepEqual([back, r.host.state, r.host.online!.waiting], [false, 'menu', true]);
 });
 
-test('a fight kept by a page with another protocol is not gone on with', async () => {
+/** A fight, what the host's page has kept of it, and a new page that has yet to open the room again. */
+async function keptFight() {
   const r = await playing(),
     kept = r.host.online!.roomToReopen!,
     host = await browser();
-  assert.equal(
-    host.reopenOnline(r.hostLink, { ...kept, game: { ...(kept.game as object), v: PROTOCOL_VERSION - 1 } }),
-    false,
-  );
+  return { r, kept, game: kept.game as { match: object }, host };
+}
+
+test('a fight kept by a page with another protocol is not gone on with', async () => {
+  const { r, kept, game, host } = await keptFight();
+  assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: { ...game, v: PROTOCOL_VERSION - 1 } }), false);
   host.leaveOnline();
 });
 
@@ -182,32 +183,30 @@ test('a room that keeps no seat for anyone is open to all after a reload', async
 
 test('a fight that was kept broken leaves the host with the room', async () => {
   mock.method(console, 'error', () => {}, { times: 1 }); // (what is wrong with it)
-  const r = await playing(),
-    kept = r.host.online!.roomToReopen!,
-    host = await browser();
-  const { match, ...rest } = kept.game as { match: object };
-  assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: { ...rest, match: { ...match, s: {} } } }), false);
+  const { r, kept, game, host } = await keptFight();
+  const broken = { ...game, match: { ...game.match, s: {} } };
+  assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: broken }), false);
   assert.deepEqual([host.state, host.online!.waiting], ['menu', true]);
   host.leaveOnline();
 });
 
-test('nothing sensible in what was kept leaves the host with the room', async () => {
-  const r = await playing(),
-    kept = r.host.online!.roomToReopen!,
-    host = await browser();
-  for (const game of [
-    undefined,
-    null,
-    7,
-    {},
-    { ...(kept.game as object), match: {} },
-    { ...(kept.game as object), seats: [{}] },
-  ]) {
-    assert.equal(host.reopenOnline(r.hostLink, { ...kept, game }), false, JSON.stringify(game)?.slice(0, 40));
+/** What may be kept in place of a fight, made from what was kept of a real one. */
+const NONSENSE: [string, (game: object) => unknown][] = [
+  ['nothing', () => undefined],
+  ['null', () => null],
+  ['a number', () => 7],
+  ['an empty object', () => ({})],
+  ['a match with nothing in it', (game) => ({ ...game, match: {} })],
+  ['a seat with nothing in it', (game) => ({ ...game, seats: [{}] })],
+];
+for (const [what, nonsense] of NONSENSE) {
+  test(`${what}, where the fight was kept, leaves the host with the room`, async () => {
+    const { r, kept, game, host } = await keptFight();
+    assert.equal(host.reopenOnline(r.hostLink, { ...kept, game: nonsense(game) }), false);
     assert.equal(host.online!.waiting, true);
-  }
-  host.leaveOnline();
-});
+    host.leaveOnline();
+  });
+}
 
 test('a host who reloads on the result screen has the room, not the old fight', async () => {
   const r = await playing();
@@ -225,9 +224,8 @@ test("whoever reads a result as the host's page closes goes on reading, and join
 
 test("a guest who has the host's ending, but has not played up to it, reads the result as the host's page closes", async () => {
   const r = await playing();
-  r.host.world!.ships[1].alive = false;
-  r.host.world!.endTimer = 0.5 * r.host.world!.dt;
-  for (let i = 0; i < 30 && r.host.state === 'playing'; i++) r.host.tick(1 / 60);
+  destroy(r.host, 1);
+  tickUntil(r.host, () => r.host.state !== 'playing', "the host's match is over");
   r.settle();
   assert.deepEqual([r.host.state, r.guest.state], ['over', 'playing']);
   const { guest } = await reloaded(r);
@@ -247,9 +245,7 @@ test('a guest who is back while they read the result goes on reading, and can pl
 
 /** A spectator is back in the picker after the host's reload, and the guest is not there yet. */
 async function spectatorBackFirst(): Promise<Room> {
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
+  const r = await watchedRoom();
   await reloaded(r);
   r.hostLink.seatFree = false; // (it is the guest's for a while: NetLink)
   r.watch(await browser());
@@ -301,14 +297,18 @@ test("between two fights of a gauntlet, everyone has the same offers after the h
   );
 });
 
+/** Both players of a gauntlet take the first of what they are offered. */
+function bothTakeFirst(r: Room): void {
+  r.host.coop.choose(0, 0);
+  r.guest.coop.choose(1, 0);
+  r.settle();
+}
+
 test('a gauntlet reloaded between two fights goes on with the next, once both have picked', async () => {
   const r = await betweenFights();
   await everyoneBack(r);
-  for (const _ of ['an upgrade', 'a way']) {
-    r.host.coop.choose(0, 0);
-    r.guest.coop.choose(1, 0);
-    r.settle();
-  }
+  bothTakeFirst(r); // an upgrade
+  bothTakeFirst(r); // a way
   r.run(30);
   assert.deepEqual(
     r.all((g) => [g.state, g.coop.run!.won]),
@@ -351,7 +351,7 @@ test('a host whose partner does not come back after the reload can carry on with
   assert.equal(r.host.online!.gauntlet.mayCarryOn, true);
   r.host.online!.gauntlet.carryOn();
   const { time } = r.host.world!;
-  for (let i = 0; i < 120; i++) r.host.tick(1 / 60);
+  goesOnAlone(r.host, 120);
   assert.ok(r.host.world!.time > time + 1);
 });
 
@@ -372,11 +372,15 @@ async function meleePicker(): Promise<Room> {
   r.settle();
   return r;
 }
+/** All who are in the room press ready, spectators' seats too. */
+function everyoneReadies(r: Room): void {
+  r.all((g) => g.online!.setReady());
+  r.settle();
+}
 /** ...and in the fight. */
 async function melee(): Promise<Room> {
   const r = await meleePicker();
-  for (const g of all(r)) g.online!.setReady();
-  r.settle();
+  everyoneReadies(r);
   r.run(90);
   assert.deepEqual(
     r.all((g) => [g.state, g.online!.me]),
@@ -399,16 +403,24 @@ async function meleeBack(r: Room): Promise<FakeGame[]> {
   r.settle();
   return here;
 }
+/** These pages play this many frames. (The room's own list still has those that have gone.) */
+function play(r: Room, pages: FakeGame[], frames: number): void {
+  for (let i = 0; i < frames; i++) {
+    for (const g of pages) g.tick(1 / 60);
+    r.settle();
+  }
+}
+/** Which seats of the melee the computer flies, as their players are lost. */
+const lost = (g: FakeGame) => g.seating.crowd.map((p) => !!p.lost);
+/** What each player's team may cost. */
+const budgets = (g: FakeGame) => g.seating.crowd.map((p) => p.budget);
 
 test('a host whose page reloads in a melee has it as it stood, paused, with the computer flying for the others', async () => {
   const { r, back, before } = await reloaded(await melee());
   assert.equal(back, true);
   assert.equal(worldOf(r.host), before);
   assert.deepEqual([r.host.online!.paused, r.host.online!.pausedBy], [true, 0]);
-  assert.deepEqual(
-    r.host.seating.crowd.map((p) => !!p.lost),
-    [false, true, true],
-  );
+  assert.deepEqual(lost(r.host), [false, true, true]);
 });
 
 test("the players of a melee have their own ships again after the host's reload", async () => {
@@ -422,27 +434,18 @@ test("the players of a melee have their own ships again after the host's reload"
       ['playing', 1],
     ],
   );
-  assert.deepEqual(
-    r.host.seating.crowd.map((p) => !!p.lost),
-    [false, false, false],
-  );
+  assert.deepEqual(lost(r.host), [false, false, false]);
 });
 
 test("a melee goes on after the host's reload, the same on every screen", async () => {
   const { r } = await reloaded(await melee()),
     here = await meleeBack(r),
     { time } = r.host.world!;
-  const run = (frames: number) => {
-    for (let i = 0; i < frames; i++) {
-      for (const g of here) g.tick(1 / 60);
-      r.settle();
-    }
-  };
-  r.host.online!.hostTicks!.request = 'resume';
-  run(120);
+  resume(r.host);
+  play(r, here, 120);
   assert.ok(r.host.world!.time > time + 1);
-  r.host.online!.hostTicks!.request = 'pause';
-  run(30);
+  pause(r.host);
+  play(r, here, 30);
   assert.equal(new Set(here.map((g) => hashWorld(g.world!))).size, 1);
 });
 
@@ -471,19 +474,13 @@ async function dearerThird(): Promise<Room> {
 
 test("what each player's team may cost outlasts the host's reload", async () => {
   const r = await dearerThird();
-  assert.deepEqual(
-    r.host.seating.crowd.map((p) => p.budget),
-    [60, 60, 65],
-  );
+  assert.deepEqual(budgets(r.host), [60, 60, 65]);
 });
 
 test("what each player's team may cost also outlasts other rules that the host brings in after a reload", async () => {
   const r = await dearerThird();
   r.host.useGameConfig({ ...r.host.config, game: { ...r.host.config.game } });
-  assert.deepEqual(
-    r.host.seating.crowd.map((p) => p.budget),
-    [60, 60, 65],
-  );
+  assert.deepEqual(budgets(r.host), [60, 60, 65]);
 });
 
 /** A melee between two teams (or a mission), with more to spend for the first team and a ship of it kept. */
@@ -493,8 +490,7 @@ async function teamMelee(sides: 'teams' | 'pve'): Promise<Room> {
   r.host.seating.stepSideBudget(0, 1);
   r.host.seating.toggleKeepIn(0, 1);
   r.settle();
-  for (const g of all(r)) g.online!.setReady();
-  r.settle();
+  everyoneReadies(r);
   r.run(30);
   assert.equal(r.host.state, 'playing');
   return r;
@@ -564,13 +560,16 @@ test('a melee that the host has gone back from to a duel is not one after a relo
   assert.equal(r.host.mode, 'duel');
 });
 
-test("a melee kept without its seats, or with somebody else in the host's, leaves the host with the room", async () => {
-  const kept = (await melee()).host.online!.roomToReopen!,
-    game = kept.game as { seats: object[] };
-  for (const seats of [undefined, game.seats.toReversed()]) {
+for (const [what, spoil] of [
+  ['without its seats', () => undefined],
+  ["with somebody else in the host's seat", (seats: object[]) => seats.toReversed()],
+] as const) {
+  test(`a melee kept ${what} leaves the host with the room`, async () => {
+    const kept = (await melee()).host.online!.roomToReopen!,
+      game = kept.game as { seats: object[] };
     const { hostLink } = await room(),
       host = await browser();
-    assert.equal(host.reopenOnline(hostLink, { ...kept, game: { ...game, seats } }), false);
+    assert.equal(host.reopenOnline(hostLink, { ...kept, game: { ...game, seats: spoil(game.seats) } }), false);
     host.leaveOnline();
-  }
-});
+  });
+}

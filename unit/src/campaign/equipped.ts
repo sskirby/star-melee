@@ -1,4 +1,4 @@
-// Campaigns whose ark has what a test needs (not a test file itself).
+// Campaigns whose ark and fleet have what a test needs (not a test file itself).
 import type { Campaign } from '../../../src/campaign/campaign.ts';
 
 /** The ark has these mods, at these levels, and no others. */
@@ -12,3 +12,11 @@ export function wellEquipped(c: Campaign): Campaign {
   equip(c, { bays: 2, crates: 1, guns: 1, scramble: 1 });
   return Object.assign(c, { rules: { ...c.rules, enemyWing: { two: 0, three: 0 } } });
 }
+
+/** Every ship of the fleet has a full crew, with whatever bunks it has. Nobody leaves the ark for it. */
+export function fullCrews(c: Campaign): void {
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+}
+
+/** Everybody there is: the ark's crew and those in the fleet's ships. */
+export const peopleOf = (c: Campaign): number => c.state.fleet.reduce((sum, s) => sum + s.crew, c.state.crew);

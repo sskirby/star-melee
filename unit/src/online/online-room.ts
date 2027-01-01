@@ -58,6 +58,21 @@ export function inStep(r: Room) {
 /** A page loaded before (at 1) or after the update that release 'two' is. */
 export const TWO = { id: 'two', at: 2 };
 
+/** A browser whose page was loaded after that update. */
+export async function updatedBrowser(files: TweakFiles = {}): Promise<FakeGame> {
+  const g = await browser(files);
+  g.release = TWO;
+  return g;
+}
+
+/** A room with a spectator. */
+export async function watchedRoom(): Promise<Room> {
+  const r = await room();
+  r.watch(await browser());
+  r.settle();
+  return r;
+}
+
 // ---------------------------------------------------------------- the host's tweaks
 
 /** The host saves these tweaks in the picker, and all who can hear it have them. */
@@ -69,7 +84,20 @@ export async function hostSaves(r: Room, files: TweakFiles) {
   r.settle();
 }
 
-// ---------------------------------------------------------------- how a match ends
+// ---------------------------------------------------------------- how a match starts, and ends
+
+/** The host starts a match, as if both players had pressed ready. */
+export function startsAsIfReady(host: FakeGame): void {
+  for (const pick of host.picks) pick.ready = true;
+  host.online!.maybeStart();
+}
+
+/** Both players leave the result screen for the picker. */
+export function backToPicker(r: Room): void {
+  r.host.showMenu();
+  r.guest.showMenu();
+  r.settle();
+}
 
 /** A duel that has just begun, with fingerprint checks off: a drift now is never put right. */
 export async function duelUnderway(): Promise<Room> {
@@ -77,6 +105,13 @@ export async function duelUnderway(): Promise<Room> {
   r.ready();
   r.run(30);
   checksOff(r);
+  return r;
+}
+/** ...and with a spectator, who came to it. */
+export async function watchedDuel(): Promise<Room> {
+  const r = await duelUnderway();
+  r.watch(await browser());
+  r.settle();
   return r;
 }
 export const checksOff = (r: Room) => {
@@ -120,6 +155,11 @@ export async function withToken(begin: () => Promise<Room> = duelUnderway): Prom
   }
   return r;
 }
+/** The guest's page closes, and says so. */
+export function guestPageCloses(r: Room): void {
+  r.guest.online!.close(true);
+  r.settle();
+}
 /** The guest is back, from a page of its own, and has what the host sent it. */
 export async function backAgain(r: Room, files: TweakFiles = {}, name = ''): Promise<FakeGame> {
   const guest = await browser(files);
@@ -157,4 +197,36 @@ export function standsStill(
 export function finish(r: Room, state: GameState = 'over') {
   destroy(r.host, 1);
   r.runUntil(() => states(r).every((s) => s === state), `the duel is over on every screen (${state})`);
+}
+
+// ---------------------------------------------------------------- pausing
+
+/** This player presses pause in the match under way, */
+export function pause(g: Pick<FakeGame, 'online'>): void {
+  g.online!.hostTicks!.request = 'pause';
+}
+/** ...and resume. */
+export function resume(g: Pick<FakeGame, 'online'>): void {
+  g.online!.hostTicks!.request = 'resume';
+}
+/** Whether the match stands paused on every screen. */
+export const allPaused = (r: Room) => r.all((g) => g.online!.hostTicks!.paused).every(Boolean);
+
+// ---------------------------------------------------------------- one page by itself
+
+/** Only this player's page goes on, for `frames` frames of `dt` seconds. `each`: what happens after every frame. */
+export function goesOnAlone(g: FakeGame, frames: number, { dt = 1 / 60, each = () => {} } = {}): void {
+  for (let i = 0; i < frames; i++) {
+    g.tick(dt);
+    each();
+  }
+}
+
+/** Only this player's page goes on, frame by frame, until `done`. `each`: what happens after every frame. */
+export function tickUntil(g: FakeGame, done: () => boolean, what: string, each: () => void = () => {}): void {
+  for (let i = 0; !done(); i++) {
+    assert.ok(i < 600, `still waiting until ${what}`);
+    g.tick(1 / 60);
+    each();
+  }
 }

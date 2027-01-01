@@ -90,35 +90,58 @@ test('every fight has a seed of its own', () => {
   assert.notEqual(secondFight().run.start.seed, start().fight.seed);
 });
 
-test('a ship lost in a fight that its partner wins is towed home with a little crew, and the run goes on', () => {
+/** A first fight that player 1 won, and in which player 2's ship was lost. */
+function oneTowed(): CoopRun {
   const run = start({ towedCrew: 0.25 });
   run.record([9, 0]);
+  return run;
+}
+
+test('a ship lost in a fight that its partner wins is towed home with a little crew, and the run goes on', () => {
+  const run = oneTowed();
   assert.deepEqual([run.won, run.lost, run.over], [1, false, false]);
   assert.deepEqual(run.towed, [false, true]);
   assert.equal(run.runs[1].crew, 3 + 3, 'a quarter of 12, and the fifth that every win brings');
   assert.equal(run.runs[0].crew, 9 + 4);
-  take(run);
-  run.record([4, 4]);
-  assert.deepEqual(run.towed, [false, false], 'only what the last fight did');
 });
 
-test('as shipped it is about a quarter of the crew, and never nobody', () => {
+test('who was towed home is only about the last fight', () => {
+  const run = oneTowed();
+  take(run);
+  run.record([4, 4]);
+  assert.deepEqual(run.towed, [false, false]);
+});
+
+test('as shipped a towed ship has about a quarter of its crew', () => {
   const run = start();
   run.record([0, 5]);
   assert.equal(run.runs[0].crew, 5, 'of 20');
+});
+
+test('a towed ship never comes home with nobody aboard', () => {
   const bare = start({ towedCrew: 0, crewBackPerWin: 0 });
   bare.record([0, 5]);
   assert.equal(bare.runs[0].crew, 1);
 });
 
-test('with both ships lost the run is over, whatever they took along, and nothing changes it after that', () => {
+/** A run that lost both ships in its second fight. `points`: what it had before that. */
+function bothLost() {
   const run = start();
   run.record([9, 9]);
   take(run);
   const { points } = run;
   run.record([0, 0]);
+  return { run, points };
+}
+
+test('with both ships lost the run is over, whatever they took along', () => {
+  const { run, points } = bothLost();
   assert.deepEqual([run.over, run.lost, run.cleared, run.won, run.points], [true, true, false, 1, points]);
   assert.deepEqual(run.towed, [false, false]);
+});
+
+test('nothing changes a run after it is over', () => {
+  const { run } = bothLost();
   run.record([9, 9]);
   assert.equal(run.won, 1);
 });
@@ -217,33 +240,43 @@ test('the computer that flies for a player never takes a graft for them', () => 
   assert.equal(run.computersPick(1), 0);
 });
 
-test("a run played the same way from the same seed is the same, and from another it isn't", () => {
-  const play = (seed: number) => {
-    const run = start({}, seed),
-      told: unknown[] = [];
-    while (!run.over) {
-      const { fight } = run;
-      run.record([9, 0]);
-      told.push(
-        fight.ships.map((s) => s.id),
-        fight.seed,
-        names(run, 0),
-        names(run, 1),
-        run.points,
-      );
-      if (!run.over) take(run, 1, 1);
-    }
-    return told;
-  };
-  assert.deepEqual(play(5), play(5));
-  assert.notDeepEqual(play(5), play(6));
+/** All that a run with this seed shows, played through in one way. */
+function playedThrough(seed: number): unknown[] {
+  const run = start({}, seed),
+    told: unknown[] = [];
+  while (!run.over) {
+    const { fight } = run;
+    run.record([9, 0]);
+    told.push(
+      fight.ships.map((s) => s.id),
+      fight.seed,
+      names(run, 0),
+      names(run, 1),
+      run.points,
+    );
+    if (!run.over) take(run, 1, 1);
+  }
+  return told;
+}
+
+test('a run played the same way from the same seed is the same', () => {
+  assert.deepEqual(playedThrough(5), playedThrough(5));
 });
 
-test('the best runs for two are kept with both ships and what each picked, best first', () => {
+test('a run played the same way from another seed is not the same', () => {
+  assert.notDeepEqual(playedThrough(5), playedThrough(6));
+});
+
+/** A run for two after one fight, and what is kept of it. */
+function keptRun() {
   const run = start();
   run.record([5, 5]);
   take(run, 1, 0);
-  const kept = coopRecord(run, 100),
+  return { run, kept: coopRecord(run, 100) };
+}
+
+test('the best runs for two are kept with both ships and what each picked', () => {
+  const { run, kept } = keptRun(),
     { points } = run;
   assert.deepEqual(kept, {
     at: 100,
@@ -256,6 +289,10 @@ test('the best runs for two are kept with both ships and what each picked, best 
     partner: { ship: talon.id, upgrades: [], repairs: 1 },
   });
   assert.deepEqual(parseCoopRuns(JSON.stringify([kept])), [kept]);
+});
+
+test('the list of best runs for two holds the best, best first', () => {
+  const { kept } = keptRun();
   const many = Array.from({ length: BEST_RUNS + 3 }, (_, at): CoopRecord => ({ ...kept, at, points: at }));
   const list = many.reduce<CoopRecord[]>(withCoopRun, []);
   assert.deepEqual([list.length, list[0].at], [BEST_RUNS, BEST_RUNS + 2]);

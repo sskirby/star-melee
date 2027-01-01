@@ -64,8 +64,11 @@ test('a map can be finished: its last stop is no dock', () =>
 
 const mapOf = (seed: number, rules: Partial<GauntletConfig> = {}) => drawMap({ ...gauntlet, ...rules }, seed);
 
-test('the same seed draws the same map, and another one another', () => {
+test('the same seed draws the same map', () => {
   assert.deepEqual(mapOf(5), mapOf(5));
+});
+
+test('another seed draws another map', () => {
   assert.notDeepEqual(mapOf(5), mapOf(6));
 });
 
@@ -258,17 +261,25 @@ test('a mission is worth what the config says, whoever would have come', () => {
   );
 });
 
-test('a failed mission brings no points, no crew and no upgrade, but the run goes on', () => {
+/** A mission failed with 3 crew left. `points` and `upgrades`: what the run had before it. */
+function missionFailed() {
   const run = at('mission'),
-    {
-      points,
-      upgrades: { length },
-    } = run;
+    { points } = run,
+    upgrades = run.upgrades.length;
   run.record(3, false);
+  return { run, points, upgrades };
+}
+
+test('a failed mission brings no points, no crew and no upgrade', () => {
+  const { run, points, upgrades } = missionFailed();
   assert.deepEqual(
     [run.points, run.crew, run.offers, run.upgrades.length, run.failed, run.over],
-    [points, 3, [], length, true, false],
+    [points, 3, [], upgrades, true, false],
   );
+});
+
+test('the run goes on after a failed mission', () => {
+  const { run } = missionFailed();
   assert.deepEqual(run.ways, [0], 'the way on is all there is to pick');
   run.take(0);
   assert.equal(run.fight.number, 3);
@@ -374,6 +385,11 @@ test("the gauntlet's hold out ends at a gate to reach", () => {
 
 // ---------------------------------------------------------------- for two
 
+/** Both take the offers at these places. */
+function pickBoth(run: CoopRun, a = 0, b = 0): void {
+  run.pick(0, a);
+  run.pick(1, b);
+}
 /** A run for two that has the choice of two ways after the first fight. */
 function twoWays(seed = 5): CoopRun {
   const rules = {
@@ -385,8 +401,7 @@ function twoWays(seed = 5): CoopRun {
   };
   const run = new CoopRun([concord, talon], rules, seed);
   run.record([9, 9]);
-  run.pick(0, 0);
-  run.pick(1, 0);
+  pickBoth(run);
   return run;
 }
 const paths = (run: CoopRun) => run.runs.map((r) => r.path.join());
@@ -412,8 +427,7 @@ test('two players pick one way together', () => {
 test("players who can't agree on a way both go the same, and each has a chance", () => {
   const went = Array.from({ length: 20 }, (_, seed) => {
     const run = twoWays(seed);
-    run.pick(0, 0);
-    run.pick(1, 1);
+    pickBoth(run, 0, 1);
     const [a, b] = paths(run);
     assert.equal(a, b);
     return a;
@@ -424,19 +438,23 @@ test("players who can't agree on a way both go the same, and each has a chance",
 test("the two who can't agree go the same way whenever the run is played again", () => {
   const go = () => {
     const run = twoWays(3);
-    run.pick(0, 0);
-    run.pick(1, 1);
+    pickBoth(run, 0, 1);
     return paths(run);
   };
   assert.deepEqual(go(), go());
 });
 
-test('a mission failed by two brings neither anything', () => {
-  const run = new CoopRun([concord, talon], runTo('mission').rules, 5);
+/** A run for two at that stop, after a first fight that both came through and took the second offer. */
+function atForTwo(...args: Parameters<typeof runTo>): CoopRun {
+  const run = new CoopRun([concord, talon], runTo(...args).rules, 5);
   run.record([9, 9]);
-  run.pick(0, 1);
-  run.pick(1, 1);
-  const { points } = run;
+  pickBoth(run, 1, 1);
+  return run;
+}
+
+test('a mission failed by two brings neither anything', () => {
+  const run = atForTwo('mission'),
+    { points } = run;
   run.record([5, 0], false);
   assert.deepEqual([run.points, run.failed, run.towed, run.ways, run.over], [points, true, [false, true], [0], false]);
 });
@@ -456,10 +474,7 @@ for (const [kind, id, boss] of [
   ['boss', '', FLAGSHIP] as const,
 ]) {
   test(`${id || boss!.id} for two has both on one side`, () => {
-    const run = new CoopRun([concord, talon], runTo(kind, { id: id || 'storm', boss }).rules, 5);
-    run.record([9, 9]);
-    run.pick(0, 1);
-    run.pick(1, 1);
+    const run = atForTwo(kind, { id: id || 'storm', boss });
     const { ships } = stopWorld(config.game, run.start);
     assert.deepEqual(
       ships.filter((s) => s.side === 0).map((s) => s.cfg.id),

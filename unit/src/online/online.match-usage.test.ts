@@ -3,26 +3,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Input } from '../../../src/config/types.ts';
-import { browser, room, wait } from './room.ts';
+import { destroy } from '../sim/arena.ts';
+import type { FakeGame } from './fakes/game.ts';
+import { goesOnAlone, watchedRoom } from './online-room.ts';
+import { browser, room, wait, type Room } from './room.ts';
 
 /** A duel between two browsers that has begun. */
 async function online({ watched = false } = {}) {
-  const r = await room();
+  const r = watched ? await watchedRoom() : await room();
   r.hostLink.token = r.guestLink.token = 'secret';
-  if (watched) r.watch(await browser());
-  r.settle();
   r.ready();
   r.run(60);
   return r;
 }
-/** ...and that the guest has lost. */
-async function wonOnline(how?: { watched: boolean }) {
-  const r = await online(how);
+/** The guest's ship is destroyed, on every screen alike. */
+function guestShipDestroyed(r: Room): void {
   r.host.world!.ships[1].invuln = 0;
   r.all((g) => {
     const w = g.world!;
     w.damage(w.ships[1], 10_000);
   });
+}
+/** ...and that the guest has lost. */
+async function wonOnline(how?: { watched: boolean }) {
+  const r = await online(how);
+  guestShipDestroyed(r);
   r.run(400);
   return r.all((g) => g.usages[0]);
 }
@@ -51,12 +56,17 @@ test('both ships of an online duel are flown by people', async () => {
   assert.deepEqual([host.human_count, host.fights[0].ships.map((s) => s.pilot_kind)], [2, ['human', 'human']]);
 });
 
+/** This player holds fire from now on, or lets it go. */
+function holdsPrimary(g: FakeGame, on: boolean): void {
+  g.online!.localInput = () => ({ primary: on }) as Input;
+}
+
 test('an ability that is held on is counted online too', async () => {
   const r = await online(),
     [mine] = r.host.world!.ships;
   mine.cfg = { ...mine.cfg, primary: r.host.ship('concord_explorer').primary }; // (a Lance Beam)
   for (const on of [true, false]) {
-    r.host.online!.localInput = () => ({ primary: on }) as Input;
+    holdsPrimary(r.host, on);
     r.run(30);
   }
   r.host.showMenu();
@@ -80,7 +90,7 @@ async function melee() {
   theirs.token = 'third';
   r.host.setMode('melee');
   r.settle();
-  for (const g of r.all((g) => g)) g.online!.setReady();
+  r.all((g) => g.online!.setReady());
   r.settle();
   r.run(120);
   return { r, theirs };
@@ -92,7 +102,7 @@ test("the ship that the computer flies for a lost player is not counted as a per
   r.settle();
   r.run(60);
   const { world } = r.host;
-  world!.damageShip(Object.assign(world!.ships[2], { arriving: 0, shield: 0, invuln: 0 }), 999);
+  destroy(world!, world!.ships[2]);
   r.run(300);
   r.host.showMenu();
   const theirs = r.host.usages[0].fights[0].ships.filter((s) => s.seat_number === 2);
@@ -161,24 +171,35 @@ test('a guest who flies on alone tells the seconds before that once', async () =
   r.guestLink.drop();
   r.settle();
   guest.online!.gauntlet.carryOn();
-  for (let i = 0; i < 120; i++) guest.advance(1 / 60);
+  goesOnAlone(guest, 120);
   guest.showMenu();
   const [before, alone] = guest.usages.map((m) => m.seconds_played);
   assert.ok(before >= 5 && alone <= 3, `${before} and ${alone}`);
 });
 
-test('a guest who flies on past a host who went quiet tells the whole fight', async () => {
-  const r = await gauntlet(),
-    { guest } = r;
-  r.guestLink.loses = r.hostLink.loses = () => true;
+/** Frames go by, and time with them, on the guest's page alone, until it may fly on without the host. */
+function waitsOutTheHost(guest: FakeGame): void {
   for (let i = 0; i < 3000 && !guest.online!.gauntlet.mayCarryOn; i++) {
     wait(1000 / 60);
     guest.advance(1 / 60);
   }
+}
+
+test('a guest who flies on past a host who went quiet tells the whole fight', async () => {
+  const r = await gauntlet(),
+    { guest } = r;
+  r.guestLink.silence();
+  r.hostLink.silence();
+  waitsOutTheHost(guest);
   guest.online!.gauntlet.carryOn();
   guest.showMenu();
   assert.ok(guest.usages[0].seconds_played >= 5, `${guest.usages[0].seconds_played}`);
 });
+
+/** Plays on until the host's fight is over, or for 50 s of it if it lasts longer. */
+function playsOut(r: Room): void {
+  for (let i = 0; i < 3000 && r.host.state === 'playing'; i++) r.run(1);
+}
 
 test("the ship of a computer wingman is not a person's in the fights that it flies", async () => {
   const r = await gauntlet(),
@@ -186,7 +207,7 @@ test("the ship of a computer wingman is not a person's in the fights that it fli
   r.hostLink.drop();
   r.settle();
   host.online!.gauntlet.carryOn();
-  for (let i = 0; i < 3000 && host.state === 'playing'; i++) r.run(1);
+  playsOut(r);
   host.showMenu();
   assert.notEqual(host.usages[0].fights[0].ships[1].pilot_kind, 'human');
 });

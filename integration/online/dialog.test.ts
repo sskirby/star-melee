@@ -2,7 +2,7 @@
 // when either goes wrong; waiting for the next guest, or for a host who reloads; getting back into a fight after losing
 // touch; and what of all that is counted and reported (unit/src/telemetry/fakes/reports.ts). The test plays the matchmaking server and
 // whoever is at the other end, through the stand-in for PeerJS (unit/src/online/fakes/peerjs.ts). The connection by itself is in
-// unit/src/online/net.test.ts; what needs a browser (typing, focus, reloading) is in e2e/online/join.spec.ts.
+// unit/src/online/net.*.test.ts; what needs a browser (typing, focus, reloading) is in e2e/online/join.spec.ts.
 import { clearReports, counted, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

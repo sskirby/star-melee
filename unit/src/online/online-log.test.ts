@@ -26,12 +26,17 @@ async function joined(): Promise<Room> {
   host.onlineLog.opens(ROOM);
   return meet(host, await browser());
 }
+/** What has been told so far is of no interest. */
+const forgetSteps = (r: Room) =>
+  r.all((g) => {
+    g.steps = [];
+  });
 /** ...in the middle of a duel, and what was told before is forgotten. */
 async function dueling(): Promise<Room> {
   const r = await joined();
   r.ready();
   r.run(10);
-  for (const g of r.all((g) => g)) g.steps = [];
+  forgetSteps(r);
   return r;
 }
 /** Seconds of play go by, with the pings. */
@@ -42,6 +47,21 @@ function play(r: Room, seconds: number): void {
   }
 }
 const onlyPings = (m: NetMessage) => m.type !== 'ping' && m.type !== 'pong';
+/** The fight stands still for long enough to count as stuck, as nothing of it from the host arrives, and then goes on. */
+function standStill(r: Room): void {
+  r.hostLink.loses = onlyPings;
+  play(r, STUCK + 2);
+  r.hostLink.loses = () => false;
+  play(r, 3);
+}
+/** The guest has a token, by which the host can keep their seat and know them again. */
+function withToken(r: Room): void {
+  r.guestLink.token = r.hostLink.token = 'token';
+}
+/** This end of a connection sends far more than any game would. */
+function floods(link: RoomLink): void {
+  for (let i = 0; i < 20_000; i++) link.send({ type: 'ping', ts: i });
+}
 
 /** A log on its own, and what it has told. */
 function log() {
@@ -197,7 +217,7 @@ test('a guest who leaves says so, and the host that they did', async () => {
 
 test('a connection that drops in a match is no goodbye', async () => {
   const r = await dueling();
-  r.guestLink.token = r.hostLink.token = 'token';
+  withToken(r);
   r.hostLink.drop();
   assert.deepEqual(
     [steps(r.guest), steps(r.host)],
@@ -229,21 +249,14 @@ test('a fight that stands still while both are there is an error on both sides',
 
 test('a fight that goes on after all is told too', async () => {
   const r = await dueling();
-  r.hostLink.loses = onlyPings;
-  play(r, STUCK + 2);
-  r.hostLink.loses = () => false;
-  play(r, 3);
+  standStill(r);
   assert.deepEqual(steps(r.guest), ['stuck (fight)', 'unstuck (fight)']);
 });
 
 test('a fight that is stuck twice is one error', async () => {
   const r = await dueling();
-  for (let i = 0; i < 2; i++) {
-    r.hostLink.loses = onlyPings;
-    play(r, STUCK + 2);
-    r.hostLink.loses = () => false;
-    play(r, 3);
-  }
+  standStill(r);
+  standStill(r);
   assert.equal(errors.filter((e) => e.tags.role === 'join').length, 1);
 });
 
@@ -276,13 +289,13 @@ async function watched(): Promise<Room> {
   r.settle();
   r.ready();
   r.run(10);
-  for (const g of r.all((g) => g)) g.steps = [];
+  forgetSteps(r);
   return r;
 }
 
 test('a spectator does not take a fight that waits for a lost guest for stuck', async () => {
   const r = await watched();
-  r.guestLink.token = r.hostLink.token = 'token';
+  withToken(r);
   r.hostLink.drop();
   play(r, STUCK + 5);
   assert.deepEqual([steps(r.watchers[0]), errors], [[], []]);
@@ -306,7 +319,7 @@ async function meleeOfThree({ hears = true } = {}): Promise<{ r: Room; third: Ro
   if (!hears) third.loses = onlyPings;
   r.settle();
   if (hears) r.run(10);
-  for (const g of r.all((g) => g)) g.steps = [];
+  forgetSteps(r);
   return { r, third };
 }
 
@@ -329,13 +342,7 @@ const GONE: [string, (r: Room, third: RoomLink) => void, string][] = [
     },
     'connection-lost (silent-in-match)',
   ],
-  [
-    'sends far too much',
-    (r, third) => {
-      for (let i = 0; i < 20_000; i++) third.send({ type: 'ping', ts: i });
-    },
-    'broke-down (flooded)',
-  ],
+  ['sends far too much', (_, third) => floods(third), 'broke-down (flooded)'],
 ];
 for (const [what, goes, told] of GONE)
   test(`a third player who ${what} is told by a melee's host as ${told}`, async () => {
@@ -379,8 +386,7 @@ test('a fight resumed while the other player looks elsewhere is not stuck', asyn
 /** Both are ready, but the host does not know that the guest has its config, so nothing begins. */
 async function neverBegins(): Promise<Room> {
   const r = await room();
-  Object.assign(r.host.picks[0], { ready: true });
-  Object.assign(r.host.picks[1], { ready: true });
+  for (const pick of r.host.picks) pick.ready = true;
   r.host.online!.guestConfig = '';
   return r;
 }
@@ -479,7 +485,7 @@ test('a spectator who comes in the middle of a match tells that it goes on', asy
 /** A duel whose guest was lost, and is back from a new page. */
 async function cameBack(): Promise<Room> {
   const r = await dueling();
-  r.guestLink.token = r.hostLink.token = 'token';
+  withToken(r);
   r.hostLink.drop();
   r.host.steps = [];
   r.rejoin(await browser());
@@ -495,7 +501,7 @@ test('a guest who is back in the match is told by both', async () => {
 test('a host whose page reloaded tells once that the match goes on', async () => {
   const r = await dueling(),
     host = await browser();
-  r.guestLink.token = r.hostLink.token = 'token';
+  withToken(r);
   assert.equal(r.reload(host), true);
   assert.deepEqual(steps(host), []);
   r.rejoin(await browser());
@@ -506,7 +512,7 @@ test('a host whose page reloaded tells once that the match goes on', async () =>
 /** A host whose guest was lost in a duel, so that the seat is held. */
 async function holding(): Promise<Room> {
   const r = await dueling();
-  r.guestLink.token = r.hostLink.token = 'token';
+  withToken(r);
   r.hostLink.drop();
   r.host.steps = [];
   return r;
@@ -541,7 +547,7 @@ test('a guest whose page closes is told apart from one who leaves', async () => 
 
 test('another player who sends far too much is told', async () => {
   const r = await dueling();
-  for (let i = 0; i < 20_000; i++) r.guestLink.send({ type: 'ping', ts: i });
+  floods(r.guestLink);
   r.settle();
   assert.equal(steps(r.host)[0], 'broke-down (flooded)');
 });
@@ -574,14 +580,18 @@ test('a spectator who goes is not told as a player who left', async () => {
   assert.deepEqual(steps(r.host), []);
 });
 
+/** The guest looks elsewhere for two seconds, and is back for two. */
+function lookAway(r: Room): void {
+  r.guest.hide();
+  play(r, 2);
+  r.guest.hide(false);
+  play(r, 2);
+}
+
 test("a melee's player who looks away and back does not tell again that it goes on", async () => {
   const { r } = await meleeOfThree();
-  for (let i = 0; i < 2; i++) {
-    r.guest.hide();
-    play(r, 2);
-    r.guest.hide(false);
-    play(r, 2);
-  }
+  lookAway(r);
+  lookAway(r);
   assert.deepEqual(steps(r.guest), []);
 });
 

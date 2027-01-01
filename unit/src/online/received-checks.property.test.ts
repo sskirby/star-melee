@@ -39,6 +39,15 @@ function endFight(g: FakeGame, lost = false): void {
     else s.invuln = 99;
   world.endTimer = world.dt / 2;
 }
+/** The guest's ship of a duel is gone, as this browser has it. */
+const loseGuestShip = (g: FakeGame) => {
+  g.world!.ships[1].alive = false;
+};
+/** The fight is over, and this browser plays the frame that sees it. */
+function playToEnd(g: FakeGame): void {
+  g.world!.over = true;
+  g.tick(1 / 60);
+}
 
 /** Everything said, each way, in an online game with a duel and the first two fights of a gauntlet, and someone watching. */
 function eavesdrop(): Record<Way, Msg[]> {
@@ -68,7 +77,7 @@ function eavesdrop(): Record<Way, Msg[]> {
   listen(r.links.slice(4), ['host to spectator', 'spectator to host']);
   r.settle();
   r.run(60);
-  r.host.world!.ships[1].alive = false;
+  loseGuestShip(r.host);
   r.host.world!.endTimer = r.host.world!.dt;
   ends();
   r.host.showMenu();
@@ -88,26 +97,33 @@ function eavesdrop(): Record<Way, Msg[]> {
   r.guest.coop.choose(1, 0);
   r.pass(1);
   // The guest is lost, and back.
+  const comesBack = () => {
+    r.rejoin(player());
+    listen([r.hostLink, r.guestLink], ['host to guest', 'guest to host']);
+    r.settle();
+  };
   r.hostLink.token = 'secret';
   r.hostLink.drop();
-  r.rejoin(player());
-  listen([r.hostLink, r.guestLink], ['host to guest', 'guest to host']);
-  r.settle();
+  comesBack();
   r.guest.online!.close(true);
   r.settle();
-  r.rejoin(player());
-  listen([r.hostLink, r.guestLink], ['host to guest', 'guest to host']);
-  r.settle();
+  comesBack();
   r.guest.leaveOnline();
   r.settle();
-  // One of each keys message will do: they are most of the talk, and all alike.
-  for (const w of WAYS)
-    said[w] = said[w].filter(
-      (m, i, all) =>
-        !['in', 'ticks', 'feed', 'ping', 'pong'].includes(m.type) || all.findIndex((o) => o.type === m.type) === i,
-    );
-  // The guest ready for a first match, in either mode: the picks above were for other rounds and hazards.
-  const { ship } = r.guest.picks[1];
+  for (const w of WAYS) said[w] = oneOfEachKeys(said[w]);
+  addFirstPicks(said, r.guest.picks[1].ship);
+  // Nobody drifted, so nobody asked for this.
+  for (const w of ['guest to host', 'spectator to host'] as const) said[w].push({ type: 'resync' });
+  return said;
+}
+/** One of each keys message will do: they are most of the talk, and all alike. */
+const oneOfEachKeys = (msgs: Msg[]) =>
+  msgs.filter(
+    (m, i, all) =>
+      !['in', 'ticks', 'feed', 'ping', 'pong'].includes(m.type) || all.findIndex((o) => o.type === m.type) === i,
+  );
+/** The guest ready for a first match, in either mode: the picks that were said were for other rounds and hazards. */
+function addFirstPicks(said: Record<Way, Msg[]>, ship: string): void {
   for (const mode of ['duel', 'gauntlet'])
     said['guest to host'].push(
       ...Array<Msg>(4).fill({
@@ -119,9 +135,6 @@ function eavesdrop(): Record<Way, Msg[]> {
         arena: { hazards: 'normal', rule: null },
       }),
     );
-  // Nobody drifted, so nobody asked for this.
-  for (const w of ['guest to host', 'spectator to host'] as const) said[w].push({ type: 'resync' });
-  return said;
 }
 const said = eavesdrop();
 
@@ -331,13 +344,11 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
   if (mode === 'gauntlet') {
     if (me === 0) {
       endFight(g, lost);
-      g.world!.over = true;
-      g.tick(1 / 60);
+      playToEnd(g);
     } else hear({ ...heard(from, 'duel'), ...(lost && { crew: [0, 0, 1, 1] }) });
   } else if (me === 0) {
-    g.world!.ships[1].alive = false;
-    g.world!.over = true;
-    g.tick(1 / 60);
+    loseGuestShip(g);
+    playToEnd(g);
   } else hear({ ...heard(from, 'over'), n: 0 });
   assert.equal(g.state, mode === 'duel' || lost ? 'over' : 'between');
   if (place === 'ready for the next fight' && me !== SPECTATOR) g.coop.choose(me, 0);
@@ -422,6 +433,118 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
     assert.ok(me !== 0 && hostTicks.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
 }
 
+/** What the game was as a message arrived, to hold it against once it has heard it. */
+function asItWas(g: FakeGame) {
+  const session = g.online!,
+    { hostTicks, me, matches } = session,
+    { state, mode, arena } = g;
+  return {
+    session,
+    hostTicks,
+    me,
+    matches,
+    state,
+    mode,
+    arena,
+    tick: hostTicks?.tick,
+    picked: g.coop.run?.picked.slice(),
+    won: g.coop.run?.won,
+    taken: session.gauntlet.taken.length,
+    fought: session.results.length,
+    keys: hostTicks && [...hostTicks.inputs, hostTicks.own].map((k) => [...k]),
+    acked: hostTicks ? ackedBy(hostTicks) : 0,
+    watching: session.watcherCount,
+    picks: structuredClone(g.picks),
+  };
+}
+type Before = ReturnType<typeof asItWas>;
+
+/** All that was sent is what a game would send, and the world went to nobody who shouldn't have it. */
+function sentOnlySense(way: Way, { me, watching }: Before, sent: NetMessage[]) {
+  for (const s of sent)
+    assert.ok(isReceived(s) && !(s.type === 'pong' && !Number.isFinite(s.ts)), `sent ${JSON.stringify(s)}`);
+  if (me !== 0 || (way === 'spectator to host' && !watching))
+    assert.ok(!sent.some((s) => s.type === 'snap'), 'gave away the world');
+}
+
+/** The message began a match, or a fight of one: only such a message may, and only when it is due. */
+function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
+  const { session, state, matches, me, taken, picks, picked } = was;
+  assert.ok(STARTS[way].includes(m.type), `${m.type} started a match`);
+  if (way === 'host to guest' && m.type === 'start')
+    assert.ok(state === 'menu' || state === 'over', `a match started while ${state}`);
+  if (way === 'host to guest' && m.type === 'match')
+    assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
+  if (m.type === 'choose' || m.type === 'fight')
+    assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
+  if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
+  if (m.type === 'match' && g.coop.run)
+    assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
+  if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
+  if (m.type === 'pick')
+    assert.deepEqual(
+      [!!m.ready, session.guestConfig],
+      [true, session.configHash],
+      'the guest is not ready for this game',
+    );
+  if (me === 0) assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
+}
+
+/** The message began nothing: it went nowhere its type may not, and did nothing to the match under way or its rules. */
+function didNothingOutOfTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
+  const { session, hostTicks, me, state, mode, arena, tick, won, taken, fought, keys, acked } = was;
+  if (g.state !== state) assert.ok(ENDS[way].includes(m.type), `${m.type} went from ${state} to ${g.state}`);
+  if (hostTicks && session.hostTicks) {
+    assert.equal(hostTicks.tick, tick, `${m.type} moved the match`);
+    assert.ok(ackedBy(hostTicks) >= acked, 'they have fewer of our keys than before');
+    if (me !== SPECTATOR) {
+      assert.deepEqual([...hostTicks.own], keys!.at(-1), `${m.type} changed my keys`);
+      if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== hostTicks.seed)
+        assert.deepEqual(
+          hostTicks.inputs.map((k) => [...k]),
+          keys!.slice(0, -1),
+          'keys from another duel',
+        );
+    }
+  }
+  if (g.state === 'playing' || way === 'spectator to host')
+    assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);
+  if (won !== undefined && g.coop.run && g.coop.run.won !== won)
+    assert.deepEqual(
+      [state, m.k],
+      m.type === 'duel' ? ['playing', fought] : ['between', taken],
+      'the result of another fight, or past a dock too soon',
+    );
+}
+
+/** The message, which began nothing, chose nothing for me, and had them ready only for the game as it stands. */
+function picksHeld(way: Way, m: Msg, { session, me, matches, picks, watching }: Before, g: FakeGame) {
+  const mine = g.picks[me],
+    theirs = g.picks[1 - me];
+  assert.deepEqual({ ...mine, ready: false }, { ...picks[me], ready: false }, `${m.type} changed my pick`);
+  assert.ok(!mine.ready || picks[me].ready, `${m.type} said I am ready`);
+  if (theirs.ready && !picks[1 - me].ready)
+    assert.deepEqual(
+      [m.type, m.round, m.mode, checkArena(m.arena)],
+      ['pick', matches, g.mode, g.arena],
+      'they are ready for another game',
+    );
+  if (way === 'spectator to host') {
+    assert.deepEqual(g.picks, picks);
+    if (session.watcherCount > watching)
+      assert.equal(session.spectators[0].config, session.configHash, 'they watch with another config');
+  }
+}
+
+/** Plays this many frames. False if the game was given up in one of them. */
+function playsOn(g: FakeGame, frames: number): boolean {
+  for (let i = 0; i < frames; i++) {
+    g.tick(1 / 60);
+    if (!g.online) return false;
+  }
+  return true;
+}
+
 for (const way of WAYS) {
   test(`junk, ${way}: nothing throws, is kept, or starts, moves or ends a match out of turn`, () =>
     check(
@@ -432,25 +555,11 @@ for (const way of WAYS) {
         for (const { m: written, frames } of msgs) {
           const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
           matched ||= m.type === 'match';
-          const session = g.online!,
-            { hostTicks, me, matches } = session,
-            { state, mode, arena } = g;
-          const tick = hostTicks?.tick,
-            picked = g.coop.run?.picked.slice(),
-            won = g.coop.run?.won,
-            taken = session.gauntlet.taken.length,
-            fought = session.results.length;
-          const keys = hostTicks && [...hostTicks.inputs, hostTicks.own].map((k) => [...k]),
-            acked = hostTicks ? ackedBy(hostTicks) : 0,
-            watching = session.watcherCount;
-          const picks = structuredClone(g.picks);
+          const was = asItWas(g);
           sent.length = 0;
           tell(m);
           wait(100); // (a spectator may draw the picker a moment later)
-          for (const s of sent)
-            assert.ok(isReceived(s) && !(s.type === 'pong' && !Number.isFinite(s.ts)), `sent ${JSON.stringify(s)}`);
-          if (me !== 0 || (way === 'spectator to host' && !watching))
-            assert.ok(!sent.some((s) => s.type === 'snap'), 'gave away the world');
+          sentOnlySense(way, was, sent);
           if (!g.online || g.parted) {
             assert.ok(LEAVES[way].includes(m.type), `${m.type} ended the game`);
             return;
@@ -458,78 +567,17 @@ for (const way of WAYS) {
           picksAreAllowed(g);
           keepsOnlySense(g);
 
+          const { session, hostTicks, me } = was;
           const began = session.hostTicks !== null && session.hostTicks !== hostTicks;
-          if (began) {
-            assert.ok(STARTS[way].includes(m.type), `${m.type} started a match`);
-            if (way === 'host to guest' && m.type === 'start')
-              assert.ok(state === 'menu' || state === 'over', `a match started while ${state}`);
-            if (way === 'host to guest' && m.type === 'match')
-              assert.deepEqual(
-                [state, matches, session.matches],
-                ['menu', 0, m.round],
-                'back in a match while in another',
-              );
-            if (m.type === 'choose' || m.type === 'fight')
-              assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
-            if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
-            if (m.type === 'match' && g.coop.run)
-              assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
-            if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
-            if (m.type === 'pick')
-              assert.deepEqual(
-                [!!m.ready, session.guestConfig],
-                [true, session.configHash],
-                'the guest is not ready for this game',
-              );
-            if (me === 0)
-              assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
-          } else {
-            if (g.state !== state) assert.ok(ENDS[way].includes(m.type), `${m.type} went from ${state} to ${g.state}`);
-            if (hostTicks && session.hostTicks) {
-              assert.equal(hostTicks.tick, tick, `${m.type} moved the match`);
-              assert.ok(ackedBy(hostTicks) >= acked, 'they have fewer of our keys than before');
-              if (me !== SPECTATOR) {
-                assert.deepEqual([...hostTicks.own], keys!.at(-1), `${m.type} changed my keys`);
-                if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== hostTicks.seed)
-                  assert.deepEqual(
-                    hostTicks.inputs.map((k) => [...k]),
-                    keys!.slice(0, -1),
-                    'keys from another duel',
-                  );
-              }
-            }
-            if (g.state === 'playing' || way === 'spectator to host')
-              assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);
-            if (won !== undefined && g.coop.run && g.coop.run.won !== won)
-              assert.deepEqual(
-                [state, m.k],
-                m.type === 'duel' ? ['playing', fought] : ['between', taken],
-                'the result of another fight, or past a dock too soon',
-              );
+          if (began) beganInTurn(way, m, was, g);
+          else {
+            didNothingOutOfTurn(way, m, was, g);
+            if (me !== SPECTATOR) picksHeld(way, m, was, g);
           }
-          if (me !== SPECTATOR && !began) {
-            const mine = g.picks[me],
-              theirs = g.picks[1 - me];
-            assert.deepEqual({ ...mine, ready: false }, { ...picks[me], ready: false }, `${m.type} changed my pick`);
-            assert.ok(!mine.ready || picks[me].ready, `${m.type} said I am ready`);
-            if (theirs.ready && !picks[1 - me].ready)
-              assert.deepEqual(
-                [m.type, m.round, m.mode, checkArena(m.arena)],
-                ['pick', matches, g.mode, g.arena],
-                'they are ready for another game',
-              );
-            if (way === 'spectator to host') {
-              assert.deepEqual(g.picks, picks);
-              if (session.watcherCount > watching)
-                assert.equal(session.spectators[0].config, session.configHash, 'they watch with another config');
-            }
-          }
-          for (let i = 0; i < (frames ?? 0); i++) {
-            g.tick(1 / 60);
-            if (!g.online) {
-              assert.ok(matched, 'a frame failed');
-              return;
-            } // (a match with the world of another one ends with the first frame that fails)
+          // (A match with the world of another one ends with the first frame that fails.)
+          if (!playsOn(g, frames ?? 0)) {
+            assert.ok(matched, 'a frame failed');
+            return;
           }
         }
         g.leaveOnline();

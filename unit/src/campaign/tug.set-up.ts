@@ -3,6 +3,8 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 
 /** The tow job, with the ark where its fight is. */
@@ -25,7 +27,7 @@ export function atWreck(rules = campaign) {
     y = c.state.places.find((p) => p.kind === 'tug')!;
   c.state.terrain = [];
   c.state.factions = []; // (so that no trust brings blueprints of its own)
-  c.state.ark = { row: y.row, col: y.col };
+  arkAt(c, y);
   c.uncover(y);
   return { c, y };
 }
@@ -35,17 +37,7 @@ export function theyTowed() {
   const { c, y } = atWreck();
   c.act(0);
   const { metal, ark } = c.state,
-    came = c.settle(
-      [
-        [8, 8, 8],
-        [9, 9],
-      ],
-      3,
-      false,
-      0,
-      [],
-      true,
-    );
+    came = endBattle(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, taken: true });
   return { c, y, metal, ark, came };
 }
 

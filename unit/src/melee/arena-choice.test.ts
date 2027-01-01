@@ -8,9 +8,14 @@ import { SURPRISE } from '../../../src/config/reserved-ids.ts';
 
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
 
-test('custom hazards from elsewhere keep only what the game knows, and compare the same in any order', () => {
-  const turned = Object.fromEntries(Object.entries({ ...NORMAL_CUSTOM, extra: 1 }).reverse());
+/** The usual hazards as someone else may send them: backwards, and with more than the game knows. */
+const turned = Object.fromEntries(Object.entries({ ...NORMAL_CUSTOM, extra: 1 }).reverse());
+
+test('custom hazards from elsewhere keep only what the game knows', () => {
   assert.deepEqual(checkCustom(turned), NORMAL_CUSTOM);
+});
+
+test('custom hazards compare the same in any order', () => {
   assert.ok(sameArena({ hazards: { ...NORMAL_CUSTOM }, rule: null }, { rule: null, hazards: turned }));
 });
 
@@ -43,13 +48,15 @@ test("a ship that starts from a team's fleet is still the one in the fleet", () 
   assert.ok(seats.every((s, i) => s.ship === teamFleets[i][0]));
 });
 
-test('a surprise draws every rule at some time, and the same one for the same seed', () => {
-  const drawn = Array.from({ length: 60 }, (_, seed) => ruleOf(config.arenaRules, SURPRISE, seed)?.id);
-  assert.deepEqual([...new Set(drawn)].sort(), config.arenaRules.map((r) => r.id).sort());
-  assert.deepEqual(
-    drawn,
-    Array.from({ length: 60 }, (_, seed) => ruleOf(config.arenaRules, SURPRISE, seed)?.id),
-  );
+/** The rules that a surprise draws with each of 60 seeds. */
+const surprises = () => Array.from({ length: 60 }, (_, seed) => ruleOf(config.arenaRules, SURPRISE, seed)?.id);
+
+test('a surprise draws every rule at some time', () => {
+  assert.deepEqual([...new Set(surprises())].sort(), config.arenaRules.map((r) => r.id).sort());
+});
+
+test('a surprise draws the same rule for the same seed', () => {
+  assert.deepEqual(surprises(), surprises());
 });
 
 for (const [name, rule, list] of [

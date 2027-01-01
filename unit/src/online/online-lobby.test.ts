@@ -43,14 +43,20 @@ test('a code from an invite link is looked up at any length, pasted or followed,
   assert.deepEqual(asked, ['ABCDEFGH', 'ABCDEFG', 'ABCDEFG', 'QWXYZ.', 'QWXYZ']);
 });
 
-test('Join on a code of the wrong length drops the connection still being made', () => {
-  const { lobby, submit } = codeBox();
-  let closed = false;
+/** The dialog has a connection on its way. `closed`: whether it has been hung up. */
+function connecting(lobby: OnlineLobby) {
+  const link = { closed: false };
   lobby.pending = {
     close: () => {
-      closed = true;
+      link.closed = true;
     },
   } as unknown as NetLink;
+  return link;
+}
+
+test('Join on a code of the wrong length drops the connection still being made', () => {
+  const { lobby, submit } = codeBox();
+  const link = connecting(lobby);
   submit('abc');
-  assert.deepEqual([closed, lobby.pending], [true, null]);
+  assert.deepEqual([link.closed, lobby.pending], [true, null]);
 });

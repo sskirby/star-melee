@@ -3,13 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { actionsAt, modHints, modNow, modsNews, outcomeText, whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
-import { equip } from './equipped.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle, reload } from './battle-end.set-up.ts';
+import { equip, fullCrews, peopleOf } from './equipped.ts';
+import { coverUp, loadedWith } from './state.set-up.ts';
 import type { ArkMod, CampaignPlace } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
@@ -37,6 +40,12 @@ const spot: CampaignPlace = {
     { name: 'Go', gives: { metal: 10 }, guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } },
   ],
 };
+type Guards = NonNullable<CampaignPlace['options'][number]['guards']>;
+/** That place, guarded like this. */
+const guardedSo = (over: Partial<Guards>): CampaignPlace => ({
+  ...spot,
+  options: [{ ...spot.options[0], guards: { ...spot.options[0].guards!, ...over } }],
+});
 /** The ark is at the only place of its map, which one ship guards, with these mods, four ships and plenty of everything. All of the map is uncovered. */
 function at(mods: Record<string, number> = {}, over: Partial<CampaignRules> = {}, seed = 1): Campaign {
   const c = equip(
@@ -51,8 +60,8 @@ function at(mods: Record<string, number> = {}, over: Partial<CampaignRules> = {}
     { state } = c;
   const [place] = state.places,
     [first] = state.fleet;
+  arkAt(c, place);
   Object.assign(state, {
-    ark: { row: place.row, col: place.col },
     metal: 500,
     crew: 100,
     turn: 20,
@@ -63,21 +72,25 @@ function at(mods: Record<string, number> = {}, over: Partial<CampaignRules> = {}
   delete state.modOffers;
   return c;
 }
-const reload = (c: Campaign) => parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!;
-const FULL_LOSS = [[0, 0, 0, 0], [9]];
+/** The battle that is on is lost, with every ship in it. */
+const loseAll = (c: Campaign) => endBattle(c, { ours: [0, 0, 0, 0], theirs: [9], flew: 4 });
 /** The battle at the ark's place was fought and lost, with every ship in it. */
 function lost(c = at({ time: 1 })): Campaign {
   c.act(0);
-  c.settle(FULL_LOSS, 4);
+  loseAll(c);
   return c;
 }
 
 // ---------------------------------------------------------------- when they turn up
 
+/** The ark is so far across the map: 0 is its left edge, 1 its right one, where rare mods turn up. */
+function across(c: Campaign, share: number): Campaign {
+  c.state.ark.col = Math.round(share * (c.rules.map.width - 1));
+  return c;
+}
 /** The offers that an ark so far across the map gets, 0 to 1, one after the other. */
 function offersAt(share: number, seed: number, count = 1): string[][] {
-  const c = at({ bays: 1 }, {}, seed);
-  c.state.ark.col = Math.round(share * (c.rules.map.width - 1));
+  const c = across(at({ bays: 1 }, {}, seed), share);
   return Array.from({ length: count }, () => {
     delete c.state.modOffers;
     offerMods(c);
@@ -115,9 +128,8 @@ test('it is there the first time that the ark finds a mod on the right half', ()
 
 test('whether a campaign has one is settled as it starts, whatever the turn', () => {
   const has = (seed: number, turn: number) => {
-    const c = at({ bays: 1 }, {}, seed);
+    const c = across(at({ bays: 1 }, {}, seed), 1);
     Object.assign(c.state, { turn });
-    c.state.ark.col = c.rules.map.width - 1;
     offerMods(c);
     return !!c.state.rareOffered;
   };
@@ -125,8 +137,7 @@ test('whether a campaign has one is settled as it starts, whatever the turn', ()
 });
 
 test('a rare mod that there is no room for among those to pick from comes another time', () => {
-  const c = at({}, { arkMods: { ...arkMods, choices: 1 } }, SEEDS.find((seed) => raresIn(seed).length)!);
-  c.state.ark.col = c.rules.map.width - 1;
+  const c = across(at({}, { arkMods: { ...arkMods, choices: 1 } }, SEEDS.find((seed) => raresIn(seed).length)!), 1);
   offerMods(c); // (an ark with no mod for battles is offered one of those first)
   assert.ok(!modChoices(c)[0].rare);
   equip(c, { bays: 1 });
@@ -136,10 +147,9 @@ test('a rare mod that there is no room for among those to pick from comes anothe
 });
 
 test("a campaign that is loaded again doesn't offer it a second time", () => {
-  const c = at({}, {}, SEEDS.find((seed) => raresIn(seed).length)!);
-  c.state.ark.col = c.rules.map.width - 1;
+  const c = across(at({}, {}, SEEDS.find((seed) => raresIn(seed).length)!), 1);
   offerMods(c);
-  const again = reload(c);
+  const again = reload(c)!;
   delete again.state.modOffers;
   for (let i = 0; i < 6; i++) offerMods(again);
   assert.ok(!again.state.modOffers!.flat().some(isRare));
@@ -150,8 +160,7 @@ test('every rare mod turns up', () => {
 });
 
 test('an ark that could only get rare mods is offered none on the left half of the map', () => {
-  const c = at({}, { arkMods: { ...arkMods, list: arkMods.list.filter((m) => m.rare) } });
-  c.state.ark.col = 0;
+  const c = across(at({}, { arkMods: { ...arkMods, list: arkMods.list.filter((m) => m.rare) } }), 0);
   offerMods(c);
   assert.equal(c.state.modOffers, undefined);
 });
@@ -159,8 +168,7 @@ test('an ark that could only get rare mods is offered none on the left half of t
 test("an ark with a phoenix core has a mod for battles, and isn't sure to be offered one", () => {
   const forBattles = arkMods.list.filter(({ levels: [{ adds, help }] }) => adds?.wing || help).map((m) => m.id);
   const offers = SEEDS.map((seed) => {
-    const c = at({ phoenix: 1 }, {}, seed);
-    c.state.ark.col = 0;
+    const c = across(at({ phoenix: 1 }, {}, seed), 0);
     offerMods(c);
     return modChoices(c).map((m) => m.id);
   });
@@ -193,8 +201,7 @@ test('with a phoenix core the first ship that is lost comes back with half its c
 });
 
 test('a duel has no phoenix', () => {
-  const duel = { ...spot, options: [{ ...spot.options[0], guards: { ...spot.options[0].guards!, duel: true } }] },
-    c = at({ phoenix: 1 }, { places: [duel] });
+  const c = at({ phoenix: 1 }, { places: [guardedSo({ duel: true })] });
   c.act(0);
   assert.equal(c.battle!.phoenix, undefined);
 });
@@ -206,11 +213,7 @@ test('the turncoat codes can be called once in a battle', () => {
 });
 
 test('one that comes over flies as well as before', () => {
-  const hard = {
-      ...spot,
-      options: [{ ...spot.options[0], guards: { ...spot.options[0].guards!, skill: 'hard' as const } }],
-    },
-    c = at({ codes: 1 }, { places: [hard] });
+  const c = at({ codes: 1 }, { places: [guardedSo({ skill: 'hard' })] });
   c.act(0);
   assert.equal(c.battle!.seats.find((s) => s.turncoat)!.skill, 'hard');
 });
@@ -221,11 +224,16 @@ test('the codes have a seat of their own', () => {
   assert.equal(c.battle!.seats.filter((s) => s.turncoat && s.empty && s.side === 0).length, 1);
 });
 
+/** The ark's mods as a tweak has them that lets the turncoat codes be called twice. */
+const TWO_CALLS = {
+  ...arkMods,
+  list: arkMods.list.map((m) =>
+    m.id === 'codes' ? { ...m, levels: [{ ...m.levels[0], help: { kind: 'turncoat' as const, calls: 2 } }] } : m,
+  ),
+};
+
 test('codes that a tweak lets the ark call twice have two seats', () => {
-  const list = arkMods.list.map((m) =>
-      m.id === 'codes' ? { ...m, levels: [{ ...m.levels[0], help: { kind: 'turncoat' as const, calls: 2 } }] } : m,
-    ),
-    c = at({ codes: 1 }, { arkMods: { ...arkMods, list } });
+  const c = at({ codes: 1 }, { arkMods: TWO_CALLS });
   c.act(0);
   assert.equal(c.battle!.seats.filter((s) => s.turncoat).length, 2);
 });
@@ -237,10 +245,15 @@ test('where there is no enemy but the flagship, the codes are no help', () => {
   assert.deepEqual([c.battle!.help, c.battle!.seats.filter((s) => s.turncoat)], [undefined, []]);
 });
 
-test("a quest's battle against nobody can be flown with the codes aboard", () => {
-  const c = at({ codes: 1 });
-  c.state.quests = [{ id: 'cold-start', step: 1, at: { ...c.state.ark }, until: 99, guards: [] }]; // (rocks to keep off a ship)
+/** The battle of a quest against nobody is on, with rocks to keep off a ship. */
+function againstRocks(c: Campaign): Campaign {
+  c.state.quests = [{ id: 'cold-start', step: 1, at: { ...c.state.ark }, until: 99, guards: [] }];
   c.state.battle = { quest: 'cold-start' };
+  return c;
+}
+
+test("a quest's battle against nobody can be flown with the codes aboard", () => {
+  const c = againstRocks(at({ codes: 1 }));
   assert.deepEqual(c.battle!.teamFleets[1], []);
   assert.ok(c.battle!.seats.every((s) => s.ship));
 });
@@ -304,7 +317,7 @@ test('when the best ace gets more bunks, those of the whole fleet are filled', (
   const c = at({ hive: 1 }),
     [ace, other] = c.state.fleet,
     before = other.crew;
-  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  fullCrews(c);
   Object.assign(ace, { name: 'Ann', wins: 5, perks: ['bunks'] });
   assert.ok(c.choosePerk('bunks'));
   assert.ok(other.crew > before);
@@ -316,14 +329,13 @@ test('nobody is lost when an ace who waited takes over a ship, and is the best o
     [ann, bob] = c.state.fleet;
   Object.assign(ann, { name: 'Ann', perk: 'bunks', wins: 5 });
   Object.assign(bob, { name: 'Bob', perk: 'gyros', wins: 3 });
-  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
-  const everyone = () => c.state.fleet.reduce((sum, s) => sum + s.crew, c.state.crew),
-    before = everyone();
+  fullCrews(c);
+  const before = peopleOf(c);
   c.state.waiting = [{ name: 'Zed', perk: 'reactor', wins: 20 }];
   c.board();
   assert.equal(c.sharedPerk!.id, 'reactor');
   assert.ok(c.state.fleet.every((s) => s.crew <= c.builtAs(s).crew));
-  assert.equal(everyone(), before);
+  assert.equal(peopleOf(c), before);
 });
 
 test('a mod that is always ready has nothing said of that', () => {
@@ -344,11 +356,11 @@ test('nobody is lost when the ace whose bunks the fleet had is lost', () => {
     bunks = upgrades.find((u) => (u.multiply?.crew ?? 1) > 1)!;
   Object.assign(c.state.fleet[0], { name: 'Ann', perk: bunks.id, wins: 5 });
   equip(c, { hive: 1 });
-  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  fullCrews(c);
   const crews = c.state.fleet.slice(1).map((s) => s.crew),
     before = c.state.crew;
   c.act(0);
-  c.settle([[0, ...crews], [0]], 1);
+  endBattle(c, { ours: [0, ...crews], theirs: [0], flew: 1 });
   const room = c.builtOf(c.state.fleet[0].id).crew;
   assert.ok(crews[0] > room, 'there were more bunks');
   assert.deepEqual(
@@ -364,7 +376,7 @@ test('with a time core a lost battle can be taken back: it is on again, with the
   const c = at({ time: 1 });
   c.act(0);
   const { fleet, metal, crew } = structuredClone(c.state);
-  c.settle(FULL_LOSS, 4);
+  loseAll(c);
   assert.equal(c.state.fleet.length, 0);
   assert.ok(c.takeBack());
   assert.deepEqual([c.state.fleet, c.state.metal, c.state.crew], [fleet, metal, crew]);
@@ -379,7 +391,7 @@ test('without a time core there is nothing to take back', () => {
 test('a battle that was won is not taken back', () => {
   const c = at({ time: 1 });
   c.act(0);
-  c.settle([[1, 9, 9, 9], [0]], 1);
+  endBattle(c, { ours: [1, 9, 9, 9], theirs: [0], flew: 1 });
   assert.ok(!c.canTakeBack);
 });
 
@@ -387,7 +399,7 @@ test('a battle that is taken back goes another way', () => {
   const c = at({ time: 1 });
   c.act(0);
   const { seed } = c.battle!;
-  c.settle(FULL_LOSS, 4);
+  loseAll(c);
   c.takeBack();
   assert.notEqual(c.battle!.seed, seed);
 });
@@ -395,7 +407,7 @@ test('a battle that is taken back goes another way', () => {
 test('it works once every ten turns', () => {
   const c = lost();
   c.takeBack();
-  c.settle(FULL_LOSS, 4);
+  loseAll(c);
   assert.deepEqual([c.canTakeBack, c.takeBackWait], [false, 10]);
   c.state.turn += 9;
   assert.equal(modNow(c, modOf('time')), 'Ready again in 1 turn.');
@@ -417,34 +429,36 @@ test('who flies stays as the player chose after the battle', () => {
   assert.equal(c.pilots, 1);
 });
 
-test('a convoy that got away can be taken back', () => {
+/** What each ship of the other side has left, if they all have the same. */
+const eachOfTheirs = (c: Campaign, crew: number) => c.battle!.teamFleets[1].map(() => crew);
+
+/** An ark with a time core has fought a convoy, lost nobody, and stopped so many of its transports. */
+function foughtConvoy(stopped: number): Campaign {
   const convoy = shipped.places.find((p) => p.id === 'convoy')!,
     c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
   c.act(0);
-  c.settle([c.state.fleet.map((s) => s.crew), c.battle!.teamFleets[1].map(() => 5)], 1, true, 0);
-  assert.ok(c.canTakeBack);
+  endBattle(c, { theirs: eachOfTheirs(c, 5), flew: 1, held: true, stopped });
+  return c;
+}
+
+test('a convoy that got away can be taken back', () => {
+  assert.ok(foughtConvoy(0).canTakeBack);
 });
 
 test('a convoy of which a transport was stopped is not taken back', () => {
-  const convoy = shipped.places.find((p) => p.id === 'convoy')!,
-    c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
-  c.act(0);
-  c.settle([c.state.fleet.map((s) => s.crew), c.battle!.teamFleets[1].map(() => 5)], 1, true, 1);
-  assert.ok(!c.canTakeBack);
+  assert.ok(!foughtConvoy(1).canTakeBack);
 });
 
 test('a lost battle of a quest can be taken back', () => {
-  const c = at({ time: 1 });
-  c.state.quests = [{ id: 'cold-start', step: 1, at: { ...c.state.ark }, until: 99, guards: [] }];
-  c.state.battle = { quest: 'cold-start' };
-  c.settle([[0, 0, 0, 0], []], 1);
+  const c = againstRocks(at({ time: 1 }));
+  endBattle(c, { ours: [0, 0, 0, 0], theirs: [], flew: 1 });
   assert.ok(c.canTakeBack);
 });
 
 test('a lost battle stays lost once the next one has begun', () => {
   const c = lost();
   c.begin('flagship');
-  c.settle([[9], c.battle!.teamFleets[1].map(() => 0)], 1);
+  endBattle(c, { ours: [9], theirs: eachOfTheirs(c, 0), flew: 1 });
   assert.ok(!c.canTakeBack);
 });
 
@@ -456,16 +470,17 @@ test('once the turn has ended, the battle stays lost', () => {
 
 test('a campaign that was lost with the battle can be taken back', () => {
   const c = at({ time: 1 });
-  Object.assign(c.state, { alarm: c.rules.alarm.max, ark: { ...c.state.flagship } });
+  c.state.alarm = c.rules.alarm.max;
+  arkAt(c, c.state.flagship);
   c.attackFlagship();
-  c.settle([[0, 0, 0, 0], c.battle!.teamFleets[1].map(() => 9)], 4);
+  endBattle(c, { ours: [0, 0, 0, 0], theirs: eachOfTheirs(c, 9), flew: 4 });
   assert.equal(c.state.over, 'lost');
   assert.ok(c.takeBack());
   assert.deepEqual([c.state.over, c.state.battle], [null, 'flagship']);
 });
 
 test('what there is to take back is kept with the campaign', () => {
-  const c = reload(lost());
+  const c = reload(lost())!;
   assert.ok(c.takeBack());
   assert.deepEqual([c.state.fleet.length, !!c.battle], [4, true]);
 });
@@ -473,7 +488,7 @@ test('what there is to take back is kept with the campaign', () => {
 test("what can't be gone back to is dropped, and the campaign goes on", () => {
   const c = lost();
   c.state.before!.fleet = 'none' as unknown as [];
-  assert.equal(reload(c).canTakeBack, false);
+  assert.equal(reload(c)!.canTakeBack, false);
 });
 
 test('the map offers to take the lost battle back', () => {
@@ -514,7 +529,7 @@ test('without the drive there is no jump', () => {
 test('the ark jumps only to hexes that are uncovered', () => {
   const c = at({ wormhole: 1 }),
     to = away(c, 6);
-  c.state.seen = c.state.seen.filter((i) => i !== to.row * c.rules.map.width + to.col);
+  coverUp(c, to);
   assert.equal(c.jump(to), false);
 });
 
@@ -611,22 +626,21 @@ test('the map says of a far hex when the ark can jump again', () => {
 });
 
 test('a campaign that says anything but yes to whether its rare mod was offered is not read', () => {
-  const { state } = at();
-  assert.equal(parseCampaign(JSON.stringify({ ...state, rareOffered: 'x' }), at().rules, ships, upgrades), null);
-  assert.ok(parseCampaign(JSON.stringify({ ...state, rareOffered: true }), at().rules, ships, upgrades));
+  const c = at();
+  assert.equal(loadedWith(c, { rareOffered: 'x' }), null);
+  assert.ok(loadedWith(c, { rareOffered: true }));
 });
 
 test('when the ark last jumped and took a battle back is kept', () => {
   const c = at({ wormhole: 1, time: 1 });
   c.jump(away(c, 6));
   c.state.tookBack = 12;
-  assert.deepEqual([reload(c).jumpWait, reload(c).takeBackWait], [5, 2]);
+  assert.deepEqual([reload(c)!.jumpWait, reload(c)!.takeBackWait], [5, 2]);
 });
 
 for (const when of ['jumped', 'tookBack'] as const) {
   test(`a campaign whose ${when} is no turn is not read`, () => {
-    const { state, rules } = at();
-    assert.equal(parseCampaign(JSON.stringify({ ...state, [when]: 'x' }), rules, ships, upgrades), null);
+    assert.equal(loadedWith(at(), { [when]: 'x' }), null);
   });
 }
 
