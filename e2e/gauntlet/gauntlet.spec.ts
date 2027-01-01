@@ -1072,6 +1072,25 @@ test.describe('with a finger', () => {
     expect(await gameState(page)).toBe('menu');
     await again.lift();
   });
+
+  test('the click that Safari makes of holding "End the run" does not press "Fight!" behind it', async ({ page }) => {
+    await openGauntlet(page);
+    await page.locator('#btn-fight').tap();
+    await tick(page);
+    await winFight(page);
+    const fingers = await fingersOn(page);
+    await fingers.down('#btn-between-quit');
+    await tick(page, 70);
+    const clickFight = () =>
+      page.locator('#btn-fight').evaluate((el) => {
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+    await clickFight();
+    expect(await gameState(page), 'of the press that ended the run').toBe('menu');
+    await fingers.liftAll();
+    await clickFight();
+    expect(await gameState(page), 'of a press of its own').toBe('playing');
+  });
 });
 
 test.describe('by touch', () => {
