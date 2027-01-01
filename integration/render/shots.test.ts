@@ -448,6 +448,11 @@ test('a held beam is stopped by a shield at its bubble', async () => {
   near(end(3).x, t.x - t.r, 1, 'a shield stops it at its bubble');
 });
 
+/** Make these hits those on a decoy, which is struck with an 'impact' that carries the same. */
+function asStruckDecoy(events: { type: string }[]): void {
+  for (const e of events) if (e.type === 'hit') Object.assign(e, { type: 'impact', color: '#ffffff' });
+}
+
 for (const what of ['hit', 'deflect', 'impact'] as const)
   test(`an instant beam and its sparks reach the hull it strikes: ${what}`, async (context) => {
     const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
@@ -459,9 +464,7 @@ for (const what of ['hit', 'deflect', 'impact'] as const)
     if (what === 'deflect') t.invuln = 9;
     use(w, s, 'primary');
     const events = w.drainEvents().filter((e) => e.type === 'beam' || e.type === 'hit' || e.type === 'deflect');
-    // (A decoy is struck with an 'impact', which carries the same.)
-    if (what === 'impact')
-      for (const e of events) if (e.type === 'hit') Object.assign(e, { type: 'impact', color: '#ffffff' });
+    if (what === 'impact') asStruckDecoy(events);
     assert.deepEqual(events.map((e) => e.type).sort(), ['beam', what].sort());
     r.handleEvents(events, w);
     const { obj } = r.effects.at(-1)!,
@@ -499,23 +502,27 @@ test('a decoy is met at its hull', async () => {
   assert.ok(reach > 200 - t.r * 0.7 && reach < 200, `${reach}`);
 });
 
-test('a mine, whose ring is no hull, is met at its edge', async () => {
-  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
-    [, t] = w.ships;
-  const mine = {
+/** A mine of this ship's, 10 units in radius. */
+const mineAt = (x: number, y: number, owner: Ship): Projectile =>
+  ({
     id: 5002,
     kind: 'projectile',
     look: 'mine',
-    x: 900,
-    y: 1100,
+    x,
+    y,
     r: 10,
     angle: 0,
-    owner: t,
+    owner,
     alive: true,
     vx: 0,
     vy: 0,
     color: '#ffffff',
-  } as unknown as Projectile;
+  }) as unknown as Projectile;
+
+test('a mine, whose ring is no hull, is met at its edge', async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
+    [, t] = w.ships;
+  const mine = mineAt(900, 1100, t);
   w.projectiles.push(mine);
   r.sync(w, 0);
   assert.equal(r.toHull(mine.id, 700, 1100, 0, 190), 190);

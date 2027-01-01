@@ -18,6 +18,23 @@ import { makeRng } from '../../../../src/maths/util.ts';
 import { near } from '../../../support/helpers.ts';
 import { skyPalettes } from '../../../../src/render/views/sky.ts';
 
+/** The share of a sky's pixels that are gas, dust, bare sky, and glare. */
+function shares(sky: ArrayLike<number>) {
+  let gas = 0,
+    dust = 0,
+    bare = 0,
+    glaring = 0;
+  for (let i = 0; i < sky.length; i += 4) {
+    const light = (sky[i] + sky[i + 1] + sky[i + 2]) / 3;
+    if (sky[i + 3] > 200 && light < 60) dust++;
+    else if (light > 60) gas++;
+    else if (light < 25) bare++;
+    if (light > 200) glaring++;
+  }
+  const share = (n: number) => n / (sky.length / 4);
+  return { gas: share(gas), dust: share(dust), bare: share(bare), glaring: share(glaring) };
+}
+
 for (const kind of NEBULA_KINDS) {
   const H = 135,
     spec = {
@@ -42,23 +59,11 @@ for (const kind of NEBULA_KINDS) {
   });
 
   test(`a sky of ${kind} has gas, dust and bare sky in it, and no glare to hide the ships`, () => {
-    const sky = whole();
-    let gas = 0,
-      dust = 0,
-      bare = 0,
-      glaring = 0;
-    for (let i = 0; i < sky.length; i += 4) {
-      const light = (sky[i] + sky[i + 1] + sky[i + 2]) / 3;
-      if (sky[i + 3] > 200 && light < 60) dust++;
-      else if (light > 60) gas++;
-      else if (light < 25) bare++;
-      if (light > 200) glaring++;
-    }
-    const share = (n: number) => n / (sky.length / 4);
-    assert.ok(share(gas) > 0.03, `gas ${share(gas)}`);
-    assert.ok(share(dust) > 0.02, `dust ${share(dust)}`);
-    assert.ok(share(bare) > 0.1, `bare sky ${share(bare)}`);
-    assert.ok(share(glaring) < 0.01, `ships stand out against it: ${share(glaring)} glares`);
+    const { gas, dust, bare, glaring } = shares(whole());
+    assert.ok(gas > 0.03, `gas ${gas}`);
+    assert.ok(dust > 0.02, `dust ${dust}`);
+    assert.ok(bare > 0.1, `bare sky ${bare}`);
+    assert.ok(glaring < 0.01, `ships stand out against it: ${glaring} glares`);
   });
 }
 
@@ -105,13 +110,12 @@ test('gas keeps its colour over empty space, however much it hides', () => {
   near(usual / SPACE_BLUE, 1, 0.1, `${usual} of ${SPACE_BLUE}`);
 });
 
-test('dust in front of glowing gas stays as dark as it is painted', () => {
+/** How blue the pixels are that are inside the dust close to the stars, where the gas behind is bright. */
+function bluesInLitDust(spec: Parameters<typeof plan>[0]): number[] {
   const H = 270,
     W = 480;
-  const spec = { kind: 'pillars' as const, palettes: [['#ff0000']], seed: 5 },
-    px = skyPixels(spec, 0, H, H),
+  const px = skyPixels(spec, 0, H, H),
     { broad, light, aspect } = plan(spec);
-  // Inside the dust close to the stars, where the gas behind is bright, none of empty space's blue should show.
   const blues: number[] = [];
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
@@ -122,6 +126,12 @@ test('dust in front of glowing gas stays as dark as it is painted', () => {
       if (dust > 0.05 && thin < 0.05 && gas > 0.4 && Math.hypot(light.x - x, light.y - y) < 0.5)
         blues.push(blueSeen(px, o));
     }
+  return blues;
+}
+
+test('dust in front of glowing gas stays as dark as it is painted', () => {
+  // None of empty space's blue should show through it.
+  const blues = bluesInLitDust({ kind: 'pillars', palettes: [['#ff0000']], seed: 5 });
   assert.ok(blues.length > 100, `${blues.length} pixels of dust`);
   assert.ok(median(blues) < SPACE_BLUE * 0.4, `${median(blues)} of ${SPACE_BLUE}`);
 });
@@ -148,6 +158,24 @@ test('a slope is lit when it faces the stars', () => {
   assert.ok(facing(to, 1, 0) < 0, 'its left side');
 });
 
+/** How closely the two of each pair go together, from -1 to 1 (Pearson). */
+function correlation(pairs: [number, number][]): number {
+  let a = 0,
+    b = 0,
+    aa = 0,
+    bb = 0,
+    ab = 0;
+  for (const [x, y] of pairs) {
+    a += x;
+    b += y;
+    aa += x * x;
+    bb += y * y;
+    ab += x * y;
+  }
+  const n = pairs.length;
+  return (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b));
+}
+
 /**
  * Does brightness go with facing the stars, among the dust of this sky that light reaches? `together`: 1 always, -1 the other
  * way round. `n`: how many pixels there were to go by.
@@ -164,12 +192,7 @@ function brightnessAgainstFacing(spec: Parameters<typeof plan>[0]) {
       { warpX, warpY } = broad(x, y);
     return lumps(x + warpX * TEXTURE_WARP, y + warpY * TEXTURE_WARP);
   };
-  let n = 0,
-    a = 0,
-    b = 0,
-    aa = 0,
-    bb = 0,
-    ab = 0;
+  const seen: [bright: number, faces: number][] = [];
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
       const o = (j * W + i) * 4,
@@ -180,14 +203,9 @@ function brightnessAgainstFacing(spec: Parameters<typeof plan>[0]) {
       // Only where there is solid dust: thick gas hides as much, and is lit in its own way.
       const { dust, thin } = broad((i / W - 0.5) * aspect, j / H - 0.5);
       if (dust + here * 0.03 < 0.015 || thin > 0.05) continue;
-      n++;
-      a += bright;
-      b += faces;
-      aa += bright * bright;
-      bb += faces * faces;
-      ab += bright * faces;
+      seen.push([bright, faces]);
     }
-  return { n, together: (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b)) };
+  return { n: seen.length, together: correlation(seen) };
 }
 
 for (const kind of ['pillars', 'horsehead'] as const) {

@@ -10,6 +10,25 @@ const FIGHT_SECONDS = 0.5;
 const MENU_WAIT = 30_000,
   WAIT = 20_000;
 
+/** A browser says when a frame began, which can be before the game last looked at the clock. On the first frame that is down to luck, so here it always is. */
+const beginTheFirstFrameEarly = (page: Page) =>
+  page.addInitScript(() => {
+    const { requestAnimationFrame } = window;
+    window.requestAnimationFrame = (run) =>
+      requestAnimationFrame((at) => {
+        const k = window.starMelee as Window['starMelee'] | undefined;
+        run(k && !k.played ? Math.min(at, k.last - 20) : at);
+      });
+  });
+
+/** Where the player's ship is now, and by when it should have flown from there. */
+const noteWhereTheFlightBegins = (page: Page) =>
+  page.evaluate((seconds) => {
+    const { world, renderer } = window.starMelee,
+      { x, y } = world!.ships[0];
+    window.flown = { until: world!.time + seconds, x, y, drawn: renderer.time };
+  }, FIGHT_SECONDS);
+
 /** Open the game at this address in a new page, click, and fly in a fight. Throws, saying what went wrong, if anything did. */
 export async function playAsAPlayer(page: Page, address: string): Promise<void> {
   const problems: string[] = [];
@@ -48,15 +67,7 @@ export async function playAsAPlayer(page: Page, address: string): Promise<void> 
     if (problems.length) stop();
   };
 
-  // A browser says when a frame began, which can be before the game last looked at the clock. On the first frame that is down to luck, so here it always is.
-  await page.addInitScript(() => {
-    const { requestAnimationFrame } = window;
-    window.requestAnimationFrame = (run) =>
-      requestAnimationFrame((at) => {
-        const k = window.starMelee as Window['starMelee'] | undefined;
-        run(k && !k.played ? Math.min(at, k.last - 20) : at);
-      });
-  });
+  await beginTheFirstFrameEarly(page);
   const answer = await page.goto(address);
   if (answer && !answer.ok()) {
     problems.push(`${address} answered ${answer.status()}`);
@@ -74,11 +85,7 @@ export async function playAsAPlayer(page: Page, address: string): Promise<void> 
       [own] = k.world!.ships;
     return own.thrusting && k.sound.loops.has(`thrust:${own.id}`);
   });
-  await page.evaluate((seconds) => {
-    const { world, renderer } = window.starMelee,
-      { x, y } = world!.ships[0];
-    window.flown = { until: world!.time + seconds, x, y, drawn: renderer.time };
-  }, FIGHT_SECONDS);
+  await noteWhereTheFlightBegins(page);
   await until("the player's ship to fly, and be drawn", () => {
     const { world, renderer } = window.starMelee,
       { flown } = window,

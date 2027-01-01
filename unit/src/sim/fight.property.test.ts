@@ -28,6 +28,19 @@ function assertLanding(w: Fight, s: Ship, enemy: Ship, ab: Ability) {
     );
 }
 
+/** The first ship presses `slot`, and the fight goes on until it has jumped or is lost. Whether it landed, when `onLanding` was called. */
+function jumpAndLand(w: Fight, slot: Slot, onLanding: () => void): boolean {
+  const [s] = w.ships;
+  let landed = false;
+  w.onEvent = (e) => {
+    if (e.type !== 'blink' || e.id !== s.id || landed) return;
+    landed = true;
+    onLanding();
+  };
+  for (let i = 0; i < 400 && !landed && s.alive; i++) w.step([{ [slot]: i === 0 }]);
+  return landed;
+}
+
 test('jumps: none lands in the central body, outside the arena, or near an enemy it was to escape', () => {
   const jumpers = ships.flatMap((s) =>
     SLOTS.filter((slot) => s[slot]?.type === 'blink' || s[slot]?.type === 'teleport').map((slot) => ({
@@ -54,13 +67,7 @@ test('jumps: none lands in the central body, outside the arena, or near an enemy
       put(t, enemy.x, enemy.y, { angle: enemy.angle });
       fc.pre([s, t].every((e) => w.arena.distance(e, body) > body.r + e.r));
       const ab = s.cfg[jumper.slot]!;
-      let landed = false;
-      w.onEvent = (e) => {
-        if (e.type !== 'blink' || e.id !== s.id || landed) return;
-        landed = true;
-        assertLanding(w, s, t, ab);
-      };
-      for (let i = 0; i < 400 && !landed && s.alive; i++) w.step([{ [jumper.slot]: i === 0 }]);
+      const landed = jumpAndLand(w, jumper.slot, () => assertLanding(w, s, t, ab));
       assert.ok(landed || !s.alive, 'never jumped');
     },
     { runs: 3000 },

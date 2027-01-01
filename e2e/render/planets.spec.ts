@@ -88,16 +88,19 @@ const whatTheRingsChange = (page: Page) =>
       beside = spot(75);
     const seen = { across: apart(across, away), beside: apart(beside, away), ship: apart(beside, beside) };
     // Smoke, sparks and glows keep no depth to hide the rings with, so they have to be drawn after them.
-    const order: string[] = [];
-    r.spawnParticles(beside.x, beside.y, 5, '#ffffff', 0, 9);
-    ring.onBeforeRender = () => {
-      order.push('rings');
+    const firstDrawnAt = (place: { x: number; y: number }) => {
+      const order: string[] = [];
+      r.spawnParticles(place.x, place.y, 5, '#ffffff', 0, 9);
+      ring.onBeforeRender = () => {
+        order.push('rings');
+      };
+      r.particles.onBeforeRender = () => {
+        order.push('sparks');
+      };
+      middle(place, true);
+      return order.slice(0, 2);
     };
-    r.particles.onBeforeRender = () => {
-      order.push('sparks');
-    };
-    middle(beside, true);
-    return { ...seen, order: order.slice(0, 2) };
+    return { ...seen, order: firstDrawnAt(beside) };
   });
 
 test('a ringed planet is sketched, then painted in full, and its rings pass under the ships', async ({ page }) => {

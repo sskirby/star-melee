@@ -229,9 +229,9 @@ const placesUnlikeInAFight = (page: Page, icons: (readonly [name: string, path: 
     const w = k.world!,
       copy = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!,
       out: string[] = [];
-    // One by one in the middle of the screen, and 60 units of the arena from top to bottom.
-    for (const [i, [name, d]] of icons.entries()) {
-      const at = { x: 1500, y: 900 };
+    const at = { x: 1500, y: 900 };
+    /** This power-up is the only one. */
+    const showOnly = (i: number) => {
       w.powerUps = [
         {
           id: 9000 + i,
@@ -247,42 +247,56 @@ const placesUnlikeInAFight = (page: Page, icons: (readonly [name: string, path: 
           alive: true,
         },
       ];
+    };
+    /** Draw it in the middle of the screen, 60 units of the arena from top to bottom: is the screen lit here? */
+    const drawCloseUp = () => {
+      Object.assign(k.renderer.view, { ...at, h: 60 });
+      k.tick(0);
+      const { canvas } = k.renderer,
+        { width, height } = canvas;
+      Object.assign(copy.canvas, { width, height });
+      copy.drawImage(canvas, 0, 0);
+      return (x: number, y: number) =>
+        Math.max(
+          ...copy.getImageData(width / 2 + (x * height) / 3, height / 2 + (y * height) / 3, 1, 1).data.slice(0, 3),
+        ) > 128;
+    };
+    /** Are the places all round this one as much inside the shape as it is? */
+    const awayFromTheEdge = (inside: (x: number, y: number) => boolean, x: number, y: number) =>
+      [
+        [-1, -1],
+        [-1, 0],
+        [-1, 1],
+        [0, -1],
+        [0, 1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+      ].every(([dx, dy]) => inside(x + dx * 0.05, y + dy * 0.05) === inside(x, y));
+    /** Compare the picture with the icon's shape, place by place. Returns how many places were looked at. */
+    const compare = (name: string, d: string, lit: (x: number, y: number) => boolean) => {
+      const path = new Path2D(d),
+        inside = (x: number, y: number) => copy.isPointInPath(path, x, y);
+      let read = 0;
+      for (let x = -0.7; x <= 0.7; x += 0.05)
+        for (let y = -0.7; y <= 0.7; y += 0.05) {
+          if (Math.hypot(x, y) > 0.6 || !awayFromTheEdge(inside, x, y)) continue;
+          read++;
+          if (lit(x, y) !== inside(x, y)) out.push(`${name} at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+        }
+      return read;
+    };
+    // One by one.
+    for (const [i, [name, d]] of icons.entries()) {
+      showOnly(i);
       let read = 0;
       for (let tries = 0; tries < 100 && !read; tries++) {
-        Object.assign(k.renderer.view, { ...at, h: 60 });
-        k.tick(0);
-        const { canvas } = k.renderer,
-          { width, height } = canvas;
-        Object.assign(copy.canvas, { width, height });
-        copy.drawImage(canvas, 0, 0);
-        const lit = (x: number, y: number) =>
-          Math.max(
-            ...copy.getImageData(width / 2 + (x * height) / 3, height / 2 + (y * height) / 3, 1, 1).data.slice(0, 3),
-          ) > 128;
+        const lit = drawCloseUp();
         if (!lit(0.93, 0)) {
           await new Promise((r) => setTimeout(r, 20));
           continue;
         } // its shader is still being built
-        const path = new Path2D(d),
-          inside = (x: number, y: number) => copy.isPointInPath(path, x, y);
-        for (let x = -0.7; x <= 0.7; x += 0.05)
-          for (let y = -0.7; y <= 0.7; y += 0.05) {
-            if (Math.hypot(x, y) > 0.6) continue;
-            const is = inside(x, y),
-              near = [
-                [-1, -1],
-                [-1, 0],
-                [-1, 1],
-                [0, -1],
-                [0, 1],
-                [1, -1],
-                [1, 0],
-                [1, 1],
-              ].every(([dx, dy]) => inside(x + dx * 0.05, y + dy * 0.05) === is);
-            if (!near) continue; // on the edge
-            read++;
-            if (lit(x, y) !== is) out.push(`${name} at ${x.toFixed(2)}, ${y.toFixed(2)}`);
-          }
+        read = compare(name, d, lit);
       }
       if (read < 100) out.push(`${name}: only ${read} places looked at`);
     }

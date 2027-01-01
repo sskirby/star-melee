@@ -186,33 +186,22 @@ class Party {
         this.come();
         break;
       // (With the old connection gone; or still there, as far as the host knows.)
-      case 'come back': {
-        const gone = [...this.tokens].filter(([x]) => !this.here.includes(x)).at(-1);
-        if (gone) this.come(gone[1]);
+      case 'come back':
+        this.comeBack();
         break;
-      }
       case 'reload':
-        if (g !== host) {
-          this.vanish(g);
-          this.come(this.tokens.get(g));
-        }
+        if (g !== host) this.reload(g);
         break;
-      case 'notice': {
-        const [gone] = this.unnoticed;
-        if (gone) this.notice(gone);
+      case 'notice':
+        this.noticeOne();
         break;
-      }
       // (Not without a guest: whoever watches then joins again to play, which is another room's test.)
       case 'another mode':
         if (host.state === 'menu' && !host.online!.linkLost && !host.online!.waiting)
           g.setMode(g.mode === 'melee' ? 'duel' : 'melee');
         break;
       case 'more budget':
-        if (host.state === 'menu') {
-          host.seating.stepBudget(who % host.picks.length, who % 2 ? 1 : -1);
-          if (host.seating.fleets.length)
-            host.seating.stepSideBudget(who % host.seating.fleets.length, who % 3 ? 1 : -1);
-        }
+        if (host.state === 'menu') this.stepBudgets(who);
         break;
       case 'add a computer':
         if (host.state === 'menu') host.online!.melee?.addComputer();
@@ -253,6 +242,34 @@ class Party {
         if (host.state === 'playing' && host.fightCrowd) endMatch(host);
         break;
     }
+    this.passFrames(frames, arrive);
+  }
+
+  /** The last who left joins again. */
+  private comeBack(): void {
+    const gone = [...this.tokens].filter(([x]) => !this.here.includes(x)).at(-1);
+    if (gone) this.come(gone[1]);
+  }
+
+  private reload(g: FakeGame): void {
+    this.vanish(g);
+    this.come(this.tokens.get(g));
+  }
+
+  private noticeOne(): void {
+    const [gone] = this.unnoticed;
+    if (gone) this.notice(gone);
+  }
+
+  /** The host steps the budget of a seat, and of a side if there are sides. */
+  private stepBudgets(who: number): void {
+    const { host } = this.room;
+    host.seating.stepBudget(who % host.picks.length, who % 2 ? 1 : -1);
+    if (host.seating.fleets.length) host.seating.stepSideBudget(who % host.seating.fleets.length, who % 3 ? 1 : -1);
+  }
+
+  /** Messages arrive, and then after each frame of everyone's page. */
+  private passFrames(frames: number, arrive: number): void {
     this.arrive(arrive);
     for (let i = 0; i < frames; i++) {
       for (const p of this.here) p.tick(1 / 60);
@@ -435,11 +452,10 @@ function overhear(room: Room, said: Map<RoomLink, NetMessage[]>): void {
     }
 }
 
-/**
- * One of the melee's messages that a connection has sent, with one of its fields (or something inside that) made `v`, and
- * that connection. Null if there is none to spoil.
- */
-function wrongMessage(said: Map<RoomLink, NetMessage[]>, { from, nth, at, deeper, v }: Omit<Spoiled, 'then'>) {
+type Fields = Record<string, unknown>;
+
+/** A copy of one of the melee's messages that a connection which is still open has sent, and that connection. */
+function oneSent(said: Map<RoomLink, NetMessage[]>, from: number, nth: number) {
   const links = [...said.keys()].filter((l) => !l.closed && said.get(l)!.length);
   if (!links.length) return null;
   const link = links[from % links.length],
@@ -447,20 +463,34 @@ function wrongMessage(said: Map<RoomLink, NetMessage[]>, { from, nth, at, deeper
       .get(link)!
       .filter((m) => m.type !== 'bye' && m.type !== 'hello' && m.type !== 'tweaks' && m.type !== 'snap');
   if (!kept.length) return null;
-  const m = structuredClone(kept[nth % kept.length]) as unknown as Record<string, unknown>;
+  return { link, m: structuredClone(kept[nth % kept.length]) as unknown as Fields };
+}
+
+/** Makes one of the message's fields, or something inside that, `v`. False if it has no field to spoil. */
+function spoilOne(m: Fields, at: number, deeper: number, v: unknown): boolean {
   const fields = Object.keys(m).filter((k) => k !== 'type' && k !== 's');
-  if (!fields.length) return null;
+  if (!fields.length) return false;
   const field = fields[at % fields.length],
     inner = m[field];
   if (deeper % 2 && typeof inner === 'object' && inner) {
     const keys = Object.keys(inner),
       key = keys[deeper % Math.max(1, keys.length)],
-      leaf = (inner as Record<string, unknown>)[key];
+      leaf = (inner as Fields)[key];
     if (typeof leaf === 'object' && leaf && deeper > 3)
-      (leaf as Record<string, unknown>)[Object.keys(leaf)[at % Math.max(1, Object.keys(leaf).length)]] = v;
-    else (inner as Record<string, unknown>)[key] = v;
+      (leaf as Fields)[Object.keys(leaf)[at % Math.max(1, Object.keys(leaf).length)]] = v;
+    else (inner as Fields)[key] = v;
   } else m[field] = v;
-  return { link, message: m as unknown as NetMessage };
+  return true;
+}
+
+/**
+ * One of the melee's messages that a connection has sent, with one of its fields (or something inside that) made `v`, and
+ * that connection. Null if there is none to spoil.
+ */
+function wrongMessage(said: Map<RoomLink, NetMessage[]>, { from, nth, at, deeper, v }: Omit<Spoiled, 'then'>) {
+  const sent = oneSent(said, from, nth);
+  if (!sent || !spoilOne(sent.m, at, deeper, v)) return null;
+  return { link: sent.link, message: sent.m as unknown as NetMessage };
 }
 
 test("a page that sends messages of a melee with something wrong in them breaks nobody else's", () =>

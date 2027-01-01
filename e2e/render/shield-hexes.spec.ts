@@ -12,36 +12,44 @@ const hexShapes = (page: Page) =>
     const k = window.starMelee,
       r = k.renderer,
       { gl } = r;
-    k.startMatch({ ships: ['tomb_scythe', 'tomb_scythe'], humans: [true, true], seed: 1 });
-    k.world!.ships[0].shield = 5;
-    k.setRendering(true);
-    window.unpainted(() => k.tick(1 / 60));
-    const { obj, mats } = r.abilityFx.auras.get(k.world!.ships[0].id)!.layers.get('shield')!;
-    let drawn = false;
-    obj.onAfterRender = () => {
-      drawn = true;
+    /** The bubble of a ship's shield, once its shader has drawn it. */
+    const drawnBubble = async () => {
+      k.startMatch({ ships: ['tomb_scythe', 'tomb_scythe'], humans: [true, true], seed: 1 });
+      k.world!.ships[0].shield = 5;
+      k.setRendering(true);
+      window.unpainted(() => k.tick(1 / 60));
+      const bubble = r.abilityFx.auras.get(k.world!.ships[0].id)!.layers.get('shield')!;
+      let drawn = false;
+      bubble.obj.onAfterRender = () => {
+        drawn = true;
+      };
+      while (!drawn) {
+        window.unpainted(() => k.tick(1 / 240));
+        await new Promise((f) => setTimeout(f, 20));
+      } // (its shader may still be building)
+      return bubble;
     };
-    while (!drawn) {
-      window.unpainted(() => k.tick(1 / 240));
-      await new Promise((f) => setTimeout(f, 20));
-    } // (its shader may still be building)
-    // The bubble alone, 1.4 in radius, from close by.
-    const ball = (obj as Mesh).clone() as Mesh,
-      scene = r.scene.clone(false),
-      camera = r.camera.clone(),
-      size = 160;
-    scene.background = scene.environment = null;
-    scene.matrixWorldAutoUpdate = true; // (the game places its own itself)
-    ball.position.set(0, 0, 0);
-    ball.rotation.set(0, 0, 0);
-    ball.scale.setScalar(1);
-    scene.add(ball);
-    const { uAlpha, uHit, uTime } = (mats[0] as ShaderMaterial).uniforms;
-    uAlpha.value = 1;
-    uHit.value = uTime.value = 0;
-    Object.assign(camera, { fov: 20, aspect: 1, near: 0.1, far: 20 });
-    camera.updateProjectionMatrix();
-    const context = gl.getContext(),
+    const size = 160;
+    /** The bubble alone, 1.4 in radius, at full strength and still, with a camera for close by. */
+    const alone = ({ obj, mats }: Awaited<ReturnType<typeof drawnBubble>>) => {
+      const ball = (obj as Mesh).clone() as Mesh,
+        scene = r.scene.clone(false),
+        camera = r.camera.clone();
+      scene.background = scene.environment = null;
+      scene.matrixWorldAutoUpdate = true; // (the game places its own itself)
+      ball.position.set(0, 0, 0);
+      ball.rotation.set(0, 0, 0);
+      ball.scale.setScalar(1);
+      scene.add(ball);
+      const { uAlpha, uHit, uTime } = (mats[0] as ShaderMaterial).uniforms;
+      uAlpha.value = 1;
+      uHit.value = uTime.value = 0;
+      Object.assign(camera, { fov: 20, aspect: 1, near: 0.1, far: 20 });
+      camera.updateProjectionMatrix();
+      return { scene, camera };
+    };
+    const { scene, camera } = alone(await drawnBubble()),
+      context = gl.getContext(),
       px = new Uint8Array(size * size * 4);
     gl.setPixelRatio(1);
     gl.setSize(size, size, false);

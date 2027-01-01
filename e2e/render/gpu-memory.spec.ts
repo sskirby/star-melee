@@ -22,24 +22,25 @@ const fightRounds = (page: Page) =>
   page.evaluate((fights) => {
     const k = window.starMelee;
     const out: { geometries: number; textures: number; deaths: number; removed: number }[] = [];
-    for (let round = 0; round < 4; round++) {
-      let deaths = 0,
-        removed = 0;
-      for (const ships of fights) {
-        k.startMatch({ ships, humans: [false, false], seed: 5 });
-        let seen = new Set<number>();
-        // A long stretch of fighting, drawing every fourth step. Near the end, one
-        // ship is destroyed, so it breaks up.
-        for (let i = 0; i < 240; i++) {
-          if (i === 200) k.world!.damageShip(k.world!.ships[1], 999);
-          k.setRendering(i % 4 === 0);
-          k.tick(1 / 30);
-          const now = new Set([...k.world!.drones, ...k.world!.projectiles].map((e) => e.id));
-          for (const id of seen) if (!now.has(id)) removed++;
-          seen = now;
-        }
-        deaths += k.world!.ships.filter((s) => !s.alive).length;
+    let deaths = 0,
+      removed = 0;
+    /** A long stretch of fighting, drawing every fourth step. Near the end, one ship is destroyed, so it breaks up. */
+    const fightOneOut = (ships: (typeof fights)[number]) => {
+      k.startMatch({ ships, humans: [false, false], seed: 5 });
+      let seen = new Set<number>();
+      for (let i = 0; i < 240; i++) {
+        if (i === 200) k.world!.damageShip(k.world!.ships[1], 999);
+        k.setRendering(i % 4 === 0);
+        k.tick(1 / 30);
+        const now = new Set([...k.world!.drones, ...k.world!.projectiles].map((e) => e.id));
+        for (const id of seen) if (!now.has(id)) removed++;
+        seen = now;
       }
+      deaths += k.world!.ships.filter((s) => !s.alive).length;
+    };
+    for (let round = 0; round < 4; round++) {
+      deaths = removed = 0;
+      for (const ships of fights) fightOneOut(ships);
       // Count with only a fresh match on screen, so nothing from the fights is still meant to be there.
       k.startMatch({ ships: fights[0], humans: [false, false], seed: 5 });
       k.setRendering(true);
@@ -187,37 +188,46 @@ const drawEveryShapeAndHandOn = (page: Page) =>
     old.flash(0, 0, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
     old.explosions.fireball(0, 0, 40, 12, 0, 0, 0);
     old.explosions.wave(0, 0, 100, '#ffffff', 5);
-    for (const look of ['flak', 'fire'] as const)
-      k.world!.zones.push({
-        kind: 'zone',
-        id: k.world!.nextId++,
-        look,
-        owner: k.world!.ships[0],
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        radius: 50,
-        dps: 0,
-        damage: 0,
-        shredsShots: false,
-        t: 9,
-        duration: 9,
-        acc: {},
-        hit: {},
-        color: '#ffffff',
-        alive: true,
-      });
-    const [rock] = k.world!.asteroids,
-      { x, y } = k.world!.ships[0];
-    Object.assign(rock, { x, y }); // (in view)
-    k.world!.damageAsteroid(rock, 99);
-    for (let i = 0; i < 10; i++) {
-      // (the puffs appear a moment apart, each with one of a few pictures)
-      old.explosions.sparkBurst(0, 0, 20, 50, 0, 0);
-      old.explosions.smokeAt(0, 0, 0, 0);
-      k.tick(1 / 60);
-    }
+    const addCloudsOfBothLooks = () => {
+      for (const look of ['flak', 'fire'] as const)
+        k.world!.zones.push({
+          kind: 'zone',
+          id: k.world!.nextId++,
+          look,
+          owner: k.world!.ships[0],
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 50,
+          dps: 0,
+          damage: 0,
+          shredsShots: false,
+          t: 9,
+          duration: 9,
+          acc: {},
+          hit: {},
+          color: '#ffffff',
+          alive: true,
+        });
+    };
+    const breakARockInView = () => {
+      const [rock] = k.world!.asteroids,
+        { x, y } = k.world!.ships[0];
+      Object.assign(rock, { x, y });
+      k.world!.damageAsteroid(rock, 99);
+    };
+    /** The puffs appear a moment apart, each with one of a few pictures. */
+    const puffAndSmoke = () => {
+      for (let i = 0; i < 10; i++) {
+        old.explosions.sparkBurst(0, 0, 20, 50, 0, 0);
+        old.explosions.smokeAt(0, 0, 0, 0);
+        k.tick(1 / 60);
+      }
+    };
+    addCloudsOfBothLooks();
+    breakARockInView();
+    puffAndSmoke();
     k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
     if (k.renderer === old) throw new Error('the renderer was not replaced');
   });

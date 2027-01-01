@@ -60,23 +60,25 @@ test('the site serves the version just deployed, or a later one', async ({ reque
     .toBe('up to date');
 });
 
-test('a match can be started and played', async ({ page, baseURL }) => {
+/** What goes wrong on the page from now on: errors, and files of the site that don't arrive. */
+function noteProblems(page: Page, baseURL: string): string[] {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(m.text());
   }); // three.js reports a broken shader here
   page.on('response', (r) => {
-    if (r.url().startsWith(baseURL!) && r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+    if (r.url().startsWith(baseURL) && r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
   });
   page.on('requestfailed', (r) => {
-    if (r.url().startsWith(baseURL!)) problems.push(`${r.failure()?.errorText} ${r.url()}`);
+    if (r.url().startsWith(baseURL)) problems.push(`${r.failure()?.errorText} ${r.url()}`);
   });
+  return problems;
+}
 
-  await open(page, '?notelemetry');
-  await expect(page.locator('#menu')).toBeVisible();
-  await page.keyboard.press('Enter');
-  const played = await page.evaluate(() => {
+/** Two seconds of the match, and then what is in the picture. */
+const playAndLookAtThePicture = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.tick(1 / 60); // starts the match, and draws it
     k.setRendering(false);
@@ -99,6 +101,14 @@ test('a match can be started and played', async ({ page, baseURL }) => {
       inScene = all.filter((c, i) => c !== sky[i]).length;
     return { state: k.state, ships: k.world!.ships.length, time: k.world!.time, colours, inScene };
   });
+
+test('a match can be started and played', async ({ page, baseURL }) => {
+  const problems = noteProblems(page, baseURL!);
+
+  await open(page, '?notelemetry');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.keyboard.press('Enter');
+  const played = await playAndLookAtThePicture(page);
   expect(played.state).toBe('playing');
   expect(played.ships).toBe(2);
   expect(played.time).toBeGreaterThan(1.9);

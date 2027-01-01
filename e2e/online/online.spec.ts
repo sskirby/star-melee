@@ -14,6 +14,7 @@ import {
   editorText,
   setEditorText,
   toEditor,
+  scrollTo,
 } from '../support/fixtures.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { SPECTATOR } from '../../src/online/protocol.ts';
@@ -531,15 +532,14 @@ const drawThePauseAfterAShake = (p: Player) =>
     r.shake = 12;
     const view = { ...r.view };
     for (let i = 0; i < 5; i++) k.tick(1 / 60);
+    const cloakBoth = (cloak: number) => {
+      for (const s of k.world!.ships) s.cloak = cloak;
+    };
     // Online, a cloaked ship stays hidden while paused, even the player's own: no hole shows where it is.
-    k.world!.ships.forEach((s) => {
-      s.cloak = 1;
-    });
+    cloakBoth(1);
     k.tick(1 / 60);
     const holes = r.shipSpots(k.world!).length;
-    k.world!.ships.forEach((s) => {
-      s.cloak = 0;
-    });
+    cloakBoth(0);
     k.setRendering(false);
     return { moved: r.view.x - view.x, shake: r.shake, holes };
   });
@@ -642,6 +642,12 @@ const longestStatus = (p: Player) =>
     ];
   });
 
+const goToTheMenuForADuel = (p: Player) =>
+  p.page.evaluate(() => {
+    window.starMelee.showMenu();
+    window.starMelee.setMode('duel');
+  });
+
 test("the online status bar covers nothing on the match's screens", async ({ browser }) => {
   const host = await player(browser);
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
@@ -671,27 +677,20 @@ test("the online status bar covers nothing on the match's screens", async ({ bro
   // On a result screen much taller than the phone (as a long run makes it), the button that goes on, and whom the next match
   // waits for, show above the bar before any scrolling.
   await guest.page.setViewportSize({ width: 844, height: 220 });
-  await guest.page.locator('#over').evaluate((el) => {
-    el.scrollTop = 0;
-  });
+  await scrollTo(guest.page.locator('#over'), 0);
   const button = (id: string) => guest.page.locator(id).evaluate(clearOfTheBar);
   const note = (text: RegExp) => guest.page.locator('#over').getByText(text).evaluate(clearOfTheBar);
   await guest.page.evaluate(() => window.starMelee.startMatch()); // (the host is still in the match)
   expect([await button('#btn-rematch'), await note(/^Waiting for/)], 'after pressing Rematch').toEqual([true, true]);
   await endPairsFight(host, false);
   await guest.page.locator('#btn-menu').focus();
-  await host.page.evaluate(() => {
-    window.starMelee.showMenu();
-    window.starMelee.setMode('duel');
-  });
+  await goToTheMenuForADuel(host);
   expect(
     [await button('#btn-menu'), await note(/changed the next match/)],
     'once the host has picked another mode',
   ).toEqual([true, true]);
   await expect(guest.page.locator('#btn-menu'), 'whoever was at the button there before still is').toBeFocused();
-  await guest.page.locator('#over').evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
+  await scrollTo(guest.page.locator('#over'), 100_000);
 
   // Its longest line, on a small phone with the sound muted: it stays off the gear and the sound button (Leave is at that end).
   await guest.page.setViewportSize({ width: 667, height: 375 });
@@ -726,14 +725,18 @@ const stallAndListen = (p: Player) =>
     for (let i = 0; i < 6; i++) k.tick(1 / 60);
     const hiccup = heard();
     for (let i = 0; i < 60; i++) k.tick(1 / 60);
-    const add = r.pool.add;
-    let puffs = 0;
-    r.pool.add = ((...a: Parameters<typeof add>) => {
-      puffs++;
-      return add.apply(r.pool, a);
-    }) as typeof add;
-    for (let i = 0; i < 60; i++) k.tick(1 / 60);
-    r.pool.add = add;
+    const puffsDuring = (frames: number) => {
+      const add = r.pool.add;
+      let puffs = 0;
+      r.pool.add = ((...a: Parameters<typeof add>) => {
+        puffs++;
+        return add.apply(r.pool, a);
+      }) as typeof add;
+      for (let i = 0; i < frames; i++) k.tick(1 / 60);
+      r.pool.add = add;
+      return puffs;
+    };
+    const puffs = puffsDuring(60);
     k.setRendering(false);
     return { waiting: k.netWaiting(), hiccup, after: heard(), puffs };
   });
@@ -816,15 +819,24 @@ const keysCame = (p: Player) =>
   });
 const boxOf = async (p: Player, id: string) => (await p.page.locator(id).boundingBox())!;
 
+const waitAsLongAsShipped = (page: Page) =>
+  page.evaluate(() => {
+    window.starMelee.config.net.connectTimeoutSeconds = 20;
+  });
+
+/** The match is held up for the other player again, without the page being told to draw. */
+const goSilentAgain = (page: Page) =>
+  page.evaluate(() => {
+    window.starMelee.online!.pace.stalled = 5;
+  });
+
 test('the notice about a silent opponent stands on the pause screen where it covers nothing and moves nothing, and has a button to stop waiting', async ({
   browser,
 }) => {
   const { host, guest } = await duelUnderway(browser);
   const h = host.page,
     wait = h.locator('#net-wait');
-  await h.evaluate(() => {
-    window.starMelee.config.net.connectTimeoutSeconds = 20;
-  }); // (as shipped)
+  await waitAsLongAsShipped(h);
   // It says the most as the opponent has switched away.
   await show(guest, 'hidden');
   await h.waitForFunction(() => window.starMelee.online!.theirAway);
@@ -870,9 +882,7 @@ test('the notice about a silent opponent stands on the pause screen where it cov
     await keysCame(host);
     await expect(wait).toHaveCount(0);
     expect(await boxOf(host, '#btn-resume')).toEqual(resume);
-    await h.evaluate(() => {
-      window.starMelee.online!.pace.stalled = 5;
-    });
+    await goSilentAgain(h);
   }
   await silentFor(host, 5);
   await h.click('#btn-stop-waiting'); // not enough
@@ -1016,6 +1026,34 @@ async function expectPingBetweenThumbs(page: Page) {
   expect(bar.x + bar.width).toBeLessThanOrEqual(special.x);
 }
 
+/** The colour of the touch controls, then each player's. */
+const controlsAndPlayerColours = (page: Page) =>
+  page.evaluate(() => [
+    getComputedStyle(document.querySelector('#touch-controls')!).getPropertyValue('--pc'),
+    ...window.starMelee.colors,
+  ]);
+
+/** What `aboutToGiveUp` said of the other's silence no longer holds. */
+const noLongerAboutToGiveUp = (page: Page) =>
+  page.evaluate(() => {
+    delete (window.starMelee.online as { givesUpIn?: unknown }).givesUpIn;
+  });
+
+const showBetweenTwoFights = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.online!.hostTicks!.paused = false;
+    k.setOverlay('gauntlet');
+  });
+
+/** The page takes it that its player watches. */
+const watchAsASpectator = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    Object.defineProperty(k, 'spectating', { get: () => true });
+    k.render();
+  });
+
 test("flying by touch online: no Leave button among the controls, and the buttons are your own ship's", async ({
   browser,
 }) => {
@@ -1036,10 +1074,7 @@ test("flying by touch online: no Leave button among the controls, and the button
   await expect(g.locator('#btn-leave')).toHaveCount(0);
   const name = await g.evaluate(() => window.starMelee.world!.ships[1].cfg.primary!.name!);
   await expect(g.locator('#touch-primary')).toHaveText(name);
-  const colors = await g.evaluate(() => [
-    getComputedStyle(document.querySelector('#touch-controls')!).getPropertyValue('--pc'),
-    ...window.starMelee.colors,
-  ]);
+  const colors = await controlsAndPlayerColours(g);
   expect(colors[0]).toBe(colors[2]);
   await expectPingBetweenThumbs(g);
 
@@ -1064,10 +1099,7 @@ test("flying by touch online: no Leave button among the controls, and the button
     await stall(p, 0);
   }
   await expect(host.page.locator('#net-wait')).toHaveCount(0);
-  await host.page.evaluate(() => {
-    const k = window.starMelee;
-    delete (k.online as { givesUpIn?: unknown }).givesUpIn;
-  });
+  await noLongerAboutToGiveUp(host.page);
 
   // Paused, the bar is whole again.
   await g.evaluate(() => window.starMelee.togglePause());
@@ -1076,17 +1108,9 @@ test("flying by touch online: no Leave button among the controls, and the button
   await expect(g.locator('#btn-leave')).toBeVisible();
 
   // Between two fights that screen has its own button, except that a spectator, whose thumbs are idle, keeps the bar's.
-  await g.evaluate(() => {
-    const k = window.starMelee;
-    k.online!.hostTicks!.paused = false;
-    k.setOverlay('gauntlet');
-  });
+  await showBetweenTwoFights(g);
   await expect(g.locator('#btn-leave')).toHaveCount(0);
-  await g.evaluate(() => {
-    const k = window.starMelee;
-    Object.defineProperty(k, 'spectating', { get: () => true });
-    k.render();
-  });
+  await watchAsASpectator(g);
   await expect(g.locator('#btn-leave')).toBeVisible();
   noErrors(host, guest);
   await close(host, guest);

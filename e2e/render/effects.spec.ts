@@ -70,61 +70,88 @@ const playEverything = (page: Page) =>
         }
     };
     // The first ship has everything the gauntlet's upgrades can build in (its fire is lit as it thrusts).
-    Object.assign(k.config.ships[0], { gear: Object.assign({}, ...k.config.gauntlet.upgrades.map((u) => u.fit)) });
-    // Every ship with each of its abilities, in one match, as building a hull takes most of the time.
-    for (let i = 0; i < ids.length; i += 2)
-      for (const slot of ['primary', 'secondary'] as const) {
-        if (slot === 'primary') match(i, i + 1);
-        const w = k.world!;
-        for (const s of w.ships) {
-          s.crew = 99;
-          s.energy = s.cfg.energy.max;
-          // (A lance that still charges, or the like, holds up the other ability.)
-          for (let tries = 0; tries < 60; tries++) {
-            if (w.useAbility(s, slot)) {
-              used.add(`${s.cfg.id} ${slot}`);
-              break;
-            }
-            k.keys.player = () => NO_KEYS;
-            step();
-          }
-        }
-        k.keys.player = () => ({ ...NO_KEYS, thrust: true, [slot]: true });
-        draw();
-        play(0.15);
-        draw();
-        for (const p of w.projectiles) p.age = 1e6; // what it leaves where it ends: a gravity well, a storm, flak
-        play(0.05);
-        draw();
-      }
-    // A manoeuvre that turns the ship, which only a mod's does, and leaves a tear, which only a signature of the campaign does.
-    const turner = ids.findIndex((_, i) => k.config.ships[i].secondary?.type === 'maneuver');
-    match(turner, 1);
-    const [pilot] = k.world!.ships;
-    pilot.cfg = {
-      ...pilot.cfg,
-      secondary: {
-        ...pilot.cfg.secondary,
-        rotate: 90,
-        tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' },
-      } as typeof pilot.cfg.secondary,
+    const buildInEveryUpgrade = () => {
+      Object.assign(k.config.ships[0], { gear: Object.assign({}, ...k.config.gauntlet.upgrades.map((u) => u.fit)) });
     };
-    k.world!.useAbility(pilot, 'secondary');
-    for (const look of ['fold', 'fire'] as const)
-      k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look }); // the way back that another leaves, and a hot exhaust's fire
-    draw();
-    for (let seed = 100; bodies.size < 3 && seed < 600; seed++) match(0, seed);
-    const w = k.world!,
-      [a, b] = w.ships;
-    Object.assign(a.status, { invert: 2, freeze: 2 });
-    b.status.shutdown = 2;
-    b.status.scramble = 2;
-    a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
-    w.powerUpTimer = 0;
-    w.gates.push({ id: w.nextId++, kind: 'gate', player: 0, x: a.x + 300, y: a.y, r: 60, t: 0.5 });
-    play(0.05);
-    draw();
-    const gate = !!k.renderer.views.get(w.gates[0].id)?.obj.visible;
+    // A lance that still charges, or the like, holds up the other ability.
+    const useOnceFree = (s: ReturnType<typeof shipsNow>[number], slot: 'primary' | 'secondary') => {
+      for (let tries = 0; tries < 60; tries++) {
+        if (k.world!.useAbility(s, slot)) {
+          used.add(`${s.cfg.id} ${slot}`);
+          break;
+        }
+        k.keys.player = () => NO_KEYS;
+        step();
+      }
+    };
+    const shipsNow = () => k.world!.ships;
+    /** Hold the ability's key a moment, then end its shots, which leave things where they end: a gravity well, a storm, flak. */
+    const drawWhatItDoes = (slot: 'primary' | 'secondary') => {
+      k.keys.player = () => ({ ...NO_KEYS, thrust: true, [slot]: true });
+      draw();
+      play(0.15);
+      draw();
+      for (const p of k.world!.projectiles) p.age = 1e6;
+      play(0.05);
+      draw();
+    };
+    // Every ship with each of its abilities, in one match, as building a hull takes most of the time.
+    const useEveryAbility = () => {
+      for (let i = 0; i < ids.length; i += 2)
+        for (const slot of ['primary', 'secondary'] as const) {
+          if (slot === 'primary') match(i, i + 1);
+          for (const s of shipsNow()) {
+            s.crew = 99;
+            s.energy = s.cfg.energy.max;
+            useOnceFree(s, slot);
+          }
+          drawWhatItDoes(slot);
+        }
+    };
+    // A manoeuvre that turns the ship, which only a mod's does, and leaves a tear, which only a signature of the campaign does.
+    const turnAndTear = () => {
+      const turner = ids.findIndex((_, i) => k.config.ships[i].secondary?.type === 'maneuver');
+      match(turner, 1);
+      const [pilot] = shipsNow();
+      pilot.cfg = {
+        ...pilot.cfg,
+        secondary: {
+          ...pilot.cfg.secondary,
+          rotate: 90,
+          tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' },
+        } as typeof pilot.cfg.secondary,
+      };
+      k.world!.useAbility(pilot, 'secondary');
+    };
+    /** The way back that another leaves, and a hot exhaust's fire. */
+    const addFoldAndFire = () => {
+      for (const look of ['fold', 'fire'] as const)
+        k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look });
+      draw();
+    };
+    const fightAroundEveryBody = () => {
+      for (let seed = 100; bodies.size < 3 && seed < 600; seed++) match(0, seed);
+    };
+    /** Every status, a boost, a power-up and a gate. Returns whether the gate is drawn. */
+    const afflictAndOpenAGate = () => {
+      const w = k.world!,
+        [a, b] = w.ships;
+      Object.assign(a.status, { invert: 2, freeze: 2 });
+      b.status.shutdown = 2;
+      b.status.scramble = 2;
+      a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
+      w.powerUpTimer = 0;
+      w.gates.push({ id: w.nextId++, kind: 'gate', player: 0, x: a.x + 300, y: a.y, r: 60, t: 0.5 });
+      play(0.05);
+      draw();
+      return !!k.renderer.views.get(w.gates[0].id)?.obj.visible;
+    };
+    buildInEveryUpgrade();
+    useEveryAbility();
+    turnAndTear();
+    addFoldAndFire();
+    fightAroundEveryBody();
+    const gate = afflictAndOpenAGate();
     return {
       gate,
       bodies: [...bodies].sort(),

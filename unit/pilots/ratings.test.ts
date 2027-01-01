@@ -185,11 +185,14 @@ test('ratings are the ones that fit best, for pilots that never lost too', () =>
     rated.map((r) => r.entrant),
     [0, 1, 2, 3],
   );
+  /** The points its rating promises it from 121 fights with each of these. */
+  const promised = (e: number, others: number[]) =>
+    others.reduce((t, o) => t + 121 / (1 + Math.exp(strength(o) - strength(e))), 0);
   // At the best fit everybody has as many points (with half a one more for each opponent) as its rating promises.
   for (const e of [0, 1, 2, 3]) {
     const others = [0, 1, 2, 3].filter((o) => o !== e),
       got = others.reduce((t, o) => t + (e < o ? 120 : 0) + 0.5, 0);
-    assert.ok(Math.abs(others.reduce((t, o) => t + 121 / (1 + Math.exp(strength(o) - strength(e))), 0) - got) < 1e-6);
+    assert.ok(Math.abs(promised(e, others) - got) < 1e-6);
   }
 });
 

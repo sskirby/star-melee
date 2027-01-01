@@ -37,6 +37,19 @@ test('a host gives up if every room code it draws is taken', async () => {
   assert.deepEqual([err.stage, FakePeer.made.length], ['server', 5]);
 });
 
+/** Lets promises settle, and now and then a second pass, until `done` (or it is clear that it won't be). The seconds passed. */
+async function waitOut(done: () => boolean): Promise<number> {
+  let waits = 0;
+  for (let i = 0; i < 200 && !done(); i++) {
+    await Promise.resolve();
+    if (i % 20 === 19) {
+      mock.timers.tick(1000);
+      waits++;
+    }
+  }
+  return waits;
+}
+
 /**
  * A host whose page reloaded opens its room 'ABCDE' again, and the server refuses it that code `refusals` times.
  * Returns the code it gets, and how many waits of a second that took.
@@ -48,20 +61,13 @@ async function reopening(refusals: number): Promise<[string, number]> {
   };
   const link = new TestLink();
   link.newCode = () => 'FRESH';
-  let code = '',
-    waits = 0;
+  let code = '';
   void link
     .host(() => {}, { code: 'ABCDE' })
     .then((c) => {
       code = c;
     });
-  for (let i = 0; i < 200 && !code; i++) {
-    await Promise.resolve();
-    if (i % 20 === 19) {
-      mock.timers.tick(1000);
-      waits++;
-    }
-  }
+  const waits = await waitOut(() => !!code);
   link.close();
   return [code, waits];
 }

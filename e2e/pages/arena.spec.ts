@@ -87,11 +87,21 @@ const scrollingOfThePage = (page: Page) =>
     return { longer: el.scrollHeight > innerHeight, noWider: el.scrollWidth <= innerWidth };
   });
 
+const turnShipMarksOn = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem('starMelee.settings', JSON.stringify({ shipMarks: 'on' })));
+
+/** Who sits in the fight on show. */
+const seats = (page: Page) => page.evaluate(() => window.arenaPlayer!.fight!.seats);
+
+/** The computer pilots' skills in the fight on show. */
+const skills = (page: Page) =>
+  page.evaluate(() => window.arenaPlayer!.replay!.recording.setup.seats.map((s) => s.skill));
+
 test('a fight plays at once, other pilots can be picked, and it can be stopped and seen again', async ({ page }) => {
   const fights = await fly([one.id, two.id], [two.id, one.id], [three.id, one.id], [hard.id, one.id]);
   await serve(page, fights);
   await noPixels(page);
-  await page.addInitScript(() => localStorage.setItem('starMelee.settings', JSON.stringify({ shipMarks: 'on' }))); // (else only fights between people have marks)
+  await turnShipMarksOn(page); // (else only fights between people have marks)
   // It waits for whoever wants no motion (which the tests' browser says), and starts by itself for others.
   await page.goto('/arena.html?quality=low');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
@@ -117,7 +127,7 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
     ['.side1', 'star'],
   ])
     await expect(page.locator(`${side} svg.mark`)).toHaveAttribute('aria-label', mark);
-  expect(await page.evaluate(() => window.arenaPlayer!.fight!.seats)).toEqual([three.id, one.id]);
+  expect(await seats(page)).toEqual([three.id, one.id]);
   await expect(page).toHaveURL(new RegExp(`quality=low&a=${one.id}&b=${three.id}$`));
 
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -138,7 +148,7 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   // The chart's button finds an opponent that this one has a fight with. (Two and three never met.)
   await page.locator('#chart > div', { hasText: two.name }).getByRole('button', { name: 'Watch' }).click();
   await expect(names).toHaveText([two.name, one.name]);
-  const inOrder = await page.evaluate((id) => window.arenaPlayer!.fight!.seats[0] === id, two.id);
+  const inOrder = (await seats(page))[0] === two.id;
   expect(await colorsOfSides(page)).toEqual(inOrder ? [right, left] : [left, right]); // (a colour goes with the seat, and those two sat the other way round)
   await expect(against.getByRole('button', { name: three.name })).toBeDisabled();
   await expect(
@@ -150,10 +160,7 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect(page.getByText("the best of the game's own computer pilots")).toBeVisible();
   await page.getByRole('slider').press('End');
   await expect(page.locator('#outcome')).toHaveText(winnerOf(fights[3]));
-  expect(await page.evaluate(() => window.arenaPlayer!.replay!.recording.setup.seats.map((s) => s.skill))).toEqual([
-    'hard',
-    undefined,
-  ]);
+  expect(await skills(page)).toEqual(['hard', undefined]);
   // The arena moves on for a moment with the engines off, so the winner doesn't hang there in a flame.
   expect(await stillThrustingAMomentLater(page)).toBe(false);
   // Then everything stands still.

@@ -13,7 +13,8 @@ const A = byId('iron_swarm'),
 
 const SIDES = [0, 0, 1, 1];
 
-test('it plays the same in a replay, also after going back in it', () => {
+/** A battle that is won by lasting eight seconds, flown and recorded, with the world's fingerprint after every step. */
+function recordedHoldOut() {
   const options = {
     teamFleets: [
       [A, B],
@@ -40,6 +41,11 @@ test('it plays the same in a replay, also after going back in it', () => {
     stepRecorded(recording, w, inputs);
     hashes.push(hashWorld(w));
   }
+  return { w, recording, hashes };
+}
+
+test('it plays the same in a replay, also after going back in it', () => {
+  const { w, recording, hashes } = recordedHoldOut();
   assert.ok(w.held);
   const replay = new Replay(recording);
   assert.equal(playToEnd(replay), hashes.at(-1));

@@ -121,6 +121,17 @@ const spaceLetters = (of: Locator, spacing: string) =>
     el.style.letterSpacing = spacing;
   }, spacing);
 
+/** Set the menu up as it is for such a player. Each of these comes on top of the one before. */
+async function becomeSomeoneWho(
+  page: Page,
+  who: 'alone' | 'with a campaign to go on with' | 'in a wide font' | 'by touch' | 'online',
+): Promise<void> {
+  await spaceLetters(page.locator('#menu-bar'), who === 'in a wide font' ? '1px' : '');
+  if (who === 'with a campaign to go on with') await leaveACampaign(page);
+  else if (who === 'by touch' || who === 'online') await setTouchUi(page, who === 'by touch');
+  if (who === 'online') await goOnline(page);
+}
+
 test("switching between modes moves neither the tabs, nor Play online, nor the players' boxes, nor the buttons under them", async ({
   page,
 }) => {
@@ -135,10 +146,7 @@ test("switching between modes moves neither the tabs, nor Play online, nor the p
     ['campaign'],
   ] as const;
   for (const who of ['alone', 'with a campaign to go on with', 'in a wide font', 'by touch', 'online'] as const) {
-    await spaceLetters(page.locator('#menu-bar'), who === 'in a wide font' ? '1px' : '');
-    if (who === 'with a campaign to go on with') await leaveACampaign(page);
-    else if (who === 'by touch' || who === 'online') await setTouchUi(page, who === 'by touch');
-    if (who === 'online') await goOnline(page);
+    await becomeSomeoneWho(page, who);
     for (const [width, height] of [
       [1920, 1080],
       [1440, 790],
@@ -530,6 +538,13 @@ const meleeWithASecondPlayer = (page: Page) =>
     g.seating.addSeat('player 2');
   });
 
+const gauntletForTwo = (page: Page) =>
+  page.evaluate(() => {
+    const g = window.starMelee;
+    g.setMode('gauntlet');
+    g.coop.setTogether(true);
+  });
+
 test('the ship lists of two players are side by side in every mode, however long the names of the keys', async ({
   page,
 }) => {
@@ -555,11 +570,7 @@ test('the ship lists of two players are side by side in every mode, however long
   const tops = () => topsOf(page, '#players .player > :last-child');
   const duel = await tops();
   expect(duel[0]).toBe(duel[1]);
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.setMode('gauntlet');
-    g.coop.setTogether(true);
-  });
+  await gauntletForTwo(page);
   const gauntlet = await tops();
   expect(gauntlet[0]).toBe(gauntlet[1]);
   await meleeWithASecondPlayer(page);

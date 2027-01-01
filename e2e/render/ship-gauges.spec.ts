@@ -57,35 +57,41 @@ const gaugeColours = (page: Page) =>
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(canvas, 0, 0); // read in the same task as the draw, before the browser clears it
       return w.ships.map((s) => {
-        const mesh = r.shipView(s.id)!.model.gauges!.mesh;
-        const { innerRadius, outerRadius } = mesh.geometry.parameters;
-        // The gauge's height above the arena brings it nearer the camera, so it looks bigger and further out.
-        const e = mesh.matrixWorld.elements,
-          near = r.camera.position.z / (r.camera.position.z - e[14]);
-        const cx = (((near * w.arena.dx(r.view, s)) / (halfH * r.aspect) + 1) / 2) * W,
-          cy = ((1 - (near * w.arena.dy(r.view, s)) / halfH) / 2) * H;
-        // The middle of the gauge's band, from its shape and the ship model's scale.
-        const radius = (((near * ((innerRadius + outerRadius) / 2) * Math.hypot(e[0], e[1], e[2])) / halfH) * H) / 2;
-        return at.map((deg) => {
-          const a = (deg * Math.PI) / 180;
-          const d = ctx.getImageData(
-            Math.round(cx - Math.sin(a) * radius) - 1,
-            Math.round(cy + Math.cos(a) * radius) - 1,
-            3,
-            3,
-          ).data;
-          // The brightest of the 3x3 pixels: the band is only a pixel or so wide.
-          let red = 0,
-            g = 0,
-            b = 0;
-          for (let i = 0; i < d.length; i += 4) {
-            red = Math.max(red, d[i]);
-            g = Math.max(g, d[i + 1]);
-            b = Math.max(b, d[i + 2]);
-          }
-          return { red, g, b };
-        });
+        const spot = gaugeSpot(s);
+        return at.map((deg) => brightestAt(spot, deg));
       });
+    };
+    /** Where a ship's gauge circle is on the screen. */
+    const gaugeSpot = (s: (typeof w.ships)[number]) => {
+      const mesh = r.shipView(s.id)!.model.gauges!.mesh;
+      const { innerRadius, outerRadius } = mesh.geometry.parameters;
+      // The gauge's height above the arena brings it nearer the camera, so it looks bigger and further out.
+      const e = mesh.matrixWorld.elements,
+        near = r.camera.position.z / (r.camera.position.z - e[14]);
+      const cx = (((near * w.arena.dx(r.view, s)) / (halfH * r.aspect) + 1) / 2) * W,
+        cy = ((1 - (near * w.arena.dy(r.view, s)) / halfH) / 2) * H;
+      // The middle of the gauge's band, from its shape and the ship model's scale.
+      const radius = (((near * ((innerRadius + outerRadius) / 2) * Math.hypot(e[0], e[1], e[2])) / halfH) * H) / 2;
+      return { cx, cy, radius };
+    };
+    /** The brightest of the 3x3 pixels there on the circle: the band is only a pixel or so wide. */
+    const brightestAt = ({ cx, cy, radius }: ReturnType<typeof gaugeSpot>, deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      const d = ctx.getImageData(
+        Math.round(cx - Math.sin(a) * radius) - 1,
+        Math.round(cy + Math.cos(a) * radius) - 1,
+        3,
+        3,
+      ).data;
+      let red = 0,
+        g = 0,
+        b = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        red = Math.max(red, d[i]);
+        g = Math.max(g, d[i + 1]);
+        b = Math.max(b, d[i + 2]);
+      }
+      return { red, g, b };
     };
     const at = [45, 90, 135, 225, 270, 315]; // lower left, left, upper left, upper right, right, lower right
     const lit = {

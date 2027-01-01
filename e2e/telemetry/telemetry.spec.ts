@@ -150,15 +150,19 @@ test.describe('parts that break', () => {
     });
   }
 
-  test("every kind of picture that can't be made is reported, by name", async ({ page }) => {
-    await noPixels(page);
-    const bodies = await sentryBodies(page);
-    await page.route(/texture-worker/, (route) =>
+  /** Whatever a worker is asked to paint, it says that it can't. */
+  const breakThePictureWorkers = (page: Page) =>
+    page.route(/texture-worker/, (route) =>
       route.fulfill({
         contentType: 'text/javascript',
         body: 'onmessage = (e) => postMessage({ id: e.data.id, error: "no paint" });',
       }),
     );
+
+  test("every kind of picture that can't be made is reported, by name", async ({ page }) => {
+    await noPixels(page);
+    const bodies = await sentryBodies(page);
+    await breakThePictureWorkers(page);
     const unheardOf = (...kinds: string[]) =>
       kinds.filter(
         (kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(`${kind}: no paint`)),

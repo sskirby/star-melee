@@ -105,6 +105,12 @@ function changes(
   const { width, height } = SCREEN;
   const inside = (x: number, y: number) => spots.some((s) => Math.hypot(x - s.x, y - s.y) < s.r * 0.9);
   const sum = { clear: [0, 0], covered: [0, 0], quit: [0, 0], rest: [0, 0] };
+  /** What a pixel is part of: of those round a ship, whether the pause screen has something over it. */
+  const partOf = (x: number, y: number, ship: boolean) => {
+    if (!ship) return sum.rest;
+    if (holds(quit, x, y)) return sum.quit;
+    return drawn.some((b) => holds(b, x, y)) ? sum.covered : sum.clear;
+  };
   // Every pixel round the ships; every fourth row and column elsewhere is plenty.
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -115,13 +121,7 @@ function changes(
         Math.abs(before[i] - after[i]) +
         Math.abs(before[i + 1] - after[i + 1]) +
         Math.abs(before[i + 2] - after[i + 2]);
-      const part = !ship
-        ? sum.rest
-        : holds(quit, x, y)
-          ? sum.quit
-          : drawn.some((b) => holds(b, x, y))
-            ? sum.covered
-            : sum.clear;
+      const part = partOf(x, y, ship);
       part[0] += d;
       part[1]++;
     }

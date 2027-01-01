@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,26 @@ cat <&3 >&2
 exit 1
 `;
 
+/** The arguments that the fake gh sends: how many there are, then each, each followed by \0. */
+async function argsSent(socket: Socket): Promise<string[]> {
+  let asked: string[] = [''];
+  for await (const some of socket.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
+    asked = (asked.join('\0') + some).split('\0');
+    if (asked.length > 1 && asked.length === Number(asked[0]) + 2) break; // (what follows the last \0 is empty)
+  }
+  return asked.slice(1, -1);
+}
+
+/** A curl in the folder by which Sentry, asked for the issues of production, answers `says`. */
+function fakeSentry(folder: string, says: string): void {
+  writeFileSync(path.join(folder, 'sentry'), says);
+  writeFileSync(
+    path.join(folder, 'curl'),
+    `#!/bin/bash\n[[ "$*" == *' https://us.sentry.io/api/0/projects/'*'/issues/?'*'&environment=production' ]] && exec cat '${path.join(folder, 'sentry')}'\nprintf '[]\\n404'\n`,
+    { mode: 0o755 },
+  );
+}
+
 /**
  * Runs `pr.ts` with these arguments, using `folder` for the stand-in's files. `answer` gets gh's arguments and returns what it
  * prints, or throws what it complains about. What changes something on GitHub happens `slow` milliseconds later, so that a
@@ -40,12 +60,7 @@ export async function runPr(
 ): Promise<{ ok: boolean; said: string }> {
   const server = createServer(async (socket) => {
     socket.on('error', () => {}); // (pr.ts was stopped meanwhile)
-    let asked: string[] = [''];
-    for await (const some of socket.setEncoding('utf8').iterator({ destroyOnReturn: false })) {
-      asked = (asked.join('\0') + some).split('\0');
-      if (asked.length > 1 && asked.length === Number(asked[0]) + 2) break; // (what follows the last \0 is empty)
-    }
-    const args = asked.slice(1, -1);
+    const args = await argsSent(socket);
     if (slow && args.some((a) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(a))) await sleep(slow); // lint-ok sleep: a slow GitHub
     try {
       socket.end(`ok\n${answer(args)}`);
@@ -55,12 +70,7 @@ export async function runPr(
   });
   await once(server.listen(0, '127.0.0.1'), 'listening');
   writeFileSync(path.join(folder, 'gh'), gh((server.address() as AddressInfo).port), { mode: 0o755 });
-  writeFileSync(path.join(folder, 'sentry'), sentry);
-  writeFileSync(
-    path.join(folder, 'curl'),
-    `#!/bin/bash\n[[ "$*" == *' https://us.sentry.io/api/0/projects/'*'/issues/?'*'&environment=production' ]] && exec cat '${path.join(folder, 'sentry')}'\nprintf '[]\\n404'\n`,
-    { mode: 0o755 },
-  );
+  fakeSentry(folder, sentry);
   try {
     return await new Promise((resolve) => {
       execFile(

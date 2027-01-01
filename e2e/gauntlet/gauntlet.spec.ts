@@ -657,6 +657,10 @@ const heldRun = (page: Page, seed: number) =>
     g.showMenu();
   }, aRun(seed));
 
+const dropHeldRuns = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.write([]));
+
+const savedHeldRuns = (page: Page) => page.evaluate(() => localStorage.getItem('starMelee.heldRuns'));
+
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
   const shown = listedRuns(30),
     service = await leaderboardService(page, shown),
@@ -720,7 +724,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     await offers(page).first().click();
     await loseFight(page);
     // (The run just flown, with no name, is held where the build counts as a release, as on CI. It would go with the next.)
-    await page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.write([]));
+    await dropHeldRuns(page);
     await finishedRun(page, 1);
     await page.locator('#btn-send-run').click();
     await expect(page.locator('#send-run')).toContainText('Type a name first');
@@ -797,7 +801,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     await page.locator('#btn-settings').click();
     await page.locator('#settings-name').pressSequentially('Kim');
     const sentBefore = service.sentAs.length;
-    expect(await page.evaluate(() => localStorage.getItem('starMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
+    expect(await savedHeldRuns(page)).not.toBeNull(); // the name may be half typed
     await page.locator('#btn-settings-close').click();
     await expect.poll(() => service.sentAs.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
   });
@@ -869,6 +873,45 @@ const sentAnother = (page: Page) =>
 const allRunsAt = (page: Page, x: number, y: number) =>
   page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#all-runs'), [x, y]);
 
+async function allRunsReachBelowTheirPanel(page: Page): Promise<boolean> {
+  const panel = (await page.locator('#all-runs').boundingBox())!;
+  return allRunsAt(page, panel.x + panel.width / 2, panel.y + panel.height + 4);
+}
+
+/** A click that no mouse or key has a part in. */
+const clickByScript = (button: Locator) => button.evaluate((b) => (b as HTMLButtonElement).click());
+
+/** Each of these holds a button for longer than it takes, but not as it has to be held. */
+async function holdAndSlideAway(page: Page, button: Locator): Promise<void> {
+  await button.hover();
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await tick(page, 70);
+  await page.mouse.up();
+}
+async function holdWithTheRightButton(page: Page, button: Locator): Promise<void> {
+  await button.hover();
+  await page.mouse.down({ button: 'right' });
+  await tick(page, 70);
+  await page.mouse.up({ button: 'right' });
+}
+async function holdSpaceAndLoseTheFocus(page: Page, button: Locator): Promise<void> {
+  await button.focus();
+  await page.keyboard.down(' ');
+  await button.blur();
+  await tick(page, 70);
+  await page.keyboard.up(' ');
+}
+
+const deletionUnderWay = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.deleting);
+
+const forgetTheSentRuns = (page: Page) =>
+  page.evaluate(() => {
+    const g = window.starMelee;
+    g.gauntlet.leaderboard.sent.write([]);
+    g.render();
+  });
+
 test('runs are deleted by holding a button', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const service = await leaderboardToDeleteFrom(page),
@@ -880,15 +923,8 @@ test('runs are deleted by holding a button', async ({ page }) => {
     await threeSentOneRefused(page);
     await openBoard(page);
     await expect(page.locator('.shared-runs li')).toHaveCount(30);
-    const [list, panel] = [
-      (await page.locator('.shared-runs').boundingBox())!,
-      (await page.locator('#all-runs').boundingBox())!,
-    ];
-    expect(list.height).toBeGreaterThanOrEqual(60);
-    expect(
-      await allRunsAt(page, panel.x + panel.width / 2, panel.y + panel.height + 4),
-      'nothing lies over what is below',
-    ).toBe(false);
+    expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
+    expect(await allRunsReachBelowTheirPanel(page), 'nothing lies over what is below').toBe(false);
     await dropUnsent(page);
     await setBalance(page, 1); // (a build without git's history has none)
     expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
@@ -911,26 +947,12 @@ test('runs are deleted by holding a button', async ({ page }) => {
     await expect(button).toHaveText('Delete my runs (hold)');
     await button.click();
     await button.press('Enter');
-    await button.evaluate((b) => (b as HTMLButtonElement).click());
+    await clickByScript(button);
     await tick(page, 70);
-    await button.hover();
-    await page.mouse.down();
-    await page.mouse.move(0, 0);
-    await tick(page, 70);
-    await page.mouse.up();
-    await button.hover();
-    await page.mouse.down({ button: 'right' });
-    await tick(page, 70);
-    await page.mouse.up({ button: 'right' });
-    await button.focus();
-    await page.keyboard.down(' ');
-    await button.blur();
-    await tick(page, 70);
-    await page.keyboard.up(' ');
-    expect(
-      await page.evaluate(() => window.starMelee.gauntlet.leaderboard.deleting),
-      'nothing was asked for',
-    ).toBeNull();
+    await holdAndSlideAway(page, button);
+    await holdWithTheRightButton(page, button);
+    await holdSpaceAndLoseTheFocus(page, button);
+    expect(await deletionUnderWay(page), 'nothing was asked for').toBeNull();
     expect(service.deletions).toBe(0);
   });
 
@@ -965,17 +987,25 @@ test('runs are deleted by holding a button', async ({ page }) => {
     await sentAnother(page);
     await button.focus();
     await page.locator('#btn-panel-done').focus();
-    await page.evaluate(() => {
-      const g = window.starMelee;
-      g.gauntlet.leaderboard.sent.write([]);
-      g.render();
-    });
+    await forgetTheSentRuns(page);
     await expect(page.locator('#btn-panel-done')).toBeFocused();
   });
 });
 
 test.describe('with a finger', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  /** The style of a held button whose bar is about half, or a little over 60%, of the way. */
+  const HALF_FILLED = /accent\) (49|50|51)(\.\d+)?%/,
+    SIXTY_PERCENT_FILLED = /accent\) 6\d(\.\d+)?%/;
+  /** As the page hears of it when a finger that is not on the button lifts. */
+  const liftAnotherFinger = (page: Page) =>
+    page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 999 })));
+  /** Chromium takes any slide for scrolling, which ends the touch. An iPhone does only where something can scroll. */
+  const neverScroll = (on: Locator) =>
+    on.evaluate((el) => {
+      el.style.touchAction = 'none';
+    });
 
   /**
    * The player has a run to delete, and holds the button with a finger until it is done, while some other finger lifts
@@ -991,8 +1021,8 @@ test.describe('with a finger', () => {
     await button.scrollIntoViewIfNeeded();
     await fingers.down('#btn-delete-runs');
     await tick(page, 30);
-    await expect(button).toHaveAttribute('style', /accent\) (49|50|51)(\.\d+)?%/);
-    await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 999 }))); // another finger lifts
+    await expect(button, 'half filled').toHaveAttribute('style', HALF_FILLED);
+    await liftAnotherFinger(page);
     await tick(page, 40);
     await expect(page.locator('.delete-runs')).toHaveText('Your runs are deleted.');
     await fingers.liftAll();
@@ -1022,17 +1052,14 @@ test.describe('with a finger', () => {
     await winFight(page);
     const fingers = await fingersOn(page),
       button = page.locator('#btn-between-quit');
-    // Chromium takes any slide for scrolling, which ends the touch. An iPhone does only where something can scroll.
-    await button.evaluate((el) => {
-      el.style.touchAction = 'none';
-    });
+    await neverScroll(button);
     const { x, width } = (await button.boundingBox())!,
       on = await middleOf(button),
       finger = await fingers.down(on);
     await tick(page, 20);
     await finger.moveTo({ x: on.x + 5, y: on.y }); // still on it
     await tick(page, 20);
-    await expect(button).toHaveAttribute('style', /accent\) 6\d(\.\d+)?%/);
+    await expect(button).toHaveAttribute('style', SIXTY_PERCENT_FILLED);
     await finger.moveTo({ x: x + width + 40, y: on.y });
     await finger.moveTo({ x: x + width + 80, y: on.y });
     await finger.moveTo({ x: x + width + 120, y: on.y });
@@ -1221,6 +1248,11 @@ test.describe('on a small phone', () => {
       stick = await page.evaluate(() => innerWidth / 2);
     return { x: Math.min(button.x + button.width / 2, stick - 10), y: button.y + button.height / 2 };
   };
+  /** The screen between two fights has only just come up, and takes no press yet. */
+  const asTheScreenComesUp = (page: Page) =>
+    page.evaluate(() => {
+      window.starMelee.dialogGrace = 1;
+    });
   const tapIt = (page: Page, thumb: Thumb) => page.touchscreen.tap(thumb.x, thumb.y);
   /** A button that has to be held: a tap does nothing. */
   const holdIt = async (page: Page, thumb: Thumb, fingers: Fingers) => {
@@ -1247,9 +1279,7 @@ test.describe('on a small phone', () => {
       await fingers.liftAll();
       await tick(page);
       expect(await gameState(page), 'lifted').toBe('between');
-      await page.evaluate(() => {
-        window.starMelee.dialogGrace = 1;
-      }); // as it comes up
+      await asTheScreenComesUp(page);
       await tapIt(page, thumb);
       await tick(page);
       expect(await gameState(page), 'tapped at once').toBe('between');
@@ -1260,6 +1290,30 @@ test.describe('on a small phone', () => {
   }
 });
 
+/** A run for two has won six fights, and the screen between two is up. */
+const winSixFightsTogether = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('gauntlet');
+    k.coop.setTogether(true);
+    k.startMatch({ seed: 5 });
+    const takeTheLastUpgrades = () => {
+      const run = k.coop.run!;
+      for (const i of [0, 1])
+        run.pick(
+          i,
+          run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
+        );
+    };
+    while (k.coop.run!.won < 6) {
+      k.coop.run!.record([9, 0]);
+      takeTheLastUpgrades();
+    }
+    for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);
+    while (k.state === 'playing') k.tick(1 / 60);
+    while (k.dialogGrace > 0) k.tick(1 / 60);
+  });
+
 /**
  * Two players have won six fights, and the second ship was lost in the last. As much is on the screen as there can be:
  * upgrades that all differ on both sides, and the longest choices.
@@ -1267,23 +1321,7 @@ test.describe('on a small phone', () => {
 const fullScreenBetween = async (page: Page) => {
   await openGame(page);
   await inALine(page);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.setMode('gauntlet');
-    k.coop.setTogether(true);
-    k.startMatch({ seed: 5 });
-    while (k.coop.run!.won < 6) {
-      k.coop.run!.record([9, 0]);
-      for (const i of [0, 1])
-        k.coop.run!.pick(
-          i,
-          k.coop.run!.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
-        );
-    }
-    for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);
-    while (k.state === 'playing') k.tick(1 / 60);
-    while (k.dialogGrace > 0) k.tick(1 / 60);
-  });
+  await winSixFightsTogether(page);
   const longest = [
     await longOffers('variable_kestrel', 'Transporter Charge'),
     await longOffers('ravager_hulk', 'Boarding Harpoons'),
@@ -1346,10 +1384,8 @@ test.describe('on the map', () => {
   });
 });
 
-test('with more choices than a small window holds, what the keys move to is in view', async ({ page }) => {
-  await page.setViewportSize({ width: 960, height: 560 });
-  await openGame(page, { tweaks: { 'config/gauntlet.json': { choices: 6 } } });
-  await page.evaluate(() => {
+const winAFightTogether = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('gauntlet');
     k.coop.setTogether(true);
@@ -1357,6 +1393,11 @@ test('with more choices than a small window holds, what the keys move to is in v
     for (const s of k.world!.ships.slice(2)) k.world!.damageShip(s, 999);
     while (k.state === 'playing') k.tick(1 / 60);
   });
+
+test('with more choices than a small window holds, what the keys move to is in view', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 560 });
+  await openGame(page, { tweaks: { 'config/gauntlet.json': { choices: 6 } } });
+  await winAFightTogether(page);
   const last = page.locator('#gauntlet-between [data-offer="1.5"]');
   await pressTimes(page, 'KeyK', 5);
   await expect(last).toHaveClass(/\bsel\b/);

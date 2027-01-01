@@ -181,24 +181,27 @@ function mirrorAfter(steps: number): Fight {
   return w;
 }
 
+/** This side's ticks of a fight, sent and heard over its link. */
+function ticksOver(link: Awaited<ReturnType<typeof links>>['host'], me: number): HostTicks {
+  const hostTicks = new HostTicks({
+    world: paradoxMirror(),
+    me,
+    delayTicks: 12,
+    hashEvery: 60,
+    send: (m) => link.send(m),
+  });
+  link.onMessage = (m) => {
+    hostTicks.receive(m);
+  };
+  return hostTicks;
+}
+
 /** A match between `links`, whose guest's world has drifted after 400 frames and been played on for 100. `parts`: how often the guest heard more was coming. */
 async function drifted() {
   const { host, guest, deliver } = await links();
   const heard = { parts: 0 };
   guest.onPart = () => heard.parts++;
-  const [h, g] = [host, guest].map((link, me) => {
-    const hostTicks = new HostTicks({
-      world: paradoxMirror(),
-      me,
-      delayTicks: 12,
-      hashEvery: 60,
-      send: (m) => link.send(m),
-    });
-    link.onMessage = (m) => {
-      hostTicks.receive(m);
-    };
-    return hostTicks;
-  });
+  const [h, g] = [host, guest].map(ticksOver);
   const inputs = [randomInputs(1), randomInputs(2)];
   const run = (frames: number) => {
     for (let f = 0; f < frames; f++) {

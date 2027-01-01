@@ -43,17 +43,30 @@ async function drawHazard(page: Page, kind: CentralBodyKind, shoots: Shoot[]) {
     mesh.visible = true; // the shader gate may still be holding it back
     const reach = mesh.scale.x,
       { width, height } = gl.domElement;
-    const camera = k.renderer.bgCamera.clone();
-    camera.aspect = width / height;
-    camera.fov = (Math.atan(height / width / 2) * 2 * 180) / Math.PI;
-    camera.near = 1;
-    camera.far = reach * 2;
-    camera.rotation.set(0, 0, 0);
-    camera.updateProjectionMatrix();
+    const cameraAbove = () => {
+      const camera = k.renderer.bgCamera.clone();
+      camera.aspect = width / height;
+      camera.fov = (Math.atan(height / width / 2) * 2 * 180) / Math.PI;
+      camera.near = 1;
+      camera.far = reach * 2;
+      camera.rotation.set(0, 0, 0);
+      camera.updateProjectionMatrix();
+      return camera;
+    };
+    const camera = cameraAbove();
     const copy = document.createElement('canvas');
     copy.width = width;
     copy.height = 3;
     const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+    /** How bright each column of the picture is, along a line `aside` pixels off the middle. */
+    const brightnessAlong = (aside: number) => {
+      // Three pixels deep: the jets' line is thin.
+      ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
+      const { data } = ctx.getImageData(0, 0, width, 3);
+      const line = new Array<number>(width).fill(0);
+      for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
+      return line;
+    };
     h.duration = 3;
     h.angle = 0 as typeof h.angle;
     gl.setRenderTarget(null);
@@ -69,12 +82,7 @@ async function drawHazard(page: Page, kind: CentralBodyKind, shoots: Shoot[]) {
         view.update(h, w, 1 / 60);
         gl.clear();
         gl.render(mesh, camera);
-        // Three pixels deep: the jets' line is thin.
-        ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
-        const { data } = ctx.getImageData(0, 0, width, 3);
-        const line = new Array<number>(width).fill(0);
-        for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
-        return line;
+        return brightnessAlong(aside);
       }),
     );
   }, shoots);

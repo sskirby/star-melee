@@ -115,33 +115,36 @@ const sweepPointer = (page: Page, there: string[], everySide = false) =>
       document.getElementById('fps')!.textContent = '60 fps'; // (it is empty until it has counted for a while)
       const boxes = there.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()] as const);
       for (const [s, box] of boxes) if (!box?.width) wrong.push(`no ${s}`);
+      const pointAt = (name: string, turn: number) => {
+        const a = (turn / 180) * Math.PI;
+        Object.assign(r.view, { x: 0, y: 0, h: 700 });
+        w.powerUps[0] = {
+          x: 1340 * Math.cos(a),
+          y: 1340 * Math.sin(a),
+          r: 10,
+          what: what.find((q) => q.name === name)!,
+        } as (typeof w.powerUps)[0];
+        k.hud.updatePointers();
+      };
+      const gapsToTheEdges = (b: DOMRect) =>
+        Object.entries({ left: b.left, right: innerWidth - b.right, top: b.top, bottom: innerHeight - b.bottom });
+      /** Which of the boxes is closest to this one, and how far apart they are. */
+      const nearestTo = (b: DOMRect) =>
+        boxes
+          .map(
+            ([s, q]) =>
+              [
+                s,
+                q ? Math.max(q.left - b.right, b.left - q.right, q.top - b.bottom, b.top - q.bottom) : Infinity,
+              ] as const,
+          )
+          .sort((p, q) => p[1] - q[1])[0];
       for (const name of ['Shield', 'Double damage'])
         for (let turn = 0; turn < 360; turn += 5) {
-          const a = (turn / 180) * Math.PI;
-          Object.assign(r.view, { x: 0, y: 0, h: 700 });
-          w.powerUps[0] = {
-            x: 1340 * Math.cos(a),
-            y: 1340 * Math.sin(a),
-            r: 10,
-            what: what.find((q) => q.name === name)!,
-          } as (typeof w.powerUps)[0];
-          k.hud.updatePointers();
+          pointAt(name, turn);
           const b = pointer.getBoundingClientRect(),
-            gaps = Object.entries({
-              left: b.left,
-              right: innerWidth - b.right,
-              top: b.top,
-              bottom: innerHeight - b.bottom,
-            });
-          const over = boxes
-            .map(
-              ([s, q]) =>
-                [
-                  s,
-                  q ? Math.max(q.left - b.right, b.left - q.right, q.top - b.bottom, b.top - q.bottom) : Infinity,
-                ] as const,
-            )
-            .sort((p, q) => p[1] - q[1])[0];
+            gaps = gapsToTheEdges(b),
+            over = nearestTo(b);
           const edge = Math.min(...gaps.map(([, gap]) => gap));
           for (const [side, gap] of gaps) if (gap < 11) sides.add(side);
           if (
