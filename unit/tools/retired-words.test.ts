@@ -28,6 +28,8 @@ for (const source of [
   'f(`${n} rocks left`);',
   'f(`${n} rocks`);',
   'f(`rock ${id} left`);',
+  'f(`${n} rock${s} left`);',
+  'f(`one\\nrock left`);',
   'try { f(); } catch (rock) {}',
   "import { a as rock } from './a.ts';",
   'class Claw { #dropRock() {} }',
@@ -54,8 +56,9 @@ for (const [source, message] of [
 ])
   test(`the linter says what to write instead in ${source}`, () => assert.deepEqual(said(source), [message]));
 
-test('a word in a long comment is found on its own line', () =>
-  assert.equal(lint('src/sim/x.ts', '/* One\n two\n rocks */', new Map())[0].line, 3));
+for (const source of ['/* One\n two\n rocks */', 'f(`${n} of\n ${many}\n rocks`);'])
+  test(`a word on a later line is found there: ${source}`, () =>
+    assert.equal(lint('src/sim/x.ts', source, new Map())[0].line, 3));
 
 for (const source of [
   'const rock = f(); // lint-ok retired-word: as it was saved',

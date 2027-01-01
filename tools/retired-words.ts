@@ -103,12 +103,12 @@ const asProse = ({ value, start, end }: Comment): Written => ({ text: value, sta
 /** A text that somebody reads: of more than one word, or the id of a ship would count. What stands between tags is always read. */
 function textIn(n: Node): Written[] {
   const text = textOf(n);
-  const isRead = text !== undefined && (n.type === 'JSXText' || /\w \w/.test(text));
+  const isRead = text !== undefined && (n.type === 'JSXText' || /[\w…] [\w…]/.test(text));
   return isRead ? [{ text, start: n.start, end: n.end }] : [];
 }
 
 function textOf(n: Node): string | undefined {
-  if (n.type === 'TemplateLiteral') return n.quasis.map((q: Node) => q.value.cooked).join('0'); // (for what is filled in)
+  if (n.type === 'TemplateLiteral') return asWritten(n);
   if (n.type === 'JSXText' || (n.type === 'Literal' && typeof n.value === 'string')) return n.value;
 }
 
@@ -119,6 +119,10 @@ const isPartOf = (word: string, name: string): boolean =>
     .split(/(?<=[a-z])(?=[A-Z])|[_$\d]+/)
     .map((part) => part.toLowerCase())
     .some((part) => part === word || part === `${word}s`);
+
+/** A template as it is in the source, each character in its place, but with dots for what is filled in and spaces for what is escaped. */
+const asWritten = ({ start, quasis }: Node): string =>
+  quasis.reduce((text: string, q: Node) => text.padEnd(q.start - start, '…') + q.value.raw.replace(/\\./gs, '  '), '');
 
 /** Where the word is first said, and not as part of such a name, or of code that a comment quotes. */
 function whereSaid(word: string, { text, start, end }: Written): { start: number; end: number }[] {

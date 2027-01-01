@@ -315,7 +315,7 @@ function putInWay(
 
 for (const launched of [false, true])
   for (const what of ['asteroid', 'missile', 'mine'] as const) {
-    test(`a ${launched ? 'striking' : 'circling'} knife missile is used up on a ${what}`, () => {
+    test(`a ${launched ? 'striking' : 'circling'} knife missile is used up on one ${what}`, () => {
       const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
       takeOutOfReach(t);
       w.useAbility(s, 'primary');
