@@ -89,15 +89,20 @@ test('another seed brings other opponents', () => {
   assert.notDeepEqual(start(talon, {}, 6).opponents, start().opponents);
 });
 
-test('every fight has a seed of its own', () => {
-  const seeds = new Set<number>();
-  const all = start();
-  while (!all.over) {
-    seeds.add(all.fight.seed);
-    all.record(12);
-    all.take(0);
+/** The seeds of the fights of a run that wins them all. */
+function fightSeeds(): number[] {
+  const run = start(),
+    seeds: number[] = [];
+  while (!run.over) {
+    seeds.push(run.fight.seed);
+    run.record(12);
+    run.take(0);
   }
-  assert.equal(seeds.size, gauntlet.fights.length);
+  return seeds;
+}
+
+test('every fight has a seed of its own', () => {
+  assert.equal(new Set(fightSeeds()).size, gauntlet.fights.length);
 });
 
 /** Who comes to three fights of a talon's run among these others. Only the last fight's range of scores has a 5 in it. */
@@ -201,12 +206,18 @@ test('losing the ship ends the run, and the points stay', () => {
   assert.equal(run.fight.number, 2);
 });
 
-test('winning every fight clears the gauntlet', () => {
+/** A run that has won every fight. */
+function allWon() {
   const run = start();
   for (let i = 0; i < gauntlet.fights.length; i++) {
     run.record(5);
     run.take(0);
   }
+  return run;
+}
+
+test('winning every fight clears the gauntlet', () => {
+  const run = allWon();
   assert.ok(run.cleared && run.over && !run.lost);
   assert.deepEqual(run.offers, []);
   const { points } = run;
@@ -364,16 +375,33 @@ test('an upgrade that names no stat changes nothing', () => {
   assert.deepEqual(upgraded(wedge, {}), wedge);
 });
 
-test('the shipped upgrades do what they say', () => {
+test('no two shipped upgrades have the same id', () => {
   assert.equal(new Set(gauntlet.upgrades.map((u) => u.id)).size, gauntlet.upgrades.length);
-  for (const { name, description, multiply, fit } of gauntlet.upgrades) {
-    if (fit?.swing) assert.ok(description.includes(`${fit.swing.angle}°`), name);
-    if (fit?.bankShot) assert.equal(description.includes('twice as strong'), fit.bankShot.damageMultiplier === 2, name);
-    const said = [...new Set(description.match(/\d+%/g) ?? [])],
-      done = Object.values(multiply ?? {}).map((factor) => `${Math.round(Math.abs(factor - 1) * 100)}%`);
-    assert.deepEqual(said.sort(), [...new Set(done)].sort(), name);
-  }
 });
+
+/** The percentages that an upgrade's description names, and those by which it changes stats: each once, in order. */
+const percentagesSaid = ({ description }: GauntletUpgrade) => [...new Set(description.match(/\d+%/g) ?? [])].sort();
+const percentagesDone = ({ multiply }: GauntletUpgrade) =>
+  [...new Set(Object.values(multiply ?? {}).map((factor) => `${Math.round(Math.abs(factor - 1) * 100)}%`))].sort();
+
+for (const u of gauntlet.upgrades) {
+  test(`the shipped upgrade ${u.id} says by how much it changes stats`, () => {
+    assert.deepEqual(percentagesSaid(u), percentagesDone(u), u.name);
+  });
+}
+
+for (const { id, description, fit } of gauntlet.upgrades) {
+  if (fit?.swing) {
+    test(`the shipped upgrade ${id} says the angle of its swing`, () => {
+      assert.ok(description.includes(`${fit.swing!.angle}°`), description);
+    });
+  }
+  if (fit?.bankShot) {
+    test(`the shipped upgrade ${id} says "twice as strong" only if its bank shot is`, () => {
+      assert.equal(description.includes('twice as strong'), fit.bankShot!.damageMultiplier === 2);
+    });
+  }
+}
 
 const record = (at: number, points: number): RunRecord => ({
   at,
@@ -404,18 +432,31 @@ test('the list of best runs has one entry for a run that goes on', () => {
   assert.deepEqual([runs[0].at, runs.filter((r) => r.at === 5).length], [5, 1]);
 });
 
-test('a saved list is read back without what makes no sense in it', () => {
-  const good = [record(1, 30), record(2, 20)];
-  assert.deepEqual(parseRuns(JSON.stringify(good)), good);
-  assert.deepEqual(
-    parseRuns(JSON.stringify([null, 3, { ...good[0], points: '9' }, { ...good[0], won: -1 }, good[1], good[0]])),
-    good,
-  );
-  assert.deepEqual(parseRuns(JSON.stringify([{ ...good[0], upgrades: ['gyros', 5], repairs: 'all' }])), [
-    { ...good[0], upgrades: [], repairs: 0 },
+const savedRuns = [record(1, 30), record(2, 20)];
+
+test('a saved list is read back as it was', () => {
+  assert.deepEqual(parseRuns(JSON.stringify(savedRuns)), savedRuns);
+});
+
+test('a saved run that makes no sense is left out of the list', () => {
+  const [best, next] = savedRuns,
+    bad = [null, 3, { ...best, points: '9' }, { ...best, won: -1 }];
+  assert.deepEqual(parseRuns(JSON.stringify([...bad, next, best])), savedRuns);
+});
+
+test('a saved run whose upgrades or repairs make no sense has none', () => {
+  const [best] = savedRuns;
+  assert.deepEqual(parseRuns(JSON.stringify([{ ...best, upgrades: ['gyros', 5], repairs: 'all' }])), [
+    { ...best, upgrades: [], repairs: 0 },
   ]);
+});
+
+test('a saved text that is no list of runs reads as an empty one', () => {
   for (const junk of [null, '', '{', '{}', '5']) assert.deepEqual(parseRuns(junk), []);
 });
+
+const assertGrownBy = (got: number, was: number, by: number) =>
+  assert.ok(Math.abs(got / was - by) < 1e-9, `${got / was} for ${by}`);
 
 test('upgrades add up as their multipliers do, and those of the ship with them', () => {
   const upgrades = ['stripped', 'armor', 'gyros', 'reactor', 'reactor'].map(shippedUpgrade);
@@ -423,13 +464,9 @@ test('upgrades add up as their multipliers do, and those of the ship with them',
     ship = talon;
   assert.deepEqual(Object.keys(all).sort(), ['crew', 'regen', 'thrust', 'turnRate']);
   const flown = upgrades.reduce((s, u) => withUpgrade(s, u), ship);
-  for (const [got, was, by] of [
-    [flown.thrust, ship.thrust, all.thrust!],
-    [flown.turnRate, ship.turnRate, all.turnRate!],
-    [flown.energy.regenPerSecond, ship.energy.regenPerSecond, all.regen!],
-  ]) {
-    assert.ok(Math.abs(got / was - by) < 1e-9, `${got / was} for ${by}`);
-  }
+  assertGrownBy(flown.thrust, ship.thrust, all.thrust!);
+  assertGrownBy(flown.turnRate, ship.turnRate, all.turnRate!);
+  assertGrownBy(flown.energy.regenPerSecond, ship.energy.regenPerSecond, all.regen!);
   assert.deepEqual(combined([]), {});
 });
 
@@ -546,21 +583,34 @@ test('upgrades from before a graft make the new special better too', () => {
   assert.equal(run.ship.secondary!.energyCost, shipById(ships, 'red_marlin').secondary!.energyCost * 0.5);
 });
 
-test('a later graft takes the place of the one before, and says so', () => {
+/** A talon that has grafted one beaten ship's special, and is offered the next. */
+function grafted() {
   const run = beaten(talon, FOES);
   takeAndWin(run, 'graft:chrome_raider');
-  const last = run.offers.at(-1)!;
+  return run;
+}
+
+test('a graft offered after another says which special it takes the place of', () => {
+  const last = grafted().offers.at(-1)!;
   assert.ok('upgrade' in last && last.upgrade.description.endsWith('In place of your Jump Drive'));
+});
+
+test('a later graft takes the place of the one before', () => {
+  const run = grafted();
   takeOffer(run, 'graft:red_marlin');
   assert.deepEqual(run.ship.secondary, shipById(ships, 'red_marlin').secondary);
   assert.deepEqual(
     run.fitted.map((u) => u.id),
     ['graft:red_marlin'],
   );
+});
+
+test('a graft that has been replaced is still among what was picked', () => {
+  const run = grafted();
+  takeOffer(run, 'graft:red_marlin');
   assert.deepEqual(
     run.upgrades.map((u) => u.id),
     ['graft:chrome_raider', 'graft:red_marlin'],
-    'both picks are kept',
   );
 });
 
@@ -629,19 +679,20 @@ test('a ship whose signature is for its special keeps that special', () => {
   assert.ok(!names(run).some((id) => id.startsWith('graft:')));
 });
 
+/** A chrome raider that took these two of its signature and a graft, in this order. */
+function raiderWith([first, second]: string[]): ShipConfig {
+  const run = beaten(shipById(ships, 'chrome_raider'), ['red_marlin', 'red_marlin', 'red_marlin']);
+  takeAndWin(run, first);
+  takeOffer(run, second);
+  return run.ship;
+}
+
 test('a signature of the main gun and a graft go together, whichever comes first', () => {
-  const raider = shipById(ships, 'chrome_raider'),
-    foes = ['red_marlin', 'red_marlin', 'red_marlin'],
-    both = ['signature:chrome_raider', 'graft:red_marlin'];
-  const built = [both, both.toReversed()].map((ids) => {
-    const run = beaten(raider, foes);
-    takeAndWin(run, ids[0]);
-    takeOffer(run, ids[1]);
-    return run.ship;
-  });
-  assert.deepEqual(built[0], built[1]);
-  assert.equal(built[0].secondary!.name, shipById(ships, 'red_marlin').secondary!.name);
-  assert.notDeepEqual(built[0].primary, raider.primary);
+  const both = ['signature:chrome_raider', 'graft:red_marlin'],
+    built = raiderWith(both);
+  assert.deepEqual(built, raiderWith(both.toReversed()));
+  assert.equal(built.secondary!.name, shipById(ships, 'red_marlin').secondary!.name);
+  assert.notDeepEqual(built.primary, shipById(ships, 'chrome_raider').primary);
 });
 
 /** What the first win offers a swarm, with each of 40 seeds, when a signature and a graft come half the time. */
@@ -667,15 +718,15 @@ test('tweaked signatures make another gauntlet', () => {
   assert.notEqual(rulesHash({ ...config, ships: unsigned(config.ships, 'iron_swarm') }), rulesHash(config));
 });
 
+/** The config with grafts that say nothing of what they do. */
+function withGraftsTweaked() {
+  const { blueprints } = campaign,
+    grafts = { ...blueprints.grafts, does: {} };
+  return { ...config, campaign: { ...campaign, blueprints: { ...blueprints, grafts } } };
+}
+
 test('tweaked grafts make another gauntlet', () => {
-  const { blueprints } = campaign;
-  assert.notEqual(
-    rulesHash({
-      ...config,
-      campaign: { ...campaign, blueprints: { ...blueprints, grafts: { ...blueprints.grafts, does: {} } } },
-    }),
-    rulesHash(config),
-  );
+  assert.notEqual(rulesHash(withGraftsTweaked()), rulesHash(config));
 });
 
 test('tweaks to the rest of the campaign make no other gauntlet', () => {

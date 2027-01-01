@@ -5,28 +5,38 @@ import { openGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 import { pointsParts } from '../../src/gauntlet/gauntlet-points.ts';
-import type { StopKind, Skill } from '../../src/config/types.ts';
+import type { ShipConfig, StopKind, Skill } from '../../src/config/types.ts';
+import type { RunConfig } from '../../src/gauntlet/gauntlet.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
 const sum = (parts: string) =>
   parts.split(', ').reduce((n, part) => n + Number(part.split(' ').at(-1)!.replace('−', '-').replace(/[+,]/g, '')), 0);
 
+/**
+ * The points of each win of a run of this ship, and what they are said to be made of. Half the crew is left each time.
+ * (A win that ends the run, or leaves a way to choose, shows no parts.)
+ */
+function winsOf(ship: ShipConfig, config: RunConfig): { points: number; parts: string }[] {
+  const run = new GauntletRun(ship, config, 11),
+    wins: { points: number; parts: string }[] = [];
+  while (!run.over) {
+    if (run.choosing) {
+      run.take(run.ways.length ? run.won % run.ways.length : 0);
+      continue;
+    }
+    run.record(Math.ceil(run.ship.crew / 2));
+    if (run.gained.points && !run.ways.length && !run.over)
+      wins.push({ points: run.gained.points, parts: pointsParts(run) });
+  }
+  return wins;
+}
+
 test('the parts of every win add up to its points, whatever the ship and the stop', async () => {
   const {
     game: { config },
   } = await openGame();
-  for (const ship of config.ships) {
-    const run = new GauntletRun(ship, config, 11);
-    while (!run.over) {
-      if (run.choosing) {
-        run.take(run.ways.length ? run.won % run.ways.length : 0);
-        continue;
-      }
-      run.record(Math.ceil(run.ship.crew / 2));
-      if (run.gained.points && !run.ways.length && !run.over)
-        assert.equal(sum(pointsParts(run)), run.gained.points, `${ship.id}: ${pointsParts(run)}`);
-    }
-  }
+  for (const ship of config.ships)
+    for (const { points, parts } of winsOf(ship, config)) assert.equal(sum(parts), points, `${ship.id}: ${parts}`);
 });
 
 /** A run with these at its first stop, after a win with all the crew. `skill`: how well the opponent flies, if not as at any first stop. */

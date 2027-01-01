@@ -201,17 +201,20 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.wingman === true ? { wingman: true } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
     ...(saved?.pve === true ? { pve: true } : {}),
-    ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level)
-      ? { mission: { id: saved.mission.id, level: saved.mission.level } }
-      : {}),
+    ...parseMission(saved?.mission),
     ...(checkGoal(saved?.goal) && { goal: checkGoal(saved.goal)! }),
-    ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite)
-      ? { extras: saved.extras.map(Math.round) }
-      : {}),
+    ...parseExtras(saved?.extras),
     players: players.map(parseColumn),
     ...(Array.isArray(saved?.crowd) ? { crowd: saved.crowd.map(parseSeat) } : {}),
   };
 }
+
+const parseMission = (m: any): Pick<LocalChoices, 'mission'> =>
+  typeof m?.id === 'string' && isSkill(m.level) ? { mission: { id: m.id, level: m.level } } : {};
+
+/** What each of two teams may spend more than the other. */
+const parseExtras = (e: any): Pick<LocalChoices, 'extras'> =>
+  Array.isArray(e) && e.length === 2 && e.every(Number.isFinite) ? { extras: e.map(Math.round) } : {};
 
 const parsePilot = (p: any): Pick<Partial<SeatChoice>, 'human' | 'skill'> => ({
   ...(typeof p?.human === 'boolean' ? { human: p.human } : {}),
@@ -280,6 +283,8 @@ export function saveRoomToReopen({ code, token, id, game }: RoomToReopen): boole
   return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
+const justNow = (at: unknown): boolean => typeof at === 'number' && Math.abs(Date.now() - at) <= REOPEN_WITHIN_MS;
+
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
@@ -291,13 +296,7 @@ export function takeRoomToReopen(): RoomToReopen | null {
       game?: unknown;
     } | null;
     sessionStorage.removeItem(ROOM_KEY);
-    if (
-      typeof saved?.code !== 'string' ||
-      !saved.code ||
-      typeof saved.at !== 'number' ||
-      Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS
-    )
-      return null;
+    if (typeof saved?.code !== 'string' || !saved.code || !justNow(saved.at)) return null;
     return {
       code: saved.code,
       ...(typeof saved.token === 'string' && saved.token && { token: saved.token }),

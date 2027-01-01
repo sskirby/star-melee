@@ -16,19 +16,32 @@ import { Daily } from '../../leaderboard/daily.ts';
 import type { DayRun } from '../../leaderboard/day.ts';
 import { coopRecord, CoopRun, type CoopRecord } from '../../gauntlet/coop.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
+import type { Seat } from '../../sim/world/seats.ts';
 import { placesInTeam } from '../../sim/world/sides.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { packInput } from '../../replay/packed-input.ts';
 import { KeyLog } from '../../replay/run-keys.ts';
 import type { SentRun } from '../../leaderboard/sent-run.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
-import type { Input, PlayerKeys, ShipConfig, Skill } from '../../config/types.ts';
+import type { GauntletMission, Input, PlayerKeys, ShipConfig, Skill } from '../../config/types.ts';
 import { act, type KeyUse } from '../screen-keys.ts';
-import { RunMode, stopInfo } from './run.ts';
+import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { clamp } from '../../maths/util.ts';
 
-export class CoopMode extends RunMode<CoopRun> {
+/** The seats of a fight, each with who flies there and what they are called. Online the players have `names`, and all keys come from the host. */
+function namedSeats(seats: readonly Seat[], names?: readonly string[]): Seat[] {
+  const places = placesInTeam(seats.map((s) => s.side!)),
+    player = (seat: Seat, i: number) => names?.[i] ?? seat.name,
+    foe = (seat: Seat, i: number) => seat.name ?? `Computer ${places[i] + 1}`;
+  return seats.map((seat, i) => ({
+    ...seat,
+    human: !!names || !!seat.human,
+    name: seat.side ? foe(seat, i) : player(seat, i),
+  }));
+}
+
+export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   readonly id = 'coop';
   run: CoopRun | null = null;
   /** On the menu, the gauntlet is for two players rather than one. */
@@ -43,9 +56,7 @@ export class CoopMode extends RunMode<CoopRun> {
   choosingFor = 0;
   /** Every key that each player pressed in it, or null if this page doesn't have them all. */
   private keys: readonly KeyLog[] | null = null;
-  /** This browser's best runs of two players, best first. */
   bestRuns: CoopRecord[] = loadCoopRuns();
-  /** The same for the daily runs of the last days. */
   dayRuns: DayRuns<CoopRecord>[] = loadCoopDayRuns();
   readonly daily = new Daily(
     () => {
@@ -205,38 +216,37 @@ export class CoopMode extends RunMode<CoopRun> {
   newFight(run: CoopRun, names?: readonly string[]): void {
     const { game } = this,
       { start } = run,
-      { seats, seed, ...rules } = start,
-      places = placesInTeam(seats.map((s) => s.side!));
-    game.newWorld(
-      seats.map((seat, i) => ({
-        ...seat,
-        human: !!names || !!seat.human,
-        name: seat.side ? (seat.name ?? `Computer ${places[i] + 1}`) : (names?.[i] ?? seat.name),
-      })),
-      seed,
-      rules,
-    );
+      { seats, seed, ...rules } = start;
+    game.newWorld(namedSeats(seats, names), seed, rules);
     game.fightCrowd = this.crowdOf(start);
   }
 
   /** Offer both something for a win, or show how the run went. */
   fightOver({ crew, failed }: DuelResult): void {
-    const { online } = this.game,
-      run = this.run!,
+    const run = this.run!,
       { mission } = run.stop;
     run.record(crew, !failed);
     this.save(run);
-    const counts = !online || ((online.me === 0 || online.gauntlet.alone) && !online.restoring); // (each run and mission counts once)
-    const who = run.wingman ? 'wingman' : 'coop';
-    if (counts) this.countMission(mission, run, `${who}-`);
-    if (run.over) {
-      if (counts) countEvent(`gauntlet/${who}-won-${run.won}`);
-      this.sendEnded(this.sentRun(run));
-    } else {
+    if (this.countsHere) this.countFight(run, mission);
+    if (run.over) this.sendEnded(this.sentRun(run));
+    else {
       this.highlightFirst();
       this.offer();
     }
-    online?.gauntlet.fightOver(run);
+    this.game.online?.gauntlet.fightOver(run);
+  }
+
+  /** Each run and mission counts once: online on the host's page, or that of a guest who plays on alone. None counts while a run is brought back. */
+  private get countsHere(): boolean {
+    const { online } = this.game;
+    return !online || ((online.me === 0 || online.gauntlet.alone) && !online.restoring);
+  }
+
+  /** Count how the `mission` went that was just flown, if it was one, and the run if that was its end. */
+  private countFight(run: CoopRun, mission: GauntletMission | undefined): void {
+    const who = run.wingman ? 'wingman' : 'coop';
+    this.countMission(mission, run, `${who}-`);
+    if (run.over) countEvent(`gauntlet/${who}-won-${run.won}`);
   }
 
   private highlightFirst(): void {
@@ -249,9 +259,6 @@ export class CoopMode extends RunMode<CoopRun> {
   }
   override upgradesOf(seat: number): string[] {
     return this.run!.runs[seat]?.fitted.map((u) => u.id) ?? [];
-  }
-  override fightInfo() {
-    return stopInfo(this.run!.stop);
   }
 
   save(run: CoopRun): void {
@@ -282,18 +289,21 @@ export class CoopMode extends RunMode<CoopRun> {
    * that off again. (So it is shared now, while they are there, even if the host has no name to send it under yet.)
    */
   protected override sendEnded(run: SentRun | null): void {
-    const { online, gauntlet } = this.game,
-      guest = online?.gauntlet.guestName;
-    if (run && guest) {
-      const { sent } = gauntlet.leaderboard,
-        { secret } = sent.secretOf(run);
-      this.beside = guest;
-      this.shared = online.gauntlet.share(secret).then((theyHaveIt) => {
-        if (theyHaveIt) sent.nameBeside(secret, guest);
-        else if (this.toSend === run) this.beside = '';
-      });
-    }
+    const guest = this.game.online?.gauntlet.guestName;
+    if (run && guest) this.shareWith(guest, run);
     super.sendEnded(run);
+  }
+
+  /** Online host: the run goes under the name of this guest too, if their page has its secret in time. */
+  private shareWith(guest: string, run: SentRun): void {
+    const { online, gauntlet } = this.game,
+      { sent } = gauntlet.leaderboard,
+      { secret } = sent.secretOf(run);
+    this.beside = guest;
+    this.shared = online!.gauntlet.share(secret).then((theyHaveIt) => {
+      if (theyHaveIt) sent.nameBeside(secret, guest);
+      else if (this.toSend === run) this.beside = '';
+    });
   }
 
   /** Online guest: the host sends the run on screen, under both names, with this secret. */
@@ -308,14 +318,6 @@ export class CoopMode extends RunMode<CoopRun> {
       besideFirst: true,
       ...(runOf && { day: runOf.day }),
     });
-  }
-
-  bestOf(day: number): readonly CoopRecord[] {
-    return this.dayRuns.find((d) => d.day === day)?.runs ?? [];
-  }
-
-  get itsBestRuns(): readonly CoopRecord[] {
-    return this.runOf ? this.bestOf(this.runOf.day) : this.bestRuns;
   }
 
   shipsToCome(): ShipConfig[] {
@@ -345,24 +347,30 @@ export class CoopMode extends RunMode<CoopRun> {
    */
   override choosingKeys(): boolean {
     if (this.run!.wingman) return this.keysForBoth();
-    const { game, choice } = this,
-      { keys, online } = game,
-      run = this.run!;
-    game.config.controls.players.forEach((k, player) => {
+    const { online, config } = this.game;
+    config.controls.players.forEach((k, player) => {
       const i = online ? online.me : player; // (online either set of keys is yours)
-      if (i < 0) return; // a spectator's
-      const { [i]: was } = choice,
-        fire = keys.consumeForScreen(k.primary) && game.dialogGrace <= 0;
-      let to = was;
-      if (keys.consume(k.left) || keys.consume(k.thrust)) to = Math.max(0, to - 1);
-      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) to = Math.min(run.choices(i) - 1, to + 1);
-      if (run.picked[i] === null && to !== was) {
-        choice[i] = to;
-        game.render();
-      }
-      if (fire) this.choose(i, choice[i]);
+      if (i >= 0) this.keysOf(i, k); // (not a spectator's)
     });
     return false;
+  }
+
+  /** Player i moves their highlight with these keys, unless they have settled, or settles on what is under it. */
+  private keysOf(i: number, k: PlayerKeys): void {
+    const { game, choice } = this,
+      run = this.run!,
+      fires = this.fires(k),
+      to = this.highlightBy(k, choice[i], run.choices(i) - 1);
+    if (run.picked[i] === null && to !== choice[i]) {
+      choice[i] = to;
+      game.render();
+    }
+    if (fires) this.choose(i, choice[i]);
+  }
+
+  /** The fire key of these was pressed, and the screen has been up for long enough for that to count. */
+  private fires({ primary }: PlayerKeys): boolean {
+    return this.game.keys.consumeForScreen(primary) && this.game.dialogGrace <= 0;
   }
 
   /** With a wingman: go to the offers of this ship. */
@@ -373,42 +381,54 @@ export class CoopMode extends RunMode<CoopRun> {
 
   /** One player picks for both ships, with any of the keys: left and right go from one ship's offers to the other's, and up and down through them. Without a key for down, left and right go through them all, one ship's after the other's. On the map all go through the ways. Returns whether they did anything. */
   private keysForBoth(): boolean {
-    const { game, choice } = this,
-      { keys } = game,
-      run = this.run!,
-      before = [this.choosingFor, ...choice].join();
-    const move = (by: number) => {
-      const i = this.choosingFor;
-      choice[i] = clamp(choice[i] + by, 0, run.choices(i) - 1);
-    };
-    const moveOn = (by: number) => {
-      const i = this.choosingFor,
-        to = clamp(i + by, 0, 1);
-      if (choice[i] !== (by > 0 ? run.choices(i) - 1 : 0) || to === i) move(by);
-      else {
-        this.choosingFor = to;
-        choice[to] = by > 0 ? 0 : run.choices(to) - 1;
-      }
-    };
-    for (const k of game.steering) {
-      for (const [key, by] of [
-        [k.left, -1],
-        [k.right, 1],
-      ] as const)
-        if (keys.consume(key)) {
-          if (run.ways.length) move(by);
-          else if (!k.down) moveOn(by);
-          else this.choosingFor = by > 0 ? 1 : 0;
-        }
-      if (keys.consume(k.thrust)) move(-1);
-      if (keys.consume(k.down)) move(1);
-    }
-    const moved = before !== [this.choosingFor, ...choice].join();
+    const { game } = this,
+      before = this.highlighted;
+    for (const k of game.steering) this.moveForBoth(k);
+    const moved = before !== this.highlighted;
     if (moved) game.render();
-    const fires = game.config.controls.players.filter((k) => keys.consumeForScreen(k.primary)),
-      fired = fires.length > 0 && game.dialogGrace <= 0;
+    const fired = game.config.controls.players.filter((k) => this.fires(k)).length > 0; // (both keys are used up, whichever fired)
     if (fired) this.take.run();
     return moved || fired;
+  }
+
+  /** With a wingman: where the highlight is, and where it would be among each ship's offers, as text to compare. */
+  private get highlighted(): string {
+    return [this.choosingFor, ...this.choice].join();
+  }
+
+  /** What these keys do for both ships. */
+  private moveForBoth(k: Partial<PlayerKeys>): void {
+    const { keys } = this.game;
+    if (keys.consume(k.left)) this.moveAcross(-1, !!k.down);
+    if (keys.consume(k.right)) this.moveAcross(1, !!k.down);
+    if (keys.consume(k.thrust)) this.moveWithin(-1);
+    if (keys.consume(k.down)) this.moveWithin(1);
+  }
+
+  /** Left (-1) or right (1). `hasDown`: the player has a key for down, and so goes through the offers of a ship with that. */
+  private moveAcross(by: -1 | 1, hasDown: boolean): void {
+    if (this.run!.ways.length) this.moveWithin(by);
+    else if (!hasDown) this.moveThroughAll(by);
+    else this.choosingFor = by > 0 ? 1 : 0;
+  }
+
+  /** Move the highlight among the ways, or the offers of the ship that it is on. */
+  private moveWithin(by: -1 | 1): void {
+    const { choice, choosingFor: i } = this;
+    choice[i] = clamp(choice[i] + by, 0, this.run!.choices(i) - 1);
+  }
+
+  /** ...and from the last offer of one ship on to the first of the other, or back. */
+  private moveThroughAll(by: -1 | 1): void {
+    const { choice, choosingFor: i } = this,
+      run = this.run!,
+      other = clamp(i + by, 0, 1),
+      atEnd = choice[i] === (by > 0 ? run.choices(i) - 1 : 0);
+    if (!atEnd || other === i) this.moveWithin(by);
+    else {
+      this.choosingFor = other;
+      choice[other] = by > 0 ? 0 : run.choices(other) - 1;
+    }
   }
 
   /** Player i picks one of the things a win offered, or a way, or takes that back. Once both have, on to whatever is next to pick, or the next fight. */
@@ -422,11 +442,7 @@ export class CoopMode extends RunMode<CoopRun> {
       online.gauntlet.choose(index);
       return;
     }
-    if (run.wingman) {
-      if (run.ways.length)
-        run.settle(1 - i, index); // (it goes along)
-      else this.choosingFor = run.picked[1 - i] === null && run.picked[i] !== index ? 1 - i : i;
-    }
+    if (run.wingman) this.seeToOther(run, i, index);
     if (!run.pick(i, index)) {
       game.render();
       return;
@@ -438,6 +454,13 @@ export class CoopMode extends RunMode<CoopRun> {
     }
     this.highlightFirst();
     game.render();
+  }
+
+  /** With a wingman, as ship i is about to settle on `index` or take it back: the other goes along on a way, and of offers the highlight goes on to its own if it has none yet. */
+  private seeToOther(run: CoopRun, i: number, index: number): void {
+    const other = 1 - i;
+    if (run.ways.length) run.settle(other, index);
+    else this.choosingFor = run.picked[other] === null && run.picked[i] !== index ? other : i;
   }
 
   /** A stop on the map is pressed, which only highlights it: online for this player, or else for all who haven't settled yet. Online it takes back what they had settled on. */

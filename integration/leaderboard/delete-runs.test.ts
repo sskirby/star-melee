@@ -118,6 +118,8 @@ async function sentTwo() {
   await p.game.gauntlet.leaderboard.send(run(2), 'Ann');
   return p;
 }
+const urlsAsked = () => asked.map((a) => a.url);
+const keptSeeds = (p: BareGame): number[] => kept(p).map((k) => k.seed);
 const secretsOf = (p: BareGame) => kept(p).map((k) => k.secret);
 /** The next visit after that, with the list loaded. */
 async function nextVisit() {
@@ -256,19 +258,13 @@ test('a run on its way arrives before it is deleted, and those that wait are not
   await settle();
   p.game.gauntlet.deleteSent();
   await settle();
-  assert.deepEqual(
-    asked.map((a) => a.url),
-    ['/runs'],
-  );
+  assert.deepEqual(urlsAsked(), ['/runs']);
   answer = usual;
   reply(TAKEN);
   await settle();
   mock.timers.tick(1_000_000);
   await settle();
-  assert.deepEqual(
-    asked.map((a) => a.url),
-    ['/runs', '/runs/delete'],
-  );
+  assert.deepEqual(urlsAsked(), ['/runs', '/runs/delete']);
   assert.deepEqual(asked[1].body.secrets, [asked[0].body.secret]);
   assert.equal(p.page.localStorage.getItem(UNSENT), null);
 });
@@ -318,10 +314,7 @@ test('a run sent while others are being deleted is not one of them', async () =>
     asked.filter((a) => a.url === '/runs/delete').map((a) => a.body.secrets),
     [[asked[0].body.secret]],
   );
-  assert.deepEqual(
-    kept(p).map((k) => k.seed),
-    [2],
-  );
+  assert.deepEqual(keptSeeds(p), [2]);
 });
 
 /** The service takes what is sent to it only once what this returns is called. */
@@ -353,10 +346,7 @@ test('nor is one that is sent while those on their way are waited for', async ()
     asked.slice(2).map((a) => a.body),
     [{ secrets: [asked[0].body.secret] }],
   );
-  assert.deepEqual(
-    kept(p).map((k) => k.seed),
-    [2],
-  );
+  assert.deepEqual(keptSeeds(p), [2]);
   assert.ok(shown(p).startsWith('1 run sent from this browser'), 'and not that it is deleted');
 });
 
@@ -398,10 +388,7 @@ test('runs deleted unsent are not said to be sent', async () => {
   answer = usual;
   reply({ error: 'full' });
   await settle();
-  assert.deepEqual(
-    asked.map((a) => a.url),
-    ['/runs', '/runs/delete'],
-  );
+  assert.deepEqual(urlsAsked(), ['/runs', '/runs/delete']);
   p.board().assertNeverSays('leaderboard', 'All your runs are sent');
   p.assertNeverSays('announcer', 'All your runs are sent');
 });
@@ -512,10 +499,7 @@ test('after deleting, the list is asked for again, past what the browser kept of
   answer = service([], [entry(500)]);
   p.game.gauntlet.deleteSent();
   await settle();
-  assert.deepEqual(
-    p.game.gauntlet.leaderboard.runs!.map((r) => r.id),
-    [500],
-  );
+  assert.deepEqual(listed(p), [500]);
   assert.equal(cache, 'reload');
 });
 
@@ -530,10 +514,7 @@ test('after deleting, the lists of other seasons are asked for again too', async
   p.game.gauntlet.deleteSent();
   await settle();
   leaderboard.season--;
-  assert.deepEqual(
-    leaderboard.runs!.map((r) => r.id),
-    [501],
-  );
+  assert.deepEqual(listed(p), [501]);
 });
 
 test('runs of an earlier season that were deleted are gone from its list too', async () => {
@@ -547,10 +528,7 @@ test('runs of an earlier season that were deleted are gone from its list too', a
   p.game.gauntlet.deleteSent();
   await settle();
   leaderboard.season--;
-  assert.deepEqual(
-    leaderboard.runs!.map((r) => r.id),
-    [501],
-  );
+  assert.deepEqual(listed(p), [501]);
 });
 
 /** Another tab has sent a run, and this one has heard of it. */

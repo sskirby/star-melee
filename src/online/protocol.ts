@@ -394,6 +394,8 @@ export type Received = NetMessage extends infer M
     ? { type: M['type'] } & { [K in Exclude<keyof M, 'type'>]?: unknown }
     : never
   : never;
+/** A message of this type, as it arrives. */
+export type Came<T extends Received['type']> = Extract<Received, { type: T }>;
 
 // Every type above, or it is a type error: one missing here would be dropped without a word. ('ask' is
 // left out on purpose: NetLink takes it before this is asked.)

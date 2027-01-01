@@ -3,25 +3,27 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
-  builtIn,
   clearedTitle,
   crewLine,
+  everyStop,
   FlyThere,
   MapPanel,
   Icon,
-  nameTimes,
   theirColor,
+  offerNews,
   offerText,
   lostIn,
   NextStop,
   nextNews,
   Parts,
+  partsText,
   pickText,
   RemovePlayer2,
   RUN_SCREENS,
   todaysNews,
   TodaysMap,
   TodaysShips,
+  upgradeNews,
   Upgrades,
   useFreshPress,
   Ways,
@@ -41,7 +43,7 @@ import type { PlayerKeys } from '../../config/types.ts';
 import { LeaveRun } from '../../ui/kit/between-ui.tsx';
 import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
-import { pointsParts } from '../gauntlet-points.ts';
+import type { Offer } from '../gauntlet.ts';
 import {
   LIST_HEIGHT,
   pickedShips,
@@ -74,39 +76,147 @@ const lostLine = (g: Game, i: number): string => `${nameOf(g, i)} was lost in th
 /** What was won, for the two of them. */
 const coopLine = (run: CoopRun): string => wonLine(run, run.gained, run.runs[0].gained.crew + run.runs[1].gained.crew);
 
+/** How player i's ship is, and what there is to pick for it, for a screen reader. */
+function playerNews(g: Game, run: CoopRun, i: number): string {
+  const own = run.runs[i],
+    offers = run.offers(i),
+    parts = partsText(own);
+  const ship = `${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${parts && ` ${parts}.`}${upgradeNews(own, 'Upgrades')}`,
+    toPick = mayChoose(g, i) && offers.length ? ` ${offerNews(run, own, offers)}` : '';
+  return `${nameOf(g, i)}: ${ship}${toPick}`;
+}
+
 /** The screen between fights in words, for a screen reader. */
 function coopNews(g: Game): string {
   const { run } = g.coop;
   if (!run) return '';
-  const each = PLAYERS.map((i) => {
-    const own = run.runs[i],
-      built = builtIn(own),
-      offers = run
-        .offers(i)
-        .map((o) => offerText(own, o))
-        .map(({ name, what }) => `${name}: ${what}.`);
-    const parts = own.offers.length > 0 && pointsParts(own);
-    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${parts ? ` ${parts}.` : ''}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
-  });
-  return `${wonTitle(run)}. ${coopLine(run)}. ${each.join(' ')} ${run.ways.length ? `${run.wingman ? 'Pick a way' : 'Pick a way together'}: ${waysNews(g, run)}` : nextNews(g, run)}`;
+  const won = `${wonTitle(run)}. ${coopLine(run)}.`,
+    players = PLAYERS.map((i) => playerNews(g, run, i)).join(' '),
+    next = run.ways.length
+      ? `${run.wingman ? 'Pick a way' : 'Pick a way together'}: ${waysNews(g, run)}`
+      : nextNews(g, run);
+  return `${won} ${players} ${next}`;
+}
+
+/** What is called `index` of what player i can pick from now: an offer, or a stop. */
+function choiceName(g: Game, run: CoopRun, i: number, index: number): string {
+  const { ways, map, won, runs } = run;
+  if (!ways.length) return offerText(runs[i], run.offers(i)[index]).name;
+  return stopText(g.config, runs, won, map[won][ways[index]]).title;
 }
 
 /** Who has picked, and what. */
 export function pickedNews(g: Game): string {
   const { run } = g.coop;
-  return run
-    ? PLAYERS.flatMap((i) =>
-        run.picked[i] === null
-          ? []
-          : [
-              `${nameOf(g, i)} ${i && run.wingman ? 'gets' : 'picked'} ${run.ways.length ? stopText(g.config, run.runs, run.won, run.map[run.won][run.ways[run.picked[i]]]).title : offerText(run.runs[i], run.offers(i)[run.picked[i]]).name}.`,
-            ],
-      ).join(' ')
-    : '';
+  if (!run) return '';
+  return PLAYERS.flatMap((i) => {
+    const picked = run.picked[i];
+    if (picked === null) return [];
+    return [`${nameOf(g, i)} ${i && run.wingman ? 'gets' : 'picked'} ${choiceName(g, run, i, picked)}.`];
+  }).join(' ');
 }
 
 /** Whether the offers of player i are this browser's to pick from. */
 const mayChoose = (g: Game, i: number): boolean => !g.parted && (!g.online || i === g.online.me);
+
+/** Whether player i has picked, or the keys that do it. */
+function PickState({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
+  if (run.picked[i] !== null) return 'Ready';
+  if (!mayChoose(g, i)) return 'Choosing';
+  if (g.touchUi || (run.wingman && i)) return null;
+  // (Online only your own keys, on either side of the keyboard, do anything here.)
+  return <KeysOf keys={g.config.controls.players[g.online ? 0 : i]} />;
+}
+
+/** The top of player i's side: whose it is, and whether they have picked. (A phone has room for the offers of one ship at a time with a wingman, and for its crew up here.) */
+function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
+  const other = 1 - i;
+  return (
+    <div className={cx('flex flex-wrap items-baseline justify-between gap-x-3', run.wingman && 'phone:flex-nowrap')}>
+      <h2
+        id={`player-name-${i}`}
+        className={cx('m-0 min-w-0 truncate text-lg text-(--pc)', run.wingman && 'phone:flex-none phone:text-md')}
+      >
+        {nameOf(g, i)}
+        {g.online && g.you === i && ' (you)'}
+      </h2>
+      <span
+        className={cx(
+          'state text-sm',
+          run.picked[i] === null ? 'opacity-75' : 'font-bold text-crew',
+          run.wingman && 'phone:[display:none]',
+        )}
+      >
+        <PickState g={g} run={run} i={i} />
+      </span>
+      {run.wingman && (
+        <span className="[display:none] text-xs phone:[display:inline]">{crewLine(run.runs[i], run.towed[i])}</span>
+      )}
+      {run.wingman && (
+        <Button
+          data-offers-of={other}
+          className="[display:none] flex-none px-2 py-0.5 text-xs phone:[display:block]"
+          onClick={() => g.coop.chooseFor(other)}
+        >
+          {i ? '‹' : ''} {nameOf(g, other)}
+          {run.picked[other] !== null && ' ✓'} {i ? '' : '›'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Number `k` of what there is to pick from for player i. `selected`: the highlight is on it. */
+function OfferButton({
+  g,
+  run,
+  i,
+  k,
+  offer,
+  selected,
+  press,
+}: GameProps & {
+  run: CoopRun;
+  i: number;
+  k: number;
+  offer: Offer;
+  selected: boolean;
+  press: ReturnType<typeof useFreshPress>;
+}) {
+  const { name, what, icon } = offerText(run.runs[i], offer),
+    graft = 'upgrade' in offer && !!offer.upgrade.graft,
+    mine = mayChoose(g, i),
+    picked = run.picked[i],
+    chosen = picked === k;
+  return (
+    <Button
+      data-offer={`${i}.${k}`}
+      aria-pressed={chosen}
+      disabled={!mine}
+      selected={selected}
+      {...press(() => g.coop.choose(i, k))}
+      className={cx(
+        'flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1 low:py-0.5',
+        // (As for one player: the special of the beaten ship lies across, below the others.)
+        run.wingman && (graft ? 'phone:w-full phone:flex-row phone:gap-3' : 'phone:w-[31%] phone:grow phone:px-2'),
+        chosen && 'border-crew bg-white/10',
+        picked !== null && !chosen && 'opacity-50',
+        !mine && 'pointer-events-none',
+      )}
+    >
+      <span
+        className={cx(
+          'flex items-center gap-2 text-md font-bold',
+          run.wingman && 'phone:flex-none phone:leading-tight',
+        )}
+      >
+        {icon && <Icon d={icon} className="size-4.5 text-gold" />}
+        {name}
+      </span>
+      <span className={cx('text-sm opacity-80 short:leading-tight', run.wingman && 'phone:text-xs')}>{what}</span>
+    </Button>
+  );
+}
 
 /** Player i's side of it: their ship, what is built into it, and what there is to pick from. */
 function PlayerOffers({
@@ -116,13 +226,9 @@ function PlayerOffers({
   press,
 }: GameProps & { run: CoopRun; i: number; press: ReturnType<typeof useFreshPress> }) {
   const own = run.runs[i],
-    picked = run.picked[i],
-    mine = mayChoose(g, i),
-    choice = mine && (!run.wingman || g.coop.choosingFor === i) ? g.coop.choice[i] : -1,
+    choice = mayChoose(g, i) && (!run.wingman || g.coop.choosingFor === i) ? g.coop.choice[i] : -1,
     offers = useRef<HTMLDivElement>(null),
     before = useRef(choice);
-  // (Online only your own keys, on either side of the keyboard, do anything here.)
-  const keys = g.config.controls.players[g.online ? 0 : i];
   // In a small window, what the keys move to may be out of sight.
   useLayoutEffect(() => {
     if (before.current !== choice) offers.current?.children[choice]?.scrollIntoView({ block: 'nearest' });
@@ -140,38 +246,7 @@ function PlayerOffers({
         run.wingman && g.coop.choosingFor !== i ? 'flex phone:[display:none]' : 'flex',
       )}
     >
-      <div className={cx('flex flex-wrap items-baseline justify-between gap-x-3', run.wingman && 'phone:flex-nowrap')}>
-        <h2
-          id={`player-name-${i}`}
-          className={cx('m-0 min-w-0 truncate text-lg text-(--pc)', run.wingman && 'phone:flex-none phone:text-md')}
-        >
-          {nameOf(g, i)}
-          {g.online && g.you === i && ' (you)'}
-        </h2>
-        <span
-          className={cx(
-            'state text-sm',
-            picked === null ? 'opacity-75' : 'font-bold text-crew',
-            run.wingman && 'phone:[display:none]',
-          )}
-        >
-          {picked !== null ? 'Ready' : !mine ? 'Choosing' : !g.touchUi && !(run.wingman && i) && <KeysOf keys={keys} />}
-        </span>
-        {/* (A phone has room for the offers of one ship at a time, and for its crew up here.) */}
-        {run.wingman && (
-          <span className="[display:none] text-xs phone:[display:inline]">{crewLine(own, run.towed[i])}</span>
-        )}
-        {run.wingman && (
-          <Button
-            data-offers-of={1 - i}
-            className="[display:none] flex-none px-2 py-0.5 text-xs phone:[display:block]"
-            onClick={() => g.coop.chooseFor(1 - i)}
-          >
-            {i ? '‹' : ''} {nameOf(g, 1 - i)}
-            {run.picked[1 - i] !== null && ' ✓'} {i ? '' : '›'}
-          </Button>
-        )}
-      </div>
+      <PlayerHead g={g} run={run} i={i} />
       <p className={cx('m-0 text-sm', run.wingman && 'phone:[display:none]')}>{crewLine(own)}</p>
       <Parts run={own} className={cx('text-left low:-mt-1.5 low:leading-3', run.wingman && 'phone:[display:none]')} />
       {run.towed[i] && (
@@ -183,74 +258,50 @@ function PlayerOffers({
         ref={offers}
         className={cx(
           'offers mt-auto flex flex-col gap-2 pt-1 short:gap-1.5 short:pt-0 low:gap-1',
-          // (As for one player: the special of the beaten ship lies across, below the others.)
           run.wingman && 'phone:flex-row phone:flex-wrap',
         )}
       >
-        {run.offers(i).map((offer, k) => {
-          const { name, what, icon } = offerText(own, offer),
-            graft = 'upgrade' in offer && !!offer.upgrade.graft,
-            chosen = picked === k;
-          return (
-            <Button
-              key={`${run.runs[i].picks.length}.${k}`}
-              data-offer={`${i}.${k}`}
-              aria-pressed={chosen}
-              disabled={!mine}
-              selected={choice === k}
-              {...press(() => g.coop.choose(i, k))}
-              className={cx(
-                'flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1 low:py-0.5',
-                run.wingman &&
-                  (graft ? 'phone:w-full phone:flex-row phone:gap-3' : 'phone:w-[31%] phone:grow phone:px-2'),
-                chosen && 'border-crew bg-white/10',
-                picked !== null && !chosen && 'opacity-50',
-                !mine && 'pointer-events-none',
-              )}
-            >
-              <span
-                className={cx(
-                  'flex items-center gap-2 text-md font-bold',
-                  run.wingman && 'phone:flex-none phone:leading-tight',
-                )}
-              >
-                {icon && <Icon d={icon} className="size-4.5 text-gold" />}
-                {name}
-              </span>
-              <span className={cx('text-sm opacity-80 short:leading-tight', run.wingman && 'phone:text-xs')}>
-                {what}
-              </span>
-            </Button>
-          );
-        })}
+        {run.offers(i).map((offer, k) => (
+          <OfferButton
+            key={`${own.picks.length}.${k}`}
+            g={g}
+            run={run}
+            i={i}
+            k={k}
+            offer={offer}
+            selected={choice === k}
+            press={press}
+          />
+        ))}
       </div>
     </Panel>
   );
 }
 
-/** Which way to go: one choice for the two, on which both settle. `hint`: how, for a phone. */
-function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode }) {
-  const may = PLAYERS.some((i) => mayChoose(g, i)) && !g.spectating,
-    own = g.online ? g.online.me : 0;
-  // (Whose highlight or pick is on a card: two at one keyboard move theirs apart.)
-  const marks = (k: number) =>
-    run.wingman ? null : (
-      <span className="marks flex min-h-5 gap-2 text-sm phone:min-h-0 phone:text-xs phone:leading-tight">
-        {PLAYERS.map((i) =>
-          run.picked[i] === k ? (
-            <b key={i} className="picked" style={{ color: g.colors[i] }}>
-              ✓ {nameOf(g, i)}
-            </b>
-          ) : run.picked[i] === null && mayChoose(g, i) && g.coop.choice[i] === k ? (
-            <span key={i} className="phone:[display:none]" style={{ color: g.colors[i] }}>
-              {nameOf(g, i)}
-            </span>
-          ) : null,
-        )}
-      </span>
-    );
+/** On the card of way `k`: whose pick it is, and whose highlight is on it, as two at one keyboard move theirs apart. */
+const WayMarks = ({ g, run, k }: GameProps & { run: CoopRun; k: number }) => (
+  <span className="marks flex min-h-5 gap-2 text-sm phone:min-h-0 phone:text-xs phone:leading-tight">
+    {PLAYERS.map((i) => {
+      if (run.picked[i] === k)
+        return (
+          <b key={i} className="picked" style={{ color: g.colors[i] }}>
+            ✓ {nameOf(g, i)}
+          </b>
+        );
+      const isOn = run.picked[i] === null && mayChoose(g, i) && g.coop.choice[i] === k;
+      return isOn ? (
+        <span key={i} className="phone:[display:none]" style={{ color: g.colors[i] }}>
+          {nameOf(g, i)}
+        </span>
+      ) : null;
+    })}
+  </span>
+);
+
+/** Over the ways: how both ships are. */
+function BothShips({ g, run }: GameProps & { run: CoopRun }) {
   const lost = PLAYERS.filter((i) => run.failed && run.towed[i]);
-  const above = (
+  return (
     <p className="m-0 max-w-[calc(96*var(--vw))] text-center text-sm phone:max-w-full phone:text-xs phone:leading-tight phone:wrap-anywhere">
       {PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}
       {lost.map((i) => (
@@ -261,6 +312,12 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
       ))}
     </p>
   );
+}
+
+/** Which way to go: one choice for the two, on which both settle. `hint`: how, for a phone. */
+function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode }) {
+  const may = PLAYERS.some((i) => mayChoose(g, i)) && !g.spectating,
+    own = g.online ? g.online.me : 0;
   return (
     <Ways
       g={g}
@@ -270,8 +327,8 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
       look={(k) => g.coop.lookAt(k)}
       fly={() => g.coop.fly()}
       two={{
-        marks,
-        above,
+        marks: (k) => !run.wingman && <WayMarks g={g} run={run} k={k} />,
+        above: <BothShips g={g} run={run} />,
         below: (
           <div className="[display:none] phone:block phone:text-center phone:text-xs phone:opacity-60">{hint}</div>
         ),
@@ -280,6 +337,8 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
   );
 }
 
+const TAKE_BACK = ' Pick the same again to change your mind.';
+
 /** How one player picks for both ships. */
 function wingmanHint(g: Game, run: CoopRun): string {
   const [{ down, left, right }] = g.config.controls.players,
@@ -287,7 +346,18 @@ function wingmanHint(g: Game, run: CoopRun): string {
       ? `${keyLabel(left)} and ${keyLabel(right)} go from one to the other.`
       : `${keyLabel(right)} goes on from one to the other.`;
   if (run.ways.length) return 'Your wingman flies with you.';
-  return `Pick for both ships.${g.touchUi ? '' : ` ${keys}`}${run.picked.some((p) => p !== null) ? ' Pick the same again to change your mind.' : ''}`;
+  return `Pick for both ships.${g.touchUi ? '' : ` ${keys}`}${run.picked.some((p) => p !== null) ? TAKE_BACK : ''}`;
+}
+
+/** How two players pick, here or online. */
+function togetherHint({ online }: Game, run: CoopRun): string {
+  const onMap = run.ways.length > 0,
+    alone = online?.gauntlet.covered,
+    mayTakeBack = online ? !onMap && run.picked[online.me] !== null : run.picked.some((p) => p !== null);
+  const agree = alone ? 'Your partner goes along with you.' : "If you can't agree on a way, chance decides.",
+    who = alone ? 'you' : online ? 'you both' : 'both',
+    hint = onMap ? `You fly together. ${agree}` : `It goes on when ${who} have picked.`;
+  return `${hint}${mayTakeBack ? TAKE_BACK : ''}`;
 }
 
 /** A stop is behind them: each player picks what their ship gets, and both the way on. */
@@ -303,12 +373,7 @@ function CoopBetween({ g }: GameProps) {
   if (!run) return null;
   const onMap = run.ways.length > 0,
     which = pickText(run),
-    both = !g.online ? 'both' : g.online.gauntlet.covered ? 'you' : 'you both';
-  const hint = !plays
-    ? false
-    : run.wingman
-      ? wingmanHint(g, run)
-      : `${onMap ? `You fly together. ${both === 'you' ? 'Your partner goes along with you.' : "If you can't agree on a way, chance decides."}` : `It goes on when ${both} have picked.`}${(g.online ? !onMap && run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) ? ' Pick the same again to change your mind.' : ''}`;
+    hint = plays && (run.wingman ? wingmanHint(g, run) : togetherHint(g, run));
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
       <Won
@@ -369,7 +434,7 @@ function coopResult(g: Game): Result | null {
     return {
       title: clearedTitle(run),
       color: g.colors[0],
-      sub: `${each.join(' and ')} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}`,
+      sub: `${each.join(' and ')} got past ${everyStop(run)}`,
     };
   }
   const where = `stop ${number} of ${run.length}`;

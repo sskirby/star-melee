@@ -14,7 +14,7 @@ import type { HostTicks } from './host-ticks.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { Channel } from './net.ts';
 import type { OnlineSession } from './online.ts';
-import { isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
+import { isPlayer, type NetMessage, type Came, type StartInfo } from './protocol.ts';
 import { limitsOf, takesOffers } from './received-checks.ts';
 import { isSecret } from '../leaderboard/sent-run.ts';
 import type { World } from '../sim/world/world.ts';
@@ -23,10 +23,10 @@ import { checkDuelResult, resultOf, type DuelResult } from '../fight-setup/teams
 import type { Input } from '../config/types.ts';
 import { isInt } from '../maths/util.ts';
 
-/** Each session has one, though it may never play a gauntlet. */
 /** How long the host waits for the guest's page to say that it has the secret of a finished run, in ms. */
 const SHARE_MS = 3_000;
 
+/** Each session has one, though it may never play a gauntlet. */
 export class OnlineGauntlet {
   private readonly session: OnlineSession;
   /** The other player (to a spectator, the guest) is gone, and the computer flies in their place. */
@@ -162,15 +162,18 @@ export class OnlineGauntlet {
     this.setCovered(true);
     this.session.broadcast({ type: 'absent', absent: false, covered: true });
     this.session.pace.goOn();
-    if (hostTicks) {
-      hostTicks.leave(1);
-      if (hostTicks.countdown) hostTicks.pauseFor(0); // (so that it counts down first, for those who watch too)
-      if (hostTicks.paused) hostTicks.request = 'resume';
-    }
+    if (hostTicks) this.flyOnInFight(hostTicks);
     g.waitMenu = false;
     this.coverPick();
     if (back) this.session.offerSeat(back);
     g.render();
+  }
+
+  /** Host: the computer takes the guest's ship in the fight that is on, which goes on if it stood still. */
+  private flyOnInFight(hostTicks: HostTicks): void {
+    hostTicks.leave(1);
+    if (hostTicks.countdown) hostTicks.pauseFor(0); // (so that it counts down first, for those who watch too)
+    if (hostTicks.paused) hostTicks.request = 'resume';
   }
 
   /** ...without a host, or a room: what this page has of the run goes on here, just as it is. */
@@ -181,17 +184,27 @@ export class OnlineGauntlet {
     g.coop.forgetKeys(); // (new pilots take over, maybe in the middle of a fight)
     this.goneFor = g.parted?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
     this.alone = true;
-    this.session.ahead = this.session.seat = null;
-    this.session.away = [false, false];
-    this.session.pace.goOn();
-    this.session.resumed = g.waitMenu = false;
-    g.parted = null;
+    this.waitForNobody();
     this.setCovered(true);
     if (g.state === 'between') {
       this.coverPick();
       g.render();
-      return;
-    }
+    } else this.fightOnAlone();
+  }
+
+  /** Nothing here stands still any more, or is kept, for somebody at the other end. */
+  private waitForNobody(): void {
+    const { session, game: g } = this;
+    session.ahead = session.seat = null;
+    session.away = [false, false];
+    session.pace.goOn();
+    session.resumed = g.waitMenu = false;
+    g.parted = null;
+  }
+
+  /** The fight that is on goes on, with pilots of this page's own. */
+  private fightOnAlone(): void {
+    const g = this.game;
     this.pilots = pilotsApart(g.world!, this.run!.start);
     const told = !g.usage; // (as they left; not if they have only gone quiet)
     g.beginPlaying();
@@ -341,70 +354,85 @@ export class OnlineGauntlet {
   // ------------------------------------------------------------ what the others say
 
   /** A message of a gauntlet, from the other player or the host. */
-  receive(msg: Extract<Received, { type: 'duel' | 'choose' | 'fight' | 'sent' }>): void {
-    const { session, run } = this,
-      { game: g, me, watching } = session;
+  receive(msg: Came<'duel' | 'choose' | 'fight' | 'sent'>): void {
     switch (msg.type) {
-      // The host's word on how each fight ended, so both screens agree.
-      case 'duel': {
-        if (me === 0 || g.state !== 'playing' || !g.world || !session.inParts || msg.k !== session.results.length) {
-          session.outOfTurn(msg);
-          break;
-        }
-        const result = checkDuelResult(msg, limitsOf(run!)); // (in a mission this page may be behind, with a ship still there that another has replaced)
-        if (result) session.duelOver(result);
+      case 'duel':
+        this.duelEnded(msg);
         break;
-      }
-      // What a player has settled on between two fights...
-      case 'choose': {
-        const { who, k, pick } = msg;
-        if (me === 0 && isInt(k) && (k < this.taken.length || g.state !== 'between')) break; // it has gone on without it
-        if (
-          !run ||
-          g.state !== 'between' ||
-          !isPlayer(who) ||
-          (!watching && who !== 1 - me) ||
-          k !== this.taken.length ||
-          (pick !== null && !isInt(pick)) ||
-          !run.settle(who, pick)
-        ) {
-          session.outOfTurn(msg);
-          break;
-        }
-        if (!watching) g.notify(pick !== null ? 'Your partner is ready' : null);
-        if (me === 0) this.sayChoice(who);
-        g.render();
-        this.maybeNextFight();
+      case 'choose':
+        this.choiceCame(msg);
         break;
-      }
-      // ...and the host's word that both have.
-      case 'fight': {
-        const { k, picks } = msg;
-        if (me === 0 || !run || g.state !== 'between' || k !== this.taken.length || !takesOffers(run, picks)) {
-          session.outOfTurn(msg);
-          break;
-        }
-        session.playable(() => this.nextFight(run));
+      case 'fight':
+        this.bothPicked(msg);
         break;
-      }
-      // The run goes to the leaderboard, with this secret...
-      case 'sent': {
-        if (me < 0 || !isSecret(msg.secret)) {
-          session.outOfTurn(msg);
-          break;
-        }
-        if (me === 0) {
-          // ...which the guest has now. (Or the host has stopped waiting for that.)
-          if (this.sharing?.secret === msg.secret) this.sharing.answer(true);
-          break;
-        }
-        if (!run?.over || this.shared === run) break; // (we have left its result by now)
-        this.shared = run;
-        g.coop.sentByHost(msg.secret, session.names[0]);
-        session.tellOther({ type: 'sent', secret: msg.secret });
+      case 'sent':
+        this.secretCame(msg);
         break;
-      }
     }
+  }
+
+  /** The host's word on how each fight ended, so both screens agree. */
+  private duelEnded(msg: Came<'duel'>): void {
+    const { session, game: g } = this;
+    if (session.me === 0 || g.state !== 'playing' || !g.world || !session.inParts || msg.k !== session.results.length) {
+      session.outOfTurn(msg);
+      return;
+    }
+    const result = checkDuelResult(msg, limitsOf(this.run!)); // (in a mission this page may be behind, with a ship still there that another has replaced)
+    if (result) session.duelOver(result);
+  }
+
+  /** What a player has settled on between two fights... */
+  private choiceCame(msg: Came<'choose'>): void {
+    const { session, game: g } = this,
+      { me, watching } = session,
+      { who, k, pick } = msg;
+    if (me === 0 && isInt(k) && (k < this.taken.length || g.state !== 'between')) return; // it has gone on without it
+    if (
+      !this.run ||
+      g.state !== 'between' ||
+      !isPlayer(who) ||
+      (!watching && who !== 1 - me) ||
+      k !== this.taken.length ||
+      (pick !== null && !isInt(pick)) ||
+      !this.run.settle(who, pick)
+    ) {
+      session.outOfTurn(msg);
+      return;
+    }
+    if (!watching) g.notify(pick !== null ? 'Your partner is ready' : null);
+    if (me === 0) this.sayChoice(who);
+    g.render();
+    this.maybeNextFight();
+  }
+
+  /** ...and the host's word that both have. */
+  private bothPicked(msg: Came<'fight'>): void {
+    const { session, game: g, run } = this,
+      { k, picks } = msg;
+    if (session.me === 0 || !run || g.state !== 'between' || k !== this.taken.length || !takesOffers(run, picks)) {
+      session.outOfTurn(msg);
+      return;
+    }
+    session.playable(() => this.nextFight(run));
+  }
+
+  /** The run goes to the leaderboard with this secret, says the host, or the guest has it now. */
+  private secretCame(msg: Came<'sent'>): void {
+    const { session, run } = this,
+      { secret } = msg;
+    if (session.me < 0 || !isSecret(secret)) {
+      session.outOfTurn(msg);
+      return;
+    }
+    if (session.me === 0) {
+      if (this.sharing?.secret === secret) this.sharing.answer(true); // (else the host has stopped waiting for that)
+      return;
+    }
+    if (!run?.over || this.shared === run) return; // (we have left its result by now)
+    this.shared = run;
+    this.game.coop.sentByHost(secret, session.names[0]);
+    session.tellOther({ type: 'sent', secret });
   }
 
   /** The run that the host has sent, with its fights so far, each checked against the ships that fought it, and what both took after each. Null if it makes no sense. */

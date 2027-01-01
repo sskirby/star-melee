@@ -12,6 +12,7 @@ import { drawPairs } from './opponents.ts';
 import { AIPilot } from '../ai/ai.ts';
 import type { World } from '../sim/world/world.ts';
 import { makeRng, hashText } from '../maths/util.ts';
+import { parseList } from '../browser/saved-list.ts';
 import { isSkill } from '../config/skill.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 
@@ -42,6 +43,9 @@ interface CoopFight {
   seed: number;
   number: number;
 }
+
+/** The crew with which a ship that was lost comes home behind its partner. */
+const crewOnceTowed = ({ ship, rules }: GauntletRun): number => Math.max(1, Math.ceil(ship.crew * rules.towedCrew));
 
 export class CoopRun {
   /** Each player's own part of it. */
@@ -169,13 +173,10 @@ export class CoopRun {
     const lost = this.runs.map((_, i) => crewLeft[i] <= 0),
       all = lost.every(Boolean);
     this.towed = lost.map((gone) => gone && !all);
-    this.runs.forEach((r, i) =>
-      r.record(
-        this.towed[i] ? Math.max(1, Math.ceil(r.ship.crew * r.rules.towedCrew)) : crewLeft[i],
-        done,
-        this.towed[i],
-      ),
-    );
+    this.runs.forEach((r, i) => {
+      const towed = this.towed[i];
+      r.record(towed ? crewOnceTowed(r) : crewLeft[i], done, towed);
+    });
   }
 
   /** What player i can pick from, if it isn't the way. (If the next fight failed to start, the picks are made and only that is left to try again.) */
@@ -204,12 +205,18 @@ export class CoopRun {
   take(): [number, number] | null {
     const [a, b] = this.picked;
     if (a === null || b === null) return null;
-    const way = this.ways.length ? (makeRng((this.runs[0].seed ^ WAY_SEED) + this.won)() < 0.5 ? a : b) : null;
+    const way = this.ways.length ? this.oneWay(a, b) : null;
     [a, b].forEach((index, i) => {
       this.runs[i].take(way ?? index);
       this.picked[i] = null;
     });
     return [a, b];
+  }
+
+  /** Which of the ways that the two have settled on they fly. */
+  private oneWay(a: number, b: number): number {
+    const draw = makeRng((this.runs[0].seed ^ WAY_SEED) + this.won)();
+    return draw < 0.5 ? a : b;
   }
 
   /** What a computer flying for player i settles on, of what a win offers: repairs with less than half its crew left, else any of the rest. Never a graft: it may be flying for somebody who comes back, and wants their own special. */
@@ -248,32 +255,20 @@ export function coopRecord({ runs, points, won, length, wingman }: CoopRun, at: 
 export const withCoopRun = (runs: readonly CoopRecord[], run: CoopRecord): CoopRecord[] =>
   runs.some((r) => r.at === run.at && r.won > run.won) ? [...runs] : (withRun(runs, run) as CoopRecord[]); // (it only sorts what it is given)
 
-/** The runs in a saved list, without whatever makes no sense in it. */
-export function parseCoopRuns(text: string | null): CoopRecord[] {
-  let saved: unknown;
-  try {
-    saved = JSON.parse(text ?? 'null');
-  } catch {
-    saved = null;
-  }
-  if (!Array.isArray(saved)) return [];
-  return saved
-    .flatMap((r: Partial<CoopRecord> | null) => {
-      const [own] = parseRuns(JSON.stringify([r])),
-        [theirs] = parseRuns(JSON.stringify([{ at: r?.at, points: r?.points, won: r?.won, of: r?.of, ...r?.partner }]));
-      return own && theirs
-        ? [
-            {
-              ...own,
-              partner: {
-                ship: theirs.ship,
-                upgrades: theirs.upgrades,
-                repairs: theirs.repairs,
-                ...(isSkill(r?.partner?.computer) && { computer: r.partner.computer }),
-              },
-            },
-          ]
-        : [];
-    })
-    .reduce<CoopRecord[]>(withCoopRun, []);
+/** One run of a saved list, or null if it makes no sense. */
+function asCoopRecord(r: Partial<CoopRecord> | null): CoopRecord | null {
+  // (Each player's side is checked as a run of one.)
+  const { at, points, won, of, partner } = r ?? {},
+    [own] = parseRuns(JSON.stringify([r])),
+    [theirs] = parseRuns(JSON.stringify([{ at, points, won, of, ...partner }]));
+  if (!own || !theirs) return null;
+  const { ship, upgrades, repairs } = theirs,
+    computer = partner?.computer;
+  return { ...own, partner: { ship, upgrades, repairs, ...(isSkill(computer) && { computer }) } };
 }
+
+/** The runs in a saved list, without whatever makes no sense in it. */
+export const parseCoopRuns = (text: string | null): CoopRecord[] =>
+  (parseList(text) as (Partial<CoopRecord> | null)[])
+    .flatMap((r) => asCoopRecord(r) ?? [])
+    .reduce<CoopRecord[]>(withCoopRun, []);

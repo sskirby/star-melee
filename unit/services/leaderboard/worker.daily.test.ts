@@ -343,6 +343,14 @@ test("each day's list is kept apart from the others and from the list of all run
 const plan = async (s: ReturnType<typeof service>, sql: string) =>
   (await s.query(`EXPLAIN QUERY PLAN ${sql}`)).map((r) => r.detail).join();
 
+/** How many of the indexes of the shown runs leave out the daily runs and those of two. */
+const indexesOfOnes = async (s: ReturnType<typeof service>) =>
+  (
+    await s.query(
+      `SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'runs_shown%' AND sql LIKE '%WHERE day IS NULL AND partner IS NULL'`,
+    )
+  )[0].n;
+
 test('the list of all runs reads no daily ones', async (t) => {
   const s = service(t);
   const shown = `SELECT id FROM runs WHERE status = 'shown' AND season = 1 AND day IS NULL AND partner IS NULL`;
@@ -354,14 +362,7 @@ test('the list of all runs reads no daily ones', async (t) => {
     await plan(s, `${shown} AND balance = 1 ORDER BY points DESC, id`),
     /USING .*INDEX runs_shown_by_balance \([^)]*\)$/,
   );
-  assert.equal(
-    (
-      await s.query(
-        `SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'runs_shown%' AND sql LIKE '%WHERE day IS NULL AND partner IS NULL'`,
-      )
-    )[0].n,
-    2,
-  );
+  assert.equal(await indexesOfOnes(s), 2);
 });
 
 for (const status of ['unchecked', 'failed']) {

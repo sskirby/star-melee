@@ -66,7 +66,15 @@ import {
   reportOutOfTurn,
   reportOverLimit,
 } from '../telemetry/telemetry.ts';
-import { PROTOCOL_VERSION, type NetMessage, type Received, type StartInfo, SPECTATOR, isPlayer } from './protocol.ts';
+import {
+  PROTOCOL_VERSION,
+  type NetMessage,
+  type Came,
+  type Received,
+  type StartInfo,
+  SPECTATOR,
+  isPlayer,
+} from './protocol.ts';
 import { otherRelease, type Release } from '../browser/release.ts';
 import { isSkill } from '../config/skill.ts';
 import { sameArena } from '../melee/arena-choice.ts';
@@ -115,9 +123,6 @@ import type { Difference } from '../replay/fight-report.ts';
 import type { Recording } from '../replay/replay.ts';
 import type { Config, DelayTuning, Input, TweakFiles } from '../config/types.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
-
-/** A message of this type, as it arrives. */
-type Came<T extends Received['type']> = Extract<Received, { type: T }>;
 
 /** A match that the host has sent as it stands (`match`), checked: see checkSentMatch. */
 interface SentMatch {

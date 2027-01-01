@@ -27,9 +27,12 @@ const several = (...seeds: number[]) =>
   saved(...seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: AT, tries: 0 })));
 const inBrowser = (p: BareGame): any[] => JSON.parse(p.page.localStorage.getItem(KEY) ?? '[]');
 
+const seedsKept = (p: BareGame): number[] => inBrowser(p).map((u) => u.run.seed);
+
 /** The seed and name of each run sent, and what the service says to the next ones. */
 let asked: [seed: number, name: string][] = [];
 let answer: (seed: number, name: string) => object | Error | Promise<object>;
+const seedsAsked = () => asked.map(([seed]) => seed);
 const down = () => new Error('offline'),
   taken = () => ({ taken: true });
 const { fetch } = globalThis;
@@ -440,10 +443,7 @@ async function oneRefused() {
 
 test('a refusal that goes for every run ends the round', async () => {
   const p = await roundCutShort();
-  assert.deepEqual(
-    asked.map(([seed]) => seed),
-    [1, 2],
-  );
+  assert.deepEqual(seedsAsked(), [1, 2]);
   assert.deepEqual(
     inBrowser(p).map((u) => u.tries),
     [1, 1, 0],
@@ -507,18 +507,28 @@ test('a run with a refused name is sent once another is given', async () => {
   p.board().assertSays('leaderboard', 'All your runs are sent');
 });
 
-test("a good name goes on every refused run at once, and those that one press doesn't get sent go by themselves", async () => {
+/** Five runs were refused for their name. A good one is given, and the service takes two more for now. */
+async function fiveRenamed() {
   const p = await menu(
     saved(...[1, 2, 3, 4, 5].map((seed) => ({ run: run(seed), name: 'Rude', at: AT, tries: 0, badName: true }))),
   );
   takesOnly(2);
   p.game.gauntlet.resend();
   await settle();
+  return p;
+}
+
+test('a good name goes on every refused run at once', async () => {
+  const p = await fiveRenamed();
   assert.deepEqual(
     inBrowser(p).map((u) => [u.run.seed, u.name, u.badName]),
     [3, 4, 5].map((seed) => [seed, 'Ann', undefined]),
   );
   p.board().assertNeverSays('leaderboard', 'refuses the name');
+});
+
+test("the renamed runs that one press doesn't get sent go by themselves", async () => {
+  const p = await fiveRenamed();
   answer = taken;
   await pass(60);
   assert.deepEqual(inBrowser(p), []);
@@ -568,17 +578,13 @@ async function visitAfterGivingUp() {
 
 test('a run of an older release is still tried for a week after it was replaced', async () => {
   await sixDaysOn();
-  assert.deepEqual(
-    asked.map(([seed]) => seed),
-    [1, 2, 3],
-    'it may have been replaced as late as six days ago',
-  );
+  assert.deepEqual(seedsAsked(), [1, 2, 3], 'it may have been replaced as late as six days ago');
 });
 
 test('a run that the leaderboard no longer takes is given up, and the player told', async () => {
   const p = await eightDaysOn();
   assert.deepEqual(
-    asked.map(([seed]) => seed),
+    seedsAsked(),
     [1, 2, 3, 2, 3],
     'the third was sent after this page was released: perhaps from a newer one',
   );
@@ -722,10 +728,7 @@ test('a run sent while a round goes on is not sent again by that round', async (
   assert.equal(board.sending, 'taken');
   reply(taken());
   await settle();
-  assert.deepEqual(
-    asked.map(([seed]) => seed),
-    [1, 2],
-  );
+  assert.deepEqual(seedsAsked(), [1, 2]);
   assert.equal(board.sending, 'taken');
 });
 
@@ -787,10 +790,7 @@ test('a refused name is not blamed for the other runs', async () => {
     'leaderboard',
     "A run you sent hasn't reached the leaderboard yet. The leaderboard refuses the name on a run",
   );
-  assert.deepEqual(
-    asked.map(([seed]) => seed),
-    [2, 2],
-  );
+  assert.deepEqual(seedsAsked(), [2, 2]);
 });
 
 test('a run sent again keeps count of its tries, and of when it was first sent', async () => {
@@ -816,10 +816,7 @@ test('a browser that stores nothing says so, and leaves alone what other tabs st
   page.localStorage.setItem = setItem; // (there is room again)
   page.localStorage.setItem(KEY, several(9)[KEY]);
   game.gauntlet.leaderboard.unsent.remove(game.gauntlet.toSend!);
-  assert.deepEqual(
-    inBrowser(p).map((u) => u.run.seed),
-    [9],
-  );
+  assert.deepEqual(seedsKept(p), [9]);
 });
 
 /** The result of a run that is not sent yet, with an older one that has failed for long. */
@@ -1118,7 +1115,7 @@ test('held runs go along with a run that is sent', async () => {
   await next.game.gauntlet.leaderboard.send(run(99), 'Ann');
   await pass(10);
   assert.deepEqual(
-    asked.map(([seed]) => seed).sort((a, b) => a - b),
+    seedsAsked().sort((a, b) => a - b),
     [mine.seed, 99].sort((a, b) => a - b),
   );
 });
@@ -1214,8 +1211,5 @@ test('a held run released while others are being sent follows them shortly', asy
   reply(taken());
   await settle();
   await pass(3);
-  assert.deepEqual(
-    asked.map(([seed]) => seed),
-    [1, 2],
-  );
+  assert.deepEqual(seedsAsked(), [1, 2]);
 });
