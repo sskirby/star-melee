@@ -9,7 +9,7 @@ import type { Ship } from '../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
-import { fight, towedByFoe } from '../sim/missions/tug.set-up.ts';
+import { fight, towedByEnemy } from '../sim/missions/tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -45,7 +45,7 @@ test('computers fetch the wreck and tow it home', () => {
 });
 
 test('a computer goes for the enemy that tows the wreck, before one that is nearer', () => {
-  const { w, a, c } = towedByFoe();
+  const { w, a, c } = towedByEnemy();
   assert.equal(new AIPilot(w, a, 'normal').thief(), c);
 });
 
@@ -54,7 +54,7 @@ for (const [ship, what, reach] of [
   ['stasis_warden', 'web', 400],
 ] as const) {
   test(`a computer uses no ${what} on the enemy that tows the wreck while another is nearer, which it would grip instead`, () => {
-    const { w, a, c, d } = towedByFoe(),
+    const { w, a, c, d } = towedByEnemy(),
       holds = () => new AIPilot(w, a, 'normal').think().secondary;
     a.cfg = byId(ship);
     a.energy = a.cfg.energy.max;
@@ -68,12 +68,12 @@ for (const [ship, what, reach] of [
 }
 
 test("a computer doesn't go for one of its own side that tows the wreck", () => {
-  const { w, d } = towedByFoe();
+  const { w, d } = towedByEnemy();
   assert.equal(new AIPilot(w, d, 'normal').thief(), null);
 });
 
 test("a computer doesn't fetch a wreck that an enemy tows", () => {
-  const { w, a } = towedByFoe();
+  const { w, a } = towedByEnemy();
   assert.equal(new AIPilot(w, a, 'normal').wreckToFetch(), null);
 });
 

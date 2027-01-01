@@ -20,7 +20,7 @@ import {
   withAbility,
   seated,
   sendWorld,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { isPowered, useAbility } from '../../../../src/sim/abilities/use.ts';
@@ -55,31 +55,31 @@ import {
 const shipped = loadConfig(readJson),
   { ships } = shipped;
 
-/** A still rock of radius 40 with 50 health. */
-function rockAt(w: Fight, x: number, y = 400) {
-  const rock = stillRock(w, x, y, 40);
-  rock.hp = 50;
-  return rock;
+/** A still asteroid of radius 40 with 50 health. */
+function asteroidAt(w: Fight, x: number, y = 400) {
+  const asteroid = stillAsteroid(w, x, y, 40);
+  asteroid.hp = 50;
+  return asteroid;
 }
 
 /** This ship with the Mine layer upgrade. */
 const withMineLayer = (cfg: ReturnType<typeof signed>) =>
   ({ ...cfg, gear: { mineLayer: { damage: 3, triggerRadius: 60, lifetime: 9, every: 0.1 } } }) as typeof cfg;
 
-/** A torpedo fired at an enemy past two rocks: what each rock and the enemy lost, and the shots left. */
-function drillPastTwoRocks(aCfg: ReturnType<typeof signed>) {
+/** A torpedo fired at an enemy past two asteroids: what each asteroid and the enemy lost, and the shots left. */
+function drillPastTwoAsteroids(aCfg: ReturnType<typeof signed>) {
   const { w, s, t } = duel('talon_interceptor', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = 700;
-  const rocks = [150, 300].map((x) => rockAt(w, x));
+  const asteroids = [150, 300].map((x) => asteroidAt(w, x));
   shot(w, s, 'secondary', { x: 40, y: 400, vx: 350, vy: 0 });
   run(w, 2.5);
-  return { rocks: rocks.map((r) => 50 - r.hp), hurt: crewLost(t), left: w.projectiles.length };
+  return { asteroids: asteroids.map((r) => 50 - r.hp), hurt: crewLost(t), left: w.projectiles.length };
 }
 
 test('Rock drill: a torpedo flies through every asteroid in its way, and hits each once', () => {
-  const [plain, drill] = both('talon_interceptor', drillPastTwoRocks);
+  const [plain, drill] = both('talon_interceptor', drillPastTwoAsteroids);
   assert.deepEqual(
-    [plain.rocks, drill.rocks],
+    [plain.asteroids, drill.asteroids],
     [
       [5, 0],
       [5, 5],
@@ -87,13 +87,13 @@ test('Rock drill: a torpedo flies through every asteroid in its way, and hits ea
   );
 });
 
-test('Rock drill: a torpedo goes on through the rocks to the enemy, and stops there', () => {
-  const [plain, drill] = both('talon_interceptor', drillPastTwoRocks);
+test('Rock drill: a torpedo goes on through the asteroids to the enemy, and stops there', () => {
+  const [plain, drill] = both('talon_interceptor', drillPastTwoAsteroids);
   assert.deepEqual([plain.hurt, plain.left, drill.hurt, drill.left], [0, 0, 5, 0]);
 });
 
-/** A drilling torpedo, changed by `patch`, fired at a rock: whether it flies on, whether it is past the rock, and the rock's health. */
-function drillARock(patch: object) {
+/** A drilling torpedo, changed by `patch`, fired at an asteroid: whether it flies on, whether it is past the asteroid, and the asteroid's health. */
+function drillAnAsteroid(patch: object) {
   const plain = signed('talon_interceptor'),
     aCfg = {
       ...plain,
@@ -103,11 +103,11 @@ function drillARock(patch: object) {
   const { w, s, t } = duel('talon_interceptor', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = 0;
   t.y = 1000;
-  const rock = rockAt(w, 150);
+  const asteroid = asteroidAt(w, 150);
   const p = shot(w, s, 'secondary', { x: 40, y: 400, vx: 350, vy: 0 });
   if ('gear' in patch) p.banks = 1;
   run(w, 0.6);
-  return [p.alive, p.x > 200, rock.hp];
+  return [p.alive, p.x > 200, asteroid.hp];
 }
 
 for (const [what, patch] of [
@@ -116,8 +116,8 @@ for (const [what, patch] of [
   ['that comes back', { returns: { after: 5 } }],
   ['that blows up', { explode: { radius: 60, damage: 3 } }],
 ] as const)
-  test(`Rock drill: a torpedo ${what} flies through rocks too`, () => {
-    assert.deepEqual(drillARock(patch), [true, true, 45]);
+  test(`Rock drill: a torpedo ${what} flies through asteroids too`, () => {
+    assert.deepEqual(drillAnAsteroid(patch), [true, true, 45]);
   });
 
 /** What hits a torpedo that hangs in the way, and the ship it comes from. */
@@ -130,8 +130,8 @@ const beam: Hit = (w, t, p) => {
 const bomb: Hit = (w, t, p) => shot(w, t, 'secondary', { x: p.x + 60, y: 400, vx: 0, vy: 0, lifetime: 0.05 });
 
 /** Whether a Lantern's torpedo still flies after one such hit, and after a second. */
-function fliesAfterTwo(aCfg: ReturnType<typeof signed>, foe: string, hit: Hit): boolean[] {
-  const { w, s, t } = duel('zealot_lantern', foe, { aCfg, rules: weightless });
+function fliesAfterTwo(aCfg: ReturnType<typeof signed>, enemy: string, hit: Hit): boolean[] {
+  const { w, s, t } = duel('zealot_lantern', enemy, { aCfg, rules: weightless });
   t.x = 900;
   s.y = 900;
   t.angle = radians(Math.PI);
@@ -147,13 +147,13 @@ function fliesAfterTwo(aCfg: ReturnType<typeof signed>, foe: string, hit: Hit): 
   return flies;
 }
 
-for (const [by, foe, hit] of [
+for (const [by, enemy, hit] of [
   ['shots', 'talon_interceptor', bolt],
   ['beams', 'golden_improbability', beam],
 ] as const)
   test(`Thick plasma: a torpedo takes two hits by ${by} to shoot down`, () => {
     assert.deepEqual(
-      both('zealot_lantern', (cfg) => fliesAfterTwo(cfg, foe, hit)),
+      both('zealot_lantern', (cfg) => fliesAfterTwo(cfg, enemy, hit)),
       [
         [false, false],
         [true, false],
@@ -177,9 +177,9 @@ function flyPast(w: Fight, t: Ship) {
   run(w, 0.3);
 }
 
-for (const foe of ['grid_lightjet', 'torch_corvette', 'bastion_carrier'])
-  test(`Thick plasma: a shot of ${foe} that is not used up hits a torpedo only once, however long they touch`, () => {
-    const { w, s, t } = duel('zealot_lantern', foe, { aCfg: signed('zealot_lantern'), rules: weightless });
+for (const enemy of ['grid_lightjet', 'torch_corvette', 'bastion_carrier'])
+  test(`Thick plasma: a shot of ${enemy} that is not used up hits a torpedo only once, however long they touch`, () => {
+    const { w, s, t } = duel('zealot_lantern', enemy, { aCfg: signed('zealot_lantern'), rules: weightless });
     s.y = 900;
     t.x = 900;
     const p = shot(w, s, 'primary', { x: 500, y: 400, vx: 0, vy: 0 });
@@ -251,20 +251,20 @@ test('a key held from before a shutdown is not a new press after it, for one who
 });
 
 /** A beam held for half a second at a cloaked Raptor: whether it was hurt, and whether it is still cloaked. */
-function beamAtACloakedRaptor(bCfg: ReturnType<typeof signed>, foe: string, slot: 'primary' | 'secondary') {
-  const { w, t } = duel(foe, 'kharr_raptor', { bCfg, rules: weightless });
+function beamAtACloakedRaptor(bCfg: ReturnType<typeof signed>, enemy: string, slot: 'primary' | 'secondary') {
+  const { w, t } = duel(enemy, 'kharr_raptor', { bCfg, rules: weightless });
   t.cloak = 5;
   run(w, 0.5, [{ [slot]: true }]);
   return [crewLost(t) > 0, t.cloak > 0];
 }
 
-for (const [what, foe, slot] of [
+for (const [what, enemy, slot] of [
   ['beams', 'golden_improbability', 'primary'],
   ['held beams', 'zealot_lantern', 'secondary'],
 ] as const)
   test(`Deep cloak: ${what} go through the cloaked ship`, () => {
     assert.deepEqual(
-      both('kharr_raptor', (cfg) => beamAtACloakedRaptor(cfg, foe, slot)),
+      both('kharr_raptor', (cfg) => beamAtACloakedRaptor(cfg, enemy, slot)),
       [
         [true, false],
         [false, true],
@@ -1282,21 +1282,21 @@ test('Long web: the web reaches twice as far', () => {
   assert.equal(long, 2 * plain);
 });
 
-/** A Kraken flying at a rock, which is this many radians off its nose. */
+/** A Kraken flying at an asteroid, which is this many radians off its nose. */
 const feeding = (aCfg: ReturnType<typeof signed>, off = 0, set: { crew?: number; hp?: number } = {}) => {
   const { w, s, t } = duel('hive_kraken', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = 1200;
   Object.assign(s, { crew: set.crew ?? 10, angle: -off, vx: 250, vy: 0 });
-  const rock = stillRock(w, s.x + s.r + 45, s.y, 34);
-  rock.hp = set.hp ?? rock.hp;
+  const asteroid = stillAsteroid(w, s.x + s.r + 45, s.y, 34);
+  asteroid.hp = set.hp ?? asteroid.hp;
   run(w, 0.3);
-  return { w, s, rock };
+  return { w, s, asteroid };
 };
 
-test('Rock eater: a rock that touches its nose is eaten whole', () => {
+test('Rock eater: an asteroid that touches its nose is eaten whole', () => {
   const eaten = both('hive_kraken', (cfg) => {
-    const { w, rock } = feeding(cfg);
-    return [rock.alive, w.asteroids.some((a) => a.alive && a.r < 34)];
+    const { w, asteroid } = feeding(cfg);
+    return [asteroid.alive, w.asteroids.some((a) => a.alive && a.r < 34)];
   });
   assert.deepEqual(eaten, [
     [true, false],
@@ -1304,14 +1304,14 @@ test('Rock eater: a rock that touches its nose is eaten whole', () => {
   ]);
 });
 
-test("Rock eater: eating a rock doesn't slow it", () => {
+test("Rock eater: eating an asteroid doesn't slow it", () => {
   assert.deepEqual(
     both('hive_kraken', (cfg) => feeding(cfg).s.vx === 250),
     [false, true],
   );
 });
 
-test('Rock eater: it gains a crew for each health the rock had', () => {
+test('Rock eater: it gains a crew for each health the asteroid had', () => {
   assert.deepEqual(
     both('hive_kraken', (cfg) => feeding(cfg).s.crew > 10),
     [false, true],
@@ -1322,17 +1322,17 @@ test('Rock eater: it gains a crew for each health the rock had', () => {
 
 test('Rock eater: it gains no more crew than it has room for', () => {
   const full = feeding(signed('hive_kraken'), 0, { crew: 27 });
-  assert.deepEqual([full.rock.alive, full.s.crew], [false, 28]);
+  assert.deepEqual([full.asteroid.alive, full.s.crew], [false, 28]);
 });
 
-test('Rock eater: a rock at its side is not eaten, and the knock hurts as ever', () => {
+test('Rock eater: an asteroid at its side is not eaten, and the knock hurts as ever', () => {
   const side = feeding(signed('hive_kraken'), Math.PI / 2);
-  assert.deepEqual([side.rock.alive, side.s.crew], [true, 8]);
+  assert.deepEqual([side.asteroid.alive, side.s.crew], [true, 8]);
 });
 
 test('Rock eater: its mouth reaches 60 degrees to either side of the nose', () => {
   assert.deepEqual(
-    [feeding(signed('hive_kraken'), 0.9).rock.alive, feeding(signed('hive_kraken'), 1.2).rock.alive],
+    [feeding(signed('hive_kraken'), 0.9).asteroid.alive, feeding(signed('hive_kraken'), 1.2).asteroid.alive],
     [false, true],
   );
 });
@@ -1560,12 +1560,12 @@ for (const [what, id, slot] of [
     assert.deepEqual([shotsAsADecoyLaunches(id, slot, 0), shotsAsADecoyLaunches(id, slot, 2)], [[true], [true]]);
   });
 
-test('Rock eater: two that bite one rock in the same step both do', () => {
+test('Rock eater: two that bite one asteroid in the same step both do', () => {
   const w = new Fight(weightless, [signed('hive_kraken'), signed('hive_kraken')], { seed: 2 }),
     [a, b] = w.ships,
-    rock = stillRock(w, 0, 400, 34);
+    asteroid = stillAsteroid(w, 0, 400, 34);
   put(a, -80, 400, { vx: 100, angle: radians(0), crew: 10 });
   put(b, 80, 400, { vx: -100, angle: radians(Math.PI), crew: 10 });
   run(w, 0.2);
-  assert.deepEqual([rock.alive, a.crew, b.crew], [false, 13, 13]);
+  assert.deepEqual([asteroid.alive, a.crew, b.crew], [false, 13, 13]);
 });

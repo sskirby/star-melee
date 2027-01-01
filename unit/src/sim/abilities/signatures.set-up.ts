@@ -26,8 +26,8 @@ export const shot = (w: Fight, s: Ship, slot: 'primary' | 'secondary', at: Parti
   });
 
 /** A Kestrel in Guardian mode that faces along x, and an enemy of this kind far off. */
-export const guardian = (foe: string, bCfg = byId(foe)) => {
-  const at = duel('variable_kestrel', foe, { aCfg: signed('variable_kestrel'), bCfg, rules: weightless });
+export const guardian = (enemy: string, bCfg = byId(enemy)) => {
+  const at = duel('variable_kestrel', enemy, { aCfg: signed('variable_kestrel'), bCfg, rules: weightless });
   useAbility(at.w, at.s, 'secondary');
   at.s.angle = 0 as Ship['angle'];
   at.t.x = 900;
@@ -43,8 +43,8 @@ export const torn = () => {
 };
 
 /** A Bastion that has all its fighters out. */
-export const launched = (aCfg = signed('bastion_carrier'), foe = 'talon_interceptor') => {
-  const at = duel('bastion_carrier', foe, { aCfg, rules: weightless });
+export const launched = (aCfg = signed('bastion_carrier'), enemy = 'talon_interceptor') => {
+  const at = duel('bastion_carrier', enemy, { aCfg, rules: weightless });
   at.t.y = 1600;
   for (let i = 0; i < 2; i++) useAgain(at.w, at.s, 'secondary', 36);
   at.s.cd.secondary = 0;

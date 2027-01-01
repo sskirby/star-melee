@@ -65,7 +65,7 @@ test('asteroids come as a belt or as a shower', () => {
   assert.deepEqual([...new Set(rolls().map((t) => t.asteroidField.layout))].sort(), ['belt', 'shower']);
 });
 
-/** How the central body and the rocks of a theme look. */
+/** How the central body and the asteroids of a theme look. */
 const looks = ({ centralBody: b, asteroidColor }: ReturnType<typeof rollTheme>) => ({
   name: b.name,
   kind: b.kind,

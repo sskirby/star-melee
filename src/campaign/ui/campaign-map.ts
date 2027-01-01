@@ -416,7 +416,7 @@ export class MapPainter {
       const spot = spotOf(this.patrols.get(place) ?? hexCentre(place), this.size),
         { x, y, hex: s } = spot;
       if (c.isSeen(place)) this.paintPlace(g, place, spot);
-      else if (c.isNoticed(place)) write(g, '?', x, y + s * 0.28, s * 0.85, GOODS, true);
+      else if (c.isNoticed(place)) write(g, '?', { x, y: y + s * 0.28 }, { size: s * 0.85, color: GOODS, bold: true });
     }
   }
 
@@ -430,8 +430,10 @@ export class MapPainter {
       if (!hasSpot(q)) continue;
       ring(g, spot, 0.6, GOODS, 2, [s * 0.2, s * 0.14]);
       if (sameHex(q.at, c.state.ark) || (place && c.isSeen(place))) continue; // (which has a name there itself)
-      if (!place || !c.isNoticed(place)) write(g, '!', x, y + s * 0.26, s * 0.85, GOODS, true); // (or it has a '?')
-      if (!wordless) write(g, cardOf(c, q.id).name, x, y + s * 0.84, s * 0.3, GOODS, false, s * 1.75);
+      if (!place || !c.isNoticed(place))
+        write(g, '!', { x, y: y + s * 0.26 }, { size: s * 0.85, color: GOODS, bold: true }); // (or it has a '?')
+      if (!wordless)
+        write(g, cardOf(c, q.id).name, { x, y: y + s * 0.84 }, { size: s * 0.3, color: GOODS, within: s * 1.75 });
     }
   }
 
@@ -441,7 +443,13 @@ export class MapPainter {
       home = spotOf(this.patrols.get(flagship) ?? hexCentre(flagship), this.size);
     shadow(g, home, 0.6);
     picture(g, portraits.ship(c.flagship), home.x, home.y - home.hex * HOVER, home.hex * 1.6, -QUARTER_TURN);
-    if (!wordless) write(g, 'Flagship', home.x, home.y + home.hex * 0.82, home.hex * 0.32, DANGER, true);
+    if (!wordless)
+      write(
+        g,
+        'Flagship',
+        { x: home.x, y: home.y + home.hex * 0.82 },
+        { size: home.hex * 0.32, color: DANGER, bold: true },
+      );
   }
 
   private paintArk(g: CanvasRenderingContext2D): void {
@@ -454,7 +462,8 @@ export class MapPainter {
     onMap(g, ark, () => glow(g, s * 1.1, 'rgba(95,168,255,0.45)'));
     shadow(g, ark, 0.55);
     if (look) picture(g, portraits.ship(look), ark.x, ark.y - s * HOVER, s * 1.5, this.ark.turn);
-    if (!wordless && !c.placeAt(c.state.ark)) write(g, 'Ark', ark.x, ark.y + s * 0.88, s * 0.34, '#bfe0ff', true);
+    if (!wordless && !c.placeAt(c.state.ark))
+      write(g, 'Ark', { x: ark.x, y: ark.y + s * 0.88 }, { size: s * 0.34, color: '#bfe0ff', bold: true });
   }
 
   /** How far away each signal was heard from, on the hexes where readings were taken. */
@@ -465,11 +474,8 @@ export class MapPainter {
         write(
           g,
           String(r.away),
-          x + hex * (i % 2 ? -0.62 : 0.62),
-          y - hex * 0.36,
-          hex * 0.42,
-          SIGNALS[i % SIGNALS.length].line,
-          true,
+          { x: x + hex * (i % 2 ? -0.62 : 0.62), y: y - hex * 0.36 },
+          { size: hex * 0.42, color: SIGNALS[i % SIGNALS.length].line, bold: true },
         );
       }),
     );
@@ -732,12 +738,8 @@ export class MapPainter {
       write(
         g,
         `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`,
-        x,
-        linesOver(y, s).faction,
-        s * 0.3,
-        color,
-        true,
-        s * 3,
+        { x, y: linesOver(y, s).faction },
+        { size: s * 0.3, color, bold: true, within: s * 3 },
       );
   }
 
@@ -754,8 +756,14 @@ export class MapPainter {
     if (owner) this.paintHome(g, owner, spot);
     const fact = factOf(c, place);
     if (this.view!.wordless) return;
-    if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
-    write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
+    if (fact)
+      write(g, fact.text, { x, y: linesOver(spot.y, s).fact }, { size: s * 0.28, color: TONES[fact.tone], bold: true });
+    write(
+      g,
+      place.name,
+      { x, y: spot.y + s * 0.82 },
+      { size: s * 0.3, color: place.held ? OURS : INK, within: s * 1.75 },
+    );
   }
 
   /** What stands at a place, by what kind it is. */
@@ -971,16 +979,19 @@ export function linesOver(y: number, s: number): { fact: number; faction: number
 export const fontOf = (text: string, size: number, bold: boolean): string =>
   text === '?' ? `700 ${size}px ${FONT}` : `${bold ? 700 : 500} ${letters(size)}px ${FONT}`;
 
-/** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
+interface Lettering {
+  size: number;
+  color: Color;
+  bold?: boolean;
+  /** A longer name is drawn narrower to fit. */
+  within?: number;
+}
+/** Words around a spot, with a dark edge so that they can be read over anything. */
 function write(
   g: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
-  size: number,
-  color: Color,
-  bold = false,
-  within?: number,
+  { x, y }: { x: number; y: number },
+  { size, color, bold = false, within }: Lettering,
 ): void {
   g.font = fontOf(text, size, bold);
   g.textAlign = 'center';

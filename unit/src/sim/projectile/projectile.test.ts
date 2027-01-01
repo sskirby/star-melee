@@ -16,7 +16,7 @@ import {
   put,
   crewLost,
   eventsOf,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { gather, holoField } from './projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
@@ -41,22 +41,22 @@ test('caustic missiles keep eating the hull after they hit', () => {
 test('a needle passes through everything in its path', () => {
   const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
   t.x = 500;
-  const rock = stillRock(w, 200, 400, 30);
+  const asteroid = stillAsteroid(w, 200, 400, 30);
   w.step([{ primary: true }]);
-  hold(w, 0.8, [{}], rock, t);
-  assert.ok(rock.hp < rock.maxHp || !rock.alive);
+  hold(w, 0.8, [{}], asteroid, t);
+  assert.ok(asteroid.hp < asteroid.maxHp || !asteroid.alive);
   assert.equal(crewLost(t), ability(s.cfg, 'primary', 'projectile').damage);
 });
 
 test('a piercing shot goes on through a ship to what is behind it, hitting each once', () => {
   const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
-  const rock = stillRock(w, 450, 400, 34),
-    hp = rock.hp;
+  const asteroid = stillAsteroid(w, 450, 400, 34),
+    hp = asteroid.hp;
   const { damage } = ability(s.cfg, 'primary', 'projectile');
   w.step([{ primary: true }]);
-  hold(w, 0.7, [{}], t, rock);
+  hold(w, 0.7, [{}], t, asteroid);
   assert.equal(crewLost(t), damage);
-  assert.equal(rock.hp, hp - damage);
+  assert.equal(asteroid.hp, hp - damage);
 });
 
 test('an identity disc comes back to be caught and refunds energy', () => {

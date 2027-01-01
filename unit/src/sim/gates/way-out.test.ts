@@ -130,8 +130,8 @@ test('nothing is won over a convoy that got no harm, by beating the others after
 
 test('nobody leaves any more once the fight is decided', () => {
   const w = openWayOut(fight({ teamFleets: MIXED })),
-    [a, , ...foes] = w.ships;
-  destroy(w, ...foes);
+    [a, , ...enemies] = w.ships;
+  destroy(w, ...enemies);
   run(w, 0.05);
   into(w, a);
   playOut(w);
@@ -151,14 +151,14 @@ function calledAway(seed: number) {
 }
 const FORTY_SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
-test('the gate keeps clear of rocks', () => {
-  let rocks = 0;
+test('the gate keeps clear of asteroids', () => {
+  let asteroids = 0;
   for (const seed of FORTY_SEEDS) {
     const { w, gate } = calledAway(seed);
-    rocks += w.asteroids.length;
+    asteroids += w.asteroids.length;
     for (const r of w.asteroids) assert.ok(w.arena.distance(gate, r) > gate.r + r.r + 50, `seed ${seed}`);
   }
-  assert.ok(rocks > 100);
+  assert.ok(asteroids > 100);
 });
 
 test('the central body is not in the way to the gate', () => {

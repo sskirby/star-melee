@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../../support/helpers.ts';
-import { weightless, byId, duel, run, hold, seated, put, crewLost, useAgain, stillRock } from '../arena.ts';
+import { weightless, byId, duel, run, hold, seated, put, crewLost, useAgain, stillAsteroid } from '../arena.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { courseOf } from '../../../../src/sim/space/motion.ts';
 import { normAngle, radians } from '../../../../src/maths/angles.ts';
@@ -232,7 +232,7 @@ const SEEKERS: Record<string, (cloak: number) => boolean> = {
     // off the beam's line
     t.y = 520;
     t.cloak = cloak;
-    stillRock(w, 250, 400, 15);
+    stillAsteroid(w, 250, 400, 15);
     w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
     return crewLost(t) > 0;
   },

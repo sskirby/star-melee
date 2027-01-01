@@ -2,7 +2,8 @@
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
-// aren't named after a file. And files that are too long, and what Biome's linter finds (tools/biome.ts).
+// aren't named after a file. And files that are too long, words that have given way to another (tools/retired-words.ts),
+// and what Biome's linter finds (tools/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -28,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
 import { biomeFaults } from './biome.ts';
+import { retiredWordsIn } from './retired-words.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -133,6 +135,7 @@ export const RULES = {
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
+  'retired-word': 'write the word that took its place (.claude/rules/words.md)',
   color:
     'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
@@ -152,6 +155,8 @@ interface Finding {
   start: number;
   end: number;
   fix?: Fix;
+  /** What to do, if it isn't the same whenever this rule is broken. */
+  message?: string;
 }
 export interface Fault {
   rule: Rule | 'lint-ok';
@@ -641,6 +646,14 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   return found;
 }
 
+/** Comments that let something be aren't looked at, as their reason may have to say the word. */
+function retiredWordFindings(file: string, program: Node, comments: Comments): Finding[] {
+  const nodes: Node[] = [];
+  walk(program, (n) => nodes.push(n));
+  const others = comments.filter(({ value }) => !ALLOWED.test(value));
+  return retiredWordsIn(file, nodes, others).map((use) => ({ rule: 'retired-word', ...use }));
+}
+
 // ---- A file as a whole ----
 
 /** The names that a file gives to things of its own, for which a helper of that name can't be used there. */
@@ -720,10 +733,11 @@ const commentsAlone = (source: string, comments: Comments, { starts, lineOf }: L
     }),
   );
 
-/** A comment that lets a rule be broken on `line`. `used`: whether something there does. */
+/** A comment that lets a rule be broken on `line`, and in the comments from `from` down to it. `used`: whether something there does. */
 interface Allowance {
   rule: string;
   reason: string | undefined;
+  from: number;
   line: number;
   start: number;
   used: boolean;
@@ -734,9 +748,10 @@ function allowancesIn(source: string, comments: Comments, lines: Lines): Allowan
   return comments.flatMap(({ value, start }) => {
     const m = ALLOWED.exec(value);
     if (!m) return [];
-    let line = lines.lineOf(start);
+    const from = lines.lineOf(start);
+    let line = from;
     while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
-    return [{ rule: m[1], reason: m[2]?.trim(), line, start, used: false }];
+    return [{ rule: m[1], reason: m[2]?.trim(), from, line, start, used: false }];
   });
 }
 
@@ -746,7 +761,7 @@ function excusedBy(found: Finding[], allowed: Allowance[], { lineOf }: Lines): S
   for (const a of allowed) {
     // What starts on the line, or else the innermost that goes on over it.
     const same = found.filter((f) => f.rule === a.rule),
-      here = same.filter((f) => lineOf(f.start) === a.line);
+      here = same.filter((f) => lineOf(f.start) >= a.from && lineOf(f.start) <= a.line);
     const around = same
       .filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line)
       .sort((f, g) => f.end - f.start - (g.end - g.start));
@@ -780,16 +795,19 @@ export function lint(file: string, source: string, colors: Map<string, string>):
   });
 
   const allowed = allowancesIn(source, comments, lines);
-  const found = findings(file, source, colors, program),
+  const found = [
+      ...findings(file, source, colors, program),
+      ...(program ? retiredWordFindings(file, program, comments) : []),
+    ],
     excused = excusedBy(found, allowed, lines);
   const faults = found
     .filter((f) => !excused.has(f))
-    .map(({ rule, start, fix }) => {
+    .map(({ rule, start, fix, message }) => {
       const safe =
         fix &&
         !comments.some((c) => c.start < fix.end && c.end > fix.start) &&
         (!program || canImport(file, program, fix.imports));
-      return fault(rule, start, RULES[rule], safe ? fix : undefined);
+      return fault(rule, start, message ?? RULES[rule], safe ? fix : undefined);
     });
   for (const a of allowed) {
     const wrong = wrongWith(a);

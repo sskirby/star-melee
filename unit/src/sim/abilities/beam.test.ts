@@ -16,7 +16,7 @@ import {
   eventsOf,
   useAgain,
   stillShot,
-  stillRock,
+  stillAsteroid,
   steps,
 } from '../arena.ts';
 import { shotOf } from '../projectile/projectile.set-up.ts';
@@ -45,14 +45,14 @@ const chargedAndHeld = () => {
   holds(3);
   return { ...one, energy };
 };
-/** The same, then let go with a rock between it and the enemy. */
-const letGoAtRock = () => {
+/** The same, then let go with an asteroid between it and the enemy. */
+const letGoAtAsteroid = () => {
   const one = chargedAndHeld(),
     { w, s } = one;
-  const rock = stillRock(w, 125, s.y, 15),
-    { hp } = rock;
+  const asteroid = stillAsteroid(w, 125, s.y, 15),
+    { hp } = asteroid;
   w.step([{}]);
-  return { ...one, rock, hp };
+  return { ...one, asteroid, hp };
 };
 
 test('a lance takes half a second to charge, and then waits for as long as its key is held', () => {
@@ -70,15 +70,15 @@ test('holding a charged lance costs nothing more', () => {
 });
 
 test('a charged lance fires once when its key is let go', () => {
-  const { w, s, lances } = letGoAtRock();
+  const { w, s, lances } = letGoAtAsteroid();
   assert.deepEqual([s.charging, lances()], [null, 1]);
   run(w, 1);
   assert.equal(lances(), 1);
 });
 
 test('a lance fires through everything in its way', () => {
-  const { t, rock, hp } = letGoAtRock();
-  assert.ok(crewLost(t) > 0 && rock.hp < hp, 'both hit');
+  const { t, asteroid, hp } = letGoAtAsteroid();
+  assert.ok(crewLost(t) > 0 && asteroid.hp < hp, 'both hit');
 });
 
 test('a lance let go before it is charged comes to nothing', () => {
@@ -439,27 +439,27 @@ function twoGlows() {
       seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }),
       { seed: 2 },
     ),
-    [a, b, foe] = w.ships;
+    [a, b, enemy] = w.ships;
   put(a, -60, 900, { angle: radians(0) });
   put(b, 60, 900, { angle: toRadians(degrees(180)) });
-  put(foe, 0, -900);
+  put(enemy, 0, -900);
   run(w, 0.6, BOTH_HELD);
   a.energy = b.energy = 20;
-  return { w, a, b, foe };
+  return { w, a, b, enemy };
 }
 
 test('two glows of different sides that touch the same shot both pay for it', () => {
-  const { w, a, b, foe } = twoGlows();
-  stillShot(w, foe, { x: 0, y: 900 }, shotOf('starwing_brawler'));
+  const { w, a, b, enemy } = twoGlows();
+  stillShot(w, enemy, { x: 0, y: 900 }, shotOf('starwing_brawler'));
   w.step(BOTH_HELD);
   assert.deepEqual([w.projectiles.length, a.energy], [0, b.energy]);
   assert.ok(a.energy < 17);
 });
 
 test('two glows that touch the same drone both pay for it, and it is destroyed once', () => {
-  const { w, a, b, foe } = twoGlows();
-  foe.cfg = withAbility('ravager_hulk', 'secondary', { count: 1, crewFromShip: false });
-  assert.ok(useAgain(w, foe, 'secondary', 99));
+  const { w, a, b, enemy } = twoGlows();
+  enemy.cfg = withAbility('ravager_hulk', 'secondary', { count: 1, crewFromShip: false });
+  assert.ok(useAgain(w, enemy, 'secondary', 99));
   put(w.drones[0], 0, 900);
   w.drainEvents();
   w.step(BOTH_HELD);
@@ -488,18 +488,18 @@ function lanceAtTheEdge() {
       seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [0, 0, 1] }),
       { seed: 2 },
     ),
-    [s, ally, foe] = w.ships;
+    [s, ally, enemy] = w.ships;
   const edge = weightless.arena.width / 2;
   put(s, edge - 45, 900, { angle: radians(0) });
   put(ally, 0, -900);
-  put(foe, 300, -900);
+  put(enemy, 300, -900);
   run(w, 0.6, [HELD]);
   const acrossTheEdge = (owner: Ship, ab: ProjectileAbility) => {
     stillShot(w, owner, { x: -edge + 10, y: 900 }, ab);
     w.step([HELD]);
     return { left: w.projectiles.length, hurt: s.crewMax - s.crew };
   };
-  return { ally, foe, acrossTheEdge };
+  return { ally, enemy, acrossTheEdge };
 }
 
 test('the glow of a lance spares what an ally launched', () => {
@@ -508,14 +508,14 @@ test('the glow of a lance spares what an ally launched', () => {
 });
 
 test('the glow of a lance reaches across the edge of the arena', () => {
-  const { foe, acrossTheEdge } = lanceAtTheEdge();
-  assert.deepEqual(acrossTheEdge(foe, shotOf('starwing_brawler')), { left: 0, hurt: 0 });
+  const { enemy, acrossTheEdge } = lanceAtTheEdge();
+  assert.deepEqual(acrossTheEdge(enemy, shotOf('starwing_brawler')), { left: 0, hurt: 0 });
 });
 
 test('the glow of a lance sets bombs off', () => {
-  const { foe, acrossTheEdge } = lanceAtTheEdge();
+  const { enemy, acrossTheEdge } = lanceAtTheEdge();
   const nova = shotOf('nova_ascendant', 'secondary');
-  assert.deepEqual(acrossTheEdge(foe, nova), { left: 0, hurt: nova.explode!.damage });
+  assert.deepEqual(acrossTheEdge(enemy, nova), { left: 0, hurt: nova.explode!.damage });
 });
 
 /** Whether an enemy drone right on the hull of a lance that is held (or not) gets to board, and whether it costs crew. */

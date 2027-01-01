@@ -55,7 +55,11 @@ function playSome(): CampaignState[] {
     [2, other, 2, 5],
     [3, first, undefined, Infinity],
   ] as const) {
-    const c = Campaign.start(rules, ships, seed, upgrades, start, lost, bold === Infinity ? 'hard' : 'normal'),
+    const c = Campaign.start(rules, ships, seed, upgrades, {
+        from: start,
+        last: lost,
+        difficulty: bold === Infinity ? 'hard' : 'normal',
+      }),
       keep = () => {
         all.push(structuredClone(c.state));
       };

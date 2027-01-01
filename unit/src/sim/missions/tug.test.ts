@@ -14,7 +14,7 @@ import type { ShipConfig } from '../../../../src/config/types.ts';
 import { byId, calm, eventsOf, put, run, playOut, lose } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
-import { fight, beside, atGate, towedByFoe } from './tug.set-up.ts';
+import { fight, beside, atGate, towedByEnemy } from './tug.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -443,6 +443,6 @@ test('the wreck counts among the things in the world', () => {
 });
 
 test('only the ship that tows is slowed down', () => {
-  const { w, a, c } = towedByFoe();
+  const { w, a, c } = towedByEnemy();
   assert.ok(shareOfPush(w, c) < 1 && shareOfPush(w, a) === 1);
 });

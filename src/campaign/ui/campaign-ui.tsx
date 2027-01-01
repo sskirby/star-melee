@@ -364,44 +364,52 @@ function CampaignPanel({ g }: GameProps) {
       <h2 className="m-0 text-lg text-gold phone:text-md">
         {on || g.campaign.unfit ? 'Your campaign' : 'A new campaign'}
       </h2>
-      {on ? (
-        <>
-          <p className="m-0">{keptCampaignNews(g)}</p>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {c.state.fleet.map((f, i) => {
-              const s = g.shipById(f.id)!;
-              return (
-                <li
-                  key={i}
-                  data-tip-ship={s.id}
-                  data-tip-own={i}
-                  title={f.name ? `${f.name}, ${s.name}` : s.name}
-                  className="cursor-help rounded-md border border-line bg-field p-1"
-                >
-                  <ShipPicture g={g} s={s} className="block size-14 phone:size-9" />
-                </li>
-              );
-            })}
-          </ul>
-          <GiveUp g={g} />
-        </>
-      ) : g.campaign.unfit ? (
-        <>
-          <p className="m-0">{UNFIT}</p>
-          <GiveUp g={g} />
-        </>
-      ) : (
-        <>
-          {c?.canTakeBack && (
-            <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 phone:text-xs">
-              The ark was lost, but its time core still works.{' '}
-              <TakeBack g={g} className="phone:px-2.5 phone:py-1 phone:text-xs" />
-            </p>
-          )}
-          <Starts g={g} />
-        </>
-      )}
+      <CampaignPanelBody g={g} />
     </Panel>
+  );
+}
+function CampaignPanelBody({ g }: GameProps) {
+  const c = g.campaign.kept;
+  if (c && !c.state.over)
+    return (
+      <>
+        <p className="m-0">{keptCampaignNews(g)}</p>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {c.state.fleet.map((f, i) => {
+            const s = g.shipById(f.id)!;
+            return (
+              <li
+                key={i}
+                data-tip-ship={s.id}
+                data-tip-own={i}
+                title={f.name ? `${f.name}, ${s.name}` : s.name}
+                className="cursor-help rounded-md border border-line bg-field p-1"
+              >
+                <ShipPicture g={g} s={s} className="block size-14 phone:size-9" />
+              </li>
+            );
+          })}
+        </ul>
+        <GiveUp g={g} />
+      </>
+    );
+  if (g.campaign.unfit)
+    return (
+      <>
+        <p className="m-0">{UNFIT}</p>
+        <GiveUp g={g} />
+      </>
+    );
+  return (
+    <>
+      {c?.canTakeBack && (
+        <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 phone:text-xs">
+          The ark was lost, but its time core still works.{' '}
+          <TakeBack g={g} className="phone:px-2.5 phone:py-1 phone:text-xs" />
+        </p>
+      )}
+      <Starts g={g} />
+    </>
   );
 }
 
@@ -423,12 +431,11 @@ const pickNews = (g: Game, pick: ShipPick): string =>
 
 /** One improvement to choose, with which ships can have it if not all. */
 function improvementNews(g: Game, one: Improvement): string {
-  const only = one.signature
-    ? `, only for the ${g.shipById(one.signature.ship)!.name}`
-    : one.graft
-      ? `, a graft from the ${one.graft.from.name}`
-      : '';
-  return `${one.name}${only}: ${one.description}.`;
+  return `${one.name}${ofWhichShip(g, one)}: ${one.description}.`;
+}
+function ofWhichShip(g: Game, { signature, graft }: Improvement): string {
+  if (signature) return `, only for the ${g.shipById(signature.ship)!.name}`;
+  return graft ? `, a graft from the ${graft.from.name}` : '';
 }
 
 const improveNews = (g: Game, c: Campaign): string =>
@@ -2474,7 +2481,7 @@ function helpName(world: World, help: ArkHelp, kind: HelpKind): string {
   if (kind !== 'reserve') return kind === 'volley' ? 'Volley' : 'Turncoat';
   const next = nextInReserve(world);
   if (next) return `Send in ${next.name}`;
-  return world.leaving !== null ? 'Reserve stays home' : 'No reserve left';
+  return world.leaving === null ? 'No reserve left' : 'Reserve stays home';
 }
 
 /** The same of the reserve by touch, where there is no room for the name of the ship, and on a phone for no more than two words. */

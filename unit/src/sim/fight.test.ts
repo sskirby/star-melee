@@ -25,7 +25,7 @@ import {
   until,
   fieldAt,
   decoyAt,
-  stillRock,
+  stillAsteroid,
 } from './arena.ts';
 import type { Drone, Projectile, Ship } from '../../../src/sim/world/world.ts';
 import type { Input, ShipConfig } from '../../../src/config/types.ts';
@@ -301,13 +301,13 @@ function holdingShot(w: Fight, s: Ship) {
   s.heldProjectile.primary = true;
 }
 /**
- * A Shard Lattice holding its shot, halfway to a foe that presses `key` in the step in which the Lattice lets go: how many shards
- * the Lattice's shot bursts into that are its own (`a`) and the foe's (`b`).
+ * A Shard Lattice holding its shot, halfway to an enemy that presses `key` in the step in which the Lattice lets go: how many shards
+ * the Lattice's shot bursts into that are its own (`a`) and the enemy's (`b`).
  */
-const shards = (foe: string, key: Partial<Input>) =>
+const shards = (enemy: string, key: Partial<Input>) =>
   bothWays(
     byId('shard_lattice'),
-    byId(foe),
+    byId(enemy),
     [{}, key],
     (s, w) => w.projectiles.filter((p) => p.look === 'shard' && p.owner === s && p.lifetime < 1).length,
     (a, b, w) => {
@@ -515,26 +515,26 @@ test('bombs that hit each other in the same step, too far off to hurt, both go o
 });
 
 // Its own blast is the one that reaches the ships, which then go off.
-test('a rock between two bombs that set rocks off, their time up in the same step, blows for both', () => {
+test('an asteroid between two bombs that set asteroids off, their time up in the same step, blows for both', () => {
   for (const swapped of [false, true]) {
-    const rock = bombStep('formic_breaker', swapped, (w, [mine, theirs], s, t) => {
+    const came = bombStep('formic_breaker', swapped, (w, [mine, theirs], s, t) => {
       t.x = s.x + 300;
-      stillRock(w, s.x + 150, s.y, 40);
+      stillAsteroid(w, s.x + 150, s.y, 40);
       mine.x = s.x + 90;
       theirs.x = t.x - 90;
       for (const p of [mine, theirs]) p.age = lastMoment(w, p);
     });
-    assert.deepEqual(rock, { blasts: 6, alive: [false, false] }, `swapped: ${swapped}`);
+    assert.deepEqual(came, { blasts: 6, alive: [false, false] }, `swapped: ${swapped}`);
   }
 });
 
-test('a rock that a shot breaks in the step in which a bomb sets it off goes off all the same', () => {
+test('an asteroid that a shot breaks in the step in which a bomb sets it off goes off all the same', () => {
   for (const r of [40, 15]) {
     const { w, s, t } = duel('formic_breaker', 'red_marlin', { rules: weightless });
     w.useAbility(s, 'secondary');
     w.useAbility(t, 'primary');
     const [bomb, bolt] = oneShotEach(w, [s, t]);
-    stillRock(w, 0, 900, r).hp = 0.5;
+    stillAsteroid(w, 0, 900, r).hp = 0.5;
     put(bomb, -r, 900);
     put(bolt, r, 900);
     w.collide();
@@ -552,17 +552,17 @@ test('a rock that a shot breaks in the step in which a bomb sets it off goes off
 });
 
 test('flak whose time is up in the same step as a storm or a well beside it leaves it to open, whichever was launched first', () => {
-  for (const [foe, list] of [
+  for (const [enemy, list] of [
     ['psion_arbiter', 'zones'],
     ['singularity_frigate', 'wells'],
   ] as const) {
     for (const swapped of [false, true]) {
-      const { w, s, t } = duel('bastion_carrier', foe, { rules: weightless });
+      const { w, s, t } = duel('bastion_carrier', enemy, { rules: weightless });
       w.useAbility(s, 'primary');
       w.useAbility(t, 'secondary');
       for (const p of oneShotEach(w, [s, t], swapped)) put(p, 0, 900, { age: lastMoment(w, p) });
       w.step([]);
-      assert.equal(w[list].filter((z) => z.owner === t).length, 1, `${foe} ${swapped}`);
+      assert.equal(w[list].filter((z) => z.owner === t).length, 1, `${enemy} ${swapped}`);
     }
   }
 });
@@ -639,7 +639,7 @@ test('a drive that swaps and one that spins or whales do the same whichever play
       drive('swap'),
       drive(kind),
       [SECOND, SECOND],
-      (s, w) => ({ vy: Math.round(s.vy), rocks: w.asteroids.map((r) => Math.round(w.arena.distance(r, s))) }),
+      (s, w) => ({ vy: Math.round(s.vy), asteroids: w.asteroids.map((r) => Math.round(w.arena.distance(r, s))) }),
       (a, b) => {
         Object.assign(a, { x: -300, vx: 0, vy: 70, angle: radians(0) });
         Object.assign(b, { x: 300, vx: -40, vy: 0, angle: radians(Math.PI) });
@@ -657,7 +657,7 @@ test('a pulse pushes from where its ship was before a drive swapped it in the sa
     [SECOND, SECOND],
     (_, w) => w.asteroids.map((r) => speedOf(r) > 1),
     (a, b, w) => {
-      for (const s of [a, b]) stillRock(w, s.x + 10, s.y + 100, 10);
+      for (const s of [a, b]) stillAsteroid(w, s.x + 10, s.y + 100, 10);
     },
   );
   assert.deepEqual(
@@ -706,16 +706,16 @@ test("two effectors turn each other's shots, pushed or not, whichever player is 
 });
 
 test('beams and arcs pass by a shot launched in the same step, whichever player is first', () => {
-  for (const foe of ['mire_leech', 'psion_arbiter']) {
+  for (const enemy of ['mire_leech', 'psion_arbiter']) {
     const seen = bothWays(
       byId('hex_bloom'),
-      byId(foe),
+      byId(enemy),
       [FIRE, FIRE],
       (s, w) => [s.crew, w.projectiles.filter((p) => p.owner === s).length],
       (a, b) => setApart(a, b, 150),
     );
-    assert.ok(seen[0].a[1] > 0, foe);
-    assert.deepEqual(seen[0].a, seen[1].a, foe);
+    assert.ok(seen[0].a[1] > 0, enemy);
+    assert.deepEqual(seen[0].a, seen[1].a, enemy);
   }
 });
 
@@ -751,12 +751,12 @@ test('a drone is destroyed once, however much hits it at the same time', () => {
   assert.equal(eventsOf(w, 'explosion').length, 1);
 });
 
-/** Whether each of these keeps a Kharr Raptor, which puts its cloak on in that step, hidden from its foe. */
-const cloaks = (foe: string, ready?: (a: Ship, b: Ship, w: Fight) => void) =>
+/** Whether each of these keeps a Kharr Raptor, which puts its cloak on in that step, hidden from its enemy. */
+const cloaks = (enemy: string, ready?: (a: Ship, b: Ship, w: Fight) => void) =>
   bothWays(
     byId('kharr_raptor'),
-    byId(foe),
-    [{ secondary: true }, foe === 'iron_swarm' ? {} : FIRE],
+    byId(enemy),
+    [{ secondary: true }, enemy === 'iron_swarm' ? {} : FIRE],
     (s) => s.cloak > 0,
     ready,
   ).map((r) => r.a);

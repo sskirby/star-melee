@@ -17,7 +17,7 @@ import {
   weightless,
   withAbility,
   sendWorld,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { ability, near, readJson } from '../../../support/helpers.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
@@ -41,19 +41,19 @@ const fitted = (ship: ShipConfig, ...ids: string[]): FittedShip => ({
 });
 const gearOf = (id: string): Gear => gauntlet.upgrades.find((u) => u.id === id)!.fit!;
 /** A ship with these upgrades and an enemy 250 to its right, without gravity. */
-const pair = (ship: ShipConfig, ids: string[], foe = 'bastion_carrier') =>
-  duel('talon_interceptor', foe, { aCfg: fitted(ship, ...ids), rules: weightless });
+const pair = (ship: ShipConfig, ids: string[], enemy = 'bastion_carrier') =>
+  duel('talon_interceptor', enemy, { aCfg: fitted(ship, ...ids), rules: weightless });
 const FIRE = [{ primary: true }],
   SPECIAL = [{ secondary: true }],
   THRUST = [{ thrust: true }];
 const BOLT = ability(byId('talon_interceptor'), 'primary', 'projectile');
 const RAMMER = ships.find((s) => s.secondary?.type === 'buff' && s.secondary.ramDamage)!;
 
-/** A rock that hangs here and that nothing in a test can break. */
-function toughRock(w: Fight, x: number, y: number, r: number): Asteroid {
-  const rock = stillRock(w, x, y, r);
-  rock.hp = rock.maxHp = 1e6;
-  return rock;
+/** An asteroid that hangs here and that nothing in a test can break. */
+function toughAsteroid(w: Fight, x: number, y: number, r: number): Asteroid {
+  const asteroid = stillAsteroid(w, x, y, r);
+  asteroid.hp = asteroid.maxHp = 1e6;
+  return asteroid;
 }
 
 /** How far off the nose each of the next volleys or beams of a ship's main gun goes, in degrees, whatever the ship turns to in between. */
@@ -207,33 +207,33 @@ test('swinging gun: the special does not swing', () => {
   assert.equal(s.gear!.shots, 2);
 });
 
-/** The ship shoots at a rock to its right, with the enemy out of its line, up and to the left of the rock. Returns the crew it lost. */
-function offTheRock(ship: ShipConfig, ids: string[], { cloak = false, behind = false } = {}): number {
+/** The ship shoots at an asteroid to its right, with the enemy out of its line, up and to the left of the asteroid. Returns the crew it lost. */
+function offTheAsteroid(ship: ShipConfig, ids: string[], { cloak = false, behind = false } = {}): number {
   const { w, s, t } = pair(ship, ids, 'kharr_raptor');
-  const rock = toughRock(w, 300, 400, 40);
+  const asteroid = toughAsteroid(w, 300, 400, 40);
   put(t, behind ? 420 : 160, behind ? 400 : 600, { cloak: cloak ? 99 : 0 });
-  hold(w, 1.5, FIRE, s, t, rock);
+  hold(w, 1.5, FIRE, s, t, asteroid);
   return crewLost(t);
 }
 
-test('bank shot: shots and beams bounce off a rock and turn on the enemy', () => {
+test('bank shot: shots and beams bounce off an asteroid and turn on the enemy', () => {
   for (const ship of ['talon_interceptor', 'ragnarok_ark', 'concord_explorer', 'chrome_raider']) {
     // a bolt, a beam, a held one and a shell that blows up
-    assert.equal(offTheRock(byId(ship), []), 0, ship);
-    assert.ok(offTheRock(byId(ship), ['bank']) > 0, ship);
+    assert.equal(offTheAsteroid(byId(ship), []), 0, ship);
+    assert.ok(offTheAsteroid(byId(ship), ['bank']) > 0, ship);
   }
 });
 
-/** A shot has just bounced off a rock 300 to the right of its ship, with the enemy further down, at this x and velocity. */
+/** A shot has just bounced off an asteroid 300 to the right of its ship, with the enemy further down, at this x and velocity. */
 function bouncedAt(ship: string, { x = -100, vx = 0, vy = 0 }: { x?: number; vx?: number; vy?: number } = {}) {
-  const { w, s, t, rock } = atRock(byId(ship), ['bank'], x, 700, { x: 300, y: 400, r: 30 });
+  const { w, s, t, asteroid } = atAsteroid(byId(ship), ['bank'], x, 700, { x: 300, y: 400, r: 30 });
   Object.assign(t, { vx, vy });
   w.useAbility(s, 'primary');
   const [shot] = w.projectiles,
     { damage, mult } = shot;
-  Object.assign(shot, { x: rock.x - rock.r - shot.r, y: rock.y });
-  ricochet(w, shot, rock);
-  return { w, s, t, rock, shot, damage, mult };
+  Object.assign(shot, { x: asteroid.x - asteroid.r - shot.r, y: asteroid.y });
+  ricochet(w, shot, asteroid);
+  return { w, s, t, asteroid, shot, damage, mult };
 }
 
 for (const [way, v] of Object.entries({ right: { vx: 200 }, up: { vy: 300 }, left: { vx: -200 } })) {
@@ -252,18 +252,18 @@ test('bank shot: seen from an enemy that flies away, a shot that has bounced com
 });
 
 test('bank shot: a shot is led less at an enemy that a tear of its ship slows', () => {
-  const { w, s, t, rock, shot } = bouncedAt('talon_interceptor', { vx: 300 }),
+  const { w, s, t, asteroid, shot } = bouncedAt('talon_interceptor', { vx: 300 }),
     speed = speedOf(shot);
-  const at = { x: rock.x - rock.r - shot.r - 1, y: rock.y },
+  const at = { x: asteroid.x - asteroid.r - shot.r - 1, y: asteroid.y },
     pace = 0.35;
   fieldAt(w, s, t, 'tear', { radius: 5000, pace });
-  const course = bankCourse(w, s, at, rock, speed)!;
+  const course = bankCourse(w, s, at, asteroid, speed)!;
   t.vx *= pace;
   w.zones.length = 0;
-  assert.equal(course, bankCourse(w, s, at, rock, speed));
+  assert.equal(course, bankCourse(w, s, at, asteroid, speed));
 });
 
-test('bank shot: a shot goes to where the enemy is now if the rock is in the way of where it will be', () => {
+test('bank shot: a shot goes to where the enemy is now if the asteroid is in the way of where it will be', () => {
   const { w, t, shot } = bouncedAt('talon_interceptor', { x: 100, vx: 900 });
   near(normAngle(courseOf(shot) - w.arena.bearing(shot, t)), 0, 1e-9);
 });
@@ -273,30 +273,30 @@ for (const [what, ship] of [
   ['a shell that blows up', 'chrome_raider'],
 ]) {
   test(`bank shot: ${what} hits harder once it has bounced, and no harder yet after its second bounce`, () => {
-    const { w, rock, shot, damage, mult } = bouncedAt(ship),
+    const { w, asteroid, shot, damage, mult } = bouncedAt(ship),
       { damageMultiplier } = gearOf('bank').bankShot!;
     const harder = [damage * damageMultiplier!, mult * damageMultiplier!];
     assert.deepEqual([shot.damage, shot.mult], harder);
-    ricochet(w, shot, rock);
+    ricochet(w, shot, asteroid);
     assert.deepEqual([shot.damage, shot.mult], harder);
   });
 }
 
 test('bank shot: without a damageMultiplier, as in tweaks from before it, a shot that has bounced hits as hard as before', () => {
-  const { w, s, rock } = atRock(byId('talon_interceptor'), ['bank'], 100, 700);
+  const { w, s, asteroid } = atAsteroid(byId('talon_interceptor'), ['bank'], 100, 700);
   s.cfg = { ...s.cfg, gear: { bankShot: { bounces: 2 } } };
   w.useAbility(s, 'primary');
   const [shot] = w.projectiles,
     { damage } = shot;
-  ricochet(w, shot, rock);
+  ricochet(w, shot, asteroid);
   assert.equal(shot.damage, damage);
 });
 
-test('bank shot: lightning hurts an enemy that it arcs to from the rock as much as one that it bounces to', () => {
+test('bank shot: lightning hurts an enemy that it arcs to from the asteroid as much as one that it bounces to', () => {
   const lost = (y: number) => {
-    const { w, s, t, rock } = atRock(byId('psion_arbiter'), ['bank'], 150, y);
+    const { w, s, t, asteroid } = atAsteroid(byId('psion_arbiter'), ['bank'], 150, y);
     put(s, -200, 600);
-    put(rock, 200, 600);
+    put(asteroid, 200, 600);
     w.step(FIRE);
     return crewLost(t);
   };
@@ -332,10 +332,10 @@ test('bank shot: a beam hits harder once it has bounced', () => {
   assert.equal(crewLost(t), ability(s.cfg, 'primary', 'beam').damage * gearOf('bank').bankShot!.damageMultiplier!);
 });
 
-test('bank shot: nothing turns on an enemy that is cloaked, or behind the rock', () => {
+test('bank shot: nothing turns on an enemy that is cloaked, or behind the asteroid', () => {
   for (const ship of ['talon_interceptor', 'ragnarok_ark', 'concord_explorer']) {
-    assert.equal(offTheRock(byId(ship), ['bank'], { cloak: true }), 0);
-    assert.equal(offTheRock(byId(ship), ['bank'], { behind: true }), 0);
+    assert.equal(offTheAsteroid(byId(ship), ['bank'], { cloak: true }), 0);
+    assert.equal(offTheAsteroid(byId(ship), ['bank'], { behind: true }), 0);
   }
 });
 
@@ -474,15 +474,15 @@ test('battering ram: a side or the tail is hurt as ever', () => {
   for (const off of [60, 90, 180, -60]) assert.deepEqual(crash(off, ['ram']), crash(off, []), `${off}°`);
 });
 
-test('battering ram: rocks do no harm to the nose, and as much as ever to the rest', () => {
+test('battering ram: asteroids do no harm to the nose, and as much as ever to the rest', () => {
   const lost = (off: number, ...ids: string[]) => {
     const { w, s, t } = pair(byId('scrap_krusha'), ids);
     t.y = -900;
-    const rock = stillRock(w, 200, 400, 40);
+    const asteroid = stillAsteroid(w, 200, 400, 40);
     s.vx = 400;
     s.angle = fromDegrees(off);
     run(w, 0.8);
-    return [crewLost(s), rock.maxHp - rock.hp];
+    return [crewLost(s), asteroid.maxHp - asteroid.hp];
   };
   const [hurt, chipped] = lost(0);
   assert.ok(hurt > 0);
@@ -535,12 +535,12 @@ test('a fight with every one of them comes out the same from a saved world', () 
   assert.deepEqual(copy.ships[0].gear, w.ships[0].gear);
 });
 
-/** The ship flies nowhere, with a rock 200 ahead of it and the enemy at (x, y). */
-function atRock(ship: ShipConfig, ids: string[], x: number, y: number, where = { x: 200, y: 400, r: 30 }) {
+/** The ship flies nowhere, with an asteroid 200 ahead of it and the enemy at (x, y). */
+function atAsteroid(ship: ShipConfig, ids: string[], x: number, y: number, where = { x: 200, y: 400, r: 30 }) {
   const { w, s, t } = pair(ship, ids);
-  const rock = toughRock(w, where.x, where.y, where.r);
+  const asteroid = toughAsteroid(w, where.x, where.y, where.r);
   put(t, x, y);
-  return { w, s, t, rock };
+  return { w, s, t, asteroid };
 }
 
 test("bank shot: a shot that has bounced doesn't hurt the ship that fired it", () => {
@@ -549,19 +549,19 @@ test("bank shot: a shot that has bounced doesn't hurt the ship that fired it", (
     ['starwing_brawler', -500],
     ['torch_corvette', -500],
   ] as const) {
-    // hidden behind the rock, or behind the ship
-    const { w, s, t, rock } = atRock(byId(ship), ['bank'], x, 400);
-    hold(w, 2, ship === 'torch_corvette' ? SPECIAL : FIRE, s, t, rock);
+    // hidden behind the asteroid, or behind the ship
+    const { w, s, t, asteroid } = atAsteroid(byId(ship), ['bank'], x, 400);
+    hold(w, 2, ship === 'torch_corvette' ? SPECIAL : FIRE, s, t, asteroid);
     assert.equal(crewLost(s), 0, `${ship}, the enemy at ${x}`);
   }
 });
 
-test('bank shot: what goes through rocks still does, and a bomb made to break them does that', () => {
+test('bank shot: what goes through asteroids still does, and a bomb made to break them does that', () => {
   const lost = (ship: string, slot: 'primary' | 'secondary', ...ids: string[]) => {
-    const { w, s, t, rock } = atRock(byId(ship), ids, 350, 400);
+    const { w, s, t, asteroid } = atAsteroid(byId(ship), ids, 350, 400);
     w.useAbility(s, slot);
     hold(w, 1, [], s, t);
-    return [crewLost(t), rock.alive] as const;
+    return [crewLost(t), asteroid.alive] as const;
   };
   for (const [ship, slot] of [
     ['teardrop_probe', 'primary'],
@@ -573,7 +573,7 @@ test('bank shot: what goes through rocks still does, and a bomb made to break th
   }
 });
 
-test('bank shot: a needle that goes through rocks does bounce off the central body', () => {
+test('bank shot: a needle that goes through asteroids does bounce off the central body', () => {
   const { w, s, t } = pair(byId('teardrop_probe'), ['bank']);
   atTheBody(s, t);
   w.useAbility(s, 'primary');
@@ -581,41 +581,41 @@ test('bank shot: a needle that goes through rocks does bounce off the central bo
   assert.ok(crewLost(t) > 0);
 });
 
-/** A ship's circling knife has just run into a rock, on its way round the ship. */
-function knifeAtRock() {
+/** A ship's circling knife has just run into an asteroid, on its way round the ship. */
+function knifeAtAsteroid() {
   const { w, s, t } = pair(byId('polite_disagreement'), ['bank']);
   put(t, 2000, -900);
   w.useAbility(s, 'primary');
   w.step([]);
   const [knife] = w.projectiles;
-  const rock = toughRock(w, knife.x, knife.y, 15);
+  const asteroid = toughAsteroid(w, knife.x, knife.y, 15);
   run(w, 0.2);
-  return { w, s, knife, rock };
+  return { w, s, knife, asteroid };
 }
 
-test('bank shot: a knife that still circles its ship does not bounce off a rock', () => {
-  const { knife, rock } = knifeAtRock();
+test('bank shot: a knife that still circles its ship does not bounce off an asteroid', () => {
+  const { knife, asteroid } = knifeAtAsteroid();
   assert.ok(!knife.alive);
-  assert.equal(rock.maxHp - rock.hp, knife.damage);
+  assert.equal(asteroid.maxHp - asteroid.hp, knife.damage);
 });
 
-test('bank shot: a thrown knife bounces off a rock, and strikes for no longer than before', () => {
-  const { w, s, rock } = knifeAtRock();
+test('bank shot: a thrown knife bounces off an asteroid, and strikes for no longer than before', () => {
+  const { w, s, asteroid } = knifeAtAsteroid();
   useAgain(w, s, 'primary');
   const strike = w.projectiles[0];
   strike.launched = true;
   strike.age = strike.lifetime - 1;
   const { age } = strike;
-  ricochet(w, strike, rock);
+  ricochet(w, strike, asteroid);
   assert.deepEqual([strike.banks, strike.age], [1, age]);
 });
 
 test('bank shot: any other shot has all its time again', () => {
-  const { w, s, rock } = atRock(byId('talon_interceptor'), ['bank'], 100, 700);
+  const { w, s, asteroid } = atAsteroid(byId('talon_interceptor'), ['bank'], 100, 700);
   w.useAbility(s, 'primary');
   const [p] = w.projectiles;
   p.age = p.lifetime * 0.9;
-  ricochet(w, p, rock);
+  ricochet(w, p, asteroid);
   assert.equal(p.age, 0);
 });
 
@@ -623,12 +623,12 @@ test('bank shot: shots and beams turn on a decoy that looks nearer than the ship
   for (const ship of ['talon_interceptor', 'ragnarok_ark']) {
     const { w, s, t } = pair(byId(ship), ['bank'], 'red_marlin'),
       beam = s.cfg.primary!.type === 'beam';
-    const rock = toughRock(w, 200, 400, 30);
+    const asteroid = toughAsteroid(w, 200, 400, 30);
     put(t, 100, 800);
     w.useAbility(t, 'secondary');
     const [decoy] = w.drones;
     Object.assign(decoy, { x: 100, y: 250, crew: 99 });
-    hold(w, beam ? w.dt : 0.6, FIRE, s, t, rock, decoy); // (one beam destroys it, and the next would be for the ship)
+    hold(w, beam ? w.dt : 0.6, FIRE, s, t, asteroid, decoy); // (one beam destroys it, and the next would be for the ship)
     assert.ok(beam ? !decoy.alive : decoy.crew < 99, `${ship}: the decoy is hit`);
     assert.equal(crewLost(t), 0);
   }
@@ -645,17 +645,17 @@ test('bank shot: beams bounce off the central body too, but once', () => {
   const off = beams(() => {});
   assert.equal(off.bounced, 1);
   assert.ok(off.lost > 0);
-  // A rock on the way from the body to the enemy: that is where it ends.
-  const twice = beams((w) => toughRock(w, (-w.centralBody.r - 300) / 2, 150, 30));
+  // An asteroid on the way from the body to the enemy: that is where it ends.
+  const twice = beams((w) => toughAsteroid(w, (-w.centralBody.r - 300) / 2, 150, 30));
   assert.deepEqual(twice, { bounced: 1, lost: 0 });
 });
 
-test('bank shot: an instant beam says it ended on a rock unless it bounces off there', () => {
+test('bank shot: an instant beam says it ended on an asteroid unless it bounces off there', () => {
   const { w, s, t } = pair(byId('ragnarok_ark'), ['bank']);
   put(s, 500, 800);
-  const first = toughRock(w, 750, 800, 40),
-    second = toughRock(w, 660, 990, 40);
-  /** Fires with the enemy there: the rock that each beam says it ended on. */
+  const first = toughAsteroid(w, 750, 800, 40),
+    second = toughAsteroid(w, 660, 990, 40);
+  /** Fires with the enemy there: the asteroid that each beam says it ended on. */
   const endsWithEnemyAt = (x: number, y: number) => {
     put(t, x, y);
     w.drainEvents();
@@ -742,10 +742,10 @@ test('bank shot: a beam that goes through the enemy and bounces hits it once', (
   assert.equal(lost('bank'), lost());
 });
 
-test('bank shot: a sweeping beam goes on bouncing off a rock for as long as it is on it', () => {
-  const { w, s, t, rock } = atRock(byId('umbral_weaver'), ['bank'], 150, 750, { x: 200, y: 400, r: 60 });
-  hold(w, w.dt, FIRE, s, t, rock);
-  hold(w, 2 - w.dt, [], s, t, rock);
+test('bank shot: a sweeping beam goes on bouncing off an asteroid for as long as it is on it', () => {
+  const { w, s, t, asteroid } = atAsteroid(byId('umbral_weaver'), ['bank'], 150, 750, { x: 200, y: 400, r: 60 });
+  hold(w, w.dt, FIRE, s, t, asteroid);
+  hold(w, 2 - w.dt, [], s, t, asteroid);
   const bounced = eventsOf(w, 'beam').filter((e) => e.arc).length;
   assert.ok(bounced > 5, `${bounced}`);
 });
@@ -761,57 +761,57 @@ test('mine layer: with no room for a mine at the central body, none is laid, and
   assert.equal(w.projectiles.length, 1);
 });
 
-test('mine layer: a rock that hits a mine sets it off, which hurts the rock but not the ship that laid it', () => {
+test('mine layer: an asteroid that hits a mine sets it off, which hurts the asteroid but not the ship that laid it', () => {
   const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'kharr_raptor'),
     { damage } = gearOf('mines').mineLayer!;
   w.step([{ secondary: true }]);
   const [mine] = w.projectiles,
-    rock = stillRock(w, mine.x, mine.y + 40 + mine.r + 5, 40),
+    asteroid = stillAsteroid(w, mine.x, mine.y + 40 + mine.r + 5, 40),
     hp = 50;
-  rock.hp = hp;
-  hold(w, 1, [{}], s, t, rock);
+  asteroid.hp = hp;
+  hold(w, 1, [{}], s, t, asteroid);
   assert.ok(mine.alive, 'only near it');
-  w.arena.place(rock, mine.x, mine.y + 40 + mine.r - 2);
+  w.arena.place(asteroid, mine.x, mine.y + 40 + mine.r - 2);
   mine.age = 0;
   w.step([{}]);
   assert.ok(mine.alive, 'not before it is armed');
   mine.age = 1;
   w.step([{}]);
   const blasts = eventsOf(w, 'explosion').filter((e) => e.what === 'mine');
-  assert.deepEqual([mine.alive, blasts.length, rock.hp, crewLost(s)], [false, 1, hp - damage, 0]);
+  assert.deepEqual([mine.alive, blasts.length, asteroid.hp, crewLost(s)], [false, 1, hp - damage, 0]);
 });
 
-/** A ship's armed mine with a rock right on it, and both ships far off. Nothing has collided yet. */
-function rockOnMine() {
+/** A ship's armed mine with an asteroid right on it, and both ships far off. Nothing has collided yet. */
+function asteroidOnMine() {
   const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'kharr_raptor');
   w.step([{ secondary: true }]);
   const [mine] = w.projectiles,
-    rock = stillRock(w, mine.x, mine.y, 20);
+    asteroid = stillAsteroid(w, mine.x, mine.y, 20);
   w.ships.forEach((ship, i) => w.arena.place(ship, i ? 2300 : -2300, 1250));
   mine.age = 1;
-  return { w, s, t, mine, rock };
+  return { w, s, t, mine, asteroid };
 }
 
 for (const [whose, side, armed] of [
   ["its own ship's claw does not set a mine off", 0, true],
   ["an enemy's claw sets a mine off", 1, false],
 ] as const)
-  test(`mine layer: a rock in ${whose}`, () => {
-    const { w, s, t, mine, rock } = rockOnMine();
-    rock.held = { by: -1, side: [s, t][side].side } as typeof rock.held;
+  test(`mine layer: an asteroid in ${whose}`, () => {
+    const { w, s, t, mine, asteroid } = asteroidOnMine();
+    asteroid.held = { by: -1, side: [s, t][side].side } as typeof asteroid.held;
     collide(w);
     assert.equal(mine.alive, armed);
   });
 
-/** Whether the rock on a mine sets it off, after `change`. */
-function setsOff(change: (w: Fight, mine: Projectile, rock: Asteroid) => void): boolean {
-  const { w, mine, rock } = rockOnMine();
-  change(w, mine, rock);
+/** Whether the asteroid on a mine sets it off, after `change`. */
+function setsOff(change: (w: Fight, mine: Projectile, asteroid: Asteroid) => void): boolean {
+  const { w, mine, asteroid } = asteroidOnMine();
+  change(w, mine, asteroid);
   collide(w);
   return !mine.alive;
 }
 
-test('mines: a rock on one that a ship laid sets it off', () =>
+test('mines: an asteroid on one that a ship laid sets it off', () =>
   assert.equal(
     setsOff(() => {}),
     true,
@@ -819,25 +819,25 @@ test('mines: a rock on one that a ship laid sets it off', () =>
 
 const DUDS: [string, Parameters<typeof setsOff>[0]][] = [
   [
-    'a rock that is still growing in does not set one off',
-    (_, __, rock) => {
-      rock.presence = 0.5;
+    'an asteroid that is still growing in does not set one off',
+    (_, __, asteroid) => {
+      asteroid.presence = 0.5;
     },
   ],
   [
-    'no rock sets one off once the fight is decided',
+    'no asteroid sets one off once the fight is decided',
     (w) => {
       w.endTimer = 1;
     },
   ],
   [
-    'a rock does not set off a mine that flies through rocks',
+    'an asteroid does not set off a mine that flies through asteroids',
     (_, mine) => {
       mine.piercesRocks = true;
     },
   ],
   [
-    'a rock does not set off a mine that still circles its ship',
+    'an asteroid does not set off a mine that still circles its ship',
     (_, mine) => {
       mine.orbit = { radius: 90, degPerSecond: 90, strikeRange: 0, strikeTime: 1 } as unknown as Projectile['orbit'];
       mine.launched = false;
@@ -913,19 +913,23 @@ test("battering ram: not even another ship's ramming hurts the nose, but it does
 });
 
 test('bank shot: a bomb that has bounced spares its own ship in the blast too', () => {
-  const lost = (rockX: number) => {
-    const { w, s, t, rock } = atRock(byId('nova_ascendant'), ['bank'], -500, 400, { x: rockX, y: 400, r: 30 });
+  const lost = (asteroidX: number) => {
+    const { w, s, t, asteroid } = atAsteroid(byId('nova_ascendant'), ['bank'], -500, 400, {
+      x: asteroidX,
+      y: 400,
+      r: 30,
+    });
     w.useAbility(s, 'secondary');
-    hold(w, 5, [], s, t, rock);
+    hold(w, 5, [], s, t, asteroid);
     assert.ok(eventsOf(w, 'explosion').length, 'it went off');
     return crewLost(s);
   };
-  for (const x of [200, 300, 400, 500]) assert.equal(lost(x), 0, `the rock at ${x}`);
+  for (const x of [200, 300, 400, 500]) assert.equal(lost(x), 0, `the asteroid at ${x}`);
 });
 
 test('bank shot: a chain beam hits a ship with its arc or its bounce, not both', () => {
   const lost = (...ids: string[]) => {
-    const { w, t } = atRock(byId('psion_arbiter'), ids, 120, 530);
+    const { w, t } = atAsteroid(byId('psion_arbiter'), ids, 120, 530);
     w.step(FIRE);
     return crewLost(t);
   };

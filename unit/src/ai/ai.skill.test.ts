@@ -7,7 +7,7 @@ import { type Projectile, type Ship } from '../../../src/sim/world/world.ts';
 import type { Asteroid } from '../../../src/sim/world/entities.ts';
 import { separationAfter, timeOfClosestApproach, timeToMeet } from '../../../src/sim/space/motion.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { byId, config, put, still, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, config, put, still, stillAsteroid, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { fireProjectiles } from '../../../src/sim/projectile/volley.ts';
@@ -319,7 +319,7 @@ test('a pilot that spares its energy still lets the rocks on its claw fly, as th
     mayUseClaw = () => pilot.mayUse('secondary', {} as Parameters<AIPilot['mayUse']>[1]);
   assert.ok(w.useAbility(s, 'secondary'));
   const [claw] = w.projectiles,
-    rock = stillRock(w, 90, 1100, 14);
+    rock = stillAsteroid(w, 90, 1100, 14);
   pilot.holdingFire = true;
   assert.equal(mayUseClaw(), false, 'no throwing');
   whirlARock(s, claw, rock);

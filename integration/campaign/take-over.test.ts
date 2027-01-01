@@ -23,6 +23,7 @@ import { guardsNow, walkAway } from '../../src/campaign/quests.ts';
 import { normAngle, radians, turned } from '../../src/maths/angles.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Fight } from '../../src/sim/fight.ts';
+import type { Controller } from '../../src/match/match-flow.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
@@ -52,9 +53,12 @@ async function fight(options?: Parameters<typeof onMap>[0]) {
     p,
     c,
     world,
-    flown: () =>
-      p.game.controllers.map((x) => ('human' in x ? `P${x.human + 1}` : 'ai' in x ? 'crew' : '-')).slice(0, 3),
+    flown: () => p.game.controllers.slice(0, 3).map(whoFlies),
   };
+}
+function whoFlies(c: Controller): string {
+  if ('human' in c) return `P${c.human + 1}`;
+  return 'ai' in c ? 'crew' : '-';
 }
 /** Player 1, flying alone, loses their ship, and is to get the third: the second has less crew. */
 function loseShipForTheThird(world: Fight): void {

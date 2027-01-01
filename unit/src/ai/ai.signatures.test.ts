@@ -7,7 +7,7 @@ import { wantGuard } from '../../../src/ai/summon.ts';
 import { beamOnMe } from '../../../src/ai/threats.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { byId, duel, put, run, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, duel, put, run, stillAsteroid, weightless, withAbility, seated } from '../sim/arena.ts';
 import { mineAt, transportAt } from './ai.set-up.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { type WorldOptions } from '../../../src/sim/world/world.ts';
@@ -546,7 +546,7 @@ function krakenWith(aCfg: ReturnType<typeof signed>, crew: number) {
 test('the computer in a Rock eater goes for a rock near it when it is short of crew', () => {
   const steers = (aCfg: ReturnType<typeof signed>, crew: number) => {
     const { w, s } = krakenWith(aCfg, crew);
-    stillRock(w, 0, 1150, 30);
+    stillAsteroid(w, 0, 1150, 30);
     return !!new AIPilot(w, s).update().left;
   };
   assert.deepEqual(
@@ -560,7 +560,7 @@ test('the computer in a Rock eater does not turn aside from a rock ahead', () =>
   const dodges = (aCfg: ReturnType<typeof signed>) => {
     const { w, s } = krakenWith(aCfg, aCfg.crew);
     s.vx = 200;
-    stillRock(w, 105, 900, 30);
+    stillAsteroid(w, 105, 900, 30);
     const { left, right } = new AIPilot(w, s).update();
     return !!(left || right);
   };
@@ -601,7 +601,7 @@ test('the computer fires no Seeker pods at a cloaked ship', () => {
 test('the computer fires no Seeker pods for a rock ahead of it', () => {
   const rockAhead = (at: ReturnType<typeof duel>) => {
     flyingBlind(at);
-    stillRock(at.w, at.s.x + 105, at.s.y, 30);
+    stillAsteroid(at.w, at.s.x + 105, at.s.y, 30);
   };
   assert.equal(firesPods(rockAhead), false);
 });
@@ -677,7 +677,7 @@ test('the computer sets off a Flak charge with a convoy to stop too', () => {
 function goesToEat(rock: Point, foeAt: number) {
   const { w, s, t } = krakenWith(signed('hive_kraken'), 12);
   t.x = foeAt;
-  stillRock(w, rock.x, rock.y, 30);
+  stillAsteroid(w, rock.x, rock.y, 30);
   return new AIPilot(w, s).rockToEat() !== null;
 }
 
@@ -693,7 +693,7 @@ test('the computer in a Rock eater goes for no rock close to the planet', () => 
     near = w.centralBody.r + 80;
   Object.assign(s, { crew: 12, x: 0, y: near + 200 });
   t.x = 1300;
-  stillRock(w, 0, near, 30);
+  stillAsteroid(w, 0, near, 30);
   assert.equal(new AIPilot(w, s).rockToEat(), null);
 });
 

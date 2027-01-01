@@ -14,7 +14,7 @@ import {
   stillShot,
   fieldAt,
   decoyAt,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { shotOf } from './projectile.set-up.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
@@ -24,16 +24,16 @@ import type { Projectile } from '../../../../src/sim/world/entities.ts';
 import type { Slot } from '../../../../src/config/types.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 
-test('a molecular disruptor sets off a chain reaction through the rocks', () => {
+test('a molecular disruptor sets off a chain reaction through the asteroids', () => {
   const { w, t } = duel('formic_breaker', 'dominion_wedge');
   t.x = 1800;
   t.y = -600;
-  const rocks = [200, 330, 460, 590].map((x) => stillRock(w, x, 400, 30));
-  const far = stillRock(w, 900, 400, 30);
+  const asteroids = [200, 330, 460, 590].map((x) => stillAsteroid(w, x, 400, 30));
+  const far = stillAsteroid(w, 900, 400, 30);
   w.step([{ secondary: true }]);
   run(w, 1);
   assert.ok(
-    rocks.every((a) => !a.alive),
+    asteroids.every((a) => !a.alive),
     'the whole line went up',
   );
   assert.ok(far.alive);
@@ -90,7 +90,7 @@ const GOES_OFF = {
   'a bomb': shotAt('ragnarok_ark', 'secondary'),
   'a thrown disc': shotAt('grid_lightjet', 'primary'),
   'a drone': droneWith(1),
-  'a small rock': pebble,
+  'a small asteroid': pebble,
 };
 for (const [what, thing] of Object.entries(GOES_OFF)) {
   test(`${what} that a molecular disruptor destroys goes off with the same blast`, () => {

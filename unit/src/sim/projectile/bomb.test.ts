@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../../support/helpers.ts';
-import { byId, weightless, duel, run, hold, withAbility, put, crewLost, decoyAt, stillRock } from '../arena.ts';
+import { byId, weightless, duel, run, hold, withAbility, put, crewLost, decoyAt, stillAsteroid } from '../arena.ts';
 import { newestShot, shotOf } from './projectile.set-up.ts';
 import type { Input, ShipConfig } from '../../../../src/config/types.ts';
 import { shootDown } from '../../../../src/sim/projectile/hits.ts';
@@ -166,7 +166,7 @@ const TRIGGERS: [string, Parameters<typeof trips>[0], boolean][] = [
 ];
 for (const [name, at, goesOff] of TRIGGERS) test(name, () => assert.equal(trips(at), goesOff));
 
-/** A transporter charge shot down among both sides' ships, drones and shots, and a rock tough enough to outlast it. */
+/** A transporter charge shot down among both sides' ships, drones and shots, and an asteroid tough enough to outlast it. */
 function blown() {
   const ark: ShipConfig = { ...byId('ragnarok_ark'), primary: byId('hive_kraken').secondary }; // with drones of its own
   const { w, s, t } = duel('ragnarok_ark', 'bastion_carrier', { aCfg: ark, rules: weightless });
@@ -180,17 +180,17 @@ function blown() {
     ownDrone = w.drones.find((d) => d.owner === s)!;
   const [shell, farShell] = w.projectiles.filter((p) => p.owner === t);
   const ownShot = Object.assign(newestShot(w), { owner: s });
-  const rock = stillRock(w, 0, 0, 40),
+  const asteroid = stillAsteroid(w, 0, 0, 40),
     hp = blast.damage + 5;
-  rock.hp = hp;
+  asteroid.hp = hp;
   const { x, y } = bomb;
   Object.assign(t, { x: x + 100, y });
   Object.assign(s, { x: x - 60, y });
-  Object.assign(rock, { x, y: y + 80 });
+  Object.assign(asteroid, { x, y: y + 80 });
   for (const e of [enemyDrone, ownDrone, shell, ownShot]) Object.assign(e, { x, y: y - 50, vx: 0, vy: 0 });
   Object.assign(farShell, { x, y: y - blast.radius - farShell.r - 5 });
   shootDown(w, bomb);
-  return { s, t, blast, enemyDrone, ownDrone, shell, farShell, ownShot, rock, hp };
+  return { s, t, blast, enemyDrone, ownDrone, shell, farShell, ownShot, asteroid, hp };
 }
 
 test('a blast hurts an enemy ship, whose crew are also short of those gone in its drones', () => {
@@ -204,10 +204,10 @@ test('a blast pushes a ship straight away from it', () => {
   assert.ok(t.vx > 0 && Math.abs(t.vy) < 1e-9, `${t.vx}, ${t.vy}`);
 });
 
-test('a blast hurts and pushes rocks', () => {
-  const { rock, hp, blast } = blown();
-  assert.equal(rock.hp, hp - blast.damage);
-  assert.ok(rock.vy > 0);
+test('a blast hurts and pushes asteroids', () => {
+  const { asteroid, hp, blast } = blown();
+  assert.equal(asteroid.hp, hp - blast.damage);
+  assert.ok(asteroid.vy > 0);
 });
 
 test('a blast kills enemy drones and wipes out enemy shots', () => {

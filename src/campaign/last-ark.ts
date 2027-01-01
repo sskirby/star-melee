@@ -131,12 +131,8 @@ function saveAce(c: Campaign, ace: Pilot): void {
     [any] = c.perks,
     perk = c.perks.find((p) => p.id === ace.perk)?.id;
   // (One who never got to choose a perk, or whose perk is no more, does so now: `board` draws them anew.)
-  (c.state.waiting ??= []).push({
-    name: ace.name,
-    wins,
-    winsElsewhere: wins,
-    ...(perk ? { perk } : any ? { perks: [any.id] } : {}),
-  });
+  const toChoose = any ? { perks: [any.id] } : {};
+  (c.state.waiting ??= []).push({ name: ace.name, wins, winsElsewhere: wins, ...(perk ? { perk } : toChoose) });
 }
 
 /** Is this anything like what could have been aboard? (It may name what a tweak has taken away since: that is left out.) */

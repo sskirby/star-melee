@@ -31,7 +31,7 @@ test('partners start in the first ships of their team, on its side of the arena'
       [1, 1],
     ],
   );
-  // (Further out the same way, if a belt of rocks is there.)
+  // (Further out the same way, if a belt of asteroids is there.)
   for (const s of w.ships) {
     const at = config.match.teamStartPositions[TEAMS[s.side]][s.nth];
     assert.ok(inLineWith(s, at), `${s.player} at ${s.x}, ${s.y}`);

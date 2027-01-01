@@ -573,6 +573,12 @@ test('an ark that can still move after its work can jump too', () => {
   assert.ok(c.canJump(away(c, 6)));
 });
 
+test('the map says so if a jump would be onto the flagship', () => {
+  const c = at({ wormhole: 1 });
+  const [jump] = actionsAt(c, c.state.flagship);
+  assert.deepEqual([jump.label, jump.fights], ['Jump in and attack the flagship', true]);
+});
+
 test("the map offers to jump where the ark can't go by itself", () => {
   const c = at({ wormhole: 1 });
   assert.deepEqual(

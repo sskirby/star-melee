@@ -94,12 +94,17 @@ export function tradeShip(c: Campaign, ship: FleetShip): Outcome | null {
 /** The duel with them is over, with this much crew left on each side. Their ship joins if ours came home, and what is left of ours is theirs if it didn't. */
 export function settleDuel(c: Campaign, place: Place, ours: number, theirs: number): Outcome {
   const captain = captainOf(c, place)!,
-    beaten = !(theirs > 0),
-    how = beaten ? (ours > 0 ? 'won' : 'neither') : 'lost',
+    how = duelResult(ours, theirs),
     came: Outcome = { ...nothing(), rival: { name: place.name, how } };
   if (how === 'won') {
     c.state.fleet.push(captain);
     came.joined = [captain.id];
   }
   return both(came, c.leave(place))!;
+}
+
+/** How a duel went for us, with this much crew left on each side. */
+function duelResult(ours: number, theirs: number): 'won' | 'lost' | 'neither' {
+  if (theirs > 0) return 'lost';
+  return ours > 0 ? 'won' : 'neither';
 }

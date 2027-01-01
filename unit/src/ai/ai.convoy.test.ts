@@ -14,7 +14,7 @@ import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import type { Input, ShipConfig } from '../../../src/config/types.ts';
 import type { Point } from '../../../src/sim/space/motion.ts';
 import type { Transport } from '../../../src/sim/world/entities.ts';
-import { byId, put, run, still, stillRock, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, put, run, still, stillAsteroid, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { firstIn } from '../sim/missions/convoy.set-up.ts';
 import { tearAt } from './ai.set-up.ts';
@@ -215,7 +215,7 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
     [t] = w.transports;
   w.arena.place(me, t.x - 300, t.y - 80);
   me.angle = radians(0);
-  stillRock(w, me.x + 270, me.y, 15).hp = 99;
+  stillAsteroid(w, me.x + 270, me.y, 15).hp = 99;
   assert.equal(arcsOnTo(w, me, pilot.transportToStop()!, beam, me.angle), true);
   w.fireBeam(me, beam, me.angle);
   assert.ok(t.hp < t.maxHp);

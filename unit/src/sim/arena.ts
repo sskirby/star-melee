@@ -281,8 +281,8 @@ export function decoyAt(w: Fight, owner: Ship, { x, y }: Point, crew = 1): Drone
   return drone;
 }
 
-/** A rock of this size that hangs here. */
-export const stillRock = (w: Fight, x: number, y: number, r: number): Asteroid =>
+/** An asteroid of this size that hangs here. */
+export const stillAsteroid = (w: Fight, x: number, y: number, r: number): Asteroid =>
   w.spawnAsteroid({ x, y, r, vx: 0, vy: 0 });
 
 /** Makes `other` the same as this world, sent to it over the network. */

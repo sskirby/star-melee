@@ -14,7 +14,7 @@ const loaded = loadConfig(readJson),
   rules = campaignRules(loaded);
 
 /** A new campaign from this start: the first one, if left out. */
-export const begin = (id?: string): Campaign => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
+export const begin = (id?: string): Campaign => Campaign.start(rules, ships, 7, upgrades, { from: startOf(rules, id) });
 /** The start that this kind of feat unlocks. */
 export const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === by)!;
 /** The record after this campaign was won, too. */

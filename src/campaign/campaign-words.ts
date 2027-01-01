@@ -139,9 +139,14 @@ export function modText(c: Campaign, { levels }: ArkMod, level: number): string 
 }
 /** How things stand with a mod of the ark's that isn't always ready, or whose use changes with the fleet. '' for any other. */
 export function modNow(c: Campaign, { levels: [{ takesBack, jumps, sharesPerk }] }: ArkMod): string {
-  const wait = takesBack ? c.takeBackWait : jumps ? c.jumpWait : false;
   if (sharesPerk) return c.sharedPerk ? `Now: ${c.sharedPerk.name}.` : 'You have no ace with a perk yet.';
-  return wait === false ? '' : wait === null ? 'Ready.' : `Ready again in ${turnsText(wait)}.`;
+  if (takesBack) return readyText(c.takeBackWait);
+  return jumps ? readyText(c.jumpWait) : '';
+}
+/** `wait`: in turns, null if it is ready, or false if it isn't aboard. */
+function readyText(wait: number | null | false): string {
+  if (wait === false) return '';
+  return wait === null ? 'Ready.' : `Ready again in ${turnsText(wait)}.`;
 }
 /** Said of a mod that is for ships which fight one at a time, while there are two players. */
 export const ONE_PLAYER = 'Does nothing here, as two ships or more always fight side by side.';
@@ -297,11 +302,8 @@ function leftText(c: Campaign, place: Place, i: number): string {
   const { ace, ship, mods } = leftAt(c, place, i) ?? {},
     perk = ace && c.perks.find((p) => p.id === ace.perk);
   if (ace) return `${ace.name} is alive in there${perk ? `: ${lowerFirst(perk.description)}` : ''}`;
-  return ship
-    ? `the blueprint of the ${ship.name}`
-    : mods
-      ? listed(mods.map((m) => lowerFirst(m.name))).replace(' and ', ' or ')
-      : '';
+  if (ship) return `the blueprint of the ${ship.name}`;
+  return mods ? listed(mods.map((m) => lowerFirst(m.name))).replace(' and ', ' or ') : '';
 }
 
 /** Does this option only tell of places, with none left to tell of? */
@@ -472,7 +474,8 @@ export function headingText(c: Campaign, patrol: Mover): string {
     own = 'kind' in patrol ? patrol : null; // (null: the flagship)
   if (!goal || (own && !c.patrols.includes(own))) return '';
   const to = headedFor(c, own, goal);
-  return turns ? `${to}, ${turnsText(turns)} away` : own?.raid ? to : '';
+  if (turns) return `${to}, ${turnsText(turns)} away`;
+  return own?.raid ? to : '';
 }
 
 /** Only the first of some goods: there is no room for more on the map, least of all on a phone. */
@@ -919,19 +922,20 @@ export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
 
 /** The ark moves to a hex. `foes`: who the player knows it meets there. */
 function moveAction(c: Campaign, at: Hex, foes: Place | 'flagship' | undefined): MapAction {
-  const label =
-    foes === 'flagship'
-      ? ATTACK.label
-      : foes
-        ? c.kindOf(foes).options.find((_, i) => foes.guards[i].length)!.name
-        : 'Move here';
-  return { id: 'move', label, fights: !!foes, run: (x) => x.move(at) };
+  return { id: 'move', label: moveLabel(c, foes), fights: !!foes, run: (x) => x.move(at) };
+}
+function moveLabel(c: Campaign, foes: Place | 'flagship' | undefined): string {
+  if (foes === 'flagship') return ATTACK.label;
+  return foes ? c.kindOf(foes).options.find((_, i) => foes.guards[i].length)!.name : 'Move here';
 }
 
 /** The ark jumps to a hex. */
 function jumpAction(at: Hex, foes: Place | 'flagship' | undefined): MapAction {
-  const label = foes === 'flagship' ? 'Jump in and attack the flagship' : foes ? 'Jump in and fight' : 'Jump here';
-  return { id: 'jump', label, fights: !!foes, run: (x) => x.jump(at) };
+  return { id: 'jump', label: jumpLabel(foes), fights: !!foes, run: (x) => x.jump(at) };
+}
+function jumpLabel(foes: Place | 'flagship' | undefined): string {
+  if (foes === 'flagship') return 'Jump in and attack the flagship';
+  return foes ? 'Jump in and fight' : 'Jump here';
 }
 
 /** Is an option of the place where the ark is out of the question? (The market has a button of its own.) */
@@ -1513,7 +1517,7 @@ const convoyText = (convoy: World['convoys'][number]): string =>
 function goalText(world: World | null | undefined, here: readonly number[]): string {
   const left = world ? secondsToHold(world) : null,
     convoy = world?.convoys[0];
-  if (world?.wrecks.length) return world.endTimer !== null ? '' : tugText(world, world.wrecks[0], here);
+  if (world?.wrecks.length) return world.endTimer === null ? tugText(world, world.wrecks[0], here) : '';
   if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   if (convoy) return world.held || world.endTimer !== null ? '' : convoyText(convoy);
   if (left === null) return flagshipText(world);

@@ -19,7 +19,7 @@ import {
   stillShot,
   useAgain,
   sendWorld,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { ability, near } from '../../../support/helpers.ts';
 import { rollTheme } from '../../../../src/sim/world/theme.ts';
@@ -367,9 +367,9 @@ test('a world saved while a flare fires remembers whom it caught', () => {
 
 test('ion jets push asteroids too, not only ships', () => {
   const { w } = around(holdingJets(), [0, 600]);
-  const rock = stillRock(w, 400, 0, 20);
+  const asteroid = stillAsteroid(w, 400, 0, 20);
   steps(w, jets.warning + 0.5);
-  assert.ok(rock.vx > 0, `${rock.vx}`);
+  assert.ok(asteroid.vx > 0, `${asteroid.vx}`);
 });
 
 /** High hazards where a mod has them a thousand times as many. */
@@ -469,22 +469,22 @@ test('a hazard multiplier of 0 means next to no hazards', () => {
 /** Over 300 matches at this level: how many are round a star or a black hole, and the asteroids there are. */
 function tally(level: 'low' | 'normal' | 'high') {
   let hazardous = 0,
-    rocks = 0;
+    asteroids = 0;
   for (let seed = 1; seed <= 300; seed++) {
     const w = new Fight(config, [ships[0], ships[1]], { seed, hazardLevel: level });
     if (w.theme.centralBody.kind !== 'planet') hazardous++;
-    rocks += w.theme.asteroidCount;
+    asteroids += w.theme.asteroidCount;
     assert.equal(w.asteroids.length, w.theme.asteroidCount);
   }
-  return { hazardous, rocks };
+  return { hazardous, asteroids };
 }
 
-test('a world built at a hazard level plays by it: more stars and black holes, rocks and flares at high', () => {
+test('a world built at a hazard level plays by it: more stars and black holes, asteroids and flares at high', () => {
   const low = tally('low'),
     normal = tally('normal'),
     high = tally('high');
   assert.ok(low.hazardous < normal.hazardous && normal.hazardous < high.hazardous, JSON.stringify([low, normal, high]));
-  assert.ok(low.rocks < normal.rocks && normal.rocks < high.rocks);
+  assert.ok(low.asteroids < normal.asteroids && normal.asteroids < high.asteroids);
   // Stars and black holes weigh 2 each beside five planets at 1: about 4 in 9 matches at normal.
   assert.ok(Math.abs(normal.hazardous / 300 - 4 / 9) < 0.08, String(normal.hazardous));
 });

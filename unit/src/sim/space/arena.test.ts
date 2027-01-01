@@ -43,9 +43,9 @@ const alongX = () => new Ray(wrapping(), 0, 0, radians(0));
 
 test('a ray says how far along and aside things are', () => {
   const ray = alongX(),
-    rock = { x: 300, y: 40 };
-  assert.equal(ray.along(rock), 300);
-  assert.equal(ray.aside(rock), 40);
+    asteroid = { x: 300, y: 40 };
+  assert.equal(ray.along(asteroid), 300);
+  assert.equal(ray.aside(asteroid), 40);
   assert.deepEqual(ray.pointAt(120), { x: 120, y: 0 });
 });
 
@@ -78,7 +78,7 @@ test('distance to a line segment is to its nearest point, ends included', () => 
 });
 
 test('closest approach: when two things pass, and how near', () => {
-  // A rock 100 ahead and 30 to the side, coming straight back at us at 50 a second.
+  // An asteroid 100 ahead and 30 to the side, coming straight back at us at 50 a second.
   assert.equal(timeOfClosestApproach(100, 30, -50, 0), 2);
   assert.equal(separationAfter(100, 30, -50, 0, 2), 30);
 });

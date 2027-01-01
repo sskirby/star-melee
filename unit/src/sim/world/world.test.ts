@@ -21,7 +21,7 @@ import {
   withAbility,
   put,
   crewLost,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import type { Projectile, Ship } from '../../../../src/sim/world/world.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
@@ -270,7 +270,7 @@ test('an ordinary dive with the engine on throws every ship out at twice its top
   assert.deepEqual(slow, []);
 });
 
-/** The densest kind of central body (a black hole) at the largest size there is, without its jets and with no rocks. */
+/** The densest kind of central body (a black hole) at the largest size there is, without its jets and with no asteroids. */
 function heaviestBody() {
   // The highest hazard level lets the central body grow biggest.
   const highest = HAZARD_LEVELS.reduce((a, b) => (hazardMultiplier(config, b) > hazardMultiplier(config, a) ? b : a));
@@ -347,14 +347,14 @@ test('a world with a limit stops as soon as there are too many things in it, eve
   );
 });
 
-test('a rock that breaks into endless pieces stays within the limit', () => {
+test('an asteroid that breaks into endless pieces stays within the limit', () => {
   const w = new Fight(
     { ...still, asteroids: { ...still.asteroids, fragments: 1e9 } },
     [byId('bastion_carrier'), byId('bastion_carrier')],
     { seed: 2, maxThings: MAX_THINGS },
   );
-  const rock = stillRock(w, 1000, 900, still.asteroids.splitMinRadius * 2);
-  assert.throws(() => destroyAsteroid(w, rock, true), /things in it/);
+  const asteroid = stillAsteroid(w, 1000, 900, still.asteroids.splitMinRadius * 2);
+  assert.throws(() => destroyAsteroid(w, asteroid, true), /things in it/);
   assert.equal(w.thingCount(), MAX_THINGS);
 });
 

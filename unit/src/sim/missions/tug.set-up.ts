@@ -57,7 +57,7 @@ export function atGate(w: Fight & { wreck: Wreck }, side: number): void {
 }
 
 /** One of the others has the wreck on its line. `d`, the other of them, is near the first of ours. */
-export function towedByFoe() {
+export function towedByEnemy() {
   const w = fight({ rules: game }),
     [a, , c, d] = w.ships;
   beside(w, c);

@@ -39,12 +39,12 @@ test('energy is spent by abilities and regenerates', () => {
   assert.ok(s.energy > after);
 });
 
-for (const [id, foe] of [
+for (const [id, enemy] of [
   ['iron_swarm', 'chrome_raider'],
   ['chrome_raider', 'iron_swarm'],
 ])
   test(`holding fire repeats at the shared rate: ${id}`, () => {
-    const { w, s } = duel(id, foe);
+    const { w, s } = duel(id, enemy);
     hugeBattery(s);
     run(w, 120 * w.dt, [{ primary: true }]);
     assert.equal(uses(w, s), 8);

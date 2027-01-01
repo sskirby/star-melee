@@ -10,7 +10,7 @@ import type { Mine, Ship } from '../../../../src/sim/world/world.ts';
 import { damage } from '../../../../src/sim/encounters/damage.ts';
 import { advanceMines } from '../../../../src/sim/hazards/mine.ts';
 import type { Count, MineConfig } from '../../../../src/config/types.ts';
-import { byId, crewLost, put, run, weightless, sendWorld, stillRock } from '../arena.ts';
+import { byId, crewLost, put, run, weightless, sendWorld, stillAsteroid } from '../arena.ts';
 import { ability, near, readJson } from '../../../support/helpers.ts';
 import { field } from './mine.set-up.ts';
 
@@ -160,12 +160,12 @@ test('a fuse that burns already is not lit again by a neighbour', () => {
 function launched(carrier: string) {
   const w = field(1, { a: byId(carrier) }),
     [m] = w.mines,
-    [me, foe] = w.ships,
+    [me, enemy] = w.ships,
     slot = me.cfg.primary?.type === 'summon' ? 'primary' : 'secondary';
   run(w, 0.1, [{ [slot]: true }]);
   const [d] = w.drones;
   assert.ok(d);
-  return { w, m, foe, d };
+  return { w, m, enemy, d };
 }
 
 /** Lets this mine's fuse run out in one step. */
@@ -190,69 +190,69 @@ test('a drone in the blast of a mine is hurt', () => {
 });
 
 test('a drone that has latched on to a hull is not hurt in the blast', () => {
-  const { w, m, foe, d } = launched('ravager_hulk');
-  w.arena.place(foe, m.x, m.y + spec.blast);
-  Object.assign(d, { attached: foe, offX: 0, offY: -20, drain: 9 });
+  const { w, m, enemy, d } = launched('ravager_hulk');
+  w.arena.place(enemy, m.x, m.y + spec.blast);
+  Object.assign(d, { attached: enemy, offX: 0, offY: -20, drain: 9 });
   blowUp(w, m);
   assert.deepEqual([m.alive, d.alive], [false, true]);
 });
 
-/** A rock flying at a mine, not yet there, with one ship within reach of its blast. */
-function rockComing() {
+/** An asteroid flying at a mine, not yet there, with one ship within reach of its blast. */
+function asteroidComing() {
   const w = field(),
     [m] = w.mines,
-    [me, foe] = w.ships;
+    [me, enemy] = w.ships;
   w.arena.place(me, m.x, m.y + spec.blast + me.r - 2);
   me.vx = me.vy = 0;
-  const rock = w.spawnAsteroid({ r: 40, x: m.x - m.r - 40 - 20, y: m.y, vx: 200, vy: 0 }),
-    hp = (rock.hp = 50);
+  const asteroid = w.spawnAsteroid({ r: 40, x: m.x - m.r - 40 - 20, y: m.y, vx: 200, vy: 0 }),
+    hp = (asteroid.hp = 50);
   m.fuse = 9; // (even with its fuse burning already)
-  return { w, me, foe, rock, hp };
+  return { w, me, enemy, asteroid, hp };
 }
 
-test('a rock that hits a mine sets it off at once, and not before it touches', () => {
-  const { w } = rockComing();
+test('an asteroid that hits a mine sets it off at once, and not before it touches', () => {
+  const { w } = asteroidComing();
   run(w, 0.05);
   assert.equal(w.mines.length, 1, 'only close');
   run(w, 0.1);
   assert.equal(w.mines.length, 0);
 });
 
-test('the blast of a mine hurts the rock that hit it and the ships near it', () => {
-  const { w, me, foe, rock, hp } = rockComing();
+test('the blast of a mine hurts the asteroid that hit it and the ships near it', () => {
+  const { w, me, enemy, asteroid, hp } = asteroidComing();
   run(w, 0.05);
-  assert.equal(rock.hp, hp, 'only close');
+  assert.equal(asteroid.hp, hp, 'only close');
   run(w, 0.1);
-  assert.equal(rock.hp, hp - spec.damage);
-  assert.deepEqual([crewLost(me), crewLost(foe)], [spec.damage, 0]);
+  assert.equal(asteroid.hp, hp - spec.damage);
+  assert.deepEqual([crewLost(me), crewLost(enemy)], [spec.damage, 0]);
 });
 
-/** A rock touching two mines that lie side by side, which the next hit would break. */
-function rockBetweenTwo() {
+/** An asteroid touching two mines that lie side by side, which the next hit would break. */
+function asteroidBetweenTwo() {
   const w = field(2),
     [a, b] = w.mines,
     r = spec.radius + 10;
   moveBeside(b, a, spec.radius * 2 + 4);
   run(w, w.dt);
-  const rock = stillRock(w, (a.x + b.x) / 2, (a.y + b.y) / 2, r);
-  rock.hp = 1;
-  return { w, a, b, rock };
+  const asteroid = stillAsteroid(w, (a.x + b.x) / 2, (a.y + b.y) / 2, r);
+  asteroid.hp = 1;
+  return { w, a, b, asteroid };
 }
 
-test('a rock that is still growing in sets no mine off', () => {
-  const { w, a, b, rock } = rockBetweenTwo();
-  rock.presence = 0.5;
+test('an asteroid that is still growing in sets no mine off', () => {
+  const { w, a, b, asteroid } = asteroidBetweenTwo();
+  asteroid.presence = 0.5;
   advanceMines(w);
   assert.deepEqual([a.alive, b.alive], [true, true], 'growing in');
 });
 
-test('a rock that has broken on one mine sets off no second one', () => {
-  const { w, a, b } = rockBetweenTwo();
+test('an asteroid that has broken on one mine sets off no second one', () => {
+  const { w, a, b } = asteroidBetweenTwo();
   advanceMines(w);
   assert.deepEqual([a.alive, b.alive, b.fuse], [false, true, spec.fuseSeconds - w.dt], 'the second only by the blast');
 });
 
-test('none is laid on a rock', () => {
+test('none is laid on an asteroid', () => {
   const rocky = { ...weightless, asteroids: { ...weightless.asteroids, count: [60, 60] as [Count, Count] } };
   let laid = 0;
   for (let seed = 1; seed <= 20; seed++) {
@@ -274,7 +274,7 @@ test('nothing is set off once the fight is decided', () => {
   run(w, 0.1);
   assert.notEqual(w.endTimer, null);
   w.arena.place(w.ships[0], m.x, m.y);
-  stillRock(w, m.x, m.y, 20);
+  stillAsteroid(w, m.x, m.y, 20);
   run(w, 1);
   assert.equal(w.mines.length, 1);
 });
@@ -305,14 +305,14 @@ test('a bomb with a proximity trigger is not set off by a mine', () => {
 test('nor is the mine that a ship lays', () => {
   const w = field(1, { a: byId('mine_layer'), change: { trigger: 1 as MineConfig['trigger'] } }),
     [m] = w.mines,
-    [me, foe] = w.ships;
+    [me, enemy] = w.ships;
   w.useAbility(me, 'secondary');
   const [laid] = w.projectiles;
   assert.ok(laid.triggerRadius);
   put(laid, m.x + m.r + laid.r + 15, m.y);
   run(w, 1.5);
   assert.deepEqual([laid.alive, m.alive], [true, true]);
-  w.arena.place(foe, laid.x + laid.triggerRadius! + foe.r - 5, laid.y);
+  w.arena.place(enemy, laid.x + laid.triggerRadius! + enemy.r - 5, laid.y);
   run(w, w.dt);
   assert.equal(laid.alive, false);
 });
