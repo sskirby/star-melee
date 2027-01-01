@@ -42,6 +42,13 @@ test('input packing round-trips', () => {
   }
 });
 
+/** Puts a message among those on their way, in the order of arrival: one that left later but travels faster goes first. */
+function putInOrder(queue: { at: number; m: NetMessage }[], message: { at: number; m: NetMessage }): void {
+  let i = queue.length;
+  while (i > 0 && queue[i - 1].at > message.at) i--;
+  queue.splice(i, 0, message);
+}
+
 /**
  * Two HostTicks joined by a fake network that delivers each message `latency` frames later. Keys
  * ('in') and what the host made of them ('ticks') travel as on their own channel, which keeps no order and never resends: `lose` says
@@ -60,6 +67,13 @@ function pair({
   const keysSent = [0, 0];
   const rng = makeRng(99);
   let frame = 0;
+  /** When a message that is sent now arrives, or null if it is lost. Only keys messages are lost or jitter. */
+  const arrivalOf = (m: NetMessage, me: number): number | null => {
+    const at = frame + latency;
+    if (m.type !== 'in' && m.type !== 'ticks') return at;
+    if (lose(keysSent[me]++, me)) return null;
+    return at + Math.floor(rng() * (jitter + 1));
+  };
   const mk = (me: 0 | 1) => {
     const world = new Fight(game, [ships[2], ships[5]], { seed: 77, maxThings });
     return new HostTicks({
@@ -68,16 +82,8 @@ function pair({
       delayTicks,
       hashEvery,
       send: (m: NetMessage) => {
-        let at = frame + latency;
-        if (m.type === 'in' || m.type === 'ticks') {
-          if (lose(keysSent[me]++, me)) return;
-          at += Math.floor(rng() * (jitter + 1));
-        }
-        const q = queues[1 - me];
-        // In order of arrival (a message that left later but travels faster goes first).
-        let i = q.length;
-        while (i > 0 && q[i - 1].at > at) i--;
-        q.splice(i, 0, { at, m: wire(m) });
+        const at = arrivalOf(m, me);
+        if (at !== null) putInOrder(queues[1 - me], { at, m: wire(m) });
       },
     });
   };
@@ -89,21 +95,21 @@ function pair({
   const stalls = [0, 0];
   /** Sides whose match is over: they play no more, but still send what the other may lack (Game.frame). */
   const over = [false, false];
-  const run = (frames: number, ticksPerFrame = 2) => {
-    for (let f = 0; f < frames; f++, frame++) {
-      sides.forEach((s, i) => {
-        while (queues[i].length && queues[i][0].at <= frame) s.receive(queues[i].shift()!.m);
-        if (over[i]) {
-          s.flush();
-          return;
-        }
-        if (targets[i] != null) s.retune(targets[i]!);
-        let k = 0;
-        for (; k < ticksPerFrame; k++) if (!s.advance(inputs[i]())) break;
-        if (k < ticksPerFrame) stalls[i]++;
-        s.flush();
-      });
+  /** One frame of this side: it hears what has arrived, plays and says what is new. */
+  const sideFrame = (s: HostTicks, i: number, ticks: number) => {
+    while (queues[i].length && queues[i][0].at <= frame) s.receive(queues[i].shift()!.m);
+    if (over[i]) {
+      s.flush();
+      return;
     }
+    if (targets[i] != null) s.retune(targets[i]!);
+    let k = 0;
+    for (; k < ticks; k++) if (!s.advance(inputs[i]())) break;
+    if (k < ticks) stalls[i]++;
+    s.flush();
+  };
+  const run = (frames: number, ticksPerFrame = 2) => {
+    for (let f = 0; f < frames; f++, frame++) sides.forEach((s, i) => sideFrame(s, i, ticksPerFrame));
   };
   /** Deliver every message still on its way. */
   const land = () =>
@@ -618,16 +624,20 @@ test('keys from another duel, or acknowledging keys never sent, are ignored', ()
   const [h] = sides;
   const heardOfGuest = () => ({ acked: h.guests[0].acked, theirsTo: h.guests[0].theirsTo, inputs: [...h.inputs[1]] });
   const before = heardOfGuest();
+  /** The guest's next three ticks of keys arrive, all held down, but for what is `wrong` with the message. */
+  const hearKeys = (wrong: { w?: number; ack?: number }) =>
+    h.receive({
+      type: 'in',
+      w: h.seed,
+      t: h.guests[0].theirsTo,
+      b: [31, 31, 31],
+      at: h.tick,
+      ack: h.scheduledTo,
+      ...wrong,
+    });
   // The last duel started at tick 0 too, so its late keys look near enough to this one's.
-  h.receive({
-    type: 'in',
-    w: (h.seed + 7919) >>> 0,
-    t: h.guests[0].theirsTo,
-    b: [31, 31, 31],
-    at: h.tick,
-    ack: h.scheduledTo,
-  });
-  h.receive({ type: 'in', w: h.seed, t: h.guests[0].theirsTo, b: [31, 31, 31], at: h.tick, ack: h.scheduledTo + 5 });
+  hearKeys({ w: (h.seed + 7919) >>> 0 });
+  hearKeys({ ack: h.scheduledTo + 5 });
   assert.deepEqual(heardOfGuest(), before);
 });
 

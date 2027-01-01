@@ -19,8 +19,11 @@ const A = byId('iron_swarm'),
   spec = campaign.convoys;
 const SIDES = [0, 0, 1];
 
-// One test, as the fight with a convoy takes a while to fly.
-test('it plays the same from a snapshot, and in a replay after going back in it', () => {
+/**
+ * A fight with a convoy, flown to its end and recorded. Once two transports are out, a second world takes a snapshot of it,
+ * plays on beside it, and is checked to stay the same.
+ */
+function recordedWithSnapshot() {
   const options = { teamFleets: [[A, B], [B]], convoy: { side: 1, count: 3, spec } };
   const setup = {
     game: calm,
@@ -44,6 +47,12 @@ test('it plays the same from a snapshot, and in a replay after going back in it'
       sendWorld(w, (other = new Fight(calm, setup.seats, { ...options, seed: 4 })));
     if (other) assert.equal(hashWorld(other), hashes.at(-1), `snapshot at ${w.time}`);
   }
+  return { w, other, recording, hashes };
+}
+
+// One test, as the fight with a convoy takes a while to fly.
+test('it plays the same from a snapshot, and in a replay after going back in it', () => {
+  const { w, other, recording, hashes } = recordedWithSnapshot();
   assert.ok(w.over && other && w.convoys[0].caught);
   const replay = new Replay(recording);
   assert.equal(playToEnd(replay), hashes.at(-1));

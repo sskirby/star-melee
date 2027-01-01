@@ -70,27 +70,34 @@ test('no ship can hurt an ally with its weapons, whatever they are', () => {
   assert.ok(hurtAsEnemy > ships.length * 0.7, `${hurtAsEnemy} of ${ships.length} hurt an enemy there`);
 });
 
-for (const [name, sides, hurtMore] of [
-  ['a ram that meets an ally only bumps it, like any other ship, and is kept for an enemy', [0, 0, 1], false],
-  ['a ram that meets an enemy hurts it more than a bump, and is spent', [0, 1, 1], true],
-] as const)
-  test(name, () => {
-    const w = threeShips('basilica_dreadnought', sides),
-      [s, other, far] = w.ships;
-    put(s, 0, 800, { angle: radians(0) });
-    put(other, s.r + other.r + 20, 800);
-    put(far, -1500, 800);
-    w.step([{ secondary: true }]);
-    assert.ok(s.buff?.ab.ramDamage, 'ready to ram');
-    Object.assign(s, { vx: 300, vy: 0 });
-    Object.assign(other, { vx: 0, vy: 0 });
-    run(w, 0.3);
-    assert.ok(other.vx > 0, 'they met');
-    const lost = crewLost(other),
-      { ramDamage } = ability(s.cfg, 'secondary', 'buff');
-    assert.ok(hurtMore ? lost > ramDamage! : lost > 0 && lost < ramDamage!, `lost ${lost}`);
-    assert.equal(!!s.buff, !hurtMore);
-  });
+/** A Basilica rams the ship beside it, with sides like these: what that ship lost, next to what the ram does. */
+function rammed(sides: readonly number[]) {
+  const w = threeShips('basilica_dreadnought', sides),
+    [s, other, far] = w.ships;
+  put(s, 0, 800, { angle: radians(0) });
+  put(other, s.r + other.r + 20, 800);
+  put(far, -1500, 800);
+  w.step([{ secondary: true }]);
+  assert.ok(s.buff?.ab.ramDamage, 'ready to ram');
+  Object.assign(s, { vx: 300, vy: 0 });
+  Object.assign(other, { vx: 0, vy: 0 });
+  run(w, 0.3);
+  assert.ok(other.vx > 0, 'they met');
+  const { ramDamage } = ability(s.cfg, 'secondary', 'buff');
+  return { s, lost: crewLost(other), ramDamage: ramDamage! };
+}
+
+test('a ram that meets an ally only bumps it, like any other ship, and is kept for an enemy', () => {
+  const { s, lost, ramDamage } = rammed([0, 0, 1]);
+  assert.ok(lost > 0 && lost < ramDamage, `lost ${lost}`);
+  assert.equal(!!s.buff, true);
+});
+
+test('a ram that meets an enemy hurts it more than a bump, and is spent', () => {
+  const { s, lost, ramDamage } = rammed([0, 1, 1]);
+  assert.ok(lost > ramDamage, `lost ${lost}`);
+  assert.equal(!!s.buff, false);
+});
 
 for (const [name, sides, moves] of [
   ['a pulse does not push an ally', [0, 0, 1], false],

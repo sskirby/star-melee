@@ -260,26 +260,36 @@ const startAFightAndLeaveIt = (page: Page) =>
     k.showMenu();
   });
 
+const firstPlayers = async (page: Page, sel: string) =>
+  (await page.locator(`#players .player:first-child ${sel}`).boundingBox())!;
+
+/** The ship that player 1's keys are on shows in its list, and in a window of this height. */
+async function expectShipInSight(page: Page, height: number): Promise<void> {
+  const ship = await firstPlayers(page, 'li.on'),
+    list = (await page.locator('.team-list').first().boundingBox())!;
+  expect(ship.y, 'li.on').toBeGreaterThanOrEqual(list.y - 1);
+  expect(ship.y + ship.height, 'li.on').toBeLessThanOrEqual(Math.min(height, list.y + list.height) + 1);
+}
+
+/** The budget that player 1's keys are on shows in a window of this height. */
+async function expectBudgetInSight(page: Page, height: number): Promise<void> {
+  const budget = await firstPlayers(page, '.budget.on');
+  expect(budget.y, '.budget.on').toBeGreaterThanOrEqual(0);
+  expect(budget.y + budget.height, '.budget.on').toBeLessThanOrEqual(height + 1);
+}
+
 test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await openGame(page);
   await meleeWithTheLargestTeam(page);
-  const inSight = async (sel: string, height = 420) => {
-    const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(),
-      list = (await page.locator('.team-list').first().boundingBox())!;
-    expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);
-    expect(at!.y + at!.height, sel).toBeLessThanOrEqual(
-      Math.min(height, sel === 'li.on' ? list.y + list.height : height) + 1,
-    );
-  };
   await pressTimes(page, 'KeyS', 8);
-  await inSight('li.on');
+  await expectShipInSight(page, 420);
   await pressTimes(page, 'KeyW', 12);
-  await inSight('.budget.on');
+  await expectBudgetInSight(page, 420);
   await pressTimes(page, 'KeyS', 8);
   await page.setViewportSize({ width: 1280, height: 720 });
   await startAFightAndLeaveIt(page);
-  await inSight('li.on', 720);
+  await expectShipInSight(page, 720);
 });
 
 /** A melee of three on which the first player's ship, their last, has just been shot down. */
@@ -427,6 +437,17 @@ const switchToTheSecondMode = (page: Page) =>
     for (const s of window.starMelee.world!.ships) s.mode = 1;
   });
 
+async function setEnergyOfAll(page: Page, energy: number): Promise<void> {
+  await page.evaluate((energy) => {
+    for (const s of window.starMelee.world!.ships) s.energy = energy;
+  }, energy);
+  await tick(page);
+}
+
+/** As much energy as every ship in the fight can hold. */
+const smallestFullEnergy = (page: Page) =>
+  page.evaluate(() => Math.min(...window.starMelee.world!.ships.map((s) => s.cfg.energy.max)));
+
 test("the HUD names each player's abilities, with keys and energy costs, and dims what there isn't the energy for", async ({
   page,
 }) => {
@@ -434,12 +455,6 @@ test("the HUD names each player's abilities, with keys and energy costs, and dim
   const start = (humans: [boolean, boolean]) =>
     startDuel(page, { ships: ['talon_interceptor', 'dawnstar_battleship'], humans, seed: 1 });
   const label = (i: number, slot: string) => page.locator(`#hud .p${i} .ability[data-slot="${slot}"]`);
-  const setEnergy = async (energy: number) => {
-    await page.evaluate((energy) => {
-      for (const s of window.starMelee.world!.ships) s.energy = energy;
-    }, energy);
-    await tick(page);
-  };
   await start([true, true]);
   const abilities = await abilitiesOfShips(page);
   const keys = [
@@ -454,12 +469,12 @@ test("the HUD names each player's abilities, with keys and energy costs, and dim
       await expect(label(i, slot).locator('.cost')).toHaveText(`${cost}${pours ? '+' : ''}`);
     }
   }
-  await setEnergy(0);
+  await setEnergyOfAll(page, 0);
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '0.45');
   // New ones come up dimmed, before the next frame.
   await goFromTouchToKeys(page);
   await expect(label(0, 'secondary')).toHaveCSS('opacity', '0.45');
-  await setEnergy(await page.evaluate(() => Math.min(...window.starMelee.world!.ships.map((s) => s.cfg.energy.max))));
+  await setEnergyOfAll(page, await smallestFullEnergy(page));
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '1');
 
   // The one that switches a ship between two modes says which it is in, but for the hull that shows it.

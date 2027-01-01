@@ -68,24 +68,57 @@ const match: fc.Arbitrary<Match> = fc.record({
 /** Frames a keys message takes at best. */
 const LATENCY = 2;
 
-/** Plays it all, and returns how often a guest was left behind and came back. */
-function play({ players, delay, hashEvery, countdown, frames }: Match): number {
-  const everyone = Array.from({ length: players }, (_, i) => i),
-    others = everyone.slice(1);
-  let now = 0;
-  let current = frames[0];
-  /** On the way to a guest from the host, and back: keys messages, and the ordered channel, which `held` stops. */
-  const line = () => ({ keys: [] as { at: number; m: NetMessage }[], ordered: [] as NetMessage[], held: false });
-  const down = everyone.map(line),
-    up = everyone.map(line);
-  let drifts = 0,
-    returns = 0;
-  /** Every player's keys at each tick, as each side played them. (A guest who was left behind lacks some.) */
-  const played: number[][][] = everyone.map(() => []);
-  /** Ticks found the same on each side so far. */
-  const compared = everyone.map(() => 0);
+/** On the way from the host to a guest, or back: keys messages, and the ordered channel, which `held` stops. */
+const newLine = () => ({ keys: [] as { at: number; m: NetMessage }[], ordered: [] as NetMessage[], held: false });
+type Line = ReturnType<typeof newLine>;
 
-  const mk = (me: number) => {
+/** What gets to the other end by now: what the ordered channel lets through, then the keys messages, as they arrive. */
+function arrivals(line: Line, now: number): NetMessage[] {
+  const due = line.keys
+    .filter((q) => q.at <= now)
+    .sort((a, b) => a.at - b.at)
+    .map((q) => q.m);
+  line.keys = line.keys.filter((q) => q.at > now);
+  return [...(line.held ? [] : line.ordered.splice(0)), ...due];
+}
+
+/** A match over the network that the frames describe: everyone's side of it, and the lines between them. */
+class NetMatch {
+  readonly config: Omit<Match, 'frames'>;
+  readonly everyone: number[];
+  readonly others: number[];
+  readonly down: Line[];
+  readonly up: Line[];
+  readonly sides: HostTicks[];
+  /** How often a guest was left behind and came back. */
+  returns = 0;
+  private now = 0;
+  private current: Frame;
+  private drifts = 0;
+  /** Every player's keys at each tick, as each side played them. (A guest who was left behind lacks some.) */
+  private readonly played: number[][][];
+  /** Ticks found the same on each side so far. */
+  private readonly compared: number[];
+
+  constructor({ frames, ...config }: Match) {
+    this.config = config;
+    this.current = frames[0];
+    this.everyone = Array.from({ length: config.players }, (_, i) => i);
+    this.others = this.everyone.slice(1);
+    this.down = this.everyone.map(newLine);
+    this.up = this.everyone.map(newLine);
+    this.played = this.everyone.map(() => []);
+    this.compared = this.everyone.map(() => 0);
+    this.sides = this.everyone.map((me) => this.newSide(me));
+    this.host.onLeftBehind = (p) => this.joinAgain(p);
+  }
+
+  get host(): HostTicks {
+    return this.sides[0];
+  }
+
+  private newSide(me: number): HostTicks {
+    const { players, delay, hashEvery, countdown } = this.config;
     const world = new Fight(
       calm,
       [2, 5, 7, 11].slice(0, players).map((i) => ships[i]),
@@ -97,93 +130,118 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
       delayTicks: delay,
       hashEvery,
       countdown,
-      send: (m, to) => {
-        for (const { keys, ordered } of me ? [up[me]] : (to ? [to] : others).map((p) => down[p])) {
-          if (m.type !== 'in' && m.type !== 'ticks') ordered.push(wire(m));
-          else if (!current.lose) keys.push({ at: now + LATENCY + current.late, m: wire(m) });
-        }
-      },
+      send: (m, to) => this.send(me, m, to),
     });
     hostTicks.onTick = (t, ...keys) => {
-      assert.equal(t, me ? sides[me].tick : played[0].length, 'a tick played twice, or passed over');
-      assert.equal(played[me][t], undefined, 'a tick played twice');
-      played[me][t] = keys;
+      assert.equal(t, me ? this.sides[me].tick : this.played[0].length, 'a tick played twice, or passed over');
+      assert.equal(this.played[me][t], undefined, 'a tick played twice');
+      this.played[me][t] = keys;
     };
     return hostTicks;
-  };
-  const sides = everyone.map(mk),
-    [host] = sides;
-  host.onLeftBehind = (p) => {
-    // it joins again: a new connection, and the world as it is now
-    returns++;
-    down[p] = line();
-    up[p] = line();
-    sides[p] = mk(p);
-    loadWorld(sides[p].world, wire(saveWorld(host.world)));
-    sides[p].startAt(host.tick, host.paused, host.pausedBy, host.goesAt);
-    played[p] = [];
-    played[p].length = host.tick;
-    compared[p] = host.tick;
-    host.rejoin(p);
-  };
+  }
 
-  const step = (f: Frame) => {
-    current = f;
-    now++;
-    const me = f.who % players;
-    const lines = me ? [down[me]] : others.map((p) => up[p]);
-    if (f.hold !== undefined) for (const l of lines) l.held = f.hold;
+  private send(me: number, m: NetMessage, to?: number): void {
+    const lines = me ? [this.up[me]] : (to ? [to] : this.others).map((p) => this.down[p]);
+    for (const { keys, ordered } of lines) {
+      if (m.type !== 'in' && m.type !== 'ticks') ordered.push(wire(m));
+      else if (!this.current.lose) keys.push({ at: this.now + LATENCY + this.current.late, m: wire(m) });
+    }
+  }
+
+  /** A guest who was left behind joins again: a new connection, and the world as it is now. */
+  private joinAgain(p: number): void {
+    const { host } = this;
+    this.returns++;
+    this.down[p] = newLine();
+    this.up[p] = newLine();
+    this.sides[p] = this.newSide(p);
+    loadWorld(this.sides[p].world, wire(saveWorld(host.world)));
+    this.sides[p].startAt(host.tick, host.paused, host.pausedBy, host.goesAt);
+    this.played[p] = [];
+    this.played[p].length = host.tick;
+    this.compared[p] = host.tick;
+    host.rejoin(p);
+  }
+
+  /** One frame on one side: what has arrived for it, then what it does. */
+  step(f: Frame): void {
+    this.current = f;
+    this.now++;
+    const me = f.who % this.config.players;
+    this.receive(me, f.hold);
+    this.play(me, f);
+    this.assertInStep();
+  }
+
+  private receive(me: number, hold: boolean | undefined): void {
+    const lines = me ? [this.down[me]] : this.others.map((p) => this.up[p]);
+    if (hold !== undefined) for (const l of lines) l.held = hold;
     lines.forEach((l, i) => {
-      const due = l.keys
-        .filter((q) => q.at <= now)
-        .sort((a, b) => a.at - b.at)
-        .map((q) => q.m);
-      l.keys = l.keys.filter((q) => q.at > now);
-      for (const m of [...(l.held ? [] : l.ordered.splice(0)), ...due]) {
+      for (const m of arrivals(l, this.now)) {
         assert.ok(isReceived(m));
-        sides[me].receive(m, i + 1);
+        this.sides[me].receive(m, i + 1);
       }
     });
-    const side = sides[me];
+  }
+
+  private play(me: number, f: Frame): void {
+    const side = this.sides[me];
     if (f.ask) side.request = f.ask;
     if (f.retune) side.retune(f.retune);
     if (f.drift && me && side.tick > 0) {
       side.world.ships[0].x += 1e-6;
-      drifts++;
+      this.drifts++;
     }
     for (let i = 0; i < f.ticks; i++) if (!side.advance(unpackInput(f.keys))) break;
     side.flush();
+  }
 
-    for (const p of others) {
-      const guest = sides[p];
+  /** Every guest has played the host's keys, and is neither ahead of the host nor far behind it. */
+  private assertInStep(): void {
+    const { host, played, compared } = this;
+    for (const p of this.others) {
+      const guest = this.sides[p];
       for (; compared[p] < Math.min(host.tick, guest.tick); compared[p]++)
         assert.deepEqual(played[p][compared[p]], played[0][compared[p]], `other keys at tick ${compared[p]}`);
       assert.ok(guest.tick <= host.tick, 'a guest played a tick before the host');
       assert.ok(
-        host.tick <= guest.tick + (players > 2 ? 1200 : 121 + guest.delayTicks + 30),
+        host.tick <= guest.tick + (this.config.players > 2 ? 1200 : 121 + guest.delayTicks + 30),
         'the host left a guest behind',
       );
     }
-  };
-  frames.forEach(step);
+  }
 
-  // The network recovers. All play on to the same tick, far enough to compare fingerprints and to
-  // get over a drift, then send what is left.
-  for (const l of [...down, ...up]) l.held = false;
-  const end = host.tick + 2 * hashEvery + 60;
-  const good = (who: number, ticks: number) => step({ who, ticks, keys: 0, lose: false, late: 0 });
-  for (let i = 0; i < 400 && sides.some((s) => s.tick < end); i++)
-    for (const who of everyone) good(who, clamp(end - sides[who].tick, 0, 4));
-  for (let i = 0; i < 12; i++) for (const who of everyone) good(who, 0);
+  /**
+   * The network recovers. All play on to the same tick, far enough to compare fingerprints and to
+   * get over a drift, then send what is left. Returns that tick.
+   */
+  playOut(): number {
+    for (const l of [...this.down, ...this.up]) l.held = false;
+    const end = this.host.tick + 2 * this.config.hashEvery + 60;
+    const good = (who: number, ticks: number) => this.step({ who, ticks, keys: 0, lose: false, late: 0 });
+    for (let i = 0; i < 400 && this.sides.some((s) => s.tick < end); i++)
+      for (const who of this.everyone) good(who, clamp(end - this.sides[who].tick, 0, 4));
+    for (let i = 0; i < 12; i++) for (const who of this.everyone) good(who, 0);
+    return end;
+  }
 
-  assert.deepEqual(
-    sides.map((s) => s.tick),
-    everyone.map(() => end),
-    'stuck',
-  );
-  for (const p of others) {
-    const guest = sides[p],
-      heard = host.guests[p - 1];
+  assertSameFight(end: number): void {
+    const { host, sides } = this;
+    assert.deepEqual(
+      sides.map((s) => s.tick),
+      this.everyone.map(() => end),
+      'stuck',
+    );
+    for (const p of this.others) this.assertSameAsHost(sides[p], host.guests[p - 1]);
+    assert.ok(
+      this.others.reduce((n, p) => n + sides[p].resyncs, 0) <= this.drifts,
+      `resyncs for ${this.drifts} drifts`,
+    );
+  }
+
+  /** `heard`: what the host has heard from this guest. */
+  private assertSameAsHost(guest: HostTicks, heard: HostTicks['guests'][number]): void {
+    const { host } = this;
     assert.deepEqual(
       [guest.paused, guest.pausedBy, guest.goesAt],
       [host.paused, host.pausedBy, host.goesAt],
@@ -201,8 +259,15 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
     assert.equal(heard.theirsTo, guest.scheduledTo);
     assert.ok(!heard.owesAck && !guest.owesAck, 'would go on sending for ever');
   }
-  assert.ok(others.reduce((n, p) => n + sides[p].resyncs, 0) <= drifts, `resyncs for ${drifts} drifts`);
-  return returns;
+}
+
+/** Plays it all, and returns how often a guest was left behind and came back. */
+function play(match: Match): number {
+  const net = new NetMatch(match);
+  for (const f of match.frames) net.step(f);
+  const end = net.playOut();
+  net.assertSameFight(end);
+  return net.returns;
 }
 
 test('any mix of loss, delay, reordering, stalls, pauses, retunes and drift ends in the same fight', () =>

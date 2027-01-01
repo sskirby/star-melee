@@ -10,6 +10,7 @@ import { onTheWayOut, wayOut, type LastWay } from '../../../src/render/way-out.t
 import { engineThrust } from '../../../src/sim/ship/engine.ts';
 import { byId, config, ships, still } from '../sim/arena.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 
 /** A plain planet of this size, heavy for it, in place of the body that the first seed draws. */
 function heavyPlanet(size: number) {
@@ -20,6 +21,12 @@ function heavyPlanet(size: number) {
     mass: config.centralBody.mass * size ** 3 * 1.6,
   });
   return theme;
+}
+
+/** What a pilot who follows the arrow presses. With no arrow, they just burn straight up. */
+function keysToFollow(s: Ship, way: ReturnType<typeof wayOut>) {
+  const off = normAngle((way?.heading ?? angleOf(s.x, s.y)) - s.angle);
+  return { thrust: way ? onTheWayOut(s, way) : true, left: off > 0.03, right: off < -0.03 };
 }
 
 /** How long `cfg` takes to get out of the biggest black hole (its jets left out) by following the arrow, `gap` above the surface at first, circling at `vy` and diving at `dive`. */
@@ -37,9 +44,7 @@ function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number 
     const way = wayOut(w, s, last);
     last.shown = !!way;
     last.side = way?.side ?? last.side;
-    // With no arrow, just burn straight up.
-    const off = normAngle((way?.heading ?? angleOf(s.x, s.y)) - s.angle);
-    w.step([{ thrust: way ? onTheWayOut(s, way) : true, left: off > 0.03, right: off < -0.03 }]);
+    w.step([keysToFollow(s, way)]);
   }
   return Infinity;
 }

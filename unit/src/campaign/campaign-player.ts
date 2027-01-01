@@ -177,31 +177,40 @@ function fightOn(c: Campaign, fly: Fly): void {
 function goalOf(c: Campaign, ready: boolean): Hex {
   const { state } = c,
     crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
-  const goals: Hex[] = ready
-    ? [state.flagship]
-    : state.places.filter(
-        (p) =>
-          !p.held &&
-          !c.kindOf(p).gate /* which bring nothing */ &&
-          c.isNoticed(p) &&
-          (crew > 25 || !p.guards[0].length),
-      );
-  goals.push(
-    ...questsOf(c)
-      .filter((q) => hasSpot(q) && (stepOf(c, q).go || crew > 25))
-      .map((q) => q.at),
+  const goals: Hex[] = ready ? [state.flagship] : placesWorthTaking(c, crew);
+  goals.push(...questSpots(c, crew), ...signalsToLookInto(c));
+  return nearest(state.ark, goals) ?? furtherEast(c);
+}
+
+/** Places to take that are known of, and that the fleet is up to: with few crew, only those that nobody guards. */
+function placesWorthTaking(c: Campaign, crew: number): Hex[] {
+  return c.state.places.filter(
+    (p) =>
+      !p.held && !c.kindOf(p).gate /* which bring nothing */ && c.isNoticed(p) && (crew > 25 || !p.guards[0].length),
   );
-  goals.push(
-    ...questsOf(c)
-      .filter((q) => q.signal)
-      .map((q) => lookAt(c, q)),
-  );
-  return (
-    goals.sort((a, b) => hexDistance(state.ark, a) - hexDistance(state.ark, b))[0] ?? {
-      row: state.ark.row,
-      col: Math.min(c.rules.map.width - 1, state.ark.col + 2),
-    }
-  );
+}
+
+/** Where quests want the ark, if the fleet is up to it. */
+function questSpots(c: Campaign, crew: number): Hex[] {
+  return questsOf(c)
+    .filter((q) => hasSpot(q) && (stepOf(c, q).go || crew > 25))
+    .map((q) => q.at);
+}
+
+function signalsToLookInto(c: Campaign): Hex[] {
+  return questsOf(c)
+    .filter((q) => q.signal)
+    .map((q) => lookAt(c, q));
+}
+
+function nearest(from: Hex, goals: Hex[]): Hex | undefined {
+  return goals.sort((a, b) => hexDistance(from, a) - hexDistance(from, b))[0];
+}
+
+/** Where to head with nothing to go to. */
+function furtherEast(c: Campaign): Hex {
+  const { ark } = c.state;
+  return { row: ark.row, col: Math.min(c.rules.map.width - 1, ark.col + 2) };
 }
 
 /** Goes as far toward it as the turn's moves take the ark, jumping if that is too far and it can. */

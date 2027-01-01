@@ -185,17 +185,8 @@ const facts = (e: object) =>
     return typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v;
   });
 
-/** Everything alive after those turns, first what is on the side of `a`. `swapped`: the ship of `b` is player 1. */
-function endOfTurns({ a, b, gap, roll, rock, keys }: Turns, swapped: boolean) {
-  const order = swapped ? [1, 0] : [0, 1],
-    starts = [a, b];
-  const w = new Fight(
-    calm,
-    order.map((i) => withItsLuck(starts[i])),
-    { seed: 1 },
-  );
-  sameLuckForBoth(w, roll);
-  const mine = order.map((i) => w.ships[i]);
+/** The two face each other, `gap` apart, each as it starts. */
+function faceOff(w: Fight, mine: Fight['ships'], starts: Turns['a'][], gap: number): void {
   mine.forEach((s, i) => {
     const { crew, energy, cloak, vx, facing } = starts[i];
     w.arena.place(s, i * (mine[0].r + mine[1].r + gap), 600);
@@ -208,19 +199,42 @@ function endOfTurns({ a, b, gap, roll, rock, keys }: Turns, swapped: boolean) {
       cloak,
     });
   });
-  if (rock) w.spawnAsteroid({ x: mine[0].r + 30, y: 600, vx: 0, vy: 0, r: 10 });
-  // Each press lasts long enough for a charged beam to go off and a repeat to come round.
+}
+
+/** Both press their keys, turn about. Each press lasts long enough for a charged beam to go off and a repeat to come round. */
+function pressInTurn(w: Fight, order: number[], keys: Turns['keys']): void {
   for (const press of keys) {
     for (let i = 0; i < 20; i++)
       takeTurns(
         w,
         order.map((at) => unpackInput(press[at])),
       );
-    for (const p of w.projectiles) {
-      p.x += p.vx * 0.3;
-      p.y += p.vy * 0.3;
-    } // so that they meet the other's next press
+    letShotsFlyOn(w);
   }
+}
+
+/** So that they meet the other's next press. */
+function letShotsFlyOn(w: Fight): void {
+  for (const p of w.projectiles) {
+    p.x += p.vx * 0.3;
+    p.y += p.vy * 0.3;
+  }
+}
+
+/** Everything alive after those turns, first what is on the side of `a`. `swapped`: the ship of `b` is player 1. */
+function endOfTurns({ a, b, gap, roll, rock, keys }: Turns, swapped: boolean) {
+  const order = swapped ? [1, 0] : [0, 1],
+    starts = [a, b];
+  const w = new Fight(
+    calm,
+    order.map((i) => withItsLuck(starts[i])),
+    { seed: 1 },
+  );
+  sameLuckForBoth(w, roll);
+  const mine = order.map((i) => w.ships[i]);
+  faceOff(w, mine, starts, gap);
+  if (rock) w.spawnAsteroid({ x: mine[0].r + 30, y: 600, vx: 0, vy: 0, r: 10 });
+  pressInTurn(w, order, keys);
   return [
     ...mine.map((s) => [
       facts(s),

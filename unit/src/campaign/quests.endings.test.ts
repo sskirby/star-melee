@@ -124,6 +124,15 @@ function cheapestOf({ ship, score: [least, most] = [0, Infinity] }: CampaignQues
   return Math.min(...about.map((s) => inMetal(campaign.costOf(s.id))));
 }
 
+/** What a quest gives, in metal. */
+function worthOf(id: string, gives: object, cheapestShip: number): number {
+  return Object.entries(gives).reduce((n, [what, much]) => {
+    const each = what === 'ship' ? cheapestShip : WORTH[what];
+    assert.ok(Number.isFinite(each), `${id} gives ${what}: say above what that is worth`);
+    return n + each * Number(much);
+  }, 0);
+}
+
 test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
   const battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
   for (const card of shipped.quests.list) {
@@ -132,11 +141,7 @@ test('every quest pays more than a battle does, however it ends, as it takes sev
     const endings = steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []),
       costs = steps.reduce((n, { give }) => n + (give ? inMetal(give) : 0), 0);
     for (const g of endings.length ? endings : [gives!]) {
-      const worth = Object.entries(g).reduce((n, [what, much]) => {
-        const each = what === 'ship' ? cheapest : WORTH[what];
-        assert.ok(Number.isFinite(each), `${id} gives ${what}: say above what that is worth`);
-        return n + each * Number(much);
-      }, -costs);
+      const worth = worthOf(id, g, cheapest) - costs;
       assert.ok(worth > battle, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}, and a battle ${battle}`);
     }
   }
@@ -164,34 +169,36 @@ test('a quest that ends with going somewhere gives what it has on arrival', () =
   assert.deepEqual(c.move(at), { metal: 9, crew: 0, blueprints: [], lost: [], quests: [{ id: card.id, how: 'done' }] });
 });
 
+/** A patrol has caught the ark, and every ship is lost: what came of it, and where the ark is then. */
+function fleeFromPatrol(c: Campaign, rules: Campaign['rules'], quests: Campaign['state']['quests']) {
+  const patrol = {
+    row: 4,
+    col: 6,
+    kind: 'patrol',
+    name: 'Patrol',
+    guards: [['iron_swarm']],
+    held: false,
+    goal: { row: 4, col: 5 },
+  };
+  const d = new Campaign(
+    { ...rules, places: places('call', 'patrol') },
+    ships,
+    {
+      ...structuredClone(c.state),
+      places: [patrol],
+      noticed: [],
+      ark: { row: 4, col: 5 },
+      quests,
+      battle: { caughtBy: { row: 4, col: 6 } },
+    },
+    upgrades,
+  );
+  return { came: endBattle(d, { ours: noneLeft(d), theirs: [5] }), to: d.state.ark };
+}
+
 test('a quest that ends with going somewhere also does as the ark gets there fleeing from a battle', () => {
   const { c, rules } = aMoveFromArriving();
-  /** A patrol has caught the ark, and every ship is lost: what came of it, and where the ark is then. */
-  const flee = (quests: typeof c.state.quests) => {
-    const patrol = {
-      row: 4,
-      col: 6,
-      kind: 'patrol',
-      name: 'Patrol',
-      guards: [['iron_swarm']],
-      held: false,
-      goal: { row: 4, col: 5 },
-    };
-    const d = new Campaign(
-      { ...rules, places: places('call', 'patrol') },
-      ships,
-      {
-        ...structuredClone(c.state),
-        places: [patrol],
-        noticed: [],
-        ark: { row: 4, col: 5 },
-        quests,
-        battle: { caughtBy: { row: 4, col: 6 } },
-      },
-      upgrades,
-    );
-    return { came: endBattle(d, { ours: noneLeft(d), theirs: [5] }), to: d.state.ark };
-  };
+  const flee = (quests: typeof c.state.quests) => fleeFromPatrol(c, rules, quests);
   assert.equal(flee([{ ...c.state.quests![0], at: flee([]).to }]).came.metal, 9);
 });
 

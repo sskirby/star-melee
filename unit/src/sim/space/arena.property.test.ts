@@ -10,6 +10,7 @@ import { QUARTER_TURN, normAngle, radians, turned } from '../../../../src/maths/
 import { limitSpeed, speedOf, turnToward } from '../../../../src/sim/space/motion.ts';
 import { hypot } from '../../../../src/maths/trig.ts';
 import { near } from '../../../support/helpers.ts';
+import type { Point } from '../../../../src/sim/space/motion.ts';
 
 const W = 4800,
   H = 2700; // (different, so that mixing them up shows)
@@ -99,6 +100,12 @@ test('arena: two things touch exactly when they are nearer than their sizes, als
   );
 });
 
+/** How far along the ray a walk in steps first comes within `radius` of `p`, or null if it never does. */
+function walkInto(ray: Ray, p: Point, radius: number, length: number, step: number): number | null {
+  for (let s = 0; s <= length; s += step) if (arena.distance(ray.pointAt(s), p) <= radius) return s;
+  return null;
+}
+
 test('ray: it enters a circle where walking along it first touches', () => {
   const shot = fc.record({
     from: inside,
@@ -119,9 +126,7 @@ test('ray: it enters a circle where walking along it first touches', () => {
       );
       const entry = ray.entry(p, radius, length);
       const step = 0.5;
-      let walked: number | null = null;
-      for (let s = 0; s <= length && walked === null; s += step)
-        if (arena.distance(ray.pointAt(s), p) <= radius) walked = s;
+      const walked = walkInto(ray, p, radius, length, step);
       if (walked !== null)
         assert.ok(
           entry !== null && entry <= walked + 1e-6 && entry > walked - step - 1e-6,

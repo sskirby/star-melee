@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from '../support/bare-game.ts';
 import { parts } from '../support/scene-game.ts';
+import type { Game } from '../../src/app/main.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { BetweenSteps } from '../../src/render/between-steps.ts';
 import { waveReach } from '../../src/sim/asteroid/bend.ts';
@@ -16,6 +17,19 @@ import type { CentralBodyKind } from '../../src/config/types.ts';
 
 /** (The wreck of the lost ship makes a picture, which nothing here looks at.) */
 Object.assign(globalThis, { ImageData: class {} });
+
+/** Lose a ship in the first match (after `skip` such ones) in which that turns a `from` in the middle into a `to`. */
+function loseAShipAsTheBodyChanges(
+  k: Game,
+  { from, to, skip }: { from: CentralBodyKind; to: CentralBodyKind; skip: number },
+): void {
+  for (let seed = 1; ; seed++) {
+    k.startMatch({ seed });
+    if (k.world!.theme.centralBody.kind !== from) continue;
+    k.world!.damageShip(k.world!.ships[0], 9999);
+    if (k.world!.bodyChange?.to.kind === to && skip-- <= 0) break;
+  }
+}
 
 /** A melee whose first body is of one kind and the next of another, a moment after a ship was lost: the first such fight, after `skip` others. */
 async function afterLoss({
@@ -40,12 +54,7 @@ async function afterLoss({
   );
   k.setMode('melee');
   k.setArena({ changing: true });
-  for (let seed = 1; ; seed++) {
-    k.startMatch({ seed });
-    if (k.world!.theme.centralBody.kind !== from) continue;
-    k.world!.damageShip(k.world!.ships[0], 9999);
-    if (k.world!.bodyChange?.to.kind === to && skip-- <= 0) break;
-  }
+  loseAShipAsTheBodyChanges(k, { from, to, skip });
   k.startsIn = 0;
   k.setRendering(true);
   /** (Nobody else is lost meanwhile: made safe on every tick, as an ability that does so for a moment ends it.) */

@@ -264,6 +264,15 @@ test('after the short way between the ships has flipped, the camera settles', ()
   }
 });
 
+/** A camera for each shape of window, from a narrow one to a wide one, each on the pair. */
+function windowsOn(arena: Arena, pair: ReturnType<typeof shipAt>[], cam: typeof config.render.camera) {
+  return [3 / 4, 4 / 3, 16 / 9, 21 / 9, 2.8, 32 / 9].map((aspect) => {
+    const view = { x: 0, y: 0, h: 0 };
+    follow(view, arena, pair, cam, aspect, 0, true);
+    return { aspect, view };
+  });
+}
+
 /**
  * Ships thrown about the arena, one of them jumping after half a second, and a window of every shape that draws every
  * `every`th step of 120 a second: checks that the middle of no edge of it is where something of radius `r` is out of sight.
@@ -282,11 +291,7 @@ function jumpAbout(every: number, r: number) {
       vy: (rng() - 0.5) * 900,
     }));
     const sight = newSight(arena, pair, cam);
-    const views = [3 / 4, 4 / 3, 16 / 9, 21 / 9, 2.8, 32 / 9].map((aspect) => {
-      const view = { x: 0, y: 0, h: 0 };
-      follow(view, arena, pair, cam, aspect, 0, true);
-      return { aspect, view };
-    });
+    const views = windowsOn(arena, pair, cam);
     for (let i = 1; i <= 3 * 120; i++) {
       for (const s of pair) arena.place(s, s.x + s.vx / 120, s.y + s.vy / 120);
       if (i === 60) Object.assign(pair[0], somewhere());
@@ -886,6 +891,10 @@ const DUEL_FLIPS = [4 / 3, 16 / 10, 16 / 9, 2.17, 21 / 9].flatMap((aspect) =>
   ),
 );
 
+/** Whether the two moves, each from one place to another, head against each other. */
+const opposed = (arena: Arena, [a, b]: [Point, Point], [c, d]: [Point, Point]) =>
+  arena.dx(a, b) * arena.dx(c, d) + arena.dy(a, b) * arena.dy(c, d) < 0;
+
 /**
  * A duel in which the short way between the ships flips, as one player sees it for 8 s: for how long their own ship was
  * gone, how far their view went against the view of everyone, and the furthest the two views were apart.
@@ -905,8 +914,7 @@ function flipInDuel({ aspect, enemy, mine }: (typeof DUEL_FLIPS)[number]) {
       wasAll = { x: all.x, y: all.y };
     },
     (frame) => {
-      if (frame && arena.dx(was, own) * arena.dx(wasAll, all) + arena.dy(was, own) * arena.dy(wasAll, all) < 0)
-        back += arena.distance(was, own);
+      if (frame && opposed(arena, [was, own], [wasAll, all])) back += arena.distance(was, own);
       apart = Math.max(apart, arena.distance(own, all));
     },
   );

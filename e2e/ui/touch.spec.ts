@@ -53,6 +53,9 @@ const ticksForHalfATurn = (page: Page) =>
     return Math.ceil(180 / (k.world!.ships[0].cfg.turnRate * k.world!.dt)) + 2;
   });
 
+/** Where the stick points player 1's ship, or null. */
+const stickAim = (page: Page) => page.evaluate(() => window.starMelee.keys.touch[0]?.aim ?? null);
+
 test('the stick turns the ship to where it points and thrusts when pushed far; buttons fire', async ({ page }) => {
   await openGame(page);
   // A fixed fight (ships, arena and AI all from the seed), so eight seconds of flying ends the same way every run.
@@ -77,7 +80,7 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   const thumb = await fingers.down(off(0, 0));
   await thumb.moveTo(off(-30, 0)); // left, inside the inner ring: aim only
   // Wait for the move itself (it lands with the next frame): until then the thumb rests in the dead zone.
-  await expect.poll(() => page.evaluate(() => Math.abs(window.starMelee.keys.touch[0]?.aim ?? 0))).toBeCloseTo(Math.PI); // ±π: straight left
+  await expect.poll(async () => Math.abs((await stickAim(page)) ?? 0)).toBeCloseTo(Math.PI); // ±π: straight left
   expect(await held(page)).toMatchObject({ thrust: false });
   expect(await facingTheStick()).toMatchObject({ left: false, right: false, thrust: false }); // holding still
 
@@ -98,7 +101,7 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   await expect
     .poll(() => held(page))
     .toEqual({ thrust: false, left: false, right: false, primary: false, secondary: false });
-  expect(await page.evaluate(() => window.starMelee.keys.touch[0]?.aim ?? null)).toBeNull();
+  expect(await stickAim(page)).toBeNull();
 
   // The pause button pauses, and the controls get out of the way.
   await page.locator('#touch-pause').tap();
@@ -518,19 +521,24 @@ const battleWithLongestNames = (page: Page, { duel = false } = {}) =>
       window.setOut(7);
       const c = g.campaign.run!,
         long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0];
-      c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id: long.id }));
-      c.state.ark = { ...c.state.flagship };
-      c.state.escorts.length = 2;
-      c.state.mods = mods;
-      g.campaign.onMap((x) => x.attackFlagship());
-      if (duel) {
+      const fillTheFleetAndTheArk = () => {
+        c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id: long.id }));
+        c.state.ark = { ...c.state.flagship };
+        c.state.escorts.length = 2;
+        c.state.mods = mods;
+      };
+      /** One ship a side of the battle that is on, with its way out and its help. */
+      const makeItADuel = () => {
         const {
           campaign: { help },
           world,
         } = g;
         g.newWorld([{ ship: long, human: true }, { ship: long }], 5, { wayOut: world!.wayOut, help: g.setup!.help });
         g.campaign.help = help;
-      }
+      };
+      fillTheFleetAndTheArk();
+      g.campaign.onMap((x) => x.attackFlagship());
+      if (duel) makeItADuel();
       g.startsIn = 0;
       for (const s of g.world!.ships) s.invuln = 999;
       g.tick(1 / 60);
@@ -683,25 +691,37 @@ const startWithADrainingSecondary = (page: Page) =>
     k.startMatch({ ships: [ship.id, k.config.ships[0].id], humans: [true, true], seed: 7 });
   });
 
+/** The first ship has this much energy: 'primary' is just what its primary takes. A frame goes by. */
+async function setEnergy(page: Page, pick: 'none' | 'primary' | 'full'): Promise<void> {
+  await page.evaluate((pick) => {
+    const s = window.starMelee.world!.ships[0];
+    s.energy = pick === 'none' ? 0 : pick === 'full' ? s.cfg.energy.max : s.cfg.primary!.energyCost;
+  }, pick);
+  await tick(page);
+}
+
+/** The first ship has energy for so many seconds of its draining secondary. A frame goes by. */
+async function drainSecondaryTo(page: Page, seconds: number): Promise<void> {
+  await page.evaluate((seconds) => {
+    const s = window.starMelee.world!.ships[0],
+      ab = s.cfg.secondary!;
+    if (ab.type === 'channel') s.energy = ab.drainPerSecond * seconds;
+  }, seconds);
+  await tick(page);
+}
+
 test('an ability button is dimmed while there is not the energy for it', async ({ page }) => {
   await openGame(page);
   await startDuel(page, { humans: [true, true], frames: 0 });
   const primary = page.locator('#touch-primary'),
     secondary = page.locator('#touch-secondary');
-  const setEnergy = async (pick: 'none' | 'primary' | 'full') => {
-    await page.evaluate((pick) => {
-      const s = window.starMelee.world!.ships[0];
-      s.energy = pick === 'none' ? 0 : pick === 'full' ? s.cfg.energy.max : s.cfg.primary!.energyCost;
-    }, pick);
-    await tick(page);
-  };
-  await setEnergy('full');
+  await setEnergy(page, 'full');
   await expect(primary).toHaveCSS('opacity', '1');
   await expect(secondary).toHaveCSS('opacity', '1');
-  await setEnergy('primary'); // enough for the cheaper one only
+  await setEnergy(page, 'primary'); // enough for the cheaper one only
   await expect(primary).toHaveCSS('opacity', '1');
   await expect(secondary).toHaveCSS('opacity', '0.35');
-  await setEnergy('none');
+  await setEnergy(page, 'none');
   await expect(primary).toHaveCSS('opacity', '0.35');
 
   // Pressing it redraws the button: it stays dim. With the energy back it lights up.
@@ -710,7 +730,7 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await expect(primary).toHaveClass(/held/);
   await expect(primary).toHaveCSS('opacity', '0.35');
   await thumb.lift();
-  await setEnergy('full');
+  await setEnergy(page, 'full');
   await expect(primary).toHaveCSS('opacity', '1');
 
   // One that drains as it is held isn't dimmed for running on its last drops, only once it has cut out.
@@ -718,17 +738,9 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await tick(page);
   await fingers.down('#touch-secondary');
   await expect.poll(() => held(page)).toMatchObject({ secondary: true });
-  const drainTo = async (seconds: number) => {
-    await page.evaluate((seconds) => {
-      const s = window.starMelee.world!.ships[0],
-        ab = s.cfg.secondary!;
-      if (ab.type === 'channel') s.energy = ab.drainPerSecond * seconds;
-    }, seconds);
-    await tick(page);
-  };
-  await drainTo(0.1);
+  await drainSecondaryTo(page, 0.1);
   await expect(secondary).toHaveCSS('opacity', '1');
-  await drainTo(0);
+  await drainSecondaryTo(page, 0);
   await expect(secondary).toHaveCSS('opacity', '0.35');
 });
 
@@ -2311,7 +2323,8 @@ test('on the narrowest phone the button for repair crates shows how many are lef
 const touchAreas = (page: Page, sel: string) =>
   page.evaluate((sel) => {
     const on = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button');
-    const heights = [...document.querySelectorAll<HTMLElement>(sel)].map((button) => {
+    /** From how far up to how far down a tap lands on it, through its middle. */
+    const heightThatTakesATap = (button: HTMLElement) => {
       button.scrollIntoView({ block: 'nearest' });
       const r = button.getBoundingClientRect(),
         x = r.x + r.width / 2;
@@ -2320,22 +2333,25 @@ const touchAreas = (page: Page, sel: string) =>
       while (on(x, top - 1) === button) top--;
       while (on(x, bottom + 1) === button) bottom++;
       return bottom - top;
-    });
+    };
+    /** Does a tap on one of its corners land on another button? */
+    const hasACornerTaken = (button: HTMLElement) => {
+      const r = button.getBoundingClientRect();
+      return [
+        [r.left + 2, r.top + 2],
+        [r.right - 2, r.top + 2],
+        [r.left + 2, r.bottom - 2],
+        [r.right - 2, r.bottom - 2],
+      ].some(([x, y]) => {
+        const hit = on(x, y);
+        return hit && hit !== button;
+      });
+    };
+    const heights = [...document.querySelectorAll<HTMLElement>(sel)].map(heightThatTakesATap);
     const covered = [
       ...document.querySelectorAll<HTMLElement>('#menu button:not(.keep)' /* whose own areas reach the next ship's */),
     ]
-      .filter((button) => {
-        const r = button.getBoundingClientRect();
-        return [
-          [r.left + 2, r.top + 2],
-          [r.right - 2, r.top + 2],
-          [r.left + 2, r.bottom - 2],
-          [r.right - 2, r.bottom - 2],
-        ].some(([x, y]) => {
-          const hit = on(x, y);
-          return hit && hit !== button;
-        });
-      })
+      .filter(hasACornerTaken)
       .map((button) => button.textContent);
     return { heights, covered };
   }, sel);

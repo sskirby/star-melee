@@ -179,6 +179,13 @@ function assertStandStill(r: Room, time: number, when: string): void {
   for (const g of r.all((x) => x)) assert.ok(g.shown!.time < time + 0.2, `${when}: ${g.shown!.time - time}`);
 }
 
+/** Play 1.6 s, for the first 0.6 of which the guest's page stalls. `seen` is told the number of each frame. */
+function playAsTheGuestStalls(r: Room, seen: (frame: number) => void): void {
+  let frame = 0;
+  const stalls = (when: number, player: number) => player === 1 && when < 0.6;
+  r.play(1.6, 60, 0.05, () => seen(frame++), 1, 1, stalls);
+}
+
 test("a guest whose page stalls as the match goes on, and a spectator who takes the host's world anew, stand still through the countdown too", async () => {
   const r = await countingDown(),
     watcher = await addWatcher(r);
@@ -186,20 +193,11 @@ test("a guest whose page stalls as the match goes on, and a spectator who takes 
   r.host.togglePause();
   r.run(20);
   const { time } = r.host.world!;
-  let at = 0;
-  r.play(
-    1.6,
-    60,
-    0.05,
-    () => {
-      if (at === 7) r.host.togglePause(); // (as the guest's page has just stopped)
-      if (at++ === 70) watcher.online!.hostTicks!.askForSnapshot();
-      assertStandStill(r, time, `at ${at}`);
-    },
-    1,
-    1,
-    (when, player) => player === 1 && when < 0.6,
-  );
+  playAsTheGuestStalls(r, (frame) => {
+    if (frame === 7) r.host.togglePause(); // (as the guest's page has just stopped)
+    if (frame === 70) watcher.online!.hostTicks!.askForSnapshot();
+    assertStandStill(r, time, `at ${frame + 1}`);
+  });
   assert.equal(watcher.online!.hostTicks!.resyncs, 1);
   assert.deepEqual(
     r.all((g) => g.countdown),

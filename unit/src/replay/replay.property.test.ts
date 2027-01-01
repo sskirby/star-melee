@@ -14,6 +14,24 @@ import { SKILLS } from '../../../src/config/skill.ts';
 
 const ship = fc.constantFrom(...ships);
 
+/** Flies the fight with these keys, or pilots where nobody plays, and records it, with the world's fingerprint after every step. */
+function flyRecorded(setup: ConstructorParameters<typeof Recording>[0], seed: number, keys: [number, number][]) {
+  const world = new Fight(config, setup.seats, { ...setup.options, seed });
+  const pilots = world.ships.map((s, i) => (setup.seats[i].human ? null : new AIPilot(world, s, setup.seats[i].skill)));
+  const recording = new Recording(setup, world);
+  const hashes: number[] = [];
+  for (const held of keys)
+    for (let i = 0; i < 30 && !world.over; i++) {
+      stepRecorded(
+        recording,
+        world,
+        pilots.map((p, k) => p?.update() ?? unpackInput(held[k])),
+      );
+      hashes.push(hashWorld(world));
+    }
+  return { recording, hashes };
+}
+
 test('a replay plays every step as it was, wherever it jumps to, with people or computers flying, and from saved crew and energy', () =>
   check(
     fc.record({
@@ -34,21 +52,7 @@ test('a replay plays every step as it was, wherever it jumps to, with people or 
         seats: seated(rest.ships, { humans: rest.humans, skills: rest.skills, crew: crew ?? undefined }),
         options: { hazardLevel: rest.hazardLevel },
       };
-      const world = new Fight(config, setup.seats, { ...setup.options, seed });
-      const pilots = world.ships.map((s, i) =>
-        setup.seats[i].human ? null : new AIPilot(world, s, setup.seats[i].skill),
-      );
-      const recording = new Recording(setup, world);
-      const hashes: number[] = [];
-      for (const held of keys)
-        for (let i = 0; i < 30 && !world.over; i++) {
-          stepRecorded(
-            recording,
-            world,
-            pilots.map((p, k) => p?.update() ?? unpackInput(held[k])),
-          );
-          hashes.push(hashWorld(world));
-        }
+      const { recording, hashes } = flyRecorded(setup, seed, keys);
       const replay = new Replay(recording);
       replay.land();
       assertPlaysOnAs(replay, hashes, 0, hashes.length);

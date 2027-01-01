@@ -317,6 +317,20 @@ test('after a battle the bright ring does not jump as the result comes up, and t
   assert.deepEqual(shown(startRings(k, 0.1)), [true, true], 'nor has a duel after it');
 });
 
+/** What the sound and the picture are told from here on: whether to hold, and how much time has passed. */
+function noteWhatIsToldOf(k: Game): { steps: number; held: boolean } {
+  const seen = { steps: 0, held: false };
+  k.sound.hold = (on) => {
+    seen.held = on;
+  };
+  const rendered = k.renderer.render.bind(k.renderer);
+  k.renderer.render = (w, passed, ...rest) => {
+    seen.steps += passed;
+    rendered(w, passed, ...rest);
+  };
+  return seen;
+}
+
 /** A duel against the computer, paused halfway through its start ring, and then 48 frames into the countdown that follows. */
 async function countingDownAfterPause() {
   const p = await openGame({ countdown: true }),
@@ -329,16 +343,7 @@ async function countingDownAfterPause() {
     { time } = world,
     ring = () => k.renderer.shipView(world.ships[0].id)!.highlight!.mesh;
   assert.ok(time > 2 && world.ships[0].thrusting && !ring().visible);
-  /** What the sound and the picture are told from here on. */
-  const seen = { steps: 0, held: false };
-  k.sound.hold = (on) => {
-    seen.held = on;
-  };
-  const rendered = k.renderer.render.bind(k.renderer);
-  k.renderer.render = (w, passed, ...rest) => {
-    seen.steps += passed;
-    rendered(w, passed, ...rest);
-  };
+  const seen = noteWhatIsToldOf(k);
   k.togglePause();
   play(k, 30);
   k.togglePause();

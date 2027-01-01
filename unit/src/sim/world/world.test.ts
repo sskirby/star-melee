@@ -24,6 +24,7 @@ import {
   stillRock,
 } from '../arena.ts';
 import type { Projectile, Ship } from '../../../../src/sim/world/world.ts';
+import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { GameConfig, ShipConfig } from '../../../../src/config/types.ts';
 import { normAngle, radians } from '../../../../src/maths/angles.ts';
 import { speedOf, courseOf } from '../../../../src/sim/space/motion.ts';
@@ -286,6 +287,15 @@ function heaviestBody() {
   return theme;
 }
 
+/** The keys to burn away from the body, a little toward the way the ship is circling it. */
+function burningOut(s: Ship, body: Point) {
+  const dx = s.x - body.x,
+    dy = s.y - body.y;
+  const want = Math.atan2(dy, dx) + (Math.PI / 3) * (dx * s.vy - dy * s.vx >= 0 ? 1 : -1);
+  const d = Math.atan2(Math.sin(want - s.angle), Math.cos(want - s.angle));
+  return { thrust: Math.abs(d) < Math.PI / 3, left: d > 0.03, right: d < -0.03 };
+}
+
 /** Whether a ship that starts at rest on the surface gets well away within 30 seconds, burning 60 degrees off straight out. */
 function burnsClear(cfg: ShipConfig, theme: ReturnType<typeof rollTheme>): boolean {
   const w = new Fight(config, [cfg], { seed: 1, theme });
@@ -293,13 +303,8 @@ function burnsClear(cfg: ShipConfig, theme: ReturnType<typeof rollTheme>): boole
   put(s, w.centralBody.x + w.centralBody.r + s.r + 1, w.centralBody.y, { angle: radians(0) });
   let escaped = false;
   for (let i = 0; i < 30 / w.dt && !escaped; i++) {
-    const dx = s.x - w.centralBody.x,
-      dy = s.y - w.centralBody.y;
-    escaped = Math.hypot(dx, dy) > 800;
-    // Toward the way we're circling.
-    const want = Math.atan2(dy, dx) + (Math.PI / 3) * (dx * s.vy - dy * s.vx >= 0 ? 1 : -1);
-    const d = Math.atan2(Math.sin(want - s.angle), Math.cos(want - s.angle));
-    w.step([{ thrust: Math.abs(d) < Math.PI / 3, left: d > 0.03, right: d < -0.03 }]);
+    escaped = Math.hypot(s.x - w.centralBody.x, s.y - w.centralBody.y) > 800;
+    w.step([burningOut(s, w.centralBody)]);
     s.crew = s.crewMax; // scraping the surface on the way out doesn't count here
   }
   return escaped;

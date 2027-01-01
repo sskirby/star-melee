@@ -285,18 +285,34 @@ const cases = (way: Way): fc.Arbitrary<Case> =>
     ),
   });
 
+/** A channel that keeps what is sent on it in `sent`. */
+const channelInto = (sent: NetMessage[]): Channel => ({
+  send: (m) => {
+    sent.push(m);
+  },
+  close() {},
+  onMessage() {},
+  onClose() {},
+});
+
+/** The host's fight ends: a duel with the guest's ship lost, or a fight of a gauntlet, won or `lost`. */
+function winAsHost(g: FakeGame, mode: 'duel' | 'gauntlet', lost: boolean): void {
+  if (mode === 'gauntlet') endFight(g, lost);
+  else loseGuestShip(g);
+  playToEnd(g);
+}
+
+/** The message by which the host says how a fight ended. */
+function theFightIsOver(from: Way, mode: 'duel' | 'gauntlet', lost: boolean): Msg {
+  if (mode === 'duel') return { ...heard(from, 'over'), n: 0 };
+  return { ...heard(from, 'duel'), ...(lost && { crew: [0, 0, 1, 1] }) };
+}
+
 /** A browser online on its own at this place, having heard nothing but the truth, and how to send to it. */
 function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell: (m: Msg) => void } {
   const g = player();
   const sent: NetMessage[] = [];
-  const channel = (): Channel => ({
-    send: (m) => {
-      sent.push(m);
-    },
-    close() {},
-    onMessage() {},
-    onClose() {},
-  });
+  const channel = () => channelInto(sent);
   // (A guest who is back in a match it was lost from: a 'match' means nothing to any other.)
   const link = Object.assign(channel(), {
     onSpectator: null as ((ch: Channel) => boolean) | null,
@@ -341,15 +357,8 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
   if (place === 'duel' || place === 'gauntlet') return { g, sent, tell };
 
   const lost = place === 'result of a gauntlet';
-  if (mode === 'gauntlet') {
-    if (me === 0) {
-      endFight(g, lost);
-      playToEnd(g);
-    } else hear({ ...heard(from, 'duel'), ...(lost && { crew: [0, 0, 1, 1] }) });
-  } else if (me === 0) {
-    loseGuestShip(g);
-    playToEnd(g);
-  } else hear({ ...heard(from, 'over'), n: 0 });
+  if (me === 0) winAsHost(g, mode, lost);
+  else hear(theFightIsOver(from, mode, lost));
   assert.equal(g.state, mode === 'duel' || lost ? 'over' : 'between');
   if (place === 'ready for the next fight' && me !== SPECTATOR) g.coop.choose(me, 0);
   return { g, sent, tell };
@@ -467,6 +476,14 @@ function sentOnlySense(way: Way, { me, watching }: Before, sent: NetMessage[]) {
     assert.ok(!sent.some((s) => s.type === 'snap'), 'gave away the world');
 }
 
+/** The message began a match that it may begin, or else did nothing that is out of turn. */
+function didOnlyInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
+  const { session, hostTicks, me } = was;
+  if (session.hostTicks !== null && session.hostTicks !== hostTicks) return beganInTurn(way, m, was, g);
+  didNothingOutOfTurn(way, m, was, g);
+  if (me !== SPECTATOR) picksHeld(way, m, was, g);
+}
+
 /** The message began a match, or a fight of one: only such a message may, and only when it is due. */
 function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
   const { session, state, matches, me, taken, picks, picked } = was;
@@ -567,13 +584,7 @@ for (const way of WAYS) {
           picksAreAllowed(g);
           keepsOnlySense(g);
 
-          const { session, hostTicks, me } = was;
-          const began = session.hostTicks !== null && session.hostTicks !== hostTicks;
-          if (began) beganInTurn(way, m, was, g);
-          else {
-            didNothingOutOfTurn(way, m, was, g);
-            if (me !== SPECTATOR) picksHeld(way, m, was, g);
-          }
+          didOnlyInTurn(way, m, was, g);
           // (A match with the world of another one ends with the first frame that fails.)
           if (!playsOn(g, frames ?? 0)) {
             assert.ok(matched, 'a frame failed');

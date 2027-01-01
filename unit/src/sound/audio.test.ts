@@ -226,55 +226,89 @@ for (const [what, cut] of [
     near(again.end - again.start, config.match.gate.openSeconds - 0.5, 0.03, 'for');
   });
 
+/** The three ships of a build-up: one whose beam charges, one that holds a charge, and one that spools up to jump. */
+type Builders = Fight['ships'];
+
+interface BuildUp {
+  what: string;
+  /** The rules, if a hazard of a central body is what builds up. */
+  game?: () => typeof weightless;
+  /** What starts it, besides the keys. */
+  arm?: (w: Fight) => void;
+  /** The keys the ships hold. */
+  pressing?: Partial<Input>[];
+  /** How it goes on by a step, if not as the fight does. */
+  step?: (w: Fight) => void;
+  /** The seconds left until it is over. */
+  left: (w: Fight, ships: Builders) => number | undefined;
+}
+
+/** A hazard of this central body that is a step from `phase`'s end. */
+const hazardOf = (what: string, body: 'star' | 'blackHole', phase: 'calm' | 'warning'): BuildUp => ({
+  what,
+  game: () => oneBody({ ...calm, variety: config.variety }, body),
+  arm: (w) => Object.assign(w.hazards[0], { t: w.dt / 2, phase }),
+  left: (w) => w.hazards[0]?.t,
+});
+
+const BUILD_UPS: BuildUp[] = [
+  { what: 'charge', pressing: [{ primary: true }], left: (_w, [beam]) => beam.charging?.t },
+  {
+    what: 'held charge',
+    pressing: [{}, { primary: true }],
+    left: (_w, [, shot]) => (shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined),
+  },
+  { what: 'spool', pressing: [{}, {}, { secondary: true }], left: (_w, [, , jump]) => jump.spool?.t },
+  hazardOf('flare', 'star', 'calm'),
+  hazardOf('jets', 'blackHole', 'calm'),
+  hazardOf('firing jets', 'blackHole', 'warning'),
+  {
+    what: 'gate',
+    arm: (w) => {
+      w.gates = [openingGate()];
+    },
+    // (Nobody has lost a ship: it only stands for one.)
+    step: (w) => {
+      w.gates[0].t -= w.dt;
+    },
+    left: (w) => w.gates[0]?.t,
+  },
+];
+
+/** A fake sound that has something to play for all that builds up. */
+const soundOfBuildUps = () =>
+  fakeSound({
+    events: Object.fromEntries(
+      ['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'gate.opening'].map(
+        (e) => [e, 'whine'],
+      ),
+    ),
+    sounds: { whine: {} },
+  });
+
 /** What is heard until it is over (what builds up to something, and jets that fire), each heard for a moment already, and the seconds left. `play` shows the fight at `pace`. */
-const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing jets', 'gate'] as const).map((what) => ({
+const buildUps = BUILD_UPS.map(({ what, game, arm, pressing = [], step, left }) => ({
   what,
   start() {
-    const hazard = what === 'flare' || what === 'jets' || what === 'firing jets';
-    const game = hazard
-      ? oneBody({ ...calm, variety: config.variety }, what === 'flare' ? 'star' : 'blackHole')
-      : weightless;
-    const w = new Fight(game, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), { seed: 3 });
-    const [beam, shot, jump] = w.ships;
-    for (const s of w.ships) s.energy = s.cfg.energy.max;
-    const { sound, synth, clock } = fakeSound({
-      events: Object.fromEntries(
-        ['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'gate.opening'].map(
-          (e) => [e, 'whine'],
-        ),
-      ),
-      sounds: { whine: {} },
+    const w = new Fight(game?.() ?? weightless, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), {
+      seed: 3,
     });
+    for (const s of w.ships) s.energy = s.cfg.energy.max;
+    const { sound, synth, clock } = soundOfBuildUps();
     w.onEvent = (ev, world) => sound.onEvent(ev, world);
-    const pressing = [
-      { primary: what === 'charge' },
-      { primary: what === 'held charge' },
-      { secondary: what === 'spool' },
-    ];
-    if (hazard) Object.assign(w.hazards[0], { t: w.dt / 2, phase: what === 'firing jets' ? 'warning' : 'calm' });
-    if (what === 'gate') w.gates = [openingGate()];
-    const left = () =>
-      ({
-        charge: beam.charging?.t,
-        'held charge': shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined,
-        spool: jump.spool?.t,
-        flare: w.hazards[0]?.t,
-        jets: w.hazards[0]?.t,
-        'firing jets': w.hazards[0]?.t,
-        gate: w.gates[0]?.t,
-      })[what]!;
+    arm?.(w);
+    const goOn = step ?? ((world: Fight) => world.step(pressing));
     const play = (steps: number, pace = 1) => {
       for (let i = 0; i < steps; i++) {
-        if (what === 'gate')
-          w.gates[0].t -= w.dt; // (nobody has lost a ship: it only stands for one)
-        else w.step(pressing);
+        goOn(w);
         clock.currentTime += w.dt / pace;
         sound.update(w, undefined, undefined, pace);
       }
     };
-    return { sound, synth, clock, play, left };
+    return { sound, synth, clock, play, left: () => left(w, w.ships)! };
   },
 }));
+
 test('in slow motion a build-up is heard for as long as it is seen', () => {
   for (const { what, start } of buildUps) {
     const h = start();

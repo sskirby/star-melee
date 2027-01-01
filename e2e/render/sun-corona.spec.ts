@@ -136,38 +136,46 @@ const stepsAtTheMiddle = (page: Page) =>
       k.setRendering(false);
       return r.centralBody!.look!.obj.children[0];
     };
+    /** A gravity well appears and is drawn for half a second. */
+    const openAWell = () => {
+      const world = k.world!,
+        [owner] = world.ships;
+      world.add(world.wells, {
+        id: world.nextId++,
+        kind: 'well',
+        owner,
+        r: 0,
+        x: 0,
+        y: 900,
+        vx: 0,
+        vy: 0,
+        GM: 0,
+        radius: 300,
+        softening: 40,
+        t: 5,
+        duration: 5,
+        color: '#b080ff',
+        alive: true,
+      });
+      k.setRendering(true);
+      window.unpainted(() => {
+        for (let i = 0; i < 30; i++) k.tick(1 / 60);
+      });
+      k.setRendering(false);
+    };
+    /** The part of the scene that draws the well. */
+    const wellShader = () => {
+      let well: unknown;
+      r.scene.traverse((o) => {
+        const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms;
+        if (u?.horizon && u.fade && u.color) well = o;
+      });
+      return well;
+    };
     const sun = await seam(start('star') as never),
       hole = await seam(start('blackHole').children[1] as never);
-    const world = k.world!,
-      [owner] = world.ships;
-    world.add(world.wells, {
-      id: world.nextId++,
-      kind: 'well',
-      owner,
-      r: 0,
-      x: 0,
-      y: 900,
-      vx: 0,
-      vy: 0,
-      GM: 0,
-      radius: 300,
-      softening: 40,
-      t: 5,
-      duration: 5,
-      color: '#b080ff',
-      alive: true,
-    });
-    k.setRendering(true);
-    window.unpainted(() => {
-      for (let i = 0; i < 30; i++) k.tick(1 / 60);
-    });
-    k.setRendering(false);
-    let well: unknown;
-    r.scene.traverse((o) => {
-      const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms;
-      if (u?.horizon && u.fade && u.color) well = o;
-    });
-    return { sun, hole, well: await seam(well as never) };
+    openAWell();
+    return { sun, hole, well: await seam(wellShader() as never) };
   });
 
 test("no sun's glow, black hole's disc or gravity well has a seam to its left, where the angle round it starts again", async ({

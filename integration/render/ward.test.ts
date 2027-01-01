@@ -97,6 +97,15 @@ test('a jump in a replay keeps the ship, which is slow to build, and forecasts a
   assert.notEqual(view.rocks, before);
 });
 
+/** Whether this shape has been freed since. */
+function watchDisposal(geometry: { addEventListener(type: 'dispose', told: () => void): void }): () => boolean {
+  let freed = false;
+  geometry.addEventListener('dispose', () => {
+    freed = true;
+  });
+  return () => freed;
+}
+
 // (One test for each ending, as playing it out takes seconds.)
 for (const [how, ending, says] of [
   ['saved', 'the ship got away', /^It got away safely ?3 ships left\./],
@@ -108,10 +117,7 @@ for (const [how, ending, says] of [
       game = await inGame(),
       { p, g, w, e, view } = game;
     cut(game);
-    let freed = false;
-    view.lanes.mesh.geometry.addEventListener('dispose', () => {
-      freed = true;
-    });
+    const freed = watchDisposal(view.lanes.mesh.geometry);
     if (how === 'destroyed') e.hp = 0.01;
     if (how === 'alone') destroy(w, ...w.ships);
     if (saved) w.time = 59.9;
@@ -122,7 +128,7 @@ for (const [how, ending, says] of [
     assert.equal(!!g.campaign.news && 'won' in g.campaign.news, saved);
     assert.deepEqual(g.campaign.winners(), saved ? [0, 1, 2] : [-1]);
     assert.equal(crewLeft(w, 1).length, 0);
-    assert.equal(freed, how !== 'alone', 'its shapes go with it');
+    assert.equal(freed(), how !== 'alone', 'its shapes go with it');
     assert.match(p.text('over'), says);
   });
 }

@@ -41,7 +41,13 @@ async function startFight(
  * their shaders are built. What each was drawn from is then told by `__drawn`, a list for each, by where the camera was.
  */
 async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy: number }[]): Promise<void> {
-  await page.evaluate((walls) => {
+  await addWallsBeamsAndAChain(page, walls);
+  await noteWhereEachIsDrawn(page);
+}
+
+/** These walls are up, and the first ship has a channelled beam, a chain on the second ship, and an arc by it. Drawn once. */
+const addWallsBeamsAndAChain = (page: Page, walls: { x: number; y: number; dx: number; dy: number }[]) =>
+  page.evaluate((walls) => {
     const k = window.starMelee,
       r = k.renderer,
       world = k.world!,
@@ -77,7 +83,10 @@ async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy
     } as (typeof world.events)[number]);
     r.render(world, 1 / 60);
   }, walls);
-  await page.waitForFunction(() => {
+
+/** Draw a frame, noting for `drawnFrom` which copies of the arena draw each of the walls, the beams and the chain: all of them are. */
+const noteWhereEachIsDrawn = (page: Page) =>
+  page.waitForFunction(() => {
     const k = window.starMelee,
       r = k.renderer,
       world = k.world!;
@@ -99,7 +108,6 @@ async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy
     (window as unknown as { __drawn: string[][] }).__drawn = drawn;
     return drawn.every((d) => d.length > 0);
   });
-}
 
 const drawnFrom = (page: Page) => page.evaluate(() => (window as unknown as { __drawn: string[][] }).__drawn);
 
@@ -256,15 +264,19 @@ const particlesSent = (page: Page) =>
     r.explosions.sparkBurst(100, 100, 20, 10, 0, 0);
     r.render(null, 1 / 60); // (the first drawn frame makes the GPU's buffers, whole)
     // How many numbers each upload to the GPU carries, over one more frame.
-    const ctx = r.gl.getContext() as WebGL2RenderingContext;
-    const sent: number[] = [];
-    const upload = ctx.bufferSubData;
-    ctx.bufferSubData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-      sent.push((args[4] as number | undefined) ?? (args[2] as Float32Array).length);
-      (upload as (...a: unknown[]) => void).apply(this, args);
-    } as typeof ctx.bufferSubData;
-    r.render(null, 1 / 60);
-    ctx.bufferSubData = upload;
+    const numbersUploaded = (during: () => void) => {
+      const ctx = r.gl.getContext() as WebGL2RenderingContext;
+      const sent: number[] = [];
+      const upload = ctx.bufferSubData;
+      ctx.bufferSubData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+        sent.push((args[4] as number | undefined) ?? (args[2] as Float32Array).length);
+        (upload as (...a: unknown[]) => void).apply(this, args);
+      } as typeof ctx.bufferSubData;
+      during();
+      ctx.bufferSubData = upload;
+      return sent;
+    };
+    const sent = numbersUploaded(() => r.render(null, 1 / 60));
     return {
       idle,
       particles: r.particles.geometry.drawRange.count,
@@ -419,14 +431,9 @@ const starsAndEdges = (page: Page) =>
       r.bgCamera.updateMatrixWorld();
       return r.bgCamera.position.toArray();
     };
-    const columns = [
-      [0, 0],
-      [width / 2 - 1, 0],
-      [-width / 4, height / 4],
-    ].map(([x, y]) => {
-      look(x, y);
-      // How many stars each tenth of the window's width has, behind the nebulas and in front.
-      return sky.stars.map((stars) => {
+    /** How many stars each tenth of the window's width has, behind the nebulas and in front. */
+    const starsByTenth = () =>
+      sky.stars.map((stars) => {
         const at = stars.geometry.getAttribute('position'),
           count = new Array<number>(10).fill(0),
           p = stars.position.clone();
@@ -437,6 +444,13 @@ const starsAndEdges = (page: Page) =>
         }
         return count;
       });
+    const columns = [
+      [0, 0],
+      [width / 2 - 1, 0],
+      [-width / 4, height / 4],
+    ].map(([x, y]) => {
+      look(x, y);
+      return starsByTenth();
     });
     return {
       columns,
@@ -618,79 +632,81 @@ const blueOfTheFirstFrameAfterAReset = (page: Page) =>
     return copy.getImageData(0, 0, 1, 1).data[2];
   });
 
+/** How bright the middle of a ship is, and the picture with nothing in it but what it is cleared to. */
+const brightnessOfAShipAndOfSpace = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      r = k.renderer,
+      s = k.world!.ships[1];
+    k.world!.ships.forEach((s, i) => {
+      s.x = i ? 0 : 160;
+      s.y = 700;
+      s.vx = s.vy = 0;
+      s.angle = 0 as typeof s.angle;
+    });
+    r.updateCamera(k.world, 0, true);
+    r.shake = 0;
+    const draw = () => {
+      r.render(k.world, 0);
+      const copy = new OffscreenCanvas(r.canvas.width, r.canvas.height).getContext('2d')!;
+      copy.drawImage(r.canvas, 0, 0);
+      return copy;
+    };
+    const mean = (d: Uint8ClampedArray) => {
+      const sum = [0, 0, 0];
+      d.forEach((v, i) => {
+        if (i % 4 < 3) sum[i % 4] += v;
+      });
+      return sum.map((v) => v / (d.length / 4));
+    };
+    const picture = draw(),
+      spot = r.shipSpots(k.world!)[1],
+      scale = r.canvas.width / innerWidth,
+      half = Math.max(4, Math.round((spot.r * scale) / 3));
+    const ship = mean(
+      picture.getImageData(Math.round(spot.x * scale) - half, Math.round(spot.y * scale) - half, 2 * half, 2 * half)
+        .data,
+    );
+    r.scene.visible = r.bgScene.visible = false;
+    const empty = mean(draw().getImageData(0, 0, r.canvas.width, r.canvas.height).data);
+    r.scene.visible = r.bgScene.visible = true;
+    return { ship: ship[0] + ship[1] + ship[2], empty, id: s.id };
+  });
+
+/** How many shaders each of a few matches in a row builds. */
+const shadersBuilt = (page: Page, matches: number) =>
+  page.evaluate(async (matches) => {
+    const k = window.starMelee,
+      gl = k.renderer.gl.getContext() as WebGL2RenderingContext;
+    let n = 0;
+    const link = gl.linkProgram;
+    gl.linkProgram = (p) => {
+      n++;
+      link.call(gl, p);
+    };
+    const counts: number[] = [];
+    for (let match = 0; match < matches; match++) {
+      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
+      // (Shaders may be asked for once a picture that is painted elsewhere is there.)
+      for (let i = 0; i < 3 || k.renderer.arriving; i++) {
+        window.unpainted(() => k.tick(1 / 60));
+        await new Promise(requestAnimationFrame);
+      }
+      counts.push(n);
+      n = 0;
+    }
+    gl.linkProgram = link;
+    return counts;
+  }, matches);
+
 test('after a real reset of the GPU the sky and the ships are as bright as before', async ({ page }) => {
   // All is built twice over, before and after the reset: 11 to 23 s on CI, and five times that on the slowest machine it has given us.
   test.setTimeout(150_000);
   await plainPictures(page);
   await startFight(page, { seen: false, reflections: true });
   await skyReady(page);
-  /** How bright the middle of a ship is, and the picture with nothing in it but what it is cleared to. */
-  const look = () =>
-    page.evaluate(() => {
-      const k = window.starMelee,
-        r = k.renderer,
-        s = k.world!.ships[1];
-      k.world!.ships.forEach((s, i) => {
-        s.x = i ? 0 : 160;
-        s.y = 700;
-        s.vx = s.vy = 0;
-        s.angle = 0 as typeof s.angle;
-      });
-      r.updateCamera(k.world, 0, true);
-      r.shake = 0;
-      const draw = () => {
-        r.render(k.world, 0);
-        const copy = new OffscreenCanvas(r.canvas.width, r.canvas.height).getContext('2d')!;
-        copy.drawImage(r.canvas, 0, 0);
-        return copy;
-      };
-      const mean = (d: Uint8ClampedArray) => {
-        const sum = [0, 0, 0];
-        d.forEach((v, i) => {
-          if (i % 4 < 3) sum[i % 4] += v;
-        });
-        return sum.map((v) => v / (d.length / 4));
-      };
-      const picture = draw(),
-        spot = r.shipSpots(k.world!)[1],
-        scale = r.canvas.width / innerWidth,
-        half = Math.max(4, Math.round((spot.r * scale) / 3));
-      const ship = mean(
-        picture.getImageData(Math.round(spot.x * scale) - half, Math.round(spot.y * scale) - half, 2 * half, 2 * half)
-          .data,
-      );
-      r.scene.visible = r.bgScene.visible = false;
-      const empty = mean(draw().getImageData(0, 0, r.canvas.width, r.canvas.height).data);
-      r.scene.visible = r.bgScene.visible = true;
-      return { ship: ship[0] + ship[1] + ship[2], empty, id: s.id };
-    });
-  /** How many shaders each of a few matches in a row builds. */
-  const built = (matches: number) =>
-    page.evaluate(async (matches) => {
-      const k = window.starMelee,
-        gl = k.renderer.gl.getContext() as WebGL2RenderingContext;
-      let n = 0;
-      const link = gl.linkProgram;
-      gl.linkProgram = (p) => {
-        n++;
-        link.call(gl, p);
-      };
-      const counts: number[] = [];
-      for (let match = 0; match < matches; match++) {
-        k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
-        // (Shaders may be asked for once a picture that is painted elsewhere is there.)
-        for (let i = 0; i < 3 || k.renderer.arriving; i++) {
-          window.unpainted(() => k.tick(1 / 60));
-          await new Promise(requestAnimationFrame);
-        }
-        counts.push(n);
-        n = 0;
-      }
-      gl.linkProgram = link;
-      return counts;
-    }, matches);
-  expect((await built(2))[1], 'shaders built for a match just like the last').toBe(0);
-  const before = await look();
+  expect((await shadersBuilt(page, 2))[1], 'shaders built for a match just like the last').toBe(0);
+  const before = await brightnessOfAShipAndOfSpace(page);
   expect(before.ship, 'the ship is lit').toBeGreaterThan(20);
   // The deep blue of EMPTY_SPACE (src/render/textures/skygen.ts), which the nebulas are painted to go with, as it comes out on the screen.
   [4, 9, 31].forEach((v, i) => expect(Math.abs(before.empty[i] - v), `empty space is ${before.empty}`).toBeLessThan(2));
@@ -701,7 +717,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   await expect
     .poll(
       async () => {
-        after = await look();
+        after = await brightnessOfAShipAndOfSpace(page);
         return Math.abs(after.ship / before.ship - 1);
       },
       { timeout: 40_000 },
@@ -710,8 +726,38 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   after.empty.forEach((v, i) => expect(v).toBeCloseTo(before.empty[i], 0));
 
   // A match freed from here on leaves its shaders for the next, as before the reset.
-  expect((await built(3)).slice(1), 'after the reset').toEqual([0, 0]);
+  expect((await shadersBuilt(page, 3)).slice(1), 'after the reset').toEqual([0, 0]);
 });
+
+/** Pixels a CSS pixel that each part of the picture is drawn with. */
+const sharpnessDrawn = (page: Page) =>
+  page.evaluate(() => {
+    const r = window.starMelee.renderer;
+    return {
+      canvas: r.canvas.width / innerWidth,
+      composer: r.composer.renderTarget1.width / innerWidth,
+      stars: r.sky!.starMaterial.uniforms.pixelRatio.value as number,
+      cluster: r.sky!.clusterMaterial.uniforms.pixelRatio.value as number,
+    };
+  });
+
+const stopListeningForTheDensity = (page: Page) =>
+  page.evaluate(() => {
+    const r = window.starMelee.renderer;
+    r.densityChange?.removeEventListener('change', r.onResize);
+  });
+
+const stopListeningForResizes = (page: Page) =>
+  page.evaluate(() => window.removeEventListener('resize', window.starMelee.renderer.onResize));
+
+const nextMatchHasANewSky = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      last = k.renderer.sky;
+    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 });
+    k.tick(1 / 60);
+    return k.renderer.sky !== last;
+  });
 
 test("the arena is drawn at the screen's own sharpness when that changes, with or without a resize", async ({
   page,
@@ -719,16 +765,7 @@ test("the arena is drawn at the screen's own sharpness when that changes, with o
   await noPixels(page);
   await startFight(page);
   const cdp = await page.context().newCDPSession(page);
-  const size = () =>
-    page.evaluate(() => {
-      const r = window.starMelee.renderer;
-      return {
-        canvas: r.canvas.width / innerWidth,
-        composer: r.composer.renderTarget1.width / innerWidth,
-        stars: r.sky!.starMaterial.uniforms.pixelRatio.value as number,
-        cluster: r.sky!.clusterMaterial.uniforms.pixelRatio.value as number,
-      };
-    });
+  const size = () => sharpnessDrawn(page);
   expect(await size()).toEqual({ canvas: 1, composer: 1, stars: 1, cluster: 1 });
   const change = async (density: number, width: number, how: string) => {
     // (The window narrows a little each time, or this emulated screen tells the page nothing at all.)
@@ -743,25 +780,13 @@ test("the arena is drawn at the screen's own sharpness when that changes, with o
       .toEqual({ canvas: density, composer: density, stars: density, cluster: density });
   };
   // Zooming the browser resizes the page.
-  await page.evaluate(() => {
-    const r = window.starMelee.renderer;
-    r.densityChange?.removeEventListener('change', r.onResize);
-  });
+  await stopListeningForTheDensity(page);
   await change(2, 318, 'told by the resize alone');
   // Another screen may not: then only the change of density tells it, each time.
-  await page.evaluate(() => window.removeEventListener('resize', window.starMelee.renderer.onResize));
+  await stopListeningForResizes(page);
   for (const [i, density] of [1.5, 1, 2].entries()) await change(density, 316 - 2 * i, 'told by the density alone');
   // The next match's sky starts out right.
-  expect(
-    await page.evaluate(() => {
-      const k = window.starMelee,
-        last = k.renderer.sky;
-      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 });
-      k.tick(1 / 60);
-      return k.renderer.sky !== last;
-    }),
-    'a new sky',
-  ).toBe(true);
+  expect(await nextMatchHasANewSky(page), 'a new sky').toBe(true);
   expect(await size()).toEqual({ canvas: 2, composer: 2, stars: 2, cluster: 2 });
 });
 
@@ -788,57 +813,64 @@ test.describe('at 1.25 pixels a CSS pixel', () => {
   });
 });
 
+/** How far across the brightest star is drawn, in pixels. */
+const widthOfTheBrightestStar = (page: Page) =>
+  page.evaluate(() => {
+    const { gl, sky, bgCamera } = window.starMelee.renderer,
+      stars = sky!.stars[1];
+    const Points = stars.constructor as new (
+      ...parts: ConstructorParameters<typeof import('three').Points>
+    ) => typeof stars;
+    const one = new Points(stars.geometry.clone(), sky!.starMaterial),
+      { position, size, color } = one.geometry.attributes;
+    position.setXYZ(0, 0, 0, bgCamera.position.z - 1000);
+    size.setX(0, 40);
+    color.setXYZ(0, 1, 1, 1);
+    one.geometry.setDrawRange(0, 1);
+    one.frustumCulled = false;
+    const camera = bgCamera.clone();
+    camera.position.x = camera.position.y = 0;
+    gl.setRenderTarget(null);
+    gl.setClearColor(0, 1);
+    gl.clear();
+    gl.render(one, camera);
+    const { drawingBufferWidth: w, drawingBufferHeight: h } = gl.getContext(),
+      px = new Uint8Array(w * h * 4);
+    gl.getContext().readPixels(0, 0, w, h, gl.getContext().RGBA, gl.getContext().UNSIGNED_BYTE, px);
+    let left = w,
+      right = -1;
+    for (let i = 0; i < w * h; i++)
+      if (px[i * 4 + 2] > 8) {
+        left = Math.min(left, i % w);
+        right = Math.max(right, i % w);
+      }
+    return right - left + 1;
+  });
+
+/** Start another match, and say how much its stars are shrunk. */
+async function shrinkOfTheNextMatchsStars(page: Page): Promise<number[]> {
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 });
+    window.unpainted(() => k.tick(1 / 60));
+  });
+  return page.evaluate(() => {
+    const s = window.starMelee.renderer.sky!;
+    return [s.starMaterial, s.clusterMaterial].map((m) => m.uniforms.shrink.value as number);
+  });
+}
+
 test("the stars are smaller in a low window, such as a phone's, so they don't crowd it", async ({ page }) => {
   await page.setViewportSize({ width: 200, height: 720 });
   await startFight(page, { seen: false });
-  // How far across the brightest star is drawn, in pixels.
-  const across = () =>
-    page.evaluate(() => {
-      const { gl, sky, bgCamera } = window.starMelee.renderer,
-        stars = sky!.stars[1];
-      const Points = stars.constructor as new (
-        ...parts: ConstructorParameters<typeof import('three').Points>
-      ) => typeof stars;
-      const one = new Points(stars.geometry.clone(), sky!.starMaterial),
-        { position, size, color } = one.geometry.attributes;
-      position.setXYZ(0, 0, 0, bgCamera.position.z - 1000);
-      size.setX(0, 40);
-      color.setXYZ(0, 1, 1, 1);
-      one.geometry.setDrawRange(0, 1);
-      one.frustumCulled = false;
-      const camera = bgCamera.clone();
-      camera.position.x = camera.position.y = 0;
-      gl.setRenderTarget(null);
-      gl.setClearColor(0, 1);
-      gl.clear();
-      gl.render(one, camera);
-      const { drawingBufferWidth: w, drawingBufferHeight: h } = gl.getContext(),
-        px = new Uint8Array(w * h * 4);
-      gl.getContext().readPixels(0, 0, w, h, gl.getContext().RGBA, gl.getContext().UNSIGNED_BYTE, px);
-      let left = w,
-        right = -1;
-      for (let i = 0; i < w * h; i++)
-        if (px[i * 4 + 2] > 8) {
-          left = Math.min(left, i % w);
-          right = Math.max(right, i % w);
-        }
-      return right - left + 1;
-    });
+  const across = () => widthOfTheBrightestStar(page);
   const full = await across();
   expect(full, 'the star is drawn').toBeGreaterThan(10);
   await page.setViewportSize({ width: 200, height: 360 });
   await expect.poll(async () => (await across()) / full, { message: 'half as high' }).toBeLessThan(0.65);
   expect((await across()) / full).toBeGreaterThan(0.35);
   // The next match's sky starts out right.
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 });
-    window.unpainted(() => k.tick(1 / 60));
-  });
-  const next = await page.evaluate(() => {
-    const s = window.starMelee.renderer.sky!;
-    return [s.starMaterial, s.clusterMaterial].map((m) => m.uniforms.shrink.value as number);
-  });
+  const next = await shrinkOfTheNextMatchsStars(page);
   expect(next).toEqual([0.5, 0.5]);
 });
 

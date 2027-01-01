@@ -1,6 +1,6 @@
 // The box for the player's name. (What counts as a name, and where it is shown: integration/settings/player-name.test.ts.)
 import { test, expect, frames, openGame, noPixels, pickedShip } from '../support/fixtures.ts';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
 
@@ -59,6 +59,14 @@ async function composingKeyboard(page: Page) {
   };
 }
 
+/** The Enter with which a composing keyboard ends a word, as the two kinds of browser tell it. */
+async function endAWordByEnter(box: Locator): Promise<void> {
+  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+  await box.dispatchEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true });
+}
+
+const cursorIn = (box: Locator) => box.evaluate((b: HTMLInputElement) => b.selectionStart);
+
 test('a name typed before or after joining reaches the opponent, and typing it presses no keys of the game', async ({
   page,
 }) => {
@@ -92,8 +100,7 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   await box.fill('');
   const long = 'abcdefghijklmnopqrst';
   for (const n of [10, 16, 20]) await ime.compose(long.slice(0, n));
-  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
-  await box.dispatchEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true });
+  await endAWordByEnter(box);
   await expect(box).toBeFocused();
   await ime.commit(long);
   await expect(box).toHaveValue(long.slice(0, 16));
@@ -101,7 +108,7 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   await box.press('Home');
   await box.pressSequentially('xy');
   await expect(box).toHaveValue(long.slice(0, 16));
-  expect(await box.evaluate((b: HTMLInputElement) => b.selectionStart)).toBe(0);
+  expect(await cursorIn(box)).toBe(0);
   // An emoji counts as one, and what is pasted is cut to what fits. (insertText comes in one piece, as a paste does.)
   await box.fill('fifteen letters');
   await page.keyboard.insertText('🚀');

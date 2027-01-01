@@ -2,21 +2,44 @@
 import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { astra, helium, opus } from '../authors.ts';
 import { ask as askModel, Failed } from '../../../pilots/authors/models.ts';
 import { forClaude } from '../../../pilots/workshop/tools.ts';
 
+interface Reply {
+  status?: number;
+  events: unknown[];
+  named?: boolean;
+  /** Ends with this instead, and then the connection breaks. */
+  hangsUp?: string;
+}
+
+/** A reply as it goes out: its events as a server streams them, or, if it is a refusal, the first alone. */
+function wireText({ status = 200, events, named }: Reply): string {
+  if (status !== 200) return JSON.stringify(events[0]);
+  const before = (e: unknown) => (named ? `event: ${(e as { type: string }).type}\n` : ': busy\n');
+  return events.map((e) => `${before(e)}data: ${JSON.stringify(e)}\n\n`).join('');
+}
+
+/** Sends the reply, in pieces that end anywhere, as they come over a network. An empty `hangsUp` breaks off before any. */
+function send(reply: Reply, request: IncomingMessage, response: ServerResponse): void {
+  const { status = 200, hangsUp } = reply;
+  if (hangsUp === '') {
+    request.socket.destroy();
+    return;
+  }
+  response.writeHead(status, { 'content-type': status === 200 ? 'text/event-stream' : 'application/json' });
+  const all = wireText(reply);
+  for (let n = 0; n < all.length; n += 50) response.write(all.slice(n, n + 50));
+  if (hangsUp) response.write(hangsUp, () => setTimeout(() => request.socket.destroy(), 20));
+  else response.end();
+}
+
 /** A service that answers each request with the next of these. */
 async function serve(
-  replies: {
-    status?: number;
-    events: unknown[];
-    named?: boolean;
-    /** Ends with this instead, and then the connection breaks. */
-    hangsUp?: string;
-  }[],
+  replies: Reply[],
   what: (asked: { url: string; body: Record<string, unknown> }[]) => Promise<void>,
 ): Promise<void> {
   const asked: { url: string; body: Record<string, unknown> }[] = [];
@@ -28,25 +51,7 @@ async function serve(
       })
       .on('end', () => {
         asked.push({ url: request.url!, body: JSON.parse(body) as Record<string, unknown> });
-        const { status = 200, events, named, hangsUp } = replies.shift()!;
-        if (hangsUp === '') {
-          request.socket.destroy();
-          return;
-        }
-        response.writeHead(status, { 'content-type': status === 200 ? 'text/event-stream' : 'application/json' });
-        // In pieces that end anywhere, as they come over a network.
-        const all =
-          status === 200
-            ? events
-                .map(
-                  (e) =>
-                    `${named ? `event: ${(e as { type: string }).type}\n` : ': busy\n'}data: ${JSON.stringify(e)}\n\n`,
-                )
-                .join('')
-            : JSON.stringify(events[0]);
-        for (let n = 0; n < all.length; n += 50) response.write(all.slice(n, n + 50));
-        if (hangsUp) response.write(hangsUp, () => setTimeout(() => request.socket.destroy(), 20));
-        else response.end();
+        send(replies.shift()!, request, response);
       });
   });
   await new Promise<void>((go) => {

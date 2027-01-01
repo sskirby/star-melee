@@ -169,6 +169,23 @@ export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
 /** Whoever sits at one of the browsers. */
 type Player = OnlineGame & { tick(dt: number): void };
 
+/**
+ * Delivers what is sent on these links so long after it was sent: call what this returns after every frame, with the
+ * time in seconds. (What is on its way already comes at once.)
+ */
+function delayed(links: RoomLink[], lag: number | ((at: number) => number)): (at: number) => void {
+  const due = new Map<RoomLink, number[]>(links.map((l) => [l, l.sending.map(() => 0)]));
+  return (at) => {
+    for (const [l, times] of due) {
+      while (times.length < l.sending.length) times.push(at + (typeof lag === 'number' ? lag : lag(at)));
+      while (times.length && times[0] <= at) {
+        times.shift();
+        l.deliver();
+      }
+    }
+  };
+}
+
 export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W extends Player = FakeGame> {
   host: H;
   guest: G;
@@ -306,20 +323,14 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
       g.tick(Math.min(0.1, passed));
     };
     let i = 0;
-    const due = new Map<RoomLink, number[]>(this.links.map((l) => [l, l.sending.map(() => 0)]));
+    const deliverDue = delayed(this.links, lag);
     for (; i < seconds * rate; i++) {
       const at = i / rate;
       wait(1000 / rate);
       if (i % hostFrames === 0) tick(0, hostFrames / rate);
       for (const g of this.watchers) g.tick(1 / rate);
       if (i % guestFrames === 0) tick(1, guestFrames / rate);
-      for (const [l, times] of due) {
-        while (times.length < l.sending.length) times.push(at + (typeof lag === 'number' ? lag : lag(at)));
-        while (times.length && times[0] <= at) {
-          times.shift();
-          l.deliver();
-        }
-      }
+      deliverDue(at);
       seen();
     }
   }

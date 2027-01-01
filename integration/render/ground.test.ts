@@ -72,6 +72,23 @@ test('nor does the wreckage of a ship', async () => {
   }
 });
 
+/** Play up to a second of the blast: how deep in the body the middle of this piece's shape gets. */
+function deepestOfItsMiddle(
+  explosions: Awaited<ReturnType<typeof atTheBody>>['renderer']['explosions'],
+  piece: (typeof explosions.debris)[number],
+  deep: Awaited<ReturnType<typeof atTheBody>>['deep'],
+): number {
+  const { geometry } = piece.obj as THREE.Mesh,
+    middle = new THREE.Vector3();
+  let deepest = -Infinity;
+  for (let i = 0; i < 60 && piece.t < piece.life * 0.8; i++) {
+    explosions.update(1 / 60);
+    piece.obj.updateMatrixWorld();
+    deepest = Math.max(deepest, deep(middle.copy(geometry.boundingSphere!.center).applyMatrix4(piece.obj.matrixWorld)));
+  }
+  return deepest;
+}
+
 test('a big slab of hull bounces by its middle, wherever its shape is drawn, and sinks in no further than half its size', async () => {
   const { renderer, deep, x, y } = await atTheBody(80);
   const { explosions } = renderer;
@@ -81,14 +98,8 @@ test('a big slab of hull bounces by its middle, wherever its shape is drawn, and
   hull.position.set(x - 50, y, 0);
   explosions.ship(x, y, 80, '#ffffff', hull, 600, 0);
   const slab = explosions.debris.find((d) => d.obj.geometry === shape)!,
-    middle = new THREE.Vector3(),
     { radius } = shape.boundingSphere!;
-  let deepest = -Infinity;
-  for (let i = 0; i < 60 && slab.t < slab.life * 0.8; i++) {
-    explosions.update(1 / 60);
-    slab.obj.updateMatrixWorld();
-    deepest = Math.max(deepest, deep(middle.copy(shape.boundingSphere!.center).applyMatrix4(slab.obj.matrixWorld)));
-  }
+  const deepest = deepestOfItsMiddle(explosions, slab, deep);
   assert.ok(deepest > -radius, 'it reached the body');
   assert.ok(deepest <= -radius / 2 + 1e-6, `its middle came within ${-deepest} of the surface`);
 });

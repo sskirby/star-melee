@@ -1,7 +1,7 @@
 // What the HUD shows of what changes every frame (src/ui/hud.ts): which way its arrows point, its colours and its bars.
 // Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.spec.ts.
 import { test, expect, noPixels, openGame, safeAreaInsets, sidesOf, startCrowd, tick } from '../support/fixtures.ts';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** A duel that stands still, with no rocks and nothing drawn. */
 async function still(page: Page, humans = [true, true]) {
@@ -333,6 +333,27 @@ const drawShipAt = (page: Page, spot?: { x: number; y: number }) =>
     k.tick(1 / 60);
   }, spot);
 
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+function expectInside(label: Box, box: Box): void {
+  expect(label.y + label.height, 'inside the box').toBeLessThanOrEqual(box.y + box.height);
+  expect(label.x).toBeGreaterThanOrEqual(box.x);
+  expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+}
+
+/** The status stands under this player's box, at its side, and is part of it: a ship behind it fades both. */
+async function expectUnder(page: Page, panel: Locator, player: number): Promise<void> {
+  const box = (await panel.boundingBox())!,
+    label = (await panel.locator('.status').boundingBox())!;
+  expect(label.y, 'under the box').toBeGreaterThanOrEqual(box.y + box.height);
+  const edge = player ? box.x + box.width - label.x - label.width : label.x - box.x;
+  expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
+  // A ship behind the words alone fades the box, and they with it.
+  await drawShipAt(page, { x: label.x + label.width / 2, y: label.y + label.height - 2 });
+  await expect(panel).toHaveAttribute('data-behind');
+  await drawShipAt(page);
+}
+
 test('the status a ship is under is said by its box, which keeps its size: under it in a duel, over its name in a melee', async ({
   page,
 }) => {
@@ -351,19 +372,8 @@ test('the status a ship is under is said by its box, which keeps its size: under
       const after = (await box.boundingBox())!,
         label = (await status.boundingBox())!;
       expect(after, 'the box is as it was').toEqual(before);
-      if (count > 2) {
-        expect(label.y + label.height, 'inside the box').toBeLessThanOrEqual(before.y + before.height);
-        expect(label.x).toBeGreaterThanOrEqual(before.x);
-        expect(label.x + label.width).toBeLessThanOrEqual(before.x + before.width);
-      } else {
-        expect(label.y, 'under the box').toBeGreaterThanOrEqual(before.y + before.height);
-        const edge = player ? before.x + before.width - label.x - label.width : label.x - before.x;
-        expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
-        // A ship behind the words alone fades the box, and they with it.
-        await drawShipAt(page, { x: label.x + label.width / 2, y: label.y + label.height - 2 });
-        await expect(box).toHaveAttribute('data-behind');
-        await drawShipAt(page);
-      }
+      if (count > 2) expectInside(label, before);
+      else await expectUnder(page, box, player);
     }
   }
 });

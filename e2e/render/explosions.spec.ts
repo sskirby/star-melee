@@ -14,20 +14,24 @@ const drawAFlash = (page: Page) =>
     r.reset();
     r.flash(0, 0, 300, '#ffb060', 0.25);
     const flash = r.effects[0].obj as THREE.Sprite;
-    // Something dark standing above the flash, as a hull's tower does.
-    const tower = new (flash.constructor as typeof THREE.Sprite)(flash.material.clone());
-    Object.assign(tower.material, {
-      map: null,
-      blending: 1,
-      opacity: 1,
-      transparent: false,
-      depthWrite: true,
-      depthTest: true,
-    });
-    tower.material.color.set(0);
-    tower.position.z = 100;
-    tower.scale.setScalar(200);
-    r.root.add(tower);
+    /** Something dark standing above the flash, as a hull's tower does. */
+    const towerAboveIt = () => {
+      const tower = new (flash.constructor as typeof THREE.Sprite)(flash.material.clone());
+      Object.assign(tower.material, {
+        map: null,
+        blending: 1,
+        opacity: 1,
+        transparent: false,
+        depthWrite: true,
+        depthTest: true,
+      });
+      tower.material.color.set(0);
+      tower.position.z = 100;
+      tower.scale.setScalar(200);
+      r.root.add(tower);
+      return tower;
+    };
+    const tower = towerAboveIt();
     const draw = (dt: number, tall: boolean) => {
       r.bgScene.visible = false;
       for (const o of r.root.children) o.visible = o === flash || (tall && o === tower);

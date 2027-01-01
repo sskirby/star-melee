@@ -96,6 +96,18 @@ const faultsOfEveryCard = (page: Page) =>
       wrong: string[] = [],
       tops = new Set<number>();
     const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    /** What is wrong with one line of a card: its label and its value. */
+    const faultsOfStat = (r: Element) => {
+      const faults: string[] = [];
+      const [label, value] = [...r.children].map((x) => x.getBoundingClientRect());
+      const lines = document.createRange();
+      lines.selectNodeContents(r.children[1]);
+      if (value.width < 30 && lines.getClientRects().length > 1) faults.push(`broken up: ${r.textContent}`);
+      if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25)
+        faults.push(`on two lines: ${r.textContent}`);
+      if (value.top < label.bottom && value.left - label.right < 7) faults.push(`${r.textContent}`);
+      return faults;
+    };
     for (const s of k.config.ships) {
       for (const i of [0, 1]) k.choose(i, s.id);
       for (const i of [0, 1]) {
@@ -127,16 +139,8 @@ const faultsOfEveryCard = (page: Page) =>
         ]) {
           if (window.overlapping(c, box(sel))) wrong.push(`${s.id} ${i}: over ${sel}`);
         }
-        for (const r of el.querySelectorAll('.stat')) {
-          const [label, value] = [...r.children].map((x) => x.getBoundingClientRect());
-          const lines = document.createRange();
-          lines.selectNodeContents(r.children[1]);
-          if (value.width < 30 && lines.getClientRects().length > 1)
-            wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
-          if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25)
-            wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
-          if (value.top < label.bottom && value.left - label.right < 7) wrong.push(`${s.id} ${i}: ${r.textContent}`);
-        }
+        for (const r of el.querySelectorAll('.stat'))
+          for (const fault of faultsOfStat(r)) wrong.push(`${s.id} ${i}: ${fault}`);
       }
     }
     if (tops.size > 1) wrong.push(`their tops move: ${[...tops]}`);

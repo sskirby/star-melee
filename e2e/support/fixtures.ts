@@ -92,10 +92,17 @@ export async function openGame(
   } = {},
 ): Promise<void> {
   await sameChance(page);
+  await addPageHelpers(page);
+  if (tweaks) await seedTweaks(page, tweaks);
+  await page.goto(`${site}${query}`, { referer });
+  if (wait) await waitForGame(page, { countdown, highlights });
+}
+
+/** The helpers that tests call on `window`, and a game that doesn't run by itself. Kept for reloads, like every init script. */
+const addPageHelpers = (page: Page) =>
   // Stop the real-time loop the moment the game exists, before its first frame: drawing the
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
-  // Kept for reloads, like every init script.
-  await page.addInitScript(() => {
+  page.addInitScript(() => {
     window.unpainted = (frames) => {
       const gl = WebGL2RenderingContext.prototype,
         calls = [
@@ -137,24 +144,19 @@ export async function openGame(
       },
     });
   });
-  if (tweaks) {
-    await page.addInitScript(
-      ([key, files]) => {
-        // Only seed once, so reloads see what the page itself saved.
-        if (!sessionStorage.getItem('seeded')) {
-          localStorage.setItem(
-            key,
-            JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }),
-          );
-          sessionStorage.setItem('seeded', '1');
-        }
-      },
-      [TWEAKS_KEY, tweaks] as const,
-    );
-  }
-  await page.goto(`${site}${query}`, { referer });
-  if (wait) await waitForGame(page, { countdown, highlights });
-}
+
+/** The page starts with these tweaks saved. */
+const seedTweaks = (page: Page, tweaks: TweakFiles) =>
+  page.addInitScript(
+    ([key, files]) => {
+      // Only seed once, so reloads see what the page itself saved.
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }));
+        sessionStorage.setItem('seeded', '1');
+      }
+    },
+    [TWEAKS_KEY, tweaks] as const,
+  );
 
 /**
  * Before `openGame`, in a test of double clicks: the page drops the second click of one that is not for what is there now

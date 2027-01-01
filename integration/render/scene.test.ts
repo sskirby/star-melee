@@ -50,6 +50,10 @@ const LOOKS: Record<string, string> = {
   'Variable Transform': 'an effect',
   'Improbability Drive': 'an effect',
 };
+/** The layers of a ship's aura that show. */
+const shownLayers = (fx: Game['renderer']['abilityFx'], id: number): string[] =>
+  [...(fx.auras.get(id)?.layers ?? [])].filter(([, l]) => l.obj.visible).map(([key]) => key);
+
 for (const [name, look] of Object.entries(LOOKS))
   test(`${name} draws its own look, and cleans up`, async () => {
     const { game: k } = await openGame();
@@ -60,9 +64,7 @@ for (const [name, look] of Object.entries(LOOKS))
     play(k, 4, 10); // a little history for a rewind
     use(w, s, cfg.primary?.name === name ? 'primary' : 'secondary');
     play(k, 3, 20);
-    const layers = [...(fx.auras.get(s.id)?.layers ?? [])]
-      .filter(([, l]) => l.obj.visible)
-      .map(([key]) => key as string);
+    const layers = shownLayers(fx, s.id);
     if (look.endsWith('an effect')) assert.ok(fx.transients.length > 0);
     if (look !== 'an effect') assert.ok(layers.includes(look.split(' ')[0]), `${layers}`);
     assert.equal(k.renderer.shipView(s.id)!.model.halo.visible, false, 'falls back to the plain halo ring');
@@ -211,6 +213,15 @@ function watchBlinks(k: Game) {
   return seen;
 }
 
+/** How often the ship's primary fires from now on. */
+function countShots(w: NonNullable<Game['world']>, s: Ship): () => number {
+  let shots = 0;
+  w.onEvent = (e) => {
+    if (e.type === 'ability' && e.slot === 'primary' && e.id === s.id) shots++;
+  };
+  return () => shots;
+}
+
 test('a jump draws its burst even when the ship is firing as it lands', async () => {
   const { k, w, r } = await fighting(['chrome_raider', 'bastion_carrier']),
     [s] = w.ships,
@@ -223,12 +234,9 @@ test('a jump draws its burst even when the ship is firing as it lands', async ()
   // Frames up to the landing, which is the one drawn.
   playUntil(k, () => !s.spool || s.spool.t <= 1.5 / 60, 'a frame before it lands');
   k.setRendering(true);
-  let shots = 0;
-  w.onEvent = (e) => {
-    if (e.type === 'ability' && e.slot === 'primary' && e.id === s.id) shots++;
-  };
+  const shots = countShots(w, s);
   playUntil(k, () => !s.spool, 'the jump lands', 3);
-  assert.equal(shots, 1, 'it fired in the frame it landed');
+  assert.equal(shots(), 1, 'it fired in the frame it landed');
   assert.equal(r.abilityFx.auras.get(s.id)?.shell?.look, 'shell', 'and its hull flashed');
   assert.deepEqual(blinks, [{ drawn: true, by: 'teleport', effects: 2 }]);
 });
@@ -323,6 +331,13 @@ test('the scene is still worked out after a change of rules, which makes another
   assert.ok(k.renderer.shipView(k.world!.ships[0].id));
 });
 
+/** The colour of the arrow out of a gravity well that shows at this ship, or null. */
+function arrowColour(k: Game, id: number): string | null {
+  const view = k.renderer.views.get(id) as unknown as { arrow?: { mesh: Mesh<never, ShaderMaterial> } };
+  const mesh = view.arrow?.mesh;
+  return mesh?.visible ? (mesh.material.uniforms.uColor.value.getHexString() as string) : null;
+}
+
 /** The arrows out of the well (src/render/fx/way-out.ts) of two ships at rest just above the central body that point straight out, the second flown by the computer. */
 async function sinking(tweaks?: TweakFiles) {
   const { game: k } = await openGame({ tweaks });
@@ -332,12 +347,7 @@ async function sinking(tweaks?: TweakFiles) {
   const { ships } = k.world!;
   ships.forEach((s, i) => put(s, (i ? -1.4 : 1.4) * k.world!.centralBody.r, 0, { angle: radians(i ? Math.PI : 0) }));
   /** The colour of each ship's arrow, if it shows. */
-  const now = () =>
-    ships.map(({ id }) => {
-      const mesh = (k.renderer.views.get(id) as unknown as { arrow?: { mesh: Mesh<never, ShaderMaterial> } }).arrow
-        ?.mesh;
-      return mesh?.visible ? (mesh.material.uniforms.uColor.value.getHexString() as string) : null;
-    });
+  const now = () => ships.map(({ id }) => arrowColour(k, id));
   /** The same after a second of drawing, without time passing in the world. */
   const later = () => {
     for (let i = 0; i < 60; i++) k.renderer.render(k.world, 1 / 60);
