@@ -4,24 +4,24 @@
 import type { SoundSettings } from '../../config/sound-recipe.ts';
 import { Downloads, PIECES } from '../../sound/music.ts';
 import { MusicPlayer } from './music-player.ts';
-import { drawWave, element } from './sound-card.ts';
-import { type MusicPiece, musicPieces } from './when-music-plays.ts';
+import { element, showWave } from './sound-card.ts';
+import { musicPieces, type PieceOnBoard } from './when-music-plays.ts';
 
 /** Enough to draw a wave by, and little to keep in memory. */
 const WAVE_SAMPLE_RATE = 8000;
 
-/** Fills the row of the music. It is as loud beside the sounds as in the game, and goes on while they are played. */
-export function showMusic(row: HTMLElement, cfg: SoundSettings, audio: () => AudioContext): void {
+/** Fills the row of the music, which goes on while sounds are played. Settles once each card shows its wave, or that it has none. */
+export async function showMusic(row: HTMLElement, cfg: SoundSettings, audio: () => AudioContext): Promise<void> {
   const downloads = new Downloads();
   const player = new MusicPlayer({
     audio,
     downloads,
-    volume: cfg.masterVolume * cfg.music.volume,
+    cfg,
     onChange: () => cards.forEach((card) => card.update()),
   });
   const cards = musicPieces(cfg.music).map((piece) => new MusicCard(piece, player));
   row.replaceChildren(...cards.map((card) => card.element));
-  for (const card of cards) void card.drawWave(downloads);
+  await Promise.all(cards.map((card) => card.load(downloads)));
 }
 
 class MusicCard {
@@ -31,14 +31,15 @@ class MusicCard {
   private readonly button = movable('button', 'board-button shrunk:py-0', 'Play');
   private readonly time = movable(
     'span',
-    'stats ml-auto text-2xs text-board-quiet tabular-nums shrunk:order-3 shrunk:pt-1 shrunk:max-[900px]:[display:none]',
+    'stats ml-auto min-w-[11ch] text-right text-2xs text-board-quiet tabular-nums shrunk:order-3 shrunk:pt-1 shrunk:max-[900px]:[display:none]',
   );
   /** Dims the part of the wave that is still to come. */
   private readonly rest = element('div', 'absolute inset-y-0 right-0 bg-board-wave/60');
   private seconds: number | undefined;
+  private failed = false;
   private nextFrame = 0;
 
-  constructor({ name, title, when }: MusicPiece, player: MusicPlayer) {
+  constructor({ name, title, when }: PieceOnBoard, player: MusicPlayer) {
     this.name = name;
     this.player = player;
     this.seconds = PIECES[name]?.loop;
@@ -52,7 +53,7 @@ class MusicCard {
     this.element.append(
       movable(
         'div',
-        'truncate font-semibold text-board-name shrunk:order-1 shrunk:max-[560px]:order-none shrunk:max-[560px]:basis-full shrunk:max-[560px]:text-xs',
+        'shrink-0 truncate font-semibold text-board-name shrunk:shrink shrunk:order-1 shrunk:max-[560px]:order-none shrunk:max-[560px]:basis-full shrunk:max-[560px]:text-xs',
         title,
       ),
       element('div', 'when mt-0.5 mb-auto pb-1.5 text-xs shrunk:[display:none]', when),
@@ -75,14 +76,14 @@ class MusicCard {
     return row;
   }
 
-  async drawWave(downloads: Downloads): Promise<void> {
+  /** Gets the piece, and shows its wave and how long it is, or that it can't be played. */
+  async load(downloads: Downloads): Promise<void> {
     const buffer = await downloads.unpacked(new OfflineAudioContext(1, 1, WAVE_SAMPLE_RATE), this.name);
-    if (!buffer) {
-      this.time.textContent = "It can't be played";
-      return;
+    this.failed = !buffer;
+    if (buffer) {
+      this.seconds ??= buffer.duration;
+      showWave(this.element.querySelector('canvas')!, buffer);
     }
-    this.seconds ??= buffer.duration;
-    drawWave(this.element.querySelector('canvas')!, buffer);
     this.update();
   }
 
@@ -91,12 +92,13 @@ class MusicCard {
     const on = this.player.name === this.name;
     this.element.classList.toggle('playing', on);
     this.button.textContent = on ? 'Stop' : 'Play';
-    this.showTime(on ? this.player.position : null);
+    if (this.failed && !on) this.time.textContent = "It can't be played";
+    else this.showProgress(on ? this.player.position : null);
     cancelAnimationFrame(this.nextFrame);
     if (on) this.nextFrame = requestAnimationFrame(this.update);
   };
 
-  private showTime(position: number | null): void {
+  private showProgress(position: number | null): void {
     if (!this.seconds) return;
     this.rest.style.width = position === null ? '0' : `${100 * (1 - position / this.seconds)}%`;
     this.time.textContent = (position === null ? '' : `${clock(position)} / `) + clock(this.seconds);

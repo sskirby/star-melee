@@ -1,5 +1,6 @@
 // What the sound board does with the music: one piece at a time, which goes on under the sounds until its button is pressed again. It knows nothing of the page.
 
+import type { SoundSettings } from '../../config/sound-recipe.ts';
 import { type Downloads, loopOf } from '../../sound/music.ts';
 
 /** The piece that is heard. */
@@ -14,7 +15,8 @@ interface PlayerOptions {
   /** Only asked for once a button is pressed: before that, a browser lets no sound out. */
   audio: () => AudioContext;
   downloads: Downloads;
-  volume: number;
+  /** The music is as loud beside the sounds as in the game. */
+  cfg: Pick<SoundSettings, 'masterVolume' | 'music'>;
   /** Another piece is wanted, or none. */
   onChange: () => void;
 }
@@ -62,10 +64,11 @@ export class MusicPlayer {
   }
 
   private start(ctx: AudioContext, name: string, buffer: AudioBuffer): void {
-    const { source, seconds } = loopOf(ctx, name, buffer),
+    const { masterVolume, music } = this.options.cfg,
+      { source, seconds } = loopOf(ctx, name, buffer),
       gain = ctx.createGain(),
       since = ctx.currentTime;
-    gain.gain.value = this.options.volume;
+    gain.gain.value = masterVolume * music.volume;
     source.connect(gain).connect(ctx.destination);
     source.onended = () => gain.disconnect();
     source.start(since);

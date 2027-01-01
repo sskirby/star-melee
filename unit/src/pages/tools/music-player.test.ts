@@ -7,7 +7,7 @@ import '../../../support/no-network.ts';
 import { setImmediate } from 'node:timers/promises';
 import { MusicPlayer } from '../../../../src/pages/tools/music-player.ts';
 import type { Downloads } from '../../../../src/sound/music.ts';
-import { FakeAudio, FakeBuffer, type FakeNode } from '../../sound/fakes/audio.ts';
+import { FakeAudio, FakeBuffer, type FakeNode, ways } from '../../sound/fakes/audio.ts';
 
 const SECONDS = 60;
 
@@ -29,7 +29,7 @@ function player({ slow = [] as string[], broken = [] as string[] } = {}) {
   const music: MusicPlayer = new MusicPlayer({
     audio: () => audio as unknown as AudioContext,
     downloads,
-    volume: 0.3,
+    cfg: { masterVolume: 0.5, music: { volume: 0.4, menu: false, map: false, fight: false } },
     onChange: () => shown.push(music.name),
   });
   const nameOf = ({ buffer }: FakeNode) => [...buffers].find(([, b]) => b === buffer)?.[0];
@@ -40,7 +40,8 @@ function player({ slow = [] as string[], broken = [] as string[] } = {}) {
     heard: () =>
       audio
         .all('noise')
-        .filter((source) => source.stopped === null)
+        .filter((source) => source.started !== null && source.stopped === null)
+        .filter((source) => ways(source).some((way) => way.at(-1) === audio.destination))
         .map(nameOf),
     async press(name: string) {
       void music.press(name);
@@ -97,10 +98,10 @@ test('a piece that cannot be played is no longer shown as heard', async () => {
   assert.deepEqual(p.shown, ['own', null]);
 });
 
-test('a piece plays at the volume it is given', async () => {
+test('a piece is as loud as in the game: the volume of the music, at the master volume', async () => {
   const p = player();
   await p.press('own');
-  assert.equal(p.audio.all('gain')[0].gain.value, 0.3);
+  assert.equal(p.audio.all('gain')[0].gain.value, 0.2);
 });
 
 test('how far a piece has got begins again with each round', async () => {

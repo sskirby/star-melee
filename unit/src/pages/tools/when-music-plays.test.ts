@@ -32,9 +32,18 @@ test('a piece that no place has any more is still there, and says so', () => {
 });
 
 test("a player's own piece comes after the game's", () => {
-  assert.deepEqual(told({ menu: OWN }).slice(3), ['Your own: On the menu.']);
+  assert.deepEqual(told({ menu: OWN }).slice(3), ['own.mp3: On the menu.']);
 });
 
 test("a player's own piece for two places is there once", () => {
-  assert.deepEqual(told({ menu: OWN, fight: OWN }).slice(3), ['Your own: On the menu. In a fight.']);
+  assert.deepEqual(told({ menu: OWN, fight: OWN }).slice(3), ['own.mp3: On the menu. In a fight.']);
 });
+
+for (const [what, name, title] of [
+  ['an address with a key after it', 'https://example.com/mine/song.mp3?key=a/b', 'song.mp3'],
+  ['an address that ends in a slash', 'https://example.com/song/', 'song'],
+  ['a misspelt name', 'anthm', 'anthm'],
+])
+  test(`${what} is called ${title}`, () => {
+    assert.deepEqual(told({ menu: name }).slice(3), [`${title}: On the menu.`]);
+  });

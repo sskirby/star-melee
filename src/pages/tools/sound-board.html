@@ -20,11 +20,11 @@
       <input id="search" type="search" placeholder="Search the sounds" aria-label="Search the sounds" class="w-44 rounded-[4px] border border-board-button-edge bg-board-wave px-2.5 py-1 placeholder:text-board-quiet focus:border-board-gold focus:outline-none">
       <button id="reload" class="board-button">Reload<span class="max-[800px]:[display:none]"> recipes</span></button>
       <button id="all" class="board-button">Play all</button>
-      <span id="status" class="text-board-quiet"></span>
+      <span id="status" class="tabular-nums text-board-quiet"></span>
       <a href="../" class="board-button ml-auto">←<span class="max-[800px]:[display:none]"> Back to the game</span><span class="min-[800px]:[display:none]"> Game</span></a>
     </header>
     <h2 class="mt-2.5 font-bold text-board-gold shrunk:[display:none]">Music</h2>
-    <div id="music" class="mt-2 grid grid-cols-3 gap-2.5"></div>
+    <div id="music" class="mt-2 grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-2.5"></div>
   </div>
   <main id="sounds">
     <h2 class="px-4 pt-3 font-bold text-board-gold">Sounds</h2>

@@ -10,19 +10,19 @@ const WHERE: Readonly<Record<MusicPlace, string>> = {
 };
 
 /** A piece of music. `name`: as config/sound.json has it. */
-export interface MusicPiece {
+export interface PieceOnBoard {
   name: string;
   title: string;
   when: string;
 }
 
 /** The game's own pieces, and then those that a player's tweaks add. */
-export function musicPieces(music: MusicSettings): MusicPiece[] {
+export function musicPieces(music: MusicSettings): PieceOnBoard[] {
   const places = Object.keys(WHERE) as MusicPlace[];
   const names = new Set([...Object.keys(PIECES), ...places.flatMap((place) => music[place] || [])]);
   return [...names].map((name) => ({
     name,
-    title: PIECES[name]?.title ?? 'Your own',
+    title: PIECES[name]?.title ?? fileOf(name),
     when:
       places
         .filter((place) => music[place] === name)
@@ -30,3 +30,10 @@ export function musicPieces(music: MusicSettings): MusicPiece[] {
         .join(' ') || 'Nothing plays it at the moment.',
   }));
 }
+
+/** The name of the file at the end of an address, or all of what isn't one, such as a misspelt name. */
+const fileOf = (address: string): string =>
+  address
+    .split(/[?#]/)[0]
+    .split('/')
+    .findLast((part) => part) ?? address;

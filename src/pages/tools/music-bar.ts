@@ -17,7 +17,8 @@ export class MusicBar {
     this.bar = bar;
     this.below = below;
     this.makeRoom();
-    addEventListener('resize', () => this.makeRoom());
+    // The header is as wide as the window, and what its status says may take it another line. (A `resize` also comes when a phone's browser folds its own bar away, in the middle of the morph.)
+    new ResizeObserver(() => this.makeRoom()).observe(bar.querySelector('header')!);
     addEventListener('scroll', () => this.followScroll(), { passive: true });
   }
 
@@ -26,13 +27,15 @@ export class MusicBar {
     if (scrollY > this.startOfSounds) scrollTo(0, this.startOfSounds);
   }
 
-  /** The room is always that of the large bar, so that nothing on the page moves when it shrinks. */
-  private makeRoom(): void {
+  /** Call it when what is in the bar has changed. The room is always that of the large bar, so that nothing on the page moves when it shrinks. */
+  makeRoom(): void {
+    this.endMorph(); // (or a height on its way would be measured)
     this.shrink(true);
     const small = this.bar.offsetHeight;
     this.shrink(false);
     const large = this.bar.offsetHeight;
     this.below.style.paddingTop = `${large}px`;
+    document.documentElement.style.scrollPaddingTop = `${small}px`; // (what gets the focus isn't left behind the bar)
     this.startOfSounds = Math.max(SHRINKS_AFTER + 1, large - small);
     this.shrink(scrollY > SHRINKS_AFTER);
   }
@@ -52,10 +55,14 @@ export class MusicBar {
   private morph(change: () => void): void {
     const parts = [this.bar, ...this.bar.querySelectorAll<HTMLElement>('[data-morphs]')],
       from = parts.map((part) => part.getBoundingClientRect());
-    for (const moving of this.bar.getAnimations({ subtree: true })) moving.cancel();
+    this.endMorph();
     change();
     const to = parts.map((part) => part.getBoundingClientRect());
     parts.forEach((part, i) => part.animate(GLIDES[part.dataset.morphs as Morphs](from[i], to[i]), MORPH));
+  }
+
+  private endMorph(): void {
+    for (const moving of this.bar.getAnimations({ subtree: true })) moving.cancel();
   }
 }
 
@@ -71,7 +78,8 @@ const GLIDES: Readonly<Record<Morphs, (from: DOMRect, to: DOMRect) => Keyframe[]
     },
     { transformOrigin: '0 0', transform: 'none' },
   ],
-  place: (from, to) => [{ transform: moved(from, to) }, { transform: 'none' }],
+  place: (from, to) =>
+    from.width ? [{ transform: moved(from, to) }, { transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }], // (it may not have been there)
 };
 
 const moved = (from: DOMRect, to: DOMRect): string => `translate(${from.x - to.x}px, ${from.y - to.y}px)`;
