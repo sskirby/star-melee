@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
 import { courseOf } from '../../../src/sim/motion.ts';
 import { newSight } from '../../../src/sim/framing.ts';
-import { ships, game } from './arena.ts';
+import { ships, game, put } from './arena.ts';
 import { normAngle } from '../../../src/maths/angles.ts';
 
 /** A world with the given asteroid layout and nothing else going on. */
@@ -28,12 +28,7 @@ export function field(
 const WATCH_SPOT = { x: -1100, y: 500 };
 
 export function watched(w: World, at = WATCH_SPOT): World {
-  w.ships.forEach((s, i) => {
-    s.alive = true;
-    s.x = at.x + i * 150;
-    s.y = at.y;
-    s.vx = s.vy = 0;
-  });
+  w.ships.forEach((s, i) => put(s, at.x + i * 150, at.y, { alive: true }));
   w.sight = newSight(w.arena, w.ships, w.camera); // the cameras start on them, as at a match's start
   return w;
 }

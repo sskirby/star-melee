@@ -1,10 +1,33 @@
 // A loaded config and small worlds to test the simulation in (not a test file itself).
+import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
-import type { Entity } from '../../../src/sim/sim.ts';
+import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import type {
+  Asteroid,
+  Drone,
+  Entity,
+  Point,
+  Projectile,
+  Ship,
+  SimEvent,
+  Wall,
+  Zone,
+} from '../../../src/sim/entities.ts';
+
 import type { Seat } from '../../../src/sim/seats.ts';
-import type { Ability, FittedShip, GameConfig, Input, ShipConfig, Slot, Skill } from '../../../src/config/types.ts';
+import type {
+  Ability,
+  FittedShip,
+  GameConfig,
+  Input,
+  ProjectileAbility,
+  ShipConfig,
+  Slot,
+  Skill,
+} from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
 
 export const { game: config, ships } = loadConfig(readJson);
@@ -127,3 +150,125 @@ export const withAbility = (id: string, slot: Slot, patch: object): ShipConfig =
   ...byId(id),
   [slot]: { ...byId(id)[slot], ...patch } as Ability,
 });
+
+/** Steps the world until this is so, and fails if it never comes within `seconds`. */
+export function until(w: World, done: () => boolean, seconds = 8, input: Partial<Input>[] = [{}]): void {
+  for (let i = 0; i < seconds / w.dt && !done(); i++) w.step(input);
+  assert.ok(done(), `it never came in ${seconds} s`);
+}
+
+/** Puts something at this place, at rest. `more` is whatever else it should have. */
+export const put = <T extends Point & { vx: number; vy: number }>(
+  thing: T,
+  x: number,
+  y: number,
+  more?: Partial<T>,
+): T => Object.assign(thing, { x, y, vx: 0, vy: 0 }, more);
+
+/** How much crew this ship has lost of all that fits in it. */
+export const crewLost = (ship: Ship): number => ship.cfg.crew - ship.crew;
+
+/** What of this kind has happened since the events were last taken (`drainEvents`). */
+export const eventsOf = <T extends SimEvent['type']>(w: World, type: T) =>
+  w.events.filter((e): e is EventOf<T> => e.type === type);
+type EventOf<T, E = SimEvent> = E extends { type: infer K } ? (T extends K ? E : never) : never;
+
+/** Uses an ability with a full battery and no wait, whenever it was last used. Returns if the ship did. */
+export function useAgain(w: World, s: Ship, slot: Slot, energy = s.cfg.energy.max): boolean {
+  s.energy = energy;
+  s.cd[slot] = 0;
+  return w.useAbility(s, slot);
+}
+
+/** Shoots these ships down at once, whatever protects them. */
+export function destroy(w: World, ...ships: Ship[]): void {
+  for (const s of ships) {
+    s.shield = s.invuln = s.arriving = 0;
+    w.damageShip(s, 9999);
+  }
+}
+
+/** Nothing hurts these ships for the rest of a test. */
+export function unhurt(ships: readonly Ship[]): void {
+  for (const s of ships) s.invuln = 9999;
+}
+
+/** A shot of `owner`'s that hangs here, at rest, turned to the right. */
+export const stillShot = (w: World, owner: Ship, { x, y }: Point, ab: ProjectileAbility): Projectile =>
+  spawnProjectile(w, owner, { x, y, angle: radians(0), speed: 0, vx: 0, vy: 0, ab, ability: ab });
+
+/** A piece of `owner`'s light wall here, lying along x. */
+export function wallAt(w: World, owner: Ship, { x, y }: Point, more: Partial<Wall> = {}): Wall {
+  const wall: Wall = {
+    id: w.nextId++,
+    kind: 'wall',
+    owner,
+    x,
+    y,
+    dx: 1,
+    dy: 0,
+    t: 9,
+    duration: 9,
+    damage: 5,
+    color: '#fff',
+    alive: true,
+    ...more,
+  };
+  w.walls.push(wall);
+  return wall;
+}
+
+/** A field of `owner`'s round this place, which does nothing unless `more` says so. */
+export function fieldAt(w: World, owner: Ship, { x, y }: Point, look: Zone['look'], more: Partial<Zone> = {}): Zone {
+  const field: Zone = {
+    id: w.nextId++,
+    kind: 'zone',
+    look,
+    owner,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    radius: 40,
+    dps: 0,
+    damage: 0,
+    shredsShots: false,
+    t: 9,
+    duration: 9,
+    acc: {},
+    hit: {},
+    color: '#fff',
+    alive: true,
+    ...more,
+  };
+  w.zones.push(field);
+  return field;
+}
+
+/** A decoy of `owner`'s that hangs here. It has only what weapons read of a drone. */
+export function decoyAt(w: World, owner: Ship, { x, y }: Point, crew = 1): Drone {
+  const drone = {
+    kind: 'drone',
+    type: 'decoy',
+    id: w.nextId++,
+    owner,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    r: 7,
+    crew,
+    life: 9,
+    alive: true,
+    ab: {},
+  } as unknown as Drone;
+  w.drones.push(drone);
+  return drone;
+}
+
+/** A rock of this size that hangs here. */
+export const stillRock = (w: World, x: number, y: number, r: number): Asteroid =>
+  w.spawnAsteroid({ x, y, r, vx: 0, vy: 0 });
+
+/** Makes `other` the same as this world, sent to it over the network. */
+export const sendWorld = (w: World, other: World): void => loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));

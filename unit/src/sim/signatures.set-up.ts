@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadConfig, withChange } from '../../../src/config/config.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import { ability, readJson, shipById } from '../../support/helpers.ts';
-import { byId, duel, run, weightless } from './arena.ts';
+import { byId, duel, run, useAgain, weightless } from './arena.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { useAbility } from '../../../src/sim/abilities.ts';
 import type { Projectile, Ship } from '../../../src/sim/entities.ts';
@@ -46,11 +46,7 @@ export const torn = () => {
 export const launched = (aCfg = signed('bastion_carrier'), foe = 'talon_interceptor') => {
   const at = duel('bastion_carrier', foe, { aCfg, rules: weightless });
   at.t.y = 1600;
-  for (let i = 0; i < 2; i++) {
-    at.s.cd.secondary = 0;
-    at.s.energy = 36;
-    useAbility(at.w, at.s, 'secondary');
-  }
+  for (let i = 0; i < 2; i++) useAgain(at.w, at.s, 'secondary', 36);
   at.s.cd.secondary = 0;
   return at;
 };
@@ -101,9 +97,7 @@ export const knives = (aCfg: ReturnType<typeof signed>, many = 6, apart = 900) =
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = apart;
   for (let i = 0; i < many; i++) {
-    s.energy = 32;
-    s.cd.primary = 0;
-    useAbility(w, s, 'primary');
+    useAgain(w, s, 'primary', 32);
     run(w, 0.02);
   }
   s.energy = 32;

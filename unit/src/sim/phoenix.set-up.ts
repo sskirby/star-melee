@@ -23,7 +23,8 @@ export const lose = (w: World, seat = 0) => {
   Object.assign(w.ships[seat], { alive: false, crew: 0, lostFor: 0 });
   w.step(w.ships.map(() => ({})));
 };
-const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
+/** Waits until the next ship has come. */
+export const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
 /** The first ship was lost, and is back. */
 export function back(ours?: (typeof A)[], wing?: number): World {
   const w = battle(ours, wing);

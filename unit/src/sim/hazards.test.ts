@@ -2,17 +2,37 @@
 // them and the other hazards (src/sim/hazard-level.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, type Drone, type Projectile, type Ship, type SimEvent } from '../../../src/sim/sim.ts';
-import { degrees, radians, fromDegrees } from '../../../src/maths/angles.ts';
-import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import {
+  World,
+  type Drone,
+  type Hazard,
+  type Limpet,
+  type Projectile,
+  type Ship,
+  type SimEvent,
+} from '../../../src/sim/sim.ts';
+import { radians, fromDegrees } from '../../../src/maths/angles.ts';
+import { hashWorld } from '../../../src/sim/netstate.ts';
 import { inHazardPath } from '../../../src/sim/hazards.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
-import { byId, calm, config, ships } from './arena.ts';
-import { ability } from '../../support/helpers.ts';
+import {
+  byId,
+  calm,
+  config,
+  crewLost,
+  eventsOf,
+  put,
+  run,
+  ships,
+  stillShot,
+  useAgain,
+  sendWorld,
+  stillRock,
+} from './arena.ts';
+import { ability, near } from '../../support/helpers.ts';
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
-import type { GameConfig, Slot } from '../../../src/config/types.ts';
-import { weightless, around, firing } from './hazards.set-up.ts';
+import type { Slot } from '../../../src/config/types.ts';
+import { weightless, around, firing, holdingJets } from './hazards.set-up.ts';
 const flares = calm.centralBody.solarFlares!;
 const jets = calm.centralBody.ionJets!;
 
@@ -132,14 +152,10 @@ test('a flare catches each ship once, and a shield keeps it out', () => {
   shielded.shield = 99;
   steps(w, flares.warning + w.dt);
   assert.equal(h.phase, 'firing');
-  let statusEvents = 0;
-  for (let i = 0; i < 1 / w.dt; i++) {
-    w.step([]);
-    statusEvents += w.drainEvents().filter((e) => e.type === 'status').length;
-  }
+  run(w, 1);
   assert.equal(shielded.status.shutdown, 0);
   assert.ok(open.status.shutdown > 0);
-  assert.equal(statusEvents, 1, 'caught once, not on every step the front overlaps it');
+  assert.equal(eventsOf(w, 'status').length, 1, 'caught once, not on every step the front overlaps it');
 });
 
 test('a flare beyond its reach does nothing', () => {
@@ -156,13 +172,11 @@ const NEAR = 300,
 /** A black hole about to fire its jets, with ships near and far in them and one beside them. */
 function beforeJets() {
   // Held still, so the ships stay inside the jets (the turning axis has its own test).
-  const game = weightless('blackHole');
-  game.centralBody.ionJets = { ...jets, precessionDegreesPerSecond: degrees(0) };
   const {
     w,
     h,
     ships: [right, left, outer, off],
-  } = around(game, [NEAR, 0], [-NEAR, 0], [FAR, 0], [0, 400]);
+  } = around(holdingJets(), [NEAR, 0], [-NEAR, 0], [FAR, 0], [0, 400]);
   return { w, h, right, left, outer, off };
 }
 /** The same half a second into the firing. */
@@ -185,14 +199,14 @@ test('ion jets push ships outward along both jets, equally hard both ways', () =
   const { h, right, left } = inJets();
   assert.equal(h.phase, 'firing');
   assert.ok(right.vx > 0 && left.vx < 0, `${right.vx}, ${left.vx}`);
-  assert.ok(Math.abs(left.vx + right.vx) < 1e-6 * right.vx);
+  near(left.vx, -right.vx, 1e-6 * right.vx, 'the ship in the other jet');
 });
 
 test('ion jets push harder near the base', () => {
   const { right, outer } = inJets();
   assert.ok(outer.vx > 0 && outer.vx < right.vx, 'gentler toward the far end');
   // Base push * (1 - distance / reach), for half a second.
-  assert.ok(Math.abs(right.vx - jets.push * (1 - NEAR / jets.reach) * 0.5) < jets.push * 0.05, `${right.vx}`);
+  near(right.vx, jets.push * (1 - NEAR / jets.reach) * 0.5, jets.push * 0.05, 'the speed of the nearer ship');
 });
 
 test('ion jets leave a ship beside them alone', () => {
@@ -209,32 +223,37 @@ test('ion jets push no more once they stop', () => {
   assert.equal(right.vx, settled);
 });
 
-test('a ship sitting in a jet close to the heaviest black hole is thrown clear, not left to fall in', () => {
-  // At a push of 450 the jets were weaker than the black hole's pull near its base,
-  // so a ship caught there fell in anyway.
+/** A ship at rest in a firing jet, `start` out from the heaviest black hole that the config can roll. */
+function deepInAJet() {
   // The highest hazard level lets the black hole grow biggest, so it pulls hardest.
   const highest = HAZARD_LEVELS.reduce((a, b) => (hazardMultiplier(config, b) > hazardMultiplier(config, a) ? b : a));
   const game = withHazardLevel(config, highest);
   const size = game.variety!.centralBodyRadiusMultiplier![1];
   const density = game.variety!.centralBodyTypes!.find((t) => t.kind === 'blackHole')!.densityMultiplier!;
-  const setup: GameConfig = {
+  const rules = holdingJets({
     ...game,
     match: { ...game.match, startOrbiting: false },
-    centralBody: { ...game.centralBody, ionJets: { ...jets, precessionDegreesPerSecond: degrees(0) } },
-  };
-  const theme = structuredClone(rollTheme(setup, 1));
+    centralBody: { ...game.centralBody },
+  });
+  const theme = structuredClone(rollTheme(rules, 1));
   Object.assign(theme.centralBody, {
     kind: 'blackHole',
     radius: game.centralBody.radius * size,
     mass: game.centralBody.mass * size ** game.variety!.massExponent! * density,
   });
   theme.asteroidCount = 0;
-  const w = new World(setup, [byId('red_marlin')], { seed: 3, theme });
+  const w = new World(rules, [byId('red_marlin')], { seed: 3, theme });
   const s = w.ships[0],
-    h = w.hazards[0],
     start = w.centralBody.r * 2;
-  Object.assign(s, { x: w.centralBody.x + start, y: w.centralBody.y, vx: 0, vy: 0 });
-  Object.assign(h, { phase: 'firing', t: jets.duration, duration: jets.duration, angle: radians(0) });
+  put(s, w.centralBody.x + start, w.centralBody.y);
+  Object.assign(w.hazards[0], { phase: 'firing', t: jets.duration, duration: jets.duration, angle: radians(0) });
+  return { w, s, start };
+}
+
+test('a ship sitting in a jet close to the heaviest black hole is thrown clear, not left to fall in', () => {
+  // At a push of 450 the jets were weaker than the black hole's pull near its base,
+  // so a ship caught there fell in anyway.
+  const { w, s, start } = deepInAJet();
   steps(w, jets.duration);
   assert.ok(s.alive && s.x - w.centralBody.x > start * 3, `thrown out to ${s.x - w.centralBody.x}`);
   assert.ok(s.vx > 0, 'still flying outward');
@@ -243,7 +262,7 @@ test('a ship sitting in a jet close to the heaviest black hole is thrown clear, 
 test("the jets' axis keeps turning at its precession rate", () => {
   const { w, h } = around('blackHole', [0, 600]);
   steps(w, 2);
-  assert.ok(Math.abs(h.angle - fromDegrees(jets.precessionDegreesPerSecond * 2)) < 1e-3, `${h.angle}`);
+  near(h.angle, fromDegrees(jets.precessionDegreesPerSecond * 2), 1e-3, 'the angle of the axis');
 });
 
 /** A point beside a flare along +x, the margin asked about, and whether it is in the flare's path. */
@@ -268,11 +287,17 @@ test('inHazardPath: the path of ion jets is inside either of the two', () => {
   assert.ok(!inHazardPath(w, j, { x: 300, y: jets.width / 2 + 30 }, 10));
 });
 
+/** A second world round a star, with one ship, that has loaded what this one saved. */
+function loadedFrom(a: World): World {
+  const b = new World(weightless('star'), [byId('red_marlin')], { seed: 99 });
+  sendWorld(a, b);
+  return b;
+}
+
 test('a saved world carries its hazard: both sides flare at the same moment', () => {
   const a = around('star', [500, 0]).w;
   steps(a, 1);
-  const b = new World(weightless('star'), [byId('red_marlin')], { seed: 99 });
-  loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
+  const b = loadedFrom(a);
   assert.equal(hashWorld(b), hashWorld(a));
   steps(a, flares.warning + 1);
   steps(b, flares.warning + 1);
@@ -281,36 +306,50 @@ test('a saved world carries its hazard: both sides flare at the same moment', ()
   assert.ok(a.ships[0].status.shutdown > 0);
 });
 
-test("a hazard never reaches past the arena's nearer edges, where the short way round turns back", () => {
-  // Reaches tweaked past half the arena's height: before, a jet pushed a ship over the
-  // top edge and then, measured the short way, the other jet pushed it straight back.
-  const half = Math.min(calm.arena.width, calm.arena.height) / 2;
-  const game = weightless('blackHole');
-  game.centralBody.ionJets = { ...jets, reach: half + 200, precessionDegreesPerSecond: degrees(0) };
+/** Half the arena's height: its nearer edges are this far from the central body. */
+const TO_THE_EDGE = Math.min(calm.arena.width, calm.arena.height) / 2;
+
+/** Plays the jets out, and says how fast this ship ever flew down: its lowest `vy`, or 0. */
+function lowestVyWhileFiring(w: World, s: Ship): number {
+  let lowest = 0;
+  for (let i = 0; i < jets.duration / w.dt; i++) {
+    w.step([]);
+    lowest = Math.min(lowest, s.vy);
+  }
+  return lowest;
+}
+
+/** Plays until the flare is over, and says how far out its front went. */
+function furthestFront(w: World, h: Hazard): number {
+  let furthest = 0;
+  while (h.phase !== 'calm') {
+    w.step([]);
+    furthest = Math.max(furthest, h.front);
+  }
+  return furthest;
+}
+
+// Reaches tweaked past half the arena's height: before, a jet pushed a ship over the
+// top edge and then, measured the short way, the other jet pushed it straight back.
+test("a jet never reaches past the arena's nearer edges, where the short way round turns back", () => {
   const {
     w,
     h,
     ships: [s],
-  } = around(game, [0, half - 150]);
+  } = around(holdingJets(weightless('blackHole'), { reach: TO_THE_EDGE + 200 }), [0, TO_THE_EDGE - 150]);
   h.angle = radians(Math.PI / 2); // straight up at the ship
   steps(w, jets.warning);
-  let lowestVy = 0;
-  for (let i = 0; i < jets.duration / w.dt; i++) {
-    w.step([]);
-    lowestVy = Math.min(lowestVy, s.vy);
-  }
+  const lowestVy = lowestVyWhileFiring(w, s);
   assert.ok(s.vy > 0, 'pushed away');
   assert.ok(lowestVy >= 0, `never pushed back toward the black hole (vy fell to ${lowestVy})`);
+});
 
+test("a flare's front never goes out past the arena's nearer edges", () => {
   const star = weightless('star');
-  star.centralBody.solarFlares = { ...flares, reach: half + 20 };
-  const f = around(star, [0, 0]);
-  let furthest = 0;
-  while (f.h.phase !== 'calm') {
-    f.w.step([]);
-    furthest = Math.max(furthest, f.h.front);
-  }
-  assert.ok(furthest <= half + flares.speed * f.w.dt, `the flare's front went out to ${furthest}`);
+  star.centralBody.solarFlares = { ...flares, reach: TO_THE_EDGE + 20 };
+  const { w, h } = around(star, [0, 0]);
+  const furthest = furthestFront(w, h);
+  assert.ok(furthest <= TO_THE_EDGE + flares.speed * w.dt, `the flare's front went out to ${furthest}`);
 });
 
 test("the world's fingerprint changes with a hazard's phase and whom a flare has caught", () => {
@@ -328,28 +367,28 @@ test('a world saved while a flare fires remembers whom it caught', () => {
   steps(a, flares.warning + 0.3);
   assert.deepEqual(a.hazards[0].caught, [a.ships[0].id], 'caught before the save');
   a.ships[0].status.shutdown = 0; // so a second catch would show
-  const b = new World(weightless('star'), [byId('red_marlin')], { seed: 99 });
-  loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
+  const b = loadedFrom(a);
   steps(b, 0.5);
   assert.equal(b.ships[0].status.shutdown, 0, 'not caught a second time');
 });
 
 test('ion jets push asteroids too, not only ships', () => {
-  const game = weightless('blackHole');
-  game.centralBody.ionJets = { ...jets, precessionDegreesPerSecond: degrees(0) };
-  const { w } = around(game, [0, 600]);
-  const rock = w.spawnAsteroid({ x: 400, y: 0, vx: 0, vy: 0, r: 20 });
+  const { w } = around(holdingJets(), [0, 600]);
+  const rock = stillRock(w, 400, 0, 20);
   steps(w, jets.warning + 0.5);
   assert.ok(rock.vx > 0, `${rock.vx}`);
 });
 
+/** High hazards where a mod has them a thousand times as many. */
+const hugeHazards = () =>
+  withHazardLevel({ ...config, hazardMultipliers: { ...config.hazardMultipliers, high: 1000 } }, 'high');
+
 test('a big hazard multiplier does not ask for more asteroids than can be moved in time', () => {
-  const game = withHazardLevel({ ...config, hazardMultipliers: { ...config.hazardMultipliers, high: 1000 } }, 'high');
-  assert.deepEqual(game.asteroids.count, [500, 500]);
+  assert.deepEqual(hugeHazards().asteroids.count, [500, 500]);
 });
 
 test('nor for more defense platforms than a planet may have', () => {
-  const game = withHazardLevel({ ...config, hazardMultipliers: { ...config.hazardMultipliers, high: 1000 } }, 'high');
+  const game = hugeHazards();
   assert.equal(game.centralBody.defensePlatforms!.perPlanet, 20);
 });
 
@@ -434,18 +473,20 @@ test('a hazard multiplier of 0 means next to no hazards', () => {
   assert.ok(none.centralBody.solarFlares!.interval[0] > 100 && Number.isFinite(none.asteroids.respawnDelay));
 });
 
+/** Over 300 matches at this level: how many are round a star or a black hole, and the asteroids there are. */
+function tally(level: 'low' | 'normal' | 'high') {
+  let hazardous = 0,
+    rocks = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const w = new World(config, [ships[0], ships[1]], { seed, hazardLevel: level });
+    if (w.theme.centralBody.kind !== 'planet') hazardous++;
+    rocks += w.theme.asteroidCount;
+    assert.equal(w.asteroids.length, w.theme.asteroidCount);
+  }
+  return { hazardous, rocks };
+}
+
 test('a world built at a hazard level plays by it: more stars and black holes, rocks and flares at high', () => {
-  const tally = (level: 'low' | 'normal' | 'high') => {
-    let hazardous = 0,
-      rocks = 0;
-    for (let seed = 1; seed <= 300; seed++) {
-      const w = new World(config, [ships[0], ships[1]], { seed, hazardLevel: level });
-      if (w.theme.centralBody.kind !== 'planet') hazardous++;
-      rocks += w.theme.asteroidCount;
-      assert.equal(w.asteroids.length, w.theme.asteroidCount);
-    }
-    return { hazardous, rocks };
-  };
   const low = tally('low'),
     normal = tally('normal'),
     high = tally('high');
@@ -455,29 +496,29 @@ test('a world built at a hazard level plays by it: more stars and black holes, r
   assert.ok(Math.abs(normal.hazardous / 300 - 4 / 9) < 0.08, String(normal.hazardous));
 });
 
-test('stars flare and black holes jet m times as often a minute at a level of m', () => {
-  // Counted over whole cycles: calm spell, warning, then the flare or jets.
-  const perMinute = (kind: 'star' | 'blackHole', level: 'low' | 'normal' | 'high') => {
-    let warnings = 0,
-      minutes = 0;
-    for (let seed = 1; seed <= 4; seed++) {
-      const theme = structuredClone(rollTheme(config, seed));
-      theme.centralBody.kind = kind;
-      theme.asteroidCount = 0;
-      const w = new World(config, [], { seed, theme, hazardLevel: level });
-      for (let t = 0; t < 240 / w.dt; t++) {
-        w.step([]);
-        warnings += w.events.filter((e) => e.type === 'hazard' && e.phase === 'warning').length;
-        w.events.length = 0;
-      }
-      minutes += 4;
+/** How often a minute this kind of body warns at this level, over whole cycles: calm spell, warning, then the flare or jets. */
+function warningsPerMinute(kind: 'star' | 'blackHole', level: 'low' | 'normal' | 'high') {
+  let warnings = 0,
+    minutes = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const theme = structuredClone(rollTheme(config, seed));
+    theme.centralBody.kind = kind;
+    theme.asteroidCount = 0;
+    const w = new World(config, [], { seed, theme, hazardLevel: level });
+    for (let t = 0; t < 240 / w.dt; t++) {
+      w.step([]);
+      warnings += w.drainEvents().filter((e) => e.type === 'hazard' && e.phase === 'warning').length;
     }
-    return warnings / minutes;
-  };
+    minutes += 4;
+  }
+  return warnings / minutes;
+}
+
+test('stars flare and black holes jet m times as often a minute at a level of m', () => {
   for (const kind of ['star', 'blackHole'] as const) {
-    const normal = perMinute(kind, 'normal');
+    const normal = warningsPerMinute(kind, 'normal');
     for (const level of ['low', 'high'] as const) {
-      const ratio = perMinute(kind, level) / normal;
+      const ratio = warningsPerMinute(kind, level) / normal;
       assert.ok(
         Math.abs(ratio / hazardMultiplier(config, level) - 1) < 0.15,
         `${kind} ${level}: ${ratio.toFixed(2)}x as often`,
@@ -485,23 +526,29 @@ test('stars flare and black holes jet m times as often a minute at a level of m'
     }
   }
 });
+
 /** One of a ship's own shots, left at rest at (x, y). */
 function leave(w: World, owner: Ship, slot: Slot, x: number, y: number): Projectile {
-  const ab = ability(owner.cfg, slot, 'projectile');
-  return spawnProjectile(w, owner, { x, y, angle: radians(0), speed: 0, ab, ability: ab });
+  return stillShot(w, owner, { x, y }, ability(owner.cfg, slot, 'projectile'));
 }
 /** One of a ship's own drones, let go at (x, y). */
 function release(w: World, owner: Ship, x: number, y: number): Drone {
   const before = w.drones.length;
   const slot = owner.cfg.primary?.type === 'summon' ? 'primary' : 'secondary';
-  owner.energy = owner.cfg.energy.max;
-  owner.cd[slot] = 0;
-  assert.ok(w.useAbility(owner, slot));
-  const d = w.drones[before];
-  Object.assign(d, { x, y, vx: 0, vy: 0 });
+  assert.ok(useAgain(w, owner, slot));
+  const d = put(w.drones[before], x, y);
   w.drones.length = before + 1;
   return d;
 }
+
+/** A Mire Leech's limpet on a hull, `x` ahead of the middle of it. */
+function limpet(id: number, x: number, r: number): Limpet {
+  const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
+  return { id, does, x, y: 0, r, player: 0, hull: '#888888' };
+}
+
+/** Starts this phase of a hazard, with a second of it to go. */
+const begin = (h: Hazard, phase: Hazard['phase']) => Object.assign(h, { phase, t: 1, duration: 1 });
 
 for (const kind of ['star', 'blackHole'] as const) {
   const name = kind === 'star' ? 'a solar flare' : 'an ion jet';
@@ -512,26 +559,16 @@ for (const kind of ['star', 'blackHole'] as const) {
       missile = leave(w, t, 'secondary', 450, 20);
     const bolt = leave(w, t, 'primary', 550, 0),
       beside = leave(w, s, 'secondary', -20, 400);
-    const needle = spawnProjectile(w, t, {
-      x: 600,
-      y: 0,
-      angle: radians(0),
-      speed: 0,
-      ab: ability(byId('teardrop_probe'), 'primary', 'projectile'),
-    });
-    const burnt: SimEvent[] = [];
-    for (let i = 0; i < 0.4 / w.dt; i++) {
-      w.step([]);
-      burnt.push(...w.drainEvents().filter((e) => e.type === 'explosion'));
-    }
-    return { mine, missile, bolt, needle, beside, burnt };
+    const needle = stillShot(w, t, { x: 600, y: 0 }, ability(byId('teardrop_probe'), 'primary', 'projectile'));
+    run(w, 0.4);
+    return { mine, missile, bolt, needle, beside, burnt: eventsOf(w, 'explosion') };
   };
 
   test(`${name} burns up missiles and mines in its path, whoever's they are`, () => {
     const { mine, missile, burnt } = fired();
     assert.deepEqual([mine.alive, missile.alive], [false, false]);
     assert.deepEqual(
-      burnt.map((e) => e.type === 'explosion' && e.what),
+      burnt.map((e) => e.what),
       ['shot', 'shot'],
       'each is seen to burn up',
     );
@@ -548,14 +585,10 @@ for (const kind of ['star', 'blackHole'] as const) {
       beside = release(w, s, 0, 500);
     const crew = s.crew; // without the crew they took along
     assert.ok(caught.ab.crewFromShip);
-    const seen: SimEvent[] = [];
-    for (let i = 0; i < 0.4 / w.dt; i++) {
-      w.step([]);
-      seen.push(...w.drainEvents());
-    }
+    run(w, 0.4);
     assert.equal(caught.alive, false);
     assert.deepEqual(
-      seen.filter((e) => e.type === 'explosion' || e.type === 'fizzle').map((e) => [e.type, e.what]),
+      w.events.filter((e) => e.type === 'explosion' || e.type === 'fizzle').map((e) => [e.type, e.what]),
       [['explosion', 'drone']],
       'it blows up',
     );
@@ -568,30 +601,23 @@ for (const kind of ['star', 'blackHole'] as const) {
     const leech = release(w, s, 500, 0);
     Object.assign(t, { x: 500, y: 0 });
     Object.assign(leech, { attached: t, offX: 0, offY: 0, drain: 9 });
-    const crew = t.crew;
     steps(w, 0.4);
     assert.equal(leech.alive, false);
-    assert.equal(t.crew, crew);
+    assert.equal(crewLost(t), 0);
   });
 
   /** Limpets on a hull in the way of the hazard, or beside it. */
   const limpeted = (x: number, y: number) => {
     const { w, t } = firing(kind, 'mire_leech');
     Object.assign(t, { x, y });
-    const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
-    t.limpets = [1, 2].map((id) => ({ id, does, x: id, y: 0, r: 8, player: 0, hull: '#888888' }));
-    const crew = t.crew,
-      seen: SimEvent[] = [];
-    for (let i = 0; i < 0.4 / w.dt; i++) {
-      w.step([]);
-      seen.push(...w.drainEvents());
-    }
-    return { t, crew, burnt: seen.filter((e) => e.type === 'explosion' && e.what === 'drone').length };
+    t.limpets = [1, 2].map((id) => limpet(id, id, 8));
+    run(w, 0.4);
+    return { t, burnt: eventsOf(w, 'explosion').filter((e) => e.what === 'drone').length };
   };
 
   test(`${name} burns the limpets off a ship's hull, and the ship keeps its crew`, () => {
-    const { t, crew, burnt } = limpeted(500, 0);
-    assert.deepEqual([t.limpets, t.crew, burnt], [undefined, crew, 2]);
+    const { t, burnt } = limpeted(500, 0);
+    assert.deepEqual([t.limpets, crewLost(t), burnt], [undefined, 0, 2]);
   });
 
   test(`${name} leaves the limpets on a ship beside its path`, () => {
@@ -602,25 +628,24 @@ for (const kind of ['star', 'blackHole'] as const) {
     const { w, s, t } = firing(kind, 'nova_ascendant');
     const bomb = leave(w, s, 'secondary', 500, 0);
     Object.assign(t, { x: 500, y: 220 + t.r }); // within its blast, outside the hazard, too far off to trip it
-    const crew = t.crew;
     steps(w, 0.4);
     assert.equal(bomb.alive, false);
-    assert.equal(t.crew, crew);
+    assert.equal(crewLost(t), 0);
   });
 }
 
 test("nothing burns up during the warning, nor where a flare's front is still to come or has passed", () => {
   const { w, h, s } = firing('star', 'mine_layer');
-  const near = leave(w, s, 'secondary', 300, 0),
+  const close = leave(w, s, 'secondary', 300, 0),
     far = leave(w, s, 'secondary', 800, 0);
-  Object.assign(h, { phase: 'warning', t: 1, duration: 1 });
+  begin(h, 'warning');
   steps(w, 0.5);
-  assert.deepEqual([near.alive, far.alive], [true, true], 'only a warning so far');
+  assert.deepEqual([close.alive, far.alive], [true, true], 'only a warning so far');
   Object.assign(h, { phase: 'firing', front: 300 + flares.thickness + 50 });
   w.step([]);
-  assert.deepEqual([near.alive, far.alive], [true, true], 'the front is between them');
+  assert.deepEqual([close.alive, far.alive], [true, true], 'the front is between them');
   steps(w, 0.3);
-  assert.deepEqual([near.alive, far.alive], [true, false]);
+  assert.deepEqual([close.alive, far.alive], [true, false]);
 });
 
 test('a jet burns nothing until it fires, and then whatever touches its edge', () => {
@@ -630,11 +655,11 @@ test('a jet burns nothing until it fires, and then whatever touches its edge', (
     beside = leave(w, s, 'secondary', 700, jets.width / 2 + inside.r + 1);
   // (The mines drift toward an enemy: nobody is near enough to matter in a step.)
   for (const phase of ['calm', 'warning'] as const) {
-    Object.assign(h, { phase, t: 1, duration: 1 });
+    begin(h, phase);
     w.step([]);
     assert.deepEqual([inside.alive, touching.alive, beside.alive], [true, true, true], phase);
   }
-  Object.assign(h, { phase: 'firing', t: 1, duration: 1 });
+  begin(h, 'firing');
   w.step([]);
   assert.deepEqual([inside.alive, touching.alive, beside.alive], [false, false, true]);
 });
@@ -652,11 +677,14 @@ test('a flare with a front of no depth still skips nothing it rolls over', () =>
 
 test('a hazard burns off only the limpets that it reaches, wherever the hull has turned them', () => {
   const { w, t } = firing('blackHole', 'mire_leech');
-  const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!,
-    { width } = w.game.centralBody.ionJets!;
-  const at = (id: number, x: number) => ({ id, does, x, y: 0, r: 4, player: 0, hull: '#888888' });
+  const { width } = w.game.centralBody.ionJets!;
   // (Nose up, above the jet to the right, so that what is behind the middle of the hull is in the jet.)
-  Object.assign(t, { x: 500, y: width / 2 + 10, angle: radians(Math.PI / 2), limpets: [at(1, 20), at(2, -20)] });
+  Object.assign(t, {
+    x: 500,
+    y: width / 2 + 10,
+    angle: radians(Math.PI / 2),
+    limpets: [limpet(1, 20, 4), limpet(2, -20, 4)],
+  });
   w.step([]);
   assert.deepEqual(
     t.limpets?.map((l) => l.id),

@@ -1,7 +1,7 @@
 // Planets with defenses, for the tests of them.
 import { radians } from '../../../src/maths/angles.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, config, weightless } from './arena.ts';
+import { byId, config, put, weightless } from './arena.ts';
 import type { DefensePlatformConfig, GameConfig } from '../../../src/config/types.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
@@ -24,7 +24,7 @@ export function guarded(away: number, ships = pair) {
   p.orbit = p.angle = radians(0);
   p.rest = 0;
   w.step([{}]);
-  Object.assign(s, { x: -1500, y: 0, vx: 0, vy: 0, invuln: 0 });
-  Object.assign(t, { x: p.x + away, y: p.y, vx: 0, vy: 0, invuln: 0 });
+  put(s, -1500, 0, { invuln: 0 });
+  put(t, p.x + away, p.y, { invuln: 0 });
   return { w, s, t, p };
 }

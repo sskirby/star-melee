@@ -1,26 +1,65 @@
 // Power-ups (src/sim/power-ups.ts): when and where they come, who gets them, and what they do.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World, type SimEvent } from '../../../src/sim/sim.ts';
-import { ability } from '../../support/helpers.ts';
+import { World, type Ship } from '../../../src/sim/sim.ts';
+import { ability, near } from '../../support/helpers.ts';
 import { normAngle, radians, FULL_TURN } from '../../../src/maths/angles.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { spawnPowerUp } from '../../../src/sim/power-ups.ts';
 import { burst } from '../../../src/sim/projectiles.ts';
-import { byId, calm, config, duel, game, oneBody, run, still, weightless } from './arena.ts';
-import type { BuffAbility, GameConfig, PowerUpKind } from '../../../src/config/types.ts';
+import {
+  byId,
+  calm,
+  config,
+  crewLost,
+  destroy,
+  duel,
+  eventsOf,
+  game,
+  oneBody,
+  put,
+  run,
+  still,
+  unhurt,
+  weightless,
+  sendWorld,
+} from './arena.ts';
+import type { Point, PowerUp } from '../../../src/sim/entities.ts';
+import type { BuffAbility, GameConfig, PowerUpKind, Slot } from '../../../src/config/types.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
 import { withPowerUps } from './power-ups.set-up.ts';
 const cfg = config.powerUps;
 /** The shipped kind that has this effect. */
 const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k[effect])!;
 
+/** A fight of the two ships that most tests here have. */
+const match = (rules: GameConfig, seed = 1) =>
+  new World(rules, [byId('red_marlin'), byId('bastion_carrier')], { seed });
+
+/** Puts the two ships at rest far from the middle, one on each side. */
+function park(w: World): void {
+  w.ships.forEach((s, i) => put(s, i ? 1500 : -1500, 1000));
+}
+
+/** Puts a ship at rest so that there is this gap between it and the power-up, on its left (-1) or right (1). */
+function beside(ship: Ship, p: Point & { r: number }, gap: number, side: 1 | -1): void {
+  put(ship, p.x + side * (ship.r + p.r + gap), p.y);
+}
+
+/** Which ships have what a power-up does for one. */
+const boosted = (w: World) => w.ships.map((s) => !!s.boost);
+
+/** Has a ship at work with what a power-up of this kind does, `t` seconds of `duration` to go. */
+function boost(s: Ship, what: PowerUpKind, t = 9, duration = t): void {
+  s.boost = { what, t, duration };
+}
+
 /** Two ships with nothing pulling at them, and a power-up of this kind, all there, touching the first. */
 function handed(what: PowerUpKind, a = 'red_marlin') {
   const { w, s, t } = duel(a, 'bastion_carrier', { rules: weightless });
   const p = spawnPowerUp(w, what)!;
   p.presence = 1;
-  Object.assign(p, { x: s.x + s.r + p.r - 1, y: s.y, vx: 0, vy: 0 });
+  put(p, s.x + s.r + p.r - 1, s.y);
   return { w, s, t, p };
 }
 
@@ -28,15 +67,15 @@ function handed(what: PowerUpKind, a = 'red_marlin') {
 let watched: ReturnType<typeof watchPowerUps>[] | undefined;
 const matches = () => (watched ??= Array.from({ length: 25 }, (_, i) => watchPowerUps(i + 1)));
 function watchPowerUps(seed: number) {
-  const w = new World(withPowerUps(still), [byId('red_marlin'), byId('bastion_carrier')], { seed });
-  const hold = w.ships.map((s) => ({ x: s.x, y: s.y }));
+  const w = match(withPowerUps(still), seed);
+  const parked = w.ships.map((s) => ({ x: s.x, y: s.y }));
   const seen: { phase: string; at: number }[] = [],
     arrivals: { radii: number; a: number; b: number }[] = [];
   let arrived: number | null = null,
     most = 0;
   while (w.time < 70) {
     w.step();
-    w.ships.forEach((s, i) => Object.assign(s, hold[i], { vx: 0, vy: 0 }));
+    w.ships.forEach((s, i) => put(s, parked[i].x, parked[i].y));
     most = Math.max(most, w.powerUps.length);
     for (const e of w.drainEvents())
       if (e.type === 'powerUp') {
@@ -88,77 +127,72 @@ test('the next power-up comes after the wait the config gives for that', () => {
   }
 });
 
+/** Calm rules round a body of this type and size, without the hazards that it would have: a jet does throw a power-up out. */
+function roundABody(type: string, size: number): GameConfig {
+  const rules = oneBody(
+    {
+      ...calm,
+      variety: config.variety,
+      centralBody: { ...calm.centralBody, solarFlares: undefined, ionJets: undefined },
+    },
+    type,
+  );
+  rules.variety = { ...rules.variety, centralBodyRadiusMultiplier: [size, size] };
+  return rules;
+}
+
 test('left alone it circles the central body, slowly, inside the slingshot zone, whatever the body', () => {
   for (const type of ['terran', 'star', 'blackHole'])
     for (const size of config.variety.centralBodyRadiusMultiplier) {
-      // (Its hazards are left out: a jet does throw it out.)
-      const rules = oneBody(
-        {
-          ...calm,
-          variety: config.variety,
-          centralBody: { ...calm.centralBody, solarFlares: undefined, ionJets: undefined },
-        },
-        type,
-      );
-      rules.variety = { ...rules.variety, centralBodyRadiusMultiplier: [size, size] };
-      const w = new World(rules, [byId('red_marlin'), byId('bastion_carrier')], { seed: 3 });
+      const w = match(roundABody(type, size), 3);
       const p = spawnPowerUp(w, kind('crewShare'))!;
-      w.ships.forEach((s) => {
-        s.invuln = 99;
-      });
+      unhurt(w.ships);
       for (let i = 0; i < (cfg.arrivalSeconds + cfg.lifetime - 0.1) / w.dt; i++) {
-        w.ships.forEach((s, n) => Object.assign(s, { x: n ? 1500 : -1500, y: 1000, vx: 0, vy: 0 }));
+        park(w);
         w.step();
         const far = w.arena.distance(p, w.centralBody) / w.centralBody.r;
         assert.ok(p.alive && far > 2.5 && far < 4.6, `${far} radii from a ${type} of size ${size}`);
         // Slower than gravity alone would have it, and neither falling nor drifting off.
         const share = speedOf(p) / Math.sqrt(w.GM / w.arena.distance(p, w.centralBody));
-        assert.ok(Math.abs(share - cfg.orbitSpeedMultiplier) < 0.03, `${share} of the speed of an orbit`);
+        near(share, cfg.orbitSpeedMultiplier, 0.03, 'its share of the speed of an orbit');
       }
     }
 });
 
-/** A crew power-up that is only just arriving, touching a ship that is short of crew, and the power-up events seen as time goes on. */
+/** A crew power-up that is only just arriving, touching a ship that is short of crew. */
 function arrivingByAShip() {
   const { w, s, p } = handed(kind('crewShare'));
   s.crew = 5;
   p.presence = 0;
-  const events: SimEvent[] = [];
-  const go = (seconds: number) => {
-    run(w, seconds);
-    events.push(...w.drainEvents().filter((e) => e.type === 'powerUp'));
-  };
-  return { w, s, events, go };
+  return { w, s };
 }
 
 test('a power-up is there at once if the rules give it no time to arrive', () => {
-  const w = new World(withPowerUps(still, { arrivalSeconds: 0 }), [byId('red_marlin'), byId('bastion_carrier')], {
-      seed: 1,
-    }),
+  const w = match(withPowerUps(still, { arrivalSeconds: 0 })),
     p = spawnPowerUp(w)!;
   w.step([]);
   assert.equal(p.presence, 1);
 });
 
 test('nobody can take a power-up that is still arriving', () => {
-  const { s, go } = arrivingByAShip();
-  go(cfg.arrivalSeconds - 0.05);
+  const { w, s } = arrivingByAShip();
+  run(w, cfg.arrivalSeconds - 0.05);
   assert.equal(s.crew, 5);
 });
 
 test('a ship that touches a power-up has it once it has arrived, and it is gone', () => {
-  const { w, s, go } = arrivingByAShip();
-  go(cfg.arrivalSeconds - 0.05);
-  go(0.1);
+  const { w, s } = arrivingByAShip();
+  run(w, cfg.arrivalSeconds - 0.05);
+  run(w, 0.1);
   assert.equal(s.crew, 5 + Math.round(14 * 0.25));
   assert.deepEqual(w.powerUps, []);
 });
 
 test('a power-up is said to arrive, and then who took it', () => {
-  const { s, events, go } = arrivingByAShip();
-  go(cfg.arrivalSeconds + 0.05);
+  const { w, s } = arrivingByAShip();
+  run(w, cfg.arrivalSeconds + 0.05);
   assert.deepEqual(
-    events.map((e) => e.type === 'powerUp' && [e.phase, 'id' in e && e.id]),
+    eventsOf(w, 'powerUp').map((e) => [e.phase, 'id' in e && e.id]),
     [
       ['arriving', false],
       ['taken', s.id],
@@ -169,36 +203,25 @@ test('a power-up is said to arrive, and then who took it', () => {
 test('when both ships touch it, the nearer has it, whichever player that is', () => {
   for (const nearer of [0, 1]) {
     const { w, p } = handed(kind('damageMultiplier'));
-    w.ships.forEach((s, i) =>
-      Object.assign(s, { x: p.x + (i ? 1 : -1) * (s.r + p.r - (i === nearer ? 10 : 2)), y: p.y }),
-    );
+    w.ships.forEach((s, i) => beside(s, p, i === nearer ? -10 : -2, i ? 1 : -1));
     w.step();
-    assert.deepEqual(
-      w.ships.map((s) => !!s.boost),
-      [nearer === 0, nearer === 1],
-    );
+    assert.deepEqual(boosted(w), [nearer === 0, nearer === 1]);
   }
 });
 
 /** A power-up, all there, `up` from the central body's centre, and two ships at rest far away. */
 function floating(up: number, rules: GameConfig = still) {
-  const w = new World(withPowerUps(rules), [byId('red_marlin'), byId('bastion_carrier')], { seed: 2 }),
+  const w = match(withPowerUps(rules), 2),
     [s, t] = w.ships;
-  const p = spawnPowerUp(w, kind('damageMultiplier'))!;
-  Object.assign(p, { x: 0, y: up, vx: 0, vy: 0, presence: 1 });
-  Object.assign(s, { x: -1500, y: 1000, vx: 0, vy: 0 });
-  Object.assign(t, { x: 1500, y: 1000, vx: 0, vy: 0 });
-  /** Put a ship so that there is this gap between it and the power-up, on its left (-1) or right (1). */
-  const beside = (ship: typeof s, gap: number, side: 1 | -1) => {
-    Object.assign(ship, { x: p.x + side * (ship.r + p.r + gap), y: p.y });
-  };
-  return { w, s, t, p, beside };
+  const p = put(spawnPowerUp(w, kind('damageMultiplier'))!, 0, up, { presence: 1 });
+  park(w);
+  return { w, s, t, p };
 }
 
 /** How far a power-up moves in one step toward a ship at this gap. */
 function drawn(gap: number, setup: (at: ReturnType<typeof floating>) => void = () => {}) {
   const at = floating(700, weightless);
-  at.beside(at.s, gap, -1);
+  beside(at.s, at.p, gap, -1);
   setup(at);
   at.w.step();
   return 0 - at.p.x;
@@ -207,57 +230,37 @@ function drawn(gap: number, setup: (at: ReturnType<typeof floating>) => void = (
 test('a power-up moves toward a ship that comes near, faster the nearer', () => {
   const { pullRange, pullSpeed } = cfg,
     { dt } = floating(700).w;
-  assert.ok(Math.abs(drawn(pullRange / 2) - pullSpeed * 0.5 * dt) < 1e-6);
-  assert.ok(Math.abs(drawn(pullRange / 4) - pullSpeed * 0.75 * dt) < 1e-6);
+  near(drawn(pullRange / 2), pullSpeed * 0.5 * dt, 1e-6, 'at half its range');
+  near(drawn(pullRange / 4), pullSpeed * 0.75 * dt, 1e-6, 'at a quarter of it');
 });
 
-/** A ship that a power-up doesn't move toward. */
-const UNDRAWN: [string, () => number][] = [
-  ['a ship out of its range', () => drawn(cfg.pullRange + 1)],
-  [
-    'a ship while it arrives',
-    () =>
-      drawn(cfg.pullRange / 2, ({ p }) => {
-        p.presence = 0;
-      }),
-  ],
-  [
-    'a wreck',
-    () =>
-      drawn(cfg.pullRange / 2, ({ s }) => {
-        s.alive = false;
-      }),
-  ],
+/** A ship that a power-up doesn't move toward: what makes it so, and the gap between them if that is what does. */
+const UNDRAWN: [string, (at: ReturnType<typeof floating>) => void, number?][] = [
+  ['a ship out of its range', () => {}, cfg.pullRange + 1],
+  ['a ship while it arrives', ({ p }) => (p.presence = 0)],
+  ['a wreck', ({ s }) => (s.alive = false)],
   // Which it would give away.
-  [
-    'a cloaked ship',
-    () =>
-      drawn(cfg.pullRange / 2, ({ s }) => {
-        s.cloak = 5;
-      }),
-  ],
+  ['a cloaked ship', ({ s }) => (s.cloak = 5)],
 ];
-for (const [what, moved] of UNDRAWN) test(`a power-up does not move toward ${what}`, () => assert.equal(moved(), 0));
+for (const [what, how, gap = cfg.pullRange / 2] of UNDRAWN)
+  test(`a power-up does not move toward ${what}`, () => assert.equal(drawn(gap, how), 0));
 
 test('a power-up moves past a cloaked ship to one that is in sight', () => {
   assert.ok(
-    drawn(cfg.pullRange / 2, ({ s, t, beside }) => {
+    drawn(cfg.pullRange / 2, ({ s, t, p }) => {
       s.cloak = 5;
-      beside(t, 150, 1);
+      beside(t, p, 150, 1);
     }) < 0,
   );
 });
 
 test('with both ships near, it goes to the nearer, whichever player that is', () => {
   for (const nearer of [0, 1]) {
-    const { w, p, beside } = floating(700, weightless);
-    w.ships.forEach((s, i) => beside(s, i === nearer ? 80 : 110, i ? 1 : -1));
+    const { w, p } = floating(700, weightless);
+    w.ships.forEach((s, i) => beside(s, p, i === nearer ? 80 : 110, i ? 1 : -1));
     run(w, 2);
     assert.ok(!p.alive);
-    assert.deepEqual(
-      w.ships.map((s) => !!s.boost),
-      [nearer === 0, nearer === 1],
-    );
+    assert.deepEqual(boosted(w), [nearer === 0, nearer === 1]);
   }
 });
 
@@ -277,33 +280,37 @@ test('it goes the short way to a ship across the edge of the arena', () => {
 });
 
 test('however fast the config has it move, it never flies past the ship', () => {
-  const { w, s, p, beside } = floating(1000, weightless);
+  const { w, s, p } = floating(1000, weightless);
   w.game.powerUps.pullSpeed = 1e6;
-  beside(s, 100, -1);
+  beside(s, p, 100, -1);
   w.step();
   assert.ok(w.arena.distance(s, p) < 1);
 });
 
 test('a ship near it takes away nothing of what a jet or a singularity gave it', () => {
-  const { w, s, p, beside } = floating(800);
-  beside(s, cfg.pullRange - 1, -1);
+  const { w, s, p } = floating(800);
+  beside(s, p, cfg.pullRange - 1, -1);
   p.vy = 500;
   w.step();
-  assert.ok(Math.abs(p.vy - 500) < 5, `${p.vy}`);
+  near(p.vy, 500, 5, 'what it was given');
 });
 
+/** Gives a power-up that is `up` from the middle, straight above it, the speed at which it circles there. */
+function intoOrbit(w: World, p: PowerUp, up: number): void {
+  p.vx = -Math.sqrt(w.GM / up) * cfg.orbitSpeedMultiplier;
+}
+
 test('left behind by the ship that drew it, it circles on from where it got to', () => {
-  const { w, s, p, beside } = floating(300);
-  p.vx = -Math.sqrt(w.GM / 300) * cfg.orbitSpeedMultiplier; // on its orbit
+  const { w, s, p } = floating(300);
+  intoOrbit(w, p, 300);
   for (let i = 0; i < 0.5 / w.dt; i++) {
-    beside(s, 120, 1);
-    Object.assign(s, { vx: 0, vy: 0 });
+    beside(s, p, 120, 1);
     w.step();
   }
-  Object.assign(s, { x: -1500, y: 1000 });
+  park(w);
   const from = w.arena.distance(p, w.centralBody);
   for (let i = 0; i < 10 / w.dt; i++) {
-    for (const ship of w.ships) Object.assign(ship, { x: ship === s ? -1500 : 1500, y: 1000, vx: 0, vy: 0 });
+    park(w);
     w.step();
     const now = w.arena.distance(p, w.centralBody);
     assert.ok(p.alive && Math.abs(now - from) < from * 0.05, `${now} from the central body, and it was ${from}`);
@@ -315,7 +322,7 @@ test('a ship that skims the central body does not draw one down into it', () => 
   const { w, s, p } = floating(160),
     { centralBody: body, arena } = w,
     low = body.r + s.r + 5;
-  p.vx = -Math.sqrt(w.GM / 160) * cfg.orbitSpeedMultiplier;
+  intoOrbit(w, p, 160);
   for (let i = 0; i < 2 / w.dt && p.alive; i++) {
     arena.placeFrom(s, body, radians(FULL_TURN / 3 + i * w.dt * 3), low);
     Object.assign(s, { vx: 0, vy: 0 });
@@ -325,10 +332,10 @@ test('a ship that skims the central body does not draw one down into it', () => 
 });
 
 test('one that something threw lower than a ship would draw it is not lifted by one', () => {
-  const { w, s, p, beside } = floating(0),
+  const { w, s, p } = floating(0),
     body = w.centralBody;
   p.y = body.r + p.r + 8;
-  beside(s, 190, 1);
+  beside(s, p, 190, 1);
   w.step();
   assert.ok(w.arena.distance(p, body) < body.r + p.r + 9);
 });
@@ -340,32 +347,34 @@ test('crew never passes what the ship can hold', () => {
   assert.equal(s.crew, s.crewMax);
 });
 
+/** What the battery of a ship that has none left has filled up to a second later. */
+function refilledInASecond(w: World, s: Ship): number {
+  s.energy = 0;
+  run(w, 1);
+  return s.energy;
+}
+
 test('a power cell fills the battery, which then refills twice as fast for as long as it says', () => {
   const what = kind('energyShare'),
     { w, s } = handed(what);
   s.energy = 1;
   w.step();
   assert.equal(s.energy, s.cfg.energy.max);
-  s.energy = 0;
-  run(w, 1);
-  assert.ok(Math.abs(s.energy - 2 * s.cfg.energy.regenPerSecond) < 0.1, `${s.energy}`);
+  near(refilledInASecond(w, s), 2 * s.cfg.energy.regenPerSecond, 0.1, 'twice as fast');
   run(w, what.seconds!);
   assert.equal(s.boost, null);
-  s.energy = 0;
-  run(w, 1);
-  assert.ok(Math.abs(s.energy - s.cfg.energy.regenPerSecond) < 0.1, `${s.energy}`);
+  near(refilledInASecond(w, s), s.cfg.energy.regenPerSecond, 0.1, 'as fast as ever');
 });
 
 test('a shield stops damage until it runs out, and never cuts short a longer one', () => {
   const what = kind('shieldSeconds'),
-    { w, s } = handed(what),
-    full = s.crew;
+    { w, s } = handed(what);
   w.step();
   w.damageShip(s, 5);
-  assert.equal(s.crew, full);
+  assert.equal(crewLost(s), 0);
   run(w, what.shieldSeconds! + 0.05);
   w.damageShip(s, 5);
-  assert.equal(s.crew, full - 5);
+  assert.equal(crewLost(s), 5);
   const other = handed(what);
   other.s.shield = 60;
   other.w.step();
@@ -388,56 +397,62 @@ test('what a power-up does for a ship lasts for as long as the config gives', ()
   }
 });
 
+/** The enemy's crew lost to one shot of this ability, going off beside it, fired with a power-up's boost or none. */
+function crewLostToOneShot(ship: string, slot: Slot, what?: PowerUpKind): number {
+  const { w, s, t } = duel(ship, 'bastion_carrier', { rules: weightless });
+  ability(s.cfg, slot, 'projectile');
+  if (what) boost(s, what);
+  Object.assign(s, { x: t.x - 200, y: t.y, angle: radians(0) });
+  w.useAbility(s, slot);
+  const [p] = w.projectiles;
+  if (p.burst) {
+    Object.assign(p, { x: t.x - 60, y: t.y });
+    burst(w, p);
+    p.alive = false;
+  }
+  run(w, 6);
+  return crewLost(t);
+}
+
 test('double damage also doubles what a shot does after it: shards, a storm and corrosion', () => {
   const what = kind('damageMultiplier');
-  /** The enemy's crew lost to one shot of this ability, going off beside it. */
-  const lost = (ship: string, slot: 'primary' | 'secondary', boosted: boolean) => {
-    const { w, s, t } = duel(ship, 'bastion_carrier', { rules: weightless });
-    ability(s.cfg, slot, 'projectile');
-    if (boosted) s.boost = { what, t: 9, duration: 9 };
-    Object.assign(s, { x: t.x - 200, y: t.y, angle: radians(0) });
-    w.useAbility(s, slot);
-    const [p] = w.projectiles;
-    if (p.burst) {
-      Object.assign(p, { x: t.x - 60, y: t.y });
-      burst(w, p);
-      p.alive = false;
-    }
-    run(w, 6);
-    return t.crewMax - t.crew;
-  };
   for (const [ship, slot] of [
     ['psion_arbiter', 'secondary'],
     ['shard_lattice', 'primary'],
     ['hex_bloom', 'primary'],
   ] as const) {
-    const plain = lost(ship, slot, false);
+    const plain = crewLostToOneShot(ship, slot);
     assert.ok(plain > 0, ship);
     // (A storm's damage a second is counted out in whole crew.)
-    const boosted = lost(ship, slot, true);
-    assert.ok(Math.abs(boosted - 2 * plain) <= 1, `${ship}: ${boosted} against ${plain}`);
+    const doubled = crewLostToOneShot(ship, slot, what);
+    assert.ok(Math.abs(doubled - 2 * plain) <= 1, `${ship}: ${doubled} against ${plain}`);
   }
 });
 
+/** The damage of all the shots that one pull of the trigger fires. */
+function shotDamage(what?: PowerUpKind): number {
+  const { w, s } = duel('red_marlin', 'bastion_carrier', { rules: weightless });
+  if (what) boost(s, what, 5);
+  w.useAbility(s, 'primary');
+  return w.projectiles.reduce((sum, p) => sum + p.damage, 0);
+}
+
+/** The enemy's crew lost to a second of a held beam. */
+function crewLostToABeam(what?: PowerUpKind): number {
+  const { w, s, t } = duel('zealot_lantern', 'bastion_carrier', { rules: weightless });
+  if (what) boost(s, what, 5);
+  const slot = s.cfg.primary!.type === 'channel' ? 'primary' : 'secondary';
+  run(w, 1, [{ [slot]: true }]);
+  return crewLost(t);
+}
+
 test('double damage doubles shots and held beams', () => {
   const what = kind('damageMultiplier');
-  const fired = (boosted: boolean) => {
-    const { w, s } = duel('red_marlin', 'bastion_carrier', { rules: weightless });
-    if (boosted) s.boost = { what, t: 5, duration: 5 };
-    w.useAbility(s, 'primary');
-    return w.projectiles.reduce((sum, p) => sum + p.damage, 0);
-  };
-  assert.ok(fired(false) > 0);
-  assert.equal(fired(true), 2 * fired(false));
-  const burnt = (boosted: boolean) => {
-    const { w, s, t } = duel('zealot_lantern', 'bastion_carrier', { rules: weightless });
-    if (boosted) s.boost = { what, t: 5, duration: 5 };
-    const slot = s.cfg.primary!.type === 'channel' ? 'primary' : 'secondary';
-    run(w, 1, [{ [slot]: true }]);
-    return t.crewMax - t.crew;
-  };
-  assert.ok(burnt(false) > 0);
-  assert.ok(Math.abs(burnt(true) - 2 * burnt(false)) <= 1, `${burnt(true)} against ${burnt(false)}`);
+  assert.ok(shotDamage() > 0);
+  assert.equal(shotDamage(what), 2 * shotDamage());
+  assert.ok(crewLostToABeam() > 0);
+  const doubled = crewLostToABeam(what);
+  assert.ok(Math.abs(doubled - 2 * crewLostToABeam()) <= 1, `${doubled} against ${crewLostToABeam()}`);
 });
 
 test('overdrive makes a ship faster and quicker to turn, on top of a buff of its own', () => {
@@ -446,38 +461,38 @@ test('overdrive makes a ship faster and quicker to turn, on top of a buff of its
   w.step();
   Object.assign(s, { x: 0, y: 1200 }); // clear of the slingshot zone
   run(w, 2, [{ thrust: true }]);
-  assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * what.maxSpeedMultiplier!) < 1);
+  near(speedOf(s), s.cfg.maxSpeed * what.maxSpeedMultiplier!, 1, 'its top speed');
   /** How far it turns in one step. */
   const turned = () => {
     const from = s.angle;
     w.step([{ left: true }]);
     return normAngle(s.angle - from);
   };
-  const boosted = turned();
+  const turnedBoosted = turned();
   const own = { maxSpeedMultiplier: 1.2 } as BuffAbility;
   s.buff = { ab: own, t: 9 };
   run(w, 2, [{ thrust: true }]);
-  assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * what.maxSpeedMultiplier! * 1.2) < 1);
+  near(speedOf(s), s.cfg.maxSpeed * what.maxSpeedMultiplier! * 1.2, 1, 'its top speed with the buff');
   s.boost = s.buff = null;
-  assert.ok(Math.abs(boosted - turned() * what.turnMultiplier!) < 1e-9);
+  near(turnedBoosted, turned() * what.turnMultiplier!, 1e-9, 'how far it turned');
 });
 
 test('one that touches the central body is gone', () => {
-  const w = new World(withPowerUps(still), [byId('red_marlin'), byId('bastion_carrier')], { seed: 1 }),
+  const w = match(withPowerUps(still)),
     p = spawnPowerUp(w)!;
   w.drainEvents();
   Object.assign(p, { x: w.centralBody.r, y: 0, presence: 1 });
   w.step();
   assert.deepEqual(w.powerUps, []);
   assert.deepEqual(
-    w.drainEvents().flatMap((e) => (e.type === 'powerUp' ? [e.phase] : [])),
+    eventsOf(w, 'powerUp').map((e) => e.phase),
     ['gone'],
   );
 });
 
-test('kinds come as often as their weights say, and even a tiny ship gets a crew member from a crate', () => {
+test('kinds come as often as their weights say', () => {
   const [a, b, c] = cfg.kinds;
-  const w = new World(
+  const w = match(
     withPowerUps(weightless, {
       kinds: [
         { ...a, weight: 3 },
@@ -485,56 +500,48 @@ test('kinds come as often as their weights say, and even a tiny ship gets a crew
         { ...c, weight: 1 },
       ],
     }),
-    [byId('red_marlin'), byId('bastion_carrier')],
-    { seed: 1 },
   );
   const rolled = Array.from({ length: 400 }, () => spawnPowerUp(w)!.what.name);
   const share = rolled.filter((n) => n === a.name).length / 400;
   assert.ok(share > 0.68 && share < 0.82, `${share}`);
   assert.ok(!rolled.includes(b.name));
-  const { w: w2, s } = handed({ ...kind('crewShare'), crewShare: 0.01 });
+});
+
+test('even a tiny ship gets a crew member from a crate', () => {
+  const { w, s } = handed({ ...kind('crewShare'), crewShare: 0.01 });
   s.crew = 3;
-  w2.step();
+  w.step();
   assert.equal(s.crew, 4);
 });
 
 test('once a ship is lost, no more come', () => {
-  const w = new World(
-    withPowerUps(weightless, { firstInterval: [1, 1] }),
-    [byId('red_marlin'), byId('bastion_carrier')],
-    { seed: 1 },
-  );
-  w.damageShip(w.ships[1], 999);
+  const w = match(withPowerUps(weightless, { firstInterval: [1, 1] }));
+  destroy(w, w.ships[1]);
   run(w, 2.4);
   assert.deepEqual(w.powerUps, []);
 });
 
-test('turned off, or with no kind to give, none come', () => {
-  for (const patch of [{ enabled: false }, { kinds: [] }, { kinds: cfg.kinds.map((k) => ({ ...k, weight: 0 })) }]) {
-    const w = new World(
-      withPowerUps(weightless, { firstInterval: [0, 0], ...patch }),
-      [byId('red_marlin'), byId('bastion_carrier')],
-      { seed: 1 },
-    );
+const NONE_TO_GIVE: [string, Partial<GameConfig['powerUps']>][] = [
+  ['turned off', { enabled: false }],
+  ['with no kinds', { kinds: [] }],
+  ['with every kind weighing nothing', { kinds: cfg.kinds.map((k) => ({ ...k, weight: 0 })) }],
+];
+for (const [when, patch] of NONE_TO_GIVE)
+  test(`${when}, no power-ups come`, () => {
+    const w = match(withPowerUps(weightless, { firstInterval: [0, 0], ...patch }));
     run(w, 1);
     assert.deepEqual(w.powerUps, []);
-  }
-});
+  });
 
 /** A match with a power-up in it and another at work on a ship, saved and loaded into a second world. */
 function savedAndLoaded() {
-  const make = () =>
-    new World(
-      withPowerUps(game, { firstInterval: [0, 0], arrivalSeconds: 0.5 }),
-      [byId('red_marlin'), byId('bastion_carrier')],
-      { seed: 4 },
-    );
+  const make = () => match(withPowerUps(game, { firstInterval: [0, 0], arrivalSeconds: 0.5 }), 4);
   const a = make(),
     b = make();
   run(a, 0.3);
-  a.ships[1].boost = { what: a.game.powerUps.kinds[1], t: 3, duration: 8 };
+  boost(a.ships[1], a.game.powerUps.kinds[1], 3, 8);
   const load = () => {
-    loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
+    sendWorld(a, b);
   };
   load();
   return { a, b, load };
@@ -542,10 +549,8 @@ function savedAndLoaded() {
 
 test('a world saved with a power-up in it, and one at work on a ship, goes on the same on the other side', () => {
   const { a, b } = savedAndLoaded();
-  for (let i = 0; i < 4 / a.dt; i++) {
-    a.step();
-    b.step();
-  }
+  run(a, 4);
+  run(b, 4);
   assert.equal(hashWorld(a), hashWorld(b));
 });
 
@@ -557,11 +562,16 @@ test("a loaded power-up is of the kind in the other side's own config", () => {
   );
 });
 
-test('two sides notice when they disagree about how long a power-up has left, or when the next comes', () => {
+test('two sides notice when they disagree about how long a power-up has left', () => {
   const { a, b, load } = savedAndLoaded();
   b.powerUps[0].t -= 0.1;
   assert.notEqual(hashWorld(a), hashWorld(b));
   load();
+  assert.equal(hashWorld(a), hashWorld(b));
+});
+
+test('two sides notice when they disagree about when the next power-up comes', () => {
+  const { a, b } = savedAndLoaded();
   assert.equal(hashWorld(a), hashWorld(b));
   b.powerUpTimer += 0.1;
   assert.notEqual(hashWorld(a), hashWorld(b));
@@ -574,8 +584,14 @@ test('power-ups count towards the most a world may hold', () => {
   assert.equal(a.bodies(), bodies + 1);
 });
 
+/** What this world saves, but for its list of power-ups. */
+function savedWithoutPowerUps(w: World) {
+  const { powerUps: _, ...rest } = saveWorld(w) as unknown as Record<string, unknown>;
+  return rest;
+}
+
 test('a saved world without its list of power-ups is refused', () => {
   const { a, b } = savedAndLoaded();
-  const { powerUps: _, ...without } = saveWorld(a) as unknown as Record<string, unknown>;
+  const without = savedWithoutPowerUps(a);
   assert.throws(() => loadWorld(b, JSON.parse(JSON.stringify(without))), /without its lists/);
 });

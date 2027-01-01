@@ -4,9 +4,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
-import { ability } from '../../support/helpers.ts';
-import { still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
+import { ability, near } from '../../support/helpers.ts';
+import {
+  still,
+  weightless,
+  byId,
+  duel,
+  run,
+  hold,
+  until,
+  put,
+  crewLost,
+  eventsOf,
+  useAgain,
+  withAbility,
+} from './arena.ts';
 import type { SimEvent } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
+import type { ShipConfig, Slot } from '../../../src/config/types.ts';
 import { degrees, normAngle, radians, toRadians, fromDegrees } from '../../../src/maths/angles.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
 import { jump } from '../../../src/sim/abilities.ts';
@@ -16,70 +31,48 @@ test('cloak hides the ship and attacking reveals it', () => {
   const { w, s } = duel('kharr_raptor', 'iron_swarm');
   w.step([{ secondary: true }]);
   assert.ok(s.cloak > 0);
-  for (let i = 0; i < 10; i++) w.step([{}]);
+  run(w, 10 * w.dt);
   s.energy = s.cfg.energy.max;
   w.step([{ primary: true }]);
   assert.equal(s.cloak, 0);
 });
 
+/** A lone ship flying at (200, 50), with its nose at this angle, just after using its special. */
+function afterFlip(cfg: ShipConfig, angle = 0): Ship {
+  const w = new World(still, [cfg], { seed: 1 });
+  const s = put(w.ships[0], 1000, 600, { vx: 200, vy: 50, angle: radians(angle) });
+  useAgain(w, s, 'secondary', 99);
+  return s;
+}
+
+/** A Brawler whose flip is a quarter turn that does this to its course. */
+const quarterFlip = (velocity: 'reverse' | 'rotate' | 'keep' | 'stop') =>
+  withAbility('starwing_brawler', 'secondary', { rotate: degrees(90), velocity });
+
 test("the brawler's flip reverses its course and keeps its nose where it was", () => {
   const brawler = byId('starwing_brawler');
   assert.equal(ability(brawler, 'secondary', 'maneuver').velocity, 'reverse');
-  const w = new World(still, [brawler], { seed: 1 });
-  const s = w.ships[0];
-  s.x = 1000;
-  s.y = 600;
-  s.angle = radians(0.4);
-  s.vx = 200;
-  s.vy = 50;
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
-  assert.ok(Math.abs(s.angle - 0.4) < 1e-9);
-  assert.equal(s.vx, -200);
-  assert.equal(s.vy, -50);
+  const s = afterFlip(brawler, 0.4);
+  near(s.angle, 0.4, 1e-9, 'its nose');
+  assert.deepEqual([s.vx, s.vy], [-200, -50]);
 });
 
 test('a reversal sends the ship back the way it came whatever its turn', () => {
-  const brawler = withAbility('starwing_brawler', 'secondary', { rotate: degrees(90), velocity: 'reverse' });
-  const w = new World(still, [brawler], { seed: 1 });
-  const s = w.ships[0];
-  s.x = 1000;
-  s.y = 600;
-  s.angle = radians(0);
-  s.vx = 200;
-  s.vy = 50;
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
-  assert.ok(Math.abs(s.angle - Math.PI / 2) < 1e-9);
-  assert.equal(s.vx, -200);
-  assert.equal(s.vy, -50);
+  const s = afterFlip(quarterFlip('reverse'));
+  near(s.angle, Math.PI / 2, 1e-9, 'its nose');
+  assert.deepEqual([s.vx, s.vy], [-200, -50]);
 });
 
 test('a velocity-rotating flip turns the ship and its course together', () => {
-  const brawler = withAbility('starwing_brawler', 'secondary', { rotate: degrees(90), velocity: 'rotate' });
-  const w = new World(still, [brawler], { seed: 1 });
-  const s = w.ships[0];
-  s.x = 1000;
-  s.y = 600;
-  s.angle = radians(0);
-  s.vx = 200;
-  s.vy = 50;
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
-  assert.ok(Math.abs(s.angle - Math.PI / 2) < 1e-9);
-  assert.ok(Math.abs(s.vx + 50) < 1e-9 && Math.abs(s.vy - 200) < 1e-9);
+  const s = afterFlip(quarterFlip('rotate'));
+  near(s.angle, Math.PI / 2, 1e-9, 'its nose');
+  near(s.vx, -50, 1e-9, 'vx');
+  near(s.vy, 200, 1e-9, 'vy');
 });
 
 /** The velocity of a ship that flew at (200, 50), after a quarter turn by a maneuver of this kind. */
 function courseAfter(velocity: 'keep' | 'stop'): [number, number] {
-  const w = new World(still, [withAbility('starwing_brawler', 'secondary', { rotate: degrees(90), velocity })], {
-      seed: 1,
-    }),
-    s = w.ships[0];
-  s.vx = 200;
-  s.vy = 50;
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
+  const s = afterFlip(quarterFlip(velocity));
   return [s.vx, s.vy];
 }
 
@@ -87,40 +80,36 @@ test('a flip that keeps its course drifts on as before', () => assert.deepEqual(
 
 test('a flip that stops leaves the ship at rest', () => assert.deepEqual(courseAfter('stop'), [0, 0]));
 
-/** What a ship tells the screen and the sound as it uses its special. */
-function told(ship: string): string[] {
-  const { w } = duel(ship, 'dominion_wedge'),
-    events: string[] = [];
-  w.onEvent = (e: SimEvent) => {
-    events.push(e.type);
-  };
-  w.step([{ secondary: true }]);
-  return events;
-}
-const SHOWN = { buff: 'wraithsong_corsair', transform: 'variable_kestrel', impact: 'starwing_brawler' };
-for (const [event, ship] of Object.entries(SHOWN))
-  test(`the special of ${ship} is shown: ${event}`, () => assert.ok(told(ship).includes(event)));
+for (const [event, ship] of [
+  ['buff', 'wraithsong_corsair'],
+  ['transform', 'variable_kestrel'],
+  ['impact', 'starwing_brawler'],
+] as const)
+  test(`the special of ${ship} is shown: ${event}`, () => {
+    // (what is shown is what the world tells the screen and the sound)
+    const { w } = duel(ship, 'dominion_wedge');
+    w.step([{ secondary: true }]);
+    assert.ok(eventsOf(w, event).length > 0);
+  });
 
-test('a holo-field lets some shots pass through', () => {
+/** The events of 400 steps of fire at a Corsair in its holo-field, both ships held where they are and the Corsair's crew kept up. */
+function fireAtAHoloField() {
   const { w, s, t } = duel('iron_swarm', 'wraithsong_corsair');
   s.cfg = { ...s.cfg, energy: { max: 999, regenPerSecond: 999 } };
   t.buff = { ab: ability(t.cfg, 'secondary', 'buff'), t: 99 };
-  let phased = 0,
-    hits = 0;
+  const events: SimEvent[] = [];
   for (let i = 0; i < 400; i++) {
-    t.x = 250;
-    t.y = 400;
-    t.vx = t.vy = 0;
-    s.x = 0;
-    s.y = 400;
-    s.vx = s.vy = 0;
-    s.angle = radians(0);
     t.crew = 99;
-    w.step([{ primary: true }]);
-    const ev = w.drainEvents();
-    phased += ev.filter((e) => e.type === 'phase').length;
-    hits += ev.filter((e) => e.type === 'hit' && e.id === t.id).length;
+    hold(w, w.dt, [{ primary: true }], s, t);
+    events.push(...w.drainEvents());
   }
+  return { events, t };
+}
+
+test('a holo-field lets some shots pass through', () => {
+  const { events, t } = fireAtAHoloField();
+  const phased = events.filter((e) => e.type === 'phase').length;
+  const hits = events.filter((e) => e.type === 'hit' && e.id === t.id).length;
   // evadeChance 0.6: well over half the shots should pass through.
   assert.ok(phased > hits, `phased ${phased}, hit ${hits}`);
   assert.ok(hits > 0);
@@ -129,70 +118,84 @@ test('a holo-field lets some shots pass through', () => {
 test("folding space lands behind the enemy and keeps the ship's own velocity and facing", () => {
   const { w, s, t } = duel('fold_navigator', 'iron_swarm', { rules: weightless });
   const fold = ability(s.cfg, 'secondary', 'teleport');
-  Object.assign(t, { x: 1200, y: -600, angle: toRadians(degrees(90)), vx: 100, vy: 0 });
+  put(t, 1200, -600, { angle: toRadians(degrees(90)), vx: 100 });
   Object.assign(s, { angle: toRadians(degrees(200)), vx: -50, vy: 80 });
-  let landed = false;
-  w.onEvent = (e: SimEvent) => {
-    if (e.type === 'blink') landed = true;
-  };
   w.step([{ secondary: true }]);
-  for (let i = 0; i < fold.spoolTime / w.dt + 2 && !landed; i++) w.step([{}]);
-  assert.ok(landed);
+  until(w, () => eventsOf(w, 'blink').length > 0, fold.spoolTime + 2 * w.dt);
   const behind = w.arena.pointFrom(t, t.angle, -fold.behindDistance);
   assert.ok(w.arena.distance(s, behind) < 5, `${w.arena.distance(s, behind)} from just behind the enemy`);
-  assert.ok(Math.abs(normAngle(s.angle - toRadians(degrees(200)))) < 0.001, 'its own facing');
+  near(normAngle(s.angle - toRadians(degrees(200))), 0, 0.001, 'its own facing');
   assert.deepEqual([s.vx, s.vy].map(Math.round), [-50, 80], 'its own velocity');
 });
 
-test('folding space does not find a cloaked enemy: the jump goes somewhere random', () => {
-  const landings = [1, 2, 3].map((seed) => {
-    const { w, s, t } = duel('fold_navigator', 'kharr_raptor');
-    w.rng = makeRng(seed);
-    t.x = 1200;
-    t.y = -600;
-    w.step([{ secondary: true }, { secondary: true }]);
-    assert.ok(t.cloak > 0, 'cloaked while the jump spools up');
-    const fold = ability(s.cfg, 'secondary', 'teleport');
-    for (let i = 0; i < fold.spoolTime / w.dt + 2; i++) w.step([{}]);
-    assert.ok(w.arena.distance(s, { x: 0, y: 400 }) > 50, 'it still jumps');
-    assert.ok(Math.abs(w.arena.distance(s, t) - fold.behindDistance) > 30, 'not to just behind the enemy');
-    return s.x;
+/** A Navigator that has folded while its enemy was cloaked, its chance drawn from this seed. */
+function blindFold(seed: number) {
+  const { w, s, t } = duel('fold_navigator', 'kharr_raptor');
+  w.rng = makeRng(seed);
+  put(t, 1200, -600);
+  w.step([{ secondary: true }, { secondary: true }]);
+  assert.ok(t.cloak > 0, 'cloaked while the jump spools up');
+  const fold = ability(s.cfg, 'secondary', 'teleport');
+  run(w, fold.spoolTime + 2 * w.dt);
+  return { w, s, t, fold };
+}
+
+for (const seed of [1, 2, 3]) {
+  test(`folding space with a cloaked enemy still jumps (seed ${seed})`, () => {
+    const { w, s } = blindFold(seed);
+    assert.ok(w.arena.distance(s, { x: 0, y: 400 }) > 50);
   });
-  assert.equal(new Set(landings).size, 3, 'and not to the same place each time');
+
+  test(`folding space does not find a cloaked enemy to land behind (seed ${seed})`, () => {
+    const { w, s, t, fold } = blindFold(seed);
+    assert.ok(Math.abs(w.arena.distance(s, t) - fold.behindDistance) > 30);
+  });
+}
+
+test('folding space with a cloaked enemy does not go to the same place each time', () => {
+  const landings = [1, 2, 3].map((seed) => blindFold(seed).s.x);
+  assert.equal(new Set(landings).size, 3);
+});
+
+/** The way a shot of the enemy's heads once the effector has turned it: it was coming up at the Agreement from below. */
+function headingOfTurnedShot(cloaked: boolean): number {
+  const { w, s, t } = duel('polite_disagreement', 'kharr_raptor');
+  t.x = 700;
+  w.step([{}, { primary: true }]);
+  const shot = put(w.projectiles[0], s.x, s.y + 100, { vy: -600 });
+  t.cloak = cloaked ? 3 : 0;
+  w.step([{ secondary: true }]);
+  assert.equal(shot.owner, s);
+  return shot.angle;
+}
+
+test('a shot turned by the effector goes at the maker that it can see', () => {
+  near(headingOfTurnedShot(false), 0, 0.3, 'at the enemy, to the right');
 });
 
 test('a shot turned by the effector goes back the way it came if its maker is cloaked', () => {
-  const headingOf = (cloaked: boolean) => {
-    const { w, s, t } = duel('polite_disagreement', 'kharr_raptor');
-    t.x = 700;
-    w.step([{}, { primary: true }]);
-    const shot = w.projectiles[0];
-    Object.assign(shot, { x: s.x, y: s.y + 100, vx: 0, vy: -600 });
-    t.cloak = cloaked ? 3 : 0;
-    w.step([{ secondary: true }]);
-    assert.equal(shot.owner, s);
-    return shot.angle;
-  };
-  assert.ok(Math.abs(headingOf(false)) < 0.3, 'at the enemy it can see, to the right');
-  assert.ok(Math.abs(headingOf(true) - Math.PI / 2) < 0.1, 'back up');
+  near(headingOfTurnedShot(true), Math.PI / 2, 0.1, 'back up');
 });
 
-test('rewind puts the ship back where it was seconds ago', () => {
-  const { w, s } = duel('paradox_box', 'iron_swarm');
-  s.x = 600;
-  s.y = 600;
-  s.vx = 100;
-  s.vy = 0;
+/** Flies on for a while and returns where the ship was after each step. */
+function pathOf(w: World, s: Ship, seconds: number) {
   const path: { x: number; y: number }[] = [];
-  for (let i = 0; i < 4 / w.dt; i++) {
+  for (let i = 0; i < seconds / w.dt; i++) {
     w.step([{}]);
     path.push({ x: s.x, y: s.y });
   }
+  return path;
+}
+
+test('rewind puts the ship back where it was seconds ago', () => {
+  const { w, s } = duel('paradox_box', 'iron_swarm');
+  put(s, 600, 600, { vx: 100 });
+  const path = pathOf(w, s, 4);
   const then = path[path.length - 1 - Math.round(ability(s.cfg, 'secondary', 'rewind').seconds / w.dt)];
   s.crew -= 3;
   w.step([{ secondary: true }]);
   assert.ok(w.arena.distance(s, then) < 10, `${w.arena.distance(s, then)} from where it was`);
-  assert.equal(s.crew, s.cfg.crew - 3); // time travel doesn't bring the crew back
+  assert.equal(crewLost(s), 3); // time travel doesn't bring the crew back
 });
 
 /** A Variable Kestrel that has just transformed, its key still down. */
@@ -221,214 +224,248 @@ test('a transformed ship turns faster', () => {
   const { w, s, ab } = transformed(),
     a0 = s.angle;
   w.step([{ left: true }]);
-  assert.ok(Math.abs(s.angle - a0 - fromDegrees(s.cfg.turnRate * ab.turnMultiplier) * w.dt) < 1e-9);
+  near(s.angle - a0, fromDegrees(s.cfg.turnRate * ab.turnMultiplier) * w.dt, 1e-9, 'how far it turned');
 });
 
 test("a transformed ship's gunpod hits harder", () => {
   const { w, s, t, ab } = transformed(),
     gun = ability(s.cfg, 'primary', 'projectile');
-  const hits: number[] = [];
-  w.onEvent = (e: SimEvent) => {
-    if (e.type === 'hit') hits.push(e.amount);
-  };
   hold(w, 0.4, [{ primary: true }], s, t);
+  const hits = eventsOf(w, 'hit').map((e) => e.amount);
   assert.ok(hits.length > 0);
   for (const amount of hits) assert.equal(amount, gun.damage * ab.damageMultiplier);
 });
 
+/** A press of a Kestrel's gunpod at an enemy 700 ahead, in this mode: how long the round lasts, and what the enemy lost. */
+function gunpodAtLongRange(mode: 0 | 1) {
+  const { w, s, t } = duel('variable_kestrel', 'dominion_wedge', {
+    aCfg: withAbility('variable_kestrel', 'primary', { jitter: degrees(0) }),
+    rules: weightless,
+  });
+  s.y = t.y = 900; // clear of the central body
+  t.x = s.x + 700;
+  if (mode) {
+    w.step([{ secondary: true }]);
+    w.step([{}]);
+  }
+  w.step([{ primary: true }]);
+  const { lifetime } = w.projectiles[0];
+  hold(w, 1.5, [{}], s, t);
+  return { lifetime, lost: crewLost(t) };
+}
+
 test('the gunpod reaches twice as far in fighter mode as in Guardian mode', () => {
-  const lasts = (mode: 0 | 1) => {
-    const { w, s, t } = duel('variable_kestrel', 'dominion_wedge', {
-      aCfg: withAbility('variable_kestrel', 'primary', { jitter: degrees(0) }),
-      rules: weightless,
-    });
-    const gun = ability(s.cfg, 'primary', 'projectile');
-    s.y = t.y = 900; // clear of the central body
-    t.x = s.x + 700;
-    if (mode) {
-      w.step([{ secondary: true }]);
-      w.step([{}]);
-    }
-    w.step([{ primary: true }]);
-    const { lifetime } = w.projectiles[0];
-    hold(w, 1.5, [{}], s, t);
-    assert.equal(t.crew, t.cfg.crew - (mode ? 0 : gun.damage * gun.salvo!.count), `mode ${mode}`);
-    return lifetime;
-  };
-  assert.equal(lasts(0), 2 * lasts(1));
+  const gun = ability(byId('variable_kestrel'), 'primary', 'projectile');
+  const [fighter, guardian] = [gunpodAtLongRange(0), gunpodAtLongRange(1)];
+  assert.equal(fighter.lost, gun.damage * gun.salvo!.count, 'Fighter mode');
+  assert.equal(guardian.lost, 0, 'Guardian mode');
+  assert.equal(fighter.lifetime, 2 * guardian.lifetime);
 });
 
-test('a burst that a transformation falls in goes on as it began, with the damage and the range of the first round', () => {
-  for (const mode of [0, 1]) {
+for (const [from, to, mode, rounds] of [
+  ['Fighter', 'Guardian', 0, [1, 1.1]],
+  ['Guardian', 'Fighter', 1, [2, 0.55]],
+] as const)
+  test(`a burst begun in ${from} mode keeps its damage and range through a change to ${to} mode`, () => {
     const { w, s } = duel('variable_kestrel', 'dominion_wedge', { rules: weightless });
     if (mode) {
       w.step([{ secondary: true }]);
-      run(w, 1, [{}]);
+      run(w, 1);
     }
     s.angle = radians(Math.PI / 2); // away from the enemy
     w.step([{ primary: true }]);
     w.step([{ secondary: true }]);
     assert.equal(s.mode, 1 - mode);
-    run(w, 0.3, [{}]);
+    run(w, 0.3);
     assert.deepEqual(
       w.projectiles.map((p) => [p.damage, p.lifetime]),
-      Array(3).fill(mode ? [2, 0.55] : [1, 1.1]),
+      Array(3).fill(rounds),
     );
-  }
-});
-
-for (const kind of ['swap', 'petunias', 'whale', 'tea', 'spin', 'jump']) {
-  test(`the improbability drive can ${kind}`, () => {
-    const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
-    const { w, s, t } = duel('golden_improbability', 'talon_interceptor', { aCfg: cfg });
-    t.x = 500;
-    t.vx = 80;
-    w.step([{}, { secondary: true }]); // a torpedo in flight for the petunias
-    assert.equal(w.projectiles.length, 1);
-    s.energy = 15;
-    const before = { s: [s.x, s.y], t: [t.x, t.y, t.vx, t.angle], rocks: w.asteroids.length };
-    let seen: string | null = null;
-    w.onEvent = (e: SimEvent) => {
-      if (e.type === 'improbable') seen = e.kind;
-    };
-    w.step([{ secondary: true }]);
-    assert.equal(seen, kind);
-    if (kind === 'swap') {
-      assert.ok(Math.abs(s.x - before.t[0]) < 5 && Math.abs(t.x - before.s[0]) < 5);
-    }
-    if (kind === 'petunias') assert.equal(w.projectiles.length, 0);
-    if (kind === 'whale') assert.equal(w.asteroids.length, before.rocks + 1);
-    if (kind === 'tea') assert.ok(s.energy > s.cfg.energy.max - 1);
-    if (kind === 'spin') {
-      assert.ok(t.vx < 0);
-      assert.ok(Math.abs(Math.abs(t.angle - before.t[3]) - Math.PI) < 1e-9);
-    }
-    if (kind === 'jump') assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'improbability').jumpDistance);
   });
+
+type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'jump';
+
+/** An Improbability whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
+function improbably(kind: Effect, foe: string) {
+  const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
+  const { w, s, t } = duel('golden_improbability', foe, { aCfg: cfg });
+  t.x = 500;
+  t.vx = 80;
+  return { w, s, t, cfg };
 }
 
-test('the improbability drive does not find a cloaked enemy: what needs one comes out as tea', () => {
-  for (const kind of ['swap', 'petunias', 'whale', 'spin', 'jump'] as const) {
-    const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
-    const { w, s, t } = duel('golden_improbability', 'kharr_raptor', { aCfg: cfg });
-    t.x = 500;
-    t.vx = 80;
+/** The same with a torpedo of the enemy's in flight (for the petunias), and the drive used: where both were before that. */
+function driven(kind: Effect) {
+  const { w, s, t, cfg } = improbably(kind, 'talon_interceptor');
+  w.step([{}, { secondary: true }]);
+  assert.equal(w.projectiles.length, 1);
+  s.energy = 15;
+  const before = { s: s.x, t: t.x, angle: t.angle, rocks: w.asteroids.length };
+  w.step([{ secondary: true }]);
+  return { w, s, t, cfg, before };
+}
+
+const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
+  swap: ({ s, t, before }) => {
+    near(s.x, before.t, 5, 'where the ship is');
+    near(t.x, before.s, 5, 'where the enemy is');
+  },
+  petunias: ({ w }) => assert.equal(w.projectiles.length, 0),
+  whale: ({ w, before }) => assert.equal(w.asteroids.length, before.rocks + 1),
+  tea: ({ s }) => assert.ok(s.energy > s.cfg.energy.max - 1),
+  spin: ({ t, before }) => {
+    assert.ok(t.vx < 0);
+    near(Math.abs(t.angle - before.angle), Math.PI, 1e-9, 'how far the enemy is turned');
+  },
+  jump: ({ w, s, t, cfg }) =>
+    assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'improbability').jumpDistance),
+};
+
+for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOMES)[Effect]][])
+  test(`the improbability drive can ${kind}`, () => {
+    const after = driven(kind);
+    assert.deepEqual(
+      eventsOf(after.w, 'improbable').map((e) => e.kind),
+      [kind],
+    );
+    check(after);
+  });
+
+for (const kind of ['swap', 'petunias', 'whale', 'spin', 'jump'] as const) {
+  const outcome = kind === 'jump' ? 'jump' : 'tea';
+  test(`the improbability drive does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
+    const { w, s, t } = improbably(kind, 'kharr_raptor');
     w.step([{}, { secondary: true }]);
     assert.ok(t.cloak > 0);
     s.energy = 15;
-    const seen: SimEvent[] = [];
-    w.onEvent = (e) => {
-      if (e.type === 'improbable') seen.push(e);
-    };
+    w.drainEvents();
     const vx = t.vx;
     w.step([{ secondary: true }]);
+    const seen = eventsOf(w, 'improbable');
     assert.equal(seen.length, 1);
-    assert.ok(seen[0].type === 'improbable' && seen[0].kind === (kind === 'jump' ? 'jump' : 'tea'), kind);
-    assert.ok(
-      w.arena.distance(seen[0] as { x: number; y: number }, s) < 5,
-      `${kind}: shown at the ship that used it, not at the hidden one`,
-    );
-    assert.ok(
-      Math.abs(t.x - 500) < 5 && Math.abs(t.vx - vx) < 5 && t.cloak > 0 && !w.asteroids.length,
-      `${kind}: the cloaked ship is left alone`,
-    );
-  }
-});
+    assert.equal(seen[0].kind, outcome);
+    assert.ok(w.arena.distance(seen[0], s) < 5, 'shown at the ship that used it, not at the hidden one');
+    near(t.x, 500, 5, 'the cloaked ship is left where it was');
+    near(t.vx, vx, 5, 'and as fast');
+    assert.ok(t.cloak > 0, 'still cloaked');
+    assert.equal(w.asteroids.length, 0);
+  });
+}
 
 test('a strong-interaction dive hurts what it passes through', () => {
   const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
   t.x = 200;
   w.step([{ secondary: true }]);
   assert.ok(s.x > 300);
-  assert.equal(t.crew, t.cfg.crew - ability(s.cfg, 'secondary', 'blink').pathDamage);
+  assert.equal(crewLost(t), ability(s.cfg, 'secondary', 'blink').pathDamage);
 });
 
-test('a dive also hurts what the ship overlaps where it sets off and where it lands', () => {
-  const dive = ability(byId('teardrop_probe'), 'secondary', 'blink');
-  const hurt = (ahead: number) => {
-    const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
-    t.x = s.x + ahead;
-    t.y = s.y;
-    w.step([{ secondary: true }]);
-    return t.cfg.crew - t.crew;
-  };
+/** The crew that a Probe's dive takes from an enemy that is this far ahead of where it sets off. */
+function diveHurts(ahead: number): number {
+  const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
+  put(t, s.x + ahead, s.y);
+  w.step([{ secondary: true }]);
+  return crewLost(t);
+}
+
+/** How near the path of a dive the enemy's centre has to be: the dive is a little narrower than the hull. */
+function diveReach(): number {
   const { s, t } = duel('teardrop_probe', 'dominion_wedge');
-  const reach = t.r + s.r * 0.7; // how near the path a centre has to be: the dive is a little narrower than the hull
-  assert.equal(hurt(dive.distance + reach - 2), dive.pathDamage, 'centre past the landing spot, within reach of it');
-  assert.equal(hurt(dive.distance + reach + 2), 0, 'just out of reach of the landing spot');
-  assert.equal(hurt(-(reach - 2)), dive.pathDamage, 'centre behind the start, within reach of it');
-  assert.equal(hurt(-(reach + 2)), 0, 'just out of reach behind');
-});
+  return t.r + s.r * 0.7;
+}
 
-test('every blink says which ability caused it, whatever else the ship did in the same step', () => {
-  const causes = (id: string, slot: 'primary' | 'secondary', patch: object = {}, input: object = {}) => {
-    const { w, s, t } = duel(id, 'iron_swarm', { aCfg: withAbility(id, slot, patch) });
-    const seen: { id: number; by: string }[] = [];
-    w.onEvent = (e: SimEvent) => {
-      if (e.type === 'blink') seen.push({ id: e.id, by: e.by.type });
-    };
-    run(w, 1, [{}]); // (somewhere to rewind to)
-    s.energy = s.cfg.energy.max;
-    w.useAbility(s, slot);
-    run(w, 1, [input]);
-    return seen.map((e) => `${e.id === s.id ? 'self' : e.id === t.id ? 'enemy' : '?'}: ${e.by}`);
-  };
-  assert.deepEqual(
-    causes('chrome_raider', 'secondary', {}, { primary: true }),
-    ['self: teleport'],
-    'firing as the jump lands',
-  );
-  assert.deepEqual(causes('fold_navigator', 'secondary'), ['self: teleport']);
-  assert.deepEqual(causes('teardrop_probe', 'secondary'), ['self: blink']);
-  assert.deepEqual(causes('golden_improbability', 'secondary', { effects: [{ kind: 'swap', weight: 1 }] }), [
-    'self: improbability',
-    'enemy: improbability',
-  ]);
-  assert.deepEqual(causes('golden_improbability', 'secondary', { effects: [{ kind: 'jump', weight: 1 }] }), [
-    'self: improbability',
-  ]);
-});
+const DIVE = ability(byId('teardrop_probe'), 'secondary', 'blink');
+for (const [name, ahead, crew] of [
+  ['hurts what the ship overlaps where it lands', DIVE.distance + diveReach() - 2, DIVE.pathDamage],
+  ['misses what is just out of reach of where it lands', DIVE.distance + diveReach() + 2, 0],
+  ['hurts what the ship overlaps where it sets off', -(diveReach() - 2), DIVE.pathDamage],
+  ['misses what is just out of reach behind where it sets off', -(diveReach() + 2), 0],
+] as const)
+  test(`a dive ${name}`, () => {
+    assert.equal(diveHurts(ahead), crew);
+  });
+
+/** Who blinked, and by what, as a ship uses this ability and then has these keys down for a second. */
+function blinks(id: string, slot: Slot, patch: object = {}, input: object = {}): string[] {
+  const { w, s, t } = duel(id, 'iron_swarm', { aCfg: withAbility(id, slot, patch) });
+  run(w, 1); // (somewhere to rewind to)
+  useAgain(w, s, slot);
+  run(w, 1, [input]);
+  return eventsOf(w, 'blink').map((e) => `${e.id === s.id ? 'self' : e.id === t.id ? 'enemy' : '?'}: ${e.by.type}`);
+}
+
+/** An Improbability whose drive can only come out as this. */
+const onlyEffect = (kind: Effect) => ({ effects: [{ kind, weight: 1 }] });
+
+const BLINKS: [string, () => string[], string[]][] = [
+  ['a jump as the gun fires', () => blinks('chrome_raider', 'secondary', {}, { primary: true }), ['self: teleport']],
+  ['a fold', () => blinks('fold_navigator', 'secondary'), ['self: teleport']],
+  ['a dive', () => blinks('teardrop_probe', 'secondary'), ['self: blink']],
+  [
+    'an improbable swap',
+    () => blinks('golden_improbability', 'secondary', onlyEffect('swap')),
+    ['self: improbability', 'enemy: improbability'],
+  ],
+  [
+    'an improbable jump',
+    () => blinks('golden_improbability', 'secondary', onlyEffect('jump')),
+    ['self: improbability'],
+  ],
+];
+for (const [name, seen, causes] of BLINKS)
+  test(`every blink of ${name} says which ability caused it`, () => {
+    assert.deepEqual(seen(), causes);
+  });
 
 test('a cloak runs out after its time', () => {
   const { w, s } = duel('kharr_raptor', 'dominion_wedge', { rules: weightless });
   w.step([{ secondary: true }]);
   const { duration } = ability(s.cfg, 'secondary', 'cloak');
-  let shown = 0;
-  w.onEvent = (e: SimEvent) => {
-    if (e.type === 'decloak') shown++;
-  };
   run(w, duration - 0.1);
-  assert.ok(s.cloak > 0 && shown === 0);
+  assert.ok(s.cloak > 0 && eventsOf(w, 'decloak').length === 0);
   run(w, 0.2);
-  assert.deepEqual([s.cloak, shown], [0, 1]);
+  assert.deepEqual([s.cloak, eventsOf(w, 'decloak').length], [0, 1]);
 });
 
 test('being hit reveals a cloaked ship', () => {
   const { w, t } = duel('iron_swarm', 'kharr_raptor');
   w.step([{}, { secondary: true }]);
   run(w, 1, [{ primary: true }]);
-  assert.ok(t.crew < t.cfg.crew);
+  assert.ok(crewLost(t) > 0);
   assert.equal(t.cloak, 0);
 });
 
-test('the first shot out of a cloak hits harder, and only the first', () => {
+/** The damage of the shots of one press of the primary, the wait since the last one over. */
+function volley(w: World, s: Ship): number[] {
+  w.projectiles = [];
+  w.step([{}]);
+  s.cd.primary = 0;
+  w.step([{ primary: true }]);
+  return w.projectiles.map((p) => p.damage);
+}
+
+/** A Raptor that cloaks and then shoots twice, with its gun's damage and what the cloak makes of the first shot's. */
+function twoVolleysOutOfACloak() {
   const { w, s } = duel('kharr_raptor', 'dominion_wedge');
   const { damage } = ability(s.cfg, 'primary', 'projectile');
   const { firstShotMultiplier } = ability(s.cfg, 'secondary', 'cloak');
-  const volley = () => {
-    w.projectiles = [];
-    w.step([{}]);
-    s.cd.primary = 0;
-    w.step([{ primary: true }]);
-    return w.projectiles.map((p) => p.damage);
-  };
   w.step([{ secondary: true }]);
-  const [first, second] = [volley(), volley()];
-  assert.ok(first.length > 0 && second.length > 0);
+  const [first, second] = [volley(w, s), volley(w, s)];
+  return { first, second, damage, firstShotMultiplier };
+}
+
+test('the first shot out of a cloak hits harder', () => {
+  const { first, damage, firstShotMultiplier } = twoVolleysOutOfACloak();
+  assert.ok(first.length > 0);
   assert.ok(
     first.every((d) => d === damage * firstShotMultiplier),
     `${first}`,
   );
+});
+
+test('only the first shot out of a cloak hits harder', () => {
+  const { second, damage } = twoVolleysOutOfACloak();
+  assert.ok(second.length > 0);
   assert.ok(
     second.every((d) => d === damage),
     `${second}`,
@@ -446,10 +483,7 @@ function withBoost() {
   const { thrust, turnRate, maxSpeed } = s.cfg;
   /** One step of thrust and one of turning, from rest and clear of the slingshot zone: how much faster and how far round, and the damage of a shot. */
   const measure = () => {
-    s.x = -1500;
-    s.y = 900;
-    s.vx = s.vy = 0;
-    s.angle = radians(0);
+    put(s, -1500, 900, { angle: radians(0) });
     s.cd.primary = 0;
     w.projectiles = [];
     w.step([{ thrust: true }]);
@@ -465,11 +499,7 @@ function withBoost() {
   };
   /** The speed a second of thrust reaches, over the ship's own top speed. */
   const topSpeed = () => {
-    s.x = -1500;
-    s.y = 900;
-    s.vx = maxSpeed * 0.9;
-    s.vy = 0;
-    s.angle = radians(0);
+    put(s, -1500, 900, { vx: maxSpeed * 0.9, angle: radians(0) });
     run(w, 1, [{ thrust: true }]);
     return s.vx / maxSpeed;
   };
@@ -479,7 +509,7 @@ function withBoost() {
 test('before its buff a ship thrusts, turns and hits as its config says, up to its own top speed', () => {
   const { measure, topSpeed } = withBoost();
   assert.deepEqual(measure(), [1, 1, 1]);
-  assert.ok(Math.abs(topSpeed() - 1) < 1e-9);
+  near(topSpeed(), 1, 1e-9, 'its top speed');
 });
 
 test('a buff multiplies thrust, turning and damage', () => {
@@ -491,7 +521,7 @@ test('a buff multiplies thrust, turning and damage', () => {
 test('a buff raises top speed', () => {
   const { w, topSpeed } = withBoost();
   w.step([{ secondary: true }]);
-  assert.ok(Math.abs(topSpeed() - 1.6) < 1e-9);
+  near(topSpeed(), 1.6, 1e-9, 'its top speed');
 });
 
 test('a buff ends after its time', () => {
@@ -502,79 +532,120 @@ test('a buff ends after its time', () => {
   assert.deepEqual(measure(), [1, 1, 1]);
 });
 
-test('phasing out stops the ship dead and lets it hang there, whatever the gravity', () => {
+/** A Crescent that has phased out as it flew, and where it did. */
+function phasedOut() {
   const { w, s } = duel('veiled_crescent', 'dominion_wedge');
   s.vx = 200;
   s.vy = -100;
   w.useAbility(s, 'secondary');
   const { x, y } = s;
   run(w, ability(s.cfg, 'secondary', 'buff').duration - 0.1);
+  return { w, s, x, y };
+}
+
+test('phasing out stops the ship dead and lets it hang there, whatever the gravity', () => {
+  const { s, x, y } = phasedOut();
   assert.deepEqual([s.x, s.y], [x, y]);
-  run(w, 0.5);
-  assert.ok(s.y < y, 'falls again afterwards');
 });
 
-test('a blink always lands clear of the central body, and wraps round the arena', () => {
+test('a ship falls again once it is back in phase', () => {
+  const { w, s, y } = phasedOut();
+  run(w, 0.5);
+  assert.ok(s.y < y);
+});
+
+/** Blinks from this place, with the nose this way. */
+function blinkFrom(w: World, s: Ship, x: number, y: number, angle = radians(0)) {
+  put(s, x, y, { angle });
+  assert.ok(useAgain(w, s, 'secondary', 99));
+}
+
+/** Blinks toward the central body from all sorts of distances, and a bit to either side: how far from its surface each landed, and how far it jumped. */
+function blinksAtTheCentralBody() {
   const { w, s } = duel('umbral_weaver', 'dominion_wedge');
-  const { distance } = ability(s.cfg, 'secondary', 'blink');
-  let carried = 0;
+  const jumps: { from: number; off: number; gap: number; jumped: number }[] = [];
   for (let from = 130; from <= 560; from += 10) {
     for (let off = -30; off <= 30; off += 5) {
-      Object.assign(s, { x: -from, y: 0, vx: 0, vy: 0, angle: toRadians(degrees(off)), energy: 99 });
-      s.cd.secondary = 0;
-      assert.ok(w.useAbility(s, 'secondary'));
+      blinkFrom(w, s, -from, 0, toRadians(degrees(off)));
       const gap = w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
-      assert.ok(gap > 0, `from ${from} away, ${off} degrees off: ${gap}`);
-      const jumped = Math.hypot(s.x + from, s.y);
-      assert.ok(jumped > distance - 1e-6);
-      if (jumped > distance + 1) carried++;
+      jumps.push({ from, off, gap, jumped: Math.hypot(s.x + from, s.y) });
     }
   }
+  return { jumps, distance: ability(s.cfg, 'secondary', 'blink').distance };
+}
+
+test('a blink always lands clear of the central body', () => {
+  const { jumps, distance } = blinksAtTheCentralBody();
+  assert.deepEqual(
+    jumps.filter((j) => !(j.gap > 0 && j.jumped > distance - 1e-6)),
+    [],
+  );
+  const carried = jumps.filter((j) => j.jumped > distance + 1).length;
   assert.ok(carried > 50, `${carried} would have landed in it`);
-  Object.assign(s, { x: w.arena.width / 2 - 100, y: 600, angle: radians(0), energy: 99 });
-  s.cd.secondary = 0;
-  w.useAbility(s, 'secondary');
-  assert.ok(Math.abs(s.x - (-w.arena.width / 2 + distance - 100)) < 1e-6, `${s.x}`);
 });
 
-test('a ship is untouchable for a moment after a blink or a rewind', () => {
-  for (const [id, type] of [
-    ['umbral_weaver', 'blink'],
-    ['paradox_box', 'rewind'],
-  ] as const) {
+test('a blink wraps round the arena', () => {
+  const { w, s } = duel('umbral_weaver', 'dominion_wedge');
+  const { distance } = ability(s.cfg, 'secondary', 'blink');
+  blinkFrom(w, s, w.arena.width / 2 - 100, 600);
+  near(s.x, -w.arena.width / 2 + distance - 100, 1e-6, 'where it came out');
+});
+
+for (const [id, type] of [
+  ['umbral_weaver', 'blink'],
+  ['paradox_box', 'rewind'],
+] as const)
+  test(`a ship is untouchable for a moment after a ${type}`, () => {
     const { w, s } = duel(id, 'dominion_wedge');
     run(w, 1);
-    s.energy = 99;
-    w.useAbility(s, 'secondary');
+    useAgain(w, s, 'secondary', 99);
     w.damageShip(s, 5);
-    assert.equal(s.crew, s.cfg.crew, id);
+    assert.equal(crewLost(s), 0);
     run(w, ability(s.cfg, 'secondary', type).invulnerableTime + 0.05);
     w.damageShip(s, 5);
-    assert.equal(s.crew, s.cfg.crew - 5, `${id}, once it wears off`);
-  }
-});
+    assert.equal(crewLost(s), 5, 'once it wears off');
+  });
 
-test('jumps land clear of the central body, and random ones away from the enemy too', () => {
+/** Jumps a Raider 3000 times, its enemy somewhere else before each: how far from the central body's surface and from the enemy each landed. */
+function randomJumps() {
   const { w, s, t } = duel('chrome_raider', 'dominion_wedge');
   const random = ability(s.cfg, 'secondary', 'teleport');
-  const clear = () => w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
-  for (let i = 0; i < 3000; i++) {
+  const jumps = Array.from({ length: 3000 }, (_, i) => {
     Object.assign(t, { x: w.rng.range(-2400, 2400), y: w.rng.range(-1350, 1350) });
     jump(w, s, random, random);
-    assert.ok(clear() > 100, `jump ${i}: ${clear()} from the central body`);
-    assert.ok(
-      w.arena.distance(s, t) >= random.minDistanceFromEnemy,
-      `jump ${i}: ${w.arena.distance(s, t)} from the enemy`,
-    );
-  }
-  // Behind an enemy flying away from the planet is inside the planet: the jump goes somewhere else instead.
+    return { i, gap: gapToCentralBody(w, s), fromEnemy: w.arena.distance(s, t) };
+  });
+  return { jumps, random };
+}
+
+/** How far the ship's hull is from the surface of the central body. */
+const gapToCentralBody = (w: World, s: Ship) => w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
+
+test('a random jump lands well clear of the central body', () => {
+  assert.deepEqual(
+    randomJumps().jumps.filter((j) => !(j.gap > 100)),
+    [],
+  );
+});
+
+test('a random jump lands away from the enemy', () => {
+  const { jumps, random } = randomJumps();
+  assert.deepEqual(
+    jumps.filter((j) => !(j.fromEnemy >= random.minDistanceFromEnemy)),
+    [],
+  );
+});
+
+// Behind an enemy flying away from the planet is inside the planet: the jump goes somewhere else instead.
+test('a fold to behind an enemy lands clear of the central body, wherever round it the enemy is', () => {
+  const { w, s, t } = duel('chrome_raider', 'dominion_wedge');
   const fold = ability(byId('fold_navigator'), 'secondary', 'teleport');
   for (let deg = 0; deg < 360; deg += 10) {
     const out = toRadians(degrees(deg));
     for (const from of [150, 220, 300]) {
       Object.assign(t, { ...w.arena.pointFrom(w.centralBody, out, from), angle: out });
       jump(w, s, fold, fold);
-      assert.ok(clear() > 0, `enemy ${from} out at ${deg} degrees: ${clear()}`);
+      assert.ok(gapToCentralBody(w, s) > 0, `enemy ${from} out at ${deg} degrees: ${gapToCentralBody(w, s)}`);
       assert.ok(w.arena.distance(s, t) >= fold.minDistanceFromEnemy);
     }
   }
@@ -582,21 +653,25 @@ test('jumps land clear of the central body, and random ones away from the enemy 
 
 test('rewinding wipes out the stretch of history it undid', () => {
   const { w, s } = duel('paradox_box', 'dominion_wedge', { rules: weightless });
-  s.x = -1000;
-  s.y = 600;
-  s.vx = 200;
+  put(s, -1000, 600, { vx: 200 });
   run(w, 4);
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
+  useAgain(w, s, 'secondary', 99);
   const landed = { x: s.x, y: s.y };
   s.vx = 0;
   s.vy = 200;
   run(w, 1);
-  s.energy = 99;
-  w.useAbility(s, 'secondary');
+  useAgain(w, s, 'secondary', 99);
   // Only a second has passed since, so it goes back to where it landed, not into the undone flight.
   assert.ok(w.arena.distance(s, landed) < 30, `${w.arena.distance(s, landed)} from where it landed`);
 });
+
+/** What the drive came out as in each of 400 uses. */
+function effectsOf400Uses(w: World, s: Ship): string[] {
+  return Array.from({ length: 400 }, () => {
+    useAgain(w, s, 'secondary', 99);
+    return w.drainEvents().flatMap((e) => (e.type === 'improbable' ? [e.kind] : []));
+  }).flat();
+}
 
 test('the improbability drive picks its effects by their weights', () => {
   const effects = [
@@ -607,15 +682,8 @@ test('the improbability drive picks its effects by their weights', () => {
   const { w, s } = duel('golden_improbability', 'dominion_wedge', {
     aCfg: withAbility('golden_improbability', 'secondary', { effects }),
   });
-  const seen: Record<string, number> = { tea: 0, spin: 0, petunias: 0 };
-  w.onEvent = (e: SimEvent) => {
-    if (e.type === 'improbable') seen[e.kind]++;
-  };
-  for (let i = 0; i < 400; i++) {
-    s.energy = 99;
-    s.cd.secondary = 0;
-    w.useAbility(s, 'secondary');
-  }
-  assert.equal(seen.tea, 0);
-  assert.ok(seen.petunias > 60 && seen.petunias < 140, `a quarter of 400: ${seen.petunias}`);
+  const seen = effectsOf400Uses(w, s);
+  const petunias = seen.filter((kind) => kind === 'petunias').length;
+  assert.ok(!seen.includes('tea'));
+  assert.ok(petunias > 60 && petunias < 140, `a quarter of 400: ${petunias}`);
 });

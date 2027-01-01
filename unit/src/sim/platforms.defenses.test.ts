@@ -2,12 +2,14 @@
 // game.json centralBody.defensePlatforms). What they share with the campaign's is in unit/src/sim/platforms.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { hashWorld } from '../../../src/sim/netstate.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, config, hold, oneBody, run, weightless } from './arena.ts';
+import type { Platform, Ship } from '../../../src/sim/entities.ts';
+import { byId, config, crewLost, destroy, oneBody, run, weightless, sendWorld } from './arena.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 import { withPlatforms, guarded } from './defenses.set-up.ts';
+import { holdShips } from './platforms.set-up.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
@@ -16,6 +18,11 @@ const counts = (game: GameConfig, matches: number, opts = {}) =>
   Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).platforms.length);
 /** Long enough to aim once and fire. */
 const ONE_SHOT = shipped.aimSeconds + 0.2;
+/** Does a platform the damage that destroys it, which is `by`'s doing, and lets it go. */
+function shootDown(w: World, p: Platform, by: Ship): void {
+  damage(w, p, shipped.hp, p.x, p.y, by);
+  run(w, 0.1);
+}
 
 test('about every second planet has a platform', () => {
   const all = counts(oneBody(config), 400),
@@ -51,56 +58,54 @@ test("whether there is one doesn't change the match's other draws", () => {
 for (const [i, player] of ['the first', 'the second'].entries()) {
   test(`it hurts ${player} player's ship if that stays in its line`, () => {
     const { w, p } = guarded(300),
-      near = w.ships[i],
-      far = w.ships[1 - i];
-    Object.assign(near, { x: p.x + 300, y: p.y });
-    Object.assign(far, { x: -1500, y: 0 });
-    hold(w, ONE_SHOT, [{}], ...w.ships);
-    assert.deepEqual([near.cfg.crew - near.crew, far.cfg.crew - far.crew], [shipped.damage, 0]);
+      inLine = w.ships[i],
+      elsewhere = w.ships[1 - i];
+    Object.assign(inLine, { x: p.x + 300, y: p.y });
+    Object.assign(elsewhere, { x: -1500, y: 0 });
+    holdShips(w, ONE_SHOT);
+    assert.deepEqual([crewLost(inLine), crewLost(elsewhere)], [shipped.damage, 0]);
   });
 
   test(`${player} player can shoot it down`, () => {
     const { w, p } = guarded(300),
       s = w.ships[i];
     assert.ok(w.hostileTargets(s).includes(p));
-    damage(w, p, shipped.hp, p.x, p.y, s);
-    run(w, 0.1);
+    shootDown(w, p, s);
     assert.equal(w.platforms.length, 0);
   });
 
   test(`${player} player doesn't win the fight by shooting it down`, () => {
     const { w, p } = guarded(300);
-    damage(w, p, shipped.hp, p.x, p.y, w.ships[i]);
-    run(w, 0.1);
+    shootDown(w, p, w.ships[i]);
     assert.equal(w.over, false);
   });
 }
 
 test('it leaves a ship outside its ring alone', () => {
   const { w, t, p } = guarded(shipped.range + 10);
-  hold(w, 3, [{}], ...w.ships);
-  assert.deepEqual([p.aim, t.crew], [0, t.cfg.crew]);
+  holdShips(w, 3);
+  assert.deepEqual([p.aim, crewLost(t)], [0, 0]);
 });
 
 test('it goes for the nearer of two ships', () => {
   const { w, s, t, p } = guarded(400);
   Object.assign(s, { x: p.x, y: p.y + 200 });
-  hold(w, 2, [{}], ...w.ships);
-  assert.deepEqual([s.crew < s.cfg.crew, t.crew], [true, t.cfg.crew]);
+  holdShips(w, 2);
+  assert.deepEqual([crewLost(s) > 0, crewLost(t)], [true, 0]);
 });
 
 test('it holds its fire once the fight is decided', () => {
   const { w, s, t, p } = guarded(300);
-  damage(w, s, 1000, s.x, s.y);
-  hold(w, ONE_SHOT, [{}], ...w.ships);
-  assert.deepEqual([p.aim, t.crew], [0, t.cfg.crew]);
+  destroy(w, s);
+  holdShips(w, ONE_SHOT);
+  assert.deepEqual([p.aim, crewLost(t)], [0, 0]);
 });
 
 test('it goes along in a snapshot', () => {
   const { w } = guarded(300),
     copy = new World(weightless, pair, { seed: 2 });
   run(w, 0.5);
-  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  sendWorld(w, copy);
   for (const world of [w, copy]) run(world, 3);
   assert.equal(hashWorld(copy), hashWorld(w));
 });

@@ -4,12 +4,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
-import { byId, calm, config, ships } from './arena.ts';
+import { byId, calm, config, put, ships } from './arena.ts';
 import { World } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import type { Slot } from '../../../src/config/types.ts';
+import type { Ability, Slot } from '../../../src/config/types.ts';
 
 const SLOTS: Slot[] = ['primary', 'secondary'];
+
+/** Checks where a ship is that has just jumped with this ability: in the arena, clear of the central body and of the enemy. */
+function assertLanding(w: World, s: Ship, enemy: Ship, ab: Ability) {
+  const body = w.centralBody;
+  assert.ok(
+    Math.abs(s.x) <= w.arena.width / 2 && Math.abs(s.y) <= w.arena.height / 2,
+    `outside the arena at ${s.x},${s.y}`,
+  );
+  assert.ok(w.arena.distance(s, body) >= body.r + s.r, 'in the central body');
+  // (Nothing is left to keep away from if the enemy has crashed into the body meanwhile.)
+  if (ab.type === 'teleport' && ab.destination === 'random' && enemy.alive)
+    assert.ok(
+      w.arena.distance(s, enemy) >= (ab.minDistanceFromEnemy ?? 0),
+      `${Math.round(w.arena.distance(s, enemy))} from the enemy`,
+    );
+}
 
 test('jumps: none lands in the central body, outside the arena, or near an enemy it was to escape', () => {
   const jumpers = ships.flatMap((s) =>
@@ -33,25 +50,15 @@ test('jumps: none lands in the central body, outside the arena, or near an enemy
       const w = new World({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
       const [s, t] = w.ships,
         body = w.centralBody;
-      Object.assign(s, from, { vx: 0, vy: 0 });
-      Object.assign(t, enemy, { vx: 0, vy: 0 });
+      put(s, from.x, from.y, { angle: from.angle });
+      put(t, enemy.x, enemy.y, { angle: enemy.angle });
       fc.pre([s, t].every((e) => w.arena.distance(e, body) > body.r + e.r));
       const ab = s.cfg[jumper.slot]!;
       let landed = false;
       w.onEvent = (e) => {
         if (e.type !== 'blink' || e.id !== s.id || landed) return;
         landed = true;
-        assert.ok(
-          Math.abs(s.x) <= w.arena.width / 2 && Math.abs(s.y) <= w.arena.height / 2,
-          `outside the arena at ${s.x},${s.y}`,
-        );
-        assert.ok(w.arena.distance(s, body) >= body.r + s.r, 'in the central body');
-        // (Nothing is left to keep away from if the enemy has crashed into the body meanwhile.)
-        if (ab.type === 'teleport' && ab.destination === 'random' && t.alive)
-          assert.ok(
-            w.arena.distance(s, t) >= (ab.minDistanceFromEnemy ?? 0),
-            `${Math.round(w.arena.distance(s, t))} from the enemy`,
-          );
+        assertLanding(w, s, t, ab);
       };
       for (let i = 0; i < 400 && !landed && s.alive; i++) w.step([{ [jumper.slot]: i === 0 }]);
       assert.ok(landed || !s.alive, 'never jumped');

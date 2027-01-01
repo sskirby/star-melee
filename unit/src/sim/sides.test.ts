@@ -3,15 +3,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { collideWalls } from '../../../src/sim/fields.ts';
 import { shootDown } from '../../../src/sim/projectiles.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import type { BuffAbility, Input } from '../../../src/config/types.ts';
-import { byId, calm, run, ships, weightless, seated } from './arena.ts';
+import type { Input } from '../../../src/config/types.ts';
+import { ability } from '../../support/helpers.ts';
+import { byId, calm, crewLost, destroy, put, run, ships, wallAt, weightless, seated, sendWorld } from './arena.ts';
 import { allies, launched } from './sides.set-up.ts';
 
 const FIRE: Partial<Input> = { primary: true, secondary: true };
+
+/** This ship and two Bastion Carriers without gravity, on these sides and not yet placed. */
+const threeShips = (id: string, sides: readonly number[]) =>
+  new World(weightless, seated([id, 'bastion_carrier', 'bastion_carrier'].map(byId), { sides }), { seed: 2 });
+/** A fight of one Talon Interceptor for each of these sides. */
+const talons = (sides: number[]) =>
+  new World(
+    calm,
+    seated(
+      sides.map(() => byId('talon_interceptor')),
+      { sides },
+    ),
+    { seed: 1 },
+  );
+/**
+ * Fires all that ship 0 has at its ally for four seconds, letting go now and then, with the two of them held where they are, in
+ * each other's reach.
+ */
+function fireAtAlly(w: World, s: Ship, ally: Ship) {
+  for (let i = 0; i < 4 / w.dt; i++) {
+    s.energy = s.cfg.energy.max;
+    // Held for a second, then let go for a moment, so that what fires on release does.
+    w.step([(i * w.dt) % 1.2 < 1 ? FIRE : {}]);
+    for (const well of w.wells) well.r = 0; // (a singularity is a body, not a weapon: like the central body it hurts whoever flies into it)
+    put(s, 0, 800, { angle: radians(0) });
+    put(ally, 250, 800);
+  }
+}
 
 test('without sides, every player is a side of their own', () => {
   const w = new World(calm, [byId('talon_interceptor'), byId('talon_interceptor'), byId('talon_interceptor')], {
@@ -31,15 +61,7 @@ test('no ship can hurt an ally with its weapons, whatever they are', () => {
       [0, 1, 1],
     ]) {
       const { w, s, ally } = allies(id, sides);
-      for (let i = 0; i < 4 / w.dt; i++) {
-        s.energy = s.cfg.energy.max;
-        // Held for a second, then let go for a moment, so that what fires on release does.
-        w.step([(i * w.dt) % 1.2 < 1 ? FIRE : {}]);
-        for (const well of w.wells) well.r = 0; // (a singularity is a body, not a weapon: like the central body it hurts whoever flies into it)
-        // (Pinned, so that they stay in each other's reach.)
-        Object.assign(s, { x: 0, y: 800, vx: 0, vy: 0, angle: radians(0) });
-        Object.assign(ally, { x: 250, y: 800, vx: 0, vy: 0 });
-      }
+      fireAtAlly(w, s, ally);
       if (sides[1] === 0) assert.equal(ally.crew, ally.crewMax, `${id} leaves its ally alone`);
       else if (ally.crew < ally.crewMax) hurtAsEnemy++;
     }
@@ -48,80 +70,62 @@ test('no ship can hurt an ally with its weapons, whatever they are', () => {
   assert.ok(hurtAsEnemy > ships.length * 0.7, `${hurtAsEnemy} of ${ships.length} hurt an enemy there`);
 });
 
-test('a ram bounces off an ally like any other ship, and is kept for an enemy', () => {
-  for (const [sides, crew, kept] of [
-    [[0, 0, 1], 'little', true],
-    [[0, 1, 1], 'much', false],
-  ] as const) {
-    const w = new World(
-      weightless,
-      seated(['basilica_dreadnought', 'bastion_carrier', 'bastion_carrier'].map(byId), { sides }),
-      { seed: 2 },
-    );
-    const [s, other, far] = w.ships;
-    Object.assign(s, { x: 0, y: 800, angle: radians(0) });
-    Object.assign(other, { x: s.r + other.r + 20, y: 800, vx: 0, vy: 0 });
-    Object.assign(far, { x: -1500, y: 800 });
+for (const [name, sides, hurtMore] of [
+  ['a ram that meets an ally only bumps it, like any other ship, and is kept for an enemy', [0, 0, 1], false],
+  ['a ram that meets an enemy hurts it more than a bump, and is spent', [0, 1, 1], true],
+] as const)
+  test(name, () => {
+    const w = threeShips('basilica_dreadnought', sides),
+      [s, other, far] = w.ships;
+    put(s, 0, 800, { angle: radians(0) });
+    put(other, s.r + other.r + 20, 800);
+    put(far, -1500, 800);
     w.step([{ secondary: true }]);
     assert.ok(s.buff?.ab.ramDamage, 'ready to ram');
     Object.assign(s, { vx: 300, vy: 0 });
     Object.assign(other, { vx: 0, vy: 0 });
     run(w, 0.3);
     assert.ok(other.vx > 0, 'they met');
-    const lost = other.crewMax - other.crew,
-      { ramDamage } = byId('basilica_dreadnought').secondary as BuffAbility;
-    assert.ok(crew === 'little' ? lost > 0 && lost < ramDamage! : lost > ramDamage!, `${crew}: lost ${lost}`);
-    assert.equal(!!s.buff, kept);
-  }
-});
+    const lost = crewLost(other),
+      { ramDamage } = ability(s.cfg, 'secondary', 'buff');
+    assert.ok(hurtMore ? lost > ramDamage! : lost > 0 && lost < ramDamage!, `lost ${lost}`);
+    assert.equal(!!s.buff, !hurtMore);
+  });
 
-test('a pulse pushes an enemy away, but not an ally', () => {
-  for (const [sides, moves] of [
-    [[0, 0, 1], false],
-    [[0, 1, 1], true],
-  ] as const) {
-    const w = new World(
-      weightless,
-      seated(['concord_explorer', 'bastion_carrier', 'bastion_carrier'].map(byId), { sides }),
-      { seed: 2 },
-    );
-    const [s, other] = w.ships;
-    Object.assign(s, { x: 0, y: 800, vx: 0, vy: 0 });
-    Object.assign(other, { x: 120, y: 800, vx: 0, vy: 0 });
+for (const [name, sides, moves] of [
+  ['a pulse does not push an ally', [0, 0, 1], false],
+  ['a pulse pushes an enemy away', [0, 1, 1], true],
+] as const)
+  test(name, () => {
+    const w = threeShips('concord_explorer', sides),
+      [s, other] = w.ships;
+    put(s, 0, 800);
+    put(other, 120, 800);
     w.step([{ secondary: true }]);
     assert.equal(other.vx > 0, moves);
-  }
-});
+  });
 
-test('a light wall stops an enemy, its drones and its shots, and lets allies through', () => {
-  for (const allied of [true, false]) {
+for (const [name, allied] of [
+  ["a light wall lets an ally through, with the ally's drones and shots", true],
+  ['a light wall stops an enemy, its drones and its shots', false],
+] as const)
+  test(name, () => {
     for (const what of ['other', 'drone', 'shot'] as const) {
       const all = launched('grid_lightjet', allied),
         { w, s } = all,
         body = all[what];
-      Object.assign(body, { x: 0, y: 700, vx: 0, vy: 0 });
-      w.walls.push({
-        id: w.nextId++,
-        kind: 'wall',
-        owner: s,
-        x: -10,
-        y: 700,
-        dx: 20,
-        dy: 0,
-        t: 1,
-        duration: 1,
-        damage: 100,
-        color: '#fff',
-        alive: true,
-      });
+      put(body, 0, 700);
+      const wall = wallAt(w, s, { x: -10, y: 700 }, { dx: 20, t: 1, duration: 1, damage: 100 });
       collideWalls(w);
-      assert.deepEqual([body.alive, w.walls[0].alive], [allied, allied], `${allied ? 'an ally' : 'an enemy'}: ${what}`);
+      assert.deepEqual([body.alive, wall.alive], [allied, allied], what);
     }
-  }
-});
+  });
 
-test("a bomb kills an enemy's drones, and spares an ally's", () => {
-  for (const allied of [true, false]) {
+for (const [name, allied] of [
+  ["a bomb spares an ally's drones", true],
+  ["a bomb kills an enemy's drones", false],
+] as const)
+  test(name, () => {
     const { w, s, drone } = launched('ragnarok_ark', allied);
     Object.assign(w.ships[2], { x: s.x + 300, y: s.y }); // near enough to beam it over to
     w.useAbility(s, 'secondary');
@@ -129,55 +133,47 @@ test("a bomb kills an enemy's drones, and spares an ally's", () => {
     Object.assign(drone, { x: bomb.x, y: bomb.y });
     shootDown(w, bomb);
     assert.equal(drone.alive, allied);
-  }
-});
+  });
 
 test('a fight goes on until one side is left, and that side wins, however many of it live', () => {
-  const four = ['talon_interceptor', 'talon_interceptor', 'talon_interceptor', 'talon_interceptor'].map(byId);
-  const w = new World(calm, seated(four, { sides: [0, 1, 0, 1] }), { seed: 1 });
-  const lose = (n: number) => w.damageShip(w.ships[n], 1000);
-  lose(1);
+  const w = talons([0, 1, 0, 1]);
+  destroy(w, w.ships[1]);
   assert.deepEqual(w.sidesLeft(), [0, 1]);
   run(w, 0.5);
   assert.equal(w.endTimer, null, 'three ships, two sides: it goes on');
-  lose(3);
+  destroy(w, w.ships[3]);
   run(w, calm.match.endDelay + 0.1);
   assert.deepEqual([w.over, w.winner], [true, 0]);
 });
 
 test('a fight that both sides lose at once is a draw', () => {
-  const w = new World(
-    calm,
-    seated(['talon_interceptor', 'talon_interceptor', 'talon_interceptor'].map(byId), { sides: [0, 0, 1] }),
-    { seed: 1 },
-  );
-  for (const s of w.ships) w.damageShip(s, 1000);
+  const w = talons([0, 0, 1]);
+  destroy(w, ...w.ships);
   run(w, calm.match.endDelay + 0.1);
   assert.deepEqual([w.over, w.winner], [true, -1]);
 });
 
 test('a finished fight can be saved and loaded, whatever number the winning side has', () => {
-  const make = () =>
-    new World(
-      calm,
-      seated(['talon_interceptor', 'talon_interceptor', 'talon_interceptor'].map(byId), { sides: [7, 7, 8] }),
-      { seed: 1 },
-    );
-  const w = make(),
-    copy = make();
-  w.damageShip(w.ships[2], 1000);
+  const w = talons([7, 7, 8]),
+    copy = talons([7, 7, 8]);
+  destroy(w, w.ships[2]);
   run(w, calm.match.endDelay + 0.1);
-  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  sendWorld(w, copy);
   assert.equal(copy.winner, 7);
 });
 
-test('a saved world keeps the sides, and one with others is refused', () => {
-  const saved = JSON.parse(JSON.stringify(saveWorld(allies('talon_interceptor').w)));
+/** A saved world of Talon Interceptors, sides 0, 0 and 1, as it comes over the network. */
+const savedAllies = () => JSON.parse(JSON.stringify(saveWorld(allies('talon_interceptor').w)));
+
+test('a saved world keeps the sides', () => {
   const { w } = allies('talon_interceptor');
-  loadWorld(w, saved);
+  loadWorld(w, savedAllies());
   assert.deepEqual(
     w.ships.map((s) => s.side),
     [0, 0, 1],
   );
-  assert.throws(() => loadWorld(allies('talon_interceptor', [0, 1, 1]).w, saved), /other ships in it/);
+});
+
+test('a saved world with other sides is refused', () => {
+  assert.throws(() => loadWorld(allies('talon_interceptor', [0, 1, 1]).w, savedAllies()), /other ships in it/);
 });

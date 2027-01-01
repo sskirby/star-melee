@@ -1,7 +1,7 @@
 // Fights of several sides, for the tests of them.
 import { World } from '../../../src/sim/sim.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { byId, weightless, seated } from './arena.ts';
+import { byId, put, weightless, seated } from './arena.ts';
 
 /** Without gravity, or damage from bumping into things: only weapons hurt. */
 const rules = { ...weightless, collisions: { ...weightless.collisions, minDamageSpeed: Infinity } };
@@ -12,9 +12,9 @@ export function allies(id: string, sides = [0, 0, 1]) {
     seed: 2,
   });
   const [s, ally, enemy] = w.ships;
-  Object.assign(s, { x: 0, y: 800, angle: radians(0) });
-  Object.assign(ally, { x: 250, y: 800, angle: radians(0) });
-  Object.assign(enemy, { x: -1500, y: 800, angle: radians(0) });
+  put(s, 0, 800, { angle: radians(0) });
+  put(ally, 250, 800, { angle: radians(0) });
+  put(enemy, -1500, 800, { angle: radians(0) });
   return { w, s, ally, enemy };
 }
 
@@ -26,8 +26,7 @@ export function launched(id: string, allied: boolean) {
     { seed: 2 },
   );
   const [s, other, far] = w.ships;
-  for (const [i, ship] of [s, other, far].entries())
-    Object.assign(ship, { x: -1500 + i * 1500, y: 900, vx: 0, vy: 0, angle: radians(0) });
+  for (const [i, ship] of [s, other, far].entries()) put(ship, -1500 + i * 1500, 900, { angle: radians(0) });
   w.useAbility(other, 'secondary');
   w.useAbility(other, 'primary');
   return { w, s, other, drone: w.drones[0], shot: w.projectiles[0] };
