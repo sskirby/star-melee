@@ -9,6 +9,7 @@ import {
   saveCoopRun,
   savePartnerName,
   type DayRuns,
+  type LocalChoices,
 } from '../choices.ts';
 import { cleanName } from '../../settings/player-name.ts';
 import { nameToShow } from '../../leaderboard/rude-names.ts';
@@ -29,13 +30,14 @@ import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { clamp } from '../../maths/util.ts';
 
+/** Who has the second seat of a gauntlet at this keyboard: nobody, player 2, or a computer as wingman, whose ship and upgrades player 1 picks. */
+type SecondSeat = 'empty' | 'player' | 'computer';
+
 export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   readonly id = 'coop';
   run: CoopRun | null = null;
-  /** On the menu, the gauntlet is for two players rather than one. */
-  together = false;
-  /** ...and the second of them is a computer, whose ship and upgrades player 1 picks. */
-  withComputer = false;
+  /** Who flies beside player 1, on the menu of the gauntlet at this keyboard. (Online it is the guest, whatever this says.) */
+  secondSeat: SecondSeat = 'empty';
   /** What player 2 at this keyboard is called on the leaderboard. (Online the guest has a name of their own.) */
   partnerName = loadPartnerName();
   /** The highlighted choice of each player between two fights. */
@@ -64,13 +66,13 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
 
   /** What is on the menu is a gauntlet for two: online it always is. */
   get isPicked(): boolean {
-    return this.game.mode === 'gauntlet' && (this.together || !!this.game.online);
+    return this.game.mode === 'gauntlet' && (this.secondSeat !== 'empty' || !!this.game.online);
   }
 
   /** ...of whom one is a computer that flies this well: never online. */
   get wingmanPicked(): Skill | undefined {
     const { online, pair } = this.game;
-    return this.isPicked && this.withComputer && !online ? pair[1].skill : undefined;
+    return this.isPicked && this.secondSeat === 'computer' && !online ? pair[1].skill : undefined;
   }
 
   /** What is on the menu is today's run, for two. Online either player picks it, for both. */
@@ -100,19 +102,32 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
     return !this.today && this.game.pickKeys(pick, k);
   }
 
+  /** Who has the second seat, as the menu's choices are remembered. */
+  get toRemember(): Pick<LocalChoices, 'together' | 'wingman'> {
+    return {
+      ...(this.secondSeat !== 'empty' && { together: true }),
+      ...(this.secondSeat === 'computer' && { wingman: true }),
+    };
+  }
+
+  /** Back to who had it. */
+  restore({ together, wingman }: LocalChoices): void {
+    if (together) this.secondSeat = wingman ? 'computer' : 'player';
+    else this.secondSeat = 'empty';
+  }
+
   /** Two players side by side, or one. */
   setTogether(on: boolean): void {
-    this.fillSeat(on && !this.game.touchOnly, false);
+    this.seatSecond(on && !this.game.touchOnly ? 'player' : 'empty');
   }
 
   /** A computer comes along as wingman. */
   addWingman(): void {
-    this.fillSeat(true, true);
+    this.seatSecond('computer');
   }
 
-  private fillSeat(taken: boolean, withComputer: boolean): void {
-    this.together = taken;
-    this.withComputer = withComputer;
+  private seatSecond(who: SecondSeat): void {
+    this.secondSeat = who;
     this.game.rememberChoices();
     this.game.render();
   }
@@ -130,7 +145,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
     if (!game.keys.consume(k.secondary)) return this.pickKeys(pick, k);
-    if (i) this.together = this.withComputer = false;
+    if (i) this.secondSeat = 'empty';
     else game.gauntlet.todayPicked = !this.today;
     return true;
   }
@@ -213,7 +228,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   fightOver({ crew, failed }: DuelResult): void {
     const run = this.run!,
       { mission } = run.stop;
-    run.record(crew, !failed);
+    run.record(crew, { failed });
     this.save(run);
     if (this.countsHere) this.countFight(run, mission);
     if (run.over) this.sendEnded(this.sentRun(run));

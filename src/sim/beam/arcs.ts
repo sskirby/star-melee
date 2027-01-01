@@ -68,7 +68,7 @@ function strikeByArc(world: World, s: Ship, hit: Target | Asteroid | Projectile,
   afterTurns(world, () => {
     if (hit.kind === 'projectile') shootDown(world, hit, x, y);
     else if (hit.kind === 'drone') {
-      if (hit.alive) destroyDrone(world, hit, true);
+      if (hit.alive) destroyDrone(world, hit);
     } else if (hit.kind === 'asteroid') damageAsteroid(world, hit, dmg);
     else {
       world.damage(hit, dmg, { at: { x, y }, by: BEAM, from: s });

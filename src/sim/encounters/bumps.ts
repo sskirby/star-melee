@@ -50,7 +50,7 @@ export function thingsHitSolidBody(world: World, body: SolidBody, ships: Ship[])
     if (world.arena.touching(a, body)) destroyAsteroid(world, a, false);
   }
   for (const d of world.drones) {
-    if (isExposed(d) && world.arena.touching(d, body)) destroyDrone(world, d, true);
+    if (isExposed(d) && world.arena.touching(d, body)) destroyDrone(world, d);
   }
 }
 
@@ -154,7 +154,7 @@ function crushDrones(world: World, s: Ship, body: Body, a: Asteroid): boolean {
     return arena.touching({ x: edge.x, y: edge.y, r: b.r }, a);
   };
   const hit = world.drones.filter((d) => d.alive && d.attached === s && caught(d));
-  for (const d of hit) destroyDrone(world, d, true);
+  for (const d of hit) destroyDrone(world, d);
   return destroyLimpets(world, s, caught) || hit.length > 0;
 }
 
@@ -261,7 +261,7 @@ export function dronesBump(world: World, asteroids: Asteroid[]): void {
     if (!isExposed(d)) continue;
     const at = rammedTransport(world, d);
     if (at) {
-      destroyDrone(world, d, true);
+      destroyDrone(world, d);
       world.damage(at, d.ab.damage, { at: d, from: d.owner });
       continue;
     }

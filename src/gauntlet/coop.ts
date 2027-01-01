@@ -164,15 +164,15 @@ export class CoopRun {
     return nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(won, s)));
   }
 
-  /** The fight is over, with this much crew left on each player's ship: 0 if it is lost. With both lost the run is, even if they took the others along. `done`: false for a mission that failed. */
-  record(crewLeft: readonly number[], done = true): void {
+  /** The fight is over, with this much crew left on each player's ship: 0 if it is lost. With both lost the run is, even if they took the others along. `failed`: their mission. */
+  record(crewLeft: readonly number[], { failed }: { failed?: boolean } = {}): void {
     if (this.over || this.choosing) return;
     const lost = this.runs.map((_, i) => crewLeft[i] <= 0),
       all = lost.every(Boolean);
     this.towed = lost.map((gone) => gone && !all);
     this.runs.forEach((r, i) => {
       const towed = this.towed[i];
-      r.record(towed ? crewOnceTowed(r) : crewLeft[i], done, towed);
+      r.record(towed ? crewOnceTowed(r) : crewLeft[i], { failed, towed });
     });
   }
 

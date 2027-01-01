@@ -17,7 +17,7 @@ export function damage(world: World, t: Target, amount: number, hit: Hit = {}): 
     if (!t.alive) return;
     t.crew -= amount;
     world.emit({ type: 'impact', x, y, color: '#ffffff', by });
-    if (t.crew <= 0) destroyDrone(world, t, true);
+    if (t.crew <= 0) destroyDrone(world, t);
   } else if (t.kind === 'part') {
     if (!t.alive) return;
     if (isPartGuarded(t)) {

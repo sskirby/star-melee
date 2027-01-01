@@ -10,7 +10,7 @@ import { ability } from '../../unit/support/helpers.ts';
 import { PARTS, PART_NAMES } from '../../src/sim/world/parts.ts';
 import { summon } from '../../src/sim/abilities/summon.ts';
 import { destroyLimpets } from '../../src/sim/ship/limpets.ts';
-import { destroyDrone } from '../../src/sim/drone/drone.ts';
+import { fizzleDrone } from '../../src/sim/drone/drone.ts';
 import { spawnPowerUp } from '../../src/sim/hazards/power-up.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Point } from '../../src/sim/space/motion.ts';
@@ -401,7 +401,7 @@ test('a leech that is spent goes out where it was drawn', async (t) => {
   const { w, r, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50),
     was = at.clone(),
     { mock } = t.mock.method(r, 'spawnParticles', (_at: Point) => {});
-  destroyDrone(w, d, false);
+  fizzleDrone(w, d);
   r.render(w, 0);
   const sparks = mock.calls.map((call) => call.arguments[0]);
   assert.ok(

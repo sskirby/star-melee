@@ -131,6 +131,12 @@ test('a wingman is remembered, with how well it flies', async () => {
   assert.equal(game.coop.wingmanPicked, 'hard');
 });
 
+test('a wingman remembered without a second player is none', async () => {
+  const saved = JSON.stringify({ mode: 'gauntlet', wingman: true, players: [] });
+  const { game } = await openGame({ saved: { 'starMelee.picks': saved } });
+  assert.deepEqual([game.mode, game.coop.secondSeat], ['gauntlet', 'empty']);
+});
+
 test('by touch alone there can be a wingman too', async () => {
   const { game } = await menu({ touch: true });
   assert.equal(game.coop.wingmanPicked, 'normal');

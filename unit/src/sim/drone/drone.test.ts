@@ -472,6 +472,24 @@ test('a point defense does not aim at a latched drone', () => {
   assert.ok(w.autoTargets(t, defense).includes(d));
 });
 
+/** How drones have ended in this world: 'fizzle' or 'explosion'. */
+const endsOfDrones = (w: Fight) => w.events.flatMap((e) => ('what' in e && e.what === 'drone' ? [e.type] : []));
+
+test('a drone goes out without exploding when the ship that launched it is lost', () => {
+  const { w, s } = duel('red_marlin', 'dominion_wedge', { rules: weightless });
+  oneDrone(w, s);
+  destroy(w, s);
+  w.step([{}]);
+  assert.deepEqual(endsOfDrones(w), ['fizzle']);
+});
+
+test('a leech goes out without exploding when the ship it is latched on to is lost', () => {
+  const { w, t } = latched();
+  destroy(w, t);
+  w.step([{}]);
+  assert.deepEqual(endsOfDrones(w), ['fizzle']);
+});
+
 test('drones die with the ship that launched them', () => {
   for (const id of ['bastion_carrier', 'hive_kraken', 'red_marlin']) {
     const { w, s, t } = duel(id, 'dominion_wedge');
@@ -817,6 +835,13 @@ test('a shield throws limpets off', () => {
     t.shield = 5;
   });
   assert.deepEqual([shielded.t.limpets, shielded.w.drones.length], [undefined, 0]);
+});
+
+test('a limpet that a shield throws off goes out without exploding', () => {
+  const { w } = limpetsOn(1, (t) => {
+    t.shield = 5;
+  });
+  assert.deepEqual(endsOfDrones(w), ['fizzle']);
 });
 
 /** A ship with a limpet in its right side, seen from its nose up. */

@@ -91,7 +91,7 @@ export function smash(world: World, p: Projectile): void {
     world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: hitByProjectile(p) });
   }
   for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) destroyDrone(world, d, true);
+    if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) destroyDrone(world, d);
 }
 
 export function hangOn(world: World, p: Projectile, c: Cargo): void {

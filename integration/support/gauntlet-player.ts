@@ -1,8 +1,9 @@
 // Whole gauntlet runs flown in the real game, for the tests of the shared leaderboard (not a test file itself).
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
-import { rulesHash } from '../../src/gauntlet/gauntlet.ts';
+import { GauntletRun, rulesHash } from '../../src/gauntlet/gauntlet.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { Input } from '../../src/config/types.ts';
@@ -64,4 +65,31 @@ export async function goodRun(rate?: number, wins = ENOUGH_WINS): Promise<BareGa
     if (p.game.gauntlet.run!.won >= ENOUGH_WINS) return p;
   }
   throw new Error('no run with two wins');
+}
+
+/** Make the second fight of a run a mission that nobody at the keys loses, and the third a ship. */
+export function withAMissionToFail({ game }: BareGame): void {
+  const [first, second, third] = game.config.gauntlet.fights;
+  Object.assign(game.config.gauntlet, {
+    missions: [{ id: 'jump-ship', worth: 40 }],
+    fights: [first, { ...second, stops: ['mission'] }, { ...third, stops: ['ship'] }],
+  });
+  game.release = { ...game.release, rules: rulesHash(game.config) };
+}
+
+/** Fly runs, each from the next seed, until one of them fails a mission. */
+export function flyUntilAMissionFails(t: TestContext, fly: (seed: number) => void): void {
+  let failed = false;
+  const { record } = GauntletRun.prototype;
+  const recorded = t.mock.method(
+    GauntletRun.prototype,
+    'record',
+    function (this: GauntletRun, ...ended: Parameters<typeof record>) {
+      record.apply(this, ended);
+      failed ||= this.failed;
+    },
+  );
+  for (let seed = 1; !failed && seed < 12; seed++) fly(seed);
+  recorded.mock.restore();
+  assert.ok(failed, 'one of them failed');
 }

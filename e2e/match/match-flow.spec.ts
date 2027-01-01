@@ -340,7 +340,7 @@ const pickAtTheMenu = (page: Page, together: boolean) =>
     k.showMenu();
     if (together) {
       k.setMode('gauntlet');
-      k.coop.together = true;
+      k.coop.secondSeat = 'player';
     }
     k.render();
   }, together);

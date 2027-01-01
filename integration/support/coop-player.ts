@@ -73,15 +73,20 @@ function takeOffersOnline(games: Player[]): void {
 }
 
 /** Fly a run to its end at one keyboard, the first one of a few with a win. */
-export function flyCoopRun({ game }: BareGame): void {
-  for (let seed = 1; !game.coop.toSend; seed++) {
+export function flyCoopRun(p: BareGame): void {
+  for (let seed = 1; !p.game.coop.toSend; seed++) {
     assert.ok(seed < 12, 'a run with a win');
-    game.startMatch({ seed });
-    for (let frames = 0; game.state !== 'over'; frames++) {
-      assert.ok(frames < 200_000, 'the run ends');
-      if (game.state === 'between') for (const i of [0, 1] as const) takeAnOffer(game, i);
-      game.tick(1 / 60);
-    }
+    flyCoopRunFrom(p, seed);
+  }
+}
+
+/** Fly the run of this seed to its end at one keyboard. */
+export function flyCoopRunFrom({ game }: BareGame, seed: number): void {
+  game.startMatch({ seed });
+  for (let frames = 0; game.state !== 'over'; frames++) {
+    assert.ok(frames < 200_000, 'the run ends');
+    if (game.state === 'between') for (const i of [0, 1] as const) takeAnOffer(game, i);
+    game.tick(1 / 60);
   }
 }
 
