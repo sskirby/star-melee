@@ -1,5 +1,6 @@
 // The particle batches keep their live particles packed in front, so only
 // those are stepped, uploaded and drawn.
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
