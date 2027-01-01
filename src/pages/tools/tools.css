@@ -11,12 +11,16 @@
 
 /* The usage page, where its columns no longer fit side by side. */
 @custom-variant slim (@media (max-width: 760px));
+
+/* The model gallery: on a phone held sideways, and where there is room for its tabs beside its name. */
+@custom-variant low (@media (max-height: 500px));
+@custom-variant broad (@media (min-width: 1500px));
 @theme {
   --font-device: system-ui, sans-serif;
   --font-inter: "Inter Variable", system-ui, sans-serif;
 
-  --color-night: #020309;          /* behind the ship gallery and the sound board, */
-  --color-starlight: #cfd8ea;      /* and their text */
+  --color-night: #020309;          /* behind the sound board, */
+  --color-starlight: #cfd8ea;      /* its text, and that of the model gallery */
   --color-board-gold: #f2c14e;
   --color-board-bar: #0a0f1ecc;    /* the bar at the top */
   --color-board-bar-line: #23304d;
@@ -27,6 +31,8 @@
   --color-board-name: #e8eefc;
   --color-board-wave: #060a16;     /* and behind its wave */
   --color-board-quiet: #7d8db0;
+
+  --color-gallery-dim: #8d9bb8;    /* what is less important in the model gallery */
 
   --color-usage-page: #070b16;
   --color-usage-panel: #0d1424;

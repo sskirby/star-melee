@@ -34,7 +34,7 @@ const ON_MAC = /Mac/.test(navigator.platform);
 
 /** The page beside the game that shows or plays what a file holds. */
 function previewOf(path: string): { label: string; href: string } | undefined {
-  if (isInShips(path)) return { label: 'Hull gallery ↗', href: 'tools/ship-gallery.html' };
+  if (isInShips(path)) return { label: 'Model gallery ↗', href: 'tools/model-gallery.html' };
   if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
 }
 

@@ -35,7 +35,7 @@ export interface Portrait {
 }
 
 /** Something to picture, of any size, around the middle. */
-interface Model {
+export interface Model {
   obj: THREE.Object3D;
   /** What it measures from side to side. Worked out, if left out. */
   across?: number;
@@ -43,6 +43,9 @@ interface Model {
   pixels?: number;
   free: () => void;
 }
+
+/** What the pictures are drawn with: the game's renderer, or a page's own. */
+export type Studio = Pick<Renderer, 'gl' | 'prepare'> & { scene: Pick<THREE.Scene, 'environment'> };
 
 /** (The flagship has the id of the ship it is made from.) */
 const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
@@ -52,12 +55,12 @@ export class Portraits {
   private readonly waiting = new Map<string, () => Model>();
   /** The one that is built, and waits for its surfaces to be painted. */
   private next: { key: string; model: Model } | null = null;
-  private readonly main: () => Renderer;
+  private readonly main: () => Studio;
   private readonly arrived: () => void;
   private scene: THREE.Scene | null = null;
 
-  /** `main`: the game's renderer now. `arrived` is called when there is a new picture. */
-  constructor(main: () => Renderer, arrived: () => void) {
+  /** `main`: what draws now. `arrived` is called when there is a new picture. */
+  constructor(main: () => Studio, arrived: () => void) {
     this.main = main;
     this.arrived = arrived;
   }
@@ -101,7 +104,8 @@ export class Portraits {
     this.waiting.clear();
   }
 
-  private get(key: string, build: () => Model): Portrait | null {
+  /** The picture of something else, which is built only if there is none by this `key` yet. Null until it is drawn. */
+  get(key: string, build: () => Model): Portrait | null {
     const made = this.made.get(key);
     if (!made && this.next?.key !== key) this.waiting.set(key, build);
     return made ?? null;

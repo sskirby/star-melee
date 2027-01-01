@@ -127,7 +127,7 @@ test.describe('parts that break', () => {
   for (const file of [
     '',
     'arena.html',
-    'tools/ship-gallery.html?only=talon_interceptor',
+    'tools/model-gallery.html?only=talon_interceptor',
     'tools/sound-board.html',
     'tools/usage.html',
   ]) {
@@ -247,13 +247,13 @@ test('what the browser refuses to keep before reporting has started is reported 
   await expect.poll(() => errorsSent(bodies)).toContain('The browser refused to save something');
 });
 
-test('the hull gallery in a browser without WebGL says so, which is logged and no error', async ({ page }) => {
+test('the model gallery in a browser without WebGL says so, which is logged and no error', async ({ page }) => {
   const bodies = await sentryBodies(page);
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await page.goto('/tools/ship-gallery.html?telemetry&only=my_secret_ship');
-  await expect(page.locator('#note')).toContainText("can't show 3D graphics");
+  await page.goto('/tools/model-gallery.html?telemetry&only=my_secret_ship');
+  await expect(page.locator('#trouble')).toContainText("can't show 3D graphics");
   await expectSent(page, () => logsSent(bodies).length).toBe(1);
   await expectSent(page, () => bodies.join()).toContain('"pageload"'); // (which has the address)
   expect(errorsSent(bodies)).toEqual([]);

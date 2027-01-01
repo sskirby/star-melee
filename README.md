@@ -607,7 +607,7 @@ The comment at the top of each file in `src/` says what it is for.
 | Folder | Holds |
 |---|---|
 | `src/` | The game, in a directory for each subject: `CLAUDE.md` lists them (The directories of `src/`) |
-| `src/pages/` | The site's pages, each at its address: the game, the pilot arena, the ship gallery (`/tools/ship-gallery.html`), the sound board and the usage page |
+| `src/pages/` | The site's pages, each at its address: the game, the pilot arena, the model gallery (`/tools/model-gallery.html`), the sound board and the usage page |
 | `config/`, `schemas/` | The JSON the game loads, and the JSON schemas made from its types |
 | `docs/` | The config reference (`mise run docs` writes it) |
 | `unit/` | Unit tests, each at the path of the file it is about: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts` |

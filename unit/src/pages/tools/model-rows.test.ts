@@ -1,0 +1,44 @@
+// How the model gallery's stage divides its room (src/pages/tools/model-rows.ts).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rowsFor } from '../../../../src/pages/tools/model-rows.ts';
+
+test('on a wide screen, models stand in few long rows', () => {
+  const { spots } = rowsFor(10, 1000, 200, false);
+  assert.equal(new Set(spots.map((s) => s.y)).size, 2);
+});
+
+test('on a narrow screen, models stand in many short rows', () => {
+  const { spots } = rowsFor(4, 100, 400, false);
+  assert.equal(new Set(spots.map((s) => s.y)).size, 4);
+});
+
+test('a last row that is not full stands in the middle', () => {
+  const { spots } = rowsFor(3, 200, 200, false);
+  assert.deepEqual(
+    spots.map((s) => [s.x, s.y]),
+    [
+      [50, 50],
+      [150, 50],
+      [100, 150],
+    ],
+  );
+});
+
+test('a model alone without a name has the whole height, in the middle', () => {
+  const { size, spots } = rowsFor(1, 900, 400, false);
+  assert.equal(size, 400);
+  assert.deepEqual(spots, [{ x: 450, y: 200 }]);
+});
+
+test('models with names leave room for them', () => {
+  const { size, names, height } = rowsFor(1, 900, 400, true);
+  assert.ok(names > 0);
+  assert.equal(size + names, height);
+});
+
+test('the names of the last row end on the screen', () => {
+  const { size, names, spots } = rowsFor(37, 667, 250, true);
+  assert.ok(spots.at(-1)!.y + size / 2 + names <= 250.001);
+});

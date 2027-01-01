@@ -101,25 +101,30 @@ function addEngines(body: THREE.Group): THREE.MeshBasicMaterial {
   return fire;
 }
 
+/** The transport itself, a unit in size, and what its engines burn with. */
+export function transportModel(color: Color): { body: THREE.Group; engines: THREE.MeshBasicMaterial } {
+  const body = new THREE.Group();
+  addBackbone(body);
+  addContainers(body, color);
+  addFrame(body);
+  addLights(body, color);
+  return { body, engines: addEngines(body) };
+}
+
 export class TransportView implements EntityView<Transport> {
   obj = new THREE.Group();
-  hull = new THREE.Group();
+  hull: THREE.Group;
   private readonly engines: THREE.MeshBasicMaterial;
   private readonly left: THREE.Mesh;
 
   constructor(host: ViewHost, e: Transport) {
-    const { color } = e.spec,
-      body = this.hull;
-    addBackbone(body);
-    addContainers(body, color);
-    addFrame(body);
-    addLights(body, color);
-    this.engines = addEngines(body);
-    body.scale.setScalar(e.r);
+    const { color } = e.spec;
+    ({ body: this.hull, engines: this.engines } = transportModel(color));
+    this.hull.scale.setScalar(e.r);
 
     const { back, left } = healthBar(BAR, e.r, color, IN_FRONT);
     this.left = left;
-    this.obj.add(body, back, left);
+    this.obj.add(this.hull, back, left);
     host.root.add(this.obj);
   }
 

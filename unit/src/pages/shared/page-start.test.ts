@@ -246,7 +246,7 @@ for (const [whose, file] of [
 }
 
 test("the pages in tools/ use the game's files too", () => {
-  const p = opened(`${LIVE}tools/ship-gallery.html`);
+  const p = opened(`${LIVE}tools/model-gallery.html`);
   p.throws(new Error('one'));
   assert.equal(p.sent.length, 1);
 });
