@@ -7,10 +7,13 @@ import { keepClickOn } from '../../../src/browser/stray-clicks.ts';
 const COUNTS = { heard: true, followed: true },
   DROPPED = { heard: false, followed: false };
 
-/** A page on which a button was held, and has just been let go. `click` tells what comes of one (`detail` 0: by a key): is it heard, and would a link be followed? */
-function letGo({ stays }: { stays: boolean }) {
+const HOLDS = 1,
+  ANOTHER = 2;
+
+/** A page on which the finger `HOLDS` is on a button, which stays there or is gone by the time it lifts. `click` tells what comes of one (`detail` 0: by a key): is it heard, and would a link be followed? */
+function held({ stays }: { stays: boolean }) {
   const page = new EventTarget() as Window;
-  keepClickOn({ contains: () => stays }, page);
+  keepClickOn({ contains: () => stays }, HOLDS, page);
   let heard = false;
   page.addEventListener('click', () => {
     heard = true;
@@ -21,34 +24,49 @@ function letGo({ stays }: { stays: boolean }) {
     page.dispatchEvent(event);
     return { heard, followed: !event.defaultPrevented };
   };
-  return { click, pointer: (type: 'pointerdown' | 'pointerup') => page.dispatchEvent(new Event(type)) };
+  const pointer = (type: 'pointerdown' | 'pointerup', pointerId: number) =>
+    page.dispatchEvent(Object.assign(new Event(type), { pointerId }));
+  return { click, pointer };
 }
 
 test('letting go of a held button that is gone by then clicks nothing else', () => {
-  assert.deepEqual(letGo({ stays: false }).click(), DROPPED);
+  assert.deepEqual(held({ stays: false }).click(), DROPPED);
+});
+
+test('nor if the page hears that the finger lifts', () => {
+  const { click, pointer } = held({ stays: false });
+  pointer('pointerup', HOLDS);
+  assert.deepEqual(click(), DROPPED);
 });
 
 test('a held button that stays hears of its own click', () => {
-  assert.deepEqual(letGo({ stays: true }).click(), COUNTS);
+  assert.deepEqual(held({ stays: true }).click(), COUNTS);
 });
 
 test('only one click is dropped for each hold', () => {
-  const { click } = letGo({ stays: false });
+  const { click } = held({ stays: false });
   click();
   assert.deepEqual(click(), COUNTS);
 });
 
-for (const [what, type] of [
-  ['the next press', 'pointerdown'],
-  ['another finger that lifts after it', 'pointerup'],
-] as const) {
-  test(`the click of ${what} counts, though the hold gave none`, () => {
-    const { click, pointer } = letGo({ stays: false });
-    pointer(type);
-    assert.deepEqual(click(), COUNTS);
-  });
-}
+test('the click of the next press counts, though the hold gave none', () => {
+  const { click, pointer } = held({ stays: false });
+  pointer('pointerdown', HOLDS);
+  assert.deepEqual(click(), COUNTS);
+});
 
-test('a key still presses a button just after a hold', () => {
-  assert.deepEqual(letGo({ stays: false }).click(0), COUNTS);
+test('the click of another finger that lifts meanwhile counts', () => {
+  const { click, pointer } = held({ stays: false });
+  pointer('pointerup', ANOTHER);
+  assert.deepEqual(click(), COUNTS);
+});
+
+test('a key still presses another button meanwhile', () => {
+  assert.deepEqual(held({ stays: false }).click(0), COUNTS);
+});
+
+test('the click of the hold is dropped also after a key pressed something', () => {
+  const { click } = held({ stays: false });
+  click(0);
+  assert.deepEqual(click(), DROPPED);
 });
