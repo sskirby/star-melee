@@ -16,9 +16,15 @@ type PlayerProps = { g: Game; i: number };
 /** Is the window wide enough for the picked ships' cards beside the columns (ShipCards)? (On a phone the columns take the whole width: `phone` in styles.css.) */
 const PHONE = '(pointer: coarse) and (max-height: 500px)';
 const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not (${PHONE}))`);
-const useRoomForCards = () => useSyncExternalStore(
-  (changed) => { roomQuery.addEventListener('change', changed); return () => roomQuery.removeEventListener('change', changed); },
-  () => roomQuery.matches, () => roomQuery.matches);
+const useRoomForCards = () =>
+  useSyncExternalStore(
+    (changed) => {
+      roomQuery.addEventListener('change', changed);
+      return () => roomQuery.removeEventListener('change', changed);
+    },
+    () => roomQuery.matches,
+    () => roomQuery.matches,
+  );
 
 /**
  * A sheet too tall for the room it has first does without its picture, then without its words (keeping the numbers, and the
@@ -26,8 +32,20 @@ const useRoomForCards = () => useSyncExternalStore(
  */
 function fitSheet(el: HTMLElement): void {
   el.style.overflowY = 'hidden'; // (the scroll bar of a try that didn't fit would make the next one narrower)
-  for (const [brief, bare, tight] of [[false, false, false], [false, true, false], [true, false, false], [true, true, false], [true, true, true]]) {
-    for (const [name, on] of [['brief', brief], ['bare', bare], ['tight', tight]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
+  for (const [brief, bare, tight] of [
+    [false, false, false],
+    [false, true, false],
+    [true, false, false],
+    [true, true, false],
+    [true, true, true],
+  ]) {
+    for (const [name, on] of [
+      ['brief', brief],
+      ['bare', bare],
+      ['tight', tight],
+    ] as const)
+      if (on) el.dataset[name] = '';
+      else delete el.dataset[name];
     if (el.scrollHeight <= el.clientHeight) break;
   }
   el.style.overflowY = '';
@@ -63,7 +81,8 @@ const onPhone = () => window.matchMedia(PHONE).matches;
 export function ShipCards({ g }: GameProps) {
   const [hover, setHover] = useState<{ id: string; el: HTMLElement; tapped?: boolean } | null>(null);
   const tip = useRef<HTMLDivElement>(null);
-  const shown = useRef<HTMLElement | null>(null), byTap = useRef(false);
+  const shown = useRef<HTMLElement | null>(null),
+    byTap = useRef(false);
   const show = (el: HTMLElement | null, tapped = false) => {
     shown.current = el;
     byTap.current = tapped;
@@ -72,24 +91,30 @@ export function ShipCards({ g }: GameProps) {
   const hide = () => show(null);
   useEffect(() => {
     // A finger taps and a mouse hovers. A pen does both: it taps as a finger does when it presses, and hovers as a mouse does above the screen.
-    let touch = false, pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
+    let touch = false,
+      pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
     let pressed = false; // the last press was on the card, by the only finger down (with two, no browser makes a click)
     const pointer = (e: PointerEvent) => {
       if (e.type === 'pointerdown') pressed = e.isPrimary && !!tip.current?.contains(e.target as Node);
       // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
       // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
-      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (e.buttons & 1) > 0 && e.pointerType === 'pen')) return;
+      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || ((e.buttons & 1) > 0 && e.pointerType === 'pen')))
+        return;
       pen = e.pointerType === 'pen';
       touch = e.pointerType === 'touch' || (pen && (e.type === 'pointerdown' || (e.buttons & 1) > 0)); // (1 is the tip: the button on its side still hovers)
     };
     // A card the mouse opened lets a finger through to what's under it. A tap on the card only closes it, as on any other.
     const onMouseCard = (e: MouseEvent) => {
       const card = touch && !byTap.current ? tip.current?.getBoundingClientRect() : undefined;
-      return !!card && e.clientX >= card.left && e.clientX < card.right && e.clientY >= card.top && e.clientY < card.bottom;
+      return (
+        !!card && e.clientX >= card.left && e.clientX < card.right && e.clientY >= card.top && e.clientY < card.bottom
+      );
     };
     // Safari on a phone gives a tap near the card's edge to a button that shows beside it: that tap is the card's all the same.
     const besideCard = (e: MouseEvent) => pressed && byTap.current && !tip.current?.contains(e.target as Node);
-    const press = (e: MouseEvent) => { if (onMouseCard(e) || besideCard(e)) e.preventDefault(); }; // (or a text box under it takes the focus)
+    const press = (e: MouseEvent) => {
+      if (onMouseCard(e) || besideCard(e)) e.preventDefault();
+    }; // (or a text box under it takes the focus)
     // A tap that closes a card keeps it closed while a stylus stays above the ship under it.
     let closed: Element | null = null;
     const shut = ({ clientX, clientY }: MouseEvent) => {
@@ -98,15 +123,31 @@ export function ShipCards({ g }: GameProps) {
       closed = under ?? null;
     };
     // After a click or a key press the mouse counts again once it moves: until then, only the page may be changing, under it.
-    let mouse = '', resting = false;
+    let mouse = '',
+      resting = false;
     const tap = (e: MouseEvent) => {
-      if (!touch) { resting = true; return; }
-      if (besideCard(e)) { e.preventDefault(); e.stopPropagation(); shut(e); return; }
+      if (!touch) {
+        resting = true;
+        return;
+      }
+      if (besideCard(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        shut(e);
+        return;
+      }
       const on = e.target as Element | null;
-      const el = on?.closest?.('[data-no-tip]') ? null : on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
+      const el = on?.closest?.('[data-no-tip]') ? null : (on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null);
       // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
-      if (!(pen && el === shown.current) && onMouseCard(e)) { e.stopPropagation(); shut(e); return; }
-      if (!el || (el === shown.current && byTap.current)) { shut(e); return; }
+      if (!(pen && el === shown.current) && onMouseCard(e)) {
+        e.stopPropagation();
+        shut(e);
+        return;
+      }
+      if (!el || (el === shown.current && byTap.current)) {
+        shut(e);
+        return;
+      }
       show(el, true);
     };
     const over = (e: MouseEvent) => {
@@ -121,19 +162,29 @@ export function ShipCards({ g }: GameProps) {
       if (el === shown.current) return;
       show(el);
     };
-    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const) document.addEventListener(type, pointer, true);
+    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
+      document.addEventListener(type, pointer, true);
     document.addEventListener('mousedown', press, true);
     document.addEventListener('click', tap, true);
-    const key = () => { resting = true; hide(); };
+    const key = () => {
+      resting = true;
+      hide();
+    };
     for (const type of ['mouseover', 'mousemove'] as const) document.addEventListener(type, over);
     document.addEventListener('keydown', key, true); // (before a filter box keeps it from the game)
     // The wheel moves the list under a still mouse on purpose.
-    const wheel = () => { resting = false; };
+    const wheel = () => {
+      resting = false;
+    };
     document.addEventListener('wheel', wheel, { passive: true });
-    const leave = () => { closed = null; hide(); };
+    const leave = () => {
+      closed = null;
+      hide();
+    };
     document.documentElement.addEventListener('mouseleave', leave);
     return () => {
-      for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const) document.removeEventListener(type, pointer, true);
+      for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const)
+        document.removeEventListener(type, pointer, true);
       document.removeEventListener('mousedown', press, true);
       document.removeEventListener('click', tap, true);
       for (const type of ['mouseover', 'mousemove'] as const) document.removeEventListener(type, over);
@@ -143,20 +194,34 @@ export function ShipCards({ g }: GameProps) {
     };
   }, []);
   // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
-  useLayoutEffect(() => { if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide(); });
-  const roomy = useRoomForCards(), { cards } = menuScreens(g);
+  useLayoutEffect(() => {
+    if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide();
+  });
+  const roomy = useRoomForCards(),
+    { cards } = menuScreens(g);
   const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
   const hovered = picking && hover ? Number(hover.el.closest<HTMLElement>('.player')?.dataset.player) : null;
   const sheets = picking ? cards(g).map((id, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : id) })) : [];
   // Beside the player's column, level with the row (placeShipTip); measured after drawing, since that's when the card has a size.
   useLayoutEffect(() => {
     if (!hover || !tip.current) return;
-    const card = tip.current, map = hover.el.closest('#map-panel');
+    const card = tip.current,
+      map = hover.el.closest('#map-panel');
     // In #ui, which is as large as the window but for what a phone with a notch wants kept clear.
     const ui = document.getElementById('ui')!.getBoundingClientRect();
-    const within = (el: Element) => { const { left, top, width, height } = el.getBoundingClientRect(); return { left: left - ui.left, top: top - ui.top, width, height }; };
-    const boxes = () => ({ card: within(card), row: within(hover.el), column: within(map ?? hover.el.closest('.player, .side') ?? hover.el), screen: ui });
-    const put = (at: Record<string, number>) => { for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`); };
+    const within = (el: Element) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return { left: left - ui.left, top: top - ui.top, width, height };
+    };
+    const boxes = () => ({
+      card: within(card),
+      row: within(hover.el),
+      column: within(map ?? hover.el.closest('.player, .side') ?? hover.el),
+      screen: ui,
+    });
+    const put = (at: Record<string, number>) => {
+      for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`);
+    };
     card.removeAttribute('style');
     delete card.dataset.brief;
     delete card.dataset.bare;
@@ -170,19 +235,25 @@ export function ShipCards({ g }: GameProps) {
     fitSheet(card);
     put(placeTipLeft(boxes()));
   }, [hover]);
-  const { ship: s = null, top = [] } = hover ? shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {} : {};
+  const { ship: s = null, top = [] } = hover ? (shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {}) : {};
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
   if (!s || !hover) return null;
   return (
-    <SheetBox id="ship-tip" ref={tip}
-         className={cx('absolute z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
-           // One a tap opened takes the next tap, to close. One the mouse is showing lets the mouse through to the ship under it,
-           // on a touch screen too: a card that took the pointer would close, open again and eat the click.
-           !hover.tapped && 'pointer-events-none')}>
+    <SheetBox
+      id="ship-tip"
+      ref={tip}
+      className={cx(
+        'absolute z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
+        // One a tap opened takes the next tap, to close. One the mouse is showing lets the mouse through to the ship under it,
+        // on a touch screen too: a card that took the pointer would close, open again and eat the click.
+        !hover.tapped && 'pointer-events-none',
+      )}
+    >
       {hover.tapped && <div className="-mt-1 mb-0.5 text-right text-2xs opacity-60">Tap to close ✕</div>}
       {top.length > 0 && <p className="m-0 mb-1 text-gold">{top.join(', ')}</p>}
       <ShipSheet g={g} s={s} />
-    </SheetBox>);
+    </SheetBox>
+  );
 }
 
 /** The sheet that stays beside player i's column: of the ship they picked, or the one the mouse is on. */
@@ -190,7 +261,8 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
   const box = useRef<HTMLDivElement>(null);
   // After every drawing, as the column moves with whatever else the menu shows.
   const place = () => {
-    const el = box.current, column = document.querySelector(`.player[data-player="${i}"]`)?.getBoundingClientRect();
+    const el = box.current,
+      column = document.querySelector(`.player[data-player="${i}"]`)?.getBoundingClientRect();
     if (!el || !column) return;
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const { left, width } = pickedCardSide({ column, screen });
@@ -202,12 +274,23 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
   useEffect(() => {
     window.addEventListener('resize', place);
     document.addEventListener('scroll', place, true); // the menu's, in a window too short for it
-    return () => { window.removeEventListener('resize', place); document.removeEventListener('scroll', place, true); };
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
   }, []);
   return (
-    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto px-2.5!', `p${i}`, hovered && 'hovered')}>
-      <div className="@container"><ShipSheet g={g} s={s} /></div>
-    </SheetBox>);
+    <SheetBox
+      ref={box}
+      color={g.colors[i]}
+      data-ship={s.id}
+      className={cx('picked-sheet fixed z-4 overflow-y-auto px-2.5!', `p${i}`, hovered && 'hovered')}
+    >
+      <div className="@container">
+        <ShipSheet g={g} s={s} />
+      </div>
+    </SheetBox>
+  );
 }
 
 // What each ability type's stat sheet shows: [field, label, unit]. Zero / false values are left out.
@@ -218,10 +301,24 @@ const COLUMN_CHARS = 18;
 function Stat({ label, v, unit }: { label: string; v: unknown; unit?: string }) {
   const value = fmt(v, unit);
   return (
-    <div className={cx('stat flex justify-between gap-x-2 border-b border-rule leading-[18px] in-data-tight:leading-[15px] @max-[230px]:flex-wrap', label.length + value.length > COLUMN_CHARS && 'col-span-2 @max-[230px]:col-span-1')}>
+    <div
+      className={cx(
+        'stat flex justify-between gap-x-2 border-b border-rule leading-[18px] in-data-tight:leading-[15px] @max-[230px]:flex-wrap',
+        label.length + value.length > COLUMN_CHARS && 'col-span-2 @max-[230px]:col-span-1',
+      )}
+    >
       <span className="opacity-65">{label}</span>
-      <span className={cx('ml-auto min-w-0 text-right wrap-anywhere', value.length <= COLUMN_CHARS && 'font-bold', value.length <= 6 && 'flex-none' /* beside a long label, the label wraps instead */)}>{value}</span>
-    </div>);
+      <span
+        className={cx(
+          'ml-auto min-w-0 text-right wrap-anywhere',
+          value.length <= COLUMN_CHARS && 'font-bold',
+          value.length <= 6 && 'flex-none' /* beside a long label, the label wraps instead */,
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
 }
 /** Dense: a short stat moves up into the gap that a full-width one leaves beside the stat before it. A narrow card (PickedSheet, the only one that is a container) has one column. */
 const STATS = 'grid grid-flow-dense grid-cols-2 gap-x-3.5 @max-[230px]:grid-cols-1';
@@ -235,7 +332,9 @@ function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
       </h4>
       <div className={STATS}>
         <Stat label="Energy" v={ab.energyCost} />
-        {cardRows(ab).map(([label, v, unit]) => <Stat key={label} label={label} v={v} unit={unit} />)}
+        {cardRows(ab).map(([label, v, unit]) => (
+          <Stat key={label} label={label} v={v} unit={unit} />
+        ))}
       </div>
     </>
   );
@@ -253,7 +352,8 @@ function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
     return () => clearTimeout(due);
   }, [s.id, g.config.ships, url]);
   // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
-  const size = 'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[230px]:float-none @max-[230px]:mx-auto @max-[230px]:ml-auto @max-[230px]:block @max-[230px]:size-14 in-data-bare:[display:none]!';
+  const size =
+    'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[230px]:float-none @max-[230px]:mx-auto @max-[230px]:ml-auto @max-[230px]:block @max-[230px]:size-14 in-data-bare:[display:none]!';
   return <Picture url={url} className={cx('portrait', size)} />;
 }
 
@@ -262,14 +362,23 @@ export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
   return (
     <>
       {!onPhone() && <SheetPicture g={g} s={s} />}
-      <h3 className="m-0 flex items-center justify-between gap-2 text-md @max-[170px]:gap-1 @max-[170px]:text-sm @max-[170px]:tracking-tight"><span className="min-w-0 wrap-anywhere">{s.name}</span> <Badge className="flex-none font-semibold">{s.score}</Badge></h3>
-      <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">{[s.role, s.inspiration].filter(Boolean).join(' · ')}</p>
+      <h3 className="m-0 flex items-center justify-between gap-2 text-md @max-[170px]:gap-1 @max-[170px]:text-sm @max-[170px]:tracking-tight">
+        <span className="min-w-0 wrap-anywhere">{s.name}</span>{' '}
+        <Badge className="flex-none font-semibold">{s.score}</Badge>
+      </h3>
+      <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">
+        {[s.role, s.inspiration].filter(Boolean).join(' · ')}
+      </p>
       {s.description && <p className="about mt-1.5 opacity-85 in-data-brief:[display:none]">{s.description}</p>}
       <div className={cx(STATS, 'clear-right mt-1.5')}>
-        <Stat label="Crew" v={s.crewMax ?? s.crew} /><Stat label="Energy" v={s.energy.max} />
-        <Stat label="Regen" v={s.energy.regenPerSecond} unit="/s" /><Stat label="Turn" v={s.turnRate} unit="°/s" />
-        <Stat label="Thrust" v={s.thrust} /><Stat label="Top speed" v={s.maxSpeed} />
-        <Stat label="Mass" v={s.mass} /><Stat label="Size" v={s.radius} />
+        <Stat label="Crew" v={s.crewMax ?? s.crew} />
+        <Stat label="Energy" v={s.energy.max} />
+        <Stat label="Regen" v={s.energy.regenPerSecond} unit="/s" />
+        <Stat label="Turn" v={s.turnRate} unit="°/s" />
+        <Stat label="Thrust" v={s.thrust} />
+        <Stat label="Top speed" v={s.maxSpeed} />
+        <Stat label="Mass" v={s.mass} />
+        <Stat label="Size" v={s.radius} />
       </div>
       <AbilitySheet slot="Primary" ab={s.primary} />
       <AbilitySheet slot="Special" ab={s.secondary} />

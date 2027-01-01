@@ -3,15 +3,28 @@
 // much faster in integration/online/screens.test.ts, the host's tweaks in integration/online/tweaks.test.ts, and the rules behind
 // it all in unit/src/online/ and integration/online/: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
-import { test, expect, hold, openGame, noPixels, resize, editorText, setEditorText, toEditor } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  hold,
+  openGame,
+  noPixels,
+  resize,
+  editorText,
+  setEditorText,
+  toEditor,
+} from '../support/fixtures.ts';
 import type { Browser, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { fakeLink, type FakeLink } from '../support/fakes/relay-link.ts';
 import { scriptedPeerJsScript } from '../support/fakes/scripted-peerjs.ts';
 
-
-interface Player { page: Page; context: Awaited<ReturnType<Browser['newContext']>>; errors: string[] }
+interface Player {
+  page: Page;
+  context: Awaited<ReturnType<Browser['newContext']>>;
+  errors: string[];
+}
 
 test.use({ viewport: { width: 480, height: 320 } }); // (small, as most of these tests look at the state, not the layout)
 test.setTimeout(180_000); // two browsers stepping in turn: slow on CPU-only machines
@@ -27,7 +40,11 @@ async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } =
   await context.routeWebSocket(/peerjs/, () => {});
   await context.route(/peerjs\.com/, (route) => route.abort());
   // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
-  await context.addInitScript(() => { window.onGame = (g) => { g.config.net.connectTimeoutSeconds = 1e6; }; });
+  await context.addInitScript(() => {
+    window.onGame = (g) => {
+      g.config.net.connectTimeoutSeconds = 1e6;
+    };
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -44,11 +61,12 @@ const relayed = new WeakSet<Page>();
 const onTheWay = new Set<Promise<void>>();
 const arrived = () => Promise.allSettled(onTheWay);
 /** Let `page` send messages through window[name], which `deliver` takes to another page. */
-const relay = (page: Page, name: string, deliver: (msg: string) => Promise<void>) => page.exposeFunction(name, (msg: string) => {
-  const arrives = deliver(msg).finally(() => onTheWay.delete(arrives));
-  onTheWay.add(arrives);
-  return arrives;
-});
+const relay = (page: Page, name: string, deliver: (msg: string) => Promise<void>) =>
+  page.exposeFunction(name, (msg: string) => {
+    const arrives = deliver(msg).finally(() => onTheWay.delete(arrives));
+    onTheWay.add(arrives);
+    return arrives;
+  });
 
 /** Join two pages as host (0) and guest (1). They can be joined again after leaving. */
 async function connect(host: Player, guest: Player) {
@@ -60,17 +78,29 @@ async function connect(host: Player, guest: Player) {
     }
     await fakeLink(page, '__link', '__relay');
   }
-  for (const [i, page] of pages.entries()) await page.evaluate((me) => window.starMelee.connectOnline(window.__link as unknown as NetLink, me, 'TEST'), i);
+  for (const [i, page] of pages.entries())
+    await page.evaluate((me) => window.starMelee.connectOnline(window.__link as unknown as NetLink, me, 'TEST'), i);
 }
 
 /** Another page joins the host's game: it is turned into a spectator, as the host's NetLink does for late callers. */
 async function spectate(host: Player, spectator: Player) {
-  const spec = '__spec', sendsBy = '__relaySpec';
+  const spec = '__spec',
+    sendsBy = '__relaySpec';
   await relay(host.page, sendsBy, (msg) => spectator.page.evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
-  await relay(spectator.page, '__relay', (msg) => host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [msg, spec] as const));
+  await relay(spectator.page, '__relay', (msg) =>
+    host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [
+      msg,
+      spec,
+    ] as const),
+  );
   await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
-  expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
+  expect(
+    await host.page.evaluate(
+      (spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]),
+      spec,
+    ),
+  ).toBe(true);
   await spectator.page.evaluate(() => window.starMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/online/protocol.ts)
 }
 
@@ -89,28 +119,45 @@ async function run(a: Player, b: Player, ticks: number, ...more: Player[]) {
 
 /** Step them until `done`, whatever it takes. (expect.poll would wait longer and longer between its tries, up to a second each.) */
 async function runUntil(done: () => Promise<boolean>, a: Player, b: Player, ...more: Player[]) {
-  for (const end = Date.now() + CONFIG_SWITCH.timeout; !await done();) {
+  for (const end = Date.now() + CONFIG_SWITCH.timeout; !(await done()); ) {
     if (Date.now() > end) throw new Error(`still not so: ${done}`);
     await run(a, b, 2, ...more);
   }
 }
 /** Step them until every one is in this state. */
-const reach = (then: string, ...players: [Player, Player, ...Player[]]) => runUntil(async () => (await Promise.all(players.map(state))).every((s) => s.state === then), ...players);
+const reach = (then: string, ...players: [Player, Player, ...Player[]]) =>
+  runUntil(async () => (await Promise.all(players.map(state))).every((s) => s.state === then), ...players);
 
 /** Step them until the fight is paused on both screens, or goes on: which tick that is hangs on how long the messages take. */
-const bothPaused = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.starMelee.onlinePaused)))).every((now) => now === paused), a, b);
+const bothPaused = (paused: boolean, a: Player, b: Player) =>
+  runUntil(
+    async () =>
+      (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.starMelee.onlinePaused)))).every(
+        (now) => now === paused,
+      ),
+    a,
+    b,
+  );
 /** Esc in a fight that isn't waiting for the other's keys: while it is, that opens the box to leave from instead. (Only a step changes that, so it still holds as the key goes down.) */
 async function pressPause(p: Player, a: Player, b: Player, ...more: Player[]) {
   await runUntil(() => p.page.evaluate(() => !window.starMelee.netWaiting()), a, b, ...more);
   await p.page.keyboard.press('Escape');
 }
 /** Whose engines this page is sounding. */
-const engines = (p: Player) => p.page.evaluate(() => [...window.starMelee.sound.loops.keys()].filter((l) => l.startsWith('thrust')));
+const engines = (p: Player) =>
+  p.page.evaluate(() => [...window.starMelee.sound.loops.keys()].filter((l) => l.startsWith('thrust')));
 
-const state = (p: Player) => p.page.evaluate(() => {
-  const g = window.starMelee;
-  return { mode: g.mode, state: g.state, tick: g.online?.hostTicks?.tick, resyncs: g.online?.hostTicks?.resyncs ?? 0, ships: g.world?.ships.map((s) => s.cfg.id) };
-});
+const state = (p: Player) =>
+  p.page.evaluate(() => {
+    const g = window.starMelee;
+    return {
+      mode: g.mode,
+      state: g.state,
+      tick: g.online?.hostTicks?.tick,
+      resyncs: g.online?.hostTicks?.resyncs ?? 0,
+      ships: g.world?.ships.map((s) => s.cfg.id),
+    };
+  });
 
 /** Host and guest in a duel that has just begun, with fingerprint checks off: a drift now is never resynced. */
 async function duelUnderway(browser: Browser) {
@@ -121,39 +168,66 @@ async function duelUnderway(browser: Browser) {
   await guest.page.evaluate(() => window.starMelee.online!.setReady());
   await reach('playing', host, guest);
   await run(host, guest, 30);
-  for (const p of [host, guest]) await p.page.evaluate(() => { window.starMelee.online!.hostTicks!.hashEvery = 1e9; });
+  for (const p of [host, guest])
+    await p.page.evaluate(() => {
+      window.starMelee.online!.hostTicks!.hashEvery = 1e9;
+    });
   return { host, guest };
 }
 
 /** The page goes out of sight, or comes back, as the browser tells it. */
-const show = (p: Player, state: 'hidden' | 'visible') => p.page.evaluate((state) => {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-  document.dispatchEvent(new Event('visibilitychange'));
-}, state);
+const show = (p: Player, state: 'hidden' | 'visible') =>
+  p.page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
 /** `seconds` on this page alone. */
-const playOne = (p: Player, seconds: number) => p.page.evaluate((s) => { for (let t = 0; t < s; t += 1 / 60) window.starMelee.tick(1 / 60); }, seconds);
+const playOne = (p: Player, seconds: number) =>
+  p.page.evaluate((s) => {
+    for (let t = 0; t < s; t += 1 / 60) window.starMelee.tick(1 / 60);
+  }, seconds);
 
-test('two players and a spectator, by the buttons: ready, pause, a result, a rematch, and leaving', async ({ browser }) => {
-  const host = await player(browser, { 'config/game.json': { arena: { width: 3000 } } }), guest = await player(browser), spectator = await player(browser);
-  const everyone = [host, guest, spectator], [h, g, s] = everyone.map((p) => p.page);
+test('two players and a spectator, by the buttons: ready, pause, a result, a rematch, and leaving', async ({
+  browser,
+}) => {
+  const host = await player(browser, { 'config/game.json': { arena: { width: 3000 } } }),
+    guest = await player(browser),
+    spectator = await player(browser);
+  const everyone = [host, guest, spectator],
+    [h, g, s] = everyone.map((p) => p.page);
   for (const p of [h, g, s]) await p.setViewportSize({ width: 1280, height: 720 });
   const both = (then: string) => reach(then, host, guest, spectator);
   // (The host takes no "ready" from a guest that has yet to load its tweaks.)
-  const loaded = () => expect.poll(() => h.evaluate(() => { const o = window.starMelee.online!; return o.guestConfig === o.configHash; }), CONFIG_SWITCH).toBe(true);
+  const loaded = () =>
+    expect
+      .poll(
+        () =>
+          h.evaluate(() => {
+            const o = window.starMelee.online!;
+            return o.guestConfig === o.configHash;
+          }),
+        CONFIG_SWITCH,
+      )
+      .toBe(true);
   await connect(host, guest);
   await spectate(host, spectator);
   // (They load the host's tweaks from the site's real files.)
-  for (const p of [g, s]) await expect.poll(() => p.evaluate(() => window.starMelee.config.game.arena.width), CONFIG_SWITCH).toBe(3000);
+  for (const p of [g, s])
+    await expect.poll(() => p.evaluate(() => window.starMelee.config.game.arena.width), CONFIG_SWITCH).toBe(3000);
   await loaded();
   await run(host, guest, 2, spectator);
   for (const p of [h, g]) await p.click('#btn-fight');
   await both('playing');
   await pressPause(guest, host, guest, spectator);
-  await runUntil(async () => await s.locator('#pause').count() === 1, host, guest, spectator);
+  await runUntil(async () => (await s.locator('#pause').count()) === 1, host, guest, spectator);
   await h.click('#btn-resume');
-  await runUntil(async () => await s.locator('#pause').count() === 0, host, guest, spectator);
+  await runUntil(async () => (await s.locator('#pause').count()) === 0, host, guest, spectator);
 
-  await h.evaluate(() => { const w = window.starMelee.world!; w.ships[1].alive = false; w.endTimer = w.dt / 2; });
+  await h.evaluate(() => {
+    const w = window.starMelee.world!;
+    w.ships[1].alive = false;
+    w.endTimer = w.dt / 2;
+  });
   await both('over');
   await expect(h.locator('#over')).toContainText('You win!');
   await expect(g.locator('#over')).toContainText('You lose');
@@ -183,12 +257,20 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
   await hold(h, h.locator('#btn-leave'));
   await g.click('#stopped #btn-parted-menu');
   await expect(g.locator('#menu')).toBeVisible();
-  for (const p of everyone) { expect(p.errors).toEqual([]); await p.context.close(); }
+  for (const p of everyone) {
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  }
 });
 
-test('three players and a computer in a melee, by the buttons: seats, a new team, ready, a result and the teams again', async ({ browser }) => {
-  const host = await player(browser), guest = await player(browser), third = await player(browser);
-  const everyone = [host, guest, third] as const, [h, g, t] = everyone.map((p) => p.page);
+test('three players and a computer in a melee, by the buttons: seats, a new team, ready, a result and the teams again', async ({
+  browser,
+}) => {
+  const host = await player(browser),
+    guest = await player(browser),
+    third = await player(browser);
+  const everyone = [host, guest, third] as const,
+    [h, g, t] = everyone.map((p) => p.page);
   for (const p of [h, g, t]) await p.setViewportSize({ width: 1280, height: 720 });
   const all = (then: string) => reach(then, ...everyone);
   await connect(host, guest);
@@ -217,11 +299,15 @@ test('three players and a computer in a melee, by the buttons: seats, a new team
   await expect(t.locator('#hud .p2 .ability')).toHaveCount(2);
   const boxes = await Promise.all([2, 0, 1, 3].map(async (i) => (await t.locator(`#hud .p${i}`).boundingBox())!));
   for (const b of boxes.slice(1)) expect(b.height).toBeLessThan(boxes[0].height * 0.7);
-  for (const [i, b] of boxes.entries()) if (i > 1) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
+  for (const [i, b] of boxes.entries())
+    if (i > 1) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
 
   await h.evaluate(() => {
     const w = window.starMelee.world!;
-    for (const s of w.ships.slice(1)) { (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1; s.alive = false; }
+    for (const s of w.ships.slice(1)) {
+      (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1;
+      s.alive = false;
+    }
   });
   await all('over');
   await expect(h.locator('#over')).toContainText('You win!');
@@ -233,15 +319,19 @@ test('three players and a computer in a melee, by the buttons: seats, a new team
   for (const p of everyone) expect(p.errors).toEqual([]);
 });
 
-test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the host carries on with a computer wingman, the guest on a phone ends the run', async ({ browser }) => {
-  const host = await player(browser), guest = await player(browser, undefined, { phone: true });
+test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the host carries on with a computer wingman, the guest on a phone ends the run', async ({
+  browser,
+}) => {
+  const host = await player(browser),
+    guest = await player(browser, undefined, { phone: true });
   await guest.page.setViewportSize({ width: 844, height: 390 });
   await connect(host, guest);
   await host.page.locator('#mode-tabs').getByRole('button', { name: 'Gauntlet' }).click();
   await runUntil(async () => (await state(guest)).mode === 'gauntlet', host, guest);
   for (const p of [host, guest]) await p.page.click('#btn-fight');
   await reach('playing', host, guest);
-  await host.page.evaluate(() => { // the host's word goes: the pair is lost
+  await host.page.evaluate(() => {
+    // the host's word goes: the pair is lost
     const w = window.starMelee.world!;
     for (const s of w.ships.slice(2)) w.damageShip(Object.assign(s, { shield: 0, invuln: 0 }), 999);
   });
@@ -250,16 +340,22 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   await host.page.click('[data-offer="0.1"]');
   await guest.page.tap('[data-offer="1.1"]');
   // ...and one way for the two.
-  await runUntil(async () => (await host.page.locator('[data-way]').count()) > 0 && (await guest.page.locator('[data-way]').count()) > 0, host, guest);
+  await runUntil(
+    async () =>
+      (await host.page.locator('[data-way]').count()) > 0 && (await guest.page.locator('[data-way]').count()) > 0,
+    host,
+    guest,
+  );
   await host.page.click('#btn-fly');
   await guest.page.tap('[data-way="0"]');
   await guest.page.tap('#btn-fly');
   await reach('playing', host, guest);
-  for (const p of [host, guest]) await p.page.evaluate(() => {
-    Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
-    window.starMelee.lobby.join = async () => {}; // (there is no broker to find the host through)
-    window.__link.onClose!();
-  });
+  for (const p of [host, guest])
+    await p.page.evaluate(() => {
+      Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
+      window.starMelee.lobby.join = async () => {}; // (there is no broker to find the host through)
+      window.__link.onClose!();
+    });
   await playOne(host, 0.1);
   await host.page.click('#btn-carry-on');
   const before = (await state(host)).tick!;
@@ -267,17 +363,31 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   expect((await state(host)).tick).toBeGreaterThan(before + 30);
   await expect(host.page.locator('#hud')).toContainText('Computer wingman');
   // The phone has room for both ways on.
-  for (const id of ['#btn-carry-on', '#btn-parted-menu']) await expect(guest.page.locator(id)).toBeInViewport({ ratio: 1 });
+  for (const id of ['#btn-carry-on', '#btn-parted-menu'])
+    await expect(guest.page.locator(id)).toBeInViewport({ ratio: 1 });
   await guest.page.tap('#btn-parted-menu');
   expect((await state(guest)).state).toBe('menu');
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
-test('two players on different releases: each button that reloads the page does, and one joins again', async ({ browser }) => {
-  const { host, guest } = await duelUnderway(browser), h = host.page, g = guest.page;
-  await h.evaluate(() => { const w = window.starMelee.world!; w.ships[1].alive = false; w.endTimer = w.dt / 2; });
+test('two players on different releases: each button that reloads the page does, and one joins again', async ({
+  browser,
+}) => {
+  const { host, guest } = await duelUnderway(browser),
+    h = host.page,
+    g = guest.page;
+  await h.evaluate(() => {
+    const w = window.starMelee.world!;
+    w.ships[1].alive = false;
+    w.endTimer = w.dt / 2;
+  });
   await reach('over', host, guest);
-  for (const [at, p] of [h, g].entries()) await p.evaluate((at) => { const k = window.starMelee; k.release = { id: `built at ${at}`, at }; k.online!.mixed = { id: 'other', at: 1 - at }; }, at);
+  for (const [at, p] of [h, g].entries())
+    await p.evaluate((at) => {
+      const k = window.starMelee;
+      k.release = { id: `built at ${at}`, at };
+      k.online!.mixed = { id: 'other', at: 1 - at };
+    }, at);
   await g.click('#btn-rematch');
   await g.click('#btn-parted-rejoin');
   await expect(g.locator('#online-status')).toContainText('You will rejoin automatically');
@@ -287,14 +397,24 @@ test('two players on different releases: each button that reloads the page does,
   await h.waitForFunction(() => window.starMelee?.played);
   await h.evaluate(() => window.starMelee.toast('Your copy of the game is older.', 60_000, true));
   await Promise.all([h.waitForEvent('load'), h.click('#btn-toast-action')]);
-  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+  for (const p of [host, guest]) {
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  }
 });
 
-test('a host whose page reloads mid-fight is back in it, waiting for the guest in the same room', async ({ browser }) => {
-  const { host, guest } = await duelUnderway(browser), h = host.page;
+test('a host whose page reloads mid-fight is back in it, waiting for the guest in the same room', async ({
+  browser,
+}) => {
+  const { host, guest } = await duelUnderway(browser),
+    h = host.page;
   const ships = (await state(host)).ships;
-  await h.evaluate(() => { (window.__link as unknown as NetLink).token = 'guest'; }); // what the guest asked for the seat with
-  await guest.page.evaluate(() => { window.__link.send = () => {}; }); // the relay leads to the page that is about to go
+  await h.evaluate(() => {
+    (window.__link as unknown as NetLink).token = 'guest';
+  }); // what the guest asked for the seat with
+  await guest.page.evaluate(() => {
+    window.__link.send = () => {};
+  }); // the relay leads to the page that is about to go
   await arrived();
   // (The new page finds a matchmaking server, played by the stand-in for PeerJS.)
   await h.addInitScript(scriptedPeerJsScript);
@@ -308,10 +428,16 @@ test('a host whose page reloads mid-fight is back in it, waiting for the guest i
   await h.reload();
   await h.waitForFunction(() => window.starMelee?.state === 'playing');
   expect((await state(host)).ships).toEqual(ships);
-  await h.evaluate(() => { window.starMelee.setRendering(false); window.starMelee.tick(1 / 60); });
+  await h.evaluate(() => {
+    window.starMelee.setRendering(false);
+    window.starMelee.tick(1 / 60);
+  });
   await expect(h.locator('#net-wait')).toContainText('Your opponent');
   await expect(h.locator('#net-info')).toContainText('room TEST');
-  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+  for (const p of [host, guest]) {
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  }
 });
 
 const XSS = '<img src=x onerror="window.__pwned=1">';
@@ -331,18 +457,30 @@ test('a host cannot run script on the guest through its tweaks', async ({ browse
 
   // HTML where the game expects a number or a color is refused outright: the guest leaves.
   // Leaving switches the guest back to its own config before the toast shows, so allow for that.
-  await g.evaluate((xss) => window.starMelee.online!.receive({ type: 'tweaks', files: { 'config/ships/talon_interceptor.json': { score: xss } }, config: 'x' }), XSS);
+  await g.evaluate(
+    (xss) =>
+      window.starMelee.online!.receive({
+        type: 'tweaks',
+        files: { 'config/ships/talon_interceptor.json': { score: xss } },
+        config: 'x',
+      }),
+    XSS,
+  );
   await expect(g.locator('#toast')).toHaveText(/could not be used/, CONFIG_SWITCH);
   expect(await g.evaluate(() => window.starMelee.online)).toBeNull();
 
   expect(await g.evaluate(() => window.__pwned)).toBeUndefined();
   // The host's tweaks were never saved on the guest.
-  expect(await g.evaluate(() => JSON.parse(localStorage.getItem('starMelee.tweaks')!).files)).toEqual({ 'config/game.json': { arena: { width: 3000 } } });
+  expect(await g.evaluate(() => JSON.parse(localStorage.getItem('starMelee.tweaks')!).files)).toEqual({
+    'config/game.json': { arena: { width: 3000 } },
+  });
   await host.context.close();
   await guest.context.close();
 });
 
-test('an online pause holds the sound and the picture on both screens; each has the keys of its own ship', async ({ browser }) => {
+test('an online pause holds the sound and the picture on both screens; each has the keys of its own ship', async ({
+  browser,
+}) => {
   const host = await player(browser);
   const guest = await player(browser);
   await connect(host, guest);
@@ -355,15 +493,28 @@ test('an online pause holds the sound and the picture on both screens; each has 
     await p.page.waitForFunction(() => window.starMelee.sound.ready);
   }
   await host.page.keyboard.down('KeyW');
-  await runUntil(async () => (await Promise.all([host, guest].map(engines))).every((on) => on.length === 1), host, guest);
+  await runUntil(
+    async () => (await Promise.all([host, guest].map(engines))).every((on) => on.length === 1),
+    host,
+    guest,
+  );
 
   // Each sees their own ship's abilities, with both keys that use them.
   const primary = guest.page.locator('#hud .p1 .ability[data-slot="primary"]');
   await expect(primary.locator('.key')).toHaveText(['F', ';']);
-  const [f, semicolon] = await primary.locator('.key').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  const [f, semicolon] = await primary
+    .locator('.key')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
   expect(f, 'in the order of the players').toBeLessThan(semicolon);
   // Long key names leave the ability's name room, and a key that is in both sets shows once.
-  const bind = (keys: string[]) => guest.page.evaluate((keys) => { const k = window.starMelee; k.config.controls.players.forEach((p, i) => { p.primary = keys[i]; }); k.render(); }, keys);
+  const bind = (keys: string[]) =>
+    guest.page.evaluate((keys) => {
+      const k = window.starMelee;
+      k.config.controls.players.forEach((p, i) => {
+        p.primary = keys[i];
+      });
+      k.render();
+    }, keys);
   await bind(['NumpadSubtract', 'NumpadMultiply']);
   expect((await primary.locator('.name').boundingBox())!.width).toBeGreaterThan(80);
   expect((await primary.boundingBox())!.height).toBeLessThan(40);
@@ -386,7 +537,8 @@ test('an online pause holds the sound and the picture on both screens; each has 
   // The paused picture holds still, so the holes the pause screen leaves round the ships stay on them:
   // a camera still easing toward the ships, or shaking from a hit, doesn't move.
   const still = await host.page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer;
+    const k = window.starMelee,
+      r = k.renderer;
     k.setRendering(true);
     k.tick(1 / 60);
     r.view.x += 300;
@@ -394,10 +546,14 @@ test('an online pause holds the sound and the picture on both screens; each has 
     const view = { ...r.view };
     for (let i = 0; i < 5; i++) k.tick(1 / 60);
     // Online, a cloaked ship stays hidden while paused, even the player's own: no hole shows where it is.
-    k.world!.ships.forEach((s) => { s.cloak = 1; });
+    k.world!.ships.forEach((s) => {
+      s.cloak = 1;
+    });
     k.tick(1 / 60);
     const holes = r.shipSpots(k.world!).length;
-    k.world!.ships.forEach((s) => { s.cloak = 0; });
+    k.world!.ships.forEach((s) => {
+      s.cloak = 0;
+    });
     k.setRendering(false);
     return { moved: r.view.x - view.x, shake: r.shake, holes };
   });
@@ -415,11 +571,15 @@ test('an online pause holds the sound and the picture on both screens; each has 
   await guest.context.close();
 });
 
-test('the online status bar covers nothing on the match\'s screens', async ({ browser }) => {
+test("the online status bar covers nothing on the match's screens", async ({ browser }) => {
   const host = await player(browser);
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
   await connect(host, guest);
-  await guest.page.waitForFunction(() => window.starMelee.config.game !== window.starMelee.ownConfig.game, null, CONFIG_SWITCH);
+  await guest.page.waitForFunction(
+    () => window.starMelee.config.game !== window.starMelee.ownConfig.game,
+    null,
+    CONFIG_SWITCH,
+  );
   // A phone's pause, between-fights and result screens, on the guest's page alone.
   await guest.page.setViewportSize({ width: 844, height: 390 });
   await host.page.evaluate(() => window.starMelee.setMode('gauntlet'));
@@ -430,12 +590,24 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   await run(host, guest, 60);
   await pressPause(guest, host, guest);
   await bothPaused(true, host, guest);
-  const covered = (id: string) => guest.page.locator(id).evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-    const bottom = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
-    return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
-  });
-  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.starMelee; while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
+  const covered = (id: string) =>
+    guest.page.locator(id).evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const bottom = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
+      return {
+        scrolls: el.scrollHeight > el.clientHeight,
+        under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top,
+      };
+    });
+  const end = (won: boolean, p = guest) =>
+    p.page.evaluate(
+      (crew) => {
+        const { coop } = window.starMelee;
+        while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0);
+        coop.fightOver({ crew });
+      },
+      won ? [5, 5, 0, 0] : [0, 0, 5, 5],
+    );
   for (const id of ['#pause', '#gauntlet-between', '#over']) {
     if (id === '#gauntlet-between') await end(true);
     if (id === '#over') await end(false);
@@ -447,10 +619,15 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   // On a result screen much taller than the phone (as a long run makes it), the button that goes on, and whom the next match
   // waits for, show above the bar before any scrolling.
   await guest.page.setViewportSize({ width: 844, height: 220 });
-  await guest.page.locator('#over').evaluate((el) => { el.scrollTop = 0; });
+  await guest.page.locator('#over').evaluate((el) => {
+    el.scrollTop = 0;
+  });
   const inView = (el: Element) => {
     const { x, width, top, bottom } = el.getBoundingClientRect();
-    return bottom <= document.querySelector('#net-info')!.getBoundingClientRect().top && el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2));
+    return (
+      bottom <= document.querySelector('#net-info')!.getBoundingClientRect().top &&
+      el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2))
+    );
   };
   const button = (id: string) => guest.page.locator(id).evaluate(inView);
   const note = (text: RegExp) => guest.page.locator('#over').getByText(text).evaluate(inView);
@@ -458,20 +635,32 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   expect([await button('#btn-rematch'), await note(/^Waiting for/)], 'after pressing Rematch').toEqual([true, true]);
   await end(false, host);
   await guest.page.locator('#btn-menu').focus();
-  await host.page.evaluate(() => { window.starMelee.showMenu(); window.starMelee.setMode('duel'); });
-  expect([await button('#btn-menu'), await note(/changed the next match/)], 'once the host has picked another mode').toEqual([true, true]);
+  await host.page.evaluate(() => {
+    window.starMelee.showMenu();
+    window.starMelee.setMode('duel');
+  });
+  expect(
+    [await button('#btn-menu'), await note(/changed the next match/)],
+    'once the host has picked another mode',
+  ).toEqual([true, true]);
   await expect(guest.page.locator('#btn-menu'), 'whoever was at the button there before still is').toBeFocused();
-  await guest.page.locator('#over').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await guest.page.locator('#over').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
 
   // Its longest line, on a small phone with the sound muted: it stays off the gear and the sound button (Leave is at that end).
   await guest.page.setViewportSize({ width: 667, height: 375 });
   const [barRight, soundLeft] = await guest.page.evaluate(() => {
-    const k = window.starMelee, o = k.online!;
+    const k = window.starMelee,
+      o = k.online!;
     if (!k.sound.muted) k.sound.toggleMute();
     Object.assign(o, { code: 'ABCDE', rtt: 238, watchers: 8 });
     o.hostTicks!.resyncs = 3;
     k.render();
-    return [document.querySelector('#net-info')!.getBoundingClientRect().right, document.querySelector('#btn-settings')!.getBoundingClientRect().left];
+    return [
+      document.querySelector('#net-info')!.getBoundingClientRect().right,
+      document.querySelector('#btn-settings')!.getBoundingClientRect().left,
+    ];
   });
   await expect(guest.page.locator('#net-info')).toContainText('8 watching · resynced 3×');
   await expect(guest.page.locator('#sound-toggle')).toContainText('Muted');
@@ -480,14 +669,21 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   await guest.context.close();
 });
 
-test('while the other player\'s game has gone quiet, the ships standing still make no sound or exhaust', async ({ browser }) => {
+test("while the other player's game has gone quiet, the ships standing still make no sound or exhaust", async ({
+  browser,
+}) => {
   const host = await player(browser);
   const guest = await player(browser);
   await connect(host, guest);
   await host.page.keyboard.press('Shift'); // browsers only start audio after a key press or click
   await host.page.waitForFunction(() => window.starMelee.sound.ready);
   // (Always the same arena, without mines: the host flies blind for some seconds, and in some it would crash.)
-  await host.page.evaluate(() => { crypto.getRandomValues = (into) => { (into as unknown as Uint32Array).fill(9); return into; }; });
+  await host.page.evaluate(() => {
+    crypto.getRandomValues = (into) => {
+      (into as unknown as Uint32Array).fill(9);
+      return into;
+    };
+  });
   await host.page.evaluate(() => window.starMelee.online!.setReady());
   await guest.page.evaluate(() => window.starMelee.online!.setReady());
   await reach('playing', host, guest); // (the demo behind the menu sounds engines too)
@@ -497,7 +693,8 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
 
   // The guest's browser stops running its page (it switched tab, say).
   const quiet = await host.page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer;
+    const k = window.starMelee,
+      r = k.renderer;
     r.composer.render = () => {}; // (the scene is worked out, but not sent to the software GPU)
     k.setRendering(true);
     const heard = () => k.sound.loops.size;
@@ -507,7 +704,10 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
     for (let i = 0; i < 60; i++) k.tick(1 / 60);
     const add = r.pool.add;
     let puffs = 0;
-    r.pool.add = ((...a: Parameters<typeof add>) => { puffs++; return add.apply(r.pool, a); }) as typeof add;
+    r.pool.add = ((...a: Parameters<typeof add>) => {
+      puffs++;
+      return add.apply(r.pool, a);
+    }) as typeof add;
     for (let i = 0; i < 60; i++) k.tick(1 / 60);
     r.pool.add = add;
     k.setRendering(false);
@@ -516,16 +716,27 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   expect(quiet).toEqual({ waiting: true, hiccup: 1, after: 0, puffs: 0 });
 
   // Its page runs for a moment now and then. The match goes on, and until it is sure to, the notice stays: the picture, and so the camera, keeps up with the match.
-  const at = () => host.page.evaluate(() => { const k = window.starMelee; return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.hostTicks!.tick * k.world!.dt }; });
+  const at = () =>
+    host.page.evaluate(() => {
+      const k = window.starMelee;
+      return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.hostTicks!.tick * k.world!.dt };
+    });
   await host.page.evaluate(() => window.starMelee.setRendering(true));
   let played = 0;
   for (let s = 0; s < 3; s++) {
-    await host.page.evaluate(() => { const k = window.starMelee; for (let i = 0; i < 200 && !(k.online!.pace.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60); });
+    await host.page.evaluate(() => {
+      const k = window.starMelee;
+      for (let i = 0; i < 200 && !(k.online!.pace.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60);
+    });
     const before = await at();
     expect(before.waiting).toBe(true);
-    await guest.page.evaluate(() => { for (let i = 0; i < 15; i++) window.starMelee.tick(1 / 60); });
+    await guest.page.evaluate(() => {
+      for (let i = 0; i < 15; i++) window.starMelee.tick(1 / 60);
+    });
     await arrived(); // (the host plays only as far as it has heard from the guest)
-    await host.page.evaluate(() => { for (let i = 0; i < 15; i++) window.starMelee.tick(1 / 60); });
+    await host.page.evaluate(() => {
+      for (let i = 0; i < 15; i++) window.starMelee.tick(1 / 60);
+    });
     const after = await at();
     expect(after.waiting).toBe(true);
     expect(after.drawn - before.drawn).toBeCloseTo(after.played - before.played, 5);
@@ -544,10 +755,15 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await guest.context.close();
 });
 
-test('the notice about a silent opponent stands on the pause screen where it covers nothing and moves nothing, and has a button to stop waiting', async ({ browser }) => {
+test('the notice about a silent opponent stands on the pause screen where it covers nothing and moves nothing, and has a button to stop waiting', async ({
+  browser,
+}) => {
   const { host, guest } = await duelUnderway(browser);
-  const h = host.page, wait = h.locator('#net-wait');
-  await h.evaluate(() => { window.starMelee.config.net.connectTimeoutSeconds = 20; }); // (as shipped)
+  const h = host.page,
+    wait = h.locator('#net-wait');
+  await h.evaluate(() => {
+    window.starMelee.config.net.connectTimeoutSeconds = 20;
+  }); // (as shipped)
   const box = async (id: string) => (await h.locator(id).boundingBox())!;
   // It says the most as the opponent has switched away.
   await show(guest, 'hidden');
@@ -555,7 +771,11 @@ test('the notice about a silent opponent stands on the pause screen where it cov
   await playOne(host, 0.5);
   expect(await h.evaluate(() => window.starMelee.onlinePaused)).toBe(true);
   await playOne(host, 1);
-  for (const [width, height] of [[568, 320], [1280, 720], [480, 320]]) {
+  for (const [width, height] of [
+    [568, 320],
+    [1280, 720],
+    [480, 320],
+  ]) {
     await resize(h, width, height);
     await expect(wait.getByText('You can go on once they are back.')).toBeVisible();
     const notice = await box('#net-wait');
@@ -567,14 +787,28 @@ test('the notice about a silent opponent stands on the pause screen where it cov
 
   // One gone silent gets a countdown.
   await playOne(host, 3.5);
-  const silentFor = (seconds: number) => h.evaluate((s) => { const k = window.starMelee; k.online!.heard = performance.now() - s * 1000; k.tick(1 / 60); }, seconds);
-  await h.evaluate(() => { const k = window.starMelee; k.online!.hostTicks!.paused = true; k.render(); });
+  const silentFor = (seconds: number) =>
+    h.evaluate((s) => {
+      const k = window.starMelee;
+      k.online!.heard = performance.now() - s * 1000;
+      k.tick(1 / 60);
+    }, seconds);
+  await h.evaluate(() => {
+    const k = window.starMelee;
+    k.online!.hostTicks!.paused = true;
+    k.render();
+  });
   await expect(h.locator('#pause #btn-stop-waiting')).toBeVisible();
   // It comes and goes, so it must not move the buttons: a click on Resume would land on Leave.
-  for (const [width, height] of [[1280, 720], [667, 375], [568, 320]]) {
+  for (const [width, height] of [
+    [1280, 720],
+    [667, 375],
+    [568, 320],
+  ]) {
     await resize(h, width, height);
     await silentFor(5);
-    const notice = await box('#net-wait'), resume = await box('#btn-resume');
+    const notice = await box('#net-wait'),
+      resume = await box('#btn-resume');
     expect(notice.y).toBeGreaterThanOrEqual(0);
     expect(notice.y + notice.height).toBeLessThanOrEqual(resume.y);
     // On a wide screen it stands between the two ships' sheets.
@@ -583,10 +817,17 @@ test('the notice about a silent opponent stands on the pause screen where it cov
       expect(notice.x).toBeGreaterThanOrEqual(left.x + left.width);
       expect(notice.x + notice.width).toBeLessThanOrEqual(right.x);
     }
-    await h.evaluate(() => { const k = window.starMelee; k.online!.pace.stalled = k.online!.pace.waitShown = 0; k.live = ''; k.render(); }); // the guest's keys came
+    await h.evaluate(() => {
+      const k = window.starMelee;
+      k.online!.pace.stalled = k.online!.pace.waitShown = 0;
+      k.live = '';
+      k.render();
+    }); // the guest's keys came
     await expect(wait).toHaveCount(0);
     expect(await box('#btn-resume')).toEqual(resume);
-    await h.evaluate(() => { window.starMelee.online!.pace.stalled = 5; });
+    await h.evaluate(() => {
+      window.starMelee.online!.pace.stalled = 5;
+    });
   }
   await silentFor(5);
   await h.click('#btn-stop-waiting'); // not enough
@@ -594,23 +835,34 @@ test('the notice about a silent opponent stands on the pause screen where it cov
   expect(await h.evaluate(() => window.starMelee.state)).toBe('playing');
   await silentFor(5);
   await hold(h, h.locator('#btn-stop-waiting'));
-  await expect(h.locator('#online-status')).toHaveText(/^You stopped waiting for your opponent\. Your room is still open/);
+  await expect(h.locator('#online-status')).toHaveText(
+    /^You stopped waiting for your opponent\. Your room is still open/,
+  );
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
 test('a host who looks elsewhere hears someone join', async ({ browser }) => {
-  const host = await player(browser), guest = await player(browser);
+  const host = await player(browser),
+    guest = await player(browser);
   await host.page.keyboard.press('Shift');
   await host.page.waitForFunction(() => window.starMelee.sound.ready);
   await host.page.evaluate(() => {
-    const { sound } = window.starMelee, play = sound.play, w = window as unknown as { __played: unknown[] };
+    const { sound } = window.starMelee,
+      play = sound.play,
+      w = window as unknown as { __played: unknown[] };
     w.__played = [];
-    sound.play = (...a) => { const p = play.apply(sound, a); if (p) w.__played.push(a[0]); return p; };
+    sound.play = (...a) => {
+      const p = play.apply(sound, a);
+      if (p) w.__played.push(a[0]);
+      return p;
+    };
   });
   await show(host, 'hidden');
   await connect(host, guest);
   await expect(host.page).toHaveTitle('Opponent joined!');
-  expect(await host.page.evaluate(() => (window as unknown as { __played: unknown[] }).__played)).toContain(await host.page.evaluate(() => window.starMelee.sound.cfg.events.joined));
+  expect(await host.page.evaluate(() => (window as unknown as { __played: unknown[] }).__played)).toContain(
+    await host.page.evaluate(() => window.starMelee.sound.cfg.events.joined),
+  );
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
@@ -619,12 +871,37 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
   const { host, guest } = await duelUnderway(browser);
   // The toast is read in the same go: on a busy machine, what was drawn keeps the page for so long that the toast's few seconds are over before the test can look again.
   const drawn = await guest.page.evaluate(() => {
-    const k = window.starMelee, w = k.world!;
+    const k = window.starMelee,
+      w = k.world!;
     k.setRendering(true);
     k.online!.ahead = null; // as for a spectator: a guest's guess at what comes next (src/online/foresight.ts) would meet them before any drawing
     k.hud.updateLabels = () => {}; // the HUD's labels would meet the empty ships as the result comes up, before any drawing
     // Everything the checks look at is there, but the ships themselves are empty.
-    const s = { ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };
+    const s = {
+      ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })),
+      projectiles: [],
+      drones: [],
+      asteroids: [],
+      wells: [],
+      zones: [],
+      walls: [],
+      hazards: [],
+      powerUps: [],
+      gates: [],
+      platforms: [],
+      mines: [],
+      convoys: [],
+      transports: [],
+      hulks: [],
+      wards: [],
+      parts: [],
+      asteroidRespawnTimers: [],
+      orphans: [],
+      leaving: null,
+      towedBy: null,
+      towed: [],
+      winner: null,
+    };
     k.online!.receive({ type: 'over', n: 0, s });
     const onlineBeforeDrawing = !!k.online;
     k.acc = 0;
@@ -634,52 +911,84 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
   expect(drawn.onlineBeforeDrawing).toBe(true);
   expect((await state(guest)).state).toBe('menu');
   expect(drawn.toast).toContain('Something went wrong in the online game');
-  await guest.page.evaluate(() => { for (let i = 0; i < 3; i++) window.starMelee.tick(1 / 60); });
+  await guest.page.evaluate(() => {
+    for (let i = 0; i < 3; i++) window.starMelee.tick(1 / 60);
+  });
   expect(await guest.page.evaluate(() => !!window.starMelee.online)).toBe(false);
   expect(guest.errors).toEqual([]);
   for (const p of [host, guest]) await p.context.close();
 });
 
-test('flying by touch online: no Leave button among the controls, and the buttons are your own ship\'s', async ({ browser }) => {
-  const host = await player(browser, undefined, { phone: true }), guest = await player(browser, undefined, { phone: true });
+test("flying by touch online: no Leave button among the controls, and the buttons are your own ship's", async ({
+  browser,
+}) => {
+  const host = await player(browser, undefined, { phone: true }),
+    guest = await player(browser, undefined, { phone: true });
   const g = guest.page;
   await connect(host, guest);
   await g.setViewportSize({ width: 568, height: 320 });
   await run(host, guest, 2);
-  for (const [i, p] of [host, guest].entries()) await p.page.evaluate((i) => { const k = window.starMelee; k.picks[i].ship = k.config.ships[i].id; k.online!.sendPick(); }, i);
+  for (const [i, p] of [host, guest].entries())
+    await p.page.evaluate((i) => {
+      const k = window.starMelee;
+      k.picks[i].ship = k.config.ships[i].id;
+      k.online!.sendPick();
+    }, i);
   await run(host, guest, 2);
   for (const p of [host, guest]) await p.page.evaluate(() => window.starMelee.online!.setReady());
   await reach('playing', host, guest);
-  await g.evaluate(() => { const k = window.starMelee; k.touchUi = false; k.render(); });
+  await g.evaluate(() => {
+    const k = window.starMelee;
+    k.touchUi = false;
+    k.render();
+  });
   await expect(g.locator('#btn-leave')).toBeVisible(); // with a keyboard it stays
-  await g.evaluate(() => { const k = window.starMelee; k.touchUi = true; k.online!.rtt = 238; k.render(); });
+  await g.evaluate(() => {
+    const k = window.starMelee;
+    k.touchUi = true;
+    k.online!.rtt = 238;
+    k.render();
+  });
 
   await expect(g.locator('#net-info')).toHaveText('238 ms ping');
   await expect(g.locator('#btn-leave')).toHaveCount(0);
   const name = await g.evaluate(() => window.starMelee.world!.ships[1].cfg.primary!.name!);
   await expect(g.locator('#touch-primary')).toHaveText(name);
-  const colors = await g.evaluate(() => [getComputedStyle(document.querySelector('#touch-controls')!).getPropertyValue('--pc'), ...window.starMelee.colors]);
+  const colors = await g.evaluate(() => [
+    getComputedStyle(document.querySelector('#touch-controls')!).getPropertyValue('--pc'),
+    ...window.starMelee.colors,
+  ]);
   expect(colors[0]).toBe(colors[2]);
-  const [bar, stick, special] = await Promise.all(['#net-info', '#touch-rest', '#touch-secondary'].map(async (sel) => (await g.locator(sel).boundingBox())!));
+  const [bar, stick, special] = await Promise.all(
+    ['#net-info', '#touch-rest', '#touch-secondary'].map(async (sel) => (await g.locator(sel).boundingBox())!),
+  );
   expect(bar.x).toBeGreaterThanOrEqual(stick.x + stick.width);
   expect(bar.x + bar.width).toBeLessThanOrEqual(special.x);
 
   // An opponent gone quiet can't be asked for a pause, so leaving is offered up with that notice, clear of the thumbs.
   await expect(g.locator('#btn-wait-leave')).toHaveCount(0);
-  const stall = (page: Page, stalled: number) => page.evaluate((stalled) => { const k = window.starMelee; Object.assign(k.online!.pace, { waitShown: stalled, stalled }); k.render(); }, stalled);
+  const stall = (page: Page, stalled: number) =>
+    page.evaluate((stalled) => {
+      const k = window.starMelee;
+      Object.assign(k.online!.pace, { waitShown: stalled, stalled });
+      k.render();
+    }, stalled);
   await stall(g, 1);
   await expect(g.locator('#net-wait')).toBeVisible();
   await expect(g.locator('#btn-wait-leave')).toHaveCount(0); // it may be a mere hiccup
   await host.page.setViewportSize({ width: 568, height: 320 });
   await host.page.evaluate(() => {
-    const k = window.starMelee, o = k.online!;
+    const k = window.starMelee,
+      o = k.online!;
     Object.defineProperty(o, 'givesUpIn', { configurable: true, get: () => 20 });
     k.touchUi = true;
     o.rtt = 238;
   });
-  for (const p of [g, host.page]) { // the host has more there: a countdown, and "Stop waiting"
+  for (const p of [g, host.page]) {
+    // the host has more there: a countdown, and "Stop waiting"
     await stall(p, 3);
-    const leave = (await p.locator('#btn-wait-leave').boundingBox())!, ping = (await p.locator('#net-info').boundingBox())!;
+    const leave = (await p.locator('#btn-wait-leave').boundingBox())!,
+      ping = (await p.locator('#net-info').boundingBox())!;
     expect(leave.y + leave.height).toBeLessThanOrEqual(ping.y);
     expect(leave.y + leave.height).toBeLessThanOrEqual((await p.locator('#touch-secondary').boundingBox())!.y); // nor on the ability buttons
     await p.locator('#touch-pause').click(); // the box has its own Leave, in place of that one
@@ -689,7 +998,10 @@ test('flying by touch online: no Leave button among the controls, and the button
     await stall(p, 0);
   }
   await expect(host.page.locator('#net-wait')).toHaveCount(0);
-  await host.page.evaluate(() => { const k = window.starMelee; delete (k.online as { givesUpIn?: unknown }).givesUpIn; });
+  await host.page.evaluate(() => {
+    const k = window.starMelee;
+    delete (k.online as { givesUpIn?: unknown }).givesUpIn;
+  });
 
   // Paused, the bar is whole again.
   await g.evaluate(() => window.starMelee.togglePause());
@@ -704,21 +1016,33 @@ test('flying by touch online: no Leave button among the controls, and the button
     k.setOverlay('gauntlet');
   });
   await expect(g.locator('#btn-leave')).toHaveCount(0);
-  await g.evaluate(() => { const k = window.starMelee; Object.defineProperty(k, 'spectating', { get: () => true }); k.render(); });
+  await g.evaluate(() => {
+    const k = window.starMelee;
+    Object.defineProperty(k, 'spectating', { get: () => true });
+    k.render();
+  });
   await expect(g.locator('#btn-leave')).toBeVisible();
-  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+  for (const p of [host, guest]) {
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  }
 });
 
 test('what the host saves in the config editor is on both screens', async ({ browser }) => {
-  const host = await player(browser), guest = await player(browser);
+  const host = await player(browser),
+    guest = await player(browser);
   await connect(host, guest);
   await run(host, guest, 2);
-  const h = host.page, text = h.locator('#tweaks .cm-content'), scroller = h.locator('#tweaks .cm-scroller');
+  const h = host.page,
+    text = h.locator('#tweaks .cm-content'),
+    scroller = h.locator('#tweaks .cm-scroller');
   await toEditor(h);
   await h.locator(`#tweaks .files button[title^="${TALON}"]`).click();
   await expect(text).toContainText('"crew"');
   await setEditorText(h, (await editorText(h)).replace(/"crew": \d+/, '"crew": 30'));
-  await scroller.evaluate((t) => { t.scrollTop = 200; });
+  await scroller.evaluate((t) => {
+    t.scrollTop = 200;
+  });
   await expect(h.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toHaveCount(1);
   await expect(h.locator('#tweaks .btn-save')).toContainText('Save & apply');
   await h.click('#tweaks .btn-save');
@@ -726,8 +1050,14 @@ test('what the host saves in the config editor is on both screens', async ({ bro
   await expect(h.locator('#tweaks .files button.draft')).toHaveCount(0);
   expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
   await h.click('#tweaks .btn-close');
-  for (const p of [host, guest]) await expect.poll(() => p.page.evaluate(() => window.starMelee.ship('talon_interceptor').crew), CONFIG_SWITCH).toBe(30);
+  for (const p of [host, guest])
+    await expect
+      .poll(() => p.page.evaluate(() => window.starMelee.ship('talon_interceptor').crew), CONFIG_SWITCH)
+      .toBe(30);
   await guest.page.click('#btn-leave'); // no fight is on, so a click is enough
   await expect(guest.page.locator('#btn-leave')).toHaveCount(0);
-  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+  for (const p of [host, guest]) {
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  }
 });

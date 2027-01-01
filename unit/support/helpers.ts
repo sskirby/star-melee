@@ -38,15 +38,25 @@ export function randomInputs(seed: number): () => Input {
 /** A browser's saved data, kept in `mem`. */
 export const memoryStorage = (mem: Map<string, string>): TweakStorage => ({
   getItem: (k) => mem.get(k) ?? null,
-  setItem: (k, v) => { mem.set(k, v); },
-  removeItem: (k) => { mem.delete(k); },
+  setItem: (k, v) => {
+    mem.set(k, v);
+  },
+  removeItem: (k) => {
+    mem.delete(k);
+  },
 });
 
 /** These ships, with none of them, or none of those with these ids, having a signature. */
-export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipConfig[] => ships.map(({ signature, ...ship }) => (signature && ids.length && !ids.includes(ship.id) ? { ...ship, signature } : ship));
+export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipConfig[] =>
+  ships.map(({ signature, ...ship }) =>
+    signature && ids.length && !ids.includes(ship.id) ? { ...ship, signature } : ship,
+  );
 
 /** Makes the gauntlet of this config a plain line of fights against ships, one after the other with no way to choose, for what has nothing to do with its map. */
 export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
-  for (const fight of config.gauntlet.fights) { delete fight.stops; delete fight.boss; }
+  for (const fight of config.gauntlet.fights) {
+    delete fight.stops;
+    delete fight.boss;
+  }
   return config;
 }

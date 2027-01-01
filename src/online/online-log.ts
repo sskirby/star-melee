@@ -11,7 +11,9 @@ import { isId, type OnlineStepRow } from '../telemetry/usage-rows.ts';
 import { newId } from '../maths/util.ts';
 
 /** A step that has yet to be sent, and when it happened (performance.now()). */
-export interface NotedStep extends Omit<OnlineStepRow, 'seconds_ago'> { at: number }
+export interface NotedStep extends Omit<OnlineStepRow, 'seconds_ago'> {
+  at: number;
+}
 export type StepName = OnlineStepRow['step_name'];
 type Role = OnlineStepRow['browser_role'];
 
@@ -39,13 +41,21 @@ export class OnlineLog {
   /** We are in a room, whose id its host is about to say: that we joined it is told once we know. */
   private joined: NotedStep | null = null;
 
-  constructor(send: (step: NotedStep) => void) { this.send = send; }
+  constructor(send: (step: NotedStep) => void) {
+    this.send = send;
+  }
 
   /** Host: a room opens: a new one, or the one from before a reload. */
-  opens(room?: string): void { this.tellJoined(); this.room = isId(room) ? room : newId(); }
+  opens(room?: string): void {
+    this.tellJoined();
+    this.room = isId(room) ? room : newId();
+  }
 
   /** Guest or spectator: on the way to a room. Which one, its host will say. */
-  setsOut(): void { this.tellJoined(); this.room = null; }
+  setsOut(): void {
+    this.tellJoined();
+    this.room = null;
+  }
 
   /** The host has said which room this is (unchecked). */
   isIn(room: unknown): void {
@@ -60,13 +70,27 @@ export class OnlineLog {
   }
 
   /** This has just happened. `reason`: how or why. `release`: the other browser's, as it says, where that matters. `match`: the online match that has begun. */
-  note(browser_role: Role, step_name: StepName, { reason = NONE, release, match = null }: { reason?: string; release?: unknown; match?: string | null } = {}): void {
-    const step_number_in_visit = this.count++, now = performance.now(); // (counted also if it is left out, so that the numbers show the gap)
+  note(
+    browser_role: Role,
+    step_name: StepName,
+    { reason = NONE, release, match = null }: { reason?: string; release?: unknown; match?: string | null } = {},
+  ): void {
+    const step_number_in_visit = this.count++,
+      now = performance.now(); // (counted also if it is left out, so that the numbers show the gap)
     if (now - this.hour.began >= HOUR_MS) this.hour = { began: now, told: 0 };
-    if (this.hour.told++ >= MOST_STEPS_AN_HOUR) { this.tooMany(step_name); return; }
+    if (this.hour.told++ >= MOST_STEPS_AN_HOUR) {
+      this.tooMany(step_name);
+      return;
+    }
     const step: NotedStep = {
-      step_number_in_visit, shared_online_room_id: this.room, shared_online_match_id: match, browser_role, step_name, step_reason: reason,
-      other_game_version: release === undefined ? NONE : releaseId(release), at: now,
+      step_number_in_visit,
+      shared_online_room_id: this.room,
+      shared_online_match_id: match,
+      browser_role,
+      step_name,
+      step_reason: reason,
+      other_game_version: release === undefined ? NONE : releaseId(release),
+      at: now,
     };
     this.tellJoined();
     if (!this.room && step_name === 'joined') this.joined = step;
@@ -76,6 +100,10 @@ export class OnlineLog {
   private tooMany(last: StepName): void {
     if (this.saidTooMany) return;
     this.saidTooMany = true;
-    reportError(new Error('An online game goes round in circles: too many steps in an hour'), { online_step: last }, 'online-steps-too-many');
+    reportError(
+      new Error('An online game goes round in circles: too many steps in an hour'),
+      { online_step: last },
+      'online-steps-too-many',
+    );
   }
 }

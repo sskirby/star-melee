@@ -43,22 +43,40 @@ export class OnlineGauntlet {
   /** Host: this fight's result has been sent. */
   duelSent = false;
 
-  constructor(session: OnlineSession) { this.session = session; }
+  constructor(session: OnlineSession) {
+    this.session = session;
+  }
 
-  private get game(): OnlineGame { return this.session.game; }
-  private get run(): CoopRun | null { return this.game.coop.run; }
+  private get game(): OnlineGame {
+    return this.session.game;
+  }
+  private get run(): CoopRun | null {
+    return this.game.coop.run;
+  }
 
   /** A gauntlet is under way on this screen, or stands still where the other player went. */
   get inRun(): boolean {
-    const { coop: { run }, state } = this.game;
-    return !!run && !run.over && !this.session.watching && (state === 'playing' || state === 'between' || state === 'stopped');
+    const {
+      coop: { run },
+      state,
+    } = this.game;
+    return (
+      !!run &&
+      !run.over &&
+      !this.session.watching &&
+      (state === 'playing' || state === 'between' || state === 'stopped')
+    );
   }
 
   /**
    * The other player is gone, or has long said nothing, so this one may have the computer fly on for them. (Also a host
    * it flew for already, once their room is closed: the guest came back with a newer game.)
    */
-  get mayCarryOn(): boolean { return this.inRun && (!!this.game.parted || (!this.covered && (!!this.session.absence || this.session.longStalled))); }
+  get mayCarryOn(): boolean {
+    return (
+      this.inRun && (!!this.game.parted || (!this.covered && (!!this.session.absence || this.session.longStalled)))
+    );
+  }
 
   /** The players of a gauntlet, as this fight has them. */
   get flyers(): string[] {
@@ -66,12 +84,18 @@ export class OnlineGauntlet {
   }
 
   /** The player who is gone, for whom the computer flies on. */
-  get wingman(): number | null { return this.covered && this.run ? (this.session.me === 1 ? 0 : 1) : null; }
+  get wingman(): number | null {
+    return this.covered && this.run ? (this.session.me === 1 ? 0 : 1) : null;
+  }
 
   /** The gauntlet that this begins, the same on every screen. */
   private newRun({ ships, seed }: StartInfo): CoopRun {
     const { config } = this.game;
-    return new CoopRun(ships.map((id) => this.game.ship(id)), config, seed);
+    return new CoopRun(
+      ships.map((id) => this.game.ship(id)),
+      config,
+      seed,
+    );
   }
 
   /** Everyone starts on this run: a new one, or one that has come as far as `run`. `back`: we go on with a match we were lost from. */
@@ -85,9 +109,13 @@ export class OnlineGauntlet {
   private beginFight(back = false): void {
     this.duelSent = false;
     this.takenBefore = this.taken.length;
-    const g = this.game, run = this.run!;
+    const g = this.game,
+      run = this.run!;
     g.coop.newFight(run, this.flyers);
-    if (!this.alone) { this.session.beginHostTicks(back); return; }
+    if (!this.alone) {
+      this.session.beginHostTicks(back);
+      return;
+    }
     this.pilots = this.pilotsFor(g.world!, run);
     g.beginPlaying();
   }
@@ -109,8 +137,14 @@ export class OnlineGauntlet {
   sendEnd(world: World): void {
     if (this.duelSent) return;
     this.duelSent = true;
-    const { session } = this, r = resultOf(world);
-    const duel: NetMessage = { type: 'duel', k: session.results.length, crew: r.crew, ...(r.failed && { failed: true }) };
+    const { session } = this,
+      r = resultOf(world);
+    const duel: NetMessage = {
+      type: 'duel',
+      k: session.results.length,
+      crew: r.crew,
+      ...(r.failed && { failed: true }),
+    };
     session.tellOther(duel);
     session.flushFeed();
     session.broadcast(duel);
@@ -121,10 +155,14 @@ export class OnlineGauntlet {
 
   /** This player won't wait for the other, but plays on with the computer in their place. */
   carryOn(): void {
-    const g = this.game, { hostTicks } = this.session;
+    const g = this.game,
+      { hostTicks } = this.session;
     if (!this.mayCarryOn) return;
     countEvent('online/wingman');
-    if (this.session.me !== 0 || this.session.closed) { this.flyAlone(); return; }
+    if (this.session.me !== 0 || this.session.closed) {
+      this.flyAlone();
+      return;
+    }
     const back = this.session.absence ? undefined : this.session.unseenReturn;
     if (!this.session.absence) this.session.hold(); // (they had only gone quiet)
     this.setCovered(true);
@@ -154,7 +192,11 @@ export class OnlineGauntlet {
     this.session.resumed = g.waitMenu = false;
     g.parted = null;
     this.setCovered(true);
-    if (g.state === 'between') { this.coverPick(); g.render(); return; }
+    if (g.state === 'between') {
+      this.coverPick();
+      g.render();
+      return;
+    }
     this.pilots = this.pilotsFor(g.world!, this.run!);
     const told = !g.usage; // (as they left; not if they have only gone quiet)
     g.beginPlaying();
@@ -177,7 +219,11 @@ export class OnlineGauntlet {
 
   /** Between two fights: the computer picks for whoever it flies for. Of the ways it goes along with the other player. */
   private coverPick(): void {
-    const { coop: { run }, state } = this.game, who = 1 - this.session.me;
+    const {
+        coop: { run },
+        state,
+      } = this.game,
+      who = 1 - this.session.me;
     if (!this.covered || this.session.watching || !run || state !== 'between') return;
     run.settle(who, run.ways.length ? run.picked[this.session.me] : run.computersPick(who));
     if (!this.alone) this.sayChoice(who);
@@ -192,33 +238,55 @@ export class OnlineGauntlet {
     if (!this.covered || this.session.watching) return;
     if (!run.over) this.coverPick();
     else if (this.alone) this.game.stayBehind(this.goneFor);
-    else this.session.guestLeft(this.session.seat?.goneFor || `${this.session.opponent} lost the connection and did not come back.`);
+    else
+      this.session.guestLeft(
+        this.session.seat?.goneFor || `${this.session.opponent} lost the connection and did not come back.`,
+      );
   }
 
   /** Alone: what each ship does in the next step. */
-  inputsAlone(): Input[] { return this.game.world!.ships.map((_, i) => (i === this.session.flies ? this.session.localInput() : this.pilots[i].update())); }
+  inputsAlone(): Input[] {
+    return this.game.world!.ships.map((_, i) =>
+      i === this.session.flies ? this.session.localInput() : this.pilots[i].update(),
+    );
+  }
 
   // ------------------------------------------------------------ between two fights
 
   /** We settle on one of our offers or on a way, or take that back by picking it again. */
   choose(index: number): void {
-    const { me } = this.session, run = this.run!;
-    if ((this.session.gone && !this.alone) || this.session.watching || !run.settle(me, run.picked[me] === index ? null : index)) return;
+    const { me } = this.session,
+      run = this.run!;
+    if (
+      (this.session.gone && !this.alone) ||
+      this.session.watching ||
+      !run.settle(me, run.picked[me] === index ? null : index)
+    )
+      return;
     this.session.tellOther(this.choiceOf(me));
     if (me === 0) this.sayChoice(me);
-    if (this.covered && run.ways.length) { this.coverPick(); this.game.render(); return; }
+    if (this.covered && run.ways.length) {
+      this.coverPick();
+      this.game.render();
+      return;
+    }
     this.game.render();
     this.maybeNextFight();
   }
 
-  private choiceOf(who: number): NetMessage { return { type: 'choose', who, k: this.taken.length, pick: this.run!.picked[who] }; }
+  private choiceOf(who: number): NetMessage {
+    return { type: 'choose', who, k: this.taken.length, pick: this.run!.picked[who] };
+  }
 
   /** Host: tell the spectators what a player has settled on. */
-  private sayChoice(who: number): void { this.session.broadcast(this.choiceOf(who)); }
+  private sayChoice(who: number): void {
+    this.session.broadcast(this.choiceOf(who));
+  }
 
   /** Host, or whoever plays alone: once both have settled, it goes on on every screen. */
   private maybeNextFight(): void {
-    const run = this.run!, [a, b] = run.picked;
+    const run = this.run!,
+      [a, b] = run.picked;
     if ((this.session.me !== 0 && !this.alone) || this.session.awaited || a === null || b === null) return;
     const message: NetMessage = { type: 'fight', k: this.taken.length, picks: [a, b] };
     this.session.tellOther(message);
@@ -227,10 +295,14 @@ export class OnlineGauntlet {
 
   /** Each gets what they have settled on, and on it goes: to more to pick, or to the next fight. */
   private nextFight(run: CoopRun): void {
-    const k = this.taken.length, picks = run.take()!;
+    const k = this.taken.length,
+      picks = run.take()!;
     this.taken.push(picks);
     this.game.coop.save(run); // with what was picked, in case the run is left before the next win
-    if (!run.choosing) { this.beginFight(); return; }
+    if (!run.choosing) {
+      this.beginFight();
+      return;
+    }
     if (this.session.me === 0) this.session.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: beginHostTicks)
     this.game.coop.choice.fill(0);
     this.game.render();
@@ -238,20 +310,28 @@ export class OnlineGauntlet {
   }
 
   /** What both took before the fight that is on, or was last... */
-  get takenAtFight(): { taken?: [number, number][] } { return this.run ? { taken: this.taken.slice(0, this.takenBefore) } : {}; }
+  get takenAtFight(): { taken?: [number, number][] } {
+    return this.run ? { taken: this.taken.slice(0, this.takenBefore) } : {};
+  }
 
   /** ...and since. */
-  get takenSince(): [number, number][] { return this.taken.slice(this.takenBefore); }
+  get takenSince(): [number, number][] {
+    return this.taken.slice(this.takenBefore);
+  }
 
   // ------------------------------------------------------------ what the others say
 
   /** A message of a gauntlet, from the other player or the host. */
   receive(msg: Extract<Received, { type: 'duel' | 'choose' | 'fight' }>): void {
-    const { session, run } = this, { game: g, me, watching } = session;
+    const { session, run } = this,
+      { game: g, me, watching } = session;
     switch (msg.type) {
       // The host's word on how each fight ended, so both screens agree.
       case 'duel': {
-        if (me === 0 || g.state !== 'playing' || !g.world || !session.inParts || msg.k !== session.results.length) { session.outOfTurn(msg); break; }
+        if (me === 0 || g.state !== 'playing' || !g.world || !session.inParts || msg.k !== session.results.length) {
+          session.outOfTurn(msg);
+          break;
+        }
         const result = checkDuelResult(msg, limitsOf(run!)); // (in a mission this page may be behind, with a ship still there that another has replaced)
         if (result) session.duelOver(result);
         break;
@@ -260,7 +340,18 @@ export class OnlineGauntlet {
       case 'choose': {
         const { who, k, pick } = msg;
         if (me === 0 && isInt(k) && (k < this.taken.length || g.state !== 'between')) break; // it has gone on without it
-        if (!run || g.state !== 'between' || !isPlayer(who) || (!watching && who !== 1 - me) || k !== this.taken.length || (pick !== null && !isInt(pick)) || !run.settle(who, pick)) { session.outOfTurn(msg); break; }
+        if (
+          !run ||
+          g.state !== 'between' ||
+          !isPlayer(who) ||
+          (!watching && who !== 1 - me) ||
+          k !== this.taken.length ||
+          (pick !== null && !isInt(pick)) ||
+          !run.settle(who, pick)
+        ) {
+          session.outOfTurn(msg);
+          break;
+        }
         if (!watching) g.notify(pick !== null ? 'Your partner is ready' : null);
         if (me === 0) this.sayChoice(who);
         g.render();
@@ -270,7 +361,10 @@ export class OnlineGauntlet {
       // ...and the host's word that both have.
       case 'fight': {
         const { k, picks } = msg;
-        if (me === 0 || !run || g.state !== 'between' || k !== this.taken.length || !takesOffers(run, picks)) { session.outOfTurn(msg); break; }
+        if (me === 0 || !run || g.state !== 'between' || k !== this.taken.length || !takesOffers(run, picks)) {
+          session.outOfTurn(msg);
+          break;
+        }
         session.playable(() => this.nextFight(run));
         break;
       }
@@ -280,7 +374,8 @@ export class OnlineGauntlet {
   /** The run that the host has sent, with its fights so far, each checked against the ships that fought it, and what both took after each. Null if it makes no sense. */
   checkSent(start: StartInfo, duels: unknown[], taken: unknown): { run: CoopRun; results: DuelResult[] } | null {
     if (!Array.isArray(taken)) return null;
-    const run = this.newRun(start), results: DuelResult[] = [];
+    const run = this.newRun(start),
+      results: DuelResult[] = [];
     let at = 0;
     for (const d of duels) {
       const r = checkDuelResult(d, limitsOf(run));
@@ -301,12 +396,15 @@ export class OnlineGauntlet {
   /** Host: for whoever comes between two fights: what both have taken since the last, and settled on. */
   sendPicks(ch: Channel): void {
     this.takenSince.forEach((picks, i) => ch.send({ type: 'fight', k: this.takenBefore + i, picks }));
-    this.run?.picked.forEach((pick, who) => { if (pick !== null) ch.send(this.choiceOf(who)); });
+    this.run?.picked.forEach((pick, who) => {
+      if (pick !== null) ch.send(this.choiceOf(who));
+    });
   }
 
   /** Host, after a reload between two fights: how the last one ended, what both took since, and what we had settled on. False if it makes no sense. */
   restore(last: unknown, since: unknown, pick: unknown): boolean {
-    const { session, run } = this, result = run && checkDuelResult(last, limitsOf(run));
+    const { session, run } = this,
+      result = run && checkDuelResult(last, limitsOf(run));
     if (!result || !Array.isArray(since)) return false;
     this.duelSent = session.restoring = true;
     session.duelOver(result);

@@ -24,7 +24,8 @@ const FLIP_DISTANCE = 450;
 
 export const maneuver: AbilityRules<ManeuverAbility> = {
   want: (pilot, ab, sit, { affordable }) => {
-    if (ab.velocity === 'reverse' && !ab.rotate) return affordable && (wantReverse(pilot, sit) || (!!ab.tear && wantTear(pilot, ab.tear, sit)));
+    if (ab.velocity === 'reverse' && !ab.rotate)
+      return affordable && (wantReverse(pilot, sit) || (!!ab.tear && wantTear(pilot, ab.tear, sit)));
     return affordable && !!sit.enemy && sit.aimedBeyond(FLIP_ANGLE) && sit.distance < FLIP_DISTANCE;
   },
 };
@@ -37,7 +38,8 @@ export const maneuver: AbilityRules<ManeuverAbility> = {
  */
 function wantReverse(pilot: AIPilot, sit: Situation): boolean {
   const s = pilot.ship;
-  if (sit.fallingIntoBody(REVERSE_FALL_SHARE)) return speedToward(s.vx, s.vy, sit.bodyDx, sit.bodyDy, Math.max(sit.bodyDistance, 1)) > 0;
+  if (sit.fallingIntoBody(REVERSE_FALL_SHARE))
+    return speedToward(s.vx, s.vy, sit.bodyDx, sit.bodyDy, Math.max(sit.bodyDistance, 1)) > 0;
   if (!sit.enemy || sit.danger) return false;
   const fast = s.cfg.maxSpeed * REVERSE_SPEED;
   return sit.distance < sit.preferredRange * REVERSE_TOO_CLOSE && sit.closingSpeed > fast;
@@ -45,7 +47,15 @@ function wantReverse(pilot: AIPilot, sit: Situation): boolean {
 
 /** Is this the moment to turn back and leave a tear between us and the enemy, with none of ours round here yet? */
 function wantTear(pilot: AIPilot, tear: TearConfig, sit: Situation): boolean {
-  const w = pilot.world, s = pilot.ship;
-  if (!sit.enemy || pilot.isTransport(sit.enemy) /* (tears don't slow them) */ || sit.danger || sit.closingSpeed < TEAR_CLOSING_SPEED || sit.distance > tear.radius * TEAR_REACH) return false;
+  const w = pilot.world,
+    s = pilot.ship;
+  if (
+    !sit.enemy ||
+    pilot.isTransport(sit.enemy) /* (tears don't slow them) */ ||
+    sit.danger ||
+    sit.closingSpeed < TEAR_CLOSING_SPEED ||
+    sit.distance > tear.radius * TEAR_REACH
+  )
+    return false;
   return !w.zones.some((z) => z.pace !== undefined && z.owner === s && w.arena.distance(z, s) < 2 * z.radius);
 }

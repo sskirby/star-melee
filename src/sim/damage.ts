@@ -30,7 +30,16 @@ export function evades(world: World, t: Ship, x: number, y: number): boolean {
 }
 
 /** Damage a ship, drone, platform, transport, mine or part of a flagship. */
-export function damage(world: World, t: Target, amount: number, x?: number, y?: number, source?: Ship, by?: HitBy, past = false): void {
+export function damage(
+  world: World,
+  t: Target,
+  amount: number,
+  x?: number,
+  y?: number,
+  source?: Ship,
+  by?: HitBy,
+  past = false,
+): void {
   if (t.kind === 'drone') {
     if (!t.alive) return;
     t.crew -= amount;
@@ -38,14 +47,18 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
     if (t.crew <= 0) killDrone(world, t, true);
   } else if (t.kind === 'part') {
     if (!t.alive) return;
-    if (isPartGuarded(t)) { world.emit({ type: 'deflect', id: t.owner.id, x: x ?? t.x, y: y ?? t.y, by }); return; }
+    if (isPartGuarded(t)) {
+      world.emit({ type: 'deflect', id: t.owner.id, x: x ?? t.x, y: y ?? t.y, by });
+      return;
+    }
     world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
     damagePart(world, t, amount, source);
   } else if (t.kind === 'mine') {
     damageMine(world, t, amount);
   } else if (t.kind === 'platform' || t.kind === 'transport') {
     if (t.alive) world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
-    if (t.kind === 'platform') damagePlatform(world, t, amount); else damageTransport(world, t, amount);
+    if (t.kind === 'platform') damagePlatform(world, t, amount);
+    else damageTransport(world, t, amount);
   } else {
     damageShip(world, t, amount, x, y, null, by, past, source);
   }
@@ -57,10 +70,23 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
  * `past`: it gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside.
  * `from`: whose doing it is, for the record (World.record); null: nobody's.
  */
-export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, by?: HitBy, past = false, from: HurtBy = null): void {
+export function damageShip(
+  world: World,
+  s: Ship,
+  amount: number,
+  x = s.x,
+  y = s.y,
+  crash: Ship['crashedInto'] = null,
+  by?: HitBy,
+  past = false,
+  from: HurtBy = null,
+): void {
   if (!s.alive || amount <= 0) return;
   if (world.held && s.side === (world.towedBy ?? convoyWonBy(world) ?? world.tasked)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
-  if (isGuarded(s)) { world.emit({ type: 'deflect', id: s.id, x, y, by }); return; }
+  if (isGuarded(s)) {
+    world.emit({ type: 'deflect', id: s.id, x, y, by });
+    return;
+  }
   if (!past && sideShieldStops(world, s, x, y)) {
     const soaked = Math.min(s.sideShield!, Math.round(amount));
     s.sideShield! -= soaked;
@@ -75,7 +101,10 @@ export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s
   if (s.cloak > 0) decloak(world, s);
   if (s.crew > 0) return;
   world.turns?.wrecks.add(s);
-  if (world.spares) { world.spared = true; return; }
+  if (world.spares) {
+    world.spared = true;
+    return;
+  }
   if (world.turns) world.turns.dying.add(s);
   else destroyShip(world, s, crash);
 }
@@ -87,7 +116,8 @@ export const isGuarded = (s: Ship): boolean => s.shield > 0 || s.invuln > 0 || s
 export function sideShieldStops(world: World, s: Ship, x: number, y: number): boolean {
   const has = s.mode && s.sideShield ? s.modeAb?.sideShield : undefined;
   if (!has || (x === s.x && y === s.y)) return false;
-  const off = normAngle(world.arena.bearing(s, { x, y }) - s.angle), half = toRadians(times(has.arc, 0.5));
+  const off = normAngle(world.arena.bearing(s, { x, y }) - s.angle),
+    half = toRadians(times(has.arc, 0.5));
   return within(turned(off, times(QUARTER_TURN, -1)), half) || within(turned(off, QUARTER_TURN), half);
 }
 
@@ -114,7 +144,14 @@ export function settle(world: World, turns: Turns): void {
  * they destroy still counts as there until all have had their go, as in the ships' own turns.
  */
 export function together(world: World, act: () => void): void {
-  const turns: Turns = { after: [], strikes: null, dying: new Set(), firstNew: world.nextId, wrecks: new Set(), chains: [] };
+  const turns: Turns = {
+    after: [],
+    strikes: null,
+    dying: new Set(),
+    firstNew: world.nextId,
+    wrecks: new Set(),
+    chains: [],
+  };
   world.turns = turns;
   act();
   settle(world, turns);
@@ -123,7 +160,12 @@ export function together(world: World, act: () => void): void {
 
 /** Whatever a ship is in the middle of is over, as it is lost or leaves. */
 export function endAll(s: Ship): void {
-  s.channel = null; s.tractorTarget = null; s.charging = null; s.sweep = null; endBursts(s); s.spool = null;
+  s.channel = null;
+  s.tractorTarget = null;
+  s.charging = null;
+  s.sweep = null;
+  endBursts(s);
+  s.spool = null;
 }
 
 function destroyShip(world: World, s: Ship, crash: Ship['crashedInto']): void {
@@ -131,7 +173,15 @@ function destroyShip(world: World, s: Ship, crash: Ship['crashedInto']): void {
   s.lostFor = 0;
   s.crashedInto = crash;
   endAll(s);
-  world.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: s.cfg.model?.engine ?? '#ffaa55', id: s.id, what: 'ship' });
+  world.emit({
+    type: 'explosion',
+    x: s.x,
+    y: s.y,
+    size: s.r * 4,
+    color: s.cfg.model?.engine ?? '#ffaa55',
+    id: s.id,
+    what: 'ship',
+  });
   shipLost(world);
 }
 
@@ -145,7 +195,19 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
   a.alive = false;
   world.turns?.wrecks.add(a);
   const pieces: number[] = [];
-  world.emit({ type: 'explosion', x: a.x, y: a.y, size: a.r * 1.5, color: '#c8b8a0', id: a.id, debris: true, what: 'asteroid', pieces, vx: a.vx, vy: a.vy });
+  world.emit({
+    type: 'explosion',
+    x: a.x,
+    y: a.y,
+    size: a.r * 1.5,
+    color: '#c8b8a0',
+    id: a.id,
+    debris: true,
+    what: 'asteroid',
+    pieces,
+    vx: a.vx,
+    vy: a.vy,
+  });
   const cfg = world.game.asteroids;
   if (canSplit && a.r >= cfg.splitMinRadius && cfg.fragments > 0) {
     const n = cfg.fragments;

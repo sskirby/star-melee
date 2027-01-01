@@ -1,7 +1,20 @@
 // Shots: launching volleys, flying (homing, orbiting, returning), and what
 // they do when they burst, explode, stop or hit.
 
-import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
+import {
+  FULL_TURN,
+  HALF_TURN,
+  angleOf,
+  degrees,
+  normAngle,
+  radians,
+  times,
+  toRadians,
+  turned,
+  turnIn,
+  within,
+  type Radians,
+} from '../maths/angles.ts';
 import { courseOf, kick, limitSpeed, pointAheadAndLeft, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
 import { afterTurns, isExposed, isLoose, type ShotLaunch } from './common.ts';
 import { applyStatus, shotLifetime } from './ships.ts';
@@ -17,16 +30,37 @@ import { cos, hypot, sin } from '../maths/trig.ts';
 import { proximityOf, volleyGroups } from '../config/abilities/projectile.ts';
 import type { World } from './sim.ts';
 import type { ProjectileAbility } from '../config/types.ts';
-import type { Blast, Body, ChainReaction, EveryField, Point, Projectile, Ship, SolidBody, Target, Turns, Zone } from './entities.ts';
+import type {
+  Blast,
+  Body,
+  ChainReaction,
+  EveryField,
+  Point,
+  Projectile,
+  Ship,
+  SolidBody,
+  Target,
+  Turns,
+  Zone,
+} from './entities.ts';
 import { rampDown } from '../maths/curves.ts';
 
 /** One step in the life of a shot. */
 export function updateProjectile(world: World, p: Projectile): void {
   p.age += world.dt;
   if (p.tether && (!p.owner.alive || isTimeUp(p))) p.returning = true; // a claw doesn't burst or fade at the end of its time: it goes home
-  if (p.tether && p.returning) { updateClaw(world, p); return; }
-  if (isTimeUp(p)) { runOut(world, p); return; }
-  if (p.orbit && !p.launched) { orbitProjectile(world, p); return; }
+  if (p.tether && p.returning) {
+    updateClaw(world, p);
+    return;
+  }
+  if (isTimeUp(p)) {
+    runOut(world, p);
+    return;
+  }
+  if (p.orbit && !p.launched) {
+    orbitProjectile(world, p);
+    return;
+  }
 
   if (p.returns && p.age >= p.returns.after) p.returning = true;
   if (p.returning) flyBack(world, p);
@@ -44,9 +78,15 @@ const isTimeUp = (p: Projectile): boolean => p.lifetime > 0 && p.age >= p.lifeti
 
 /** A thrown disc turns back to the hand that threw it, and is caught there. */
 function flyBack(world: World, p: Projectile): void {
-  const o = p.owner, back = p.returns!;
-  if (!o.alive) { p.alive = false; world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color }); return; }
-  const dx = world.arena.dx(p, o), dy = world.arena.dy(p, o);
+  const o = p.owner,
+    back = p.returns!;
+  if (!o.alive) {
+    p.alive = false;
+    world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
+    return;
+  }
+  const dx = world.arena.dx(p, o),
+    dy = world.arena.dy(p, o);
   if (hypot(dx, dy) < o.r + p.r + CATCH_REACH) {
     p.alive = false;
     o.energy = Math.min(o.cfg.energy.max, o.energy + (back.refund ?? 0));
@@ -63,7 +103,8 @@ const CATCH_UP = 1.3;
 
 /** A homing shot turns toward its target, as far as it can in a step, and speeds up. With none to see it flies straight on. */
 function homeIn(world: World, p: Projectile): void {
-  const { turnRate, maxSpeed, acceleration } = p.homing!, target = visibleQuarry(world, p.owner, p);
+  const { turnRate, maxSpeed, acceleration } = p.homing!,
+    target = visibleQuarry(world, p.owner, p);
   let heading = courseOf(p);
   if (target) heading = turnToward(heading, world.arena.bearing(p, target), turnIn(turnRate, world.dt));
   setCourse(p, heading, Math.min(maxSpeed, speedOf(p) + acceleration * world.dt));
@@ -75,11 +116,13 @@ function homeIn(world: World, p: Projectile): void {
  * sideways speed alone, and the shot could circle it for ever.)
  */
 function driftToEnemy(world: World, p: Projectile): void {
-  const { maxSpeed, acceleration } = p.drift!, target = visibleQuarry(world, p.owner, p);
+  const { maxSpeed, acceleration } = p.drift!,
+    target = visibleQuarry(world, p.owner, p);
   if (!target) return;
   const d = Math.max(1e-6, world.arena.distance(p, target));
   const top = Math.max(speedOf(p), maxSpeed);
-  const wantX = (world.arena.dx(p, target) / d) * top - p.vx, wantY = (world.arena.dy(p, target) / d) * top - p.vy;
+  const wantX = (world.arena.dx(p, target) / d) * top - p.vx,
+    wantY = (world.arena.dy(p, target) / d) * top - p.vy;
   const change = hypot(wantX, wantY);
   if (change > 0) kick(p, wantX / change, wantY / change, Math.min(change, acceleration * world.dt));
   limitSpeed(p, top);
@@ -101,7 +144,8 @@ const enemyTrips = (world: World, p: Projectile): boolean =>
   world.hostileTargets(p.owner).some((t) => t.kind !== 'mine' && world.arena.distance(p, t) < p.triggerRadius + t.r);
 
 /** Whether this shot is a mine that something can set off by now. */
-export const isArmedMine = (world: World, p: Projectile): boolean => p.triggerRadius > 0 && p.age > world.game.combat.projectileArmTime * 2;
+export const isArmedMine = (world: World, p: Projectile): boolean =>
+  p.triggerRadius > 0 && p.age > world.game.combat.projectileArmTime * 2;
 
 /** A mine that a ship laid goes off, and hurts every enemy within its trigger distance. */
 export function setOffMine(world: World, p: Projectile): void {
@@ -120,7 +164,9 @@ function proximityTripped(world: World, p: Projectile): boolean {
 
 /** Does this bomb's proximity trigger still wait, because its blast would catch the ship that threw it? */
 export function sparesOwnerYet(world: World, p: Projectile): boolean {
-  return !!p.explode?.hurtsOwner && p.owner.alive && inBlast(world, { x: p.x, y: p.y, radius: p.explode.radius }, p.owner);
+  return (
+    !!p.explode?.hurtsOwner && p.owner.alive && inBlast(world, { x: p.x, y: p.y, radius: p.explode.radius }, p.owner)
+  );
 }
 
 /** A shot's flight ends of itself, with its time up or its key let go: it bursts, opens or sets off what it carries. */
@@ -139,8 +185,13 @@ export function runOut(world: World, p: Projectile): void {
  * what is left of its lifetime since it was thrown, whichever is less.
  */
 export function orbitProjectile(world: World, p: Projectile): void {
-  const o = p.owner, ob = p.orbit!;
-  if (!o.alive) { p.alive = false; world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color }); return; }
+  const o = p.owner,
+    ob = p.orbit!;
+  if (!o.alive) {
+    p.alive = false;
+    world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
+    return;
+  }
   p.theta = normAngle(p.theta + turnIn(ob.degPerSecond, world.dt));
   const w = toRadians(ob.degPerSecond);
   world.arena.placeFrom(p, o, p.theta, ob.radius);
@@ -153,7 +204,8 @@ export function orbitProjectile(world: World, p: Projectile): void {
 
 /** A knife that circles its ship breaks off, straight at this target. */
 export function strikeAt(world: World, p: Projectile, t: Target): void {
-  const o = p.owner, ob = p.orbit!;
+  const o = p.owner,
+    ob = p.orbit!;
   p.launched = true;
   // It has this long to find its mark, or what is left of its life if that is less.
   if (ob.strikeTime) {
@@ -161,37 +213,75 @@ export function strikeAt(world: World, p: Projectile, t: Target): void {
     p.age = Math.max(p.age, p.lifetime - ob.strikeTime);
   }
   const a = world.arena.bearing(p, t);
-  p.vx = o.vx + cos(a) * p.speed; p.vy = o.vy + sin(a) * p.speed;
+  p.vx = o.vx + cos(a) * p.speed;
+  p.vy = o.vy + sin(a) * p.speed;
   p.angle = a;
   world.emit({ type: 'launch', id: o.id, x: p.x, y: p.y, color: p.color });
 }
 
 /** Can this shot fly all the way round the arena? Then it would come back at the ship that fired it, from behind. (One with a lifetime of 0 flies on for ever.) */
-const goesRound = ({ arena }: World, speed = 0, lifetime = 0): boolean => speed > 0 && (!lifetime || speed * lifetime >= Math.min(arena.width, arena.height));
+const goesRound = ({ arena }: World, speed = 0, lifetime = 0): boolean =>
+  speed > 0 && (!lifetime || speed * lifetime >= Math.min(arena.width, arena.height));
 
 export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Projectile {
-  const ab = o.ab, lifetime = o.lifetime ?? ab.lifetime;
+  const ab = o.ab,
+    lifetime = o.lifetime ?? ab.lifetime;
   const { bankShot } = owner.cfg.gear ?? {};
   const p: EveryField<Projectile> = {
-    id: world.nextId++, kind: 'projectile', owner, ability: o.ability ?? null,
-    x: world.arena.wrapX(o.x), y: world.arena.wrapY(o.y),
+    id: world.nextId++,
+    kind: 'projectile',
+    owner,
+    ability: o.ability ?? null,
+    x: world.arena.wrapX(o.x),
+    y: world.arena.wrapY(o.y),
     vx: cos(o.angle) * (o.speed ?? ab.speed ?? 0) + (o.vx ?? 0),
     vy: sin(o.angle) * (o.speed ?? ab.speed ?? 0) + (o.vy ?? 0),
-    angle: o.angle, r: ab.radius * (o.size ?? 1), mass: ab.mass ?? 0, damage: (o.damage ?? ab.damage) * (o.mult ?? 1),
-    age: 0, lifetime, gravity: !!ab.gravity, homing: ab.homing ?? null, drift: ab.drift ?? null,
-    shootable: !!ab.shootable, stoppedByShots: !!ab.stoppedByShots, destroysProjectiles: !!ab.destroysProjectiles,
-    triggerRadius: ab.triggerRadius ?? 0, burst: ab.burst ?? null,
-    tether: ab.tether ?? null, well: ab.well ?? null,
-    speed: o.speed ?? ab.speed ?? 0, mult: o.mult ?? 1,
-    explode: ab.explode ?? null, fuse: !!ab.fuse, zone: ab.zone ?? null, flak: ab.flak ?? null,
-    corrode: ab.corrode ?? null, status: ab.status ?? null,
-    pierces: !!ab.pierces, piercesRocks: !!ab.piercesRocks, hitPoints: ab.hitPoints ?? 1, hits: ab.pierces || ab.piercesRocks || ab.tether ? new Set() : null,
-    orbit: ab.orbit ?? null, launched: false, theta: o.theta ?? radians(0),
-    returns: ab.returns ?? null, returning: false, bounces: ab.bounces ?? 0,
+    angle: o.angle,
+    r: ab.radius * (o.size ?? 1),
+    mass: ab.mass ?? 0,
+    damage: (o.damage ?? ab.damage) * (o.mult ?? 1),
+    age: 0,
+    lifetime,
+    gravity: !!ab.gravity,
+    homing: ab.homing ?? null,
+    drift: ab.drift ?? null,
+    shootable: !!ab.shootable,
+    stoppedByShots: !!ab.stoppedByShots,
+    destroysProjectiles: !!ab.destroysProjectiles,
+    triggerRadius: ab.triggerRadius ?? 0,
+    burst: ab.burst ?? null,
+    tether: ab.tether ?? null,
+    well: ab.well ?? null,
+    speed: o.speed ?? ab.speed ?? 0,
+    mult: o.mult ?? 1,
+    explode: ab.explode ?? null,
+    fuse: !!ab.fuse,
+    zone: ab.zone ?? null,
+    flak: ab.flak ?? null,
+    corrode: ab.corrode ?? null,
+    status: ab.status ?? null,
+    pierces: !!ab.pierces,
+    piercesRocks: !!ab.piercesRocks,
+    hitPoints: ab.hitPoints ?? 1,
+    hits: ab.pierces || ab.piercesRocks || ab.tether ? new Set() : null,
+    orbit: ab.orbit ?? null,
+    launched: false,
+    theta: o.theta ?? radians(0),
+    returns: ab.returns ?? null,
+    returning: false,
+    bounces: ab.bounces ?? 0,
     noFriendly: !!(o.noFriendly || ab.orbit || ab.returns || ab.salvo?.turn) || goesRound(world, ab.speed, lifetime),
-    color: ab.color, look: ab.look ?? 'bolt', alive: true,
+    color: ab.color,
+    look: ab.look ?? 'bolt',
+    alive: true,
     banks: bankShot && o.ability && canBank(o.ability) ? bankShot.bounces : undefined,
-    launcher: undefined, struckBy: undefined, missed: undefined, hitId: undefined, grip: undefined, whirl: undefined, spun: undefined,
+    launcher: undefined,
+    struckBy: undefined,
+    missed: undefined,
+    hitId: undefined,
+    grip: undefined,
+    whirl: undefined,
+    spun: undefined,
   };
   world.add(world.projectiles, p);
   return p;
@@ -203,8 +293,14 @@ export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Proje
  * Knives from both slots that keep to the same circle share its places, once both have some out.
  */
 function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
-  const circling = world.projectiles.filter((p) => p.alive && p.owner === s && !p.launched
-    && p.orbit?.radius === ab.orbit!.radius && p.orbit.degPerSecond === ab.orbit!.degPerSecond);
+  const circling = world.projectiles.filter(
+    (p) =>
+      p.alive &&
+      p.owner === s &&
+      !p.launched &&
+      p.orbit?.radius === ab.orbit!.radius &&
+      p.orbit.degPerSecond === ab.orbit!.degPerSecond,
+  );
   if (!circling.length) return turned(s.angle, HALF_TURN);
   const sharing = new Set([ab, ...circling.map((p) => p.ability)]);
   let places = 0;
@@ -216,10 +312,17 @@ function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
   }
   if (circling.length >= places) return place(circling.length); // every place is taken: with no maxActive, they double up
   // Knives thrown before the other slot's came out are between places, and can be in the way of two: into the widest gap.
-  let widest = 0, middle = turned(s.angle, HALF_TURN);
+  let widest = 0,
+    middle = turned(s.angle, HALF_TURN);
   for (const p of circling) {
-    const toNext = Math.min(FULL_TURN, ...circling.map((q) => normAngle(q.theta - p.theta - HALF_TURN) + HALF_TURN).filter((by) => by > 1e-9));
-    if (toNext > widest) { widest = toNext; middle = turned(p.theta, radians(toNext / 2)); }
+    const toNext = Math.min(
+      FULL_TURN,
+      ...circling.map((q) => normAngle(q.theta - p.theta - HALF_TURN) + HALF_TURN).filter((by) => by > 1e-9),
+    );
+    if (toNext > widest) {
+      widest = toNext;
+      middle = turned(p.theta, radians(toNext / 2));
+    }
   }
   return middle;
 }
@@ -231,17 +334,43 @@ function toEnemy(world: World, s: Ship): Radians {
 }
 
 /** Fire one volley. `round` counts the volleys of a burst before this one. */
-export function fireProjectiles(world: World, s: Ship, ab: ProjectileAbility, mult = 1, size = 1, round = 0, lifetime = shotLifetime(s, ab)): void {
-  if (ab.spawnAt === 'enemy') { beamIn(world, s, ab, mult, lifetime); return; }
-  if (ab.orbit) { sendCircling(world, s, ab, mult, lifetime); return; }
+export function fireProjectiles(
+  world: World,
+  s: Ship,
+  ab: ProjectileAbility,
+  mult = 1,
+  size = 1,
+  round = 0,
+  lifetime = shotLifetime(s, ab),
+): void {
+  if (ab.spawnAt === 'enemy') {
+    beamIn(world, s, ab, mult, lifetime);
+    return;
+  }
+  if (ab.orbit) {
+    sendCircling(world, s, ab, mult, lifetime);
+    return;
+  }
   const shots: Projectile[] = [];
-  for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime)) shots.push(spawnProjectile(world, s, launch));
+  for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime))
+    shots.push(spawnProjectile(world, s, launch));
   if (ab.recoil && ab.mass) recoil(world, s, ab, shots);
 }
 
 /** A new knife missile starts to circle its ship. */
 function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number, lifetime: number): void {
-  spawnProjectile(world, s, { x: s.x, y: s.y, angle: s.angle, vx: s.vx, vy: s.vy, ab, ability: ab, mult, lifetime, theta: freeOrbitPlace(world, s, ab) });
+  spawnProjectile(world, s, {
+    x: s.x,
+    y: s.y,
+    angle: s.angle,
+    vx: s.vx,
+    vy: s.vy,
+    ab,
+    ability: ab,
+    mult,
+    lifetime,
+    theta: freeOrbitPlace(world, s, ab),
+  });
 }
 
 /**
@@ -249,13 +378,23 @@ function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number
  * in several directions: 90 and -90 are broadsides), a group of them fanned out, side by side or all round the ship.
  * One at a time, so that a volley of far too many stops where the world is full.
  */
-function* layOutVolley(world: World, s: Ship, ab: ProjectileAbility, mult: number, size: number, round: number, lifetime: number): Generator<ShotLaunch> {
+function* layOutVolley(
+  world: World,
+  s: Ship,
+  ab: ProjectileAbility,
+  mult: number,
+  size: number,
+  round: number,
+  lifetime: number,
+): Generator<ShotLaunch> {
   // (The guns of a burst with `turn` swivel where they stand, a step for each round before this one.)
   const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), round)));
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
-  const ring = isRing(ab), fromHull = s.r + ab.radius + 2;
+  const ring = isRing(ab),
+    fromHull = s.r + ab.radius + 2;
   const share = ab.inheritFraction ?? 1; // (of the ship's velocity)
-  const groups = volleyGroups(ab), count = volleySize(world, s, ab, groups);
+  const groups = volleyGroups(ab),
+    count = volleySize(world, s, ab, groups);
   let group = 0;
   for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
     const side = toRadians(sideDegrees);
@@ -264,11 +403,23 @@ function* layOutVolley(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
       for (let i = 0; i < shots; i++) {
         const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), aside);
         const abreast = besideOthers(s, ab, i, shots);
-        const at = pointAheadAndLeft(s, ahead, ring ? 0 : muzzle.x - sin(side) * abreast, muzzle.y + cos(side) * abreast);
+        const at = pointAheadAndLeft(
+          s,
+          ahead,
+          ring ? 0 : muzzle.x - sin(side) * abreast,
+          muzzle.y + cos(side) * abreast,
+        );
         yield {
-          x: ring ? at.x + cos(angle) * fromHull : at.x, y: ring ? at.y + sin(angle) * fromHull : at.y, angle,
-          vx: ab.inheritVelocity ? s.vx * share : 0, vy: ab.inheritVelocity ? s.vy * share : 0,
-          ab, ability: ab, mult, size, lifetime,
+          x: ring ? at.x + cos(angle) * fromHull : at.x,
+          y: ring ? at.y + sin(angle) * fromHull : at.y,
+          angle,
+          vx: ab.inheritVelocity ? s.vx * share : 0,
+          vy: ab.inheritVelocity ? s.vy * share : 0,
+          ab,
+          ability: ab,
+          mult,
+          size,
+          lifetime,
         };
       }
     }
@@ -307,12 +458,17 @@ function besideOthers(s: Ship, ab: ProjectileAbility, i: number, shots: number):
 }
 
 /** How far off its aim a gun that isn't exact sends this shot, by chance. */
-const jitter = (world: World, ab: ProjectileAbility): Radians => (ab.jitter ? toRadians(times(ab.jitter, world.rng() * 2 - 1)) : radians(0));
+const jitter = (world: World, ab: ProjectileAbility): Radians =>
+  ab.jitter ? toRadians(times(ab.jitter, world.rng() * 2 - 1)) : radians(0);
 
 /** Momentum goes both ways: the push that a volley of heavy shots gets shoves the ship backwards. */
 function recoil(world: World, s: Ship, ab: ProjectileAbility, shots: readonly Projectile[]): void {
-  let x = 0, y = 0;
-  for (const { angle } of shots) { x += cos(angle); y += sin(angle); }
+  let x = 0,
+    y = 0;
+  for (const { angle } of shots) {
+    x += cos(angle);
+    y += sin(angle);
+  }
   const push = (ab.recoil! * ab.mass! * ab.speed) / s.mass;
   afterTurns(world, () => kick(s, x, y, -push));
 }
@@ -323,9 +479,23 @@ export function burst(world: World, p: Projectile): void {
   for (let i = 0; i < b.count; i++) {
     const a = radians((i * FULL_TURN) / b.count + p.angle);
     spawnProjectile(world, p.owner, {
-      x: p.x, y: p.y, angle: a, speed: b.speed, vx: p.vx, vy: p.vy,
-      ab: { damage: b.damage, radius: 2.5, lifetime: b.lifetime, color: p.color, look: 'shard', gravity: p.gravity, mass: 0.1 },
-      mult: p.mult, noFriendly: true,
+      x: p.x,
+      y: p.y,
+      angle: a,
+      speed: b.speed,
+      vx: p.vx,
+      vy: p.vy,
+      ab: {
+        damage: b.damage,
+        radius: 2.5,
+        lifetime: b.lifetime,
+        color: p.color,
+        look: 'shard',
+        gravity: p.gravity,
+        mass: 0.1,
+      },
+      mult: p.mult,
+      noFriendly: true,
     });
   }
 }
@@ -333,9 +503,15 @@ export function burst(world: World, p: Projectile): void {
 /** Another weapon hits a shot, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
 export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
   if (!p.alive) return;
-  if (--p.hitPoints > 0) { world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) }); return; }
+  if (--p.hitPoints > 0) {
+    world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) });
+    return;
+  }
   p.alive = false;
-  if (p.explode || p.flak) { goOff(world, p); return; }
+  if (p.explode || p.flak) {
+    goOff(world, p);
+    return;
+  }
   world.turns?.wrecks.add(p);
   world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) });
 }
@@ -347,8 +523,17 @@ export function beamIn(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
   const a = radians(world.rng() * FULL_TURN);
   const off = t.r + ab.radius + (ab.spawnOffset ?? 10);
   const p = spawnProjectile(world, s, {
-    x: t.x + cos(a) * off, y: t.y + sin(a) * off, angle: a, speed: 0,
-    vx: t.vx, vy: t.vy, ab, ability: ab, mult, lifetime, noFriendly: true,
+    x: t.x + cos(a) * off,
+    y: t.y + sin(a) * off,
+    angle: a,
+    speed: 0,
+    vx: t.vx,
+    vy: t.vy,
+    ab,
+    ability: ab,
+    mult,
+    lifetime,
+    noFriendly: true,
   });
   world.emit({ type: 'blink', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
 }
@@ -357,7 +542,8 @@ export function beamIn(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
 export function goOff(world: World, p: Projectile): void {
   p.alive = false;
   if (!p.explode) afterTurns(world, () => burstFlak(world, p));
-  else if (!p.explode.chain) afterTurns(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
+  else if (!p.explode.chain)
+    afterTurns(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
   else if (world.turns) startChain(world.turns, p);
   else together(world, () => startChain(world.turns!, p));
 }
@@ -368,17 +554,26 @@ export function goOff(world: World, p: Projectile): void {
  * with chain destroys them; and wipes out enemy shots.
  */
 function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void {
-  const ex = p.explode!, owner = p.owner;
+  const ex = p.explode!,
+    owner = p.owner;
   const dmg = ex.damage * p.mult;
   world.emit({ type: 'explosion', x: at.x, y: at.y, size: at.radius, color: p.color, debris: true, what: 'blast' });
   const shove = (e: Body, k = 1) => {
     if (!ex.push) return;
-    const dx = world.arena.dx(at, e), dy = world.arena.dy(at, e), d = hypot(dx, dy) || 1;
+    const dx = world.arena.dx(at, e),
+      dy = world.arena.dy(at, e),
+      d = hypot(dx, dy) || 1;
     const f = ex.push * k * rampDown(d, at.radius + e.r);
     kick(e, dx / d, dy / d, f);
   };
   // Of a flagship, only what is nearest is hit.
-  const caught = new Set(oncePerHull(world, at, [...world.ships, ...world.parts].filter((t) => t.alive && inBlast(world, at, t))));
+  const caught = new Set(
+    oncePerHull(
+      world,
+      at,
+      [...world.ships, ...world.parts].filter((t) => t.alive && inBlast(world, at, t)),
+    ),
+  );
   for (const t of world.ships) {
     if (!t.alive || hurt.has(t.id) || !caught.has(t)) continue;
     if (t.side === owner.side && !(ex.hurtsOwner && t === owner)) continue;
@@ -387,10 +582,20 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
     damageShip(world, t, dmg, t.x, t.y, null, BLAST, false, owner);
   }
   for (const d of world.drones) {
-    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) { hurt.add(d.id); damage(world, d, dmg, d.x, d.y, owner, BLAST); }
+    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) {
+      hurt.add(d.id);
+      damage(world, d, dmg, d.x, d.y, owner, BLAST);
+    }
   }
   for (const d of structures(world)) {
-    if (!d.alive || hurt.has(hullId(d)!) || d.side === owner.side || !inBlast(world, at, d) || (d.kind === 'part' && !caught.has(d))) continue;
+    if (
+      !d.alive ||
+      hurt.has(hullId(d)!) ||
+      d.side === owner.side ||
+      !inBlast(world, at, d) ||
+      (d.kind === 'part' && !caught.has(d))
+    )
+      continue;
     hurt.add(hullId(d)!);
     if (d.kind === 'part') shove(d.owner);
     damage(world, d, dmg, d.x, d.y, owner, BLAST);
@@ -403,7 +608,10 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
   }
   for (const a of world.solidAsteroids()) {
     if (!inBlast(world, at, a)) continue;
-    if (ex.chain) { destroyAsteroid(world, a, false); continue; }
+    if (ex.chain) {
+      destroyAsteroid(world, a, false);
+      continue;
+    }
     shove(a, 0.5);
     damageAsteroid(world, a, dmg);
   }
@@ -413,7 +621,13 @@ const inBlast = (world: World, at: Blast, e: Body): boolean => world.arena.dista
 
 /** A bomb with `chain` goes off, once everything else in this round has hit (settle, damage.ts). */
 function startChain(turns: Turns, p: Projectile): void {
-  turns.chains.push({ bomb: p, next: [{ x: p.x, y: p.y, radius: p.explode!.radius }], blasts: [], hurt: new Set(), set: new Set() });
+  turns.chains.push({
+    bomb: p,
+    next: [{ x: p.x, y: p.y, radius: p.explode!.radius }],
+    blasts: [],
+    hurt: new Set(),
+    set: new Set(),
+  });
 }
 
 /**
@@ -435,7 +649,8 @@ export function spreadChains(world: World, turns: Turns): void {
 
 /** The blasts of the wrecks that a chain reaction has reached and not set off yet. */
 function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
-  const { radius, chain } = c.bomb.explode!, next: Blast[] = [];
+  const { radius, chain } = c.bomb.explode!,
+    next: Blast[] = [];
   for (const e of turns.wrecks) {
     if (c.set.has(e.id) || (e.kind === 'projectile' && !isSolid(e))) continue;
     const side = e.kind === 'asteroid' ? null : 'side' in e ? e.side : e.owner.side;
@@ -450,16 +665,32 @@ function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
  * A shot with something to it, which a chain reaction can set off, not one of energy: a slug or shell (which have mass and fall), a
  * missile or mine (which can be shot down), a bomb, or a disc that flies back.
  */
-const isSolid = (p: Projectile): boolean => (p.mass > 0 && p.gravity) || p.shootable || !!p.returns || (!!p.explode && !p.explode.chain);
+const isSolid = (p: Projectile): boolean =>
+  (p.mass > 0 && p.gravity) || p.shootable || !!p.returns || (!!p.explode && !p.explode.chain);
 
 /** A lingering field (zone {radius, damagePerSecond, duration}) where the shot stopped. */
 export function openZone(world: World, p: Projectile): void {
   p.alive = false;
   const z = p.zone!;
   world.add(world.zones, {
-    id: world.nextId++, kind: 'zone', owner: p.owner, x: p.x, y: p.y, vx: 0, vy: 0,
-    look: 'storm', radius: z.radius, dps: z.damagePerSecond * p.mult, damage: 0, shredsShots: false,
-    t: z.duration, duration: z.duration, acc: {}, hit: {}, color: p.color, alive: true,
+    id: world.nextId++,
+    kind: 'zone',
+    owner: p.owner,
+    x: p.x,
+    y: p.y,
+    vx: 0,
+    vy: 0,
+    look: 'storm',
+    radius: z.radius,
+    dps: z.damagePerSecond * p.mult,
+    damage: 0,
+    shredsShots: false,
+    t: z.duration,
+    duration: z.duration,
+    acc: {},
+    hit: {},
+    color: p.color,
+    alive: true,
   });
   world.emit({ type: 'zone', x: p.x, y: p.y, radius: z.radius, color: p.color });
 }
@@ -473,9 +704,24 @@ export function burstFlak(world: World, p: Projectile): void {
   p.alive = false;
   const f = p.flak!;
   const cloud: Zone = {
-    id: world.nextId++, kind: 'zone', owner: p.owner, x: p.x, y: p.y, vx: 0, vy: 0,
-    look: 'flak', radius: f.radius, dps: 0, damage: f.damage * p.mult, shredsShots: true,
-    t: f.duration, duration: f.duration, acc: {}, hit: {}, color: p.color, alive: true,
+    id: world.nextId++,
+    kind: 'zone',
+    owner: p.owner,
+    x: p.x,
+    y: p.y,
+    vx: 0,
+    vy: 0,
+    look: 'flak',
+    radius: f.radius,
+    dps: 0,
+    damage: f.damage * p.mult,
+    shredsShots: true,
+    t: f.duration,
+    duration: f.duration,
+    acc: {},
+    hit: {},
+    color: p.color,
+    alive: true,
   };
   world.add(world.zones, cloud);
   world.emit({ type: 'flak', x: p.x, y: p.y, radius: f.radius, color: p.color });
@@ -486,11 +732,25 @@ export function burstFlak(world: World, p: Projectile): void {
 export function openWell(world: World, p: Projectile): void {
   const w = p.well!;
   p.alive = false;
-  afterTurns(world, () => world.add(world.wells, {
-    id: world.nextId++, kind: 'well', owner: p.owner, x: p.x, y: p.y, vx: 0, vy: 0,
-    r: w.coreRadius ?? 0, GM: w.strength, radius: w.radius, softening: w.softening ?? 40, t: w.duration, duration: w.duration,
-    color: p.color, alive: true,
-  }));
+  afterTurns(world, () =>
+    world.add(world.wells, {
+      id: world.nextId++,
+      kind: 'well',
+      owner: p.owner,
+      x: p.x,
+      y: p.y,
+      vx: 0,
+      vy: 0,
+      r: w.coreRadius ?? 0,
+      GM: w.strength,
+      radius: w.radius,
+      softening: w.softening ?? 40,
+      t: w.duration,
+      duration: w.duration,
+      color: p.color,
+      alive: true,
+    }),
+  );
   world.emit({ type: 'well', x: p.x, y: p.y, radius: w.radius, color: p.color });
 }
 
@@ -498,13 +758,23 @@ export function openWell(world: World, p: Projectile): void {
 export function afflict(world: World, s: Ship, p: Projectile): void {
   if (!s.alive || s.crew <= 0 || isGuarded(s)) return;
   if (p.corrode) world.record?.corrode(s, p.owner);
-  if (p.corrode) s.dots.push({ damage: p.corrode.damage * p.mult, left: p.corrode.ticks, interval: p.corrode.interval, next: p.corrode.interval, color: p.color });
+  if (p.corrode)
+    s.dots.push({
+      damage: p.corrode.damage * p.mult,
+      left: p.corrode.ticks,
+      interval: p.corrode.interval,
+      next: p.corrode.interval,
+      color: p.color,
+    });
   applyStatus(world, s, p.status, p.color);
 }
 
 /** A shot that stops against the central body or a singularity: bombs blow, storms open, flak bursts, the rest just stop. */
 export function stopShot(world: World, p: Projectile): void {
-  if (p.explode || p.flak) { goOff(world, p); return; }
+  if (p.explode || p.flak) {
+    goOff(world, p);
+    return;
+  }
   world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
   endShot(world, p);
 }
@@ -520,7 +790,8 @@ export function endShot(world: World, p: Projectile): void {
 export function spendOnShot(world: World, p: Projectile, on: Projectile): void {
   // Piercing shots and flak fly on, and so do a mine and a fused bomb, which go off in their own time.
   if (!p.alive || p.pierces || p.destroysProjectiles || p.triggerRadius || p.fuse) return;
-  if (!on.alive && !p.explode && !p.returns && (on.explode || (on.flak && !p.flak))) p.alive = false; // the bomb or shell it set off takes it along
+  if (!on.alive && !p.explode && !p.returns && (on.explode || (on.flak && !p.flak)))
+    p.alive = false; // the bomb or shell it set off takes it along
   else if (p.explode || p.flak) goOff(world, p);
   else if (p.returns) p.returning = true;
   else endShot(world, p);
@@ -528,14 +799,19 @@ export function spendOnShot(world: World, p: Projectile, on: Projectile): void {
 
 /** Bounce a shot off a round body (central body, singularity or rock), mirror-like. */
 export function ricochet(world: World, p: Projectile, body: Body | SolidBody): void {
-  const dx = world.arena.dx(body, p), dy = world.arena.dy(body, p);
-  const d = hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
+  const dx = world.arena.dx(body, p),
+    dy = world.arena.dy(body, p);
+  const d = hypot(dx, dy) || 1,
+    nx = dx / d,
+    ny = dy / d;
   const away = speedAlong(p, body, nx, ny); // negative while it is still heading in
   if (away < 0) kick(p, nx, ny, -2 * away);
   const out = body.r + p.r + 1 - d;
   if (out > 0) world.arena.shift(p, nx * out, ny * out);
-  if (banks(p, body)) { p.banks!--; bankOff(world, p, body); }
-  else if (p.bounces > 0) p.bounces--;
+  if (banks(p, body)) {
+    p.banks!--;
+    bankOff(world, p, body);
+  } else if (p.bounces > 0) p.bounces--;
   world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
 }
 

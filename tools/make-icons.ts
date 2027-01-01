@@ -35,7 +35,9 @@ try {
 
   for (const size of LARGE) {
     const page = await browser.newPage({ viewport: { width: size, height: size } });
-    page.on('pageerror', (e) => { throw e; });
+    page.on('pageerror', (e) => {
+      throw e;
+    });
     await page.goto(`${base}tools/icon.html?size=${size}`);
     await page.waitForFunction(() => (window as { iconReady?: boolean }).iconReady, null, { timeout: 30_000 });
     save(`icon-${size}.png`, await page.locator('canvas').screenshot());

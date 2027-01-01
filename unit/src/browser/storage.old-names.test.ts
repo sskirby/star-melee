@@ -7,13 +7,19 @@ import { forget, keep, takeOldNames, whenNotKept } from '../../../src/browser/st
 /** A browser's storage that holds this, with room for so many characters. */
 function storage(holds: Record<string, string>, room = Infinity): Storage {
   const methods = {
-    getItem(this: Record<string, string>, key: string) { return this[key] ?? null; },
+    getItem(this: Record<string, string>, key: string) {
+      return this[key] ?? null;
+    },
     setItem(this: Record<string, string>, key: string, value: string) {
-      const others = Object.entries(this).filter(([k]) => k !== key).reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+      const others = Object.entries(this)
+        .filter(([k]) => k !== key)
+        .reduce((sum, [k, v]) => sum + k.length + v.length, 0);
       if (others + key.length + value.length > room) throw new DOMException('Over the quota.', 'QuotaExceededError');
       this[key] = value;
     },
-    removeItem(this: Record<string, string>, key: string) { delete this[key]; },
+    removeItem(this: Record<string, string>, key: string) {
+      delete this[key];
+    },
   };
   return Object.assign(Object.create(methods), holds);
 }
@@ -22,7 +28,10 @@ const OLD = { 'kirbyMelee.campaign': '{"day":3}', 'kirby-melee.tweaks': '{"files
 const NEW = { 'starMelee.campaign': '{"day":3}', 'starMelee.tweaks': '{"files":{}}' };
 
 /** What is in it, but for the note of what was taken over. */
-const held = (s: Storage): Record<string, string> => { const { 'starMelee.takenOver': _, ...rest } = s; return rest; };
+const held = (s: Storage): Record<string, string> => {
+  const { 'starMelee.takenOver': _, ...rest } = s;
+  return rest;
+};
 
 /** A browser that this release has been opened in, with what the one before had saved. */
 function visited(): Storage {
@@ -72,7 +81,8 @@ test('a list that is emptied is gone under the old name too', (t) => {
 });
 
 test('the old copies make room for a save that needs it', (t) => {
-  const kept = visited(), full = Object.entries(kept).flat().join('').length;
+  const kept = visited(),
+    full = Object.entries(kept).flat().join('').length;
   const tight = inBrowser(t, storage({ ...kept }, full));
   assert.equal(keep('starMelee.name', 'Ann'), true);
   assert.deepEqual(held(tight), { ...NEW, 'starMelee.name': 'Ann' });
@@ -87,7 +97,12 @@ test('an old copy that has not been taken over is never given up for room', (t) 
 });
 
 test('without room for the note of what was taken over, the old copies go', () => {
-  const kept = storage(OLD, Object.entries({ ...OLD, ...NEW }).flat().join('').length);
+  const kept = storage(
+    OLD,
+    Object.entries({ ...OLD, ...NEW })
+      .flat()
+      .join('').length,
+  );
   takeOldNames(kept, 'localStorage');
   assert.deepEqual(held(kept), NEW);
   kept.removeItem('starMelee.tweaks');
@@ -105,8 +120,10 @@ test('a list that a tab on the release before began afresh, as its copy was give
 });
 
 test('a storage that refuses everything keeps what it has, and that is reported', (t) => {
-  const kept = storage(OLD, 0), reported: string[] = [];
-  kept.setItem = function (this: Record<string, string>, key: string, value: string) { // (it takes back what it had)
+  const kept = storage(OLD, 0),
+    reported: string[] = [];
+  kept.setItem = function (this: Record<string, string>, key: string, value: string) {
+    // (it takes back what it had)
     if (!key.startsWith('kirby')) throw new DOMException('Over the quota.', 'QuotaExceededError');
     this[key] = value;
   };

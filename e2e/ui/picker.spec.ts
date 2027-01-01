@@ -4,21 +4,44 @@ import { plainPictures } from '../support/fakes/painter.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 
-const WIDE = { width: 1366, height: 650 }, NARROW = { width: 940, height: 720 };
+const WIDE = { width: 1366, height: 650 },
+  NARROW = { width: 940, height: 720 };
 
-const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
-const press = async (page: Page, key: string) => { await page.keyboard.press(key); await tick(page); };
-const ship = (page: Page, i: number) => page.evaluate((i) => { const k = window.starMelee, id = k.picks[i].ship; return { id, name: k.shipById(id)?.name ?? '' }; }, i);
-const choose = (page: Page, ...ids: string[]) => page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i, id)), ids);
+const tick = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.setRendering(false);
+    k.tick(1 / 60);
+  });
+const press = async (page: Page, key: string) => {
+  await page.keyboard.press(key);
+  await tick(page);
+};
+const ship = (page: Page, i: number) =>
+  page.evaluate((i) => {
+    const k = window.starMelee,
+      id = k.picks[i].ship;
+    return { id, name: k.shipById(id)?.name ?? '' };
+  }, i);
+const choose = (page: Page, ...ids: string[]) =>
+  page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i, id)), ids);
 const column = (page: Page, i: number) => page.locator('#players .player').nth(i);
 const card = (page: Page, i: number) => page.locator(`.picked-sheet.p${i}`);
 const row = (page: Page, i: number, id: string) => column(page, i).locator(`.ships li[data-id="${id}"]`);
-const listed = (page: Page, i: number) => column(page, i).locator('.ships li[data-id]').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.id));
+const listed = (page: Page, i: number) =>
+  column(page, i)
+    .locator('.ships li[data-id]')
+    .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.id));
 
-test('each picked ship\'s card stands beside its own column, follows the keys, and gives way to the ship under the mouse', async ({ page }) => {
+test("each picked ship's card stands beside its own column, follows the keys, and gives way to the ship under the mouse", async ({
+  page,
+}) => {
   await page.setViewportSize(WIDE);
   await openGame(page);
-  for (const [i, key] of [[0, 'KeyS'], [1, 'KeyK']] as const) {
+  for (const [i, key] of [
+    [0, 'KeyS'],
+    [1, 'KeyK'],
+  ] as const) {
     await press(page, key);
     await expect(card(page, i).locator('h3')).toContainText((await ship(page, i)).name);
   }
@@ -51,36 +74,74 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await expect(card(page, 1)).toBeVisible();
   await page.evaluate(() => window.starMelee.setMode('melee'));
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
-  await page.evaluate(() => { const k = window.starMelee; k.setMode('duel'); k.startMatch(); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('duel');
+    k.startMatch();
+  });
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
 });
 
 // (One test for all the ships at all the sizes, as opening the game and trying every ship takes seconds.)
-test('every ship\'s card fits beside the columns, over nothing else, and all start at the same height', async ({ page }) => {
+test("every ship's card fits beside the columns, over nothing else, and all start at the same height", async ({
+  page,
+}) => {
   await openGame(page);
-  for (const [width, height] of [[1024, 650], [1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
+  for (const [width, height] of [
+    [1024, 650],
+    [1024, 768],
+    [1280, 720],
+    [1340, 650],
+    [1366, 650],
+    [1920, 1080],
+  ]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
-      const k = window.starMelee, wrong: string[] = [], tops = new Set<number>();
+      const k = window.starMelee,
+        wrong: string[] = [],
+        tops = new Set<number>();
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
       for (const s of k.config.ships) {
         for (const i of [0, 1]) k.choose(i, s.id);
         for (const i of [0, 1]) {
-          const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!, c = el.getBoundingClientRect();
+          const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!,
+            c = el.getBoundingClientRect();
           if (c.width < (innerWidth < 1280 ? 150 : 260)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
           tops.add(c.top);
-          if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset)) wrong.push(`${s.id} ${i}: without its picture or its words`);
-          if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-online', '#btn-fight', '#btn-how', '#arena-link', '#btn-settings', '#sound-toggle']) {
+          if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset))
+            wrong.push(`${s.id} ${i}: without its picture or its words`);
+          if (
+            c.left < 0 ||
+            c.top < 0 ||
+            c.right > innerWidth ||
+            c.bottom > innerHeight ||
+            el.scrollHeight > el.clientHeight ||
+            el.scrollWidth > el.clientWidth
+          )
+            wrong.push(`${s.id} ${i}: cut short`);
+          for (const sel of [
+            '[data-player="0"]',
+            '[data-player="1"]',
+            '#mode-tabs',
+            '#btn-online',
+            '#btn-fight',
+            '#btn-how',
+            '#arena-link',
+            '#btn-settings',
+            '#sound-toggle',
+          ]) {
             const b = box(sel);
-            if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) wrong.push(`${s.id} ${i}: over ${sel}`);
+            if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top)
+              wrong.push(`${s.id} ${i}: over ${sel}`);
           }
           for (const r of el.querySelectorAll('.stat')) {
             const [label, value] = [...r.children].map((x) => x.getBoundingClientRect());
             const lines = document.createRange();
             lines.selectNodeContents(r.children[1]);
-            if (value.width < 30 && lines.getClientRects().length > 1) wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
-            if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25) wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
+            if (value.width < 30 && lines.getClientRects().length > 1)
+              wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
+            if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25)
+              wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
             if (value.top < label.bottom && value.left - label.right < 7) wrong.push(`${s.id} ${i}: ${r.textContent}`);
           }
         }
@@ -93,24 +154,33 @@ test('every ship\'s card fits beside the columns, over nothing else, and all sta
 });
 
 /** The ships whose card doesn't show all there is (`less`), and where the cards start that aren't level with the columns (`off`). */
-const cards = (page: Page) => page.evaluate(() => {
-  const k = window.starMelee, less: string[] = [], off: number[] = [], column = document.querySelector('.player')!.getBoundingClientRect().top;
-  for (const { id } of k.config.ships) {
-    k.choose(0, id);
-    const el = document.querySelector<HTMLElement>('.picked-sheet.p0')!, { top } = el.getBoundingClientRect();
-    if ('brief' in el.dataset || 'bare' in el.dataset || el.scrollHeight > el.clientHeight) less.push(id);
-    if (Math.abs(top - column) > 1) off.push(top);
-  }
-  return { less, off };
-});
+const cards = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      less: string[] = [],
+      off: number[] = [],
+      column = document.querySelector('.player')!.getBoundingClientRect().top;
+    for (const { id } of k.config.ships) {
+      k.choose(0, id);
+      const el = document.querySelector<HTMLElement>('.picked-sheet.p0')!,
+        { top } = el.getBoundingClientRect();
+      if ('brief' in el.dataset || 'bare' in el.dataset || el.scrollHeight > el.clientHeight) less.push(id);
+      if (Math.abs(top - column) > 1) off.push(top);
+    }
+    return { less, off };
+  });
 
-for (const [what, width, height] of [['a laptop\'s window', 1280, 720], ['a narrow window that is high enough', 1024, 1200]] as const) test(`in ${what} every ship's card is whole`, async ({ page }) => {
-  await page.setViewportSize({ width, height });
-  await openGame(page);
-  expect((await cards(page)).less).toEqual([]);
-});
+for (const [what, width, height] of [
+  ["a laptop's window", 1280, 720],
+  ['a narrow window that is high enough', 1024, 1200],
+] as const)
+  test(`in ${what} every ship's card is whole`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openGame(page);
+    expect((await cards(page)).less).toEqual([]);
+  });
 
-test('in a laptop\'s window the cards are level with the lists', async ({ page }) => {
+test("in a laptop's window the cards are level with the lists", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
   expect((await cards(page)).off).toEqual([]);
@@ -121,35 +191,56 @@ test('a card leaves out no more where scroll bars take room', async ({ page, pla
   const without = async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await openGame(page);
-    return page.evaluate(() => window.starMelee.config.ships.map(({ id }) => {
-      window.starMelee.choose(0, id);
-      return [id, ...Object.keys(document.querySelector<HTMLElement>('.picked-sheet.p0')!.dataset)].join(' ');
-    }));
+    return page.evaluate(() =>
+      window.starMelee.config.ships.map(({ id }) => {
+        window.starMelee.choose(0, id);
+        return [id, ...Object.keys(document.querySelector<HTMLElement>('.picked-sheet.p0')!.dataset)].join(' ');
+      }),
+    );
   };
-  const browser = await playwright.chromium.launch({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] }), withBars = await browser.newPage({ baseURL });
+  const browser = await playwright.chromium.launch({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] }),
+    withBars = await browser.newPage({ baseURL });
   try {
     const left = await without(withBars);
-    expect(await withBars.locator('#players .ships').first().evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth), 'there are scroll bars').toBeGreaterThan(5);
+    expect(
+      await withBars
+        .locator('#players .ships')
+        .first()
+        .evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth),
+      'there are scroll bars',
+    ).toBeGreaterThan(5);
     expect(left).toEqual(await without(page));
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+  }
 });
 
 test('in a window of 1280 px no ship in the lists needs a line more for the wider cards', async ({ page }) => {
   await openGame(page);
   const heights = async (width: number) => {
     await page.setViewportSize({ width, height: 720 });
-    return column(page, 0).locator('.ships li').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).offsetHeight));
+    return column(page, 0)
+      .locator('.ships li')
+      .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).offsetHeight));
   };
-  const wide = await heights(1400), narrow = await heights(1280);
+  const wide = await heights(1400),
+    narrow = await heights(1280);
   expect(narrow.length).toBe(wide.length);
-  expect(narrow.flatMap((height, i) => (height > wide[i]! ? [`row ${i}: ${height} px, not ${wide[i]}`] : []))).toEqual([]);
+  expect(narrow.flatMap((height, i) => (height > wide[i]! ? [`row ${i}: ${height} px, not ${wide[i]}`] : []))).toEqual(
+    [],
+  );
 });
 
-test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({ page }) => {
+test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await openGame(page);
   await choose(page, 'bastion_carrier', 'iron_swarm');
-  const lefts = () => card(page, 0).locator('.stat').evaluateAll((stats) => new Set(stats.map((s) => Math.round(s.getBoundingClientRect().left))).size);
+  const lefts = () =>
+    card(page, 0)
+      .locator('.stat')
+      .evaluateAll((stats) => new Set(stats.map((s) => Math.round(s.getBoundingClientRect().left))).size);
   expect(await lefts()).toBe(1);
   await expect(card(page, 0).locator('.about')).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 600 });
@@ -165,15 +256,19 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
   await expect(page.locator('#ship-tip')).toContainText('Bastion Carrier');
 });
 
-test('a ship\'s card shows a picture of it, unless the card is already too tall without one', async ({ page }) => {
+test("a ship's card shows a picture of it, unless the card is already too tall without one", async ({ page }) => {
   await plainPictures(page);
   await noPixels(page);
   await page.setViewportSize(WIDE);
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.starMelee, ship = k.portraits.ship.bind(k.portraits);
+    const k = window.starMelee,
+      ship = k.portraits.ship.bind(k.portraits);
     Object.assign(window, { asked: new Set<string>() });
-    k.portraits.ship = (cfg) => { (window as unknown as { asked: Set<string> }).asked.add(cfg.id); return ship(cfg); };
+    k.portraits.ship = (cfg) => {
+      (window as unknown as { asked: Set<string> }).asked.add(cfg.id);
+      return ship(cfg);
+    };
     // A list that passes over ships on its way asks for no picture of them.
     for (const id of ['talon_interceptor', 'iron_swarm', 'singularity_frigate']) k.choose(0, id);
     k.choose(1, 'singularity_frigate');
@@ -181,9 +276,15 @@ test('a ship\'s card shows a picture of it, unless the card is already too tall 
   });
   const drawn = card(page, 0).locator('img.portrait');
   await tickUntil(page, () => drawn.isVisible());
-  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['singularity_frigate']);
+  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual([
+    'singularity_frigate',
+  ]);
   // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
-  await page.evaluate(() => { const k = window.starMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.startMatch({ seed: 1 });
+    k.tick(1 / 60);
+  });
   await page.keyboard.press('Escape');
   const sheet = page.locator('.pause-ship.p0 img.portrait');
   await tickUntil(page, () => sheet.isVisible());
@@ -199,7 +300,12 @@ test('each list has its own order, which the keys follow and the browser remembe
   const before = await config();
   await choose(page, 'red_marlin');
   await column(page, 0).getByRole('button', { name: 'Name' }).click();
-  const names = await page.evaluate(() => window.starMelee.config.ships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((s) => s.id));
+  const names = await page.evaluate(() =>
+    window.starMelee.config.ships
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => s.id),
+  );
   expect(await listed(page, 0)).toEqual(['random', ...names]);
   expect(await listed(page, 1)).not.toEqual(['random', ...names]);
   expect(await config()).toEqual(before);
@@ -211,12 +317,25 @@ test('each list has its own order, which the keys follow and the browser remembe
   expect(await listed(page, 0)).toEqual(['random', ...names]);
 });
 
-test('typing in a filter box picks nothing by itself; Enter picks the first ship found, and Esc lists them all', async ({ page }) => {
+test('typing in a filter box picks nothing by itself; Enter picks the first ship found, and Esc lists them all', async ({
+  page,
+}) => {
   await page.setViewportSize(WIDE);
   await openGame(page);
   await choose(page, 'talon_interceptor', 'talon_interceptor');
   const box = column(page, 0).getByPlaceholder('Find a ship');
-  const state = () => page.evaluate(() => { const k = window.starMelee; return { ships: k.picks.map((p) => p.ship), human: k.picks[0].human, mode: k.mode, muted: k.sound.muted, state: k.state, overlay: k.overlay }; });
+  const state = () =>
+    page.evaluate(() => {
+      const k = window.starMelee;
+      return {
+        ships: k.picks.map((p) => p.ship),
+        human: k.picks[0].human,
+        mode: k.mode,
+        muted: k.sound.muted,
+        state: k.state,
+        overlay: k.overlay,
+      };
+    });
   const before = await state();
   await box.click();
   await page.keyboard.type('swadfgtm/.'); // every player's keys, the mode key and mute
@@ -251,7 +370,11 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('b');
   const first = row(page, 0, (await listed(page, 0))[0]!);
   const top = () => expect(first).toBeInViewport({ ratio: 0.95 });
-  await page.evaluate(() => { const k = window.starMelee; k.setMode('melee'); k.setMode('duel'); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('melee');
+    k.setMode('duel');
+  });
   await top();
   await page.setViewportSize(NARROW);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -266,12 +389,19 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await top();
 
   await box.fill('-');
-  await expect(row(page, 0, (await ship(page, 0)).id), 'no filter: the pick stays in view').toBeInViewport({ ratio: 0.95 });
+  await expect(row(page, 0, (await ship(page, 0)).id), 'no filter: the pick stays in view').toBeInViewport({
+    ratio: 0.95,
+  });
   await box.press('Enter');
   expect((await ship(page, 0)).id).not.toBe('random');
   // Nor does the Enter that ends a composition pick anything (in Safari it says so only by its keyCode).
   await box.fill('marlin');
-  for (const how of [{ isComposing: true }, { keyCode: 229 }]) await box.evaluate((el, how) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...how })), how);
+  for (const how of [{ isComposing: true }, { keyCode: 229 }])
+    await box.evaluate(
+      (el, how) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...how })),
+      how,
+    );
   await expect(box).toHaveValue('marlin');
 
   // The keys go through what is listed.
@@ -286,23 +416,41 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await expect(box).toHaveValue('');
   // After a fight every ship is listed again.
   await box.fill('carrier');
-  await page.evaluate(() => { const k = window.starMelee; k.startMatch(); k.showMenu(); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.startMatch();
+    k.showMenu();
+  });
   await expect(box).toHaveValue('');
 });
 
-test('online, sorting and filtering are this browser\'s own, and leave the opponent\'s pick alone', async ({ page }) => {
+test("online, sorting and filtering are this browser's own, and leave the opponent's pick alone", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await openGame(page);
   await page.evaluate(() => {
     const sent: { type: string }[] = [];
     Object.assign(window, { sent });
-    window.starMelee.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, 0, 'TEST');
+    window.starMelee.connectOnline(
+      {
+        send: (m: { type: string }) => {
+          sent.push(m);
+        },
+        close() {},
+      } as unknown as NetLink,
+      0,
+      'TEST',
+    );
     window.starMelee.setRendering(false);
   });
   const theirs = await ship(page, 1);
-  const sent = () => page.evaluate(() => (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type === 'pick').length);
+  const sent = () =>
+    page.evaluate(
+      () => (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type === 'pick').length,
+    );
   const before = await sent();
-  await page.evaluate(() => { window.starMelee.picks[0].ready = true; });
+  await page.evaluate(() => {
+    window.starMelee.picks[0].ready = true;
+  });
   for (const i of [0, 1]) {
     await column(page, i).getByRole('button', { name: 'Name' }).click();
     await column(page, i).getByPlaceholder('Find a ship').fill('marlin');
@@ -337,24 +485,39 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 
-test('the cards keep to their columns as the window changes and the menu scrolls, and sorting does not scroll it', async ({ page }) => {
+test('the cards keep to their columns as the window changes and the menu scrolls, and sorting does not scroll it', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openGame(page);
-  const gaps = () => page.evaluate(() => [0, 1].map((i) => {
-    const c = document.querySelector(`.picked-sheet.p${i}`)!.getBoundingClientRect(), p = document.querySelector(`.player[data-player="${i}"]`)!.getBoundingClientRect();
-    return Math.round(i ? c.left - p.right : p.left - c.right);
-  }));
+  const gaps = () =>
+    page.evaluate(() =>
+      [0, 1].map((i) => {
+        const c = document.querySelector(`.picked-sheet.p${i}`)!.getBoundingClientRect(),
+          p = document.querySelector(`.player[data-player="${i}"]`)!.getBoundingClientRect();
+        return Math.round(i ? c.left - p.right : p.left - c.right);
+      }),
+    );
   expect(await gaps()).toEqual([12, 12]);
   await page.setViewportSize({ width: 1500, height: 900 });
   await expect.poll(gaps).toEqual([12, 12]);
   await page.setViewportSize({ width: 1500, height: 450 });
   await choose(page, 'iron_swarm', 'iron_swarm');
-  const tops = () => page.evaluate(() => ['.picked-sheet.p0', '.player'].map((sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().top)));
-  await page.locator('#menu').evaluate((el) => { el.scrollTop = 0; });
+  const tops = () =>
+    page.evaluate(() =>
+      ['.picked-sheet.p0', '.player'].map((sel) =>
+        Math.round(document.querySelector(sel)!.getBoundingClientRect().top),
+      ),
+    );
+  await page.locator('#menu').evaluate((el) => {
+    el.scrollTop = 0;
+  });
   await page.evaluate(() => window.starMelee.setSort(0, 'name'));
   expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
   const before = await tops();
-  await page.locator('#menu').evaluate((el) => { el.scrollTop = 1000; });
+  await page.locator('#menu').evaluate((el) => {
+    el.scrollTop = 1000;
+  });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(await tops()).not.toEqual(before);
   const [sheet, player] = await tops();
@@ -362,20 +525,28 @@ test('the cards keep to their columns as the window changes and the menu scrolls
   expect(await tops(), 'a redraw moves nothing').toEqual([sheet, player]);
 });
 
-test('by touch, no picked ship\'s card shows', async ({ page }) => {
+test("by touch, no picked ship's card shows", async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => { const k = window.starMelee; k.touchUi = true; k.render(); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.touchUi = true;
+    k.render();
+  });
   await page.setViewportSize({ width: 1024, height: 768 });
-  expect(await column(page, 0).evaluate((el) => (el as HTMLElement).offsetWidth), 'nor does a column make room for one').toBe(380);
+  expect(
+    await column(page, 0).evaluate((el) => (el as HTMLElement).offsetWidth),
+    'nor does a column make room for one',
+  ).toBe(380);
   for (const size of [WIDE, { width: 1024, height: 768 }]) {
     await page.setViewportSize(size);
     await expect(page.locator('.picked-sheet')).toHaveCount(0);
   }
 });
 
-test('a mod\'s very long ship name wraps in its row and its card', async ({ page }) => {
+test("a mod's very long ship name wraps in its row and its card", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await openGame(page, { tweaks: { 'config/ships/red_marlin.json': { name: 'W'.repeat(60) } } });
   await choose(page, 'red_marlin');
-  for (const el of [card(page, 0), row(page, 0, 'red_marlin'), column(page, 0).locator('.ships')]) expect(await el.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  for (const el of [card(page, 0), row(page, 0, 'red_marlin'), column(page, 0).locator('.ships')])
+    expect(await el.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });

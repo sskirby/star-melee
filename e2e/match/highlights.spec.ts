@@ -8,7 +8,8 @@ test('the highlights play by themselves, and their button skips to the result', 
     k.setRendering(false);
     k.startMatch({ seed: 1 });
     for (let i = 0; i < 300; i++) k.tick(1 / 60);
-    const w = k.world!, s = w.ships[1];
+    const w = k.world!,
+      s = w.ships[1];
     Object.assign(s, { shield: 0, invuln: 0 });
     w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
     for (let i = 0; i < 900 && !k.rewatch.toldMoment; i++) k.tick(1 / 60);

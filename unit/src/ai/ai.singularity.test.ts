@@ -19,7 +19,8 @@ test('the computer pilot steers clear of one in its way, and of no other', () =>
     const { w, s } = scene('dominion_wedge');
     w.ships[1].cloak = 99; // nobody to fight
     Object.assign(s, { x: 0, y, vx: 200, vy: 0, angle: radians(0) });
-    const pilot = new AIPilot(w, s), hole = pilot.fallsInto();
+    const pilot = new AIPilot(w, s),
+      hole = pilot.fallsInto();
     const { left, right } = pilot.think();
     return { hole: hole?.kind ?? null, turns: left || right };
   };
@@ -56,7 +57,8 @@ test('the computer pilot flies an agile ship out of the pull, which would have i
   const crashes = (flown: boolean) => {
     const { w, s, t } = duel('talon_interceptor', 'dominion_wedge', { rules: weightless });
     Object.assign(t, { x: 2300, y: -1300, cloak: 99 });
-    const well = open(w, t, 0, 400, true), pilot = new AIPilot(w, s);
+    const well = open(w, t, 0, 400, true),
+      pilot = new AIPilot(w, s);
     Object.assign(s, { x: 300, y: 400, angle: radians(Math.PI), vx: -60 });
     for (let i = 0; i < well.duration / w.dt; i++) w.step([flown ? pilot.update() : {}]);
     return s.crew < s.cfg.crew;
@@ -69,12 +71,23 @@ function falling(id: string, noseOff: number) {
   const { w, s, t } = duel(id, 'dominion_wedge', { rules: weightless });
   Object.assign(t, { x: 2300, y: -1300 });
   const well = open(w, t, 0, 400, true);
-  Object.assign(s, { x: well.r + s.r + 60, y: 400, vx: -150, angle: radians(Math.PI - fromDegrees(noseOff)), energy: s.cfg.energy.max });
+  Object.assign(s, {
+    x: well.r + s.r + 60,
+    y: 400,
+    vx: -150,
+    angle: radians(Math.PI - fromDegrees(noseOff)),
+    energy: s.cfg.energy.max,
+  });
   return new AIPilot(w, s).think();
 }
 
 test('computer pilots use what gets them out of a fall into the central body to get out of one into a singularity', () => {
-  for (const [id, noseOff] of [['veiled_crescent', 0], ['paradox_box', 0], ['umbral_weaver', 180], ['teardrop_probe', 180]] as const) {
+  for (const [id, noseOff] of [
+    ['veiled_crescent', 0],
+    ['paradox_box', 0],
+    ['umbral_weaver', 180],
+    ['teardrop_probe', 180],
+  ] as const) {
     assert.equal(falling(id, noseOff).secondary, true, id);
   }
   assert.equal(falling('umbral_weaver', 0).secondary, false, 'not a blink straight at it');
@@ -88,31 +101,50 @@ test('a computer pilot that rams breaks off for a singularity in between', () =>
     const pilot = new AIPilot(w, s);
     w.useAbility(s, 'secondary');
     let crashed = false;
-    for (let i = 0; i < 3 / w.dt; i++) { const crew = s.crew; w.step([pilot.update()]); crashed ||= s.crew < crew && w.wells.some((h) => w.arena.distance(s, h) < 90); }
+    for (let i = 0; i < 3 / w.dt; i++) {
+      const crew = s.crew;
+      w.step([pilot.update()]);
+      crashed ||= s.crew < crew && w.wells.some((h) => w.arena.distance(s, h) < 90);
+    }
     return crashed;
   };
   assert.equal(lost(true), false);
 });
 
-test('the pilot\'s forecasts of a bomb stop at a singularity, but not at one that has collapsed by then', () => {
+test("the pilot's forecasts of a bomb stop at a singularity, but not at one that has collapsed by then", () => {
   const forecast = (left: number) => {
     const { w, s, t } = duel('nova_ascendant', 'dominion_wedge', { rules: weightless });
-    const pilot = new AIPilot(w, s), nova = ability(s.cfg, 'secondary', 'projectile');
+    const pilot = new AIPilot(w, s),
+      nova = ability(s.cfg, 'secondary', 'projectile');
     t.x = 600;
     if (left) open(w, t, 200, 400).t = left;
-    const timed = spawnProjectile(w, t, { x: 0, y: 400, angle: radians(0), speed: 100, ab: { ...CHARGE, well: undefined, lifetime: 4, fuse: true } });
+    const timed = spawnProjectile(w, t, {
+      x: 0,
+      y: 400,
+      angle: radians(0),
+      speed: 100,
+      ab: { ...CHARGE, well: undefined, lifetime: 4, fuse: true },
+    });
     const until = untilBlast(pilot, timed);
     w.projectiles.length = 0;
-    return { trips: willTrip(pilot, nova, t), until: Math.round(until * 10) / 10, bombsUs: bombsUs(pilot, { ...nova, explode: { ...nova.explode!, proximity: 0 } }, t) };
+    return {
+      trips: willTrip(pilot, nova, t),
+      until: Math.round(until * 10) / 10,
+      bombsUs: bombsUs(pilot, { ...nova, explode: { ...nova.explode!, proximity: 0 } }, t),
+    };
   };
-  const free = forecast(0), stopped = forecast(99);
+  const free = forecast(0),
+    stopped = forecast(99);
   assert.deepEqual([free.trips, free.until, free.bombsUs], [true, 4, false]);
   assert.deepEqual([stopped.trips, stopped.until < 2, stopped.bombsUs], [false, true, true]);
   assert.deepEqual(forecast(0.05), free);
 });
 
 test('the pilot holds on to a charge that opens on release when an enemy comes near', () => {
-  const { w, s, t } = duel(FRIGATE, 'dominion_wedge', { rules: weightless, aCfg: withAbility(FRIGATE, 'secondary', { burstOnRelease: true }) });
+  const { w, s, t } = duel(FRIGATE, 'dominion_wedge', {
+    rules: weightless,
+    aCfg: withAbility(FRIGATE, 'secondary', { burstOnRelease: true }),
+  });
   t.x = 400;
   w.step([{ secondary: true }]);
   t.x = 200;
@@ -132,7 +164,9 @@ test('the pilot blinks after an enemy far ahead, but not to right beside a singu
 });
 
 test('the pilot keeps as far from a singularity whatever the central body is', () => {
-  const { w, s, well } = scene(), pilot = new AIPilot(w, s), before = pilot.safeDistance(well);
+  const { w, s, well } = scene(),
+    pilot = new AIPilot(w, s),
+    before = pilot.safeDistance(well);
   w.theme = { ...w.theme, centralBody: { ...w.theme.centralBody, densityMultiplier: 2 } };
   assert.equal(pilot.safeDistance(well), before);
 });

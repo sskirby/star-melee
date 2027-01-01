@@ -7,11 +7,18 @@ import { sendVisit } from '../../src/app/usage-sender.ts';
 import type { SentUsage } from '../../src/telemetry/usage-rows.ts';
 
 test('a match that ends in the game goes to the service, after the visit', async (t) => {
-  const p = await openGame(), sent: SentUsage[] = [];
-  t.mock.method(globalThis, 'fetch', async (_url: string, { body }: { body: string }) => { sent.push(JSON.parse(body)); return Response.json({}, { status: 202 }); });
+  const p = await openGame(),
+    sent: SentUsage[] = [];
+  t.mock.method(globalThis, 'fetch', async (_url: string, { body }: { body: string }) => {
+    sent.push(JSON.parse(body));
+    return Response.json({}, { status: 202 });
+  });
   Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
   sendVisit('game');
   p.game.startMatch();
   p.destroy(1);
-  assert.deepEqual(sent.map((s) => s.match?.mode), [undefined, 'melee']);
+  assert.deepEqual(
+    sent.map((s) => s.match?.mode),
+    [undefined, 'melee'],
+  );
 });

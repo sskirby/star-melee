@@ -22,7 +22,13 @@ test('a game whose first frame loses the camera fails that check, every time', a
       set: (g: Window['starMelee']) => {
         game = g;
         const { frame } = g;
-        g.frame = (at) => { if (at < g.last) g.renderer.updateCamera = () => { g.renderer.view.x = NaN; }; frame.call(g, at); };
+        g.frame = (at) => {
+          if (at < g.last)
+            g.renderer.updateCamera = () => {
+              g.renderer.view.x = NaN;
+            };
+          frame.call(g, at);
+        };
       },
     });
   });

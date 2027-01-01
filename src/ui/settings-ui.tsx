@@ -7,7 +7,15 @@ import { KEY_LAYOUTS } from '../settings/key-layouts.ts';
 import { keyLabel } from '../settings/key-letters.ts';
 import { PlayerNameBox } from './kit/player-name-box.tsx';
 import { isRude } from '../leaderboard/rude-names.ts';
-import { DETAILS, savingBattery, settings, SHIP_MARKS_SHOWN, type Detail, type Settings, type ShipMarks } from '../settings/settings.ts';
+import {
+  DETAILS,
+  savingBattery,
+  settings,
+  SHIP_MARKS_SHOWN,
+  type Detail,
+  type Settings,
+  type ShipMarks,
+} from '../settings/settings.ts';
 import { SidePage } from './kit/side-page.tsx';
 import { Button, cx, Section, Slider, SwitchButton } from './kit/ui-kit.tsx';
 
@@ -18,16 +26,30 @@ export function VolumeSlider({ g }: GameProps) {
   const volume = g.sound.muted ? 0 : g.sound.volume;
   return (
     <span className="flex items-center gap-2">
-      <Slider aria-label="Volume" className="w-32" value={volume} onChange={(v) => g.sound.setVolume(v)} onStart={() => g.sound.startVolume()} onSettle={() => g.sound.settleVolume()} />
+      <Slider
+        aria-label="Volume"
+        className="w-32"
+        value={volume}
+        onChange={(v) => g.sound.setVolume(v)}
+        onStart={() => g.sound.startVolume()}
+        onSettle={() => g.sound.settleVolume()}
+      />
       <span className="volume w-9 text-right text-xs">{Math.round(volume * 100)}%</span>
-    </span>);
+    </span>
+  );
 }
 
 const GearIcon = ({ className }: { className: string }) => (
-  <svg className={`fill-none stroke-current stroke-2 [stroke-linecap:round] ${className}`} viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="6.6" />
+  <svg
+    className={`fill-none stroke-current stroke-2 [stroke-linecap:round] ${className}`}
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="6.6" />
     <path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" />
-  </svg>);
+  </svg>
+);
 
 /** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
 const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
@@ -40,62 +62,110 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
   const { online, tweaks } = g;
   if (online?.hostTweaks) return 'host';
   if (tweaks.tweaksOff || !tweaks.tweaked) return null;
-  return !playsAsHost(g) || Object.keys(tweaks.files ?? {}).some((file) => KEPT_BY_GUESTS.includes(file)) ? 'own' : null;
+  return !playsAsHost(g) || Object.keys(tweaks.files ?? {}).some((file) => KEPT_BY_GUESTS.includes(file))
+    ? 'own'
+    : null;
 };
 
 /** A guest whose ships and rules differ from the host's plays with the host's. */
-const playsAsHost = ({ online, config, ownConfig }: Game): boolean => !!online && online.me !== 0 && config.game !== ownConfig.game;
+const playsAsHost = ({ online, config, ownConfig }: Game): boolean =>
+  !!online && online.me !== 0 && config.game !== ownConfig.game;
 
 /** What the Settings say of the tweaks there are, '' if there are none. */
 function tweaksNote(g: Game): string {
   const { tweaked, tweaksOff, saved } = g.tweaks;
-  if (g.online?.hostTweaks) return 'You are playing with the host\'s tweaks.';
+  if (g.online?.hostTweaks) return "You are playing with the host's tweaks.";
   if (!saved && !tweaked) return '';
-  if (playsAsHost(g)) return 'The ships and rules are the host\'s, not your own.';
+  if (playsAsHost(g)) return "The ships and rules are the host's, not your own.";
   return tweaksOff ? 'Yours are off for this visit.' : `${tweaked} file${tweaked === 1 ? '' : 's'} changed.`;
 }
 
 /** Over the gear's lower right, while tweaks are played with. */
 const Wrench = () => (
-  <svg className="wrench absolute -right-1.5 -bottom-1.5 size-4 fill-gold stroke-space stroke-[2.5] [paint-order:stroke]" viewBox="0 0 24 24" aria-hidden="true">
+  <svg
+    className="wrench absolute -right-1.5 -bottom-1.5 size-4 fill-gold stroke-space stroke-[2.5] [paint-order:stroke]"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
     <path d="M22 6.5a6 6 0 0 1-8 5.6L6 20.2a2.6 2.6 0 0 1-3.7-3.7l8.1-8A6 6 0 0 1 18 1l-3.5 3.5 1 3.5 3.5 1L22 5.5z" />
-  </svg>);
+  </svg>
+);
 
 /** What the gear is called: it says, too, that tweaks are played with. */
 const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => (
-  <Button id="btn-settings" aria-label={gearName(g)} title={g.settingsKey && !g.touchUi ? `${gearName(g)} (${keyLabel(g.settingsKey)})` : gearName(g)} aria-pressed={g.sidePage === 'settings'} className={cx('flex items-center bg-space/65 px-2.5 py-[5px]', g.sidePage === 'settings' && 'border-gold text-gold')} onClick={() => g.toggleSettings()}>
-    <span className={cx('relative', tweaksOf(g) && 'text-gold')}><GearIcon className="size-5" />{tweaksOf(g) && <Wrench />}</span>
-  </Button>);
+  <Button
+    id="btn-settings"
+    aria-label={gearName(g)}
+    title={g.settingsKey && !g.touchUi ? `${gearName(g)} (${keyLabel(g.settingsKey)})` : gearName(g)}
+    aria-pressed={g.sidePage === 'settings'}
+    className={cx(
+      'flex items-center bg-space/65 px-2.5 py-[5px]',
+      g.sidePage === 'settings' && 'border-gold text-gold',
+    )}
+    onClick={() => g.toggleSettings()}
+  >
+    <span className={cx('relative', tweaksOf(g) && 'text-gold')}>
+      <GearIcon className="size-5" />
+      {tweaksOf(g) && <Wrench />}
+    </span>
+  </Button>
+);
 
 /** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
 /** One setting: its name, a word on it, and what sets it, which goes below where there is no room beside. */
 const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2">
+  <div
+    role="group"
+    aria-label={label}
+    className="flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2"
+  >
     <div className="min-w-20 flex-1">
       <div className="text-sm font-semibold">{label}</div>
       {hint && <div className="text-xs opacity-65 phone:text-2xs">{hint}</div>}
     </div>
-    <div className="ml-auto flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
-  </div>);
+    <div className="ml-auto flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">
+      {children}
+    </div>
+  </div>
+);
 
 /** The settings that are on or off. */
 type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
 const OnOff = ({ g, of, label, hint }: GameProps & { of: Switch; label: string; hint?: ReactNode }) => (
   <Row label={label} hint={hint}>
-    {[true, false].map((on) => <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>{on ? 'On' : 'Off'}</SwitchButton>)}
-  </Row>);
+    {[true, false].map((on) => (
+      <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>
+        {on ? 'On' : 'Off'}
+      </SwitchButton>
+    ))}
+  </Row>
+);
 
 /** The frames drawn a second, if the player wants to see them: over a fight, and beside the switch for it. HudUpdates (src/ui/hud.ts) writes it. */
-export const FrameRate = ({ className }: { className: string }) => settings().frameRate
-  && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_var(--color-black)]', className)}></div>;
+export const FrameRate = ({ className }: { className: string }) =>
+  settings().frameRate && (
+    <div
+      id="fps"
+      data-keep-clear
+      className={cx(
+        'pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_var(--color-black)]',
+        className,
+      )}
+    ></div>
+  );
 
-const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
+const DETAIL_NAMES: Readonly<Record<Detail, string>> = {
+  auto: 'Auto',
+  high: 'High',
+  low: 'Low',
+  battery: 'Save battery',
+};
 
 const MARKS_NAMES: Readonly<Record<ShipMarks, string>> = { auto: 'Auto', on: 'On', off: 'Off' };
 
@@ -104,46 +174,115 @@ const MARKS_NAMES: Readonly<Record<ShipMarks, string>> = { auto: 'Auto', on: 'On
  * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
  */
 function Tweaks({ g }: GameProps) {
-  const note = tweaksNote(g), may = mayEdit(g);
+  const note = tweaksNote(g),
+    may = mayEdit(g);
   if (g.overlay !== 'menu' || (!note && !may)) return null;
   return (
-    <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[calc(96*var(--vw))] shrink-0', !note && 'phone:[display:none]')}>
-      <Row label={may ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{may && ' Online, everyone plays with the host\'s.'}</>}>
-        {may && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
+    <Section
+      title="Tweaks"
+      className={cx(LOW, 'w-[900px] max-w-[calc(96*var(--vw))] shrink-0', !note && 'phone:[display:none]')}
+    >
+      <Row
+        label={may ? 'Change the ships and the rules' : 'Ships and rules'}
+        hint={
+          <>
+            {note && (
+              <span id="tweaks-note" className="text-gold">
+                {note}
+              </span>
+            )}
+            {may && " Online, everyone plays with the host's."}
+          </>
+        }
+      >
+        {may && (
+          <Button id="btn-tweaks" onClick={() => g.openEditor()}>
+            Open the tweaks editor
+          </Button>
+        )}
       </Row>
-    </Section>);
+    </Section>
+  );
 }
 
 export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   // Whether the camera shakes follows the system's own setting until the player says otherwise.
   const [, redraw] = useState(0);
   useEffect(() => {
-    const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)'), changed = () => redraw((n) => n + 1);
+    const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)'),
+      changed = () => redraw((n) => n + 1);
     lessMotion.addEventListener('change', changed);
     return () => lessMotion.removeEventListener('change', changed);
   }, []);
-  const { batterySaver } = g.config.game.render, silent = g.sound.status === 'off'; // (the config has no sound at all)
+  const { batterySaver } = g.config.game.render,
+    silent = g.sound.status === 'off'; // (the config has no sound at all)
   return (
     <SidePage g={g} id="settings" title="Settings" closeId="btn-settings-close" wait={wait}>
       <div className="grid w-[900px] max-w-[calc(96*var(--vw))] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
         <div className="flex flex-col gap-2.5 phone:gap-2">
-          <Section title="You" className={cx(LOW, silent && 'flex-1')}><Row label="Your name" hint={isRude(g.myName) ? <span role="status" className="name-refused text-gold">Can't go on the leaderboard</span> : 'For online play and the leaderboard'}><PlayerNameBox g={g} id="settings-name" className="w-40 py-1" /></Row>
-            {!g.touchOnly && <Row label="Keys" hint={KEY_LAYOUTS[settings().keyLayout].name}><Button id="btn-keys" onClick={() => g.openSidePage('keys')}>Change keys</Button></Row>}
+          <Section title="You" className={cx(LOW, silent && 'flex-1')}>
+            <Row
+              label="Your name"
+              hint={
+                isRude(g.myName) ? (
+                  <span role="status" className="name-refused text-gold">
+                    Can't go on the leaderboard
+                  </span>
+                ) : (
+                  'For online play and the leaderboard'
+                )
+              }
+            >
+              <PlayerNameBox g={g} id="settings-name" className="w-40 py-1" />
+            </Row>
+            {!g.touchOnly && (
+              <Row label="Keys" hint={KEY_LAYOUTS[settings().keyLayout].name}>
+                <Button id="btn-keys" onClick={() => g.openSidePage('keys')}>
+                  Change keys
+                </Button>
+              </Row>
+            )}
           </Section>
-          {!silent && <Section title="Sound" className={cx(LOW, 'flex-1')}><Row label="Volume"><VolumeSlider g={g} /></Row></Section>}
+          {!silent && (
+            <Section title="Sound" className={cx(LOW, 'flex-1')}>
+              <Row label="Volume">
+                <VolumeSlider g={g} />
+              </Row>
+            </Section>
+          )}
         </div>
         <Section title="Picture" className={LOW}>
           <OnOff g={g} of="cameraShake" label="Camera shake" hint="When something blows up" />
-          <Row label="Detail" hint={savingBattery() ? `${batterySaver.maxFramesPerSecond} fps, less sharp` : 'Low for slow devices'}>
-            {DETAILS.map((d) => <SwitchButton key={d} pressed={settings().detail === d} onClick={() => g.changeSetting('detail', d)}>{DETAIL_NAMES[d]}</SwitchButton>)}
+          <Row
+            label="Detail"
+            hint={savingBattery() ? `${batterySaver.maxFramesPerSecond} fps, less sharp` : 'Low for slow devices'}
+          >
+            {DETAILS.map((d) => (
+              <SwitchButton key={d} pressed={settings().detail === d} onClick={() => g.changeSetting('detail', d)}>
+                {DETAIL_NAMES[d]}
+              </SwitchButton>
+            ))}
           </Row>
-          <OnOff g={g} of="frameRate" label="Show frame rate" hint={settings().frameRate ? <FrameRate className="" /> : 'In a fight'} />
+          <OnOff
+            g={g}
+            of="frameRate"
+            label="Show frame rate"
+            hint={settings().frameRate ? <FrameRate className="" /> : 'In a fight'}
+          />
         </Section>
         <Section title="In a fight" className={cx(LOW, 'min-[640px]:col-span-2')}>
           <div className="grid grid-cols-1 gap-x-9 min-[640px]:grid-cols-2 phone:min-[800px]:grid-cols-3 phone:gap-x-4 phone:text-sm/4">
             <OnOff g={g} of="shipGauges" label="Crew and energy around ships" />
             <Row label="Ship markers" hint="Auto: with others">
-              {SHIP_MARKS_SHOWN.map((when) => <SwitchButton key={when} pressed={settings().shipMarks === when} onClick={() => g.changeSetting('shipMarks', when)}>{MARKS_NAMES[when]}</SwitchButton>)}
+              {SHIP_MARKS_SHOWN.map((when) => (
+                <SwitchButton
+                  key={when}
+                  pressed={settings().shipMarks === when}
+                  onClick={() => g.changeSetting('shipMarks', when)}
+                >
+                  {MARKS_NAMES[when]}
+                </SwitchButton>
+              ))}
             </Row>
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />
             <OnOff g={g} of="wayOut" label="Arrow out of deep gravity" />
@@ -152,7 +291,20 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </div>
         </Section>
       </div>
-      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.{g.overlay !== 'menu' && tweaksOf(g) && <span id="tweaks-on" className="text-gold"> {tweaksOf(g) === 'host' ? 'The host\'s tweaks are on.' : mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.'}</span>}</p>
+      <p className="m-0 shrink-0 text-xs opacity-65">
+        Saved in this browser. Online, every player has their own.
+        {g.overlay !== 'menu' && tweaksOf(g) && (
+          <span id="tweaks-on" className="text-gold">
+            {' '}
+            {tweaksOf(g) === 'host'
+              ? "The host's tweaks are on."
+              : mayEdit(g)
+                ? 'Your tweaks are on: change them from the main menu.'
+                : 'Your tweaks are on.'}
+          </span>
+        )}
+      </p>
       <Tweaks g={g} />
-    </SidePage>);
+    </SidePage>
+  );
 }

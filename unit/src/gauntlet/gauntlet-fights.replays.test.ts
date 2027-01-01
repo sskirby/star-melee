@@ -19,18 +19,25 @@ const replays = (async (): Promise<ReplayResult> => {
   // Every ordered pair of ships with random keys, plus each ship AI vs AI against the next and every third through a gauntlet,
   // dealt out to one worker per core.
   const workers = clamp(availableParallelism(), 1, 16);
-  const shares = Array.from({ length: workers }, () => ({ pairs: [] as [number, number][], aiPairs: [] as [number, number][], runs: [] as number[] }));
+  const shares = Array.from({ length: workers }, () => ({
+    pairs: [] as [number, number][],
+    aiPairs: [] as [number, number][],
+    runs: [] as number[],
+  }));
   let n = 0;
-  for (let i = 0; i < ships.length; i++) for (let j = 0; j < ships.length; j++) shares[n++ % workers].pairs.push([i, j]);
+  for (let i = 0; i < ships.length; i++)
+    for (let j = 0; j < ships.length; j++) shares[n++ % workers].pairs.push([i, j]);
   for (let i = 0; i < ships.length; i++) shares[n++ % workers].aiPairs.push([i, (i + 1) % ships.length]);
   // (Those whose crew flies out in drones, too: it counts as saved.)
-  for (let i = 0; i < ships.length; i++) if (i % 3 === 0 || JSON.stringify(ships[i]).includes('"crewFromShip":true')) shares[n++ % workers].runs.push(i);
-  const run = (share: (typeof shares)[number]) => new Promise<ReplayResult>((resolve, reject) => {
-    const w = new Worker(new URL('./replay-worker.ts', import.meta.url), { workerData: share });
-    w.once('message', resolve);
-    w.once('error', reject);
-    w.once('exit', (code) => reject(new Error(`replay worker exited with code ${code}`)));
-  });
+  for (let i = 0; i < ships.length; i++)
+    if (i % 3 === 0 || JSON.stringify(ships[i]).includes('"crewFromShip":true')) shares[n++ % workers].runs.push(i);
+  const run = (share: (typeof shares)[number]) =>
+    new Promise<ReplayResult>((resolve, reject) => {
+      const w = new Worker(new URL('./replay-worker.ts', import.meta.url), { workerData: share });
+      w.once('message', resolve);
+      w.once('error', reject);
+      w.once('exit', (code) => reject(new Error(`replay worker exited with code ${code}`)));
+    });
   const results = await Promise.all(shares.map(run));
   return { failures: results.flatMap((r) => r.failures), hashes: Object.assign({}, ...results.map((r) => r.hashes)) };
 })();
@@ -52,5 +59,9 @@ test('every matchup plays out exactly as recorded', async () => {
   }
   const recorded = JSON.parse(await readFile(GOLDEN, 'utf8')) as Record<string, number>;
   const changed = Object.keys({ ...recorded, ...sorted }).filter((k) => recorded[k] !== sorted[k]);
-  assert.deepEqual(changed, [], `${changed.length} fights no longer play out as recorded. If that is intended, run \`mise run record-replays\`.`);
+  assert.deepEqual(
+    changed,
+    [],
+    `${changed.length} fights no longer play out as recorded. If that is intended, run \`mise run record-replays\`.`,
+  );
 });

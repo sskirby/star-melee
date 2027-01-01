@@ -17,7 +17,11 @@ import type { EveryField, Mine, Part, Platform, Transport } from './entities.ts'
 import type { PlatformConfig } from '../config/types.ts';
 
 /** Platforms for one side of a fight. */
-export interface PlatformGuard { side: number; count: number; spec: PlatformConfig }
+export interface PlatformGuard {
+  side: number;
+  count: number;
+  spec: PlatformConfig;
+}
 
 /** The gun starts to aim once it points this close to its target. */
 const ON_TARGET = fromDegrees(8);
@@ -25,26 +29,63 @@ const ON_TARGET = fromDegrees(8);
 const LEAN = degrees(200);
 
 /** Where a rock is in the way, they start this much further round, one way or the other: the least of so many steps that clears them all. */
-const STEP_ASIDE = fromDegrees(5), MOST_STEPS = 36;
+const STEP_ASIDE = fromDegrees(5),
+  MOST_STEPS = 36;
 
 /** Spread them round the central body, anywhere on their orbit to start with, but not inside a rock as the fight begins. */
-export function placePlatforms(world: World, { side, count, spec }: PlatformGuard, draw: () => number = world.rng): void {
-  const drawn = draw() * FULL_TURN, first = world.time > 0 ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */ : clearOfRocks(world, drawn, count, spec);
+export function placePlatforms(
+  world: World,
+  { side, count, spec }: PlatformGuard,
+  draw: () => number = world.rng,
+): void {
+  const drawn = draw() * FULL_TURN,
+    first =
+      world.time > 0
+        ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */
+        : clearOfRocks(world, drawn, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
-    const p: EveryField<Platform> = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count, presence: 1, leaving: undefined };
+    const p: EveryField<Platform> = {
+      id: world.nextId++,
+      kind: 'platform',
+      side,
+      spec,
+      orbit,
+      out: world.theme.centralBody.radius + spec.height,
+      angle: orbit,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: spec.radius,
+      mass: 0,
+      alive: true,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      aim: 0,
+      rest: (spec.restSeconds * (i + 1)) / count,
+      presence: 1,
+      leaving: undefined,
+    };
     placeInOrbit(world, p);
     world.add(world.platforms, p);
   }
 }
 
 /** Where the first of so many platforms can start so that none is inside a rock, as near as can be to where it was `drawn`. Right there if there is no such place. */
-function clearOfRocks({ arena, centralBody, theme, asteroids }: World, drawn: number, count: number, { radius: r, height }: PlatformConfig): number {
-  const out = theme.centralBody.radius + height, at = { x: 0, y: 0, r };
-  const clear = (first: number) => Array.from({ length: count }, (_, i) => first + (i * FULL_TURN) / count).every((orbit) => {
-    arena.place(at, centralBody.x + cos(orbit) * out, centralBody.y + sin(orbit) * out);
-    return !asteroids.some((a) => arena.touching(at, a));
-  });
+function clearOfRocks(
+  { arena, centralBody, theme, asteroids }: World,
+  drawn: number,
+  count: number,
+  { radius: r, height }: PlatformConfig,
+): number {
+  const out = theme.centralBody.radius + height,
+    at = { x: 0, y: 0, r };
+  const clear = (first: number) =>
+    Array.from({ length: count }, (_, i) => first + (i * FULL_TURN) / count).every((orbit) => {
+      arena.place(at, centralBody.x + cos(orbit) * out, centralBody.y + sin(orbit) * out);
+      return !asteroids.some((a) => arena.touching(at, a));
+    });
   for (let steps = 0; steps <= MOST_STEPS; steps++) {
     const either = [drawn + steps * STEP_ASIDE, drawn - steps * STEP_ASIDE].find(clear);
     if (either !== undefined) return either;
@@ -59,7 +100,9 @@ const PLATFORM_SEED = 0x51ed270b;
 export function placeDefenses(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.defensePlatforms;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
-  const { perPlanet, ...spec } = cfg, draw = makeRng((seed ^ PLATFORM_SEED) >>> 0), count = Math.floor(perPlanet + draw());
+  const { perPlanet, ...spec } = cfg,
+    draw = makeRng((seed ^ PLATFORM_SEED) >>> 0),
+    count = Math.floor(perPlanet + draw());
   if (count) placePlatforms(world, { side: NOBODY, count, spec }, draw);
 }
 
@@ -67,15 +110,18 @@ export function placeDefenses(world: World, seed = world.seed): void {
 export const isNeutral = (p: Platform): boolean => p.side === NOBODY;
 
 /** Is there anybody to give the word to fire? One of nobody's needs no word, but holds its fire once the fight is decided, as mines do. */
-const isManned = (world: World, p: Platform): boolean => (isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side));
+const isManned = (world: World, p: Platform): boolean =>
+  isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side);
 
 /** The line its beam would go along now, from the muzzle. */
-export const aimingLine = (world: World, p: Platform): Ray => new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+export const aimingLine = (world: World, p: Platform): Ray =>
+  new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
 
 /** On its way up or down it turns its nose the way it goes. */
 function faceWay(p: Platform, dt: number): void {
   if (!p.vx && !p.vy) return;
-  const off = normAngle(courseOf(p) - p.angle), most = turnIn(LEAN, dt);
+  const off = normAngle(courseOf(p) - p.angle),
+    most = turnIn(LEAN, dt);
   p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
 }
 
@@ -85,11 +131,19 @@ export function updatePlatforms(world: World): void {
     if (!p.alive) continue;
     p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
     placeInOrbit(world, p);
-    if (!isWhole(p)) { p.aim = 0; faceWay(p, dt); continue; }
+    if (!isWhole(p)) {
+      p.aim = 0;
+      faceWay(p, dt);
+      continue;
+    }
     const foe = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
-    if (!isManned(world, p) || !foe || isCloaked(foe)) { p.aim = 0; continue; }
-    const off = normAngle(world.arena.bearing(p, foe) - p.angle), most = turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, dt);
+    if (!isManned(world, p) || !foe || isCloaked(foe)) {
+      p.aim = 0;
+      continue;
+    }
+    const off = normAngle(world.arena.bearing(p, foe) - p.angle),
+      most = turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, dt);
     p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
     if (p.aim > 0) {
       p.aim = drain(p.aim, dt);
@@ -100,17 +154,28 @@ export function updatePlatforms(world: World): void {
       continue;
     }
     p.rest = drain(p.rest, dt);
-    if (p.rest <= 0 && within(off, ON_TARGET) && world.arena.distance(p, foe) < p.spec.range && reachOf(world, p) > world.arena.distance(p, foe) - foe.r - p.r /* (from the muzzle) */) p.aim = p.spec.aimSeconds;
+    if (
+      p.rest <= 0 &&
+      within(off, ON_TARGET) &&
+      world.arena.distance(p, foe) < p.spec.range &&
+      reachOf(world, p) > world.arena.distance(p, foe) - foe.r - p.r /* (from the muzzle) */
+    )
+      p.aim = p.spec.aimSeconds;
   }
 }
 
 /** Those that are all there: not rising or falling (src/sim/new-body.ts). */
-const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] => (world.bodiesSoFar > 1 ? list.filter(isWhole) : list);
+const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] =>
+  world.bodiesSoFar > 1 ? list.filter(isWhole) : list;
 
 /** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/convoy.ts) and the parts of a flagship (src/sim/flagship.ts). */
-export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...whole(world, world.platforms), ...world.transports, ...world.parts] : whole(world, world.platforms));
+export const solidStructures = (world: World): (Platform | Transport | Part)[] =>
+  world.transports.length || world.parts.length
+    ? [...whole(world, world.platforms), ...world.transports, ...world.parts]
+    : whole(world, world.platforms);
 /** Those, and the mines of a minefield (src/sim/mines.ts), which can be shot too but that nothing bounces off. */
-export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...whole(world, world.mines)] : solidStructures(world));
+export const structures = (world: World): (Platform | Transport | Part | Mine)[] =>
+  world.mines.length ? [...solidStructures(world), ...whole(world, world.mines)] : solidStructures(world);
 
 export function damagePlatform(world: World, p: Platform, amount: number): void {
   if (!p.alive) return;
@@ -125,5 +190,10 @@ export function damagePlatform(world: World, p: Platform, amount: number): void 
 export const reachOf = (world: World, p: Platform): number => clearLength(world, aimingLine(world, p), p.spec.range);
 
 /** Could a beam of this platform, which is aiming, hit a thing here, with `room` round it? */
-export const isAimedAt = (world: World, p: Platform, { x, y, r }: { x: number; y: number; r: number }, room: number): boolean =>
+export const isAimedAt = (
+  world: World,
+  p: Platform,
+  { x, y, r }: { x: number; y: number; r: number },
+  room: number,
+): boolean =>
   p.alive && p.aim > 0 && aimingLine(world, p).entry({ x, y }, r + p.spec.width / 2 + room, reachOf(world, p)) !== null;

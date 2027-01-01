@@ -5,20 +5,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pacing } from '../../../src/online/pacing.ts';
 
-const STEP = 1 / 120, FRAME = 1 / 60;
+const STEP = 1 / 120,
+  FRAME = 1 / 60;
 
 /** A screen that plays its match by a Pacing, with `inHand` ticks of the host's word there to play as each frame begins. */
 function screen(me: number) {
-  const clock = { acc: 0 }, pace = new Pacing(clock);
+  const clock = { acc: 0 },
+    pace = new Pacing(clock);
   pace.newFight();
   return {
-    clock, pace,
+    clock,
+    pace,
     /** Play a frame, and give the number of ticks in it. */
     frame(inHand = Infinity, dt = FRAME): number {
       pace.begin(dt, STEP, me, 10);
-      let ticks = 0, waiting = false;
+      let ticks = 0,
+        waiting = false;
       while (pace.due(STEP)) {
-        if (ticks >= inHand) { waiting = true; break; }
+        if (ticks >= inHand) {
+          waiting = true;
+          break;
+        }
         pace.beforeTick(STEP);
         pace.afterTick(STEP);
         ticks++;
@@ -36,7 +43,8 @@ function screen(me: number) {
     },
   };
 }
-const near = (got: number, wanted: number, by: number, what: string) => assert.ok(Math.abs(got - wanted) <= by, `${what}: ${got}, not ${wanted}`);
+const near = (got: number, wanted: number, by: number, what: string) =>
+  assert.ok(Math.abs(got - wanted) <= by, `${what}: ${got}, not ${wanted}`);
 
 test('after a stall a match wins back a quarter of a second at most', () => {
   const s = screen(0);
@@ -49,7 +57,12 @@ test('after a stall a match wins back a quarter of a second at most', () => {
 });
 
 test('a guest or spectator makes up for the time its own page stood still, up to a second, and the host does not', () => {
-  for (const [me, asleep, wanted] of [[1, 0.6, 0.6], [1, 5, 1], [-1, 0.6, 0.6], [0, 0.6, 0]]) {
+  for (const [me, asleep, wanted] of [
+    [1, 0.6, 0.6],
+    [1, 5, 1],
+    [-1, 0.6, 0.6],
+    [0, 0.6, 0],
+  ]) {
     const s = screen(me);
     s.play(0.5);
     s.pace.asleep = asleep;
@@ -59,7 +72,11 @@ test('a guest or spectator makes up for the time its own page stood still, up to
 });
 
 test('a guest with more ticks in hand than it needs plays them a little faster than time, once it has had them for some seconds', () => {
-  for (const [inHand, spare] of [[14, 11], [3, 0]]) { // (each frame plays two of them, and one is kept)
+  for (const [inHand, spare] of [
+    [14, 11],
+    [3, 0],
+  ]) {
+    // (each frame plays two of them, and one is kept)
     const s = screen(1);
     near(s.play(4.9, inHand), 4.9 / STEP, 1, `${inHand} in hand: ticks before that`);
     near(s.play(3, inHand), 3 / STEP + spare, 1.5, `${inHand} in hand: ticks from then on`);
@@ -114,18 +131,24 @@ test('going on drops the wait and its notice', () => {
 /** A guest's screen, and a host whose word on its ticks comes evenly, but for seconds of silence with all of it at their end. */
 function guest(me = 1) {
   const s = screen(me);
-  let told = 4, held = 0;
+  let told = 4,
+    held = 0;
   return {
     ...s,
     /** The host is this many ticks further ahead from now on. */
-    ahead(ticks: number): void { told += ticks; },
+    ahead(ticks: number): void {
+      told += ticks;
+    },
     /** Play for so many seconds, `silent` or not, and give the ticks then in hand. `asleep`: our page stands still for that long first. */
     play(seconds: number, { silent = false, asleep = 0 } = {}): number {
       s.pace.asleep = asleep;
       held += asleep / STEP;
       for (let i = 0; i < Math.round(seconds / FRAME); i++) {
         held += FRAME / STEP;
-        if (!silent) { told += held; held = 0; }
+        if (!silent) {
+          told += held;
+          held = 0;
+        }
         told -= s.frame(Math.floor(told + 1e-6));
       }
       return told;
@@ -139,7 +162,8 @@ for (const [name, holdUp] of [
 ] as const) {
   /** A guest that was held up once, and has played on for three seconds. `usual`: the ticks it had in hand before. */
   const heldUp = () => {
-    const g = guest(), usual = g.play(12);
+    const g = guest(),
+      usual = g.play(12);
     holdUp(g);
     return { g, usual, after: g.play(3) };
   };
@@ -167,7 +191,8 @@ for (const [name, holdUp] of [
 }
 
 test('ticks that pile up long after the last hold-up are played a little faster than time, not at once', () => {
-  const g = guest(), usual = g.play(12);
+  const g = guest(),
+    usual = g.play(12);
   g.play(0.8, { silent: true });
   g.play(12);
   g.ahead(12);
@@ -181,8 +206,12 @@ test('ticks that pile up long after the last hold-up are played a little faster 
 });
 
 test('a screen of few frames a second goes on owing what its last frame could not play, and a fast one lets go of it', () => {
-  for (const [dt, keeps] of [[1 / 20, true], [1 / 60, false]] as const) {
-    const s = screen(0), ticks = Math.round(dt / STEP);
+  for (const [dt, keeps] of [
+    [1 / 20, true],
+    [1 / 60, false],
+  ] as const) {
+    const s = screen(0),
+      ticks = Math.round(dt / STEP);
     s.frame(0, dt);
     for (let i = 0; i < 3 / dt; i++) s.frame(ticks, dt);
     assert.equal(s.clock.acc > dt - STEP, keeps, `${1 / dt} frames a second: ${s.clock.acc} s owed`);
@@ -191,25 +220,78 @@ test('a screen of few frames a second goes on owing what its last frame could no
 
 test('a new fight goes as if there had been none before, however the last one ended', () => {
   const before: [string, (g: ReturnType<typeof guest>) => void][] = [
-    ['stalled', (g) => { g.play(0.8, { silent: true }); }],
-    ['asleep', (g) => { g.pace.asleep = 0.9; g.pace.begin(FRAME, STEP, 1, 10); }], // it ended before the frame's first tick
-    ['just asleep', (g) => { g.pace.asleep = 0.9; }],
-    ['with ticks to spare', (g) => { g.play(1, { asleep: 0 }); for (let i = 0; i < 290; i++) g.frame(20); }],
-    ['in a hurry', (g) => { for (let i = 0; i < 330; i++) g.frame(20); }],
-    ['halfway through a second', (g) => { g.play(1.5); }],
-    ['soon after a stall', (g) => { g.play(0.8, { silent: true }); g.play(2); }],
+    [
+      'stalled',
+      (g) => {
+        g.play(0.8, { silent: true });
+      },
+    ],
+    [
+      'asleep',
+      (g) => {
+        g.pace.asleep = 0.9;
+        g.pace.begin(FRAME, STEP, 1, 10);
+      },
+    ], // it ended before the frame's first tick
+    [
+      'just asleep',
+      (g) => {
+        g.pace.asleep = 0.9;
+      },
+    ],
+    [
+      'with ticks to spare',
+      (g) => {
+        g.play(1, { asleep: 0 });
+        for (let i = 0; i < 290; i++) g.frame(20);
+      },
+    ],
+    [
+      'in a hurry',
+      (g) => {
+        for (let i = 0; i < 330; i++) g.frame(20);
+      },
+    ],
+    [
+      'halfway through a second',
+      (g) => {
+        g.play(1.5);
+      },
+    ],
+    [
+      'soon after a stall',
+      (g) => {
+        g.play(0.8, { silent: true });
+        g.play(2);
+      },
+    ],
   ];
-  for (const [name, last] of before) for (const inHand of [2, 9, 20]) {
-    const old = guest(), fresh = guest();
-    last(old);
-    old.clock.acc = 0; // (as MatchFlow does)
-    old.pace.newFight();
-    old.pace.newMatch();
-    for (const [i, what] of Array.from({ length: 700 }, (_, i) => [i, i > 200 && i < 240 ? 0 : i === 240 ? 90 : inHand])) {
-      const seen = [old, fresh].map((g) => [g.frame(what), g.clock.acc, g.pace.stalled, g.pace.waitShown, g.pace.timing.behind]);
-      assert.deepEqual(seen[0], seen[1], `the last ended ${name}; ${inHand} ticks in hand, frame ${i}: ticks, owed, stalled, notice, behind`);
+  for (const [name, last] of before)
+    for (const inHand of [2, 9, 20]) {
+      const old = guest(),
+        fresh = guest();
+      last(old);
+      old.clock.acc = 0; // (as MatchFlow does)
+      old.pace.newFight();
+      old.pace.newMatch();
+      for (const [i, what] of Array.from({ length: 700 }, (_, i) => [
+        i,
+        i > 200 && i < 240 ? 0 : i === 240 ? 90 : inHand,
+      ])) {
+        const seen = [old, fresh].map((g) => [
+          g.frame(what),
+          g.clock.acc,
+          g.pace.stalled,
+          g.pace.waitShown,
+          g.pace.timing.behind,
+        ]);
+        assert.deepEqual(
+          seen[0],
+          seen[1],
+          `the last ended ${name}; ${inHand} ticks in hand, frame ${i}: ticks, owed, stalled, notice, behind`,
+        );
+      }
     }
-  }
 });
 
 test('a new match forgets how our keys fared in the last one, and a new fight of the same match does not', () => {

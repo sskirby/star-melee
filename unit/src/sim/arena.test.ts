@@ -11,23 +11,28 @@ import { separationAfter, speedToward, timeOfClosestApproach } from '../../../sr
 
 const wrapping = () => new Arena(1600, 1000);
 
-test('the short way between two points goes across the arena\'s edge when that is nearer', () => {
-  const arena = wrapping(), a = { x: 700, y: 400 }, b = { x: -700, y: -400 };
+test("the short way between two points goes across the arena's edge when that is nearer", () => {
+  const arena = wrapping(),
+    a = { x: 700, y: 400 },
+    b = { x: -700, y: -400 };
   assert.equal(arena.shortX(900), -700);
   assert.deepEqual([arena.dx(a, b), arena.dy(a, b)], [200, 200]); // across the right edge, not 1400 back to the left
   assert.equal(arena.distance(a, b), Math.hypot(200, 200));
 });
 
 test('a position past an edge of the arena is folded back in', () => {
-  const arena = wrapping(), p = { x: 790, y: 0 };
+  const arena = wrapping(),
+    p = { x: 790, y: 0 };
   assert.deepEqual([arena.wrapX(810), arena.wrapX(-810)], [-790, 790]);
   arena.shift(p, 20, 0);
   assert.equal(p.x, -790);
   assert.deepEqual(arena.pointFrom({ x: 790, y: 0 }, radians(0), 20), { x: -790, y: 0 });
 });
 
-test('things touch across the arena\'s edge when within their radii, and any margin', () => {
-  const arena = wrapping(), a = { x: 700, y: 400 }, b = { x: -700, y: -400 };
+test("things touch across the arena's edge when within their radii, and any margin", () => {
+  const arena = wrapping(),
+    a = { x: 700, y: 400 },
+    b = { x: -700, y: -400 };
   assert.ok(arena.touching({ ...a, r: 150 }, { ...b, r: 150 }));
   assert.ok(!arena.touching({ ...a, r: 100 }, { ...b, r: 100 }));
   assert.ok(arena.touching({ ...a, r: 100 }, { ...b, r: 100 }, 100));
@@ -37,7 +42,8 @@ test('things touch across the arena\'s edge when within their radii, and any mar
 const alongX = () => new Ray(new Arena(1600, 1000), 0, 0, radians(0));
 
 test('a ray says how far along and aside things are', () => {
-  const ray = alongX(), rock = { x: 300, y: 40 };
+  const ray = alongX(),
+    rock = { x: 300, y: 40 };
   assert.equal(ray.along(rock), 300);
   assert.equal(ray.aside(rock), 40);
   assert.deepEqual(ray.pointAt(120), { x: 120, y: 0 });
@@ -55,9 +61,10 @@ const ENTRIES: [string, { x: number; y: number }, number, number, number | null]
   ['misses a circle off a corner of its end', { x: 540, y: 40 }, 50, 500, null],
   ['misses a circle off a corner of its start', { x: -40, y: 40 }, 50, 500, null],
 ];
-for (const [what, centre, radius, length, entry] of ENTRIES) test(`a ray ${what}`, () => assert.equal(alongX().entry(centre, radius, length), entry));
+for (const [what, centre, radius, length, entry] of ENTRIES)
+  test(`a ray ${what}`, () => assert.equal(alongX().entry(centre, radius, length), entry));
 
-test('a ray measures the short way, across the arena\'s edge', () => {
+test("a ray measures the short way, across the arena's edge", () => {
   // 700 is only 100 away from -800 the short way.
   assert.equal(new Ray(new Arena(1600, 1000), 700, 0, radians(0)).along({ x: -700, y: 0 }), 200);
 });
@@ -66,7 +73,7 @@ test('distance to a line segment is to its nearest point, ends included', () => 
   const arena = new Arena(1600, 1000);
   const start = { x: 0, y: 0 }; // a wall from (0, 0) to (100, 0)
   assert.equal(arena.distanceToSegment({ x: 50, y: 30 }, start, 100, 0), 30);
-  assert.equal(arena.distanceToSegment({ x: 130, y: 40 }, start, 100, 0), 50);  // past the far end
+  assert.equal(arena.distanceToSegment({ x: 130, y: 40 }, start, 100, 0), 50); // past the far end
   assert.equal(arena.distanceToSegment({ x: -30, y: -40 }, start, 100, 0), 50); // before the start
 });
 

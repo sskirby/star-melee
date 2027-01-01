@@ -6,11 +6,15 @@ import type { Database as UsageDatabase, Statement as UsageStatement } from '../
 import type { Query } from '../../../tools/cloudflare.ts';
 
 /** What is done to a database before a migration. */
-interface Earlier { before?: string; sql?: string }
+interface Earlier {
+  before?: string;
+  sql?: string;
+}
 
 /** An empty database of the service in this folder of services/, and as GitHub's jobs ask it (`query`). */
 function tables(folder: string, earlier: Earlier = {}): { sqlite: DatabaseSync; query: Query } {
-  const sqlite = new DatabaseSync(':memory:'), migrations = new URL(`../../../services/${folder}/migrations/`, import.meta.url);
+  const sqlite = new DatabaseSync(':memory:'),
+    migrations = new URL(`../../../services/${folder}/migrations/`, import.meta.url);
   for (const file of readdirSync(migrations).sort()) {
     if (file === earlier.before) sqlite.exec(earlier.sql!);
     sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
@@ -32,15 +36,28 @@ export function leaderboardDatabase(earlier?: Earlier): { db: Database; query: Q
 /** The same for the usage service. `rowsRead`: what it says that each statement read. */
 export function usageDatabase({ rowsRead = 0 } = {}): { db: UsageDatabase; query: Query } {
   const { sqlite, query } = tables('usage');
-  interface Bound extends UsageStatement { sql: string; values: (string | number)[] }
-  const statement = (sql: string, values: (string | number)[]): Bound => ({ sql, values, bind: (...bound) => statement(sql, bound) });
+  interface Bound extends UsageStatement {
+    sql: string;
+    values: (string | number)[];
+  }
+  const statement = (sql: string, values: (string | number)[]): Bound => ({
+    sql,
+    values,
+    bind: (...bound) => statement(sql, bound),
+  });
   const batch: UsageDatabase['batch'] = async <Row>(statements: UsageStatement[]) => {
     sqlite.exec('BEGIN');
     try {
-      const answers = (statements as Bound[]).map(({ sql, values }) => ({ results: sqlite.prepare(sql).all(...values) as Row[], meta: { rows_read: rowsRead } }));
+      const answers = (statements as Bound[]).map(({ sql, values }) => ({
+        results: sqlite.prepare(sql).all(...values) as Row[],
+        meta: { rows_read: rowsRead },
+      }));
       sqlite.exec('COMMIT');
       return answers;
-    } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw e;
+    }
   };
   return { db: { prepare: (sql) => statement(sql, []), batch }, query };
 }

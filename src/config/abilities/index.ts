@@ -25,7 +25,20 @@ import type { Ability, AbilityType, ShipConfig, Slot } from '../types.ts';
 export type { AbilityKind, CardRow, FieldInfo } from './kind.ts';
 
 export const ABILITIES: { [T in AbilityType]: AbilityKind<Extract<Ability, { type: T }>> } = {
-  projectile, beam, channel, shield, blink, teleport, rewind, summon, buff, area, cloak, maneuver, transform, improbability,
+  projectile,
+  beam,
+  channel,
+  shield,
+  blink,
+  teleport,
+  rewind,
+  summon,
+  buff,
+  area,
+  cloak,
+  maneuver,
+  transform,
+  improbability,
 };
 
 export const ABILITY_TYPES = Object.keys(ABILITIES) as AbilityType[];
@@ -33,7 +46,10 @@ export const ABILITY_TYPES = Object.keys(ABILITIES) as AbilityType[];
 export const SLOTS: readonly Slot[] = ['primary', 'secondary'];
 
 /** The ship's first ability of `type` (primary before secondary), typed as that ability. */
-export function abilityOfType<T extends AbilityType>(cfg: Pick<ShipConfig, Slot>, type: T): Extract<Ability, { type: T }> | undefined {
+export function abilityOfType<T extends AbilityType>(
+  cfg: Pick<ShipConfig, Slot>,
+  type: T,
+): Extract<Ability, { type: T }> | undefined {
   for (const slot of SLOTS) {
     const ab = cfg[slot];
     if (ab?.type === type) return ab as Extract<Ability, { type: T }>;
@@ -42,7 +58,10 @@ export function abilityOfType<T extends AbilityType>(cfg: Pick<ShipConfig, Slot>
 }
 
 /** All of the ship's abilities of `type`. */
-export const abilitiesOfType = <T extends AbilityType>(cfg: Pick<ShipConfig, Slot>, type: T): Extract<Ability, { type: T }>[] =>
+export const abilitiesOfType = <T extends AbilityType>(
+  cfg: Pick<ShipConfig, Slot>,
+  type: T,
+): Extract<Ability, { type: T }>[] =>
   SLOTS.flatMap((slot) => (cfg[slot]?.type === type ? [cfg[slot] as Extract<Ability, { type: T }>] : []));
 
 /** What a field of an ability of this type is for, or undefined if it has no such field. */
@@ -55,12 +74,15 @@ export function abilityField(type: string, field: string): FieldInfo<unknown, un
 /** What using an ability takes from the battery, in a few characters: "9", "8/s" while its key is held, "2+" if it can take more. Empty if it is free. */
 export function energyPrice(ab: Ability): string {
   if (ab.type === 'channel') return ab.drainPerSecond ? `${short(ab.drainPerSecond)}/s` : '';
-  const more = (ab.type === 'projectile' && !!ab.holdCharge?.drainPerSecond && ab.holdCharge.maxTime > 0) || (ab.type === 'beam' && ab.scalesWithEnergy);
+  const more =
+    (ab.type === 'projectile' && !!ab.holdCharge?.drainPerSecond && ab.holdCharge.maxTime > 0) ||
+    (ab.type === 'beam' && ab.scalesWithEnergy);
   return ab.energyCost || more ? `${short(ab.energyCost)}${more ? '+' : ''}` : '';
 }
 
 /** A setting that is switched off, so the stat card leaves it out. */
-const isOff = (field: string, v: unknown) => v === undefined || v === false || v === 0 || (field.endsWith('Multiplier') && v === 1);
+const isOff = (field: string, v: unknown) =>
+  v === undefined || v === false || v === 0 || (field.endsWith('Multiplier') && v === 1);
 
 /** The ability's lines on a ship's stat card (after its energy cost), in the order its file lists the fields. */
 export function cardRows(ab: Ability): CardRow[] {

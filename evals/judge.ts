@@ -38,14 +38,23 @@ const ANSWER = {
 };
 
 /** Only what the judge needs of Anthropic's client, so that a test can stand in for it. (Any stop reason: the library may not know the newest.) */
-export type Client = { messages: { create(asked: Anthropic.MessageCreateParamsNonStreaming): PromiseLike<Pick<Anthropic.Message, 'content' | 'usage'> & { stop_reason: string | null }> } };
+export type Client = {
+  messages: {
+    create(
+      asked: Anthropic.MessageCreateParamsNonStreaming,
+    ): PromiseLike<Pick<Anthropic.Message, 'content' | 'usage'> & { stop_reason: string | null }>;
+  };
+};
 
 export interface Judged {
   rude: boolean;
   why: string;
 }
 
-export interface Tokens { input: number; output: number }
+export interface Tokens {
+  input: number;
+  output: number;
+}
 
 /** The model answered, but with nothing to go by: it refused, was cut off, or wrote something else. */
 export class NoVerdict extends Error {}
@@ -57,7 +66,13 @@ export const REFUSED = 'stopped by refusal';
 const TRIES = 3;
 
 /** The model's verdict on a name, by `prompt`. Throws NoVerdict when its answer holds none, and the client's errors when none came. `paid` hears of each answer's tokens. */
-export async function judge(client: Client, model: string, name: string, paid: (tokens: Tokens) => void = () => {}, prompt = PROMPT): Promise<Judged> {
+export async function judge(
+  client: Client,
+  model: string,
+  name: string,
+  paid: (tokens: Tokens) => void = () => {},
+  prompt = PROMPT,
+): Promise<Judged> {
   for (let tried = 1; ; tried++) {
     const { content, stop_reason, usage } = await client.messages.create({
       model,

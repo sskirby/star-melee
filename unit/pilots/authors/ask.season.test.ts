@@ -16,20 +16,33 @@ import type { Ask } from '../../../pilots/authors/models.ts';
  * in each, `seen` what opus had been sent each time it was asked, and `told(n)` what it was told after round n.
  */
 const season = once(async () => {
-  const seen: string[][] = [], rounds: unknown[] = [];
+  const seen: string[][] = [],
+    rounds: unknown[] = [];
   const ask: Ask = async (c, messages) => {
     const round = (messages.length + 1) / 2;
     if (c === opus) seen.push(messages.map((m) => JSON.stringify(m)));
     // One loses its last round, and the other has a mistake in its second.
-    if (c === astra) return says(round === ROUNDS ? 'I am happy with it.' : program(`function think() { log('astra ${round}'); }`));
-    return says(program(round === 2 ? 'function think() { return nothing; }' : `function think() { log('opus ${round}'); return { thrust: true }; }`));
+    if (c === astra)
+      return says(round === ROUNDS ? 'I am happy with it.' : program(`function think() { log('astra ${round}'); }`));
+    return says(
+      program(
+        round === 2
+          ? 'function think() { return nothing; }'
+          : `function think() { log('opus ${round}'); return { thrust: true }; }`,
+      ),
+    );
   };
-  let after: unknown, final: string[] = [], entries: Awaited<ReturnType<typeof loadEntries>> = [];
+  let after: unknown,
+    final: string[] = [],
+    entries: Awaited<ReturnType<typeof loadEntries>> = [];
   await withFolder(async (folder) => {
     await enter(folder, [opus.id, astra.id], 1);
-    for (let round = 1; round <= ROUNDS; round++) rounds.push([await askAll(folder, 100, ask), await practise(folder, BRIEFLY)]);
+    for (let round = 1; round <= ROUNDS; round++)
+      rounds.push([await askAll(folder, 100, ask), await practise(folder, BRIEFLY)]);
     after = await askAll(folder, 100, ask);
-    final = await Promise.all((await readdir(path.join(folder, 'final'))).sort().map((f) => readFile(path.join(folder, 'final', f), 'utf8')));
+    final = await Promise.all(
+      (await readdir(path.join(folder, 'final'))).sort().map((f) => readFile(path.join(folder, 'final', f), 'utf8')),
+    );
     entries = await loadEntries(folder);
   });
   const told = (n: number) => (JSON.parse(seen[n].at(-1)!) as { content: string }).content;
@@ -41,7 +54,8 @@ test('every author is asked once a round, and their pilots practise after each r
   assert.deepEqual((await season()).rounds, each);
 });
 
-test('once all the rounds are over nobody is asked again', async () => assert.deepEqual((await season()).after, { answered: 0, problems: [] }));
+test('once all the rounds are over nobody is asked again', async () =>
+  assert.deepEqual((await season()).after, { answered: 0, problems: [] }));
 
 // (Or a model couldn't use its earlier thoughts.)
 test('what was said to an author before never changes', async () => {
@@ -51,7 +65,14 @@ test('what was said to an author before never changes', async () => {
 });
 
 test('after a round an author hears how its pilot fought, and how many rounds it has left', async () => {
-  assertInOrder((await season()).told(1), 'After round 1 of 5', 'computer: hard', 'Your code never went wrong', 'opus 1', 'you have 3 rounds left');
+  assertInOrder(
+    (await season()).told(1),
+    'After round 1 of 5',
+    'computer: hard',
+    'Your code never went wrong',
+    'opus 1',
+    'you have 3 rounds left',
+  );
 });
 
 test('practice fights can be given less time', async () => {
@@ -61,14 +82,15 @@ test('practice fights can be given less time', async () => {
 
 test('an author is told how long its program is, and how long it may be', async () => {
   const told = (await season()).told(1);
-  assert.ok(told.includes('Your program has 60 characters. It can\'t be loaded with more than 1000000.'), told);
+  assert.ok(told.includes("Your program has 60 characters. It can't be loaded with more than 1000000."), told);
 });
 
 test('an author is told how often its code went wrong, and what was wrong first', async () => {
   assert.match((await season()).told(2), /went wrong \d+ times\. The first, at 0\.0 s: 'nothing' is not defined/);
 });
 
-test('an author hears nothing of another author\'s pilot', async () => assert.ok(!(await season()).seen[4].join('').includes('astra')));
+test("an author hears nothing of another author's pilot", async () =>
+  assert.ok(!(await season()).seen[4].join('').includes('astra')));
 
 test('before the last round an author is told that this version counts', async () => {
   const told = (await season()).told(4);
@@ -76,7 +98,10 @@ test('before the last round an author is told that this version counts', async (
 });
 
 test('the last program of each author counts', async () => {
-  assert.deepEqual((await season()).final.map((code) => /'(.*)'/.exec(code)![1]), ['opus 5', 'astra 4']);
+  assert.deepEqual(
+    (await season()).final.map((code) => /'(.*)'/.exec(code)![1]),
+    ['opus 5', 'astra 4'],
+  );
 });
 
 test('at the end the run is done, and what it cost is counted', async () => {

@@ -3,7 +3,14 @@
 // top of the game's own files. This is the page's side of it: the list of files, the buttons,
 // the keys and what is said. The text box is in config-text.ts; what is edited, checked and saved, in config-edits.ts.
 
-import { ConfigEdits, SHIP_LIST, type ConfigEditsOptions, type EditsView, type ListedFile, type Said } from './config-edits.ts';
+import {
+  ConfigEdits,
+  SHIP_LIST,
+  type ConfigEditsOptions,
+  type EditsView,
+  type ListedFile,
+  type Said,
+} from './config-edits.ts';
 import { ConfigText, MARK_KINDS, type Mark, type MarkKind } from './config-text.ts';
 import type { Hunk } from './linediff.ts';
 import type { Json } from '../config/types.ts';
@@ -112,7 +119,10 @@ export class ConfigEditor implements EditsView {
       onEdit: (text) => this.edits.edit(text),
       onCursor: () => this.showHelp(),
       onMarks: () => this.renderRuler(),
-      onScroll: () => { this.showTip(); this.shadeRuler(); },
+      onScroll: () => {
+        this.showTip();
+        this.shadeRuler();
+      },
       onHover: (el, mark) => this.showTip(el, mark),
       onRestore: (hunk) => this.restoreHunk(hunk),
     });
@@ -125,7 +135,9 @@ export class ConfigEditor implements EditsView {
       e.stopPropagation();
       this.onKey(e);
     });
-    r.addEventListener('pointerdown', () => { this.tabbing = false; });
+    r.addEventListener('pointerdown', () => {
+      this.tabbing = false;
+    });
     $(r, '.ruler').addEventListener('click', (e) => this.rulerClick(e));
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
@@ -140,13 +152,21 @@ export class ConfigEditor implements EditsView {
 
   onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
-      if (e.defaultPrevented) { this.tabbing = false; return; } // (it closed the search in the text box, which has the focus again)
+      if (e.defaultPrevented) {
+        this.tabbing = false;
+        return;
+      } // (it closed the search in the text box, which has the focus again)
       e.preventDefault();
       this.close();
-    }
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); this.edits.save(); }
-    else if ((e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f' && !e.defaultPrevented) { e.preventDefault(); this.text.search(); } // (the browser's own finds only the lines on screen)
-    else if (e.key === 'Tab' && (e.shiftKey || !this.text.is(e.target))) this.tabbing = true; // (the browser moves the focus)
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      this.edits.save();
+    } else if ((e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f' && !e.defaultPrevented) {
+      e.preventDefault();
+      this.text.search();
+    } // (the browser's own finds only the lines on screen)
+    else if (e.key === 'Tab' && (e.shiftKey || !this.text.is(e.target)))
+      this.tabbing = true; // (the browser moves the focus)
     else if (e.key === 'Tab') {
       // Tab types an indent, but not for someone on their way through with the keyboard, who has done nothing here yet.
       if (this.tabbing) return;
@@ -167,7 +187,8 @@ export class ConfigEditor implements EditsView {
   }
 
   showFiles(files: ListedFile[]): void {
-    const nav = $(this.root, '.files'), { saved, current, drafts } = this.edits;
+    const nav = $(this.root, '.files'),
+      { saved, current, drafts } = this.edits;
     const focused = nav.contains(document.activeElement);
     nav.innerHTML = '';
     files.forEach(({ path, label, ship, unlisted }, i) => {
@@ -175,8 +196,13 @@ export class ConfigEditor implements EditsView {
       const b = document.createElement('button');
       b.textContent = label;
       const n = path in saved ? countChanges(saved[path]) : 0;
-      if (n) b.insertAdjacentHTML('beforeend', ` <span class="count" title="${n} tweaked value${n === 1 ? '' : 's'}">${n}</span>`);
-      b.title = path + (unlisted ? ' (not in the ship list)' : '') + (n ? ` (${n} tweaked value${n === 1 ? '' : 's'})` : '');
+      if (n)
+        b.insertAdjacentHTML(
+          'beforeend',
+          ` <span class="count" title="${n} tweaked value${n === 1 ? '' : 's'}">${n}</span>`,
+        );
+      b.title =
+        path + (unlisted ? ' (not in the ship list)' : '') + (n ? ` (${n} tweaked value${n === 1 ? '' : 's'})` : '');
       b.classList.toggle('sel', path === current);
       b.classList.toggle('tweaked', path in saved);
       b.classList.toggle('draft', drafts.has(path));
@@ -189,13 +215,24 @@ export class ConfigEditor implements EditsView {
   }
 
   showFile(): void {
-    const { edits } = this, path = edits.current!, was = $(this.root, '.path'), another = was.textContent !== path;
-    this.text.show(edits.text, { label: `Text of ${path}`, originals: { shipped: edits.defaultText, saved: edits.savedText }, afresh: another });
+    const { edits } = this,
+      path = edits.current!,
+      was = $(this.root, '.path'),
+      another = was.textContent !== path;
+    this.text.show(edits.text, {
+      label: `Text of ${path}`,
+      originals: { shipped: edits.defaultText, saved: edits.savedText },
+      afresh: another,
+    });
     if (another) $(this.root, '.file').scrollTop = 0;
     was.textContent = path;
-    const preview = previewOf(path), link = $<HTMLAnchorElement>(this.root, '.preview');
+    const preview = previewOf(path),
+      link = $<HTMLAnchorElement>(this.root, '.preview');
     link.hidden = !preview;
-    if (preview) { link.textContent = preview.label; link.href = preview.href; }
+    if (preview) {
+      link.textContent = preview.label;
+      link.href = preview.href;
+    }
     $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
     this.showHelp();
     $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
@@ -257,12 +294,15 @@ export class ConfigEditor implements EditsView {
   rulerClick(e: MouseEvent): void {
     const mark = (e.target as Element).closest<HTMLElement>('[data-line]');
     const box = $(this.root, '.ruler').getBoundingClientRect();
-    this.text.goToLine(mark ? Number(mark.dataset.line) : Math.floor(((e.clientY - box.top) / box.height) * this.text.lines));
+    this.text.goToLine(
+      mark ? Number(mark.dataset.line) : Math.floor(((e.clientY - box.top) / box.height) * this.text.lines),
+    );
   }
 
   /** Shade the part of the ruler that's on screen. */
   shadeRuler(): void {
-    const { scrollTop, clientHeight, scrollHeight } = this.text.view.scrollDOM, view = $(this.root, '.ruler .view');
+    const { scrollTop, clientHeight, scrollHeight } = this.text.view.scrollDOM,
+      view = $(this.root, '.ruler .view');
     view.style.top = `${(scrollTop / (scrollHeight || 1)) * 100}%`;
     view.style.height = `${(clientHeight / (scrollHeight || 1)) * 100}%`;
   }
@@ -277,7 +317,8 @@ export class ConfigEditor implements EditsView {
     if (!el || !mark?.tip) return;
     this.tipTimer = setTimeout(() => {
       tip.textContent = mark.tip;
-      const r = el.getBoundingClientRect(), box = $(this.root, '.panel').getBoundingClientRect();
+      const r = el.getBoundingClientRect(),
+        box = $(this.root, '.panel').getBoundingClientRect();
       tip.style.left = `${r.left - box.left + 4}px`;
       tip.style.top = `${r.bottom - box.top + 2}px`;
       tip.hidden = false;

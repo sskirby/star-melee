@@ -26,10 +26,16 @@ async function hostAndJoin() {
     link.load = async () => window.FakePeer as unknown as typeof PeerType;
     return link;
   };
-  const host = make(), guest = make(), spectator = make();
+  const host = make(),
+    guest = make(),
+    spectator = make();
   const got: Record<string, NetMessage[]> = { host: [], guest: [], spectator: [] };
   // (OnlineSession's answer to a spectator, in short.)
-  host.onSpectator = (ch) => { ch.onMessage = (m) => got.host.push(m as NetMessage); ch.send({ type: 'welcome', role: 'watch' }); return true; };
+  host.onSpectator = (ch) => {
+    ch.onMessage = (m) => got.host.push(m as NetMessage);
+    ch.send({ type: 'welcome', role: 'watch' });
+    return true;
+  };
   const code = await host.host(() => {});
   const joined = await guest.join(code);
   const watching = await spectator.join(code);
@@ -46,7 +52,13 @@ test('keys travel on their own unordered channel that never resends, and nothing
 
   const keys = await page.evaluate(() => {
     const ch = window.__links.guest.keys!;
-    return { label: ch.label, ordered: ch.ordered, maxRetransmits: ch.maxRetransmits, negotiated: ch.negotiated, open: ch.readyState };
+    return {
+      label: ch.label,
+      ordered: ch.ordered,
+      maxRetransmits: ch.maxRetransmits,
+      negotiated: ch.negotiated,
+      open: ch.readyState,
+    };
   });
   expect(keys).toEqual({ label: 'keys', ordered: false, maxRetransmits: 0, negotiated: true, open: 'open' });
 
@@ -58,11 +70,26 @@ test('keys travel on their own unordered channel that never resends, and nothing
     host.send({ type: 'ticks', w: 1, t: 12, b: [4, 0], ack: 15, came: 11 });
     host.send({ type: 'hash', t: 60, h: 5 });
   });
-  await expect.poll(() => page.evaluate(() => window.__links.got.host.length + window.__links.got.guest.length)).toBe(4);
-  const { got, viaPeerJs } = await page.evaluate(() => ({ got: window.__links.got, viaPeerJs: window.FakeDataConnection.sentTypes }));
-  expect(got.host).toEqual(expect.arrayContaining([{ type: 'in', w: 1, t: 12, b: [1, 2, 3], at: 0, ack: 12 }, { type: 'ping', ts: 7 }]));
-  expect(got.guest).toEqual(expect.arrayContaining([{ type: 'ticks', w: 1, t: 12, b: [4, 0], ack: 15, came: 11 }, { type: 'hash', t: 60, h: 5 }]));
-  expect(viaPeerJs.sort(), 'only what is not keys went on PeerJS\'s reliable channel').toEqual(['hash', 'ping']);
+  await expect
+    .poll(() => page.evaluate(() => window.__links.got.host.length + window.__links.got.guest.length))
+    .toBe(4);
+  const { got, viaPeerJs } = await page.evaluate(() => ({
+    got: window.__links.got,
+    viaPeerJs: window.FakeDataConnection.sentTypes,
+  }));
+  expect(got.host).toEqual(
+    expect.arrayContaining([
+      { type: 'in', w: 1, t: 12, b: [1, 2, 3], at: 0, ack: 12 },
+      { type: 'ping', ts: 7 },
+    ]),
+  );
+  expect(got.guest).toEqual(
+    expect.arrayContaining([
+      { type: 'ticks', w: 1, t: 12, b: [4, 0], ack: 15, came: 11 },
+      { type: 'hash', t: 60, h: 5 },
+    ]),
+  );
+  expect(viaPeerJs.sort(), "only what is not keys went on PeerJS's reliable channel").toEqual(['hash', 'ping']);
 
   // Only keys are taken from the keys channel.
   await page.evaluate(() => {
@@ -74,21 +101,31 @@ test('keys travel on their own unordered channel that never resends, and nothing
   expect(await page.evaluate(() => window.__links.got.host.map((m) => m.type))).not.toContain('resync');
 });
 
-test('the host says nothing until the joiner asks, so what Chromium loses before then is nothing: the guest and the spectator get in', async ({ page }) => {
+test('the host says nothing until the joiner asks, so what Chromium loses before then is nothing: the guest and the spectator get in', async ({
+  page,
+}) => {
   await page.addInitScript(fakePeerJsScript);
-  await page.addInitScript(() => { window.__fakeLosesUntilHeard = true; });
+  await page.addInitScript(() => {
+    window.__fakeLosesUntilHeard = true;
+  });
   await openGame(page);
   expect(await page.evaluate(hostAndJoin)).toEqual(['play', 'watch']);
 });
 
-test('messages too big for PeerJS to send whole arrive, in order, between players and from a spectator', async ({ page }) => {
+test('messages too big for PeerJS to send whole arrive, in order, between players and from a spectator', async ({
+  page,
+}) => {
   await page.addInitScript(fakePeerJsScript);
   await openGame(page);
   await page.evaluate(hostAndJoin);
   const size = await page.evaluate(() => {
     const { host, guest, spectator } = window.__links;
     // (The size of a big fight's saved world. The message is only carried here, so its contents don't matter.)
-    const big: NetMessage = { type: 'over', n: 9, s: { ships: Array.from({ length: 800 }, (_, i) => ({ id: i, name: 'Paradox "Box" 船', x: i / 7 })) } };
+    const big: NetMessage = {
+      type: 'over',
+      n: 9,
+      s: { ships: Array.from({ length: 800 }, (_, i) => ({ id: i, name: 'Paradox "Box" 船', x: i / 7 })) },
+    };
     host.send(big);
     host.send({ type: 'hash', t: 60, h: 5 });
     guest.send(big);
@@ -98,5 +135,7 @@ test('messages too big for PeerJS to send whole arrive, in order, between player
   expect(size).toBeGreaterThan(16300);
   await expect.poll(() => page.evaluate(() => window.__links.got.guest.map((m) => m.type))).toEqual(['over', 'hash']);
   await expect.poll(() => page.evaluate(() => window.__links.got.host.map((m) => m.type))).toEqual(['over', 'over']);
-  expect(await page.evaluate(() => (window.__links.got.guest[0] as Extract<NetMessage, { type: 'over' }>).s.ships.length)).toBe(800);
+  expect(
+    await page.evaluate(() => (window.__links.got.guest[0] as Extract<NetMessage, { type: 'over' }>).s.ships.length),
+  ).toBe(800);
 });

@@ -67,7 +67,8 @@ async function hostWentOnUnseen(): Promise<Room> {
 
 test('looking away again and again takes a player no further ahead of the other', async () => {
   const r = await guestAhead();
-  const hostTicks = r.guest.online!.hostTicks!, sent = hostTicks.scheduledTo;
+  const hostTicks = r.guest.online!.hostTicks!,
+    sent = hostTicks.scheduledTo;
   for (let i = 0; i < 5; i++) for (const hidden of [true, false]) r.guest.hide(hidden);
   assert.equal(hostTicks.scheduledTo, sent + 1);
 });
@@ -82,7 +83,7 @@ test('looking away as the other player goes on still ends in a pause', async () 
   assert.deepEqual(bothPaused(r), [true, true]);
 });
 
-test('a guest who looks away before it has played the host\'s going on still pauses the match', async () => {
+test("a guest who looks away before it has played the host's going on still pauses the match", async () => {
   const r = await hostWentOnUnseen();
   assert.equal(r.guest.online!.hostTicks!.paused, true);
   r.guest.hide(false);
@@ -103,10 +104,23 @@ test('a host out of sight as its guest leaves is known to be away, and to be bac
   assert.deepEqual(watcher.away, [true, true]);
   r.guest.leaveOnline();
   r.settle();
-  assert.deepEqual([watcher.away, r.host.online!.away], [[true, false], [true, false]], 'and the guest is nobody now');
+  assert.deepEqual(
+    [watcher.away, r.host.online!.away],
+    [
+      [true, false],
+      [true, false],
+    ],
+    'and the guest is nobody now',
+  );
   r.host.hide(false);
   r.settle();
-  assert.deepEqual([watcher.away, r.host.online!.away], [[false, false], [false, false]]);
+  assert.deepEqual(
+    [watcher.away, r.host.online!.away],
+    [
+      [false, false],
+      [false, false],
+    ],
+  );
 });
 
 test('a pause by a player who looked away before the match, or in the last one, is not put down to that', async () => {
@@ -239,7 +253,9 @@ test('a match that begins while a player looks elsewhere is paused from the star
 test('a sleeping phone is waited for longer than a silent player, though not for ever, and does not take the others for gone when it wakes', async () => {
   const r = await duelUnderway();
   const { awaySeconds, connectTimeoutSeconds } = r.host.config.net;
-  const asleep = (on: boolean) => { r.guestLink.loses = () => on; };
+  const asleep = (on: boolean) => {
+    r.guestLink.loses = () => on;
+  };
   r.guest.hide();
   r.settle();
   asleep(true);
@@ -282,7 +298,9 @@ for (const who of ['host', 'guest'] as const) {
     const r = await duelUnderway();
     r.watch(await browser());
     r.settle();
-    const gone = r[who], stays = who === 'host' ? r.guest : r.host, me = gone.online!.me as 0 | 1;
+    const gone = r[who],
+      stays = who === 'host' ? r.guest : r.host,
+      me = gone.online!.me as 0 | 1;
     gone.hide();
     r.run(60);
     return { r, gone, stays, me, at: stays.world!.time };
@@ -297,7 +315,10 @@ for (const who of ['host', 'guest'] as const) {
 
   test(`a ${who} whose page goes out of sight pauses the match, and everyone knows who`, async () => {
     const { r, stays, me } = await outOfSight();
-    assert.deepEqual([stays.online!.hostTicks!.paused, stays.online!.hostTicks!.pausedBy, stays.online!.theirAway], [true, me, true]);
+    assert.deepEqual(
+      [stays.online!.hostTicks!.paused, stays.online!.hostTicks!.pausedBy, stays.online!.theirAway],
+      [true, me, true],
+    );
     assert.equal(r.watchers[0].online!.away[me], true);
   });
 
@@ -311,7 +332,10 @@ for (const who of ['host', 'guest'] as const) {
   test(`the match is still paused once the ${who} is back, and both know that they were away`, async () => {
     const { r, gone, stays, me, at } = await backInSight();
     assert.ok(r.all((g) => g).every((g) => g.online!.hostTicks!.paused));
-    assert.deepEqual([stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]], [false, true, true]);
+    assert.deepEqual(
+      [stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]],
+      [false, true, true],
+    );
     assert.equal(gone.world!.time, at);
   });
 

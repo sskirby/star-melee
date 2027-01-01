@@ -9,14 +9,16 @@ export const pingText = (rtt: number) => `${Math.round(rtt)} ms ping`;
 const ROLE_NAMES = { host: 'Host', guest: 'Guest', spectator: 'Spectator' };
 
 /** Which room you are in, and as what. */
-export const roomText = (o: OnlineSession): string => `${ROLE_NAMES[roleOf(o.me)]}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
+export const roomText = (o: OnlineSession): string =>
+  `${ROLE_NAMES[roleOf(o.me)]}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
 
 /** How the connection is, and who else is there. */
 export function connectionText(o: OnlineSession): string {
   const parts: string[] = [];
   if (o.rtt != null) parts.push(pingText(o.rtt));
   // Host: how long after a key press it takes effect. A guest sees its own at once (src/online/foresight.ts).
-  if (o.hostTicks && !o.hostTicks.watching && o.me === 0) parts.push(`${Math.round(o.hostTicks.delayTicks * o.hostTicks.world.dt * 1000)} ms delay`);
+  if (o.hostTicks && !o.hostTicks.watching && o.me === 0)
+    parts.push(`${Math.round(o.hostTicks.delayTicks * o.hostTicks.world.dt * 1000)} ms delay`);
   const n = o.watcherCount;
   if (n) parts.push(`${n} watching`);
   if (o.hostTicks?.resyncs) parts.push(`resynced ${o.hostTicks.resyncs}×`);

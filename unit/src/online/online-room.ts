@@ -11,7 +11,15 @@ export const width = (width: number): TweakFiles => ({ 'config/game.json': { are
 
 /** The pick `g`'s player would send, with these changes. */
 export const pickOf = (g: FakeGame, change: Partial<Extract<Received, { type: 'pick' }>> = {}): Received => {
-  return { type: 'pick', ship: g.picks[g.online!.me].ship, ready: false, round: g.online!.matches, mode: g.mode, arena: g.arena, ...change };
+  return {
+    type: 'pick',
+    ship: g.picks[g.online!.me].ship,
+    ready: false,
+    round: g.online!.matches,
+    mode: g.mode,
+    arena: g.arena,
+    ...change,
+  };
 };
 /** Fail unless `text` says each of these, in this order. */
 export function assertSays(text: string | null | undefined, ...parts: string[]) {
@@ -38,7 +46,10 @@ export function inStep(r: Room) {
     assert.equal(g.state, 'playing');
     assert.deepEqual(shipIds(g), shipIds(r.host));
     assert.equal(g.online!.hostTicks!.resyncs, 0);
-    assert.ok(g.online!.hostTicks!.tick > hostTicks.tick - 30, `tick ${g.online!.hostTicks!.tick}, the host's ${hostTicks.tick}`);
+    assert.ok(
+      g.online!.hostTicks!.tick > hostTicks.tick - 30,
+      `tick ${g.online!.hostTicks!.tick}, the host's ${hostTicks.tick}`,
+    );
   }
 }
 
@@ -68,7 +79,11 @@ export async function duelUnderway(): Promise<Room> {
   checksOff(r);
   return r;
 }
-export const checksOff = (r: Room) => { r.all((g) => { g.online!.hostTicks!.hashEvery = 1e9; }); };
+export const checksOff = (r: Room) => {
+  r.all((g) => {
+    g.online!.hostTicks!.hashEvery = 1e9;
+  });
+};
 
 /** Destroy ship `i` in this browser's copy of the match, which then ends after `ticks` more, not the usual wait. */
 export function destroy(g: FakeGame, i: number, ticks = 1) {
@@ -83,9 +98,13 @@ export async function endWithoutLastKeys(): Promise<Room> {
   r.hostLink.loses = (m) => m.type === 'ticks';
   const { tick } = r.host.online!.hostTicks!;
   destroy(r.host, 1, 6);
-  r.runUntil(() => r.host.state === 'over', 'the host\'s match is over');
+  r.runUntil(() => r.host.state === 'over', "the host's match is over");
   r.run(20);
-  assert.deepEqual([r.guest.state, r.guest.online!.hostTicks!.tick], ['playing', tick], 'the guest waits for ticks that were lost');
+  assert.deepEqual(
+    [r.guest.state, r.guest.online!.hostTicks!.tick],
+    ['playing', tick],
+    'the guest waits for ticks that were lost',
+  );
   return r;
 }
 
@@ -115,12 +134,22 @@ export async function backAgain(r: Room, files: TweakFiles = {}, name = ''): Pro
 
 /** The host's room is open, waiting for another player, for this reason. */
 export function waitsForGuest(host: FakeGame, reason: string) {
-  assert.deepEqual([host.online?.waiting, host.state, host.overlay, host.left, host.awaiting], [true, 'menu', 'online', null, { reason, broker: 'back' }]);
+  assert.deepEqual(
+    [host.online?.waiting, host.state, host.overlay, host.left, host.awaiting],
+    [true, 'menu', 'online', null, { reason, broker: 'back' }],
+  );
 }
 
 /** This player's game is over, for this reason, but the fight stays on screen, standing still. The host's room is open again (`waiting`). */
-export function standsStill(g: FakeGame, reason: string, { waiting = false, keepInvite }: { waiting?: boolean; keepInvite?: boolean } = {}) {
-  assert.deepEqual([g.state, g.parted, g.left, g.online!.waiting, g.online!.closed], ['stopped', { reason, keepInvite }, null, waiting, !waiting]);
+export function standsStill(
+  g: FakeGame,
+  reason: string,
+  { waiting = false, keepInvite }: { waiting?: boolean; keepInvite?: boolean } = {},
+) {
+  assert.deepEqual(
+    [g.state, g.parted, g.left, g.online!.waiting, g.online!.closed],
+    ['stopped', { reason, keepInvite }, null, waiting, !waiting],
+  );
   assert.ok(g.world, 'the fight is still there');
 }
 

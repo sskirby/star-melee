@@ -10,7 +10,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** One part of a merged mesh: its own shape, and where it sits in that mesh. */
-export interface HullPart { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }
+export interface HullPart {
+  geometry: THREE.BufferGeometry;
+  matrix: THREE.Matrix4;
+}
 
 /** (Not in userData, which three.js copies through JSON whenever it clones an object.) */
 const parts = new WeakMap<THREE.Object3D, HullPart[]>();
@@ -60,14 +63,20 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, names: st
     const array = from ? new Float32Array(from.array) : new Float32Array(count * size).fill(name === 'color' ? 1 : 0);
     out.setAttribute(name, new THREE.BufferAttribute(array, size));
   }
-  const index = geometry.index ? Uint32Array.from(geometry.index.array) : Uint32Array.from({ length: count }, (_, i) => i);
+  const index = geometry.index
+    ? Uint32Array.from(geometry.index.array)
+    : Uint32Array.from({ length: count }, (_, i) => i);
   // A mirrored shape is inside out until its faces are turned round.
-  if (matrix.determinant() < 0) for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+  if (matrix.determinant() < 0)
+    for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
   out.setIndex(new THREE.BufferAttribute(index, 1));
   return out.applyMatrix4(matrix);
 }
 
-interface Batch { material: THREE.Material; meshes: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] }
+interface Batch {
+  material: THREE.Material;
+  meshes: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[];
+}
 
 /**
  * Join the meshes under `root` that look alike and keep still, in place. What
@@ -82,12 +91,15 @@ export function mergeHull(root: THREE.Object3D): void {
   /** Take what keeps still under `parent` into the batches, leaving only movers and the empty groups that hold them. */
   const take = (parent: THREE.Object3D): void => {
     for (const o of [...parent.children]) {
-      if (o.userData.moving) { movers.push(o); continue; }
+      if (o.userData.moving) {
+        movers.push(o);
+        continue;
+      }
       take(o);
       if (o instanceof THREE.Mesh && !Array.isArray(o.material)) {
         const look = `${lookOf(o.material)};${o.renderOrder}`;
         let batch = batches.get(look);
-        if (!batch) batches.set(look, batch = { material: o.material, meshes: [] });
+        if (!batch) batches.set(look, (batch = { material: o.material, meshes: [] }));
         batch.meshes.push({ mesh: o, matrix: new THREE.Matrix4().multiplyMatrices(toRoot, o.matrixWorld) });
       } else if (!(o instanceof THREE.Group)) continue; // (nothing this knows how to join: leave it be)
       parent.remove(o);
@@ -103,9 +115,15 @@ export function mergeHull(root: THREE.Object3D): void {
   for (const { material, meshes } of batches.values()) {
     const names = new Set(meshes.flatMap(({ mesh }) => Object.keys(mesh.geometry.attributes)));
     const wanted = ['position', 'normal', 'uv', 'color'].filter((n) => names.has(n));
-    const merged = new THREE.Mesh(mergeGeometries(meshes.map(({ mesh, matrix }) => placed(mesh.geometry, matrix, wanted))), material);
+    const merged = new THREE.Mesh(
+      mergeGeometries(meshes.map(({ mesh, matrix }) => placed(mesh.geometry, matrix, wanted))),
+      material,
+    );
     merged.renderOrder = meshes[0].mesh.renderOrder;
-    parts.set(merged, meshes.map(({ mesh, matrix }) => ({ geometry: mesh.geometry, matrix })));
+    parts.set(
+      merged,
+      meshes.map(({ mesh, matrix }) => ({ geometry: mesh.geometry, matrix })),
+    );
     root.add(merged);
   }
   for (const mover of movers) mergeHull(mover);

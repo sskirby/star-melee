@@ -11,10 +11,12 @@ import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
 
 test('in the game: the wreck is brought home, or it is gone from the map', async () => {
   for (const side of [0, 1]) {
-    const p = await openGame(), { game: g } = p;
+    const p = await openGame(),
+      { game: g } = p;
     g.setMode('campaign');
     setOut(g, 3);
-    const c = g.campaign.run!, y = c.state.places.find((p) => p.kind === 'tug')!;
+    const c = g.campaign.run!,
+      y = c.state.places.find((p) => p.kind === 'tug')!;
     c.state.terrain = [];
     c.state.ark = { row: y.row, col: y.col };
     g.campaign.onMap((one) => one.act(0));
@@ -31,7 +33,8 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
 });
 
 test('in the game: a ship that burns up is a tow job lost', async () => {
-  const p = await openGame(), { game: g } = p;
+  const p = await openGame(),
+    { game: g } = p;
   g.setMode('campaign');
   setOut(g, 3);
   const c = g.campaign.run!;
@@ -41,7 +44,8 @@ test('in the game: a ship that burns up is a tow job lost', async () => {
   const n = c.state.fleet.length;
   g.campaign.onMap((one) => one.fightFor(questsOf(one)[0]));
   g.startsIn = 0;
-  const w = g.world!, body = w.centralBody;
+  const w = g.world!,
+    body = w.centralBody;
   w.arena.place(w.hulks[0], body.x + body.r, body.y);
   for (let i = 0; i < 60 * 6 && g.state === 'playing'; i++) g.tick(1 / 60);
   assert.equal(g.state, 'over');

@@ -12,15 +12,29 @@ import { readJson } from '../../unit/support/helpers.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { ControlsConfig, PlayerKeys } from '../../src/config/types.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded), { help } = campaign;
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded),
+  { help } = campaign;
 
 /** The real game in a battle with the Dominion's flagship, which the player flies, or the crew does. */
-async function flown({ fleet = 4, crewFlies = false, safe = true, mods }: { fleet?: number; crewFlies?: boolean; safe?: boolean; /** What the ark has (everything, if left out). */ mods?: Record<string, number> } = {}) {
+async function flown({
+  fleet = 4,
+  crewFlies = false,
+  safe = true,
+  mods,
+}: {
+  fleet?: number;
+  crewFlies?: boolean;
+  safe?: boolean;
+  /** What the ark has (everything, if left out). */
+  mods?: Record<string, number>;
+} = {}) {
   const p = await openGame();
   p.game.setMode('campaign');
   p.game.startMatch();
   setOut(p.game);
-  const c = wellEquipped(p.game.campaign.run!), [first] = c.state.fleet;
+  const c = wellEquipped(p.game.campaign.run!),
+    [first] = c.state.fleet;
   if (mods) equip(c, mods);
   while (c.state.fleet.length < fleet) c.state.fleet.push({ ...first });
   c.state.ark = { ...c.state.flagship };
@@ -59,17 +73,22 @@ test('the number keys do nothing before the ark is asked', async () => {
 });
 
 test('asking the ark offers the three kinds of help, picked with 1 to 3', async () => {
-  const { p, world } = await asked(), name = nextInReserve(world)!.name;
-  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve', 'btn-ark'].map((id) => p.text(id)), ['Repair crate (1)', 'Volley (2)', `Send in ${name} (3)`, 'Not now (E)']);
+  const { p, world } = await asked(),
+    name = nextInReserve(world)!.name;
+  assert.deepEqual(
+    ['btn-help-crate', 'btn-help-volley', 'btn-help-reserve', 'btn-ark'].map((id) => p.text(id)),
+    ['Repair crate (1)', 'Volley (2)', `Send in ${name} (3)`, 'Not now (E)'],
+  );
 });
 
 test('the fight goes on while the ark is asked', async () => {
-  const { p, world } = await asked(), before = world.time;
+  const { p, world } = await asked(),
+    before = world.time;
   p.tick(10);
   assert.ok(world.time > before);
 });
 
-test('the ark\'s key puts the offer away again', async () => {
+test("the ark's key puts the offer away again", async () => {
   const { p } = await asked();
   p.press('KeyE');
   assert.ok(!p.shows('btn-help-crate'));
@@ -86,7 +105,10 @@ test('a number picks the help, also after the offer was put away and asked for a
 test('the ark does each thing as often as its mod says, and then no more', async () => {
   const { p, world } = await shipCalled();
   p.press('KeyE');
-  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => p.html(`id="${id}"`).includes('disabled=""')), [false, false, true]);
+  assert.deepEqual(
+    ['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => p.html(`id="${id}"`).includes('disabled=""')),
+    [false, false, true],
+  );
   p.press('Digit1');
   p.press('KeyE');
   p.press('Digit1');
@@ -108,7 +130,10 @@ test('by touch the crate has its own name too, and the reserve is only gone if i
   p.game.touchUi = true;
   Object.assign(p.game.setup!, { help: { ...help, crate: { ...help.crate, name: 'Med kit' } } });
   p.game.campaign.askArk();
-  assert.deepEqual(['btn-help-crate', 'btn-help-reserve'].map((id) => p.text(id)), ['Med kit', 'Reserve']);
+  assert.deepEqual(
+    ['btn-help-crate', 'btn-help-reserve'].map((id) => p.text(id)),
+    ['Med kit', 'Reserve'],
+  );
   p.game.campaign.retreat();
   assert.equal(world.leaving, 0);
   assert.equal(p.text('btn-help-reserve'), 'Reserve stays home');
@@ -122,7 +147,7 @@ test('a crew that flies has no button for it, and calls by itself', async () => 
   assert.deepEqual([world.powerUps.length, p.game.campaign.left!.calls!.crate], [1, 0]);
 });
 
-test('without any mod for it the ark can\'t be called', async () => {
+test("without any mod for it the ark can't be called", async () => {
   const { p } = await flown({ mods: { bays: 1 } });
   assert.ok(!p.shows('btn-ark'));
   p.press('KeyE');
@@ -138,10 +163,13 @@ async function gunsAsked() {
 
 test('an ark that is called offers only what it has', async () => {
   const { p } = await gunsAsked();
-  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => p.shows(id)), [false, true, false]);
+  assert.deepEqual(
+    ['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => p.shows(id)),
+    [false, true, false],
+  );
 });
 
-test('the key of what the ark hasn\'t got sends nothing', async () => {
+test("the key of what the ark hasn't got sends nothing", async () => {
   const { p, world } = await gunsAsked();
   p.press('Digit1');
   assert.deepEqual([p.game.campaign.help, world.powerUps.length], ['asked', 0]);
@@ -155,9 +183,14 @@ test('the key of what the ark has sends it', async () => {
 
 /** With the best main guns, a ship of the ark's has just been lost in the battle that is on. Returns how many volleys the ark then fires in the next seconds. */
 function volleysForALoss(p: BareGame): number {
-  const { recording } = p.game, call = recording!.call.bind(recording);
+  const { recording } = p.game,
+    call = recording!.call.bind(recording);
   let volleys = 0;
-  recording!.call = (kind) => { const sent = call(kind); if (sent && kind === 'volley') volleys++; return sent; };
+  recording!.call = (kind) => {
+    const sent = call(kind);
+    if (sent && kind === 'volley') volleys++;
+    return sent;
+  };
   p.strike(0);
   p.tick(300);
   return volleys;
@@ -168,13 +201,14 @@ test('the best main guns fire once for a ship that is lost', async () => {
   assert.equal(volleysForALoss(p), 1);
 });
 
-test('lesser main guns don\'t fire by themselves for a ship that is lost', async () => {
+test("lesser main guns don't fire by themselves for a ship that is lost", async () => {
   const { p } = await flown({ mods: { guns: 2 } });
   assert.equal(volleysForALoss(p), 0);
 });
 
 test('the best main guns do so again once a battle is begun again', async () => {
-  const { p } = await flown({ mods: { guns: 3 } }), { campaign: mode } = p.game;
+  const { p } = await flown({ mods: { guns: 3 } }),
+    { campaign: mode } = p.game;
   volleysForALoss(p);
   p.game.showMenu();
   mode.start();
@@ -205,8 +239,14 @@ test('a second call can bring a second ship of the reserve, and with nobody left
     assert.equal(world.ships.filter((s) => !s.side && s.alive).length, 4 - left);
   }
   assert.ok(!p.shows('btn-ark'));
-  assert.ok(!(await flown({ fleet: 3, mods: { bays: 2, scramble: 1 } })).p.shows('btn-ark'), 'nobody in reserve from the start');
-  assert.ok((await flown({ fleet: 3, mods: { bays: 2, scramble: 1, guns: 1 } })).p.shows('btn-ark'), 'but there is a volley');
+  assert.ok(
+    !(await flown({ fleet: 3, mods: { bays: 2, scramble: 1 } })).p.shows('btn-ark'),
+    'nobody in reserve from the start',
+  );
+  assert.ok(
+    (await flown({ fleet: 3, mods: { bays: 2, scramble: 1, guns: 1 } })).p.shows('btn-ark'),
+    'but there is a volley',
+  );
 });
 
 test('the buttons keep up with the fight: no reserve is offered that has come in already, and none once it is decided', async () => {
@@ -237,7 +277,8 @@ test('other fights have no ark, and neither has the next battle an old call', as
 });
 
 test('a replay of a fight that the crew flew has the crate it called for, seen by the pilots at the same moment', async () => {
-  const { p, world } = await flown({ crewFlies: true, safe: false }), recording = p.game.recording!;
+  const { p, world } = await flown({ crewFlies: true, safe: false }),
+    recording = p.game.recording!;
   p.tickUntil(() => p.game.campaign.help === 'used', 60 * 60);
   p.tick(120);
   assert.equal(p.game.state, 'playing');
@@ -247,7 +288,9 @@ test('a replay of a fight that the crew flew has the crate it called for, seen b
 });
 
 test('a rebel who was just lost does not hold up the ship that the ark sends', async () => {
-  const { world } = await flown(), seat = world.ships.findIndex((s) => s.onCall === 'free'), { waitSeconds, openSeconds } = world.game.match.gate;
+  const { world } = await flown(),
+    seat = world.ships.findIndex((s) => s.onCall === 'free'),
+    { waitSeconds, openSeconds } = world.game.match.gate;
   const rebel = world.ships.find((s) => s.side === 0 && s.player === 2)!;
   world.fleets[rebel.player] = [rebel.cfg];
   Object.assign(rebel, { alive: false, nth: 0, lostFor: 0 });
@@ -267,12 +310,17 @@ function callShip(p: BareGame): void {
   p.tick(150);
 }
 
-for (const [fleet, dots] of [[4, 1], [5, 2], [8, 0]]) {
+for (const [fleet, dots] of [
+  [4, 1],
+  [5, 2],
+  [8, 0],
+]) {
   test(`with ${fleet} ships, the boxes and the ships left show nothing of the empty seat`, async () => {
     const { p } = await flown({ fleet });
     assert.equal(wingBoxes(p), 2);
     assert.ok(shipsLeft(p).includes(`data-left="${fleet - 3}"`), shipsLeft(p));
-    if (dots) assert.equal(fullDots(p), dots); else assert.ok(shipsLeft(p).includes('>5<'), shipsLeft(p));
+    if (dots) assert.equal(fullDots(p), dots);
+    else assert.ok(shipsLeft(p).includes('>5<'), shipsLeft(p));
   });
 
   test(`with ${fleet} ships, the pause menu leaves out the empty seat`, async () => {
@@ -342,9 +390,13 @@ test('after the countdown of a pause, what was on offer can be picked', async ()
   assert.equal(p.game.campaign.left!.calls!.crate, 0);
 });
 
-test('the ark\'s key gives way to whoever else has it, and says so', async () => {
-  const { p } = await flown(), { controls } = p.game.config, [one, ...others] = controls.players;
-  const set = (more: object) => { Object.assign(p.game.config.controls, more); };
+test("the ark's key gives way to whoever else has it, and says so", async () => {
+  const { p } = await flown(),
+    { controls } = p.game.config,
+    [one, ...others] = controls.players;
+  const set = (more: object) => {
+    Object.assign(p.game.config.controls, more);
+  };
   const shipped = { ...controls };
   assert.equal(p.game.campaign.arkKey, 'KeyE');
   assert.ok(p.down('KeyE').defaultPrevented, 'the browser does nothing with it');
@@ -360,8 +412,11 @@ test('the ark\'s key gives way to whoever else has it, and says so', async () =>
 });
 
 /** The keys for what the ark can do, in a battle with some keys changed. */
-async function helpKeysWith(change: (one: PlayerKeys, two: PlayerKeys) => Partial<ControlsConfig>): Promise<(string | undefined)[]> {
-  const { p } = await flown(), { controls } = p.game.config;
+async function helpKeysWith(
+  change: (one: PlayerKeys, two: PlayerKeys) => Partial<ControlsConfig>,
+): Promise<(string | undefined)[]> {
+  const { p } = await flown(),
+    { controls } = p.game.config;
   Object.assign(controls, change(controls.players[0], controls.players[1]));
   return [0, 1, 2].map((i) => p.game.campaign.helpKey(i));
 }
@@ -380,20 +435,34 @@ for (const key of ['Digit1', 'Digit2', 'Digit3']) {
 }
 
 test('7 to 9 pick what the ark does if players fly with one of 1 to 3 and one of 4 to 6', async () => {
-  const keys = await helpKeysWith((one, two) => ({ players: [{ ...one, primary: 'Digit1' }, { ...two, primary: 'Digit5' }] }));
+  const keys = await helpKeysWith((one, two) => ({
+    players: [
+      { ...one, primary: 'Digit1' },
+      { ...two, primary: 'Digit5' },
+    ],
+  }));
   assert.deepEqual(keys, ['Digit7', 'Digit8', 'Digit9']);
 });
 
 test('what the ark does has whichever digits are free if no three together are', async () => {
-  const keys = await helpKeysWith((one, two) => ({ players: [{ ...one, primary: 'Digit1' }, { ...two, primary: 'Digit5' }], mute: 'Digit9' }));
+  const keys = await helpKeysWith((one, two) => ({
+    players: [
+      { ...one, primary: 'Digit1' },
+      { ...two, primary: 'Digit5' },
+    ],
+    mute: 'Digit9',
+  }));
   assert.deepEqual(keys, ['Digit2', 'Digit3', 'Digit4']);
 });
 
-test('far apart, the buttons for the ark\'s help name the keys that pick them', async () => {
+test("far apart, the buttons for the ark's help name the keys that pick them", async () => {
   const { p } = await flown();
   p.game.pickKeyLayout('apart');
   p.press('KeyA');
-  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-ark'].map((id) => p.text(id)), ['Repair crate (4)', 'Volley (5)', 'Not now (A)']);
+  assert.deepEqual(
+    ['btn-help-crate', 'btn-help-volley', 'btn-ark'].map((id) => p.text(id)),
+    ['Repair crate (4)', 'Volley (5)', 'Not now (A)'],
+  );
 });
 
 test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing', async () => {
@@ -408,7 +477,8 @@ test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing'
 
 test('the best main guns fire by themselves for each ship that is lost, on top of what is called', async () => {
   const { p, world } = await flown({ fleet: 5, mods: { bays: 1, guns: 3 }, safe: false });
-  const shells = () => world.projectiles.filter((s) => s.alive && s.owner.side === 0 && s.color === help.volley.color).length;
+  const shells = () =>
+    world.projectiles.filter((s) => s.alive && s.owner.side === 0 && s.color === help.volley.color).length;
   for (const s of world.ships) s.invuln = 999;
   p.tick();
   assert.equal(shells(), 0);

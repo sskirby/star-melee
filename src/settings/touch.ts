@@ -13,13 +13,22 @@ import { angleOf, normAngle, type Radians } from '../maths/angles.ts';
 import type { Input } from '../config/types.ts';
 
 /** What the stick holds: a heading to turn to (radians, world angles; null = keep turning keys off) and thrust. */
-export interface Stick { aim: Radians | null; thrust: boolean }
+export interface Stick {
+  aim: Radians | null;
+  thrust: boolean;
+}
 
 /** A point in screen pixels (y grows downwards), within the stick's touch area. */
-export interface Point { x: number; y: number }
+export interface Point {
+  x: number;
+  y: number;
+}
 
 /** Where the stick is: the centre of its ring (where the thumb landed, or dragged along) and the thumb. */
-export interface StickPosition { centre: Point; thumb: Point }
+export interface StickPosition {
+  centre: Point;
+  thumb: Point;
+}
 
 /** The stick's size in px: its ring, the inner ring past which it thrusts, and the dead zone in the middle. */
 export const STICK = { ringRadius: 80, thrustRadius: 46, deadzone: 10 };
@@ -31,7 +40,9 @@ export function pressStick(at: Point): StickPosition {
 
 /** The thumb moving to `to`. Past the ring, the ring follows it, so the thumb never has to come back to find it. */
 export function dragStick(pos: StickPosition, to: Point, ringRadius = STICK.ringRadius): StickPosition {
-  const dx = to.x - pos.centre.x, dy = to.y - pos.centre.y, d = Math.hypot(dx, dy);
+  const dx = to.x - pos.centre.x,
+    dy = to.y - pos.centre.y,
+    d = Math.hypot(dx, dy);
   if (d <= ringRadius) return { centre: pos.centre, thumb: to };
   return { centre: { x: to.x - (dx * ringRadius) / d, y: to.y - (dy * ringRadius) / d }, thumb: to };
 }
@@ -42,7 +53,9 @@ export function dragStick(pos: StickPosition, to: Point, ringRadius = STICK.ring
  * Inside the dead zone it asks for nothing, so a resting thumb neither turns nor thrusts.
  */
 export function readStick({ centre, thumb }: StickPosition, size = STICK): Stick {
-  const dx = thumb.x - centre.x, dy = thumb.y - centre.y, d = Math.hypot(dx, dy);
+  const dx = thumb.x - centre.x,
+    dy = thumb.y - centre.y,
+    d = Math.hypot(dx, dy);
   if (d < size.deadzone) return { aim: null, thrust: false };
   return { aim: angleOf(dx, -dy), thrust: d >= size.thrustRadius };
 }

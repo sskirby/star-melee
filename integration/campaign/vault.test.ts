@@ -7,10 +7,12 @@ import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
 /** In the real game, at a vault, with the cursor on it. */
 async function atVault() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('campaign');
   setOut(game);
-  const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
+  const c = game.campaign.run!,
+    at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
   Object.assign(at, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']], visited: true });
   c.state.ark = { row: at.row, col: at.col };
   c.uncover(at);
@@ -37,20 +39,29 @@ const headingColour = (p: BareGame) => /color:var\(--color-(\w+)\)[^>]*>Trial/.e
 test('in the real game, the panel of a vault says what the trial is', async () => {
   const { p } = await atVault();
   assert.ok(p.text('hex-info').startsWith('Quiet Vault'), p.text('hex-info'));
-  p.assertSays('hex-info', 'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter');
+  p.assertSays(
+    'hex-info',
+    'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter',
+  );
 });
 
-test('in the real game, the trial is fought by the vault\'s own name', async () => {
+test("in the real game, the trial is fought by the vault's own name", async () => {
   const { game } = await trialOn();
   assert.deepEqual([game.campaign.foes, game.fightNames[1]], ['The Quiet Vault', 'Quiet Vault']);
 });
 
 test('in the real game, both sides of the trial fly the ship of the vault', async () => {
   const { game } = await trialOn();
-  assert.deepEqual(game.world!.ships.map((s) => s.cfg.id), ['psion_arbiter', 'psion_arbiter']);
+  assert.deepEqual(
+    game.world!.ships.map((s) => s.cfg.id),
+    ['psion_arbiter', 'psion_arbiter'],
+  );
 });
 
-for (const [how, passes, colour, heading, news] of [['passed', true, 'crew', 'Trial passed', 'You passed the trial'], ['failed', false, 'muted', 'Trial failed', 'shuts for good']] as const) {
+for (const [how, passes, colour, heading, news] of [
+  ['passed', true, 'crew', 'Trial passed', 'You passed the trial'],
+  ['failed', false, 'muted', 'Trial failed', 'shuts for good'],
+] as const) {
   test(`the result of a ${how} trial has its heading in the ${colour} colour`, async () => {
     const { p } = await trialOver(passes);
     assert.equal(headingColour(p), colour);

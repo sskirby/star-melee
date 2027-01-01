@@ -18,7 +18,11 @@ import type { Asteroid, Moving, Point, Ward } from './entities.ts';
 import type { ShipConfig, WardConfig } from '../config/types.ts';
 
 /** `look`: the ship that it is. */
-export interface WardPlan { side: number; spec: WardConfig; look: Ward['look'] }
+export interface WardPlan {
+  side: number;
+  spec: WardConfig;
+  look: Ward['look'];
+}
 
 /** How far round the central body it is from where its side starts. */
 const ASIDE = 0.35;
@@ -26,21 +30,41 @@ const ASIDE = 0.35;
 export const LOOK_AHEAD = 11;
 const STRIDE = 3;
 /** Places looked at for a rock to come from, how many of them it is aimed from at most, and how often its aim is put right by how far it would miss. */
-const PLACES = 40, TRIES = 8, AIMS = 6;
+const PLACES = 40,
+  TRIES = 8,
+  AIMS = 6;
 /** They come at their fastest once this share of the time is over. */
 const WORST_AT = 0.75;
 /** With no way found, seconds until the next try. */
 const TRY_AGAIN = 0.5;
 
 /** What will hit the ward: in how many seconds, and where the rock is until then, from now on, every so often. */
-export interface Incoming { rock: Asteroid; seconds: number; path: Point[] }
+export interface Incoming {
+  rock: Asteroid;
+  seconds: number;
+  path: Point[];
+}
 
 export function placeWard(world: World, { side, spec, look }: WardPlan): void {
-  const { arena, centralBody: body, rng } = world, near = world.ships[Math.max(0, world.sides.indexOf(side))];
+  const { arena, centralBody: body, rng } = world,
+    near = world.ships[Math.max(0, world.sides.indexOf(side))];
   const way = turned(arena.bearing(body, near), radians(rng() < 0.5 ? ASIDE : -ASIDE));
   world.add(world.wards, {
-    id: world.nextId++, kind: 'ward', side, spec, look, ...arena.pointFrom(body, way, body.r + spec.height), vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true,
-    angle: way, hp: spec.hp, maxHp: spec.hp, next: spec.rocks.first,
+    id: world.nextId++,
+    kind: 'ward',
+    side,
+    spec,
+    look,
+    ...arena.pointFrom(body, way, body.r + spec.height),
+    vx: 0,
+    vy: 0,
+    r: spec.radius,
+    mass: 0,
+    alive: true,
+    angle: way,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    next: spec.rocks.first,
   });
 }
 
@@ -49,7 +73,10 @@ export const wardLost = (world: World): boolean => !!world.ward && !world.wards.
 
 export function updateWards(world: World): void {
   for (const w of world.wards) {
-    if (world.held) { jump(world, w); continue; }
+    if (world.held) {
+      jump(world, w);
+      continue;
+    }
     for (const a of world.solidAsteroids()) if (w.alive && !a.held && world.arena.touching(a, w)) strike(world, w, a);
     if (!w.alive || world.endTimer !== null) continue;
     w.next -= world.dt;
@@ -83,9 +110,12 @@ function jump(world: World, w: Ward): void {
 /** One more rock on its way, from out of sight if there is such a way, aimed so that gravity brings it there. */
 function sendRock(world: World, w: Ward): boolean {
   if (world.asteroids.length >= MOST_ASTEROIDS) return false;
-  const { arena, rng } = world, { away, speed, radius, boulders } = w.spec.rocks;
-  const r = rng.range(...(rng() < boulders.share ? boulders.radius : radius)), pace = rng.range(...speed);
-  const from = Array.from({ length: PLACES }, () => arena.pointFrom(w, radians(rng() * FULL_TURN), away)), hidden = from.filter((p) => unseen(world, { ...p, r }));
+  const { arena, rng } = world,
+    { away, speed, radius, boulders } = w.spec.rocks;
+  const r = rng.range(...(rng() < boulders.share ? boulders.radius : radius)),
+    pace = rng.range(...speed);
+  const from = Array.from({ length: PLACES }, () => arena.pointFrom(w, radians(rng() * FULL_TURN), away)),
+    hidden = from.filter((p) => unseen(world, { ...p, r }));
   for (const p of [...hidden, ...from.filter((one) => !hidden.includes(one))].slice(0, TRIES)) {
     const at = aimed(world, w, p, r, pace);
     if (!at) continue;
@@ -100,7 +130,8 @@ function aimed(world: World, w: Ward, from: Point, r: number, pace: number): Mov
   const { arena } = world;
   let way = arena.bearing(from, w);
   for (let i = 0; i < AIMS; i++) {
-    const at: Moving = { ...from, vx: cos(way) * pace, vy: sin(way) * pace }, { hits, miss } = forecast(world, w, { ...at, r });
+    const at: Moving = { ...from, vx: cos(way) * pace, vy: sin(way) * pace },
+      { hits, miss } = forecast(world, w, { ...at, r });
     if (hits) return at;
     if (!miss) return null; // (something is in the way)
     // By as much as it went past, seen from where it starts.
@@ -113,17 +144,31 @@ function aimed(world: World, w: Ward, from: Point, r: number, pace: number): Mov
  * Where a rock goes until it hits the ward. `miss`: if it doesn't, how far round to turn its way at the start to bring it
  * nearer. Null if it ends before that, on the central body or a singularity. (It knows nothing of what else could knock it about.)
  */
-function forecast(world: World, w: Ward, rock: Moving & { r: number }): { hits: boolean; path: Point[]; seconds: number; miss: number | null } {
-  const { arena } = world, dt = world.dt * STRIDE, solid = world.solidBodies(), ghost = { x: rock.x, y: rock.y, vx: rock.vx, vy: rock.vy };
+function forecast(
+  world: World,
+  w: Ward,
+  rock: Moving & { r: number },
+): { hits: boolean; path: Point[]; seconds: number; miss: number | null } {
+  const { arena } = world,
+    dt = world.dt * STRIDE,
+    solid = world.solidBodies(),
+    ghost = { x: rock.x, y: rock.y, vx: rock.vx, vy: rock.vy };
   const path: Point[] = [{ x: rock.x, y: rock.y }];
-  let nearest = Infinity, miss = 0, gone = 0;
+  let nearest = Infinity,
+    miss = 0,
+    gone = 0;
   for (let seconds = 0; seconds < LOOK_AHEAD; seconds += dt) {
     world.integrate(ghost, true, dt);
     path.push({ x: ghost.x, y: ghost.y });
     gone += speedOf(ghost) * dt;
     const d = arena.distance(ghost, w);
     if (d < w.r + rock.r) return { hits: true, path, seconds: seconds + dt, miss: null };
-    if (d < nearest) { nearest = d; miss = (ghost.vx * arena.dy(ghost, w) - ghost.vy * arena.dx(ghost, w)) / (Math.max(speedOf(ghost), 1) * Math.max(gone, 1)); }
+    if (d < nearest) {
+      nearest = d;
+      miss =
+        (ghost.vx * arena.dy(ghost, w) - ghost.vy * arena.dx(ghost, w)) /
+        (Math.max(speedOf(ghost), 1) * Math.max(gone, 1));
+    }
     if (solid.some((b) => arena.distance(ghost, b) < b.r + rock.r)) return { hits: false, path, seconds, miss: null };
   }
   return { hits: false, path, seconds: LOOK_AHEAD, miss };
@@ -132,9 +177,12 @@ function forecast(world: World, w: Ward, rock: Moving & { r: number }): { hits: 
 /** The forecast of each rock, for as long as nothing has changed it: every computer pilot asks for the same ones. */
 const known = new WeakMap<Asteroid, { of: Moving; w: Ward; found: Incoming | null }>();
 function foreseen(world: World, w: Ward, rock: Asteroid): Incoming | null {
-  const { x, y, vx, vy } = rock, last = known.get(rock);
-  if (last && last.w === w && last.of.x === x && last.of.y === y && last.of.vx === vx && last.of.vy === vy) return last.found;
-  const { hits, seconds, path } = forecast(world, w, rock), found = hits ? { rock, seconds, path } : null;
+  const { x, y, vx, vy } = rock,
+    last = known.get(rock);
+  if (last && last.w === w && last.of.x === x && last.of.y === y && last.of.vx === vx && last.of.vy === vy)
+    return last.found;
+  const { hits, seconds, path } = forecast(world, w, rock),
+    found = hits ? { rock, seconds, path } : null;
   if (!world.wells.length) known.set(rock, { of: { x, y, vx, vy }, w, found }); // (singularities move, and so what they do to it changes)
   return found;
 }

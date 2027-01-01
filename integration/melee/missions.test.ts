@@ -13,7 +13,8 @@ const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); //
 
 /** The menu on PvE. */
 async function pve(options?: Parameters<typeof openGame>[0]) {
-  const p = await openGame(options), { game } = p;
+  const p = await openGame(options),
+    { game } = p;
   game.setMode('melee');
   game.seating.setSides('pve');
   return { p, game };
@@ -34,14 +35,29 @@ test('the menu of a free-for-all says that it is everyone for themselves', async
 /** The boxes of the teams. */
 const teamBoxes = (p: BareGame) => p.all('data-side="');
 /** The missions that the menu shows as picked. */
-const picked = (p: BareGame) => p.all('data-mission="').filter((b) => b.includes('aria-pressed="true"')).map(words);
+const picked = (p: BareGame) =>
+  p
+    .all('data-mission="')
+    .filter((b) => b.includes('aria-pressed="true"'))
+    .map(words);
 const sides = ({ seating }: MatchFlow) => seating.crowd.map((c) => c.side);
 
 test('PvE has everyone on one team, beside the missions', async () => {
   const { p, game } = await pve();
   assert.deepEqual(sides(game), [0, 0, 0]);
   assert.equal(teamBoxes(p).length, 1);
-  p.assertSays('mission', 'Mission', 'Easy', 'Normal', 'Hard', 'The flagship', 'The Kraken', 'Protect the jump ship', 'Hold out', 'Ride out the storm');
+  p.assertSays(
+    'mission',
+    'Mission',
+    'Easy',
+    'Normal',
+    'Hard',
+    'The flagship',
+    'The Kraken',
+    'Protect the jump ship',
+    'Hold out',
+    'Ride out the storm',
+  );
 });
 
 test('nobody can change sides in PvE', async () => {
@@ -52,14 +68,20 @@ test('nobody can change sides in PvE', async () => {
 
 test('the flagship is picked to start with', async () => {
   const { p, game } = await pve();
-  assert.deepEqual(picked(p).map((t) => t.startsWith('The flagship')), [true]);
+  assert.deepEqual(
+    picked(p).map((t) => t.startsWith('The flagship')),
+    [true],
+  );
   assert.deepEqual(game.seating.mission, { id: 'flagship', level: 'normal' });
 });
 
 test('only the mission picked last is', async () => {
   const { p, game } = await pve();
   game.seating.setMission({ id: 'kraken' });
-  assert.deepEqual(picked(p).map((t) => t.startsWith('The Kraken')), [true]);
+  assert.deepEqual(
+    picked(p).map((t) => t.startsWith('The Kraken')),
+    [true],
+  );
 });
 
 test('how hard it is stays when another mission is picked', async () => {
@@ -88,7 +110,8 @@ test('someone alone in PvE gets an opponent for a melee without it', async () =>
 
 /** Player 1 against player 2, with a computer each, and 10 points more for the second team. */
 async function twoTeams() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   game.seating.addSeat('computer');
   game.setHuman(1, true);
@@ -100,7 +123,8 @@ async function twoTeams() {
 const teamsOf = (g: MatchFlow) => [sides(g), g.seating.fleets.map((f) => [f.budget, f.team])];
 
 test('after a look at PvE the two teams are as they were', async () => {
-  const { game } = await twoTeams(), before = teamsOf(game);
+  const { game } = await twoTeams(),
+    before = teamsOf(game);
   game.seating.setSides('pve');
   assert.deepEqual(sides(game), [0, 0, 0, 0]);
   game.seating.setSides('teams');
@@ -115,7 +139,8 @@ test('four who began with PvE are two against two in a melee of two teams', asyn
 });
 
 test('what a team with a mission may spend is no handicap for two teams, on the next visit either', async () => {
-  const { game } = await twoTeams(), { extra } = game.seating.fleets[1];
+  const { game } = await twoTeams(),
+    { extra } = game.seating.fleets[1];
   assert.ok(extra > 0);
   game.seating.setSides('pve');
   game.seating.stepSideBudget(0, 1);
@@ -126,7 +151,10 @@ test('more to spend in a mission is not for the blue team, though there were no 
   const { game } = await pve();
   game.seating.stepSideBudget(0, 1);
   game.seating.setSides('teams');
-  assert.deepEqual(game.seating.fleets.map((f) => f.extra), [0, 0]);
+  assert.deepEqual(
+    game.seating.fleets.map((f) => f.extra),
+    [0, 0],
+  );
 });
 
 test('the handicap of the blue team is not for a team with a mission', async () => {
@@ -136,16 +164,18 @@ test('the handicap of the blue team is not for a team with a mission', async () 
   assert.equal(game.seating.fleets[0].extra, 0);
 });
 
-for (const mode of ['melee', 'duel'] as const) test(`who was on which team is remembered by whoever leaves from ${mode} after a look at PvE`, async () => {
-  const { p, game } = await twoTeams(), before = sides(game);
-  game.seating.setSides('pve');
-  game.setMode(mode);
-  const { game: again } = await openGame({ saved: p.page.localStorage.all() });
-  again.setMode('melee');
-  assert.deepEqual([again.seating.sides, sides(again)], ['pve', [0, 0, 0, 0]]);
-  again.seating.setSides('teams');
-  assert.deepEqual(sides(again), before);
-});
+for (const mode of ['melee', 'duel'] as const)
+  test(`who was on which team is remembered by whoever leaves from ${mode} after a look at PvE`, async () => {
+    const { p, game } = await twoTeams(),
+      before = sides(game);
+    game.seating.setSides('pve');
+    game.setMode(mode);
+    const { game: again } = await openGame({ saved: p.page.localStorage.all() });
+    again.setMode('melee');
+    assert.deepEqual([again.seating.sides, sides(again)], ['pve', [0, 0, 0, 0]]);
+    again.seating.setSides('teams');
+    assert.deepEqual(sides(again), before);
+  });
 
 test('the mission is remembered for the next visit', async () => {
   const { p, game } = await pve();
@@ -153,7 +183,10 @@ test('the mission is remembered for the next visit', async () => {
   game.seating.removeSeat(1);
   game.seating.setMission({ id: 'storm', level: 'easy' });
   const { game: again } = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual([again.seating.sides, again.seating.mission, again.seating.crowd.length], ['pve', { id: 'storm', level: 'easy' }, 1]);
+  assert.deepEqual(
+    [again.seating.sides, again.seating.mission, again.seating.crowd.length],
+    ['pve', { id: 'storm', level: 'easy' }, 1],
+  );
 });
 
 // ---------------------------------------------------------------- the fight and its end
@@ -165,16 +198,22 @@ async function flown(id: string, change: Partial<MissionChoice> = {}) {
   game.startMatch({ seed: 5 });
   return { p, game, w: game.world! };
 }
-function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) { for (let i = 0; i < 600 && game.state !== 'over'; i++) p.tick(1 / 60); assert.equal(game.state, 'over'); }
+function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) {
+  for (let i = 0; i < 600 && game.state !== 'over'; i++) p.tick(1 / 60);
+  assert.equal(game.state, 'over');
+}
 /** The box of ship i during the fight. */
 const box = (p: BareGame, i: number) => p.all(`class="p${i} `)[0];
 /** The ships named on the result screen. */
 const shipsListed = (p: BareGame) => p.all('data-tip-ship="');
 
-test('the players come first in a mission, and its enemies are the computer\'s', async () => {
+test("the players come first in a mission, and its enemies are the computer's", async () => {
   const { game, w } = await flown('kraken');
   assert.deepEqual(w.sides, [0, 0, 0, 1]);
-  assert.deepEqual(game.controllers.map((c) => 'human' in c), [true, false, false, false]);
+  assert.deepEqual(
+    game.controllers.map((c) => 'human' in c),
+    [true, false, false, false],
+  );
   assert.equal(game.fightCrowd!.length, 4);
 });
 
@@ -215,27 +254,44 @@ test('there are rocks in the storm, though the arena is to have none', async () 
   assert.ok((await flownIn('storm', { asteroids: 'none' })).theme.asteroidCount > 0);
 });
 
-for (const asteroids of ['none', 'few', 'packed'] as const) test(`a storm is as bad as ever in an arena with ${asteroids} for its asteroids`, async () => {
-  const [w, usual] = [await flownIn('storm', { asteroids }), await flownIn('storm', {})];
-  assert.deepEqual([w.theme.asteroidCount, w.game.asteroids.respawnDelay], [usual.theme.asteroidCount, usual.game.asteroids.respawnDelay]);
-});
+for (const asteroids of ['none', 'few', 'packed'] as const)
+  test(`a storm is as bad as ever in an arena with ${asteroids} for its asteroids`, async () => {
+    const [w, usual] = [await flownIn('storm', { asteroids }), await flownIn('storm', {})];
+    assert.deepEqual(
+      [w.theme.asteroidCount, w.game.asteroids.respawnDelay],
+      [usual.theme.asteroidCount, usual.game.asteroids.respawnDelay],
+    );
+  });
 
-for (const centre of ['any', 'star', 'blackHole'] as const) test(`the jump ship is round a planet, with ${centre} picked for the centre`, async () => {
-  assert.equal((await flownIn('jump-ship', { centre })).theme.centralBody.kind ?? 'planet', 'planet');
-});
+for (const centre of ['any', 'star', 'blackHole'] as const)
+  test(`the jump ship is round a planet, with ${centre} picked for the centre`, async () => {
+    assert.equal((await flownIn('jump-ship', { centre })).theme.centralBody.kind ?? 'planet', 'planet');
+  });
 
 test('beating the Kraken completes the mission', async () => {
   const f = await flown('kraken');
   lose(f.w, THEIRS);
   toTheEnd(f);
-  f.p.assertSays('over', 'Mission complete!', 'The Kraken is dead', 'ships left.', 'Your team', 'Enemies', 'Try it again', 'Change mission');
+  f.p.assertSays(
+    'over',
+    'Mission complete!',
+    'The Kraken is dead',
+    'ships left.',
+    'Your team',
+    'Enemies',
+    'Try it again',
+    'Change mission',
+  );
   assert.deepEqual(f.game.current!.winners(), [0, 1, 2]);
 });
 
 test('a mission won with the last ship says that one is left', async () => {
   const f = await flown('kraken');
   (f.w.fleets as unknown as unknown[][])[0].length = 3; // (the three that fly, and none to come)
-  for (const s of f.w.ships.slice(1, 3)) { s.crew = 0; s.alive = false; }
+  for (const s of f.w.ships.slice(1, 3)) {
+    s.crew = 0;
+    s.alive = false;
+  }
   lose(f.w, THEIRS);
   toTheEnd(f);
   f.p.assertSays('over', 'Mission complete!', 'with 1 ship left.');
@@ -249,7 +305,7 @@ test('a mission has failed once the team is out of ships', async () => {
   assert.deepEqual(f.game.current!.winners(), [-1]);
 });
 
-test('someone who only watches is told of the players\' fleet, not of theirs', async () => {
+test("someone who only watches is told of the players' fleet, not of theirs", async () => {
   const f = await flown('kraken');
   lose(f.w, OURS);
   toTheEnd(f);
@@ -266,7 +322,11 @@ test('a mission has failed when the ship to protect is lost, whoever is left', a
   assert.deepEqual(f.game.current!.winners(), [-1]);
 });
 
-for (const [id, says] of [['jump-ship', 'The ship got away safely'], ['hold-out', 'You held out'], ['storm', 'You rode out the storm']]) {
+for (const [id, says] of [
+  ['jump-ship', 'The ship got away safely'],
+  ['hold-out', 'You held out'],
+  ['storm', 'You rode out the storm'],
+]) {
   test(`lasting for a minute completes the mission: ${id}`, async () => {
     const f = await flown(id);
     f.w.time = 59.9;
@@ -302,7 +362,7 @@ test('a melee after a mission has none', async () => {
   assert.equal(f.game.fightCrowd!.length, 3);
 });
 
-test('online a host who is left alone after a mission isn\'t told that nobody is there to play', async () => {
+test("online a host who is left alone after a mission isn't told that nobody is there to play", async () => {
   const r = await atTheKraken();
   lose(r.host.world!, THEIRS);
   for (let i = 0; i < 1000 && r.host.state !== 'over'; i++) r.run(1);

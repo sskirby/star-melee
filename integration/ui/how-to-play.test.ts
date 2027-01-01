@@ -10,24 +10,39 @@ import type { PowerUpKind } from '../../src/config/types.ts';
 /** With ordinary spaces. */
 const plain = (s: string): string => s.replaceAll('\u00a0', ' ');
 /** What a power-up with these effects is said to do. */
-const said = (effects: Partial<PowerUpKind>): string => plain(powerUpEffect({ name: 'x', weight: 1, color: '#fff', ...effects }));
+const said = (effects: Partial<PowerUpKind>): string =>
+  plain(powerUpEffect({ name: 'x', weight: 1, color: '#fff', ...effects }));
 
 for (const [name, effects, words] of [
   ['crew', { crewShare: 0.25 }, 'Gives back 25% of a full crew.'],
-  ['a full battery that refills faster', { energyShare: 1, seconds: 16, regenMultiplier: 2 }, 'Fills your battery. 2× energy refill for 16 seconds.'],
+  [
+    'a full battery that refills faster',
+    { energyShare: 1, seconds: 16, regenMultiplier: 2 },
+    'Fills your battery. 2× energy refill for 16 seconds.',
+  ],
   ['part of a battery', { energyShare: 0.5 }, 'Gives 50% of a full battery.'],
   ['a shield', { shieldSeconds: 10 }, 'Stops all damage and solar flares for 10 seconds.'],
   ['more damage', { damageMultiplier: 2, seconds: 1 }, '2× damage from shots and beams (not drones) for 1 second.'],
-  ['faster flight', { thrustMultiplier: 2, maxSpeedMultiplier: 1.5, turnMultiplier: 1.5, seconds: 16 }, '2× thrust, 1.5× top speed and 1.5× turning for 16 seconds.'],
+  [
+    'faster flight',
+    { thrustMultiplier: 2, maxSpeedMultiplier: 1.5, turnMultiplier: 1.5, seconds: 16 },
+    '2× thrust, 1.5× top speed and 1.5× turning for 16 seconds.',
+  ],
 ] as const) {
   test(`a power-up that gives ${name} is told exactly`, () => assert.equal(said(effects), words));
 }
 
 test('what does nothing is left out, and multipliers without a time of their own last as long as the shield', () => {
   assert.equal(said({ thrustMultiplier: 2 }), 'Does nothing.');
-  assert.equal(said({ crewShare: 0, thrustMultiplier: 1, turnMultiplier: 1 / 3, seconds: 5 }), '0.33× turning for 5 seconds.');
+  assert.equal(
+    said({ crewShare: 0, thrustMultiplier: 1, turnMultiplier: 1 / 3, seconds: 5 }),
+    '0.33× turning for 5 seconds.',
+  );
   assert.equal(said({ thrustMultiplier: 1.001, turnMultiplier: 2, seconds: 1.004 }), '2× turning for 1 second.');
-  assert.equal(said({ shieldSeconds: 4, thrustMultiplier: 2 }), 'Stops all damage and solar flares for 4 seconds. 2× thrust for 4 seconds.');
+  assert.equal(
+    said({ shieldSeconds: 4, thrustMultiplier: 2 }),
+    'Stops all damage and solar flares for 4 seconds. 2× thrust for 4 seconds.',
+  );
 });
 
 /** The How to play screen. */
@@ -109,7 +124,7 @@ async function modes() {
   return p;
 }
 
-test('the modes tab explains a melee\'s sides', async () => {
+test("the modes tab explains a melee's sides", async () => {
   (await modes()).assertSays('how-to-play', 'Melee', 'Sides', 'a duel', 'free for all, in two teams', 'PvE');
 });
 
@@ -123,17 +138,35 @@ test('the modes tab does not call an ordinary melee another goal', async () => {
 });
 
 test('How to play marks the tab that is up', async () => {
-  const p = await modes(), marked = (tab: string) => p.html(`data-tab="${tab}"`).includes('aria-pressed="true"');
+  const p = await modes(),
+    marked = (tab: string) => p.html(`data-tab="${tab}"`).includes('aria-pressed="true"');
   assert.deepEqual([marked('basics'), marked('modes')], [false, true]);
 });
 
 test('the modes tab explains the balance score, the budget and keeping ships', async () => {
   const p = await modes();
-  p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} a player to start with`, 'larger one', 'Keep', 'New');
+  p.assertSays(
+    'how-to-play',
+    'balance score',
+    'budget',
+    `${p.game.config.teams.defaultBudget} a player to start with`,
+    'larger one',
+    'Keep',
+    'New',
+  );
 });
 
 test('the modes tab says how a campaign is won and lost', async () => {
-  (await modes()).assertSays('how-to-play', 'Campaign', 'Winning', 'Destroy the Dominion', 'alarm', 'Battles', 'the campaign goes on', 'only if the flagship, once it hunts you, beats your last ship or finds you with none');
+  (await modes()).assertSays(
+    'how-to-play',
+    'Campaign',
+    'Winning',
+    'Destroy the Dominion',
+    'alarm',
+    'Battles',
+    'the campaign goes on',
+    'only if the flagship, once it hunts you, beats your last ship or finds you with none',
+  );
 });
 
 test('the modes tab says what lasts from one battle of a campaign to the next', async () => {

@@ -9,12 +9,16 @@ test.use({ viewport: { width: 320, height: 200 } });
 test('every ability, status, hazard, power-up and gate is drawn without an error', async ({ page }) => {
   // A shader that fails to compile is only a console error in three.js.
   const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
   await noPixels(page);
   await plainPictures(page);
   await openGame(page);
   const seen = await page.evaluate(() => {
-    const k = window.starMelee, { gl } = k.renderer, ids = k.config.ships.map((s) => s.id);
+    const k = window.starMelee,
+      { gl } = k.renderer,
+      ids = k.config.ships.map((s) => s.id);
     /** The looks of the shots, drones and fields there have been, and whether each was drawn: a decoy flickers, and may be shot down soon. */
     const looks = new Map<string, boolean>();
     const there = () => {
@@ -25,12 +29,17 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
       });
     };
     /** What draws it, if it is one of a batch. */
-    const batchOf = (name: string) => { const { smoke, flames } = k.renderer.clouds, batch = { 'zone flak': smoke, 'zone fire': flames }[name]; return batch && (batch.mesh ?? { visible: false }); };
+    const batchOf = (name: string) => {
+      const { smoke, flames } = k.renderer.clouds,
+        batch = { 'zone flak': smoke, 'zone fire': flames }[name];
+      return batch && (batch.mesh ?? { visible: false });
+    };
     const draw = () => {
       k.setRendering(true);
       k.tick(1 / 60);
       k.setRendering(false);
-      for (const { id, name } of there()) looks.set(name, looks.get(name) || (batchOf(name) ?? k.renderer.views.get(id)?.obj)?.visible === true);
+      for (const { id, name } of there())
+        looks.set(name, looks.get(name) || (batchOf(name) ?? k.renderer.views.get(id)?.obj)?.visible === true);
     };
     const step = () => {
       k.tick(1 / 60);
@@ -38,54 +47,79 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
       for (const { name } of isNew) looks.set(name, false);
       if (isNew.length) draw();
     };
-    const play = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) step(); };
-    const bodies = new Set<string>(), used = new Set<string>(), NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) step();
+    };
+    const bodies = new Set<string>(),
+      used = new Set<string>(),
+      NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
     const match = (i: number, seed: number) => {
       k.keys.player = () => NO_KEYS;
       k.startMatch({ ships: [ids[i], ids[(i + 1) % ids.length]], humans: [true, true], seed });
       // Close by the central body, so that the arrows point the way out of its pull.
       const w = k.world!;
-      w.ships.forEach((s, side) => Object.assign(s, { x: side * 250 - 125, y: w.centralBody.r + 120, vx: 0, vy: 0, angle: side * Math.PI }));
+      w.ships.forEach((s, side) =>
+        Object.assign(s, { x: side * 250 - 125, y: w.centralBody.r + 120, vx: 0, vy: 0, angle: side * Math.PI }),
+      );
       draw(); // (the start ring too)
-      k.renderer.centralBody!.obj.traverse((o) => { o.visible = true; }); // (a planet waits for its pictures, which take seconds to paint)
+      k.renderer.centralBody!.obj.traverse((o) => {
+        o.visible = true;
+      }); // (a planet waits for its pictures, which take seconds to paint)
       draw();
       bodies.add(w.theme.centralBody.kind);
-      for (const h of w.hazards) for (const phase of ['warning', 'firing'] as const) { Object.assign(h, { phase, t: 2, duration: 2, front: w.centralBody.r + 100 }); draw(); }
+      for (const h of w.hazards)
+        for (const phase of ['warning', 'firing'] as const) {
+          Object.assign(h, { phase, t: 2, duration: 2, front: w.centralBody.r + 100 });
+          draw();
+        }
     };
     // The first ship has everything the gauntlet's upgrades can build in (its fire is lit as it thrusts).
     Object.assign(k.config.ships[0], { gear: Object.assign({}, ...k.config.gauntlet.upgrades.map((u) => u.fit)) });
     // Every ship with each of its abilities, in one match, as building a hull takes most of the time.
-    for (let i = 0; i < ids.length; i += 2) for (const slot of ['primary', 'secondary'] as const) {
-      if (slot === 'primary') match(i, i + 1);
-      const w = k.world!;
-      for (const s of w.ships) {
-        s.crew = 99;
-        s.energy = s.cfg.energy.max;
-        // (A lance that still charges, or the like, holds up the other ability.)
-        for (let tries = 0; tries < 60; tries++) {
-          if (w.useAbility(s, slot)) { used.add(`${s.cfg.id} ${slot}`); break; }
-          k.keys.player = () => NO_KEYS;
-          step();
+    for (let i = 0; i < ids.length; i += 2)
+      for (const slot of ['primary', 'secondary'] as const) {
+        if (slot === 'primary') match(i, i + 1);
+        const w = k.world!;
+        for (const s of w.ships) {
+          s.crew = 99;
+          s.energy = s.cfg.energy.max;
+          // (A lance that still charges, or the like, holds up the other ability.)
+          for (let tries = 0; tries < 60; tries++) {
+            if (w.useAbility(s, slot)) {
+              used.add(`${s.cfg.id} ${slot}`);
+              break;
+            }
+            k.keys.player = () => NO_KEYS;
+            step();
+          }
         }
+        k.keys.player = () => ({ ...NO_KEYS, thrust: true, [slot]: true });
+        draw();
+        play(0.15);
+        draw();
+        for (const p of w.projectiles) p.age = 1e6; // what it leaves where it ends: a gravity well, a storm, flak
+        play(0.05);
+        draw();
       }
-      k.keys.player = () => ({ ...NO_KEYS, thrust: true, [slot]: true });
-      draw();
-      play(0.15);
-      draw();
-      for (const p of w.projectiles) p.age = 1e6; // what it leaves where it ends: a gravity well, a storm, flak
-      play(0.05);
-      draw();
-    }
     // A manoeuvre that turns the ship, which only a mod's does, and leaves a tear, which only a signature of the campaign does.
     const turner = ids.findIndex((_, i) => k.config.ships[i].secondary?.type === 'maneuver');
     match(turner, 1);
     const [pilot] = k.world!.ships;
-    pilot.cfg = { ...pilot.cfg, secondary: { ...pilot.cfg.secondary, rotate: 90, tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' } } as typeof pilot.cfg.secondary };
+    pilot.cfg = {
+      ...pilot.cfg,
+      secondary: {
+        ...pilot.cfg.secondary,
+        rotate: 90,
+        tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' },
+      } as typeof pilot.cfg.secondary,
+    };
     k.world!.useAbility(pilot, 'secondary');
-    for (const look of ['fold', 'fire'] as const) k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look }); // the way back that another leaves, and a hot exhaust's fire
+    for (const look of ['fold', 'fire'] as const)
+      k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look }); // the way back that another leaves, and a hot exhaust's fire
     draw();
     for (let seed = 100; bodies.size < 3 && seed < 600; seed++) match(0, seed);
-    const w = k.world!, [a, b] = w.ships;
+    const w = k.world!,
+      [a, b] = w.ships;
     Object.assign(a.status, { invert: 2, freeze: 2 });
     b.status.shutdown = 2;
     a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
@@ -94,7 +128,14 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
     play(0.05);
     draw();
     const gate = !!k.renderer.views.get(w.gates[0].id)?.obj.visible;
-    return { gate, bodies: [...bodies].sort(), looks: [...looks.keys()], undrawn: [...looks].filter(([, drawn]) => !drawn).map(([name]) => name), unused: ids.length * 2 - used.size, programs: gl.info.programs!.length };
+    return {
+      gate,
+      bodies: [...bodies].sort(),
+      looks: [...looks.keys()],
+      undrawn: [...looks].filter(([, drawn]) => !drawn).map(([name]) => name),
+      unused: ids.length * 2 - used.size,
+      programs: gl.info.programs!.length,
+    };
   });
   expect(seen.bodies).toEqual(['blackHole', 'planet', 'star']);
   expect(seen.gate).toBe(true);
@@ -111,10 +152,13 @@ test('another volley of flak needs no shape of its own', async ({ page }) => {
   const [during, after] = await page.evaluate(() => {
     const k = window.starMelee;
     k.startMatch({ ships: ['bastion_carrier', 'red_marlin'], humans: [true, true], seed: 2 });
-    const w = k.world!, [s, foe] = w.ships, count = () => k.renderer.gl.info.memory.geometries;
+    const w = k.world!,
+      [s, foe] = w.ships,
+      count = () => k.renderer.gl.info.memory.geometries;
     /** Fire a ring with the enemy well clear, and draw its clouds; then the frame that takes them away. */
     const volley = () => {
-      foe.x = s.x + 1500; foe.y = s.y;
+      foe.x = s.x + 1500;
+      foe.y = s.y;
       s.energy = s.cfg.energy.max;
       w.useAbility(s, 'primary');
       for (let i = 0; i < 40 && !w.zones.length; i++) k.tick(1 / 60);
@@ -136,35 +180,50 @@ test('another volley of flak needs no shape of its own', async ({ page }) => {
   expect(after).toBe(0);
 });
 
-test('a ship to protect is drawn with the paths of the rocks that will hit it, and the seconds stand on the page', async ({ page }) => {
+test('a ship to protect is drawn with the paths of the rocks that will hit it, and the seconds stand on the page', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 960, height: 540 });
   const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
   await noPixels(page);
   await plainPictures(page);
   await openGame(page);
   const mark = page.locator('#rock-marks > :not([hidden])');
   /** How many units of the arena the window is high, with the rock 600 from the ship. */
-  const draw = (height: number) => page.evaluate((h) => {
-    const k = window.starMelee, { game, missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
-    k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
-    k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
-    k.newWorld([{ ship: ships[0], side: 0 }], 4, { holdOut: { side: 0, seconds: 60, toTheEnd: true }, ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look } });
-    const w = k.world!, [e] = w.wards, out = w.arena.bearing(w.centralBody, e), at = w.arena.pointFrom(e, out, 600);
-    w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
-    k.render();
-    k.setRendering(true);
-    k.tick(1 / 60);
-    Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
-    k.hud.updateRocks();
-    k.setRendering(false);
-  }, height);
+  const draw = (height: number) =>
+    page.evaluate((h) => {
+      const k = window.starMelee,
+        { game, missions, ships } = k.config,
+        spec = missions.wards,
+        look = ships.find((s) => s.id === spec.ship)!;
+      k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
+      k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
+      k.newWorld([{ ship: ships[0], side: 0 }], 4, {
+        holdOut: { side: 0, seconds: 60, toTheEnd: true },
+        ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
+      });
+      const w = k.world!,
+        [e] = w.wards,
+        out = w.arena.bearing(w.centralBody, e),
+        at = w.arena.pointFrom(e, out, 600);
+      w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
+      k.render();
+      k.setRendering(true);
+      k.tick(1 / 60);
+      Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
+      k.hud.updateRocks();
+      k.setRendering(false);
+    }, height);
   await draw(2600);
   await expect(mark).toHaveText('➤3');
   await expect(mark.getByText('➤')).toBeHidden();
   await draw(400);
   await expect(mark.getByText('➤')).toBeVisible();
   const [arrow, seconds] = await Promise.all(['➤', '3'].map((text) => mark.getByText(text).boundingBox()));
-  for (const box of [arrow!, seconds!]) expect(box.x > 0 && box.y > 0 && box.x + box.width < 960 && box.y + box.height < 540).toBe(true);
+  for (const box of [arrow!, seconds!])
+    expect(box.x > 0 && box.y > 0 && box.x + box.width < 960 && box.y + box.height < 540).toBe(true);
   expect(errors).toEqual([]);
 });

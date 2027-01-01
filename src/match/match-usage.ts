@@ -13,7 +13,16 @@ import { isAgainstComputer } from '../config/modes.ts';
 import type { World } from '../sim/sim.ts';
 import { reportedShip } from '../telemetry/telemetry.ts';
 import { resultOf } from '../fight-setup/teams.ts';
-import { MAX_FIGHTS, MAX_JSON, MAX_SHIPS, type FightRow, type FightShipRow, type Json, type MatchRow, type SentUsage } from '../telemetry/usage-rows.ts';
+import {
+  MAX_FIGHTS,
+  MAX_JSON,
+  MAX_SHIPS,
+  type FightRow,
+  type FightShipRow,
+  type Json,
+  type MatchRow,
+  type SentUsage,
+} from '../telemetry/usage-rows.ts';
 import { percent } from '../maths/util.ts';
 import { wardLost } from '../sim/ward.ts';
 
@@ -77,7 +86,11 @@ class FightUsage {
   /** The seats whose ships people fly, without those of whoever is gone, as the computer flies on for them. */
   private people(): Set<number> {
     const { online, mode, seating } = this.game;
-    return new Set(this.game.people().filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.lost)));
+    return new Set(
+      this.game
+        .people()
+        .filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.lost)),
+    );
   }
 
   /** Not while nobody is there yet, nor what is left of a ship that changed sides, nor the target to practise on. */
@@ -87,14 +100,34 @@ class FightUsage {
 
   /** Note the ships that have come, and whom people fly. */
   private look(): void {
-    const { game, world } = this, flies = this.people(), mode = game.current!;
+    const { game, world } = this,
+      flies = this.people(),
+      mode = game.current!;
     world.ships.forEach((ship, seat) => {
-      const c = game.controllers[seat], known = this.flown.get(ship.id);
-      if (known) { if (ship.alive) known.byPeople += flies.has(seat) ? 1 : -1; return; }
+      const c = game.controllers[seat],
+        known = this.flown.get(ship.id);
+      if (known) {
+        if (ship.alive) known.byPeople += flies.has(seat) ? 1 : -1;
+        return;
+      }
       if (!this.isThere(ship)) return;
-      const skill = 'ai' in c ? c.ai.skill : game.fightCrowd?.[seat]?.skill ?? 'normal'; // (online the host's computer has no controller of its own)
+      const skill = 'ai' in c ? c.ai.skill : (game.fightCrowd?.[seat]?.skill ?? 'normal'); // (online the host's computer has no controller of its own)
       const number = [...this.flown.values()].filter((f) => f.seat === seat).length;
-      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, side: ship.side, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
+      this.flown.set(ship.id, {
+        ship,
+        seat,
+        number,
+        byPeople: flies.has(seat) ? 1 : -1,
+        upgrades: mode.upgradesOf(seat, ship.cfg.id),
+        skill,
+        crewAtStart: ship.crew,
+        side: ship.side,
+        since: world.time,
+        until: world.time,
+        lostTo: null,
+        uses: { primary: 0, secondary: 0 },
+        holding: null,
+      });
     });
   }
 
@@ -102,8 +135,12 @@ class FightUsage {
   step(): void {
     let due = this.world.time >= this.nextLook; // (for who flies them)
     for (const ship of this.world.ships) {
-      const flown = this.flown.get(ship.id), { channel, cfg } = ship;
-      if (!flown) { due ||= this.isThere(ship); continue; }
+      const flown = this.flown.get(ship.id),
+        { channel, cfg } = ship;
+      if (!flown) {
+        due ||= this.isThere(ship);
+        continue;
+      }
       if (ship.alive && !ship.left) flown.until = this.world.time + this.world.dt; // (this step's)
       const holding = channel && (channel === cfg.primary ? 'primary' : 'secondary');
       if (holding && holding !== flown.holding) flown.uses[holding]++;
@@ -115,57 +152,111 @@ class FightUsage {
   }
 
   /** It is under way already, and has gone on from there in this page. */
-  cameLate(): void { this.from = this.world.time; }
-  get wasTold(): boolean { return this.from !== null; }
+  cameLate(): void {
+    this.from = this.world.time;
+  }
+  get wasTold(): boolean {
+    return this.from !== null;
+  }
 
   happened(ev: SimEvent): void {
     if (this.ended) return; // (its ships drift on behind the result)
-    if (ev.type === 'over') { this.end(); return; }
+    if (ev.type === 'over') {
+      this.end();
+      return;
+    }
     if (ev.type !== 'ability' && !(ev.type === 'explosion' && ev.what === 'ship')) return;
     const flown = 'id' in ev && ev.id !== undefined && this.flown.get(ev.id);
     if (!flown) return;
-    if (ev.type === 'ability') { if (!ev.goesOn) flown.uses[ev.slot]++; }
-    else flown.lostTo ??= this.killerOf(flown.ship);
+    if (ev.type === 'ability') {
+      if (!ev.goesOn) flown.uses[ev.slot]++;
+    } else flown.lostTo ??= this.killerOf(flown.ship);
   }
 
   /** What destroyed it: a ship's id, what it flew into, or something else, such as a mine or a flare. */
   private killerOf({ id, crashedInto }: Ship): string {
     if (crashedInto) return crashedInto.what === 'centralBody' ? this.world.theme.centralBody.kind : crashedInto.what;
-    const killer = this.log.killerOf(id), flown = killer && this.flown.get(killer.id);
+    const killer = this.log.killerOf(id),
+      flown = killer && this.flown.get(killer.id);
     return flown ? shipIdOf(flown.ship) : 'other';
   }
 
   /** What it came to, once it is over or left. (The menu may be back by then, with no mode on.) */
   end(): SentMatch['fights'][number] {
     if (this.ended) return this.ended;
-    const { world, number, about, tweaked } = this, { crew } = resultOf(world);
-    const result = (side: number) => (world.winner === null ? 'unfinished' : wardLost(world) ? (side === world.ward!.side ? 'lost' : 'won') : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
-    const ships = [...this.flown].map(([id, { ship, seat, side, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses }]): FightShipRow => {
-      const ship_id = shipIdOf(ship);
-      const crewLeft = ship.id !== id ? this.flown.get(ship.id)?.crewAtStart ?? ship.crew : world.ships[seat] === ship ? crew[seat] : ship.crew; // (with another id it fights on for the other side)
-      return {
-        seat_number: seat, ship_number_in_seat: number, team_number: side, ship_id,
-        ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
-        pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`, fight_result: result(side),
-        crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(crewLeft, ship.cfg.crew),
-        seconds_alive: Math.round(until - since), destroyed_by: lostTo ?? 'nothing',
-        primary_ability_uses: uses.primary, special_ability_uses: uses.secondary, upgrade_ids_json: tweaked ? upgrades.map(() => TWEAKED) : [...upgrades],
-      };
+    const { world, number, about, tweaked } = this,
+      { crew } = resultOf(world);
+    const result = (side: number) =>
+      world.winner === null
+        ? 'unfinished'
+        : wardLost(world)
+          ? side === world.ward!.side
+            ? 'lost'
+            : 'won'
+          : world.winner === -1
+            ? 'draw'
+            : world.winner === side
+              ? 'won'
+              : 'lost';
+    const ships = [...this.flown].map(
+      ([
+        id,
+        { ship, seat, side, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses },
+      ]): FightShipRow => {
+        const ship_id = shipIdOf(ship);
+        const crewLeft =
+          ship.id !== id
+            ? (this.flown.get(ship.id)?.crewAtStart ?? ship.crew)
+            : world.ships[seat] === ship
+              ? crew[seat]
+              : ship.crew; // (with another id it fights on for the other side)
+        return {
+          seat_number: seat,
+          ship_number_in_seat: number,
+          team_number: side,
+          ship_id,
+          ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
+          pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`,
+          fight_result: result(side),
+          crew_percent_at_start: percent(crewAtStart, ship.cfg.crew),
+          crew_percent_at_end: lostTo ? 0 : percent(crewLeft, ship.cfg.crew),
+          seconds_alive: Math.round(until - since),
+          destroyed_by: lostTo ?? 'nothing',
+          primary_ability_uses: uses.primary,
+          special_ability_uses: uses.secondary,
+          upgrade_ids_json: tweaked ? upgrades.map(() => TWEAKED) : [...upgrades],
+        };
+      },
+    );
+    return (this.ended = {
+      fight_number_in_match: number + 1,
+      ...about,
+      ...(tweaked && about.mission_id !== NONE && { mission_id: TWEAKED }),
+      central_body_kind: world.theme.centralBody.kind,
+      seconds_fought: Math.round(world.time - (this.from ?? 0)),
+      ships,
     });
-    return this.ended = {
-      fight_number_in_match: number + 1, ...about, ...(tweaked && about.mission_id !== NONE && { mission_id: TWEAKED }),
-      central_body_kind: world.theme.centralBody.kind, seconds_fought: Math.round(world.time - (this.from ?? 0)), ships,
-    };
   }
 }
 
 /** The names of the options without a column of their own that were changed for this match, with what they were changed to. */
 function otherOptions(game: MatchFlow): { [key: string]: Json } {
-  const { arena: { hazards }, seating, config: { teams: { defaultBudget } } } = game, own = game.mode === 'melee' ? game.seating : null;
+  const {
+      arena: { hazards },
+      seating,
+      config: {
+        teams: { defaultBudget },
+      },
+    } = game,
+    own = game.mode === 'melee' ? game.seating : null;
   const changed: { [key: string]: Json } = {};
-  if (!isAgainstComputer(game.mode) && isCustom(hazards)) changed.customHazards = Object.fromEntries(CUSTOM_KEYS.filter((k) => hazards[k] !== NORMAL_CUSTOM[k]).map((k) => [k, hazards[k]]));
+  if (!isAgainstComputer(game.mode) && isCustom(hazards))
+    changed.customHazards = Object.fromEntries(
+      CUSTOM_KEYS.filter((k) => hazards[k] !== NORMAL_CUSTOM[k]).map((k) => [k, hazards[k]]),
+    );
   if (game.gauntlet.run && game.gauntlet.runOf) changed.dailyRun = true;
-  if (own && !own.inTeams && own.crowd.some((p) => p.budget !== defaultBudget)) changed.budgets = own.crowd.map((p) => p.budget);
+  if (own && !own.inTeams && own.crowd.some((p) => p.budget !== defaultBudget))
+    changed.budgets = own.crowd.map((p) => p.budget);
   if (own?.inTeams && own.fleets.some((f) => f.extra)) changed.extraPoints = own.fleets.map((f) => f.extra);
   const kept = own ? (seating.inTeams ? own.fleets : own.crowd).map((f) => keptOf(f).length) : [];
   if (kept.some(Boolean)) changed.shipsKept = kept;
@@ -188,7 +279,9 @@ export class MatchUsage {
   /** The first fight of the match is on in `game`. `id`: another for every match. */
   constructor(game: MatchFlow, id: string, fromPage: FromPage) {
     this.game = game;
-    const { online, seating, arena, mode, campaign, practice } = game, versus = !isAgainstComputer(mode), melee = mode === 'melee';
+    const { online, seating, arena, mode, campaign, practice } = game,
+      versus = !isAgainstComputer(mode),
+      melee = mode === 'melee';
     const people = practice.on ? 1 : melee ? seating.crowd.filter((p) => p.human).length : game.people().length;
     this.row = {
       match_id: id,
@@ -197,7 +290,11 @@ export class MatchUsage {
       mode: practice.on ? 'practice' : versus ? 'melee' : mode === 'campaign' ? 'campaign' : 'gauntlet',
       melee_sides: practice.on || !versus ? NONE : melee ? seating.sides : 'duel',
       team_goal: melee && seating.sides === 'teams' ? seating.goal.kind : NONE,
-      difficulty: seating.inMission ? seating.mission.level : campaign.on ? campaign.run?.state.difficulty ?? 'normal' : NONE,
+      difficulty: seating.inMission
+        ? seating.mission.level
+        : campaign.on
+          ? (campaign.run?.state.difficulty ?? 'normal')
+          : NONE,
       human_count: people,
       computer_count: !versus || practice.on ? 0 : (melee ? seating.crowd.length : 2) - people,
       hazard_level: !versus ? NONE : isCustom(arena.hazards) ? 'custom' : arena.hazards,
@@ -211,7 +308,9 @@ export class MatchUsage {
   }
 
   /** Tells this match from all others, here and in the usage service's database (match_id). */
-  get id(): string { return this.row.match_id; }
+  get id(): string {
+    return this.row.match_id;
+  }
 
   /** A fight of it begins, or the same one goes on. */
   nextFight(): void {
@@ -219,10 +318,14 @@ export class MatchUsage {
   }
 
   /** Call before each step of the fight. */
-  step(): void { this.fights.at(-1)!.step(); }
+  step(): void {
+    this.fights.at(-1)!.step();
+  }
 
   /** The fight that is on was under way when this page came to it: after a reload, or as the game shows it to somebody who was away or comes to watch. */
-  cameLate(): void { this.fights.at(-1)!.cameLate(); }
+  cameLate(): void {
+    this.fights.at(-1)!.cameLate();
+  }
 
   /** Something happened in this world. */
   happened(ev: SimEvent, world: World): void {
@@ -235,13 +338,23 @@ export class MatchUsage {
    * and after a reload not the one that the page before told of. Of a very long match, the service takes only the first fights and ships.
    */
   end(finished: boolean): SentMatch {
-    const all = this.fights.map((f) => f.end()), { browser_role } = this.row, tells = browser_role === 'local' || browser_role === 'host';
+    const all = this.fights.map((f) => f.end()),
+      { browser_role } = this.row,
+      tells = browser_role === 'local' || browser_role === 'host';
     let room = MAX_SHIPS;
-    const fights = all.filter((_, i) => tells && !this.fights[i].wasTold).slice(0, MAX_FIGHTS).map((f) => {
-      const ships = f.ships.slice(0, room);
-      room -= ships.length;
-      return { ...f, ships };
-    });
-    return { ...this.row, was_finished: finished, seconds_played: all.reduce((sum, f) => sum + f.seconds_fought, 0), fights };
+    const fights = all
+      .filter((_, i) => tells && !this.fights[i].wasTold)
+      .slice(0, MAX_FIGHTS)
+      .map((f) => {
+        const ships = f.ships.slice(0, room);
+        room -= ships.length;
+        return { ...f, ships };
+      });
+    return {
+      ...this.row,
+      was_finished: finished,
+      seconds_played: all.reduce((sum, f) => sum + f.seconds_fought, 0),
+      fights,
+    };
   }
 }

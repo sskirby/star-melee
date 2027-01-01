@@ -3,18 +3,29 @@ import { test, expect, openGame, noPixels, noReflections } from '../support/fixt
 
 test.use({ viewport: { width: 640, height: 400 } });
 
-test('a hit lights up the hull of the ship that took it, and leaves a decloak or transform flash alone', async ({ page }) => {
+test('a hit lights up the hull of the ship that took it, and leaves a decloak or transform flash alone', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 200 }); // (it reads only a few pixels of each ship)
   await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   const seen = await page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer;
+    const k = window.starMelee,
+      r = k.renderer;
     k.startMatch({ ships: ['bastion_carrier', 'bastion_carrier'], humans: [true, true], seed: 5 });
     window.unpainted(() => k.tick(1 / 60));
     const w = k.world!;
-    w.ships.forEach((s, i) => { s.x = i ? 150 : -150; s.y = 700; s.vx = s.vy = 0; });
-    const canvas = r.gl.domElement, W = canvas.width, H = canvas.height;
-    const pad = document.createElement('canvas'); pad.width = W; pad.height = H;
+    w.ships.forEach((s, i) => {
+      s.x = i ? 150 : -150;
+      s.y = 700;
+      s.vx = s.vy = 0;
+    });
+    const canvas = r.gl.domElement,
+      W = canvas.width,
+      H = canvas.height;
+    const pad = document.createElement('canvas');
+    pad.width = W;
+    pad.height = H;
     const ctx = pad.getContext('2d', { willReadFrequently: true })!;
     /** How bright the picture is over the middle of each ship. */
     const look = (dt: number) => {
@@ -23,13 +34,17 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
       r.render(w, dt);
       ctx.drawImage(canvas, 0, 0); // read in the same task as the draw, before the browser clears it
       return r.shipSpots(w).map(({ x, y }) => {
-        const k = W / window.innerWidth, d = ctx.getImageData(Math.round(x * k) - 4, Math.round(y * k) - 4, 8, 8).data;
+        const k = W / window.innerWidth,
+          d = ctx.getImageData(Math.round(x * k) - 4, Math.round(y * k) - 4, 8, 8).data;
         let sum = 0;
         for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
         return sum / (d.length / 4) / 3;
       });
     };
-    const passTime = (frames: number) => window.unpainted(() => { for (let i = 0; i < frames; i++) r.render(w, 1 / 60); });
+    const passTime = (frames: number) =>
+      window.unpainted(() => {
+        for (let i = 0; i < frames; i++) r.render(w, 1 / 60);
+      });
     // Once to have the shader built (a new one shows a frame or a few late).
     const [a] = w.ships;
     w.damageShip(a, 1);
@@ -61,14 +76,18 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
   expect(seen.kept, 'the decloak flash goes on').toBe(true);
 });
 
-test('the flash covers the hull but not an afterburner\'s flames, and draws nothing once it is over', async ({ page }) => {
+test("the flash covers the hull but not an afterburner's flames, and draws nothing once it is over", async ({
+  page,
+}) => {
   await noPixels(page);
   await openGame(page);
   const seen = await page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer;
+    const k = window.starMelee,
+      r = k.renderer;
     k.startMatch({ ships: ['iron_swarm', 'iron_swarm'], humans: [true, true], seed: 5 });
     k.tick(1 / 60);
-    const w = k.world!, [a, b] = w.ships;
+    const w = k.world!,
+      [a, b] = w.ships;
     type Cover = { meshes: { visible: boolean; parent: { geometry: { type: string } } }[] };
     // The cover is HitFlash's own business, so this reaches past its types.
     const cover = (id: number) => (r.shipView(id)!.hitFlash as unknown as { cover: Cover }).cover.meshes;
@@ -78,7 +97,11 @@ test('the flash covers the hull but not an afterburner\'s flames, and draws noth
     const burning = !!r.abilityFx.auras.get(a.id)!.layers.get('burn');
     for (const s of [a, b]) w.damageShip(s, 3);
     r.render(w, 1 / 60);
-    const lit = [a, b].map((s) => cover(s.id).filter((m) => m.visible).map((m) => m.parent.geometry.type));
+    const lit = [a, b].map((s) =>
+      cover(s.id)
+        .filter((m) => m.visible)
+        .map((m) => m.parent.geometry.type),
+    );
     for (let i = 0; i < 12; i++) r.render(w, 1 / 60);
     return { burning, lit, after: cover(a.id).filter((m) => m.visible).length };
   });

@@ -16,18 +16,32 @@ import { MAX_SECONDS, type Entrant, type Result } from '../bouts.ts';
 type Roster = Awaited<ReturnType<typeof loadRoster>>;
 
 /** A fight that was flown with `record`, and who sat in it. */
-export interface Flight { result: Result; seats: readonly Entrant[] }
+export interface Flight {
+  result: Result;
+  seats: readonly Entrant[];
+}
 
 /** Flies it again. `look` sees each step: the world before it, what is pressed in it, and then what happened in it. It ends the replay by answering true. */
-export function replay({ game, ships }: Roster, { result, seats }: Flight, look: (world: World, inputs: Input[], after: () => SimEvent[]) => boolean | void): World {
+export function replay(
+  { game, ships }: Roster,
+  { result, seats }: Flight,
+  look: (world: World, inputs: Input[], after: () => SimEvent[]) => boolean | void,
+): World {
   const config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new World(game, [config(result.ship), config(result.otherShip ?? result.ship)], { seed: result.seed });
   // (A computer pilot flies again: it draws from the world's random numbers.)
-  const pilots = seats.map((s, n) => (s.skill ? new AIPilot(world, world.ships[n], s.skill) : null)), keys = result.keys!.map(unpackKeys);
+  const pilots = seats.map((s, n) => (s.skill ? new AIPilot(world, world.ships[n], s.skill) : null)),
+    keys = result.keys!.map(unpackKeys);
   for (let step = 0; step < keys[0].length && !world.over; step++) {
     const inputs = pilots.map((p, n) => p?.update() ?? unpackInput(keys[n][step]));
     let happened: SimEvent[] | undefined;
-    const after = () => { if (!happened) { world.step(inputs); happened = world.events.splice(0); } return happened; };
+    const after = () => {
+      if (!happened) {
+        world.step(inputs);
+        happened = world.events.splice(0);
+      }
+      return happened;
+    };
     if (look(world, inputs, after)) break;
     after();
   }
@@ -42,28 +56,54 @@ function inWords(e: SimEvent, name: (id: number) => string | null): string | nul
   const who = 'id' in e && e.id !== undefined ? name(e.id) : null;
   if (!who) return null;
   switch (e.type) {
-    case 'ability': return `${who} used ${e.slot} (${e.ability})`;
-    case 'refused': return `${who} pressed ${e.slot} without the energy`;
-    case 'hit': return `${who} ${e.by ? `hit by ${e.by.look}` : 'hurt by no weapon'} for ${Number(e.amount.toFixed(1))}`;
-    case 'status': return `${who}: ${e.kind}`;
-    case 'powerUp': return `${who} took a power-up`;
-    case 'explosion': return e.what === 'ship' ? `${who} blew up` : null;
-    case 'charge': case 'spool': return `${who} charges`;
-    case 'blink': return `${who} jumped`;
-    case 'transform': return `${who} changed to mode ${e.mode}`;
-    case 'cloak': case 'decloak': case 'deflect': case 'ram': case 'board': case 'drain': case 'heal': case 'phase': case 'tether': case 'snap': return `${who}: ${e.type}`;
-    default: return null;
+    case 'ability':
+      return `${who} used ${e.slot} (${e.ability})`;
+    case 'refused':
+      return `${who} pressed ${e.slot} without the energy`;
+    case 'hit':
+      return `${who} ${e.by ? `hit by ${e.by.look}` : 'hurt by no weapon'} for ${Number(e.amount.toFixed(1))}`;
+    case 'status':
+      return `${who}: ${e.kind}`;
+    case 'powerUp':
+      return `${who} took a power-up`;
+    case 'explosion':
+      return e.what === 'ship' ? `${who} blew up` : null;
+    case 'charge':
+    case 'spool':
+      return `${who} charges`;
+    case 'blink':
+      return `${who} jumped`;
+    case 'transform':
+      return `${who} changed to mode ${e.mode}`;
+    case 'cloak':
+    case 'decloak':
+    case 'deflect':
+    case 'ram':
+    case 'board':
+    case 'drain':
+    case 'heal':
+    case 'phase':
+    case 'tether':
+    case 'snap':
+      return `${who}: ${e.type}`;
+    default:
+      return null;
   }
 }
 
-const whole = (n: number) => String(Math.round(n)), tenth = (n: number) => String(Number(n.toFixed(1)));
+const whole = (n: number) => String(Math.round(n)),
+  tenth = (n: number) => String(Number(n.toFixed(1)));
 
 /** The fight from `from` to `to` as a table, seen from this seat. */
 export function timeline(roster: Roster, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
-  if (from >= flight.result.seconds || from >= to) return `There is nothing to show from ${from} s to ${to} s: the fight lasted ${tenth(flight.result.seconds)} s.`;
-  const end = Math.min(to, flight.result.seconds), width = Math.max(1, Math.ceil((end - from) / MOST_ROWS));
-  const rows: string[] = [], said = new Map<string, number>();
-  let next = from, row: string | null = null;
+  if (from >= flight.result.seconds || from >= to)
+    return `There is nothing to show from ${from} s to ${to} s: the fight lasted ${tenth(flight.result.seconds)} s.`;
+  const end = Math.min(to, flight.result.seconds),
+    width = Math.max(1, Math.ceil((end - from) / MOST_ROWS));
+  const rows: string[] = [],
+    said = new Map<string, number>();
+  let next = from,
+    row: string | null = null;
   const close = () => {
     if (row === null) return;
     rows.push(`${row} ${[...said].map(([what, times]) => (times > 1 ? `${what} ×${times}` : what)).join('; ')} |`);
@@ -74,15 +114,24 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
     if (world.time > end) return true;
     if (world.time + world.dt / 2 >= next) {
       close();
-      const me = world.ships[seat], enemy = world.ships[1 - seat], { arena } = world;
-      const ship = (s: Ship) => (s.alive ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}` : 'gone | | |');
+      const me = world.ships[seat],
+        enemy = world.ships[1 - seat],
+        { arena } = world;
+      const ship = (s: Ship) =>
+        s.alive
+          ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}`
+          : 'gone | | |';
       row = `| ${tenth(world.time)} | ${ship(me)} | ${ship(enemy)} | ${me.alive && enemy.alive ? whole(arena.distance(me, enemy)) : ''} |`;
       next += width;
     }
-    const ids = world.ships.map((s) => s.id), name = (id: number) => (id === ids[seat] ? 'you' : id === ids[1 - seat] ? 'enemy' : null);
+    const ids = world.ships.map((s) => s.id),
+      name = (id: number) => (id === ids[seat] ? 'you' : id === ids[1 - seat] ? 'enemy' : null);
     const happened = after();
     // (A held ability is no event.)
-    if (row !== null) for (const s of world.ships.slice(0, 2)) if (s.channel) said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
+    if (row !== null)
+      for (const s of world.ships.slice(0, 2))
+        if (s.channel)
+          said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
     for (const e of happened) {
       const words = row === null ? null : inWords(e, name);
       if (words) said.set(words, (said.get(words) ?? 0) + 1);
@@ -92,15 +141,21 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
   const ship = (who: string) => `${who} crew | energy | speed | height`;
   return [
     `One row for every ${width} s: how things stood as it began, and what happened in it. Height is how far a hull is above the body in the middle.`,
-    `| time | ${ship('your')} | ${ship('enemy')} | distance | what happened |`, `|${'---|'.repeat(11)}`, ...rows,
+    `| time | ${ship('your')} | ${ship('enemy')} | distance | what happened |`,
+    `|${'---|'.repeat(11)}`,
+    ...rows,
   ].join('\n');
 }
 
-const keysOf = (i: Input) => (['left', 'right', 'thrust', 'primary', 'secondary'] as const).filter((k) => i[k]).join(' + ') || 'nothing';
+const keysOf = (i: Input) =>
+  (['left', 'right', 'thrust', 'primary', 'secondary'] as const).filter((k) => i[k]).join(' + ') || 'nothing';
 
 /** All that the pilot in this seat was told at its last decision up to `time`, and what both ships then pressed. */
 export function moment(roster: Roster, flight: Flight, seat: number, time: number): string {
-  let step = 0, view: unknown = null, at = 0, pressed: string[] = [];
+  let step = 0,
+    view: unknown = null,
+    at = 0,
+    pressed: string[] = [];
   replay(roster, flight, (world, inputs) => {
     if (step++ % STEPS_PER_DECISION) return false;
     // (One whose ship is lost isn't asked any more.)

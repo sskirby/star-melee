@@ -16,15 +16,21 @@ function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number 
   const highest = HAZARD_LEVELS.reduce((a, b) => (hazardMultiplier(config, b) > hazardMultiplier(config, a) ? b : a));
   const size = withHazardLevel(config, highest).variety!.centralBodyRadiusMultiplier![1];
   const theme = structuredClone(rollTheme(config, 1));
-  Object.assign(theme.centralBody, { kind: 'planet', radius: config.centralBody.radius * size, mass: config.centralBody.mass * size ** 3 * 1.6 });
+  Object.assign(theme.centralBody, {
+    kind: 'planet',
+    radius: config.centralBody.radius * size,
+    mass: config.centralBody.mass * size ** 3 * 1.6,
+  });
   theme.asteroidCount = 0;
-  const w = new World(config, [cfg], { seed: 1, theme }), [s] = w.ships;
+  const w = new World(config, [cfg], { seed: 1, theme }),
+    [s] = w.ships;
   Object.assign(s, { x: w.centralBody.r + s.r + gap, y: 0, vx: -dive, vy, angle: radians(0), crew: 1e6 }); // (hitting the surface on the way doesn't count here, and would destroy a small ship at once)
   const last: LastWay = { shown: false };
   for (let i = 0; i < 60 / w.dt; i++) {
     if (w.arena.distance(s, w.centralBody) > 800) return i * w.dt;
     const way = wayOut(w, s, last);
-    last.shown = !!way; last.side = way?.side ?? last.side;
+    last.shown = !!way;
+    last.side = way?.side ?? last.side;
     // With no arrow, just burn straight up.
     const off = normAngle((way?.heading ?? angleOf(s.x, s.y)) - s.angle);
     w.step([{ thrust: way ? onTheWayOut(s, way) : true, left: off > 0.03, right: off < -0.03 }]);
@@ -37,27 +43,41 @@ test('every ship that follows the arrow gets out of the well, from the surface u
   for (const cfg of ships) if (secondsOut(cfg, 1, 0) === Infinity) stuck.push(cfg.id);
   // The slowest two used to settle into a circle halfway up, with the arrow still on.
   for (const id of ['dominion_wedge', 'basilica_dreadnought']) {
-    for (const gap of [1, 200, 400]) for (const vy of [-150, -100, 100, 150]) if (secondsOut(byId(id), gap, vy) === Infinity) stuck.push(`${id} ${gap} up at ${vy}`);
+    for (const gap of [1, 200, 400])
+      for (const vy of [-150, -100, 100, 150])
+        if (secondsOut(byId(id), gap, vy) === Infinity) stuck.push(`${id} ${gap} up at ${vy}`);
   }
   // Ones that come in at a dive, too late to turn.
   for (const id of ['iron_swarm', 'talon_interceptor', 'dominion_wedge']) {
-    for (const gap of [120, 250]) for (const vy of [-50, 0, 50]) if (secondsOut(byId(id), gap, vy, 200) === Infinity) stuck.push(`${id} diving from ${gap} up at ${vy}`);
+    for (const gap of [120, 250])
+      for (const vy of [-50, 0, 50])
+        if (secondsOut(byId(id), gap, vy, 200) === Infinity) stuck.push(`${id} diving from ${gap} up at ${vy}`);
   }
   assert.deepEqual(stuck, []);
 });
 
 /** A weaker slingshot zone than the game's, which leaves the slowest ship's engine weaker than gravity well above the surface, and no extra pull on a fall. */
-const weakZone = { ...still, centralBody: { ...still.centralBody, slingshot: { radiusMultiplier: 4.6, maxSpeedMultiplier: 4, thrustMultiplier: 2, fallMultiplier: 1 } } };
+const weakZone = {
+  ...still,
+  centralBody: {
+    ...still.centralBody,
+    slingshot: { radiusMultiplier: 4.6, maxSpeedMultiplier: 4, thrustMultiplier: 2, fallMultiplier: 1 },
+  },
+};
 
 /** A Dominion Wedge round a plain planet, moved to `d` out with this speed. */
 function wedge(d = 250, vx = 0, vy = 0, rules: GameConfig = weakZone) {
-  const w = new World(rules, [byId('dominion_wedge')], { seed: 1 }), [s] = w.ships;
+  const w = new World(rules, [byId('dominion_wedge')], { seed: 1 }),
+    [s] = w.ships;
   Object.assign(s, { x: d, y: 0, vx, vy });
   return { w, s };
 }
 
 test('the arrow shows only when the ship is not getting out by itself', () => {
-  const at = (d: number, vx = 0, vy = 0) => { const { w, s } = wedge(d, vx, vy); return wayOut(w, s); };
+  const at = (d: number, vx = 0, vy = 0) => {
+    const { w, s } = wedge(d, vx, vy);
+    return wayOut(w, s);
+  };
   assert.ok(at(250));
   assert.equal(at(700), null); // its engine is stronger than the pull there
   assert.equal(at(250, 300, 0), null); // on its way up fast enough
@@ -65,7 +85,10 @@ test('the arrow shows only when the ship is not getting out by itself', () => {
 });
 
 test('the arrow counts on the stronger engine a ship has in the slingshot zone', () => {
-  const at = (d: number, vx = 0) => { const { w, s } = wedge(d, vx); return wayOut(w, s); };
+  const at = (d: number, vx = 0) => {
+    const { w, s } = wedge(d, vx);
+    return wayOut(w, s);
+  };
   // Its engine alone would beat gravity only from 365 out. With the zone's help it does from about 327.
   assert.ok(at(315));
   assert.equal(at(340), null);
@@ -73,15 +96,29 @@ test('the arrow counts on the stronger engine a ship has in the slingshot zone',
   assert.ok(at(300, 50)); // and to only 315
 });
 
-const buffed = (patch: object) => (s: World['ships'][0]) => { s.buff = { t: 1, ab: { thrustMultiplier: 1, ignoreGravity: false, ...patch } } as unknown as typeof s.buff; };
+const buffed = (patch: object) => (s: World['ships'][0]) => {
+  s.buff = { t: 1, ab: { thrustMultiplier: 1, ignoreGravity: false, ...patch } } as unknown as typeof s.buff;
+};
 /** What is done to a ship that would have the arrow, and whether it then has one. */
 const HELD: [string, (s: World['ships'][0]) => void, boolean][] = [
   ['a ship that gravity holds has the arrow', () => {}, true],
-  ['a ship that is shut down has no arrow', (s) => { s.status.shutdown = 1; }, false],
+  [
+    'a ship that is shut down has no arrow',
+    (s) => {
+      s.status.shutdown = 1;
+    },
+    false,
+  ],
   ['a ship that gravity does not hold has no arrow', buffed({ ignoreGravity: true }), false],
   ['a ship whose engine a buff makes stronger than the pull has no arrow', buffed({ thrustMultiplier: 3 }), false], // over 180 against a pull of 127
   ['a ship with a buff that changes neither still has the arrow', buffed({}), true],
-  ['a ship that is gone has no arrow', (s) => { s.alive = false; }, false],
+  [
+    'a ship that is gone has no arrow',
+    (s) => {
+      s.alive = false;
+    },
+    false,
+  ],
 ];
 for (const [name, change, arrow] of HELD) {
   test(name, () => {
@@ -109,7 +146,8 @@ test('an arrow that shows stays on a climbing ship until it is clearly getting o
 });
 
 test('an arrow that shows stays on a ship hovering where its engine just beats gravity', () => {
-  const { w, s } = wedge(200), top = crossover(w, s);
+  const { w, s } = wedge(200),
+    top = crossover(w, s);
   s.x = top + 2;
   assert.equal(wayOut(w, s), null);
   assert.ok(wayOut(w, s, { shown: true }));
@@ -119,9 +157,10 @@ test('an arrow that shows stays on a ship hovering where its engine just beats g
 
 // Where the arrow goes is 1.25 times as far out as where the engine beats gravity.
 test('an arrow that shows stays on a circling ship until it is clearly on its way to where the arrow goes', () => {
-  const { w, s } = wedge(200), top = crossover(w, s);
+  const { w, s } = wedge(200),
+    top = crossover(w, s);
   s.x = top * 1.09;
-  const furthest = (r: number) => Math.sqrt(2 * w.GM * (1 / s.x - 1 / r) / (1 - (s.x / r) ** 2)); // the speed across that coasts out to r
+  const furthest = (r: number) => Math.sqrt((2 * w.GM * (1 / s.x - 1 / r)) / (1 - (s.x / r) ** 2)); // the speed across that coasts out to r
   s.vy = furthest(top * 1.22);
   assert.ok(wayOut(w, s, { shown: true }));
   s.vy = furthest(top * 1.28);
@@ -131,7 +170,8 @@ test('an arrow that shows stays on a circling ship until it is clearly on its wa
 // Past the body with a little to spare: `vy` misses it by 5.
 test('an arrow that shows stays on a ship falling fast enough to come back out as far', () => {
   const { w, s } = wedge(200);
-  const near = w.centralBody.r + s.r + 5, vx = -500;
+  const near = w.centralBody.r + s.r + 5,
+    vx = -500;
   s.x = 300;
   s.vx = vx;
   s.vy = Math.sqrt((vx * vx + 2 * w.GM * (1 / near - 1 / 300)) / ((300 / near) ** 2 - 1));
@@ -140,14 +180,22 @@ test('an arrow that shows stays on a ship falling fast enough to come back out a
 });
 
 test('a falling ship has the arrow if it would hit the surface, counting the harder pull on a fall', () => {
-  const pulled = (fallMultiplier: number) => ({ ...weakZone, centralBody: { ...weakZone.centralBody, slingshot: { ...weakZone.centralBody.slingshot, fallMultiplier } } });
+  const pulled = (fallMultiplier: number) => ({
+    ...weakZone,
+    centralBody: { ...weakZone.centralBody, slingshot: { ...weakZone.centralBody.slingshot, fallMultiplier } },
+  });
   let onlyPulled = 0;
   for (let vy = 100; vy <= 500; vy += 10) {
     const shows = [1, 3].map((fallMultiplier) => {
-      const { w, s } = wedge(300, -500, vy, pulled(fallMultiplier)), arrow = !!wayOut(w, s), crew = s.crew;
+      const { w, s } = wedge(300, -500, vy, pulled(fallMultiplier)),
+        arrow = !!wayOut(w, s),
+        crew = s.crew;
       // What coasting comes to: the surface, or out to where the engine is stronger than gravity.
       let gap = Infinity;
-      for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) { w.step([{}]); gap = Math.min(gap, Math.hypot(s.x, s.y) - w.centralBody.r - s.r); }
+      for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) {
+        w.step([{}]);
+        gap = Math.min(gap, Math.hypot(s.x, s.y) - w.centralBody.r - s.r);
+      }
       if (s.crew === crew && gap < 4) return arrow; // too near the line to call
       assert.equal(arrow, s.crew < crew, `at ${vy} across, pulled ${fallMultiplier} times as hard`);
       return arrow;
@@ -159,18 +207,27 @@ test('a falling ship has the arrow if it would hit the surface, counting the har
 
 test('round a body so heavy that a slow engine beats gravity only in the middle of the zone, the arrow stays on through a fall', () => {
   for (const id of ['bastion_carrier', 'nova_ascendant', 'basilica_dreadnought']) {
-    const theme = structuredClone(rollTheme(config, 1)), size = 1.25;
-    Object.assign(theme.centralBody, { kind: 'planet', radius: config.centralBody.radius * size, mass: config.centralBody.mass * size ** 3 * 1.6 });
-    const w = new World(still, [byId(id)], { seed: 1, theme }), [s] = w.ships, { r } = w.centralBody;
+    const theme = structuredClone(rollTheme(config, 1)),
+      size = 1.25;
+    Object.assign(theme.centralBody, {
+      kind: 'planet',
+      radius: config.centralBody.radius * size,
+      mass: config.centralBody.mass * size ** 3 * 1.6,
+    });
+    const w = new World(still, [byId(id)], { seed: 1, theme }),
+      [s] = w.ships,
+      { r } = w.centralBody;
     const beats = (radii: number) => engineThrust(w, s, radii * r) > w.GM / (radii * r) ** 2;
     assert.deepEqual([1.5, 3.5, 4.6, 6].map(beats), [false, true, false, true], `${id}: the case this is about`);
     // Falling from rest above the zone, straight in, until the surface.
     Object.assign(s, { x: r * 4.7, y: 0, vx: 0, vy: 0, angle: radians(0) });
-    const last: LastWay = { shown: false }, crew = s.crew;
+    const last: LastWay = { shown: false },
+      crew = s.crew;
     for (let i = 0; i < 10 / w.dt && s.crew === crew; i++) {
       const way = wayOut(w, s, last);
       assert.ok(way, `${id}: no arrow ${(s.x / r).toFixed(2)} radii out`);
-      last.shown = true; last.side = way.side;
+      last.shown = true;
+      last.side = way.side;
       w.step([{}]);
     }
     assert.ok(s.crew < crew, 'it fell all the way');
@@ -180,23 +237,33 @@ test('round a body so heavy that a slow engine beats gravity only in the middle 
 test('a ship at rest has an arrow only if gravity beats its engine there or further out, whatever the body', () => {
   const seen = { arrow: 0, none: 0 };
   // (The last body is one round which the slowest engines only just win at the zone's edge.)
-  const themes = [...Array.from({ length: 40 }, (_, i) => rollTheme(config, i + 1)), rollTheme(withHazardLevel(config, 'low'), 597)];
-  for (const [body, theme] of themes.entries()) for (const cfg of ships) {
-    const w = new World(still, [cfg], { seed: 1, theme }), [s] = w.ships, surface = w.centralBody.r + s.r;
-    w.hazards = [];
-    /** Whether a ship at rest here sinks, engine on. */
-    const sinks = (d: number) => { const e = { x: d, y: 0, vx: 0, vy: 0 }; w.applyGravity(e); return -e.vx > engineThrust(w, s, d) * w.dt; };
-    let last = 0; // the furthest out that it does
-    for (let d = surface; d < 1200; d += 1) if (sinks(d)) last = d;
-    for (const gap of [0, 50, 180, 350]) {
-      const d = surface + gap;
-      if (gap && Math.abs(d - last) < 2) continue; // too near the line to call
-      Object.assign(s, { x: d, y: 0, vx: 0, vy: 0 });
-      const arrow = !!wayOut(w, s);
-      assert.equal(arrow, d <= last, `${cfg.id}, body ${body + 1}, ${gap} up`);
-      seen[arrow ? 'arrow' : 'none']++;
+  const themes = [
+    ...Array.from({ length: 40 }, (_, i) => rollTheme(config, i + 1)),
+    rollTheme(withHazardLevel(config, 'low'), 597),
+  ];
+  for (const [body, theme] of themes.entries())
+    for (const cfg of ships) {
+      const w = new World(still, [cfg], { seed: 1, theme }),
+        [s] = w.ships,
+        surface = w.centralBody.r + s.r;
+      w.hazards = [];
+      /** Whether a ship at rest here sinks, engine on. */
+      const sinks = (d: number) => {
+        const e = { x: d, y: 0, vx: 0, vy: 0 };
+        w.applyGravity(e);
+        return -e.vx > engineThrust(w, s, d) * w.dt;
+      };
+      let last = 0; // the furthest out that it does
+      for (let d = surface; d < 1200; d += 1) if (sinks(d)) last = d;
+      for (const gap of [0, 50, 180, 350]) {
+        const d = surface + gap;
+        if (gap && Math.abs(d - last) < 2) continue; // too near the line to call
+        Object.assign(s, { x: d, y: 0, vx: 0, vy: 0 });
+        const arrow = !!wayOut(w, s);
+        assert.equal(arrow, d <= last, `${cfg.id}, body ${body + 1}, ${gap} up`);
+        seen[arrow ? 'arrow' : 'none']++;
+      }
     }
-  }
   assert.ok(seen.arrow > 100 && seen.none > 100, JSON.stringify(seen));
 });
 
@@ -211,7 +278,14 @@ test('the arrow points the way the ship circles, and keeps its side when it slow
 });
 
 test('a burn counts up to 60 degrees off the way out', () => {
-  const { w, s } = wedge(), way = wayOut(w, s)!;
-  const off = (by: Radians) => { s.angle = turned(way.heading, by); return onTheWayOut(s, way); };
-  assert.deepEqual([off(fromDegrees(55)), off(fromDegrees(-55)), off(fromDegrees(65)), off(fromDegrees(-65))], [true, true, false, false]);
+  const { w, s } = wedge(),
+    way = wayOut(w, s)!;
+  const off = (by: Radians) => {
+    s.angle = turned(way.heading, by);
+    return onTheWayOut(s, way);
+  };
+  assert.deepEqual(
+    [off(fromDegrees(55)), off(fromDegrees(-55)), off(fromDegrees(65)), off(fromDegrees(-65))],
+    [true, true, false, false],
+  );
 });

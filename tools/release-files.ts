@@ -11,4 +11,5 @@ const PLACES = {
 };
 
 /** This file of the game in the folder `game`, or undefined if that release has none. */
-export const fileOf = (game: string, file: keyof typeof PLACES): string | undefined => PLACES[file].map((place) => path.join(game, place)).find((place) => existsSync(place));
+export const fileOf = (game: string, file: keyof typeof PLACES): string | undefined =>
+  PLACES[file].map((place) => path.join(game, place)).find((place) => existsSync(place));

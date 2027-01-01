@@ -47,7 +47,10 @@ export class ShipYard {
 
   schedule(ms: number): void {
     clearTimeout(this.timer);
-    if (this.waiting.length) this.timer = setTimeout(() => { if (this.buildNext()) this.schedule(BREATHER_MS); }, ms);
+    if (this.waiting.length)
+      this.timer = setTimeout(() => {
+        if (this.buildNext()) this.schedule(BREATHER_MS);
+      }, ms);
   }
 
   /** Build nothing more until the next order: a match is on. What is ready stays ready. */
@@ -59,7 +62,9 @@ export class ShipYard {
 
   /** A model of this ship for the arena: the one built ahead, or else one made now. */
   take(cfg: ModelledShip): ShipModel {
-    const key = keyOf(cfg), i = this.ready.findIndex((r) => r.key === key), late = this.waiting.findIndex((w) => w.key === key);
+    const key = keyOf(cfg),
+      i = this.ready.findIndex((r) => r.key === key),
+      late = this.waiting.findIndex((w) => w.key === key);
     this.last = '';
     if (i < 0 && late >= 0) this.waiting.splice(late, 1);
     return i < 0 ? buildShipModel(cfg) : this.ready.splice(i, 1)[0].model;

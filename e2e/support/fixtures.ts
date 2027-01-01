@@ -27,7 +27,10 @@ declare global {
 }
 
 /** The mods of an ark with three launch bays that can be called for anything. */
-export const WELL_EQUIPPED = [{ id: 'bays', level: 2 }, ...['crates', 'guns', 'scramble'].map((id) => ({ id, level: 1 }))];
+export const WELL_EQUIPPED = [
+  { id: 'bays', level: 2 },
+  ...['crates', 'guns', 'scramble'].map((id) => ({ id, level: 1 })),
+];
 
 export const TWEAKS_KEY = 'starMelee.tweaks';
 
@@ -42,55 +45,105 @@ if (chance.random) {
  * What the game draws (teams, ships, the seeds of fights: src/maths/chance.ts) comes out the same in every run, and again after each load of the page,
  * so that no test fails by luck. So does the seed of an online match. Room codes and seat tokens stay random: each page needs its own.
  */
-const sameChance = (page: Page | BrowserContext): Promise<unknown> => page.addInitScript((seed) => {
-  const numbers = () => { let s = seed % 2147483646 + 1; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
-  Math.random = numbers();
-  const matchSeed = numbers(); // (apart, as how often the other is called by then depends on the machine)
-  const draw = crypto.getRandomValues.bind(crypto);
-  crypto.getRandomValues = <T extends ArrayBufferView | null>(into: T): T => {
-    if (!(into instanceof Uint32Array) || into.length !== 1) return draw(into as never) as T;
-    into[0] = Math.floor(matchSeed() * 2 ** 32); // (only a match's seed is a single number: OnlineSession.maybeStart)
-    return into;
-  };
-}, chance.seed);
+const sameChance = (page: Page | BrowserContext): Promise<unknown> =>
+  page.addInitScript((seed) => {
+    const numbers = () => {
+      let s = (seed % 2147483646) + 1;
+      return () => (s = (s * 48271) % 2147483647) / 2147483647;
+    };
+    Math.random = numbers();
+    const matchSeed = numbers(); // (apart, as how often the other is called by then depends on the machine)
+    const draw = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(into: T): T => {
+      if (!(into instanceof Uint32Array) || into.length !== 1) return draw(into as never) as T;
+      into[0] = Math.floor(matchSeed() * 2 ** 32); // (only a match's seed is a single number: OnlineSession.maybeStart)
+      return into;
+    };
+  }, chance.seed);
 
 /**
  * Open the game with these saved tweaks (path -> merge patch) and wait until it's running.
  * (at another address than the tests' own server, if `site` says so, or as if followed from a link on the page `referer`).
  * The real-time loop is stopped so tests aren't slowed by rendering; call game.tick() to advance.
  */
-export async function openGame(page: Page, { tweaks, site = '/', query = '', referer, wait = true, countdown = false, highlights = false }: { tweaks?: TweakFiles; site?: string; query?: string; referer?: string; wait?: boolean; countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
+export async function openGame(
+  page: Page,
+  {
+    tweaks,
+    site = '/',
+    query = '',
+    referer,
+    wait = true,
+    countdown = false,
+    highlights = false,
+  }: {
+    tweaks?: TweakFiles;
+    site?: string;
+    query?: string;
+    referer?: string;
+    wait?: boolean;
+    countdown?: boolean;
+    highlights?: boolean;
+  } = {},
+): Promise<void> {
   await sameChance(page);
   // Stop the real-time loop the moment the game exists, before its first frame: drawing the
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
   // Kept for reloads, like every init script.
   await page.addInitScript(() => {
     window.unpainted = (frames) => {
-      const gl = WebGL2RenderingContext.prototype, calls = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer'] as const, real = calls.map((call) => gl[call]);
+      const gl = WebGL2RenderingContext.prototype,
+        calls = [
+          'drawArrays',
+          'drawElements',
+          'drawArraysInstanced',
+          'drawElementsInstanced',
+          'drawRangeElements',
+          'clear',
+          'blitFramebuffer',
+        ] as const,
+        real = calls.map((call) => gl[call]);
       for (const call of calls) gl[call] = () => {};
-      try { frames(); } finally { calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] })); }
+      try {
+        frames();
+      } finally {
+        calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] }));
+      }
     };
     window.setOut = (seed) => {
       const { campaign } = window.starMelee;
       campaign.startNew(seed);
-      campaign.onFleet((c) => { delete c.state.modOffers; });
+      campaign.onFleet((c) => {
+        delete c.state.modOffers;
+      });
       campaign.showList(null);
     };
     let game: Window['starMelee'] | undefined;
     Object.defineProperty(window, 'starMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['starMelee']) => { game = g; g.setManual(true); g.everyClickCounts = !window.doubleClickRule; window.onGame?.(g); },
+      set: (g: Window['starMelee']) => {
+        game = g;
+        g.setManual(true);
+        g.everyClickCounts = !window.doubleClickRule;
+        window.onGame?.(g);
+      },
     });
   });
   if (tweaks) {
-    await page.addInitScript(([key, files]) => {
-      // Only seed once, so reloads see what the page itself saved.
-      if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }));
-        sessionStorage.setItem('seeded', '1');
-      }
-    }, [TWEAKS_KEY, tweaks] as const);
+    await page.addInitScript(
+      ([key, files]) => {
+        // Only seed once, so reloads see what the page itself saved.
+        if (!sessionStorage.getItem('seeded')) {
+          localStorage.setItem(
+            key,
+            JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }),
+          );
+          sessionStorage.setItem('seeded', '1');
+        }
+      },
+      [TWEAKS_KEY, tweaks] as const,
+    );
   }
   await page.goto(`${site}${query}`, { referer });
   if (wait) await waitForGame(page, { countdown, highlights });
@@ -100,13 +153,18 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
  * Before `openGame`, in a test of double clicks: the page drops the second click of one that is not for what is there now
  * (src/browser/double-clicks.ts), as it does for players. Without this every click counts, as tests click faster than anyone could.
  */
-export const doubleClicks = (page: Page): Promise<unknown> => page.addInitScript(() => { window.doubleClickRule = true; });
+export const doubleClicks = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    window.doubleClickRule = true;
+  });
 
 /** Hold a button that takes more than a click (HoldButton) with the mouse, for as long as it needs. */
 export async function hold(page: Page, button: Locator): Promise<void> {
   await button.hover();
   await page.mouse.down();
-  await page.evaluate(() => { for (let i = 0; i < 70; i++) window.starMelee.tick(1 / 60); });
+  await page.evaluate(() => {
+    for (let i = 0; i < 70; i++) window.starMelee.tick(1 / 60);
+  });
   await page.mouse.up();
 }
 
@@ -119,7 +177,15 @@ export async function hold(page: Page, button: Locator): Promise<void> {
  */
 export async function noPixels(page: Page | BrowserContext): Promise<void> {
   await page.addInitScript(() => {
-    for (const call of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer'] as const) {
+    for (const call of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+      'drawRangeElements',
+      'clear',
+      'blitFramebuffer',
+    ] as const) {
       WebGL2RenderingContext.prototype[call] = () => {};
     }
   });
@@ -139,25 +205,38 @@ export async function noReflections(page: Page): Promise<void> {
 }
 
 /** A fight begins at once here, goes on at once after a pause, and has its result at once: only with `countdown` does it count down first, and only with `highlights` are those played before the result, as for players. */
-export async function waitForGame(page: Page, { countdown = false, highlights = false }: { countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
+export async function waitForGame(
+  page: Page,
+  { countdown = false, highlights = false }: { countdown?: boolean; highlights?: boolean } = {},
+): Promise<void> {
   await page.waitForFunction(() => window.starMelee);
-  await page.evaluate(({ countdown, highlights }) => {
-    const k = window.starMelee;
-    k.setManual(true);
-    if (!countdown) k.config.campaign.countdown = 0;
-    if (!highlights) k.showHighlights = () => false;
-  }, { countdown, highlights });
+  await page.evaluate(
+    ({ countdown, highlights }) => {
+      const k = window.starMelee;
+      k.setManual(true);
+      if (!countdown) k.config.campaign.countdown = 0;
+      if (!highlights) k.showHighlights = () => false;
+    },
+    { countdown, highlights },
+  );
 }
 
 /** Play this many frames of 1/60 s. */
-const frames = (page: Page, n: number): Promise<void> => page.evaluate((n) => { for (let i = 0; i < n; i++) window.starMelee.tick(1 / 60); }, n);
+const frames = (page: Page, n: number): Promise<void> =>
+  page.evaluate((n) => {
+    for (let i = 0; i < n; i++) window.starMelee.tick(1 / 60);
+  }, n);
 
 /**
  * Play on until `done`, looking every `step` frames, for what takes both frames and time, such as a picture that is painted elsewhere.
  * (`expect.poll` would wait longer and longer between its looks, up to a second each.)
  */
-export async function tickUntil(page: Page, done: () => Promise<boolean>, { step = 5, timeout = 30_000 }: { step?: number; timeout?: number } = {}): Promise<void> {
-  for (const end = Date.now() + timeout; ;) {
+export async function tickUntil(
+  page: Page,
+  done: () => Promise<boolean>,
+  { step = 5, timeout = 30_000 }: { step?: number; timeout?: number } = {},
+): Promise<void> {
+  for (const end = Date.now() + timeout; ; ) {
     await frames(page, step);
     if (await done()) return;
     if (Date.now() > end) throw new Error(`still not so after ${timeout / 1000} s of playing on: ${done}`);
@@ -174,7 +253,17 @@ export async function resize(page: Page, width: number, height: number): Promise
 }
 
 /** The middle of a box on the page: where `hover` and `click` put the mouse. */
-export const middle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): { x: number; y: number } => ({ x: x + width / 2, y: y + height / 2 });
+export const middle = ({
+  x,
+  y,
+  width,
+  height,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): { x: number; y: number } => ({ x: x + width / 2, y: y + height / 2 });
 
 /**
  * Wait until the browser has noticed what the resting mouse is on now, after something moved, scrolled or turned up under it.
@@ -188,12 +277,14 @@ export const mouseNoticed = async (page: Page, { x, y }: { x: number; y: number 
 /** The text in the config editor. (The page holds only the lines on screen.) */
 export const editorText = (page: Page): Promise<string> => page.evaluate(() => window.starMelee.editor!.text.text);
 /** Put this text in the config editor, as if pasted over all there is. */
-export const setEditorText = (page: Page, text: string): Promise<void> => page.evaluate((insert) => {
-  const { view } = window.starMelee.editor!.text;
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, userEvent: 'input.paste' });
-}, text);
+export const setEditorText = (page: Page, text: string): Promise<void> =>
+  page.evaluate((insert) => {
+    const { view } = window.starMelee.editor!.text;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, userEvent: 'input.paste' });
+  }, text);
 
-export const savedTweaks = (page: Page): Promise<TweakFiles | null> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.files ?? null, TWEAKS_KEY);
+export const savedTweaks = (page: Page): Promise<TweakFiles | null> =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.files ?? null, TWEAKS_KEY);
 
 export const test = base.extend<{ allowedErrors: RegExp | null }>({
   /** Uncaught page errors a test throws on purpose (matching this), which the page check below lets through. */
@@ -202,15 +293,21 @@ export const test = base.extend<{ allowedErrors: RegExp | null }>({
   // reporting on with ?telemetry: their requests are answered here. A test
   // that wants to see them routes the host on its page (page routes win).
   context: async ({ context }, use) => {
-    await context.route(/^https:\/\/([\w-]+\.)*(goatcounter\.com|sentry\.io)\//, (route) => route.fulfill({ status: 200, body: '' }));
+    await context.route(/^https:\/\/([\w-]+\.)*(goatcounter\.com|sentry\.io)\//, (route) =>
+      route.fulfill({ status: 200, body: '' }),
+    );
     // Nor does one ask the shared leaderboard, or send it a run: nobody is on it, unless a test answers for itself.
-    await context.route(/^https:\/\/[\w.-]+\.workers\.dev\//, (route) => route.fulfill({ json: { runs: [] }, headers: { 'access-control-allow-origin': '*' } }));
+    await context.route(/^https:\/\/[\w.-]+\.workers\.dev\//, (route) =>
+      route.fulfill({ json: { runs: [] }, headers: { 'access-control-allow-origin': '*' } }),
+    );
     await sameChance(context); // (for the pages that a test opens without openGame)
     await use(context);
   },
   page: async ({ page, allowedErrors }, use) => {
     const errors: string[] = [];
-    page.on('pageerror', (e) => { if (!allowedErrors?.test(e.message)) errors.push(e.message); });
+    page.on('pageerror', (e) => {
+      if (!allowedErrors?.test(e.message)) errors.push(e.message);
+    });
     await use(page);
     expect(errors, 'uncaught errors in the page').toEqual([]);
   },

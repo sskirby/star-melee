@@ -11,7 +11,11 @@ import { there, beside } from './convoy.set-up.ts';
  * turn. `was`: where the convoy started.
  */
 function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) => void = () => {}) {
-  const c = there(undefined, (rules) => { rules.patrols.huntFrom = 0; }), [p] = c.state.places, was = { row: p.row, col: p.col };
+  const c = there(undefined, (rules) => {
+      rules.patrols.huntFrom = 0;
+    }),
+    [p] = c.state.places,
+    was = { row: p.row, col: p.col };
   c.state.ark = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 1)!;
   c.state.alarm = 0;
   for (let k = 0; k < 40; k++) {
@@ -26,8 +30,11 @@ function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) =>
 }
 /** Then the ark moved well out of its way, and a turn passed. */
 function wayCleared() {
-  const all = inItsWay(), { c, p } = all;
-  c.state.ark = { ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !wayOf(c, p).some((w) => hexDistance(w, h) < 2))! };
+  const all = inItsWay(),
+    { c, p } = all;
+  c.state.ark = {
+    ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !wayOf(c, p).some((w) => hexDistance(w, h) < 2))!,
+  };
   c.endTurn();
   return all;
 }
@@ -37,7 +44,9 @@ test('a convoy never runs into the ark, nor tells where it is', () => {
 });
 
 test('a convoy never comes for the ark', () => {
-  inItsWay((c, p) => assert.ok(!hexDistance(p, p.goal!) || hexDistance(p.goal!, c.state.ark), 'the ark is never what it is after'));
+  inItsWay((c, p) =>
+    assert.ok(!hexDistance(p, p.goal!) || hexDistance(p.goal!, c.state.ark), 'the ark is never what it is after'),
+  );
 });
 
 test('a convoy waits while the ark is in its way', () => {
@@ -51,7 +60,8 @@ test('a convoy goes on once the way is clear', () => {
 });
 
 test('where the ark was last seen is nothing to a convoy', () => {
-  const { c, p } = wayCleared(), { goal } = p;
+  const { c, p } = wayCleared(),
+    { goal } = p;
   c.state.trail = { ...beside(c, p) };
   c.endTurn();
   assert.deepEqual(p.goal, goal);
@@ -59,7 +69,9 @@ test('where the ark was last seen is nothing to a convoy', () => {
 
 test('a convoy takes another goal than the hex that the ark is on', () => {
   for (let seed = 1; seed <= 600; seed++) {
-    const c = there(), [p] = c.state.places, far = hexesOf(c.rules.map).filter((h) => hexDistance(h, p) > 4);
+    const c = there(),
+      [p] = c.state.places,
+      far = hexesOf(c.rules.map).filter((h) => hexDistance(h, p) > 4);
     c.state.seed = seed;
     c.state.ark = { ...far[seed % far.length] };
     p.goal = seed % 2 ? { ...c.state.ark } : { row: p.row, col: p.col }; // (or it is there, and takes a new one)

@@ -5,5 +5,11 @@ import { loadConfig } from '../../../src/config/config.ts';
 import type { LastArk } from '../../../src/campaign/last-ark.ts';
 import { readJson } from '../../support/helpers.ts';
 
-const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
-export const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
+const loaded = loadConfig(readJson),
+  {
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  rules = campaignRules(loaded);
+export const begin = (last?: LastArk, changed: CampaignRules = rules) =>
+  Campaign.start(changed, ships, 7, upgrades, undefined, last);

@@ -8,7 +8,8 @@
  */
 export const SEASON = 2; // 2: signatures and the specials of beaten ships, and then the map, before anybody had a run on the list
 /** What made that season's list start anew, for players who find it empty. */
-export const SEASON_NEWS = 'You now choose your way over a map with aces, missions and bosses, and can win signatures and the specials of the ships you beat.';
+export const SEASON_NEWS =
+  'You now choose your way over a map with aces, missions and bosses, and can win signatures and the specials of the ships you beat.';
 
 /** What a run can be played again from (src/leaderboard/gauntlet-replay.ts), and what it is said to have come to. */
 export interface SentRun {
@@ -29,7 +30,15 @@ export interface SentRun {
 
 /** One line of the list, as the service gives it out. */
 export interface ShownRun {
-  id: number; name: string; ship: string; points: number; won: number; of: number; upgrades: string[]; repairs: number; at: number;
+  id: number;
+  name: string;
+  ship: string;
+  points: number;
+  won: number;
+  of: number;
+  upgrades: string[];
+  repairs: number;
+  at: number;
   /** The first characters (MARK_LENGTH) of the hash (hashOf) of the secret it was sent with, by which the browser that sent it knows it again. */
   mark?: string | null;
   /** The balance version it was flown on (tools/balance.ts), if that is known. */
@@ -66,7 +75,8 @@ export async function hashOf(secret: string): Promise<string> {
 /** How much of that hash the list gives out with each run. Every run has a secret of its own, so marks don't say that two runs are one player's. */
 export const MARK_LENGTH = 16;
 
-const whole = (n: unknown, most: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
+const whole = (n: unknown, most: number): n is number =>
+  Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 
 /** The run in what somebody sent, without anything else that was in it, or null if it can't be one. */
 export function asSentRun(sent: unknown): SentRun | null {
@@ -75,7 +85,8 @@ export function asSentRun(sent: unknown): SentRun | null {
   if (typeof ship !== 'string' || !/^[\w-]{1,60}$/.test(ship)) return null;
   if (!whole(seed, 2 ** 32 - 1) || !whole(points, 1e9)) return null;
   if (!Array.isArray(picks) || picks.length > MAX_PICKS || !picks.every((p) => whole(p, 99))) return null;
-  if (typeof keys !== 'string' || !keys || keys.length > MAX_KEYS_LENGTH || !/^[A-Za-z0-9+/]+={0,2}$/.test(keys)) return null;
+  if (typeof keys !== 'string' || !keys || keys.length > MAX_KEYS_LENGTH || !/^[A-Za-z0-9+/]+={0,2}$/.test(keys))
+    return null;
   if (day !== undefined && !whole(day, 1e6)) return null;
   return { release, ship, seed, picks: [...picks], keys, points, ...(day !== undefined && { day }) };
 }

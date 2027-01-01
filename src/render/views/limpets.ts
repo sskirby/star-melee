@@ -12,7 +12,11 @@ const SUNK = 0.15;
 /** The biggest one is drawn, as a share of the ship's size: at its own, a few would hide a small fighter. */
 const BIGGEST = 0.24;
 
-interface Clamped { obj: THREE.Object3D; moving: THREE.Object3D[]; player: number }
+interface Clamped {
+  obj: THREE.Object3D;
+  moving: THREE.Object3D[];
+  player: number;
+}
 
 export class HullLimpets {
   /** Those that are drawn, by id. */
@@ -35,7 +39,8 @@ export class HullLimpets {
       this.drawn.delete(id);
     }
     for (const l of limpets ?? []) {
-      const r = Math.min(l.r, e.r * BIGGEST), at = this.seats.of({ id: l.id, x: l.x, y: l.y, r }, e);
+      const r = Math.min(l.r, e.r * BIGGEST),
+        at = this.seats.of({ id: l.id, x: l.x, y: l.y, r }, e);
       if (!this.drawn.has(l.id)) this.drawn.set(l.id, this.make(l, r * this.seats.scale));
       const { obj, moving } = this.drawn.get(l.id)!;
       if (obj.parent !== at) at.add(obj);
@@ -46,7 +51,9 @@ export class HullLimpets {
   private make(l: Limpet, size: number): Clamped {
     const { obj, anim } = buildDrone('limpet', this.host.colors[l.player] ?? '#ffffff', { color: l.hull });
     obj.getObjectByName(EXHAUST)?.removeFromParent();
-    obj.traverse((o) => { o.userData.fxSkip = true; }); // (a flash of the hull leaves it out)
+    obj.traverse((o) => {
+      o.userData.fxSkip = true;
+    }); // (a flash of the hull leaves it out)
     obj.scale.setScalar(size);
     obj.position.z = -size * SUNK;
     return { obj, moving: anim.filter((o) => o.name !== EXHAUST), player: l.player };

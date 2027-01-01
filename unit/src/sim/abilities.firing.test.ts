@@ -24,24 +24,42 @@ test('energy is spent by abilities and regenerates', () => {
 test('holding fire repeats at the shared rate for every ship', () => {
   const { w, s } = duel('iron_swarm', 'chrome_raider');
   const { w: w2, s: s2 } = duel('chrome_raider', 'iron_swarm');
-  for (const [world, ship] of [[w, s], [w2, s2]] as const) {
-    ship.energy = 999; ship.cfg = { ...ship.cfg, energy: { ...ship.cfg.energy, max: 999 } };
+  for (const [world, ship] of [
+    [w, s],
+    [w2, s2],
+  ] as const) {
+    ship.energy = 999;
+    ship.cfg = { ...ship.cfg, energy: { ...ship.cfg.energy, max: 999 } };
     let uses = 0;
     world.onEvent = undefined;
-    for (let i = 0; i < 120; i++) { world.step([{ primary: true }]); uses += world.events.filter((e) => e.type === 'ability' && e.id === ship.id).length; world.events.length = 0; }
+    for (let i = 0; i < 120; i++) {
+      world.step([{ primary: true }]);
+      uses += world.events.filter((e) => e.type === 'ability' && e.id === ship.id).length;
+      world.events.length = 0;
+    }
     assert.equal(uses, 8, ship.cfg.id);
   }
 });
 
 test('a secondary pressed for just under a quarter of a second is used once, and a held one repeats four times a second', () => {
-  const cases = ['starwing_brawler', 'teardrop_probe', 'formic_breaker', 'concord_explorer', 'polite_disagreement', 'paradox_box'];
+  const cases = [
+    'starwing_brawler',
+    'teardrop_probe',
+    'formic_breaker',
+    'concord_explorer',
+    'polite_disagreement',
+    'paradox_box',
+  ];
   for (const id of cases) {
     const uses = (heldFor: number) => {
       const { w, s } = duel(id, 'iron_swarm');
       let n = 0;
-      w.onEvent = (e) => { if (e.type === 'ability' && e.id === s.id && e.slot === 'secondary') n++; };
+      w.onEvent = (e) => {
+        if (e.type === 'ability' && e.id === s.id && e.slot === 'secondary') n++;
+      };
       for (let i = 0; i < 1.4 / w.dt; i++) {
-        s.crew = s.cfg.crew; s.energy = s.cfg.energy.max;
+        s.crew = s.cfg.crew;
+        s.energy = s.cfg.energy.max;
         w.step([{ secondary: i < heldFor / w.dt }]);
       }
       return n;
@@ -53,11 +71,20 @@ test('a secondary pressed for just under a quarter of a second is used once, and
 
 test('combat.secondaryRepeatsPerSecond sets how often a held secondary repeats', () => {
   const usesInASecond = (rate: number) => {
-    const w = new World({ ...calm, combat: { ...calm.combat, secondaryRepeatsPerSecond: rate } }, [byId('starwing_brawler'), byId('iron_swarm')], { seed: 1 });
+    const w = new World(
+      { ...calm, combat: { ...calm.combat, secondaryRepeatsPerSecond: rate } },
+      [byId('starwing_brawler'), byId('iron_swarm')],
+      { seed: 1 },
+    );
     const s = w.ships[0];
     let n = 0;
-    w.onEvent = (e) => { if (e.type === 'ability' && e.id === s.id) n++; };
-    for (let i = 0; i < 0.95 / w.dt; i++) { s.energy = s.cfg.energy.max; w.step([{ secondary: true }]); }
+    w.onEvent = (e) => {
+      if (e.type === 'ability' && e.id === s.id) n++;
+    };
+    for (let i = 0; i < 0.95 / w.dt; i++) {
+      s.energy = s.cfg.energy.max;
+      w.step([{ secondary: true }]);
+    }
     return n;
   };
   assert.equal(usesInASecond(5), 5);
@@ -69,7 +96,9 @@ test('pressing or holding the cloak key while cloaked does nothing until the clo
   w.step([{ secondary: true }]);
   run(w, 1);
   const seen: string[] = [];
-  w.onEvent = (e) => { if ('id' in e && e.id === s.id) seen.push(e.type); };
+  w.onEvent = (e) => {
+    if ('id' in e && e.id === s.id) seen.push(e.type);
+  };
   s.energy = s.cfg.energy.max;
   const left = s.cloak;
   run(w, 0.5, [{ secondary: true }]);
@@ -80,7 +109,10 @@ test('pressing or holding the cloak key while cloaked does nothing until the clo
   while (s.cloak > w.dt) w.step([{ secondary: true }]);
   s.energy = s.cfg.energy.max;
   run(w, 0.5, [{ secondary: true }]);
-  assert.deepEqual(seen.filter((e) => e === 'decloak' || e === 'cloak'), ['decloak', 'cloak']);
+  assert.deepEqual(
+    seen.filter((e) => e === 'decloak' || e === 'cloak'),
+    ['decloak', 'cloak'],
+  );
   assert.ok(s.cloak > 0);
 });
 
@@ -93,7 +125,7 @@ test('a transformation flips once per press, and a quick second press flips it b
   assert.equal(s.mode, 0);
 });
 
-test('a secondary\'s wait between uses leaves the primary free to fire', () => {
+test("a secondary's wait between uses leaves the primary free to fire", () => {
   const { w, s } = duel('starwing_brawler', 'iron_swarm');
   w.step([{ secondary: true }]);
   const before = w.projectiles.length;
@@ -107,7 +139,11 @@ test('energy, not a cooldown, limits firing', () => {
   s.angle = radians(Math.PI / 2);
   s.energy = 3;
   let fired = 0;
-  for (let i = 0; i < 120; i++) { w.step([{ primary: true }]); fired += w.events.filter((e) => e.type === 'ability' && e.id === s.id).length; w.events.length = 0; }
+  for (let i = 0; i < 120; i++) {
+    w.step([{ primary: true }]);
+    fired += w.events.filter((e) => e.type === 'ability' && e.id === s.id).length;
+    w.events.length = 0;
+  }
   assert.ok(fired >= 3 && fired < 8, `fired ${fired}`);
   assert.ok(s.energy < 1);
 });
@@ -118,7 +154,10 @@ test('burst crystal shatters into shards on release', () => {
   w.step([{ primary: true }]);
   for (let i = 0; i < 10; i++) w.step([{ primary: true }]);
   w.step([{}]);
-  assert.equal(w.projectiles.filter((p) => p.look === 'shard').length, ability(s.cfg, 'primary', 'projectile').burst?.count);
+  assert.equal(
+    w.projectiles.filter((p) => p.look === 'shard').length,
+    ability(s.cfg, 'primary', 'projectile').burst?.count,
+  );
 });
 
 /** Seconds the storm's key is held, and where the storm opens then: how far it flew (null if it is still flying), how many opened. */
@@ -129,7 +168,12 @@ function stormHeldFor(seconds: number) {
   hold(w, seconds, [{ secondary: true }]);
   const early = w.zones.length;
   w.step([{}]);
-  return { early, zones: w.zones.length, flying: w.projectiles.length, flew: w.zones.length ? w.arena.distance(from, w.zones[0]) - s.r : null };
+  return {
+    early,
+    zones: w.zones.length,
+    flying: w.projectiles.length,
+    flew: w.zones.length ? w.arena.distance(from, w.zones[0]) - s.r : null,
+  };
 }
 
 test('a psionic storm flies on while its key is held, and opens where it is let go', () => {
@@ -149,7 +193,10 @@ test('a psionic storm whose key stays down opens at the end of its range, once',
 });
 
 test('a gravity well that waits for its key opens on release too', () => {
-  const { w } = duel('singularity_frigate', 'iron_swarm', { aCfg: withAbility('singularity_frigate', 'secondary', { burstOnRelease: true }), rules: weightless });
+  const { w } = duel('singularity_frigate', 'iron_swarm', {
+    aCfg: withAbility('singularity_frigate', 'secondary', { burstOnRelease: true }),
+    rules: weightless,
+  });
   hold(w, 0.2, [{ secondary: true }]);
   assert.equal(w.wells.length, 0);
   w.step([{}]);
@@ -158,11 +205,18 @@ test('a gravity well that waits for its key opens on release too', () => {
 
 test('letting go does not end the flight of a storm that was charged up, or that carries a blast', () => {
   const ends = (patch: object, seconds: number) => {
-    const { w } = duel('psion_arbiter', 'iron_swarm', { aCfg: withAbility('psion_arbiter', 'secondary', { lifetime: 0.5, ...patch }), rules: weightless });
+    const { w } = duel('psion_arbiter', 'iron_swarm', {
+      aCfg: withAbility('psion_arbiter', 'secondary', { lifetime: 0.5, ...patch }),
+      rules: weightless,
+    });
     w.ships[0].angle = radians(Math.PI / 2);
     hold(w, seconds, [{ secondary: true }]);
     w.step([{}]);
-    return { zones: w.zones.length, blasts: w.events.filter((e) => e.type === 'explosion').length, flying: w.projectiles.length };
+    return {
+      zones: w.zones.length,
+      blasts: w.events.filter((e) => e.type === 'explosion').length,
+      flying: w.projectiles.length,
+    };
   };
   const bomb = { explode: { radius: 50, damage: 1 } };
   assert.deepEqual(ends(bomb, 0.2), { zones: 0, blasts: 0, flying: 1 });
@@ -180,15 +234,23 @@ test('a shutdown opens the storm in flight, and a key held all through it does n
     for (let i = 0; i < 10; i++) step(true);
     s.status.shutdown = 0.2;
     step(true);
-    assert.equal(w.projectiles.some((p) => p.ability === s.cfg[slot]), false, `${id}: let go of`);
+    assert.equal(
+      w.projectiles.some((p) => p.ability === s.cfg[slot]),
+      false,
+      `${id}: let go of`,
+    );
     for (let i = 0; i < 0.5 / w.dt; i++) step(true);
     assert.equal(shots(), 1, id);
-    step(false); step(true);
+    step(false);
+    step(true);
     assert.equal(shots(), 2, `${id}: a new press fires`);
   }
   // A charged shot doesn't end on release, so it charges anew, as others do.
   const charges = [true, false].map((burstOnRelease) => {
-    const { w, s } = duel('psion_arbiter', 'iron_swarm', { aCfg: withAbility('psion_arbiter', 'secondary', { burstOnRelease, holdCharge: { maxTime: 1, maxMultiplier: 2 } }), rules: weightless });
+    const { w, s } = duel('psion_arbiter', 'iron_swarm', {
+      aCfg: withAbility('psion_arbiter', 'secondary', { burstOnRelease, holdCharge: { maxTime: 1, maxMultiplier: 2 } }),
+      rules: weightless,
+    });
     hold(w, 0.1, [{ secondary: true }]);
     s.status.shutdown = 0.2;
     hold(w, 0.5, [{ secondary: true }]);
@@ -212,7 +274,10 @@ test('holding the burst crystal key keeps one crystal until release', () => {
 });
 
 test('holding a duration ability never renews it early, but fires again once it runs out', () => {
-  const cases: [string, Slot, (s: Ship) => number][] = [['tomb_scythe', 'secondary', (s) => s.shield], ['wraithsong_corsair', 'secondary', (s) => s.buff?.t ?? 0]];
+  const cases: [string, Slot, (s: Ship) => number][] = [
+    ['tomb_scythe', 'secondary', (s) => s.shield],
+    ['wraithsong_corsair', 'secondary', (s) => s.buff?.t ?? 0],
+  ];
   for (const [id, slot, active] of cases) {
     const { w, s, t } = duel(id, 'zealot_lantern');
     t.x = 3000;
@@ -221,7 +286,8 @@ test('holding a duration ability never renews it early, but fires again once it 
     const dur = ab && 'duration' in ab ? ab.duration : 0;
     const held: Partial<Input> = { [slot]: true };
     w.step([held]);
-    let last = active(s), uses = 1;
+    let last = active(s),
+      uses = 1;
     assert.ok(last > 0, id);
     for (let i = 0; i < (dur * 1.5) / w.dt; i++) {
       s.energy = s.cfg.energy.max;
@@ -242,7 +308,8 @@ test('a second klaw cannot renew a hold that is still on', () => {
   for (let i = 0; i < 40 && !s.tether; i++) w.step([{}]);
   assert.ok(s.tether);
   for (let i = 0; i < 30; i++) w.step([{}]);
-  const left = s.tether!.t, e = (s.energy = s.cfg.energy.max);
+  const left = s.tether!.t,
+    e = (s.energy = s.cfg.energy.max);
   w.step([{ secondary: true }]);
   assert.equal(s.energy > e - s.cfg.secondary!.energyCost, true);
   assert.ok(s.tether!.t < left);
@@ -257,23 +324,46 @@ test('a key held through a shutdown is not a new press, but one pressed during i
     for (let i = 1; i < 0.5 / w.dt; i++) step(i);
     return s.mode;
   };
-  assert.equal(after(() => true), 1, 'held all along: flipped once');
-  assert.equal(after((i) => i !== 5), 0, 'let go and pressed again during it');
-  assert.equal(after((i) => i !== 40), 0, 'let go and pressed again after it');
-  assert.equal(after((i) => i >= 5), 1, 'first pressed during it');
+  assert.equal(
+    after(() => true),
+    1,
+    'held all along: flipped once',
+  );
+  assert.equal(
+    after((i) => i !== 5),
+    0,
+    'let go and pressed again during it',
+  );
+  assert.equal(
+    after((i) => i !== 40),
+    0,
+    'let go and pressed again after it',
+  );
+  assert.equal(
+    after((i) => i >= 5),
+    1,
+    'first pressed during it',
+  );
 });
 
 test('a battery never holds more than its maximum', () => {
   const { w, s } = duel('iron_swarm', 'dominion_wedge');
   const { max } = s.cfg.energy;
   s.energy = max - 0.01;
-  for (let i = 0; i < 0.5 / w.dt; i++) { w.step([{}]); assert.ok(s.energy <= max, `${s.energy} of ${max}`); }
+  for (let i = 0; i < 0.5 / w.dt; i++) {
+    w.step([{}]);
+    assert.ok(s.energy <= max, `${s.energy} of ${max}`);
+  }
   assert.equal(s.energy, max);
 });
 
 test('a ship charging a beam or spooling up a jump can use nothing else until it is done', () => {
-  const slow = (id: string, slot: Slot, other: ShipConfig['primary'], cfg = byId(id)): ShipConfig => ({ ...cfg, [slot === 'primary' ? 'secondary' : 'primary']: other });
-  const gun = byId('iron_swarm').primary, chargedGun = byId('red_marlin').primary;
+  const slow = (id: string, slot: Slot, other: ShipConfig['primary'], cfg = byId(id)): ShipConfig => ({
+    ...cfg,
+    [slot === 'primary' ? 'secondary' : 'primary']: other,
+  });
+  const gun = byId('iron_swarm').primary,
+    chargedGun = byId('red_marlin').primary;
   const lance = withAbility('veiled_crescent', 'primary', { firesOnRelease: false }); // (one that is held leaves the other free)
   const cases = [
     [slow('veiled_crescent', 'primary', byId('tomb_scythe').secondary, lance), 'primary', 'charging'],
@@ -305,16 +395,28 @@ const holding = (id: string, energy: number, rules = weightless) => {
   const { w, s, t } = duel(id, 'iron_swarm', { rules });
   const ab = ability(s.cfg, 'secondary', 'channel');
   s.energy = energy;
-  const step = (down: boolean) => { hold(w, w.dt, [{ secondary: down }], s, t); return s.channel === ab; };
+  const step = (down: boolean) => {
+    hold(w, w.dt, [{ secondary: down }], s, t);
+    return s.channel === ab;
+  };
   return { w, s, t, ab, step, regen: s.cfg.energy.regenPerSecond };
 };
 
-const beam = ability(byId('zealot_lantern'), 'secondary', 'channel'), web = ability(byId('stasis_warden'), 'secondary', 'channel'), wall = ability(byId('grid_lightjet'), 'secondary', 'channel');
+const beam = ability(byId('zealot_lantern'), 'secondary', 'channel'),
+  web = ability(byId('stasis_warden'), 'secondary', 'channel'),
+  wall = ability(byId('grid_lightjet'), 'secondary', 'channel');
 /** A ship with these two held abilities, and what one step with some keys down ran, and what it cost. */
 function fly(primary: typeof beam, secondary: typeof beam) {
   const base = byId('zealot_lantern');
-  const { w, s, t } = duel('zealot_lantern', 'dominion_wedge', { rules: weightless, aCfg: { ...base, primary, secondary } });
-  const step = (...keys: Slot[]) => { const before = s.energy; w.step([Object.fromEntries(keys.map((k) => [k, true]))]); return { ran: s.channel, cost: before - s.energy }; };
+  const { w, s, t } = duel('zealot_lantern', 'dominion_wedge', {
+    rules: weightless,
+    aCfg: { ...base, primary, secondary },
+  });
+  const step = (...keys: Slot[]) => {
+    const before = s.energy;
+    w.step([Object.fromEntries(keys.map((k) => [k, true]))]);
+    return { ran: s.channel, cost: before - s.energy };
+  };
   return { w, s, t, step };
 }
 /** A held beam on the primary and a web on the secondary, with no energy coming in. */
@@ -325,7 +427,8 @@ function beamAndWeb() {
 }
 /** The same after both keys went down on an empty battery, with enough by now for the web but not for the beam to come back. */
 function waitingForTheBeam() {
-  const one = beamAndWeb(), { w, s, step } = one;
+  const one = beamAndWeb(),
+    { w, s, step } = one;
   s.energy = 0;
   step('primary', 'secondary');
   s.energy = web.drainPerSecond * w.heldRestartSeconds;
@@ -333,7 +436,8 @@ function waitingForTheBeam() {
 }
 
 test('with a held ability in each slot, the primary key runs its own', () => {
-  const { w, t, step } = beamAndWeb(), { crew } = t;
+  const { w, t, step } = beamAndWeb(),
+    { crew } = t;
   for (let i = 0; i < 1 / w.dt; i++) assert.equal(step('primary').ran, beam);
   assert.ok(t.crew < crew, 'the beam burns');
 });
@@ -353,7 +457,7 @@ test('with both held keys down, the primary goes first, and only it is paid for'
   assert.equal(s.tractorTarget, null, 'the web has let go');
 });
 
-test('the held secondary takes hold again once the primary\'s key is let go', () => {
+test("the held secondary takes hold again once the primary's key is let go", () => {
   const { step } = beamAndWeb();
   step('secondary');
   step('primary', 'secondary');
@@ -365,7 +469,7 @@ test('a held primary still goes first while it waits for the battery', () => {
   assert.equal(step('primary', 'secondary').ran, null);
 });
 
-test('a held secondary runs while the primary waits for the battery, once the primary\'s key is let go', () => {
+test("a held secondary runs while the primary waits for the battery, once the primary's key is let go", () => {
   const { step } = waitingForTheBeam();
   step('primary', 'secondary');
   assert.equal(step('secondary').ran, web);
@@ -373,7 +477,8 @@ test('a held secondary runs while the primary waits for the battery, once the pr
 
 /** The secondary pressed on an empty battery, and then held while the primary's key goes first. */
 function secondaryPressedWhileThePrimaryHasIt() {
-  const one = beamAndWeb(), { w, s, step } = one;
+  const one = beamAndWeb(),
+    { w, s, step } = one;
   s.energy = 0;
   step('secondary');
   step('primary');
@@ -382,8 +487,12 @@ function secondaryPressedWhileThePrimaryHasIt() {
   return one;
 }
 
-test('a press of the held secondary counts, though it has to wait for the primary\'s key', () => {
-  assert.ok(secondaryPressedWhileThePrimaryHasIt().w.drainEvents().some((e) => e.type === 'refused' && e.slot === 'secondary'));
+test("a press of the held secondary counts, though it has to wait for the primary's key", () => {
+  assert.ok(
+    secondaryPressedWhileThePrimaryHasIt()
+      .w.drainEvents()
+      .some((e) => e.type === 'refused' && e.slot === 'secondary'),
+  );
 });
 
 test('a held secondary pressed anew runs on what energy there is', () => {
@@ -392,7 +501,10 @@ test('a held secondary pressed anew runs on what energy there is', () => {
   assert.equal(step('secondary').ran, web);
 });
 
-for (const [primary, secondary, slot] of [[wall, web, 'primary'], [web, wall, 'secondary']] as const) {
+for (const [primary, secondary, slot] of [
+  [wall, web, 'primary'],
+  [web, wall, 'secondary'],
+] as const) {
   /** A wall laid with the key of its slot, then off while the other key is held, then on again. */
   const laidTwice = () => {
     const { w, s, t, step } = fly(primary, secondary);
@@ -418,12 +530,18 @@ for (const [primary, secondary, slot] of [[wall, web, 'primary'], [web, wall, 's
 
 test('short presses of a held beam burn as much for their energy as one long one', () => {
   const crewPerEnergy = (press: number) => {
-    const { w, s, t, step, regen } = holding('zealot_lantern', 25, { ...weightless, asteroids: { ...weightless.asteroids, count: [0, 0] } });
+    const { w, s, t, step, regen } = holding('zealot_lantern', 25, {
+      ...weightless,
+      asteroids: { ...weightless.asteroids, count: [0, 0] },
+    });
     t.crew = 100;
     for (let i = 0; i < 3 / w.dt; i++) step(i % (2 * Math.round(press / w.dt)) < Math.round(press / w.dt));
     return (100 - t.crew) / (25 + 3 * regen - s.energy);
   };
-  assert.ok(Math.abs(crewPerEnergy(0.1) - crewPerEnergy(1.5)) < 0.1, `${crewPerEnergy(0.1)} and ${crewPerEnergy(1.5)} crew per energy`);
+  assert.ok(
+    Math.abs(crewPerEnergy(0.1) - crewPerEnergy(1.5)) < 0.1,
+    `${crewPerEnergy(0.1)} and ${crewPerEnergy(1.5)} crew per energy`,
+  );
 });
 
 test('a held beam that cuts out keeps what it had built up for when it comes back', () => {
@@ -433,7 +551,9 @@ test('a held beam that cuts out keeps what it had built up for when it comes bac
   for (let burst = 0; burst < 4; burst++) {
     step(false);
     s.energy = ab.drainPerSecond * 0.1;
-    while (step(true)) { /* until it cuts out */ }
+    while (step(true)) {
+      /* until it cuts out */
+    }
   }
   assert.ok(t.crew < 100 && w.time < 1, `${t.crew} crew`);
 });
@@ -452,7 +572,10 @@ test('a held ability that empties the battery cuts out, and comes back once ther
     // It can only spend what the battery makes, and has at most a second of drain left over.
     const seconds = on.filter(Boolean).length * w.dt;
     assert.ok(seconds * ab.drainPerSecond <= 20 * regen + 1e-6, `${id}: on for ${seconds} s of 20`);
-    assert.ok(seconds * ab.drainPerSecond >= 20 * regen - ab.drainPerSecond - 0.2, `${id}: on for only ${seconds} s of 20`);
+    assert.ok(
+      seconds * ab.drainPerSecond >= 20 * regen - ab.drainPerSecond - 0.2,
+      `${id}: on for only ${seconds} s of 20`,
+    );
     const starts = on.filter((x, i) => x && !on[i - 1]).length;
     assert.ok(starts > 1 && starts <= 20 / (ab.drainPerSecond / regen), `${id}: ${starts} spells, no flicker`);
   }
@@ -525,7 +648,10 @@ function cutOut() {
   const { w, s, ab } = holding('zealot_lantern', 0);
   const onFor = (seconds: number, input: Partial<Input>) => {
     let n = 0;
-    for (let i = 0; i < seconds / w.dt; i++) { w.step([input]); if (s.channel === ab) n++; }
+    for (let i = 0; i < seconds / w.dt; i++) {
+      w.step([input]);
+      if (s.channel === ab) n++;
+    }
     return n * w.dt;
   };
   return onFor;
@@ -543,7 +669,10 @@ test('letting go of the gun brings back a cut-out ability that it kept off', () 
 
 test('combat.heldRestartSeconds sets how much energy a cut-out held ability waits for, never more than a full battery', () => {
   const backAt = (heldRestartSeconds: number) => {
-    const { s, step } = holding('dominion_wedge', 0, { ...weightless, combat: { ...weightless.combat, heldRestartSeconds } });
+    const { s, step } = holding('dominion_wedge', 0, {
+      ...weightless,
+      combat: { ...weightless.combat, heldRestartSeconds },
+    });
     for (let i = 0; i < 3000; i++) if (step(true)) return Math.round(s.energy);
     return null;
   };

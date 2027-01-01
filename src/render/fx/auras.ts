@@ -11,7 +11,17 @@
 
 import * as THREE from 'three';
 import { freeMaterial } from '../dispose.ts';
-import { plane, coverHull, hullMaterial, markUncopied, shieldMaterial, hot, type FxMaterial, type FxMesh, type HullLook } from './shaders.ts';
+import {
+  plane,
+  coverHull,
+  hullMaterial,
+  markUncopied,
+  shieldMaterial,
+  hot,
+  type FxMaterial,
+  type FxMesh,
+  type HullLook,
+} from './shaders.ts';
 import type { ShipModel } from '../models/models.ts';
 import type { World, SimEvent, Ship } from '../../sim/sim.ts';
 import type { BuffAbility, Color, TeleportAbility } from '../../config/types.ts';
@@ -22,7 +32,16 @@ import { clamp01, rampUp, wave, approach, drain } from '../../maths/curves.ts';
 import { speedOf } from '../../sim/motion.ts';
 import { Emission } from '../emission.ts';
 
-type SpawnParticles = (x: number, y: number, count: number, color: Color, speed: number, life: number, baseVx?: number, baseVy?: number) => void;
+type SpawnParticles = (
+  x: number,
+  y: number,
+  count: number,
+  color: Color,
+  speed: number,
+  life: number,
+  baseVx?: number,
+  baseVy?: number,
+) => void;
 type BlinkEvent = Extract<SimEvent, { type: 'blink' }>;
 
 /** A ship model as the renderer keeps it: the halo ring is the fallback look. */
@@ -30,7 +49,15 @@ export type AuraModel = ShipModel & { halo: THREE.Mesh<THREE.BufferGeometry, THR
 
 export type BuffLook = 'ram' | 'burn' | 'holo' | 'halt';
 export const buffLook = (ab: BuffAbility): BuffLook | null =>
-  ab.ramDamage ? 'ram' : ab.evadeChance ? 'holo' : ab.zeroVelocity ? 'halt' : (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1 ? 'burn' : null;
+  ab.ramDamage
+    ? 'ram'
+    : ab.evadeChance
+      ? 'holo'
+      : ab.zeroVelocity
+        ? 'halt'
+        : (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1
+          ? 'burn'
+          : null;
 export const spoolLook = (ab: TeleportAbility): 'fold' | 'jump' => (ab.destination === 'behindEnemy' ? 'fold' : 'jump');
 
 /** How far out a shield on one side of a hull is, where the ship's radius is 1. */
@@ -188,7 +215,11 @@ const SPOOL_RATE = 60;
 const SPOOL_START = 0.4;
 
 /** One piece of a ship's aura that fades in and out. */
-interface Layer { obj: THREE.Object3D; mats: FxMaterial[]; level: number }
+interface Layer {
+  obj: THREE.Object3D;
+  mats: FxMaterial[];
+  level: number;
+}
 
 interface Aura {
   model: AuraModel;
@@ -203,13 +234,19 @@ interface Aura {
 }
 
 /** A one-off effect: removed when t reaches dur. */
-interface Transient { obj: THREE.Object3D; parent: THREE.Object3D; mats: FxMaterial[]; t: number; dur: number; tick: (k: number, dt: number) => void }
+interface Transient {
+  obj: THREE.Object3D;
+  parent: THREE.Object3D;
+  mats: FxMaterial[];
+  t: number;
+  dur: number;
+  tick: (k: number, dt: number) => void;
+}
 
 /** Status-effect colours (the renderer's sparks use the same ones). */
 export const INVERT_COLOR: Color = '#ff7ad8';
 export const FREEZE_COLOR: Color = '#d8f4ff';
 export const SHUTDOWN_COLOR: Color = '#9fd8ff';
-
 
 export class AbilityFx {
   root: THREE.Object3D;
@@ -220,7 +257,9 @@ export class AbilityFx {
   frame = 0;
 
   constructor(root: THREE.Object3D, spawn: SpawnParticles, arena: Arena) {
-    this.root = root; this.spawn = spawn; this.arena = arena;
+    this.root = root;
+    this.spawn = spawn;
+    this.arena = arena;
   }
 
   // ---------------------------------------------------------------- hull copies
@@ -244,7 +283,11 @@ export class AbilityFx {
 
   /** Light up the real hull for `dur` seconds in a glowing look. */
   flashHull(aura: Aura, look: HullLook, color: Color, dur: number): void {
-    if (aura.shell && aura.shell.look !== look) { for (const m of aura.shell.meshes) m.parent?.remove(m); freeMaterial(aura.shell.mat); aura.shell = undefined; }
+    if (aura.shell && aura.shell.look !== look) {
+      for (const m of aura.shell.meshes) m.parent?.remove(m);
+      freeMaterial(aura.shell.mat);
+      aura.shell = undefined;
+    }
     if (!aura.shell) {
       const mat = hullMaterial(look, color);
       aura.shell = { meshes: coverHull(aura.model, mat), mat, look, t: 0, dur };
@@ -263,12 +306,24 @@ export class AbilityFx {
   }
 
   /** A flat effect lying in the arena at (x, y), `size` world units across its radius. */
-  planeAt(body: string, color: Color, x: number, y: number, size: number, dur: number, extra: Record<string, THREE.IUniform> = {}, angle = 0): FxMesh {
+  planeAt(
+    body: string,
+    color: Color,
+    x: number,
+    y: number,
+    size: number,
+    dur: number,
+    extra: Record<string, THREE.IUniform> = {},
+    angle = 0,
+  ): FxMesh {
     const m = plane(body, color, extra);
     m.position.set(x, y, 7);
     m.rotation.z = angle;
     m.scale.setScalar(size);
-    this.add(this.root, m, [m.material], dur, (k, dt) => { m.material.uniforms.uK.value = k; m.material.uniforms.uTime.value += dt; });
+    this.add(this.root, m, [m.material], dur, (k, dt) => {
+      m.material.uniforms.uK.value = k;
+      m.material.uniforms.uTime.value += dt;
+    });
     return m;
   }
 
@@ -299,7 +354,9 @@ export class AbilityFx {
           const m = plane(BRACKETS, ab.color);
           m.position.z = 1;
           m.scale.setScalar(1.6);
-          this.add(aura.model.root, m, [m.material], 0.5, (k) => { m.material.uniforms.uK.value = k; });
+          this.add(aura.model.root, m, [m.material], 0.5, (k) => {
+            m.material.uniforms.uK.value = k;
+          });
         }
         continue;
       }
@@ -313,15 +370,22 @@ export class AbilityFx {
         const ghost = this.hullCopy(aura.model, mat, false);
         ghost.scale.setScalar(1.02);
         const dur = e.type === 'cloak' ? 0.7 : 0.55;
-        this.add(aura.model.root, ghost, [mat], dur, (k, dt) => { mat.uniforms.uK.value = k; mat.uniforms.uTime.value += dt; });
+        this.add(aura.model.root, ghost, [mat], dur, (k, dt) => {
+          mat.uniforms.uK.value = k;
+          mat.uniforms.uTime.value += dt;
+        });
         if (e.type === 'decloak') this.flashHull(aura, 'shell', color, 0.4);
         continue;
       }
       if (e.type === 'deflect') {
-        const layers = this.auras.get(e.id)?.layers, plate = layers?.get('sideShield');
+        const layers = this.auras.get(e.id)?.layers,
+          plate = layers?.get('sideShield');
         if (plate?.obj.visible) plate.mats[0].uniforms.uHit.value = 1;
         const layer = layers?.get('shield');
-        if (layer?.obj.visible) layer.mats[0].uniforms.uHit.value = world.ships.some((s) => s.id === e.id && s.flagship) ? HUGE_SHIELD_FLARE : 1;
+        if (layer?.obj.visible)
+          layer.mats[0].uniforms.uHit.value = world.ships.some((s) => s.id === e.id && s.flagship)
+            ? HUGE_SHIELD_FLARE
+            : 1;
       }
     }
   }
@@ -335,7 +399,8 @@ export class AbilityFx {
     if (cause.type === 'projectile') return false; // a shot beamed over: the ship itself stayed where it was
     const size = aura.model.root.scale.x;
     const color = e.color;
-    const dx = this.arena.shortX(e.x - e.fromX), dy = this.arena.shortY(e.y - e.fromY);
+    const dx = this.arena.shortX(e.x - e.fromX),
+      dy = this.arena.shortY(e.y - e.fromY);
     if (cause.type !== 'rewind') aura.history.length = 0;
 
     switch (cause.type) {
@@ -348,9 +413,17 @@ export class AbilityFx {
           // Space folds shut behind the ship and unfolds where it comes out.
           const a = this.planeAt(FOLD, color, e.fromX, e.fromY, size * 4, 0.5);
           a.material.uniforms.uK.value = 1;
-          this.retick(a, (k) => { a.material.uniforms.uK.value = 1; a.scale.setScalar(size * 4 * (1 - k * 0.9)); a.material.uniforms.uAlpha.value = 1 - k * k; });
+          this.retick(a, (k) => {
+            a.material.uniforms.uK.value = 1;
+            a.scale.setScalar(size * 4 * (1 - k * 0.9));
+            a.material.uniforms.uAlpha.value = 1 - k * k;
+          });
           const b = this.planeAt(FOLD, color, e.x, e.y, size * 4, 0.6);
-          this.retick(b, (k) => { b.material.uniforms.uK.value = 1 - k; b.scale.setScalar(size * (0.5 + 3.5 * k)); b.material.uniforms.uAlpha.value = 1 - k; });
+          this.retick(b, (k) => {
+            b.material.uniforms.uK.value = 1 - k;
+            b.scale.setScalar(size * (0.5 + 3.5 * k));
+            b.material.uniforms.uAlpha.value = 1 - k;
+          });
         } else {
           this.planeAt(BURST, color, e.fromX, e.fromY, size * 3, 0.3, { uDir: { value: -1 } });
           this.planeAt(BURST, color, e.x, e.y, size * 4, 0.45, { uDir: { value: 1 } });
@@ -363,21 +436,29 @@ export class AbilityFx {
       case 'blink': {
         if (cause.pathDamage) {
           // Strong-interaction dive: a white-hot streak with teardrop afterimages along it.
-          const len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+          const len = Math.hypot(dx, dy),
+            ang = Math.atan2(dy, dx);
           const streak = plane(STREAK, color);
           streak.position.set(e.fromX + dx / 2, e.fromY + dy / 2, 6);
           streak.rotation.z = ang;
           streak.scale.set(len / 2, size * 0.9, 1);
-          this.add(this.root, streak, [streak.material], 0.5, (k, dt) => { streak.material.uniforms.uK.value = k; streak.material.uniforms.uTime.value += dt; });
+          this.add(this.root, streak, [streak.material], 0.5, (k, dt) => {
+            streak.material.uniforms.uK.value = k;
+            streak.material.uniforms.uTime.value += dt;
+          });
           for (let i = 1; i <= 5; i++) {
             const f = i / 6;
             const mat = hullMaterial('shell', color);
             const g = this.hullCopy(aura.model, mat, true);
             g.position.set(e.fromX + dx * f, e.fromY + dy * f, 2);
             g.rotation.z = s.angle;
-            this.add(this.root, g, [mat], 0.25 + f * 0.3, (k) => { mat.uniforms.uAlpha.value = (1 - k) * (0.15 + 0.35 * f); });
+            this.add(this.root, g, [mat], 0.25 + f * 0.3, (k) => {
+              mat.uniforms.uAlpha.value = (1 - k) * (0.15 + 0.35 * f);
+            });
           }
-          this.planeAt(BURST, color, e.x, e.y, size * 3, 0.35, { uDir: { value: 1 } }).material.uniforms.uAlpha.value = 0.6;
+          this.planeAt(BURST, color, e.x, e.y, size * 3, 0.35, {
+            uDir: { value: 1 },
+          }).material.uniforms.uAlpha.value = 0.6;
         } else {
           // Phase shift: the ship slips into a tear in space and out of another.
           const across = s.angle + Math.PI / 2;
@@ -385,7 +466,11 @@ export class AbilityFx {
           const g = this.hullCopy(aura.model, mat, true);
           g.position.set(e.fromX, e.fromY, 2);
           g.rotation.z = s.angle;
-          this.add(this.root, g, [mat], 0.45, (k, dt) => { mat.uniforms.uK.value = k; mat.uniforms.uTime.value += dt; g.scale.setScalar(size * (1 - 0.4 * k)); });
+          this.add(this.root, g, [mat], 0.45, (k, dt) => {
+            mat.uniforms.uK.value = k;
+            mat.uniforms.uTime.value += dt;
+            g.scale.setScalar(size * (1 - 0.4 * k));
+          });
           this.planeAt(RIFT, color, e.fromX, e.fromY, size * 2.4, 0.5, {}, across + Math.PI / 2);
           this.planeAt(RIFT, color, e.x, e.y, size * 2.4, 0.55, {}, across + Math.PI / 2);
           this.flashHull(aura, 'dissolve', color, 0.45);
@@ -401,7 +486,10 @@ export class AbilityFx {
     const tr = this.transients.find((t) => t.obj === obj);
     if (!tr) return;
     const base = tr.tick;
-    tr.tick = (k, dt) => { base(k, dt); tick(k); };
+    tr.tick = (k, dt) => {
+      base(k, dt);
+      tick(k);
+    };
     tr.tick(0, 0);
   }
 
@@ -438,25 +526,37 @@ export class AbilityFx {
     const m = plane(SWOOSH, color, { uTurn: { value: turn } });
     m.position.z = 1;
     m.scale.setScalar(1.5);
-    this.add(aura.model.root, m, [m.material], 0.35, (k) => { m.material.uniforms.uK.value = k; });
-    const r = aura.model.root.scale.x, c = Math.cos(s.angle), sn = Math.sin(s.angle);
+    this.add(aura.model.root, m, [m.material], 0.35, (k) => {
+      m.material.uniforms.uK.value = k;
+    });
+    const r = aura.model.root.scale.x,
+      c = Math.cos(s.angle),
+      sn = Math.sin(s.angle);
     const side = turn > 0 ? 1 : -1;
-    for (const [along, dir] of [[0.9, 1], [-0.9, -1]] as const) {
-      const x = s.x + c * along * r, y = s.y + sn * along * r;
-      const vx = -sn * dir * side * 160, vy = c * dir * side * 160;
+    for (const [along, dir] of [
+      [0.9, 1],
+      [-0.9, -1],
+    ] as const) {
+      const x = s.x + c * along * r,
+        y = s.y + sn * along * r;
+      const vx = -sn * dir * side * 160,
+        vy = c * dir * side * 160;
       this.spawn(x, y, 10, '#e8f0ff', 30, 0.3, s.vx + vx, s.vy + vy);
     }
   }
 
   /** Course reversal without turning: a shock front off the old course, and thrusters blasting back along it. */
   retroBurst(s: Ship, aura: Aura, color: Color): void {
-    const r = aura.model.root.scale.x, speed = speedOf(s);
+    const r = aura.model.root.scale.x,
+      speed = speedOf(s);
     // The ship already flies its new course, so the old one points the other way.
     this.planeAt(BRAKE, color, s.x, s.y, r * 2.4, 0.35, {}, speed ? angleOf(-s.vx, -s.vy) : s.angle);
     if (!speed) return;
-    const ux = -s.vx / speed, uy = -s.vy / speed;
+    const ux = -s.vx / speed,
+      uy = -s.vy / speed;
     for (const side of [-1, 1]) {
-      const x = s.x + uy * side * r * 0.7, y = s.y - ux * side * r * 0.7;
+      const x = s.x + uy * side * r * 0.7,
+        y = s.y - ux * side * r * 0.7;
       this.spawn(x, y, 10, '#e8f0ff', 40, 0.35, s.vx + ux * 240, s.vy + uy * 240);
     }
   }
@@ -467,7 +567,14 @@ export class AbilityFx {
    * Fade one aura layer toward on or off, building it the first time it is
    * needed. Returns the layer while it shows (its level > 0), else null.
    */
-  private lit(aura: Aura, key: string, on: boolean, dt: number, rate: number, make: () => Omit<Layer, 'level'>): Layer | null {
+  private lit(
+    aura: Aura,
+    key: string,
+    on: boolean,
+    dt: number,
+    rate: number,
+    make: () => Omit<Layer, 'level'>,
+  ): Layer | null {
     let l = aura.layers.get(key);
     if (!l) {
       if (!on) return null;
@@ -489,7 +596,14 @@ export class AbilityFx {
   ship(model: AuraModel, e: Ship, world: World, dt: number, revealed = false): boolean {
     let aura = this.auras.get(e.id);
     if (!aura || aura.model !== model) {
-      aura = { model, seen: 0, layers: new Map(), history: [], lastTime: world.time, specks: { ram: new Emission(), frost: new Emission(), spool: new Emission() } };
+      aura = {
+        model,
+        seen: 0,
+        layers: new Map(),
+        history: [],
+        lastTime: world.time,
+        specks: { ram: new Emission(), frost: new Emission(), spool: new Emission() },
+      };
       this.auras.set(e.id, aura);
     }
     aura.seen = this.frame;
@@ -517,10 +631,23 @@ export class AbilityFx {
       mat.uniforms.uTime.value = t;
       mat.uniforms.uColor.value.copy(hot(color, 1.2));
       mat.uniforms.uAlpha.value = ram.level * (0.7 + 0.3 * rampUp(speed, 300));
-      if (look === 'ram') for (let n = aura.specks.ram.due(RAM_RATE, dt); n > 0; n--) {
-        const r = model.root.scale.x, c = Math.cos(e.angle), sn = Math.sin(e.angle), side = Math.random() < 0.5 ? 1 : -1;
-        this.spawn(e.x + (c * 1.0 - sn * 0.8 * side) * r, e.y + (sn * 1.0 + c * 0.8 * side) * r, 1, color, 40, 0.35, e.vx - c * 120 - sn * side * 60, e.vy - sn * 120 + c * side * 60);
-      }
+      if (look === 'ram')
+        for (let n = aura.specks.ram.due(RAM_RATE, dt); n > 0; n--) {
+          const r = model.root.scale.x,
+            c = Math.cos(e.angle),
+            sn = Math.sin(e.angle),
+            side = Math.random() < 0.5 ? 1 : -1;
+          this.spawn(
+            e.x + (c * 1.0 - sn * 0.8 * side) * r,
+            e.y + (sn * 1.0 + c * 0.8 * side) * r,
+            1,
+            color,
+            40,
+            0.35,
+            e.vx - c * 120 - sn * side * 60,
+            e.vy - sn * 120 + c * side * 60,
+          );
+        }
     }
 
     // Afterburner: longer flames with shock diamonds in them.
@@ -541,8 +668,16 @@ export class AbilityFx {
     });
     if (burn) {
       const burnLevel = burn.level;
-      for (const mat of burn.mats) { mat.uniforms.uTime.value = t; mat.uniforms.uColor.value.copy(hot(color, 1.2)); mat.uniforms.uAlpha.value = burnLevel; }
-      for (const f of model.flames) { f.scale.y *= 1 + 1.6 * burnLevel; f.scale.x *= 1 + 0.4 * burnLevel; f.scale.z *= 1 + 0.4 * burnLevel; }
+      for (const mat of burn.mats) {
+        mat.uniforms.uTime.value = t;
+        mat.uniforms.uColor.value.copy(hot(color, 1.2));
+        mat.uniforms.uAlpha.value = burnLevel;
+      }
+      for (const f of model.flames) {
+        f.scale.y *= 1 + 1.6 * burnLevel;
+        f.scale.x *= 1 + 0.4 * burnLevel;
+        f.scale.z *= 1 + 0.4 * burnLevel;
+      }
     }
 
     // Holo-field: flickering holographic copies drifting about the real ship.
@@ -621,11 +756,13 @@ export class AbilityFx {
       mat.uniforms.uTime.value = t;
       mat.uniforms.uK.value = freeze.level; // the frost grows in as the layer fades in, and shrinks as it fades out
       mat.uniforms.uAlpha.value = Math.min(1, freeze.level * 1.5);
-      if ((e.status?.freeze ?? 0) > 0) for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
-        // A little ice dust shed into space.
-        const r = model.root.scale.x, a = Math.random() * FULL_TURN;
-        this.spawn(e.x + Math.cos(a) * r * 0.8, e.y + Math.sin(a) * r * 0.8, 1, FREEZE_COLOR, 25, 0.5, e.vx, e.vy);
-      }
+      if ((e.status?.freeze ?? 0) > 0)
+        for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
+          // A little ice dust shed into space.
+          const r = model.root.scale.x,
+            a = Math.random() * FULL_TURN;
+          this.spawn(e.x + Math.cos(a) * r * 0.8, e.y + Math.sin(a) * r * 0.8, 1, FREEZE_COLOR, 25, 0.5, e.vx, e.vy);
+        }
     }
 
     // Shut down: the hull's lights stutter under rolling static (the renderer adds the sparks).
@@ -646,7 +783,10 @@ export class AbilityFx {
     const spool = alive && e.spool ? e.spool : null;
     const kind = spool ? spoolLook(spool.ab) : null;
     const progress = spool ? 1 - spool.t / Math.max(0.01, spool.ab.spoolTime) : 0;
-    for (const [key, body] of [['jump', JUMP_SPOOL], ['fold', FOLD]] as const) {
+    for (const [key, body] of [
+      ['jump', JUMP_SPOOL],
+      ['fold', FOLD],
+    ] as const) {
       const l = this.lit(aura, key, kind === key, dt, 20, () => {
         const m = plane(body, '#ffffff');
         m.position.z = 1.2;
@@ -658,17 +798,31 @@ export class AbilityFx {
         const level = l.level;
         const mat = l.mats[0];
         mat.uniforms.uTime.value = t;
-        if (spool) { mat.uniforms.uK.value = progress; mat.uniforms.uColor.value.copy(hot(spool.ab.color, 1.2)); }
+        if (spool) {
+          mat.uniforms.uK.value = progress;
+          mat.uniforms.uColor.value.copy(hot(spool.ab.color, 1.2));
+        }
         mat.uniforms.uAlpha.value = level;
         l.obj.rotation.z = -e.angle;
       }
     }
-    if (spool) for (let n = aura.specks.spool.due(SPOOL_RATE * clamp01(SPOOL_START + progress), dt); n > 0; n--) {
-      // Light drawn in toward the ship.
-      const a = Math.random() * FULL_TURN, d = model.root.scale.x * (2 + Math.random());
-      const v = d / 0.35;
-      this.spawn(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 1, spool.ab.color, 5, 0.3, e.vx - Math.cos(a) * v, e.vy - Math.sin(a) * v);
-    }
+    if (spool)
+      for (let n = aura.specks.spool.due(SPOOL_RATE * clamp01(SPOOL_START + progress), dt); n > 0; n--) {
+        // Light drawn in toward the ship.
+        const a = Math.random() * FULL_TURN,
+          d = model.root.scale.x * (2 + Math.random());
+        const v = d / 0.35;
+        this.spawn(
+          e.x + Math.cos(a) * d,
+          e.y + Math.sin(a) * d,
+          1,
+          spool.ab.color,
+          5,
+          0.3,
+          e.vx - Math.cos(a) * v,
+          e.vy - Math.sin(a) * v,
+        );
+      }
 
     // Shield: a hex-lattice bubble that pops up, flickers as it runs out, and flares when hit.
     const shieldColor = abilityOfType(e.cfg, 'shield')?.color ?? e.cfg.secondary?.color ?? '#88bbff';
@@ -693,15 +847,19 @@ export class AbilityFx {
     }
 
     // A shield on each side: those parts of the same bubble, fainter as they are used up.
-    const side = e.mode ? e.modeAb?.sideShield : undefined, holds = side && e.sideShield ? e.sideShield / Math.max(1, side.soaks) : 0;
+    const side = e.mode ? e.modeAb?.sideShield : undefined,
+      holds = side && e.sideShield ? e.sideShield / Math.max(1, side.soaks) : 0;
     const plate = this.lit(aura, 'sideShield', alive && holds > 0, dt, holds > 0 ? 18 : 8, () => {
-      const mat = shieldMaterial(e.modeAb!.color), arc = toRadians(side!.arc);
-      const shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc), g = new THREE.Group();
+      const mat = shieldMaterial(e.modeAb!.color),
+        arc = toRadians(side!.arc);
+      const shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc),
+        g = new THREE.Group();
       for (const way of [1, -1]) {
-        const m = new THREE.Mesh(shape, mat), turn = new THREE.Group();
+        const m = new THREE.Mesh(shape, mat),
+          turn = new THREE.Group();
         m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
         turn.add(m);
-        turn.rotation.z = way * Math.PI / 2 + Math.PI - arc / 2;
+        turn.rotation.z = (way * Math.PI) / 2 + Math.PI - arc / 2;
         g.add(turn);
       }
       model.root.add(g);
@@ -765,8 +923,14 @@ export class AbilityFx {
   cut(): void {
     this.clearTransients();
     for (const a of this.auras.values()) {
-      for (const l of a.layers.values()) { l.level = 0; l.obj.visible = false; }
-      if (a.shell) { a.shell.t = a.shell.dur; for (const m of a.shell.meshes) m.visible = false; }
+      for (const l of a.layers.values()) {
+        l.level = 0;
+        l.obj.visible = false;
+      }
+      if (a.shell) {
+        a.shell.t = a.shell.dur;
+        for (const m of a.shell.meshes) m.visible = false;
+      }
       a.history = [];
     }
   }
@@ -778,7 +942,10 @@ export class AbilityFx {
   }
 
   private clearTransients(): void {
-    for (const tr of this.transients) { tr.parent.remove(tr.obj); for (const m of tr.mats) freeMaterial(m); }
+    for (const tr of this.transients) {
+      tr.parent.remove(tr.obj);
+      for (const m of tr.mats) freeMaterial(m);
+    }
     this.transients = [];
   }
 }

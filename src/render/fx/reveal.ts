@@ -16,7 +16,12 @@ export interface Reveal {
   ragged: { value: number };
 }
 
-export const newReveal = (x: number, y: number): Reveal => ({ middle: { value: new THREE.Vector2(x, y) }, line: { value: 0 }, side: { value: 0 }, ragged: { value: 1 } });
+export const newReveal = (x: number, y: number): Reveal => ({
+  middle: { value: new THREE.Vector2(x, y) },
+  line: { value: 0 },
+  side: { value: 0 },
+  ragged: { value: 1 },
+});
 
 /** The way the line goes: down and to the right, as the light falls on everything. */
 const WAY = 'vec2(0.8, -0.6)';
@@ -58,7 +63,14 @@ const SOFT = /* glsl */ `
 
 /** Have this material shown only on one side of the line. */
 export function revealed(material: THREE.ShaderMaterial, reveal: Reveal): void {
-  Object.assign(material.uniforms, { revealMiddle: reveal.middle, revealLine: reveal.line, revealSide: reveal.side, revealRagged: reveal.ragged });
+  Object.assign(material.uniforms, {
+    revealMiddle: reveal.middle,
+    revealLine: reveal.line,
+    revealSide: reveal.side,
+    revealRagged: reveal.ragged,
+  });
   material.vertexShader = material.vertexShader.replace('void main()', 'void shaped()') + VERTEX;
-  material.fragmentShader = material.fragmentShader.replace('void main()', 'void shaded()') + FRAGMENT.replace('KEPT', material.transparent ? SOFT : SOLID);
+  material.fragmentShader =
+    material.fragmentShader.replace('void main()', 'void shaded()') +
+    FRAGMENT.replace('KEPT', material.transparent ? SOFT : SOLID);
 }

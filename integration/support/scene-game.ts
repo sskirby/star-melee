@@ -23,16 +23,21 @@ export async function fighting(ships?: [string, string], seed?: number) {
   const w = fight(k, ships ?? [k.config.ships[0].id, k.config.ships[1].id], seed);
   return { k, w, r: k.renderer };
 }
-export function play(k: Game, frames: number, fps = 60): void { for (let i = 0; i < frames; i++) k.tick(1 / fps); }
+export function play(k: Game, frames: number, fps = 60): void {
+  for (let i = 0; i < frames; i++) k.tick(1 / fps);
+}
 /** Have a ship lay mines, as none of the game's does. */
-export function layMines(s: Ship): void { s.cfg = { ...s.cfg, secondary: byId('mine_layer').secondary }; }
+export function layMines(s: Ship): void {
+  s.cfg = { ...s.cfg, secondary: byId('mine_layer').secondary };
+}
 /** Use an ability on a full battery. */
 export function use(w: NonNullable<Game['world']>, s: Ship, slot: 'primary' | 'secondary'): void {
   s.energy = s.cfg.energy.max;
   s.cd.primary = s.cd.secondary = 0;
   w.useAbility(s, slot);
 }
-export const near = (a: number, b: number, off: number, what?: string) => assert.ok(Math.abs(a - b) <= off, `${what ?? 'a number'}: ${a}, not ${b}`);
+export const near = (a: number, b: number, off: number, what?: string) =>
+  assert.ok(Math.abs(a - b) <= off, `${what ?? 'a number'}: ${a}, not ${b}`);
 /** The one situation that `shared` holds: the last that was asked for, so that the games before it can be let go. */
 let held: { make: () => Promise<unknown>; made: Promise<unknown> } | undefined;
 /**
@@ -59,6 +64,9 @@ export function attackFlagship(k: Game, crewFlies = false, escorts?: number): vo
 /** Everything a view is made of. */
 export function parts<T>(o: Object3D, of: (m: Mesh) => T): T[] {
   const found: T[] = [];
-  o.traverse((x) => { const part = of(x as Mesh); if (part) found.push(part); });
+  o.traverse((x) => {
+    const part = of(x as Mesh);
+    if (part) found.push(part);
+  });
   return found;
 }

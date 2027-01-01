@@ -59,7 +59,10 @@ export function saveWorld(world: World): WorldState {
     if (cfg.has(v)) return { $cfg: cfg.get(v) };
     if (v === world.centralBody) return { $centralBody: 1 };
     if (!top && ENTITY_KINDS.has(v.kind) && typeof v.id === 'number') {
-      if (!listed.has(v) && !orphans.has(v.id)) { orphans.set(v.id, null); orphans.set(v.id, encEntity(v)); }
+      if (!listed.has(v) && !orphans.has(v.id)) {
+        orphans.set(v.id, null);
+        orphans.set(v.id, encEntity(v));
+      }
       return { $e: v.id };
     }
     if (v instanceof Set) return { $set: [...v].map((x) => enc(x)) };
@@ -82,7 +85,8 @@ export function saveWorld(world: World): WorldState {
 }
 
 /** The longest list inside anything in a saved world (how many things it has is for World.maxBodies), and the longest trail of a ship that can rewind (20 places a second). */
-const MAX_LIST = 5000, MAX_TRAIL = 50_000;
+const MAX_LIST = 5000,
+  MAX_TRAIL = 50_000;
 
 /** Whether a number from a saved world is a place in this list. */
 const isIndex = (list: readonly unknown[], n: Json) => Number.isInteger(n) && n >= 0 && n < list.length;
@@ -94,13 +98,20 @@ function checkSaved(world: World, state: WorldState): void {
   const bodies = bodiesIn(state as Parameters<typeof bodiesIn>[0]) + state.orphans.length;
   if (bodies > world.maxBodies) throw new WorldFullError(`a saved world with ${bodies} things in it`);
   const seats = (ships: Fields[]) => ships.map((s) => `${s.player}/${s.side}`).join();
-  if (seats(state.ships) !== seats(world.ships as unknown as Fields[])) throw new Error('a saved world with other ships in it');
-  if (!(state.ships as Fields[]).every((s, i) => isIndex(world.fleets[i], s.nth))) throw new Error('a saved world with a ship nobody brought');
-  if (!(state.gates as Fields[]).every((g) => isIndex(world.fleets, g.player))) throw new Error('a saved world with a gate for nobody');
-  if (!Array.isArray(state.towed) || !state.towed.every((side) => world.sides.includes(side))) throw new Error('a saved world with a wreck brought in by nobody in it');
-  if (![null, ...world.sides].includes(state.leaving)) throw new Error('a saved world that a side leaves which is not in it');
-  if (![null, -1, ...world.sides].includes(state.towedBy)) throw new Error('a saved world with a wreck towed by nobody in it');
-  if (![null, -1, ...world.ships.map((s) => s.side)].includes(state.winner)) throw new Error('a saved world with a winner who was not in it');
+  if (seats(state.ships) !== seats(world.ships as unknown as Fields[]))
+    throw new Error('a saved world with other ships in it');
+  if (!(state.ships as Fields[]).every((s, i) => isIndex(world.fleets[i], s.nth)))
+    throw new Error('a saved world with a ship nobody brought');
+  if (!(state.gates as Fields[]).every((g) => isIndex(world.fleets, g.player)))
+    throw new Error('a saved world with a gate for nobody');
+  if (!Array.isArray(state.towed) || !state.towed.every((side) => world.sides.includes(side)))
+    throw new Error('a saved world with a wreck brought in by nobody in it');
+  if (![null, ...world.sides].includes(state.leaving))
+    throw new Error('a saved world that a side leaves which is not in it');
+  if (![null, -1, ...world.sides].includes(state.towedBy))
+    throw new Error('a saved world with a wreck towed by nobody in it');
+  if (![null, -1, ...world.ships.map((s) => s.side)].includes(state.winner))
+    throw new Error('a saved world with a winner who was not in it');
 }
 
 /**
@@ -120,7 +131,10 @@ export function loadWorld(world: World, state: WorldState): void {
     const obj: Fields = known.get(raw.id) ?? {};
     // Its old fields stay, with nothing in them (EveryField, src/sim/entities.ts says why), but not those of another kind of thing that had this id.
     const same = obj.kind === raw.kind;
-    for (const k of Object.keys(obj)) { if (same) obj[k] = undefined; else delete obj[k]; }
+    for (const k of Object.keys(obj)) {
+      if (same) obj[k] = undefined;
+      else delete obj[k];
+    }
     byId.set(raw.id, obj);
     shells.push([obj, raw]);
   }
@@ -139,13 +153,23 @@ export function loadWorld(world: World, state: WorldState): void {
     for (const [k, x] of Object.entries(v)) if (!UNSAFE.has(k)) out[k] = dec(x);
     return out;
   };
-  for (const [obj, raw] of shells) for (const [k, x] of Object.entries(raw)) if (!UNSAFE.has(k)) obj[k] = dec(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
-  for (const k of SAVED) fields[k] = isList(k) ? state[k].map((raw: Fields) => byId.get(raw.id)) : dec(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
-  world.ships.forEach((s, i) => { s.cfg = world.fleets[i][s.nth]; }); // the ships themselves are never the sender's to change
+  for (const [obj, raw] of shells)
+    for (const [k, x] of Object.entries(raw)) if (!UNSAFE.has(k)) obj[k] = dec(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
+  for (const k of SAVED)
+    fields[k] = isList(k)
+      ? state[k].map((raw: Fields) => byId.get(raw.id))
+      : dec(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
+  world.ships.forEach((s, i) => {
+    s.cfg = world.fleets[i][s.nth];
+  }); // the ships themselves are never the sender's to change
   world.rng.state = state.rng;
   world.loads++;
   if (state.theme) world.theme = state.theme;
-  if (state.centralBody) { world.centralBody.r = state.centralBody.r; world.centralBody.mass = state.centralBody.mass; world.GM = dec(state.centralBody.GM); }
+  if (state.centralBody) {
+    world.centralBody.r = state.centralBody.r;
+    world.centralBody.mass = state.centralBody.mass;
+    world.GM = dec(state.centralBody.GM);
+  }
 }
 
 /** A 32-bit fingerprint of the world, sensitive to the last bit of every position and speed. */
@@ -161,14 +185,35 @@ export function hashWorld(world: World): number {
   mix(world.nextId);
   mix(world.rng.state);
   for (const n of numbersOf(world)) mix(n);
-  for (const s of world.ships) for (const l of s.limpets ?? []) { mix(l.id); mix(l.x); mix(l.y); }
-  for (const s of world.ships) { if (s.sideShield) mix(s.sideShield); if (s.recalled) mix(1); if (s.spool?.back) { mix(s.spool.back.x); mix(s.spool.back.y); } }
+  for (const s of world.ships)
+    for (const l of s.limpets ?? []) {
+      mix(l.id);
+      mix(l.x);
+      mix(l.y);
+    }
+  for (const s of world.ships) {
+    if (s.sideShield) mix(s.sideShield);
+    if (s.recalled) mix(1);
+    if (s.spool?.back) {
+      mix(s.spool.back.x);
+      mix(s.spool.back.y);
+    }
+  }
   for (const d of world.drones) if (d.captives) mix(d.captives);
-  for (const s of world.ships) if (s.flagship) { mix(s.flagship.phase); mix(s.flagship.launch); mix(s.flagship.ram); }
+  for (const s of world.ships)
+    if (s.flagship) {
+      mix(s.flagship.phase);
+      mix(s.flagship.launch);
+      mix(s.flagship.ram);
+    }
   for (const k of ENTITY_LISTS) {
     mix(world[k].length);
     for (const e of world[k] as Fields[]) {
-      mix(e.id); mix(e.x); mix(e.y); mix(e.vx); mix(e.vy);
+      mix(e.id);
+      mix(e.x);
+      mix(e.y);
+      mix(e.vx);
+      mix(e.vy);
       if (e.angle !== undefined) mix(e.angle);
       if (e.crew !== undefined) mix(e.crew);
       if (e.energy !== undefined) mix(e.energy);

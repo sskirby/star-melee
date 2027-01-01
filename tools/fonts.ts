@@ -3,4 +3,7 @@
 import { fileURLToPath } from 'node:url';
 
 /** For the `env` of Playwright's launch options. */
-export const FONTS_ENV: Record<string, string | undefined> = { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL('fonts.conf', import.meta.url)) };
+export const FONTS_ENV: Record<string, string | undefined> = {
+  ...process.env,
+  FONTCONFIG_FILE: fileURLToPath(new URL('fonts.conf', import.meta.url)),
+};

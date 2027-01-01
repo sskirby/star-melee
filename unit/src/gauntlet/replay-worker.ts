@@ -24,7 +24,8 @@ import { resultOf } from '../../../src/fight-setup/teams.ts';
 import type { Input } from '../../../src/config/types.ts';
 
 /** Ticks before the save (most random-input fights are still on), and after it. */
-const SAVE_AT = 600, RUN_ON = 600;
+const SAVE_AT = 600,
+  RUN_ON = 600;
 /** Ticks an AI-vs-AI recording runs (30 seconds). */
 const AI_TICKS = 1800;
 
@@ -36,38 +37,69 @@ export interface ReplayResult {
 
 // Two computers have to see the same fight, so nothing in one may be drawn by any chance but the world's own. (unit/support/helpers.ts makes the rest the
 // same in each worker, which would hide it here.)
-Math.random = () => { throw new Error('Math.random in a fight: use world.rng'); };
+Math.random = () => {
+  throw new Error('Math.random in a fight: use world.rng');
+};
 const chanceBefore = chance.state;
 
-const config = loadConfig(readJson), { game, ships } = config;
-const { pairs, aiPairs, runs } = workerData as { pairs: [number, number][]; aiPairs: [number, number][]; runs: number[] };
+const config = loadConfig(readJson),
+  { game, ships } = config;
+const { pairs, aiPairs, runs } = workerData as {
+  pairs: [number, number][];
+  aiPairs: [number, number][];
+  runs: number[];
+};
 const out: ReplayResult = { failures: [], hashes: {} };
 for (const [i, j] of pairs) {
   const hazardLevel = HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length];
   const a = new World(game, [ships[i], ships[j]], { seed: i * 31 + j, hazardLevel });
   const b = new World(game, [ships[i], ships[j]], { seed: 999, hazardLevel });
-  const p1 = randomInputs(i * 7 + j), p2 = randomInputs(i * 7 + j + 1000);
+  const p1 = randomInputs(i * 7 + j),
+    p2 = randomInputs(i * 7 + j + 1000);
   const inputs: Input[][] = Array.from({ length: SAVE_AT + RUN_ON }, () => [p1(), p2()]);
-  for (let t = 0; t < SAVE_AT; t++) { a.step(inputs[t]); a.events.length = 0; }
+  for (let t = 0; t < SAVE_AT; t++) {
+    a.step(inputs[t]);
+    a.events.length = 0;
+  }
   loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
-  for (let t = SAVE_AT; t < SAVE_AT + RUN_ON; t++) { a.step(inputs[t]); b.step(inputs[t]); a.events.length = 0; b.events.length = 0; }
+  for (let t = SAVE_AT; t < SAVE_AT + RUN_ON; t++) {
+    a.step(inputs[t]);
+    b.step(inputs[t]);
+    a.events.length = 0;
+    b.events.length = 0;
+  }
   const name = `${ships[i].id} vs ${ships[j].id}`;
   out.hashes[name] = hashWorld(a);
   if (hashWorld(b) !== hashWorld(a)) out.failures.push(`${name}: hashes differ`);
   else if (!isDeepStrictEqual(saveWorld(b), saveWorld(a))) out.failures.push(`${name}: saved states differ`);
 }
 for (const [i, j] of aiPairs) {
-  const world = new World(game, [ships[i], ships[j]], { seed: 5000 + i * 31 + j, hazardLevel: HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length] });
+  const world = new World(game, [ships[i], ships[j]], {
+    seed: 5000 + i * 31 + j,
+    hazardLevel: HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length],
+  });
   const pilots = world.ships.map((s) => new AIPilot(world, s));
-  for (let t = 0; t < AI_TICKS; t++) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
+  for (let t = 0; t < AI_TICKS; t++) {
+    world.step(pilots.map((p) => p.update()));
+    world.events.length = 0;
+  }
   out.hashes[`ai: ${ships[i].id} vs ${ships[j].id}`] = hashWorld(world);
 }
 for (const i of runs) {
-  const run = new GauntletRun(ships[i], config, 9000 + i), ends: number[] = [];
+  const run = new GauntletRun(ships[i], config, 9000 + i),
+    ends: number[] = [];
   while (!run.over) {
-    if (run.choosing) { run.take((i + run.won) % (run.offers.length || run.ways.length)); continue; }
-    const { start } = run, world = stopWorld(game, start), pilots = world.ships.map((s, k) => new AIPilot(world, s, k ? start.seats[k].skill : 'hard'));
-    while (!world.over) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
+    if (run.choosing) {
+      run.take((i + run.won) % (run.offers.length || run.ways.length));
+      continue;
+    }
+    const { start } = run,
+      world = stopWorld(game, start),
+      pilots = world.ships.map((s, k) => new AIPilot(world, s, k ? start.seats[k].skill : 'hard'));
+    while (!world.over) {
+      world.step(pilots.map((p) => p.update()));
+      world.events.length = 0;
+    }
     ends.push(hashWorld(world));
     const { crew, failed } = resultOf(world);
     run.record(crew[0], !failed);

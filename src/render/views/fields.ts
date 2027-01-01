@@ -38,14 +38,27 @@ export class WellView implements EntityView<Well> {
   /** A speck of matter starting somewhere in the well's pull and spiralling in to the centre. */
   infallingSpeck(e: Well): void {
     const { rng } = this.host;
-    const angle = rng() * FULL_TURN, distance = e.radius * (0.35 + 0.4 * rng());
+    const angle = rng() * FULL_TURN,
+      distance = e.radius * (0.35 + 0.4 * rng());
     const speed = 90 + 60 * rng();
-    const outX = Math.cos(angle), outY = Math.sin(angle);
+    const outX = Math.cos(angle),
+      outY = Math.sin(angle);
     // Inward at `speed`, with a sideways part that makes it spiral; it lives just long enough to arrive.
-    this.host.spawnParticles(e.x + outX * distance, e.y + outY * distance, 1, e.color, 5, distance / speed, -outX * speed - outY * speed * 0.6, -outY * speed + outX * speed * 0.6);
+    this.host.spawnParticles(
+      e.x + outX * distance,
+      e.y + outY * distance,
+      1,
+      e.color,
+      5,
+      distance / speed,
+      -outX * speed - outY * speed * 0.6,
+      -outY * speed + outX * speed * 0.6,
+    );
   }
 
-  dispose(): void { this.field.dispose(); }
+  dispose(): void {
+    this.field.dispose();
+  }
 }
 
 export class StormView implements EntityView<Zone> {
@@ -58,9 +71,13 @@ export class StormView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
+  update(e: Zone, world: World): void {
+    this.field.update(world.time, lifeSpent(e));
+  }
 
-  dispose(): void { this.field.dispose(); }
+  dispose(): void {
+    this.field.dispose();
+  }
 }
 
 /** A cloud that is drawn in a batch with all the others of its kind (src/render/fx/clouds.ts), so it has no meshes of its own. */
@@ -78,12 +95,16 @@ class CloudView {
 }
 
 export class FlakView extends CloudView implements EntityView<Zone> {
-  update(e: Zone): void { this.host.clouds.flak(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e)); }
+  update(e: Zone): void {
+    this.host.clouds.flak(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e));
+  }
 }
 
 /** A bit of the burning trail behind a ship with a hot exhaust. */
 export class FireView extends CloudView implements EntityView<Zone> {
-  update(e: Zone): void { this.host.clouds.fire(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e)); }
+  update(e: Zone): void {
+    this.host.clouds.fire(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e));
+  }
 }
 
 /** A tear in spacetime, where a maneuver left one. */
@@ -97,9 +118,13 @@ export class TearView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
+  update(e: Zone, world: World): void {
+    this.field.update(world.time, lifeSpent(e));
+  }
 
-  dispose(): void { this.field.dispose(); }
+  dispose(): void {
+    this.field.dispose();
+  }
 }
 
 /** The place that a ship may still jump back to. */
@@ -113,9 +138,13 @@ export class FoldView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
+  update(e: Zone, world: World): void {
+    this.field.update(world.time, lifeSpent(e));
+  }
 
-  dispose(): void { this.field.dispose(); }
+  dispose(): void {
+    this.field.dispose();
+  }
 }
 
 export class WallView implements EntityView<Wall> {
@@ -127,7 +156,11 @@ export class WallView implements EntityView<Wall> {
     this.obj = this.wall.mesh;
   }
 
-  update(e: Wall, world: World): void { this.wall.update(e, world.time); }
+  update(e: Wall, world: World): void {
+    this.wall.update(e, world.time);
+  }
 
-  dispose(): void { this.wall.dispose(); }
+  dispose(): void {
+    this.wall.dispose();
+  }
 }

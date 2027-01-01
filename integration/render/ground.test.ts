@@ -11,7 +11,8 @@ async function atTheBody(size: number) {
   fakeCanvas();
   const { renderer } = game;
   renderer.buildTheme();
-  const { x, y } = game.config.game.centralBody, r = renderer.theme.centralBody.radius;
+  const { x, y } = game.config.game.centralBody,
+    r = renderer.theme.centralBody.radius;
   const deep = (p: { x: number; y: number }) => r - Math.hypot(p.x - x, p.y - y);
   return { renderer, deep, x: x - r - size * 0.7, y };
 }
@@ -22,7 +23,9 @@ test('nothing left of a rock that hits the central body goes through it', async 
   // Flying straight at the middle, fast enough to come out of the far side before it all fades.
   renderer.explode({ type: 'explosion', x, y, size: 60, color: '#c8b8a0', debris: true, what: 'asteroid' }, null!);
   assert.equal(rockChunks.pool.live, 14);
-  const rush = (all: { vx: number; vy: number }[]) => { for (const p of all) p.vx += 600; };
+  const rush = (all: { vx: number; vy: number }[]) => {
+    for (const p of all) p.vx += 600;
+  };
   rush(rockChunks.pool.items.slice(0, rockChunks.pool.live));
   rush(explosions.sprites);
   rush(pool.items.slice(0, pool.live));
@@ -49,8 +52,15 @@ test('nor does the wreckage of a ship', async () => {
   for (let i = 0; i < 90; i++) {
     explosions.update(1 / 60);
     const { debris, pending, sprites, sparks, smoke } = explosions;
-    const all = { hull: debris.map((d) => d.obj.position), blast: pending, puff: sprites.map((p) => p.obj.position), spark: sparks.items.slice(0, sparks.live), smoke: smoke.items.slice(0, smoke.live) };
-    for (const [what, at] of Object.entries(all)) for (const p of at) assert.ok(deep(p) <= 1e-6, `a ${what} is in the body`);
+    const all = {
+      hull: debris.map((d) => d.obj.position),
+      blast: pending,
+      puff: sprites.map((p) => p.obj.position),
+      spark: sparks.items.slice(0, sparks.live),
+      smoke: smoke.items.slice(0, smoke.live),
+    };
+    for (const [what, at] of Object.entries(all))
+      for (const p of at) assert.ok(deep(p) <= 1e-6, `a ${what} is in the body`);
   }
 });
 
@@ -58,10 +68,13 @@ test('a big slab of hull bounces by its middle, wherever its shape is drawn, and
   const { renderer, deep, x, y } = await atTheBody(80);
   const { explosions } = renderer;
   // A merged hull's parts are drawn away from the point they are placed and turned at.
-  const shape = new THREE.BoxGeometry(60, 60, 10).translate(50, 0, 0), hull = new THREE.Mesh(shape, new THREE.MeshStandardMaterial());
+  const shape = new THREE.BoxGeometry(60, 60, 10).translate(50, 0, 0),
+    hull = new THREE.Mesh(shape, new THREE.MeshStandardMaterial());
   hull.position.set(x - 50, y, 0);
   explosions.ship(x, y, 80, '#ffffff', hull, 600, 0);
-  const slab = explosions.debris.find((d) => d.obj.geometry === shape)!, middle = new THREE.Vector3(), { radius } = shape.boundingSphere!;
+  const slab = explosions.debris.find((d) => d.obj.geometry === shape)!,
+    middle = new THREE.Vector3(),
+    { radius } = shape.boundingSphere!;
   let deepest = -Infinity;
   for (let i = 0; i < 60 && slab.t < slab.life * 0.8; i++) {
     explosions.update(1 / 60);

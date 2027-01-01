@@ -6,7 +6,11 @@ import { diff } from '@codemirror/merge';
  * A change that can be put back on its own: lines [start, end) of the later text (the first is 0) replaced the `old` ones.
  * start === end where lines were only removed, and `old` is empty where they were only added.
  */
-export interface Hunk { start: number; end: number; old: string[] }
+export interface Hunk {
+  start: number;
+  end: number;
+  old: string[];
+}
 
 /**
  * About how many lines can differ, those gone and those new, before CodeMirror stops looking for the few that are the same between them, and says
@@ -19,12 +23,17 @@ export function diffHunks(before: string, after: string): Hunk[] {
   // CodeMirror compares characters, so each different line gets one to stand for it: there are 65,536, ten times what any file needs. (Its own comparison by line looks
   // into the lines as well, and takes seconds over a long file with little left as it was.)
   const letters = new Map<string, string>();
-  const spell = (lines: string[]) => lines.map((line) => {
-    if (!letters.has(line)) letters.set(line, String.fromCharCode(letters.size));
-    return letters.get(line);
-  }).join('');
+  const spell = (lines: string[]) =>
+    lines
+      .map((line) => {
+        if (!letters.has(line)) letters.set(line, String.fromCharCode(letters.size));
+        return letters.get(line);
+      })
+      .join('');
   const old = before.split('\n');
-  const changes = diff(spell(old), spell(after.split('\n')), { scanLimit: MOST_CHANGED }).filter((c) => c.fromA < c.toA || c.fromB < c.toB); // (it lists an empty one now and then)
+  const changes = diff(spell(old), spell(after.split('\n')), { scanLimit: MOST_CHANGED }).filter(
+    (c) => c.fromA < c.toA || c.fromB < c.toB,
+  ); // (it lists an empty one now and then)
   return changes.map(({ fromA, toA, fromB, toB }) => ({ start: fromB, end: toB, old: old.slice(fromA, toA) }));
 }
 

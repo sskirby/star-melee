@@ -12,7 +12,12 @@ import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { FIRST_START, campaignRules } from '../../src/config/campaign-rules.ts';
 
-const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  {
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  rules = campaignRules(loaded);
 const RECORD = 'starMelee.campaignStarts';
 const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
 /** The start that this kind of feat unlocks. */
@@ -23,7 +28,9 @@ const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === 
 const CAMPAIGN = 'starMelee.campaign';
 /** The menu of the campaign, for a player with this record and this campaign under way. */
 async function menu(record: Partial<StartsRecord> = {}, campaign?: string): Promise<BareGame> {
-  const p = await openGame({ saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [CAMPAIGN]: campaign }) } });
+  const p = await openGame({
+    saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [CAMPAIGN]: campaign }) },
+  });
   p.game.setMode('campaign');
   return p;
 }
@@ -39,7 +46,8 @@ function raiseBays({ game: { campaign } }: BareGame): void {
   equip(campaign.run!, { bays: 1, guns: 1 }).state.metal = 200;
   campaign.onMap((c) => raiseMod(c, 'bays'));
 }
-const BAYS = startBy('bays'), TOLD = `You unlocked a new start for your next campaigns: ${BAYS.name}.`;
+const BAYS = startBy('bays'),
+  TOLD = `You unlocked a new start for your next campaigns: ${BAYS.name}.`;
 /** Back to the menu, to hold "Give it up" there. */
 function giveUp(p: BareGame): void {
   p.game.showMenu();
@@ -53,7 +61,9 @@ function setOff(p: BareGame): void {
 }
 /** The campaign's last battle is won, and its result is on the screen. */
 async function won(record?: Partial<StartsRecord>): Promise<BareGame> {
-  const p = await onMap(record), { game } = p, { state } = game.campaign.run!;
+  const p = await onMap(record),
+    { game } = p,
+    { state } = game.campaign.run!;
   state.ark = { ...state.flagship };
   state.escorts.length = 0;
   game.render();
@@ -89,10 +99,13 @@ test('a player sets off from the start they picked', async () => {
   p.game.campaign.pickStart('deserters');
   p.assertSays('campaign-start', 'Deserters');
   setOff(p);
-  assert.deepEqual(p.game.campaign.run!.state.fleet.map((s) => s.id), startOf(rules, 'deserters').ships);
+  assert.deepEqual(
+    p.game.campaign.run!.state.fleet.map((s) => s.id),
+    startOf(rules, 'deserters').ships,
+  );
 });
 
-test('a start that is locked can\'t be picked', async () => {
+test("a start that is locked can't be picked", async () => {
   const p = await menu();
   p.game.campaign.pickStart('scrapyard');
   p.assertSays('campaign-start', 'Refugees');
@@ -114,7 +127,8 @@ test('after a finished campaign, the menu offers its start again', async () => {
 });
 
 test('a pick is for one campaign: the next offer is the start of the last', async () => {
-  const p = await menu({ unlocked: ['deserters'] }), { campaign } = p.game;
+  const p = await menu({ unlocked: ['deserters'] }),
+    { campaign } = p.game;
   campaign.pickStart('deserters');
   setOff(p);
   p.game.showMenu();
@@ -124,9 +138,9 @@ test('a pick is for one campaign: the next offer is the start of the last', asyn
   p.assertSays('campaign-start', 'Refugees');
 });
 
-test('a campaign that doesn\'t fit can be given up for a new one', async () => {
+test("a campaign that doesn't fit can be given up for a new one", async () => {
   const p = await menu({}, JSON.stringify({ ...begin().state, width: 99 }));
-  p.assertSays('campaign-panel', 'doesn\'t fit');
+  p.assertSays('campaign-panel', "doesn't fit");
   giveUp(p);
   assert.equal(p.title('campaign-panel'), 'A new campaign');
   setOff(p);
@@ -195,7 +209,7 @@ test('the news is told in the list where the mod was raised, and stays there whi
   raiseBays(p);
   p.game.campaign.run!.state.metal = 200;
   p.game.campaign.raiseMod('guns');
-  p.assertSays('map-panel', 'The ark\'s mods', TOLD);
+  p.assertSays('map-panel', "The ark's mods", TOLD);
   p.game.campaign.showList(null);
   p.assertSays('map-panel', TOLD);
 });
@@ -218,7 +232,10 @@ test('it is no longer new once the player has set off again', async () => {
 
 /** The menu of the campaign with this tweak to its rules, and with this campaign under way. */
 async function tweakedMenu(rules: object, campaign?: string): Promise<BareGame> {
-  const p = await openGame({ tweaks: { 'config/campaign.json': rules }, saved: campaign ? { [CAMPAIGN]: campaign } : {} });
+  const p = await openGame({
+    tweaks: { 'config/campaign.json': rules },
+    saved: campaign ? { [CAMPAIGN]: campaign } : {},
+  });
   p.game.setMode('campaign');
   return p;
 }
@@ -265,7 +282,9 @@ test('what another tab has unlocked meanwhile is not lost', async () => {
 
 test('with a storage that takes nothing, a start stays unlocked until the page closes', async (t: TestContext) => {
   const p = await onMap();
-  t.mock.method(localStorage, 'setItem', () => { throw new Error('full'); });
+  t.mock.method(localStorage, 'setItem', () => {
+    throw new Error('full');
+  });
   raiseBays(p);
   p.game.campaign.read();
   assert.deepEqual(p.game.campaign.record.unlocked, [BAYS.id]);
@@ -277,12 +296,13 @@ test('a campaign that is won counts for its start', async () => {
 });
 
 test('a start that the last battle unlocks is on the result screen, and read out', async () => {
-  const p = await won({ wins: { 'wing-leaders': { normal: 30 }, deserters: { easy: 20 } } }), told = 'You unlocked a new start for your next campaigns: One small ship.';
+  const p = await won({ wins: { 'wing-leaders': { normal: 30 }, deserters: { easy: 20 } } }),
+    told = 'You unlocked a new start for your next campaigns: One small ship.';
   p.assertSays('battle-news', told);
   p.assertSays('announcer', told);
 });
 
-test('the button of a campaign\'s result leads to the menu, to pick how to set off', async () => {
+test("the button of a campaign's result leads to the menu, to pick how to set off", async () => {
   const p = await won();
   setOff(p);
   assert.equal(p.game.overlay, 'menu');

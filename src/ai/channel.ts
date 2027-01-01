@@ -30,13 +30,15 @@ const TRACTOR_STOP = 0.4;
 
 export const channel: AbilityRules<ChannelAbility> = {
   atTransport: (_, ab) => (!(ab.damagePerSecond > 0) && !ab.trail ? false : undefined),
-  wasted: (pilot, ab, _, { aimed }) => ab.damagePerSecond > 0 && !ab.trail && aimed && !trackedTarget(pilot.world, pilot.ship, ab), // (see wantChannel for one that tracks somebody)
+  wasted: (pilot, ab, _, { aimed }) =>
+    ab.damagePerSecond > 0 && !ab.trail && aimed && !trackedTarget(pilot.world, pilot.ship, ab), // (see wantChannel for one that tracks somebody)
   want: wantChannel,
 };
 
 /** Hold a channelled ability (light wall, burn, web or tractor)? */
 function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolean {
-  const w = pilot.world, s = pilot.ship;
+  const w = pilot.world,
+    s = pilot.ship;
   const { enemy, target, distance } = sit;
   if (!enemy || !target || !canHold(pilot, ab)) return false;
   // A light wall goes up when the enemy is behind us.
@@ -44,23 +46,44 @@ function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolea
   if (ab.damagePerSecond > 0 && ab.trackArc > 0) {
     // It aims itself at what is in its arc. That may be a drone, which isn't worth the energy.
     const tracked = trackedTarget(w, s, ab);
-    if (tracked) return (tracked.target.kind === 'ship' ? guardLeft(tracked.target) <= 0 : tracked.target.kind === 'transport' || (tracked.target.kind === 'drone' && tracked.target.type === 'decoy')) && !stopsOnBody(w, s, ab.range, turned(s.angle, tracked.aim), tracked.target);
+    if (tracked)
+      return (
+        (tracked.target.kind === 'ship'
+          ? guardLeft(tracked.target) <= 0
+          : tracked.target.kind === 'transport' ||
+            (tracked.target.kind === 'drone' && tracked.target.type === 'decoy')) &&
+        !stopsOnBody(w, s, ab.range, turned(s.angle, tracked.aim), tracked.target)
+      );
     // With nothing to track (it can't see a cloaked ship, as we may close by) it goes straight ahead.
   }
-  if (ab.damagePerSecond > 0) return distance < ab.range + enemy.r && sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) && !stopsOnBody(w, s, ab.range, s.angle, target);
+  if (ab.damagePerSecond > 0)
+    return (
+      distance < ab.range + enemy.r &&
+      sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) &&
+      !stopsOnBody(w, s, ab.range, s.angle, target)
+    );
   if (enemy.cloak > 0) return false; // neither a web nor a tractor can grip a cloaked ship
   if (w.enemyOf(s) !== enemy) return false; // both grip the nearest enemy, and that isn't always the one we fight
   // Never the decoy that we may be aiming at.
   const gap = pilot.world.arena.distance(s, enemy);
   // A web that reaches further than we like to fight leaves the energy for our guns until they are near.
-  if (!ab.pullForce && gap > sit.preferredRange && s.energy < (s.cfg.primary?.energyCost ?? 0) * (s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE)) return false;
-  if (!ab.pullForce) return gap < ab.range && !within(normAngle(pilot.world.arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
+  if (
+    !ab.pullForce &&
+    gap > sit.preferredRange &&
+    s.energy < (s.cfg.primary?.energyCost ?? 0) * (s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE)
+  )
+    return false;
+  if (!ab.pullForce)
+    return gap < ab.range && !within(normAngle(pilot.world.arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
   if (sit.fromBody()) return false; // the beam pulls us too, harder than a big ship's engine
   // A tractor is for an enemy that keeps away, with energy that the guns can spare: it reels them in to where we like to fight, and no closer.
-  const held = s.channel === ab, nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, w.arena.dx(s, enemy), w.arena.dy(s, enemy), gap);
+  const held = s.channel === ab,
+    nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, w.arena.dx(s, enemy), w.arena.dy(s, enemy), gap);
   if (s.energy < s.cfg.energy.max * (held ? TRACTOR_STOP : TRACTOR_START) || (nearing > 0 && !held)) return false;
   return gap < ab.range && gap > Math.max(s.r + enemy.r + TRACTOR_HULL_GAP, sit.preferredRange);
 }
 
 /** Is there the energy to start holding this ability, or are we holding it already? */
-export function canHold(pilot: AIPilot, ab: ChannelAbility): boolean { return pilot.ship.channel === ab || pilot.ship.energy > HOLD_START_ENERGY; }
+export function canHold(pilot: AIPilot, ab: ChannelAbility): boolean {
+  return pilot.ship.channel === ab || pilot.ship.energy > HOLD_START_ENERGY;
+}

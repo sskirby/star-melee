@@ -10,10 +10,17 @@ import { World } from '../sim/sim.ts';
 import type { GameConfig, ShipConfig } from '../config/types.ts';
 
 /** The rules that a fight is played by: they aren't in the report. */
-export interface Rules { game: GameConfig; ships: readonly ShipConfig[] }
+export interface Rules {
+  game: GameConfig;
+  ships: readonly ShipConfig[];
+}
 
 /** Where a guest's world no longer was the host's: after how many steps of the fight, and the fingerprints (hashWorld) of both. */
-export interface Difference { step: number; ours: number; hosts: number }
+export interface Difference {
+  step: number;
+  ours: number;
+  hosts: number;
+}
 
 /** Sentry cuts longer texts off (it takes 256 kB of such extras). The longest fights we measured took a tenth of this. */
 const MOST_LETTERS = 200_000;
@@ -28,12 +35,16 @@ const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== nul
 const ODD_NUMBERS = { inf: Infinity, '-inf': -Infinity, '-0': -0, nan: NaN };
 
 /** What to change of `base` to get `value`. */
-interface Patch { set: Fields; within: Record<string, Patch>; gone: string[] }
+interface Patch {
+  set: Fields;
+  within: Record<string, Patch>;
+  gone: string[];
+}
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 function patchOf(base: Fields, value: Fields): Patch {
   const patch: Patch = { set: {}, within: {}, gone: Object.keys(base).filter((k) => value[k] === undefined) };
   for (const [k, v] of Object.entries(value)) {
-    if (v === undefined || (v === base[k]) || same(v, base[k])) continue;
+    if (v === undefined || v === base[k] || same(v, base[k])) continue;
     if (isObject(v) && isObject(base[k])) patch.within[k] = patchOf(base[k], v);
     else patch.set[k] = v;
   }
@@ -52,24 +63,41 @@ class Writer {
   readonly ships: Plain[] = [];
   private readonly known = new Map<object, number>();
   private readonly own: readonly ShipConfig[];
-  constructor(own: readonly ShipConfig[]) { this.own = own; }
+  constructor(own: readonly ShipConfig[]) {
+    this.own = own;
+  }
 
   write(value: unknown): Plain {
-    if (typeof value === 'number') return Number.isFinite(value) && !Object.is(value, -0) ? value : { $number: Object.entries(ODD_NUMBERS).find(([, n]) => Object.is(n, value))![0] };
+    if (typeof value === 'number')
+      return Number.isFinite(value) && !Object.is(value, -0)
+        ? value
+        : { $number: Object.entries(ODD_NUMBERS).find(([, n]) => Object.is(n, value))![0] };
     if (Array.isArray(value)) return value.map((v) => this.write(v));
     if (!isObject(value)) return value as Plain;
     const base = 'primary' in value && this.own.find((s) => s.id === value.id);
     if (!base) return this.fields(value);
     let n = this.known.get(value);
     if (n === undefined) {
-      this.known.set(value, n = this.ships.push(null) - 1);
-      this.ships[n] = value === base as unknown ? { id: base.id } : { id: base.id, patch: this.fields(patchOf(base as unknown as Fields, { ...value, name: base.name }) as unknown as Fields) };
+      this.known.set(value, (n = this.ships.push(null) - 1));
+      this.ships[n] =
+        value === (base as unknown)
+          ? { id: base.id }
+          : {
+              id: base.id,
+              patch: this.fields(
+                patchOf(base as unknown as Fields, { ...value, name: base.name }) as unknown as Fields,
+              ),
+            };
     }
     return { $ship: n };
   }
 
   private fields(value: Fields): Plain {
-    return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, this.write(v)]));
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, this.write(v)]),
+    );
   }
 }
 
@@ -78,14 +106,18 @@ class Reader {
   private readonly made = new Map<number, Fields>();
   private readonly ships: Written['ships'];
   private readonly own: readonly ShipConfig[];
-  constructor(ships: Written['ships'], own: readonly ShipConfig[]) { this.ships = ships; this.own = own; }
+  constructor(ships: Written['ships'], own: readonly ShipConfig[]) {
+    this.ships = ships;
+    this.own = own;
+  }
 
   private ship(n: number): Fields {
     let ship = this.made.get(n);
     if (!ship) {
-      const { id, patch } = this.ships[n], base = this.own.find((s) => s.id === id) as Fields | undefined;
+      const { id, patch } = this.ships[n],
+        base = this.own.find((s) => s.id === id) as Fields | undefined;
       if (!base) throw new Error('a ship that this game does not have');
-      this.made.set(n, ship = patch ? { ...patched(base, this.read(patch) as Patch), id } : base);
+      this.made.set(n, (ship = patch ? { ...patched(base, this.read(patch) as Patch), id } : base));
     }
     return ship;
   }
@@ -108,16 +140,34 @@ function toLetters(text: string): string {
 }
 function fromLetters(letters: string): string {
   if (letters.length % 2 || /[^a-p]/.test(letters)) throw new Error('no fight');
-  return new TextDecoder().decode(Uint8Array.from({ length: letters.length / 2 }, (_, i) => ((letters.charCodeAt(2 * i) - A) << 4) + letters.charCodeAt(2 * i + 1) - A));
+  return new TextDecoder().decode(
+    Uint8Array.from(
+      { length: letters.length / 2 },
+      (_, i) => ((letters.charCodeAt(2 * i) - A) << 4) + letters.charCodeAt(2 * i + 1) - A,
+    ),
+  );
 }
 
 /** As it is written: `keys` are a KeyLog's texts, one for each ship. */
-interface Written { seed: number; setup: Plain; ships: { id: string; patch?: Plain }[]; keys: string[]; calls: Taken['calls']; handed: Taken['handed']; differs?: Difference }
+interface Written {
+  seed: number;
+  setup: Plain;
+  ships: { id: string; patch?: Plain }[];
+  keys: string[];
+  calls: Taken['calls'];
+  handed: Taken['handed'];
+  differs?: Difference;
+}
 
 /** The fight as a text, or why there is none. */
-export function writeFight(recording: Recording, ships: readonly ShipConfig[], differs?: Difference): { text: string } | { without: string } {
+export function writeFight(
+  recording: Recording,
+  ships: readonly ShipConfig[],
+  differs?: Difference,
+): { text: string } | { without: string } {
   if (!recording.unbroken) return { without: 'it went on from a world that the host sent' };
-  const { seats, options, help } = recording.setup, writer = new Writer(ships);
+  const { seats, options, help } = recording.setup,
+    writer = new Writer(ships);
   const setup = writer.write({ seats: seats.map((s) => ({ ...s, name: undefined })), options, help });
   const { keys, calls, handed } = recording.taken();
   const logs = keys.map((steps) => {
@@ -125,7 +175,15 @@ export function writeFight(recording: Recording, ships: readonly ShipConfig[], d
     for (const k of steps) log.add(k & CONTROL_BITS);
     return log.text();
   });
-  const written: Written = { seed: recording.world.seed, setup, ships: writer.ships as Written['ships'], keys: logs, calls, handed, differs };
+  const written: Written = {
+    seed: recording.world.seed,
+    setup,
+    ships: writer.ships as Written['ships'],
+    keys: logs,
+    calls,
+    handed,
+    differs,
+  };
   const text = toLetters(JSON.stringify(written));
   return text.length > MOST_LETTERS ? { without: 'it was too long' } : { text };
 }
@@ -133,9 +191,13 @@ export function writeFight(recording: Recording, ships: readonly ShipConfig[], d
 /** The recording from its text. Throws if it is none. */
 export function readFight(text: string, { game, ships }: Rules): { recording: Recording; differs?: Difference } {
   const { seed, setup, ships: flown, keys, calls, handed, differs } = JSON.parse(fromLetters(text)) as Written;
-  const whole = { ...new Reader(flown, ships).read(setup) as Omit<FightSetup, 'game'>, game };
+  const whole = { ...(new Reader(flown, ships).read(setup) as Omit<FightSetup, 'game'>), game };
   // (A forged one could go on for ever, or have words where these numbers are printed.)
-  if (keys.length !== whole.seats.length || (differs && ![differs.step, differs.ours, differs.hosts].every(Number.isInteger))) throw new Error('no fight');
+  if (
+    keys.length !== whole.seats.length ||
+    (differs && ![differs.step, differs.ours, differs.hosts].every(Number.isInteger))
+  )
+    throw new Error('no fight');
   const recording = new Recording(whole, new World(game, whole.seats, { ...whole.options, seed }));
   recording.take({ keys: keys.map((k) => readKeys(k, MOST_STEPS)), calls, handed });
   return { recording, differs };
@@ -157,9 +219,12 @@ export interface PlayedAgain {
 
 /** Play it again as far as it was recorded, and one step more if it can: a computer pilot may have failed before anyone's keys were taken down. */
 export function playAgain(recording: Recording, differs?: Difference): PlayedAgain {
-  const replay = new Replay(recording), { world } = replay;
+  const replay = new Replay(recording),
+    { world } = replay;
   let hash: number | undefined, failed: unknown;
-  const look = () => { if (differs?.step === replay.at) hash = hashWorld(world); };
+  const look = () => {
+    if (differs?.step === replay.at) hash = hashWorld(world);
+  };
   try {
     look();
     while (!replay.over) {
@@ -168,6 +233,8 @@ export function playAgain(recording: Recording, differs?: Difference): PlayedAga
       look();
     }
     if (!world.over) replay.think();
-  } catch (err) { failed = err ?? new Error('nothing'); }
+  } catch (err) {
+    failed = err ?? new Error('nothing');
+  }
   return { world, steps: replay.at, of: recording.steps, failed, strayed: replay.strayed, hash };
 }

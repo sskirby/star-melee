@@ -15,10 +15,18 @@ export function markStarting(): void {
 
 /** It did not hang, or there is no start under way any more. */
 export function clearStarting(): void {
-  try { sessionStorage.removeItem(KEY); } catch { /* blocked */ }
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    /* blocked */
+  }
 }
 
 /** The last start in this tab neither got the game running nor said what went wrong. */
 export function neverStarted(): boolean {
-  try { return sessionStorage.getItem(KEY) !== null; } catch { return false; }
+  try {
+    return sessionStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
 }

@@ -51,12 +51,17 @@ const isSeat = (s: Seated): s is Seat => !('id' in s);
 export const seatOf = (s: Seated): Seat => (isSeat(s) ? s : { ship: s });
 
 /** The seats of teams that share their ships: each player starts in the first of their side's fleet, in the order of its players. */
-export function teamSeats(fleets: readonly (readonly FittedShip[])[], sides: readonly number[]): (Seat & { side: number })[] {
+export function teamSeats(
+  fleets: readonly (readonly FittedShip[])[],
+  sides: readonly number[],
+): (Seat & { side: number })[] {
   return starters(fleets, sides).map((ship, i) => ({ ship, side: sides[i] }));
 }
 
 /** Who has each seat at this keyboard, to tell whether the same ones play again: people by their number, and one computer is like another. */
-export const playerIds = (crowd: readonly { human: boolean }[]): string[] => crowd.map((p, i) => (p.human ? `player ${i + 1}` : 'computer'));
+export const playerIds = (crowd: readonly { human: boolean }[]): string[] =>
+  crowd.map((p, i) => (p.human ? `player ${i + 1}` : 'computer'));
 
 /** What to call each player of a melee: '' for a person who has not said. */
-export const seatNames = (crowd: readonly { name?: string; human: boolean }[]): string[] => crowd.map((p, i) => (p.human ? p.name ?? '' : `Computer ${i + 1}`));
+export const seatNames = (crowd: readonly { name?: string; human: boolean }[]): string[] =>
+  crowd.map((p, i) => (p.human ? (p.name ?? '') : `Computer ${i + 1}`));

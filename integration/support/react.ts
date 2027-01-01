@@ -9,7 +9,11 @@ import type { ComponentType } from 'react';
 process.env.NODE_ENV = 'production';
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-assert.ok(!('_store' in createElement('i')), 'React for development is loaded: something imported react before integration/support/react.ts');
+assert.ok(
+  !('_store' in createElement('i')),
+  'React for development is loaded: something imported react before integration/support/react.ts',
+);
 
 /** The HTML of a component with these props. */
-export const htmlOf = <P extends object>(component: ComponentType<P>, props: P): string => renderToStaticMarkup(createElement(component, props));
+export const htmlOf = <P extends object>(component: ComponentType<P>, props: P): string =>
+  renderToStaticMarkup(createElement(component, props));

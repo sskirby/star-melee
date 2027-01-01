@@ -36,18 +36,29 @@ export const TEST_FILES = '{unit,integration}/**/*.test.ts';
 export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
 /** The files that part `part` (from 1) of `parts` runs, slowest first, given how many seconds the slow ones take. */
-export const dealFiles = (files: string[], part: number, parts: number, slow = JSON.parse(readFileSync(SLOW_FILES, 'utf8')) as Record<string, unknown>): string[] =>
-  shareOf(files, (file) => noted(slow, file, ORDINARY_SECONDS), part, parts);
+export const dealFiles = (
+  files: string[],
+  part: number,
+  parts: number,
+  slow = JSON.parse(readFileSync(SLOW_FILES, 'utf8')) as Record<string, unknown>,
+): string[] => shareOf(files, (file) => noted(slow, file, ORDINARY_SECONDS), part, parts);
 
 /** Runs these test files, starting them in this order, and prints them as `node --test` does. Did all pass, within so many seconds? */
 async function runInOrder(files: string[], patience: number): Promise<boolean> {
   let passed = false;
-  const stop = new AbortController(), running = new Set<string>();
+  const stop = new AbortController(),
+    running = new Set<string>();
   const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal });
   // (These two come at once. The rest is held back until the files before it have ended.)
-  tests.on('test:dequeue', ({ name, nesting }) => { if (!nesting && files.includes(name)) running.add(name); });
-  tests.on('test:complete', ({ name, nesting }) => { if (!nesting) running.delete(name); });
-  tests.on('test:summary', ({ file, success }) => { if (file === undefined) passed = success; }); // (each file has one too)
+  tests.on('test:dequeue', ({ name, nesting }) => {
+    if (!nesting && files.includes(name)) running.add(name);
+  });
+  tests.on('test:complete', ({ name, nesting }) => {
+    if (!nesting) running.delete(name);
+  });
+  tests.on('test:summary', ({ file, success }) => {
+    if (file === undefined) passed = success;
+  }); // (each file has one too)
   const report = tests.compose(spec);
   report.pipe(process.stdout);
   const late = setTimeout(() => {
@@ -70,31 +81,44 @@ export function coreSeconds(printed: string): number {
 
 /** How many seconds of one core each file takes, with others beside it. */
 async function timeFiles(files: string[]): Promise<Record<string, number>> {
-  const left = [...files], took: Record<string, number> = {}, failed: string[] = [];
-  await Promise.all(Array.from({ length: CI_CORES }, async () => {
-    for (let file = left.shift(); file && !failed.length; file = left.shift()) {
-      const child = spawn('bash', ['-c', TIMED, process.execPath, file], { stdio: ['ignore', 'ignore', 'pipe'] });
-      let said = '';
-      child.stderr.on('data', (data) => { said += data; });
-      const [code] = await once(child, 'close') as [number | null];
-      if (code !== 0) failed.push(file);
-      took[file] = coreSeconds(said);
-    }
-  }));
+  const left = [...files],
+    took: Record<string, number> = {},
+    failed: string[] = [];
+  await Promise.all(
+    Array.from({ length: CI_CORES }, async () => {
+      for (let file = left.shift(); file && !failed.length; file = left.shift()) {
+        const child = spawn('bash', ['-c', TIMED, process.execPath, file], { stdio: ['ignore', 'ignore', 'pipe'] });
+        let said = '';
+        child.stderr.on('data', (data) => {
+          said += data;
+        });
+        const [code] = (await once(child, 'close')) as [number | null];
+        if (code !== 0) failed.push(file);
+        took[file] = coreSeconds(said);
+      }
+    }),
+  );
   if (failed.length) throw new Error(`Failed, which says nothing about how long it takes: ${failed.join(', ')}`);
   return took;
 }
 
 if (import.meta.main && process.argv[2] === 'times') {
-  const slow = Object.entries(await timeFiles(testFiles())).filter(([, s]) => s >= SLOW_SECONDS).sort(([, a], [, b]) => b - a);
-  writeFileSync(SLOW_FILES, JSON.stringify(Object.fromEntries(slow.map(([file, s]) => [file, Math.round(s)])), null, 1) + '\n');
+  const slow = Object.entries(await timeFiles(testFiles()))
+    .filter(([, s]) => s >= SLOW_SECONDS)
+    .sort(([, a], [, b]) => b - a);
+  writeFileSync(
+    SLOW_FILES,
+    JSON.stringify(Object.fromEntries(slow.map(([file, s]) => [file, Math.round(s)])), null, 1) + '\n',
+  );
   console.log(`Noted ${slow.length} slow files in ${SLOW_FILES}.`);
 } else if (import.meta.main) {
   const [part, parts, patience = PATIENCE] = process.argv.slice(2).map(Number);
   const mine = Number.isInteger(part) && part >= 1 && part <= parts ? dealFiles(testFiles(), part, parts) : [];
   if (!mine.length) {
-    console.error('No such part. Usage: node tools/unit-part.ts <part> <parts> [seconds to wait]\n       node tools/unit-part.ts times');
+    console.error(
+      'No such part. Usage: node tools/unit-part.ts <part> <parts> [seconds to wait]\n       node tools/unit-part.ts times',
+    );
     process.exit(1);
   }
-  process.exitCode = await runInOrder([...new Set([...mine, ON_EACH])], patience) ? 0 : 1;
+  process.exitCode = (await runInOrder([...new Set([...mine, ON_EACH])], patience)) ? 0 : 1;
 }

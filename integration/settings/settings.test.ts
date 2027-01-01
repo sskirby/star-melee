@@ -6,7 +6,10 @@ import { adoptSettings, changedSettings, setSetting, settings } from '../../src/
 import type { ControlsConfig, TweakFiles } from '../../src/config/types.ts';
 
 /** The buttons of a setting that are pressed. */
-const pressed = (p: BareGame, label: string): string[] => [...p.html(`aria-label="${label}"`).matchAll(/<button[^>]*aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map(([, word]) => word);
+const pressed = (p: BareGame, label: string): string[] =>
+  [...p.html(`aria-label="${label}"`).matchAll(/<button[^>]*aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map(
+    ([, word]) => word,
+  );
 
 /** The menu with the settings over it. */
 async function settingsOverMenu() {
@@ -32,7 +35,8 @@ test('the page opens over the menu, and says what it is', async () => {
 });
 
 test('no key reaches the menu behind the settings', async () => {
-  const p = await settingsOverMenu(), { ship } = p.game.picks[0];
+  const p = await settingsOverMenu(),
+    { ship } = p.game.picks[0];
   p.press('KeyS');
   assert.equal(p.game.picks[0].ship, ship);
 });
@@ -87,26 +91,36 @@ async function inAFight() {
 }
 for (const [screen, there] of [
   ['menu', () => openGame()],
-  ['online', async () => {
-    const p = await openGame();
-    p.game.lobby.open();
-    return p;
-  }],
-  ['pause', async () => {
-    const p = await inAFight();
-    p.press('Escape');
-    return p;
-  }],
-  ['over', async () => {
-    const p = await inAFight();
-    p.game.startsIn = 0; // (past the countdown)
-    p.game.world!.damageShip(p.game.world!.ships[0], 999, 0, 0);
-    p.tickUntil(() => p.game.state === 'over', 300);
-    return p;
-  }],
+  [
+    'online',
+    async () => {
+      const p = await openGame();
+      p.game.lobby.open();
+      return p;
+    },
+  ],
+  [
+    'pause',
+    async () => {
+      const p = await inAFight();
+      p.press('Escape');
+      return p;
+    },
+  ],
+  [
+    'over',
+    async () => {
+      const p = await inAFight();
+      p.game.startsIn = 0; // (past the countdown)
+      p.game.world!.damageShip(p.game.world!.ships[0], 999, 0, 0);
+      p.tickUntil(() => p.game.state === 'over', 300);
+      return p;
+    },
+  ],
 ] as const) {
   test(`F10 opens and closes the settings on the screen "${screen}"`, async () => {
-    const p = await there(), { state } = p.game;
+    const p = await there(),
+      { state } = p.game;
     assertToggles(p, screen);
     assert.equal(p.game.state, state);
   });
@@ -135,7 +149,8 @@ test('F10 does not open the settings over the config editor', async () => {
 });
 
 test('the settings can have another key than F10', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.openSidePage('keys');
   game.askForKey({ use: 'settings' });
   p.press('KeyO');
@@ -147,10 +162,23 @@ test('the settings can have another key than F10', async () => {
   assert.equal(game.sidePage, 'settings');
 });
 
-for (const [why, taken] of [['does something else', () => ({ mute: 'KeyO' })], ['a player flies with', (players: ControlsConfig['players']) => ({ players: [{ ...players[0], primary: 'KeyO' }, ...players.slice(1)] })]] as const) {
+for (const [why, taken] of [
+  ['does something else', () => ({ mute: 'KeyO' })],
+  [
+    'a player flies with',
+    (players: ControlsConfig['players']) => ({ players: [{ ...players[0], primary: 'KeyO' }, ...players.slice(1)] }),
+  ],
+] as const) {
   test(`the settings go without a key that ${why}`, async () => {
     const { players } = (await openGame()).game.config.controls;
-    const p = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { settings: 'KeyO', ...taken(players) } }) } });
+    const p = await openGame({
+      saved: {
+        'starMelee.settings': JSON.stringify({
+          keyLayout: 'custom',
+          customKeys: { settings: 'KeyO', ...taken(players) },
+        }),
+      },
+    });
     assert.equal(p.game.settingsKey, undefined);
     p.press('KeyO');
     assert.equal(p.game.sidePage, null);
@@ -158,18 +186,27 @@ for (const [why, taken] of [['does something else', () => ({ mute: 'KeyO' })], [
   });
 }
 
-test('Shift+F10 and Alt+F10 stay the browser\'s, as does an F10 that an input method takes, unless a player flies with F10', async () => {
-  const p = await openGame(), { game } = p;
+test("Shift+F10 and Alt+F10 stay the browser's, as does an F10 that an input method takes, unless a player flies with F10", async () => {
+  const p = await openGame(),
+    { game } = p;
   for (const held of ['ShiftLeft', 'AltLeft']) {
     p.down(held);
     assert.ok(!p.down('F10').defaultPrevented, held);
     for (const code of ['F10', held]) p.up(code);
   }
-  for (const typing of [{ isComposing: true }, { keyCode: 229 }]) assert.ok(!p.page.window.send('keydown', { code: 'F10', ...typing }).defaultPrevented);
+  for (const typing of [{ isComposing: true }, { keyCode: 229 }])
+    assert.ok(!p.page.window.send('keydown', { code: 'F10', ...typing }).defaultPrevented);
   p.tick();
   assert.equal(game.sidePage, null);
   const [one, ...others] = game.config.controls.players;
-  const flown = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { pause: 'F9', players: [{ ...one, thrust: 'ShiftLeft', primary: 'F10' }, ...others] } }) } });
+  const flown = await openGame({
+    saved: {
+      'starMelee.settings': JSON.stringify({
+        keyLayout: 'custom',
+        customKeys: { pause: 'F9', players: [{ ...one, thrust: 'ShiftLeft', primary: 'F10' }, ...others] },
+      }),
+    },
+  });
   flown.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
   for (const code of ['ShiftLeft', 'F10']) flown.down(code);
   assert.ok(flown.game.keys.player(0).primary);
@@ -178,7 +215,8 @@ test('Shift+F10 and Alt+F10 stay the browser\'s, as does an F10 that an input me
 });
 
 test('what a key or a button is held for does not happen behind the settings', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   p.destroy(1);
@@ -205,7 +243,8 @@ test('a key that opens the settings moves no highlight', async () => {
 
 /** The result of a fight, with H for the settings. */
 async function resultWithH() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.config.controls.settings = 'KeyH';
   game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
   game.startsIn = 0; // (past the countdown)
@@ -226,7 +265,7 @@ test('the gear names no key on a replay, which uses H itself', async () => {
   assert.equal(gearTitle(p), 'Settings');
 });
 
-test('the settings go without a key that acts on the campaign\'s map, but only there', async () => {
+test("the settings go without a key that acts on the campaign's map, but only there", async () => {
   const { game } = await openGame();
   game.config.controls.settings = 'Space';
   game.setMode('campaign');
@@ -240,13 +279,25 @@ test('the gear names no key on a touch screen', async () => {
   assert.equal(gearTitle(await openGame({ touch: true })), 'Settings');
 });
 
-const SWITCHES = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Ship markers', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes', 'Highlights afterwards'];
+const SWITCHES = [
+  'Camera shake',
+  'Detail',
+  'Show frame rate',
+  'Crew and energy around ships',
+  'Ship markers',
+  'Rings showing gravity',
+  'Arrow out of deep gravity',
+  'Jokes',
+  'Highlights afterwards',
+];
 const switches = (p: BareGame) => SWITCHES.map((label) => pressed(p, label));
 const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off']];
 /** The settings, after every one of them was changed. */
 async function allChanged() {
-  const p = await settingsOverMenu(), { game } = p;
-  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) game.changeSetting(key, false);
+  const p = await settingsOverMenu(),
+    { game } = p;
+  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const)
+    game.changeSetting(key, false);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
   game.changeSetting('shipMarks', 'off');
@@ -266,7 +317,14 @@ test('the switches start out as the defaults are', async () => {
   assert.equal(p.shows('fps'), false);
 });
 
-for (const [saved, now] of [[true, 'On'], [false, 'Off'], ['on', 'On'], ['off', 'Off'], ['auto', 'Auto'], ['junk', 'Auto']] as const) {
+for (const [saved, now] of [
+  [true, 'On'],
+  [false, 'Off'],
+  ['on', 'On'],
+  ['off', 'Off'],
+  ['auto', 'Auto'],
+  ['junk', 'Auto'],
+] as const) {
   test(`ship markers saved as ${JSON.stringify(saved)} are ${now}`, async () => {
     const p = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ shipMarks: saved }) } });
     p.game.openSidePage('settings');
@@ -289,7 +347,8 @@ test('high detail that was set by hand counts on a phone too', async () => {
 });
 
 test('Save battery is a detail of its own, drawn as low and kept for the next visit', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.openSidePage('settings');
   game.changeSetting('detail', 'battery');
   assert.deepEqual([pressed(p, 'Detail'), game.renderer.lowPower], [['Save battery'], true]);
@@ -321,7 +380,11 @@ test('the address can ask for a detail and the frame rate for one visit, until t
   const p = await openGame({ query: '?quality=low&fps', saved: { 'starMelee.settings': '{"detail":"high"}' } });
   assert.deepEqual([settings().detail, settings().frameRate, p.game.renderer.lowPower], ['low', true, true]);
   p.game.changeSetting('jokes', false);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { detail: 'high', jokes: false }, 'it is not saved');
+  assert.deepEqual(
+    JSON.parse(p.page.localStorage.getItem('starMelee.settings')!),
+    { detail: 'high', jokes: false },
+    'it is not saved',
+  );
   p.game.changeSetting('detail', 'high');
   p.game.changeSetting('frameRate', false);
   assert.deepEqual([settings().detail, settings().frameRate, p.game.renderer.lowPower], ['high', false, false]);
@@ -338,22 +401,29 @@ test('a setting changed here leaves alone what another tab has saved since', asy
   const p = await openGame();
   p.page.localStorage.setItem('starMelee.settings', '{"detail":"low","jokes":false}');
   p.game.changeSetting('frameRate', true);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { detail: 'low', jokes: false, frameRate: true });
+  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), {
+    detail: 'low',
+    jokes: false,
+    frameRate: true,
+  });
   p.page.localStorage.setItem('starMelee.settings', '{"frameRate":false}');
   p.game.changeSetting('wayOut', false);
   assert.equal(settings().frameRate, false, 'nor is an older choice of this one put back');
 });
 
-test('what can\'t be saved still counts until the page closes', async () => {
+test("what can't be saved still counts until the page closes", async () => {
   const p = await openGame({ saved: { 'starMelee.settings': '{"jokes":true}' } });
-  p.page.localStorage.setItem = () => { throw new Error('full'); };
+  p.page.localStorage.setItem = () => {
+    throw new Error('full');
+  };
   p.game.changeSetting('jokes', false);
   p.game.changeSetting('wayOut', false);
   assert.deepEqual([settings().jokes, settings().wayOut], [false, false]);
 });
 
 test('the frame rate shows over a fight and beside its switch, and not over a menu', async () => {
-  const p = await openGame({ query: '?fps' }), { game } = p;
+  const p = await openGame({ query: '?fps' }),
+    { game } = p;
   assert.equal(p.shows('fps'), false, 'menu');
   game.openSidePage('settings');
   assert.equal(p.shows('fps'), true, 'settings');
@@ -379,7 +449,14 @@ for (const [screen, there, gear] of [
   ['the menu', () => {}, true],
   ['the online dialog', (p: BareGame) => p.game.lobby.open(), true],
   ['a fight', (p: BareGame) => p.game.startMatch({ seed: 1 }), false],
-  ['the pause screen', (p: BareGame) => { p.game.startMatch({ seed: 1 }); p.press('Escape'); }, true],
+  [
+    'the pause screen',
+    (p: BareGame) => {
+      p.game.startMatch({ seed: 1 });
+      p.press('Escape');
+    },
+    true,
+  ],
   ['the config editor', (p: BareGame) => p.game.setOverlay('tweaks'), false],
 ] as const) {
   test(`${screen} ${gear ? 'has' : 'has not'} the gear`, async () => {
@@ -418,7 +495,8 @@ test('Esc closes only the settings over the online dialog', async () => {
 });
 
 test('a replay stands still behind the settings', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.startMatch({ seed: 1 });
   for (let i = 0; i < 120; i++) game.tick(1 / 60);
   p.destroy(0);
@@ -439,8 +517,12 @@ test('a replay stands still behind the settings', async () => {
 
 const TWEAKS = { 'config/game.json': { arena: { width: 4700 } } };
 /** What the gear is called, whether it has its wrench, and whether it is gold. */
-const gear = (p: BareGame) => { const html = p.html('id="btn-settings"'); return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench'), html.includes('text-gold')]; };
-const PLAIN = ['Settings', false, false], TWEAKED = ['Settings, tweaks are on', true, true];
+const gear = (p: BareGame) => {
+  const html = p.html('id="btn-settings"');
+  return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench'), html.includes('text-gold')];
+};
+const PLAIN = ['Settings', false, false],
+  TWEAKED = ['Settings, tweaks are on', true, true];
 /** In a room as its guest, with nobody at the other end, who plays with these tweaks. */
 function asGuest(p: BareGame, files: TweakFiles) {
   const { game } = p;
@@ -464,29 +546,33 @@ test('the gear is plain while tweaks are off for a visit', async () => {
   assert.deepEqual(gear(p), PLAIN);
 });
 
-test('a guest\'s gear has a wrench while the host\'s tweaks are played with', async () => {
+test("a guest's gear has a wrench while the host's tweaks are played with", async () => {
   const p = await openGame();
   asGuest(p, TWEAKS);
   assert.deepEqual(gear(p), TWEAKED);
 });
 
-test('a guest\'s own ships and rules, which are not in use, give the gear no wrench', async () => {
+test("a guest's own ships and rules, which are not in use, give the gear no wrench", async () => {
   const p = await openGame({ tweaks: TWEAKS });
   asGuest(p, {});
   assert.deepEqual(gear(p), PLAIN);
 });
 
-for (const [what, kept] of [['sounds', { 'config/sound.json': { masterVolume: 0.3 } }], ['connection settings', { 'config/net.json': { hashCheckSeconds: 3 } }]] as const) test(`a guest's own ${what}, which stay in use, give the gear a wrench`, async () => {
-  const p = await openGame({ tweaks: { ...TWEAKS, ...kept } });
-  asGuest(p, {});
-  assert.deepEqual(gear(p), TWEAKED);
-});
+for (const [what, kept] of [
+  ['sounds', { 'config/sound.json': { masterVolume: 0.3 } }],
+  ['connection settings', { 'config/net.json': { hashCheckSeconds: 3 } }],
+] as const)
+  test(`a guest's own ${what}, which stay in use, give the gear a wrench`, async () => {
+    const p = await openGame({ tweaks: { ...TWEAKS, ...kept } });
+    asGuest(p, {});
+    assert.deepEqual(gear(p), TWEAKED);
+  });
 
-test('the settings tell a guest with tweaks that the ships and rules are the host\'s', async () => {
+test("the settings tell a guest with tweaks that the ships and rules are the host's", async () => {
   const p = await openGame({ tweaks: TWEAKS });
   asGuest(p, {});
   p.game.openSidePage('settings');
-  assert.equal(p.text('tweaks-note'), 'The ships and rules are the host\'s, not your own.');
+  assert.equal(p.text('tweaks-note'), "The ships and rules are the host's, not your own.");
 });
 
 test('the settings say how many files are tweaked', async () => {
@@ -544,7 +630,7 @@ test('of the settings, those that are otherwise than they come are told, by name
   assert.deepEqual(changedSettings(), { detail: 'low', jokes: false });
 });
 
-test('keys of a player\'s own are told of, but not which', async () => {
+test("keys of a player's own are told of, but not which", async () => {
   await openGame();
   setSetting('customKeys', {});
   setSetting('keyLayout', 'custom');

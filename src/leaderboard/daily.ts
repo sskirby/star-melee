@@ -7,7 +7,10 @@ import type { ShownRun } from './sent-run.ts';
 import { reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 
 /** What the service says of a day: `run` is null if nobody flew then. */
-export interface DayList { run: DayRun | null; runs: readonly ShownRun[] }
+export interface DayList {
+  run: DayRun | null;
+  runs: readonly ShownRun[];
+}
 
 /** How long to wait for an answer. */
 const GIVE_UP_MS = 15_000;
@@ -20,7 +23,18 @@ const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as numb
 export function readDay(answer: unknown): DayList & { today: number; left: number } {
   const { today, left, run } = (answer ?? {}) as { today?: unknown; left?: unknown; run?: Partial<DayRun> | null };
   if (!whole(today) || !whole(left) || run === undefined) throw new Error('No day');
-  if (run && !(whole(run.day) && whole(run.seed) && typeof run.ship === 'string' && Array.isArray(run.opponents) && run.opponents.length && run.opponents.every((id) => typeof id === 'string'))) throw new Error('No run of the day');
+  if (
+    run &&
+    !(
+      whole(run.day) &&
+      whole(run.seed) &&
+      typeof run.ship === 'string' &&
+      Array.isArray(run.opponents) &&
+      run.opponents.length &&
+      run.opponents.every((id) => typeof id === 'string')
+    )
+  )
+    throw new Error('No run of the day');
   return { today, left, run: run as DayRun | null, runs: shownRuns(answer) };
 }
 
@@ -45,21 +59,43 @@ export class Daily {
   /** Done before a list is seen. */
   private readonly prepare: (today: number) => Promise<void>;
 
-  constructor(changed: () => void, prepare: (today: number) => Promise<void>) { this.changed = changed; this.prepare = prepare; }
+  constructor(changed: () => void, prepare: (today: number) => Promise<void>) {
+    this.changed = changed;
+    this.prepare = prepare;
+  }
 
-  get loading(): boolean { return !!this.underWay; }
+  get loading(): boolean {
+    return !!this.underWay;
+  }
   /** What everyone flies now. Null until it is known, and again once the day is over. */
-  get run(): DayRun | null { return this.today !== null && Date.now() < this.ends ? this.days.get(this.today)?.run ?? null : null; }
+  get run(): DayRun | null {
+    return this.today !== null && Date.now() < this.ends ? (this.days.get(this.today)?.run ?? null) : null;
+  }
   /** Today's run couldn't be loaded the last time. */
-  get down(): boolean { return this.failed.has(null); }
+  get down(): boolean {
+    return this.failed.has(null);
+  }
   /** Nor could the list on show. */
-  get listDown(): boolean { return this.failed.has(this.looking); }
+  get listDown(): boolean {
+    return this.failed.has(this.looking);
+  }
   /** The day on show. */
-  get day(): number | null { return this.looking ?? this.today; }
+  get day(): number | null {
+    return this.looking ?? this.today;
+  }
   /** Its list, once it is loaded. */
-  get list(): DayList | null { return this.day === null ? null : this.days.get(this.day) ?? null; }
+  get list(): DayList | null {
+    return this.day === null ? null : (this.days.get(this.day) ?? null);
+  }
   /** Is there a day to go to, this many days on? */
-  has(step: number): boolean { return this.day !== null && this.today !== null && this.day + step <= this.today && this.day + step >= firstKept(this.today); }
+  has(step: number): boolean {
+    return (
+      this.day !== null &&
+      this.today !== null &&
+      this.day + step <= this.today &&
+      this.day + step >= firstKept(this.today)
+    );
+  }
 
   /** Look at the list so many days on. */
   go(step: number): void {
@@ -72,12 +108,14 @@ export class Daily {
   }
 
   /** Today's run is on screen: when the day is over, see what the next one brings. */
-  keepUp(): void { if (!this.run && !this.underWay && Date.now() >= this.waitUntil) void this.load(undefined, null); }
+  keepUp(): void {
+    if (!this.run && !this.underWay && Date.now() >= this.waitUntil) void this.load(undefined, null);
+  }
 
   /** Say what went wrong, each kind of trouble once. */
   private report(cause: unknown, answered: boolean): void {
     if (cause instanceof ServiceTrouble) return; // (it says so itself)
-    const message = answered ? 'The daily run can\'t be loaded' : 'The daily run could not be reached';
+    const message = answered ? "The daily run can't be loaded" : 'The daily run could not be reached';
     if (this.reported.has(message)) return;
     this.reported.add(message);
     if (answered) reportError(new Error(message, { cause }), { why: String(cause) });
@@ -91,12 +129,17 @@ export class Daily {
     this.underWay = mine;
     await null; // the screen that asks is still being drawn
     this.changed();
-    let failed = false, answered = false;
+    let failed = false,
+      answered = false;
     try {
-      const res = await fetch(`${LEADERBOARD_URL}/daily${mine.day === null ? '' : `?day=${mine.day}`}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
+      const res = await fetch(`${LEADERBOARD_URL}/daily${mine.day === null ? '' : `?day=${mine.day}`}`, {
+        cache,
+        signal: AbortSignal.timeout(GIVE_UP_MS),
+      });
       const text = await res.text();
       answered = true;
-      if (res.status === 400 && mine.day !== null) { // that day has just gone
+      if (res.status === 400 && mine.day !== null) {
+        // that day has just gone
         if (this.underWay !== mine) return;
         this.underWay = null;
         await this.loadToday();
@@ -111,9 +154,15 @@ export class Daily {
         this.today = today;
         this.ends = Date.now() + left;
       }
-    } catch (e) { failed = true; this.report(e, answered); }
+    } catch (e) {
+      failed = true;
+      this.report(e, answered);
+    }
     if (!failed) this.failed.delete(mine.day);
-    if (this.underWay !== mine) { this.changed(); return; } // the player went on to another day (but today's run may be known now)
+    if (this.underWay !== mine) {
+      this.changed();
+      return;
+    } // the player went on to another day (but today's run may be known now)
     this.underWay = null;
     if (failed) {
       this.failed.add(mine.day);

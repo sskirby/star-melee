@@ -9,7 +9,10 @@ import type { AmbushConfig } from '../config/types.ts';
 import type { Rng } from '../maths/util.ts';
 
 /** The side that lies in wait. */
-export interface AmbushPlan { side: number; spec: AmbushConfig }
+export interface AmbushPlan {
+  side: number;
+  spec: AmbushConfig;
+}
 
 /** How far off to the left or the right a gate may be, up or down: not straight above or below, where the screen has less room. */
 const SLANT = toRadians(35 as Parameters<typeof toRadians>[0]);
@@ -20,6 +23,7 @@ const FURTHER = 0.25;
 export function flank(world: World, { side, spec }: AmbushPlan, s: Ship, rng: Rng): Point | null {
   const prey = world.ships.find((one) => one.alive && one.side !== side);
   if (!prey) return null;
-  const slant = radians((rng() * 2 - 1) * SLANT), across = world.placesInTeam[world.ships.indexOf(s)] % 2 ? turned(slant, HALF_TURN) : slant;
+  const slant = radians((rng() * 2 - 1) * SLANT),
+    across = world.placesInTeam[world.ships.indexOf(s)] % 2 ? turned(slant, HALF_TURN) : slant;
   return world.arena.pointFrom(prey, across, spec.away * (1 + rng() * FURTHER));
 }

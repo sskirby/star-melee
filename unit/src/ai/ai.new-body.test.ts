@@ -8,7 +8,8 @@ import { afterLoss } from '../sim/new-body.set-up.ts';
 const { delaySeconds } = config.centralBody.change;
 
 test('the computer keeps clear of the body that is coming, before it has grown', () => {
-  const w = afterLoss(), pilot = new AIPilot(w, w.ships[1]);
+  const w = afterLoss(),
+    pilot = new AIPilot(w, w.ships[1]);
   run(w, delaySeconds + 0.1);
   w.theme.centralBody.radius = 200;
   assert.ok(pilot.safeDistance(w.centralBody) > 200);

@@ -15,14 +15,27 @@ async function custom(saved?: Record<string, string>): Promise<BareGame> {
   return p;
 }
 /** What is pressed in a row of it. */
-const picked = (p: BareGame, row: string) => p.html(`data-hazard="${row}"`).match(/<button[^>]* aria-pressed="true".*?<\/button>/g)!.map(words);
+const picked = (p: BareGame, row: string) =>
+  p
+    .html(`data-hazard="${row}"`)
+    .match(/<button[^>]* aria-pressed="true".*?<\/button>/g)!
+    .map(words);
 /** The ids of the rules that are marked as picked. */
-const rulesPicked = (p: BareGame) => p.html('id="arena-rules"').split('<button').filter((b) => b.includes('aria-pressed="true"')).map((b) => b.split('data-rule="')[1].split('"')[0]);
+const rulesPicked = (p: BareGame) =>
+  p
+    .html('id="arena-rules"')
+    .split('<button')
+    .filter((b) => b.includes('aria-pressed="true"'))
+    .map((b) => b.split('data-rule="')[1].split('"')[0]);
 /** A duel, begun. */
-const fight = (p: BareGame, seed = 1) => { p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed }); return p.game.world!; };
+const fight = (p: BareGame, seed = 1) => {
+  p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed });
+  return p.game.world!;
+};
 
 test('the button among the options says which special rule is picked', async () => {
-  const p = await openGame(), says = () => p.text('btn-arena');
+  const p = await openGame(),
+    says = () => p.text('btn-arena');
   p.game.showOptions(true);
   assert.equal(says(), 'Standard ›');
   p.game.setArena({ rule: 'slippery' });
@@ -45,20 +58,26 @@ test('Esc goes back from the custom hazards to the options, and from there to th
   assert.deepEqual([p.shows('mode-options'), p.game.overlay], [false, 'menu']);
 });
 
-for (const [page, says] of [['arena', 'Special rules.'], ['customHazards', 'Custom hazards.']] as const) test(`a screen reader hears that a panel is up: ${says}`, async () => {
-  const p = await openGame();
-  p.game.openSidePage(page);
-  p.assertSays('announcer', says);
-});
+for (const [page, says] of [
+  ['arena', 'Special rules.'],
+  ['customHazards', 'Custom hazards.'],
+] as const)
+  test(`a screen reader hears that a panel is up: ${says}`, async () => {
+    const p = await openGame();
+    p.game.openSidePage(page);
+    p.assertSays('announcer', says);
+  });
 
 test('keys reach nothing on the menu under the panel', async () => {
-  const p = await custom(), ships = p.game.picks.map((x) => x.ship);
+  const p = await custom(),
+    ships = p.game.picks.map((x) => x.ship);
   for (const key of ['KeyS', 'KeyT', 'ArrowDown']) p.press(key);
   assert.deepEqual([p.game.mode, p.game.picks.map((x) => x.ship)], ['duel', ships]);
 });
 
 test('with a planet picked, the row for flares is off and those for mines and platforms are on', async () => {
-  const p = await custom(), off = (row: string) => p.html(`data-hazard="${row}"`).includes('disabled=""');
+  const p = await custom(),
+    off = (row: string) => p.html(`data-hazard="${row}"`).includes('disabled=""');
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet' } });
   assert.deepEqual(['flares', 'minefield', 'platforms'].map(off), [true, false, false]);
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star' } });
@@ -66,8 +85,11 @@ test('with a planet picked, the row for flares is off and those for mines and pl
 });
 
 test('the map shows what is picked', async () => {
-  const p = await custom(), on = (part: string) => p.all(`class="${part} `).length;
-  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet', minefield: 'on', platforms: 'two', powerUps: 'many' } });
+  const p = await custom(),
+    on = (part: string) => p.all(`class="${part} `).length;
+  p.game.setArena({
+    hazards: { ...NORMAL_CUSTOM, centre: 'planet', minefield: 'on', platforms: 'two', powerUps: 'many' },
+  });
   assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [1, 2, 3, 0, 0]);
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', platforms: 'two', powerUps: 'off' } });
   assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [0, 0, 0, 2, 0]);
@@ -96,22 +118,30 @@ test('the browser remembers the rule and the hazards', async () => {
 });
 
 test('a hazard level saved before it was kept with the arena still counts', async () => {
-  assert.deepEqual((await openGame({ saved: { 'starMelee.hazards': 'low' } })).game.arena, { hazards: 'low', rule: null });
+  assert.deepEqual((await openGame({ saved: { 'starMelee.hazards': 'low' } })).game.arena, {
+    hazards: 'low',
+    rule: null,
+  });
 });
 
-for (const junk of ['{', '5', '{"hazards":{"centre":"moon"},"rule":null}']) test(`a saved arena that reads ${junk} is the usual one`, async () => {
-  const { arena, customHazards } = (await openGame({ saved: { [ARENA_KEY]: junk } })).game;
-  assert.deepEqual([arena, customHazards], [{ hazards: 'normal', rule: null }, NORMAL_CUSTOM]);
-});
+for (const junk of ['{', '5', '{"hazards":{"centre":"moon"},"rule":null}'])
+  test(`a saved arena that reads ${junk} is the usual one`, async () => {
+    const { arena, customHazards } = (await openGame({ saved: { [ARENA_KEY]: junk } })).game;
+    assert.deepEqual([arena, customHazards], [{ hazards: 'normal', rule: null }, NORMAL_CUSTOM]);
+  });
 
 test('a special rule goes for both ships of a duel', async () => {
   const p = await openGame();
   p.game.setArena({ rule: 'slippery' });
-  assert.deepEqual(fight(p).ships.map((s) => s.cfg.thrust / p.game.shipById(s.cfg.id)!.thrust), [2, 2]);
+  assert.deepEqual(
+    fight(p).ships.map((s) => s.cfg.thrust / p.game.shipById(s.cfg.id)!.thrust),
+    [2, 2],
+  );
 });
 
 test('a special rule goes for every ship of a melee of two teams', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setArena({ rule: 'slippery' });
   game.setMode('melee');
   game.seating.setSides('teams');
@@ -147,7 +177,7 @@ test('a duel has no switch for a changing centre, nor a word about it', async ()
   p.assertNeverSays('arena', 'centre');
 });
 
-test('with a goal or a mission the centre can\'t be made to change', async () => {
+test("with a goal or a mission the centre can't be made to change", async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true });
   p.game.seating.setGoal({ kind: 'tug' });
@@ -156,8 +186,9 @@ test('with a goal or a mission the centre can\'t be made to change', async () =>
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
 });
 
-test('the panel says why the centre can\'t be made to change', async () => {
-  const p = await teamMelee(), why = 'The centre can only change when the last one flying wins.';
+test("the panel says why the centre can't be made to change", async () => {
+  const p = await teamMelee(),
+    why = 'The centre can only change when the last one flying wins.';
   p.game.openSidePage('arena');
   p.assertNeverSays('arena', why);
   p.game.seating.setGoal({ kind: 'convoy' });
@@ -196,18 +227,21 @@ test('the browser remembers that the centre changes, also after other hazards ar
   assert.deepEqual(p.game.arena, { hazards: 'high', rule: null, changing: true });
 });
 
-for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with a changing centre, a loss changes it`, async () => {
-  const p = await openGame(), { game } = p;
-  game.setMode('melee');
-  game.seating.setSides(sides);
-  game.setArena({ changing: true });
-  game.startMatch({ seed: 1 });
-  game.world!.damageShip(game.world!.ships[0], 9999);
-  assert.ok(game.world!.bodyChange);
-});
+for (const sides of ['free', 'teams'] as const)
+  test(`in a melee (${sides}) with a changing centre, a loss changes it`, async () => {
+    const p = await openGame(),
+      { game } = p;
+    game.setMode('melee');
+    game.seating.setSides(sides);
+    game.setArena({ changing: true });
+    game.startMatch({ seed: 1 });
+    game.world!.damageShip(game.world!.ships[0], 9999);
+    assert.ok(game.world!.bodyChange);
+  });
 
 test('in a tug of war it never changes, whatever was picked before', async () => {
-  const p = await teamMelee(), { game } = p;
+  const p = await teamMelee(),
+    { game } = p;
   game.setArena({ changing: true });
   game.seating.setGoal({ kind: 'tug' });
   game.startMatch({ seed: 1 });
@@ -252,11 +286,15 @@ test('a surprise is told by its real name', async () => {
   p.game.setArena({ rule: 'surprise' });
   fight(p);
   p.tick();
-  assert.ok(p.game.config.game.arenaRules.some((r) => p.text('fight-rule').startsWith(r.name)), p.text('fight-rule'));
+  assert.ok(
+    p.game.config.game.arenaRules.some((r) => p.text('fight-rule').startsWith(r.name)),
+    p.text('fight-rule'),
+  );
 });
 
 test('a gauntlet has neither the rule nor the hazards that were picked for other fights', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setArena({ rule: 'slippery', hazards: { ...NORMAL_CUSTOM, asteroids: 'packed' } });
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
@@ -268,7 +306,8 @@ test('a gauntlet has neither the rule nor the hazards that were picked for other
 test('a replay shows the fight under its rule', async () => {
   const p = await openGame();
   p.game.setArena({ rule: 'slippery' });
-  const w = fight(p), { thrust } = w.ships[0].cfg;
+  const w = fight(p),
+    { thrust } = w.ships[0].cfg;
   p.destroy(1);
   p.game.setArena({ rule: null });
   p.game.rewatch.watch();

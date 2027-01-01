@@ -13,6 +13,9 @@ export const improbability: AbilityRules<ImprobabilityAbility> = {
   want: (pilot, _, { enemy, distance }, { affordable }) => {
     const s = pilot.ship;
     if (!affordable || !enemy) return false;
-    return incoming(pilot, SHIELD_WARNING) || (distance < IMPROBABILITY_DISTANCE && s.energy >= s.cfg.energy.max * IMPROBABILITY_ENERGY);
+    return (
+      incoming(pilot, SHIELD_WARNING) ||
+      (distance < IMPROBABILITY_DISTANCE && s.energy >= s.cfg.energy.max * IMPROBABILITY_ENERGY)
+    );
   },
 };

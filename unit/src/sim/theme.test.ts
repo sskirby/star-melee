@@ -22,28 +22,34 @@ test('game.json sets every variety field', () => {
 });
 
 test('the same seed rolls the same planet and asteroids', () => {
-  for (let seed = 1; seed <= 200; seed++) assert.deepEqual(rollTheme(config, seed), rollTheme(config, seed), `seed ${seed}`);
+  for (let seed = 1; seed <= 200; seed++)
+    assert.deepEqual(rollTheme(config, seed), rollTheme(config, seed), `seed ${seed}`);
 });
 
-test('a planet is of one of the types in game.json, and of that type\'s kind', () => {
-  for (const { centralBody: p } of rolls()) assert.equal(p.kind, centralBodyTypes!.find((t) => t.type === p.type)!.kind ?? 'planet');
+test("a planet is of one of the types in game.json, and of that type's kind", () => {
+  for (const { centralBody: p } of rolls())
+    assert.equal(p.kind, centralBodyTypes!.find((t) => t.type === p.type)!.kind ?? 'planet');
 });
 
-test('a planet\'s size is rolled from the range', () => {
-  for (const { centralBody: p } of rolls()) assert.ok(p.size >= centralBodyRadiusMultiplier![0] && p.size <= centralBodyRadiusMultiplier![1], `size ${p.size}`);
+test("a planet's size is rolled from the range", () => {
+  for (const { centralBody: p } of rolls())
+    assert.ok(p.size >= centralBodyRadiusMultiplier![0] && p.size <= centralBodyRadiusMultiplier![1], `size ${p.size}`);
 });
 
-test('a planet\'s size sets its radius and mass', () => {
+test("a planet's size sets its radius and mass", () => {
   for (const { centralBody: p } of rolls()) {
     const rolled: CentralBodyType = centralBodyTypes!.find((t) => t.type === p.type)!;
     assert.ok(Math.abs(p.radius - config.centralBody.radius * p.size) < 1e-9);
-    assert.ok(Math.abs(p.mass - config.centralBody.mass * p.size ** massExponent! * (rolled.densityMultiplier ?? 1)) < 1e-3);
+    assert.ok(
+      Math.abs(p.mass - config.centralBody.mass * p.size ** massExponent! * (rolled.densityMultiplier ?? 1)) < 1e-3,
+    );
   }
 });
 
 test('the asteroid count is rolled from its range', () => {
   const [least, most] = countRange();
-  for (const { asteroidCount } of rolls()) assert.ok(asteroidCount >= least && asteroidCount <= most, `${asteroidCount}`);
+  for (const { asteroidCount } of rolls())
+    assert.ok(asteroidCount >= least && asteroidCount <= most, `${asteroidCount}`);
 });
 
 test('every type of planet comes up', () => {
@@ -63,8 +69,26 @@ test('asteroids come as a belt or as a shower', () => {
 test('a type that leaves its looks out gets the defaults, and no types at all gives a plain grey planet', () => {
   const bare = rollTheme({ ...game, variety: { ...game.variety, centralBodyTypes: [{ type: 'rock' }] } }, 1);
   assert.deepEqual(
-    { name: bare.centralBody.name, kind: bare.centralBody.kind, look: bare.centralBody.look, colors: bare.centralBody.colors, atmosphereColor: bare.centralBody.atmosphereColor, clouds: bare.centralBody.clouds, rotationSpeed: bare.centralBody.rotationSpeed, asteroidColor: bare.asteroidColor },
-    { name: 'rock', kind: 'planet', look: 'rock', colors: ['#555555', '#888888', '#aaaaaa', '#dddddd'], atmosphereColor: '#ffffff', clouds: 0.75, rotationSpeed: 6, asteroidColor: '#888888' },
+    {
+      name: bare.centralBody.name,
+      kind: bare.centralBody.kind,
+      look: bare.centralBody.look,
+      colors: bare.centralBody.colors,
+      atmosphereColor: bare.centralBody.atmosphereColor,
+      clouds: bare.centralBody.clouds,
+      rotationSpeed: bare.centralBody.rotationSpeed,
+      asteroidColor: bare.asteroidColor,
+    },
+    {
+      name: 'rock',
+      kind: 'planet',
+      look: 'rock',
+      colors: ['#555555', '#888888', '#aaaaaa', '#dddddd'],
+      atmosphereColor: '#ffffff',
+      clouds: 0.75,
+      rotationSpeed: 6,
+      asteroidColor: '#888888',
+    },
   );
   const none = rollTheme({ ...game, variety: { ...game.variety, centralBodyTypes: [] } }, 1).centralBody;
   assert.equal(none.look, 'terran');
@@ -74,8 +98,9 @@ test('a type that leaves its looks out gets the defaults, and no types at all gi
 /** A world from seed 12345. */
 const world = (rules = config) => new World(rules, [ships[0], ships[1]], { seed: 12345 });
 
-test('the world uses the rolled planet\'s size and gravity, and the rolled asteroid count', () => {
-  const w = world(), t = rollTheme(config, 12345);
+test("the world uses the rolled planet's size and gravity, and the rolled asteroid count", () => {
+  const w = world(),
+    t = rollTheme(config, 12345);
   assert.equal(w.centralBody.r, t.centralBody.radius);
   assert.equal(w.GM, config.physics.gravitationalConstant * t.centralBody.mass);
   assert.equal(w.asteroids.length, t.asteroidCount);
@@ -116,7 +141,7 @@ test('a power that is not whole is rounded to single precision, where engines ag
   }
 });
 
-test('game.json keeps massExponent whole, so that a planet\'s mass is multiplied out', () => {
+test("game.json keeps massExponent whole, so that a planet's mass is multiplied out", () => {
   const exponent = config.variety!.massExponent!;
   assert.ok(Number.isInteger(exponent));
   for (let seed = 1; seed <= 50; seed++) {

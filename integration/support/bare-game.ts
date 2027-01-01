@@ -34,7 +34,11 @@ const SRC = new URL('../../src/', import.meta.url);
 const compiled = new Map<string, string>();
 for (const name of (await readdir(SRC, { recursive: true })).filter((f) => f.endsWith('.tsx'))) {
   const url = new URL(name, SRC);
-  compiled.set(url.href, (await transformWithOxc(await readFile(url, 'utf8'), name, { jsx: { runtime: 'automatic', development: false } })).code);
+  compiled.set(
+    url.href,
+    (await transformWithOxc(await readFile(url, 'utf8'), name, { jsx: { runtime: 'automatic', development: false } }))
+      .code,
+  );
 }
 registerHooks({
   load(url, context, next) {
@@ -50,20 +54,31 @@ const { rereadSettings } = await import('../../src/settings/settings.ts');
 
 const shipped = loadConfig(readJson);
 
-const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': '\'' };
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'" };
 /** The words in some HTML. */
-export const words = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#x27);/g, (e) => ENTITIES[e]).replace(/\s+/g, ' ').trim();
+export const words = (html: string): string =>
+  html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|lt|gt|quot|#x27);/g, (e) => ENTITIES[e])
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** The HTML of every element with this attribute, such as `id="over"`, with what is in it. */
 function elements(html: string, attribute: string): string[] {
   const found: string[] = [];
   for (const open of html.matchAll(/<(\w+)[^>]*>/g)) {
     if (!open[0].includes(` ${attribute}`)) continue;
-    if (open[0].endsWith('/>')) { found.push(open[0]); continue; } // (an <input>, say)
+    if (open[0].endsWith('/>')) {
+      found.push(open[0]);
+      continue;
+    } // (an <input>, say)
     let depth = 0;
     for (const tag of html.slice(open.index).matchAll(new RegExp(`<(/?)${open[1]}\\b[^>]*>`, 'g'))) {
       depth += tag[1] ? -1 : 1;
-      if (depth === 0) { found.push(html.slice(open.index, open.index + tag.index + tag[0].length)); break; }
+      if (depth === 0) {
+        found.push(html.slice(open.index, open.index + tag.index + tag[0].length));
+        break;
+      }
     }
   }
   return found;
@@ -73,7 +88,9 @@ function elements(html: string, attribute: string): string[] {
 class Screen {
   html = '';
   game: RealGame | null = null;
-  render(): void { if (this.game) this.html = htmlOf(App, { g: this.game }); }
+  render(): void {
+    if (this.game) this.html = htmlOf(App, { g: this.game });
+  }
 }
 
 /** The game, and the players at it. */
@@ -84,10 +101,16 @@ export class BareGame {
   /** The keys held down, by `code`. */
   held = new Set<string>();
 
-  constructor(game: RealGame, page: Page, screen: Screen) { this.game = game; this.page = page; this.screen = screen; }
+  constructor(game: RealGame, page: Page, screen: Screen) {
+    this.game = game;
+    this.page = page;
+    this.screen = screen;
+  }
 
   /** Play this many frames of 1/60 s. */
-  tick(frames = 1): void { for (let i = 0; i < frames; i++) this.game.tick(1 / 60); }
+  tick(frames = 1): void {
+    for (let i = 0; i < frames; i++) this.game.tick(1 / 60);
+  }
 
   /** Play frames until `done`, and fail if that takes more than `most`. */
   tickUntil(done: () => boolean, most: number): void {
@@ -99,7 +122,14 @@ export class BareGame {
 
   private key(type: 'keydown' | 'keyup', code: string, repeat = false) {
     const holds = (name: string) => [...this.held].some((c) => c.startsWith(name));
-    return this.page.window.send(type, { code, repeat, ctrlKey: holds('Control'), metaKey: holds('Meta'), shiftKey: holds('Shift'), altKey: holds('Alt') });
+    return this.page.window.send(type, {
+      code,
+      repeat,
+      ctrlKey: holds('Control'),
+      metaKey: holds('Meta'),
+      shiftKey: holds('Shift'),
+      altKey: holds('Alt'),
+    });
   }
 
   /** Hold a key down (by `code`). Again while it is held is the system repeating it. */
@@ -122,7 +152,9 @@ export class BareGame {
   }
 
   /** The players look at another window. */
-  blur(): void { this.page.window.send('blur'); }
+  blur(): void {
+    this.page.window.send('blur');
+  }
 
   /** The page goes out of sight, or (`hidden` false) comes back. */
   hide(hidden = true): void {
@@ -131,10 +163,14 @@ export class BareGame {
   }
 
   /** The tab closes, or goes to another page. `kept`: the browser keeps this one, to show again on Back. */
-  leave(kept = false): void { this.page.window.send('pagehide', { persisted: kept }); }
+  leave(kept = false): void {
+    this.page.window.send('pagehide', { persisted: kept });
+  }
 
   /** The HTML of every element with this attribute, such as `id="over"`. */
-  all(attribute: string): string[] { return elements(this.screen.html, attribute); }
+  all(attribute: string): string[] {
+    return elements(this.screen.html, attribute);
+  }
 
   /** The HTML of the one element with this attribute. */
   html(attribute: string): string {
@@ -144,7 +180,9 @@ export class BareGame {
   }
 
   /** The words in the element with this id. */
-  text(id: string): string { return words(this.html(`id="${id}"`)); }
+  text(id: string): string {
+    return words(this.html(`id="${id}"`));
+  }
 
   /** The heading of the element with this id. */
   title(id: string): string {
@@ -165,7 +203,10 @@ export class BareGame {
     let from = 0;
     for (const part of parts) {
       const at = text.indexOf(part, from);
-      assert.ok(at >= 0, `"${part}" is not in ${id}${text.includes(part) ? ' at that point' : ''}, which says: ${text}`);
+      assert.ok(
+        at >= 0,
+        `"${part}" is not in ${id}${text.includes(part) ? ' at that point' : ''}, which says: ${text}`,
+      );
       from = at + part.length;
     }
   }
@@ -177,10 +218,14 @@ export class BareGame {
   }
 
   /** The words on the buttons in the element with this id. */
-  buttons(id: string): string[] { return [...this.html(`id="${id}"`).matchAll(/<button.*?<\/button>/gs)].map(([b]) => words(b)); }
+  buttons(id: string): string[] {
+    return [...this.html(`id="${id}"`).matchAll(/<button.*?<\/button>/gs)].map(([b]) => words(b));
+  }
 
   /** Whether the element with this id is on the screen. */
-  shows(id: string): boolean { return this.all(`id="${id}"`).length > 0; }
+  shows(id: string): boolean {
+    return this.all(`id="${id}"`).length > 0;
+  }
 
   /** Destroy these players' ships, whatever protects them just now: a gate, or a power-up they drifted into. */
   strike(...players: number[]): void {
@@ -218,15 +263,39 @@ EffectComposer.prototype.render = () => {};
  * A fight begins at once, and goes on at once after a pause: only with `countdown` does it count down first, as for players.
  * Its result comes at once too: only with `highlights` are those played before it.
  */
-export async function openGame({ tweaks: files = {}, saved = {}, query = '', userAgent, touch, printed, countdown = false, highlights = false }: { tweaks?: TweakFiles; saved?: Record<string, string>; query?: string; userAgent?: string; touch?: boolean; printed?: Record<string, string>; countdown?: boolean; highlights?: boolean } = {}): Promise<BareGame> {
+export async function openGame({
+  tweaks: files = {},
+  saved = {},
+  query = '',
+  userAgent,
+  touch,
+  printed,
+  countdown = false,
+  highlights = false,
+}: {
+  tweaks?: TweakFiles;
+  saved?: Record<string, string>;
+  query?: string;
+  userAgent?: string;
+  touch?: boolean;
+  printed?: Record<string, string>;
+  countdown?: boolean;
+  highlights?: boolean;
+} = {}): Promise<BareGame> {
   close();
-  const page = newPage(saved, userAgent, touch, printed), tweaked = Object.keys(files).length;
+  const page = newPage(saved, userAgent, touch, printed),
+    tweaked = Object.keys(files).length;
   page.location.url.search = query;
   rereadSettings();
   const config = tweaked ? loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
   if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
-  const game = new Game(config, { menus: () => screen, hud: (g) => new HudUpdates(g) }, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), editor: fakeEditor });
+  const game = new Game(
+    config,
+    { menus: () => screen, hud: (g) => new HudUpdates(g) },
+    { files, tweaked, saved: tweaked },
+    { gpu: fakeGpu(), editor: fakeEditor },
+  );
   if (!highlights) game.showHighlights = () => false;
   game.setManual();
   game.setRendering(false);

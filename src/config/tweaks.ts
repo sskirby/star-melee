@@ -30,22 +30,30 @@ const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' &
  * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.
  * `order`: every ship of the list as it was saved, if they were moved about. A ship that isn't in it comes last.
  */
-interface ShipListChange { added?: string[]; removed?: string[]; order?: string[] }
+interface ShipListChange {
+  added?: string[];
+  removed?: string[];
+  order?: string[];
+}
 
 function changeShips(shipped: string[], { added = [], removed = [], order = [] }: ShipListChange): string[] {
-  const gone = new Set(removed), place = new Map(order.map((id, i) => [id, i]));
+  const gone = new Set(removed),
+    place = new Map(order.map((id, i) => [id, i]));
   const at = (id: string) => place.get(id) ?? place.size;
   return [...new Set([...shipped, ...added])].filter((id) => !gone.has(id)).sort((a, b) => at(a) - at(b));
 }
 
 /** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
 const isShipListChange = (v: Json): v is ShipListChange =>
-  isObj(v) && Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
+  isObj(v) &&
+  Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
 
 /** What was done to the ship list `shipped` to make it `ships`. */
 function shipChange(shipped: string[], ships: string[]): ShipListChange {
-  const was = new Set(shipped), is = new Set(ships);
-  const added = ships.filter((id) => !was.has(id)), removed = shipped.filter((id) => !is.has(id));
+  const was = new Set(shipped),
+    is = new Set(ships);
+  const added = ships.filter((id) => !was.has(id)),
+    removed = shipped.filter((id) => !is.has(id));
   const change = { ...(added.length && { added }), ...(removed.length && { removed }) };
   return sameJson(changeShips(shipped, change), ships) ? change : { ...change, order: [...ships] };
 }
@@ -54,9 +62,13 @@ function shipChange(shipped: string[], ships: string[]): ShipListChange {
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path);
   // (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.)
-  const file = kind === 'shipList' && isObj(patch) && isShipListChange(patch.ships)
-    ? { ...mergePatch(base, { ...patch, ships: undefined }), ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships) }
-    : mergePatch(base, patch);
+  const file =
+    kind === 'shipList' && isObj(patch) && isShipListChange(patch.ships)
+      ? {
+          ...mergePatch(base, { ...patch, ships: undefined }),
+          ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships),
+        }
+      : mergePatch(base, patch);
   return kind ? fillIn(kind, file, base) : file;
 }
 
@@ -65,7 +77,11 @@ export function tweakFor(path: string, base: Json, edited: Json): Json {
   const kind = kindOf(path);
   const patch = diffPatch(base, kind ? fillIn(kind, edited, base) : edited);
   // (A ship that is in the list twice is a mistake to point out: the list is kept as it is.)
-  const ships = kind === 'shipList' && Array.isArray(base?.ships) && Array.isArray(patch?.ships) && new Set(patch.ships).size === patch.ships.length;
+  const ships =
+    kind === 'shipList' &&
+    Array.isArray(base?.ships) &&
+    Array.isArray(patch?.ships) &&
+    new Set(patch.ships).size === patch.ships.length;
   return ships ? { ...patch, ships: shipChange(base.ships, patch.ships) } : patch;
 }
 
@@ -97,8 +113,11 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
 
 /** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the grafts, or the missions (tweaksMissions, tweaksCampaign). */
 export const countFightFiles = (files: TweakFiles = {}): number =>
-  Object.entries(files).filter(([path, patch]) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)
-    || (path === 'config/campaign.json' && isObj(patch) && isObj(patch.blueprints) && 'grafts' in patch.blueprints)).length;
+  Object.entries(files).filter(
+    ([path, patch]) =>
+      /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path) ||
+      (path === 'config/campaign.json' && isObj(patch) && isObj(patch.blueprints) && 'grafts' in patch.blueprints),
+  ).length;
 
 /** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
@@ -109,7 +128,10 @@ export function tweaksMissions(files: TweakFiles = {}): boolean {
 /** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */
 export function tweaksCampaign(files: TweakFiles = {}): boolean {
   const missions = files['config/missions.json'];
-  return !!files['config/campaign.json'] || (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions));
+  return (
+    !!files['config/campaign.json'] ||
+    (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions))
+  );
 }
 
 /** The tweaks that count for one player alone, whatever the online host's are. */
@@ -121,11 +143,19 @@ export const ownFiles = (files: TweakFiles = {}): TweakFiles =>
  * have is the player's own, and is left out for "new": that of a ship or a sound they added.
  */
 export function tweakedFields(files: TweakFiles = {}, readJson: ReadJson): string[] {
-  const under = (patch: Json, base: Json, name: string): string[] => (!isObj(patch) || !isObj(base) ? [name]
-    : Object.entries(patch).flatMap(([key, inside]) => (Object.hasOwn(base, key) ? under(inside, base[key], `${name}.${key}`) : [`${name}.new`])));
+  const under = (patch: Json, base: Json, name: string): string[] =>
+    !isObj(patch) || !isObj(base)
+      ? [name]
+      : Object.entries(patch).flatMap(([key, inside]) =>
+          Object.hasOwn(base, key) ? under(inside, base[key], `${name}.${key}`) : [`${name}.new`],
+        );
   const names = Object.entries(files).flatMap(([path, patch]) => {
     let base: Json;
-    try { base = readJson(path); } catch { return ['ships/new']; }
+    try {
+      base = readJson(path);
+    } catch {
+      return ['ships/new'];
+    }
     return under(patch, base, path.replace(/^config\//, '').replace(/\.json$/, ''));
   });
   return [...new Set(names)];
@@ -138,9 +168,11 @@ const MAX_TWEAKED_FILES = 400;
 /** Tweaks from outside (an import, an online host): only config files, as objects, of a sane size. Throws if not. */
 export function checkTweakFiles(files: unknown): TweakFiles {
   if (!isObj(files)) throw new Error('Tweaks must be an object of files.');
-  if (Object.keys(files).length > MAX_TWEAKED_FILES) throw new Error(`Those tweaks change more than ${MAX_TWEAKED_FILES} files.`);
+  if (Object.keys(files).length > MAX_TWEAKED_FILES)
+    throw new Error(`Those tweaks change more than ${MAX_TWEAKED_FILES} files.`);
   for (const [path, patch] of Object.entries(files)) {
-    if (!/^config\/(?:[\w-]+\/)?[\w-]+\.json$/.test(path)) throw new Error(`Unexpected file in tweaks: ${String(path).slice(0, 80)}`);
+    if (!/^config\/(?:[\w-]+\/)?[\w-]+\.json$/.test(path))
+      throw new Error(`Unexpected file in tweaks: ${String(path).slice(0, 80)}`);
     if (!isObj(patch)) throw new Error(`Tweaks for ${path} must be an object.`);
   }
   if (JSON.stringify(files).length > MAX_TWEAKS_BYTES) throw new Error('Those tweaks are too big.');
@@ -158,7 +190,11 @@ export function exportTweaks(files: TweakFiles, configVersion = CONFIG_VERSION) 
  */
 export function parseTweaks(text: string, migrations?: Migration[]): { files: TweakFiles; warnings: string[] } {
   let data: Json;
-  try { data = JSON.parse(text); } catch (e) { throw new Error(`That file is not valid JSON: ${(e as Error).message}`); }
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`That file is not valid JSON: ${(e as Error).message}`);
+  }
   const ours = isObj(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
   if (!ours || !isObj(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
@@ -168,7 +204,11 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   const m = migrateTweaks(files, data.configVersion ?? 1, migrations);
   if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
   const settings = [
-    ...(Object.keys(m.settings).length ? ['The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.'] : []),
+    ...(Object.keys(m.settings).length
+      ? [
+          'The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.',
+        ]
+      : []),
     ...(keys ? ['The keys are picked on the Settings page now, which these leave as it is.'] : []),
   ];
   return { files: m.files, warnings: [...m.warnings, ...settings] };
@@ -191,7 +231,11 @@ export class TweakStore {
   /** The saved tweaks were made by a newer build: leave them alone. */
   newer = false;
 
-  constructor(storage: TweakStorage | null = browserStorage(), key = TWEAKS_KEY, migrations: Migration[] | undefined = undefined) {
+  constructor(
+    storage: TweakStorage | null = browserStorage(),
+    key = TWEAKS_KEY,
+    migrations: Migration[] | undefined = undefined,
+  ) {
     this.storage = storage;
     this.key = key;
     this.migrations = migrations;
@@ -211,25 +255,48 @@ export class TweakStore {
       data = null;
     }
     const newerFormat = data?.version > TWEAKS_VERSION; // (then who knows how the rest is laid out)
-    if (!isObj(data?.files) && !newerFormat) { this.warnings = []; this.settings = {}; this.newer = false; return {}; }
-    const m = migrateTweaks(data.files, newerFormat ? Number.MAX_SAFE_INTEGER : data.configVersion ?? 1, this.migrations);
+    if (!isObj(data?.files) && !newerFormat) {
+      this.warnings = [];
+      this.settings = {};
+      this.newer = false;
+      return {};
+    }
+    const m = migrateTweaks(
+      data.files,
+      newerFormat ? Number.MAX_SAFE_INTEGER : (data.configVersion ?? 1),
+      this.migrations,
+    );
     this.warnings = m.warnings;
     this.settings = m.settings;
     this.newer = !!m.newer;
-    if (m.changed) { try { this.save(m.files); } catch { /* the old ones are still there */ } }
+    if (m.changed) {
+      try {
+        this.save(m.files);
+      } catch {
+        /* the old ones are still there */
+      }
+    }
     return m.files;
   }
 
   /** Throws a readable error if the browser won't keep them. */
   save(files: TweakFiles): void {
-    if (!Object.keys(files).length) { this.clear(); return; }
+    if (!Object.keys(files).length) {
+      this.clear();
+      return;
+    }
     try {
       keepIn(this.storage, this.key, JSON.stringify(exportTweaks(files, this.configVersion)));
     } catch (e) {
-      if (e instanceof BlockedError) throw new Error('This browser is set to block saved data, so your tweaks could not be saved. Allow it for this site, then try again.');
+      if (e instanceof BlockedError)
+        throw new Error(
+          'This browser is set to block saved data, so your tweaks could not be saved. Allow it for this site, then try again.',
+        );
       throw new Error(`The browser would not save your tweaks: ${(e as Error).message}`);
     }
   }
 
-  clear() { this.storage?.removeItem(this.key); }
+  clear() {
+    this.storage?.removeItem(this.key);
+  }
 }

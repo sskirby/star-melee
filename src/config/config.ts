@@ -3,12 +3,32 @@
 
 import { deepMerge } from '../maths/util.ts';
 import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from './config-defaults.ts';
-import { checkFile, ConfigError, describeProblems, problemText, solidColors, suggest, withoutTyped, type ConfigFileKind, type Problem } from './schema.ts';
+import {
+  checkFile,
+  ConfigError,
+  describeProblems,
+  problemText,
+  solidColors,
+  suggest,
+  withoutTyped,
+  type ConfigFileKind,
+  type Problem,
+} from './schema.ts';
 import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hull-names.ts';
 import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
-import type { Ability, Config, Json, PowerUpKind, ReadJson, ShipConfig, ShipList, FittedShip, ShipSignature } from './types.ts';
+import type {
+  Ability,
+  Config,
+  Json,
+  PowerUpKind,
+  ReadJson,
+  ShipConfig,
+  ShipList,
+  FittedShip,
+  ShipSignature,
+} from './types.ts';
 import { SURPRISE, RAID, TUG } from './reserved-ids.ts';
 import { isSolid, wreckOf, captainsOption, isTrial, speaksOfShip, startsOf } from './campaign-rules.ts';
 
@@ -19,7 +39,9 @@ export function normalizeShip(raw: unknown): ShipConfig {
     const ab = ship[slot];
     if (!ab) continue;
     if (!Object.hasOwn(ABILITY_DEFAULTS, ab.type)) {
-      throw new Error(`Ship "${ship.id}" ${slot}: unknown ability type "${ab.type}". Use one of ${ABILITY_TYPES.join(', ')}.`);
+      throw new Error(
+        `Ship "${ship.id}" ${slot}: unknown ability type "${ab.type}". Use one of ${ABILITY_TYPES.join(', ')}.`,
+      );
     }
     const full = deepMerge(ABILITY_DEFAULTS[ab.type], ab) as Ability;
     if (full.type === 'projectile' && full.burst) full.burst = { ...BURST_DEFAULTS, ...(full.burst as object) };
@@ -43,7 +65,9 @@ export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]
     let found = checkFile(kind, value, path);
     if (kind === 'ship') {
       // The game can do without a signature, so one that is wrong or not whole doesn't keep a player out.
-      const inSignature = ({ where }: Problem) => where === `${path}: signature` || where.startsWith(`${path}: signature.`), wrong = found.filter((p) => !p.harmless && inSignature(p));
+      const inSignature = ({ where }: Problem) =>
+          where === `${path}: signature` || where.startsWith(`${path}: signature.`),
+        wrong = found.filter((p) => !p.harmless && inSignature(p));
       if (wrong.length) {
         const { signature: _, ...rest } = value as ShipConfig;
         value = rest;
@@ -74,7 +98,17 @@ export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]
   refuse();
   problems.push(...sharedIds(index.ships, raw));
   refuse();
-  const config: Config = { game, controls, ships: raw.map(normalizeShip), sound: withoutNotes(sound), net, teams, gauntlet, campaign, missions };
+  const config: Config = {
+    game,
+    controls,
+    ships: raw.map(normalizeShip),
+    sound: withoutNotes(sound),
+    net,
+    teams,
+    gauntlet,
+    campaign,
+    missions,
+  };
   problems.push(...tooManyShots(index.ships, config.ships));
   refuse();
   config.ships.forEach((ship, i) => {
@@ -89,7 +123,8 @@ export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]
 
 /** Notes (names that start with _) are never checked, so no event may play one as a sound. */
 function withoutNotes(sound: Config['sound']): Config['sound'] {
-  const strip = <T>(named: Record<string, T>) => Object.fromEntries(Object.entries(named).filter(([name]) => !name.startsWith('_')));
+  const strip = <T>(named: Record<string, T>) =>
+    Object.fromEntries(Object.entries(named).filter(([name]) => !name.startsWith('_')));
   return { ...sound, sounds: strip(sound.sounds), events: strip(sound.events) };
 }
 
@@ -97,9 +132,19 @@ function withoutNotes(sound: Config['sound']): Config['sound'] {
 function sharedIds(files: string[], ships: unknown[]): Problem[] {
   const owner = new Map<string, string>();
   return ships.flatMap((ship, i) => {
-    const { id } = ship as ShipConfig, first = owner.get(id);
-    if (first === undefined) { owner.set(id, files[i]); return []; }
-    return [{ where: `config/ships/${files[i]}.json: id`, message: `must be this ship's own: config/ships/${first}.json has "${id}" too`, typed: `"${id}"` }];
+    const { id } = ship as ShipConfig,
+      first = owner.get(id);
+    if (first === undefined) {
+      owner.set(id, files[i]);
+      return [];
+    }
+    return [
+      {
+        where: `config/ships/${files[i]}.json: id`,
+        message: `must be this ship's own: config/ships/${first}.json has "${id}" too`,
+        typed: `"${id}"`,
+      },
+    ];
   });
 }
 
@@ -112,7 +157,9 @@ function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retrea
   const usedBy = new Map<string, string>();
   return keys.flatMap(([use, key]) => {
     if (key === undefined) return [];
-    const problem = (message: string, typed?: string) => [{ where: `config/controls.json: ${use}`, message, harmless: true, ...(typed && { typed }) }];
+    const problem = (message: string, typed?: string) => [
+      { where: `config/controls.json: ${use}`, message, harmless: true, ...(typed && { typed }) },
+    ];
     if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`, `"${key}"`);
     const other = usedBy.get(key);
     if (other !== undefined && (use === 'ark' || use === 'retreat')) return []; // (it goes without one, and says so in the fight: whoever has given its key to something else may not even know it)
@@ -128,35 +175,66 @@ const MOST_SHOTS = 500;
 
 /** Abilities whose numbers of shots, each within its own limit, multiply to far too many. */
 function tooManyShots(files: string[], ships: ShipConfig[]): Problem[] {
-  return ships.flatMap((ship, i) => SLOTS.flatMap((slot): Problem[] => {
-    const ab = ship[slot];
-    if (ab?.type !== 'projectile') return [];
-    const shots = shotsPerUse(ab);
-    return shots > MOST_SHOTS ? [{ where: `config/ships/${files[i]}.json: ${slot}`, message: `makes ${shots} shots each time it is used (shards counted too), and must make at most ${MOST_SHOTS}` }] : [];
-  }));
+  return ships.flatMap((ship, i) =>
+    SLOTS.flatMap((slot): Problem[] => {
+      const ab = ship[slot];
+      if (ab?.type !== 'projectile') return [];
+      const shots = shotsPerUse(ab);
+      return shots > MOST_SHOTS
+        ? [
+            {
+              where: `config/ships/${files[i]}.json: ${slot}`,
+              message: `makes ${shots} shots each time it is used (shards counted too), and must make at most ${MOST_SHOTS}`,
+            },
+          ]
+        : [];
+    }),
+  );
 }
 
 /** What keeps a ship from having its signature: it may be made for an ability that a tweak has changed. The game does without it then. */
 function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   if (!ship.signature) return [];
   const { change } = ship.signature;
-  const say = (message: string): Problem[] => [{ where: `config/ships/${file}.json: signature`, message, harmless: true }];
+  const say = (message: string): Problem[] => [
+    { where: `config/ships/${file}.json: signature`, message, harmless: true },
+  ];
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
-  if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
+  if (other)
+    return say(
+      `is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`,
+    );
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
+  const changed = withChange(ship, abilities),
+    fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)),
+    before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
-  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong })) : [];
+  return wrong
+    ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong }))
+    : [];
 }
 
 function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
-  return ships.flatMap(({ model: { type } }, i) => (isHullType(type) ? [] : [{
-    where: `config/ships/${files[i]}.json: model.type`, harmless: true,
-    message: `is ${JSON.stringify(type.slice(0, 40))}, which is not a hull the game has, so the ship looks like a ${FALLBACK_HULL}${suggest(type, [...HULL_TYPES])}`,
-  }]));
+  return ships.flatMap(({ model: { type } }, i) =>
+    isHullType(type)
+      ? []
+      : [
+          {
+            where: `config/ships/${files[i]}.json: model.type`,
+            harmless: true,
+            message: `is ${JSON.stringify(type.slice(0, 40))}, which is not a hull the game has, so the ship looks like a ${FALLBACK_HULL}${suggest(type, [...HULL_TYPES])}`,
+          },
+        ],
+  );
 }
 
-const POWER_UP_MULTIPLIERS = ['damageMultiplier', 'regenMultiplier', 'thrustMultiplier', 'maxSpeedMultiplier', 'turnMultiplier'] as const satisfies (keyof PowerUpKind)[];
+const POWER_UP_MULTIPLIERS = [
+  'damageMultiplier',
+  'regenMultiplier',
+  'thrustMultiplier',
+  'maxSpeedMultiplier',
+  'turnMultiplier',
+] as const satisfies (keyof PowerUpKind)[];
 
 /** Settings that are fine on their own but not together, which a schema can't say. (The two ends of a range are checked by its type: checkValue.) None stops the game. */
 function contradictions({ game, net, teams, gauntlet, campaign, missions, ships }: Config): Problem[] {
@@ -164,184 +242,501 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
   const { list } = campaign.quests;
   const pairs: [file: string, low: string, high: string, range: [number, number]][] = [
     ['config/game.json', 'asteroids.minRadius', 'asteroids.maxRadius', [asteroids.minRadius, asteroids.maxRadius]],
-    ['config/game.json', 'match.gate.openSeconds', 'match.gate.waitSeconds', [game.match.gate.openSeconds, game.match.gate.waitSeconds]],
-    ['config/game.json', 'render.camera.minViewHeight', 'render.camera.maxViewHeight', [game.render.camera.minViewHeight, game.render.camera.maxViewHeight]],
+    [
+      'config/game.json',
+      'match.gate.openSeconds',
+      'match.gate.waitSeconds',
+      [game.match.gate.openSeconds, game.match.gate.waitSeconds],
+    ],
+    [
+      'config/game.json',
+      'render.camera.minViewHeight',
+      'render.camera.maxViewHeight',
+      [game.render.camera.minViewHeight, game.render.camera.maxViewHeight],
+    ],
     ['config/campaign.json', 'enemyWing.two', 'enemyWing.three', [campaign.enemyWing.two, campaign.enemyWing.three]],
-    ['config/campaign.json', 'ambushes.warning', 'ambushes.after', [campaign.ambushes.warning, campaign.ambushes.after]],
+    [
+      'config/campaign.json',
+      'ambushes.warning',
+      'ambushes.after',
+      [campaign.ambushes.warning, campaign.ambushes.after],
+    ],
     ['config/teams.json', 'minBudget', 'maxBudget', [teams.minBudget, teams.maxBudget]],
     ['config/teams.json', 'minBudget', 'defaultBudget', [teams.minBudget, teams.defaultBudget]],
     ['config/teams.json', 'defaultBudget', 'maxBudget', [teams.defaultBudget, teams.maxBudget]],
     ['config/net.json', 'minInputDelayMs', 'maxInputDelayMs', [net.minInputDelayMs, net.maxInputDelayMs]],
   ];
-  const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range[0] > range[1]
-    ? [{ where: `${file}: ${low}`, message: `(${range[0]}) must not be more than ${high} (${range[1]})`, harmless: true }] : []));
+  const problems: Problem[] = pairs.flatMap(([file, low, high, range]) =>
+    range[0] > range[1]
+      ? [
+          {
+            where: `${file}: ${low}`,
+            message: `(${range[0]}) must not be more than ${high} (${range[1]})`,
+            harmless: true,
+          },
+        ]
+      : [],
+  );
   const rules = game.arenaRules.map((r) => r.id);
   rules.forEach((id, i) => {
-    const say = (message: string) => problems.push({ where: `config/game.json: arenaRules[${i}].id`, message, harmless: true });
+    const say = (message: string) =>
+      problems.push({ where: `config/game.json: arenaRules[${i}].id`, message, harmless: true });
     if (id === SURPRISE) say(`is "${SURPRISE}", which stands for any of them, so it is never the only one`);
-    else if (rules.indexOf(id) < i) say(`is the same as arenaRules[${rules.indexOf(id)}].id, which is then used for both`);
+    else if (rules.indexOf(id) < i)
+      say(`is the same as arenaRules[${rules.indexOf(id)}].id, which is then used for both`);
   });
   const ids = gauntlet.upgrades.map((u) => u.id);
-  problems.push(...ids.flatMap((id, i): Problem[] => (ids.indexOf(id) < i
-    ? [{ where: `config/gauntlet.json: upgrades[${i}].id`, message: `is the same as upgrades[${ids.indexOf(id)}].id, so the two share one limit`, harmless: true }] : [])));
+  problems.push(
+    ...ids.flatMap((id, i): Problem[] =>
+      ids.indexOf(id) < i
+        ? [
+            {
+              where: `config/gauntlet.json: upgrades[${i}].id`,
+              message: `is the same as upgrades[${ids.indexOf(id)}].id, so the two share one limit`,
+              harmless: true,
+            },
+          ]
+        : [],
+    ),
+  );
   gauntlet.upgrades.forEach((u, i) => {
     if (u.multiply || Object.keys(u.fit ?? {}).length) return;
-    problems.push({ where: `config/gauntlet.json: upgrades[${i}]`, message: `("${u.name.slice(0, 40)}") does nothing, so it is never offered: it needs multiply or fit`, harmless: true });
+    problems.push({
+      where: `config/gauntlet.json: upgrades[${i}]`,
+      message: `("${u.name.slice(0, 40)}") does nothing, so it is never offered: it needs multiply or fit`,
+      harmless: true,
+    });
   });
   const known = [RAID, TUG, ...missions.list.map((m) => m.id)];
-  const unknown = (where: string, id: string) => { if (!known.includes(id)) problems.push({ where: `config/gauntlet.json: ${where}.id`, message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`, typed: known.join(', '), harmless: true }); };
+  const unknown = (where: string, id: string) => {
+    if (!known.includes(id))
+      problems.push({
+        where: `config/gauntlet.json: ${where}.id`,
+        message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`,
+        typed: known.join(', '),
+        harmless: true,
+      });
+  };
   gauntlet.missions.forEach(({ id }, i) => unknown(`missions[${i}]`, id));
   gauntlet.fights.forEach(({ stops, boss }, i) => {
     if (boss) unknown(`fights[${i}].boss`, boss.id);
-    const say = (message: string) => problems.push({ where: `config/gauntlet.json: fights[${i}].stops`, message, harmless: true });
+    const say = (message: string) =>
+      problems.push({ where: `config/gauntlet.json: fights[${i}].stops`, message, harmless: true });
     if (stops?.includes('boss') && !boss) say('has a boss, but no `boss` says which, so a ship comes in its place');
-    if (stops?.includes('mission') && !gauntlet.missions.length) say('has a mission, but there are no `missions`, so a ship comes in its place');
+    if (stops?.includes('mission') && !gauntlet.missions.length)
+      say('has a mission, but there are no `missions`, so a ship comes in its place');
   });
-  for (const { id, ...ship } of ships) for (const slot of SLOTS) {
-    const ab = ship[slot];
-    if (ab?.type === 'summon' && ab.drone === 'limpet' && !ab.limpet) problems.push({ where: `config/ships/${id}.json: ${slot}.limpet`, message: 'is missing, so its limpets do nothing: it says how much each slows a ship, and how many one can carry', harmless: true });
-  }
+  for (const { id, ...ship } of ships)
+    for (const slot of SLOTS) {
+      const ab = ship[slot];
+      if (ab?.type === 'summon' && ab.drone === 'limpet' && !ab.limpet)
+        problems.push({
+          where: `config/ships/${id}.json: ${slot}.limpet`,
+          message:
+            'is missing, so its limpets do nothing: it says how much each slows a ship, and how many one can carry',
+          harmless: true,
+        });
+    }
   const kinds = campaign.places.map((p) => p.id);
-  problems.push(...kinds.flatMap((id, i): Problem[] => (kinds.indexOf(id) < i
-    ? [{ where: `config/campaign.json: places[${i}].id`, message: `is the same as places[${kinds.indexOf(id)}].id, which is then used for both`, harmless: true }] : [])));
-  const lies = campaign.terrain.map((t) => t.id), gates = campaign.places.filter((p) => p.gate).reduce((sum, p) => sum + p.count, 0);
-  problems.push(...lies.flatMap((id, i): Problem[] => (lies.indexOf(id) < i
-    ? [{ where: `config/campaign.json: terrain[${i}].id`, message: `is the same as terrain[${lies.indexOf(id)}].id, which is then used for both`, harmless: true }] : [])));
-  campaign.places.forEach((p, i) => p.options.forEach((option, k) => {
-    if (!option.market) return;
-    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
-    for (const field of ['guards', 'gives', 'uncovers', 'calms', 'tells', 'trades', 'slows', 'holds', 'quest'] as const) if (option[field]) say(field, 'does nothing beside a market, which is always open');
-    if (p.options.findIndex((o) => o.market) < k) say('market', 'does nothing, as the place has a market already');
-  }));
+  problems.push(
+    ...kinds.flatMap((id, i): Problem[] =>
+      kinds.indexOf(id) < i
+        ? [
+            {
+              where: `config/campaign.json: places[${i}].id`,
+              message: `is the same as places[${kinds.indexOf(id)}].id, which is then used for both`,
+              harmless: true,
+            },
+          ]
+        : [],
+    ),
+  );
+  const lies = campaign.terrain.map((t) => t.id),
+    gates = campaign.places.filter((p) => p.gate).reduce((sum, p) => sum + p.count, 0);
+  problems.push(
+    ...lies.flatMap((id, i): Problem[] =>
+      lies.indexOf(id) < i
+        ? [
+            {
+              where: `config/campaign.json: terrain[${i}].id`,
+              message: `is the same as terrain[${lies.indexOf(id)}].id, which is then used for both`,
+              harmless: true,
+            },
+          ]
+        : [],
+    ),
+  );
+  campaign.places.forEach((p, i) =>
+    p.options.forEach((option, k) => {
+      if (!option.market) return;
+      const say = (field: string, message: string) =>
+        problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
+      for (const field of [
+        'guards',
+        'gives',
+        'uncovers',
+        'calms',
+        'tells',
+        'trades',
+        'slows',
+        'holds',
+        'quest',
+      ] as const)
+        if (option[field]) say(field, 'does nothing beside a market, which is always open');
+      if (p.options.findIndex((o) => o.market) < k) say('market', 'does nothing, as the place has a market already');
+    }),
+  );
   campaign.places.forEach((p, i) => {
-    const say = (k: number, field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
+    const say = (k: number, field: string, message: string) =>
+      problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
     const duel = captainsOption(p);
     p.options.forEach(({ guards, trades, tells, holds, gives, uncovers, calms, slows, quest, market }, k) => {
       if (market) return;
-      if (guards?.joins && duel !== k) say(k, 'guards.joins', duel < 0 ? 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing' : 'does nothing, as the place has a captain already');
-      if ((trades || duel === k) && (tells || holds || gives || uncovers || calms || slows || quest)) say(k, trades ? 'trades' : 'guards.joins', 'leaves no room for anything else that the option does');
-      if (trades && (guards || duel < 0)) say(k, 'trades', guards ? 'does nothing with guards' : 'does nothing without a captain: a duel with `joins` among the options');
-      if (guards?.lends && !isTrial(p, k)) say(k, 'guards.lends', 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing');
+      if (guards?.joins && duel !== k)
+        say(
+          k,
+          'guards.joins',
+          duel < 0
+            ? 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing'
+            : 'does nothing, as the place has a captain already',
+        );
+      if ((trades || duel === k) && (tells || holds || gives || uncovers || calms || slows || quest))
+        say(k, trades ? 'trades' : 'guards.joins', 'leaves no room for anything else that the option does');
+      if (trades && (guards || duel < 0))
+        say(
+          k,
+          'trades',
+          guards ? 'does nothing with guards' : 'does nothing without a captain: a duel with `joins` among the options',
+        );
+      if (guards?.lends && !isTrial(p, k))
+        say(
+          k,
+          'guards.lends',
+          'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing',
+        );
       if (tells && quest) say(k, 'tells', 'does nothing beside a quest');
     });
   });
-  campaign.places.forEach((p, i) => p.options.forEach(({ guards }, k) => {
-    if (guards?.convoy && guards.holdOut) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.holdOut`, message: 'does nothing with a convoy, which is what the battle is about', harmless: true });
-    if (guards?.ward) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.ward`, message: 'does nothing at a place, only in a quest', harmless: true });
-    if (guards?.tug?.falls) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.tug.falls`, message: 'does nothing at a place, only in a quest', harmless: true });
-    if (guards?.tug && (guards.convoy || guards.holdOut)) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.tug`, message: `does nothing with ${guards.convoy ? 'a convoy' : 'holdOut'}: a battle has one twist at a time`, harmless: true });
-    if (guards?.ambush && (guards.convoy || guards.holdOut || guards.tug)) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.ambush`, message: `does nothing with ${guards.convoy ? 'a convoy' : guards.holdOut ? 'holdOut' : 'tug'}: a battle has one twist at a time`, harmless: true });
-    if (guards?.same && !p.options[k - 1]?.guards) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.same`, message: 'does nothing, as there is no option with guards before it', harmless: true });
-  }));
+  campaign.places.forEach((p, i) =>
+    p.options.forEach(({ guards }, k) => {
+      if (guards?.convoy && guards.holdOut)
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.holdOut`,
+          message: 'does nothing with a convoy, which is what the battle is about',
+          harmless: true,
+        });
+      if (guards?.ward)
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.ward`,
+          message: 'does nothing at a place, only in a quest',
+          harmless: true,
+        });
+      if (guards?.tug?.falls)
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.tug.falls`,
+          message: 'does nothing at a place, only in a quest',
+          harmless: true,
+        });
+      if (guards?.tug && (guards.convoy || guards.holdOut))
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.tug`,
+          message: `does nothing with ${guards.convoy ? 'a convoy' : 'holdOut'}: a battle has one twist at a time`,
+          harmless: true,
+        });
+      if (guards?.ambush && (guards.convoy || guards.holdOut || guards.tug))
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.ambush`,
+          message: `does nothing with ${guards.convoy ? 'a convoy' : guards.holdOut ? 'holdOut' : 'tug'}: a battle has one twist at a time`,
+          harmless: true,
+        });
+      if (guards?.same && !p.options[k - 1]?.guards)
+        problems.push({
+          where: `config/campaign.json: places[${i}].options[${k}].guards.same`,
+          message: 'does nothing, as there is no option with guards before it',
+          harmless: true,
+        });
+    }),
+  );
   campaign.places.forEach((p, i) => {
-    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].${field}`, message, harmless: true });
+    const say = (field: string, message: string) =>
+      problems.push({ where: `config/campaign.json: places[${i}].${field}`, message, harmless: true });
     if (p.insteadOf !== undefined) {
-      if (campaign.places.findIndex((o) => o.insteadOf !== undefined) < i) say('insteadOf', 'does nothing, as another place has it already');
-      else if (!wreckOf(campaign)) say('insteadOf', `is "${p.insteadOf}", which is not a place that every map has and that is no homeworld, so this one never comes`);
+      if (campaign.places.findIndex((o) => o.insteadOf !== undefined) < i)
+        say('insteadOf', 'does nothing, as another place has it already');
+      else if (!wreckOf(campaign))
+        say(
+          'insteadOf',
+          `is "${p.insteadOf}", which is not a place that every map has and that is no homeworld, so this one never comes`,
+        );
       if (p.count) say('count', 'does nothing beside insteadOf, as there is one wreck at most');
     }
-    p.options.forEach((o, k) => { if (o.left && p.insteadOf === undefined) say(`options[${k}].left`, 'does nothing at a place without insteadOf, so the option is never there'); });
+    p.options.forEach((o, k) => {
+      if (o.left && p.insteadOf === undefined)
+        say(`options[${k}].left`, 'does nothing at a place without insteadOf, so the option is never there');
+    });
   });
   campaign.terrain.forEach((t, i) => {
-    if (t.drifts && isSolid(t)) problems.push({ where: `config/campaign.json: terrain[${i}].drifts`, message: 'does nothing with blocks or leads: only what the ark can be in drifts', harmless: true });
+    if (t.drifts && isSolid(t))
+      problems.push({
+        where: `config/campaign.json: terrain[${i}].drifts`,
+        message: 'does nothing with blocks or leads: only what the ark can be in drifts',
+        harmless: true,
+      });
   });
-  if (gates && gates !== 2) problems.push({ where: 'config/campaign.json: places', message: `have ${gates} with \`gate\`, and a gate has two ends`, harmless: true });
-  const { list: mods, pairs: goodPairs } = campaign.arkMods, modIds = mods.map((m) => m.id);
-  const isMod = (id: string, field: string) => { if (!modIds.includes(id)) problems.push({ where: `config/campaign.json: ${field}`, message: `is "${id}", which is not the id of one of arkMods.list`, harmless: true }); };
+  if (gates && gates !== 2)
+    problems.push({
+      where: 'config/campaign.json: places',
+      message: `have ${gates} with \`gate\`, and a gate has two ends`,
+      harmless: true,
+    });
+  const { list: mods, pairs: goodPairs } = campaign.arkMods,
+    modIds = mods.map((m) => m.id);
+  const isMod = (id: string, field: string) => {
+    if (!modIds.includes(id))
+      problems.push({
+        where: `config/campaign.json: ${field}`,
+        message: `is "${id}", which is not the id of one of arkMods.list`,
+        harmless: true,
+      });
+  };
   modIds.forEach((id, i) => {
-    if (modIds.indexOf(id) < i) problems.push({ where: `config/campaign.json: arkMods.list[${i}].id`, message: `is the same as arkMods.list[${modIds.indexOf(id)}].id, which is then the only one of them`, harmless: true });
+    if (modIds.indexOf(id) < i)
+      problems.push({
+        where: `config/campaign.json: arkMods.list[${i}].id`,
+        message: `is the same as arkMods.list[${modIds.indexOf(id)}].id, which is then the only one of them`,
+        harmless: true,
+      });
   });
   mods.forEach(({ offWith = [] }, i) => offWith.forEach((id, k) => isMod(id, `arkMods.list[${i}].offWith[${k}]`)));
   goodPairs.forEach(({ needs }, i) => Object.keys(needs).forEach((id) => isMod(id, `arkMods.pairs[${i}].needs`)));
-  const startIds = startsOf({ ...campaign, starts: [] }).concat(campaign.starts).map((s) => s.id);
+  const startIds = startsOf({ ...campaign, starts: [] })
+    .concat(campaign.starts)
+    .map((s) => s.id);
   campaign.starts.forEach(({ id, mods: has = [], ships: fleet, ace, patron, unlock }, i) => {
-    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: starts[${i}].${field}`, message, harmless: true });
+    const say = (field: string, message: string) =>
+      problems.push({ where: `config/campaign.json: starts[${i}].${field}`, message, harmless: true });
     if (startIds.indexOf(id) <= i) say('id', `is "${id}", which another start has, so this one is left out`);
     has.forEach((mod, k) => isMod(mod, `starts[${i}].mods[${k}]`));
     if (ace && !fleet.length) say('ace', 'needs a ship in ships');
-    if (patron !== undefined && campaign.factions.list.length && !campaign.factions.list.some((f) => f.id === patron)) say('patron', `is "${patron}", which is not the id of one of factions.list, so this start is left out`);
-    if (unlock?.by === 'trust' && patron === undefined) say('unlock.by', 'is "trust", which needs a patron to say whose');
+    if (patron !== undefined && campaign.factions.list.length && !campaign.factions.list.some((f) => f.id === patron))
+      say('patron', `is "${patron}", which is not the id of one of factions.list, so this start is left out`);
+    if (unlock?.by === 'trust' && patron === undefined)
+      say('unlock.by', 'is "trust", which needs a patron to say whose');
   });
-  const { by } = campaign.raids, raiders = campaign.places.find((p) => p.id === by);
-  if (!raiders?.moves || !raiders.options.some((o) => o.guards)) problems.push({ where: 'config/campaign.json: raids.by', message: `is "${by}", which is not a place with moves and guards, so no raiders come`, harmless: true });
+  const { by } = campaign.raids,
+    raiders = campaign.places.find((p) => p.id === by);
+  if (!raiders?.moves || !raiders.options.some((o) => o.guards))
+    problems.push({
+      where: 'config/campaign.json: raids.by',
+      message: `is "${by}", which is not a place with moves and guards, so no raiders come`,
+      harmless: true,
+    });
   campaign.improvements.forEach(({ id }, i) => {
-    if ((campaign.blueprints.upgrades.includes(id) && ids.includes(id)) || campaign.improvements.findIndex((one) => one.id === id) < i) problems.push({ where: `config/campaign.json: improvements[${i}].id`, message: `is "${id}", which another improvement has, and that one is then used for both`, harmless: true });
+    if (
+      (campaign.blueprints.upgrades.includes(id) && ids.includes(id)) ||
+      campaign.improvements.findIndex((one) => one.id === id) < i
+    )
+      problems.push({
+        where: `config/campaign.json: improvements[${i}].id`,
+        message: `is "${id}", which another improvement has, and that one is then used for both`,
+        harmless: true,
+      });
   });
   list.forEach((card, i) => {
     const { id, ship, steps, chased } = card;
-    const say = (where: string, message: string) => problems.push({ where: `config/campaign.json: quests.list[${i}].${where}`, message, harmless: true });
+    const say = (where: string, message: string) =>
+      problems.push({ where: `config/campaign.json: quests.list[${i}].${where}`, message, harmless: true });
     const first = list.findIndex((q) => q.id === id);
     if (first < i) say('id', `is the same as quests.list[${first}].id, which is then used for both`);
-    if (ship !== undefined && ship !== 'new' && ship !== 'lost' && !ships.some((s) => s.id === ship)) say('ship', `is "${ship}", which is not a ship in the ship list, so the quest never comes up`);
-    if (ship === undefined && speaksOfShip(card)) say('ship', 'is missing, but the quest speaks of one, so it never comes up');
+    if (ship !== undefined && ship !== 'new' && ship !== 'lost' && !ships.some((s) => s.id === ship))
+      say('ship', `is "${ship}", which is not a ship in the ship list, so the quest never comes up`);
+    if (ship === undefined && speaksOfShip(card))
+      say('ship', 'is missing, but the quest speaks of one, so it never comes up');
     if (card.odd && !campaign.quests.oddities.length) say('odd', 'does nothing without quests.oddities');
     const chasers = campaign.places.find((p) => p.id === chased?.by);
     if (chasers?.peaceful) say('chased.by', `is "${chased!.by}", which is peaceful, so it never attacks the ark`);
-    if (chased && (!chasers?.moves || !chasers.options.some((o) => o.guards))) say('chased.by', `is "${chased.by}", which is not a place with moves and guards, so nobody comes`);
+    if (chased && (!chasers?.moves || !chasers.options.some((o) => o.guards)))
+      say('chased.by', `is "${chased.by}", which is not a place with moves and guards, so nobody comes`);
     steps.forEach((step, n) => {
-      const { terrain } = step.go ?? {}, lies = campaign.terrain.find((t) => t.id === terrain);
-      if (terrain !== undefined && !lies) say(`steps[${n}].go.terrain`, `is "${terrain}", which is not in terrain, so the quest never comes up`);
+      const { terrain } = step.go ?? {},
+        lies = campaign.terrain.find((t) => t.id === terrain);
+      if (terrain !== undefined && !lies)
+        say(`steps[${n}].go.terrain`, `is "${terrain}", which is not in terrain, so the quest never comes up`);
       if (lies?.blocks) say(`steps[${n}].go.terrain`, `is "${terrain}", which the ark can't enter`);
       if (lies?.drifts) say(`steps[${n}].go.terrain`, `is "${terrain}", which drifts away from where the map marks it`);
-      if ([step.go, step.track, step.give, step.fight, step.lend, step.hold, step.choose].filter(Boolean).length !== 1) say(`steps[${n}]`, 'needs one of go, track, give, fight, lend, hold and choose, so the quest never comes up');
-      if (step.fight?.rounds && step.fight.fly !== 'first') say(`steps[${n}].fight.rounds`, 'needs fly to be "first", so the quest never comes up');
+      if ([step.go, step.track, step.give, step.fight, step.lend, step.hold, step.choose].filter(Boolean).length !== 1)
+        say(`steps[${n}]`, 'needs one of go, track, give, fight, lend, hold and choose, so the quest never comes up');
+      if (step.fight?.rounds && step.fight.fly !== 'first')
+        say(`steps[${n}].fight.rounds`, 'needs fly to be "first", so the quest never comes up');
       const { holdOut, tug, ambush, ward } = step.fight?.guards ?? {};
-      if (ward && !holdOut?.toTheEnd) say(`steps[${n}].fight.guards.ward`, 'needs holdOut with toTheEnd, or there is no ship to protect');
-      for (const [field, one, by] of [['tug', tug, holdOut && 'holdOut'], ['ambush', ambush, holdOut ? 'holdOut' : tug && 'tug']] as const) if (one && by) say(`steps[${n}].fight.guards.${field}`, `does nothing with ${by}: a battle has one twist at a time`);
-      if (step.choose && n < steps.length - 1) say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
+      if (ward && !holdOut?.toTheEnd)
+        say(`steps[${n}].fight.guards.ward`, 'needs holdOut with toTheEnd, or there is no ship to protect');
+      for (const [field, one, by] of [
+        ['tug', tug, holdOut && 'holdOut'],
+        ['ambush', ambush, holdOut ? 'holdOut' : tug && 'tug'],
+      ] as const)
+        if (one && by)
+          say(`steps[${n}].fight.guards.${field}`, `does nothing with ${by}: a battle has one twist at a time`);
+      if (step.choose && n < steps.length - 1)
+        say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
     });
   });
-  const { ark, start, starts, dominion, sizes, flagship, factions } = campaign, { tugs, wards, goals, list: jobs } = missions;
+  const { ark, start, starts, dominion, sizes, flagship, factions } = campaign,
+    { tugs, wards, goals, list: jobs } = missions;
   factions.list.forEach(({ id }, i, all) => {
     const first = all.findIndex((f) => f.id === id);
-    if (first < i) problems.push({ where: `config/campaign.json: factions.list[${i}].id`, message: `is the same as factions.list[${first}].id, which is then the only one of them`, harmless: true });
+    if (first < i)
+      problems.push({
+        where: `config/campaign.json: factions.list[${i}].id`,
+        message: `is the same as factions.list[${first}].id, which is then the only one of them`,
+        harmless: true,
+      });
   });
-  for (const [low, high] of [['small', 'middle'], ['middle', 'great']] as const) if (factions.steps[low] > factions.steps[high]) problems.push({ where: `config/campaign.json: factions.steps.${high}`, message: `(${factions.steps[high]}) is less than factions.steps.${low} (${factions.steps[low]}), which comes first all the same`, harmless: true });
+  for (const [low, high] of [
+    ['small', 'middle'],
+    ['middle', 'great'],
+  ] as const)
+    if (factions.steps[low] > factions.steps[high])
+      problems.push({
+        where: `config/campaign.json: factions.steps.${high}`,
+        message: `(${factions.steps[high]}) is less than factions.steps.${low} (${factions.steps[low]}), which comes first all the same`,
+        harmless: true,
+      });
   const farthest = Math.max(tugs.line, tugs.radius + tugs.reach) + Math.max(0, ...ships.map((s) => s.radius));
-  if (tugs.snaps <= farthest) problems.push({ where: 'config/missions.json: tugs.snaps', message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`, harmless: true });
-  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ...Object.entries(sizes).flatMap(([size, { dominion: theirs }]) => theirs.map((id, i) => [`sizes.${size}.dominion[${i}]`, id])), ['ark.ship', ark.ship], ...factions.list.flatMap(({ ships: theirs }, i) => Object.entries(theirs).flatMap(([size, all]) => all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]))), ['flagship.ship', flagship.ship],
-    ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
-    ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
-    ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];
+  if (tugs.snaps <= farthest)
+    problems.push({
+      where: 'config/missions.json: tugs.snaps',
+      message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`,
+      harmless: true,
+    });
+  const named = [
+    ...start.ships.map((id, i) => [`start.ships[${i}]`, id]),
+    ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])),
+    ...dominion.map((id, i) => [`dominion[${i}]`, id]),
+    ...Object.entries(sizes).flatMap(([size, { dominion: theirs }]) =>
+      theirs.map((id, i) => [`sizes.${size}.dominion[${i}]`, id]),
+    ),
+    ['ark.ship', ark.ship],
+    ...factions.list.flatMap(({ ships: theirs }, i) =>
+      Object.entries(theirs).flatMap(([size, all]) =>
+        all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]),
+      ),
+    ),
+    ['flagship.ship', flagship.ship],
+    ...(flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? []),
+    ...campaign.places.flatMap(({ options }, i) =>
+      options.flatMap(
+        ({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [],
+      ),
+    ),
+    ...list.flatMap(({ steps }, i) =>
+      steps.flatMap(
+        ({ fight }, k) =>
+          fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? [],
+      ),
+    ),
+  ];
   const borrowed = [['wards.ship', wards.ship]];
-  const { convoy: { transports, stop }, tow } = goals;
-  if (tow.burned > tow.wrecks) problems.push({ where: 'config/missions.json: goals.tow.burned', message: `(${tow.burned}) is more than goals.tow.wrecks (${tow.wrecks}), so all of them have to burn up`, harmless: true });
-  if (stop > transports) problems.push({ where: 'config/missions.json: goals.convoy.stop', message: `(${stop}) is more than goals.convoy.transports (${transports}), so the attackers have to stop them all`, harmless: true });
+  const {
+    convoy: { transports, stop },
+    tow,
+  } = goals;
+  if (tow.burned > tow.wrecks)
+    problems.push({
+      where: 'config/missions.json: goals.tow.burned',
+      message: `(${tow.burned}) is more than goals.tow.wrecks (${tow.wrecks}), so all of them have to burn up`,
+      harmless: true,
+    });
+  if (stop > transports)
+    problems.push({
+      where: 'config/missions.json: goals.convoy.stop',
+      message: `(${stop}) is more than goals.convoy.transports (${transports}), so the attackers have to stop them all`,
+      harmless: true,
+    });
   const jobIds = jobs.map((m) => m.id);
   jobs.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {
-    const say = (field: string, message: string) => problems.push({ where: `config/missions.json: list[${i}].${field}`, message, harmless: true });
+    const say = (field: string, message: string) =>
+      problems.push({ where: `config/missions.json: list[${i}].${field}`, message, harmless: true });
     if (jobIds.indexOf(id) < i) say('id', `is the same as list[${jobIds.indexOf(id)}].id, which is then used for both`);
     if (kind === 'monster' && !monster) say('monster', 'is missing, so there is none to beat');
-    if (['holdOut', 'storm', 'protect'].includes(kind) && !seconds) say('seconds', 'is missing, so the mission is over at once');
+    if (['holdOut', 'storm', 'protect'].includes(kind) && !seconds)
+      say('seconds', 'is missing, so the mission is over at once');
     if (kind === 'storm' && !storm) say('storm', 'is missing, so the shower never gets worse');
     if (first !== undefined && every === undefined) say('first', 'does nothing without every');
     if (monster) borrowed.push([`list[${i}].monster.ship`, monster.ship]);
   });
-  for (const [file, all] of [['campaign', named], ['missions', borrowed]] as const) for (const [where, id] of all) {
-    if (!ships.some((s) => s.id === id)) problems.push({ where: `config/${file}.json: ${where}`, message: `is "${id}", which is not a ship in the ship list`, harmless: true });
-  }
-  for (const { id, primary, secondary } of ships) for (const [slot, ab] of Object.entries({ primary, secondary })) {
-    for (const field of ['everyShot', 'everyAsteroid'] as const) if (ab?.type === 'beam' && ab[field] && !ab.autoAim) problems.push({ where: `config/ships/${id}.json: ${slot}.${field}`, message: 'does nothing without autoAim', harmless: true });
-    if (ab?.type === 'beam' && ab.glowRadius > 0 && !ab.chargeTime && !ab.firesOnRelease) problems.push({ where: `config/ships/${id}.json: ${slot}.glowRadius`, message: 'does nothing without chargeTime', harmless: true });
-    if (ab?.type === 'beam' && ab.glowCost > 0 && !ab.glowRadius) problems.push({ where: `config/ships/${id}.json: ${slot}.glowCost`, message: 'does nothing without glowRadius', harmless: true });
-    if (ab?.type === 'channel' && ab.trackArc > 0 && !(ab.damagePerSecond > 0 && !ab.trail)) problems.push({ where: `config/ships/${id}.json: ${slot}.trackArc`, message: 'does nothing without damagePerSecond, or with a trail', harmless: true });
-    if (ab?.type === 'projectile' && ab.explode?.proximity) {
-      const { proximity, radius } = ab.explode, where = `config/ships/${id}.json: ${slot}.explode.proximity`;
-      if (ab.fuse) problems.push({ where, message: 'does nothing with a fuse', harmless: true });
-      if (proximity > radius) problems.push({ where, message: `(${proximity}) must not be more than explode.radius (${radius}); the rest does nothing`, harmless: true });
+  for (const [file, all] of [
+    ['campaign', named],
+    ['missions', borrowed],
+  ] as const)
+    for (const [where, id] of all) {
+      if (!ships.some((s) => s.id === id))
+        problems.push({
+          where: `config/${file}.json: ${where}`,
+          message: `is "${id}", which is not a ship in the ship list`,
+          harmless: true,
+        });
     }
-  }
+  for (const { id, primary, secondary } of ships)
+    for (const [slot, ab] of Object.entries({ primary, secondary })) {
+      for (const field of ['everyShot', 'everyAsteroid'] as const)
+        if (ab?.type === 'beam' && ab[field] && !ab.autoAim)
+          problems.push({
+            where: `config/ships/${id}.json: ${slot}.${field}`,
+            message: 'does nothing without autoAim',
+            harmless: true,
+          });
+      if (ab?.type === 'beam' && ab.glowRadius > 0 && !ab.chargeTime && !ab.firesOnRelease)
+        problems.push({
+          where: `config/ships/${id}.json: ${slot}.glowRadius`,
+          message: 'does nothing without chargeTime',
+          harmless: true,
+        });
+      if (ab?.type === 'beam' && ab.glowCost > 0 && !ab.glowRadius)
+        problems.push({
+          where: `config/ships/${id}.json: ${slot}.glowCost`,
+          message: 'does nothing without glowRadius',
+          harmless: true,
+        });
+      if (ab?.type === 'channel' && ab.trackArc > 0 && !(ab.damagePerSecond > 0 && !ab.trail))
+        problems.push({
+          where: `config/ships/${id}.json: ${slot}.trackArc`,
+          message: 'does nothing without damagePerSecond, or with a trail',
+          harmless: true,
+        });
+      if (ab?.type === 'projectile' && ab.explode?.proximity) {
+        const { proximity, radius } = ab.explode,
+          where = `config/ships/${id}.json: ${slot}.explode.proximity`;
+        if (ab.fuse) problems.push({ where, message: 'does nothing with a fuse', harmless: true });
+        if (proximity > radius)
+          problems.push({
+            where,
+            message: `(${proximity}) must not be more than explode.radius (${radius}); the rest does nothing`,
+            harmless: true,
+          });
+      }
+    }
   // A power-up that touches the central body is gone. The smallest body has its orbit nearest.
-  const nearest = powerUps.orbitRadii[0], smallest = centralBody.radius * (variety.centralBodyRadiusMultiplier?.[0] ?? 1);
+  const nearest = powerUps.orbitRadii[0],
+    smallest = centralBody.radius * (variety.centralBodyRadiusMultiplier?.[0] ?? 1);
   if (powerUps.enabled && (nearest - 1) * smallest <= powerUps.radius) {
-    problems.push({ where: 'config/game.json: powerUps.orbitRadii[0]', message: `(${nearest}) is so near the central body that a power-up can touch it, and is gone as it arrives`, harmless: true });
+    problems.push({
+      where: 'config/game.json: powerUps.orbitRadii[0]',
+      message: `(${nearest}) is so near the central body that a power-up can touch it, and is gone as it arrives`,
+      harmless: true,
+    });
   }
   powerUps.kinds.forEach((k, i) => {
     if (k.seconds || k.shieldSeconds || !POWER_UP_MULTIPLIERS.some((key) => k[key] !== undefined)) return;
-    problems.push({ where: `config/game.json: powerUps.kinds[${i}]`, message: `("${k.name.slice(0, 40)}") has multipliers that do nothing: they need seconds, how long they last`, harmless: true });
+    problems.push({
+      where: `config/game.json: powerUps.kinds[${i}]`,
+      message: `("${k.name.slice(0, 40)}") has multipliers that do nothing: they need seconds, how long they last`,
+      harmless: true,
+    });
   });
   return problems;
 }
 
 /** The ship with these changes to its abilities. */
-export const withChange = (ship: ShipConfig, change: ShipSignature['change']): FittedShip => deepMerge<FittedShip>(ship, change);
+export const withChange = (ship: ShipConfig, change: ShipSignature['change']): FittedShip =>
+  deepMerge<FittedShip>(ship, change);

@@ -14,7 +14,8 @@ import type { Game } from './main.ts';
 /** How long nobody has touched the game before it may reload, and how long until it asks again, in milliseconds. */
 export const LEFT_ALONE_MS = 10 * 60_000;
 /** ...or, if the site could not be reached, as when a phone wakes before its connection is back, and how often in a row it is tried like that. */
-const TRY_AGAIN_MS = 10_000, MOST_TRIES = 3;
+const TRY_AGAIN_MS = 10_000,
+  MOST_TRIES = 3;
 /** How long moving the mouse doesn't count, once the tab is back in view. */
 const COMING_BACK_MS = 5000;
 /** The release that this tab last reloaded for, in the tab's own storage. */
@@ -34,32 +35,61 @@ export class Updates {
 
   constructor(game: Game) {
     this.game = game;
-    const touched = () => { this.touchedAt = Date.now(); };
-    for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, touched, { capture: true, passive: true });
+    const touched = () => {
+      this.touchedAt = Date.now();
+    };
+    for (const type of ['pointerdown', 'keydown', 'wheel'])
+      window.addEventListener(type, touched, { capture: true, passive: true });
     // (Whoever comes back moves the mouse first: that alone doesn't put the reload off.)
-    window.addEventListener('pointermove', () => { if (Date.now() - this.backAt >= COMING_BACK_MS) touched(); }, { capture: true, passive: true });
+    window.addEventListener(
+      'pointermove',
+      () => {
+        if (Date.now() - this.backAt >= COMING_BACK_MS) touched();
+      },
+      { capture: true, passive: true },
+    );
     document.addEventListener('visibilitychange', () => {
       this.backAt = Date.now();
       this.asksAt = this.failed = 0;
     });
   }
 
-  private get tried(): string | null { return browserStorage('sessionStorage')?.getItem(TRIED_KEY) ?? null; }
+  private get tried(): string | null {
+    return browserStorage('sessionStorage')?.getItem(TRIED_KEY) ?? null;
+  }
 
-  private get leftAlone(): boolean { return Date.now() - this.touchedAt >= LEFT_ALONE_MS; }
+  private get leftAlone(): boolean {
+    return Date.now() - this.touchedAt >= LEFT_ALONE_MS;
+  }
 
   /** Is all that the player has here saved, but for what is named at the top? */
   private get losesNothing(): boolean {
-    const { game } = this, { tweaksOff, saved } = game.tweaks;
-    return allKept() && !game.leavingLoses && !game.editor?.edits.drafts.size && !game.campaign.holdsUnsaved
-      && !(tweaksOff && saved); // (what is picked then isn't saved: MatchFlow.rememberChoices)
+    const { game } = this,
+      { tweaksOff, saved } = game.tweaks;
+    return (
+      allKept() &&
+      !game.leavingLoses &&
+      !game.editor?.edits.drafts.size &&
+      !game.campaign.holdsUnsaved &&
+      !(tweaksOff && saved)
+    ); // (what is picked then isn't saved: MatchFlow.rememberChoices)
   }
 
   /** Only on the main menu with nothing open, and nobody there. (A reload would leave full screen, and follow an invite that is still in the address.) */
   private get mayReload(): boolean {
     const { game } = this;
-    return this.leftAlone && game.overlay === 'menu' && !game.sidePage && !game.optionsOpen && !game.toastText && !game.hidden
-      && !game.onUp /* (it is still starting) */ && !document.fullscreenElement && invitedTo() === null && this.losesNothing;
+    return (
+      this.leftAlone &&
+      game.overlay === 'menu' &&
+      !game.sidePage &&
+      !game.optionsOpen &&
+      !game.toastText &&
+      !game.hidden &&
+      !game.onUp /* (it is still starting) */ &&
+      !document.fullscreenElement &&
+      invitedTo() === null &&
+      this.losesNothing
+    );
   }
 
   /** Every frame: ask for a newer release if it is time to. */

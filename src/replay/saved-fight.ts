@@ -13,7 +13,9 @@ import type { GameConfig, ShipConfig, Skill } from '../config/types.ts';
 export const LONGEST_FIGHT = 180;
 
 /** The file that the arena's page fetches. */
-export interface SavedFights { fights: SavedFight[] }
+export interface SavedFights {
+  fights: SavedFight[];
+}
 
 export interface SavedFight {
   /** Who flies, by their ids in pilots/arena/results.json. */
@@ -31,7 +33,9 @@ export interface SavedFight {
 /** Keys are held for many steps: each change of them, followed by for how many steps it stays. */
 export function packKeys(steps: readonly number[]): number[] {
   const packed: number[] = [];
-  for (const keys of steps) if (packed.length && packed.at(-2) === keys) packed[packed.length - 1]++; else packed.push(keys, 1);
+  for (const keys of steps)
+    if (packed.length && packed.at(-2) === keys) packed[packed.length - 1]++;
+    else packed.push(keys, 1);
   return packed;
 }
 
@@ -47,12 +51,18 @@ export function unpackKeys(packed: readonly number[]): number[] {
  * It is flown here once, unseen, to find its end by today's rules. That may come before the keys run out. If they run out between
  * the deciding blow and the end, it goes on without them. Who won: winnerOf.
  */
-export function recordingOf(game: GameConfig, ships: readonly ShipConfig[], fight: SavedFight, skills: readonly (Skill | undefined)[]): Recording {
+export function recordingOf(
+  game: GameConfig,
+  ships: readonly ShipConfig[],
+  fight: SavedFight,
+  skills: readonly (Skill | undefined)[],
+): Recording {
   const ship = ships.find((s) => s.id === fight.ship);
   if (!ship) throw new Error(`No such ship: ${fight.ship}`);
   // (A computer pilot flies again: it draws from the world's random numbers.)
   const seats = skills.map((skill): Seat => (skill ? { ship, skill } : { ship, human: true }));
-  const world = new World(game, seats, { seed: fight.seed }), recording = new Recording({ game, seats, options: {} }, world);
+  const world = new World(game, seats, { seed: fight.seed }),
+    recording = new Recording({ game, seats, options: {} }, world);
   const pilots = skills.map((skill, n) => (skill ? new AIPilot(world, world.ships[n], skill) : null));
   const [one, two] = fight.keys.map(unpackKeys);
   for (let step = 0; !world.over && (step < one.length || world.endTimer !== null); step++) {

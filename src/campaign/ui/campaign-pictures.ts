@@ -7,7 +7,13 @@ import type { Color } from '../../config/types.ts';
 export const GOODS = '#ffd27a';
 
 /** The wreck of a ship: its picture in two halves that have drifted apart, one of them still glowing where it broke. `size`: how long it was. */
-export function brokenShip(g: CanvasRenderingContext2D, ship: Parameters<typeof picture>[1], x: number, y: number, size: number): void {
+export function brokenShip(
+  g: CanvasRenderingContext2D,
+  ship: Parameters<typeof picture>[1],
+  x: number,
+  y: number,
+  size: number,
+): void {
   g.save();
   g.translate(x, y);
   glow(g, size * 0.42, 'rgba(255,140,60,0.5)');
@@ -18,7 +24,17 @@ export function brokenShip(g: CanvasRenderingContext2D, ship: Parameters<typeof 
     g.rotate(side * 0.28 - 0.35);
     g.beginPath();
     // (Along a jagged line across its middle.)
-    for (const [dx, dy] of [[1, -1], [0.05, -1], [-0.06, -0.16], [0.07, -0.05], [-0.05, 0.07], [0.04, 0.17], [-0.02, 1], [1, 1]] as const) g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size);
+    for (const [dx, dy] of [
+      [1, -1],
+      [0.05, -1],
+      [-0.06, -0.16],
+      [0.07, -0.05],
+      [-0.05, 0.07],
+      [0.04, 0.17],
+      [-0.02, 1],
+      [1, 1],
+    ] as const)
+      g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size);
     g.clip();
     picture(g, ship, 0, 0, size);
     g.restore();
@@ -27,7 +43,14 @@ export function brokenShip(g: CanvasRenderingContext2D, ship: Parameters<typeof 
 }
 
 /** A portrait `size` across, turned clockwise from nose up. Nothing until it is there. */
-export function picture(g: CanvasRenderingContext2D, what: { canvas: HTMLCanvasElement } | null, x: number, y: number, size: number, turn = 0): void {
+export function picture(
+  g: CanvasRenderingContext2D,
+  what: { canvas: HTMLCanvasElement } | null,
+  x: number,
+  y: number,
+  size: number,
+  turn = 0,
+): void {
   if (!what) return;
   g.save();
   g.translate(x, y);

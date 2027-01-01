@@ -12,7 +12,18 @@
 // It never plays a run: the free plan gives a request 10 ms. A GitHub job does (tools/leaderboard.ts), which this starts
 // when a run comes in and no other new one was waiting. That job reads and writes the database itself, so there is nothing here that anyone could use to get a run on the list unchecked.
 
-import { asSentRun, hashOf, isSecret, LISTED, MAX_DELETED, MAX_KEYS_LENGTH, MARK_LENGTH, SEASON, type Refusal, type ShownRun } from '../../src/leaderboard/sent-run.ts';
+import {
+  asSentRun,
+  hashOf,
+  isSecret,
+  LISTED,
+  MAX_DELETED,
+  MAX_KEYS_LENGTH,
+  MARK_LENGTH,
+  SEASON,
+  type Refusal,
+  type ShownRun,
+} from '../../src/leaderboard/sent-run.ts';
 import { dayAt, endOf, firstKept, type DayRun } from '../../src/leaderboard/day.ts';
 import { drawOpponents } from '../../src/gauntlet/opponents.ts';
 import { nameToShow } from '../../src/leaderboard/rude-names.ts';
@@ -44,18 +55,21 @@ export interface Env {
   VERSION?: Version;
 }
 /** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
-interface Context { waitUntil(work: Promise<unknown>): void }
+interface Context {
+  waitUntil(work: Promise<unknown>): void;
+}
 
 /** How many runs may wait to be checked, so that nobody can fill the database, or keep the job busy for days. */
 const MAX_WAITING = 500;
 /** More than any run takes with its name around it. */
 const MAX_BODY = MAX_KEYS_LENGTH + 2000;
 
-const answer = (status: number, body: unknown, cache = 'no-store') => new Response(JSON.stringify(body), {
-  status,
-  // (Any page may ask: there is nothing here that only some may see.)
-  headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': cache },
-});
+const answer = (status: number, body: unknown, cache = 'no-store') =>
+  new Response(JSON.stringify(body), {
+    status,
+    // (Any page may ask: there is nothing here that only some may see.)
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': cache },
+  });
 const refuse = (status: number, error: Refusal) => answer(status, { error });
 
 /** How long a list is given out again without asking the database, which may read only so many rows a day. */
@@ -65,33 +79,47 @@ const lists = new WeakMap<Database, Map<string, { at: number; runs: ShownRun[] }
 
 async function known(env: Env, key: string, ask: () => Promise<ShownRun[]>): Promise<ShownRun[]> {
   let all = lists.get(env.DB);
-  if (!all) lists.set(env.DB, all = new Map());
+  if (!all) lists.set(env.DB, (all = new Map()));
   let latest = all.get(key);
-  if (!latest || Date.now() - latest.at >= LIST_MS) all.set(key, latest = { at: Date.now(), runs: await ask() });
+  if (!latest || Date.now() - latest.at >= LIST_MS) all.set(key, (latest = { at: Date.now(), runs: await ask() }));
   return latest.runs;
 }
 
-const list = async (env: Env, season: number): Promise<Response> => answer(200, { runs: await known(env, `season ${season}`, () => best(env, season)) }, 'public, max-age=60');
+const list = async (env: Env, season: number): Promise<Response> =>
+  answer(200, { runs: await known(env, `season ${season}`, () => best(env, season)) }, 'public, max-age=60');
 
 /** The columns of a list. */
 const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, stand_in AS standIn, wanted IS NOT NULL AS renaming`;
-type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn' | 'renaming'> & { upgrades: string; standIn: number; renaming: number };
-const asShown = ({ standIn, renaming, ...r }: ShownRow): ShownRun => ({ ...r, upgrades: JSON.parse(r.upgrades) as string[], ...(standIn && { standIn: true as const }), ...(renaming && { renaming: true as const }) });
+type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn' | 'renaming'> & {
+  upgrades: string;
+  standIn: number;
+  renaming: number;
+};
+const asShown = ({ standIn, renaming, ...r }: ShownRow): ShownRun => ({
+  ...r,
+  upgrades: JSON.parse(r.upgrades) as string[],
+  ...(standIn && { standIn: true as const }),
+  ...(renaming && { renaming: true as const }),
+});
 
 async function best(env: Env, season: number): Promise<ShownRun[]> {
   const shown = `FROM runs WHERE status = 'shown' AND season = ? AND day IS NULL`;
-  const top = async (which: string, ...values: number[]) => (await env.DB.prepare(
-    `SELECT ${SHOWN} ${shown} ${which} ORDER BY points DESC, id LIMIT ${LISTED}`,
-  ).bind(season, ...values).all<ShownRow>()).results;
+  const top = async (which: string, ...values: number[]) =>
+    (
+      await env.DB.prepare(`SELECT ${SHOWN} ${shown} ${which} ORDER BY points DESC, id LIMIT ${LISTED}`)
+        .bind(season, ...values)
+        .all<ShownRow>()
+    ).results;
   // (Two lists: runs flown on older versions may fill the first, and the game can show the newest version's alone.)
-  const rows = [...await top(''), ...await top(`AND balance = (SELECT MAX(balance) ${shown})`, season)];
-  return [...new Map(rows.map((r) => [r.id, asShown(r)])).values()]
-    .sort((a, b) => b.points - a.points || a.id - b.id);
+  const rows = [...(await top('')), ...(await top(`AND balance = (SELECT MAX(balance) ${shown})`, season))];
+  return [...new Map(rows.map((r) => [r.id, asShown(r)])).values()].sort((a, b) => b.points - a.points || a.id - b.id);
 }
 
 /** What everyone flies on a day, if there is anything. */
 async function dayRun(env: Env, day: number): Promise<DayRun | null> {
-  const row = await env.DB.prepare('SELECT day, seed, ship, opponents FROM days WHERE day = ?').bind(day).first<Omit<DayRun, 'opponents'> & { opponents: string }>();
+  const row = await env.DB.prepare('SELECT day, seed, ship, opponents FROM days WHERE day = ?')
+    .bind(day)
+    .first<Omit<DayRun, 'opponents'> & { opponents: string }>();
   return row && { ...row, opponents: JSON.parse(row.opponents) as string[] };
 }
 
@@ -99,28 +127,47 @@ async function dayRun(env: Env, day: number): Promise<DayRun | null> {
 async function todaysRun(env: Env, today: number): Promise<DayRun> {
   const drawn = await dayRun(env, today);
   if (drawn) return drawn;
-  const flown = (await env.DB.prepare('SELECT ship FROM days WHERE day >= ?').bind(firstKept(today)).all<{ ship: string }>()).results.map((r) => r.ship);
-  const [seed] = crypto.getRandomValues(new Uint32Array(1)), rng = makeRng(seed), fresh = SHIPS.filter((s) => !flown.includes(s.id));
+  const flown = (
+    await env.DB.prepare('SELECT ship FROM days WHERE day >= ?').bind(firstKept(today)).all<{ ship: string }>()
+  ).results.map((r) => r.ship);
+  const [seed] = crypto.getRandomValues(new Uint32Array(1)),
+    rng = makeRng(seed),
+    fresh = SHIPS.filter((s) => !flown.includes(s.id));
   const ship = fresh[Math.floor(rng() * fresh.length)];
   const opponents = drawOpponents(ship, SHIPS, FIGHTS, rng).map((s) => s.id);
   // (Two may ask at the same moment: the first one's counts.)
-  await env.DB.prepare('INSERT INTO days (day, seed, ship, opponents) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING day').bind(today, seed, ship.id, JSON.stringify(opponents)).first();
+  await env.DB.prepare(
+    'INSERT INTO days (day, seed, ship, opponents) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING day',
+  )
+    .bind(today, seed, ship.id, JSON.stringify(opponents))
+    .first();
   return (await dayRun(env, today))!;
 }
 
 /** The list of a day: each name's best run. `left`: how long today still lasts, in ms, as the player's clock may be wrong. */
 async function daily(env: Env, asked: string | null): Promise<Response> {
-  const now = Date.now(), today = dayAt(now), day = asked === null ? today : Number(asked);
+  const now = Date.now(),
+    today = dayAt(now),
+    day = asked === null ? today : Number(asked);
   if (!Number.isInteger(day) || day < firstKept(today) || day > today) return answer(400, { error: 'day' });
   const run = day === today ? await todaysRun(env, today) : await dayRun(env, day);
-  const runs = run ? await known(env, `day ${day}`, async () => (await env.DB.prepare(
-    `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown') WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
-  ).bind(day).all<ShownRow & { place?: number }>()).results.map(({ place, ...r }) => asShown(r))) : [];
+  const runs = run
+    ? await known(env, `day ${day}`, async () =>
+        (
+          await env.DB.prepare(
+            `SELECT * FROM (SELECT ${SHOWN}, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY points DESC, id) AS place FROM runs WHERE day = ? AND status = 'shown') WHERE place = 1 ORDER BY points DESC, id LIMIT ${LISTED}`,
+          )
+            .bind(day)
+            .all<ShownRow & { place?: number }>()
+        ).results.map(({ place, ...r }) => asShown(r)),
+      )
+    : [];
   const left = endOf(today) - now;
   return answer(200, { today, left, run, runs }, `public, max-age=${Math.min(60, Math.floor(left / 1000))}`);
 }
 
-const HOUR_MS = 60 * 60_000, DAY_MS = 24 * HOUR_MS;
+const HOUR_MS = 60 * 60_000,
+  DAY_MS = 24 * HOUR_MS;
 /** How far apart the timer's ticks are. */
 const TICK_MS = 5 * 60_000;
 
@@ -138,7 +185,9 @@ async function tidy(env: Env, now: number): Promise<void> {
        ROW_NUMBER() OVER (PARTITION BY season, balance ORDER BY points DESC, id) AS place_on_version
      FROM runs WHERE status = 'shown' AND day IS NULL
    ) WHERE sent_at < ? AND place > ${KEPT} AND NOT (balance IS newest AND place_on_version <= ${KEPT})) RETURNING id`,
-  ).bind(now - KEPT_DAYS * DAY_MS).all();
+  )
+    .bind(now - KEPT_DAYS * DAY_MS)
+    .all();
   await note(env, 'cleanUp', now, { deleted: results.length });
 }
 
@@ -158,37 +207,75 @@ interface Counts {
   overdue: { runs: number; days: number };
 }
 /** `at`: when it was counted. `cleanUp`: when the runs on no list were last deleted, and how many. Null until the timer has done either once. */
-export type Health = { [K in 'runs' | 'cleanUp']: (K extends 'runs' ? Counts : { deleted: number }) & { at: number } | null };
+export type Health = {
+  [K in 'runs' | 'cleanUp']: ((K extends 'runs' ? Counts : { deleted: number }) & { at: number }) | null;
+};
 
 const note = (env: Env, part: keyof Health, at: number, said: object) =>
-  env.DB.prepare('INSERT INTO health (part, at, said) VALUES (?, ?, ?) ON CONFLICT (part) DO UPDATE SET at = excluded.at, said = excluded.said').bind(part, at, JSON.stringify(said)).all();
+  env.DB.prepare(
+    'INSERT INTO health (part, at, said) VALUES (?, ?, ?) ON CONFLICT (part) DO UPDATE SET at = excluded.at, said = excluded.said',
+  )
+    .bind(part, at, JSON.stringify(said))
+    .all();
 
 /** Count how the leaderboard is doing. It reads every run, so only the timer does it, and whoever asks gets what it noted. */
 async function count(env: Env, now: number): Promise<void> {
-  const since = now - DAY_MS, seconds = (ms: number) => Math.round(ms / 1000);
-  const all = async <T>(sql: string, ...values: number[]) => (await env.DB.prepare(sql).bind(...values).all<T>()).results;
+  const since = now - DAY_MS,
+    seconds = (ms: number) => Math.round(ms / 1000);
+  const all = async <T>(sql: string, ...values: number[]) =>
+    (
+      await env.DB.prepare(sql)
+        .bind(...values)
+        .all<T>()
+    ).results;
   const wait = async (which: string) => {
-    const [{ runs, first }] = await all<{ runs: number; first: number | null }>(`SELECT COUNT(*) AS runs, MIN(sent_at) AS first FROM runs WHERE status = 'unchecked' AND ${which}`);
+    const [{ runs, first }] = await all<{ runs: number; first: number | null }>(
+      `SELECT COUNT(*) AS runs, MIN(sent_at) AS first FROM runs WHERE status = 'unchecked' AND ${which}`,
+    );
     // (One may have come since the timer went off.)
     return { runs, oldest: first === null ? null : Math.max(0, seconds(now - first)) };
   };
-  const live = await all<{ ms: number; breakdowns: number }>(`SELECT checked_at - sent_at AS ms, breakdowns FROM runs WHERE status = 'shown' AND checked_at >= ? ORDER BY ms`, since);
+  const live = await all<{ ms: number; breakdowns: number }>(
+    `SELECT checked_at - sent_at AS ms, breakdowns FROM runs WHERE status = 'shown' AND checked_at >= ? ORDER BY ms`,
+    since,
+  );
   const took = live.filter((r) => !r.breakdowns).map((r) => seconds(r.ms));
-  const [overdue] = await all<Counts['overdue']>('SELECT (SELECT COUNT(*) FROM runs WHERE day < ?1) AS runs, (SELECT COUNT(*) FROM days WHERE day < ?1) AS days', firstKept(dayAt(now)));
+  const [overdue] = await all<Counts['overdue']>(
+    'SELECT (SELECT COUNT(*) FROM runs WHERE day < ?1) AS runs, (SELECT COUNT(*) FROM days WHERE day < ?1) AS days',
+    firstKept(dayAt(now)),
+  );
   const counts: Counts = {
     waiting: await wait('breakdowns = 0'),
     retrying: await wait('breakdowns > 0'),
-    live: { runs: live.length, retried: live.length - took.length, median: took[took.length >> 1] ?? null, slowest: took.at(-1) ?? null },
-    failed: await all(`SELECT CASE WHEN problem LIKE 'said %' THEN 'other points' ELSE substr(problem, 1, 100) END AS problem, COUNT(*) AS runs FROM runs WHERE status = 'failed' AND checked_at >= ? GROUP BY 1 ORDER BY runs DESC, 1 LIMIT 20`, since),
-    stored: await all('SELECT status, COUNT(*) AS runs, COUNT(day) AS daily, SUM(LENGTH(keys)) AS bytes FROM runs GROUP BY status ORDER BY status'),
+    live: {
+      runs: live.length,
+      retried: live.length - took.length,
+      median: took[took.length >> 1] ?? null,
+      slowest: took.at(-1) ?? null,
+    },
+    failed: await all(
+      `SELECT CASE WHEN problem LIKE 'said %' THEN 'other points' ELSE substr(problem, 1, 100) END AS problem, COUNT(*) AS runs FROM runs WHERE status = 'failed' AND checked_at >= ? GROUP BY 1 ORDER BY runs DESC, 1 LIMIT 20`,
+      since,
+    ),
+    stored: await all(
+      'SELECT status, COUNT(*) AS runs, COUNT(day) AS daily, SUM(LENGTH(keys)) AS bytes FROM runs GROUP BY status ORDER BY status',
+    ),
     overdue,
   };
   await note(env, 'runs', now, counts);
 }
 
 async function healthOf(env: Env): Promise<Health> {
-  const { results } = await env.DB.prepare('SELECT part, at, said FROM health').all<{ part: keyof Health; at: number; said: string }>();
-  return { runs: null, cleanUp: null, ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])) };
+  const { results } = await env.DB.prepare('SELECT part, at, said FROM health').all<{
+    part: keyof Health;
+    at: number;
+    said: string;
+  }>();
+  return {
+    runs: null,
+    cleanUp: null,
+    ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])),
+  };
 }
 
 /** The workflow that checks runs. */
@@ -202,24 +289,42 @@ const CHECK = 'https://api.github.com/repos/sskirby/star-melee/actions/workflows
 async function startCheck({ GITHUB_TOKEN, VERSION }: Env, time: boolean): Promise<void> {
   if (!GITHUB_TOKEN) return;
   // (GitHub answers nobody who doesn't say who they are.)
-  const headers = { authorization: `Bearer ${GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'star-melee-leaderboard' };
+  const headers = {
+    authorization: `Bearer ${GITHUB_TOKEN}`,
+    accept: 'application/vnd.github+json',
+    'user-agent': 'star-melee-leaderboard',
+  };
   const latest = await fetch(`${CHECK}/runs?per_page=1`, { headers });
   if (latest.ok) {
-    const { workflow_runs: [run] } = await latest.json() as { workflow_runs: { status: string; conclusion: string | null }[] };
+    const {
+      workflow_runs: [run],
+    } = (await latest.json()) as { workflow_runs: { status: string; conclusion: string | null }[] };
     if (run && (run.status !== 'completed' || (run.conclusion !== 'success' && !time))) return;
   }
   const res = await fetch(`${CHECK}/dispatches`, { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) });
   if (res.ok) return;
   console.error(`GitHub did not start the check: ${res.status}`); // (in the Worker's log; the timer below asks again)
-  if (time) await report('check-not-started', `GitHub does not start the leaderboard's check: ${res.status}`, running('leaderboard', VERSION));
+  if (time)
+    await report(
+      'check-not-started',
+      `GitHub does not start the leaderboard's check: ${res.status}`,
+      running('leaderboard', VERSION),
+    );
 }
 
 /** How many runs wait, how many of them may be checked now, and the first of those that no check has taken yet. */
-const waiting = async (env: Env, now: number) => (await env.DB.prepare(`SELECT COUNT(*) AS n, COUNT(CASE WHEN retry_at <= ?1 THEN 1 END) AS ready, MIN(CASE WHEN taken = 0 AND retry_at <= ?1 THEN id END) AS first FROM runs WHERE status = 'unchecked'`)
-  .bind(now).first<{ n: number; ready: number; first: number | null }>())!;
+const waiting = async (env: Env, now: number) =>
+  (await env.DB.prepare(
+    `SELECT COUNT(*) AS n, COUNT(CASE WHEN retry_at <= ?1 THEN 1 END) AS ready, MIN(CASE WHEN taken = 0 AND retry_at <= ?1 THEN id END) AS first FROM runs WHERE status = 'unchecked'`,
+  )
+    .bind(now)
+    .first<{ n: number; ready: number; first: number | null }>())!;
 
 /** How many runs on the list have a name that Claude is to judge now: a new one from their player, or one that got no answer. */
-const unjudged = async (env: Env, now: number): Promise<number> => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE status = 'shown' AND judged = 0 AND name_retry_at <= ?`).bind(now).first<{ n: number }>())!.n;
+const unjudged = async (env: Env, now: number): Promise<number> =>
+  (await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE status = 'shown' AND judged = 0 AND name_retry_at <= ?`)
+    .bind(now)
+    .first<{ n: number }>())!.n;
 
 const senderIn = (request: Request) => ({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
 
@@ -230,32 +335,48 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   const sent = await jsonOf(request, MAX_BODY);
   const run = asSentRun(sent);
   if (!run) return refuse(400, 'not-a-run');
-  const { name: typed, secret } = sent as { name?: unknown; secret?: unknown }, name = nameToShow(typed);
+  const { name: typed, secret } = sent as { name?: unknown; secret?: unknown },
+    name = nameToShow(typed);
   if (!name) return refuse(400, 'name');
   const day = run.day ?? null;
   if (day !== null) {
-    const today = dayAt(Date.now()), of = day >= firstKept(today) && day <= today ? await dayRun(env, day) : null;
+    const today = dayAt(Date.now()),
+      of = day >= firstKept(today) && day <= today ? await dayRun(env, day) : null;
     if (!of) return refuse(410, 'day-over');
     if (of.ship !== run.ship || !isKeyLog(run.keys)) return refuse(400, 'not-a-run');
   }
   const picks = JSON.stringify(run.picks);
-  const hash = isSecret(secret) ? await hashOf(secret) : null, fingerprint = day === null ? null : await hashOf(run.keys);
+  const hash = isSecret(secret) ? await hashOf(secret) : null,
+    fingerprint = day === null ? null : await hashOf(run.keys);
   // (`deletable`: the player can delete it with this secret. Not a run that somebody else sent, or that came without one.)
   const stored = await env.DB.prepare(
     `INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at, secret_hash, day, fingerprint) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE (SELECT COUNT(*) FROM runs WHERE status = 'unchecked') < ${MAX_WAITING} ON CONFLICT DO NOTHING RETURNING id`,
-  ).bind(name, run.release, run.ship, run.seed, picks, run.keys, run.points, Date.now(), hash, day, fingerprint).first<{ id: number }>();
+  )
+    .bind(name, run.release, run.ship, run.seed, picks, run.keys, run.points, Date.now(), hash, day, fingerprint)
+    .first<{ id: number }>();
   if (!stored) {
     const before = await env.DB.prepare(
       `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
-    ).bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint).first<{ same: number; theirs: number | null }>();
+    )
+      .bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint)
+      .first<{ same: number; theirs: number | null }>();
     if (!before) {
-      context.waitUntil(reportNowAndThen(env.DB, 'too-many-waiting', `The leaderboard takes no more runs: ${MAX_WAITING} wait for their check`, running('leaderboard', env.VERSION)));
+      context.waitUntil(
+        reportNowAndThen(
+          env.DB,
+          'too-many-waiting',
+          `The leaderboard takes no more runs: ${MAX_WAITING} wait for their check`,
+          running('leaderboard', env.VERSION),
+        ),
+      );
       return refuse(503, 'full');
     }
     // The answer to the first time may have got lost, so the same run once more gets the same answer.
     const deletable = !!before.theirs;
-    return before.same ? answer(202, { taken: true, deletable }) : answer(409, { error: 'sent-before' satisfies Refusal, deletable });
+    return before.same
+      ? answer(202, { taken: true, deletable })
+      : answer(409, { error: 'sent-before' satisfies Refusal, deletable });
   }
   // (Only the first in line asks, so a flood of runs asks once. The timer below sees to any that its check doesn't take.)
   if ((await waiting(env, Date.now())).first === stored.id) context.waitUntil(startCheck(env, false));
@@ -268,16 +389,29 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
  */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const { secret, name: typed, sameDay = [] } = (await jsonOf(request, MAX_BODY) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown }, name = nameToShow(typed);
-  if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret)) return answer(400, { error: 'secret' });
+  const {
+      secret,
+      name: typed,
+      sameDay = [],
+    } = ((await jsonOf(request, MAX_BODY)) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown },
+    name = nameToShow(typed);
+  if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret))
+    return answer(400, { error: 'secret' });
   if (!name) return refuse(400, 'name');
   const hash = await hashOf(secret);
-  const run = await env.DB.prepare(`SELECT name, day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`).bind(name, hash).first<{ name: string; day: number | null; rude: number }>();
+  const run = await env.DB.prepare(
+    `SELECT name, day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`,
+  )
+    .bind(name, hash)
+    .first<{ name: string; day: number | null; rude: number }>();
   if (!run) return answer(200, { renamed: false });
   if (run.rude) return refuse(400, 'name');
   const others = await unjudged(env, Date.now());
-  await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE lower(refused) IS NOT lower(?1) AND ((status = 'shown' AND secret_hash = ?2) OR (status IN ('shown', 'unchecked') AND day = ?3 AND lower(name) = lower(?5) AND secret_hash IN (SELECT value FROM json_each(?4))))`)
-    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf))), run.name).all();
+  await env.DB.prepare(
+    `UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE lower(refused) IS NOT lower(?1) AND ((status = 'shown' AND secret_hash = ?2) OR (status IN ('shown', 'unchecked') AND day = ?3 AND lower(name) = lower(?5) AND secret_hash IN (SELECT value FROM json_each(?4))))`,
+  )
+    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf))), run.name)
+    .all();
   lists.delete(env.DB);
   // (As for new runs: only the first in line asks, and the timer sees to the rest.)
   if (!others) context.waitUntil(startCheck(env, false));
@@ -288,23 +422,33 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
 async function erase(request: Request, env: Env): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
   const secrets = ((await jsonOf(request, MAX_BODY)) as { secrets?: unknown } | null)?.secrets;
-  if (!Array.isArray(secrets) || secrets.length > MAX_DELETED || !secrets.every(isSecret)) return answer(400, { error: 'secrets' });
-  const { results } = await env.DB.prepare(`UPDATE runs SET status = 'deleted', ${ERASE} WHERE secret_hash IN (SELECT value FROM json_each(?)) RETURNING id`)
-    .bind(JSON.stringify(await Promise.all(secrets.map(hashOf)))).all<{ id: number }>();
+  if (!Array.isArray(secrets) || secrets.length > MAX_DELETED || !secrets.every(isSecret))
+    return answer(400, { error: 'secrets' });
+  const { results } = await env.DB.prepare(
+    `UPDATE runs SET status = 'deleted', ${ERASE} WHERE secret_hash IN (SELECT value FROM json_each(?)) RETURNING id`,
+  )
+    .bind(JSON.stringify(await Promise.all(secrets.map(hashOf))))
+    .all<{ id: number }>();
   lists.delete(env.DB); // (Other copies of this Worker may give them out for up to a minute more.)
   return answer(200, { deleted: results.map((r) => r.id) });
 }
 
 async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/runs/delete') return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/rename') return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/daily') return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/health') return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/delete')
+    return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/rename')
+    return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/daily')
+    return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/health')
+    return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
   if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
   if (request.method === 'GET') {
     const season = Number(url.searchParams.get('season'));
-    return Number.isInteger(season) && season > 0 && season <= SEASON ? list(env, season) : answer(400, { error: 'season' });
+    return Number.isInteger(season) && season > 0 && season <= SEASON
+      ? list(env, season)
+      : answer(400, { error: 'season' });
   }
   // The game sends its run as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
   if (request.method === 'POST') return take(request, env, context);
@@ -313,10 +457,17 @@ async function answerTo(request: Request, env: Env, context: Context): Promise<R
 
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
-    try { return await answerTo(request, env, context); } catch (cause) {
+    try {
+      return await answerTo(request, env, context);
+    } catch (cause) {
       const what = `${request.method} ${new URL(request.url).pathname}`; // (one of the addresses above: any other is turned away before it can fail)
       console.error(`could not answer ${what}:`, cause);
-      context.waitUntil(reportNowAndThen(env.DB, 'request-failed', `The leaderboard could not answer ${what}`, { ...running('leaderboard', env.VERSION), cause }));
+      context.waitUntil(
+        reportNowAndThen(env.DB, 'request-failed', `The leaderboard could not answer ${what}`, {
+          ...running('leaderboard', env.VERSION),
+          cause,
+        }),
+      );
       return answer(500, { error: 'broken' });
     }
   },
@@ -329,15 +480,30 @@ export default {
     const onTheHour = scheduledTime % HOUR_MS < TICK_MS;
     // (Each part apart, so that one that fails doesn't stop the others. The owner hears of it once an hour.)
     const attempt = async (what: string, work: () => Promise<unknown>) => {
-      try { await work(); } catch (e) {
+      try {
+        await work();
+      } catch (e) {
         console.error(`could not ${what}:`, e);
-        if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { ...running('leaderboard', env.VERSION), cause: e });
+        if (onTheHour)
+          await report('timer-failed', `The leaderboard's timer could not ${what}`, {
+            ...running('leaderboard', env.VERSION),
+            cause: e,
+          });
       }
     };
-    await attempt('start the check', async () => { if ((await waiting(env, scheduledTime)).ready || await unjudged(env, scheduledTime)) await startCheck(env, onTheHour); });
+    await attempt('start the check', async () => {
+      if ((await waiting(env, scheduledTime)).ready || (await unjudged(env, scheduledTime)))
+        await startCheck(env, onTheHour);
+    });
     if (!onTheHour) return;
-    await attempt('delete old days', async () => { for (const table of ['runs', 'days']) await env.DB.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(firstKept(dayAt(scheduledTime))).all(); });
-    if (scheduledTime % DAY_MS < TICK_MS) await attempt('delete runs that are on no list', () => tidy(env, scheduledTime)); // (once a day, as it reads every run)
+    await attempt('delete old days', async () => {
+      for (const table of ['runs', 'days'])
+        await env.DB.prepare(`DELETE FROM ${table} WHERE day < ?`)
+          .bind(firstKept(dayAt(scheduledTime)))
+          .all();
+    });
+    if (scheduledTime % DAY_MS < TICK_MS)
+      await attempt('delete runs that are on no list', () => tidy(env, scheduledTime)); // (once a day, as it reads every run)
     await attempt('count the runs', () => count(env, scheduledTime));
   },
 };

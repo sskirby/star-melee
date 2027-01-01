@@ -19,7 +19,9 @@ async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   if (dealt) p.game.startMatch();
   else setOut(p.game);
   dealt ??= localStorage.getItem('starMelee.campaign')!;
-  const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => hexDistance(h, place) === 1)!;
+  const c = p.game.campaign.run!,
+    place = c.state.places.find((x) => x.kind === 'market')!,
+    beside = c.freeHexes.find((h) => hexDistance(h, place) === 1)!;
   c.state.ark = beside;
   c.state.terrain = [];
   c.state.metal = 40;
@@ -35,7 +37,9 @@ async function marketOpen() {
 }
 /** The player has asked for the first blueprint on the table, `wanted`. `mine` is one that the ark could give for it. */
 async function wanting() {
-  const { p, c } = await marketOpen(), [wanted] = onTheTable(c), [mine] = c.state.blueprints;
+  const { p, c } = await marketOpen(),
+    [wanted] = onTheTable(c),
+    [mine] = c.state.blueprints;
   const name = (id: string) => p.game.shipById(id)!.name;
   p.game.campaign.wantPlans(wanted);
   return { p, c, wanted, mine, name };
@@ -65,10 +69,17 @@ test('the facts of a market say nothing of trading with nothing beside it', asyn
 
 test('Space opens the market, with what the ark has, the deal, the swaps and the goods', async () => {
   const { p } = await marketOpen();
-  p.assertSays('map-panel', 'Always open, and it takes none of your turn. You have 40 metal and 60 crew.', "Today's deal", 'Swap', 'Blueprints for one of yours, new in 5 turns', 'For sale, new in 5 turns');
+  p.assertSays(
+    'map-panel',
+    'Always open, and it takes none of your turn. You have 40 metal and 60 crew.',
+    "Today's deal",
+    'Swap',
+    'Blueprints for one of yours, new in 5 turns',
+    'For sale, new in 5 turns',
+  );
 });
 
-test('a swap on the market\'s list is made, and the market says what you got', async () => {
+test("a swap on the market's list is made, and the market says what you got", async () => {
   const { p, c } = await marketOpen();
   p.game.campaign.onMap((x) => swapGoods(x, 0));
   assert.deepEqual([c.state.metal, c.state.crew], [25, 70]);
@@ -76,7 +87,9 @@ test('a swap on the market\'s list is made, and the market says what you got', a
 });
 
 test('a blueprint of yours is offered for one of theirs only once you ask for theirs', async () => {
-  const { p, c } = await marketOpen(), [wanted] = onTheTable(c), [mine] = c.state.blueprints;
+  const { p, c } = await marketOpen(),
+    [wanted] = onTheTable(c),
+    [mine] = c.state.blueprints;
   assert.ok(!p.shows(`market-give-${mine}`));
   p.game.campaign.wantPlans(wanted);
   assert.equal(p.text(`market-give-${mine}`), p.game.shipById(mine)!.name);
@@ -84,7 +97,10 @@ test('a blueprint of yours is offered for one of theirs only once you ask for th
 
 test('after a swap of blueprints the market says which went, and which can be built now', async () => {
   const { p, wanted, mine, name } = await blueprintSwapped();
-  assert.equal(p.text('market-said'), `The blueprint of the ${name(mine)} is theirs now. You can now build the ${name(wanted)}.`);
+  assert.equal(
+    p.text('market-said'),
+    `The blueprint of the ${name(mine)} is theirs now. You can now build the ${name(wanted)}.`,
+  );
 });
 
 test('a blueprint that was swapped stays in its place on the list, marked as swapped', async () => {
@@ -100,7 +116,7 @@ test('a deal that was taken shows as sold', async () => {
   assert.equal(p.text('market-deal'), 'Sold');
 });
 
-test('once the market\'s list is closed, Enter ends the turn', async () => {
+test("once the market's list is closed, Enter ends the turn", async () => {
   const { p, c } = await marketOpen();
   p.game.campaign.showList(null);
   c.state.moved = c.ark.moves;
@@ -110,25 +126,34 @@ test('once the market\'s list is closed, Enter ends the turn', async () => {
 
 /** At the open market. `label` is what a screen reader hears for a thing on its list. */
 async function reading() {
-  const { p, c } = await marketOpen(), { deal, shop } = marketOf(c)!.stalls, ship = shop.find((l) => l.gives.blueprint)!;
+  const { p, c } = await marketOpen(),
+    { deal, shop } = marketOf(c)!.stalls,
+    ship = shop.find((l) => l.gives.blueprint)!;
   const label = (id: string) => p.html(`id="market-${id}"`).match(/aria-label="([^"]*)"/)![1];
   return { p, c, deal, ship, label, name: p.game.shipById(ship.gives.blueprint!)!.name, i: shop.indexOf(ship) };
 }
 /** The player has asked for a blueprint on the table. `other` is the name of its ship. */
 async function readingWanted() {
-  const s = await reading(), [wanted] = onTheTable(s.c);
+  const s = await reading(),
+    [wanted] = onTheTable(s.c);
   s.p.game.campaign.wantPlans(wanted);
   return { ...s, wanted, other: s.p.game.shipById(wanted)!.name };
 }
 
-test('the market\'s news names a ship for sale, with its price', async () => {
-  const { c, name } = await reading(), news = marketNews(c);
+test("the market's news names a ship for sale, with its price", async () => {
+  const { c, name } = await reading(),
+    news = marketNews(c);
   assert.ok(news.includes(`${name}, its blueprint, for 35 metal`), news);
 });
 
-test('a screen reader hears that the market is open, today\'s deal and the swaps', async () => {
+test("a screen reader hears that the market is open, today's deal and the swaps", async () => {
   const { p, deal } = await reading();
-  p.assertSays('announcer', 'Always open, and it takes none of your turn', "Today's deal: ", 'Swaps: 10 crew for 15 metal and 10 metal for 15 crew.');
+  p.assertSays(
+    'announcer',
+    'Always open, and it takes none of your turn',
+    "Today's deal: ",
+    'Swaps: 10 crew for 15 metal and 10 metal for 15 crew.',
+  );
   assert.ok(deal);
 });
 
@@ -177,7 +202,7 @@ test('opening the market leaves what the map says, and without a deal nobody spe
   assert.equal(p.text('market-said'), '');
 });
 
-test('the probe panel tells bought probes from the ark\'s own', async () => {
+test("the probe panel tells bought probes from the ark's own", async () => {
   const { p, c } = await atMarket();
   c.state.probes = { left: 3, next: 1, extra: 1 };
   p.game.campaign.aimProbe(true);
@@ -185,7 +210,8 @@ test('the probe panel tells bought probes from the ark\'s own', async () => {
 });
 
 test('what a market has is not told before the ark has been there', async () => {
-  const { p, c } = await atMarket(), place = c.here!;
+  const { p, c } = await atMarket(),
+    place = c.here!;
   place.visited = false;
   c.state.ark = c.freeHexes.find((h) => h.row !== place.row)!;
   p.game.campaign.pointAt(place);

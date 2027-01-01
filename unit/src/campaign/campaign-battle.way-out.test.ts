@@ -12,8 +12,12 @@ import { byId, run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, into, oneAway, bothAway, fightLeft, calledOff } from '../sim/way-out.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { openSeconds } = campaign.retreat;
-const A = byId('iron_swarm'), B = byId('chrome_raider');
+const loaded = loadConfig(readJson),
+  { ships } = loaded,
+  campaign = campaignRules(loaded),
+  { openSeconds } = campaign.retreat;
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider');
 
 /** Until the fight is over. */
 const toTheEnd = (w: World) => run(w, w.game.match.endDelay + 0.1);
@@ -58,7 +62,8 @@ test('ships that get away keep the crew they had, and those in reserve stay at h
 });
 
 test('who is shot down on the way is lost, and no enemy gets through it', () => {
-  const w = battle(), [a, b, c] = w.ships;
+  const w = battle(),
+    [a, b, c] = w.ships;
   callWayOut(w, 0);
   run(w, openSeconds + 0.1);
   w.arena.place(c, wayOutOf(w, 0)!.x, wayOutOf(w, 0)!.y);
@@ -77,12 +82,19 @@ test('the ships that never came in stay with the fleet', () => {
 });
 
 test('the ark falls back, the ships keep their crew, and who guards the place stays, but for those that were beaten', () => {
-  const mine = campaign.places.find((p) => p.id === 'mine')!, c = Campaign.start({ ...structuredClone(campaign), terrain: [], places: [{ ...mine, count: 1 }] }, ships, 1), [p] = c.state.places, { from } = c.state;
+  const mine = campaign.places.find((p) => p.id === 'mine')!,
+    c = Campaign.start({ ...structuredClone(campaign), terrain: [], places: [{ ...mine, count: 1 }] }, ships, 1),
+    [p] = c.state.places,
+    { from } = c.state;
   c.state.ark = { row: p.row, col: p.col };
   p.guards = [[A.id, B.id, B.id]];
   c.act(0);
-  const crew = c.state.fleet.map((f) => f.crew), [first] = crew;
-  const came = c.settle([[first - 2, ...crew.slice(1)], [0, 5, B.crew]]);
+  const crew = c.state.fleet.map((f) => f.crew),
+    [first] = crew;
+  const came = c.settle([
+    [first - 2, ...crew.slice(1)],
+    [0, 5, B.crew],
+  ]);
   assert.deepEqual([came.lost, c.state.fleet.map((f) => f.crew)], [[], [first - 2, ...crew.slice(1)]]);
   assert.deepEqual([p.guards, c.state.ark, p.held], [[[B.id, B.id]], from, false]);
 });

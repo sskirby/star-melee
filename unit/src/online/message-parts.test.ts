@@ -16,7 +16,8 @@ import { FakeConn, FakePeer } from './fakes/peerjs.ts';
 /** What the other side reads of what was sent: a copy, by way of JSON. */
 const wire = (m: unknown): unknown => JSON.parse(JSON.stringify(m));
 const bytes = (m: unknown) => new TextEncoder().encode(JSON.stringify(m)).byteLength;
-const joinAll = (parts: unknown[], joiner = new PartJoiner()) => parts.map((p) => joiner.take(wire(p))).filter((m) => m !== undefined);
+const joinAll = (parts: unknown[], joiner = new PartJoiner()) =>
+  parts.map((p) => joiner.take(wire(p))).filter((m) => m !== undefined);
 const part = (s: unknown, last: unknown = false) => ({ type: 'part', s, last });
 
 test('a short message goes as it is', () => {
@@ -26,7 +27,13 @@ test('a short message goes as it is', () => {
 
 for (const text of ['"', '\\', '\n', '\u0001', 'é', '船', '🚀', 'x🚀']) {
   test(`a long message full of ${JSON.stringify(text)} goes in parts that PeerJS takes, and arrives whole`, () => {
-    const msg: NetMessage = { type: 'tweaks', files: { 'config/game.json': { name: text.repeat(20_000) } }, configVersion: 1, config: 'abc', n: 1 };
+    const msg: NetMessage = {
+      type: 'tweaks',
+      files: { 'config/game.json': { name: text.repeat(20_000) } },
+      configVersion: 1,
+      config: 'abc',
+      n: 1,
+    };
     const parts = inParts(msg);
     assert.ok(parts.length > 1);
     for (const p of parts) assert.ok(bytes(p) < 16300, `${bytes(p)} bytes`);
@@ -37,21 +44,38 @@ for (const text of ['"', '\\', '\n', '\u0001', 'é', '船', '🚀', 'x🚀']) {
 test('a message just as long as a part, and one just longer, both arrive', () => {
   const empty = { type: 'hello' as const, v: 1, release: { id: 'one', at: 1 }, n: 0, config: '' };
   const sized = (n: number): NetMessage => ({ ...empty, config: 'x'.repeat(n - JSON.stringify(empty).length) });
-  for (const [n, count] of [[PART_CHARS, 1], [PART_CHARS + 1, 2], [2 * PART_CHARS, 2], [2 * PART_CHARS + 1, 3]]) {
+  for (const [n, count] of [
+    [PART_CHARS, 1],
+    [PART_CHARS + 1, 2],
+    [2 * PART_CHARS, 2],
+    [2 * PART_CHARS + 1, 3],
+  ]) {
     const parts = inParts(sized(n));
     assert.equal(parts.length, count);
     assert.deepEqual(joinAll(parts), [sized(n)]);
   }
 });
 
-test('the most tweaks a browser can store still arrive, so a guest that can\'t use them is told, not left waiting', () => {
+test("the most tweaks a browser can store still arrive, so a guest that can't use them is told, not left waiting", () => {
   const STORAGE_CHARS = 5 * 1024 * 1024; // localStorage in Chrome, Firefox and Safari
-  const msg: NetMessage = { type: 'tweaks', files: { 'config/game.json': { name: 'x'.repeat(STORAGE_CHARS) } }, configVersion: 1, config: 'abc', n: 1 };
+  const msg: NetMessage = {
+    type: 'tweaks',
+    files: { 'config/game.json': { name: 'x'.repeat(STORAGE_CHARS) } },
+    configVersion: 1,
+    config: 'abc',
+    n: 1,
+  };
   assert.equal(joinAll(inParts(msg)).length, 1);
 });
 
 const full = 'x'.repeat(PART_CHARS);
-const good: NetMessage = { type: 'hello', v: 1, release: { id: 'one', at: 1 }, config: 'y'.repeat(3 * PART_CHARS), n: 0 };
+const good: NetMessage = {
+  type: 'hello',
+  v: 1,
+  release: { id: 'one', at: 1 },
+  config: 'y'.repeat(3 * PART_CHARS),
+  n: 0,
+};
 
 for (const [what, broken] of [
   ['parts that are not JSON', () => [part(full), part('', true)]],
@@ -60,7 +84,13 @@ for (const [what, broken] of [
   ['a part too long', () => [part(full + 'x'), part('{}', true)]],
   ['a last part too long', () => [part(JSON.stringify(good) + ' '.repeat(PART_CHARS), true)]],
   ['a tiny part that is not the last', () => [part('{'), part('}', true)]],
-  ['more than is ever kept of a message that never ends', () => [...Array.from({ length: MAX_JOINED_CHARS / PART_CHARS + 1 }, () => part(' '.repeat(PART_CHARS))), part('{}', true)]],
+  [
+    'more than is ever kept of a message that never ends',
+    () => [
+      ...Array.from({ length: MAX_JOINED_CHARS / PART_CHARS + 1 }, () => part(' '.repeat(PART_CHARS))),
+      part('{}', true),
+    ],
+  ],
 ] as const) {
   test(`${what}: dropped, and the next message still arrives`, () => {
     assert.deepEqual(joinAll([...broken(), ...inParts(good)]), [good]);
@@ -76,21 +106,29 @@ async function links() {
     return link;
   };
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  const host = make(), guest = make();
+  const host = make(),
+    guest = make();
   FakePeer.made = [];
   const code = await host.host(() => {});
   const joined = guest.join(code);
-  await tick(); await tick();
-  const toGuest = new FakeConn(), toHost = FakePeer.made[1].conns[0];
+  await tick();
+  await tick();
+  const toGuest = new FakeConn(),
+    toHost = FakePeer.made[1].conns[0];
   FakePeer.made[0].emit('connection', toGuest);
   const deliver = () => {
-    for (const [from, to] of [[toGuest, toHost], [toHost, toGuest]]) {
+    for (const [from, to] of [
+      [toGuest, toHost],
+      [toHost, toGuest],
+    ]) {
       for (const m of from.sent.splice(0)) to.emit('data', wire(m));
       for (const data of from.keys!.sent.splice(0)) to.keys!.dispatchEvent(new MessageEvent('message', { data }));
     }
   };
-  toHost.opens(); toGuest.opens();
-  deliver(); deliver();
+  toHost.opens();
+  toGuest.opens();
+  deliver();
+  deliver();
   await joined;
   return { host, guest, deliver };
 }
@@ -101,7 +139,12 @@ test('an error PeerJS reports once connected is passed on by its type alone: its
   for (const link of [host, guest]) link.onError = (kind) => told.push(kind);
   const big = 'x'.repeat(20_000);
   host.conn!.send(big); // (past inParts, as a message was before there were parts)
-  guest.conn!.emit('error', Object.assign(new Error('Negotiation of connection to test-ABCDE failed.'), { type: 'negotiation-failed' }) as never);
+  guest.conn!.emit(
+    'error',
+    Object.assign(new Error('Negotiation of connection to test-ABCDE failed.'), {
+      type: 'negotiation-failed',
+    }) as never,
+  );
   const there = new FakeConn();
   const spectator = new PeerChannel(there as unknown as DataConnection);
   spectator.onError = (kind) => told.push(kind);
@@ -109,8 +152,11 @@ test('an error PeerJS reports once connected is passed on by its type alone: its
   assert.deepEqual(told, ['message-too-big', 'negotiation-failed', 'message-too-big']);
   // Nothing once we have hung up.
   const conn = host.conn!;
-  host.close(); guest.close(); spectator.close();
-  conn.send(big); there.send(big);
+  host.close();
+  guest.close();
+  spectator.close();
+  conn.send(big);
+  there.send(big);
   assert.equal(told.length, 3);
 });
 
@@ -123,22 +169,37 @@ async function drifted() {
   const heard = { parts: 0 };
   guest.onPart = () => heard.parts++;
   const [h, g] = [host, guest].map((link, me) => {
-    const hostTicks = new HostTicks({ world: paradoxMirror(), me, delayTicks: 12, hashEvery: 60, send: (m) => link.send(m) });
-    link.onMessage = (m) => { hostTicks.receive(m); };
+    const hostTicks = new HostTicks({
+      world: paradoxMirror(),
+      me,
+      delayTicks: 12,
+      hashEvery: 60,
+      send: (m) => link.send(m),
+    });
+    link.onMessage = (m) => {
+      hostTicks.receive(m);
+    };
     return hostTicks;
   });
   const inputs = [randomInputs(1), randomInputs(2)];
   const run = (frames: number) => {
     for (let f = 0; f < frames; f++) {
-      [h, g].forEach((hostTicks, i) => { for (let k = 0; k < 2; k++) hostTicks.advance(inputs[i]()); hostTicks.flush(); });
+      [h, g].forEach((hostTicks, i) => {
+        for (let k = 0; k < 2; k++) hostTicks.advance(inputs[i]());
+        hostTicks.flush();
+      });
       deliver();
     }
   };
   run(400);
-  assert.ok(bytes({ type: 'snap', n: h.tick, s: saveWorld(h.world), p: false }) >= 16300, 'the world is too big for PeerJS');
+  assert.ok(
+    bytes({ type: 'snap', n: h.tick, s: saveWorld(h.world), p: false }) >= 16300,
+    'the world is too big for PeerJS',
+  );
   g.world.ships[0].x += 0.001;
   run(100);
-  host.close(); guest.close();
+  host.close();
+  guest.close();
   return { h, g, heard };
 }
 
@@ -156,10 +217,12 @@ test('a Paradox Box mirror match that drifts is corrected, though its world is t
   assert.equal(hashWorld(g.world), hashWorld(h.world));
 });
 
-test('a spectator\'s connection carries a big world too', () => {
-  const here = new FakeConn(), there = new FakeConn();
+test("a spectator's connection carries a big world too", () => {
+  const here = new FakeConn(),
+    there = new FakeConn();
   here.open = there.open = true;
-  const sender = new PeerChannel(here as unknown as DataConnection), receiver = new PeerChannel(there as unknown as DataConnection);
+  const sender = new PeerChannel(here as unknown as DataConnection),
+    receiver = new PeerChannel(there as unknown as DataConnection);
   const got: unknown[] = [];
   receiver.onMessage = (m) => got.push(m);
   let parts = 0;

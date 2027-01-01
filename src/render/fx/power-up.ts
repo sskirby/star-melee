@@ -79,13 +79,22 @@ export class PowerUpMedallion {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
   constructor(what: PowerUpKind, radius: number) {
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(REACH * 2, REACH * 2), new THREE.ShaderMaterial({
-      uniforms: {
-        color: { value: new THREE.Color(what.color) }, emblem: { value: EMBLEMS.indexOf(emblemOf(what)) },
-        here: { value: 0 }, left: { value: 1 }, dim: { value: 1 },
-      },
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
-    }));
+    this.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(REACH * 2, REACH * 2),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          color: { value: new THREE.Color(what.color) },
+          emblem: { value: EMBLEMS.indexOf(emblemOf(what)) },
+          here: { value: 0 },
+          left: { value: 1 },
+          dim: { value: 1 },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
     this.mesh.scale.setScalar(radius);
     this.mesh.renderOrder = 4; // over a hazard's marked area
   }
@@ -96,7 +105,8 @@ export class PowerUpMedallion {
     u.here.value = here;
     u.left.value = clamp01(t / duration);
     const leaving = Math.min(LEAVING_SECONDS, duration);
-    u.dim.value = t < leaving ? 0.7 + 0.3 * Math.cos(quickening(leaving - t, leaving, LEAVING_BEATS.start, LEAVING_BEATS.end)) : 1;
+    u.dim.value =
+      t < leaving ? 0.7 + 0.3 * Math.cos(quickening(leaving - t, leaving, LEAVING_BEATS.start, LEAVING_BEATS.end)) : 1;
   }
 }
 
@@ -116,10 +126,16 @@ export class BoostRing {
 
   /** `from` and `width` are in arena units, as the shape takes them. */
   constructor(shape: RingShape, from: number, width: number) {
-    this.mesh = new THREE.Mesh(shapedRing(shape, from, width), new THREE.ShaderMaterial({
-      uniforms: { color: { value: new THREE.Color() }, left: { value: 1 }, opacity: { value: 1 } },
-      vertexShader: VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false,
-    }));
+    this.mesh = new THREE.Mesh(
+      shapedRing(shape, from, width),
+      new THREE.ShaderMaterial({
+        uniforms: { color: { value: new THREE.Color() }, left: { value: 1 }, opacity: { value: 1 } },
+        vertexShader: VERTEX,
+        fragmentShader: RING_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
     this.mesh.position.z = -0.5;
     this.mesh.visible = false;
   }

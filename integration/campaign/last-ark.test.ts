@@ -8,10 +8,14 @@ import { begin } from '../../unit/src/campaign/last-ark.set-up.ts';
 
 const wreckOf = (c: Campaign): Place => c.state.places.find((p) => p.kind === 'last-ark')!;
 
-const CAMPAIGN = 'starMelee.campaign', AHEAD = 'Your last ark is out there somewhere, broken.';
+const CAMPAIGN = 'starMelee.campaign',
+  AHEAD = 'Your last ark is out there somewhere, broken.';
 /** A new campaign, after one that is kept like this. */
 async function after(state: Partial<CampaignState>, tweaks?: object): Promise<BareGame> {
-  const p = await openGame({ saved: { [CAMPAIGN]: JSON.stringify({ ...begin().state, ...state }) }, ...(tweaks && { tweaks: { 'config/campaign.json': tweaks } }) });
+  const p = await openGame({
+    saved: { [CAMPAIGN]: JSON.stringify({ ...begin().state, ...state }) },
+    ...(tweaks && { tweaks: { 'config/campaign.json': tweaks } }),
+  });
   p.game.setMode('campaign');
   setOut(p.game);
   return p;
@@ -30,7 +34,7 @@ test('after a campaign that was won there is no wreck', async () => {
   p.assertNeverSays('campaign', AHEAD);
 });
 
-test('a lost campaign that doesn\'t fit the rules any more still leaves a wreck', async () => {
+test("a lost campaign that doesn't fit the rules any more still leaves a wreck", async () => {
   const p = await after({ over: 'lost', escorts: ['a ship that is no more'] });
   assert.ok(hasWreck(p));
 });
@@ -60,7 +64,9 @@ test('a campaign with tweaked rules leaves a wreck for the next one with them', 
 });
 
 test('the result of a lost campaign says that its ark can be found on the next map', async () => {
-  const p = await after({}), { game } = p, { state } = game.campaign.run!;
+  const p = await after({}),
+    { game } = p,
+    { state } = game.campaign.run!;
   state.fleet.length = 1;
   Object.assign(state, { ark: { ...state.flagship }, hunt: { goal: { ...state.flagship } } });
   game.render();

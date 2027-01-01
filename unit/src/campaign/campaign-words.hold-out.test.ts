@@ -9,14 +9,18 @@ import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded);
-const B = byId('chrome_raider'), C = byId('talon_interceptor');
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded);
+const B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 
-const station = campaign.places.find((p) => p.id === 'station')!, { holdOut } = station.options[0].guards!;
+const station = campaign.places.find((p) => p.id === 'station')!,
+  { holdOut } = station.options[0].guards!;
 
 /** What the choice to fight at the station is said to be, when the enemies are these. */
 function fightSays(over: Partial<CampaignGuards> = {}): string {
-  const c = there([C.id, B.id]), [option] = station.options;
+  const c = there([C.id, B.id]),
+    [option] = station.options;
   return optionText(c, c.state.places[0], { ...option, guards: { ...option.guards!, ...over } }, 0);
 }
 

@@ -24,7 +24,10 @@ export function diffPatch(base: Json, edited: Json): Json {
   for (const k of Object.keys(base)) if (!(k in edited)) patch[k] = null;
   for (const [k, v] of Object.entries(edited)) {
     if (k === '__proto__') continue; // see deepMerge
-    if (!(k in base)) { patch[k] = structuredClone(v); continue; }
+    if (!(k in base)) {
+      patch[k] = structuredClone(v);
+      continue;
+    }
     const d = diffPatch(base[k], v);
     if (d !== undefined) patch[k] = d;
   }

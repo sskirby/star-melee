@@ -13,7 +13,8 @@ import type { CampaignConfig, CampaignFeat, CampaignStart, Skill } from '../conf
 import { startsOf } from '../config/campaign-rules.ts';
 
 /** The start with this id, or the first one if there is none. */
-export const startOf = (rules: CampaignConfig, id: string | undefined): CampaignStart => startsOf(rules).find((s) => s.id === id) ?? startsOf(rules)[0];
+export const startOf = (rules: CampaignConfig, id: string | undefined): CampaignStart =>
+  startsOf(rules).find((s) => s.id === id) ?? startsOf(rules)[0];
 
 /** A kind of thing that unlocks a start. Trust is another one for each faction (id). */
 type Feat = Exclude<CampaignFeat, 'trust'> | `trust:${string}`;
@@ -33,7 +34,8 @@ export interface StartsRecord {
 }
 export const NO_RECORD: StartsRecord = { unlocked: [], wins: {}, best: {} };
 /** The hardest that they have won on from this start (id), if they have. */
-export const hardestWin = ({ wins }: StartsRecord, id: string): Skill | undefined => SKILLS.findLast((skill) => wins[id]?.[skill] !== undefined);
+export const hardestWin = ({ wins }: StartsRecord, id: string): Skill | undefined =>
+  SKILLS.findLast((skill) => wins[id]?.[skill] !== undefined);
 
 /** What the player has made of the ark's mods. (What it set off with, or was given, is no work of theirs.) */
 const earned = (c: Campaign) => earnedOf(c, startOf(c.rules, c.state.start).mods);
@@ -49,8 +51,13 @@ const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => 
 };
 
 /** The same wins and this one. */
-function withWin(wins: StartsRecord['wins'], { rules, state: { start, turn, ...state } }: Campaign): StartsRecord['wins'] {
-  const { id } = startOf(rules, start), difficulty: Skill = state.difficulty ?? 'normal', fewest = wins[id]?.[difficulty];
+function withWin(
+  wins: StartsRecord['wins'],
+  { rules, state: { start, turn, ...state } }: Campaign,
+): StartsRecord['wins'] {
+  const { id } = startOf(rules, start),
+    difficulty: Skill = state.difficulty ?? 'normal',
+    fewest = wins[id]?.[difficulty];
   return { ...wins, [id]: { ...wins[id], [difficulty]: fewest ? Math.min(fewest, turn) : turn } };
 }
 
@@ -58,22 +65,39 @@ function withWin(wins: StartsRecord['wins'], { rules, state: { start, turn, ...s
 export function withCampaign(record: StartsRecord, c: Campaign): StartsRecord {
   const wins = c.state.over === 'won' ? withWin(record.wins, c) : record.wins;
   const best: StartsRecord['best'] = { ...record.best, starts: Object.keys(wins).length };
-  for (const [feat, of] of Object.entries(FEATS) as [keyof typeof FEATS, (c: Campaign) => number][]) best[feat] = Math.max(best[feat] ?? 0, of(c));
+  for (const [feat, of] of Object.entries(FEATS) as [keyof typeof FEATS, (c: Campaign) => number][])
+    best[feat] = Math.max(best[feat] ?? 0, of(c));
   for (const f of factionsOf(c)) best[`trust:${f.id}`] = Math.max(best[`trust:${f.id}`] ?? 0, stepsWon(c, f));
   const next = { ...record, wins, best };
-  return { ...next, unlocked: [...record.unlocked, ...startsOf(c.rules).filter((s) => !isOpen(record, s) && doneOf(next, s) >= s.unlock!.count).map((s) => s.id)] };
+  return {
+    ...next,
+    unlocked: [
+      ...record.unlocked,
+      ...startsOf(c.rules)
+        .filter((s) => !isOpen(record, s) && doneOf(next, s) >= s.unlock!.count)
+        .map((s) => s.id),
+    ],
+  };
 }
 
-export const isOpen = ({ unlocked }: StartsRecord, { id, unlock }: CampaignStart): boolean => !unlock || unlocked.includes(id);
+export const isOpen = ({ unlocked }: StartsRecord, { id, unlock }: CampaignStart): boolean =>
+  !unlock || unlocked.includes(id);
 
 /** What this browser kept, whatever it is. (Earlier releases kept only which starts were `won` with, and had no difficulties.) */
 export function parseRecord(text: string | null): StartsRecord {
   let kept: Partial<Record<keyof StartsRecord | 'won', unknown>> | null;
-  try { kept = JSON.parse(text ?? 'null'); } catch { return NO_RECORD; }
+  try {
+    kept = JSON.parse(text ?? 'null');
+  } catch {
+    return NO_RECORD;
+  }
   if (!kept || typeof kept !== 'object') return NO_RECORD;
   const ids = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === 'string'))] : []);
   /** What there is of an object whose values are counts, from `least` up. */
-  const counts = (of: unknown, least: number) => (of && typeof of === 'object' ? Object.fromEntries(Object.entries(of).filter(([, n]) => Number.isSafeInteger(n) && n >= least)) : {});
+  const counts = (of: unknown, least: number) =>
+    of && typeof of === 'object'
+      ? Object.fromEntries(Object.entries(of).filter(([, n]) => Number.isSafeInteger(n) && n >= least))
+      : {};
   const wins: StartsRecord['wins'] = Object.fromEntries(ids(kept.won).map((id) => [id, { normal: 0 }]));
   for (const [id, on] of Object.entries(kept.wins ?? {})) {
     const turns = Object.fromEntries(Object.entries(counts(on, 0)).filter(([skill]) => isSkill(skill)));

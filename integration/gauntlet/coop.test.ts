@@ -7,7 +7,8 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import type { NetLink } from '../../src/online/net.ts';
 
-const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
+const CONCORD = 'concord_explorer',
+  TALON = 'talon_interceptor';
 
 // ---------------------------------------------------------------- situations
 
@@ -48,7 +49,8 @@ async function secondFight(options?: Parameters<typeof openGame>[0]): Promise<Ba
 }
 /** The result of a run that was lost in the second fight. `points`: what it was worth before that. */
 async function runOver(): Promise<BareGame & { points: number }> {
-  const p = await secondFight(), { points } = p.game.coop.run!;
+  const p = await secondFight(),
+    { points } = p.game.coop.run!;
   p.destroy(0, 1);
   return Object.assign(p, { points });
 }
@@ -58,7 +60,9 @@ async function runOver(): Promise<BareGame & { points: number }> {
 /** Win the fight with this much crew left on each ship; 0 loses it. */
 function win(p: BareGame, ...crew: number[]): void {
   const { ships } = p.game.world!;
-  crew.forEach((c, i) => { if (c) Object.assign(ships[i], { crew: c, invuln: 99 }); });
+  crew.forEach((c, i) => {
+    if (c) Object.assign(ships[i], { crew: c, invuln: 99 });
+  });
   p.destroy(2, 3, ...crew.flatMap((c, i) => (c ? [] : [i])));
 }
 /** Wait until the fire keys count on the screen between two fights. */
@@ -75,22 +79,26 @@ const pressAll = (p: BareGame, ...codes: string[]) => codes.forEach((code) => p.
 const columns = (p: BareGame) => p.all('data-player').map(words);
 const PLACES = [0, 1, 2, 3]; // (three offers, and sometimes the special of a ship just beaten)
 const offers = (p: BareGame, i: number) => PLACES.flatMap((k) => p.all(`data-offer="${i}.${k}"`)).map(words);
-const highlighted = (p: BareGame) => [0, 1].map((i) => PLACES.findIndex((k) => /class="[^"]*\bsel\b/.test(p.all(`data-offer="${i}.${k}"`)[0] ?? '')));
+const highlighted = (p: BareGame) =>
+  [0, 1].map((i) => PLACES.findIndex((k) => /class="[^"]*\bsel\b/.test(p.all(`data-offer="${i}.${k}"`)[0] ?? '')));
 const states = (p: BareGame) => p.all('class="state').map(words);
 
 // ---------------------------------------------------------------- the menu
 
-test('the gauntlet\'s menu starts out for one player', async () => {
+test("the gauntlet's menu starts out for one player", async () => {
   const p = await menuForOne();
   assert.equal(columns(p).length, 1);
   assert.ok(p.shows('gauntlet'), 'with the best runs of one');
 });
 
-test('player 2\'s special key brings them into the gauntlet', async () => {
+test("player 2's special key brings them into the gauntlet", async () => {
   const p = await menuForOne();
   p.press('Quote');
   assert.ok(p.game.coop.isPicked);
-  assert.deepEqual(columns(p).map((column) => column.slice(0, 8)), ['Player 1', 'Player 2']);
+  assert.deepEqual(
+    columns(p).map((column) => column.slice(0, 8)),
+    ['Player 1', 'Player 2'],
+  );
   p.assertSays('menu', 'Two players side by side over a map of 8 ever harder stops');
   p.assertSays('announcer', 'Player 1: ', ', human.', 'Player 2: ', ', human.');
 });
@@ -110,22 +118,23 @@ test('each of the two picks a ship with their own keys', async () => {
   assert.notEqual(p.game.pair[1].ship, TALON);
 });
 
-test('player 1\'s special key has nothing to switch in a gauntlet for two', async () => {
+test("player 1's special key has nothing to switch in a gauntlet for two", async () => {
   const p = await menuForTwo();
   p.press('KeyG');
   assert.ok(p.game.coop.isPicked);
   assert.ok(!p.game.gauntlet.today);
 });
 
-test('player 2\'s special key sends them off again', async () => {
-  const p = await menuForOne(), { human } = p.game.pair[1];
+test("player 2's special key sends them off again", async () => {
+  const p = await menuForOne(),
+    { human } = p.game.pair[1];
   pressAll(p, 'Quote', 'Quote');
   assert.ok(!p.game.coop.isPicked);
   assert.equal(p.game.pair[1].human, human, 'as they were before');
   assert.equal(columns(p).length, 1);
 });
 
-test('today\'s run is for one: it is back when player 2 goes', async () => {
+test("today's run is for one: it is back when player 2 goes", async () => {
   const { game } = await menuForOne();
   game.gauntlet.setToday(true);
   game.coop.setTogether(true);
@@ -138,7 +147,10 @@ test('that two play, and with which ships, is remembered', async () => {
   const p = await menuForTwo();
   const { game } = await openGame({ saved: p.page.localStorage.all() });
   assert.ok(game.coop.isPicked);
-  assert.deepEqual(game.pair.map((q) => q.ship), [CONCORD, TALON]);
+  assert.deepEqual(
+    game.pair.map((q) => q.ship),
+    [CONCORD, TALON],
+  );
 });
 
 test('that two play is remembered before either picks a ship', async () => {
@@ -148,7 +160,7 @@ test('that two play is remembered before either picks a ship', async () => {
   assert.ok(game.coop.isPicked);
 });
 
-test('that player 1 picked today\'s run before is remembered while two play', async () => {
+test("that player 1 picked today's run before is remembered while two play", async () => {
   const p = await menuForTwo();
   p.game.gauntlet.setToday(true);
   const { game } = await openGame({ saved: p.page.localStorage.all() });
@@ -157,8 +169,9 @@ test('that player 1 picked today\'s run before is remembered while two play', as
   assert.equal(game.gauntlet.today, true);
 });
 
-test('player 2 has a colour of player 1\'s side', async () => {
-  const { game } = await menuForTwo(), { blue } = game.config.game.render.teamColors;
+test("player 2 has a colour of player 1's side", async () => {
+  const { game } = await menuForTwo(),
+    { blue } = game.config.game.render.teamColors;
   assert.deepEqual(game.colors.slice(0, 2), blue.slice(0, 2));
 });
 
@@ -182,7 +195,8 @@ test('by touch alone the gauntlet is for one', async () => {
 });
 
 test('on a touch screen Enter starts the run for one that the menu shows, though it is a key', async () => {
-  const p = await touchMenu(), { game } = p;
+  const p = await touchMenu(),
+    { game } = p;
   p.press('Enter');
   assert.ok(game.gauntlet.run);
   assert.ok(!game.coop.run);
@@ -201,7 +215,8 @@ test('on a touch screen with a keyboard a second player can join', async () => {
 
 /** The menu of the gauntlet for one, on the live site, with a run that waits to be sent. */
 async function unsentRun(): Promise<BareGame> {
-  const p = await menuForOne(), { game } = p;
+  const p = await menuForOne(),
+    { game } = p;
   game.startMatch({ seed: 5 });
   Object.assign(game.world!.ships[0], { invuln: 99 });
   p.destroy(1);
@@ -214,7 +229,8 @@ async function unsentRun(): Promise<BareGame> {
 }
 
 test('news of the leaderboard is not for two', async () => {
-  const p = await unsentRun(), { game } = p;
+  const p = await unsentRun(),
+    { game } = p;
   Object.assign(game.gauntlet.leaderboard, { deleting: 'deleted' });
   game.render();
   p.assertSays('announcer', 'Your runs are deleted');
@@ -225,14 +241,17 @@ test('news of the leaderboard is not for two', async () => {
 test('a run for one that waits to be sent goes as two start', async () => {
   const { game } = await unsentRun();
   let sent = 0;
-  game.gauntlet.nameGiven = () => { sent++; };
+  game.gauntlet.nameGiven = () => {
+    sent++;
+  };
   game.coop.setTogether(true);
   game.startMatch({ seed: 5 });
   assert.equal(sent, 1);
 });
 
 test('the result of a run for two offers nothing to send, though one for one waits', async () => {
-  const p = await unsentRun(), { game } = p;
+  const p = await unsentRun(),
+    { game } = p;
   game.coop.setTogether(true);
   game.startMatch({ seed: 5 });
   win(p, 9, 9);
@@ -245,7 +264,8 @@ test('the result of a run for two offers nothing to send, though one for one wai
 // ---------------------------------------------------------------- a fight
 
 test('Enter starts a run for two, played by both at this keyboard', async () => {
-  const p = await menuForTwo(), { game } = p;
+  const p = await menuForTwo(),
+    { game } = p;
   p.press('Enter');
   assert.equal(game.state, 'playing');
   assert.ok(game.coop.run);
@@ -256,16 +276,28 @@ test('Enter starts a run for two, played by both at this keyboard', async () => 
 test('the two fight on one side, in the ships they picked', async () => {
   const { sides, ships } = (await firstFight()).game.world!;
   assert.deepEqual(sides, [0, 0, 1, 1]);
-  assert.deepEqual(ships.slice(0, 2).map((s) => s.cfg.id), [CONCORD, TALON]);
+  assert.deepEqual(
+    ships.slice(0, 2).map((s) => s.cfg.id),
+    [CONCORD, TALON],
+  );
 });
 
 test('the HUD names all four ships, and how far the run is', async () => {
   const p = await firstFight();
-  p.assertSays('hud', 'P1 Concord Explorer', 'P2 Talon Interceptor', 'Computer 1 (Easy)', 'Computer 2 (Easy)', 'Stop 1 of 8 · 0 points');
+  p.assertSays(
+    'hud',
+    'P1 Concord Explorer',
+    'P2 Talon Interceptor',
+    'Computer 1 (Easy)',
+    'Computer 2 (Easy)',
+    'Stop 1 of 8 · 0 points',
+  );
 });
 
 test('both fly at once, each with their own keys', async () => {
-  const p = await firstFight(), [one, two] = p.game.world!.ships, before = [one.angle, two.angle];
+  const p = await firstFight(),
+    [one, two] = p.game.world!.ships,
+    before = [one.angle, two.angle];
   p.down('KeyA');
   p.down('KeyL');
   p.tick(10);
@@ -284,11 +316,15 @@ test('the fight goes on when one of the two is lost, and can still be won', asyn
 
 test('the ships of the first fight are built ahead, on the menu', async () => {
   const { game } = await menuForTwo();
-  assert.deepEqual(game.nextShips().map((s) => s.id), [CONCORD, TALON]);
+  assert.deepEqual(
+    game.nextShips().map((s) => s.id),
+    [CONCORD, TALON],
+  );
 });
 
 test('the ships of the next fight are built ahead, once this one is won', async () => {
-  const p = await firstFight(), { game } = p;
+  const p = await firstFight(),
+    { game } = p;
   win(p, 9, 9);
   const { runs } = game.coop.run!;
   assert.deepEqual(game.nextShips(), [...runs.map((r) => r.ship), ...runs.map((r) => r.opponents[1])]);
@@ -298,15 +334,26 @@ test('the ships of the next fight are built ahead, once this one is won', async 
 
 test('after a won fight each hears how their ship is, and whether it was lost', async () => {
   const p = await choosing();
-  p.assertSays('gauntlet-between', 'Concord Explorer: 13 of 20 crew, 4 of them just back.', 'Talon Interceptor: 4 of 12 crew', 'Player 2 was lost in this fight and has been towed home.');
+  p.assertSays(
+    'gauntlet-between',
+    'Concord Explorer: 13 of 20 crew, 4 of them just back.',
+    'Talon Interceptor: 4 of 12 crew',
+    'Player 2 was lost in this fight and has been towed home.',
+  );
 });
 
 test('a screen reader hears how both are, what they can pick and who comes next', async () => {
   const p = await choosing();
-  p.assertSays('announcer', 'Stop 1 of 8 won.',
-    'Player 1: Concord Explorer: 13 of 20', 'Pick one: Repair',
+  p.assertSays(
+    'announcer',
+    'Stop 1 of 8 won.',
+    'Player 1: Concord Explorer: 13 of 20',
+    'Pick one: Repair',
     'Player 2: Player 2 was lost in this fight and has been towed home. Talon',
-    'Next: ', ' and ', ', Easy pilots, ');
+    'Next: ',
+    ' and ',
+    ', Easy pilots, ',
+  );
 });
 
 test('a screen reader hears which of two picks comes first', async () => {
@@ -354,8 +401,9 @@ test('each has a highlight of their own, moved with their own keys', async () =>
   assert.deepEqual(highlighted(p), [1, 0]);
 });
 
-test('a player\'s fire key picks what is highlighted, and the other is waited for', async () => {
-  const p = await choosing(), { game } = p;
+test("a player's fire key picks what is highlighted, and the other is waited for", async () => {
+  const p = await choosing(),
+    { game } = p;
   pressAll(p, 'KeyS', 'KeyF');
   assert.deepEqual(game.coop.run!.picked, [1, null]);
   assert.equal(game.state, 'between');
@@ -369,7 +417,7 @@ test('the highlight stays on a pick that is made', async () => {
   assert.deepEqual(highlighted(p), [1, 0]);
 });
 
-test('the fire key takes a pick back while the other hasn\'t picked', async () => {
+test("the fire key takes a pick back while the other hasn't picked", async () => {
   const p = await choosing();
   pressAll(p, 'KeyS', 'KeyF', 'KeyF');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
@@ -382,8 +430,9 @@ test('the next fight counts down once both have picked', async () => {
   assert.equal(p.text('countdown'), '33', 'one number for each player');
 });
 
-test('the key press that settles the pick doesn\'t fire in the next fight, but the next press does', async () => {
-  const p = await choosing(), { game } = p;
+test("the key press that settles the pick doesn't fire in the next fight, but the next press does", async () => {
+  const p = await choosing(),
+    { game } = p;
   const fired = () => game.world!.projectiles.filter((s) => s.owner === game.world!.ships[1]).length; // (the enemy may have by now)
   p.press('KeyF');
   p.down('Semicolon');
@@ -407,10 +456,14 @@ test('what each picked is theirs in the next fight', async () => {
   const p = await choosing();
   assert.ok(offers(p, 1)[0].startsWith('Repair'));
   chooseBoth(p, 1, 0);
-  const { game } = p, { runs, start } = game.coop.run!;
+  const { game } = p,
+    { runs, start } = game.coop.run!;
   assert.equal(runs[0].upgrades.length, 1);
   assert.equal(runs[1].repairs, 1);
-  assert.deepEqual(game.world!.ships.map((s) => s.cfg), start.seats.map((s) => s.ship));
+  assert.deepEqual(
+    game.world!.ships.map((s) => s.cfg),
+    start.seats.map((s) => s.ship),
+  );
   assert.equal(game.world!.ships[1].crew, runs[1].crew);
 });
 
@@ -430,7 +483,14 @@ test('a lost run says who won which fight, and what the run was worth', async ()
 
 test('the result lists the run among the best, with what each picked', async () => {
   const p = await runOver();
-  p.assertSays('over', 'Your best run yet!', 'Concord Explorer & Talon Interceptor', '1 of 8', 'Player 1: ', 'Player 2: 1 repair');
+  p.assertSays(
+    'over',
+    'Your best run yet!',
+    'Concord Explorer & Talon Interceptor',
+    '1 of 8',
+    'Player 1: ',
+    'Player 2: 1 repair',
+  );
 });
 
 test('a screen reader hears that the run is over, and its points', async () => {
@@ -440,7 +500,10 @@ test('a screen reader hears that the run is over, and its points', async () => {
 
 test('the result offers a new run, other ships and a replay', async () => {
   const p = await runOver();
-  assert.deepEqual(['btn-rematch', 'btn-menu', 'btn-replay'].map((id) => p.text(id)), ['New run (Enter)', 'Change ships (Esc)', 'Watch replay of the last fight (R)']);
+  assert.deepEqual(
+    ['btn-rematch', 'btn-menu', 'btn-replay'].map((id) => p.text(id)),
+    ['New run (Enter)', 'Change ships (Esc)', 'Watch replay of the last fight (R)'],
+  );
 });
 
 test('the result has nothing of a duel, a melee or the leaderboard', async () => {
@@ -457,12 +520,19 @@ test('a run for two is counted once as it starts and once as it ends', async () 
   win(p, 9, 9);
   chooseBoth(p);
   p.destroy(0, 1);
-  assert.deepEqual(counted.filter((c) => /^(match|gauntlet)\//.test(c)), ['match/gauntlet/two-players', 'gauntlet/coop-won-1']);
+  assert.deepEqual(
+    counted.filter((c) => /^(match|gauntlet)\//.test(c)),
+    ['match/gauntlet/two-players', 'gauntlet/coop-won-1'],
+  );
 });
 
 test('a cleared run says who came home and who was towed', async () => {
-  const p = await firstFight(), run = p.game.coop.run!;
-  while (run.won < 7) { win(p, 9, 9); chooseBoth(p); }
+  const p = await firstFight(),
+    run = p.game.coop.run!;
+  while (run.won < 7) {
+    win(p, 9, 9);
+    chooseBoth(p);
+  }
   win(p, 9, 0);
   assert.equal(p.title('over'), 'Gauntlet cleared!');
   p.assertSays('over', 'Concord Explorer (9 crew left) and Talon Interceptor (towed home) got past all 8 stops');
@@ -475,7 +545,9 @@ test('a fight that nobody survives ends the run, and the result says so', async 
 });
 
 test('a cleared run sounds like a win, and one that is over like a loss', async () => {
-  const p = await firstFight(), { game } = p, cues: string[] = [];
+  const p = await firstFight(),
+    { game } = p,
+    cues: string[] = [];
   game.playResult = (cue) => cues.push(cue);
   game.config.gauntlet.fights.length = 1;
   win(p, 9, 9);
@@ -486,7 +558,9 @@ test('a cleared run sounds like a win, and one that is over like a loss', async 
 });
 
 test('Enter on the result starts a new run', async () => {
-  const p = await runOver(), { game } = p, old = game.coop.run;
+  const p = await runOver(),
+    { game } = p,
+    old = game.coop.run;
   p.press('Enter');
   assert.equal(game.state, 'playing');
   assert.notEqual(game.coop.run, old);
@@ -494,7 +568,8 @@ test('Enter on the result starts a new run', async () => {
 });
 
 test('Escape on the result goes back to the menu for two', async () => {
-  const p = await runOver(), { game } = p;
+  const p = await runOver(),
+    { game } = p;
   p.press('Escape');
   assert.equal(game.state, 'menu');
   assert.equal(game.coop.run, null);
@@ -506,7 +581,10 @@ test('Escape on the result goes back to the menu for two', async () => {
 test('a run for two is on their own list on the next visit', async () => {
   const p = await runOver();
   const { game } = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual(game.coop.bestRuns.map((r) => [r.ship, r.partner.ship, r.points]), [[CONCORD, TALON, p.points]]);
+  assert.deepEqual(
+    game.coop.bestRuns.map((r) => [r.ship, r.partner.ship, r.points]),
+    [[CONCORD, TALON, p.points]],
+  );
 });
 
 test('a run for two is not among the runs of one', async () => {
@@ -521,7 +599,8 @@ test('a run without a win is not on the list', async () => {
 });
 
 test('what was just picked is saved with the run at once', async () => {
-  const { game } = await secondFight(), [run] = game.coop.bestRuns;
+  const { game } = await secondFight(),
+    [run] = game.coop.bestRuns;
   assert.equal(run.upgrades.length + run.repairs, 1);
 });
 
@@ -551,7 +630,8 @@ test('Escape again goes on with the fight', async () => {
 });
 
 test('holding Escape between two fights ends the run, and what was won counts', async () => {
-  const p = await choosing(), { game } = p;
+  const p = await choosing(),
+    { game } = p;
   p.down('Escape');
   p.tick(80);
   assert.equal(game.state, 'menu');
@@ -560,7 +640,8 @@ test('holding Escape between two fights ends the run, and what was won counts', 
 });
 
 test('after a run for two, one for a single player has nothing of it', async () => {
-  const p = await runOver(), { game } = p;
+  const p = await runOver(),
+    { game } = p;
   p.press('Escape');
   game.coop.setTogether(false);
   game.startMatch({ seed: 5 });
@@ -569,8 +650,9 @@ test('after a run for two, one for a single player has nothing of it', async () 
   assert.ok(!game.fightCrowd);
 });
 
-test('after a run for two, a duel has player 2\'s ship and usual colour', async () => {
-  const p = await runOver(), { game } = p;
+test("after a run for two, a duel has player 2's ship and usual colour", async () => {
+  const p = await runOver(),
+    { game } = p;
   p.press('Escape');
   game.setMode('duel');
   assert.equal(game.pair[1].ship, TALON);

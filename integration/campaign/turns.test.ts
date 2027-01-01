@@ -7,7 +7,8 @@ import { hexDistance, hexesOf } from '../../src/maths/hex.ts';
 import { arkAt, assertStarts, campaign, haveMoved, holdEnter } from '../support/campaign-game.ts';
 
 test('the keys and the arrows move over the map', async () => {
-  const { p, c } = await campaign(), { row, col } = c.state.ark;
+  const { p, c } = await campaign(),
+    { row, col } = c.state.ark;
   p.press('KeyD');
   assert.deepEqual(p.game.campaign.cursor, { row, col: col + 1 });
   assert.equal(p.buttons('map-panel')[0], 'Move here (Space)');
@@ -18,7 +19,8 @@ test('the keys and the arrows move over the map', async () => {
 });
 
 test('Space takes the ark to the hex under the cursor', async () => {
-  const { p, c } = await campaign(), { row, col } = c.state.ark;
+  const { p, c } = await campaign(),
+    { row, col } = c.state.ark;
   p.press('ArrowRight');
   p.press('Space');
   assert.deepEqual(c.state.ark, { row, col: col + 1 });
@@ -70,7 +72,8 @@ test('Space does not end a turn in which there is nothing to do', async () => {
 });
 
 test('holding Enter ends the turn also when the ark could move to the cursor, and leaves it where it is', async () => {
-  const { p, c } = await campaign(), ark = { ...c.state.ark };
+  const { p, c } = await campaign(),
+    ark = { ...c.state.ark };
   p.press('KeyD');
   assert.deepEqual([p.buttons('map-panel')[0], p.text('map-end')], ['Move here (Space)', 'End turn (hold Enter)']);
   holdEnter(p);
@@ -78,7 +81,8 @@ test('holding Enter ends the turn also when the ark could move to the cursor, an
 });
 
 test('however often Space is pressed it moves the ark, and ends no turn', async () => {
-  const { p, c } = await campaign(), { col } = c.state.ark;
+  const { p, c } = await campaign(),
+    { col } = c.state.ark;
   p.press('KeyD');
   holdEnter(p);
   c.state.places = [];
@@ -91,7 +95,8 @@ test('however often Space is pressed it moves the ark, and ends no turn', async 
 
 /** At a planet with guards, which the ark could still fight, and nobody to come by. */
 async function atAPlanet() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   c.state.places = [planet]; // (nobody comes by)
   haveMoved(p, c); // (so that only its work is left)
   return { p, c };
@@ -188,19 +193,36 @@ test('a new turn has work again, and asks for a hold', async () => {
 
 /** At a planet with work left, and a mine beside it with work of its own. `hold` presses a key, does `then` half way, and returns how many turns went by. */
 async function byAPlanetAndAMine() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
-  const mine = { ...c.state.places.find((x) => x.kind === 'mine')!, row: planet.row, col: planet.col + (planet.col ? -1 : 1) };
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
+  const mine = {
+    ...c.state.places.find((x) => x.kind === 'mine')!,
+    row: planet.row,
+    col: planet.col + (planet.col ? -1 : 1),
+  };
   c.state.places = [planet, mine];
-  const hold = (key: string, then: () => void = () => {}) => { const { turn } = c.state; p.down(key); p.tick(30); then(); p.tick(60); p.up(key); p.tick(30); return c.state.turn - turn; };
+  const hold = (key: string, then: () => void = () => {}) => {
+    const { turn } = c.state;
+    p.down(key);
+    p.tick(30);
+    then();
+    p.tick(60);
+    p.up(key);
+    p.tick(30);
+    return c.state.turn - turn;
+  };
   return { p, c, mine, hold };
 }
 
 test('Enter let go half way ends no turn', async () => {
   const { p, hold } = await byAPlanetAndAMine();
-  assert.equal(hold('Enter', () => p.up('Enter')), 0);
+  assert.equal(
+    hold('Enter', () => p.up('Enter')),
+    0,
+  );
 });
 
-test('holding the numpad\'s Enter ends the turn too, also after one that was let go', async () => {
+test("holding the numpad's Enter ends the turn too, also after one that was let go", async () => {
   const { p, hold } = await byAPlanetAndAMine();
   hold('Enter', () => p.up('Enter'));
   assert.equal(hold('NumpadEnter'), 1);
@@ -213,7 +235,10 @@ for (const [what, open] of [
 ] as const) {
   test(`a hold ends no turn once ${what}`, async () => {
     const { p, hold } = await byAPlanetAndAMine();
-    assert.equal(hold('Enter', () => open(p)), 0);
+    assert.equal(
+      hold('Enter', () => open(p)),
+      0,
+    );
   });
 }
 
@@ -252,7 +277,8 @@ test('a hold ends no turn once the ark has gone on to a place with work of its o
 
 /** A battle at a planet that was begun and left, so that it waits. */
 async function battleLeftWaiting() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   p.press('Space');
   p.press('Escape');
   p.game.quitMatch();
@@ -338,10 +364,14 @@ test('F10 opens and closes the settings over the map all the same', async () => 
 });
 
 test('a way through a black hole is a move that is left to make', async () => {
-  const { p, c } = await campaign(), hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
+  const { p, c } = await campaign(),
+    hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
   c.state.ark = { ...hole.hexes[0] };
   c.state.places = [];
-  c.state.terrain!.push({ kind: 'star', hexes: hexesOf(c.rules.map).filter((h) => hexDistance(h, hole.hexes[0]) === 1) }); // (it can go nowhere else)
+  c.state.terrain!.push({
+    kind: 'star',
+    hexes: hexesOf(c.rules.map).filter((h) => hexDistance(h, hole.hexes[0]) === 1),
+  }); // (it can go nowhere else)
   c.state.seen = [...hexesOf(c.rules.map).keys()];
   p.game.campaign.mapCursor = null;
   p.game.render();
@@ -355,7 +385,9 @@ const withControls = (controls: object) => campaign({ tweaks: { 'config/controls
 const ownKeys = async () => (await openGame()).game.config.controls.players;
 /** Player 1 thrusts with Space, and the cursor has been moved and gone to with it. */
 async function flyingWithSpace() {
-  const [one, two] = await ownKeys(), { p, c } = await withControls({ players: [{ ...one, thrust: 'Space' }, two] }), { row, col } = c.state.ark;
+  const [one, two] = await ownKeys(),
+    { p, c } = await withControls({ players: [{ ...one, thrust: 'Space' }, two] }),
+    { row, col } = c.state.ark;
   p.press('KeyD');
   p.press('Space');
   return { p, c, row, col };
@@ -363,7 +395,14 @@ async function flyingWithSpace() {
 
 test('where a player flies with Space, it still takes the ark to the cursor', async () => {
   const { p, c, row, col } = await flyingWithSpace();
-  assert.deepEqual([p.game.campaign.cursor, c.state.ark], [{ row, col: col + 1 }, { row, col: col + 1 }], 'the ark has moved, not the cursor');
+  assert.deepEqual(
+    [p.game.campaign.cursor, c.state.ark],
+    [
+      { row, col: col + 1 },
+      { row, col: col + 1 },
+    ],
+    'the ark has moved, not the cursor',
+  );
 });
 
 test('where a player flies with Space, the arrow moves the cursor instead', async () => {
@@ -373,13 +412,15 @@ test('where a player flies with Space, the arrow moves the cursor instead', asyn
   assert.equal(p.game.campaign.cursor.row, row - 1);
 });
 
-test('where the arrow has other work too, player 2\'s key moves over the map', async () => {
-  const [one, two] = await ownKeys(), { p } = await withControls({ players: [{ ...one, thrust: 'Space', secondary: 'ArrowUp' }, two] });
+test("where the arrow has other work too, player 2's key moves over the map", async () => {
+  const [one, two] = await ownKeys(),
+    { p } = await withControls({ players: [{ ...one, thrust: 'Space', secondary: 'ArrowUp' }, two] });
   p.assertSays('map-panel', 'A D I S move over the map');
 });
 
 test('where Space pauses, it still takes the ark to the cursor, and Esc leaves the map', async () => {
-  const { p, c } = await withControls({ pause: 'Space' }), { row, col } = c.state.ark;
+  const { p, c } = await withControls({ pause: 'Space' }),
+    { row, col } = c.state.ark;
   p.press('KeyD');
   p.press('Space');
   assert.deepEqual([p.game.state, c.state.ark], ['between', { row, col: col + 1 }]);
@@ -388,7 +429,8 @@ test('where Space pauses, it still takes the ark to the cursor, and Esc leaves t
 });
 
 test('a Space held since the map fires nothing in the battle', async () => {
-  const [one, two] = await ownKeys(), { p, c } = await withControls({ players: [{ ...one, primary: 'Space' }, two] });
+  const [one, two] = await ownKeys(),
+    { p, c } = await withControls({ players: [{ ...one, primary: 'Space' }, two] });
   arkAt(p, c, 'planet');
   p.down('Space');
   p.tick(5);

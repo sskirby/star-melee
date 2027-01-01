@@ -10,7 +10,12 @@ import { RANDOM_SHIP } from '../../../src/config/reserved-ids.ts';
 
 const ship = (id: string, name: string, role: string, score: number, special = 'Cloak') =>
   ({ id, name, role, score, primary: { name: 'Beam Lance' }, secondary: { name: special } }) as ShipConfig;
-const ships = [ship('z', 'Zed Kingdom', 'Sniper', 9), ship('a', 'Apex', 'Sniper', 21), ship('m', 'Dominion', 'Brawler', 21), ship('c', 'Light-Jet', 'Racer', 9.5, 'Wall')];
+const ships = [
+  ship('z', 'Zed Kingdom', 'Sniper', 9),
+  ship('a', 'Apex', 'Sniper', 21),
+  ship('m', 'Dominion', 'Brawler', 21),
+  ship('c', 'Light-Jet', 'Racer', 9.5, 'Wall'),
+];
 const list = (sort: (typeof SHIP_SORTS)[number], filter = '') => listShips(ships, { sort, filter });
 
 test('a list is sorted by score or name, with Random on top and the config left alone', () => {
@@ -38,9 +43,19 @@ test('a filter without any words is no filter', () => {
   for (const none of ['  ', '-', '★']) assert.deepEqual(list('score', none), list('score'), none);
 });
 
-test('a filter finds a mod\'s ships with accented letters, or with an ability without a name', () => {
-  const modded = [ship('e', 'E\u0301toile', 'Star', 5), ship('i', 'İstanbul', 'City', 6), { ...ship('n', 'Nameless', 'Odd', 7), secondary: { type: 'blink' } } as ShipConfig];
-  for (const [typed, id] of [['étoile', 'e'], ['etoile', 'e'], ['istanbul', 'i'], ['blink', 'n']]) assert.deepEqual(listShips(modded, { sort: 'score', filter: typed }), [id], typed);
+test("a filter finds a mod's ships with accented letters, or with an ability without a name", () => {
+  const modded = [
+    ship('e', 'E\u0301toile', 'Star', 5),
+    ship('i', 'İstanbul', 'City', 6),
+    { ...ship('n', 'Nameless', 'Odd', 7), secondary: { type: 'blink' } } as ShipConfig,
+  ];
+  for (const [typed, id] of [
+    ['étoile', 'e'],
+    ['etoile', 'e'],
+    ['istanbul', 'i'],
+    ['blink', 'n'],
+  ])
+    assert.deepEqual(listShips(modded, { sort: 'score', filter: typed }), [id], typed);
 });
 
 const ids = ['a', 'b', 'c'];
@@ -62,5 +77,6 @@ test('with an empty list the keys leave the pick alone', () => {
 
 test('however it is sorted, a list has every ship of the game once', () => {
   const { ships: all } = loadConfig(readJson);
-  for (const sort of SHIP_SORTS) assert.deepEqual(listShips(all, { sort, filter: '' }).sort(), [RANDOM_SHIP, ...all.map((s) => s.id)].sort(), sort);
+  for (const sort of SHIP_SORTS)
+    assert.deepEqual(listShips(all, { sort, filter: '' }).sort(), [RANDOM_SHIP, ...all.map((s) => s.id)].sort(), sort);
 });

@@ -13,27 +13,34 @@ import { fireProjectiles, shootDown } from '../../../src/sim/projectiles.ts';
 
 test('a singularity opens a gravity well that pulls ships in', () => {
   const { w, s, t } = duel('singularity_frigate', 'dominion_wedge');
-  t.x = 2000; t.y = 900; // well out of the way
+  t.x = 2000;
+  t.y = 900; // well out of the way
   s.angle = radians(Math.PI / 2);
   w.step([{ secondary: true }]);
   for (let i = 0; i < 1.2 / w.dt && !w.wells.length; i++) w.step([{}]);
   assert.equal(w.wells.length, 1);
   const well = w.wells[0];
-  t.x = well.x + 200; t.y = well.y; t.vx = t.vy = 0;
+  t.x = well.x + 200;
+  t.y = well.y;
+  t.vx = t.vy = 0;
   for (let i = 0; i < 30; i++) w.step([{}]);
   assert.ok(t.vx < -20, `vx ${t.vx}`);
   for (let i = 0; i < well.duration / w.dt; i++) w.step([{}]);
   assert.equal(w.wells.length, 0);
 });
 
-test('a stasis web bleeds off the target\'s speed', () => {
+test("a stasis web bleeds off the target's speed", () => {
   const { w, t } = duel('stasis_warden', 'iron_swarm');
   t.vy = 300;
-  for (let i = 0; i < 0.5 / w.dt; i++) { t.x = 250; t.y = 400; w.step([{ secondary: true }]); }
+  for (let i = 0; i < 0.5 / w.dt; i++) {
+    t.x = 250;
+    t.y = 400;
+    w.step([{ secondary: true }]);
+  }
   assert.ok(Math.abs(t.vy) < 300 * 0.6, `vy ${t.vy}`);
 });
 
-test('the point-of-view gun swaps the target\'s left and right', () => {
+test("the point-of-view gun swaps the target's left and right", () => {
   const { w, s, t } = duel('golden_improbability', 'dominion_wedge');
   w.step([{ primary: true }, {}]);
   assert.ok(t.status.invert > 0);
@@ -55,7 +62,8 @@ function caughtInAField() {
 }
 
 test('a shutdown field leaves the enemy drifting with no controls', () => {
-  const { w, t } = caughtInAField(), e = t.energy;
+  const { w, t } = caughtInAField(),
+    e = t.energy;
   w.step([{}, { thrust: true, left: true, primary: true }]);
   assert.ok(t.vx <= 0, 'no thrust (only the planet pulling)');
   assert.equal(t.angle, 0);
@@ -63,7 +71,7 @@ test('a shutdown field leaves the enemy drifting with no controls', () => {
   assert.ok(t.energy >= e);
 });
 
-test('a shutdown ends, and the ship\'s systems come back up', () => {
+test("a shutdown ends, and the ship's systems come back up", () => {
   const { w, s, t } = caughtInAField();
   run(w, ability(s.cfg, 'secondary', 'area').status!.duration);
   const v0 = t.vx;
@@ -73,7 +81,8 @@ test('a shutdown ends, and the ship\'s systems come back up', () => {
 
 test('the effector turns enemy missiles and drones on their owner', () => {
   const { w, s, t } = duel('polite_disagreement', 'talon_interceptor');
-  t.x = 600; t.angle = radians(Math.PI);
+  t.x = 600;
+  t.angle = radians(Math.PI);
   w.step([{}, { secondary: true }]);
   const torp = w.projectiles[0];
   for (let i = 0; i < 2 / w.dt && w.arena.distance(torp, s) > 150; i++) w.step([{}]);
@@ -87,14 +96,24 @@ test('the effector turns enemy missiles and drones on their owner', () => {
 
 test('a turned shot or drone takes the colour of the effector, in whichever slot it is', () => {
   const polite = byId('polite_disagreement');
-  for (const [cfg, slot] of [[polite, 'secondary'], [{ ...polite, primary: polite.secondary, secondary: polite.primary }, 'primary']] as const) {
+  for (const [cfg, slot] of [
+    [polite, 'secondary'],
+    [{ ...polite, primary: polite.secondary, secondary: polite.primary }, 'primary'],
+  ] as const) {
     const { w, s, t } = duel('polite_disagreement', 'bastion_carrier', { aCfg: cfg });
-    w.useAbility(t, 'primary'); w.useAbility(t, 'secondary');
+    w.useAbility(t, 'primary');
+    w.useAbility(t, 'secondary');
     const things = [...w.projectiles, ...w.drones];
-    for (const e of things) { e.x = s.x + 60; e.y = s.y; }
+    for (const e of things) {
+      e.x = s.x + 60;
+      e.y = s.y;
+    }
     w.useAbility(s, slot);
     assert.ok(w.drones.length && w.projectiles.length);
-    for (const e of things) { assert.equal(e.owner, s); assert.equal(e.color, polite.secondary!.color, `${e.kind}, ${slot}`); }
+    for (const e of things) {
+      assert.equal(e.owner, s);
+      assert.equal(e.color, polite.secondary!.color, `${e.kind}, ${slot}`);
+    }
   }
 });
 
@@ -106,17 +125,26 @@ test('shots and drones turned by the effector do not use up the limit of a ship 
     const fill = (i: number, ship: Ship) => {
       const input: Partial<Input>[] = [{}, {}];
       input[i] = { primary: true };
-      for (let k = 0; k < 2 / w.dt; k++) { ship.energy = ship.cfg.energy.max; w.step(input); }
+      for (let k = 0; k < 2 / w.dt; k++) {
+        ship.energy = ship.cfg.energy.max;
+        w.step(input);
+      }
     };
     const out = () => [...w.projectiles, ...w.drones].filter((e) => e.alive);
     fill(1, t);
     const theirs = out();
     assert.equal(theirs.length, maxActive);
     const turn = (thief: Ship) => {
-      for (const e of theirs) { e.x = thief.x + 50; e.y = thief.y; }
+      for (const e of theirs) {
+        e.x = thief.x + 50;
+        e.y = thief.y;
+      }
       thief.energy = thief.cfg.energy.max;
       w.useAbility(thief, 'secondary');
-      assert.ok(theirs.every((e) => e.owner === thief), 'all turned');
+      assert.ok(
+        theirs.every((e) => e.owner === thief),
+        'all turned',
+      );
     };
     if (steal !== 'nobody') turn(s);
     if (steal === 'and back') turn(t);
@@ -131,21 +159,28 @@ test('shots and drones turned by the effector do not use up the limit of a ship 
     assert.equal(launched, steal === 'and back' ? 0 : maxActive, `${cfg.primary!.type}, stolen by ${steal}`);
   };
   const knives = byId('polite_disagreement');
-  const drones: ShipConfig = { ...knives, primary: { ...ABILITIES.summon.defaults, name: 'Drones', type: 'summon', crewFromShip: false } as Ability };
-  for (const cfg of [knives, drones]) for (const steal of ['nobody', 'thief', 'and back'] as const) launches(cfg, steal);
+  const drones: ShipConfig = {
+    ...knives,
+    primary: { ...ABILITIES.summon.defaults, name: 'Drones', type: 'summon', crewFromShip: false } as Ability,
+  };
+  for (const cfg of [knives, drones])
+    for (const steal of ['nobody', 'thief', 'and back'] as const) launches(cfg, steal);
 });
 
 test('a pulse catches a shot whose edge is inside it, as it does a ship', () => {
   const caught = (clear: number) => {
     const { w, s, t } = duel('concord_explorer', 'talon_interceptor');
     const reach = ability(s.cfg, 'secondary', 'area').radius;
-    t.x = s.x + 1500; t.y = s.y; // out of the pulse itself
+    t.x = s.x + 1500;
+    t.y = s.y; // out of the pulse itself
     w.step([{}, { primary: true }]);
     const shot = w.projectiles[0];
     // Park the shot beside the ship with its edge `clear` units outside the pulse.
     shot.r = 20;
-    shot.x = s.x; shot.y = s.y + reach + shot.r + clear;
-    shot.vx = s.vx; shot.vy = s.vy;
+    shot.x = s.x;
+    shot.y = s.y + reach + shot.r + clear;
+    shot.vx = s.vx;
+    shot.vy = s.vy;
     w.step([{ secondary: true }]);
     return !shot.alive;
   };
@@ -166,7 +201,7 @@ test('a psionic storm lingers and burns whoever stays in it', () => {
   assert.equal(w.zones.length, 0);
 });
 
-test('the flash rifle locks the target\'s helm', () => {
+test("the flash rifle locks the target's helm", () => {
   const { w, t } = duel('formic_breaker', 'dominion_wedge');
   w.step([{ primary: true }, {}]);
   assert.ok(t.status.freeze > 0);
@@ -187,7 +222,10 @@ test('each area pulse is drawn the way it works, unless its config picks a look'
   assert.equal(lookOf('hex_bloom'), 'emp');
   assert.equal(lookOf('polite_disagreement'), 'glyphs');
   const cfg = byId('concord_explorer');
-  assert.equal(lookOf('concord_explorer', { ...cfg, secondary: { ...cfg.secondary, look: 'plain' } as Ability }), 'plain');
+  assert.equal(
+    lookOf('concord_explorer', { ...cfg, secondary: { ...cfg.secondary, look: 'plain' } as Ability }),
+    'plain',
+  );
 });
 
 /** The Bastion Carrier fires its flak ring with the dominion wedge `at` this far to its right, and steps until the first shells burst. */
@@ -208,7 +246,8 @@ test('a flak shell bursts at the end of its life into a cloud that hits each ene
   assert.ok(Math.abs(w.time - shells.lifetime) < 2 * w.dt, `burst at ${w.time}`);
   const cloud = w.zones[0];
   const crew = t.crew;
-  t.x = cloud.x; t.y = cloud.y;
+  t.x = cloud.x;
+  t.y = cloud.y;
   hold(w, flak.duration / 2, [{}], t);
   assert.equal(crew - t.crew, flak.damage, 'hit once however long it stays');
   run(w, flak.duration);
@@ -227,20 +266,32 @@ test('a flak cloud shreds the enemy shots that fly into it and spares its own si
   const { w, s, t, flak } = flakVolley(1500);
   const [home, target] = w.zones;
   // The enemy fires from outside the ring straight in through one cloud...
-  const ox = s.x, oy = s.y;
+  const ox = s.x,
+    oy = s.y;
   const out = Math.hypot(target.x - ox, target.y - oy);
-  const ux = (target.x - ox) / out, uy = (target.y - oy) / out;
-  t.x = target.x + ux * (flak.radius + 120); t.y = target.y + uy * (flak.radius + 120);
-  t.angle = radians(Math.atan2(-uy, -ux)); t.vx = t.vy = 0;
+  const ux = (target.x - ox) / out,
+    uy = (target.y - oy) / out;
+  t.x = target.x + ux * (flak.radius + 120);
+  t.y = target.y + uy * (flak.radius + 120);
+  t.angle = radians(Math.atan2(-uy, -ux));
+  t.vx = t.vy = 0;
   // ...while the carrier sits in another of its own.
-  s.x = home.x; s.y = home.y; s.vx = s.vy = 0;
+  s.x = home.x;
+  s.y = home.y;
+  s.vx = s.vy = 0;
   const crew = s.crew;
   w.step([{}, { primary: true }]);
   const incoming = w.projectiles.filter((p) => p.owner === t);
   assert.ok(incoming.length > 0);
   hold(w, 0.4, [{}], s);
-  assert.ok(incoming.every((p) => !p.alive), 'the enemy shots were shot down');
-  assert.ok(incoming.every((p) => Math.hypot(p.x - target.x, p.y - target.y) <= flak.radius + p.r + 20), 'in the cloud');
+  assert.ok(
+    incoming.every((p) => !p.alive),
+    'the enemy shots were shot down',
+  );
+  assert.ok(
+    incoming.every((p) => Math.hypot(p.x - target.x, p.y - target.y) <= flak.radius + p.r + 20),
+    'in the cloud',
+  );
   assert.equal(s.crew, crew, 'the carrier is not hurt by its own flak');
 });
 
@@ -271,11 +322,15 @@ test('a singularity charge that hits a drone opens its well there', () => {
 
 test('a gravity well pulls nothing beyond its radius', () => {
   const { w, s, t } = duel('singularity_frigate', 'dominion_wedge', { rules: weightless });
-  t.x = 2000; t.y = 900;
+  t.x = 2000;
+  t.y = 900;
   w.step([{ secondary: true }]);
   for (let i = 0; i < 2 / w.dt && !w.wells.length; i++) w.step([{}]);
   const well = w.wells[0];
-  for (const [gap, pulled] of [[-10, true], [10, false]] as const) {
+  for (const [gap, pulled] of [
+    [-10, true],
+    [10, false],
+  ] as const) {
     Object.assign(t, { x: well.x, y: well.y + well.radius + gap, vx: 0, vy: 0 });
     Object.assign(s, { x: well.x - 1000, vx: 0, vy: 0 });
     w.step([{}]);
@@ -287,11 +342,22 @@ test('a gravity well pulls nothing beyond its radius', () => {
 function shutDownWhile(cfg: ShipConfig, slot: 'primary' | 'secondary') {
   const d = duel('hex_bloom', cfg.id, { bCfg: cfg });
   run(d.w, 0.2, [{}, { [slot]: true }]);
-  return { ...d, shutdown: () => { d.w.useAbility(d.s, 'secondary'); assert.ok(d.t.status.shutdown > 0); } };
+  return {
+    ...d,
+    shutdown: () => {
+      d.w.useAbility(d.s, 'secondary');
+      assert.ok(d.t.status.shutdown > 0);
+    },
+  };
 }
 
-const CUT_SHORT = [['veiled_crescent', 'primary', 'charging', 'a charge'], ['umbral_weaver', 'primary', 'sweep', 'a sweep'], ['chrome_raider', 'secondary', 'spool', 'a jump spooling up'],
-  ['dominion_wedge', 'secondary', 'channel', 'a held ability'], ['red_marlin', 'primary', 'holdCharge', 'a held charge']] as const;
+const CUT_SHORT = [
+  ['veiled_crescent', 'primary', 'charging', 'a charge'],
+  ['umbral_weaver', 'primary', 'sweep', 'a sweep'],
+  ['chrome_raider', 'secondary', 'spool', 'a jump spooling up'],
+  ['dominion_wedge', 'secondary', 'channel', 'a held ability'],
+  ['red_marlin', 'primary', 'holdCharge', 'a held charge'],
+] as const;
 for (const [id, slot, what, doing] of CUT_SHORT) {
   /** A ship shut down as it was using its ability, and what it then finishes. */
   const shutDown = () => {
@@ -299,7 +365,9 @@ for (const [id, slot, what, doing] of CUT_SHORT) {
     assert.ok(t[what], `${id} is using it`);
     shutdown();
     let done = 0;
-    w.onEvent = (e: SimEvent) => { if (e.type === 'beam' || e.type === 'blink' || e.type === 'ability') done++; };
+    w.onEvent = (e: SimEvent) => {
+      if (e.type === 'beam' || e.type === 'blink' || e.type === 'ability') done++;
+    };
     return { w, s, t, finished: () => done };
   };
 
@@ -334,7 +402,10 @@ function pulsed() {
     fireProjectiles(w, owner, ability(byId('talon_interceptor'), 'primary', 'projectile'));
     return Object.assign(w.projectiles[w.projectiles.length - 1], { x: s.x + x, y: s.y, vx: 0, vy: 0, gravity });
   };
-  const kinetic = shot(t, -100, true), energy = shot(t, -100, false), own = shot(s, -100, true), ownEnergy = shot(s, -100, false);
+  const kinetic = shot(t, -100, true),
+    energy = shot(t, -100, false),
+    own = shot(s, -100, true),
+    ownEnergy = shot(s, -100, false);
   Object.assign(enemyDrone, { x: s.x, y: s.y + 120, vx: 0, vy: 0 });
   Object.assign(ownDrone, { x: s.x, y: s.y + 120, vx: 0, vy: 0 });
   const rock = w.spawnAsteroid({ x: s.x, y: s.y - 120, vx: 0, vy: 0, r: 20 });
@@ -363,7 +434,7 @@ test('a pulse pushes kinetic shots away', () => {
 
 test('a pulse wipes out energy shots', () => assert.equal(pulsed().energy.alive, false));
 
-test('a pulse spares its own side\'s drones and shots', () => {
+test("a pulse spares its own side's drones and shots", () => {
   const { ownDrone, own, ownEnergy } = pulsed();
   assert.deepEqual([velocity(ownDrone), velocity(own), ownEnergy.alive], [[0, 0], [0, 0], true]);
 });

@@ -8,5 +8,6 @@ import { JUMP_WARNING, incoming } from './threats.ts';
 const REWIND_FALL_SHARE = 0.8;
 
 export const rewind: AbilityRules<RewindAbility> = {
-  want: (pilot, _, sit, { affordable }) => affordable && (incoming(pilot, JUMP_WARNING) || sit.fallingIntoBody(REWIND_FALL_SHARE)),
+  want: (pilot, _, sit, { affordable }) =>
+    affordable && (incoming(pilot, JUMP_WARNING) || sit.fallingIntoBody(REWIND_FALL_SHARE)),
 };

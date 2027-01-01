@@ -26,7 +26,10 @@ export class ShipWatch {
   look(ships: readonly Ship[], told = ships): { cue: ShipCue; ship: Ship }[] {
     const cues: { cue: ShipCue; ship: Ship }[] = [];
     for (const ship of ships) {
-      if (!ship.alive) { this.seen.delete(ship.id); continue; }
+      if (!ship.alive) {
+        this.seen.delete(ship.id);
+        continue;
+      }
       const was = this.seen.get(ship.id);
       const crew = (told.find((s) => s.id === ship.id) ?? ship).crew / ship.cfg.crew;
       const now = { shielded: ship.shield > 0, low: was?.low ? crew < LOW_CREW_OVER : isLowCrew(crew) };
@@ -38,7 +41,9 @@ export class ShipWatch {
   }
 
   /** Start afresh: another world, whose ships may have the same ids. */
-  reset(): void { this.seen.clear(); }
+  reset(): void {
+    this.seen.clear();
+  }
 }
 
 /** The config/sound.json event for the end of a match, or of one of its fights. */

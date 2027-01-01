@@ -7,7 +7,8 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 
 /** The result of a duel of a few seconds, in which nobody flew. */
 async function result() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.startMatch({ ships: ['bastion_carrier', 'talon_interceptor'], humans: [true, true], seed: 1 });
   p.tick(300);
   p.destroy(1);
@@ -16,7 +17,8 @@ async function result() {
 
 /** Its replay, as it starts to play. */
 async function replaying() {
-  const p = await result(), { rewatch } = p.game;
+  const p = await result(),
+    { rewatch } = p.game;
   rewatch.watch();
   p.tickUntil(() => p.game.world === rewatch.replay?.world, 200);
   return { p, game: p.game, rewatch, replay: rewatch.replay! };
@@ -69,24 +71,33 @@ test('H while a replay is paused shows at once that it is at half speed', async 
 });
 
 test('a jump cuts to the new moment, even while the replay is paused', async () => {
-  const { p, game } = await replaying(), { view } = game.renderer;
+  const { p, game } = await replaying(),
+    { view } = game.renderer;
   p.press('Space');
   game.setRendering(true);
-  const places = [0, 0.8].map((position) => { drag(p, position); return [view.x, view.y]; });
+  const places = [0, 0.8].map((position) => {
+    drag(p, position);
+    return [view.x, view.y];
+  });
   assert.notDeepEqual(places[0], places[1]);
 });
 
 test('no sound goes on from before a jump', async () => {
   const { p, game } = await replaying();
   let fresh = 0;
-  game.sound.newFight = () => { fresh++; };
+  game.sound.newFight = () => {
+    fresh++;
+  };
   drag(p, 0.5);
   assert.equal(fresh, 1);
 });
 
 test('the sounds of a replay are held behind the settings', async () => {
-  const { p, game } = await replaying(), held: boolean[] = [];
-  game.sound.hold = (on) => { held.push(on); };
+  const { p, game } = await replaying(),
+    held: boolean[] = [];
+  game.sound.hold = (on) => {
+    held.push(on);
+  };
   game.openSidePage('settings');
   p.tick();
   assert.equal(held.at(-1), true);
@@ -99,7 +110,10 @@ test('the picture of a replay stands still behind the settings', async () => {
   p.tick(2);
   let passed = 0;
   const { render } = game.renderer;
-  game.renderer.render = (...of) => { passed += of[1]; render.apply(game.renderer, of); };
+  game.renderer.render = (...of) => {
+    passed += of[1];
+    render.apply(game.renderer, of);
+  };
   p.tick(30);
   assert.equal(passed, 0);
 });

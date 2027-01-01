@@ -23,7 +23,9 @@ import { PROTOCOL_VERSION } from '../online/protocol.ts';
 
 declare global {
   /** What plays the fights, for the browser tests. */
-  interface Window { arenaPlayer?: ArenaPlayer }
+  interface Window {
+    arenaPlayer?: ArenaPlayer;
+  }
 }
 
 const CODE = 'https://github.com/sskirby/star-melee/tree/main/pilots';
@@ -31,33 +33,60 @@ const pilot = (id: string): ArenaPilot => WATCHED.find((p) => p.id === id)!;
 
 type Pair = readonly [string, string];
 /** A fight that somebody wins comes before one that nobody does, and a longer one before a shorter: the first is what a visitor sees. */
-const better = (a: SavedFight, b: SavedFight) => Number(b.points !== 0.5) - Number(a.points !== 0.5) || b.seconds - a.seconds;
-const between = (fights: readonly SavedFight[], pair: Pair) => fights.filter(({ seats: [a, b] }) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0]));
+const better = (a: SavedFight, b: SavedFight) =>
+  Number(b.points !== 0.5) - Number(a.points !== 0.5) || b.seconds - a.seconds;
+const between = (fights: readonly SavedFight[], pair: Pair) =>
+  fights.filter(({ seats: [a, b] }) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0]));
 
 /** (A fight may be cut short because the game's rules have changed since it was saved: src/replay/saved-fight.ts.) */
-const outcome = (winner: ArenaPlayer['winner'], fight: SavedFight) => (winner === 'unknown' ? 'The recording ends here' : winner === 'nobody' ? 'Nobody wins' : `${pilot(fight.seats[winner]).name} wins`);
+const outcome = (winner: ArenaPlayer['winner'], fight: SavedFight) =>
+  winner === 'unknown'
+    ? 'The recording ends here'
+    : winner === 'nobody'
+      ? 'Nobody wins'
+      : `${pilot(fight.seats[winner]).name} wins`;
 
 /** Whom this pilot has a fight with: `first` if it does, else the best of the others. */
 const opponentOf = (fights: readonly SavedFight[], id: string, first?: string): string | undefined =>
-  [...(first ? [pilot(first)] : []), ...WATCHED.filter((p) => p.maker), ...WATCHED].find((p) => between(fights, [id, p.id]).length)?.id;
+  [...(first ? [pilot(first)] : []), ...WATCHED.filter((p) => p.maker), ...WATCHED].find(
+    (p) => between(fights, [id, p.id]).length,
+  )?.id;
 
 /** The two that the address asks for (?a=...&b=...), or the best two who have a fight. */
 function asked(fights: readonly SavedFight[]): Pair {
-  const query = new URLSearchParams(location.search), pair = [query.get('a') ?? '', query.get('b') ?? ''] as const;
+  const query = new URLSearchParams(location.search),
+    pair = [query.get('a') ?? '', query.get('b') ?? ''] as const;
   if (between(fights, pair).length) return pair;
   const best = WATCHED.find((p) => p.maker && opponentOf(fights, p.id))!;
   return [best.id, opponentOf(fights, best.id)!];
 }
 
-function Page({ config, fights, fail }: { config: Config; fights: readonly SavedFight[]; fail: (err: unknown) => void }) {
-  const [pair, setPair] = useState(() => asked(fights)), [turn, setTurn] = useState(0);
+function Page({
+  config,
+  fights,
+  fail,
+}: {
+  config: Config;
+  fights: readonly SavedFight[];
+  fail: (err: unknown) => void;
+}) {
+  const [pair, setPair] = useState(() => asked(fights)),
+    [turn, setTurn] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const player = useRef<ArenaPlayer>(null), canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null);
-  const theirs = between(fights, pair), fight = theirs[turn % theirs.length];
+  const player = useRef<ArenaPlayer>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    stage = useRef<HTMLDivElement>(null);
+  const theirs = between(fights, pair),
+    fight = theirs[turn % theirs.length];
 
   useLayoutEffect(() => {
     let p: ArenaPlayer;
-    try { p = new ArenaPlayer(canvas.current!, config); } catch (err) { fail(err); return; } // (no WebGL. What an effect throws, nobody else catches.)
+    try {
+      p = new ArenaPlayer(canvas.current!, config);
+    } catch (err) {
+      fail(err);
+      return;
+    } // (no WebGL. What an effect throws, nobody else catches.)
     player.current = window.arenaPlayer = p;
     p.onChange = redraw;
     p.onFrame = () => showFrame(p, stage.current!, p.fight!.seats[0] === wanted.current[0]);
@@ -68,11 +97,16 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
   useEffect(() => {
     wanted.current = pair;
     const calm = turn === 0 && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    player.current?.show(fight, fight.seats.map((id) => pilot(id).skill), calm);
+    player.current?.show(
+      fight,
+      fight.seats.map((id) => pilot(id).skill),
+      calm,
+    );
   }, [fight, pair, turn]);
 
   const watch = (next: Pair, scroll = false) => {
-    setPair(next); setTurn(0);
+    setPair(next);
+    setTurn(0);
     countEvent('arena-fight');
     const address = new URL(location.href);
     address.searchParams.set('a', next[0]);
@@ -86,119 +120,300 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
     const other = pair[1 - side] === id ? pair[side] : pair[1 - side];
     watch(side === 0 ? [id, other] : [other, id]);
   };
-  const { playerColors } = config.game.render, seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
+  const { playerColors } = config.game.render,
+    seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
-  const { current: p } = player, ship = config.ships.find((s) => s.id === fight.ship)!;
+  const { current: p } = player,
+    ship = config.ships.find((s) => s.id === fight.ship)!;
   const models = pair.map(pilot).filter((x) => x.maker);
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
       <Header />
       {/* (On an upright phone the names and buttons are above and below the arena: over it, they would hide the ships.) */}
-      <div ref={stage} id="stage" className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]">
+      <div
+        ref={stage}
+        id="stage"
+        className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]"
+      >
         <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
-          <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
-          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_var(--color-black)]">{outcome(p.winner, fight)}</p>}
+          <canvas
+            ref={canvas}
+            className="absolute inset-0 block"
+            aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`}
+            role="img"
+          />
+          {p?.ended && (
+            <p
+              id="outcome"
+              className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_var(--color-black)]"
+            >
+              {outcome(p.winner, fight)}
+            </p>
+          )}
         </div>
         {[0, 1].map((side) => (
-          <div key={side} className={cx(`side${side}`, 'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3' : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3')} style={playerColor(colors[side])}>
-            <div className="truncate font-bold text-(--pc)"><MarkIcon player={seatOf(side)} severalFly={false} />{pilot(pair[side]).name}</div>
-            <Bar kind="crew" right={side > 0} /><Bar kind="energy" right={side > 0} />
-          </div>))}
+          <div
+            key={side}
+            className={cx(
+              `side${side}`,
+              'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35',
+              side
+                ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3'
+                : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3',
+            )}
+            style={playerColor(colors[side])}
+          >
+            <div className="truncate font-bold text-(--pc)">
+              <MarkIcon player={seatOf(side)} severalFly={false} />
+              {pilot(pair[side]).name}
+            </div>
+            <Bar kind="crew" right={side > 0} />
+            <Bar kind="energy" right={side > 0} />
+          </div>
+        ))}
         <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">
-          <Button id="play" className="min-h-10 min-w-20" onClick={() => p?.pause()}>{p?.ended ? 'Again' : p?.replay?.paused ? 'Play' : 'Pause'}</Button>
-          <Slider id="timeline" aria-label="Moment of the fight" className="min-w-0 flex-1 touch-none" value={p?.replay?.position ?? 0} max={Math.max(1, Math.round(fight.seconds * 10))} step={1}
-                  onChange={(at) => p?.seek(at)} onStart={(how) => { if (how === 'pointer') p?.hold(true); }} onSettle={() => p?.hold(false)} />
-          <span><span id="clock">0:00</span> / {clock(p?.replay?.length ?? fight.seconds)}</span>
+          <Button id="play" className="min-h-10 min-w-20" onClick={() => p?.pause()}>
+            {p?.ended ? 'Again' : p?.replay?.paused ? 'Play' : 'Pause'}
+          </Button>
+          <Slider
+            id="timeline"
+            aria-label="Moment of the fight"
+            className="min-w-0 flex-1 touch-none"
+            value={p?.replay?.position ?? 0}
+            max={Math.max(1, Math.round(fight.seconds * 10))}
+            step={1}
+            onChange={(at) => p?.seek(at)}
+            onStart={(how) => {
+              if (how === 'pointer') p?.hold(true);
+            }}
+            onSettle={() => p?.hold(false)}
+          />
+          <span>
+            <span id="clock">0:00</span> / {clock(p?.replay?.length ?? fight.seconds)}
+          </span>
         </div>
       </div>
       <div className="grid gap-x-10 gap-y-8 pt-7 md:grid-cols-[3fr_2fr]">
         <section>
           <h1 className="m-0 mb-2.5 text-4xl leading-tight max-sm:text-3xl">AI models wrote these pilots</h1>
-          <Text>Nobody is flying. {models.length > 1 ? 'Each ship is steered by a program that an AI model wrote,' : `${models[0].name}'s ship is steered by a program that the model wrote,`} and improved over five rounds after seeing how it fought.{models.length < 2 && ' The other has the best of the game\'s own computer pilots.'} Both fly the same ship, here {ship.name}.</Text>
+          <Text>
+            Nobody is flying.{' '}
+            {models.length > 1
+              ? 'Each ship is steered by a program that an AI model wrote,'
+              : `${models[0].name}'s ship is steered by a program that the model wrote,`}{' '}
+            and improved over five rounds after seeing how it fought.
+            {models.length < 2 && " The other has the best of the game's own computer pilots."} Both fly the same ship,
+            here {ship.name}.
+          </Text>
           <Picker label="Watch" side={0} pair={pair} fights={fights} color={colors[0]} pick={pick} />
           <Picker label="against" side={1} pair={pair} fights={fights} color={colors[1]} pick={pick} />
-          {theirs.length > 1 && <Button id="another" className="min-h-11 border-gold bg-gold font-semibold text-black" onClick={() => { setTurn(turn + 1); countEvent('arena-fight'); }}>Another fight of these two</Button>}
+          {theirs.length > 1 && (
+            <Button
+              id="another"
+              className="min-h-11 border-gold bg-gold font-semibold text-black"
+              onClick={() => {
+                setTurn(turn + 1);
+                countEvent('arena-fight');
+              }}
+            >
+              Another fight of these two
+            </Button>
+          )}
         </section>
         <section aria-labelledby="ratings">
-          <h2 id="ratings" className="m-0 mb-2 text-xl">Ratings</h2>
+          <h2 id="ratings" className="m-0 mb-2 text-xl">
+            Ratings
+          </h2>
           <ol className="m-0 list-none p-0">
-            {ARENA_PILOTS.map((r) => <li key={r.id} className="flex justify-between border-t border-rule py-1.5 text-md"><span className={cx(!r.maker && 'opacity-65')}>{r.name}</span><b className="tabular-nums">{r.rating}</b></li>)}
+            {ARENA_PILOTS.map((r) => (
+              <li key={r.id} className="flex justify-between border-t border-rule py-1.5 text-md">
+                <span className={cx(!r.maker && 'opacity-65')}>{r.name}</span>
+                <b className="tabular-nums">{r.rating}</b>
+              </li>
+            ))}
           </ol>
         </section>
       </div>
-      <Report can={(id) => !!opponentOf(fights, id)} watch={(id) => watch([id, opponentOf(fights, id, pair[0] === id ? pair[1] : pair[0])!], true)} />
-    </main>);
+      <Report
+        can={(id) => !!opponentOf(fights, id)}
+        watch={(id) => watch([id, opponentOf(fights, id, pair[0] === id ? pair[1] : pair[0])!], true)}
+      />
+    </main>
+  );
 }
 
 const Header = () => (
   <header className="flex items-center justify-between py-3">
     <SmallLogo />
-    <a className="text-gold underline underline-offset-4" href="./">Play the game</a>
-  </header>);
+    <a className="text-gold underline underline-offset-4" href="./">
+      Play the game
+    </a>
+  </header>
+);
 
-const Text = ({ children }: { children: ReactNode }) => <p className="m-0 mb-3 max-w-[68ch] text-md leading-relaxed opacity-85">{children}</p>;
+const Text = ({ children }: { children: ReactNode }) => (
+  <p className="m-0 mb-3 max-w-[68ch] text-md leading-relaxed opacity-85">{children}</p>
+);
 
 function Bar({ kind, right }: { kind: 'crew' | 'energy'; right: boolean }) {
   return (
     <div className={cx(kind, 'relative mt-1 h-2 overflow-hidden rounded-[3px] bg-track')} role="img" aria-label={kind}>
-      <div className={cx('fill absolute inset-y-0', right ? 'right-0' : 'left-0', kind === 'crew' ? 'bg-crew' : 'bg-energy')} />
-    </div>);
+      <div
+        className={cx(
+          'fill absolute inset-y-0',
+          right ? 'right-0' : 'left-0',
+          kind === 'crew' ? 'bg-crew' : 'bg-energy',
+        )}
+      />
+    </div>
+  );
 }
 
-function Picker({ label, side, pair, fights, color, pick }: { label: string; side: 0 | 1; pair: Pair; fights: readonly SavedFight[]; color: string; pick: (side: 0 | 1, id: string) => void }) {
+function Picker({
+  label,
+  side,
+  pair,
+  fights,
+  color,
+  pick,
+}: {
+  label: string;
+  side: 0 | 1;
+  pair: Pair;
+  fights: readonly SavedFight[];
+  color: string;
+  pick: (side: 0 | 1, id: string) => void;
+}) {
   const id = `pick-${side}`;
   return (
     <div role="group" aria-labelledby={id} className="mb-4" style={playerColor(color)}>
-      <h2 id={id} className="m-0 mb-1.5 text-md">{label}</h2>
+      <h2 id={id} className="m-0 mb-1.5 text-md">
+        {label}
+      </h2>
       <div className="flex flex-wrap gap-2">
         {WATCHED.map((p) => {
           // (Without a fight of these two, a pilot can't be picked.)
-          const on = p.id === pair[side], none = !on && p.id !== pair[1 - side] && !between(fights, [p.id, pair[1 - side]]).length;
-          return <Button key={p.id} disabled={none} aria-pressed={on} className={cx('min-h-10 px-3 disabled:opacity-40', on && 'border-(--pc) bg-(--pc)/25')} onClick={() => pick(side, p.id)}>{p.name}</Button>;
+          const on = p.id === pair[side],
+            none = !on && p.id !== pair[1 - side] && !between(fights, [p.id, pair[1 - side]]).length;
+          return (
+            <Button
+              key={p.id}
+              disabled={none}
+              aria-pressed={on}
+              className={cx('min-h-10 px-3 disabled:opacity-40', on && 'border-(--pc) bg-(--pc)/25')}
+              onClick={() => pick(side, p.id)}
+            >
+              {p.name}
+            </Button>
+          );
         })}
       </div>
-    </div>);
+    </div>
+  );
 }
 
 /** The ratings with how sure they are, and how they came about. `can`: whether there is a fight of this one to watch. */
 function Report({ can = () => false, watch }: { can?: (id: string) => boolean; watch?: (id: string) => void }) {
-  const hard = ARENA_PILOTS.find((p) => p.skill === 'hard')!, models = ARENA_PILOTS.filter((p) => p.maker), better = models.filter((p) => p.low > hard.high).length;
-  const from = Math.min(...ARENA_PILOTS.map((p) => p.low)) - 20, wide = Math.max(...ARENA_PILOTS.map((p) => p.high)) + 20 - from, at = (rating: number) => `${(100 * (rating - from)) / wide}%`;
+  const hard = ARENA_PILOTS.find((p) => p.skill === 'hard')!,
+    models = ARENA_PILOTS.filter((p) => p.maker),
+    better = models.filter((p) => p.low > hard.high).length;
+  const from = Math.min(...ARENA_PILOTS.map((p) => p.low)) - 20,
+    wide = Math.max(...ARENA_PILOTS.map((p) => p.high)) + 20 - from,
+    at = (rating: number) => `${(100 * (rating - from)) / wide}%`;
   return (
     <section className="mt-12 border-t border-line pt-8">
-      <h2 className="m-0 mb-2.5 text-3xl leading-tight">{better} of {models.length} AI models clearly outfly the game's best pilot</h2>
-      <Text>Everybody fought everybody else, in ships that the models had never seen. The game's own pilot at Normal is rated 1000. A pilot rated 100 points higher than another wins 64% of their fights.</Text>
+      <h2 className="m-0 mb-2.5 text-3xl leading-tight">
+        {better} of {models.length} AI models clearly outfly the game's best pilot
+      </h2>
+      <Text>
+        Everybody fought everybody else, in ships that the models had never seen. The game's own pilot at Normal is
+        rated 1000. A pilot rated 100 points higher than another wins 64% of their fights.
+      </Text>
       <div id="chart" className="mt-5">
         {ARENA_PILOTS.map((p) => (
-          <div key={p.id} className="grid grid-cols-[150px_minmax(0,1fr)_48px_76px] items-center gap-3.5 border-t border-rule py-1.5 max-sm:grid-cols-[118px_minmax(0,1fr)_40px]">
-            <div className={cx(!p.maker && 'opacity-65')}><b className="font-semibold">{p.name}</b>{p.maker && <span className="block text-sm opacity-70">{p.maker}{p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}</span>}</div>
-            <div className="relative h-6" role="img" aria-label={`Between ${p.low} and ${p.high}`} title={`Between ${p.low} and ${p.high}`}>
-              <i className="absolute top-2.5 h-1 rounded bg-edge" style={{ left: at(p.low), width: `${(100 * (p.high - p.low)) / wide}%` }} />
-              <i className={cx('absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2', makerColor(p))} style={{ left: at(p.rating) }} />
+          <div
+            key={p.id}
+            className="grid grid-cols-[150px_minmax(0,1fr)_48px_76px] items-center gap-3.5 border-t border-rule py-1.5 max-sm:grid-cols-[118px_minmax(0,1fr)_40px]"
+          >
+            <div className={cx(!p.maker && 'opacity-65')}>
+              <b className="font-semibold">{p.name}</b>
+              {p.maker && (
+                <span className="block text-sm opacity-70">
+                  {p.maker}
+                  {p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}
+                </span>
+              )}
+            </div>
+            <div
+              className="relative h-6"
+              role="img"
+              aria-label={`Between ${p.low} and ${p.high}`}
+              title={`Between ${p.low} and ${p.high}`}
+            >
+              <i
+                className="absolute top-2.5 h-1 rounded bg-edge"
+                style={{ left: at(p.low), width: `${(100 * (p.high - p.low)) / wide}%` }}
+              />
+              <i
+                className={cx(
+                  'absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2',
+                  makerColor(p),
+                )}
+                style={{ left: at(p.rating) }}
+              />
             </div>
             <b className="text-right tabular-nums">{p.rating}</b>
-            {WATCHED.includes(p) && can(p.id) ? <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch?.(p.id)}>Watch</Button> : <span className="max-sm:hidden" />}
-          </div>))}
+            {WATCHED.includes(p) && can(p.id) ? (
+              <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch?.(p.id)}>
+                Watch
+              </Button>
+            ) : (
+              <span className="max-sm:hidden" />
+            )}
+          </div>
+        ))}
       </div>
-      <p className="mt-3 text-sm opacity-70">Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars: what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}{RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.</p>
+      <p className="mt-3 text-sm opacity-70">
+        Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars:
+        what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}
+        {RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.
+      </p>
       <h2 className="mt-8 mb-2 text-xl">How it works</h2>
-      <Text>Each model got a brief and five rounds. After each round its pilot fought the game's own three pilots, and the model read how that went before it wrote the next version. Each has one pilot here, so another try might do better or worse. Claude Fable 5.2 and Google's three wrote theirs a little later than the others, from a slightly clearer brief, and were also told how long their program was. Gemini 4 Carbon and Gemini Helium had written one before with less room for their answers, which doesn't count here. The game's hard pilot has learned to aim better since they all practised against it.</Text>
-      <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page were flown afterwards, to be watched, so they aren't the ones that were rated.</Text>
-      <Text><a className="text-gold underline underline-offset-4" href={CODE}>Read the pilots' code, and how to write one</a></Text>
-    </section>);
+      <Text>
+        Each model got a brief and five rounds. After each round its pilot fought the game's own three pilots, and the
+        model read how that went before it wrote the next version. Each has one pilot here, so another try might do
+        better or worse. Claude Fable 5.2 and Google's three wrote theirs a little later than the others, from a
+        slightly clearer brief, and were also told how long their program was. Gemini 4 Carbon and Gemini Helium had
+        written one before with less room for their answers, which doesn't count here. The game's hard pilot has learned
+        to aim better since they all practised against it.
+      </Text>
+      <Text>
+        The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press
+        the same keys. The fights on this page were flown afterwards, to be watched, so they aren't the ones that were
+        rated.
+      </Text>
+      <Text>
+        <a className="text-gold underline underline-offset-4" href={CODE}>
+          Read the pilots' code, and how to write one
+        </a>
+      </Text>
+    </section>
+  );
 }
 
 /** What changes every frame, straight into the page. */
 function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean): void {
   if (!replay) return;
-  const { ships } = replay.world, part = (sel: string) => stage.querySelector<HTMLElement>(sel)!;
+  const { ships } = replay.world,
+    part = (sel: string) => stage.querySelector<HTMLElement>(sel)!;
   for (const side of [0, 1]) {
     const s = ships[inOrder ? side : 1 - side];
     part(`.side${side} .crew .fill`).style.width = `${(100 * s.crew) / s.cfg.crew}%`;
     part(`.side${side} .energy .fill`).style.width = `${(100 * s.energy) / s.cfg.energy.max}%`;
     part(`.side${side}`).classList.toggle('dead', !s.alive);
   }
-  const timeline = stage.querySelector<HTMLInputElement>('#timeline')!, at = clock(replay.position * replay.length);
+  const timeline = stage.querySelector<HTMLInputElement>('#timeline')!,
+    at = clock(replay.position * replay.length);
   timeline.value = String(Math.round(replay.position * Number(timeline.max)));
   timeline.ariaValueText = `${at} of ${clock(replay.length)}`;
   part('#clock').textContent = at;
@@ -214,11 +429,19 @@ async function boot(): Promise<void> {
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
   };
   try {
-    const config = loadConfig(readShipped), saved = await downloadJson('arena-fights.json') as SavedFights;
-    const fights = saved.fights.filter(({ seats, ship }) => seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship)).sort(better);
+    const config = loadConfig(readShipped),
+      saved = (await downloadJson('arena-fights.json')) as SavedFights;
+    const fights = saved.fights
+      .filter(
+        ({ seats, ship }) =>
+          seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship),
+      )
+      .sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);
-  } catch (err) { fail(err); }
+  } catch (err) {
+    fail(err);
+  }
 }
 
 /** The fights can't be shown, but the ratings can. */
@@ -229,6 +452,7 @@ const Failed = ({ why }: { why: string }) => (
     <Text>The fights can't be shown. {why}</Text>
     <Button onClick={() => location.reload()}>Reload</Button>
     <Report />
-  </main>);
+  </main>
+);
 
 void boot();

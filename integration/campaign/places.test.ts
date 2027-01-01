@@ -38,20 +38,23 @@ test('to send a probe, the panel says how it flies and asks which way', async ()
 });
 
 test('a screen reader hears how a probe flies, and which way it goes', async () => {
-  const { p } = await aiming(), heard = p.text('announcer');
+  const { p } = await aiming(),
+    heard = p.text('announcer');
   assertStarts(p, 'announcer', 'Send a probe. It flies straight');
   assert.ok(heard.endsWith(' It goes to the right.'), heard);
 });
 
 test('Enter sends no probe, and Esc keeps it', async () => {
-  const { p, c } = await aiming(), { turn } = c.state;
+  const { p, c } = await aiming(),
+    { turn } = c.state;
   p.press('Enter');
   p.press('Escape');
   assert.deepEqual([p.game.campaign.probing, p.game.state, c.state.turn, c.probes.left], [false, 'between', turn, 2]);
 });
 
 test('Space sends the probe, and the ark stays where it is', async () => {
-  const { p, c } = await campaign(), ark = { ...c.state.ark };
+  const { p, c } = await campaign(),
+    ark = { ...c.state.ark };
   p.game.campaign.aimProbe(true);
   p.press('KeyS');
   p.press('Space');
@@ -82,7 +85,10 @@ test('with no probe left, the map offers to send none', async () => {
 /** A campaign that has just begun, and `read`, which puts the cursor on a hex and returns what the panel says of it. */
 async function reading() {
   const { p, c } = await campaign();
-  const read = (at: { row: number; col: number }) => { p.game.campaign.pointAt(at); return p.text('hex-info'); };
+  const read = (at: { row: number; col: number }) => {
+    p.game.campaign.pointAt(at);
+    return p.text('hex-info');
+  };
   return { p, c, read };
 }
 
@@ -98,8 +104,9 @@ test('a hex that nobody has seen is unexplored', async () => {
   assertStarts(p, 'hex-info', 'Unexplored');
 });
 
-test('the panel tells the flagship\'s crew, and how much it is weakened', async () => {
-  const { p, c, read } = await reading(), text = read(c.state.flagship);
+test("the panel tells the flagship's crew, and how much it is weakened", async () => {
+  const { p, c, read } = await reading(),
+    text = read(c.state.flagship);
   assertStarts(p, 'hex-info', 'The flagship');
   p.assertSays('hex-info', 'Crew', 'Weakened by0 of ');
   assert.match(text, /Crew\d+/);
@@ -107,7 +114,8 @@ test('the panel tells the flagship\'s crew, and how much it is weakened', async 
 });
 
 test('a place that has not been noticed is unexplored like any empty hex', async () => {
-  const { p, c, read } = await reading(), hidden = c.state.places.find((x) => !c.isNoticed(x));
+  const { p, c, read } = await reading(),
+    hidden = c.state.places.find((x) => !c.isNoticed(x));
   assert.ok(hidden, 'there is one');
   read(hidden);
   assertStarts(p, 'hex-info', 'Unexplored');
@@ -133,7 +141,8 @@ async function allSeen() {
 /** The ark has been to the wrecks, and gone back. */
 async function beenToTheWrecks() {
   const { p, c } = await allSeen();
-  const wreck = c.state.places.find((x) => c.kindOf(x).look === 'wrecks')!, before = { row: wreck.row, col: wreck.col ? wreck.col - 1 : 1 };
+  const wreck = c.state.places.find((x) => c.kindOf(x).look === 'wrecks')!,
+    before = { row: wreck.row, col: wreck.col ? wreck.col - 1 : 1 };
   c.state.ark = before;
   p.game.campaign.onMap((x) => x.move(wreck));
   p.game.campaign.onMap((x) => x.move(before));
@@ -142,7 +151,12 @@ async function beenToTheWrecks() {
 
 test('only a danger is written over a place that the ark has not been to, so that a click elsewhere is one on the hex behind', async () => {
   const { c } = await allSeen();
-  assert.deepEqual(placesWithFact(c), c.state.places.filter((x) => guardsOf(c, x).length && !['rival', 'vault'].includes(x.kind) /* which are no danger */));
+  assert.deepEqual(
+    placesWithFact(c),
+    c.state.places.filter(
+      (x) => guardsOf(c, x).length && !['rival', 'vault'].includes(x.kind) /* which are no danger */,
+    ),
+  );
 });
 
 test('the panel does not tell what a place gives before the ark has been there', async () => {
@@ -176,13 +190,18 @@ test('once the ark has been at a place, the panel and the map tell what it gives
 
 test('which places the ark has been to is kept with the campaign', async () => {
   const { wreck } = await beenToTheWrecks();
-  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } }), kept = again.game.campaign.kept!;
-  assert.deepEqual(kept.state.places.filter((x) => kept.isKnown(x)).map((x) => x.name), [wreck.name]);
+  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } }),
+    kept = again.game.campaign.kept!;
+  assert.deepEqual(
+    kept.state.places.filter((x) => kept.isKnown(x)).map((x) => x.name),
+    [wreck.name],
+  );
 });
 
 /** At a station that the ark has been to, with its guards gone. */
 async function atAVisitedStation() {
-  const { p, c } = await campaign(), station = arkAt(p, c, 'station');
+  const { p, c } = await campaign(),
+    station = arkAt(p, c, 'station');
   station.guards = [[]];
   station.visited = true;
   p.game.render();
@@ -197,19 +216,28 @@ test('what a station gives, once the ark has been there', async () => {
 test('the panel counts no scans for the flagship itself, which can not be scanned', async () => {
   const { p, c } = await atAVisitedStation();
   p.game.campaign.pointAt(c.state.flagship);
-  assert.equal([...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length, c.state.escorts.filter((id) => c.scansOf(id)).length);
+  assert.equal(
+    [...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length,
+    c.state.escorts.filter((id) => c.scansOf(id)).length,
+  );
 });
 
 /** Every hex has been seen. `headed` puts the cursor on a place and returns what the panel says of it. */
 async function patrolsInSight() {
-  const { p, c } = await campaign(), mine = c.state.places.find((x) => x.kind === 'mine')!, [patrol, other] = c.patrols;
+  const { p, c } = await campaign(),
+    mine = c.state.places.find((x) => x.kind === 'mine')!,
+    [patrol, other] = c.patrols;
   c.state.seen.push(...hexesOf(c.rules.map).keys());
-  const headed = (at: Place) => { p.game.campaign.pointAt(at); return p.text('hex-info'); };
+  const headed = (at: Place) => {
+    p.game.campaign.pointAt(at);
+    return p.text('hex-info');
+  };
   return { p, c, mine, patrol, other, headed };
 }
 /** A mine of the ark's that the second patrol raids, `n` turns away. */
 async function raided() {
-  const s = await patrolsInSight(), { c, mine, other } = s;
+  const s = await patrolsInSight(),
+    { c, mine, other } = s;
   Object.assign(mine, { held: true, guards: [[]] });
   Object.assign(other, { raid: true, goal: { row: mine.row, col: mine.col } });
   return { ...s, n: turnsOf(c, other) };
@@ -285,7 +313,10 @@ test('nobody knows of raiders out of sight', async () => {
 
 test('the news of a turn: what was taken, who is on the way and who has caught the ark', () => {
   const ship = () => undefined;
-  assert.equal(outcomeText({ taken: ['Rime', 'Iron Shoal'], raids: [{ place: 'Pyros', turns: 1 }], caught: false }, ship, []), 'The Dominion took Rime and Iron Shoal back. Raiders are headed for Pyros: 1 turn away.');
+  assert.equal(
+    outcomeText({ taken: ['Rime', 'Iron Shoal'], raids: [{ place: 'Pyros', turns: 1 }], caught: false }, ship, []),
+    'The Dominion took Rime and Iron Shoal back. Raiders are headed for Pyros: 1 turn away.',
+  );
   assert.equal(outcomeText({ taken: [], raids: [], caught: false }, ship, []), '');
 });
 
@@ -308,15 +339,18 @@ async function amongRefugees() {
 }
 /** They have been taken in. `crew` is what the ark had before. */
 async function refugeesAboard() {
-  const s = await amongRefugees(), { crew } = s.c.state;
+  const s = await amongRefugees(),
+    { crew } = s.c.state;
   s.p.press('Space');
   return { ...s, crew };
 }
 /** A turn later, with the cursor two hexes off. */
 async function slowedDown() {
-  const s = await refugeesAboard(), { p, c } = s;
+  const s = await refugeesAboard(),
+    { p, c } = s;
   p.press('Enter');
-  const { row, col } = c.state.ark, far = hexesOf(c.rules.map).find((h) => h.row === row && Math.abs(h.col - col) === 2)!;
+  const { row, col } = c.state.ark,
+    far = hexesOf(c.rules.map).find((h) => h.row === row && Math.abs(h.col - col) === 2)!;
   p.game.campaign.pointAt(far);
   return s;
 }
@@ -329,7 +363,10 @@ test('from afar, a refugee fleet does not tell who they are or what they bring',
 
 test('among the refugees, the panel says what each choice brings', async () => {
   const { p } = await amongRefugees();
-  p.assertSays('hex-info', 'Take them in40 crew, but the ark goes only 1 hex a turn for 3 turnsWish them lucka look at everything within 3 hexes');
+  p.assertSays(
+    'hex-info',
+    'Take them in40 crew, but the ark goes only 1 hex a turn for 3 turnsWish them lucka look at everything within 3 hexes',
+  );
 });
 
 test('taking the refugees in brings their crew, and slows the ark', async () => {
@@ -340,7 +377,10 @@ test('taking the refugees in brings their crew, and slows the ark', async () => 
 
 test('a slowed ark says how far it can go, and for how long it is slow', async () => {
   const { p } = await slowedDown();
-  p.assertSays('map-panel', 'Too far for this turn: the ark can go 1 more hex. It is slowed down for this turn and 2 more.');
+  p.assertSays(
+    'map-panel',
+    'Too far for this turn: the ark can go 1 more hex. It is slowed down for this turn and 2 more.',
+  );
 });
 
 test('in its last slow turn, the ark says so', async () => {
@@ -352,7 +392,8 @@ test('in its last slow turn, the ark says so', async () => {
 
 /** At a listening post. */
 async function atAPost() {
-  const { p, c } = await withRare(), post = arkAt(p, c, 'listeningPost');
+  const { p, c } = await withRare(),
+    post = arkAt(p, c, 'listeningPost');
   return { p, c, post };
 }
 /** The duel for it has been won. */
@@ -374,7 +415,10 @@ async function postHeld() {
 
 test('the panel tells what a listening post gives, and that it is fought for in a duel', async () => {
   const { p } = await atAPost();
-  p.assertSays('hex-info', 'Take the posta look at everything within 3 hexes, 1 ship to beatA duelOnly the first ship of your fleet flies.Once it is yoursit hears every ship of the Dominion on the move');
+  p.assertSays(
+    'hex-info',
+    'Take the posta look at everything within 3 hexes, 1 ship to beatA duelOnly the first ship of your fleet flies.Once it is yoursit hears every ship of the Dominion on the move',
+  );
 });
 
 test('only the first ship of the fleet fights for a listening post, without help from the ark', async () => {
@@ -414,7 +458,8 @@ test('a duel for a place that neither ship comes home from has still won it, and
 
 /** A beast's nest is in sight, and the ark is elsewhere. */
 async function nestInSight() {
-  const { p, c } = await withRare(), nest = c.state.places.find((x) => c.kindOf(x).look === 'nest')!;
+  const { p, c } = await withRare(),
+    nest = c.state.places.find((x) => c.kindOf(x).look === 'nest')!;
   c.state.terrain = []; // (no ambush)
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
@@ -446,7 +491,10 @@ test('from afar the panel tells how strong the beast of a nest is, not what it g
 
 test('at a nest there are two things to fight the beast for', async () => {
   const { p } = await atTheNest();
-  p.assertSays('hex-info', 'Fight it for the wrecks50 metal, 1 ship to beatFight it for an egg1 blueprint, 1 ship to beat');
+  p.assertSays(
+    'hex-info',
+    'Fight it for the wrecks50 metal, 1 ship to beatFight it for an egg1 blueprint, 1 ship to beat',
+  );
 });
 
 test('the beast of a nest has a fifth more crew in battle than one that the ark builds', async () => {
@@ -464,8 +512,15 @@ test('taking an egg from the nest gives the blueprint, and the nest is gone', as
 
 /** `says` gives a place these options, and returns what each says of itself. `guards` are those of another place, to make options of. */
 async function optionsOfAPlace() {
-  const { p, c } = await withRare(), place = c.state.places.find((x) => c.kindOf(x).look === 'refugees')!, kind = c.kindOf(place), [, base] = c.kindOf(c.state.places.find((x) => c.kindOf(x).look === 'nest')!).options;
-  const says = (...options: CampaignOption[]) => { kind.options = options; place.guards = options.map((o) => (o.guards ? ['iron_swarm'] : [])); return options.map((o, i) => optionText(c, place, o, i)); };
+  const { p, c } = await withRare(),
+    place = c.state.places.find((x) => c.kindOf(x).look === 'refugees')!,
+    kind = c.kindOf(place),
+    [, base] = c.kindOf(c.state.places.find((x) => c.kindOf(x).look === 'nest')!).options;
+  const says = (...options: CampaignOption[]) => {
+    kind.options = options;
+    place.guards = options.map((o) => (o.guards ? ['iron_swarm'] : []));
+    return options.map((o, i) => optionText(c, place, o, i));
+  };
   const { same: _, ...guards } = base.guards!;
   return { p, c, place, says, guards };
 }
@@ -476,21 +531,33 @@ async function optionsOnAKnownMap() {
   return s;
 }
 /** An option that might be ambushed, and another with the same guards. */
-const ambushed = (guards: Omit<NonNullable<CampaignOption['guards']>, 'same'>): CampaignOption[] => [{ name: '', guards: { ...guards, chance: 0.5, duel: true, platforms: 2 } }, { name: '', guards: { ...guards, same: true } }];
+const ambushed = (guards: Omit<NonNullable<CampaignOption['guards']>, 'same'>): CampaignOption[] => [
+  { name: '', guards: { ...guards, chance: 0.5, duel: true, platforms: 2 } },
+  { name: '', guards: { ...guards, same: true } },
+];
 
 test('an option says that the ark goes nowhere, if it slows it that much', async () => {
   const { says } = await optionsOfAPlace();
-  assert.deepEqual(says({ name: '', slows: { moves: 0, turns: 2 } }, { name: '', slows: { moves: 9, turns: 2 } }), ['but the ark goes nowhere for 2 turns', '']);
+  assert.deepEqual(says({ name: '', slows: { moves: 0, turns: 2 } }, { name: '', slows: { moves: 9, turns: 2 } }), [
+    'but the ark goes nowhere for 2 turns',
+    '',
+  ]);
 });
 
 test('an option that would tell of places says so if there is nothing left to tell', async () => {
   const { says } = await optionsOnAKnownMap();
-  assert.deepEqual(says({ name: '', tells: 2 }, { name: '', tells: 2, calms: 2.5 }), ['they know of nothing that you don\'t', '2.5 off the alarm']);
+  assert.deepEqual(says({ name: '', tells: 2 }, { name: '', tells: 2, calms: 2.5 }), [
+    "they know of nothing that you don't",
+    '2.5 off the alarm',
+  ]);
 });
 
 test('an option says what a convoy brings for each transport, what it uncovers and who escorts it', async () => {
-  const { says, guards } = await optionsOnAKnownMap(), convoy = { transports: 3 };
-  assert.deepEqual(says({ name: '', guards: { ...guards, convoy }, gives: { crew: 5 }, uncovers: 2 }), ['5 crew for each of the 3 transports that you stop and a look at everything within 2 hexes, escorted by 1 ship']);
+  const { says, guards } = await optionsOnAKnownMap(),
+    convoy = { transports: 3 };
+  assert.deepEqual(says({ name: '', guards: { ...guards, convoy }, gives: { crew: 5 }, uncovers: 2 }), [
+    '5 crew for each of the 3 transports that you stop and a look at everything within 2 hexes, escorted by 1 ship',
+  ]);
 });
 
 test('an ambush is as uncertain for an option that has the same guards', async () => {
@@ -507,8 +574,13 @@ test('the panel does not give an ambush away', async () => {
 });
 
 test('a hex in two storms, which a tweak can lay over each other, says so once', async () => {
-  const { p, c } = await campaign(), storm = c.rules.terrain.find((t) => t.id === 'storm')!;
-  const terrain = c.state.terrain!, lies = terrain.find((t) => t.kind === 'storm')!, at = lies.hexes.find((h) => c.terrain.every((t) => t.kind === 'storm' || !t.hexes.some((x) => sameHex(x, h))) && !c.placeAt(h))!;
+  const { p, c } = await campaign(),
+    storm = c.rules.terrain.find((t) => t.id === 'storm')!;
+  const terrain = c.state.terrain!,
+    lies = terrain.find((t) => t.kind === 'storm')!,
+    at = lies.hexes.find(
+      (h) => c.terrain.every((t) => t.kind === 'storm' || !t.hexes.some((x) => sameHex(x, h))) && !c.placeAt(h),
+    )!;
   terrain.push(structuredClone(lies));
   c.state.seen.push(...hexesOf(c.rules.map).keys());
   assert.equal(c.terrainAt(at).length, 2);
@@ -521,8 +593,9 @@ test('a hex in two storms, which a tweak can lay over each other, says so once',
   assert.equal(p.text('hex-info').split(storm.name).length, 2);
 });
 
-test('a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don\'t meet', async () => {
-  const { c } = await campaign(), colony = c.state.places.find((p) => p.kind === 'colony')!;
+test("a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don't meet", async () => {
+  const { c } = await campaign(),
+    colony = c.state.places.find((p) => p.kind === 'colony')!;
   colony.held = true;
   assert.deepEqual(factOf(c, colony), { text: '+2 metal', tone: 'ours' });
 });

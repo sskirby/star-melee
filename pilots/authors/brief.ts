@@ -15,16 +15,27 @@ const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every t
 
 /** The guide for pilots and all that it refers to: what the fields mean, these ships, and examples of what a pilot is told. */
 export async function documents(shipIds: readonly string[]): Promise<string> {
-  const { game, ships } = loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
+  const { game, ships } = loadRoster(),
+    config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new World(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
-  const { ship, enemyShip: _same, ...match } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
+  const {
+    ship,
+    enemyShip: _same,
+    ...match
+  } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
   const reference = await read('docs/config-reference.md');
   const section = (title: string) => new RegExp(`^## ${title}\\n[\\s\\S]*?(?=^## )`, 'm').exec(reference)![0].trim();
   // (A pilot isn't told these.)
-  const shipFields = section('Ship fields').split('\n').filter((line) => !/^\| `(ai|model|signature)\b/.test(line)).join('\n');
+  const shipFields = section('Ship fields')
+    .split('\n')
+    .filter((line) => !/^\| `(ai|model|signature)\b/.test(line))
+    .join('\n');
   const others = shipIds.slice(1).map((id) => {
     const s = config(id);
-    return JSON.stringify(matchInfo(new World(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS }).ship);
+    return JSON.stringify(
+      matchInfo(new World(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS })
+        .ship,
+    );
   });
   return `${(await read('pilots/PILOTS.md')).replace('[the config reference](../docs/config-reference.md#abilities)', 'the reference below').trim()}
 
@@ -65,18 +76,51 @@ Below are the guide for pilots, what the fields of ships and abilities mean, the
 ${await documents(PRACTICE_SHIPS)}`;
 }
 
-export const KILLERS = { centralBody: 'flew into the body in the middle', singularity: 'flew into a singularity', asteroid: 'flew into an asteroid', combat: 'was shot down or rammed' };
+export const KILLERS = {
+  centralBody: 'flew into the body in the middle',
+  singularity: 'flew into a singularity',
+  asteroid: 'flew into an asteroid',
+  combat: 'was shot down or rammed',
+};
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /** What its author hears of a round. `results` are the fights of its pilot, in the version `flown`, and `foe` says who the others in them were. */
-export function report(last: Round, version: number, results: readonly Result[], pilot: number, foe: (entrant: number) => string, disqualified: boolean, flown = version): string {
+export function report(
+  last: Round,
+  version: number,
+  results: readonly Result[],
+  pilot: number,
+  foe: (entrant: number) => string,
+  disqualified: boolean,
+  flown = version,
+): string {
   const left = ROUNDS - version;
-  const next = left === 1 ? 'Now send your last version, the one that counts.' : `Now send your next version. After it you have ${count(left - 1, 'round')} left.`;
-  const missing = last.cut === 'length' ? `Your last answer was cut off after ${last.written} tokens, so there was no whole program in it.` : last.cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
-  const lost = last.code === null ? missing : isTooLong(last.code) ? `Your program has ${last.code.length} characters. One with more than ${MAX_CODE} can't be loaded.` : null;
-  const parts = [lost === null ? `Your program has ${last.code!.length} characters. It can't be loaded with more than ${MAX_CODE}.` : `${lost} The round is lost.`];
+  const next =
+    left === 1
+      ? 'Now send your last version, the one that counts.'
+      : `Now send your next version. After it you have ${count(left - 1, 'round')} left.`;
+  const missing =
+    last.cut === 'length'
+      ? `Your last answer was cut off after ${last.written} tokens, so there was no whole program in it.`
+      : last.cut === 'refused'
+        ? 'Your last answer was refused.'
+        : 'Your last answer had no program in a ```js block.';
+  const lost =
+    last.code === null
+      ? missing
+      : isTooLong(last.code)
+        ? `Your program has ${last.code.length} characters. One with more than ${MAX_CODE} can't be loaded.`
+        : null;
+  const parts = [
+    lost === null
+      ? `Your program has ${last.code!.length} characters. It can't be loaded with more than ${MAX_CODE}.`
+      : `${lost} The round is lost.`,
+  ];
   if (results.length && flown !== version) parts.push(`The fights below are of your version from round ${flown}.`);
-  if (disqualified) parts.push(`${flown === version ? 'Your pilot' : `Your version from round ${flown}`} was disqualified: its code ran for far too long.`);
+  if (disqualified)
+    parts.push(
+      `${flown === version ? 'Your pilot' : `Your version from round ${flown}`} was disqualified: its code ran for far too long.`,
+    );
   if (results.length) parts.push(...fights(results, pilot, foe));
   return [`# After round ${version} of ${ROUNDS}`, ...parts, `${next} ${HOW_TO_ANSWER}`].join('\n\n');
 }
@@ -84,31 +128,64 @@ export function report(last: Round, version: number, results: readonly Result[],
 /** How many of some fights were won, drawn and lost, by something about them. */
 export function table<T extends { points: number }>(fought: readonly T[], what: string, by: (m: T) => string): string {
   const score = (some: T[]) => [1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join(' | ');
-  return [`| ${what} | won | drawn | lost |`, '|---|---|---|---|', ...[...Map.groupBy(fought, by)].map(([name, some]) => `| ${name} | ${score(some)} |`)].join('\n');
+  return [
+    `| ${what} | won | drawn | lost |`,
+    '|---|---|---|---|',
+    ...[...Map.groupBy(fought, by)].map(([name, some]) => `| ${name} | ${score(some)} |`),
+  ].join('\n');
 }
 
 /** How a ship came to be lost, in fights that ended so for it. */
 export const deathsIn = (ends: readonly End[]): string =>
-  [...Map.groupBy(ends.filter((e) => e.killer), (e) => KILLERS[e.killer!])].map(([how, some]) => `${count(some.length, 'time')} it ${how}`).join(', ') || 'never';
+  [
+    ...Map.groupBy(
+      ends.filter((e) => e.killer),
+      (e) => KILLERS[e.killer!],
+    ),
+  ]
+    .map(([how, some]) => `${count(some.length, 'time')} it ${how}`)
+    .join(', ') || 'never';
 
 function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
   const mine = results.map((r) => {
-    const seat = r.seats.indexOf(pilot), points = seat ? 1 - r.points : r.points;
-    return { ...r, points, foe: foe(r.seats[1 - seat]), me: r.ends[seat], enemy: r.ends[1 - seat], fault: r.faults[seat], log: r.logs[seat] };
+    const seat = r.seats.indexOf(pilot),
+      points = seat ? 1 - r.points : r.points;
+    return {
+      ...r,
+      points,
+      foe: foe(r.seats[1 - seat]),
+      me: r.ends[seat],
+      enemy: r.ends[1 - seat],
+      fault: r.faults[seat],
+      log: r.logs[seat],
+    };
   });
-  const faults = mine.reduce((t, m) => t + m.fault.count, 0), grounded = mine.filter((m) => m.fault.grounded).length, broke = mine.find((m) => m.fault.first);
-  const end = ({ crew, killer }: End) => (killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`);
+  const faults = mine.reduce((t, m) => t + m.fault.count, 0),
+    grounded = mine.filter((m) => m.fault.grounded).length,
+    broke = mine.find((m) => m.fault.first);
+  const end = ({ crew, killer }: End) =>
+    killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`;
   // One fight against each of the others, one that it didn't win if there is any.
   const shown = [...Map.groupBy(mine, (m) => m.foe).values()].map((some) => some.find((m) => m.points < 1) ?? some[0]);
   return [
-    table(mine, 'against', (m) => m.foe), table(mine, 'in the ship', (m) => m.ship), table(mine, 'round a', (m) => (m.body === 'blackHole' ? 'black hole' : m.body)),
+    table(mine, 'against', (m) => m.foe),
+    table(mine, 'in the ship', (m) => m.ship),
+    table(mine, 'round a', (m) => (m.body === 'blackHole' ? 'black hole' : m.body)),
     `How your ship was lost: ${deathsIn(mine.map((m) => m.me))}.`,
-    ...(grounded ? [`In ${count(grounded, 'fight')} your code couldn't be loaded, or \`start\` failed, so your ship did nothing at all.`] : []),
-    broke ? `Your code went wrong ${count(faults, 'time')}. The first, ${broke.fault.first}` : 'Your code never went wrong.',
-    ...shown.map((m) => [
-      `## One fight: against ${m.foe}, in ${m.ship}`,
-      `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${end(m.me)}. The enemy ${end(m.enemy)}.`,
-      m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
-    ].join('\n\n')),
+    ...(grounded
+      ? [
+          `In ${count(grounded, 'fight')} your code couldn't be loaded, or \`start\` failed, so your ship did nothing at all.`,
+        ]
+      : []),
+    broke
+      ? `Your code went wrong ${count(faults, 'time')}. The first, ${broke.fault.first}`
+      : 'Your code never went wrong.',
+    ...shown.map((m) =>
+      [
+        `## One fight: against ${m.foe}, in ${m.ship}`,
+        `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${end(m.me)}. The enemy ${end(m.enemy)}.`,
+        m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
+      ].join('\n\n'),
+    ),
   ];
 }

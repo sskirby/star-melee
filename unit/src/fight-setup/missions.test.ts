@@ -1,7 +1,14 @@
 // The missions of a melee with PvE picked (src/fight-setup/missions.ts): what a fight of each has in it, and how they end.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMission, missionFight, missionOf, missionRules, OURS, THEIRS } from '../../../src/fight-setup/missions.ts';
+import {
+  checkMission,
+  missionFight,
+  missionOf,
+  missionRules,
+  OURS,
+  THEIRS,
+} from '../../../src/fight-setup/missions.ts';
 import { teamColors } from '../../../src/sim/sides.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
@@ -9,10 +16,20 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
-const loaded = loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
-const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(mine, ships, { id, level }, ours, players, seed);
+const loaded = loadConfig(readJson),
+  {
+    campaign,
+    missions: { list },
+    ships,
+    game: rules,
+  } = loaded,
+  mine = missionRules(loaded),
+  ours = ships.slice(0, 5);
+const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) =>
+  missionFight(mine, ships, { id, level }, ours, players, seed);
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
-const crewOf = (id: string, players: number, level: Skill = 'normal') => fight(id, { players, level }).teamFleets[THEIRS][0].crew;
+const crewOf = (id: string, players: number, level: Skill = 'normal') =>
+  fight(id, { players, level }).teamFleets[THEIRS][0].crew;
 
 // ---------------------------------------------------------------- what is in a fight
 
@@ -39,7 +56,8 @@ test('the flagship is what the campaign has, in parts, with a crew for the numbe
 });
 
 test('the Kraken is larger than its ship, with a crew for how hard it is', () => {
-  const [boss] = theirs(fight('kraken')), kraken = ships.find((s) => s.id === 'hive_kraken')!;
+  const [boss] = theirs(fight('kraken')),
+    kraken = ships.find((s) => s.id === 'hive_kraken')!;
   assert.equal(boss.name, 'The Kraken');
   assert.ok(boss.ship.radius > 1.5 * kraken.radius);
   assert.ok(crewOf('kraken', 1, 'easy') < crewOf('kraken', 1) && crewOf('kraken', 1) < crewOf('kraken', 1, 'hard'));
@@ -47,7 +65,10 @@ test('the Kraken is larger than its ship, with a crew for how hard it is', () =>
 
 test('the enemies of a hold-out come one after another', () => {
   const arrivals = theirs(fight('hold-out', { players: 2 })).map((s) => s.arrives!);
-  assert.deepEqual(arrivals, arrivals.map((_, i) => i * 8));
+  assert.deepEqual(
+    arrivals,
+    arrivals.map((_, i) => i * 8),
+  );
 });
 
 test('a hold-out goes on until its time is over, though no enemy may be left', () => {
@@ -57,13 +78,23 @@ test('a hold-out goes on until its time is over, though no enemy may be left', (
 test('no two ships of a mission start in the same place, however many there are', () => {
   for (const { id } of list) {
     const { seats, setting, ...options } = fight(id, { players: 4, level: 'hard' });
-    const { arena, ships: all } = new World(rules, seats, { ...options, seed: 3, theme: battleTheme(rules, 'normal', 3, setting) });
-    for (const s of all) for (const o of all) if (s !== o) assert.ok(arena.distance(s, o) > s.r + o.r + 100, `${id}: ${s.player} and ${o.player}`);
+    const { arena, ships: all } = new World(rules, seats, {
+      ...options,
+      seed: 3,
+      theme: battleTheme(rules, 'normal', 3, setting),
+    });
+    for (const s of all)
+      for (const o of all)
+        if (s !== o) assert.ok(arena.distance(s, o) > s.r + o.r + 100, `${id}: ${s.player} and ${o.player}`);
   }
 });
 
 test('nobody in a mission has the colour of another', () => {
-  const { seats } = fight('hold-out', { players: 4, level: 'hard' }), colors = teamColors(rules.render, seats.map((s) => s.side));
+  const { seats } = fight('hold-out', { players: 4, level: 'hard' }),
+    colors = teamColors(
+      rules.render,
+      seats.map((s) => s.side),
+    );
   assert.equal(new Set(colors).size, seats.length);
 });
 
@@ -80,13 +111,17 @@ test('the rocks come for the jump ship sooner the harder it is, and the more pla
 });
 
 test('the same seed draws the same enemies, and another one others', () => {
-  const drawn = (seed: number) => fight('hold-out', { seed }).teamFleets[THEIRS].map((s) => s.id).join();
+  const drawn = (seed: number) =>
+    fight('hold-out', { seed })
+      .teamFleets[THEIRS].map((s) => s.id)
+      .join();
   assert.equal(drawn(3), drawn(3));
   assert.notEqual(drawn(3), drawn(4));
 });
 
 test('with no ship of such a score, the nearest are drawn', () => {
-  const few = ships.filter((s) => s.score > 25), f = missionFight(mine, few, { id: 'hold-out', level: 'normal' }, few, 1, 3);
+  const few = ships.filter((s) => s.score > 25),
+    f = missionFight(mine, few, { id: 'hold-out', level: 'normal' }, few, 1, 3);
   const least = Math.min(...few.map((s) => s.score));
   assert.ok(f.teamFleets[THEIRS].every((s) => s.score === least));
 });
@@ -95,5 +130,14 @@ test('a mission that is gone from the config is the first one instead', () => {
   assert.equal(missionOf(mine, { id: 'gone', level: 'hard' }).id, list[0].id);
 });
 
-const NOT_MISSIONS: [string, unknown][] = [['nothing', null], ['text', 'kraken'], ['one that there isn\'t', { id: 'x', level: 'easy' }], ['no level', { id: 'kraken' }], ['a level that there isn\'t', { id: 'kraken', level: 'mad' }]];
-for (const [name, sent] of NOT_MISSIONS) test(`${name} is no choice of a mission`, () => { assert.equal(checkMission(mine, sent), null); });
+const NOT_MISSIONS: [string, unknown][] = [
+  ['nothing', null],
+  ['text', 'kraken'],
+  ["one that there isn't", { id: 'x', level: 'easy' }],
+  ['no level', { id: 'kraken' }],
+  ["a level that there isn't", { id: 'kraken', level: 'mad' }],
+];
+for (const [name, sent] of NOT_MISSIONS)
+  test(`${name} is no choice of a mission`, () => {
+    assert.equal(checkMission(mine, sent), null);
+  });

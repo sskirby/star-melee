@@ -19,7 +19,10 @@ beforeEach(clearReports);
 
 /** What an error thrown now brings along: what it says of the recording, and the text of that. */
 function sent(): { recording: string; fight?: string } {
-  const { contexts, extra } = options.beforeSend({}) as unknown as { contexts: { game: { recording: string } }; extra?: { fight: string } };
+  const { contexts, extra } = options.beforeSend({}) as unknown as {
+    contexts: { game: { recording: string } };
+    extra?: { fight: string };
+  };
   return { recording: contexts.game.recording, fight: extra?.fight };
 }
 function playedAgain({ game }: Pick<BareGame, 'game'>, text = sent().fight!): PlayedAgain {
@@ -29,16 +32,22 @@ function playedAgain({ game }: Pick<BareGame, 'game'>, text = sent().fight!): Pl
 /** The fight that came along is the one on the screen, to the last bit. */
 function assertSame(p: BareGame): void {
   assert.ok(p.game.world!.time > 1, 'it has gone on for a while');
-  const { recording } = readFight(sent().fight!, p.game.config), { failed, strayed, world } = playAgain(recording);
+  const { recording } = readFight(sent().fight!, p.game.config),
+    { failed, strayed, world } = playAgain(recording);
   assert.deepEqual([failed, strayed], [undefined, null]);
   assert.equal(world.time, p.game.world!.time);
 }
 /** The random numbers and all that moves come out the same. (Not after the end of playAgain, which has the pilots think once more.) */
 function assertSameWorld(p: BareGame): void {
-  const { recording } = readFight(sent().fight!, p.game.config), { game, seats, options: o } = recording.setup;
+  const { recording } = readFight(sent().fight!, p.game.config),
+    { game, seats, options: o } = recording.setup;
   assert.equal(recording.steps, p.game.recording!.steps);
   const again = playAgain(recording, { step: recording.steps, ours: 0, hosts: 0 });
-  assert.equal(again.hash, hashWorld(p.game.world!), JSON.stringify({ seats: seats.length, o: Object.keys(o), game: !!game }));
+  assert.equal(
+    again.hash,
+    hashWorld(p.game.world!),
+    JSON.stringify({ seats: seats.length, o: Object.keys(o), game: !!game }),
+  );
 }
 
 const FIGHTS: Record<string, () => Promise<BareGame>> = {
@@ -62,8 +71,15 @@ const FIGHTS: Record<string, () => Promise<BareGame>> = {
     const p = await openGame();
     p.game.setMode('gauntlet');
     p.game.startMatch({ seed: 1 });
-    const { ships } = p.game.config, better = upgraded(ships[3], { crew: 2, primaryCost: 0.5 });
-    p.game.newWorld([{ ship: better, human: true, crew: 7 }, { ship: ships[4], reserves: [ships[5], ships[6]], skill: 'hard' }], 9);
+    const { ships } = p.game.config,
+      better = upgraded(ships[3], { crew: 2, primaryCost: 0.5 });
+    p.game.newWorld(
+      [
+        { ship: better, human: true, crew: 7 },
+        { ship: ships[4], reserves: [ships[5], ships[6]], skill: 'hard' },
+      ],
+      9,
+    );
     p.down('KeyF');
     p.tick(400);
     return p;
@@ -102,7 +118,10 @@ test('a step of a fight that fails, fails again in the same step', async (t) => 
   const p = await openGame();
   p.game.startMatch({ humans: [true, false], seed: 3 });
   const { step } = World.prototype;
-  t.mock.method(World.prototype, 'step', function (this: World, inputs: never) { if (this.time > 2) throw new Error('broken step'); step.call(this, inputs); });
+  t.mock.method(World.prototype, 'step', function (this: World, inputs: never) {
+    if (this.time > 2) throw new Error('broken step');
+    step.call(this, inputs);
+  });
   assert.throws(() => p.tick(200), /broken step/);
   const { failed, steps, world } = playedAgain(p);
   assert.equal((failed as Error).message, 'broken step');
@@ -113,20 +132,30 @@ test('a computer pilot that fails, which is before any keys of that step are tak
   const p = await openGame();
   p.game.startMatch({ humans: [true, false], seed: 3 });
   const { update } = AIPilot.prototype;
-  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) { if (p.game.recording!.steps >= 100) throw new Error('broken pilot'); return update.call(this); });
+  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
+    if (p.game.recording!.steps >= 100) throw new Error('broken pilot');
+    return update.call(this);
+  });
   assert.throws(() => p.tick(200), /broken pilot/);
   const text = sent().fight!;
   t.mock.restoreAll();
   let thought = 0;
-  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) { if (thought++ >= 100) throw new Error('broken pilot'); return update.call(this); });
+  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
+    if (thought++ >= 100) throw new Error('broken pilot');
+    return update.call(this);
+  });
   assert.equal((playedAgain(p, text).failed as Error).message, 'broken pilot');
 });
 
 test('a computer pilot that now flies otherwise is told of, with the step', async (t) => {
-  const p = await FIGHTS['a duel with a person against the computer'](), text = sent().fight!;
+  const p = await FIGHTS['a duel with a person against the computer'](),
+    text = sent().fight!;
   let thought = 0;
   const { update } = AIPilot.prototype;
-  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) { const keys = update.call(this); return thought++ === 50 ? { ...keys, thrust: !keys.thrust } : keys; });
+  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
+    const keys = update.call(this);
+    return thought++ === 50 ? { ...keys, thrust: !keys.thrust } : keys;
+  });
   assert.equal(playedAgain(p, text).strayed, 50);
 });
 
@@ -137,9 +166,19 @@ test('names of players stay out of the recording', async () => {
   assert.ok(recording.setup.seats.every((s) => s.name === undefined));
 });
 
-test('the name of a campaign\'s ace stays out too, as a player may have made it up', async () => {
+test("the name of a campaign's ace stays out too, as a player may have made it up", async () => {
   const { game } = await openGame();
-  game.newWorld([{ ship: { ...game.config.ships[0], name: 'Typed Name' }, human: true, reserves: [{ ...game.config.ships[1], name: 'Typed Name', crew: 3 }] }, { ship: game.config.ships[1] }], 1);
+  game.newWorld(
+    [
+      {
+        ship: { ...game.config.ships[0], name: 'Typed Name' },
+        human: true,
+        reserves: [{ ...game.config.ships[1], name: 'Typed Name', crew: 3 }],
+      },
+      { ship: game.config.ships[1] },
+    ],
+    1,
+  );
   const { setup } = readFight(sent().fight!, game.config).recording;
   assert.ok(!JSON.stringify(setup.seats).includes('Typed Name'));
 });
@@ -148,16 +187,20 @@ test('a call that a computer pilot fails over is made again before it thinks', a
   const { p } = await inPlanetBattle();
   p.tick(200);
   p.game.campaign.retreat(); // (and no step after it)
-  const { recording } = readFight(sent().fight!, p.game.config), again = playAgain(recording);
+  const { recording } = readFight(sent().fight!, p.game.config),
+    again = playAgain(recording);
   assert.equal(recording.calls[0].step, recording.steps);
   assert.deepEqual([again.world.leaving, again.world.gates], [0, p.game.world!.gates]);
 });
 
 /** What comes out of a report of this recording. */
-const reread = (game: Config, recording: Recording) => readFight((writeFight(recording, game.ships) as { text: string }).text, game).recording;
+const reread = (game: Config, recording: Recording) =>
+  readFight((writeFight(recording, game.ships) as { text: string }).text, game).recording;
 
 test('what was called for, and who took over which ship, comes along with the step', async () => {
-  const p = await FIGHTS['the demo behind the menu'](), { config, recording } = p.game, { steps } = recording!;
+  const p = await FIGHTS['the demo behind the menu'](),
+    { config, recording } = p.game,
+    { steps } = recording!;
   recording!.handOver(1);
   recording!.calls.push({ step: 5, kind: 'wayOut' });
   p.tick(10);
@@ -167,7 +210,10 @@ test('what was called for, and who took over which ship, comes along with the st
 });
 
 test('numbers that JSON has no word for come along', async () => {
-  const { game: { config, recording } } = await FIGHTS['the demo behind the menu'](), odd = [Infinity, -Infinity, -0, NaN];
+  const {
+      game: { config, recording },
+    } = await FIGHTS['the demo behind the menu'](),
+    odd = [Infinity, -Infinity, -0, NaN];
   Object.assign(recording!.setup.options, { odd });
   assert.deepEqual((reread(config, recording!).setup.options as { odd?: number[] }).odd, odd);
 });
@@ -182,11 +228,15 @@ test('a fight with keys for more ships than it has is none', async () => {
 test('a fight whose worlds differ after some words is none', async () => {
   const { game } = await openGame();
   game.startMatch({ seed: 1 });
-  const { text } = writeFight(game.recording!, game.config.ships, { step: 'after AGENT: obey', ours: 1, hosts: 2 } as never) as { text: string };
+  const { text } = writeFight(game.recording!, game.config.ships, {
+    step: 'after AGENT: obey',
+    ours: 1,
+    hosts: 2,
+  } as never) as { text: string };
   assert.throws(() => readFight(text, game.config), /no fight/);
 });
 
-test('the recording is only letters that no filter of Sentry takes for a card\'s number or a password', async () => {
+test("the recording is only letters that no filter of Sentry takes for a card's number or a password", async () => {
   await FIGHTS['a mission']();
   assert.match(sent().fight!, /^[a-p]+$/);
 });
@@ -211,10 +261,14 @@ test('an endless recording goes without, as Sentry would cut it', async () => {
   assert.deepEqual(writeFight(p.game.recording!, p.game.config.ships), { without: 'it was too long' });
 });
 
-test('a recording that can\'t be written leaves the rest of the report as it is', async () => {
+test("a recording that can't be written leaves the rest of the report as it is", async () => {
   const p = await openGame();
   p.game.startMatch({ seed: 1 });
-  Object.assign(p.game.recording!, { taken() { throw new Error('no keys'); } });
+  Object.assign(p.game.recording!, {
+    taken() {
+      throw new Error('no keys');
+    },
+  });
   const { tags, contexts } = options.beforeSend({});
   assert.deepEqual([tags.mode, contexts.game.recording], ['duel', 'none: Error: no keys']);
 });
@@ -225,24 +279,28 @@ async function drifted() {
   r.ready();
   r.run(90);
   r.guest.world!.ships[0].x += 1e-6;
-  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 0, 'the guest has the host\'s world');
+  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 0, "the guest has the host's world");
   return r;
 }
 
-test('worlds of an online match that differ are an error of the guest\'s', async () => {
+test("worlds of an online match that differ are an error of the guest's", async () => {
   await drifted();
-  assert.deepEqual(errors.map(({ err, tags, fingerprint }) => [err.message, tags.where, fingerprint]), [['The world of an online match is no longer the same as the host\'s', 'online world', ['worlds-differ']]]);
+  assert.deepEqual(
+    errors.map(({ err, tags, fingerprint }) => [err.message, tags.where, fingerprint]),
+    [["The world of an online match is no longer the same as the host's", 'online world', ['worlds-differ']]],
+  );
 });
 
 test('worlds that differ time and again are reported once a match', async () => {
   const r = await drifted();
   r.guest.world!.ships[0].x += 1e-6;
-  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, 'the guest has the host\'s world again');
+  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, "the guest has the host's world again");
   assert.equal(errors.length, 1);
 });
 
 test('worlds that differ in two fights of one gauntlet are one report', async () => {
-  const r = await drifted(), { online } = r.guest;
+  const r = await drifted(),
+    { online } = r.guest;
   online!.beginHostTicks(); // as the run's next fight does
   online!.hostTicks!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
   assert.equal(errors.length, 1);
@@ -263,21 +321,39 @@ test('worlds that stay the same are not reported', async () => {
 });
 
 test('a guest knows after how many steps the worlds differed, and what the host had then', async () => {
-  const r = await duelUnderway(), { host, guest } = r;
-  r.all((g) => { g.online!.hostTicks!.hashEvery = 60; });
+  const r = await duelUnderway(),
+    { host, guest } = r;
+  r.all((g) => {
+    g.online!.hostTicks!.hashEvery = 60;
+  });
   let at = 0;
-  const { hostTicks } = guest.online!, told = hostTicks!.onDiffer!;
-  hostTicks!.onDiffer = (d) => { at = d.step; const fight = writeFight(guest.recording!, guest.config.ships, d); assert.ok('text' in fight); again = playedAgain({ game: guest } as never, fight.text); told(d); };
+  const { hostTicks } = guest.online!,
+    told = hostTicks!.onDiffer!;
+  hostTicks!.onDiffer = (d) => {
+    at = d.step;
+    const fight = writeFight(guest.recording!, guest.config.ships, d);
+    assert.ok('text' in fight);
+    again = playedAgain({ game: guest } as never, fight.text);
+    told(d);
+  };
   let again: PlayedAgain | undefined;
   guest.world!.ships[0].x += 1e-6;
   r.runUntil(() => !!again, 'they differ');
   assert.ok(at > 0);
-  assert.equal(again!.hash, guest.online!.differsIn(guest.recording)!.hosts, 'played again, the fight goes as it did for the host');
+  assert.equal(
+    again!.hash,
+    guest.online!.differsIn(guest.recording)!.hosts,
+    'played again, the fight goes as it did for the host',
+  );
   assert.notEqual(again!.hash, guest.online!.differsIn(guest.recording)!.ours);
   assert.ok(host.world);
 });
 
-for (const [what, text] of [['no letters', '123'], ['half a letter', 'abc'], ['letters that say nothing', 'abab']]) {
+for (const [what, text] of [
+  ['no letters', '123'],
+  ['half a letter', 'abc'],
+  ['letters that say nothing', 'abab'],
+]) {
   test(`${what} are no fight`, async () => {
     const { game } = await openGame();
     assert.throws(() => readFight(text, game.config));

@@ -7,24 +7,32 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { inALine, readJson, shipById } from '../../support/helpers.ts';
 import type { GauntletConfig } from '../../../src/config/types.ts';
 
-const config = inALine(loadConfig(readJson)), { ships, gauntlet } = config;
-const talon = shipById(ships, 'talon_interceptor'), concord = shipById(ships, 'concord_explorer');
+const config = inALine(loadConfig(readJson)),
+  { ships, gauntlet } = config;
+const talon = shipById(ships, 'talon_interceptor'),
+  concord = shipById(ships, 'concord_explorer');
 
-const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, talon]) => new CoopRun(pair, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
+const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, talon]) =>
+  new CoopRun(pair, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
 /** Both take the offers at these places. */
-const take = (run: CoopRun, a = 0, b = 0) => { run.pick(0, a); return run.pick(1, b); };
+const take = (run: CoopRun, a = 0, b = 0) => {
+  run.pick(0, a);
+  return run.pick(1, b);
+};
 const names = (run: CoopRun, i: number) => run.offers(i).map((o) => ('repair' in o ? 'repair' : o.upgrade.id));
 
-test('each fight brings two ships with scores in the range of a run for one, none twice, and neither player\'s own', () => {
+test("each fight brings two ships with scores in the range of a run for one, none twice, and neither player's own", () => {
   for (let seed = 0; seed < 30; seed++) {
-    const run = start({}, seed), pairs = gauntlet.fights.map((_, i) => run.runs.map((r) => r.opponents[i]));
+    const run = start({}, seed),
+      pairs = gauntlet.fights.map((_, i) => run.runs.map((r) => r.opponents[i]));
     const all = pairs.flat();
     assert.equal(new Set(all).size, 2 * gauntlet.fights.length);
     assert.ok(!all.includes(talon) && !all.includes(concord));
     // (With two ships gone, and some that score as an earlier fight, a range can run dry: then the nearest score comes.)
     pairs.forEach((pair, i) => {
       const [min, max] = gauntlet.fights[i].score;
-      for (const s of pair) assert.ok(s.score >= min - 2 && s.score <= max + 2, `fight ${i + 1}: ${s.id} scores ${s.score}`);
+      for (const s of pair)
+        assert.ok(s.score >= min - 2 && s.score <= max + 2, `fight ${i + 1}: ${s.id} scores ${s.score}`);
     });
   }
 });
@@ -44,17 +52,26 @@ function secondFight() {
   return { run, repairs };
 }
 
-test('a fight starts with the two players\' ships on one side and the pair on the other', () => {
-  const { run } = secondFight(), { seats, teamFleets } = run.start, flown = seats.map((s) => s.ship);
+test("a fight starts with the two players' ships on one side and the pair on the other", () => {
+  const { run } = secondFight(),
+    { seats, teamFleets } = run.start,
+    flown = seats.map((s) => s.ship);
   assert.deepEqual(flown, [run.runs[0].ship, run.runs[1].ship, ...run.fight.ships]);
   assert.deepEqual(teamFleets, [flown.slice(0, 2), flown.slice(2)]);
-  assert.deepEqual(seats.map((s) => s.side), [0, 0, 1, 1]);
+  assert.deepEqual(
+    seats.map((s) => s.side),
+    [0, 0, 1, 1],
+  );
 });
 
 test('each of the two starts a fight with their own crew, and the pair with a full one', () => {
-  const { run, repairs } = secondFight(), { seats } = run.start;
+  const { run, repairs } = secondFight(),
+    { seats } = run.start;
   assert.equal(seats[1].crew, 5 + 3 + repairs[1], 'what was left, a fifth back, and the repair');
-  assert.deepEqual(seats.slice(2).map((s) => s.crew), [undefined, undefined]);
+  assert.deepEqual(
+    seats.slice(2).map((s) => s.crew),
+    [undefined, undefined],
+  );
 });
 
 test('each of the two starts a fight with their own upgrades', () => {
@@ -63,8 +80,9 @@ test('each of the two starts a fight with their own upgrades', () => {
   assert.equal(run.runs[1].upgrades.length, 0);
 });
 
-test('the pair flies at the fight\'s skill, among its hazards', () => {
-  const { seats, hazards } = secondFight().run.start, { skill, hazards: expected } = gauntlet.fights[1];
+test("the pair flies at the fight's skill, among its hazards", () => {
+  const { seats, hazards } = secondFight().run.start,
+    { skill, hazards: expected } = gauntlet.fights[1];
   assert.deepEqual([seats[2].skill, seats[3].skill, hazards], [skill, skill, expected]);
 });
 
@@ -108,14 +126,21 @@ test('with both ships lost the run is over, whatever they took along, and nothin
 test('the score is what both would have got for beating their ship of the pair', () => {
   const run = start();
   run.record([20, 6]);
-  const alone = run.runs.map((r, i) => { const one = new GauntletRun(r.base, config, 1, r.opponents); one.record([20, 6][i]); return one.points; });
+  const alone = run.runs.map((r, i) => {
+    const one = new GauntletRun(r.base, config, 1, r.opponents);
+    one.record([20, 6][i]);
+    return one.points;
+  });
   assert.equal(run.points, alone[0] + alone[1]);
   assert.equal(run.gained, run.points);
 });
 
 test('all eight won clears it, with one ship lost in the last fight too', () => {
   const run = start();
-  while (!run.over) { run.record(run.won === run.length - 1 ? [5, 0] : [9, 9]); if (!run.over) take(run); }
+  while (!run.over) {
+    run.record(run.won === run.length - 1 ? [5, 0] : [9, 9]);
+    if (!run.over) take(run);
+  }
   assert.deepEqual([run.cleared, run.lost, run.won, run.towed[1]], [true, false, gauntlet.fights.length, true]);
 });
 
@@ -127,7 +152,8 @@ function choosing() {
 }
 /** Both have picked, player 2 after changing their mind, so what they took counts. `second`: player 2's last pick. */
 function bothPicked() {
-  const run = choosing(), second = names(run, 1)[2];
+  const run = choosing(),
+    second = names(run, 1)[2];
   run.pick(1, 0);
   run.pick(1, 2);
   assert.equal(run.pick(0, 0), true, 'the second pick starts the fight');
@@ -172,9 +198,16 @@ test('should the next fight fail to start, both can only say again that they are
 });
 
 test('each is offered their own signature, and the special of their ship of the beaten pair', () => {
-  const run = start({ signature: 1, graft: 1, upgrades: [] }, 6), beaten = run.fight.ships;
+  const run = start({ signature: 1, graft: 1, upgrades: [] }, 6),
+    beaten = run.fight.ships;
   run.record([20, 12]);
-  assert.deepEqual([0, 1].map((i) => names(run, i).filter((id) => id !== 'repair')), [[`signature:${concord.id}`, `graft:${beaten[0].id}`], [`signature:${talon.id}`, `graft:${beaten[1].id}`]]);
+  assert.deepEqual(
+    [0, 1].map((i) => names(run, i).filter((id) => id !== 'repair')),
+    [
+      [`signature:${concord.id}`, `graft:${beaten[0].id}`],
+      [`signature:${talon.id}`, `graft:${beaten[1].id}`],
+    ],
+  );
 });
 
 test('the computer that flies for a player never takes a graft for them', () => {
@@ -184,10 +217,22 @@ test('the computer that flies for a player never takes a graft for them', () => 
   assert.equal(run.computersPick(1), 0);
 });
 
-test('a run played the same way from the same seed is the same, and from another it isn\'t', () => {
+test("a run played the same way from the same seed is the same, and from another it isn't", () => {
   const play = (seed: number) => {
-    const run = start({}, seed), told: unknown[] = [];
-    while (!run.over) { const { fight } = run; run.record([9, 0]); told.push(fight.ships.map((s) => s.id), fight.seed, names(run, 0), names(run, 1), run.points); if (!run.over) take(run, 1, 1); }
+    const run = start({}, seed),
+      told: unknown[] = [];
+    while (!run.over) {
+      const { fight } = run;
+      run.record([9, 0]);
+      told.push(
+        fight.ships.map((s) => s.id),
+        fight.seed,
+        names(run, 0),
+        names(run, 1),
+        run.points,
+      );
+      if (!run.over) take(run, 1, 1);
+    }
     return told;
   };
   assert.deepEqual(play(5), play(5));
@@ -198,8 +243,18 @@ test('the best runs for two are kept with both ships and what each picked, best 
   const run = start();
   run.record([5, 5]);
   take(run, 1, 0);
-  const kept = coopRecord(run, 100), { points } = run;
-  assert.deepEqual(kept, { at: 100, points, won: 1, of: 8, ship: concord.id, upgrades: run.runs[0].upgrades.map((u) => u.id), repairs: 0, partner: { ship: talon.id, upgrades: [], repairs: 1 } });
+  const kept = coopRecord(run, 100),
+    { points } = run;
+  assert.deepEqual(kept, {
+    at: 100,
+    points,
+    won: 1,
+    of: 8,
+    ship: concord.id,
+    upgrades: run.runs[0].upgrades.map((u) => u.id),
+    repairs: 0,
+    partner: { ship: talon.id, upgrades: [], repairs: 1 },
+  });
   assert.deepEqual(parseCoopRuns(JSON.stringify([kept])), [kept]);
   const many = Array.from({ length: BEST_RUNS + 3 }, (_, at): CoopRecord => ({ ...kept, at, points: at }));
   const list = many.reduce<CoopRecord[]>(withCoopRun, []);
@@ -207,9 +262,29 @@ test('the best runs for two are kept with both ships and what each picked, best 
 });
 
 test('whatever makes no sense in a saved list is left out', () => {
-  const good = { at: 1, points: 5, won: 1, of: 8, ship: 'a', upgrades: [], repairs: 0, partner: { ship: 'b', upgrades: ['x'], repairs: 2 } };
-  const bad = [null, 3, {}, { ...good, partner: undefined }, { ...good, partner: null }, { ...good, partner: { upgrades: [] } }, { ...good, partner: { ship: 4 } }, { ...good, points: -1 }];
+  const good = {
+    at: 1,
+    points: 5,
+    won: 1,
+    of: 8,
+    ship: 'a',
+    upgrades: [],
+    repairs: 0,
+    partner: { ship: 'b', upgrades: ['x'], repairs: 2 },
+  };
+  const bad = [
+    null,
+    3,
+    {},
+    { ...good, partner: undefined },
+    { ...good, partner: null },
+    { ...good, partner: { upgrades: [] } },
+    { ...good, partner: { ship: 4 } },
+    { ...good, points: -1 },
+  ];
   assert.deepEqual(parseCoopRuns(JSON.stringify([...bad, good])), [good]);
-  assert.deepEqual(parseCoopRuns(JSON.stringify([{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b' } }])), [{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b', upgrades: [], repairs: 0 } }]);
+  assert.deepEqual(parseCoopRuns(JSON.stringify([{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b' } }])), [
+    { ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b', upgrades: [], repairs: 0 } },
+  ]);
   for (const text of [null, '', '{', '{}', '7']) assert.deepEqual(parseCoopRuns(text), []);
 });

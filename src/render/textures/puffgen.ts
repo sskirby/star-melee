@@ -10,10 +10,13 @@ export const PUFF_SIZE = 256;
 
 /** Puff number `which`: soft and noisy, grey on transparent, bottom row first. */
 export function puffPixels(which: number): Uint8ClampedArray {
-  const N = PUFF_SIZE, noise = makeNoise(500 + which), px = new Uint8ClampedArray(N * N * 4);
+  const N = PUFF_SIZE,
+    noise = makeNoise(500 + which),
+    px = new Uint8ClampedArray(N * N * 4);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const dx = (x + 0.5) / N * 2 - 1, dy = 1 - (y + 0.5) / N * 2;
+      const dx = ((x + 0.5) / N) * 2 - 1,
+        dy = 1 - ((y + 0.5) / N) * 2;
       const r = Math.hypot(dx, dy);
       const n = noise.fbm(dx * 2.2 + which * 9, dy * 2.2, which * 3.1, 5);
       // Billowy edge: the noise pushes the outline in and out.

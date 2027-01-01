@@ -16,7 +16,8 @@ async function menu(record: object = {}): Promise<BareGame> {
   return p;
 }
 /** The difficulty whose button is pressed. */
-const pressed = (p: BareGame): string | undefined => /aria-pressed="true"[^>]*>([^<]*)</.exec(p.html('id="campaign-difficulty"'))?.[1];
+const pressed = (p: BareGame): string | undefined =>
+  /aria-pressed="true"[^>]*>([^<]*)</.exec(p.html('id="campaign-difficulty"'))?.[1];
 
 test('a first campaign is on normal, unless the player picks another', async () => {
   const p = await menu();
@@ -67,7 +68,8 @@ test('the card of a start says what it was won on, and no other does', async () 
 });
 
 test('of the starts, only the card of the one that is picked is pressed', async () => {
-  const p = await menu({ unlocked: ['deserters'] }), isPressed = (id: string) => p.html(`id="start-${id}"`).includes('aria-pressed="true"');
+  const p = await menu({ unlocked: ['deserters'] }),
+    isPressed = (id: string) => p.html(`id="start-${id}"`).includes('aria-pressed="true"');
   p.game.campaign.pickStart('deserters');
   assert.deepEqual([isPressed(FIRST_START), isPressed('deserters')], [false, true]);
 });

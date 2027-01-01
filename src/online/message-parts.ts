@@ -11,7 +11,11 @@
 import type { NetMessage } from './protocol.ts';
 
 /** One piece of a message's JSON; `last` on its last one. */
-interface Part { type: 'part'; s: string; last: boolean }
+interface Part {
+  type: 'part';
+  s: string;
+  last: boolean;
+}
 
 /**
  * Characters of JSON in a part; a message no longer than this goes whole. One
@@ -34,7 +38,8 @@ export function inParts(msg: NetMessage): (NetMessage | Part)[] {
   const text = JSON.stringify(msg);
   if (text.length <= PART_CHARS) return [msg];
   const parts: Part[] = [];
-  for (let i = 0; i < text.length; i += PART_CHARS) parts.push({ type: 'part', s: text.slice(i, i + PART_CHARS), last: i + PART_CHARS >= text.length });
+  for (let i = 0; i < text.length; i += PART_CHARS)
+    parts.push({ type: 'part', s: text.slice(i, i + PART_CHARS), last: i + PART_CHARS >= text.length });
   return parts;
 }
 
@@ -49,8 +54,13 @@ export class PartJoiner {
     if (typeof data !== 'object' || data === null || (data as { type?: unknown }).type !== 'part') return data;
     const { s, last } = data as { s?: unknown; last?: unknown };
     // Every part but the last is full, so a flood of tiny ones can't pile up either.
-    if (typeof s !== 'string' || s.length > PART_CHARS || (last !== true && s.length !== PART_CHARS)
-      || this.#text.length + s.length > MAX_JOINED_CHARS) this.#skipping = true;
+    if (
+      typeof s !== 'string' ||
+      s.length > PART_CHARS ||
+      (last !== true && s.length !== PART_CHARS) ||
+      this.#text.length + s.length > MAX_JOINED_CHARS
+    )
+      this.#skipping = true;
     this.#text = this.#skipping ? '' : this.#text + (s as string);
     if (last !== true) return undefined;
     const text = this.#text;
@@ -58,6 +68,10 @@ export class PartJoiner {
     this.#text = '';
     this.#skipping = false;
     if (broken) return undefined;
-    try { return JSON.parse(text); } catch { return undefined; }
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
   }
 }

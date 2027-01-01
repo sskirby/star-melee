@@ -22,13 +22,15 @@ const PLACES = 32;
 
 /** How long until the next one starts to arrive, or the first of a duel. */
 export function powerUpWait(world: World, first = false): number {
-  const { firstInterval, interval } = world.game.powerUps, [least, most] = first ? firstInterval : interval;
+  const { firstInterval, interval } = world.game.powerUps,
+    [least, most] = first ? firstInterval : interval;
   return world.rng.range(least, most) / (world.theme.powerUps ?? 1);
 }
 
 /** One step of the wait for a power-up, and of the one that is here. */
 export function updatePowerUps(world: World): void {
-  const cfg = world.game.powerUps, { dt } = world;
+  const cfg = world.game.powerUps,
+    { dt } = world;
   for (const p of world.powerUps) {
     if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw.ts)
     easePull(world, p);
@@ -39,7 +41,10 @@ export function updatePowerUps(world: World): void {
       p.presence = cfg.arrivalSeconds > 0 ? Math.min(1, p.presence + dt / cfg.arrivalSeconds) : 1;
     } else {
       const taker = whoTakes(world, p);
-      if (taker) { take(world, p, taker); continue; }
+      if (taker) {
+        take(world, p, taker);
+        continue;
+      }
       p.t -= dt;
     }
     if (p.t <= 0 || !world.clearOfBodies(p, p.r)) {
@@ -63,9 +68,12 @@ export function updatePowerUps(world: World): void {
  * would fall: circling at a share of the usual speed takes that share, squared, of the pull.
  */
 function easePull(world: World, p: PowerUp): void {
-  const { arena, centralBody, dt } = world, share = world.game.powerUps.orbitSpeedMultiplier;
-  const dx = arena.dx(p, centralBody), dy = arena.dy(p, centralBody);
-  const unused = pullPerDistance(world.GM, dx * dx + dy * dy, world.game.physics.gravitySoftening) * (1 - share * share);
+  const { arena, centralBody, dt } = world,
+    share = world.game.powerUps.orbitSpeedMultiplier;
+  const dx = arena.dx(p, centralBody),
+    dy = arena.dy(p, centralBody);
+  const unused =
+    pullPerDistance(world.GM, dx * dx + dy * dy, world.game.physics.gravitySoftening) * (1 - share * share);
   p.vx -= dx * unused * dt;
   p.vy -= dy * unused * dt;
 }
@@ -76,16 +84,18 @@ function easePull(world: World, p: PowerUp): void {
  * between the two places, so that it circles on from the new one, and keeps whatever a jet or a singularity gave it.
  */
 function drawIn(world: World, p: PowerUp): void {
-  const { arena, centralBody, dt } = world, { pullRange, pullSpeed } = world.game.powerUps;
+  const { arena, centralBody, dt } = world,
+    { pullRange, pullSpeed } = world.game.powerUps;
   // (A cloaked ship draws none, or it would show the enemy where that ship is.)
   const near = nearestShip(world, p, (s) => s.cloak <= 0);
   if (!near || near.gap <= 0 || near.gap >= pullRange || pullSpeed === 0) return;
-  const { ship, gap } = near, distance = arena.distance(p, ship);
+  const { ship, gap } = near,
+    distance = arena.distance(p, ship);
   const step = Math.min(pullSpeed * (1 - gap / pullRange) * dt, distance);
   // Never down into the central body, for a ship that skims past below: it slides round above the surface instead.
   const lowest = Math.min(arena.distance(centralBody, p), centralBody.r + 2 * p.r);
   const before = orbitVelocity(world, p);
-  arena.shift(p, arena.dx(p, ship) / distance * step, arena.dy(p, ship) / distance * step);
+  arena.shift(p, (arena.dx(p, ship) / distance) * step, (arena.dy(p, ship) / distance) * step);
   if (arena.distance(centralBody, p) < lowest) arena.placeFrom(p, centralBody, arena.bearing(centralBody, p), lowest);
   const after = orbitVelocity(world, p);
   p.vx += after.vx - before.vx;
@@ -95,21 +105,37 @@ function drawIn(world: World, p: PowerUp): void {
 /** The velocity of a power-up that circles the central body from `at`, the way round that the ships start on. */
 export function orbitVelocity(world: World, at: Point): { vx: number; vy: number } {
   const { arena, centralBody } = world;
-  const dx = arena.dx(centralBody, at), dy = arena.dy(centralBody, at), d = hypot(dx, dy);
+  const dx = arena.dx(centralBody, at),
+    dy = arena.dy(centralBody, at),
+    d = hypot(dx, dy);
   const v = d > 0 ? Math.sqrt(world.GM / d) * world.game.powerUps.orbitSpeedMultiplier : 0;
   return d > 0 ? { vx: (-dy / d) * v, vy: (dx / d) * v } : { vx: 0, vy: 0 };
 }
 
 /** A power-up starts to arrive: `what` it is, or one rolled by weight. Null if the config has none to give. */
 export function spawnPowerUp(world: World, what: PowerUpKind | null = rollKind(world)): PowerUp | null {
-  if (!what) { world.powerUpTimer = powerUpWait(world); return null; }
-  const cfg = world.game.powerUps, body = world.centralBody;
+  if (!what) {
+    world.powerUpTimer = powerUpWait(world);
+    return null;
+  }
+  const cfg = world.game.powerUps,
+    body = world.centralBody;
   const distance = body.r * world.rng.range(cfg.orbitRadii[0], cfg.orbitRadii[1]);
   const { x, y } = fairSpot(world, distance);
   const p: EveryField<PowerUp> = {
-    id: world.nextId++, kind: 'powerUp', what,
-    x, y, ...orbitVelocity(world, { x, y }), r: cfg.radius,
-    presence: 0, t: cfg.lifetime, duration: cfg.lifetime, alive: true, held: undefined, sent: undefined,
+    id: world.nextId++,
+    kind: 'powerUp',
+    what,
+    x,
+    y,
+    ...orbitVelocity(world, { x, y }),
+    r: cfg.radius,
+    presence: 0,
+    t: cfg.lifetime,
+    duration: cfg.lifetime,
+    alive: true,
+    held: undefined,
+    sent: undefined,
   };
   world.add(world.powerUps, p);
   world.emit({ type: 'powerUp', phase: 'arriving', x, y, color: what.color });
@@ -127,13 +153,18 @@ function rollKind(world: World): PowerUpKind | null {
 /** Somewhere `distance` from the central body, about as far from every ship, and not on a singularity (if there is anywhere else). */
 function fairSpot(world: World, distance: number): Point {
   const start = world.rng();
-  let best: Point | null = null, least = Infinity;
-  const onWell = (at: Point) => world.wells.some((w) => w.r > 0 && world.arena.touching({ ...at, r: world.game.powerUps.radius }, w));
+  let best: Point | null = null,
+    least = Infinity;
+  const onWell = (at: Point) =>
+    world.wells.some((w) => w.r > 0 && world.arena.touching({ ...at, r: world.game.powerUps.radius }, w));
   for (let i = 0; i < PLACES; i++) {
     const spot = world.arena.pointFrom(world.centralBody, radians((start + i / PLACES) * FULL_TURN), distance);
     const far = world.ships.filter((s) => s.alive).map((s) => world.arena.distance(s, spot));
     const unfair = Math.max(...far) - Math.min(...far) + (onWell(spot) ? world.arena.width : 0);
-    if (!best || unfair < least) { best = spot; least = unfair; }
+    if (!best || unfair < least) {
+      best = spot;
+      least = unfair;
+    }
   }
   return best!;
 }
@@ -145,7 +176,11 @@ function whoTakes(world: World, p: PowerUp): Ship | null {
 }
 
 /** The living ship whose hull is nearest to it, of those that `counts`, and the gap between the two. */
-function nearestShip(world: World, p: PowerUp, counts: (s: Ship) => boolean = () => true): { ship: Ship; gap: number } | null {
+function nearestShip(
+  world: World,
+  p: PowerUp,
+  counts: (s: Ship) => boolean = () => true,
+): { ship: Ship; gap: number } | null {
   let near: { ship: Ship; gap: number } | null = null;
   for (const ship of world.ships) {
     if (!ship.alive || !counts(ship)) continue;

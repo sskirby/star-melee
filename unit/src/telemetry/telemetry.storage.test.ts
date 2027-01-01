@@ -11,12 +11,18 @@ import { TweakStore } from '../../../src/config/tweaks.ts';
 /** Let what goes to the logs get there. */
 const settle = () => new Promise(setImmediate);
 
-const blocked = (t: TestContext) => storageIs(t, () => { throw new DOMException('Access is denied.', 'SecurityError'); });
+const blocked = (t: TestContext) =>
+  storageIs(t, () => {
+    throw new DOMException('Access is denied.', 'SecurityError');
+  });
 
 test('a save that a full storage refuses is an error that says what was lost', (t) => {
   full(t);
   assert.equal(keep('starMelee.name', 'Ann'), false);
-  assert.deepEqual(errors.map(({ err }) => err.message), ['The browser refused to save something']);
+  assert.deepEqual(
+    errors.map(({ err }) => err.message),
+    ['The browser refused to save something'],
+  );
   assert.equal(errors[0].tags.key, 'starMelee.name');
   assert.equal(errors[0].tags.why, 'QuotaExceededError');
 });
@@ -37,14 +43,20 @@ test('a campaign that is lost is reported even after something small was', (t) =
   full(t);
   keep('starMelee.visited', 'yes');
   keep('starMelee.campaign', '{}');
-  assert.deepEqual(errors.map(({ tags }) => tags.key), ['starMelee.visited', 'starMelee.campaign']);
+  assert.deepEqual(
+    errors.map(({ tags }) => tags.key),
+    ['starMelee.visited', 'starMelee.campaign'],
+  );
 });
 
 test('all refusals are one issue in Sentry, whatever was being saved', (t) => {
   full(t);
   keep('starMelee.name', 'Ann');
   keep('starMelee.volume', '1');
-  assert.deepEqual(errors.map((e) => e.fingerprint), [['storage-refused'], ['storage-refused']]);
+  assert.deepEqual(
+    errors.map((e) => e.fingerprint),
+    [['storage-refused'], ['storage-refused']],
+  );
 });
 
 test('the error says which storage refused', (t) => {
@@ -57,7 +69,9 @@ test('a browser that is set to block saved data goes to the logs, not to the err
   blocked(t);
   assert.equal(keep('starMelee.name', 'Ann'), false);
   await settle();
-  assert.deepEqual(logs, [{ line: 'The browser is set to block saved data', attributes: { key: 'starMelee.name', where: 'localStorage' } }]);
+  assert.deepEqual(logs, [
+    { line: 'The browser is set to block saved data', attributes: { key: 'starMelee.name', where: 'localStorage' } },
+  ]);
   assert.deepEqual(errors, []);
 });
 
@@ -69,7 +83,7 @@ test('a browser that is set to block saved data is logged once', async (t) => {
   assert.equal(logs.length, 1);
 });
 
-test('tweaks that can\'t be saved are reported, and the player is told', (t) => {
+test("tweaks that can't be saved are reported, and the player is told", (t) => {
   full(t);
   assert.throws(() => new TweakStore().save({ 'config/game.json': {} }), /would not save your tweaks/);
   assert.equal(errors[0]?.tags.key, 'starMelee.tweaks');

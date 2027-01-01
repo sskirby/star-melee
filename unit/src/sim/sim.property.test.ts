@@ -12,28 +12,50 @@ import type { Slot } from '../../../src/config/types.ts';
 const SLOTS: Slot[] = ['primary', 'secondary'];
 
 test('jumps: none lands in the central body, outside the arena, or near an enemy it was to escape', () => {
-  const jumpers = ships.flatMap((s) => SLOTS.filter((slot) => s[slot]?.type === 'blink' || s[slot]?.type === 'teleport').map((slot) => ({ id: s.id, slot })));
-  const place = (x: number, y: number) => fc.record({ x: fc.integer({ min: -x, max: x }), y: fc.integer({ min: -y, max: y }), angle: fc.integer({ min: -31, max: 31 }).map((n) => radians(n / 10)) });
+  const jumpers = ships.flatMap((s) =>
+    SLOTS.filter((slot) => s[slot]?.type === 'blink' || s[slot]?.type === 'teleport').map((slot) => ({
+      id: s.id,
+      slot,
+    })),
+  );
+  const place = (x: number, y: number) =>
+    fc.record({
+      x: fc.integer({ min: -x, max: x }),
+      y: fc.integer({ min: -y, max: y }),
+      angle: fc.integer({ min: -31, max: 31 }).map((n) => radians(n / 10)),
+    });
   // Often near the central body, where a landing can go wrong.
   const spot = fc.oneof(place(config.arena.width / 2 - 1, config.arena.height / 2 - 1), place(600, 600));
   // (A random jump seldom lands near the body, so this can miss one that goes wrong there: unit/src/sim/abilities.movement.test.ts tests that.)
-  return check(fc.record({ jumper: fc.constantFrom(...jumpers), seed: fc.nat(1e6), from: spot, enemy: spot }), ({ jumper, seed, from, enemy }) => {
-    const w = new World({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
-    const [s, t] = w.ships, body = w.centralBody;
-    Object.assign(s, from, { vx: 0, vy: 0 });
-    Object.assign(t, enemy, { vx: 0, vy: 0 });
-    fc.pre([s, t].every((e) => w.arena.distance(e, body) > body.r + e.r));
-    const ab = s.cfg[jumper.slot]!;
-    let landed = false;
-    w.onEvent = (e) => {
-      if (e.type !== 'blink' || e.id !== s.id || landed) return;
-      landed = true;
-      assert.ok(Math.abs(s.x) <= w.arena.width / 2 && Math.abs(s.y) <= w.arena.height / 2, `outside the arena at ${s.x},${s.y}`);
-      assert.ok(w.arena.distance(s, body) >= body.r + s.r, 'in the central body');
-      // (Nothing is left to keep away from if the enemy has crashed into the body meanwhile.)
-      if (ab.type === 'teleport' && ab.destination === 'random' && t.alive) assert.ok(w.arena.distance(s, t) >= (ab.minDistanceFromEnemy ?? 0), `${Math.round(w.arena.distance(s, t))} from the enemy`);
-    };
-    for (let i = 0; i < 400 && !landed && s.alive; i++) w.step([{ [jumper.slot]: i === 0 }]);
-    assert.ok(landed || !s.alive, 'never jumped');
-  }, { runs: 3000 });
+  return check(
+    fc.record({ jumper: fc.constantFrom(...jumpers), seed: fc.nat(1e6), from: spot, enemy: spot }),
+    ({ jumper, seed, from, enemy }) => {
+      const w = new World({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
+      const [s, t] = w.ships,
+        body = w.centralBody;
+      Object.assign(s, from, { vx: 0, vy: 0 });
+      Object.assign(t, enemy, { vx: 0, vy: 0 });
+      fc.pre([s, t].every((e) => w.arena.distance(e, body) > body.r + e.r));
+      const ab = s.cfg[jumper.slot]!;
+      let landed = false;
+      w.onEvent = (e) => {
+        if (e.type !== 'blink' || e.id !== s.id || landed) return;
+        landed = true;
+        assert.ok(
+          Math.abs(s.x) <= w.arena.width / 2 && Math.abs(s.y) <= w.arena.height / 2,
+          `outside the arena at ${s.x},${s.y}`,
+        );
+        assert.ok(w.arena.distance(s, body) >= body.r + s.r, 'in the central body');
+        // (Nothing is left to keep away from if the enemy has crashed into the body meanwhile.)
+        if (ab.type === 'teleport' && ab.destination === 'random' && t.alive)
+          assert.ok(
+            w.arena.distance(s, t) >= (ab.minDistanceFromEnemy ?? 0),
+            `${Math.round(w.arena.distance(s, t))} from the enemy`,
+          );
+      };
+      for (let i = 0; i < 400 && !landed && s.alive; i++) w.step([{ [jumper.slot]: i === 0 }]);
+      assert.ok(landed || !s.alive, 'never jumped');
+    },
+    { runs: 3000 },
+  );
 });

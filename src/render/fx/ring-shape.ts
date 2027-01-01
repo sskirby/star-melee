@@ -22,7 +22,10 @@ export interface RingShape {
 export function ringShape(radius: number, diamond: boolean): RingShape {
   if (!diamond) return { diamond, out: (d) => CLEAR + d / radius };
   // (Lines this far apart at the sides are further apart at the corners.)
-  return { diamond, out: (d) => (CLEAR + RING_INSET / radius) * DIAMOND_SIZE + ((d - RING_INSET) / radius) * Math.SQRT2 };
+  return {
+    diamond,
+    out: (d) => (CLEAR + RING_INSET / radius) * DIAMOND_SIZE + ((d - RING_INSET) / radius) * Math.SQRT2,
+  };
 }
 
 /** A line in this shape, `width` arena units thick, from `from` on. */

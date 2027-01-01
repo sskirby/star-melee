@@ -36,7 +36,8 @@ export class GatePortal {
   /** `t`: seconds until the ship comes through, below 0 once it has. */
   update(t: number, time: number): void {
     const { uTime, uK, uOpen, uFlare } = this.mesh.material.uniforms;
-    const opened = this.openSeconds > 0 ? clamp01(1 - t / this.openSeconds) : 1, closed = t < 0 ? rampUp(-t, CLOSING_SECONDS) : 0;
+    const opened = this.openSeconds > 0 ? clamp01(1 - t / this.openSeconds) : 1,
+      closed = t < 0 ? rampUp(-t, CLOSING_SECONDS) : 0;
     uTime.value = time;
     uK.value = opened;
     uOpen.value = (1 - (1 - opened) ** 2) * (1 - closed * closed);

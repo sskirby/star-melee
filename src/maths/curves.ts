@@ -7,19 +7,30 @@ import { clamp } from './util.ts';
 import { exp, sin } from './trig.ts';
 
 /** `x` kept between 0 and 1. */
-export function clamp01(x: number): number { return clamp(x, 0, 1); }
+export function clamp01(x: number): number {
+  return clamp(x, 0, 1);
+}
 
 /** From 0 to 1 as `x` goes from 0 to 1, starting and ending gently. */
-export function smooth(x: number): number { const t = clamp01(x); return t * t * (3 - 2 * t); }
+export function smooth(x: number): number {
+  const t = clamp01(x);
+  return t * t * (3 - 2 * t);
+}
 
 /** The value `t` of the way from `a` to `b`: `a` at 0, `b` at 1, halfway at 0.5. */
-export function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
 
 /** 0 at the start, rising in a straight line to 1 once `t` reaches `over`, and 1 from then on. */
-export function rampUp(t: number, over: number): number { return Math.min(1, t / over); }
+export function rampUp(t: number, over: number): number {
+  return Math.min(1, t / over);
+}
 
 /** 1 at the start, falling in a straight line to 0 once `t` reaches `over`, and 0 from then on. */
-export function rampDown(t: number, over: number): number { return Math.max(0, 1 - t / over); }
+export function rampDown(t: number, over: number): number {
+  return Math.max(0, 1 - t / over);
+}
 
 /**
  * A smooth wave that swings between -1 and 1 as `time` (seconds) passes.
@@ -27,7 +38,9 @@ export function rampDown(t: number, over: number): number { return Math.max(0, 1
  * `phase` shifts where in its swing it starts, so that things given different
  * phases don't pulse in step. `1 + 0.1 * wave(time, 8)` is a 10% throb.
  */
-export function wave(time: number, rate: number, phase = 0): number { return sin(time * rate + phase); }
+export function wave(time: number, rate: number, phase = 0): number {
+  return sin(time * rate + phase);
+}
 
 /**
  * A flame's or a spark's restless jumping: a value from 0 up to 1 that changes
@@ -47,7 +60,7 @@ export function flicker(time: number, phase = 0): number {
  * the whole of `time` at every change, so it flashes faster the older `time` is.
  */
 export function quickening(elapsed: number, over: number, from: number, to: number): number {
-  return FULL_TURN * (from * elapsed + (to - from) * elapsed * elapsed / (2 * over));
+  return FULL_TURN * (from * elapsed + ((to - from) * elapsed * elapsed) / (2 * over));
 }
 
 /**
@@ -65,7 +78,11 @@ export function approach(from: number, to: number, rate: number, dt: number): nu
  * has to be measured some special way (the short way round the arena, say)
  * before moving along it.
  */
-export function shareClosed(rate: number, dt: number): number { return 1 - exp(-rate * dt); }
+export function shareClosed(rate: number, dt: number): number {
+  return 1 - exp(-rate * dt);
+}
 
 /** `value` less `amount`, stopping at 0: for a flash or a timer running out. */
-export function drain(value: number, amount: number): number { return Math.max(0, value - amount); }
+export function drain(value: number, amount: number): number {
+  return Math.max(0, value - amount);
+}

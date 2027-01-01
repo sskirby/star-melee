@@ -14,7 +14,8 @@ export const TEAM_NAMES = ['Blue team', 'Orange team'] as const;
 export const DIAMONDS = 1;
 
 /** Which of its side's players each is: 0 for the first. */
-export const placesInTeam = (sides: readonly number[]): number[] => sides.map((side, i) => sides.slice(0, i).filter((s) => s === side).length);
+export const placesInTeam = (sides: readonly number[]): number[] =>
+  sides.map((side, i) => sides.slice(0, i).filter((s) => s === side).length);
 
 /** The ship each player starts in: the first of their side's fleet, in the order of its players. */
 export function starters<T>(fleets: readonly (readonly T[])[], sides: readonly number[]): T[] {
@@ -25,7 +26,10 @@ export function starters<T>(fleets: readonly (readonly T[])[], sides: readonly n
 /** Each player's colour when they fight for these sides, as two teams. */
 export function teamColors(render: GameConfig['render'], sides: readonly number[]): string[] {
   const places = placesInTeam(sides);
-  return sides.map((side, i) => { const own = render.teamColors[TEAMS[side]]; return own[places[i] % own.length]; });
+  return sides.map((side, i) => {
+    const own = render.teamColors[TEAMS[side]];
+    return own[places[i] % own.length];
+  });
 }
 
 /** Each player's colour in this fight. */

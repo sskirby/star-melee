@@ -12,7 +12,14 @@ import { NoWebGLError } from '../telemetry/gpu-reports.ts';
 import { normalizeCode } from '../online/net.ts';
 import { forgetInvite, invitedTo } from '../online/online-lobby.ts';
 import * as sentry from '../telemetry/sentry.ts';
-import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry, warnOnlyHere } from '../telemetry/telemetry.ts';
+import {
+  asReported,
+  reportError,
+  reportPlayerProblem,
+  setOwnShips,
+  startTelemetry,
+  warnOnlyHere,
+} from '../telemetry/telemetry.ts';
 import { sendVisit } from '../app/usage-sender.ts';
 import { stopZoom } from '../browser/screen.ts';
 import { HudUpdates } from '../ui/hud.ts';
@@ -23,7 +30,9 @@ import { PROTOCOL_VERSION } from '../online/protocol.ts';
 
 declare global {
   /** The running game, for console tinkering, the browser tests and the reel recorder. Set once boot() has started the game. */
-  interface Window { starMelee: Game }
+  interface Window {
+    starMelee: Game;
+  }
 }
 
 async function boot() {
@@ -39,21 +48,32 @@ async function boot() {
   const tweaks = tweaksOff ? {} : saved;
   const tweaked = Object.keys(tweaks).length;
   if (tweaked && neverStarted()) {
-    showFatal('The last time the game tried to start with your saved tweaks, it never got going.', store, { title: 'Start without your tweaks?', reload: 'Try again with them' });
+    showFatal('The last time the game tried to start with your saved tweaks, it never got going.', store, {
+      title: 'Start without your tweaks?',
+      reload: 'Try again with them',
+    });
     return;
   }
   const room = takeRoomToReopen(); // (now: how long ago it closed counts, not how long this takes)
-  let game: Game, where = 'config';
+  let game: Game,
+    where = 'config';
   try {
     let problems: Problem[] = [];
-    const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
-    if (problems.length) { // for whoever is editing the files
+    const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => {
+      problems = found;
+    });
+    if (problems.length) {
+      // for whoever is editing the files
       const say = (all: Problem[]) => `The config has mistakes the game can be played with:\n${describeProblems(all)}`;
       warnOnlyHere(say(problems), say(problems.map(withoutTyped)));
     }
     where = 'start';
     if (tweaked) markStarting();
-    game = new Game(config, { menus: (g) => mountUi($('#ui'), g), hud: (g) => new HudUpdates(g) }, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
+    game = new Game(
+      config,
+      { menus: (g) => mountUi($('#ui'), g), hud: (g) => new HudUpdates(g) },
+      { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length },
+    );
     // Saved tweaks that had to be updated for a new config format, and lost something on the way.
     const notes = [...store.warnings];
     // The game can be played with these, but the player may be wondering why a tweak does nothing.
@@ -67,7 +87,13 @@ async function boot() {
     if (tweaked && !document.hidden) markStarting(); // (a hidden page plays no frame to take the mark off)
     // Once it runs, errors in frame after frame end the loop for good: the same way out.
     // The player's own tweaks are only to blame if they are in use, and not the host's.
-    game.start((err) => showFatal(err, game.tweaks.tweaked && game.config.game === game.ownConfig.game ? store : null, { title: 'The game stopped' }), clearStarting);
+    game.start(
+      (err) =>
+        showFatal(err, game.tweaks.tweaked && game.config.game === game.ownConfig.game ? store : null, {
+          title: 'The game stopped',
+        }),
+      clearStarting,
+    );
   } catch (err) {
     // The browser's settings: for the player to mend, and no fault of the tweaks.
     const noWebGL = err instanceof NoWebGLError;
@@ -81,8 +107,10 @@ async function boot() {
   window.starMelee = game; // handy for console tinkering and automated tests
   // A shared link (?join=CODE) drops straight into that online game.
   const join = invitedTo();
-  if (room && (!join || normalizeCode(join) === room.code)) { game.lobby.open(); void game.lobby.host(room); }
-  else if (join) game.lobby.open(join);
+  if (room && (!join || normalizeCode(join) === room.code)) {
+    game.lobby.open();
+    void game.lobby.host(room);
+  } else if (join) game.lobby.open(join);
   else forgetInvite(); // (an empty one)
 }
 
@@ -95,7 +123,12 @@ function afterPaint(): Promise<void> {
 /** Resolves once nobody looks at the page, which then gets no more paints. */
 function untilHidden(): Promise<void> {
   return new Promise((resolve) => {
-    const look = () => { if (document.hidden) { document.removeEventListener('visibilitychange', look); resolve(); } };
+    const look = () => {
+      if (document.hidden) {
+        document.removeEventListener('visibilitychange', look);
+        resolve();
+      }
+    };
     document.addEventListener('visibilitychange', look);
     look();
   });
@@ -107,7 +140,11 @@ function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not 
   clearStarting(); // the player gets a say now
   // A saved tweak broke the config: offer a way out without opening the console.
   // (An invite in the address stays: it is dropped as soon as it leads nowhere, see forgetInvite.)
-  const go = (change: (u: URL) => void) => { const u = new URL(location.href); change(u); location.assign(u.href); };
+  const go = (change: (u: URL) => void) => {
+    const u = new URL(location.href);
+    change(u);
+    location.assign(u.href);
+  };
   renderFatal($('#ui'), {
     title,
     message: String((err as Error)?.message ?? err),
@@ -115,7 +152,10 @@ function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not 
     reload,
     onReload: () => location.reload(),
     onNoTweaks: () => go((u) => u.searchParams.set('notweaks', '')),
-    onReset: () => { store?.clear(); go((u) => u.searchParams.delete('notweaks')); },
+    onReset: () => {
+      store?.clear();
+      go((u) => u.searchParams.delete('notweaks'));
+    },
   });
 }
 

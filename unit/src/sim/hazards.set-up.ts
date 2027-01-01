@@ -33,6 +33,12 @@ export function firing(kind: 'star' | 'blackHole', a: string, b = 'red_marlin') 
   const w = new World(game, [byId(a), byId(b)], { seed: 3 });
   Object.assign(w.ships[0], { x: 0, y: 700, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
   Object.assign(w.ships[1], { x: 0, y: -700, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
-  const h = Object.assign(w.hazards[0], { phase: 'firing', t: jets.duration, duration: jets.duration, angle: radians(0), front: w.centralBody.r });
+  const h = Object.assign(w.hazards[0], {
+    phase: 'firing',
+    t: jets.duration,
+    duration: jets.duration,
+    angle: radians(0),
+    front: w.centralBody.r,
+  });
   return { w, h, s: w.ships[0], t: w.ships[1] };
 }

@@ -12,13 +12,17 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, until } from '../sim/convoy.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  { ships } = loaded,
+  campaign = campaignRules(loaded);
 const kind = campaign.places.find((p) => p.id === 'convoy')!;
 const ship = (id: string) => ships.find((s) => s.id === id);
 const stop = (w: World) => damageTransport(w, w.transports[0], 1e6);
 
-test('a convoy that is headed for the hex where the ark is, or was, isn\'t said to look for it', () => {
-  const c = there(), [p] = c.state.places, goal = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 4)!;
+test("a convoy that is headed for the hex where the ark is, or was, isn't said to look for it", () => {
+  const c = there(),
+    [p] = c.state.places,
+    goal = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 4)!;
   p.goal = { ...goal };
   c.state.ark = { ...goal };
   assert.match(headingText(c, p), /^where the ark is, /);
@@ -38,11 +42,13 @@ test('the text over the fight counts them, until it is over', () => {
   until(w, () => w.held);
   assert.equal(holdText(w), '');
 });
-const full = (c: Campaign) => c.state.fleet.map((s) => s.crew), { transports } = kind.options[0].guards!.convoy!;
+const full = (c: Campaign) => c.state.fleet.map((s) => s.crew),
+  { transports } = kind.options[0].guards!.convoy!;
 
 /** A convoy that the ark sees from 3 rows away. */
 function fromAfar() {
-  const c = there(), [p] = c.state.places;
+  const c = there(),
+    [p] = c.state.places;
   c.state.ark = { row: (p.row + 3) % c.rules.map.height, col: p.col };
   c.uncover(p);
   return { c, p };
@@ -64,16 +70,22 @@ test('from afar the player does not read what the transports carry', () => {
 
 test('the choice to fight a convoy says what each transport and all of them bring, and the escort', () => {
   const { c, p } = fromAfar();
-  assert.equal(optionText(c, p, kind.options[0], 0), '12 crew for each of the 3 transports that you stop and an ace pilot if you stop them all, escorted by 2 ships');
+  assert.equal(
+    optionText(c, p, kind.options[0], 0),
+    '12 crew for each of the 3 transports that you stop and an ace pilot if you stop them all, escorted by 2 ships',
+  );
 });
 
 test('a convoy whose transports bring nothing by themselves says what all of them bring', () => {
-  const c = modded({}, { aces: 1 }), [p] = c.state.places;
+  const c = modded({}, { aces: 1 }),
+    [p] = c.state.places;
   assert.equal(optionText(c, p, c.kindOf(p).options[0], 0), 'an ace pilot if you stop them all, escorted by 1 ship');
 });
 
 test('the player hears which ship has an ace now that every transport was stopped', () => {
-  const { c, came } = stoppedConvoy(transports), ace = c.state.fleet.find((s) => s.name)!, says = outcomeText(came, ship, campaign.quests.list);
+  const { c, came } = stoppedConvoy(transports),
+    ace = c.state.fleet.find((s) => s.name)!,
+    says = outcomeText(came, ship, campaign.quests.list);
   assert.ok(says.includes(`The ${ship(ace.id)!.name} is an ace now: ${ace.name}.`), says);
 });
 

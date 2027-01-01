@@ -11,10 +11,16 @@ import { byUs } from './stamp.ts';
 /** The issue "Merge queue". */
 export const QUEUE = 'issues/292/comments';
 /** How often a ticket is renewed, and how long one that isn't keeps its place. */
-export const RENEW_SECONDS = 60, LOST_AFTER_SECONDS = 240;
+export const RENEW_SECONDS = 60,
+  LOST_AFTER_SECONDS = 240;
 
 /** A comment on the queue's issue. */
-export interface Ticket { id: number; body: string; updated_at: string; author_association: string }
+export interface Ticket {
+  id: number;
+  body: string;
+  updated_at: string;
+  author_association: string;
+}
 
 const WAITS = 'is waiting for its turn to be merged, or is being merged.';
 
@@ -36,7 +42,11 @@ export function sorted(comments: Ticket[]): { waiting: Ticket[]; lost: Ticket[] 
 }
 
 /** Sends a request to GitHub's API for this repository, and returns the answer. */
-export type Ask = <T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, fields?: Record<string, string>) => Promise<T>;
+export type Ask = <T>(
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  fields?: Record<string, string>,
+) => Promise<T>;
 
 /** A PR's place in the queue. */
 export class Place {
@@ -106,13 +116,16 @@ export class Place {
     }
   }
 
-  private keep(): void { this.timer ??= setInterval(() => void this.renew(), RENEW_SECONDS * 1000).unref(); }
+  private keep(): void {
+    this.timer ??= setInterval(() => void this.renew(), RENEW_SECONDS * 1000).unref();
+  }
 
   /** Shows that somebody still waits with this ticket. If it is gone, or is too old, there is none until the next `join`. */
   private async renew(): Promise<void> {
     const ticket = this.ticket;
     if (ticket === undefined) return;
-    if (Date.now() - this.renewed > LOST_AFTER_SECONDS * 1000) { // this computer slept, and others may have had their turn
+    if (Date.now() - this.renewed > LOST_AFTER_SECONDS * 1000) {
+      // this computer slept, and others may have had their turn
       this.ticket = undefined;
       await this.ask('DELETE', `issues/comments/${ticket}`).catch(() => {});
       return;

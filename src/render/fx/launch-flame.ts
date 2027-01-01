@@ -11,15 +11,19 @@ import type { Mine, Platform } from '../../sim/entities.ts';
 
 const COLOR = '#ffb060';
 /** Sparks a second, how fast they spread, and how long the longest last. */
-const RATE = 130, SPREAD = 9, LASTS = 1.3;
+const RATE = 130,
+  SPREAD = 9,
+  LASTS = 1.3;
 /** How far up it lets go of its engine. */
 const ENGINE_OFF = 0.88;
 /** How big the flame is, as a share of the thing's own size. */
 const FLAME = 0.45;
 /** How far up its ring begins to show, and how much of it does until the thing is armed. */
-const RING_FROM = 0.85, UNARMED = 0.35;
+const RING_FROM = 0.85,
+  UNARMED = 0.35;
 
-export const ringShows = ({ presence }: Mine | Platform): number => (isWhole({ presence }) ? 1 : UNARMED * clamp01((presence - RING_FROM) / (1 - RING_FROM)));
+export const ringShows = ({ presence }: Mine | Platform): number =>
+  isWhole({ presence }) ? 1 : UNARMED * clamp01((presence - RING_FROM) / (1 - RING_FROM));
 
 export class LaunchFlame {
   /** Goes with what it pushes, and is as small as that. */
@@ -34,10 +38,14 @@ export class LaunchFlame {
   }
 
   update(e: Mine | Platform, frameDt: number): void {
-    const speed = speedOf(e), lit = !e.leaving && e.presence < ENGINE_OFF && speed > 0;
+    const speed = speedOf(e),
+      lit = !e.leaving && e.presence < ENGINE_OFF && speed > 0;
     this.obj.visible = lit;
     if (!lit) return;
-    const x = -e.vx / speed * e.r, y = -e.vy / speed * e.r, count = this.sparks.due(RATE, frameDt), size = this.obj.parent!.scale.x;
+    const x = (-e.vx / speed) * e.r,
+      y = (-e.vy / speed) * e.r,
+      count = this.sparks.due(RATE, frameDt),
+      size = this.obj.parent!.scale.x;
     this.obj.position.set(x, y, 0);
     this.obj.scale.setScalar(e.r * FLAME);
     if (count) this.host.spawnParticles(e.x + x * size, e.y + y * size, count, COLOR, SPREAD, LASTS);

@@ -26,31 +26,46 @@ import { PROTOCOL_VERSION } from '../../online/protocol.ts';
 
 declare global {
   /** For scripts that draw a single frame at a chosen time (`seconds`). */
-  interface Window { gallery: { draw(seconds: number): void; manual: boolean } }
+  interface Window {
+    gallery: { draw(seconds: number): void; manual: boolean };
+  }
 }
 
 /** Something to show, at unit size, and how to animate it. Only a ship has an `id`. */
-interface Item { id?: string; name: string; short?: string; root: THREE.Object3D; upright?: boolean; update(t: number, dt: number): void }
+interface Item {
+  id?: string;
+  name: string;
+  short?: string;
+  root: THREE.Object3D;
+  upright?: boolean;
+  update(t: number, dt: number): void;
+}
 
 startErrorReporting(sentry, PROTOCOL_VERSION);
 const params = new URLSearchParams(location.search);
 const top = params.get('view') === 'top' || params.has('planets');
 const spin = Number(params.get('spin') ?? 0.4);
 const { config, tweaked, problem } = pageConfig(location.search);
-const game = config.game, allIds = config.ships.map((s) => s.id);
+const game = config.game,
+  allIds = config.ships.map((s) => s.id);
 const loadShip = (id: string) => config.ships.find((s) => s.id === id);
-const named = (params.get('only') ?? '').split(',').map(loadShip).filter((s) => s !== undefined);
+const named = (params.get('only') ?? '')
+  .split(',')
+  .map(loadShip)
+  .filter((s) => s !== undefined);
 const ships = named.length ? named : config.ships; // (an old address may name a ship that is gone)
 $('#note').textContent = problem ?? (tweaked ? 'With your saved config tweaks.' : '');
 
 /** Nothing, with the reason in the note, if this browser has no WebGL. */
 function openedGpu(): THREE.WebGLRenderer | undefined {
-  try { return openGpu({ antialias: true }); } catch (err) {
+  try {
+    return openGpu({ antialias: true });
+  } catch (err) {
     $('#note').textContent = (err as Error).message;
     reportPlayerProblem(err as Error, { where: 'webgl' });
   }
 }
-const gl = openedGpu() ?? await new Promise<never>(() => {}); // (there is nothing to show)
+const gl = openedGpu() ?? (await new Promise<never>(() => {})); // (there is nothing to show)
 gl.setPixelRatio(Math.min(devicePixelRatio, 2));
 gl.toneMapping = THREE.ACESFilmicToneMapping;
 gl.toneMappingExposure = 0.9;
@@ -75,51 +90,99 @@ if (params.has('props')) {
   const owner = (id: string) => ships.find((s) => s.id === id) ?? ships[0];
   const { playerColors } = game.render;
   const shot = (look: string, id: string, slot: 'primary' | 'secondary' = 'primary', player?: string): Item => {
-    const cfg = owner(id), ab = cfg[slot]!;
+    const cfg = owner(id),
+      ab = cfg[slot]!;
     const p = buildProjectile(look, (ab as { color: string }).color, cfg.model, player)!;
-    return { name: look === 'mine' ? 'mine (Mine layer upgrade)' : `${look} (${cfg.name})`, root: p.obj, update: (t: number, dt: number) => animateParts(p.anim, t, dt, 1) };
+    return {
+      name: look === 'mine' ? 'mine (Mine layer upgrade)' : `${look} (${cfg.name})`,
+      root: p.obj,
+      update: (t: number, dt: number) => animateParts(p.anim, t, dt, 1),
+    };
   };
   items = [
     ...ROCKS.map(({ kind }, i) => {
-      const root = new THREE.Group(), rock = buildRock(i, game.variety?.centralBodyTypes?.[0]?.asteroidColors?.[0] ?? '#888', 30);
+      const root = new THREE.Group(),
+        rock = buildRock(i, game.variety?.centralBodyTypes?.[0]?.asteroidColors?.[0] ?? '#888', 30);
       root.add(rock);
-      return { name: `${kind} asteroid`, root, update: () => { rock.material.emissiveIntensity = params.has('worn') ? 1 : 0; } };
+      return {
+        name: `${kind} asteroid`,
+        root,
+        update: () => {
+          rock.material.emissiveIntensity = params.has('worn') ? 1 : 0;
+        },
+      };
     }),
     ...DRONE_TYPES.map((type) => {
       const cfg = ships.find((s) => (s.secondary as { drone?: string } | undefined)?.drone === type) ?? ships[0];
       const d = buildDrone(type, playerColors[0], cfg.model);
-      return { name: `${type} drone (${cfg.name})`, root: d.obj, update: (t: number, dt: number) => animateParts(d.anim, t, dt, 1) };
+      return {
+        name: `${type} drone (${cfg.name})`,
+        root: d.obj,
+        update: (t: number, dt: number) => animateParts(d.anim, t, dt, 1),
+      };
     }),
-    shot('slug', 'bastion_carrier'), shot('missile', 'talon_interceptor', 'secondary', playerColors[0]), shot('crystal', 'shard_lattice'),
-    shot('mine', 'mire_leech', 'secondary', playerColors[0]), shot('shard', 'shard_lattice'),
+    shot('slug', 'bastion_carrier'),
+    shot('missile', 'talon_interceptor', 'secondary', playerColors[0]),
+    shot('crystal', 'shard_lattice'),
+    shot('mine', 'mire_leech', 'secondary', playerColors[0]),
+    shot('shard', 'shard_lattice'),
   ];
   for (const it of items) it.root.scale.setScalar(SIZE * 0.8);
 } else if (params.has('planets')) {
   const types = game.variety!.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet');
-  items = types.flatMap((type) => type.palettes!.map((palette, i) => {
-    const only = { ...type, palettes: [palette], atmosphereColors: [type.atmosphereColors![i % type.atmosphereColors!.length]] };
-    const { centralBody } = rollTheme({ ...game, variety: { ...game.variety!, centralBodyTypes: [only] } }, Number(params.get('seed') ?? 1) + i);
-    const look = new PlanetLook({ ...centralBody, radius: SIZE }, false), turn = toRadians(centralBody.rotationSpeed);
-    return { name: `${type.type} (${centralBody.name})`, root: look.obj, upright: true, update: (t: number, dt: number) => look.update(t, times(turn, dt)) };
-  }));
+  items = types.flatMap((type) =>
+    type.palettes!.map((palette, i) => {
+      const only = {
+        ...type,
+        palettes: [palette],
+        atmosphereColors: [type.atmosphereColors![i % type.atmosphereColors!.length]],
+      };
+      const { centralBody } = rollTheme(
+        { ...game, variety: { ...game.variety!, centralBodyTypes: [only] } },
+        Number(params.get('seed') ?? 1) + i,
+      );
+      const look = new PlanetLook({ ...centralBody, radius: SIZE }, false),
+        turn = toRadians(centralBody.rotationSpeed);
+      return {
+        name: `${type.type} (${centralBody.name})`,
+        root: look.obj,
+        upright: true,
+        update: (t: number, dt: number) => look.update(t, times(turn, dt)),
+      };
+    }),
+  );
 } else {
   // Each ship under the name its file gives the hull (model.type), then the hulls that no ship wears.
   items = ships.map(shipItem);
   if (!named.length) {
     const worn = new Set(ships.map((s) => s.model.type));
     const spare = Object.keys(HULLS).filter((type) => !worn.has(type));
-    items.push(...spare.map((type) => ({ ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }), id: undefined, name: type, short: type })));
+    items.push(
+      ...spare.map((type) => ({
+        ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }),
+        id: undefined,
+        name: type,
+        short: type,
+      })),
+    );
   }
 }
 function shipItem(cfg: Pick<ShipConfig, 'id' | 'name' | 'model' | 'secondary'>): Item {
   // Same size for every ship so details are comparable; true sizes are in the game.
   const model = buildShipModel({ ...cfg, radius: SIZE });
   for (const f of model.flames) f.scale.set(1, 0.45, 1);
-  return { id: cfg.id, name: `${cfg.name}\n${cfg.model.type}`, short: cfg.model.type, root: model.root, update: (t) => model.update(t) };
+  return {
+    id: cfg.id,
+    name: `${cfg.name}\n${cfg.model.type}`,
+    short: cfg.model.type,
+    root: model.root,
+    update: (t) => model.update(t),
+  };
 }
 
 // A ship's place, with room under it for a name of three lines.
-const CELL = 190, ROW = 245;
+const CELL = 190,
+  ROW = 245;
 let cols: number, rows: number;
 const models = items.map((item) => {
   const holder = new THREE.Group();
@@ -138,18 +201,21 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.5, 0.82));
 composer.addPass(new OutputPass());
 
 function resize() {
-  const w = innerWidth, h = innerHeight - ($('#note').textContent ? 24 : 0);
+  const w = innerWidth,
+    h = innerHeight - ($('#note').textContent ? 24 : 0);
   gl.setSize(w, h);
   composer.setSize(w, h);
   camera.aspect = w / h;
   // As many columns as suit the window's shape, so that everything is as large as it can be.
   cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
   rows = Math.ceil(items.length / cols);
-  for (const [i, m] of models.entries()) m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
+  for (const [i, m] of models.entries())
+    m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
   let needH = Math.max(rows * ROW, (cols * CELL) / camera.aspect);
   const place = () => {
     const dist = needH / 2 / Math.tan(fromDegrees(camera.fov) / 2);
-    if (top) camera.position.set(0, 0, dist); else camera.position.set(0, -dist * 0.55, dist * 0.85);
+    if (top) camera.position.set(0, 0, dist);
+    else camera.position.set(0, -dist * 0.55, dist * 0.85);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -159,7 +225,12 @@ function resize() {
     place();
     let reach = 0;
     for (const { holder } of models) {
-      for (const [dx, dy] of [[-CELL / 2, ROW / 2], [CELL / 2, ROW / 2], [-CELL / 2, -ROW * 0.64], [CELL / 2, -ROW * 0.64]]) {
+      for (const [dx, dy] of [
+        [-CELL / 2, ROW / 2],
+        [CELL / 2, ROW / 2],
+        [-CELL / 2, -ROW * 0.64],
+        [CELL / 2, -ROW * 0.64],
+      ]) {
         const p = new THREE.Vector3(holder.position.x + dx, holder.position.y + dy, 0).project(camera);
         reach = Math.max(reach, Math.abs(p.x), Math.abs(p.y));
       }
@@ -181,7 +252,9 @@ resize();
 // Drag to turn the ships (left/right) and tilt them (up/down); a click
 // without dragging shows the ship under the pointer on its own.
 const canvas = gl.domElement;
-let yaw = 0, tilt = 0, drag: { x: number; y: number; x0: number; y0: number } | null = null;
+let yaw = 0,
+  tilt = 0,
+  drag: { x: number; y: number; x0: number; y0: number } | null = null;
 canvas.style.cursor = 'grab';
 canvas.style.touchAction = 'none';
 canvas.addEventListener('pointerdown', (e) => {
@@ -190,7 +263,10 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag) { canvas.style.cursor = shipAt(e.clientX, e.clientY) ? 'pointer' : 'grab'; return; }
+  if (!drag) {
+    canvas.style.cursor = shipAt(e.clientX, e.clientY) ? 'pointer' : 'grab';
+    return;
+  }
   yaw += (e.clientX - drag.x) * 0.01;
   tilt = clamp(tilt + (e.clientY - drag.y) * 0.01, -Math.PI / 2, Math.PI / 2);
   drag.x = e.clientX;
@@ -208,19 +284,27 @@ canvas.addEventListener('pointerup', (e) => {
     location.search = q.toString();
   }
 });
-canvas.addEventListener('pointercancel', () => { drag = null; canvas.style.cursor = 'grab'; });
+canvas.addEventListener('pointercancel', () => {
+  drag = null;
+  canvas.style.cursor = 'grab';
+});
 
 /** The ship whose grid cell is under a point on screen, if any. */
 function shipAt(px: number, py: number): (typeof models)[number] | null {
-  let best: (typeof models)[number] | null = null, bestD = Infinity;
+  let best: (typeof models)[number] | null = null,
+    bestD = Infinity;
   for (const m of models) {
     if (!m.item.id) continue;
     const c = v.copy(m.holder.position).project(camera);
-    const cx = (c.x * 0.5 + 0.5) * canvas.clientWidth, cy = (-c.y * 0.5 + 0.5) * canvas.clientHeight;
+    const cx = (c.x * 0.5 + 0.5) * canvas.clientWidth,
+      cy = (-c.y * 0.5 + 0.5) * canvas.clientHeight;
     const e = v.set(m.holder.position.x + CELL / 2, m.holder.position.y, 0).project(camera);
     const half = Math.abs((e.x * 0.5 + 0.5) * canvas.clientWidth - cx);
     const d = Math.hypot(px - cx, py - cy);
-    if (d < half && d < bestD) { best = m; bestD = d; }
+    if (d < half && d < bestD) {
+      best = m;
+      bestD = d;
+    }
   }
   return best;
 }
@@ -242,7 +326,7 @@ if (models.length === 1 && models[0].item.id) {
   const m = models[0];
   let wanted = m.item.id!;
   const stepShip = (step: number) => {
-    const id = wanted = allIds[(allIds.indexOf(wanted) + step + allIds.length) % allIds.length];
+    const id = (wanted = allIds[(allIds.indexOf(wanted) + step + allIds.length) % allIds.length]);
     const cfg = loadShip(id)!;
     m.holder.remove(m.item.root);
     freeTree(m.item.root);
@@ -255,7 +339,10 @@ if (models.length === 1 && models[0].item.id) {
   };
   const buttons = document.createElement('div');
   buttons.id = 'step';
-  for (const [text, step] of [['← Previous ship', -1], ['Next ship →', 1]] as const) {
+  for (const [text, step] of [
+    ['← Previous ship', -1],
+    ['Next ship →', 1],
+  ] as const) {
     const button = document.createElement('button');
     button.textContent = text;
     button.addEventListener('click', () => stepShip(step));
@@ -286,4 +373,6 @@ function draw(t: number): void {
   composer.render();
 }
 window.gallery = { draw, manual: false };
-gl.setAnimationLoop((ms) => { if (!window.gallery.manual) draw(ms / 1000); });
+gl.setAnimationLoop((ms) => {
+  if (!window.gallery.manual) draw(ms / 1000);
+});

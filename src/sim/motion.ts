@@ -22,10 +22,14 @@ import type { Arena } from './arena.ts';
 import type { Moving, Point } from './entities.ts';
 
 /** How fast a body is going. */
-export function speedOf(e: Pick<Moving, 'vx' | 'vy'>): number { return hypot(e.vx, e.vy); }
+export function speedOf(e: Pick<Moving, 'vx' | 'vy'>): number {
+  return hypot(e.vx, e.vy);
+}
 
 /** The direction a body is travelling in (not where its nose points). */
-export function courseOf(e: Pick<Moving, 'vx' | 'vy'>): Radians { return angleOf(e.vx, e.vy); }
+export function courseOf(e: Pick<Moving, 'vx' | 'vy'>): Radians {
+  return angleOf(e.vx, e.vy);
+}
 
 /** Send a body off in `heading` at `speed`, replacing whatever velocity it had. */
 export function setCourse(e: Moving, heading: Radians, speed: number): void {
@@ -35,21 +39,27 @@ export function setCourse(e: Moving, heading: Radians, speed: number): void {
 
 /** Turn the way a body travels by `angle`, at the speed it has. */
 export function turnCourse(e: Moving, angle: Radians): void {
-  const { vx, vy } = e, c = cos(angle), s = sin(angle);
+  const { vx, vy } = e,
+    c = cos(angle),
+    s = sin(angle);
   e.vx = vx * c - vy * s;
   e.vy = vx * s + vy * c;
 }
 
 /** Where you get from a point, facing `heading`, by going so far ahead and then so far to the left: a muzzle on a ship, say. (Not wrapped round the arena.) */
 export function pointAheadAndLeft(from: Point, heading: Radians, ahead: number, left: number): Point {
-  const c = cos(heading), s = sin(heading);
+  const c = cos(heading),
+    s = sin(heading);
   return { x: from.x + ahead * c - left * s, y: from.y + ahead * s + left * c };
 }
 
 /** Slow a body down to `cap` if it is going faster, keeping its direction. */
 export function limitSpeed(e: Moving, cap: number): void {
   const speed = speedOf(e);
-  if (speed > cap) { e.vx *= cap / speed; e.vy *= cap / speed; }
+  if (speed > cap) {
+    e.vx *= cap / speed;
+    e.vy *= cap / speed;
+  }
 }
 
 /** `heading` turned toward `want` the short way round, by at most `maxTurn`. */
@@ -95,7 +105,16 @@ export function kick(e: Moving, nx: number, ny: number, amount: number): void {
  * to b: a goes back by its share of the distance and b forward by its own.
  * A negative distance draws them together.
  */
-export function moveApart(arena: Arena, a: Moving, b: Moving, nx: number, ny: number, distance: number, shareA: number, shareB: number): void {
+export function moveApart(
+  arena: Arena,
+  a: Moving,
+  b: Moving,
+  nx: number,
+  ny: number,
+  distance: number,
+  shareA: number,
+  shareB: number,
+): void {
   arena.shift(a, -nx * distance * shareA, -ny * distance * shareA);
   arena.shift(b, nx * distance * shareB, ny * distance * shareB);
 }
@@ -117,7 +136,8 @@ export function speedToward(vx: number, vy: number, dx: number, dy: number, dist
 export function aimAgainstDrift(dx: number, dy: number, vx: number, vy: number, speed: number): Radians {
   const distance = hypot(dx, dy);
   if (distance === 0) return angleOf(dx, dy);
-  const nx = dx / distance, ny = dy / distance;
+  const nx = dx / distance,
+    ny = dy / distance;
   const across = clamp((vx * ny - vy * nx) / speed, -1, 1); // the part of the shot's own speed spent on it, to the left
   const along = Math.sqrt(1 - across * across);
   return angleOf(nx * along - ny * across, ny * along + nx * across);
@@ -144,8 +164,10 @@ export function timeToMeet(dx: number, dy: number, rvx: number, rvy: number, spe
   const c = dx * dx + dy * dy - ahead * ahead;
   if (c <= 0) return 0; // it is at the muzzle already
   // |d + rv t| = ahead + speed t: a t^2 + 2 b t + c = 0, of which this is the first root to come, if any does.
-  const a = rvx * rvx + rvy * rvy - speed * speed, b = dx * rvx + dy * rvy - ahead * speed;
-  const root = b * b - a * c, t = root < 0 ? -1 : c / (Math.sqrt(root) - b);
+  const a = rvx * rvx + rvy * rvy - speed * speed,
+    b = dx * rvx + dy * rvy - ahead * speed;
+  const root = b * b - a * c,
+    t = root < 0 ? -1 : c / (Math.sqrt(root) - b);
   return t >= 0 && t < Infinity ? t : (hypot(dx, dy) - ahead) / speed;
 }
 

@@ -16,7 +16,8 @@ import { fileOf } from './release-files.ts';
 export type Verdict = { played: PlayedRun } | { problem: string };
 
 const root = path.resolve(process.argv[2]);
-const load = <T>(file: Parameters<typeof fileOf>[1]): Promise<T> => import(pathToFileURL(fileOf(root, file)!).href) as Promise<T>;
+const load = <T>(file: Parameters<typeof fileOf>[1]): Promise<T> =>
+  import(pathToFileURL(fileOf(root, file)!).href) as Promise<T>;
 
 const run = JSON.parse(await text(process.stdin)) as SentRun;
 // (Outside the `try`: if the game itself can't be loaded, that says nothing about the run.)
@@ -25,5 +26,9 @@ const { playRun } = await load<typeof import('../src/leaderboard/gauntlet-replay
 // (A release from before 2027 gives a promise.)
 const config = await loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')));
 let verdict: Verdict;
-try { verdict = { played: playRun(config, run) }; } catch (e) { verdict = { problem: (e as Error).message }; }
+try {
+  verdict = { played: playRun(config, run) };
+} catch (e) {
+  verdict = { problem: (e as Error).message };
+}
 console.log(JSON.stringify(verdict));

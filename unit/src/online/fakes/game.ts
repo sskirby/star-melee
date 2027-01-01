@@ -18,7 +18,9 @@ const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: fals
 
 export class FakeGame extends MatchFlow {
   online: OnlineSession | null = null;
-  readonly onlineLog = new OnlineLog((step) => { this.steps.push(step); });
+  readonly onlineLog = new OnlineLog((step) => {
+    this.steps.push(step);
+  });
   /** The release this page runs: the tests' own, unless one says otherwise before it goes online. */
   release: Release = { id: 'one', at: 1 };
   /** The room this browser went on to join by itself, if any. */
@@ -27,27 +29,41 @@ export class FakeGame extends MatchFlow {
   awaiting: { reason: string; broker: BrokerState } | null = null;
   lobby = {
     watched: '',
-    open: (code?: string) => { this.joining = code ?? null; },
+    open: (code?: string) => {
+      this.joining = code ?? null;
+    },
     seated() {},
-    comeBack: (code: string) => { this.joining = code; },
-    comeBackBehind: (code: string) => { this.joining = code; },
-    reopen: (_link: NetLink, _code: string, reason: string, broker: BrokerState) => { this.awaiting = { reason, broker }; },
+    comeBack: (code: string) => {
+      this.joining = code;
+    },
+    comeBackBehind: (code: string) => {
+      this.joining = code;
+    },
+    reopen: (_link: NetLink, _code: string, reason: string, broker: BrokerState) => {
+      this.awaiting = { reason, broker };
+    },
     cancel() {},
     askReload() {},
     waitForHost() {},
-    waitForReload: (code: string) => { this.joining = code; },
+    waitForReload: (code: string) => {
+      this.joining = code;
+    },
   };
   /** The keys held down here. */
   held: Input = NO_KEYS;
   keys = {
     player: (i: number): Input => (i === 0 ? this.held : NO_KEYS),
-    consume: () => false, consumeRepeating: () => false, consumeEnter: () => false, consumeForScreen: () => false, clearPressed() {},
+    consume: () => false,
+    consumeRepeating: () => false,
+    consumeEnter: () => false,
+    consumeForScreen: () => false,
+    clearPressed() {},
   };
   steering = [];
   /** What the last toast said. */
   toastText: string | null = null;
   /** How this browser last left an online game: what the player is told, whether they are offered a reload, and whether their invite link still leads to the game. */
-  left: { reason?: string } & Leaving | null = null;
+  left: ({ reason?: string } & Leaving) | null = null;
   /** This browser's page is out of sight (see hide). */
   hidden = false;
   /** What the tab's title would have told a player looking elsewhere. */
@@ -61,7 +77,9 @@ export class FakeGame extends MatchFlow {
   /** The world as each match ended, when its result came up. */
   endings: { winner: number | null; crew: number[] }[] = [];
 
-  constructor(config: Config, tweaks?: TweakInfo) { super(config, tweaks); }
+  constructor(config: Config, tweaks?: TweakInfo) {
+    super(config, tweaks);
+  }
 
   render(): void {}
   rulesChanged(): void {}
@@ -69,26 +87,44 @@ export class FakeGame extends MatchFlow {
   fightReady(): void {}
   pointOut(): void {}
   happened(_ev: SimEvent, _world: World): void {}
-  trackMatch(): void { this.tracked++; }
-  endTracking(how: 'finished' | 'quit'): void { this.endUsage(how === 'finished'); }
-  usageFromPage(): FromPage { return { changed_settings_json: {}, tweaked_field_names_json: [] }; }
-  sendUsage(match: SentMatch): void { this.usages.push(match); }
-  newRoom(link: Channel, me: number, code: string): OnlineSession { return new OnlineSession(this, link, me, code); }
+  trackMatch(): void {
+    this.tracked++;
+  }
+  endTracking(how: 'finished' | 'quit'): void {
+    this.endUsage(how === 'finished');
+  }
+  usageFromPage(): FromPage {
+    return { changed_settings_json: {}, tweaked_field_names_json: [] };
+  }
+  sendUsage(match: SentMatch): void {
+    this.usages.push(match);
+  }
+  newRoom(link: Channel, me: number, code: string): OnlineSession {
+    return new OnlineSession(this, link, me, code);
+  }
   playResult(): void {}
   shipBuilt(): void {}
   holdSound(): void {}
   silence(): void {}
   dropInvite(): void {}
-  humanInput(_i: number, keys: Input = NO_KEYS): Input { return keys; }
-  opponentJoined(): void { this.notify(this.online!.joinedNews); }
-  toast(text: string): void { this.toastText = text; }
+  humanInput(_i: number, keys: Input = NO_KEYS): Input {
+    return keys;
+  }
+  opponentJoined(): void {
+    this.notify(this.online!.joinedNews);
+  }
+  toast(text: string): void {
+    this.toastText = text;
+  }
   notify(text: string | null): void {
     if (text === null) this.notices = [];
     else if (this.hidden) this.notices.push(text);
   }
 
   /** Random is always the last ship here. */
-  randomShip(): string { return this.config.ships.at(-1)!.id; }
+  randomShip(): string {
+    return this.config.ships.at(-1)!.id;
+  }
 
   /** A player changed their own pick in the picker. */
   pick(change: Partial<PlayerPick>): void {

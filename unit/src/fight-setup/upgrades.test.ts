@@ -6,10 +6,13 @@ import { withUpgrade } from '../../../src/fight-setup/upgrades.ts';
 import { readJson } from '../../support/helpers.ts';
 import { byId } from '../sim/arena.ts';
 
-const { gauntlet: { upgrades } } = loadConfig(readJson);
+const {
+  gauntlet: { upgrades },
+} = loadConfig(readJson);
 
 test('swinging gun: the main gun costs less, but not the special', () => {
-  const plain = byId('talon_interceptor'), ship = withUpgrade(plain, upgrades.find((u) => u.id === 'swing')!);
+  const plain = byId('talon_interceptor'),
+    ship = withUpgrade(plain, upgrades.find((u) => u.id === 'swing')!);
   assert.ok(Math.abs(ship.primary!.energyCost / plain.primary!.energyCost - 0.8) < 1e-9);
   assert.equal(ship.secondary!.energyCost, plain.secondary!.energyCost);
 });

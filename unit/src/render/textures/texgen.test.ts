@@ -2,14 +2,33 @@ import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, SRGBColorSpace } from 'three';
-import { EMPTY_SPACE, facing, galaxyPixels, GALAXY_TYPES, NEBULA_KINDS, plan, skyPixels, texture, TEXTURE_WARP, towards } from '../../../../src/render/textures/skygen.ts';
+import {
+  EMPTY_SPACE,
+  facing,
+  galaxyPixels,
+  GALAXY_TYPES,
+  NEBULA_KINDS,
+  plan,
+  skyPixels,
+  texture,
+  TEXTURE_WARP,
+  towards,
+} from '../../../../src/render/textures/skygen.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
 import { skyPalettes } from '../../../../src/render/views/sky.ts';
 
 for (const kind of NEBULA_KINDS) {
-  const H = 135, spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b'], ['#06213a', '#b8f3e0']], seed: 5 };
+  const H = 135,
+    spec = {
+      kind,
+      palettes: [
+        ['#1a0b3a', '#c04f9e', '#ff9a8b'],
+        ['#06213a', '#b8f3e0'],
+      ],
+      seed: 5,
+    };
   let painted: ReturnType<typeof skyPixels> | undefined;
-  const whole = () => painted ??= skyPixels(spec, 0, H, H);
+  const whole = () => (painted ??= skyPixels(spec, 0, H, H));
 
   test(`a sky of ${kind} made in bands matches one made whole, and another seed makes another sky`, () => {
     const cuts = [0, 40, 41, H];
@@ -20,10 +39,15 @@ for (const kind of NEBULA_KINDS) {
 
   test(`a sky of ${kind} has gas, dust and bare sky in it, and no glare to hide the ships`, () => {
     const sky = whole();
-    let gas = 0, dust = 0, bare = 0, glaring = 0;
+    let gas = 0,
+      dust = 0,
+      bare = 0,
+      glaring = 0;
     for (let i = 0; i < sky.length; i += 4) {
       const light = (sky[i] + sky[i + 1] + sky[i + 2]) / 3;
-      if (sky[i + 3] > 200 && light < 60) dust++; else if (light > 60) gas++; else if (light < 25) bare++;
+      if (sky[i + 3] > 200 && light < 60) dust++;
+      else if (light > 60) gas++;
+      else if (light < 25) bare++;
       if (light > 200) glaring++;
     }
     const share = (n: number) => n / (sky.length / 4);
@@ -37,10 +61,15 @@ for (const kind of NEBULA_KINDS) {
 test('the coloured gas of a sky hides the galaxies behind it, and empty space shows them', () => {
   for (const kind of NEBULA_KINDS) {
     const px = skyPixels({ kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 }, 0, 135, 135);
-    let gas = 0, hidden = 0, bare = 0;
+    let gas = 0,
+      hidden = 0,
+      bare = 0;
     for (let i = 0; i < px.length; i += 4) {
       const brightest = Math.max(px[i], px[i + 1], px[i + 2]);
-      if (brightest > 60) { gas++; if (px[i + 3] > 128) hidden++; }
+      if (brightest > 60) {
+        gas++;
+        if (px[i + 3] > 128) hidden++;
+      }
       if (brightest < 10 && px[i + 3] < 25) bare++;
     }
     assert.ok(gas > 500, `${kind}: ${gas} pixels of gas`);
@@ -51,7 +80,8 @@ test('the coloured gas of a sky hides the galaxies behind it, and empty space sh
 });
 
 test('gas keeps its colour over empty space, however much it hides', () => {
-  const linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r, space = new Color(EMPTY_SPACE).b;
+  const linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r,
+    space = new Color(EMPTY_SPACE).b;
   const px = skyPixels({ kind: 'bubble', palettes: [['#ff0000']], seed: 5 }, 0, 135, 135);
   // Red gas adds no blue of its own, so what is seen in it is the blue of empty space.
   const blues: number[] = [];
@@ -63,14 +93,24 @@ test('gas keeps its colour over empty space, however much it hides', () => {
 });
 
 test('dust in front of glowing gas stays as dark as it is painted', () => {
-  const H = 270, W = 480, linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r, space = new Color(EMPTY_SPACE).b;
-  const spec = { kind: 'pillars' as const, palettes: [['#ff0000']], seed: 5 }, px = skyPixels(spec, 0, H, H), { broad, light, aspect } = plan(spec);
+  const H = 270,
+    W = 480,
+    linear = (v: number) => new Color().setRGB(v / 255, 0, 0, SRGBColorSpace).r,
+    space = new Color(EMPTY_SPACE).b;
+  const spec = { kind: 'pillars' as const, palettes: [['#ff0000']], seed: 5 },
+    px = skyPixels(spec, 0, H, H),
+    { broad, light, aspect } = plan(spec);
   // Inside the dust close to the stars, where the gas behind is bright, none of empty space's blue should show.
   const blues: number[] = [];
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = (i / W - 0.5) * aspect, y = j / H - 0.5, { dust, thin, gas } = broad(x, y), o = (j * W + i) * 4;
-    if (dust > 0.05 && thin < 0.05 && gas > 0.4 && Math.hypot(light.x - x, light.y - y) < 0.5) blues.push(linear(px[o + 2]) + space * (1 - px[o + 3] / 255));
-  }
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const x = (i / W - 0.5) * aspect,
+        y = j / H - 0.5,
+        { dust, thin, gas } = broad(x, y),
+        o = (j * W + i) * 4;
+      if (dust > 0.05 && thin < 0.05 && gas > 0.4 && Math.hypot(light.x - x, light.y - y) < 0.5)
+        blues.push(linear(px[o + 2]) + space * (1 - px[o + 3] / 255));
+    }
   blues.sort((a, b) => a - b);
   assert.ok(blues.length > 100, `${blues.length} pixels of dust`);
   assert.ok(blues[blues.length >> 1] < space * 0.4, `${blues[blues.length >> 1]} of ${space}`);
@@ -78,8 +118,13 @@ test('dust in front of glowing gas stays as dark as it is painted', () => {
 
 test('the far cloud hides what is behind it too', () => {
   const px = skyPixels({ kind: 'pillars', palettes: [['#000000'], ['#000000'], ['#ff0000']], seed: 5 }, 0, 135, 135);
-  let cloud = 0, hidden = 0;
-  for (let i = 0; i < px.length; i += 4) if (px[i] > 80) { cloud++; if (px[i + 3] > 170) hidden++; }
+  let cloud = 0,
+    hidden = 0;
+  for (let i = 0; i < px.length; i += 4)
+    if (px[i] > 80) {
+      cloud++;
+      if (px[i + 3] > 170) hidden++;
+    }
   assert.ok(cloud > 500, `${cloud} pixels of cloud`);
   assert.ok(hidden / cloud > 0.9, `only ${hidden} of ${cloud} hide what is behind`);
 });
@@ -95,23 +140,42 @@ test('a slope is lit when it faces the stars', () => {
 
 for (const kind of ['pillars', 'horsehead'] as const) {
   test(`the lumps in the dust of a sky of ${kind} are painted brighter on the side that faces the stars`, () => {
-    const H = 270, W = 480, spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 };
-    const px = skyPixels(spec, 0, H, H), { broad, light, aspect } = plan(spec), { lumps } = texture(spec.seed);
+    const H = 270,
+      W = 480,
+      spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b']], seed: 5 };
+    const px = skyPixels(spec, 0, H, H),
+      { broad, light, aspect } = plan(spec),
+      { lumps } = texture(spec.seed);
     // Does brightness go with facing the stars, among the dust that light reaches? (1: always, -1: the other way round.)
-    let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const o = (j * W + i) * 4, bright = px[o] + px[o + 1] + px[o + 2];
-      if (px[o + 3] < 235 || bright < 60) continue;
-      const at = (i: number, j: number) => {
-        const x = (i / W - 0.5) * aspect, y = j / H - 0.5, { warpX, warpY } = broad(x, y);
-        return lumps(x + warpX * TEXTURE_WARP, y + warpY * TEXTURE_WARP);
-      };
-      const here = at(i, j), faces = facing(towards(light, (i / W - 0.5) * aspect, j / H - 0.5), at(i + 1, j) - here, at(i, j + 1) - here);
-      // Only where there is solid dust: thick gas hides as much, and is lit in its own way.
-      const { dust, thin } = broad((i / W - 0.5) * aspect, j / H - 0.5);
-      if (dust + here * 0.03 < 0.015 || thin > 0.05) continue;
-      n++; a += bright; b += faces; aa += bright * bright; bb += faces * faces; ab += bright * faces;
-    }
+    let n = 0,
+      a = 0,
+      b = 0,
+      aa = 0,
+      bb = 0,
+      ab = 0;
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        const o = (j * W + i) * 4,
+          bright = px[o] + px[o + 1] + px[o + 2];
+        if (px[o + 3] < 235 || bright < 60) continue;
+        const at = (i: number, j: number) => {
+          const x = (i / W - 0.5) * aspect,
+            y = j / H - 0.5,
+            { warpX, warpY } = broad(x, y);
+          return lumps(x + warpX * TEXTURE_WARP, y + warpY * TEXTURE_WARP);
+        };
+        const here = at(i, j),
+          faces = facing(towards(light, (i / W - 0.5) * aspect, j / H - 0.5), at(i + 1, j) - here, at(i, j + 1) - here);
+        // Only where there is solid dust: thick gas hides as much, and is lit in its own way.
+        const { dust, thin } = broad((i / W - 0.5) * aspect, j / H - 0.5);
+        if (dust + here * 0.03 < 0.015 || thin > 0.05) continue;
+        n++;
+        a += bright;
+        b += faces;
+        aa += bright * bright;
+        bb += faces * faces;
+        ab += bright * faces;
+      }
     const together = (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b));
     assert.ok(n > 500, `${n} pixels to go by`);
     assert.ok(together > 0.15, `brightness goes with facing the stars: ${together}`);
@@ -119,10 +183,17 @@ for (const kind of ['pillars', 'horsehead'] as const) {
 }
 
 test('with no colour sets picked for a match, all of them get their turn in every part of the sky', () => {
-  const all = ['#100000', '#200000', '#300000', '#400000', '#500000'].map((c) => [c]), rng = makeRng(1);
+  const all = ['#100000', '#200000', '#300000', '#400000', '#500000'].map((c) => [c]),
+    rng = makeRng(1);
   const seen = [0, 1, 2].map(() => new Set<string>());
-  for (let i = 0; i < 100; i++) skyPalettes(all, null, rng).slice(0, 3).forEach((p, part) => seen[part].add(p[0]));
-  assert.deepEqual(seen.map((s) => s.size), [5, 5, 5]);
+  for (let i = 0; i < 100; i++)
+    skyPalettes(all, null, rng)
+      .slice(0, 3)
+      .forEach((p, part) => seen[part].add(p[0]));
+  assert.deepEqual(
+    seen.map((s) => s.size),
+    [5, 5, 5],
+  );
   assert.deepEqual(skyPalettes(all, [3, 0], rng), [all[3], all[0]]);
   assert.deepEqual(skyPalettes([], null, rng), []);
 });
@@ -134,10 +205,21 @@ test('a sky can be painted from a single colour', () => {
 
 for (const type of GALAXY_TYPES) {
   test(`a galaxy (${type}) is bright in the middle and black at its picture's edge`, () => {
-    const size = 64, light = (px: Uint8ClampedArray, x: number, y: number) => { const i = (y * size + x) * 4; return px[i] + px[i + 1] + px[i + 2]; };
+    const size = 64,
+      light = (px: Uint8ClampedArray, x: number, y: number) => {
+        const i = (y * size + x) * 4;
+        return px[i] + px[i + 1] + px[i + 2];
+      };
     for (const seed of [1, 2, 3]) {
       const px = galaxyPixels({ type, tint: '#bcd4ff', seed, size });
-      for (let i = 0; i < size; i++) for (const [x, y] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]]) assert.ok(light(px, x, y) <= 6, `edge ${x},${y}: ${light(px, x, y)}`);
+      for (let i = 0; i < size; i++)
+        for (const [x, y] of [
+          [i, 0],
+          [i, size - 1],
+          [0, i],
+          [size - 1, i],
+        ])
+          assert.ok(light(px, x, y) <= 6, `edge ${x},${y}: ${light(px, x, y)}`);
       let middle = 0;
       for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) middle = Math.max(middle, light(px, x, y));
       assert.ok(middle > 200, `middle ${middle}`);
@@ -152,7 +234,10 @@ test('surface textures are full, opaque and the same every time', async () => {
     const again = make() as Record<string, Uint8ClampedArray>;
     for (const [layer, px] of Object.entries(make()) as [string, Uint8ClampedArray][]) {
       assert.equal(px.length, size * size * 4);
-      assert.ok(px.every((v, i) => i % 4 !== 3 || v === 255), `${name} ${layer} has holes`);
+      assert.ok(
+        px.every((v, i) => i % 4 !== 3 || v === 255),
+        `${name} ${layer} has holes`,
+      );
       assert.ok(Buffer.from(px).equals(Buffer.from(again[layer])), `${name} ${layer} changes between runs`);
     }
   };
@@ -163,9 +248,17 @@ test('surface textures are full, opaque and the same every time', async () => {
 test('a puff of smoke is thick in the middle and gone before its picture’s edge', async () => {
   const { puffPixels, PUFF_SIZE: N, PUFFS } = await import('../../../../src/render/textures/puffgen.ts');
   for (let which = 0; which < PUFFS; which++) {
-    const px = puffPixels(which), alpha = (x: number, y: number) => px[(y * N + x) * 4 + 3];
+    const px = puffPixels(which),
+      alpha = (x: number, y: number) => px[(y * N + x) * 4 + 3];
     assert.equal(px.length, N * N * 4);
-    for (let i = 0; i < N; i++) for (const [x, y] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]]) assert.ok(alpha(x, y) < 8, `edge ${x},${y}: ${alpha(x, y)}`);
+    for (let i = 0; i < N; i++)
+      for (const [x, y] of [
+        [i, 0],
+        [i, N - 1],
+        [0, i],
+        [N - 1, i],
+      ])
+        assert.ok(alpha(x, y) < 8, `edge ${x},${y}: ${alpha(x, y)}`);
     assert.ok(alpha(N / 2, N / 2) > 100, `middle ${alpha(N / 2, N / 2)}`);
   }
 });

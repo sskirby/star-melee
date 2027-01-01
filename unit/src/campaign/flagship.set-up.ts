@@ -9,7 +9,13 @@ import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { wellEquipped } from './equipped.ts';
 
-const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  {
+    game,
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  campaign = campaignRules(loaded);
 
 /** The campaign's last battle, one step in. */
 export function lastFight() {
@@ -26,7 +32,10 @@ export function lastFight() {
 export function lastBattle(held: string[], fleet = 3) {
   const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
   for (const p of c.state.places) p.held = held.includes(p.kind);
-  c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'concord_explorer', crew: byId('concord_explorer').crew }));
+  c.state.fleet = Array.from({ length: fleet }, () => ({
+    id: 'concord_explorer',
+    crew: byId('concord_explorer').crew,
+  }));
   c.state.ark = { ...c.state.flagship };
   return c;
 }

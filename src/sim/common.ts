@@ -4,16 +4,32 @@ import type { Radians } from '../maths/angles.ts';
 import type { Ability, BeamAbility, DroneType, Input, ProjectileAbility, TeleportAbility } from '../config/types.ts';
 import type { World } from './sim.ts';
 import type { Ray } from './ray.ts';
-import type { Asteroid, Drone, Mine, Part, Platform, Projectile, Ship, ShotSpec, SolidBody, Transport } from './entities.ts';
+import type {
+  Asteroid,
+  Drone,
+  Mine,
+  Part,
+  Platform,
+  Projectile,
+  Ship,
+  ShotSpec,
+  SolidBody,
+  Transport,
+} from './entities.ts';
 
-export const EMPTY_INPUT: Readonly<Input> = Object.freeze({ thrust: false, left: false, right: false, primary: false, secondary: false });
+export const EMPTY_INPUT: Readonly<Input> = Object.freeze({
+  thrust: false,
+  left: false,
+  right: false,
+  primary: false,
+  secondary: false,
+});
 /** The side of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy. */
 export const NOBODY = -1;
 export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind jumps back to
 /** Can an enemy's weapon touch this drone? Not once it has latched on to a hull: what is fired at it from then on hits the ship, or nothing. (Only a flare, a jet or a rock still gets it off.) */
 export const isExposed = (d: Drone): boolean => d.alive && !d.attached;
 export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder', 'limpet']); // drones that go for the hull itself
-
 
 /** How a shot is launched (see spawnProjectile). */
 export interface ShotLaunch {
@@ -53,7 +69,8 @@ export type BeamTarget = SolidBody | Ship | Drone | Asteroid | Projectile | Plat
 export const isSolidBody = (t: { kind: string }): t is SolidBody => t.kind === 'centralBody' || t.kind === 'well';
 
 /** How far along this line, up to `range`, before the central body or a singularity stops what goes along it. */
-export const clearLength = (world: World, line: Ray, range: number): number => Math.min(range, ...world.solidBodies().map((b) => line.entry(b, b.r, range) ?? range));
+export const clearLength = (world: World, line: Ray, range: number): number =>
+  Math.min(range, ...world.solidBodies().map((b) => line.entry(b, b.r, range) ?? range));
 
 /**
  * Whether a shot or drone is one the ship launched itself with this ability. Its owner and ability
@@ -92,6 +109,8 @@ export const isWhole = ({ presence }: { presence: number }): boolean => presence
 export const isSolidRock = (a: Asteroid): boolean => a.alive && isWhole(a);
 
 /** The things of a list that are still there: the list itself while all of them are, which is so in nearly every step. */
-export const living = <T extends { alive: boolean }>(list: T[]): T[] => (list.every((e) => e.alive) ? list : list.filter((e) => e.alive));
+export const living = <T extends { alive: boolean }>(list: T[]): T[] =>
+  list.every((e) => e.alive) ? list : list.filter((e) => e.alive);
 
-export const isCloaked = (t: { kind: string } & Partial<Pick<Ship, 'cloak'>>) => t.kind === 'ship' && (t.cloak ?? 0) > 0;
+export const isCloaked = (t: { kind: string } & Partial<Pick<Ship, 'cloak'>>) =>
+  t.kind === 'ship' && (t.cloak ?? 0) > 0;

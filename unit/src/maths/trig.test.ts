@@ -13,7 +13,8 @@ const SAMPLES = 100_000;
 function* sampled(f: (a: number, b: number) => number, size: number): Generator<[value: number, a: number, b: number]> {
   const rng = makeRng(1);
   for (let i = 0; i < SAMPLES; i++) {
-    const a = (rng() * 2 - 1) * size, b = (rng() * 2 - 1) * size;
+    const a = (rng() * 2 - 1) * size,
+      b = (rng() * 2 - 1) * size;
     yield [f(a, b), a, b];
   }
 }
@@ -28,12 +29,13 @@ const FUNCTIONS = {
 
 for (const [name, { ours, theirs, sizes }] of Object.entries(FUNCTIONS)) {
   test(`${name} agrees with Math to about the last digit`, () => {
-    for (const size of sizes) for (const [value, a, b] of sampled(ours, size)) {
-      const expected = theirs(a, b);
-      // Exponentials and lengths get large and small, so theirs is a share of the value. Past its limit, a huge angle is folded less exactly.
-      const slack = name === 'exp' || name === 'hypot' ? expected * 1e-15 : size > 1e6 ? 1e-9 : 1e-15;
-      if (!(Math.abs(value - expected) <= slack)) assert.fail(`${name}(${a}, ${b}) is ${value}, not ${expected}`);
-    }
+    for (const size of sizes)
+      for (const [value, a, b] of sampled(ours, size)) {
+        const expected = theirs(a, b);
+        // Exponentials and lengths get large and small, so theirs is a share of the value. Past its limit, a huge angle is folded less exactly.
+        const slack = name === 'exp' || name === 'hypot' ? expected * 1e-15 : size > 1e6 ? 1e-9 : 1e-15;
+        if (!(Math.abs(value - expected) <= slack)) assert.fail(`${name}(${a}, ${b}) is ${value}, not ${expected}`);
+      }
   });
 }
 
@@ -45,13 +47,33 @@ test('sin and cos agree with Math at the quarter turns', () => {
 });
 
 test('atan2 agrees with Math on the axes and diagonals, and at its limits', () => {
-  for (const [y, x] of [[0, 0], [0, -1], [-0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, -1]]) assert.equal(atan2(y, x), Math.atan2(y, x));
-  for (const [y, x] of [[Infinity, Infinity], [Infinity, -Infinity], [-Infinity, -Infinity], [-Infinity, 5], [5, -Infinity], [1e308, -1], [-1e25, -1]]) assert.equal(atan2(y, x), Math.atan2(y, x));
+  for (const [y, x] of [
+    [0, 0],
+    [0, -1],
+    [-0, -1],
+    [1, 0],
+    [-1, 0],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ])
+    assert.equal(atan2(y, x), Math.atan2(y, x));
+  for (const [y, x] of [
+    [Infinity, Infinity],
+    [Infinity, -Infinity],
+    [-Infinity, -Infinity],
+    [-Infinity, 5],
+    [5, -Infinity],
+    [1e308, -1],
+    [-1e25, -1],
+  ])
+    assert.equal(atan2(y, x), Math.atan2(y, x));
 });
 
 test('hypot gives whole lengths exactly', () => assert.deepEqual([hypot(-3, 4), hypot(0, 0)], [5, 0]));
 
-test('exp ends exactly at 1, nothing and infinity', () => assert.deepEqual([exp(0), exp(-1000), exp(1000)], [1, 0, Infinity]));
+test('exp ends exactly at 1, nothing and infinity', () =>
+  assert.deepEqual([exp(0), exp(-1000), exp(1000)], [1, 0, Infinity]));
 
 test('what is no number gives no number', () => {
   assert.ok([sin(NaN), atan2(NaN, 1), atan2(NaN, NaN), exp(NaN)].every(Number.isNaN));
@@ -65,16 +87,20 @@ test('large exponentials are worked out here too, not by the machine', (t) => {
 });
 
 test('they come out the same to the last bit on every computer', () => {
-  const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
-  const prints = Object.fromEntries(Object.entries(FUNCTIONS).map(([name, { ours, sizes }]) => {
-    let h = 0x811c9dc5;
-    for (const size of sizes) for (const [value] of sampled(ours, size)) {
-      f64[0] = value;
-      h = Math.imul(h ^ u32[0], 0x01000193);
-      h = Math.imul(h ^ u32[1], 0x01000193);
-    }
-    return [name, h >>> 0];
-  }));
+  const f64 = new Float64Array(1),
+    u32 = new Uint32Array(f64.buffer);
+  const prints = Object.fromEntries(
+    Object.entries(FUNCTIONS).map(([name, { ours, sizes }]) => {
+      let h = 0x811c9dc5;
+      for (const size of sizes)
+        for (const [value] of sampled(ours, size)) {
+          f64[0] = value;
+          h = Math.imul(h ^ u32[0], 0x01000193);
+          h = Math.imul(h ^ u32[1], 0x01000193);
+        }
+      return [name, h >>> 0];
+    }),
+  );
   // Recorded on Linux x64; checked on Linux arm64, where Math's own give different ones (but for Math.hypot, which differs between browsers).
   assert.deepEqual(prints, { sin: 24441376, cos: 4053801233, atan2: 2869849905, exp: 2159741159, hypot: 4101283193 });
 });
@@ -89,7 +115,8 @@ async function filesBehind(start: string[]): Promise<Map<string, string>> {
     if (files.has(url.href)) return;
     const code = await readFile(url, 'utf8');
     files.set(url.href, code);
-    for (const [, from] of code.matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+'(\.[^']+)'/gm)) await visit(new URL(from, url));
+    for (const [, from] of code.matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+'(\.[^']+)'/gm))
+      await visit(new URL(from, url));
   };
   for (const s of start) await visit(new URL(`../../../src/${s}`, import.meta.url));
   return files;
@@ -108,14 +135,30 @@ function usesOwnMath(line: string): boolean {
   return /\bMath\b(?!\.(abs|ceil|floor|imul|max|min|PI|LN2|random|round|sign|sqrt|trunc)\b)|\*\*/.test(code);
 }
 
-test('the search below finds Math\'s own functions however they are written', () => {
-  for (const line of ['e.vx = Math.cos(a);', 'const { sin } = Math;', 'Math.hypot(dx, dy)', 'const M = Math;', "Math['sin'](x)", '/** tilt */ const a = Math.sin(x);', "f('http://a', Math.exp(1));", 'x ** 0.5']) {
+test("the search below finds Math's own functions however they are written", () => {
+  for (const line of [
+    'e.vx = Math.cos(a);',
+    'const { sin } = Math;',
+    'Math.hypot(dx, dy)',
+    'const M = Math;',
+    "Math['sin'](x)",
+    '/** tilt */ const a = Math.sin(x);',
+    "f('http://a', Math.exp(1));",
+    'x ** 0.5',
+  ]) {
     assert.ok(usesOwnMath(line), line);
   }
-  for (const line of ['Math.max(1, Math.sqrt(x))', ' * like Math.sin', '// Math.sin', 'x = 1; // not Math.sin', 'cos(Math.PI)']) assert.ok(!usesOwnMath(line), line);
+  for (const line of [
+    'Math.max(1, Math.sqrt(x))',
+    ' * like Math.sin',
+    '// Math.sin',
+    'x = 1; // not Math.sin',
+    'cos(Math.PI)',
+  ])
+    assert.ok(!usesOwnMath(line), line);
 });
 
-test('nothing a fight is worked out with uses Math\'s own, which differ between computers', async () => {
+test("nothing a fight is worked out with uses Math's own, which differ between computers", async () => {
   const uses: string[] = [];
   const files = await filesBehind(['sim/sim.ts', 'ai/ai.ts', 'sim/netstate.ts']);
   assert.ok(files.size > 20, 'found the simulation');

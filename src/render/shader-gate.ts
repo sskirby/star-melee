@@ -13,7 +13,9 @@
 import * as THREE from 'three';
 
 /** The part of three.js's compiled program the gate asks about. */
-interface Program { isReady(): boolean }
+interface Program {
+  isReady(): boolean;
+}
 
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
 
@@ -30,7 +32,9 @@ export class ShaderGate {
   /** Something was left out of the last picture. */
   waiting = false;
 
-  constructor(gl: THREE.WebGLRenderer) { this.gl = gl; }
+  constructor(gl: THREE.WebGLRenderer) {
+    this.gl = gl;
+  }
 
   /**
    * Before drawing `scene` with `camera`: start building the shaders of anything
@@ -46,10 +50,16 @@ export class ShaderGate {
         let programs = this.programs(m);
         if (programs?.size && this.ready.has(m)) continue;
         // A material made like an earlier one (same shader code and settings) gets the programs already built.
-        if (!programs?.size) { this.gl.compile(o, camera, scene); programs = this.programs(m); }
+        if (!programs?.size) {
+          this.gl.compile(o, camera, scene);
+          programs = this.programs(m);
+        }
         // A see-through two-sided material is drawn in two passes, each with its own program.
         // (No program after compile: three.js draws nothing with it, so there is nothing to wait for.)
-        if (!programs || allReady(programs)) { this.ready.add(m); continue; }
+        if (!programs || allReady(programs)) {
+          this.ready.add(m);
+          continue;
+        }
         o.visible = false;
         this.hidden.push(o);
         return;

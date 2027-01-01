@@ -7,11 +7,22 @@ import type { MineConfig } from '../../../src/config/types.ts';
 import { byId, weightless } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded), spec = campaign.mines;
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded),
+  spec = campaign.mines;
 
 /** Two ships far from a field of mines round the central body. */
-export function field(count = 1, { a = byId('chrome_raider'), b = byId('dominion_wedge'), change = {} as Partial<MineConfig>, seed = 1 } = {}): World {
-  const w = new World(weightless, [a, b], { seed, mines: { count, spec: { ...spec, orbitSpeed: 0 as MineConfig['orbitSpeed'], ...change } } });
-  w.ships.forEach((s, i) => { Object.assign(s, { vx: 0, vy: 0, angle: radians(0) }); w.arena.place(s, i ? 2300 : -2300, 1250); });
+export function field(
+  count = 1,
+  { a = byId('chrome_raider'), b = byId('dominion_wedge'), change = {} as Partial<MineConfig>, seed = 1 } = {},
+): World {
+  const w = new World(weightless, [a, b], {
+    seed,
+    mines: { count, spec: { ...spec, orbitSpeed: 0 as MineConfig['orbitSpeed'], ...change } },
+  });
+  w.ships.forEach((s, i) => {
+    Object.assign(s, { vx: 0, vy: 0, angle: radians(0) });
+    w.arena.place(s, i ? 2300 : -2300, 1250);
+  });
   return w;
 }

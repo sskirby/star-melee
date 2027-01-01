@@ -8,4 +8,9 @@ export function $<T extends HTMLElement = HTMLElement>(sel: string): T {
 }
 
 /** A box on screen in px, as getBoundingClientRect gives it. */
-export interface Box { left: number; top: number; width: number; height: number }
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}

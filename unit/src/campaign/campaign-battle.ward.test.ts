@@ -13,11 +13,16 @@ import { readJson } from '../../support/helpers.ts';
 import { battle, rockAt, until } from '../sim/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.wards, A = byId('starwing_brawler');
+const loaded = loadConfig(readJson),
+  { ships } = loaded,
+  campaign = campaignRules(loaded),
+  spec = campaign.wards,
+  A = byId('starwing_brawler');
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 
 test('when its drive is ready it jumps away and the battle is won, also with nobody to fight', () => {
-  const w = battle({ change: NO_ROCKS, seconds: 5 }), gone: string[] = [];
+  const w = battle({ change: NO_ROCKS, seconds: 5 }),
+    gone: string[] = [];
   w.onEvent = (ev) => gone.push(ev.type);
   assert.match(holdText(w), /^Jump drive ready in 5 s$/);
   until(w, () => w.held);
@@ -40,7 +45,9 @@ test('if it is destroyed the battle is lost, though our ships are there and the 
 
 /** The ark is at the quest, and its battle has begun. */
 function coldStart() {
-  const c = atIt(), [q] = questsOf(c), { metal } = c.state;
+  const c = atIt(),
+    [q] = questsOf(c),
+    { metal } = c.state;
   assert.ok(hasFoes(c, q), 'there is something to fly for');
   assert.ok(c.fightFor(q));
   return { c, metal };
@@ -48,13 +55,23 @@ function coldStart() {
 
 test('the quest is a battle with nobody but us, round a planet', () => {
   const { ward, holdOut, setting, seats } = coldStart().c.battle!;
-  assert.deepEqual([ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => !s.side)], [spec, spec.ship, { side: 0, seconds: 60, toTheEnd: true }, 'planet', true]);
+  assert.deepEqual(
+    [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => !s.side)],
+    [spec, spec.ship, { side: 0, seconds: 60, toTheEnd: true }, 'planet', true],
+  );
 });
 
-for (const [saved, how, title] of [[true, 'done', 'It got away safely'], [false, 'failed', 'The ship was destroyed']] as const) {
+for (const [saved, how, title] of [
+  [true, 'done', 'It got away safely'],
+  [false, 'failed', 'The ship was destroyed'],
+] as const) {
   test(`the quest is ${how} when the ship is ${saved ? 'saved' : 'destroyed'}`, () => {
-    const { c, metal } = coldStart(), came = c.settle([[8, 8, 8], []], 3, saved);
-    assert.deepEqual(came.quests!.map((one) => one.how), [how]);
+    const { c, metal } = coldStart(),
+      came = c.settle([[8, 8, 8], []], 3, saved);
+    assert.deepEqual(
+      came.quests!.map((one) => one.how),
+      [how],
+    );
     assert.equal(c.state.metal > metal, saved);
     assert.equal(battleResult(c, saved ? 'won' : 'lost', saved, false, !saved, false, null, saved).title, title);
   });
@@ -68,7 +85,25 @@ test('a campaign that is left in the middle of this battle is taken up again', (
 });
 
 test('at a place, or if it can be won before the time is up, `ward` does nothing at all', () => {
-  const list = campaign.quests.list.map((q) => (q.id !== 'cold-start' ? q : { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, ship: true, guards: { ...s.fight.guards!, holdOut: { ...s.fight.guards!.holdOut!, toTheEnd: false } } } } : s)) }));
+  const list = campaign.quests.list.map((q) =>
+    q.id !== 'cold-start'
+      ? q
+      : {
+          ...q,
+          steps: q.steps.map((s) =>
+            s.fight
+              ? {
+                  ...s,
+                  fight: {
+                    ...s.fight,
+                    ship: true,
+                    guards: { ...s.fight.guards!, holdOut: { ...s.fight.guards!.holdOut!, toTheEnd: false } },
+                  },
+                }
+              : s,
+          ),
+        },
+  );
   const c = atIt({ ...campaign, quests: { ...campaign.quests, list } });
   c.state.quests![0].ship = ships[0].id;
   c.fightFor(questsOf(c)[0]);

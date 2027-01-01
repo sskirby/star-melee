@@ -7,7 +7,9 @@ import { hot } from './shaders.ts';
 import { BEAM_HEIGHT } from './beams.ts';
 
 /** The dashes, in arena units. */
-const DASH = 16, GAP = 11, LINE_WIDTH = 2.6;
+const DASH = 16,
+  GAP = 11,
+  LINE_WIDTH = 2.6;
 /** However far the beam reaches, there are no more dashes than this, which is over twice across the arena. */
 const MOST_DASHES = 400;
 /** The line is as high as the beam (any higher, and the camera would show it beside the beam), but shows over the ships that pass. */
@@ -20,12 +22,25 @@ export class AimingLine {
   private readonly fill: THREE.Mesh;
 
   constructor(color: string, range: number) {
-    const flat = (opacity: number, tint: number) => new THREE.MeshBasicMaterial({ color: hot(color, tint), transparent: true, opacity, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
-    const planes = Array.from({ length: Math.min(MOST_DASHES, Math.ceil(range / (DASH + GAP))) }, (_, i) => new THREE.PlaneGeometry(DASH, LINE_WIDTH).translate(i * (DASH + GAP) + DASH / 2, 0, BEAM_HEIGHT)), dashes = mergeGeometries(planes);
+    const flat = (opacity: number, tint: number) =>
+      new THREE.MeshBasicMaterial({
+        color: hot(color, tint),
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.AdditiveBlending,
+      });
+    const planes = Array.from({ length: Math.min(MOST_DASHES, Math.ceil(range / (DASH + GAP))) }, (_, i) =>
+        new THREE.PlaneGeometry(DASH, LINE_WIDTH).translate(i * (DASH + GAP) + DASH / 2, 0, BEAM_HEIGHT),
+      ),
+      dashes = mergeGeometries(planes);
     for (const p of planes) p.dispose();
     this.line = new THREE.Mesh(dashes, flat(0.6, 2));
     this.fill = new THREE.Mesh(new THREE.PlaneGeometry(1, LINE_WIDTH).translate(0.5, 0, BEAM_HEIGHT), flat(1, 3)); // (as long as its scale)
-    [this.line, this.fill].forEach((m, i) => { m.renderOrder = IN_FRONT + i; });
+    [this.line, this.fill].forEach((m, i) => {
+      m.renderOrder = IN_FRONT + i;
+    });
     this.obj.add(this.line, this.fill);
   }
 

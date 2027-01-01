@@ -36,7 +36,10 @@ const GOATCOUNTER_BOT = '153';
 const LIVE_HOST = 'sskirby.github.io';
 
 /** Whether this page reports at all. */
-export function telemetryOn(loc: { hostname: string; search: string } = location, automated = navigator.webdriver): boolean {
+export function telemetryOn(
+  loc: { hostname: string; search: string } = location,
+  automated = navigator.webdriver,
+): boolean {
   const q = new URLSearchParams(loc.search);
   if (q.has('notelemetry')) return false;
   if (q.has('telemetry')) return true;
@@ -51,7 +54,9 @@ export function whoReports(hostname: string = location.hostname, automated = nav
 
 /** The ids of the ships the game has of its own. */
 let ownShips: ReadonlySet<string> = new Set();
-export function setOwnShips(ids: readonly string[]): void { ownShips = new Set(ids); }
+export function setOwnShips(ids: readonly string[]): void {
+  ownShips = new Set(ids);
+}
 
 /** This ship's id, or 'custom' for a ship of the player's own, as its id is their words. */
 export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownShips.has(id) ? id : 'custom');
@@ -67,7 +72,9 @@ let protocolVersion: number;
 
 declare global {
   /** Whether the game reports its errors by now, and src/pages/shared/page-start.js no longer has to. */
-  interface Window { gameReports?: boolean }
+  interface Window {
+    gameReports?: boolean;
+  }
 }
 
 /** Tells the reports of one visit from those of others, and leads from an error to the logs of the same visit and to its matches in the usage service's database (visit_id). It is never saved. */
@@ -85,7 +92,11 @@ export function startTelemetry(library: SentryLibrary, protocol: number): void {
  * are on their way, which Sentry's count of them misses at times, and the report was lost: it is then sent without.
  */
 export function sendAnyway(send: typeof fetch): typeof fetch {
-  return (to, how) => send(to, how).catch((refusal: unknown) => { if (!how?.keepalive) throw refusal; return send(to, { ...how, keepalive: false }); });
+  return (to, how) =>
+    send(to, how).catch((refusal: unknown) => {
+      if (!how?.keepalive) throw refusal;
+      return send(to, { ...how, keepalive: false });
+    });
 }
 
 /** Only the errors, for the pages in tools/, which nobody visits to play. `protocol`: PROTOCOL_VERSION (src/online/protocol.ts), which every report says. */
@@ -126,8 +137,11 @@ const deviceQuality = (): string => (lowDetail() ? 'low' : 'high');
 export function describeDevice(): void {
   if (!sentry) return;
   const all = {
-    quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no',
-    balance: String(BALANCE ?? 'unknown'), protocol: String(protocolVersion), visit,
+    quality: deviceQuality(),
+    touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no',
+    balance: String(BALANCE ?? 'unknown'),
+    protocol: String(protocolVersion),
+    visit,
   };
   sentry.setTags(all);
   // (Logs get no tags, nor the browser that errors come with, as Sentry is told not to work it out for them.)
@@ -135,28 +149,57 @@ export function describeDevice(): void {
 }
 
 /** What the game is doing: `tags` to look errors up by, and `details` to read. Never what a player typed. */
-export interface GameNow { tags: Record<string, string>; details: Record<string, string | number>; /** The recording of the fight, or why there is none (src/replay/fight-report.ts). */ fight?(): { text: string } | { without: string } }
+export interface GameNow {
+  tags: Record<string, string>;
+  details: Record<string, string | number>;
+  /** The recording of the fight, or why there is none (src/replay/fight-report.ts). */
+  fight?(): { text: string } | { without: string };
+}
 let gameNow: (() => GameNow) | null = null;
 /** Have every error say what the game was doing as it was thrown. */
-export function tellOfGame(now: () => GameNow): void { gameNow = now; }
-
-function recordingOf(fight: NonNullable<GameNow['fight']>): ReturnType<typeof fight> {
-  try { return fight(); } catch (err) { return { without: String(err) }; } // (the rest is still worth having)
+export function tellOfGame(now: () => GameNow): void {
+  gameNow = now;
 }
 
-interface TaggedEvent { tags?: Record<string, unknown>; contexts?: Record<string, Record<string, unknown> | undefined>; extra?: Record<string, unknown> }
+function recordingOf(fight: NonNullable<GameNow['fight']>): ReturnType<typeof fight> {
+  try {
+    return fight();
+  } catch (err) {
+    return { without: String(err) };
+  } // (the rest is still worth having)
+}
+
+interface TaggedEvent {
+  tags?: Record<string, unknown>;
+  contexts?: Record<string, Record<string, unknown> | undefined>;
+  extra?: Record<string, unknown>;
+}
 function withGame<T extends TaggedEvent>(event: T): T {
   if (!gameNow) return event;
   try {
-    const { tags, details, fight } = gameNow(), sent = fight && recordingOf(fight);
+    const { tags, details, fight } = gameNow(),
+      sent = fight && recordingOf(fight);
     return {
       ...event,
       tags: { ...tags, ...event.tags },
-      contexts: { ...event.contexts, game: { ...details, ...(sent && { recording: 'text' in sent ? 'sent: node tools/replay-fight.ts plays it' : `none: ${sent.without}` }) } },
+      contexts: {
+        ...event.contexts,
+        game: {
+          ...details,
+          ...(sent && {
+            recording: 'text' in sent ? 'sent: node tools/replay-fight.ts plays it' : `none: ${sent.without}`,
+          }),
+        },
+      },
       ...(sent && 'text' in sent && { extra: { ...event.extra, fight: sent.text } }),
     };
-  } catch (err) { // the game may be broken by what is being reported
-    return { ...event, tags: { ...event.tags, game: 'unreadable' }, contexts: { ...event.contexts, game: { unreadable: String(err) } } };
+  } catch (err) {
+    // the game may be broken by what is being reported
+    return {
+      ...event,
+      tags: { ...event.tags, game: 'unreadable' },
+      contexts: { ...event.contexts, game: { unreadable: String(err) } },
+    };
   }
 }
 
@@ -169,7 +212,11 @@ let onlyHere = false;
 /** Warn whoever has the console open, with what they typed. Sentry sends what the console says along with an error, so the trail gets `reported` in its place. */
 export function warnOnlyHere(text: string, reported: string): void {
   onlyHere = true;
-  try { console.warn(text); } finally { onlyHere = false; }
+  try {
+    console.warn(text);
+  } finally {
+    onlyHere = false;
+  }
   leaveTrail(reported);
 }
 
@@ -180,8 +227,11 @@ export function withoutInviteCode(url: string): string {
 
 /** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
-  return (text.includes('join=') ? withoutInviteCode(text) : text).replace(/\bstar-melee-[A-Z0-9]+\b/g, 'star-melee-(room)')
-    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`))
+  return (text.includes('join=') ? withoutInviteCode(text) : text)
+    .replace(/\bstar-melee-[A-Z0-9]+\b/g, 'star-melee-(room)')
+    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) =>
+      id === 'index' ? path : `config/ships/${reportedShip(id)}.json`,
+    )
     .replace(/([?&]only=)[^&#\s]*/g, '$1');
 }
 
@@ -220,7 +270,9 @@ export function reportSurvived(what: string, cause: unknown, issue: string): voi
   console.error(what, cause);
   if (survived.has(what)) return;
   survived.add(what);
-  const said = String(cause), stack = (cause as Partial<Error> | null)?.stack ?? '', err = new Error(`${what}: ${said.replace(/^Error: /, '')}`);
+  const said = String(cause),
+    stack = (cause as Partial<Error> | null)?.stack ?? '',
+    err = new Error(`${what}: ${said.replace(/^Error: /, '')}`);
   const frames = stack.startsWith(said) ? stack.slice(said.length + 1) : stack; // (Chrome begins with the words)
   if (frames) err.stack = `${err}\n${frames}`;
   reportError(err, { survived: 'yes' }, issue); // (one error, not two with a `cause`: Sentry would take pictures that fail for the same cause for one)
@@ -240,7 +292,12 @@ export function reportPlayerProblem(problem: Error, context: Record<string, stri
  */
 export function reportNotKept({ key, where, refusal, held, ours }: NotKept): void {
   if (refusal === null) reportPlayerProblem(new Error('The browser is set to block saved data'), { key, where });
-  else reportError(new Error('The browser refused to save something', { cause: refusal }), { key, where, why: refusal instanceof Error ? refusal.name : String(refusal), held: `${held}`, ours: `${ours}` }, 'storage-refused');
+  else
+    reportError(
+      new Error('The browser refused to save something', { cause: refusal }),
+      { key, where, why: refusal instanceof Error ? refusal.name : String(refusal), held: `${held}`, ours: `${ours}` },
+      'storage-refused',
+    );
 }
 
 /** A warning in Sentry's logs. */
@@ -293,10 +350,15 @@ export class MatchStats {
   /** A player's online match: how the connection held up. */
   readonly net?: NetStats;
 
-  constructor(info: Record<string, string>, net?: NetStats) { this.info = info; this.net = net; }
+  constructor(info: Record<string, string>, net?: NetStats) {
+    this.info = info;
+    this.net = net;
+  }
 
   /** From here on it is drawn at this quality. Its figures then say nothing about either. */
-  changeQuality(quality: string): void { this.info.quality = this.frames ? 'mixed' : quality; }
+  changeQuality(quality: string): void {
+    this.info.quality = this.frames ? 'mixed' : quality;
+  }
 
   /** One frame of play that took `ms` milliseconds, as the browser counts them: a player who saves battery sees every other one or so, but this is how well the device keeps up. */
   frame(ms: number): void {
@@ -307,8 +369,12 @@ export class MatchStats {
     this.worst = Math.max(this.worst, ms);
   }
 
-  get fps(): number { return this.seconds ? this.frames / this.seconds : 0; }
-  get slowShare(): number { return this.frames ? this.slow / this.frames : 0; }
+  get fps(): number {
+    return this.seconds ? this.frames / this.seconds : 0;
+  }
+  get slowShare(): number {
+    return this.frames ? this.slow / this.frames : 0;
+  }
 }
 
 /** A wait on the other player this long is a hitch a player notices. */
@@ -354,12 +420,16 @@ export class NetStats {
   private resyncsBefore = 0;
 
   /** World resyncs, over every duel of the match. */
-  get resyncs(): number { return this.resyncsBefore + (this.duel?.resyncs ?? 0); }
+  get resyncs(): number {
+    return this.resyncsBefore + (this.duel?.resyncs ?? 0);
+  }
 
   /** Host: the share of ticks played without the guest's keys, which had not come in time; null for a guest. */
   get lateShare(): number | null {
     const now = this.duel ?? { me: 1, flownTicks: 0, lateTicks: 0 };
-    return now.me === 0 ? (this.hosted.lateTicks + now.lateTicks) / Math.max(1, this.hosted.flownTicks + now.flownTicks) : null;
+    return now.me === 0
+      ? (this.hosted.lateTicks + now.lateTicks) / Math.max(1, this.hosted.flownTicks + now.flownTicks)
+      : null;
   }
 
   /**
@@ -370,7 +440,11 @@ export class NetStats {
   frame(ms: number, played: number, waited: boolean, delayMs: number, duel: FoughtDuel): void {
     if (duel !== this.duel) {
       this.resyncsBefore = this.resyncs;
-      if (this.duel) this.hosted = { flownTicks: this.hosted.flownTicks + this.duel.flownTicks, lateTicks: this.hosted.lateTicks + this.duel.lateTicks };
+      if (this.duel)
+        this.hosted = {
+          flownTicks: this.hosted.flownTicks + this.duel.flownTicks,
+          lateTicks: this.hosted.lateTicks + this.duel.lateTicks,
+        };
       this.duel = duel;
     }
     const high = delayMs > HIGH_DELAY_MS + 0.5 ? ms : 0; // (12 ticks of 0.008333 s is 100 ms, give or take)
@@ -408,7 +482,8 @@ export class NetStats {
 /** The middle value of some numbers (0 for none). */
 export function median(xs: number[]): number {
   if (!xs.length) return 0;
-  const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1;
+  const s = xs.slice().sort((a, b) => a - b),
+    m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
@@ -419,7 +494,7 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
   n.endWait();
   const round = (x: number) => Math.round(x);
   return {
-    wait_share: n.playMs ? Math.round((n.waitSeconds * 1000 / n.playMs) * 1000) / 1000 : 0,
+    wait_share: n.playMs ? Math.round(((n.waitSeconds * 1000) / n.playMs) * 1000) / 1000 : 0,
     wait_seconds: Math.round(n.waitSeconds * 10) / 10,
     hitches: n.hitches,
     worst_wait_ms: round(n.worstWaitMs),
@@ -439,7 +514,11 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
  * counted in Sentry as match.online.over_limit, by which `limit` (things: over MAX_BODIES in the world;
  * time: too much of this page's), the match (`info`) and `where` it showed.
  */
-export function reportOverLimit(limit: 'things' | 'time', info: Record<string, string>, where: { role: string; kind: string; tweaked: string }): void {
+export function reportOverLimit(
+  limit: 'things' | 'time',
+  info: Record<string, string>,
+  where: { role: string; kind: string; tweaked: string },
+): void {
   if (!on || !sentry) return;
   sentry.metrics.count('match.online.over_limit', 1, { attributes: { ...info, ...where, limit } });
 }

@@ -6,7 +6,8 @@ export function clamp(v: number, lo: number, hi: number): number {
 }
 
 /** "A", "A and B", "A, B and C". */
-export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+export const listed = (names: readonly string[]): string =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** A number to at most two decimal places, as the player reads it: 2.5, or 0.3 for 0.1 + 0.2. */
 export const short = (v: number): string => String(+v.toFixed(2));
@@ -38,12 +39,21 @@ export function makeRng(seed = Date.now()): Rng {
   }) as Rng;
   next.range = (lo, hi) => lo + (hi - lo) * next();
   // Read or restore the generator's position (online play saves and restores whole worlds).
-  Object.defineProperty(next, 'state', { get: () => s, set: (v: number) => { s = v >>> 0; } });
+  Object.defineProperty(next, 'state', {
+    get: () => s,
+    set: (v: number) => {
+      s = v >>> 0;
+    },
+  });
   return next;
 }
 
 /** A list in an order that `rng` draws. */
-export const shuffled = <T>(list: readonly T[], rng: Rng): T[] => list.map((item) => ({ item, at: rng() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+export const shuffled = <T>(list: readonly T[], rng: Rng): T[] =>
+  list
+    .map((item) => ({ item, at: rng() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
 
 /** The table's own entry of this name. A plain `table[name]` also finds what every object has, such as `constructor`: use this for a name from a config file. */
 export function lookUp<T>(table: Record<string, T>, name: string): T | undefined {
@@ -59,7 +69,10 @@ export function deepMerge(base: any, over: any): any {
   for (const [k, v] of Object.entries(over)) {
     // Setting this one swaps the object's prototype, whose fields the config checks don't see but the game would use.
     if (k === '__proto__') continue;
-    out[k] = k in base && typeof v === 'object' && v !== null && !Array.isArray(v) ? deepMerge(base[k], v) : structuredClone(v);
+    out[k] =
+      k in base && typeof v === 'object' && v !== null && !Array.isArray(v)
+        ? deepMerge(base[k], v)
+        : structuredClone(v);
   }
   return out;
 }
@@ -71,7 +84,10 @@ export function deepMerge(base: any, over: any): any {
  * or of a page that came in its place (a hotel's sign-in) "'text/html' is not a valid JavaScript MIME type".
  */
 export const notDownloaded = (err: unknown): boolean =>
-  err instanceof TypeError && /(fetch|loading) dynamically imported module|importing a module script failed|not a valid JavaScript MIME type/i.test(err.message);
+  err instanceof TypeError &&
+  /(fetch|loading) dynamically imported module|importing a module script failed|not a valid JavaScript MIME type/i.test(
+    err.message,
+  );
 
 /** FNV-1a of a string: used to check both players loaded the same game and ship config. */
 export function hashText(text: string): string {
@@ -84,7 +100,8 @@ export function hashText(text: string): string {
 export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
 
 /** A name for something that no other has, on any browser, or that nobody can guess (then of 16 bytes). (`crypto.randomUUID` is only there over https.) */
-export const newId = (bytes = 8): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((n) => n.toString(16).padStart(2, '0')).join('');
+export const newId = (bytes = 8): string =>
+  [...crypto.getRandomValues(new Uint8Array(bytes))].map((n) => n.toString(16).padStart(2, '0')).join('');
 
 /** A whole number. */
 export const isInt = (v: unknown): v is number => Number.isInteger(v);

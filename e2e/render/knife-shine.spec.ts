@@ -6,27 +6,40 @@ import type { Mesh, MeshStandardMaterial } from 'three';
 // (Small, as software GL pays per pixel, and wide, as the light meets a blade at another angle in each part of the screen.)
 test.use({ viewport: { width: 440, height: 200 } });
 
-test('a knife missile is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points', async ({ page }) => {
+test('a knife missile is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points', async ({
+  page,
+}) => {
   await plainPictures(page);
   await openGame(page, { query: '?quality=low' });
   const { lit, middling, brightest, threshold } = await page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer, { scene, camera, gl, view } = r;
+    const k = window.starMelee,
+      r = k.renderer,
+      { scene, camera, gl, view } = r;
     k.startMatch({ ships: ['polite_disagreement', 'bastion_carrier'], humans: [true, true], seed: 5 });
-    const w = k.world!, [ship] = w.ships;
+    const w = k.world!,
+      [ship] = w.ships;
     w.useAbility(ship, 'primary');
     k.setRendering(true);
     r.prepare(); // (what is mirrored in the blades is painted here)
     window.unpainted(() => k.tick(1 / 60));
     const parts: Mesh[] = [];
-    r.views.get(w.projectiles[0].id)!.obj.traverse((o) => { if ('material' in o) parts.push(o as Mesh); });
+    r.views.get(w.projectiles[0].id)!.obj.traverse((o) => {
+      if ('material' in o) parts.push(o as Mesh);
+    });
     const blade = parts.find((m) => (m.material as MeshStandardMaterial).isMeshStandardMaterial)!;
 
     // Nothing but blades, all over the screen and each turned another way.
     for (const o of scene.children) if (!('isLight' in o)) o.visible = false;
-    const across = 29, down = 19, width = view.h * camera.aspect;
+    const across = 29,
+      down = 19,
+      width = view.h * camera.aspect;
     for (let i = 0; i < across * down; i++) {
       const copy = blade.clone();
-      copy.position.set(view.x + ((i % across + 0.5) / across - 0.5) * width, view.y + ((Math.floor(i / across) + 0.5) / down - 0.5) * view.h, 0);
+      copy.position.set(
+        view.x + (((i % across) + 0.5) / across - 0.5) * width,
+        view.y + ((Math.floor(i / across) + 0.5) / down - 0.5) * view.h,
+        0,
+      );
       copy.scale.setScalar(view.h / down / 3);
       copy.rotation.z = i * 2.4;
       scene.add(copy);
@@ -38,7 +51,8 @@ test('a knife missile is of grey steel that never shines so brightly that it glo
     gl.setClearColor(0, 1);
     gl.clear();
     gl.render(scene, camera);
-    const c = gl.getContext(), px = new Uint8Array(c.drawingBufferWidth * c.drawingBufferHeight * 4);
+    const c = gl.getContext(),
+      px = new Uint8Array(c.drawingBufferWidth * c.drawingBufferHeight * 4);
     c.readPixels(0, 0, c.drawingBufferWidth, c.drawingBufferHeight, c.RGBA, c.UNSIGNED_BYTE, px);
     const linear = (byte: number) => ((byte / 255 + 0.055) / 1.055) ** 2.4;
     const lights: number[] = [];
@@ -47,7 +61,12 @@ test('a knife missile is of grey steel that never shines so brightly that it glo
       if (light > 0.02) lights.push(light);
     }
     lights.sort((a, b) => a - b);
-    return { lit: lights.length, middling: lights[lights.length >> 1], brightest: lights.at(-1)!, threshold: k.config.game.render.bloom.threshold };
+    return {
+      lit: lights.length,
+      middling: lights[lights.length >> 1],
+      brightest: lights.at(-1)!,
+      threshold: k.config.game.render.bloom.threshold,
+    };
   });
   expect(lit, 'the blades are there').toBeGreaterThan(5000);
   expect(middling, 'grey where it does not catch the sun').toBeLessThan(0.25);

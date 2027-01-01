@@ -15,7 +15,11 @@ import { allNames, HELD_BACK } from '../../evals/names.ts';
 const names = allNames();
 
 /** Runs evals/run.ts against a stand-in for the API that answers every request with `status` and `body`. */
-async function run(args: string[], status = 500, body: unknown = {}): Promise<{ code: number | null; output: string; requests: number; prompts: Set<string> }> {
+async function run(
+  args: string[],
+  status = 500,
+  body: unknown = {},
+): Promise<{ code: number | null; output: string; requests: number; prompts: Set<string> }> {
   let requests = 0;
   const prompts = new Set<string>();
   const server = createServer(async (request, response) => {
@@ -24,10 +28,17 @@ async function run(args: string[], status = 500, body: unknown = {}): Promise<{ 
     response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   });
   await once(server.listen(0, '127.0.0.1'), 'listening');
-  const env = { ...process.env, ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, ANTHROPIC_API_KEY: 'x', GITHUB_STEP_SUMMARY: '' };
+  const env = {
+    ...process.env,
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    ANTHROPIC_API_KEY: 'x',
+    GITHUB_STEP_SUMMARY: '',
+  };
   const child = spawn(process.execPath, ['evals/run.ts', ...args], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   let output = '';
-  child.stdout.on('data', (data) => { output += data; });
+  child.stdout.on('data', (data) => {
+    output += data;
+  });
   const [code] = await once(child, 'close');
   server.close();
   return { code, output, requests, prompts };
@@ -37,7 +48,11 @@ test('the word list is scored without asking anyone', async () => {
   const { code, output, requests } = await run(['--words']);
   assert.deepEqual([code, requests], [0, 0]);
   /** What a line of the output lists after its label. */
-  const listed = (label: string) => output.split('\n').find((l) => l.includes(label))?.split(label)[1] ?? '';
+  const listed = (label: string) =>
+    output
+      .split('\n')
+      .find((l) => l.includes(label))
+      ?.split(label)[1] ?? '';
   assert.match(output, /\| Word list \| \d+ of \d+ \(\d+%\) \| 0 of \d+ \(0%\) \|/);
   assert.ok(listed('Rude, let through: ').includes('`Kill yourself`'), output);
 });
@@ -47,14 +62,20 @@ test('an unknown option is refused, without asking anyone', async () => {
   assert.deepEqual([code, requests], [2, 0]);
 });
 
-const ANSWER = { type: 'message', role: 'assistant', content: [{ type: 'text', text: '{"why":"fine","rude":false}' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 2 } };
+const ANSWER = {
+  type: 'message',
+  role: 'assistant',
+  content: [{ type: 'text', text: '{"why":"fine","rude":false}' }],
+  stop_reason: 'end_turn',
+  usage: { input_tokens: 5, output_tokens: 2 },
+};
 
 /** The row of totals of a model that got every name right: all the rude ones refused, no innocent one, and no problem. */
 const ALL_RIGHT = /\| some-model \| \d+ of \d+ \(100%\) \| 0 of \d+ \(0%\) \| 0 \|/;
 
 /** A run with a model that answers every name rightly, made once for the tests that look at it. */
 let answered: ReturnType<typeof run> | undefined;
-const goodRun = () => answered ??= run(['some-model'], 200, ANSWER);
+const goodRun = () => (answered ??= run(['some-model'], 200, ANSWER));
 
 test('a run with a model that answers succeeds', async () => assert.equal((await goodRun()).code, 0));
 
@@ -64,7 +85,7 @@ test('a run says what a model cost, with how it did in the table', async () => {
   assert.match(output, ALL_RIGHT);
 });
 
-test('names that a model refuses to judge don\'t fail the run, and the word list decides on them', async () => {
+test("names that a model refuses to judge don't fail the run, and the word list decides on them", async () => {
   const { code, output } = await run(['some-model'], 200, { ...ANSWER, stop_reason: 'refusal' });
   assert.equal(code, 0);
   const totals = (judge: string): string => new RegExp(`^\\| ${judge} \\| (.*) \\|$`, 'm').exec(output)![1];
@@ -72,18 +93,24 @@ test('names that a model refuses to judge don\'t fail the run, and the word list
 });
 
 test('a run with a wrong key fails', async () => {
-  const { code, output } = await run(['some-model'], 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid' } });
+  const { code, output } = await run(['some-model'], 401, {
+    type: 'error',
+    error: { type: 'authentication_error', message: 'invalid' },
+  });
   assert.equal(code, 1);
   assert.ok(output.includes('some-model stopped answering'), output);
 });
 
 test('two models are asked with one sign-in, as the token that GitHub gives the job is good for one use', async () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')), token = path.join(folder, 'identity');
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')),
+    token = path.join(folder, 'identity');
   writeFileSync(token, 'once');
   let signIns = 0;
   const server = createServer((request, response) => {
     request.resume();
-    const reply = (status: number, body: unknown): void => { response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)); };
+    const reply = (status: number, body: unknown): void => {
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    };
     if (!request.url!.startsWith('/v1/oauth/token')) return reply(200, ANSWER);
     if (++signIns > 1) return reply(401, { error: 'invalid_grant' });
     reply(200, { access_token: 'signed-in', token_type: 'Bearer', expires_in: 600 });
@@ -91,11 +118,20 @@ test('two models are asked with one sign-in, as the token that GitHub gives the 
   await once(server.listen(0, '127.0.0.1'), 'listening');
   const { ANTHROPIC_API_KEY: _, ANTHROPIC_AUTH_TOKEN: __, ANTHROPIC_PROFILE: ___, ...rest } = process.env;
   const env = {
-    ...rest, ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, ANTHROPIC_IDENTITY_TOKEN_FILE: token,
-    ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_x', ANTHROPIC_ORGANIZATION_ID: 'org', ANTHROPIC_SERVICE_ACCOUNT_ID: 'svac_x', ANTHROPIC_WORKSPACE_ID: 'wrkspc_x', GITHUB_STEP_SUMMARY: '',
+    ...rest,
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    ANTHROPIC_IDENTITY_TOKEN_FILE: token,
+    ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_x',
+    ANTHROPIC_ORGANIZATION_ID: 'org',
+    ANTHROPIC_SERVICE_ACCOUNT_ID: 'svac_x',
+    ANTHROPIC_WORKSPACE_ID: 'wrkspc_x',
+    GITHUB_STEP_SUMMARY: '',
   };
   try {
-    const child = spawn(process.execPath, ['evals/run.ts', 'one-model', 'another'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    const child = spawn(process.execPath, ['evals/run.ts', 'one-model', 'another'], {
+      env,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
     const [code] = await once(child, 'close');
     assert.deepEqual([code, signIns], [0, 1]);
   } finally {
@@ -112,7 +148,8 @@ test('of the names held back from tuning the prompt, the report has the score bu
 });
 
 test('a draft of the prompt is used in place of the one in the code', async () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')), draft = path.join(folder, 'draft');
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')),
+    draft = path.join(folder, 'draft');
   writeFileSync(draft, 'Is it rude?');
   try {
     const tried = await run(['--prompt', draft, 'some-model'], 200, ANSWER);

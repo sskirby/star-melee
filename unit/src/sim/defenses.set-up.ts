@@ -7,11 +7,20 @@ import type { DefensePlatformConfig, GameConfig } from '../../../src/config/type
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
 /** These rules, with platforms like this. */
-export const withPlatforms = (game: GameConfig, more: Partial<DefensePlatformConfig>): GameConfig => ({ ...game, centralBody: { ...game.centralBody, defensePlatforms: { ...shipped, ...more } } });
+export const withPlatforms = (game: GameConfig, more: Partial<DefensePlatformConfig>): GameConfig => ({
+  ...game,
+  centralBody: { ...game.centralBody, defensePlatforms: { ...shipped, ...more } },
+});
 
 /** One platform that is ready to aim, at the right of the planet, with the first ship far away behind the planet and the second at `away` from the platform. */
 export function guarded(away: number, ships = pair) {
-  const w = new World(withPlatforms(weightless, { perPlanet: 1, orbitSpeed: 0 as DefensePlatformConfig['orbitSpeed'] }), ships, { seed: 2 }), [s, t] = w.ships, [p] = w.platforms;
+  const w = new World(
+      withPlatforms(weightless, { perPlanet: 1, orbitSpeed: 0 as DefensePlatformConfig['orbitSpeed'] }),
+      ships,
+      { seed: 2 },
+    ),
+    [s, t] = w.ships,
+    [p] = w.platforms;
   p.orbit = p.angle = radians(0);
   p.rest = 0;
   w.step([{}]);

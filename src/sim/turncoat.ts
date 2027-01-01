@@ -11,13 +11,25 @@ import type { Ship } from './entities.ts';
 const COLOR = '#ffd27a';
 
 /** The seat for one that comes over to this side, while nobody has it. */
-export const turncoatSeat = (world: World, side: number): number => world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
+export const turncoatSeat = (world: World, side: number): number =>
+  world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
 
 /** This ship fights for the other side from now on, whose `seat` it takes. */
 export function turnCoat(world: World, s: Ship, seat: number): void {
   const { player: was, side: left, id, x, y, vx, vy, angle } = s;
   // What the others see of it: a ship of theirs that is gone.
-  const gone = Object.assign(world.makeShip(s.cfg, was, undefined, left), { nth: s.nth, x, y, vx, vy, angle, crew: 0, energy: 0, alive: false, turned: true });
+  const gone = Object.assign(world.makeShip(s.cfg, was, undefined, left), {
+    nth: s.nth,
+    x,
+    y,
+    vx,
+    vy,
+    angle,
+    crew: 0,
+    energy: 0,
+    alive: false,
+    turned: true,
+  });
   // It lets go of everything but the rocks on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
   endAll(s);
   s.holdCharge = s.tether = null;
@@ -27,7 +39,8 @@ export function turnCoat(world: World, s: Ship, seat: number): void {
     if (o.tractorTarget === s) o.tractorTarget = o.channel = null;
     if (o.tether?.target === s) o.tether = null;
   }
-  for (const c of everyCargo(world)) if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = world.sides[seat];
+  for (const c of everyCargo(world))
+    if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = world.sides[seat];
   for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
   for (const h of world.hulks) if (h.by === id) h.by = null;
   s.towing = undefined;

@@ -84,7 +84,10 @@ export function freeTree(obj: THREE.Object3D, { pictures = false } = {}): void {
 
 /** Free a material's picture, and let go of it, since the material itself may be kept for its shader. */
 function freePictures(m: THREE.Material & { map?: THREE.Texture | null }): void {
-  if (m.map) { m.map.dispose(); m.map = null; }
+  if (m.map) {
+    m.map.dispose();
+    m.map = null;
+  }
 }
 
 /** Free a material, unless it is the one kept for its shader (see `keepShadersOf`). */

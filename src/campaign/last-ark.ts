@@ -20,7 +20,11 @@ export interface LastArk {
 }
 
 /** What there is to save for an option: one of these. */
-export interface Left { ace?: Pilot; ship?: ShipConfig; mods?: ArkMod[] }
+export interface Left {
+  ace?: Pilot;
+  ship?: ShipConfig;
+  mods?: ArkMod[];
+}
 
 /** What the battle for it calls those who have found it. */
 export const SCAVENGERS = 'Scavengers';
@@ -30,46 +34,79 @@ export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.win
 
 /** The best of these aces: the one with the most wins, and of several the one with the most perks, or whose name comes first. (So it is the same one in whatever order they are.) */
 export const bestOf = <T extends Pilot>(aces: readonly T[]): T | undefined =>
-  aces.toSorted((a, b) => (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1))[0];
+  aces.toSorted(
+    (a, b) =>
+      (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1),
+  )[0];
 
 /** What a campaign with this state leaves for the next one to find. Nothing, unless it was lost. (These rules may have come after it: whatever they don't have any more is left out.) */
-export function leftBy({ over, fallen, waiting, quests, blueprints, mods = [] }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
+export function leftBy(
+  { over, fallen, waiting, quests, blueprints, mods = [] }: CampaignState,
+  rules: CampaignConfig,
+  ships: readonly ShipConfig[],
+): LastArk | undefined {
   if (over !== 'lost' || !wreckOf(rules)) return undefined;
   // (Also one whose ship is away for a quest: they never heard that the ark was gone.)
-  const aces = [...fallen ? [fallen] : [], ...waiting ?? [], ...(quests ?? []).flatMap((q) => q.lent ?? q.entered ?? []).filter((s) => s.name)];
+  const aces = [
+    ...(fallen ? [fallen] : []),
+    ...(waiting ?? []),
+    ...(quests ?? []).flatMap((q) => q.lent ?? q.entered ?? []).filter((s) => s.name),
+  ];
   const best = aces.reduce<Pilot | undefined>(betterAce, undefined);
   return {
     ...(best ? { ace: { name: best.name, ...(best.perk ? { perk: best.perk } : {}) } } : {}),
-    blueprints: ships.filter((s) => blueprints.includes(s.id)).sort((a, b) => b.score - a.score).map((s) => s.id),
+    blueprints: ships
+      .filter((s) => blueprints.includes(s.id))
+      .sort((a, b) => b.score - a.score)
+      .map((s) => s.id),
     ...(mods.length ? { mods: mods.toSorted((a, b) => b.level - a.level).map((m) => m.id) } : {}),
   };
 }
 
 /** Put the wreck on a map, in the place of what the config says. `guards`: draws them, for how far along the way (0 to 1) it is. Returns whether there was a place for it. */
-export function putWreck({ ace }: LastArk, rules: CampaignConfig, places: Place[], ark: Hex, flagship: Hex, guards: (kind: CampaignPlace, near: number) => string[][]): boolean {
-  const kind = wreckOf(rules), place = kind && places.find((p) => p.kind === kind.insteadOf);
+export function putWreck(
+  { ace }: LastArk,
+  rules: CampaignConfig,
+  places: Place[],
+  ark: Hex,
+  flagship: Hex,
+  guards: (kind: CampaignPlace, near: number) => string[][],
+): boolean {
+  const kind = wreckOf(rules),
+    place = kind && places.find((p) => p.kind === kind.insteadOf);
   if (!place) return false;
   const start = hexDistance(place, ark);
-  Object.assign(place, { kind: kind.id, name: kind.names[0], guards: guards(kind, start / (start + hexDistance(place, flagship))) });
+  Object.assign(place, {
+    kind: kind.id,
+    name: kind.names[0],
+    guards: guards(kind, start / (start + hexDistance(place, flagship))),
+  });
   // (An ace who was a rival captain once is not also the one of this map, whom it has by the name of the place.)
-  for (const p of places) if (p.name === ace?.name) p.name = rules.places.find((k) => k.id === p.kind)!.names.find((name) => name !== p.name) ?? p.name;
+  for (const p of places)
+    if (p.name === ace?.name)
+      p.name = rules.places.find((k) => k.id === p.kind)!.names.find((name) => name !== p.name) ?? p.name;
   return true;
 }
 
 /** What there is to save for this option of a place. Null if it is not about that, or there is nothing (any more) that the ark hasn't. */
 export function leftAt(c: Campaign, place: Place, option: number): Left | null {
-  const { lastArk, blueprints } = c.state, { left } = c.kindOf(place).options[option];
+  const { lastArk, blueprints } = c.state,
+    { left } = c.kindOf(place).options[option];
   if (!lastArk) return null;
   // (A tweak may have taken away a ship or a part since.)
-  const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined => ids.flatMap((id) => of(id) ?? [])[0];
-  const ship = left === 'blueprint' && first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
+  const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined =>
+    ids.flatMap((id) => of(id) ?? [])[0];
+  const ship =
+    left === 'blueprint' &&
+    first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
   const mods = left === 'mod' ? newMods(c, lastArk.mods ?? []) : [];
   return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : mods.length ? { mods } : null;
 }
 
 /** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
 export function nothingLeft(c: Campaign, place: Place, option: number): boolean {
-  const { options } = c.kindOf(place), { left } = options[option];
+  const { options } = c.kindOf(place),
+    { left } = options[option];
   return left === 'scrap' ? options.some((_, i) => leftAt(c, place, i)) : !!left && !leftAt(c, place, option);
 }
 
@@ -84,14 +121,23 @@ export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
     c.learnFrom(ship.id);
     return { ...nothing(), blueprints: [ship.id] };
   }
-  const wins = c.winsForAce, [any] = c.perks, perk = c.perks.find((p) => p.id === ace!.perk)?.id;
+  const wins = c.winsForAce,
+    [any] = c.perks,
+    perk = c.perks.find((p) => p.id === ace!.perk)?.id;
   // (One who never got to choose a perk, or whose perk is no more, does so now: `board` draws them anew.)
-  (state.waiting ??= []).push({ name: ace!.name, wins, winsElsewhere: wins, ...(perk ? { perk } : any ? { perks: [any.id] } : {}) });
+  (state.waiting ??= []).push({
+    name: ace!.name,
+    wins,
+    winsElsewhere: wins,
+    ...(perk ? { perk } : any ? { perks: [any.id] } : {}),
+  });
   return { ...nothing(), found: ace!.name };
 }
 
 /** Is this anything like what could have been aboard? (It may name what a tweak has taken away since: that is left out.) */
 export function lastArkFits({ ace, blueprints, mods = [] }: LastArk): boolean {
   const names = (list: unknown[]) => list.every((id) => typeof id === 'string');
-  return (ace === undefined || (typeof ace.name === 'string' && names([ace.perk ?? '']))) && names(blueprints) && names(mods);
+  return (
+    (ace === undefined || (typeof ace.name === 'string' && names([ace.perk ?? '']))) && names(blueprints) && names(mods)
+  );
 }

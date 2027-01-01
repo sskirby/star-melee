@@ -20,11 +20,29 @@ function jpegSize(jpg: Buffer): { width: number; height: number } {
 
 // One test, as opening the game takes most of the time, and CI deals tests out to different machines.
 test('playing: keys, time, stills, close-ups, placed ships and errors', async ({ baseURL }) => {
-  const out = await mkdtemp(path.join(tmpdir(), 'verify-kit-')), v = await openKit({ url: baseURL, out, asAPlayer: false /* e2e/pages/as-a-player.spec.ts does */, setUp: async (page) => { await plainPictures(page); await noReflections(page); }, context });
+  const out = await mkdtemp(path.join(tmpdir(), 'verify-kit-')),
+    v = await openKit({
+      url: baseURL,
+      out,
+      asAPlayer: false /* e2e/pages/as-a-player.spec.ts does */,
+      setUp: async (page) => {
+        await plainPictures(page);
+        await noReflections(page);
+      },
+      context,
+    });
   let closed = false;
   try {
     await test.step('the menu shows the same demo fight every time, and a tapped key fires', async () => {
-      const demo = await v.page.evaluate(() => { const k = window.starMelee; return { state: k.state, seed: k.world!.seed, ships: k.world!.ships.map((s) => s.cfg.id), first: k.config.ships.slice(0, 2).map((s) => s.id) }; });
+      const demo = await v.page.evaluate(() => {
+        const k = window.starMelee;
+        return {
+          state: k.state,
+          seed: k.world!.seed,
+          ships: k.world!.ships.map((s) => s.cfg.id),
+          first: k.config.ships.slice(0, 2).map((s) => s.id),
+        };
+      });
       expect(demo).toMatchObject({ state: 'menu', seed: 1, ships: demo.first });
       await v.startMatch(match);
       await v.press('KeyF');
@@ -32,10 +50,17 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
     });
 
     await test.step('time moves only while playing, with the keys held, and stills change nothing', async () => {
-      const state = () => v.page.evaluate(() => {
-        const k = window.starMelee, { x, y, h } = k.renderer.view;
-        return { time: k.world!.time, energy: k.world!.ships[0].energy, view: { x, y, h }, scale: k.renderer.gl.getPixelRatio() };
-      });
+      const state = () =>
+        v.page.evaluate(() => {
+          const k = window.starMelee,
+            { x, y, h } = k.renderer.view;
+          return {
+            time: k.world!.time,
+            energy: k.world!.ships[0].energy,
+            view: { x, y, h },
+            scale: k.renderer.gl.getPixelRatio(),
+          };
+        });
       await v.startMatch(match);
       const start = await state();
       expect(start.time).toBe(0);
@@ -50,7 +75,9 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       expect(await state()).toEqual(fired);
       // Sharp: two pixels to a page pixel.
       expect(jpegSize(await readFile(path.join(out, 'whole.jpg')))).toEqual({ width: 640, height: 400 });
-      expect((await readFile(path.join(out, 'close.jpg'))).equals(await readFile(path.join(out, 'whole.jpg')))).toBe(false);
+      expect((await readFile(path.join(out, 'close.jpg'))).equals(await readFile(path.join(out, 'whole.jpg')))).toBe(
+        false,
+      );
 
       await v.press('Escape');
       expect(await v.page.evaluate(() => window.starMelee.state)).toBe('paused');
@@ -69,7 +96,8 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       await v.play(4.9);
       // Where drawing every frame would have taken it: all the way to the ships, at the speed it is limited to.
       const left = await v.page.evaluate(() => {
-        const k = window.starMelee, was = { ...k.renderer.view };
+        const k = window.starMelee,
+          was = { ...k.renderer.view };
         k.renderer.updateCamera(k.world, 0, true);
         const to = { ...k.renderer.view };
         Object.assign(k.renderer.view, was);
@@ -85,11 +113,13 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       await v.press('Escape');
       // The dimming's mask, each time it changes: the still puts it back afterwards.
       await v.page.evaluate(() => {
-        const seen: string[] = [], veil = document.querySelector<HTMLElement>('.veil:has(+ #pause)')!;
+        const seen: string[] = [],
+          veil = document.querySelector<HTMLElement>('.veil:has(+ #pause)')!;
         new MutationObserver(() => seen.push(veil.style.maskImage)).observe(veil, { attributes: true });
         (window as unknown as { masks: string[] }).masks = seen;
       });
-      const mask = () => v.page.evaluate(() => document.querySelector<HTMLElement>('.veil:has(+ #pause)')!.style.maskImage);
+      const mask = () =>
+        v.page.evaluate(() => document.querySelector<HTMLElement>('.veil:has(+ #pause)')!.style.maskImage);
       const before = await mask();
       await v.still('paused', { closeUp: { ship: 0, height: 300 } });
       const masks = await v.page.evaluate(() => (window as unknown as { masks: string[] }).masks);
@@ -100,7 +130,11 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
     await test.step('placed ships are in the middle of the picture', async () => {
       await v.startMatch(match);
       await v.place({ x: 800, y: 500, angle: 90 }, { x: 1200, y: 500 });
-      const at = await v.page.evaluate(() => { const k = window.starMelee, { x, y } = k.renderer.view; return { x, y, angle: k.world!.ships[0].angle, vx: k.world!.ships[1].vx }; });
+      const at = await v.page.evaluate(() => {
+        const k = window.starMelee,
+          { x, y } = k.renderer.view;
+        return { x, y, angle: k.world!.ships[0].angle, vx: k.world!.ships[1].vx };
+      });
       // Between them, a little towards the bigger ship.
       expect(Math.abs(at.x - 1000)).toBeLessThan(50);
       expect(at.y).toBeCloseTo(500, 0);
@@ -114,7 +148,11 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       await v.still('sky');
       const sky = await v.page.evaluate(() => {
         const r = window.starMelee.renderer;
-        return { state: window.starMelee.state, pending: r.texturesPending, pictures: [r.sky!.picture, ...r.sky!.galaxies].map((m) => m.material.opacity) };
+        return {
+          state: window.starMelee.state,
+          pending: r.texturesPending,
+          pictures: [r.sky!.picture, ...r.sky!.galaxies].map((m) => m.material.opacity),
+        };
       });
       expect(sky).toMatchObject({ state: 'playing', pending: 0 });
       for (const opacity of sky.pictures) expect(opacity).toBeGreaterThan(0.1);
@@ -122,8 +160,18 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
 
     // (Last, as it closes the page they share.)
     await test.step('closing fails if the page reported an error, and that one is all there was', async () => {
-      await Promise.all([v.page.waitForEvent('pageerror'), v.page.evaluate(() => { setTimeout(() => { throw new Error('boom'); }); })]);
-      const failed = await v.close().then(() => '', (err: Error) => err.message);
+      await Promise.all([
+        v.page.waitForEvent('pageerror'),
+        v.page.evaluate(() => {
+          setTimeout(() => {
+            throw new Error('boom');
+          });
+        }),
+      ]);
+      const failed = await v.close().then(
+        () => '',
+        (err: Error) => err.message,
+      );
       closed = true;
       expect(failed).toBe('the page reported errors:\nboom');
     });
@@ -136,11 +184,24 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
 test('the game is first played as a player does, but not the one from before a change', async ({ baseURL }) => {
   const out = await mkdtemp(path.join(tmpdir(), 'verify-kit-'));
   /** What openKit says of a game that isn't there. */
-  const said = () => openKit({ url: `${baseURL}no/game/here/`, out, setUp: async (page) => { await page.context().browser()!.close(); throw new Error('went on'); } }).then(() => 'fine', (e: Error) => e.message);
+  const said = () =>
+    openKit({
+      url: `${baseURL}no/game/here/`,
+      out,
+      setUp: async (page) => {
+        await page.context().browser()!.close();
+        throw new Error('went on');
+      },
+    }).then(
+      () => 'fine',
+      (e: Error) => e.message,
+    );
   const side = process.env.VERIFY_SIDE;
   try {
     delete process.env.VERIFY_SIDE;
-    expect(await said()).toMatch(/^Played as a player does, the game went wrong:\n.*no\/game\/here\/\?quality=low answered 404/s);
+    expect(await said()).toMatch(
+      /^Played as a player does, the game went wrong:\n.*no\/game\/here\/\?quality=low answered 404/s,
+    );
     process.env.VERIFY_SIDE = 'before';
     expect(await said()).toBe('went on');
   } finally {

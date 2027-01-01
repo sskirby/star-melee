@@ -35,20 +35,37 @@ export const summon: AbilityRules<SummonAbility> = {
   want: (pilot, ab, { enemy, distance }, { affordable }) => {
     if (ab.drone === 'decoy') return affordable && (beingSought(pilot) || (!!enemy && distance < DECOY_ENEMY_DISTANCE));
     if (ab.drone === 'limpet' && !!enemy && !roomForLimpet(pilot, ab, enemy)) return false;
-    if (ab.drone === 'boarder' && ab.crewFromShip && ab.droneCrew * (ab.count ?? 1) > pilot.ship.crewMax * BIG_LAUNCH) return false;
+    if (ab.drone === 'boarder' && ab.crewFromShip && ab.droneCrew * (ab.count ?? 1) > pilot.ship.crewMax * BIG_LAUNCH)
+      return false;
     return affordable && !!enemy && distance < DRONE_LAUNCH_DISTANCE;
   },
 };
 
 /** Is there room on this enemy for another limpet, once those that are on their way have landed? */
 function roomForLimpet(pilot: AIPilot, { limpet }: SummonAbility, enemy: Ship): boolean {
-  const coming = pilot.world.drones.filter((d) => d.alive && d.type === 'limpet' && d.owner.side === pilot.ship.side).length;
+  const coming = pilot.world.drones.filter(
+    (d) => d.alive && d.type === 'limpet' && d.owner.side === pilot.ship.side,
+  ).length;
   return !!limpet && (enemy.limpets?.length ?? 0) + coming < limpet.most;
 }
 
 /** Should our fighters be home to guard us? While missiles or drones are coming for us, and until those are well gone. */
 export function wantGuard(pilot: AIPilot): boolean {
-  const w = pilot.world, s = pilot.ship, reach = s.recalled ? GUARD_ENDS : GUARD_STARTS;
-  return w.projectiles.some((p) => isLoose(p) && p.owner.side !== s.side && (p.shootable || p.stoppedByShots) && !(p.orbit && !p.launched) && w.arena.distance(s, p) < reach)
-    || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach);
+  const w = pilot.world,
+    s = pilot.ship,
+    reach = s.recalled ? GUARD_ENDS : GUARD_STARTS;
+  return (
+    w.projectiles.some(
+      (p) =>
+        isLoose(p) &&
+        p.owner.side !== s.side &&
+        (p.shootable || p.stoppedByShots) &&
+        !(p.orbit && !p.launched) &&
+        w.arena.distance(s, p) < reach,
+    ) ||
+    w.drones.some(
+      (d) =>
+        isExposed(d) && d.owner.side !== s.side && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach,
+    )
+  );
 }

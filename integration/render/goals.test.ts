@@ -18,28 +18,39 @@ import { attackFlagship, near, play, shared } from '../support/scene-game.ts';
 
 /** A convoy of one transport, a second after its way opened. `before`: how much was in the scene before that. */
 async function convoy() {
-  const { game: k } = await openGame(), { ships, missions: { convoys: spec } } = k.config;
-  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true], sides: [0, 1] }), 2, { convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } } });
+  const { game: k } = await openGame(),
+    {
+      ships,
+      missions: { convoys: spec },
+    } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true], sides: [0, 1] }), 2, {
+    convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } },
+  });
   k.state = 'playing';
   k.setRendering(true);
-  const w = k.world!, [c] = w.convoys, before = k.renderer.scene.children.length;
+  const w = k.world!,
+    [c] = w.convoys,
+    before = k.renderer.scene.children.length;
   for (const s of w.ships) s.invuln = 999;
   play(k, 60);
-  const [t] = w.transports, way = k.renderer.views.get(c.id)!, ship = k.renderer.views.get(t.id)!;
+  const [t] = w.transports,
+    way = k.renderer.views.get(c.id)!,
+    ship = k.renderer.views.get(t.id)!;
   assert.ok(way && ship);
   return { k, w, c, t, way, ship, bar: ship.obj.children.at(-1)!, before };
 }
 
 // (No wider than those: the arena's other copies are only drawn where it is.)
-test('a convoy\'s way is drawn from gate to gate, and once no more come only its arrows and the far gate show', async () => {
+test("a convoy's way is drawn from gate to gate, and once no more come only its arrows and the far gate show", async () => {
   const { c, way } = await convoy();
-  const box = new Box3().setFromObject(way.obj), long = box.max.x - box.min.x;
+  const box = new Box3().setFromObject(way.obj),
+    long = box.max.x - box.min.x;
   assert.ok(long > c.length && long < c.length + 1000, `${long}`);
   assert.ok(box.max.y - box.min.y < 600);
   assert.equal(way.obj.children[0].children.filter((o) => o.visible).length, 2);
 });
 
-test('a transport\'s bar shows what is left of it', async () => {
+test("a transport's bar shows what is left of it", async () => {
   const { w, t, ship, bar } = await convoy();
   t.hp = t.maxHp / 2;
   ship.update(t, w, 0);
@@ -59,19 +70,30 @@ test('a destroyed transport is gone from the scene, its bar is freed, and nothin
 
 /** A wreck to tow, a frame in. `pointed`: what the screen points to, of the wreck and your gate. */
 async function wreck() {
-  const { game: k } = await openGame(), { ships, missions } = k.config;
-  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { tug: { side: 0, spec: missions.tugs } });
+  const { game: k } = await openGame(),
+    { ships, missions } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, {
+    tug: { side: 0, spec: missions.tugs },
+  });
   k.state = 'playing';
   k.setRendering(true);
-  const w = k.world!, [h] = w.hulks, [me, other] = w.ships, pointed = () => k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
+  const w = k.world!,
+    [h] = w.hulks,
+    [me, other] = w.ships,
+    pointed = () =>
+      k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
   for (const s of w.ships) s.invuln = 999;
   play(k, 1);
-  const view = k.renderer.views.get(h.id) as HulkView, look = () => k.renderer.updateCamera(w, 1, true), gates = w.gates.map((g) => (k.renderer.views.get(g.id) as GateView).portal.mesh);
+  const view = k.renderer.views.get(h.id) as HulkView,
+    look = () => k.renderer.updateCamera(w, 1, true),
+    gates = w.gates.map((g) => (k.renderer.views.get(g.id) as GateView).portal.mesh);
   return { k, w, h, me, other, pointed, view, look, gates };
 }
 /** Ship `by` has taken the wreck in tow, and the other one is further off. */
 async function towed(by: 0 | 1) {
-  const f = await wreck(), { k, w, h, look } = f, s = w.ships[by];
+  const f = await wreck(),
+    { k, w, h, look } = f,
+    s = w.ships[by];
   for (const one of w.ships) Object.assign(one, { x: h.x + (one === s ? 90 : 300), y: h.y, vx: h.vx, vy: h.vy });
   play(k, 1);
   look();
@@ -89,7 +111,10 @@ test('a wreck that nobody tows has no cable, and is pointed to when it is out of
   assert.deepEqual(pointed(), [], 'nor once it is decided');
 });
 
-for (const [who, by, at] of [['your ship', 0, ['gate 0']], ['the other side\'s ship', 1, []]] as const) {
+for (const [who, by, at] of [
+  ['your ship', 0, ['gate 0']],
+  ["the other side's ship", 1, []],
+] as const) {
   test(`when ${who} tows the wreck there is a cable between them, and ${at.length ? 'your gate is pointed to' : 'nothing is pointed to'}`, async () => {
     const { k, w, h, s, view, pointed } = await towed(by);
     assert.ok(view.cable.visible);
@@ -122,28 +147,41 @@ test('a wreck that is let go is pointed to only once it is out of view', async (
 test('the cable of a wreck is freed with its view', async () => {
   const { view } = await towed(0);
   let freed = 0;
-  view.cable.addEventListener('dispose', () => { freed++; });
+  view.cable.addEventListener('dispose', () => {
+    freed++;
+  });
   view.dispose();
   assert.equal(freed, 1);
 });
 
 test('the transport in front is pointed to while none is in view', async () => {
-  const { game: k } = await openGame(), { ships, missions } = k.config;
-  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { convoy: { side: 1, count: 2, spec: { ...missions.convoys, first: 0, every: 2 } } });
+  const { game: k } = await openGame(),
+    { ships, missions } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, {
+    convoy: { side: 1, count: 2, spec: { ...missions.convoys, first: 0, every: 2 } },
+  });
   k.state = 'playing';
   k.setRendering(true);
-  const w = k.world!, { arena } = w, [me] = w.ships, pointed = () => k.renderer.outOfView(w).filter((p) => p.transport);
+  const w = k.world!,
+    { arena } = w,
+    [me] = w.ships,
+    pointed = () => k.renderer.outOfView(w).filter((p) => p.transport);
   for (const s of w.ships) s.invuln = 999;
   play(k, 300);
   assert.equal(w.transports.length, 2);
-  const look = (x: number, y: number) => { for (const s of w.ships) Object.assign(s, { x, y, vx: 0, vy: 0 }); k.renderer.updateCamera(w, 1, true); };
-  const [first] = w.transports, away = arena.pointAt(0.5, first.y > 0 ? 0.02 : 0.98);
+  const look = (x: number, y: number) => {
+    for (const s of w.ships) Object.assign(s, { x, y, vx: 0, vy: 0 });
+    k.renderer.updateCamera(w, 1, true);
+  };
+  const [first] = w.transports,
+    away = arena.pointAt(0.5, first.y > 0 ? 0.02 : 0.98);
   look(away.x, away.y);
   const [p, ...others] = pointed();
   assert.deepEqual([p.transport, others.length], [missions.convoys.color, 0]);
   assert.equal(Math.sign(p.way.x), Math.sign(arena.dx(me, first)), 'the way to it');
   const second = w.transports[1];
-  second.x = away.x; second.y = away.y;
+  second.x = away.x;
+  second.y = away.y;
   assert.equal(pointed().length, 0, 'one behind it is in view');
   look(first.x, first.y);
   assert.equal(pointed().length, 0);
@@ -151,14 +189,19 @@ test('the transport in front is pointed to while none is in view', async () => {
 
 /** The way out has been called for in a fight. `look` puts the camera somewhere else. */
 async function wayOutCalled() {
-  const { game: k } = await openGame(), { ships, campaign } = k.config;
-  k.newWorld(seated(ships.slice(0, 3), { humans: [true, false, false], sides: [0, 0, 1] }), 2, { wayOut: { ...campaign.retreat, away: 2000 } });
+  const { game: k } = await openGame(),
+    { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 3), { humans: [true, false, false], sides: [0, 0, 1] }), 2, {
+    wayOut: { ...campaign.retreat, away: 2000 },
+  });
   k.state = 'playing';
   k.setRendering(true);
-  const w = k.world!, pointed = () => k.renderer.outOfView(w).filter((p) => p.wayOut !== undefined);
+  const w = k.world!,
+    pointed = () => k.renderer.outOfView(w).filter((p) => p.wayOut !== undefined);
   for (const s of w.ships) s.invuln = 999;
   callWayOut(w, 0);
-  const gate = wayOutOf(w, 0)!, portal = () => (k.renderer.views.get(gate.id) as GateView).portal.mesh.material.uniforms;
+  const gate = wayOutOf(w, 0)!,
+    portal = () => (k.renderer.views.get(gate.id) as GateView).portal.mesh.material.uniforms;
   // (The camera of a player in a crowd, which stays with their ship while others are far from it, may lose it.)
   const look = (x: number, y: number) => Object.assign(k.renderer.view, { x, y, h: 900 });
   const open = () => play(k, 60 * campaign.retreat.openSeconds + 30);
@@ -170,7 +213,10 @@ test('the way out of a fight is in view as it opens, and then stands open and in
   assert.ok(framed(w).some((f) => f.id === gate.id));
   open();
   assert.deepEqual([gate.t, portal().uOpen.value, portal().uFlare.value < 0.5], [0, 1, true]);
-  assert.ok(framed(w).some((f) => f.id === gate.id), 'also once it is open');
+  assert.ok(
+    framed(w).some((f) => f.id === gate.id),
+    'also once it is open',
+  );
 });
 
 test('the way out of a fight is pointed to when it is out of view, and not while it is in view', async () => {
@@ -184,16 +230,26 @@ test('the way out of a fight is pointed to when it is out of view, and not while
   assert.equal(pointed().length, 0);
 });
 
-const shownMeshes = (o: Object3D): number => { let n = 0; o.traverseVisible((x) => { if ((x as Mesh).isMesh) n++; }); return n; };
+const shownMeshes = (o: Object3D): number => {
+  let n = 0;
+  o.traverseVisible((x) => {
+    if ((x as Mesh).isMesh) n++;
+  });
+  return n;
+};
 /** The fight with the flagship, which is behind its shield. `guarded`: how much of its port part shows. */
 async function flagship() {
-  const p = await openGame(), { game: k } = p;
+  const p = await openGame(),
+    { game: k } = p;
   attackFlagship(k, true);
   k.startsIn = 0;
   k.setRendering(true);
   play(k, 2);
-  const w = k.world!, boss = w.ships.find((s) => s.flagship)!, part = (name: string) => w.parts.find((o) => o.name === name)!;
-  const viewOf = (id: number) => k.renderer.views.get(id)!, hull = () => shownMeshes(k.renderer.shipView(boss.id)!.hull);
+  const w = k.world!,
+    boss = w.ships.find((s) => s.flagship)!,
+    part = (name: string) => w.parts.find((o) => o.name === name)!;
+  const viewOf = (id: number) => k.renderer.views.get(id)!,
+    hull = () => shownMeshes(k.renderer.shipView(boss.id)!.hull);
   const flames = () => k.renderer.shipView(boss.id)!.model.flames.filter((f) => f.visible).length;
   const shootOff = (name: string) => damage(w, part(name), 1000, boss.x, boss.y);
   return { p, k, w, boss, part, viewOf, hull, flames, shootOff, guarded: shownMeshes(viewOf(part('port').id).obj) };
@@ -201,8 +257,14 @@ async function flagship() {
 const shieldUp = shared(flagship);
 /** The flagship's escorts are beaten, so its shield is down. */
 const shieldDown = shared(async () => {
-  const f = await shieldUp(), { k, w, boss } = f;
-  for (const s of w.ships) if (s !== boss && s.side === boss.side) { s.shield = s.invuln = s.arriving = 0; w.fleets[boss.player] = [boss.cfg]; w.damageShip(s, 999); }
+  const f = await shieldUp(),
+    { k, w, boss } = f;
+  for (const s of w.ships)
+    if (s !== boss && s.side === boss.side) {
+      s.shield = s.invuln = s.arriving = 0;
+      w.fleets[boss.player] = [boss.cfg];
+      w.damageShip(s, 999);
+    }
   boss.invuln = boss.arriving = 0;
   play(k, 2);
   assert.equal(boss.flagship!.phase, 2);
@@ -210,8 +272,9 @@ const shieldDown = shared(async () => {
   return f;
 });
 
-test('while the flagship\'s shield is up, the HUD says to beat its escorts, and a hit on the shield does not blind anyone', async () => {
-  const { p, k, w, boss, part } = await shieldUp(), port = part('port');
+test("while the flagship's shield is up, the HUD says to beat its escorts, and a hit on the shield does not blind anyone", async () => {
+  const { p, k, w, boss, part } = await shieldUp(),
+    port = part('port');
   assert.ok(p.text('hold-clock').startsWith('Shielded: beat its'), p.text('hold-clock'));
   damage(w, port, 1, port.x, port.y);
   k.renderer.abilityFx.handleEvents(w.events, w);
@@ -220,16 +283,18 @@ test('while the flagship\'s shield is up, the HUD says to beat its escorts, and 
 });
 
 test('a part of the flagship shows its dashes, what has filled up and the glow in its barrel only while it aims', async () => {
-  const { k, part, viewOf } = await shieldUp(), nose = part('nose');
+  const { k, part, viewOf } = await shieldUp(),
+    nose = part('nose');
   nose.aim = 0.5;
   play(k, 1);
   const aiming = shownMeshes(viewOf(nose.id).obj);
-  nose.aim = 0; nose.rest = 5;
+  nose.aim = 0;
+  nose.rest = 5;
   play(k, 1);
   assert.equal(aiming - shownMeshes(viewOf(nose.id).obj), 3);
 });
 
-test('once the flagship\'s shield is down, the HUD says to shoot it apart, and its parts get their bars', async () => {
+test("once the flagship's shield is down, the HUD says to shoot it apart, and its parts get their bars", async () => {
   const { p, part, viewOf, guarded } = await shieldDown();
   assert.equal(p.text('hold-clock'), 'Shield down: shoot it apart');
   assert.equal(shownMeshes(viewOf(part('port').id).obj) - guarded, 2, 'the bar');
@@ -237,7 +302,9 @@ test('once the flagship\'s shield is down, the HUD says to shoot it apart, and i
 
 // (The last to look at this flagship: it shoots it apart.)
 test('a part of the flagship that is shot off is gone from its hull, with its flames, and so are the girders of its nose', async () => {
-  const { k, w, boss, part, hull, flames, shootOff } = await shieldDown(), port = part('port'), whole = hull();
+  const { k, w, boss, part, hull, flames, shootOff } = await shieldDown(),
+    port = part('port'),
+    whole = hull();
   const girders = () => k.renderer.shipView(boss.id)!.hull.getObjectByName('girders')!.visible;
   assert.equal(flames(), 3);
   damage(w, port, 1000, port.x, port.y);
@@ -260,9 +327,15 @@ test('the flagship has a picture of its own, not that of the ship it is made fro
   const { game: k } = await openGame();
   k.setMode('campaign');
   setOut(k);
-  const wedge = k.shipById(k.campaign.run!.rules.flagship.ship)!, asked: string[] = [], get = (k.portraits as any).get;
-  (k.portraits as any).get = (key: string) => { asked.push(key); return null; };
-  k.portraits.ship(wedge); k.portraits.ship(k.campaign.run!.flagship);
+  const wedge = k.shipById(k.campaign.run!.rules.flagship.ship)!,
+    asked: string[] = [],
+    get = (k.portraits as any).get;
+  (k.portraits as any).get = (key: string) => {
+    asked.push(key);
+    return null;
+  };
+  k.portraits.ship(wedge);
+  k.portraits.ship(k.campaign.run!.flagship);
   (k.portraits as any).get = get;
   assert.notEqual(asked[0], asked[1]);
 });

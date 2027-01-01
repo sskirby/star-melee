@@ -33,7 +33,9 @@ export function wait(ms: number): void {
 }
 
 /** This much time goes by while no page's timers run: they are all asleep. */
-export function sleepThrough(ms: number): void { now += ms; }
+export function sleepThrough(ms: number): void {
+  now += ms;
+}
 
 /** The config files, but with no countdown: a match begins at once, and goes on at once after a pause. */
 export const shipped = loadConfig(readJson);
@@ -53,19 +55,24 @@ export class RoomLink implements Channel {
   onPart?: () => void;
   onSpectator: ((ch: Channel) => boolean) | null = null;
 
-  get onMessage(): (m: Received) => void { return this.#listener ?? (() => {}); }
+  get onMessage(): (m: Received) => void {
+    return this.#listener ?? (() => {});
+  }
   set onMessage(listener: (m: Received) => void) {
     this.#listener = listener;
     while (this.#waiting.length) listener(this.#waiting.shift()!);
   }
 
-  send(m: NetMessage): void { if (!this.closed && !this.loses(m)) this.sending.push(JSON.stringify(m)); }
+  send(m: NetMessage): void {
+    if (!this.closed && !this.loses(m)) this.sending.push(JSON.stringify(m));
+  }
 
   /** The next message this end sent arrives at the other. False if there is none. */
   deliver(): boolean {
     const json = this.sending.shift();
     if (json === undefined) return false;
-    const m = JSON.parse(json) as Received, to = this.other;
+    const m = JSON.parse(json) as Received,
+      to = this.other;
     if (to.closed) return true;
     if (to.#listener) to.#listener(m);
     else to.#waiting.push(m);
@@ -129,7 +136,8 @@ export class RoomLink implements Channel {
 
 /** Both ends of a new connection. */
 export function connection(): [RoomLink, RoomLink] {
-  const a = new RoomLink(), b = new RoomLink();
+  const a = new RoomLink(),
+    b = new RoomLink();
   a.other = b;
   b.other = a;
   return [a, b];
@@ -227,11 +235,16 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
 
   /** Deliver everything on its way, and the answers to it. Spectators show the picker as it is by then. */
   settle(): void {
-    for (let moved = true; moved;) {
+    for (let moved = true; moved; ) {
       moved = false;
       for (const l of this.links) while (l.deliver()) moved = true;
       // (A moment later in a browser: OnlineSession.viewCame. In a melee they may have something to say to it.)
-      if (!moved) for (const g of [this.guest, ...this.watchers]) if (g.online?.newestView) { g.online.showNewestView(); moved = true; }
+      if (!moved)
+        for (const g of [this.guest, ...this.watchers])
+          if (g.online?.newestView) {
+            g.online.showNewestView();
+            moved = true;
+          }
     }
   }
 
@@ -255,11 +268,23 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
    * The guest draws only every `guestFrames`th of them, and the host every `hostFrames`th. While `stands` says so, the
    * page of player 0 or 1 stands still, and then has one long frame, as the real loop plays it (Game.frame).
    */
-  play(seconds: number, rate: number, lag: number | ((at: number) => number), seen: () => void = () => {}, guestFrames = 1, hostFrames = 1, stands: (at: number, player: number) => boolean = () => false): void {
+  play(
+    seconds: number,
+    rate: number,
+    lag: number | ((at: number) => number),
+    seen: () => void = () => {},
+    guestFrames = 1,
+    hostFrames = 1,
+    stands: (at: number, player: number) => boolean = () => false,
+  ): void {
     const missed = [0, 0];
     const tick = (p: 0 | 1, dt: number) => {
-      if (stands(i / rate, p)) { missed[p] += dt; return; }
-      const g = p ? this.guest : this.host, passed = missed[p] + dt;
+      if (stands(i / rate, p)) {
+        missed[p] += dt;
+        return;
+      }
+      const g = p ? this.guest : this.host,
+        passed = missed[p] + dt;
       missed[p] = 0;
       if (g.online) g.online.pace.asleep += Math.max(0, passed - 0.1);
       g.tick(Math.min(0.1, passed));
@@ -274,7 +299,10 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
       if (i % guestFrames === 0) tick(1, guestFrames / rate);
       for (const [l, times] of due) {
         while (times.length < l.sending.length) times.push(at + (typeof lag === 'number' ? lag : lag(at)));
-        while (times.length && times[0] <= at) { times.shift(); l.deliver(); }
+        while (times.length && times[0] <= at) {
+          times.shift();
+          l.deliver();
+        }
       }
       seen();
     }
@@ -304,7 +332,9 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
   }
 
   /** `f` of everyone, host first. */
-  all<T>(f: (g: H | G | W) => T): T[] { return [this.host, this.guest, ...this.watchers].map(f); }
+  all<T>(f: (g: H | G | W) => T): T[] {
+    return [this.host, this.guest, ...this.watchers].map(f);
+  }
 }
 
 const open: (() => void)[] = [];
@@ -314,10 +344,20 @@ afterEach(() => {
 });
 
 /** These two, joined, with the guest playing by the host's config. */
-export async function meet<H extends Player, G extends Player, W extends Player = FakeGame>(host: H, guest: G): Promise<Room<H, G, W>> {
+export async function meet<H extends Player, G extends Player, W extends Player = FakeGame>(
+  host: H,
+  guest: G,
+): Promise<Room<H, G, W>> {
   const r = new Room<H, G, W>(host, guest);
-  open.push(() => r.all((g) => { if (g.online) g.leaveOnline(); }));
-  r.settleTo(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
+  open.push(() =>
+    r.all((g) => {
+      if (g.online) g.leaveOnline();
+    }),
+  );
+  r.settleTo(
+    () => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash,
+    "the guest has the host's config",
+  );
   return r;
 }
 

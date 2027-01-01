@@ -14,7 +14,10 @@ import { missionFight, missionRules } from '../../src/fight-setup/missions.ts';
 async function duelling() {
   const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
   const views = () => w.ships.map((s) => r.shipView(s.id)!);
-  const marks = () => { k.tick(1 / 60); return views().map((v) => v.mark); };
+  const marks = () => {
+    k.tick(1 / 60);
+    return views().map((v) => v.mark);
+  };
   return { k, w, r, views, marks };
 }
 
@@ -34,12 +37,28 @@ test('no two marks have the same outline', () => {
 });
 
 test('a mark is drawn the same way up in the HUD as under the ship', () => {
-  assert.equal(markPath({ name: 'apex up', parts: [[[-1, -1], [1, -1], [0, 1]]] }), 'M-1 1L1 1L0 -1Z');
+  assert.equal(
+    markPath({
+      name: 'apex up',
+      parts: [
+        [
+          [-1, -1],
+          [1, -1],
+          [0, 1],
+        ],
+      ],
+    }),
+    'M-1 1L1 1L0 -1Z',
+  );
 });
 
 test('there is a mark for everyone in the fullest mission, so none is used twice', async () => {
-  const { game: { config } } = await openGame(), { ships, missions } = config, players = 4;
-  const ours = Array<typeof ships[0]>(players).fill(ships[0]);
+  const {
+      game: { config },
+    } = await openGame(),
+    { ships, missions } = config,
+    players = 4;
+  const ours = Array<(typeof ships)[0]>(players).fill(ships[0]);
   for (const { id } of missions.list) {
     for (const level of ['easy', 'normal', 'hard'] as const) {
       const { seats } = missionFight(missionRules(config), ships, { id, level }, ours, players, 1);
@@ -50,13 +69,20 @@ test('there is a mark for everyone in the fullest mission, so none is used twice
 
 test('each ship carries the mark of its player, in their colour', async () => {
   const { r, marks } = await duelling();
-  assert.deepEqual(marks().map((m) => [m.mark.name, `#${m.mesh.material.color.getHexString()}`]), [[shipMark(0).name, r.colors[0]], [shipMark(1).name, r.colors[1]]]);
+  assert.deepEqual(
+    marks().map((m) => [m.mark.name, `#${m.mesh.material.color.getHexString()}`]),
+    [
+      [shipMark(0).name, r.colors[0]],
+      [shipMark(1).name, r.colors[1]],
+    ],
+  );
 });
 
 test('a mark stays upright under its ship, whichever way the ship points', async () => {
   const { w, views, marks } = await duelling();
   w.ships[0].angle = radians(2);
-  const [{ mesh }] = marks(), { obj, reach } = views()[0];
+  const [{ mesh }] = marks(),
+    { obj, reach } = views()[0];
   obj.updateMatrixWorld(true);
   const at = mesh.getWorldPosition(obj.position.clone());
   near(at.x, obj.position.x, 1e-6, 'under it');
@@ -66,7 +92,9 @@ test('a mark stays upright under its ship, whichever way the ship points', async
 
 /** How far below its ship's ring the first ship's mark is, and how big it is, both in CSS pixels. */
 function onScreen({ r, views, marks }: Awaited<ReturnType<typeof duelling>>) {
-  const [{ mesh, down }] = marks(), { reach, model } = views()[0], pixel = r.view.h / window.innerHeight;
+  const [{ mesh, down }] = marks(),
+    { reach, model } = views()[0],
+    pixel = r.view.h / window.innerHeight;
   mesh.geometry.computeBoundingBox();
   const { min, max } = mesh.geometry.boundingBox!;
   return { below: (down - reach) / pixel, across: ((max.x - min.x) * mesh.scale.x * model.root.scale.x) / pixel };
@@ -79,28 +107,34 @@ test('a mark is small, and just below its ship', async () => {
 });
 
 test('a mark is as big on the screen however far the camera is', async () => {
-  const fight = await duelling(), { k, w, r } = fight;
-  const apart = (dx: number) => w.ships.forEach((ship, i) => Object.assign(ship, { x: 500 + i * dx, y: 600, vx: 0, vy: 0 }));
+  const fight = await duelling(),
+    { k, w, r } = fight;
+  const apart = (dx: number) =>
+    w.ships.forEach((ship, i) => Object.assign(ship, { x: 500 + i * dx, y: 600, vx: 0, vy: 0 }));
   apart(200);
   play(k, 240);
-  const near0 = onScreen(fight), height = r.view.h;
+  const near0 = onScreen(fight),
+    height = r.view.h;
   apart(2000);
   play(k, 120);
   assert.ok(r.view.h > height * 1.2, 'the camera has pulled back');
   near(onScreen(fight).across, near0.across, 0.2);
 });
 
-test('a mark is its player\'s colour over a black edge', async () => {
-  const { r, marks } = await duelling(), [{ mesh }] = marks(), light = mesh.geometry.getAttribute('color').array;
+test("a mark is its player's colour over a black edge", async () => {
+  const { r, marks } = await duelling(),
+    [{ mesh }] = marks(),
+    light = mesh.geometry.getAttribute('color').array;
   const fill = light.length / 9; // (8 copies make the edge, and the fill is drawn over them)
   assert.ok(light.slice(0, -fill).every((c) => c === 0) && light.slice(-fill).every((c) => c === 1));
   assert.equal(`#${mesh.material.color.getHexString()}`, r.colors[0]);
 });
 
-test('a power-up\'s ring pushes the mark out clear of it', async () => {
+test("a power-up's ring pushes the mark out clear of it", async () => {
   const { w, r, views, marks } = await duelling();
-  w.ships[0].boost = { t: 5, duration: 10, what: { color: '#ffffff' } } as NonNullable<typeof w.ships[0]['boost']>;
-  const [{ down }] = marks(), { boost, model } = views()[0];
+  w.ships[0].boost = { t: 5, duration: 10, what: { color: '#ffffff' } } as NonNullable<(typeof w.ships)[0]['boost']>;
+  const [{ down }] = marks(),
+    { boost, model } = views()[0];
   const ring = (boost.mesh.geometry as RingGeometry).parameters.outerRadius * model.root.scale.x;
   assert.ok(down - MARK_SIZE * r.pixel > ring, `${down}, and the ring reaches ${ring}`);
 });
@@ -108,20 +142,28 @@ test('a power-up\'s ring pushes the mark out clear of it', async () => {
 test('a cloaked ship has no mark, which would give it away', async () => {
   const { w, marks } = await duelling();
   w.ships[0].cloak = 5;
-  assert.deepEqual(marks().map((m) => m.mesh.visible), [false, true]);
+  assert.deepEqual(
+    marks().map((m) => m.mesh.visible),
+    [false, true],
+  );
 });
 
 test('the pause screen leaves the marks clear, along with their ships', async () => {
   const { w, r, marks } = await duelling();
   marks();
-  const spots = r.shipSpots(w), [ship, , mark] = spots;
+  const spots = r.shipSpots(w),
+    [ship, , mark] = spots;
   assert.equal(spots.length, 4);
   near(mark.x, ship.x, 1e-6);
   assert.ok(mark.y > ship.y + ship.r, 'below it on the screen');
 });
 
 /** Who flies the two ships of a duel, and when the marks are there. */
-const WHO = [['two people', [true, true], true], ['one person and the computer', [true, false], false], ['two computers', [false, false], false]] as const;
+const WHO = [
+  ['two people', [true, true], true],
+  ['one person and the computer', [true, false], false],
+  ['two computers', [false, false], false],
+] as const;
 const TWO_MARKS = [shipMark(0).name, shipMark(1).name];
 
 /** The marks that the HUD's boxes name, in order. */
@@ -129,7 +171,10 @@ const boxed = (p: BareGame) => [...p.html('id="hud"').matchAll(/aria-label="([^"
 /** The marks under the ships, in order. */
 function under({ game }: BareGame): string[] {
   game.tick(1 / 60);
-  return game.world!.ships.map((s) => game.renderer.shipView(s.id)!.mark).filter((m) => m.mesh.visible).map((m) => m.mark.name);
+  return game
+    .world!.ships.map((s) => game.renderer.shipView(s.id)!.mark)
+    .filter((m) => m.mesh.visible)
+    .map((m) => m.mark.name);
 }
 /** Where a duel between these shows marks: under the ships, and in the HUD's boxes. */
 async function inADuel(humans: readonly [boolean, boolean], shown?: 'auto' | 'on' | 'off') {
@@ -167,7 +212,8 @@ test('marks come and go in a fight as the setting changes', async () => {
 });
 
 test('a box is wider by its mark, and only while it has one', async () => {
-  const p = await openGame(), width = () => [274, 260].filter((w) => p.html('id="hud"').includes(`w-[${w}px]`));
+  const p = await openGame(),
+    width = () => [274, 260].filter((w) => p.html('id="hud"').includes(`w-[${w}px]`));
   p.game.startMatch({ seed: 1, ships: ['red_marlin', 'bastion_carrier'], humans: [true, false] });
   assert.deepEqual(width(), [260]);
   p.game.changeSetting('shipMarks', 'on');
@@ -176,7 +222,8 @@ test('a box is wider by its mark, and only while it has one', async () => {
 
 /** A melee of two people, or one, with two computers, all in the HUD's boxes. */
 async function melee(second: 'player 2' | 'computer') {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   for (const who of [second, 'computer', 'computer'] as const) game.seating.addSeat(who);
   game.startMatch({ seed: 1 });
@@ -185,9 +232,11 @@ async function melee(second: 'player 2' | 'computer') {
 }
 
 test('each box of a melee of two people and computers shows the mark of its own player', async () => {
-  const p = await melee('player 2'), { ships } = p.game.world!;
+  const p = await melee('player 2'),
+    { ships } = p.game.world!;
   assert.equal(boxed(p).length, ships.length, 'one mark a box');
-  for (const { player } of ships) assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
+  for (const { player } of ships)
+    assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
 });
 
 test('a melee of one person against computers has no marks', async () => {
@@ -195,5 +244,8 @@ test('a melee of one person against computers has no marks', async () => {
 });
 
 test('an online duel is one of two people, for both of them', async () => {
-  assert.deepEqual((await duelUnderway()).all((g) => g.severalFly), [true, true]);
+  assert.deepEqual(
+    (await duelUnderway()).all((g) => g.severalFly),
+    [true, true],
+  );
 });

@@ -16,31 +16,87 @@ import type { Game } from '../../app/main.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
-import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from '../../ui/kit/picker-ui.tsx';
+import {
+  OwnTeam,
+  PickerKeys,
+  playersNews,
+  ReadyTag,
+  rowNews,
+  SkillPicker,
+  TEAM_TAP_HINT,
+  TeamPick,
+} from '../../ui/kit/picker-ui.tsx';
 
 type GameProps = { g: Game };
 type PlayerProps = GameProps & { i: number };
-
 
 // ---------------------------------------------------------------- menu
 
 /** Who has seat i, over their team, in two lines: the second is for your name (offline for what your `keys` do), or a computer's `skill`, which online only the host sets. */
 function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
-  const pick = g.picks[i], o = g.online, me = o?.me ?? -1, mine = g.seating.mayKeep(i), host = !o || me === 0;
-  const note = !pick.human ? `Skill: ${SKILL_NAMES[pick.skill]}` : pick.away ? 'Switched away' : pick.ready ? '' : i === 0 ? 'Host, choosing' : 'Choosing';
+  const pick = g.picks[i],
+    o = g.online,
+    me = o?.me ?? -1,
+    mine = g.seating.mayKeep(i),
+    host = !o || me === 0;
+  const note = !pick.human
+    ? `Skill: ${SKILL_NAMES[pick.skill]}`
+    : pick.away
+      ? 'Switched away'
+      : pick.ready
+        ? ''
+        : i === 0
+          ? 'Host, choosing'
+          : 'Choosing';
   return (
     // (On a phone in one line, but for a computer's skill, to leave the room to the ships.)
-    <div className={cx('mb-2 flex shrink-0 flex-col gap-1 phone:mb-1', mine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'))}>
-      <h2 id={`player-name-${i}`} className={cx('m-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm', mine && 'phone:shrink-0', pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'))}>
-        <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>{o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}{pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
+    <div
+      className={cx(
+        'mb-2 flex shrink-0 flex-col gap-1 phone:mb-1',
+        mine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'),
+      )}
+    >
+      <h2
+        id={`player-name-${i}`}
+        className={cx(
+          'm-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm',
+          mine && 'phone:shrink-0',
+          pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'),
+        )}
+      >
+        <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>
+        {o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}
+        {pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
       </h2>
-      <div className={cx('flex items-center gap-1.5', mine && !o ? 'min-h-8.5 phone:min-h-6' /* (two lines, as the names of keys can be long) */ : 'h-8.5 phone:h-6', mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]')}>
-        {mine ? o ? <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" /> : <><p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p><RemoveSeat g={g} i={i} /></>
-          : host && !pick.human
-          ? <>{skill}<RemoveSeat g={g} i={i} /></>
-          : <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{note}</span>}
+      <div
+        className={cx(
+          'flex items-center gap-1.5',
+          mine && !o
+            ? 'min-h-8.5 phone:min-h-6' /* (two lines, as the names of keys can be long) */
+            : 'h-8.5 phone:h-6',
+          mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]',
+        )}
+      >
+        {mine ? (
+          o ? (
+            <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />
+          ) : (
+            <>
+              <p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p>
+              <RemoveSeat g={g} i={i} />
+            </>
+          )
+        ) : host && !pick.human ? (
+          <>
+            {skill}
+            <RemoveSeat g={g} i={i} />
+          </>
+        ) : (
+          <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{note}</span>
+        )}
       </div>
-    </div>);
+    </div>
+  );
 }
 
 // On a phone what is drawn in a seat is about 20 px high: a finger may land this far round it, over the name above it and the gap under it.
@@ -48,26 +104,64 @@ const SEAT_TAP = 'phone:relative phone:after:absolute phone:after:-top-3 phone:a
 
 const RemoveSeat = ({ g, i }: PlayerProps) => {
   const who = g.picks[i].human ? 'player' : 'computer';
-  return g.seating.mayRemoveSeat(i)
-    ? <Button className={cx('remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs', SEAT_TAP, 'phone:after:-left-0.5 phone:after:-right-2')} aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.seating.removeSeat(i)}>✕</Button>
-    : null;
+  return g.seating.mayRemoveSeat(i) ? (
+    <Button
+      className={cx(
+        'remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs',
+        SEAT_TAP,
+        'phone:after:-left-0.5 phone:after:-right-2',
+      )}
+      aria-label={`Remove ${who} ${i + 1}`}
+      title={`Remove this ${who}`}
+      onClick={() => g.seating.removeSeat(i)}
+    >
+      ✕
+    </Button>
+  ) : null;
 };
 
-const SIDES_NAMES: Record<Game['sides'], string> = { duel: 'Duel', free: 'Free for all', teams: 'Two teams', pve: 'PvE' };
+const SIDES_NAMES: Record<Game['sides'], string> = {
+  duel: 'Duel',
+  free: 'Free for all',
+  teams: 'Two teams',
+  pve: 'PvE',
+};
 
 /** A duel, everyone for themselves, two teams, or one with a mission. */
 const SidesSwitch = ({ g }: GameProps) => (
   <SwitchRow id="sides" label="Sides">
-    {(['duel', ...MELEE_SIDES] as const).map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.sides === sides} disabled={!g.mayPickMode} onClick={() => g.pickSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
-  </SwitchRow>);
+    {(['duel', ...MELEE_SIDES] as const).map((sides) => (
+      <SwitchButton
+        key={sides}
+        data-sides={sides}
+        pressed={g.sides === sides}
+        disabled={!g.mayPickMode}
+        onClick={() => g.pickSides(sides)}
+      >
+        {SIDES_NAMES[sides]}
+      </SwitchButton>
+    ))}
+  </SwitchRow>
+);
 
 const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
 
 /** What two teams fight about. */
 const GoalSwitch = ({ g }: GameProps) => (
   <SwitchRow id="goal" label="Goal">
-    {GOAL_KINDS.map((kind) => <SwitchButton key={kind} data-goal={kind} pressed={g.seating.goal.kind === kind} disabled={!g.mayPickMode} onClick={() => g.seating.setGoal({ kind })}>{GOAL_NAMES[kind]}</SwitchButton>)}
-  </SwitchRow>);
+    {GOAL_KINDS.map((kind) => (
+      <SwitchButton
+        key={kind}
+        data-goal={kind}
+        pressed={g.seating.goal.kind === kind}
+        disabled={!g.mayPickMode}
+        onClick={() => g.seating.setGoal({ kind })}
+      >
+        {GOAL_NAMES[kind]}
+      </SwitchButton>
+    ))}
+  </SwitchRow>
+);
 
 /** What there is to choose on the melee's tab, a duel or not. */
 export const MeleeOptions = ({ g }: GameProps) => (
@@ -75,72 +169,200 @@ export const MeleeOptions = ({ g }: GameProps) => (
     <SidesSwitch g={g} />
     {g.sides === 'teams' && <GoalSwitch g={g} />}
     <ArenaOptions g={g} />
-  </>);
+  </>
+);
 
 /** What is picked of them, in the few words there is room for on the tab: the sides, and what is out of the ordinary. */
-export const pickedSides = (g: Game): string => [SIDES_NAMES[g.sides], g.seating.hasGoal && GOAL_NAMES[g.seating.goal.kind], arenaWord(g)].filter(Boolean).join(' · ');
+export const pickedSides = (g: Game): string =>
+  [SIDES_NAMES[g.sides], g.seating.hasGoal && GOAL_NAMES[g.seating.goal.kind], arenaWord(g)]
+    .filter(Boolean)
+    .join(' · ');
 
 /** What a team does about the convoy or the wrecks, and, once for both, to have it the other way round. */
 const TeamRole = ({ g, side }: GameProps & { side: number }) => (
   <span className="role ml-auto flex items-center gap-2 text-sm text-gold phone:gap-1 phone:text-xs">
     {g.seating.goal.attackers === side ? 'Attacks' : 'Defends'}
-    {side === 0 && g.mayPickMode && <ChipButton className="swap-roles phone:z-1 phone:after:-bottom-1.25" /* (a little over the areas of the pilots' chips below, which have more to spare) */ label={`Let the ${TEAM_NAMES[1 - g.seating.goal.attackers].toLowerCase()} attack`} onClick={() => g.seating.setGoal({ attackers: 1 - g.seating.goal.attackers })}>Swap</ChipButton>}
-  </span>);
+    {side === 0 && g.mayPickMode && (
+      <ChipButton
+        className="swap-roles phone:z-1 phone:after:-bottom-1.25" /* (a little over the areas of the pilots' chips below, which have more to spare) */
+        label={`Let the ${TEAM_NAMES[1 - g.seating.goal.attackers].toLowerCase()} attack`}
+        onClick={() => g.seating.setGoal({ attackers: 1 - g.seating.goal.attackers })}
+      >
+        Swap
+      </ChipButton>
+    )}
+  </span>
+);
 
 /** What to call whoever has seat i, in the menu. */
-const seatName = (g: Game, i: number): string => (g.online ? g.online.nameOf(i) : `${g.seating.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`);
+const seatName = (g: Game, i: number): string =>
+  g.online ? g.online.nameOf(i) : `${g.seating.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`;
 
 /** The line round a team's ships, small: a circle, or a diamond on its corner. */
-const TeamMark = ({ side }: { side: number }) => <i aria-hidden="true" className={cx('inline-block border-2 border-(--pc)', side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full')} />;
+const TeamMark = ({ side }: { side: number }) => (
+  <i
+    aria-hidden="true"
+    className={cx(
+      'inline-block border-2 border-(--pc)',
+      side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full',
+    )}
+  />
+);
 
 /** What to call a team, in the menu. */
-const teamName = (g: Game, side: number): string => (!g.seating.inMission ? TEAM_NAMES[side] : g.spectating ? 'The team' : 'Your team');
+const teamName = (g: Game, side: number): string =>
+  !g.seating.inMission ? TEAM_NAMES[side] : g.spectating ? 'The team' : 'Your team';
 
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
 function Pilots({ g, side }: GameProps & { side: number }) {
-  const o = g.online, host = !o || o.me === 0;
+  const o = g.online,
+    host = !o || o.me === 0;
   return (
     <ul className="pilots m-0 flex list-none flex-wrap gap-1.5 p-0 phone:gap-1">
-      {g.seating.crowd.map((pick, i) => pick.side === side && (
-        <li key={i} data-player={i} className={cx('pilot flex min-h-8 items-center gap-1.5 rounded-full border border-(--pc) px-2.5 text-sm phone:min-h-6 phone:px-2 phone:text-2xs', pick.ready && 'bg-(--pc)/25')} style={playerColor(g.colors[i])}>
-          {o && i === o.me ? <PlayerNameBox g={g} id="picker-name" className="h-6 w-28 min-w-0 py-0 phone:h-5 phone:w-20" /> : <span className="name max-w-36 truncate font-semibold phone:max-w-24">{seatName(g, i)}</span>}
-          {o && i === o.me && <span className="shrink-0 opacity-75">you</span>}
-          {pick.away && <span className="opacity-75">away</span>}
-          {pick.ready && <span className="ready font-extrabold text-(--pc)">READY</span>}
-          {!pick.human && (host
-            ? <ChipButton className="skill" label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`} onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}>{SKILL_NAMES[pick.skill]}</ChipButton>
-            : <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>)}
-          {g.mayPick(i) && !g.seating.inMission && <ChipButton className="switch disabled:opacity-35" disabled={!g.seating.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.seating.switchSide(i)}>⇄</ChipButton>}
-          {g.seating.mayRemoveSeat(i) && <ChipButton className="remove phone:after:-right-2" label={`Remove ${seatName(g, i)}`} onClick={() => g.seating.removeSeat(i)}>✕</ChipButton>}
-        </li>))}
-    </ul>);
+      {g.seating.crowd.map(
+        (pick, i) =>
+          pick.side === side && (
+            <li
+              key={i}
+              data-player={i}
+              className={cx(
+                'pilot flex min-h-8 items-center gap-1.5 rounded-full border border-(--pc) px-2.5 text-sm phone:min-h-6 phone:px-2 phone:text-2xs',
+                pick.ready && 'bg-(--pc)/25',
+              )}
+              style={playerColor(g.colors[i])}
+            >
+              {o && i === o.me ? (
+                <PlayerNameBox g={g} id="picker-name" className="h-6 w-28 min-w-0 py-0 phone:h-5 phone:w-20" />
+              ) : (
+                <span className="name max-w-36 truncate font-semibold phone:max-w-24">{seatName(g, i)}</span>
+              )}
+              {o && i === o.me && <span className="shrink-0 opacity-75">you</span>}
+              {pick.away && <span className="opacity-75">away</span>}
+              {pick.ready && <span className="ready font-extrabold text-(--pc)">READY</span>}
+              {!pick.human &&
+                (host ? (
+                  <ChipButton
+                    className="skill"
+                    label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`}
+                    onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}
+                  >
+                    {SKILL_NAMES[pick.skill]}
+                  </ChipButton>
+                ) : (
+                  <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>
+                ))}
+              {g.mayPick(i) && !g.seating.inMission && (
+                <ChipButton
+                  className="switch disabled:opacity-35"
+                  disabled={!g.seating.maySwitchSide(i)}
+                  label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`}
+                  onClick={() => g.seating.switchSide(i)}
+                >
+                  ⇄
+                </ChipButton>
+              )}
+              {g.seating.mayRemoveSeat(i) && (
+                <ChipButton
+                  className="remove phone:after:-right-2"
+                  label={`Remove ${seatName(g, i)}`}
+                  onClick={() => g.seating.removeSeat(i)}
+                >
+                  ✕
+                </ChipButton>
+              )}
+            </li>
+          ),
+      )}
+    </ul>
+  );
 }
 
-const ChipButton = ({ label, className, children, ...props }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
+const ChipButton = ({
+  label,
+  className,
+  children,
+  ...props
+}: {
+  label: string;
+  className: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) => (
   // (As SEAT_TAP: half the gap between two chips to each side, so that no touch is another's.)
-  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs phone:relative phone:after:absolute phone:after:-inset-x-0.5 phone:after:-inset-y-2', className)} aria-label={label} title={label} {...props}>{children}</Button>);
+  <Button
+    className={cx(
+      'px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs phone:relative phone:after:absolute phone:after:-inset-x-0.5 phone:after:-inset-y-2',
+      className,
+    )}
+    aria-label={label}
+    title={label}
+    {...props}
+  >
+    {children}
+  </Button>
+);
 
 /** The seats that nobody has: how to fill them. */
 function OpenSeats({ g }: GameProps) {
-  const o = g.online, free = MELEE_SEATS - g.seating.crowd.length;
+  const o = g.online,
+    free = MELEE_SEATS - g.seating.crowd.length;
   if (free <= 0) return null;
   const { link } = g.lobby;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); g.toast('Invite link copied.', 3000); }
-    catch { g.toast(`Send your friends the room code: ${o?.code}`); }
+    try {
+      await navigator.clipboard.writeText(link);
+      g.toast('Invite link copied.', 3000);
+    } catch {
+      g.toast(`Send your friends the room code: ${o?.code}`);
+    }
   };
   return (
-    <Panel color="var(--color-edge)" id="open-seats" className="flex min-w-[190px] flex-1 flex-col items-center justify-center gap-3 border-dashed phone:min-w-[140px] px-3 py-3 text-center phone:gap-1.5 phone:px-2 phone:py-1.5">
+    <Panel
+      color="var(--color-edge)"
+      id="open-seats"
+      className="flex min-w-[190px] flex-1 flex-col items-center justify-center gap-3 border-dashed phone:min-w-[140px] px-3 py-3 text-center phone:gap-1.5 phone:px-2 phone:py-1.5"
+    >
       <h2 className="m-0 text-lg phone:text-sm">{free === 1 ? '1 open seat' : `${free} open seats`}</h2>
-      <p className="m-0 text-sm opacity-75 phone:text-2xs">{!o ? g.seating.maySeatPlayer2 ? 'For computers, or someone at this keyboard' : 'For computers' : o.codeGone ? 'Your room code has stopped working: host again to let others in' : 'Friends can join with the room code'}</p>
-      {o && !o.codeGone && <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>}
+      <p className="m-0 text-sm opacity-75 phone:text-2xs">
+        {!o
+          ? g.seating.maySeatPlayer2
+            ? 'For computers, or someone at this keyboard'
+            : 'For computers'
+          : o.codeGone
+            ? 'Your room code has stopped working: host again to let others in'
+            : 'Friends can join with the room code'}
+      </p>
+      {o && !o.codeGone && (
+        <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>
+      )}
       {(!o || o.me === 0) && (
         <>
-          {!o && g.seating.maySeatPlayer2 && <Button id="btn-add-player" className="phone:px-2 phone:py-1 phone:text-xs" onClick={() => g.seating.addSeat('player 2')}>Add player 2</Button>}
-          {o && link && !o.codeGone && <Button id="btn-seat-link" className="phone:px-2 phone:py-1 phone:text-xs" onClick={copy}>Copy link</Button>}
-          <Button id="btn-add-computer" className="phone:px-2 phone:py-1 phone:text-xs" onClick={() => g.seating.addSeat('computer')}>Add computer</Button>
-        </>)}
-    </Panel>);
+          {!o && g.seating.maySeatPlayer2 && (
+            <Button
+              id="btn-add-player"
+              className="phone:px-2 phone:py-1 phone:text-xs"
+              onClick={() => g.seating.addSeat('player 2')}
+            >
+              Add player 2
+            </Button>
+          )}
+          {o && link && !o.codeGone && (
+            <Button id="btn-seat-link" className="phone:px-2 phone:py-1 phone:text-xs" onClick={copy}>
+              Copy link
+            </Button>
+          )}
+          <Button
+            id="btn-add-computer"
+            className="phone:px-2 phone:py-1 phone:text-xs"
+            onClick={() => g.seating.addSeat('computer')}
+          >
+            Add computer
+          </Button>
+        </>
+      )}
+    </Panel>
+  );
 }
 
 // ---------------------------------------------------------------- in the fight
@@ -152,7 +374,9 @@ function OpenSeats({ g }: GameProps) {
 export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]] {
   const all = (g.world?.ships ?? []).flatMap((s, i) => (s.onCall ? [] : [i]));
   if (g.world?.teamed) {
-    const { sides } = g.world, left = sides[own[0]] ?? 0, first = [...own, ...all.filter((i) => !own.includes(i))];
+    const { sides } = g.world,
+      left = sides[own[0]] ?? 0,
+      first = [...own, ...all.filter((i) => !own.includes(i))];
     return [first.filter((i) => sides[i] === left), first.filter((i) => sides[i] !== left)];
   }
   if (!own.length) return [all.slice(0, 2), all.slice(2)];
@@ -163,47 +387,98 @@ export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]
 const DOTS = 4;
 
 /** The place in its player's fleet of the last ship that has flown. */
-const flown = (g: Game, i: number): number => lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
+const flown = (g: Game, i: number): number =>
+  lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
 
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
 export function ShipsLeft({ g, i }: PlayerProps) {
-  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), back = world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet) ? 1 : 0 /* (one that flies a second time) */, left = fleet.length - after + back;
-  const started = world?.teamed ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length) : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
+  const { world } = g,
+    fleet = world?.fleets[i] ?? [],
+    after = 1 + flown(g, i),
+    back = world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet)
+      ? 1
+      : 0 /* (one that flies a second time) */,
+    left = fleet.length - after + back;
+  const started = world?.teamed
+    ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length)
+    : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
   const most = fleet.length - started + back;
-  if (most <= 0 || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */) return null;
+  if (most <= 0 || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */)
+    return null;
   return (
-    <span className="ships-left flex flex-none gap-1" data-left={left} role="img" aria-label={`${left} more ship${left === 1 ? '' : 's'}`}>
-      {most > DOTS ? <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)"><i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />{left}</span>
-      : Array.from({ length: most }, (_, k) => <i key={k} className={cx('size-2 rounded-full border border-(--pc)', k < left ? 'bg-(--pc)' : 'opacity-60')} />)}
-    </span>);
+    <span
+      className="ships-left flex flex-none gap-1"
+      data-left={left}
+      role="img"
+      aria-label={`${left} more ship${left === 1 ? '' : 's'}`}
+    >
+      {most > DOTS ? (
+        <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)">
+          <i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />
+          {left}
+        </span>
+      ) : (
+        Array.from({ length: most }, (_, k) => (
+          <i
+            key={k}
+            className={cx('size-2 rounded-full border border-(--pc)', k < left ? 'bg-(--pc)' : 'opacity-60')}
+          />
+        ))
+      )}
+    </span>
+  );
 }
 
 // ---------------------------------------------------------------- the result
 
 /** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
-const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
+const isLost = (g: Game, p: number, k: number): boolean =>
+  k <= flown(g, p) &&
+  !g.world!.ships.some(
+    (s) => (s.alive || s.left || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p],
+  );
 
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {
-  const { kind, name } = missionOf(g.config.missions, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
-  const watching = !g.playersHere().length, who = watching ? 'They' : 'You';
+  const { kind, name } = missionOf(g.config.missions, g.melee.mission),
+    left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+  const watching = !g.playersHere().length,
+    who = watching ? 'They' : 'You';
   if (isDone(world)) {
-    const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: `${who} held out`, storm: `${who} rode out the storm` };
+    const done = {
+      flagship: 'The flagship is destroyed',
+      monster: `${name} is dead`,
+      protect: 'The ship got away safely',
+      holdOut: `${who} held out`,
+      storm: `${who} rode out the storm`,
+    };
     return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kind]}, with ${left}` };
   }
-  return { title: 'Mission failed', color: g.config.game.render.teamColors.orange[0], sub: wardLost(world) ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.` };
+  return {
+    title: 'Mission failed',
+    color: g.config.game.render.teamColors.orange[0],
+    sub: wardLost(world) ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.`,
+  };
 }
 
 function meleeResult(g: Game): Result | null {
   if (!g.world || g.world.winner === null) return null;
   if (g.melee.mission) return missionResult(g, g.world, g.world.fleets[0].filter((_, k) => !isLost(g, 0, k)).length);
-  const [w] = g.world.winners(), side = g.world.sides[w];
+  const [w] = g.world.winners(),
+    side = g.world.sides[w];
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
   // (The winner's last ship may have been lost in the same moment, with more to come.)
   const left = g.world.fleets[w].filter((_, k) => !isLost(g, w, k)).length;
-  if (g.world.teamed) return { title: g.you !== null && g.world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`, color: g.colors[w], sub: (g.melee.goal && goalResult(g.world)) ?? `${left} ship${left === 1 ? '' : 's'} left` };
+  if (g.world.teamed)
+    return {
+      title: g.you !== null && g.world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`,
+      color: g.colors[w],
+      sub: (g.melee.goal && goalResult(g.world)) ?? `${left} ship${left === 1 ? '' : 's'} left`,
+    };
   const ship = g.world.ships[w];
-  const sub = !ship.alive ? `${left} ship${left === 1 ? '' : 's'} left` : `${ship.cfg.name} with ${g.crewLeft[w]} crew${left > 1 ? ` and ${left - 1} more ship${left === 2 ? '' : 's'}` : ''} left`;
+  const sub = !ship.alive
+    ? `${left} ship${left === 1 ? '' : 's'} left`
+    : `${ship.cfg.name} with ${g.crewLeft[w]} crew${left > 1 ? ` and ${left - 1} more ship${left === 2 ? '' : 's'}` : ''} left`;
   return { title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`, color: g.colors[w], sub };
 }
 
@@ -211,34 +486,86 @@ function meleeResult(g: Game): Result | null {
 export function Fleets({ g }: GameProps) {
   const { world } = g;
   if (!g.fightCrowd || !world) return null;
-  const names = g.campaign.run ? ['Your fleet', g.campaign.foes] : g.melee.mission ? [g.playersHere().length ? 'Your team' : 'The team', 'Enemies'] : TEAM_NAMES;
+  const names = g.campaign.run
+    ? ['Your fleet', g.campaign.foes]
+    : g.melee.mission
+      ? [g.playersHere().length ? 'Your team' : 'The team', 'Enemies']
+      : TEAM_NAMES;
   // (More of a mission's enemies may be on their way than ever come.)
   const came = (p: number, k: number) => !g.melee.mission || world.sides[p] === OURS || k <= flown(g, p);
   const called = (p: number) => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
   return (
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
-      {world.fleets.map((fleet, p) => (!world.teamed || world.placesInTeam[p] === 0) && (
-        <Panel key={p} color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
-          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {names[world.sides[p]]}</> : called(p)}</h3>
-          {world.teamed && <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">{listed(world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])))}</p>}
-          <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
-            {fleet.map((s, k) => came(p, k) && <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}
-            {world.ships.flatMap((s, i) => (world.seats[i].joins && s.side === world.sides[p] ? world.fleets[i].slice(0, flown(g, i) + 1).map((x, k) => <li key={`joined ${i} ${k}`} data-tip-ship={x.id} className={cx('cursor-help', isLost(g, i, k) && 'lost line-through opacity-40')}>{x.name} ({called(i)})</li>) : []))}
-          </ol>
-        </Panel>))}
-    </div>);
+      {world.fleets.map(
+        (fleet, p) =>
+          (!world.teamed || world.placesInTeam[p] === 0) && (
+            <Panel
+              key={p}
+              color={g.colors[p]}
+              className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1"
+            >
+              <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">
+                {world.teamed ? (
+                  <>
+                    <TeamMark side={world.sides[p]} /> {names[world.sides[p]]}
+                  </>
+                ) : (
+                  called(p)
+                )}
+              </h3>
+              {world.teamed && (
+                <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">
+                  {listed(
+                    world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])),
+                  )}
+                </p>
+              )}
+              <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
+                {fleet.map(
+                  (s, k) =>
+                    came(p, k) && (
+                      <li
+                        key={k}
+                        data-tip-ship={s.id}
+                        className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}
+                      >
+                        {s.name}
+                      </li>
+                    ),
+                )}
+                {world.ships.flatMap((s, i) =>
+                  world.seats[i].joins && s.side === world.sides[p]
+                    ? world.fleets[i].slice(0, flown(g, i) + 1).map((x, k) => (
+                        <li
+                          key={`joined ${i} ${k}`}
+                          data-tip-ship={x.id}
+                          className={cx('cursor-help', isLost(g, i, k) && 'lost line-through opacity-40')}
+                        >
+                          {x.name} ({called(i)})
+                        </li>
+                      ))
+                    : [],
+                )}
+              </ol>
+            </Panel>
+          ),
+      )}
+    </div>
+  );
 }
 
 /** After a melee: whom the next one waits for. */
 export function rematchCrowdNote(g: Game): string {
   const o = g.online;
   if (!o) return '';
-  const { crowd } = g.seating, called = (i: number) => o.nameOf(i);
+  const { crowd } = g.seating,
+    called = (i: number) => o.nameOf(i);
   if (o.watching) return 'Waiting for the players to start the next match...';
   if (crowd.length < g.seating.leastSeats) return 'Everyone else has left.';
   if (!o.sameAgain) return 'The players or their teams have changed for the next match.';
   const others = crowd.map((_, i) => i).filter((i) => i !== o.me && crowd[i].human);
-  if (crowd[o.me]?.ready) return `Waiting for ${listed(others.filter((i) => !crowd[i].ready).map(called)) || 'the host'}...`;
+  if (crowd[o.me]?.ready)
+    return `Waiting for ${listed(others.filter((i) => !crowd[i].ready).map(called)) || 'the host'}...`;
   const keen = others.filter((i) => crowd[i].ready);
   return keen.length ? `${listed(keen.map(called))} want${keen.length === 1 ? 's' : ''} a rematch.` : '';
 }
@@ -247,91 +574,225 @@ export function rematchCrowdNote(g: Game): string {
 
 /** One player of a melee: who they are, what their team may cost and their ships. Your own is wider, as it has more to press. */
 function SeatColumn({ g, i }: PlayerProps) {
-  const pick = g.picks[i], mine = g.seating.mayKeep(i);
+  const pick = g.picks[i],
+    mine = g.seating.mayKeep(i);
   return (
-    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5', mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]', pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
-      <SeatHead g={g} i={i} skill={<SkillPicker g={g} i={i} hidden={false} bare />} keys={!g.touchUi && <PickerKeys g={g} i={i} at={g.seating.teamRow(pick) ? 'melee' : 'budget'} />} />
+    <Panel
+      color={g.colors[i]}
+      data-player={i}
+      role="group"
+      aria-labelledby={`player-name-${i}`}
+      className={cx(
+        'player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5',
+        mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]',
+        pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]',
+      )}
+    >
+      <SeatHead
+        g={g}
+        i={i}
+        skill={<SkillPicker g={g} i={i} hidden={false} bare />}
+        keys={!g.touchUi && <PickerKeys g={g} i={i} at={g.seating.teamRow(pick) ? 'melee' : 'budget'} />}
+      />
       <ReadyTag shown={!!pick.ready} />
       <OwnTeam g={g} i={i} />
-    </Panel>);
+    </Panel>
+  );
 }
 
 /** One team of a melee: who is in it, and the ships they take turns to fly. */
 function SideColumn({ g, side }: GameProps & { side: number }) {
-  const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [i] : [])), byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.seating.crowd[i].human));
+  const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [i] : [])),
+    byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.seating.crowd[i].human));
   return (
-    <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} role="group" aria-labelledby={`team-name-${side}`} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
+    <Panel
+      color={g.config.game.render.teamColors[TEAMS[side]][0]}
+      data-side={side}
+      role="group"
+      aria-labelledby={`team-name-${side}`}
+      className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5"
+    >
       <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
-        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} /><span id={`team-name-${side}`}>{teamName(g, side)}</span>{g.seating.hasGoal && hasAttackers(g.seating.goal.kind) && <TeamRole g={g} side={side} />}</h2>
+        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm">
+          <TeamMark side={side} />
+          <span id={`team-name-${side}`}>{teamName(g, side)}</span>
+          {g.seating.hasGoal && hasAttackers(g.seating.goal.kind) && <TeamRole g={g} side={side} />}
+        </h2>
         <Pilots g={g} side={side} />
-        {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.seating.teamRow(g.seating.crowd[i]) ? 'melee' : 'budget'} /></p>)}
+        {!g.online &&
+          byKeys.map((i) => (
+            <p key={i} className="keys m-0 text-xs opacity-75">
+              {byKeys.length > 1 && `Player ${i + 1}: `}
+              <PickerKeys g={g} i={i} at={g.seating.teamRow(g.seating.crowd[i]) ? 'melee' : 'budget'} />
+            </p>
+          ))}
       </div>
-      <TeamPick g={g} fleet={g.seating.fleets[side]} rows={byKeys.map((i) => g.seating.teamRow(g.seating.crowd[i]))} budgets={g.seating.mayBudget} draws={g.seating.mayDraw(side)} keeps={g.seating.mayKeepIn(side)}
-                onStep={(dir) => g.seating.stepSideBudget(side, dir)} onDraw={() => g.seating.redrawSide(side)} onKeep={(at) => g.seating.toggleKeepIn(side, at)}
-                label={(at) => (here[at] === undefined ? <span className="opacity-60">Next {at - here.length + 1}</span> : <span style={{ color: g.colors[here[at]] }}>{g.online?.me === here[at] ? <>You<span className="phone:[display:none]"> start in</span></> : <>{seatName(g, here[at])}<span className="phone:[display:none]"> starts in</span></>}</span>)} />
-    </Panel>);
+      <TeamPick
+        g={g}
+        fleet={g.seating.fleets[side]}
+        rows={byKeys.map((i) => g.seating.teamRow(g.seating.crowd[i]))}
+        budgets={g.seating.mayBudget}
+        draws={g.seating.mayDraw(side)}
+        keeps={g.seating.mayKeepIn(side)}
+        onStep={(dir) => g.seating.stepSideBudget(side, dir)}
+        onDraw={() => g.seating.redrawSide(side)}
+        onKeep={(at) => g.seating.toggleKeepIn(side, at)}
+        label={(at) =>
+          here[at] === undefined ? (
+            <span className="opacity-60">Next {at - here.length + 1}</span>
+          ) : (
+            <span style={{ color: g.colors[here[at]] }}>
+              {g.online?.me === here[at] ? (
+                <>
+                  You<span className="phone:[display:none]"> start in</span>
+                </>
+              ) : (
+                <>
+                  {seatName(g, here[at])}
+                  <span className="phone:[display:none]"> starts in</span>
+                </>
+              )}
+            </span>
+          )
+        }
+      />
+    </Panel>
+  );
 }
 
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
-  const { list: missions } = g.config.missions, picked = missionOf(g.config.missions, g.seating.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
+  const { list: missions } = g.config.missions,
+    picked = missionOf(g.config.missions, g.seating.mission),
+    may = g.mayPickMode,
+    list = useRef<HTMLDivElement>(null);
   // (On a phone only two or three fit. The list alone moves, not the columns.)
   useLayoutEffect(() => {
-    const box = list.current!, show = () => {
-      const all = box.getBoundingClientRect(), one = box.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
-      box.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
-    };
+    const box = list.current!,
+      show = () => {
+        const all = box.getBoundingClientRect(),
+          one = box.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+        box.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+      };
     show();
     const resized = new ResizeObserver(show); // (a phone was turned)
     resized.observe(box);
     return () => resized.disconnect();
   }, [picked.id]);
   return (
-    <Panel color={g.config.game.render.teamColors.orange[0]} id="mission" className="flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[250px] phone:px-2 phone:py-1.5">
+    <Panel
+      color={g.config.game.render.teamColors.orange[0]}
+      id="mission"
+      className="flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[250px] phone:px-2 phone:py-1.5"
+    >
       <div className="mb-2 flex shrink-0 items-center gap-3 phone:mb-1">
         <h2 className="m-0 flex-1 text-lg text-(--pc) phone:text-sm">Mission</h2>
-        <div role="group" aria-label="How hard the mission is" className="flex [--pc:var(--color-gold)] [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs">
-          {SKILLS.map((level) => <SwitchButton key={level} data-level={level} pressed={g.seating.mission.level === level} disabled={!may} onClick={() => g.seating.setMission({ level })}>{SKILL_NAMES[level]}</SwitchButton>)}
+        <div
+          role="group"
+          aria-label="How hard the mission is"
+          className="flex [--pc:var(--color-gold)] [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs"
+        >
+          {SKILLS.map((level) => (
+            <SwitchButton
+              key={level}
+              data-level={level}
+              pressed={g.seating.mission.level === level}
+              disabled={!may}
+              onClick={() => g.seating.setMission({ level })}
+            >
+              {SKILL_NAMES[level]}
+            </SwitchButton>
+          ))}
         </div>
       </div>
-      <div ref={list} role="group" aria-label="Mission" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [--pc:var(--color-gold)] phone:gap-1">
+      <div
+        ref={list}
+        role="group"
+        aria-label="Mission"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [--pc:var(--color-gold)] phone:gap-1"
+      >
         {missions.map(({ id, name, text }) => (
-          <Button key={id} data-mission={id} aria-pressed={id === picked.id} disabled={!may} onClick={() => g.seating.setMission({ id })}
-                  className={cx('shrink-0 bg-field px-3 py-1.5 text-left leading-snug font-normal phone:px-2 phone:py-1', id === picked.id ? 'border-gold shadow-[inset_4px_0_0_var(--color-gold)] disabled:opacity-100' : 'border-line')}>
+          <Button
+            key={id}
+            data-mission={id}
+            aria-pressed={id === picked.id}
+            disabled={!may}
+            onClick={() => g.seating.setMission({ id })}
+            className={cx(
+              'shrink-0 bg-field px-3 py-1.5 text-left leading-snug font-normal phone:px-2 phone:py-1',
+              id === picked.id
+                ? 'border-gold shadow-[inset_4px_0_0_var(--color-gold)] disabled:opacity-100'
+                : 'border-line',
+            )}
+          >
             <span className={cx('block font-bold phone:text-xs', id === picked.id && 'text-gold')}>{name}</span>
             <span className="block text-sm opacity-75 phone:text-2xs">{text}</span>
-          </Button>))}
+          </Button>
+        ))}
       </div>
-    </Panel>);
+    </Panel>
+  );
 }
 
 /** A team's ships in a melee between two, in a few words. */
 function teamNews(g: Game, side: number): string {
-  const fleet = g.seating.fleets[side], kept = g.seating.keptOf(fleet);
+  const fleet = g.seating.fleets[side],
+    kept = g.seating.keptOf(fleet);
   return `${teamName(g, side)}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
 }
 
 /** Player i in a melee between two teams, in a few words. */
 function pilotNews(g: Game, i: number): string {
-  const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
+  const pick = g.picks[i],
+    o = g.online,
+    theirs = !!o && (o.watching || i !== o.me);
   // (Against a mission everyone is on the same team, so a person there has nothing else to say for themselves.)
   return `${seatName(g, i)}: ${[pick.side !== undefined && !g.seating.inMission && TEAM_NAMES[pick.side].toLowerCase(), pick.human && g.seating.inMission && 'human', !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
 }
 
 /** A column for each player or team, and the seats that are still free. */
-const columns = (g: Game) => [...(g.seating.inTeams ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)), ...(g.seating.inMission ? [<MissionColumn key="mission" g={g} />] : []), <OpenSeats key="open" g={g} />];
+const columns = (g: Game) => [
+  ...(g.seating.inTeams
+    ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />)
+    : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)),
+  ...(g.seating.inMission ? [<MissionColumn key="mission" g={g} />] : []),
+  <OpenSeats key="open" g={g} />,
+];
 
-const menuNews = (g: Game): Record<string, string> => (!g.seating.inTeams ? playersNews(g) : Object.fromEntries([
-  ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
-  ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
-  ...(g.seating.sides === 'teams' ? [['goal', `Goal: ${GOAL_NAMES[g.seating.goal.kind]}.${hasAttackers(g.seating.goal.kind) ? ` The ${TEAM_NAMES[g.seating.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
-  ...(g.seating.inMission ? [['mission', `Mission: ${missionOf(g.config.missions, g.seating.mission).name}, ${SKILL_NAMES[g.seating.mission.level].toLowerCase()}.`]] : []),
-]));
+const menuNews = (g: Game): Record<string, string> =>
+  !g.seating.inTeams
+    ? playersNews(g)
+    : Object.fromEntries([
+        ...g.picks.flatMap((_, i) => [
+          [`player ${i}`, pilotNews(g, i)],
+          [`row ${i}`, rowNews(g, i)],
+        ]),
+        ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
+        ...(g.seating.sides === 'teams'
+          ? [
+              [
+                'goal',
+                `Goal: ${GOAL_NAMES[g.seating.goal.kind]}.${hasAttackers(g.seating.goal.kind) ? ` The ${TEAM_NAMES[g.seating.goal.attackers].toLowerCase()} attacks.` : ''}`,
+              ],
+            ]
+          : []),
+        ...(g.seating.inMission
+          ? [
+              [
+                'mission',
+                `Mission: ${missionOf(g.config.missions, g.seating.mission).name}, ${SKILL_NAMES[g.seating.mission.level].toLowerCase()}.`,
+              ],
+            ]
+          : []),
+      ]);
 
 export const MELEE_SCREENS: ModeScreens = {
-  intro: (g) => (g.seating.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
-    : g.seating.sides === 'teams' ? goalIntro(g.config.missions, g.seating.goal)
-    : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
+  intro: (g) =>
+    g.seating.sides === 'pve'
+      ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
+      : g.seating.sides === 'teams'
+        ? goalIntro(g.config.missions, g.seating.goal)
+        : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.',
   Options: MeleeOptions,
   introVaries: true,
   picked: pickedSides,

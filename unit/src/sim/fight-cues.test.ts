@@ -12,7 +12,9 @@ import type { Input, Slot } from '../../../src/config/types.ts';
 function refusals(id: string) {
   const d = duel(id, 'iron_swarm', { rules: weightless }); // or it falls to the surface while a test waits
   const seen: Slot[] = [];
-  d.w.onEvent = (e) => { if (e.type === 'refused' && e.id === d.s.id) seen.push(e.slot); };
+  d.w.onEvent = (e) => {
+    if (e.type === 'refused' && e.id === d.s.id) seen.push(e.slot);
+  };
   return { ...d, seen, play: (seconds: number, input: Partial<Input> = {}) => run(d.w, seconds, [input]) };
 }
 
@@ -79,9 +81,13 @@ test('a key held down through a shutdown is not a new press', () => {
 
 test('a shield running out is noticed once, and one renewed by a held key not at all', () => {
   const { w, s } = duel('tomb_scythe', 'iron_swarm');
-  const watch = new ShipWatch(), cues: string[] = [];
+  const watch = new ShipWatch(),
+    cues: string[] = [];
   const play = (seconds: number, input: Partial<Input>) => {
-    for (let i = 0; i < seconds / w.dt; i++) { run(w, w.dt, [input]); cues.push(...watch.look([s]).map((c) => c.cue)); }
+    for (let i = 0; i < seconds / w.dt; i++) {
+      run(w, w.dt, [input]);
+      cues.push(...watch.look([s]).map((c) => c.cue));
+    }
   };
   play(0.1, { secondary: true });
   assert.ok(s.shield > 0);
@@ -96,26 +102,35 @@ test('a shield running out is noticed once, and one renewed by a held key not at
 test('low crew is noticed as it falls below a quarter, and again only once it has been back to half', () => {
   const { s, t } = duel('bastion_carrier', 'iron_swarm');
   const watch = new ShipWatch();
-  const at = (share: number) => { s.crew = s.cfg.crew * share; return watch.look([s, t]).map((c) => c.cue); };
+  const at = (share: number) => {
+    s.crew = s.cfg.crew * share;
+    return watch.look([s, t]).map((c) => c.cue);
+  };
   assert.deepEqual([1, 0.25, 0.24, 0.1, 0.4, 0.2].map(at), [[], [], ['lowCrew'], [], [], []]);
   assert.deepEqual([0.5, 0.2].map(at), [[], ['lowCrew']]);
 });
 
 test('the alarm goes by the crew that the host tells of, and a shield by what is on screen', () => {
-  const { s } = duel('tomb_scythe', 'iron_swarm'), watch = new ShipWatch(), told = { ...s } as typeof s;
+  const { s } = duel('tomb_scythe', 'iron_swarm'),
+    watch = new ShipWatch(),
+    told = { ...s } as typeof s;
   const look = (seen: number, real: number, shield: number) => {
     Object.assign(s, { crew: s.cfg.crew * seen, shield });
     told.crew = s.cfg.crew * real;
     told.shield = 1;
     return watch.look([s], [told]).map((c) => c.cue);
   };
-  assert.deepEqual([look(1, 1, 1), look(0.1, 1, 1), look(1, 0.1, 1), look(1, 0.1, 0)], [[], [], ['lowCrew'], ['shieldDown']]);
+  assert.deepEqual(
+    [look(1, 1, 1), look(0.1, 1, 1), look(1, 0.1, 1), look(1, 0.1, 0)],
+    [[], [], ['lowCrew'], ['shieldDown']],
+  );
 });
 
 test('a ship that starts a duel low on crew sets off nothing', () => {
   const { s } = duel('tomb_scythe', 'iron_swarm');
   const watch = new ShipWatch();
-  s.crew = 1; s.shield = 1;
+  s.crew = 1;
+  s.shield = 1;
   assert.deepEqual(watch.look([s]), []);
 });
 
@@ -124,17 +139,21 @@ test('a ship that blows up sets off nothing, though its crew and its shield are 
   const watch = new ShipWatch();
   s.shield = 1;
   watch.look([s]);
-  s.alive = false; s.crew = 0; s.shield = 0;
+  s.alive = false;
+  s.crew = 0;
+  s.shield = 0;
   assert.deepEqual(watch.look([s]), []);
 });
 
-test('a new world whose ships have the same ids as the last one\'s sets off nothing', () => {
+test("a new world whose ships have the same ids as the last one's sets off nothing", () => {
   const [{ s: last }, { s: next }] = [duel('tomb_scythe', 'iron_swarm'), duel('tomb_scythe', 'iron_swarm')];
   const watch = new ShipWatch();
-  next.id = last.id; next.shield = 1;
+  next.id = last.id;
+  next.shield = 1;
   watch.look([next]);
   watch.reset();
-  next.shield = 0; next.crew = 1;
+  next.shield = 0;
+  next.crew = 1;
   assert.deepEqual(watch.look([next]), []);
 });
 
@@ -147,14 +166,16 @@ for (const [when, winners, here, draw, cue] of [
   ['the pair that the player here is not in won', [0, 2], [1], false, 'over.loss'],
   ['nobody won', [], [0], false, 'over.draw'],
   ['nobody won, and it was a duel that sounds its own end', [], [], true, 'over.duel'],
-] as const) test(`the end of a duel sounds like what it means to the players at this screen: ${when}`, () => {
-  assert.equal(resultCue([...winners], [...here], draw), cue);
-});
+] as const)
+  test(`the end of a duel sounds like what it means to the players at this screen: ${when}`, () => {
+    assert.equal(resultCue([...winners], [...here], draw), cue);
+  });
 
 // isPowered: whether a phone's button for the ability is lit or dimmed.
 /** A ship with a held ability, and the energy it drains in a second. */
 function holder(id: string) {
-  const d = refusals(id), ab = d.s.cfg.secondary!;
+  const d = refusals(id),
+    ab = d.s.cfg.secondary!;
   assert.ok(ab.type === 'channel');
   return { ...d, drain: ab.drainPerSecond, powered: () => isPowered(d.w, d.s, 'secondary') };
 }
@@ -178,7 +199,8 @@ for (const id of ['zealot_lantern', 'grid_lightjet']) {
     return h;
   };
 
-  test(`${id}: a held ability stays powered while it runs on its last drops`, () => assert.equal(lastDrops().powered(), true));
+  test(`${id}: a held ability stays powered while it runs on its last drops`, () =>
+    assert.equal(lastDrops().powered(), true));
 
   test(`${id}: a held ability that has cut out is dim while it is still held, and powered again once let go`, () => {
     const { w, s, drain, play, powered } = lastDrops();

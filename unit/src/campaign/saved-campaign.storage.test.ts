@@ -7,8 +7,11 @@ import assert from 'node:assert/strict';
 import { CampaignStore } from '../../../src/campaign/saved-campaign.ts';
 import type { Campaign } from '../../../src/campaign/campaign.ts';
 
-test('a campaign that can\'t be saved is reported', (t) => {
+test("a campaign that can't be saved is reported", (t) => {
   full(t);
   new CampaignStore().save({ state: {} } as Campaign);
-  assert.deepEqual(errors.map(({ tags }) => tags.key), ['starMelee.campaign']);
+  assert.deepEqual(
+    errors.map(({ tags }) => tags.key),
+    ['starMelee.campaign'],
+  );
 });

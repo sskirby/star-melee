@@ -17,10 +17,16 @@ for (const [what, event, shot, sound] of [
   ['a hit by a claw, which is kinetic too', 'hit', { look: 'claw', kinetic: true }, 'grab'],
   ['a hit by a beam', 'hit', { look: 'beam', kinetic: false }, 'sizzle'],
   ['an event that the list lacks', 'impact', { look: 'slug', kinetic: true }, undefined],
-] as const) test(`${what} plays the most specific sound the events list has`, () => {
-  const s = new Sound(soundConfig({ enabled: false, events: { hit: 'thud', 'hit.kinetic': 'clang', 'hit.beam': 'sizzle', 'hit.claw': 'grab' } }));
-  assert.equal(s.weaponSound(event, shot), sound);
-});
+] as const)
+  test(`${what} plays the most specific sound the events list has`, () => {
+    const s = new Sound(
+      soundConfig({
+        enabled: false,
+        events: { hit: 'thud', 'hit.kinetic': 'clang', 'hit.beam': 'sizzle', 'hit.claw': 'grab' },
+      }),
+    );
+    assert.equal(s.weaponSound(event, shot), sound);
+  });
 
 /** A fight heard through a fake synth: `play` steps it, a frame at a time, with player 1's keys. */
 function heard(a: string, b: string, aCfg = byId(a)) {
@@ -28,7 +34,11 @@ function heard(a: string, b: string, aCfg = byId(a)) {
   const { sound, synth, clock } = fakeSound({ events: { charge: 'whine', spool: 'whine' }, sounds: { whine: {} } });
   w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
   const play = (seconds: number, input: Partial<Input> = {}) => {
-    for (let i = 0; i < seconds / w.dt; i++) { run(w, w.dt, [input]); clock.currentTime += w.dt; sound.update(w); }
+    for (let i = 0; i < seconds / w.dt; i++) {
+      run(w, w.dt, [input]);
+      clock.currentTime += w.dt;
+      sound.update(w);
+    }
   };
   return { w, s, t, sound, synth, clock, play };
 }
@@ -70,30 +80,65 @@ test('a jump that comes off plays its spool-up out', () => {
 });
 
 for (const [what, lose] of [
-  ['a shutdown', (h: ReturnType<typeof heard>) => { h.s.spool = null; }],
+  [
+    'a shutdown',
+    (h: ReturnType<typeof heard>) => {
+      h.s.spool = null;
+    },
+  ],
   ['the ship blowing up', (h: ReturnType<typeof heard>) => h.w.damageShip(h.s, 999)],
-] as const) test(`the spool-up of a jump that is lost to ${what} falls silent`, () => {
-  const h = spoolingUp();
-  lose(h);
-  h.play(0.02);
-  assert.equal(h.synth.sounding().length, 0);
-});
+] as const)
+  test(`the spool-up of a jump that is lost to ${what} falls silent`, () => {
+    const h = spoolingUp();
+    lose(h);
+    h.play(0.02);
+    assert.equal(h.synth.sounding().length, 0);
+  });
 
 /** A fight of four, each with a ship to come, in which only gates are heard opening. `lose` has a player lose their ship. */
 function gates(openSeconds = config.match.gate.openSeconds) {
-  const { waitSeconds } = config.match.gate, rules = { ...weightless, match: { ...weightless.match, gate: { ...config.match.gate, openSeconds } } };
-  const w = new World(rules, seated(['talon_interceptor', 'chrome_raider', 'talon_interceptor', 'chrome_raider'].map(byId), { reserves: [0, 1, 2, 3].map(() => [byId('red_marlin')]) }), { seed: 3 });
+  const { waitSeconds } = config.match.gate,
+    rules = { ...weightless, match: { ...weightless.match, gate: { ...config.match.gate, openSeconds } } };
+  const w = new World(
+    rules,
+    seated(['talon_interceptor', 'chrome_raider', 'talon_interceptor', 'chrome_raider'].map(byId), {
+      reserves: [0, 1, 2, 3].map(() => [byId('red_marlin')]),
+    }),
+    { seed: 3 },
+  );
   const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
-  const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds / w.dt); i++) { w.step([]); clock.currentTime += w.dt; sound.update(w); } };
+  const play = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / w.dt); i++) {
+      w.step([]);
+      clock.currentTime += w.dt;
+      sound.update(w);
+    }
+  };
   const lose = (seat: number) => w.damageShip(w.ships[seat], 1000);
   return { w, sound, synth, play, lose, untilOpen: waitSeconds - openSeconds };
 }
 
 test('a gate that goes back to closed as its side is leaving falls silent, while the way out is heard opening', () => {
-  const sides = [0, 0, 1, 1], [A, B] = [byId('talon_interceptor'), byId('chrome_raider')], teamFleets = [[A, B, B], [B, A]];
-  const w = new World(weightless, seated([A, B, B, A], { sides }), { seed: 3, teamFleets, wayOut: { away: 900, openSeconds: 1.5, radius: 60 } }), { waitSeconds, openSeconds } = config.match.gate;
+  const sides = [0, 0, 1, 1],
+    [A, B] = [byId('talon_interceptor'), byId('chrome_raider')],
+    teamFleets = [
+      [A, B, B],
+      [B, A],
+    ];
+  const w = new World(weightless, seated([A, B, B, A], { sides }), {
+      seed: 3,
+      teamFleets,
+      wayOut: { away: 900, openSeconds: 1.5, radius: 60 },
+    }),
+    { waitSeconds, openSeconds } = config.match.gate;
   const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
-  const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds / w.dt); i++) { w.step([]); clock.currentTime += w.dt; sound.update(w); } };
+  const play = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / w.dt); i++) {
+      w.step([]);
+      clock.currentTime += w.dt;
+      sound.update(w);
+    }
+  };
   for (const s of w.ships) s.invuln = s === w.ships[1] ? 0 : 99;
   w.damageShip(w.ships[1], 1000);
   play(waitSeconds - openSeconds / 2);
@@ -101,7 +146,10 @@ test('a gate that goes back to closed as its side is leaving falls silent, while
   assert.ok(callWayOut(w, 0));
   play(0.2);
   assert.equal(w.gates.length, 2);
-  assert.deepEqual(synth.played.map((p) => p.fadedAt !== null), [true, false]);
+  assert.deepEqual(
+    synth.played.map((p) => p.fadedAt !== null),
+    [true, false],
+  );
 });
 
 test('each gate is heard opening for as long as it takes, whatever other gates do', () => {
@@ -115,7 +163,10 @@ test('each gate is heard opening for as long as it takes, whatever other gates d
   assert.equal(synth.sounding().length, 2);
   play(3);
   assert.deepEqual([w.ships[0].alive, w.ships[1].alive], [true, true]);
-  assert.deepEqual(synth.played.map((p) => p.fadedAt), [null, null]);
+  assert.deepEqual(
+    synth.played.map((p) => p.fadedAt),
+    [null, null],
+  );
   for (const p of synth.played) assert.ok(Math.abs(p.end - p.start - config.match.gate.openSeconds) < 0.03);
 });
 
@@ -129,7 +180,11 @@ test('a gate falls silent once the fight is decided, or if its ship comes early'
   w.gates[0].t = w.dt / 2;
   play(0.05);
   assert.deepEqual(synth.sounding(), [synth.played[1]]);
-  for (const seat of [0, 2, 3]) { w.fleets[seat] = [w.ships[seat].cfg]; w.ships[seat].arriving = 0; lose(seat); }
+  for (const seat of [0, 2, 3]) {
+    w.fleets[seat] = [w.ships[seat].cfg];
+    w.ships[seat].arriving = 0;
+    lose(seat);
+  }
   play(0.05);
   assert.ok(w.endTimer !== null && w.gates.some((g) => g.player === 1), 'its gate goes back to closed');
   assert.equal(synth.sounding().length, 0);
@@ -138,7 +193,12 @@ test('a gate falls silent once the fight is decided, or if its ship comes early'
 test('a gate whose sound was cut short, by a stall or a guess made afresh, is heard again for the time it has left', () => {
   for (const cut of [
     ({ sound }: ReturnType<typeof gates>) => sound.reset(),
-    ({ w, sound }: ReturnType<typeof gates>) => { const was = w.gates; w.gates = []; sound.update(w); w.gates = was; },
+    ({ w, sound }: ReturnType<typeof gates>) => {
+      const was = w.gates;
+      w.gates = [];
+      sound.update(w);
+      w.gates = was;
+    },
   ]) {
     const h = gates();
     h.lose(0);
@@ -156,24 +216,42 @@ const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing je
   what,
   start() {
     const hazard = what === 'flare' || what === 'jets' || what === 'firing jets';
-    const game = hazard ? oneBody({ ...calm, variety: config.variety }, what === 'flare' ? 'star' : 'blackHole') : weightless;
+    const game = hazard
+      ? oneBody({ ...calm, variety: config.variety }, what === 'flare' ? 'star' : 'blackHole')
+      : weightless;
     const w = new World(game, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), { seed: 3 });
     const [beam, shot, jump] = w.ships;
     for (const s of w.ships) s.energy = s.cfg.energy.max;
     const { sound, synth, clock } = fakeSound({
-      events: Object.fromEntries(['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'gate.opening'].map((e) => [e, 'whine'])), sounds: { whine: {} },
+      events: Object.fromEntries(
+        ['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'gate.opening'].map(
+          (e) => [e, 'whine'],
+        ),
+      ),
+      sounds: { whine: {} },
     });
     w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
-    const pressing = [{ primary: what === 'charge' }, { primary: what === 'held charge' }, { secondary: what === 'spool' }];
+    const pressing = [
+      { primary: what === 'charge' },
+      { primary: what === 'held charge' },
+      { secondary: what === 'spool' },
+    ];
     if (hazard) Object.assign(w.hazards[0], { t: w.dt / 2, phase: what === 'firing jets' ? 'warning' : 'calm' });
     if (what === 'gate') w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
-    const left = () => ({
-      charge: beam.charging?.t, 'held charge': shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined,
-      spool: jump.spool?.t, flare: w.hazards[0]?.t, jets: w.hazards[0]?.t, 'firing jets': w.hazards[0]?.t, gate: w.gates[0]?.t,
-    })[what]!;
+    const left = () =>
+      ({
+        charge: beam.charging?.t,
+        'held charge': shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined,
+        spool: jump.spool?.t,
+        flare: w.hazards[0]?.t,
+        jets: w.hazards[0]?.t,
+        'firing jets': w.hazards[0]?.t,
+        gate: w.gates[0]?.t,
+      })[what]!;
     const play = (steps: number, pace = 1) => {
       for (let i = 0; i < steps; i++) {
-        if (what === 'gate') w.gates[0].t -= w.dt; // (nobody has lost a ship: it only stands for one)
+        if (what === 'gate')
+          w.gates[0].t -= w.dt; // (nobody has lost a ship: it only stands for one)
         else w.step(pressing);
         clock.currentTime += w.dt / pace;
         sound.update(w, undefined, undefined, pace);
@@ -223,16 +301,30 @@ test('a build-up that a stall online has silenced is heard again for the time it
 test('a jump key held through one jump after another has each heard spooling up', () => {
   const { s, synth, play } = heard('chrome_raider', 'iron_swarm');
   const spoolTime = (s.cfg.secondary as TeleportAbility).spoolTime!;
-  for (let i = 0; i < 5; i++) { s.energy = s.cfg.energy.max; play(spoolTime / 2, { secondary: true }); }
+  for (let i = 0; i < 5; i++) {
+    s.energy = s.cfg.energy.max;
+    play(spoolTime / 2, { secondary: true });
+  }
   assert.equal(synth.played.length, 3);
-  assert.deepEqual(synth.played.slice(0, 2).map((p) => p.fadedAt), [null, null], 'each plays out');
+  assert.deepEqual(
+    synth.played.slice(0, 2).map((p) => p.fadedAt),
+    [null, null],
+    'each plays out',
+  );
 });
 
 test('ships that charge or spool up at once are each heard, from where they are', () => {
-  for (const [id, keys] of [['red_marlin', { primary: true }], ['chrome_raider', { secondary: true }]] as const) {
+  for (const [id, keys] of [
+    ['red_marlin', { primary: true }],
+    ['chrome_raider', { secondary: true }],
+  ] as const) {
     const { w, s, t, sound, synth, clock } = heard(id, id);
-    const from: (number | undefined)[] = [], play = sound.play.bind(sound);
-    sound.play = (name, x, ev) => { if (name) from.push(x); return play(name, x, ev); };
+    const from: (number | undefined)[] = [],
+      play = sound.play.bind(sound);
+    sound.play = (name, x, ev) => {
+      if (name) from.push(x);
+      return play(name, x, ev);
+    };
     for (const ship of [s, t]) ship.energy = ship.cfg.energy.max;
     run(w, w.dt, [keys, keys]);
     clock.currentTime += w.dt;
@@ -245,7 +337,10 @@ test('ships that charge or spool up at once are each heard, from where they are'
 test('a build-up of next to no time is heard as it begins, though not for what is left of a longer one', () => {
   for (const spoolTime of [0.1, 1]) {
     const cfg = byId('chrome_raider');
-    const { w, s, sound, synth, play } = heard('chrome_raider', 'iron_swarm', { ...cfg, secondary: { ...cfg.secondary, spoolTime } as TeleportAbility });
+    const { w, s, sound, synth, play } = heard('chrome_raider', 'iron_swarm', {
+      ...cfg,
+      secondary: { ...cfg.secondary, spoolTime } as TeleportAbility,
+    });
     s.energy = s.cfg.energy.max;
     play(0.01, { secondary: true });
     assert.equal(synth.played.length, 1);
@@ -261,8 +356,15 @@ test('a build-up of next to no time is heard as it begins, though not for what i
 });
 
 test('unmuted in the middle of the second of two charges in a row, a player hears the rest of it', () => {
-  const { s, sound, synth, clock, play } = heard('veiled_crescent', 'iron_swarm', withAbility('veiled_crescent', 'primary', { firesOnRelease: false }));
-  const hold = (seconds: number) => { s.energy = s.cfg.energy.max; play(seconds, { primary: true }); };
+  const { s, sound, synth, clock, play } = heard(
+    'veiled_crescent',
+    'iron_swarm',
+    withAbility('veiled_crescent', 'primary', { firesOnRelease: false }),
+  );
+  const hold = (seconds: number) => {
+    s.energy = s.cfg.energy.max;
+    play(seconds, { primary: true });
+  };
   const { chargeTime } = s.cfg.primary as BeamAbility;
   hold(0.3);
   sound.muted = true;
@@ -283,7 +385,10 @@ test('a build-up that has run its course is not heard again, in slow motion or n
   assert.ok(s.holdCharge);
   clock.currentTime += w.dt;
   sound.update(w, undefined, undefined, 0.5);
-  assert.deepEqual(synth.played.map((p) => p.fadedAt), [null]);
+  assert.deepEqual(
+    synth.played.map((p) => p.fadedAt),
+    [null],
+  );
 });
 
 test('a lance let go too soon falls silent, and one held on is heard charging only once', () => {
@@ -327,7 +432,10 @@ test('a charge let go and started again within one frame is heard once', () => {
 
 test('a ship charging both its weapons is heard charging both, each until its own shot', () => {
   const beam = Object.values(byId('veiled_crescent')).find((a) => a?.chargeTime > 0);
-  const { s, synth, play } = heard('red_marlin', 'iron_swarm', { ...byId('red_marlin'), secondary: { ...beam, energyCost: 1 } });
+  const { s, synth, play } = heard('red_marlin', 'iron_swarm', {
+    ...byId('red_marlin'),
+    secondary: { ...beam, energyCost: 1 },
+  });
   s.energy = s.cfg.energy.max;
   play(0.1, { primary: true });
   play(0.1, { primary: true, secondary: true });
@@ -350,7 +458,10 @@ test('a pause or a new match silences a charge', () => {
 function named(events: Record<string, string>) {
   const { sound } = fakeSound({ events });
   const names: unknown[] = [];
-  sound.play = (name) => { names.push(name); return null; };
+  sound.play = (name) => {
+    names.push(name);
+    return null;
+  };
   return { sound, names };
 }
 
@@ -378,7 +489,10 @@ test('only the ships flown from this screen are heard running low on crew, and a
   const { w, s, t, sound, names } = oneFlownHere();
   for (const ship of [s, t]) ship.shield = 1;
   sound.update(w);
-  for (const ship of [s, t]) { ship.shield = 0; ship.crew = 1; }
+  for (const ship of [s, t]) {
+    ship.shield = 0;
+    ship.crew = 1;
+  }
   sound.update(w);
   assert.deepEqual(names, ['down', 'alarm', 'down']);
 });
@@ -402,8 +516,13 @@ function alarmed() {
   const { w, s } = duel('bastion_carrier', 'iron_swarm');
   const { sound, names } = named({ lowCrew: 'alarm' });
   sound.newFight(new Set([s.player]));
-  const at = (share: number) => { s.crew = s.cfg.crew * share; sound.update(w); };
-  at(1); at(0.2); at(0.3);
+  const at = (share: number) => {
+    s.crew = s.cfg.crew * share;
+    sound.update(w);
+  };
+  at(1);
+  at(0.2);
+  at(0.3);
   assert.deepEqual(names, ['alarm']);
   return { s, sound, names, at };
 }
@@ -411,7 +530,8 @@ function alarmed() {
 test('a pause does not set the low crew alarm off again', () => {
   const { sound, names, at } = alarmed();
   sound.reset();
-  at(0.3); at(0.2);
+  at(0.3);
+  at(0.2);
   assert.deepEqual(names, ['alarm']);
 });
 
@@ -439,7 +559,10 @@ test('turned down to nothing, the volume from before comes back, even where noth
   // In one drag, then with a key press for each step.
   for (const perStep of [false, true]) {
     sound.startVolume();
-    for (const v of [0.15, 0.05, 0]) { sound.setVolume(v); if (perStep) sound.settleVolume(); }
+    for (const v of [0.15, 0.05, 0]) {
+      sound.setVolume(v);
+      if (perStep) sound.settleVolume();
+    }
     if (!perStep) sound.settleVolume();
     assert.equal(sound.toggleMute(), false);
     assert.equal(sound.volume, 0.2);
@@ -468,31 +591,45 @@ test('a sound comes from the side its ship is on, in a window of no size too', (
 });
 
 test('the sound of a flare going off can last as long as the flare', () => {
-  const { w } = duel('red_marlin', 'iron_swarm'), { sound, synth } = fakeSound({ events: { 'hazard.flare.firing': 'bang' }, sounds: { bang: {} } });
-  sound.onEvent({ type: 'hazard', hazard: 'flare', phase: 'firing', angle: w.ships[0].angle, time: 3, x: 0, y: 0, color: '#fff' }, w);
+  const { w } = duel('red_marlin', 'iron_swarm'),
+    { sound, synth } = fakeSound({ events: { 'hazard.flare.firing': 'bang' }, sounds: { bang: {} } });
+  sound.onEvent(
+    { type: 'hazard', hazard: 'flare', phase: 'firing', angle: w.ships[0].angle, time: 3, x: 0, y: 0, color: '#fff' },
+    w,
+  );
   assert.equal(synth.played[0].end, 3);
 });
 
 /** A black hole, heard, that is about to change into another body as a ship is lost. Its jets `phase` meanwhile. */
 function lastJets(phase: 'warning' | 'firing') {
-  const game = oneBody({ ...calm, variety: config.variety }, 'blackHole'), ship = byId('talon_interceptor');
+  const game = oneBody({ ...calm, variety: config.variety }, 'blackHole'),
+    ship = byId('talon_interceptor');
   const w = new World(game, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 3, bodyChanges: true });
   const { sound, synth, clock } = fakeSound({
-    events: { 'hazard.jets.warning': 'whine', 'hazard.jets.firing': 'roar' }, sounds: { whine: {}, roar: {} },
+    events: { 'hazard.jets.warning': 'whine', 'hazard.jets.firing': 'roar' },
+    sounds: { whine: {}, roar: {} },
   });
   w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
   Object.assign(w.hazards[0], { phase, t: 9, duration: 9 });
   w.damageShip(w.ships[0], 9999);
-  const step = () => { w.step(); clock.currentTime += w.dt; sound.update(w); };
+  const step = () => {
+    w.step();
+    clock.currentTime += w.dt;
+    sound.update(w);
+  };
   step();
   return { w, synth, step };
 }
 
-for (const phase of ['warning', 'firing'] as const) test(`jets that are ${phase} fall silent as they go with their black hole`, () => {
-  const { w, synth, step } = lastJets(phase);
-  while (w.hazards.length) { assert.equal(synth.sounding().length, 1, 'heard for as long as they are there'); step(); }
-  assert.equal(synth.sounding().length, 0);
-});
+for (const phase of ['warning', 'firing'] as const)
+  test(`jets that are ${phase} fall silent as they go with their black hole`, () => {
+    const { w, synth, step } = lastJets(phase);
+    while (w.hazards.length) {
+      assert.equal(synth.sounding().length, 1, 'heard for as long as they are there');
+      step();
+    }
+    assert.equal(synth.sounding().length, 0);
+  });
 
 test('a layer with a negative delay counts for as long as it plays', () => {
   assert.equal(recipeLength({ delay: -1, duration: 0.5 }), 0.5);

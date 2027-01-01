@@ -24,16 +24,21 @@ export class CampaignStore {
   private unsaved: string | null = null;
 
   load(config: Pick<Config, 'campaign' | 'missions' | 'ships' | 'gauntlet'>): KeptCampaign {
-    const { ships, gauntlet } = config, rules = campaignRules(config);
+    const { ships, gauntlet } = config,
+      rules = campaignRules(config);
     const text = this.unsaved ?? readKept(KEY);
     const campaign = parseCampaign(text, rules, ships, gauntlet.upgrades);
     return { campaign, unfit: !campaign && underWay(text), ...remains(text, rules, ships) };
   }
 
-  save({ state }: Campaign): void { this.write(JSON.stringify(state)); }
+  save({ state }: Campaign): void {
+    this.write(JSON.stringify(state));
+  }
 
   /** The player gives it up: there is none any more. */
-  clear(): void { this.write('null'); }
+  clear(): void {
+    this.write('null');
+  }
 
   private write(text: string): void {
     this.unsaved = keep(KEY, text) ? null : text;
@@ -41,11 +46,18 @@ export class CampaignStore {
 }
 
 /** What is left of a lost campaign, whatever else is in it. */
-function remains(text: string | null, rules: Config['campaign'], ships: Config['ships']): Pick<KeptCampaign, 'leaves' | 'tweaked'> {
+function remains(
+  text: string | null,
+  rules: Config['campaign'],
+  ships: Config['ships'],
+): Pick<KeptCampaign, 'leaves' | 'tweaked'> {
   try {
-    const state = JSON.parse(text ?? 'null') as CampaignState | null, leaves = state && leftBy(state, rules, ships);
+    const state = JSON.parse(text ?? 'null') as CampaignState | null,
+      leaves = state && leftBy(state, rules, ships);
     return { tweaked: !!state?.tweaked, ...(leaves && lastArkFits(leaves) ? { leaves } : {}) };
-  } catch { return { tweaked: false }; } // (it is nothing like a campaign)
+  } catch {
+    return { tweaked: false };
+  } // (it is nothing like a campaign)
 }
 
 /** Does this look like a campaign that isn't over? */
@@ -53,5 +65,7 @@ function underWay(text: string | null): boolean {
   try {
     const state: unknown = JSON.parse(text ?? 'null');
     return !!state && typeof state === 'object' && 'version' in state && 'over' in state && state.over === null;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }

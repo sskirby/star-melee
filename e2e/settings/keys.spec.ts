@@ -2,14 +2,23 @@
 import { test, expect, openGame } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
-const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
+const tick = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.setRendering(false);
+    k.tick(1 / 60);
+  });
 
-test('a player picks a layout, sees it on the keyboard, and changes a key by clicking it and pressing another', async ({ page }) => {
+test('a player picks a layout, sees it on the keyboard, and changes a key by clicking it and pressing another', async ({
+  page,
+}) => {
   await openGame(page);
   await page.evaluate(() => window.starMelee.setRendering(false));
   await page.locator('#btn-settings').click();
   await page.locator('#btn-keys').click();
-  const keys = page.locator('#keys'), drawn = (code: string) => keys.locator(`[data-key="${code}"]`), slot = (name: string) => keys.locator(`[data-slot="${name}"]`);
+  const keys = page.locator('#keys'),
+    drawn = (code: string) => keys.locator(`[data-key="${code}"]`),
+    slot = (name: string) => keys.locator(`[data-slot="${name}"]`);
   await expect(drawn('KeyI')).toHaveText('Ithrust');
   await expect(drawn('Numpad1')).toHaveCount(0);
   await page.keyboard.down('KeyI');

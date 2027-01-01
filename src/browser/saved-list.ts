@@ -21,12 +21,14 @@ export class SavedList<T> {
   }
 
   /** Is all of it kept for the next visit? */
-  get kept(): boolean { return !this.loose.length; }
+  get kept(): boolean {
+    return !this.loose.length;
+  }
 
   /** The list as it is now, with what other tabs did to it. */
   read(): readonly T[] {
     const stored = this.parse(readKept(this.key));
-    return this.all = [...stored.filter((s) => !this.loose.some((l) => this.same(l, s))), ...this.loose];
+    return (this.all = [...stored.filter((s) => !this.loose.some((l) => this.same(l, s))), ...this.loose]);
   }
 
   write(all: readonly T[]): void {
@@ -44,5 +46,7 @@ export function parseList(text: string | null): unknown[] {
   try {
     const saved: unknown = JSON.parse(text ?? '[]');
     return Array.isArray(saved) ? saved : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }

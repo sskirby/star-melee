@@ -21,6 +21,7 @@ export function open(w: World, s: Ship, x: number, y: number, pulls = false): We
 /** Two ships without gravity, the second far off, and a singularity 300 to the right of the first. */
 export function scene(a = 'iron_swarm', opts: { aCfg?: ShipConfig; b?: string } = {}) {
   const d = duel(a, opts.b ?? 'dominion_wedge', { rules: weightless, aCfg: opts.aCfg });
-  d.t.x = 2000; d.t.y = -900;
+  d.t.x = 2000;
+  d.t.y = -900;
   return { ...d, well: open(d.w, d.t, 300, 400) };
 }

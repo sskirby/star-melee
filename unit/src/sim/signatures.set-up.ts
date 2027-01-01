@@ -8,15 +8,22 @@ import { World } from '../../../src/sim/sim.ts';
 import { useAbility } from '../../../src/sim/abilities.ts';
 import type { Projectile, Ship } from '../../../src/sim/entities.ts';
 
-const shipped = loadConfig(readJson), { ships } = shipped;
+const shipped = loadConfig(readJson),
+  { ships } = shipped;
 /** This ship with its signature. */
 export const signed = (id: string) => withChange(shipById(ships, id), shipById(ships, id).signature!.change);
 /** Both kinds of the ship: as it is, and with its signature. */
-export const both = <T>(id: string, played: (cfg: ReturnType<typeof signed>) => T): [T, T] => [played(byId(id)), played(signed(id))];
+export const both = <T>(id: string, played: (cfg: ReturnType<typeof signed>) => T): [T, T] => [
+  played(byId(id)),
+  played(signed(id)),
+];
 
 /** A shot of the ship's, from here with this speed, that nothing steers. */
 export const shot = (w: World, s: Ship, slot: 'primary' | 'secondary', at: Partial<Projectile>): Projectile =>
-  Object.assign(spawnProjectile(w, s, { x: 0, y: 0, angle: s.angle, ab: ability(s.cfg, slot, 'projectile') }), { homing: null, ...at });
+  Object.assign(spawnProjectile(w, s, { x: 0, y: 0, angle: s.angle, ab: ability(s.cfg, slot, 'projectile') }), {
+    homing: null,
+    ...at,
+  });
 
 /** A Kestrel in Guardian mode that faces along x, and an enemy of this kind far off. */
 export const guardian = (foe: string, bCfg = byId(foe)) => {
@@ -39,7 +46,11 @@ export const torn = () => {
 export const launched = (aCfg = signed('bastion_carrier'), foe = 'talon_interceptor') => {
   const at = duel('bastion_carrier', foe, { aCfg, rules: weightless });
   at.t.y = 1600;
-  for (let i = 0; i < 2; i++) { at.s.cd.secondary = 0; at.s.energy = 36; useAbility(at.w, at.s, 'secondary'); }
+  for (let i = 0; i < 2; i++) {
+    at.s.cd.secondary = 0;
+    at.s.energy = 36;
+    useAbility(at.w, at.s, 'secondary');
+  }
   at.s.cd.secondary = 0;
   return at;
 };
@@ -51,14 +62,25 @@ export const besieged = (aCfg: ReturnType<typeof signed>, apart = 1000) => {
   run(w, 0.02, [{}, { secondary: true }]);
   const [drone] = w.drones;
   Object.assign(drone, { x: s.x + 120, y: s.y });
-  const near = shot(w, t, 'primary', { x: s.x - 150, y: s.y, vx: 0, vy: 0 }), far = shot(w, t, 'primary', { x: s.x, y: s.y + 400, vx: 0, vy: 0 });
+  const near = shot(w, t, 'primary', { x: s.x - 150, y: s.y, vx: 0, vy: 0 }),
+    far = shot(w, t, 'primary', { x: s.x, y: s.y + 400, vx: 0, vy: 0 });
   return { w, s, t, drone, near, far };
 };
 
 /** A boarder of the enemy's on the hull. */
 export const boarded = (aCfg: ReturnType<typeof signed>) => {
   const { w, s, t, near, far } = besieged(aCfg);
-  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, attached: s, offX: 20, offY: 0, drain: 9, alive: true };
+  const boarder = {
+    ...w.drones[0],
+    id: w.nextId++,
+    type: 'boarder' as const,
+    owner: t,
+    attached: s,
+    offX: 20,
+    offY: 0,
+    drain: 9,
+    alive: true,
+  };
   w.drones = [boarder];
   return { w, s, near, far, boarder };
 };
@@ -78,7 +100,12 @@ export const folded = (aCfg = signed('fold_navigator')) => {
 export const knives = (aCfg: ReturnType<typeof signed>, many = 6, apart = 900) => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = apart;
-  for (let i = 0; i < many; i++) { s.energy = 32; s.cd.primary = 0; useAbility(w, s, 'primary'); run(w, 0.02); }
+  for (let i = 0; i < many; i++) {
+    s.energy = 32;
+    s.cd.primary = 0;
+    useAbility(w, s, 'primary');
+    run(w, 0.02);
+  }
   s.energy = 32;
   return { w, s, t, out: w.projectiles.filter((p) => p.owner === s) };
 };

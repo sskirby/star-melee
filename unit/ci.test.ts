@@ -16,13 +16,25 @@ const workflow = read('.github/workflows/test.yml');
 
 test('CI checks every TLA+ model, each on one machine', () => {
   const files = readdirSync(new URL('tla/', root));
-  const models = files.filter((f) => f.endsWith('.cfg')).map((f) => f.slice(0, -4)).sort();
-  const machines = /models: \[(.*?)\]/.exec(workflow)![1].split(', ').map((names) => names.split(' '));
+  const models = files
+    .filter((f) => f.endsWith('.cfg'))
+    .map((f) => f.slice(0, -4))
+    .sort();
+  const machines = /models: \[(.*?)\]/
+    .exec(workflow)![1]
+    .split(', ')
+    .map((names) => names.split(' '));
   // A name is one model or all of a module's, as in tools/tla.ts.
-  const checked = machines.flatMap((names) => models.filter((m) => names.some((n) => m === n || m.startsWith(`${n}.`))));
+  const checked = machines.flatMap((names) =>
+    models.filter((m) => names.some((n) => m === n || m.startsWith(`${n}.`))),
+  );
   assert.deepEqual(checked.sort(), models);
   const modules = files.filter((f) => f.endsWith('.tla')).map((f) => f.slice(0, -4));
-  assert.deepEqual(modules.filter((m) => !models.some((model) => model.startsWith(`${m}.`))), [], 'modules with no model to check');
+  assert.deepEqual(
+    modules.filter((m) => !models.some((model) => model.startsWith(`${m}.`))),
+    [],
+    'modules with no model to check',
+  );
 });
 
 /** The files whose change has CI check the TLA+ models again. */
@@ -31,39 +43,59 @@ const MODELS_CHECKED_WHEN = /git diff --quiet "\$BEFORE" -- (.*?) \|\|/;
 const IMPORTS = /\bfrom\s+['"](.+?)['"]|\bimport\s*\(?\s*['"](.+?)['"]/g;
 
 test('CI checks the TLA+ models again whenever something they are checked with changes', () => {
-  assert.deepEqual(MODELS_CHECKED_WHEN.exec(workflow)![1].split(' '), ['tla', 'tools/tla.ts', 'mise.toml', '.github/workflows/test.yml']);
+  assert.deepEqual(MODELS_CHECKED_WHEN.exec(workflow)![1].split(' '), [
+    'tla',
+    'tools/tla.ts',
+    'mise.toml',
+    '.github/workflows/test.yml',
+  ]);
   // The tool stands alone: a file of ours it imported would have to be on the list too.
   const imports = [...read('tools/tla.ts').matchAll(IMPORTS)].map((m) => m[1] ?? m[2]);
   assert.ok(imports.length > 3);
-  assert.deepEqual(imports.filter((i) => !i.startsWith('node:')), []);
+  assert.deepEqual(
+    imports.filter((i) => !i.startsWith('node:')),
+    [],
+  );
 });
 
 /** A machine of the unit tests: its system, and what it runs. */
 const UNIT_MACHINE = /^ +- \{ os: (\S+), run: (.+?) \}$/gm;
 /** What the machines with this system run. */
-const unitRuns = (system: string) => [...workflow.matchAll(UNIT_MACHINE)].filter(([, os]) => os === system).map(([, , run]) => run);
+const unitRuns = (system: string) =>
+  [...workflow.matchAll(UNIT_MACHINE)].filter(([, os]) => os === system).map(([, , run]) => run);
 
 test('CI has one ARM machine for each part of the unit tests', () => {
   const runs = unitRuns('ubuntu-24.04-arm');
   assert.ok(runs.length > 1);
-  assert.deepEqual(runs, runs.map((_, i) => `node tools/unit-part.ts ${i + 1} ${runs.length}`));
+  assert.deepEqual(
+    runs,
+    runs.map((_, i) => `node tools/unit-part.ts ${i + 1} ${runs.length}`),
+  );
 });
 
 test('the tests that show whether fights are the same on every processor run on x64 too', () => {
-  assert.deepEqual(unitRuns('ubuntu-latest'), ['npm test -- unit/ci.test.ts unit/src/gauntlet/gauntlet-fights.replays.test.ts unit/src/maths/trig.test.ts']);
+  assert.deepEqual(unitRuns('ubuntu-latest'), [
+    'npm test -- unit/ci.test.ts unit/src/gauntlet/gauntlet-fights.replays.test.ts unit/src/maths/trig.test.ts',
+  ]);
 });
 
-test('CI looks for maths and colours written out by hand', () => assert.ok(workflow.includes('        run: node tools/lint.ts\n')));
+test('CI looks for maths and colours written out by hand', () =>
+  assert.ok(workflow.includes('        run: node tools/lint.ts\n')));
 
-test('CI looks for code that is not formatted', () => assert.ok(workflow.includes('        run: npx biome format --reporter=summary\n')));
+test('CI looks for code that is not formatted', () =>
+  assert.ok(workflow.includes('        run: npx biome format --reporter=summary\n')));
 
-test('each machine of the unit tests runs its own', () => assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));
+test('each machine of the unit tests runs its own', () =>
+  assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));
 
 /** A checkout with all of the history, as it goes on after `actions/checkout`. */
 const ALL_HISTORY = /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/;
 
-test('what counts the balance version has all of main\'s history', () => {
-  for (const [file, before] of [['pages.yml', '- run: npx vite build'], ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay']]) {
+test("what counts the balance version has all of main's history", () => {
+  for (const [file, before] of [
+    ['pages.yml', '- run: npx vite build'],
+    ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay'],
+  ]) {
     const job = read(`.github/workflows/${file}`).split(before)[0].split('actions/checkout').at(-1)!;
     assert.match(job, ALL_HISTORY, file);
   }
@@ -74,14 +106,18 @@ const RUN_PART = /^        run: node tools\/e2e-part\.ts \$\{\{ matrix\.part \}\
 
 test('CI has one machine for each part of the browser tests', () => {
   const parts = /^        part: \[(.*?)\]$/m.exec(workflow)![1].split(', ').map(Number);
-  assert.deepEqual(parts, parts.map((_, i) => i + 1));
+  assert.deepEqual(
+    parts,
+    parts.map((_, i) => i + 1),
+  );
   assert.match(workflow, RUN_PART);
 });
 
 /** A group for each PR, and for each commit on main, in which a new run stops the old one. */
-const ONE_RUN_A_PR = /^concurrency:\n  group: tests-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: true$/m;
+const ONE_RUN_A_PR =
+  /^concurrency:\n  group: tests-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: true$/m;
 
-test('a new push stops the tests of the PR\'s last one, but never those of another PR or of main', () => {
+test("a new push stops the tests of the PR's last one, but never those of another PR or of main", () => {
   assert.match(workflow, ONE_RUN_A_PR);
 });
 
@@ -91,9 +127,11 @@ const ONE_AT_A_TIME = /^concurrency:\n  group: leaderboard-check(?: #[^\n]*)?\n\
 /** The top of a job that waits for another one. */
 const jobAfter = (job: string, needs: string) => new RegExp(`^  ${job}:\\n    needs: ${needs}$`, 'm');
 /** The job that runs when any of the others failed or ran out of time. */
-const ON_FAILURE = /^  failed:\n    needs: \[fetch, replay, save\]\n    if: always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/m;
+const ON_FAILURE =
+  /^  failed:\n    needs: \[fetch, replay, save\]\n    if: always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/m;
 
-test('one check of the leaderboard runs at a time, however many runs are sent', () => assert.match(checking, ONE_AT_A_TIME));
+test('one check of the leaderboard runs at a time, however many runs are sent', () =>
+  assert.match(checking, ONE_AT_A_TIME));
 
 test('a check of the leaderboard runs on one machine, one job after another', () => {
   assert.match(checking, jobAfter('replay', 'fetch'));
@@ -107,7 +145,8 @@ test('whichever job of a leaderboard check fails or runs out of time, the owner 
 });
 
 test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
-  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1], steps = save.split(/^      - /m);
+  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1],
+    steps = save.split(/^      - /m);
   const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
   assert.equal(names.length, 4);
   for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
@@ -131,14 +170,22 @@ Total: 3 tests in 2 files
 `;
 
 test('the browser tests are dealt out to the machines, each test to one', () => {
-  assert.deepEqual(deal(LISTING, 1, 2, {}), ['[chromium] › a.spec.ts:1:1 › one', '[chromium] › b.spec.ts:1:1 › group › three']);
+  assert.deepEqual(deal(LISTING, 1, 2, {}), [
+    '[chromium] › a.spec.ts:1:1 › one',
+    '[chromium] › b.spec.ts:1:1 › group › three',
+  ]);
   assert.deepEqual(deal(LISTING, 2, 2, {}), ['[chromium] › a.spec.ts:2:1 › two']);
 });
 
 test('the slow browser tests are shared out so that the machines finish together', () => {
-  const [one, two, three] = LISTING.split('\n').slice(1, 4).map((l) => l.trim());
+  const [one, two, three] = LISTING.split('\n')
+    .slice(1, 4)
+    .map((l) => l.trim());
   // The slowest comes last in the list, and still goes first.
-  assert.deepEqual([1, 2].map((part) => deal(LISTING, part, 2, { 'a.spec.ts › one': 9, 'b.spec.ts › group › three': 10 })), [[three], [one, two]]);
+  assert.deepEqual(
+    [1, 2].map((part) => deal(LISTING, part, 2, { 'a.spec.ts › one': 9, 'b.spec.ts › group › three': 10 })),
+    [[three], [one, two]],
+  );
   // Without a list of its own, it goes by e2e/slow-tests.json.
   const [[slowest, seconds]] = Object.entries(JSON.parse(read('e2e/slow-tests.json')) as Record<string, number>);
   assert.ok(seconds > 5);
@@ -149,8 +196,25 @@ test('the slow browser tests are shared out so that the machines finish together
 test('every browser test runs on one machine, whatever the list of slow ones says', () => {
   const names = Array.from({ length: 40 }, (_, i) => `[chromium] › a.spec.ts:${i + 1}:1 › test ${i}`);
   const listing = `${names.join('\n')}\nTotal: 40 tests in 1 file\n`;
-  const slow = { 'a.spec.ts › test 3': 500, 'a.spec.ts › test 9': 4, 'a.spec.ts › a test since deleted': 8, 'a.spec.ts › test 5': '24', 'a.spec.ts › test 0': 'abc', 'a.spec.ts › test 6': {}, 'a.spec.ts › test 7': NaN, 'a.spec.ts › test 8': Infinity, 'a.spec.ts › test 4': -3 };
-  for (const parts of [1, 3, 7]) assert.deepEqual(Array.from({ length: parts }, (_, i) => deal(listing, i + 1, parts, slow)).flat().sort(), names.toSorted(), `${parts} parts`);
+  const slow = {
+    'a.spec.ts › test 3': 500,
+    'a.spec.ts › test 9': 4,
+    'a.spec.ts › a test since deleted': 8,
+    'a.spec.ts › test 5': '24',
+    'a.spec.ts › test 0': 'abc',
+    'a.spec.ts › test 6': {},
+    'a.spec.ts › test 7': NaN,
+    'a.spec.ts › test 8': Infinity,
+    'a.spec.ts › test 4': -3,
+  };
+  for (const parts of [1, 3, 7])
+    assert.deepEqual(
+      Array.from({ length: parts }, (_, i) => deal(listing, i + 1, parts, slow))
+        .flat()
+        .sort(),
+      names.toSorted(),
+      `${parts} parts`,
+    );
 });
 
 test('the slow browser tests are read from the logs of CI', () => {
@@ -160,32 +224,49 @@ test('the slow browser tests are read from the logs of CI', () => {
 2026-12-23T08:31:40.2Z   ✓  3 [chromium] › e2e/b.spec.ts:30:1 › three (1.1m)
 2026-12-23T08:31:40.3Z   ✓  4 [chromium] › e2e/b.spec.ts:40:1 › four (2.9s)
 `;
-  assert.deepEqual(Object.entries(slowIn([log])), [['b.spec.ts › three', 66], ['a.spec.ts › group › two (it waits)', 4], ['b.spec.ts › four', 3]]);
+  assert.deepEqual(Object.entries(slowIn([log])), [
+    ['b.spec.ts › three', 66],
+    ['a.spec.ts › group › two (it waits)', 4],
+    ['b.spec.ts › four', 3],
+  ]);
   // Of several runs, the middle one counts.
   const other = (seconds: number) => log.replace('(1.1m)', `(${seconds}.0s)`);
   assert.equal(slowIn([log, other(5), other(6)])['b.spec.ts › three'], 6);
   assert.throws(() => slowIn([log, 'nothing']), /No tests in these logs/);
 });
 
-test('the list of slow browser tests names real ones', () => { // or none would be found, and nothing would say so
+test('the list of slow browser tests names real ones', () => {
+  // or none would be found, and nothing would say so
   const slow = Object.keys(JSON.parse(readFileSync(new URL('e2e/slow-tests.json', root), 'utf8')) as object);
   const found = slow.filter((test) => {
     const [file, ...titles] = test.split(' › ');
-    const code = globSync(`e2e/${file}`, { cwd: root }).map((f) => readFileSync(new URL(f, root), 'utf8')).join('').replaceAll("\\'", "'");
+    const code = globSync(`e2e/${file}`, { cwd: root })
+      .map((f) => readFileSync(new URL(f, root), 'utf8'))
+      .join('')
+      .replaceAll("\\'", "'");
     return code.includes(titles.at(-1)!);
   });
-  assert.ok(found.length > slow.length / 2, `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/e2e-part.ts times <run ids>\``);
+  assert.ok(
+    found.length > slow.length / 2,
+    `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/e2e-part.ts times <run ids>\``,
+  );
 });
 
 test('noting the slow tests without naming a run says how', () => {
-  const { status, stderr } = spawnSync(process.execPath, ['tools/e2e-part.ts', 'times'], { cwd: root, encoding: 'utf8' });
+  const { status, stderr } = spawnSync(process.execPath, ['tools/e2e-part.ts', 'times'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
   assert.equal(status, 1);
   assert.match(stderr, /^Usage: /);
 });
 
 test('a list of browser tests that cannot be read, or tests playwright does not find again, stop CI', () => {
   assert.throws(() => deal(LISTING.replaceAll('›', '>'), 1, 2), /Read 0 tests from a list of 3/);
-  assert.throws(() => deal(LISTING.replace('chromium] › ', 'chromium] ').replace('ts:1:1 › one', 'ts:1:1 one'), 1, 2), /Read 2 tests from a list of 3/);
+  assert.throws(
+    () => deal(LISTING.replace('chromium] › ', 'chromium] ').replace('ts:1:1 › one', 'ts:1:1 one'), 1, 2),
+    /Read 2 tests from a list of 3/,
+  );
   assert.throws(() => deal('Listing tests:\nTotal: 0 tests in 0 files\n', 1, 2), /Read 0 tests/);
   assert.doesNotThrow(() => checkFound(deal(LISTING, 2, 2), 'Total: 1 test in 1 file\n'));
   assert.throws(() => checkFound(deal(LISTING, 1, 2), 'Total: 1 test in 1 file\n'), /found 1 of these 2 tests/);
@@ -207,16 +288,30 @@ const PASSED_SCRIPT = /^        run: \|\n((?:          .*\n)+)/m;
  * `changes` job said of the TLA+ models. Returns how it exits.
  */
 function passedExit(results: Record<string, string>, models?: string) {
-  const needs = Object.fromEntries(Object.entries({ unit: 'success', changes: 'success', tla: 'success', ui: 'success', ...results }).map(([job, result]) => [job, { result, outputs: job === 'changes' ? { models } : {} }]));
-  return spawnSync('bash', ['-e', '-c', PASSED_SCRIPT.exec(passed)![1]], { env: { ...process.env, NEEDS: JSON.stringify(needs) } }).status;
+  const needs = Object.fromEntries(
+    Object.entries({ unit: 'success', changes: 'success', tla: 'success', ui: 'success', ...results }).map(
+      ([job, result]) => [job, { result, outputs: job === 'changes' ? { models } : {} }],
+    ),
+  );
+  return spawnSync('bash', ['-e', '-c', PASSED_SCRIPT.exec(passed)![1]], {
+    env: { ...process.env, NEEDS: JSON.stringify(needs) },
+  }).status;
 }
 
 /** Runs CI's look for merges in a PR's branch that was brought up to date with main by this command. Returns how it exits. */
 function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
-  const script = /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(workflow)![1];
+  const script =
+    /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(
+      workflow,
+    )![1];
   const folder = mkdtempSync(path.join(tmpdir(), 'star-merges-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, stdio: 'ignore' });
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args],
+      { cwd: folder, stdio: 'ignore' },
+    );
   const commit = (name: string) => git('commit', '-q', '--allow-empty', '-m', name);
   git('init', '-q', '-b', 'main');
   commit('one');
@@ -232,9 +327,11 @@ function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
   return spawnSync('bash', ['-e', '-c', script], { cwd: folder }).status;
 }
 
-test('CI fails when main was merged into a PR\'s branch', (t) => assert.equal(mergesExit(t, 'merge', '-q', '-m', 'Merge main', 'main'), 1));
+test("CI fails when main was merged into a PR's branch", (t) =>
+  assert.equal(mergesExit(t, 'merge', '-q', '-m', 'Merge main', 'main'), 1));
 
-test('CI passes when a PR\'s branch was rebased onto main', (t) => assert.equal(mergesExit(t, 'rebase', '-q', '--empty=keep', 'main'), 0));
+test("CI passes when a PR's branch was rebased onto main", (t) =>
+  assert.equal(mergesExit(t, 'rebase', '-q', '--empty=keep', 'main'), 0));
 
 // (GitHub counts a skipped check as passed.)
 test('the "CI passed" job always runs', () => assert.match(passed, /^    if: always\(\)/m));
@@ -243,24 +340,29 @@ test('CI passes when all the other jobs did', () => assert.equal(passedExit({}),
 
 test('CI passes without the TLA+ models when none changed', () => assert.equal(passedExit({ tla: 'skipped' }), 0));
 
-test('CI fails when the TLA+ models were skipped though one changed', () => assert.notEqual(passedExit({ tla: 'skipped' }, 'true'), 0));
+test('CI fails when the TLA+ models were skipped though one changed', () =>
+  assert.notEqual(passedExit({ tla: 'skipped' }, 'true'), 0));
 
-test('CI fails when nobody knows whether a TLA+ model changed', () => assert.notEqual(passedExit({ changes: 'failure', tla: 'skipped' }), 0));
+test('CI fails when nobody knows whether a TLA+ model changed', () =>
+  assert.notEqual(passedExit({ changes: 'failure', tla: 'skipped' }), 0));
 
-for (const job of ['unit', 'changes', 'tla', 'ui']) for (const bad of ['failure', 'cancelled']) {
-  test(`CI fails when the ${job} job ends in ${bad}`, () => assert.notEqual(passedExit({ [job]: bad }), 0));
-}
+for (const job of ['unit', 'changes', 'tla', 'ui'])
+  for (const bad of ['failure', 'cancelled']) {
+    test(`CI fails when the ${job} job ends in ${bad}`, () => assert.notEqual(passedExit({ [job]: bad }), 0));
+  }
 
-for (const job of ['unit', 'changes', 'ui']) test(`CI fails when the ${job} job is skipped`, () => assert.notEqual(passedExit({ [job]: 'skipped' }), 0));
+for (const job of ['unit', 'changes', 'ui'])
+  test(`CI fails when the ${job} job is skipped`, () => assert.notEqual(passedExit({ [job]: 'skipped' }), 0));
 
 /** A workflow without its comments. */
 const code = (file: string) => read(`.github/workflows/${file}`).replace(/(^|\s)#.*$/gm, '');
 
 test('no workflow uses pull_request_target, which GitHub blocks in public repositories by default', () => {
-  for (const f of readdirSync(new URL('.github/workflows/', root))) assert.doesNotMatch(code(f), /pull_request_target/, f);
+  for (const f of readdirSync(new URL('.github/workflows/', root)))
+    assert.doesNotMatch(code(f), /pull_request_target/, f);
 });
 
-test('a PR is judged by main\'s copy of the stamps tool', () => {
+test("a PR is judged by main's copy of the stamps tool", () => {
   assert.match(code('stamps.yml'), /uses: actions\/checkout@\S+\s+with:\s+ref: main\s/);
 });
 
@@ -272,7 +374,7 @@ test('the job that looks for the stamps shows what it finds as their check, and 
   assert.match(code('stamps.yml'), /run: node tools\/stamp\.ts check .* --report\s/);
 });
 
-test('the job that looks for the stamps has the name that tools/pr.ts knows, which is not their check\'s', () => {
+test("the job that looks for the stamps has the name that tools/pr.ts knows, which is not their check's", () => {
   const name = /^    name: (.*?)\s*$/m.exec(code('stamps.yml'))![1];
   assert.equal(name, /STAMPS_JOB = '(.*?)'/.exec(read('tools/pr.ts'))![1]);
   assert.notEqual(name, STAMPS); // or the job, which passes without the stamps, would pass for the check
@@ -281,7 +383,7 @@ test('the job that looks for the stamps has the name that tools/pr.ts knows, whi
 /** The name of an artifact that a step uploads or deploys. */
 const ARTIFACT_NAME = /^          (?:artifact_)?name: ([^#\n]*[^#\n ])/gm;
 
-test('a deploy that is run again finds the site it uploaded, not the first try\'s too', () => {
+test("a deploy that is run again finds the site it uploaded, not the first try's too", () => {
   const names = [...read('.github/workflows/pages.yml').matchAll(ARTIFACT_NAME)].map((m) => m[1]);
   assert.deepEqual(names, Array(3).fill('github-pages-${{ github.run_attempt }}')); // the upload, and both tries at deploying it
 });
@@ -292,49 +394,82 @@ const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 /** Our services on Cloudflare, with how many files each is made of at least. */
 const SERVICES = { leaderboard: 40, usage: 3 };
 
-for (const [service, files] of Object.entries(SERVICES)) test(`the ${service} service is deployed again when any file of it changes`, () => {
-  const seen = new Set<string>(), visit = (file: string) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(OWN_IMPORT)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
-  };
-  visit(`services/${service}/worker.ts`);
-  seen.add('services/package-lock.json'); // the wrangler that deploys it
-  assert.ok(seen.size > files);
-  const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
-  assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
-});
+for (const [service, files] of Object.entries(SERVICES))
+  test(`the ${service} service is deployed again when any file of it changes`, () => {
+    const seen = new Set<string>(),
+      visit = (file: string) => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        if (file.endsWith('.ts'))
+          for (const [, from] of read(file).matchAll(OWN_IMPORT))
+            visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
+      };
+    visit(`services/${service}/worker.ts`);
+    seen.add('services/package-lock.json'); // the wrangler that deploys it
+    assert.ok(seen.size > files);
+    const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map(
+      (m) => m[1],
+    );
+    assert.deepEqual(
+      [...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))),
+      [],
+    );
+  });
 
 for (const service of Object.keys(SERVICES)) {
   test(`whatever the deploy of the ${service} service has wrangler do is for that service`, () => {
     const commands = code(`${service}-deploy.yml`).match(/npx wrangler [^;)\n]+/g)!;
     assert.ok(commands.length > 4);
-    assert.deepEqual(commands.filter((c) => !c.endsWith(` --config ${service}/wrangler.json`)), []);
+    assert.deepEqual(
+      commands.filter((c) => !c.endsWith(` --config ${service}/wrangler.json`)),
+      [],
+    );
   });
 
   test(`the deploy of the ${service} service prepares that service`, () => {
-    assert.deepEqual([...code(`${service}-deploy.yml`).matchAll(/cloudflare\.ts prepare (\S+)/g)].map((m) => m[1]), [`services/${service}`]);
+    assert.deepEqual(
+      [...code(`${service}-deploy.yml`).matchAll(/cloudflare\.ts prepare (\S+)/g)].map((m) => m[1]),
+      [`services/${service}`],
+    );
   });
 
   test(`the deploy of the ${service} service runs wrangler from the folder that has it`, () => {
-    const steps = code(`${service}-deploy.yml`).split(/^      - /m).filter((step) => /npm ci|npx wrangler/.test(step));
+    const steps = code(`${service}-deploy.yml`)
+      .split(/^      - /m)
+      .filter((step) => /npm ci|npx wrangler/.test(step));
     assert.ok(steps.length > 3);
-    assert.deepEqual(steps.filter((step) => !step.includes('\n        working-directory: services\n')), []);
+    assert.deepEqual(
+      steps.filter((step) => !step.includes('\n        working-directory: services\n')),
+      [],
+    );
   });
 }
 
 /** What a file imports from our own files, types too. */
-const importsOf = (file: string) => [...read(file).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) => new URL(from, new URL(file, root)).href.slice(root.href.length));
+const importsOf = (file: string) =>
+  [...read(file).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) =>
+    new URL(from, new URL(file, root)).href.slice(root.href.length),
+  );
 
-for (const folder of [...Object.keys(SERVICES), 'shared']) test(`services/${folder}/ takes nothing from another service`, () => {
-  const files = globSync(`services/${folder}/**/*.ts`, { cwd: root });
-  assert.ok(files.length > 1);
-  const others = files.flatMap(importsOf).filter((f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/'));
-  assert.deepEqual(others, []);
-});
+for (const folder of [...Object.keys(SERVICES), 'shared'])
+  test(`services/${folder}/ takes nothing from another service`, () => {
+    const files = globSync(`services/${folder}/**/*.ts`, { cwd: root });
+    assert.ok(files.length > 1);
+    const others = files
+      .flatMap(importsOf)
+      .filter(
+        (f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/'),
+      );
+    assert.deepEqual(others, []);
+  });
 
 test('SERVICES has every service, so that these tests look at each', () => {
-  assert.deepEqual(globSync('services/*/wrangler.json', { cwd: root }).map((f) => f.split('/')[1]).sort(), Object.keys(SERVICES).sort());
+  assert.deepEqual(
+    globSync('services/*/wrangler.json', { cwd: root })
+      .map((f) => f.split('/')[1])
+      .sort(),
+    Object.keys(SERVICES).sort(),
+  );
 });
 
 /** A workflow that may only read the repository. */
@@ -348,13 +483,14 @@ const ALL_OF_MAIN = /ref: main\n\s+fetch-depth: 0/;
 
 /** The leaderboard check's workflow, and its three jobs that do the work. */
 function leaderboardCheck() {
-  const workflow = code('leaderboard-check.yml'), jobs = workflow.split(/^  (?=\w+:$)/m).filter((j) => /^(fetch|replay|save):/.test(j));
+  const workflow = code('leaderboard-check.yml'),
+    jobs = workflow.split(/^  (?=\w+:$)/m).filter((j) => /^(fetch|replay|save):/.test(j));
   assert.equal(jobs.length, 3);
   const [fetch, replay] = jobs;
   return { workflow, jobs, fetch, replay };
 }
 
-test('the job that plays strangers\' leaderboard runs never has a secret, and the ones with the token never play a run', () => {
+test("the job that plays strangers' leaderboard runs never has a secret, and the ones with the token never play a run", () => {
   for (const job of leaderboardCheck().jobs) {
     const plays = /leaderboard\.ts replay/.test(job);
     assert.equal(/secrets\.|github\.token/.test(job), !plays, job.split('\n')[0]);
@@ -364,12 +500,20 @@ test('the job that plays strangers\' leaderboard runs never has a secret, and th
 test('the leaderboard check may only read the repository', () => assert.match(leaderboardCheck().workflow, READ_ONLY));
 
 // (Or a release newer than the job would be unknown to it.)
-test('leaderboard runs are played on a checkout of main with all its history', () => assert.match(leaderboardCheck().replay, ALL_OF_MAIN));
+test('leaderboard runs are played on a checkout of main with all its history', () =>
+  assert.match(leaderboardCheck().replay, ALL_OF_MAIN));
 
-test('no leaderboard run is played when none were fetched', () => assert.match(leaderboardCheck().replay, /if: needs\.fetch\.outputs\.runs != '0'/));
+test('no leaderboard run is played when none were fetched', () =>
+  assert.match(leaderboardCheck().replay, /if: needs\.fetch\.outputs\.runs != '0'/));
 
 test('nothing happens to the leaderboard before the account is set up', () => {
-  for (const job of [leaderboardCheck().fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml'), code('usage-deploy.yml')]) assert.match(job, ONCE_SET_UP);
+  for (const job of [
+    leaderboardCheck().fetch,
+    code('leaderboard-remove.yml'),
+    code('leaderboard-deploy.yml'),
+    code('usage-deploy.yml'),
+  ])
+    assert.match(job, ONCE_SET_UP);
 });
 
 for (const file of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml', 'usage-deploy.yml']) {
@@ -384,8 +528,16 @@ const RUNS = /^ +(?:- )?run: (?:\|\n(?: {10}.*\n)+|.*)/gm;
 
 /** The jobs of the pilot workflows that have a machine of their own: the one that asks models, and those that fly. */
 function pilotJobs() {
-  const jobs = PILOT_WORKFLOWS.flatMap((f) => code(f).split(/^jobs:\n/m)[1].split(/^  (?=[\w-]+:$)/m).filter((j) => j.includes('runs-on:')));
-  assert.deepEqual(jobs.map((j) => j.split(':')[0]), ['ask', 'practise', 'rate']);
+  const jobs = PILOT_WORKFLOWS.flatMap((f) =>
+    code(f)
+      .split(/^jobs:\n/m)[1]
+      .split(/^  (?=[\w-]+:$)/m)
+      .filter((j) => j.includes('runs-on:')),
+  );
+  assert.deepEqual(
+    jobs.map((j) => j.split(':')[0]),
+    ['ask', 'practise', 'rate'],
+  );
   return jobs;
 }
 
@@ -407,9 +559,11 @@ for (const file of PILOT_WORKFLOWS) {
   });
 }
 
-test('the pilot arena has as many rounds as the contest', () => assert.equal(code('pilot-arena.yml').match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS));
+test('the pilot arena has as many rounds as the contest', () =>
+  assert.equal(code('pilot-arena.yml').match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS));
 
-test('only a run on main asks models for pilots', () => assert.match(pilotJobs()[0], /if: github\.ref == 'refs\/heads\/main'/));
+test('only a run on main asks models for pilots', () =>
+  assert.match(pilotJobs()[0], /if: github\.ref == 'refs\/heads\/main'/));
 
 // (The library would use a key in place of the job's own identity.)
 test('the job that asks models has no API key', () => assert.doesNotMatch(pilotJobs()[0], /ANTHROPIC_API_KEY/));
@@ -429,7 +583,9 @@ test('every GitHub Action is named by its commit, as a tag can be moved to other
       assert.match(line, BY_COMMIT, `${f}: ${action}`);
     }
     // Without a version, the action takes the newest mise there is.
-    const steps = code(f).split(/^ +- /m).filter((step) => step.includes('jdx/mise-action@'));
+    const steps = code(f)
+      .split(/^ +- /m)
+      .filter((step) => step.includes('jdx/mise-action@'));
     for (const step of steps) assert.match(step, MISE_VERSION, f);
   }
   assert.ok(found > 20);
@@ -440,7 +596,8 @@ const CHANGES_JOB = /^  changes:\n(?:(?:    .*)?\n)+/m;
 /** The files that its step for libraries looks at. */
 const LIBRARY_FILES = /id: libraries\n[^]*?git diff --quiet "\$BEFORE" -- (.*?) \|\| echo changed=true/;
 /** The step that then checks the versions against the commit before. */
-const CHECK_AGES = /if: steps\.libraries\.outputs\.changed\n        env:\n          BEFORE: .*\n        run: node tools\/library-age\.ts "\$BEFORE"\n/;
+const CHECK_AGES =
+  /if: steps\.libraries\.outputs\.changed\n        env:\n          BEFORE: .*\n        run: node tools\/library-age\.ts "\$BEFORE"\n/;
 
 test('CI checks the age of new library versions whenever a lockfile or its .npmrc changes', () => {
   const job = CHANGES_JOB.exec(code('test.yml'))![0];
@@ -450,7 +607,10 @@ test('CI checks the age of new library versions whenever a lockfile or its .npmr
   assert.match(job, CHECK_AGES);
   // The commit without the change, for the list and the check alike (and the TLA+ models), which has to be there.
   const before = "${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}";
-  assert.deepEqual([...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]), [before, before, before]);
+  assert.deepEqual(
+    [...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]),
+    [before, before, before],
+  );
   assert.match(job, /fetch-depth: 0\n/);
 });
 

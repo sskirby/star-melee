@@ -4,7 +4,8 @@ import { goalOf } from '../../../src/sim/tug.ts';
 import { World } from '../../../src/sim/sim.ts';
 /** The wreck goes through the gate of this side. */
 export function towIn(w: World, side: number): void {
-  const [h] = w.hulks, g = goalOf(w, side)!;
+  const [h] = w.hulks,
+    g = goalOf(w, side)!;
   w.arena.place(h, g.x, g.y);
   run(w, 0.02);
 }

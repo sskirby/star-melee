@@ -8,14 +8,21 @@ import { wardLost } from './ward.ts';
 import type { World } from './sim.ts';
 
 /** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. `exit`: when the time is up its way out opens (WorldOptions.wayOut), which it still has to reach. */
-export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean; exit?: boolean }
+export interface HoldOut {
+  side: number;
+  seconds: number;
+  toTheEnd?: boolean;
+  exit?: boolean;
+}
 
 /** Has the side that had to last and then reach its way out done that, with one ship of its own at least? */
-export const gotOut = ({ holdOut, ships, seats }: Pick<World, 'holdOut' | 'ships' | 'seats'>): boolean => !!holdOut?.exit && ships.some((s) => s.left && s.side === holdOut.side && !seats[s.player].turncoat);
+export const gotOut = ({ holdOut, ships, seats }: Pick<World, 'holdOut' | 'ships' | 'seats'>): boolean =>
+  !!holdOut?.exit && ships.some((s) => s.left && s.side === holdOut.side && !seats[s.player].turncoat);
 
 /** Is the fight decided: only one side is left, or it has lasted, or lost what it had to protect? In a campaign job with a convoy or a wreck that falls, once nobody is left to see to that, or it is through. */
 export function isDecided(world: World): boolean {
-  const left = world.sidesLeft(), { holdOut, held } = world;
+  const left = world.sidesLeft(),
+    { holdOut, held } = world;
   if (wardLost(world)) return true;
   if (world.convoys.length && !world.convoys[0].wins) return held || !left.includes(world.tasked!);
   if (world.tug?.falls && !world.tug.burns) return held || !left.includes(world.tug.side);
@@ -23,8 +30,13 @@ export function isDecided(world: World): boolean {
 }
 
 /** How many seconds there are still to last, or null if that is not what the fight is about, or it is over. */
-export const secondsToHold = ({ holdOut, held, time, endTimer }: Pick<World, 'holdOut' | 'held' | 'time' | 'endTimer'>): number | null =>
-  (!holdOut || held || endTimer !== null ? null : Math.max(0, holdOut.seconds - time));
+export const secondsToHold = ({
+  holdOut,
+  held,
+  time,
+  endTimer,
+}: Pick<World, 'holdOut' | 'held' | 'time' | 'endTimer'>): number | null =>
+  !holdOut || held || endTimer !== null ? null : Math.max(0, holdOut.seconds - time);
 
 /** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. Or their own way out opens. */
 export function updateHoldOut(world: World): void {

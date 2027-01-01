@@ -16,15 +16,26 @@ export function playerCameras(w: World) {
     return { aspect, view };
   });
   const shows = ({ aspect, view }: (typeof views)[number], a: Point & { r: number }) =>
-    Math.abs(w.arena.dx(view, a)) < view.h * aspect / 2 + a.r && Math.abs(w.arena.dy(view, a)) < view.h / 2 + a.r;
+    Math.abs(w.arena.dx(view, a)) < (view.h * aspect) / 2 + a.r && Math.abs(w.arena.dy(view, a)) < view.h / 2 + a.r;
   return {
     /** Follow the ships for one simulation step's worth of frames. */
-    follow: () => { for (const { aspect, view } of views) followWorld(view, w, w.camera, aspect, w.dt); },
+    follow: () => {
+      for (const { aspect, view } of views) followWorld(view, w, w.camera, aspect, w.dt);
+    },
     /** The window shape that shows any of this rock, if one does. */
     seeing: (a: Asteroid) => views.find((v) => shows(v, a))?.aspect,
     /** The window shapes that show some of the arena the simulation takes to be out of sight. */
-    beyondSight: () => views.filter(({ aspect, view: { x, y, h } }) => [[x - h * aspect / 2, y], [x + h * aspect / 2, y], [x, y - h / 2], [x, y + h / 2]]
-      .some(([ex, ey]) => outOfSight(w.arena, w.sight, { x: ex, y: ey, r: 0 }))).map((v) => v.aspect),
+    beyondSight: () =>
+      views
+        .filter(({ aspect, view: { x, y, h } }) =>
+          [
+            [x - (h * aspect) / 2, y],
+            [x + (h * aspect) / 2, y],
+            [x, y - h / 2],
+            [x, y + h / 2],
+          ].some(([ex, ey]) => outOfSight(w.arena, w.sight, { x: ex, y: ey, r: 0 })),
+        )
+        .map((v) => v.aspect),
     /** The height of arena the camera on this window shape shows. */
     heightOn: (aspect: number) => views.find((v) => v.aspect === aspect)!.view.h,
     /** The window shapes that show none of this ship. */

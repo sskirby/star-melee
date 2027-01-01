@@ -17,23 +17,44 @@ import { runPr } from './fakes/gh.ts';
 // ---- Taking turns ----
 
 const NOW = Date.parse('2026-12-23T09:00:00Z');
-const ticket = (id: number, body: string, secondsAgo = 0, author_association = 'OWNER'): Ticket => ({ id, body, updated_at: new Date(NOW - secondsAgo * 1000).toISOString(), author_association });
+const ticket = (id: number, body: string, secondsAgo = 0, author_association = 'OWNER'): Ticket => ({
+  id,
+  body,
+  updated_at: new Date(NOW - secondsAgo * 1000).toISOString(),
+  author_association,
+});
 
-test('the queue goes by the oldest ticket that is still renewed, and leaves out what isn\'t one', () => {
-  const all = [ticket(5, ticketText(12)), ticket(3, ticketText(11), LOST_AFTER_SECONDS + 1), ticket(4, ticketText(10), LOST_AFTER_SECONDS), ticket(1, 'PR #300 is stuck here, can somebody look?'), ticket(2, ticketText(99), 0, 'NONE')];
+test("the queue goes by the oldest ticket that is still renewed, and leaves out what isn't one", () => {
+  const all = [
+    ticket(5, ticketText(12)),
+    ticket(3, ticketText(11), LOST_AFTER_SECONDS + 1),
+    ticket(4, ticketText(10), LOST_AFTER_SECONDS),
+    ticket(1, 'PR #300 is stuck here, can somebody look?'),
+    ticket(2, ticketText(99), 0, 'NONE'),
+  ];
   const { waiting, lost } = sorted(all);
-  assert.deepEqual([waiting, lost].map((l) => l.map(ticketFor)), [[10, 12], [11]]);
+  assert.deepEqual(
+    [waiting, lost].map((l) => l.map(ticketFor)),
+    [[10, 12], [11]],
+  );
   assert.deepEqual(sorted([]), { waiting: [], lost: [] });
 });
 
 /** GitHub's side of the queue: the comments of its issue. */
 function issue() {
   let id = 0;
-  const comments: Ticket[] = [], at = { now: NOW, fails: '' };
+  const comments: Ticket[] = [],
+    at = { now: NOW, fails: '' };
   const ask = (async (method: string, url: string, fields?: Record<string, string>) => {
     if (method === at.fails) throw new Error('gh: Bad Gateway (HTTP 502)');
-    if (method === 'GET') { const page = Number(/&page=(\d+)/.exec(url)![1]); return comments.slice(page * 100 - 100, page * 100).map((c) => ({ ...c })); }
-    if (method === 'POST') return { ...comments[comments.push({ ...ticket(++id, fields!.body), updated_at: new Date(at.now).toISOString() }) - 1] };
+    if (method === 'GET') {
+      const page = Number(/&page=(\d+)/.exec(url)![1]);
+      return comments.slice(page * 100 - 100, page * 100).map((c) => ({ ...c }));
+    }
+    if (method === 'POST')
+      return {
+        ...comments[comments.push({ ...ticket(++id, fields!.body), updated_at: new Date(at.now).toISOString() }) - 1],
+      };
     const i = comments.findIndex((c) => url === `issues/comments/${c.id}`);
     if (i < 0) throw new Error('gh: Not Found (HTTP 404)');
     if (method === 'DELETE') return void comments.splice(i, 1);
@@ -43,7 +64,8 @@ function issue() {
 }
 
 test('PRs are merged one at a time, in the order they came', async () => {
-  const { ask, comments } = issue(), [a, b, c] = [1, 2, 3].map((n) => new Place(ask, n));
+  const { ask, comments } = issue(),
+    [a, b, c] = [1, 2, 3].map((n) => new Place(ask, n));
   for (const place of [a, b, c]) await place.join();
   assert.deepEqual(await Promise.all([a, b, c].map((p) => p.ahead())), [[], [1], [1, 2]]);
   await b.leave();
@@ -56,7 +78,8 @@ test('PRs are merged one at a time, in the order they came', async () => {
 
 /** PRs 1 and 2 are in the queue, and a minute has passed. */
 async function twoWaiting() {
-  const queue = issue(), [stopped, next] = [1, 2].map((n) => new Place(queue.ask, n));
+  const queue = issue(),
+    [stopped, next] = [1, 2].map((n) => new Place(queue.ask, n));
   await stopped.join();
   await next.join();
   queue.at.now += 60_000;
@@ -64,14 +87,16 @@ async function twoWaiting() {
 }
 /** Both of their commands have been silent for too long, and PR 3 comes. */
 async function bothLapsed() {
-  const queue = await twoWaiting(), late = new Place(queue.ask, 3); // (its new ticket tells the time)
+  const queue = await twoWaiting(),
+    late = new Place(queue.ask, 3); // (its new ticket tells the time)
   queue.at.now += LOST_AFTER_SECONDS * 1000;
   await late.resume();
   return { ...queue, late };
 }
 
 test('a command that was stopped, and started again in time, keeps its place', async () => {
-  const { ask, comments } = await twoWaiting(), again = new Place(ask, 1);
+  const { ask, comments } = await twoWaiting(),
+    again = new Place(ask, 1);
   await again.resume();
   assert.deepEqual([await again.ahead(), comments.length], [[], 2]);
 });
@@ -98,9 +123,10 @@ test('a command that was not stopped after all finds its ticket gone, and joins 
   assert.equal(comments.length, 0);
 });
 
-test('a PR that lost its place doesn\'t take its turn, even if its ticket couldn\'t be deleted', async (t: TestContext) => {
+test("a PR that lost its place doesn't take its turn, even if its ticket couldn't be deleted", async (t: TestContext) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: NOW });
-  const { ask, comments, at } = issue(), [asleep, next] = [1, 2].map((n) => new Place(ask, n));
+  const { ask, comments, at } = issue(),
+    [asleep, next] = [1, 2].map((n) => new Place(ask, n));
   await asleep.join();
   at.now += (LOST_AFTER_SECONDS + 1) * 1000;
   await next.join();
@@ -122,7 +148,8 @@ test('a PR that lost its place doesn\'t take its turn, even if its ticket couldn
 });
 
 test('a PR never waits for its own old ticket, and leaves none behind', async () => {
-  const { ask, comments, at } = issue(), stopped = new Place(ask, 7);
+  const { ask, comments, at } = issue(),
+    stopped = new Place(ask, 7);
   await stopped.join();
   await ask('POST', 'issues/292/comments', { body: ticketText(7) }); // GitHub took it, but the answer was lost
   const place = new Place(ask, 7);
@@ -136,10 +163,13 @@ test('a PR never waits for its own old ticket, and leaves none behind', async ()
   await stopped.leave();
 });
 
-test('a ticket that GitHub made twice doesn\'t stand in its own PR\'s way', async () => {
+test("a ticket that GitHub made twice doesn't stand in its own PR's way", async () => {
   const { ask, comments } = issue();
   // The answer to the first request was lost, so it was sent again.
-  const twice = (async (method: 'POST', url: string, fields?: Record<string, string>) => { if (method === 'POST') await ask(method, url, fields); return ask(method, url, fields); }) as Ask;
+  const twice = (async (method: 'POST', url: string, fields?: Record<string, string>) => {
+    if (method === 'POST') await ask(method, url, fields);
+    return ask(method, url, fields);
+  }) as Ask;
   const place = new Place(twice, 7);
   await place.join();
   assert.deepEqual([await place.ahead(), comments.length], [[], 2]);
@@ -148,7 +178,9 @@ test('a ticket that GitHub made twice doesn\'t stand in its own PR\'s way', asyn
 });
 
 test('the queue sees every ticket, however much is written on its issue', async () => {
-  const { ask, comments } = issue(), first = new Place(ask, 1), last = new Place(ask, 2);
+  const { ask, comments } = issue(),
+    first = new Place(ask, 1),
+    last = new Place(ask, 2);
   for (let i = 0; i < 120; i++) await ask('POST', 'issues/292/comments', { body: 'Hello' });
   await first.join();
   await last.join();
@@ -158,10 +190,11 @@ test('the queue sees every ticket, however much is written on its issue', async 
   await last.leave();
 });
 
-test('a PR doesn\'t take its turn while GitHub isn\'t showing its ticket yet', async () => {
+test("a PR doesn't take its turn while GitHub isn't showing its ticket yet", async () => {
   const { ask, comments } = issue();
   let shown = false;
-  const slow = (async (method: 'GET', url: string, fields?: Record<string, string>) => (method === 'GET' && !shown ? [] : ask(method, url, fields))) as Ask;
+  const slow = (async (method: 'GET', url: string, fields?: Record<string, string>) =>
+    method === 'GET' && !shown ? [] : ask(method, url, fields)) as Ask;
   const place = new Place(slow, 1);
   await place.join();
   assert.equal(await place.ahead(), undefined);
@@ -173,7 +206,8 @@ test('a PR doesn\'t take its turn while GitHub isn\'t showing its ticket yet', a
 
 test('a ticket is renewed for as long as its PR waits', async (t: TestContext) => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: NOW });
-  const { ask, comments, at } = issue(), place = new Place(ask, 1);
+  const { ask, comments, at } = issue(),
+    place = new Place(ask, 1);
   await place.join();
   at.now += 60_000;
   t.mock.timers.tick(60_000);
@@ -186,48 +220,97 @@ test('a ticket is renewed for as long as its PR waits', async (t: TestContext) =
 
 // ---- Bringing in main ----
 
-const version = (n: number, ...notes: string[]) => `${['2: team battles', '3: random ship', ...notes].map((note) => `// ${note}\n`).join('')}export const PROTOCOL_VERSION = ${n};`;
+const version = (n: number, ...notes: string[]) =>
+  `${['2: team battles', '3: random ship', ...notes].map((note) => `// ${note}\n`).join('')}export const PROTOCOL_VERSION = ${n};`;
 
 /** The versions before either side touched it. */
 const V3 = version(3);
 
 for (const [what, ours, theirs, result] of [
-  ['one version each: the PR\'s comes after main\'s', version(4, '4: mine'), version(4, '4: theirs'), version(5, '4: theirs', '5: mine')],
-  ['two versions each, with notes of any kind', version(5, '4: mine', '5: my 3 ships; $&'), version(5, '4: theirs (one; two)', '5: $& theirs'), version(7, '4: theirs (one; two)', '5: $& theirs', '6: mine', '7: my 3 ships; $&')],
+  [
+    "one version each: the PR's comes after main's",
+    version(4, '4: mine'),
+    version(4, '4: theirs'),
+    version(5, '4: theirs', '5: mine'),
+  ],
+  [
+    'two versions each, with notes of any kind',
+    version(5, '4: mine', '5: my 3 ships; $&'),
+    version(5, '4: theirs (one; two)', '5: $& theirs'),
+    version(7, '4: theirs (one; two)', '5: $& theirs', '6: mine', '7: my 3 ships; $&'),
+  ],
   // If only one raised it, or neither, git does it.
   ['only the PR raised it: left to git', version(4, '4: mine'), V3, null],
   ['only main raised it: left to git', V3, version(4, '4: theirs'), null],
   // What isn't understood is left to somebody.
-  ['the PR\'s has no note of the new version: left to somebody', version(4), version(4, '4: theirs'), undefined],
-  ['the PR changed an older note: left to somebody', version(4, '4: mine').replace('team', 'duel'), version(4, '4: theirs'), undefined],
-  ['the PR\'s note has another number: left to somebody', version(4, '5: mine'), version(4, '4: theirs'), undefined],
-  ['the PR\'s note takes two lines: left to somebody', version(4, '4: mine,\n// and more'), version(4, '4: theirs'), undefined],
-  ['main\'s list is of another form: left to somebody', version(4, '4: mine'), 'export const PROTOCOL_VERSION = 4; // 4: theirs', undefined],
-  ['only main raised it, in a list of another form: left to git', V3, 'export const PROTOCOL_VERSION = 4; // 4: theirs', null],
+  ["the PR's has no note of the new version: left to somebody", version(4), version(4, '4: theirs'), undefined],
+  [
+    'the PR changed an older note: left to somebody',
+    version(4, '4: mine').replace('team', 'duel'),
+    version(4, '4: theirs'),
+    undefined,
+  ],
+  ["the PR's note has another number: left to somebody", version(4, '5: mine'), version(4, '4: theirs'), undefined],
+  [
+    "the PR's note takes two lines: left to somebody",
+    version(4, '4: mine,\n// and more'),
+    version(4, '4: theirs'),
+    undefined,
+  ],
+  [
+    "main's list is of another form: left to somebody",
+    version(4, '4: mine'),
+    'export const PROTOCOL_VERSION = 4; // 4: theirs',
+    undefined,
+  ],
+  [
+    'only main raised it, in a list of another form: left to git',
+    V3,
+    'export const PROTOCOL_VERSION = 4; // 4: theirs',
+    null,
+  ],
   ['the PR lowered it: left to somebody', version(2), version(4, '4: theirs'), undefined],
-] as const) test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
+] as const)
+  test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
 
 const PROTOCOL = readFileSync(new URL('../../src/online/protocol.ts', import.meta.url), 'utf8');
 
 test('the list of versions has a line for each, in order, up to the one of today', () => {
   const listed = [...PROTOCOL.matchAll(/^\/\/ (\d+): /gm)].map((m) => Number(m[1]));
-  assert.deepEqual(listed, Array.from({ length: PROTOCOL_VERSION - 1 }, (_, i) => i + 2));
+  assert.deepEqual(
+    listed,
+    Array.from({ length: PROTOCOL_VERSION - 1 }, (_, i) => i + 2),
+  );
 });
 
 test('a new version can be added to the list as it is in the game', () => {
   const next = PROTOCOL_VERSION + 1;
-  const raised = (note: string) => PROTOCOL.replace(/^export const PROTOCOL_VERSION = .*$/m, `// ${next}: ${note}\nexport const PROTOCOL_VERSION = ${next};`);
+  const raised = (note: string) =>
+    PROTOCOL.replace(
+      /^export const PROTOCOL_VERSION = .*$/m,
+      `// ${next}: ${note}\nexport const PROTOCOL_VERSION = ${next};`,
+    );
   const settled = nextVersion(PROTOCOL, raised('mine'), raised('theirs'));
-  assert.ok(settled?.endsWith(`\n// ${next}: theirs\n// ${next + 1}: mine\nexport const PROTOCOL_VERSION = ${next + 1};`), String(settled?.slice(-200)));
+  assert.ok(
+    settled?.endsWith(`\n// ${next}: theirs\n// ${next + 1}: mine\nexport const PROTOCOL_VERSION = ${next + 1};`),
+    String(settled?.slice(-200)),
+  );
 });
 
 type Files = Record<string, string>;
-const VERSIONS = 'src/online/protocol.ts', FIGHTS = 'unit/golden/replays.json';
-const BASE: Files = { [VERSIONS]: `// Messages\n\n\n${version(3)}\n\n\nexport type A = 1;\n`, [FIGHTS]: '{\n "a": 1,\n "b": 1\n}\n', 'a.txt': 'one\ntwo\n' };
+const VERSIONS = 'src/online/protocol.ts',
+  FIGHTS = 'unit/golden/replays.json';
+const BASE: Files = {
+  [VERSIONS]: `// Messages\n\n\n${version(3)}\n\n\nexport type A = 1;\n`,
+  [FIGHTS]: '{\n "a": 1,\n "b": 1\n}\n',
+  'a.txt': 'one\ntwo\n',
+};
 
 const gitIn = (folder: string) => {
-  const root = path.join(folder, 'clone'), env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(folder, 'config'), GIT_CONFIG_SYSTEM: '/dev/null' };
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const root = path.join(folder, 'clone'),
+    env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(folder, 'config'), GIT_CONFIG_SYSTEM: '/dev/null' };
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (files: Files, message: string) => {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -245,7 +328,10 @@ const TEMPLATE = mkdtempSync(path.join(tmpdir(), 'star-queue-'));
 after(() => rmSync(TEMPLATE, { recursive: true, force: true }));
 {
   const { root, env, git, commit } = gitIn(TEMPLATE);
-  writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n name = Committer\n email = committer@example.com\n[init]\n defaultBranch = main\n');
+  writeFileSync(
+    env.GIT_CONFIG_GLOBAL,
+    '[user]\n name = Committer\n email = committer@example.com\n[init]\n defaultBranch = main\n',
+  );
   mkdirSync(root);
   git('init', '--quiet', '--bare', '../origin');
   git('init', '--quiet');
@@ -261,7 +347,8 @@ function repo(t: TestContext, ours: Files, main: Files) {
   const folder = mkdtempSync(path.join(tmpdir(), 'star-queue-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   cpSync(TEMPLATE, folder, { recursive: true });
-  const at = gitIn(folder), { git, commit } = at;
+  const at = gitIn(folder),
+    { git, commit } = at;
   git('checkout', '--quiet', '-b', 'flak');
   const head = commit(ours, 'flak');
   git('checkout', '--quiet', 'main');
@@ -291,7 +378,11 @@ function more(r: ReturnType<typeof repo>, ...commits: Files[]): string {
   return last;
 }
 /** The commits that a PR has on top of main, oldest first. */
-const onTop = (r: ReturnType<typeof repo>, commit: string) => r.git('log', '--reverse', '--format=%P|%s', `main..${commit}`).split('\n').map((l) => l.split('|')[1]);
+const onTop = (r: ReturnType<typeof repo>, commit: string) =>
+  r
+    .git('log', '--reverse', '--format=%P|%s', `main..${commit}`)
+    .split('\n')
+    .map((l) => l.split('|')[1]);
 
 test('a PR that is rebased keeps its commits', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
@@ -301,7 +392,12 @@ test('a PR that is rebased keeps its commits', async (t) => {
 
 test('a PR whose older commit is in conflict with main, but not what came of it, becomes one commit with all their messages', async (t) => {
   const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\ntwo\n' });
-  const { commit } = await bringIn(r.root, more(r, { 'a.txt': BASE['a.txt'], 'd.txt': 'mine\n' }), r.main, recordNothing);
+  const { commit } = await bringIn(
+    r.root,
+    more(r, { 'a.txt': BASE['a.txt'], 'd.txt': 'mine\n' }),
+    r.main,
+    recordNothing,
+  );
   assert.equal(r.git('log', '-1', '--format=%P', commit), r.main);
   assert.equal(r.git('log', '-1', '--format=%B', commit), 'flak\n\nmore 1');
   assert.deepEqual([r.git('show', `${commit}:a.txt`), r.git('show', `${commit}:d.txt`)], ['theirs\ntwo', 'mine']);
@@ -336,11 +432,15 @@ test('merges in a PR are gone also for somebody whose git keeps them in a rebase
   r.git('config', '--global', 'rebase.rebaseMerges', 'true');
   const done = await merge({ ...r, head });
   assert.ok(done.ok, done.said);
-  assert.equal(execFileSync('git', ['log', '--merges', '--format=%s', 'flak'], { cwd: r.origin, encoding: 'utf8' }), '');
+  assert.equal(
+    execFileSync('git', ['log', '--merges', '--format=%s', 'flak'], { cwd: r.origin, encoding: 'utf8' }),
+    '',
+  );
 });
 
 test('a hook that refuses rebases does not stop the merge queue', async (t) => {
-  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), hooks = path.join(r.root, '../hooks');
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }),
+    hooks = path.join(r.root, '../hooks');
   mkdirSync(hooks);
   writeFileSync(path.join(hooks, 'pre-rebase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   r.git('config', '--global', 'core.hooksPath', hooks);
@@ -365,13 +465,21 @@ function madeOne(t: TestContext, ...helped: string[]) {
 }
 
 test('a PR that becomes one commit keeps all its authors', async (t) => {
-  const r = madeOne(t), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
-  assert.equal(r.git('log', '-1', '--format=%an|%cn|%(trailers:key=Co-authored-by,valueonly)', commit), 'Second|Committer|Author <author@example.com>');
+  const r = madeOne(t),
+    { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  assert.equal(
+    r.git('log', '-1', '--format=%an|%cn|%(trailers:key=Co-authored-by,valueonly)', commit),
+    'Second|Committer|Author <author@example.com>',
+  );
 });
 
 test('a PR that becomes one commit names everybody who helped with its commits once', async (t) => {
-  const r = madeOne(t, 'Claude <claude@example.com>', 'Helper <helper@example.com>'), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
-  const names = r.git('log', '-1', '--format=%(trailers:key=Co-authored-by,valueonly)', commit).split('\n').map((l) => l.split(' ')[0]);
+  const r = madeOne(t, 'Claude <claude@example.com>', 'Helper <helper@example.com>'),
+    { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  const names = r
+    .git('log', '-1', '--format=%(trailers:key=Co-authored-by,valueonly)', commit)
+    .split('\n')
+    .map((l) => l.split(' ')[0]);
   assert.deepEqual(names.sort(), ['Author', 'Claude', 'Helper']);
 });
 
@@ -391,33 +499,59 @@ test('a PR whose only commit is a merge with changes of its own is rebased too',
 });
 
 test('a version that both raised, and fights that both changed, are settled', async (t) => {
-  const { root, git, head, main } = repo(t,
-    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')).replace('A = 1', 'A = 2'), [FIGHTS]: '{\n "a": 2,\n "b": 1\n}\n' },
-    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')).replace('// Messages', '// The messages'), [FIGHTS]: '{\n "a": 3,\n "b": 1\n}\n' });
+  const { root, git, head, main } = repo(
+    t,
+    {
+      [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')).replace('A = 1', 'A = 2'),
+      [FIGHTS]: '{\n "a": 2,\n "b": 1\n}\n',
+    },
+    {
+      [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')).replace('// Messages', '// The messages'),
+      [FIGHTS]: '{\n "a": 3,\n "b": 1\n}\n',
+    },
+  );
   const { commit, settled } = await bringIn(root, head, main, async (folder) => {
-    assert.match(readFileSync(path.join(folder, VERSIONS), 'utf8'), /VERSION = 5/, 'recorded with everything else in place');
+    assert.match(
+      readFileSync(path.join(folder, VERSIONS), 'utf8'),
+      /VERSION = 5/,
+      'recorded with everything else in place',
+    );
     writeFileSync(path.join(folder, FIGHTS), 'both\n');
   });
   assert.deepEqual(settled, ['PROTOCOL_VERSION is 5', 'the fights are recorded again']);
-  assert.equal(git('show', `${commit}:${VERSIONS}`), `// The messages\n\n\n${version(5, '4: theirs', '5: mine')}\n\n\nexport type A = 2;`);
+  assert.equal(
+    git('show', `${commit}:${VERSIONS}`),
+    `// The messages\n\n\n${version(5, '4: theirs', '5: mine')}\n\n\nexport type A = 2;`,
+  );
   assert.equal(git('show', `${commit}:${FIGHTS}`), 'both');
 });
 
 test('a version that both raised to the same line is told apart all the same, and fights are recorded again even if git sees no conflict', async (t) => {
   const four = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: new messages')) };
-  const { root, git, head, main } = repo(t, { ...four, [FIGHTS]: BASE[FIGHTS] + 'mine' }, { ...four, [FIGHTS]: `theirs${BASE[FIGHTS]}` });
+  const { root, git, head, main } = repo(
+    t,
+    { ...four, [FIGHTS]: BASE[FIGHTS] + 'mine' },
+    { ...four, [FIGHTS]: `theirs${BASE[FIGHTS]}` },
+  );
   let recorded = 0;
-  const { commit } = await bringIn(root, head, main, async () => { recorded++; });
+  const { commit } = await bringIn(root, head, main, async () => {
+    recorded++;
+  });
   const protocol = git('show', `${commit}:${VERSIONS}`);
   assert.ok(protocol.includes(`\n${version(5, '4: new messages', '5: new messages')}\n`), protocol);
   assert.equal(recorded, 1);
 });
 
-test('an edit to the version\'s notes is kept, or left to somebody if the other side raised it', async (t) => {
-  const fixed = { [VERSIONS]: BASE[VERSIONS].replace('random ship', 'a random ship') }, raised = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: more')) };
-  const one = repo(t, fixed, { [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') }), done = await bringIn(one.root, one.head, one.main, recordNothing);
+test("an edit to the version's notes is kept, or left to somebody if the other side raised it", async (t) => {
+  const fixed = { [VERSIONS]: BASE[VERSIONS].replace('random ship', 'a random ship') },
+    raised = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: more')) };
+  const one = repo(t, fixed, { [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') }),
+    done = await bringIn(one.root, one.head, one.main, recordNothing);
   assert.match(one.git('show', `${done.commit}:${VERSIONS}`), /3: a random ship$[^]*A = 2/m);
-  for (const [ours, main] of [[fixed, raised], [raised, fixed]]) {
+  for (const [ours, main] of [
+    [fixed, raised],
+    [raised, fixed],
+  ]) {
     const r = repo(t, ours, main);
     await assert.rejects(bringIn(r.root, r.head, r.main, recordNothing), Conflict);
   }
@@ -427,7 +561,8 @@ test('an edit to the version\'s notes is kept, or left to somebody if the other 
   // Notes that say nothing of the new version can't be put in order.
   const unclear = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4)) }, raised);
   await assert.rejects(bringIn(unclear.root, unclear.head, unclear.main, recordNothing), /protocol\.ts/);
-  const same = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4)) }, silent = repo(t, same, same); // git sees nothing wrong with this
+  const same = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4)) },
+    silent = repo(t, same, same); // git sees nothing wrong with this
   await assert.rejects(bringIn(silent.root, silent.head, silent.main, recordNothing), /protocol\.ts/);
 });
 
@@ -438,27 +573,51 @@ test('a PR that has all of main stays as it is, and one that has nothing in comm
   assert.deepEqual(await bringIn(r.root, r.head, base, recordNothing), { commit: r.head, settled: [] });
 });
 
-test('the fights are recorded by the PR\'s own tests with main in it, and what goes wrong with that is shown', async (t) => {
+test("the fights are recorded by the PR's own tests with main in it, and what goes wrong with that is shown", async (t) => {
   const inside = process.env.NODE_TEST_CONTEXT; // (with it, node runs no tests inside a test)
   delete process.env.NODE_TEST_CONTEXT;
-  t.after(() => { process.env.NODE_TEST_CONTEXT = inside; });
-  const tool = Object.fromEntries(['tools/test.ts', 'tools/unit-part.ts', 'tools/deal.ts'].map((f) => [f, readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')]));
-  const recorder = (body: string) => ({ 'unit/src/gauntlet/gauntlet-fights.replays.test.ts': `import { test } from 'node:test';\nimport { writeFileSync } from 'node:fs';\ntest('every fight', () => { ${body} });\n` });
+  t.after(() => {
+    process.env.NODE_TEST_CONTEXT = inside;
+  });
+  const tool = Object.fromEntries(
+    ['tools/test.ts', 'tools/unit-part.ts', 'tools/deal.ts'].map((f) => [
+      f,
+      readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'),
+    ]),
+  );
+  const recorder = (body: string) => ({
+    'unit/src/gauntlet/gauntlet-fights.replays.test.ts': `import { test } from 'node:test';\nimport { writeFileSync } from 'node:fs';\ntest('every fight', () => { ${body} });\n`,
+  });
   const fights = (n: number) => ({ [FIGHTS]: `{ "a": ${n} }` });
-  const good = repo(t, { ...tool, ...fights(2) }, { ...recorder(`if (process.env.RECORD_REPLAYS) writeFileSync('${FIGHTS}', 'recorded');`), ...fights(3) });
+  const good = repo(
+    t,
+    { ...tool, ...fights(2) },
+    { ...recorder(`if (process.env.RECORD_REPLAYS) writeFileSync('${FIGHTS}', 'recorded');`), ...fights(3) },
+  );
   const { commit } = await bringIn(good.root, good.head, good.main);
   assert.equal(good.git('show', `${commit}:${FIGHTS}`), 'recorded');
-  const bad = repo(t, { ...tool, ...fights(2) }, { ...recorder(`throw new Error('a ship is in two places');`), ...fights(3) });
+  const bad = repo(
+    t,
+    { ...tool, ...fights(2) },
+    { ...recorder(`throw new Error('a ship is in two places');`), ...fights(3) },
+  );
   await assert.rejects(bringIn(bad.root, bad.head, bad.main), (e) => {
     assert.ok(e instanceof Conflict);
-    const at = e.message.indexOf('can\'t be recorded again');
+    const at = e.message.indexOf("can't be recorded again");
     return at >= 0 && e.message.indexOf('a ship is in two places', at) >= 0;
   });
 });
 
 test('any other conflict is left to somebody, and named', async (t) => {
-  const { root, git, head, main } = repo(t, { 'a.txt': 'mine\n', [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') }, { 'a.txt': 'theirs\n', [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 3') });
-  await assert.rejects(bringIn(root, head, main, recordNothing), (e) => e instanceof Conflict && /a\.txt/.test(e.message) && /protocol\.ts/.test(e.message));
+  const { root, git, head, main } = repo(
+    t,
+    { 'a.txt': 'mine\n', [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') },
+    { 'a.txt': 'theirs\n', [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 3') },
+  );
+  await assert.rejects(
+    bringIn(root, head, main, recordNothing),
+    (e) => e instanceof Conflict && /a\.txt/.test(e.message) && /protocol\.ts/.test(e.message),
+  );
   assert.equal(git('worktree', 'list').split('\n').length, 1);
 });
 
@@ -469,7 +628,11 @@ const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(40));
 const STAMPED_A = withStamp(withStamp('Fixes it.', 'review', A, '4 fixed (all of them)'), 'verify', A, 'Played it');
 /** The same after main up to D was brought in, which made commit B. */
 const movedOnce = () => carried(STAMPED_A, A, B, D, ['PROTOCOL_VERSION is 5']);
-const assertALineEnds = (text: string, end: string) => assert.ok(text.split('\n').some((line) => line.endsWith(end)), `a line that ends ${JSON.stringify(end)} in ${text}`);
+const assertALineEnds = (text: string, end: string) =>
+  assert.ok(
+    text.split('\n').some((line) => line.endsWith(end)),
+    `a line that ends ${JSON.stringify(end)} in ${text}`,
+  );
 /** What a moved stamp says of where the work was done. */
 const DONE_AT_A = '(Done at aaaaaaa; since then the merge queue brought in main, up to ddddddd;';
 
@@ -487,29 +650,41 @@ test('a stamp that moves again still says where the work was done, and what was 
 });
 
 test('what is settled again when a stamp moves again is said anew', () => {
-  assertALineEnds(carried(movedOnce(), B, C, D, ['PROTOCOL_VERSION is 6', 'the fights are recorded again']), 'up to ddddddd; PROTOCOL_VERSION is 6; the fights are recorded again.)');
+  assertALineEnds(
+    carried(movedOnce(), B, C, D, ['PROTOCOL_VERSION is 6', 'the fights are recorded again']),
+    'up to ddddddd; PROTOCOL_VERSION is 6; the fights are recorded again.)',
+  );
 });
 
 test('stamps that moved tell what the branch was before it was rebased', () => {
-  assert.deepEqual([STAMPED_A, movedOnce(), carried(movedOnce(), B, C, D, [])].map((body, i) => stampedBefore(body, [A, B, C][i])), [undefined, 'aaaaaaa', 'aaaaaaa']);
+  assert.deepEqual(
+    [STAMPED_A, movedOnce(), carried(movedOnce(), B, C, D, [])].map((body, i) => stampedBefore(body, [A, B, C][i])),
+    [undefined, 'aaaaaaa', 'aaaaaaa'],
+  );
 });
 
-test('stamps that moved to some other commit tell nothing of this one', () => assert.equal(stampedBefore(movedOnce(), C), undefined));
+test('stamps that moved to some other commit tell nothing of this one', () =>
+  assert.equal(stampedBefore(movedOnce(), C), undefined));
 
-test('stamps that move leave the rest of the description as it was', () => assert.ok(carried(movedOnce(), B, C, D, []).endsWith('Fixes it.')));
+test('stamps that move leave the rest of the description as it was', () =>
+  assert.ok(carried(movedOnce(), B, C, D, []).endsWith('Fixes it.')));
 
-test('a stamp for some other commit does not come along', () => assert.equal(carried(STAMPED_A, B, C, D, []), STAMPED_A));
+test('a stamp for some other commit does not come along', () =>
+  assert.equal(carried(STAMPED_A, B, C, D, []), STAMPED_A));
 
 // ---- The whole of it, with git for real and a stand-in for GitHub ----
 
 /** Runs `pr merge 7` in the clone. `more` is added to the stand-in, which knows the PR by what is on `origin`. Returns what it did. */
 async function merge(r: ReturnType<typeof repo>, { ci = 'success', hook = '', more = {} as object, slow = 0 } = {}) {
   // `hook` runs before each answer, and can return one of its own. `s` is kept from one to the next.
-  const at = path.join(r.root, '..'), state = path.join(at, 'state.json');
+  const at = path.join(r.root, '..'),
+    state = path.join(at, 'state.json');
   const stamped = withStamp(withStamp('', 'review', r.head, 'fine'), 'verify', r.head, 'played');
   writeFileSync(state, JSON.stringify({ body: stamped, comments: [], merged: null, ...more }));
   const answers = path.join(at, 'answers.mjs');
-  writeFileSync(answers, `import fs from 'node:fs';
+  writeFileSync(
+    answers,
+    `import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const state = ${JSON.stringify(state)}, git = (...a) => execFileSync('git', ['--git-dir', ${JSON.stringify(r.origin)}, ...a], { encoding: 'utf8' }).trim();
 export default (args) => {
@@ -544,19 +719,34 @@ export default (args) => {
     return typeof a === 'string' ? a : JSON.stringify(a);
   } finally { fs.writeFileSync(state, JSON.stringify(s)); }
 };
-`);
+`,
+  );
   // (It is another file each time, or the module of the last one would be used again.)
-  const { default: answer } = await import(`${pathToFileURL(answers).href}?${Math.random()}`) as { default: (args: string[]) => string };
+  const { default: answer } = (await import(`${pathToFileURL(answers).href}?${Math.random()}`)) as {
+    default: (args: string[]) => string;
+  };
   const { ok, said } = await runPr(at, answer, ['merge', '7'], { cwd: r.root, env: r.env, slow });
-  return { ok, said, head: execFileSync('git', ['rev-parse', 'flak'], { cwd: r.origin, encoding: 'utf8' }).trim(), ...JSON.parse(readFileSync(state, 'utf8')) as { body: string; comments: unknown[]; merged: string | null; title?: string } };
+  return {
+    ok,
+    said,
+    head: execFileSync('git', ['rev-parse', 'flak'], { cwd: r.origin, encoding: 'utf8' }).trim(),
+    ...(JSON.parse(readFileSync(state, 'utf8')) as {
+      body: string;
+      comments: unknown[];
+      merged: string | null;
+      title?: string;
+    }),
+  };
 }
 
 /** A PR that lacks what main has got is merged. Done once, for the tests below: it takes seconds. */
 let lacking: Promise<{ head: string; done: Awaited<ReturnType<typeof merge>>; pushed: string }> | undefined;
-const mergedLacking = (t: TestContext) => lacking ??= (async () => {
-  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), done = await merge(r, { slow: 500 });
-  return { head: r.head, done, pushed: r.git('ls-remote', 'origin', 'flak').split('\t')[0] };
-})();
+const mergedLacking = (t: TestContext) =>
+  (lacking ??= (async () => {
+    const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }),
+      done = await merge(r, { slow: 500 });
+    return { head: r.head, done, pushed: r.git('ls-remote', 'origin', 'flak').split('\t')[0] };
+  })());
 
 test('merge rebases a PR that lacks what main has got, and merges what was tested', async (t) => {
   const { head, done, pushed } = await mergedLacking(t);
@@ -575,10 +765,12 @@ test('merge moves the stamps to the rebased commit', async (t) => {
   assert.ok(hasStamp(done.body, 'review', done.merged!) && hasStamp(done.body, 'verify', done.merged!), done.body);
 });
 
-test('a PR that has been merged leaves no ticket in the queue', async (t) => assert.deepEqual((await mergedLacking(t)).done.comments, []));
+test('a PR that has been merged leaves no ticket in the queue', async (t) =>
+  assert.deepEqual((await mergedLacking(t)).done.comments, []));
 
 test('merge takes a PR as it is when main only has new prose', async (t) => {
-  const r = repo(t, { 'b.txt': 'mine\n' }, { 'README.md': 'theirs\n', '.claude/skills/x/SKILL.md': 'theirs\n' }), done = await merge(r);
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'README.md': 'theirs\n', '.claude/skills/x/SKILL.md': 'theirs\n' }),
+    done = await merge(r);
   assert.ok(done.ok, done.said);
   assert.equal(done.merged, r.head);
 });
@@ -608,8 +800,9 @@ test('merge stops, and lets the next PR have its turn, if the tests fail with ma
   assertStopped(red);
 });
 
-test('merge stops, and lets the next PR have its turn, if the PR can\'t be rebased', async (t) => {
-  const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\n' }), conflict = await merge(r);
+test("merge stops, and lets the next PR have its turn, if the PR can't be rebased", async (t) => {
+  const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\n' }),
+    conflict = await merge(r);
   assert.match(conflict.said, /needs somebody to rebase it onto main: .*a\.txt/);
   assert.equal(conflict.head, r.head, 'nothing is pushed');
   assertStopped(conflict);
@@ -618,13 +811,17 @@ test('merge stops, and lets the next PR have its turn, if the PR can\'t be rebas
 test('merge goes on when GitHub fails to answer now and then', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   // The first request of each kind fails.
-  const done = await merge(r, { more: { failed: [] }, hook: "const kind = method + url.replace(/[0-9a-f]{40}/, ''); if (!url.includes('/merge') && !s.failed.includes(kind)) { s.failed.push(kind); fail('Bad Gateway (HTTP 502)'); }" });
+  const done = await merge(r, {
+    more: { failed: [] },
+    hook: "const kind = method + url.replace(/[0-9a-f]{40}/, ''); if (!url.includes('/merge') && !s.failed.includes(kind)) { s.failed.push(kind); fail('Bad Gateway (HTTP 502)'); }",
+  });
   assert.ok(done.ok, done.said);
   assert.deepEqual(done.comments, []);
 });
 
 /** GitHub turns the merge down this many times, because main has just moved. */
-const refuse = (times: number) => `if (url === 'pulls/7/merge' && (s.refused = (s.refused ?? 0) + 1) <= ${times}) fail('Base branch was modified. Review and try the merge again. (HTTP 405)');`;
+const refuse = (times: number) =>
+  `if (url === 'pulls/7/merge' && (s.refused = (s.refused ?? 0) + 1) <= ${times}) fail('Base branch was modified. Review and try the merge again. (HTTP 405)');`;
 
 test('merge tries again when main moved at the last moment', async (t) => {
   const twice = await merge(repo(t, {}, {}), { hook: refuse(2) });
@@ -639,8 +836,10 @@ test('merge gives up in the end if main keeps moving at the last moment', async 
 
 for (const why of ['Bad Gateway (HTTP 502)', 'unexpected EOF']) {
   test(`merge sees that GitHub merged it when only the answer was lost: ${why}`, async (t) => {
-    const lost = await merge(repo(t, {}, {}), { hook: `if (url === 'pulls/7/merge') { s.merged = fields.sha; fail('${why}'); }
-if (s.merged && url === 'pulls/7' && (s.asked = (s.asked ?? 0) + 1) > 1) pull = { state: 'closed', merged: true, merge_commit_sha: 'b'.repeat(40) };` });
+    const lost = await merge(repo(t, {}, {}), {
+      hook: `if (url === 'pulls/7/merge') { s.merged = fields.sha; fail('${why}'); }
+if (s.merged && url === 'pulls/7' && (s.asked = (s.asked ?? 0) + 1) > 1) pull = { state: 'closed', merged: true, merge_commit_sha: 'b'.repeat(40) };`,
+    });
     assert.ok(lost.ok, lost.said);
     const [first, second] = lost.said.split('\n');
     assert.ok(first.startsWith('Merged PR 7 ') && second.startsWith('bbbbbbb is live'), lost.said);
@@ -650,13 +849,15 @@ if (s.merged && url === 'pulls/7' && (s.asked = (s.asked ?? 0) + 1) > 1) pull = 
 test('when main moves while the tests run, what is merged has been tested with that too', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   r.git('push', '--quiet', '--force', 'origin', 'main~1:main');
-  const moved = await merge(r, { hook: `if (url.includes('/statuses') && (s.asked = (s.asked ?? 0) + 1) === 2) git('update-ref', 'refs/heads/main', '${r.main}');` });
+  const moved = await merge(r, {
+    hook: `if (url.includes('/statuses') && (s.asked = (s.asked ?? 0) + 1) === 2) git('update-ref', 'refs/heads/main', '${r.main}');`,
+  });
   assert.ok(moved.ok, moved.said);
   assert.equal(r.git('ls-remote', 'origin', 'flak').split('\t')[0], moved.merged);
   assert.equal(execFileSync('git', ['show', `${moved.merged}:c.txt`], { cwd: r.origin, encoding: 'utf8' }), 'theirs\n');
 });
 
-test('merge doesn\'t go ahead once it has lost its turn', async (t) => {
+test("merge doesn't go ahead once it has lost its turn", async (t) => {
   // Its ticket is gone when the tests are over, and PR 6 has the turn for a while.
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   const hook = `if (head !== first && url.includes('/statuses') && !s.lost) { s.lost = 1; s.comments = [{ id: 6, body: ${JSON.stringify(ticketText(6))}, updated_at: now, author_association: us }]; }
@@ -669,22 +870,33 @@ if (url === 'pulls/7/merge' && s.comments.some((c) => c.id === 6)) fail('merged 
 
 test('merge stops if the PR is closed, pushed to, made a draft or sent elsewhere while it waits', async (t) => {
   const changes: [RegExp, string][] = [
-    [/is closed/, "pull = { state: 'closed' }"], [/is a draft/, 'pull = { draft: true }'], [/goes into other, not main/, "pull = { base: { ref: 'other' } }"],
-    [/got a new commit/, "pull = { head: { sha: 'c'.repeat(40), ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }"],
+    [/is closed/, "pull = { state: 'closed' }"],
+    [/is a draft/, 'pull = { draft: true }'],
+    [/goes into other, not main/, "pull = { base: { ref: 'other' } }"],
+    [
+      /got a new commit/,
+      "pull = { head: { sha: 'c'.repeat(40), ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }",
+    ],
   ];
   for (const when of ['s.comments.length', 'head !== first']) {
-    await Promise.all(changes.map(async ([why, change]) => {
-      const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), done = await merge(r, { hook: `if (${when}) ${change};` });
-      assert.match(done.said, why);
-      assert.deepEqual([done.ok, done.merged, done.comments], [false, null, []], done.said);
-      if (when === 's.comments.length') assert.equal(done.head, r.head, 'nothing is pushed');
-    }));
+    await Promise.all(
+      changes.map(async ([why, change]) => {
+        const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }),
+          done = await merge(r, { hook: `if (${when}) ${change};` });
+        assert.match(done.said, why);
+        assert.deepEqual([done.ok, done.merged, done.comments], [false, null, []], done.said);
+        if (when === 's.comments.length') assert.equal(done.head, r.head, 'nothing is pushed');
+      }),
+    );
   }
 });
 
-test('merge doesn\'t bring back a commit that was taken out of the PR meanwhile', async (t) => {
-  const r = repo(t, { 'secret.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), before = r.git('rev-parse', 'flak~1');
-  const done = await merge(r, { hook: `if (url.startsWith('compare/')) git('update-ref', 'refs/heads/flak', '${before}');` });
+test("merge doesn't bring back a commit that was taken out of the PR meanwhile", async (t) => {
+  const r = repo(t, { 'secret.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }),
+    before = r.git('rev-parse', 'flak~1');
+  const done = await merge(r, {
+    hook: `if (url.startsWith('compare/')) git('update-ref', 'refs/heads/flak', '${before}');`,
+  });
   assert.deepEqual([done.ok, done.merged, done.head, done.comments], [false, null, before, []], done.said);
 });
 
@@ -727,7 +939,7 @@ function rebasedByHand(r: ReturnType<typeof repo>, ...amend: string[]): void {
   r.git('checkout', '--quiet', 'main');
 }
 
-test('somebody\'s own rebase onto main without a conflict keeps the stamps', async (t) => {
+test("somebody's own rebase onto main without a conflict keeps the stamps", async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   rebasedByHand(r);
   const { ok, said } = await merge(r);
@@ -742,23 +954,30 @@ test('a message that was changed in a rebase has no stamps', async (t) => {
 });
 
 test('stamps are moved along also by a clone that never had the commit they were for', async (t) => {
-  const { r, cut } = await cutOff(t), fresh = path.join(r.root, '../fresh');
+  const { r, cut } = await cutOff(t),
+    fresh = path.join(r.root, '../fresh');
   execFileSync('git', ['clone', '--quiet', r.origin, fresh], { env: r.env, stdio: 'ignore' });
   const again = await merge({ ...r, root: fresh }, { more: { body: cut.body } });
   assert.ok(again.ok, again.said);
 });
 
 test('stamps that are moved along after a cut-off say what was settled', async (t) => {
-  const r = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')) }, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')) });
+  const r = repo(
+    t,
+    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')) },
+    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')) },
+  );
   const cut = await merge(r, { hook: "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');" });
   const again = await merge(r, { more: { body: cut.body } });
   assert.ok(again.body.includes('PROTOCOL_VERSION is 5'), again.said + again.body);
 });
 
-test('a fork\'s PR whose stamps are for an older commit is said to lack them', async (t) => {
+test("a fork's PR whose stamps are for an older commit is said to lack them", async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   rebasedByHand(r);
-  const { said } = await merge(r, { hook: "pull = { head: { sha: head, ref: 'theirs', repo: { full_name: 'someone/fork' } } };" });
+  const { said } = await merge(r, {
+    hook: "pull = { head: { sha: head, ref: 'theirs', repo: { full_name: 'someone/fork' } } };",
+  });
   assert.ok(said.includes(NO_STAMP), said);
 });
 
@@ -769,7 +988,7 @@ test('a commit that was pushed after the stamps has none', async (t) => {
   assert.ok(said.includes(NO_STAMP), said);
 });
 
-test('somebody\'s own merge of main does not get the stamps like that', async (t) => {
+test("somebody's own merge of main does not get the stamps like that", async (t) => {
   const own = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   own.git('checkout', '--quiet', 'flak');
   own.git('merge', '--quiet', '-m', 'Merge main', 'main');
@@ -796,18 +1015,38 @@ test('merge asks for the stamps on the commit it merges', async (t) => {
   assert.equal(unstamped.merged, null);
 });
 
-test('merge asks for the PR\'s tests before it joins the queue', async (t) => {
-  const red = await merge(repo(t, {}, {}), { hook: "if (url.includes('/check-runs')) { s.log = (s.log ?? 0) + s.comments.length; return { check_runs: [{ id: 2, name: 'unit', status: 'completed', conclusion: 'failure', html_url: '' }, { id: 3, name: 'CI passed', status: 'completed', conclusion: 'failure', html_url: '' }] }; }" });
+test("merge asks for the PR's tests before it joins the queue", async (t) => {
+  const red = await merge(repo(t, {}, {}), {
+    hook: "if (url.includes('/check-runs')) { s.log = (s.log ?? 0) + s.comments.length; return { check_runs: [{ id: 2, name: 'unit', status: 'completed', conclusion: 'failure', html_url: '' }, { id: 3, name: 'CI passed', status: 'completed', conclusion: 'failure', html_url: '' }] }; }",
+  });
   assert.ok(red.said.startsWith('Failed on'), red.said);
   assert.equal((red as unknown as { log: number }).log, 0, 'it had no ticket yet');
 });
 
 test('merge believes git, not GitHub, about a conflict', async (t) => {
-  const done = await merge(repo(t, { 'b.txt': 'mine\n' }, {}), { hook: "if ((s.asked = (s.asked ?? 0) + 1) < 12) pull = { mergeable_state: 'dirty' };" });
+  const done = await merge(repo(t, { 'b.txt': 'mine\n' }, {}), {
+    hook: "if ((s.asked = (s.asked ?? 0) + 1) < 12) pull = { mergeable_state: 'dirty' };",
+  });
   assert.ok(done.ok, done.said);
 });
 
 test('what main got counts as prose only if nothing else can have changed', async (t) => {
-  const brought = async (hook: string) => (await merge(repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), { hook: `if (url.startsWith('compare/') && head === first) return { ahead_by: 1, files: ${hook} };` })).said.includes('Rebased');
-  assert.deepEqual(await Promise.all(["[{ filename: 'README.md' }]", "[{ filename: 'docs/config-reference.md' }]", "[{ filename: 'a.md', previous_filename: 'src/a.ts' }]", "Array(300).fill({ filename: 'README.md' })", 'undefined'].map(brought)), [false, true, true, true, true]);
+  const brought = async (hook: string) =>
+    (
+      await merge(repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), {
+        hook: `if (url.startsWith('compare/') && head === first) return { ahead_by: 1, files: ${hook} };`,
+      })
+    ).said.includes('Rebased');
+  assert.deepEqual(
+    await Promise.all(
+      [
+        "[{ filename: 'README.md' }]",
+        "[{ filename: 'docs/config-reference.md' }]",
+        "[{ filename: 'a.md', previous_filename: 'src/a.ts' }]",
+        "Array(300).fill({ filename: 'README.md' })",
+        'undefined',
+      ].map(brought),
+    ),
+    [false, true, true, true, true],
+  );
 });

@@ -39,19 +39,28 @@ const PATROL_LEG = 3;
 
 /** The hexes beside this one, and those beside the far end of a gate that the Dominion still holds. A gate takes nobody anywhere once the ark's people hold one of a pair. */
 function stepsFrom(c: Campaign, at: Hex): Hex[] {
-  const gates = c.state.places.filter((p) => c.kindOf(p).gate), beside = gates.filter((g) => hexDistance(g, at) === 1);
-  return !beside.length || gates.some((g) => g.held) ? c.near(at) : [...c.near(at), ...gates.filter((g) => !beside.includes(g)).flatMap((g) => c.near(g))];
+  const gates = c.state.places.filter((p) => c.kindOf(p).gate),
+    beside = gates.filter((g) => hexDistance(g, at) === 1);
+  return !beside.length || gates.some((g) => g.held)
+    ? c.near(at)
+    : [...c.near(at), ...gates.filter((g) => !beside.includes(g)).flatMap((g) => c.near(g))];
 }
 
 /** How many hexes a turn these ships go. */
-export function movesOf(c: Campaign, ships: Hex): number { return (isPatrol(ships) ? c.kindOf(ships).moves : c.rules.flagship.moves) ?? 1; }
+export function movesOf(c: Campaign, ships: Hex): number {
+  return (isPatrol(ships) ? c.kindOf(ships).moves : c.rules.flagship.moves) ?? 1;
+}
 
 /** The hexes these ships still have to go to where they are headed, around everything that is in the way, and through gates. The last is where they are headed. */
 export function wayOf(c: Campaign, patrol: Mover): Hex[] {
-  const { goal } = patrol, bold = !isPatrol(patrol) || patrol.raid;
+  const { goal } = patrol,
+    bold = !isPatrol(patrol) || patrol.raid;
   if (!goal || sameHex(goal, patrol)) return [];
   // How far each hex is from the goal, from there outwards. (Raiders and the flagship let no storm stop them. Others go up to one that is over their goal.)
-  const near = c.keepsOut(goal), open = (h: Hex) => bold || near || !c.keepsOut(h), steps = new Map<Hex, number>(), start = c.hexes.find((h) => sameHex(h, goal));
+  const near = c.keepsOut(goal),
+    open = (h: Hex) => bold || near || !c.keepsOut(h),
+    steps = new Map<Hex, number>(),
+    start = c.hexes.find((h) => sameHex(h, goal));
   let edge = start ? [start] : [];
   for (let n = 0; edge.length; n++) {
     for (const h of edge) steps.set(h, n);
@@ -59,36 +68,48 @@ export function wayOf(c: Campaign, patrol: Mover): Hex[] {
     edge = [...new Set(edge.flatMap((h) => stepsFrom(c, h)))].filter((h) => !steps.has(h) && !c.isTaken(h) && open(h));
   }
   const way: Hex[] = [];
-  for (let at: Hex = patrol; ;) {
-    const next = stepsFrom(c, at).filter((h) => steps.has(h)).sort((a, b) => steps.get(a)! - steps.get(b)!)[0];
-    if (!next || (way.length && steps.get(next)! >= steps.get(way.at(-1)!)!) || (near && !bold && c.keepsOut(next))) return way;
-    way.push(at = next);
+  for (let at: Hex = patrol; ; ) {
+    const next = stepsFrom(c, at)
+      .filter((h) => steps.has(h))
+      .sort((a, b) => steps.get(a)! - steps.get(b)!)[0];
+    if (!next || (way.length && steps.get(next)! >= steps.get(way.at(-1)!)!) || (near && !bold && c.keepsOut(next)))
+      return way;
+    way.push((at = next));
   }
 }
 
 /** As much of that way as the map may show: not where it goes through a gate, if one of the two ends is still to be found. */
 export function wayShown(c: Campaign, patrol: Mover): Hex[] {
-  const way = wayOf(c, patrol), jump = way.findIndex((h, i) => hexDistance(h, way[i - 1] ?? patrol) > 1);
+  const way = wayOf(c, patrol),
+    jump = way.findIndex((h, i) => hexDistance(h, way[i - 1] ?? patrol) > 1);
   return jump < 0 || c.state.places.every((p) => !c.kindOf(p).gate || c.isNoticed(p)) ? way : way.slice(0, jump);
 }
 
 /** In how many turns these ships get to where they are headed. 0 if there is no way now. */
-export function turnsOf(c: Campaign, patrol: Mover): number { return Math.ceil(wayOf(c, patrol).length / movesOf(c, patrol)); }
+export function turnsOf(c: Campaign, patrol: Mover): number {
+  return Math.ceil(wayOf(c, patrol).length / movesOf(c, patrol));
+}
 
 /** The raiders on their way to this place that the player can see, the first to come first. */
 export function raidersOf(c: Campaign, place: Place): Place[] {
-  return c.patrols.filter((p) => p.raid && c.isSeen(p) && sameHex(p.goal!, place) && turnsOf(c, p) > 0).sort((a, b) => turnsOf(c, a) - turnsOf(c, b));
+  return c.patrols
+    .filter((p) => p.raid && c.isSeen(p) && sameHex(p.goal!, place) && turnsOf(c, p) > 0)
+    .sort((a, b) => turnsOf(c, a) - turnsOf(c, b));
 }
 
 /** The Dominion's part of a turn: its ships go where they were headed, raiders set out, and all of them get their next goal. */
 export function dominionMoves(c: Campaign): DominionNews {
-  const { state } = c, news: DominionNews = { taken: [], raids: [], caught: false }, known = c.patrols.filter((p) => c.isSeen(p));
+  const { state } = c,
+    news: DominionNews = { taken: [], raids: [], caught: false },
+    known = c.patrols.filter((p) => c.isSeen(p));
   let came: Outcome | null = null;
   for (const p of c.patrols) {
     if (!state.places.includes(p)) continue; // (called off by what another did)
     const hidden = c.hidden && !p.after;
     for (let left = c.kindOf(p).moves!; left > 0; left--) {
-      const next = wayOf(c, p)[0], peaceful = c.kindOf(p).peaceful, hunts = !p.raid && !hidden && !next && sameHex(p, state.ark) && sameHex(p.goal ?? p, state.ark);
+      const next = wayOf(c, p)[0],
+        peaceful = c.kindOf(p).peaceful,
+        hunts = !p.raid && !hidden && !next && sameHex(p, state.ark) && sameHex(p.goal ?? p, state.ark);
       // (They pass an ark by that they don't see, but not if it is where they are to raid.)
       const meets = !!next && sameHex(next, state.ark) && (!hidden || (!!p.raid && sameHex(next, p.goal!)));
       // (An ark without ships gets out of their way.)
@@ -97,10 +118,18 @@ export function dominionMoves(c: Campaign): DominionNews {
         if (!state.battle) c.begin({ caughtBy: { row: p.row, col: p.col } });
         break;
       }
-      if ((meets || hunts) && p.after) { came = both(came, loseTo(c, p)); break; } // (nobody is there to stop them)
+      if ((meets || hunts) && p.after) {
+        came = both(came, loseTo(c, p));
+        break;
+      } // (nobody is there to stop them)
       if (!next) break;
       const there = c.placeAt(next);
-      if (p.raid && there?.held && sameHex(next, p.goal!)) { c.retake(there, p); came = both(came, lostHome(c, there)); news.taken.push(there.name); break; }
+      if (p.raid && there?.held && sameHex(next, p.goal!)) {
+        c.retake(there, p);
+        came = both(came, lostHome(c, there));
+        news.taken.push(there.name);
+        break;
+      }
       if (c.isTaken(next)) break; // (the ark was there when it was seen)
       Object.assign(p, { row: next.row, col: next.col });
       if (p.after) c.uncover(p);
@@ -115,7 +144,9 @@ export function dominionMoves(c: Campaign): DominionNews {
   if (c.hunted && !state.hunt) news.hunt = true;
   aim(c);
   news.caught = state.battle === 'flagship' ? 'flagship' : !!state.battle && foeName(c);
-  for (const p of c.patrols) if (p.raid && c.isSeen(p) && !known.includes(p) && turnsOf(c, p)) news.raids.push({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) });
+  for (const p of c.patrols)
+    if (p.raid && c.isSeen(p) && !known.includes(p) && turnsOf(c, p))
+      news.raids.push({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) });
   return news;
 }
 
@@ -123,11 +154,17 @@ export function dominionMoves(c: Campaign): DominionNews {
 function flagshipMoves(c: Campaign): Outcome | null {
   const { state, hidden } = c;
   for (let left = c.rules.flagship.moves; left > 0 && c.hunter; left--) {
-    const next = wayOf(c, c.hunter)[0], meets = [state.flagship, next].some((h) => h && sameHex(h, state.ark));
+    const next = wayOf(c, c.hunter)[0],
+      meets = [state.flagship, next].some((h) => h && sameHex(h, state.ark));
     if (meets && !hidden) {
       if (state.battle) return null; // (it waits its turn)
-      const quests = state.fleet.length ? [] : questsOf(c).filter((q) => q.entered || q.lent).map((q) => fail(c, q, 'off'));
-      if (state.fleet.length) c.begin('flagship'); else state.over = 'lost';
+      const quests = state.fleet.length
+        ? []
+        : questsOf(c)
+            .filter((q) => q.entered || q.lent)
+            .map((q) => fail(c, q, 'off'));
+      if (state.fleet.length) c.begin('flagship');
+      else state.over = 'lost';
       return quests.length ? { ...nothing(), quests } : null;
     }
     if (!next || c.isTaken(next)) return null;
@@ -139,33 +176,70 @@ function flagshipMoves(c: Campaign): Outcome | null {
 /** The places held that nobody is on the way to, the nearest to the flagship first. */
 function targets(c: Campaign): Place[] {
   const { places, flagship } = c.state;
-  return places.filter((p) => p.held && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p))).sort((a, b) => hexDistance(a, flagship) - hexDistance(b, flagship));
+  return places
+    .filter((p) => p.held && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p)))
+    .sort((a, b) => hexDistance(a, flagship) - hexDistance(b, flagship));
 }
 
 /** Raiders set out from the flagship now and then, once the Dominion is alarmed enough. */
 function sendRaiders(c: Campaign): void {
-  const { state, rules: { raids, alarm, places } } = c, kind = places.find((p) => p.id === raids.by), target = targets(c)[0];
+  const {
+      state,
+      rules: { raids, alarm, places },
+    } = c,
+    kind = places.find((p) => p.id === raids.by),
+    target = targets(c)[0];
   if (state.alarm < raids.from || state.turn % raids.every || !target || !kind?.moves) return;
-  const from = c.near(state.flagship).find((h) => !c.isTaken(h) && !sameHex(h, state.ark)), rng = c.turnRng(PATROL_SEED);
+  const from = c.near(state.flagship).find((h) => !c.isTaken(h) && !sameHex(h, state.ark)),
+    rng = c.turnRng(PATROL_SEED);
   const guards = guardsFor(kind, state.alarm / alarm.max, c.rules, c.ships, rng);
   if (!from || !guards.some((g) => g.length)) return;
-  state.places.push({ ...from, kind: kind.id, name: kind.names[0], held: false, guards, goal: { row: target.row, col: target.col }, raid: true });
+  state.places.push({
+    ...from,
+    kind: kind.id,
+    name: kind.names[0],
+    held: false,
+    guards,
+    goal: { row: target.row, col: target.col },
+    raid: true,
+  });
 }
 
 /** Say where each patrol goes next: on to its goal, where the ark was seen if they hunt it, or somewhere else once it is there. */
 export function aim(c: Campaign): void {
-  const { state, rules: { patrols } } = c, { huntFrom } = patrols, { ark } = state, wanted = questsOf(c).some((q) => cardOf(c, q.id).hunted);
-  const sight = Math.max(Math.min(1, patrols.sight), workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), patrols.sight));
+  const {
+      state,
+      rules: { patrols },
+    } = c,
+    { huntFrom } = patrols,
+    { ark } = state,
+    wanted = questsOf(c).some((q) => cardOf(c, q.id).hunted);
+  const sight = Math.max(
+    Math.min(1, patrols.sight),
+    workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), patrols.sight),
+  );
   // (Seen by those who look for it now, or gone from where they looked.)
-  const hunters = c.patrols.filter((p) => !c.kindOf(p).peaceful && !p.after), eyes: Hex[] = [...hunters, ...(state.hunt ? [state.flagship] : [])];
+  const hunters = c.patrols.filter((p) => !c.kindOf(p).peaceful && !p.after),
+    eyes: Hex[] = [...hunters, ...(state.hunt ? [state.flagship] : [])];
   if (!c.hidden && (wanted || eyes.some((h) => hexDistance(h, ark) <= sight))) c.spot();
   else if (state.trail && eyes.some((h) => hexDistance(h, state.trail!) <= 1)) state.trail = null;
   if (c.hunted) aimFlagship(c);
   for (const p of c.patrols) {
     if (p.after) continue; // (they know, see `look` in src/campaign/campaign.ts)
     if (p.raid && c.placeAt(p.goal!)?.held) continue;
-    if (p.raid) { p.raid = false; p.goal = undefined; }
-    if (hunters.includes(p) && (wanted || c.hunted || state.alarm >= huntFrom) && state.trail && canReach(c, p, state.trail)) { p.goal = { ...state.trail }; continue; }
+    if (p.raid) {
+      p.raid = false;
+      p.goal = undefined;
+    }
+    if (
+      hunters.includes(p) &&
+      (wanted || c.hunted || state.alarm >= huntFrom) &&
+      state.trail &&
+      canReach(c, p, state.trail)
+    ) {
+      p.goal = { ...state.trail };
+      continue;
+    }
     const inTheWay = (h: Hex) => !hunters.includes(p) && sameHex(h, ark); // (for one that waits until the ark is gone)
     if (p.goal && !inTheWay(p.goal) && !c.isTaken(p.goal) && !c.keepsOut(p.goal) && wayOf(c, p).length) continue;
     p.goal = somewhere(c, p, inTheWay);
@@ -180,15 +254,26 @@ function aimFlagship(c: Campaign): void {
     state.trail ??= state.spotted;
     state.home = { ...state.flagship };
   }
-  if (state.trail && canReach(c, { ...state.flagship, goal: state.trail }, state.trail)) { state.hunt = { goal: { ...state.trail } }; return; }
-  if (!state.hunt || c.isTaken(state.hunt.goal) || !wayOf(c, c.hunter!).length) state.hunt = { goal: somewhere(c, state.flagship) };
+  if (state.trail && canReach(c, { ...state.flagship, goal: state.trail }, state.trail)) {
+    state.hunt = { goal: { ...state.trail } };
+    return;
+  }
+  if (!state.hunt || c.isTaken(state.hunt.goal) || !wayOf(c, c.hunter!).length)
+    state.hunt = { goal: somewhere(c, state.flagship) };
 }
 
 /** Is there a way for these ships to this hex? (Places and stars can shut one in, where only the ark gets to. At a storm they wait.) */
-function canReach(c: Campaign, ships: Mover, goal: Hex): boolean { return sameHex(ships, goal) || wayOf(c, { ...ships, goal, raid: true }).length > 0; }
+function canReach(c: Campaign, ships: Mover, goal: Hex): boolean {
+  return sameHex(ships, goal) || wayOf(c, { ...ships, goal, raid: true }).length > 0;
+}
 
 /** A free hex, not too near, for ships that have nowhere to go. */
 function somewhere(c: Campaign, from: Hex, not: (h: Hex) => boolean = () => false): Hex {
   const rng = c.turnRng(from.row * 101 + from.col + PATROL_SEED);
-  return shuffled(c.hexes.filter((h) => hexDistance(h, from) >= PATROL_LEG && !not(h) && !c.isTaken(h) && !c.keepsOut(h)), rng)[0] ?? { row: from.row, col: from.col };
+  return (
+    shuffled(
+      c.hexes.filter((h) => hexDistance(h, from) >= PATROL_LEG && !not(h) && !c.isTaken(h) && !c.keepsOut(h)),
+      rng,
+    )[0] ?? { row: from.row, col: from.col }
+  );
 }

@@ -8,12 +8,20 @@ import { byId, calm } from '../sim/arena.ts';
 import { weightless, around, firing } from '../sim/hazards.set-up.ts';
 const jets = calm.centralBody.ionJets!;
 
-test('the computer pilot heads across a flare\'s path while it builds, and out of a jet', () => {
+test("the computer pilot heads across a flare's path while it builds, and out of a jet", () => {
   for (const kind of ['star', 'blackHole'] as const) {
     // Above the line the hazard points along, nose already pointing up (straight across its path).
-    const { w, h, ships: [s] } = around(kind, [500, 20]);
+    const {
+      w,
+      h,
+      ships: [s],
+    } = around(kind, [500, 20]);
     const pilot = new AIPilot(w, s);
-    assert.deepEqual(pilot.think(), { thrust: true, left: false, right: false, primary: false, secondary: false }, kind);
+    assert.deepEqual(
+      pilot.think(),
+      { thrust: true, left: false, right: false, primary: false, secondary: false },
+      kind,
+    );
     // Below the line, it turns the other way.
     Object.assign(s, { y: -20 });
     const below = pilot.think();
@@ -21,12 +29,20 @@ test('the computer pilot heads across a flare\'s path while it builds, and out o
     // Calm: nothing to get away from, so it just cruises (here: not burning straight up).
     Object.assign(s, { y: 20 });
     h.phase = 'calm';
-    assert.notDeepEqual(pilot.think(), { thrust: true, left: false, right: false, primary: false, secondary: false }, `${kind}: calm`);
+    assert.notDeepEqual(
+      pilot.think(),
+      { thrust: true, left: false, right: false, primary: false, secondary: false },
+      `${kind}: calm`,
+    );
   }
 });
 
 test('the computer pilot ignores a flare whose front has passed it, and shields against one about to hit', () => {
-  const { w, h, ships: [s] } = around('star', [500, 0]);
+  const {
+    w,
+    h,
+    ships: [s],
+  } = around('star', [500, 0]);
   Object.assign(h, { phase: 'firing', front: 900 });
   const passed = new AIPilot(w, s).think();
   h.phase = 'calm';
@@ -49,7 +65,13 @@ test('the computer pilot keeps further from a denser central body, which pulls h
     w.theme.centralBody.densityMultiplier = density;
     const s = w.ships[0];
     // Just outside the gap it keeps from a plain planet, but inside the wider one it keeps from a black hole.
-    Object.assign(s, { x: w.centralBody.x + w.centralBody.r + s.r + calm.ai.centralBodySafetyMargin * 1.3, y: w.centralBody.y, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
+    Object.assign(s, {
+      x: w.centralBody.x + w.centralBody.r + s.r + calm.ai.centralBodySafetyMargin * 1.3,
+      y: w.centralBody.y,
+      vx: 0,
+      vy: 0,
+      angle: radians(Math.PI / 2),
+    });
     return new AIPilot(w, s).think();
   };
   const dense = think(1.6);
@@ -59,7 +81,11 @@ test('the computer pilot keeps further from a denser central body, which pulls h
 });
 
 test('the computer pilot launches no drones, knives or mines into a firing jet from inside it or right beside it', () => {
-  for (const [ship, slot] of [['bastion_carrier', 'secondary'], ['polite_disagreement', 'primary'], ['mine_layer', 'secondary']] as const) {
+  for (const [ship, slot] of [
+    ['bastion_carrier', 'secondary'],
+    ['polite_disagreement', 'primary'],
+    ['mine_layer', 'secondary'],
+  ] as const) {
     const { w, h, s, t } = firing('blackHole', ship);
     Object.assign(t, { x: 500, y: 250 });
     // Its hull clear of the jet, but not the circle its knives fly on or the place behind it where a mine is laid.

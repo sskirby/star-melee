@@ -30,7 +30,7 @@ test('a place that the ark has been to says how much alarm it adds', async () =>
   assert.equal(alarmAt(c, 'colony', true), '+2');
 });
 
-test('a place that the ark hasn\'t been to doesn\'t say how much alarm it adds', async () => {
+test("a place that the ark hasn't been to doesn't say how much alarm it adds", async () => {
   assert.equal(alarmAt((await campaign()).c, 'colony', false), undefined);
 });
 
@@ -53,7 +53,8 @@ test('sending crew to a ship leaves the news of the alarm on the map', async () 
 });
 
 test('the result of a battle says by how much the alarm rose', async () => {
-  const { p, c } = await campaign(), { state } = c;
+  const { p, c } = await campaign(),
+    { state } = c;
   arkAt(p, c, 'mine');
   state.alarm = 2;
   p.press('Space');
@@ -63,7 +64,7 @@ test('the result of a battle says by how much the alarm rose', async () => {
   p.assertSays('battle-news', 'The alarm rises by 1.');
 });
 
-test('the end of a turn doesn\'t mention its little bit of alarm', async () => {
+test("the end of a turn doesn't mention its little bit of alarm", async () => {
   const { p, c } = await campaign();
   p.game.campaign.onMap(END_TURN.run);
   assert.ok(c.state.alarm > 0);
@@ -121,7 +122,10 @@ test('a rise too small to show is no news', async () => {
 test('a step that is reached by a rise too small to show is still news', async () => {
   const { c } = await campaign();
   c.state.alarm = 6;
-  assert.equal(alarmNews(c, { alarm: 5.98, turn: c.state.turn }), 'From now on the Dominion sends raiders to take back places you hold.');
+  assert.equal(
+    alarmNews(c, { alarm: 5.98, turn: c.state.turn }),
+    'From now on the Dominion sends raiders to take back places you hold.',
+  );
 });
 
 /** What the news says as the alarm passes a step from just under it, with the flagship away from home. */
@@ -136,10 +140,13 @@ test('patrols that hunt the ark with the flagship are not announced again', asyn
 });
 
 test('raiders are announced again while the flagship hunts the ark', async () => {
-  assert.equal(await newsWhileHunted(6), 'The alarm rises by 1. From now on the Dominion sends raiders to take back places you hold.');
+  assert.equal(
+    await newsWhileHunted(6),
+    'The alarm rises by 1. From now on the Dominion sends raiders to take back places you hold.',
+  );
 });
 
-test('a new campaign doesn\'t begin with the news of the alarm in the one before', async () => {
+test("a new campaign doesn't begin with the news of the alarm in the one before", async () => {
   const { p } = await wrecksSearched(0);
   setOut(p.game, 8);
   assert.equal(p.game.campaign.alarmedNow, '');
@@ -164,7 +171,12 @@ test('nothing is said of the alarm once a campaign is over', async () => {
 
 // ---------------------------------------------------------------- the bar
 
-for (const [alarm, text] of [[0, 'raiders at 6'], [6, 'patrols at 12'], [12, 'flagship at 20'], [20, 'flagship sets out']] as const) {
+for (const [alarm, text] of [
+  [0, 'raiders at 6'],
+  [6, 'patrols at 12'],
+  [12, 'flagship at 20'],
+  [20, 'flagship sets out'],
+] as const) {
   test(`with an alarm of ${alarm} the bar says "${text}"`, async () => {
     const { p, c } = await campaign();
     c.state.alarm = alarm;
@@ -180,8 +192,12 @@ test('a flagship that has left home still hunts the ark after the alarm has fall
 });
 
 test('the bar has a mark for when raiders and patrols come', async () => {
-  const { p } = await campaign(), marks = p.html('id="map-alarm"').split('alarm-step').slice(1);
-  assert.deepEqual(marks.map((m) => m.match(/left:(\d+)%/)![1]), ['30', '60']);
+  const { p } = await campaign(),
+    marks = p.html('id="map-alarm"').split('alarm-step').slice(1);
+  assert.deepEqual(
+    marks.map((m) => m.match(/left:(\d+)%/)![1]),
+    ['30', '60'],
+  );
 });
 
 /** The rules with raiders and patrols from these alarms on, as a tweak may have them. */
@@ -202,5 +218,8 @@ test('the bar names patrols first if a tweak has them come before raiders', asyn
 
 test('what a tweak puts beyond a full alarm is not on the bar', async () => {
   const { rules } = await tweaked(30, 12);
-  assert.deepEqual(alarmSteps(rules).map((s) => s.at), [12, rules.alarm.max]);
+  assert.deepEqual(
+    alarmSteps(rules).map((s) => s.at),
+    [12, rules.alarm.max],
+  );
 });

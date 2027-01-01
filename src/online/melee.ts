@@ -57,7 +57,10 @@ export type SavedSeat = Pick<Seat, 'id' | 'token'> & { budget: number };
 export function checkSeats(saved: unknown): SavedSeat[] | null {
   if (!Array.isArray(saved) || !saved.length || saved.length > MELEE_SEATS) return null;
   const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null, i) =>
-    (typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) && (i || !s.token) /* the host's own */ ? { id: s.id, token: s.token, budget: s.budget } : null));
+    typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) && (i || !s.token) /* the host's own */
+      ? { id: s.id, token: s.token, budget: s.budget }
+      : null,
+  );
   return seats.every((s) => s !== null) ? seats : null;
 }
 
@@ -90,29 +93,47 @@ export class MeleeRoom {
     const g = session.game;
     g.seating.crowd = [];
     if (!before) this.sit(g.seating.newcomer(true), seatOfOurs('host'));
-    for (const { id, token, budget } of before ?? []) this.sit({ ...g.seating.newcomer(true), budget: g.seating.withinBudgets(budget) }, { id, ch: null, token, leftAt: 0, heard: 0 });
+    for (const { id, token, budget } of before ?? [])
+      this.sit(
+        { ...g.seating.newcomer(true), budget: g.seating.withinBudgets(budget) },
+        { id, ch: null, token, leftAt: 0, heard: 0 },
+      );
     this.sayMyName();
     this.fill();
   }
 
-  private get crowd(): PlayerPick[] { return this.session.game.seating.crowd; }
+  private get crowd(): PlayerPick[] {
+    return this.session.game.seating.crowd;
+  }
   /** A match is under way, so nobody moves up. */
-  private get playing(): boolean { return this.session.game.state === 'playing'; }
+  private get playing(): boolean {
+    return this.session.game.state === 'playing';
+  }
 
   /** Whose seat each is, whoever moves up. */
-  get seatIds(): string[] { return this.seats.map((s) => s.id); }
+  get seatIds(): string[] {
+    return this.seats.map((s) => s.id);
+  }
 
   /** The seats, for the page that comes back if this one reloads. */
-  get toSave(): SavedSeat[] { return this.seats.map(({ id, token }, i) => ({ id, token, budget: this.crowd[i].budget })); }
+  get toSave(): SavedSeat[] {
+    return this.seats.map(({ id, token }, i) => ({ id, token, budget: this.crowd[i].budget }));
+  }
 
   /** The seat of whoever is at the other end of `ch`, or -1. */
-  seatOf(ch: Channel): number { return this.seats.findIndex((s) => s.ch === ch); }
+  seatOf(ch: Channel): number {
+    return this.seats.findIndex((s) => s.ch === ch);
+  }
 
   /** Whether whoever asks to join with this token has a seat, or had it when they were lost. */
-  isTheirs(token: string | undefined): boolean { return !!token && this.seats.some((s) => s.token === token); }
+  isTheirs(token: string | undefined): boolean {
+    return !!token && this.seats.some((s) => s.token === token);
+  }
 
   /** The last pick that has come from there. */
-  heardOf(ch: Channel): number { return this.seats[this.seatOf(ch)]?.heard ?? 0; }
+  heardOf(ch: Channel): number {
+    return this.seats[this.seatOf(ch)]?.heard ?? 0;
+  }
 
   /** Everyone at the other end of a channel, with a seat or not, who plays by our config. */
   private *everyone(): Generator<Channel> {
@@ -139,7 +160,9 @@ export class MeleeRoom {
     else this.tell();
   }
 
-  sayMyName(): void { this.crowd[0].name = this.session.game.myName; }
+  sayMyName(): void {
+    this.crowd[0].name = this.session.game.myName;
+  }
 
   /**
    * Whoever is at the other end of `ch` may have a seat still, on a connection that we have yet to miss (`left`). Once we hear from that one again
@@ -147,13 +170,20 @@ export class MeleeRoom {
    */
   maybeSeated(ch: Channel): boolean {
     const { session } = this;
-    return !!ch.token && this.seats.some((s) => s.ch && s.token === ch.token && session.heardFrom(s.ch) <= session.cameAt(ch));
+    return (
+      !!ch.token &&
+      this.seats.some((s) => s.ch && s.token === ch.token && session.heardFrom(s.ch) <= session.cameAt(ch))
+    );
   }
 
   /** Every now and then: a seat for whoever had to wait until we knew that they are somebody else. */
   seatLate(): void {
     if (this.playing || (this.crowd.length >= MELEE_SEATS && this.crowd.every((p) => p.human))) return;
-    for (const ch of this.everyone()) if (this.seatOf(ch) < 0 && !this.maybeSeated(ch)) { this.tell(); return; }
+    for (const ch of this.everyone())
+      if (this.seatOf(ch) < 0 && !this.maybeSeated(ch)) {
+        this.tell();
+        return;
+      }
   }
 
   /** Give a seat to whoever has none, as long as there are any: a computer makes room for a person. */
@@ -207,22 +237,37 @@ export class MeleeRoom {
     const { session } = this;
     if (this.seatOf(ch) < 0 && ch.token) {
       const i = this.seats.findIndex((s) => s.token === ch.token && (!s.ch || session.quiet(s.ch)));
-      if (i >= 0) { this.takeOver(i, ch); return; }
+      if (i >= 0) {
+        this.takeOver(i, ch);
+        return;
+      }
     }
-    if (!this.playing) { this.tell(); return; }
+    if (!this.playing) {
+      this.tell();
+      return;
+    }
     ch.send(session.view(ch));
     if (this.seatOf(ch) >= 0) this.giveBack(this.seatOf(ch));
-    else { session.flushFeed(); this.sendMatch(ch); }
+    else {
+      session.flushFeed();
+      this.sendMatch(ch);
+    }
     this.countWatchers();
   }
 
   /** Whoever has seat i goes on from another connection. */
   private takeOver(i: number, ch: Channel): void {
-    const seat = this.seats[i], old = seat.ch, { session } = this;
+    const seat = this.seats[i],
+      old = seat.ch,
+      { session } = this;
     seat.ch = ch;
     seat.heard = 0;
     if (old) session.hangUpOn(old);
-    if (!this.playing) { this.crowd[i].ready = false; this.tell(); return; }
+    if (!this.playing) {
+      this.crowd[i].ready = false;
+      this.tell();
+      return;
+    }
     this.flyFor(i); // (their page was lost, though nobody had noticed)
     this.flyers[i] = ch;
     ch.send(session.view(ch));
@@ -232,14 +277,19 @@ export class MeleeRoom {
 
   /** Whoever is at the other end of `ch` is gone. `forGood`: they said so. */
   left(ch: Channel, forGood: boolean): void {
-    const i = this.seatOf(ch), { session } = this;
+    const i = this.seatOf(ch),
+      { session } = this;
     if (i < 0) return;
-    const seat = this.seats[i], name = session.nameOf(i);
+    const seat = this.seats[i],
+      name = session.nameOf(i);
     seat.ch = null;
     this.flyers = this.flyers.map((c) => (c === ch ? null : c));
     // They may be here already, let in to watch as we had yet to notice.
     const back = [...this.everyone()].find((c) => this.seatOf(c) < 0 && !!c.token && c.token === seat.token);
-    if (back) { this.takeOver(i, back); return; }
+    if (back) {
+      this.takeOver(i, back);
+      return;
+    }
     if (this.playing) {
       if (forGood) seat.token = '';
       this.flyFor(i);
@@ -247,7 +297,12 @@ export class MeleeRoom {
       return;
     }
     this.unseat(i);
-    if (seat.newer) session.game.toast(`Your copy of the game is older than ${name}'s, who can't play on with you. Reload the page for the latest version, then host again.`, 30000, true);
+    if (seat.newer)
+      session.game.toast(
+        `Your copy of the game is older than ${name}'s, who can't play on with you. Reload the page for the latest version, then host again.`,
+        30000,
+        true,
+      );
     else session.game.toast(`${name} left.`);
     this.tell();
     session.maybeStart(); // (as above)
@@ -257,14 +312,18 @@ export class MeleeRoom {
 
   /** A message from a player. Returns whether it was one of a melee's. */
   receive(ch: Channel, msg: Received): boolean {
-    const i = this.seatOf(ch), pick = this.crowd[i], { session } = this;
+    const i = this.seatOf(ch),
+      pick = this.crowd[i],
+      { session } = this;
     switch (msg.type) {
       case 'in': {
-        const { hostTicks } = session, ship = this.flyers.indexOf(ch);
+        const { hostTicks } = session,
+          ship = this.flyers.indexOf(ch);
         if (ship < 0 || !hostTicks) return true;
         if (!hostTicks.isGone(ship)) hostTicks.receive(msg, ship);
         // Their page plays again after all, though the match has long gone on without them.
-        else if (this.playing && !pick.away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS) this.giveBack(i);
+        else if (this.playing && !pick.away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS)
+          this.giveBack(i);
         return true;
       }
       case 'resync':
@@ -275,7 +334,9 @@ export class MeleeRoom {
         }
         session.hostTicks?.receive(msg, this.flyers.indexOf(ch));
         return true;
-      case 'pick': if (pick) this.picked(i, msg); return true;
+      case 'pick':
+        if (pick) this.picked(i, msg);
+        return true;
       case 'name':
         if (!pick) return true;
         pick.name = cleanName(msg.name);
@@ -284,8 +345,10 @@ export class MeleeRoom {
       case 'away':
         if (!pick || typeof msg.away !== 'boolean') return true;
         pick.away = msg.away;
-        if (this.playing) { if (msg.away) this.flyFor(i); else this.giveBack(i); }
-        else this.tell();
+        if (this.playing) {
+          if (msg.away) this.flyFor(i);
+          else this.giveBack(i);
+        } else this.tell();
         return true;
       case 'ask-mode':
         if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
@@ -293,35 +356,48 @@ export class MeleeRoom {
           const sides = MELEE_SIDES.find((s) => s === msg.sides);
           if (sides) session.game.seating.setSides(sides);
           else if (checkGoal(msg.goal)) session.game.seating.setGoal(msg.goal!);
-          else if (checkMission(session.game.config.missions, msg.mission)) session.game.seating.setMission(msg.mission!);
+          else if (checkMission(session.game.config.missions, msg.mission))
+            session.game.seating.setMission(msg.mission!);
         }
         return true;
-      case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;
+      case 'ask-fleet':
+        if (pick && !this.playing) this.askedForFleet(i, msg);
+        return true;
       // The arena is the host's, and a mode is asked for in a melee (above): they chose before they heard that this is a melee.
-      case 'mode': case 'arena':
+      case 'mode':
+      case 'arena':
         if (ch === session.link) session.settingCounts(msg.type, msg.n); // (the only one who had a say)
         if (!this.playing) ch.send(session.view(ch));
         return true;
-      default: return false;
+      default:
+        return false;
     }
   }
 
   /** A player wants something else for their team. One that the ships have changed for since they asked didn't mean these. */
   private askedForFleet(i: number, msg: Extract<Received, { type: 'ask-fleet' }>): void {
-    const g = this.session.game, side = this.crowd[i].side!, team = g.seating.inTeams ? g.seating.fleets[side].team : null;
+    const g = this.session.game,
+      side = this.crowd[i].side!,
+      team = g.seating.inTeams ? g.seating.fleets[side].team : null;
     if (!team || String(msg.team) !== String(team)) return;
     if (msg.what === 'draw') g.seating.drawSide(side);
     else if (msg.what === 'switch') g.seating.changeSide(i);
-    else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team) g.seating.keepInSide(side, msg.at, msg.on === true);
+    else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team)
+      g.seating.keepInSide(side, msg.at, msg.on === true);
   }
 
   private picked(i: number, msg: Extract<Received, { type: 'pick' }>): void {
-    const { session } = this, g = session.game, pick = this.crowd[i];
+    const { session } = this,
+      g = session.game,
+      pick = this.crowd[i];
     if (msg.mode !== 'melee') return; // from before they heard that this is one
     if (isInt(msg.n)) this.seats[i].heard = msg.n; // (even if it comes to nothing: then they are to see what stands)
     // One from before the last match began, or before they heard what their team may cost now, is followed by another.
     if (this.playing || msg.round !== session.matches) return;
-    if (g.seating.inTeams || msg.terms !== undefined) { this.saidReady(i, msg.ready === true && this.sawTeam(i, msg)); return; }
+    if (g.seating.inTeams || msg.terms !== undefined) {
+      this.saidReady(i, msg.ready === true && this.sawTeam(i, msg));
+      return;
+    }
     if (msg.budget !== pick.budget) return;
     const { team } = checkPick(session.game, msg, pick);
     const fits = !!team && teamFits(team, pick.budget, g.config.ships, g.config.teams);
@@ -331,12 +407,16 @@ export class MeleeRoom {
 
   /** Whether a player of two teams has said so of the teams as they are now. */
   private sawTeam(i: number, msg: Extract<Received, { type: 'pick' }>): boolean {
-    const { game: g } = this.session, { side } = this.crowd[i];
+    const { game: g } = this.session,
+      { side } = this.crowd[i];
     return g.seating.inTeams && sameArena(g.arena, msg.arena) && msg.terms === g.seating.teamTerms(side!);
   }
 
   private saidReady(i: number, ready: boolean): void {
-    const { session } = this, g = session.game, pick = this.crowd[i], before = pick.ready;
+    const { session } = this,
+      g = session.game,
+      pick = this.crowd[i],
+      before = pick.ready;
     pick.ready = ready;
     if (pick.ready && !before) g.notify(`${session.nameOf(i)} is ready`);
     this.tell();
@@ -346,17 +426,29 @@ export class MeleeRoom {
   // ------------------------------------------------------------ a match
 
   /** Why no match can start yet, but for those who are not ready: there is nobody to fight. */
-  get tooFew(): boolean { return this.crowd.length < this.session.game.seating.leastSeats; }
+  get tooFew(): boolean {
+    return this.crowd.length < this.session.game.seating.leastSeats;
+  }
 
   /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
   get allReady(): boolean {
-    const g = this.session.game, { ships, teams } = g.config, here = new Set(this.everyone());
-    const fits = (i: number) => { const { team, budget } = g.seating.fleetOf(i); return teamFits(team, budget, ships, teams, g.seating.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1); };
-    return !this.tooFew && this.crowd.every((p, i) => (!p.human || (!!p.ready && (!i || here.has(this.seats[i].ch!)))) && fits(i));
+    const g = this.session.game,
+      { ships, teams } = g.config,
+      here = new Set(this.everyone());
+    const fits = (i: number) => {
+      const { team, budget } = g.seating.fleetOf(i);
+      return teamFits(team, budget, ships, teams, g.seating.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1);
+    };
+    return (
+      !this.tooFew &&
+      this.crowd.every((p, i) => (!p.human || (!!p.ready && (!i || here.has(this.seats[i].ch!)))) && fits(i))
+    );
   }
 
   /** Who flies each ship of the next match. */
-  get pilotInfo(): PilotInfo[] { return this.crowd.map(({ name = '', human, skill }) => ({ name, human, skill })); }
+  get pilotInfo(): PilotInfo[] {
+    return this.crowd.map(({ name = '', human, skill }) => ({ name, human, skill }));
+  }
 
   /** A match begins, whose ticks these are: tell everyone. */
   begin(hostTicks: HostTicks): void {
@@ -365,21 +457,30 @@ export class MeleeRoom {
     this.rng = makeRng(hostTicks.seed); // (of its own: the world's is the same on every screen, where no computer flies)
     hostTicks.autopilot = (p) => this.pilotOf(p, hostTicks).update();
     hostTicks.onLeftBehind = (p) => this.flyFor(p);
-    this.crowd.forEach((p, i) => { if (i && (!this.seats[i].ch || p.away)) this.flyFor(i, hostTicks); });
+    this.crowd.forEach((p, i) => {
+      if (i && (!this.seats[i].ch || p.away)) this.flyFor(i, hostTicks);
+    });
     for (const ch of this.everyone()) ch.send(this.session.matchMessage(false, ch));
-    this.crowd.forEach((p, i) => { if (p.lost) this.send({ type: 'away', who: i, away: true }); });
+    this.crowd.forEach((p, i) => {
+      if (p.lost) this.send({ type: 'away', who: i, away: true });
+    });
   }
 
   /** The match as it stands, for someone who comes into it. */
   private sendMatch(ch: Channel): void {
     ch.send(this.session.matchMessage(true, ch));
-    this.crowd.forEach((p, i) => { if (p.lost) ch.send({ type: 'away', who: i, away: true }); });
+    this.crowd.forEach((p, i) => {
+      if (p.lost) ch.send({ type: 'away', who: i, away: true });
+    });
     ch.send({ type: 'away', who: 0, away: !!this.crowd[0].away });
   }
 
   private pilotOf(p: number, hostTicks: HostTicks): AIPilot {
     const { human, skill } = this.crowd[p] ?? { human: false, skill: hostTicks.world.seats[p].skill }; // (or an enemy of a mission)
-    return this.pilots[p] ??= Object.assign(new AIPilot(hostTicks.world, hostTicks.world.ships[p], human ? 'normal' : skill), { rng: this.rng });
+    return (this.pilots[p] ??= Object.assign(
+      new AIPilot(hostTicks.world, hostTicks.world.ships[p], human ? 'normal' : skill),
+      { rng: this.rng },
+    ));
   }
 
   /** The computer flies this player's ship from now on. */
@@ -395,11 +496,14 @@ export class MeleeRoom {
   }
 
   /** This page reloaded, and everyone else has yet to come back: until then the computer flies their ships. */
-  flyForAll(): void { for (let i = 1; i < this.crowd.length; i++) this.flyFor(i); }
+  flyForAll(): void {
+    for (let i = 1; i < this.crowd.length; i++) this.flyFor(i);
+  }
 
   /** A player is back in the match, on their channel: they get it as it stands. */
   private giveBack(i: number): void {
-    const { hostTicks } = this.session, { ch } = this.seats[i];
+    const { hostTicks } = this.session,
+      { ch } = this.seats[i];
     if (!hostTicks || !ch || !this.crowd[i].lost) return;
     this.session.flushFeed();
     hostTicks.rejoin(i);
@@ -424,7 +528,8 @@ export class MeleeRoom {
     // Whoever came back to the match with another copy of the game can't play the next with us. Our hello tells their page so, which leaves.
     for (const sp of session.spectators) {
       if (sp.release === undefined || !otherRelease(session.game.release, sp.release)) continue;
-      const at = (sp.release as Partial<Release> | null)?.at, seat = this.seats[this.seatOf(sp.ch)];
+      const at = (sp.release as Partial<Release> | null)?.at,
+        seat = this.seats[this.seatOf(sp.ch)];
       if (seat) seat.newer = isNum(at) && at > session.game.release.at;
       session.greet(sp.ch, true);
     }
@@ -442,5 +547,7 @@ export class MeleeRoom {
   }
 
   /** How many are watching. */
-  get watcherCount(): number { return [...this.everyone()].filter((ch) => this.seatOf(ch) < 0).length; }
+  get watcherCount(): number {
+    return [...this.everyone()].filter((ch) => this.seatOf(ch) < 0).length;
+  }
 }

@@ -11,7 +11,10 @@ import { chance } from '../../src/maths/chance.ts';
 import { makeRng } from '../../src/maths/util.ts';
 
 const { seed, random } = chanceSeed();
-export const startOver = (): void => { Math.random = makeRng(seed); chance.state = seed; };
+export const startOver = (): void => {
+  Math.random = makeRng(seed);
+  chance.state = seed;
+};
 startOver(); // (for what a file draws before its first test)
 beforeEach(startOver);
 let told = !random;

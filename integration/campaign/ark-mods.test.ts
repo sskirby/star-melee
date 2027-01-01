@@ -36,7 +36,10 @@ test('a new campaign begins with a mod to pick', async () => {
 
 test('the mod that is picked is aboard, and a screen reader hears it', async () => {
   const { p, c } = await gunsPicked();
-  assert.deepEqual(modsAboard(c).map((m) => m.mod.id), ['docks', 'guns']);
+  assert.deepEqual(
+    modsAboard(c).map((m) => m.mod.id),
+    ['docks', 'guns'],
+  );
   p.assertSays('announcer', 'The ark has this now: ');
 });
 
@@ -73,7 +76,8 @@ async function canPressRaise(metal: number): Promise<boolean> {
 }
 
 test('the button that raises a mod is on with the metal for it, and off without', async () => {
-  const { c } = await arkList({ docks: 1 }), cost = raisingCost(c, 'docks')!;
+  const { c } = await arkList({ docks: 1 }),
+    cost = raisingCost(c, 'docks')!;
   assert.deepEqual([await canPressRaise(cost), await canPressRaise(cost - 1)], [true, false]);
 });
 
@@ -100,7 +104,7 @@ test('a screen reader hears that a mod was raised', async () => {
   assertStarts(p, 'announcer', 'Dry dock: level 2 now.');
 });
 
-test('a mod can\'t be raised without the metal', async () => {
+test("a mod can't be raised without the metal", async () => {
   const { p, c } = await arkList({ docks: 1 });
   c.state.metal = 0;
   p.game.campaign.raiseMod('docks');
@@ -113,14 +117,14 @@ test('raised docks show in the fleet', async () => {
   p.assertSays('fleet', `3 of ${c.ark.docks} docks`);
 });
 
-test('Enter ends no turn while the ark\'s list is open', async () => {
+test("Enter ends no turn while the ark's list is open", async () => {
   const { p, c } = await docksRaised();
   arkAt(p, c, 'planet');
   p.press('Enter');
   assert.deepEqual([c.state.turn, p.game.campaign.list], [1, 'ark']);
 });
 
-test('Esc closes the ark\'s list', async () => {
+test("Esc closes the ark's list", async () => {
   const { p } = await docksRaised();
   p.press('Escape');
   assert.equal(p.game.campaign.list, null);
@@ -130,7 +134,10 @@ test('a mod is taken out by holding its button, and the list says so', async () 
   const { p, c } = await arkList({ docks: 1, guns: 1 });
   assert.ok(p.game.holdButton('take out guns'));
   p.tick(90);
-  assert.deepEqual(modsAboard(c).map((m) => m.mod.id), ['docks']);
+  assert.deepEqual(
+    modsAboard(c).map((m) => m.mod.id),
+    ['docks'],
+  );
   p.assertSays('mods-said', 'The ark has this no more: ');
 });
 
@@ -145,14 +152,15 @@ test('a hold that is let go early takes no mod out', async () => {
 
 /** The ark has just come by a mod to pick at a shipyard. */
 async function atTheYard() {
-  const s = await arkList({ docks: 1 }), { p, c } = s;
+  const s = await arkList({ docks: 1 }),
+    { p, c } = s;
   p.game.campaign.showList(null);
   arkAt(p, c, 'shipyard');
   p.game.campaign.onMap((x) => x.act(0));
   return s;
 }
 
-test('a place that gives a mod opens the ark\'s list', async () => {
+test("a place that gives a mod opens the ark's list", async () => {
   const { p } = await atTheYard();
   assert.equal(p.game.campaign.list, 'ark');
 });
@@ -164,7 +172,7 @@ test('a pick that is put off stays put off while the player sees to the fleet', 
   assert.equal(p.game.campaign.list, null);
 });
 
-test('a campaign that goes on in a battle doesn\'t open the ark\'s list, though there is a mod to pick', async () => {
+test("a campaign that goes on in a battle doesn't open the ark's list, though there is a mod to pick", async () => {
   const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
   c.state.battle = 'flagship';
   localStorage.setItem(KEPT, JSON.stringify(c.state)); // (as a page that was closed in it left it)

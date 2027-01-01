@@ -18,11 +18,14 @@ const BAR = { width: 1.9, height: 0.13, below: 1.75 };
 /** The ring: how far out it is and how thick, in radii of the ship, and of how many pieces it is made. */
 const RING = { out: 1.5, width: 0.05, pieces: 120 };
 /** It shows over the ships that pass, and the marks do over everything there. */
-const ON_TOP = { depthTest: false }, IN_FRONT = 10, MARKS_IN_FRONT = 9;
+const ON_TOP = { depthTest: false },
+  IN_FRONT = 10,
+  MARKS_IN_FRONT = 9;
 /** How long a forecast is used, in seconds. */
 const FRESH = 0.1;
 /** The most rocks marked at once, and the most points of each one's path that are drawn. */
-const MOST = 12, POINTS = 64;
+const MOST = 12,
+  POINTS = 64;
 /** Two for each point, and the corners of the circle at the end. */
 const VERTICES = MOST * (POINTS * 2 + 4);
 
@@ -62,7 +65,13 @@ void main() {
 /** The paths of all the rocks, as one mesh. */
 class Lanes {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly data = { position: new Float32Array(VERTICES * 3), aAlong: new Float32Array(VERTICES), aSide: new Float32Array(VERTICES), aRock: new Float32Array(VERTICES * 3), aColor: new Float32Array(VERTICES * 3) };
+  private readonly data = {
+    position: new Float32Array(VERTICES * 3),
+    aAlong: new Float32Array(VERTICES),
+    aSide: new Float32Array(VERTICES),
+    aRock: new Float32Array(VERTICES * 3),
+    aColor: new Float32Array(VERTICES * 3),
+  };
   private readonly index = new Uint16Array(MOST * (POINTS * 6 + 6));
   private readonly color = new THREE.Color();
   private vertices = 0;
@@ -70,10 +79,25 @@ class Lanes {
 
   constructor(reach: number) {
     const shape = new THREE.BufferGeometry();
-    for (const [name, array] of Object.entries(this.data)) shape.setAttribute(name, new THREE.BufferAttribute(array, array.length / VERTICES).setUsage(THREE.DynamicDrawUsage));
+    for (const [name, array] of Object.entries(this.data))
+      shape.setAttribute(
+        name,
+        new THREE.BufferAttribute(array, array.length / VERTICES).setUsage(THREE.DynamicDrawUsage),
+      );
     shape.setIndex(new THREE.BufferAttribute(this.index, 1).setUsage(THREE.DynamicDrawUsage));
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach);
-    this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...ON_TOP }));
+    this.mesh = new THREE.Mesh(
+      shape,
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        ...ON_TOP,
+      }),
+    );
     this.mesh.renderOrder = MARKS_IN_FRONT;
     this.mesh.visible = false;
   }
@@ -94,32 +118,49 @@ class Lanes {
   /** Returns how far from the ship it goes. */
   private addLane({ rock, seconds, path }: Incoming, e: Point, { arena }: World): number {
     // From where it ends back to the rock, each point the short way from the one before.
-    const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))), at: Point[] = [];
-    let last = path[path.length - 1], x = arena.dx(e, last), y = arena.dy(e, last);
+    const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))),
+      at: Point[] = [];
+    let last = path[path.length - 1],
+      x = arena.dx(e, last),
+      y = arena.dy(e, last);
     for (let i = path.length - 1; ; i = Math.max(0, i - step)) {
-      x += arena.dx(last, path[i]); y += arena.dy(last, path[i]);
+      x += arena.dx(last, path[i]);
+      y += arena.dy(last, path[i]);
       last = path[i];
       at.push({ x, y });
       if (!i) break;
     }
-    const soon = nearness(seconds), { r } = rock;
+    const soon = nearness(seconds),
+      { r } = rock;
     this.color.setHSL(markHue(seconds) / 360, 1, 0.6);
-    let along = 0, reach = 0;
+    let along = 0,
+      reach = 0;
     at.forEach((p, i) => {
-      const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / d, ny = (b.x - a.x) / d;
+      const a = at[Math.max(0, i - 1)],
+        b = at[Math.min(at.length - 1, i + 1)],
+        d = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+        nx = -(b.y - a.y) / d,
+        ny = (b.x - a.x) / d;
       if (i) along += Math.hypot(p.x - a.x, p.y - a.y);
       reach = Math.max(reach, Math.hypot(p.x, p.y) + r);
       for (const side of [-1, 1]) this.corner(p.x + nx * r * side, p.y + ny * r * side, along, side, r, soon, 0);
       if (i) this.quad(this.vertices - 4);
     });
     const [end] = at;
-    for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) this.corner(end.x + dx * r, end.y + dy * r, dx * r, dy, r, soon, 1);
+    for (const [dx, dy] of [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ])
+      this.corner(end.x + dx * r, end.y + dy * r, dx * r, dy, r, soon, 1);
     this.quad(this.vertices - 4);
     return reach;
   }
 
   private corner(x: number, y: number, along: number, side: number, r: number, soon: number, circle: number): void {
-    const { position, aAlong, aSide, aRock, aColor } = this.data, i = this.vertices++;
+    const { position, aAlong, aSide, aRock, aColor } = this.data,
+      i = this.vertices++;
     position.set([x, y, BEAM_HEIGHT], i * 3);
     aAlong[i] = along;
     aSide[i] = side;
@@ -133,7 +174,9 @@ class Lanes {
     this.corners += 6;
   }
 
-  tick(time: number): void { this.mesh.material.uniforms.uTime.value = time; }
+  tick(time: number): void {
+    this.mesh.material.uniforms.uTime.value = time;
+  }
 }
 
 export class WardView implements EntityView<Ward> {
@@ -151,20 +194,46 @@ export class WardView implements EntityView<Ward> {
     this.model = buildShipModel({ ...e.look, radius: e.r, secondary: undefined });
     this.hull.add(this.model.root);
     for (const f of this.model.flames) f.visible = false; // (it doesn't go anywhere)
-    const { width, height, below } = BAR, { color } = e.spec, bar = (material: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(width * e.r, height * e.r).translate((width * e.r) / 2, 0, BEAM_HEIGHT), material);
+    const { width, height, below } = BAR,
+      { color } = e.spec,
+      bar = (material: THREE.Material) =>
+        new THREE.Mesh(
+          new THREE.PlaneGeometry(width * e.r, height * e.r).translate((width * e.r) / 2, 0, BEAM_HEIGHT),
+          material,
+        );
     const back = bar(new THREE.MeshBasicMaterial({ color: '#141c2d', transparent: true, opacity: 0.8, ...ON_TOP }));
     this.left = bar(new THREE.MeshBasicMaterial({ color, transparent: true, ...ON_TOP }));
-    [back, this.left].forEach((m, i) => { m.renderOrder = IN_FRONT + i; m.position.set((-width / 2) * e.r, -below * e.r, 0); });
-    const { out, width: thick, pieces } = RING, ring = (material: THREE.Material) => new THREE.Mesh(new THREE.RingGeometry(e.r * out, e.r * (out + thick), pieces, 1, QUARTER_TURN, -FULL_TURN), material);
-    const track = ring(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.BackSide }));
-    this.ring = ring(new THREE.MeshBasicMaterial({ color: hot(color, 1.6), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.BackSide }));
+    [back, this.left].forEach((m, i) => {
+      m.renderOrder = IN_FRONT + i;
+      m.position.set((-width / 2) * e.r, -below * e.r, 0);
+    });
+    const { out, width: thick, pieces } = RING,
+      ring = (material: THREE.Material) =>
+        new THREE.Mesh(
+          new THREE.RingGeometry(e.r * out, e.r * (out + thick), pieces, 1, QUARTER_TURN, -FULL_TURN),
+          material,
+        );
+    const track = ring(
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.BackSide }),
+    );
+    this.ring = ring(
+      new THREE.MeshBasicMaterial({
+        color: hot(color, 1.6),
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        side: THREE.BackSide,
+      }),
+    );
     this.lanes = new Lanes(e.r);
     this.obj.add(this.hull, track, this.ring, back, this.left, this.lanes.mesh);
     host.root.add(this.obj);
   }
 
   /** The replay jumps: the same ship, with another forecast. */
-  cut(): void { this.seen = -Infinity; }
+  cut(): void {
+    this.seen = -Infinity;
+  }
 
   update(e: Ward, world: World): void {
     this.hull.rotation.z = e.angle;
@@ -185,5 +254,7 @@ export class WardView implements EntityView<Ward> {
     return this.rocks.filter(({ rock }) => rock.alive).map((one) => fromNow(world, one, world.time - this.seen));
   }
 
-  dispose(): void { freeTree(this.obj); }
+  dispose(): void {
+    freeTree(this.obj);
+  }
 }

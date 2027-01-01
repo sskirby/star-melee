@@ -5,7 +5,8 @@ import { clamp01 } from '../../maths/curves.ts';
 import { waveReach } from '../../sim/bend.ts';
 import type { World } from '../../sim/sim.ts';
 
-const COLOR = '#ffd9a0', OPACITY = 0.18;
+const COLOR = '#ffd9a0',
+  OPACITY = 0.18;
 /** How thick it is, as a share of its size. */
 const THICK = 0.008;
 
@@ -15,10 +16,13 @@ export class BendRing {
     new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, depthWrite: false }),
   );
 
-  constructor() { this.obj.visible = false; }
+  constructor() {
+    this.obj.visible = false;
+  }
 
   update(world: World | null): void {
-    const { obj } = this, reach = world && waveReach(world);
+    const { obj } = this,
+      reach = world && waveReach(world);
     obj.visible = false;
     if (!world || !reach || reach < world.centralBody.r || reach > world.arena.farthest) return;
     obj.visible = true;

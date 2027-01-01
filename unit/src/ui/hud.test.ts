@@ -8,7 +8,11 @@ import type { Drone, Ship } from '../../../src/sim/entities.ts';
 /** A ship that transforms with its primary ability, which has no name (a tweak can do that). */
 function transforming(hull?: string) {
   const { s } = duel('variable_kestrel', 'talon_interceptor');
-  s.cfg = { ...s.cfg, primary: { ...s.cfg.secondary!, name: undefined }, ...(hull && { model: byId(hull).model }) } as typeof s.cfg;
+  s.cfg = {
+    ...s.cfg,
+    primary: { ...s.cfg.secondary!, name: undefined },
+    ...(hull && { model: byId(hull).model }),
+  } as typeof s.cfg;
   return s;
 }
 
@@ -17,11 +21,17 @@ test('a nameless ability that shows its mode on the hull goes by its key, or Fir
 });
 
 test('a nameless ability whose hull does not show its mode has that after its key, and alone on its button', () => {
-  assert.deepEqual(modeNames(transforming('talon_interceptor'), 'primary'), { label: 'Primary: Fighter', button: 'Fighter' });
+  assert.deepEqual(modeNames(transforming('talon_interceptor'), 'primary'), {
+    label: 'Primary: Fighter',
+    button: 'Fighter',
+  });
 });
 
 test('an ability that shows its mode on the hull keeps its name', () => {
-  assert.deepEqual(modeNames(transforming(), 'secondary'), { label: 'Variable Transform', button: 'Variable Transform' });
+  assert.deepEqual(modeNames(transforming(), 'secondary'), {
+    label: 'Variable Transform',
+    button: 'Variable Transform',
+  });
 });
 
 test('an ability without modes is left as it was drawn', () => {
@@ -82,7 +92,9 @@ test('a launch leaves the pale part of an earlier hit', () => {
 });
 
 test('a drone of another ship that is turned to this one leaves the pale part', () => {
-  const { s } = crewBar(), other = { ...s }, was = followCrew(undefined, Object.assign(s, { crew: 30 }), { time: 0, drones: [] });
+  const { s } = crewBar(),
+    other = { ...s },
+    was = followCrew(undefined, Object.assign(s, { crew: 30 }), { time: 0, drones: [] });
   const hit = followCrew(was, Object.assign(s, { crew: 20 }), { time: 0.1, drones: [] });
   const turned = { id: 5, owner: s, launcher: other, ab: { crewFromShip: true, droneCrew: 2 } } as unknown as Drone;
   assert.equal(followCrew(hit, s, { time: 0.2, drones: [turned] }).pale, 30);
@@ -106,7 +118,10 @@ test('a hit just after crew come back shows what it took', () => {
   assert.equal(at(0.2, 31), 34);
 });
 
-for (const [jump, time] of [['on', 9], ['back', 0]] as const) {
+for (const [jump, time] of [
+  ['on', 9],
+  ['back', 0],
+] as const) {
   test(`a jump ${jump} in a replay leaves no pale part`, () => {
     const { at } = crewBar();
     at(0.1, 30);

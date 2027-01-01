@@ -12,16 +12,28 @@ type Columns = Record<string, Check<unknown>>;
 type Row<C extends Columns> = { [K in keyof C]: C[K] extends Check<infer T> ? T : never };
 
 /** One of these words. */
-const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W => words.includes(v as W);
+const oneOf =
+  <const W extends string>(...words: W[]): Check<W> =>
+  (v): v is W =>
+    words.includes(v as W);
 /** A name that the game gave something. Any will do, so that a new ship or hazard needs no new service. (The game has to leave out those that a player made up: this can't tell.) */
 const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w.-]{0,59}$/.test(v);
 const hostname: Check<string> = (v): v is string => typeof v === 'string' && /^[\w.-]{1,253}$/.test(v);
 /** What the game's newId() makes. */
 export const isId: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
-const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
-const positive = (most: number): Check<number> => (v): v is number => typeof v === 'number' && v > 0 && v <= most;
-const orNull = <T>(check: Check<T>): Check<T | null> => (v): v is T | null => v === null || check(v);
+const whole =
+  (most: number): Check<number> =>
+  (v): v is number =>
+    Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
+const positive =
+  (most: number): Check<number> =>
+  (v): v is number =>
+    typeof v === 'number' && v > 0 && v <= most;
+const orNull =
+  <T>(check: Check<T>): Check<T | null> =>
+  (v): v is T | null =>
+    v === null || check(v);
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** The most characters in a column of JSON. The game has to cut what is longer. */
@@ -30,15 +42,20 @@ export const MAX_JSON = 8000;
 const MAX_DEPTH = 5;
 /** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
 const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
-const plain = (v: unknown, depth = MAX_DEPTH): boolean => (typeof v === 'string' ? isPath(v)
-  : typeof v === 'object' && v ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
-    : v === null || typeof v === 'boolean' || typeof v === 'number');
+const plain = (v: unknown, depth = MAX_DEPTH): boolean =>
+  typeof v === 'string'
+    ? isPath(v)
+    : typeof v === 'object' && v
+      ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
+      : v === null || typeof v === 'boolean' || typeof v === 'number';
 const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
-const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
+const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
 /** The most settings of a match: far more than the game has. (Counting the totals goes through each.) */
 export const MAX_SETTINGS = 50;
 const settings: typeof object = (v): v is { [key: string]: Json } => object(v) && Object.keys(v).length <= MAX_SETTINGS;
-const names: Check<string[]> = (v): v is string[] => Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
+const names: Check<string[]> = (v): v is string[] =>
+  Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
 
 /** The most matches that a visit tells of. */
 const MOST_MATCHES = 1_000_000;
@@ -126,8 +143,25 @@ export const ONLINE_STEP = {
   shared_online_room_id: orNull(isId),
   shared_online_match_id: orNull(word),
   browser_role: oneOf('host', 'guest', 'spectator'),
-  step_name: oneOf('room-opened', 'connecting-failed', 'connecting-given-up', 'knock-failed', 'joined', 'versions-differ', 'match-began', 'match-went-on', 'stuck', 'unstuck',
-    'connection-lost', 'coming-back', 'not-back', 'stopped-waiting', 'broke-down', 'other-left', 'left'),
+  step_name: oneOf(
+    'room-opened',
+    'connecting-failed',
+    'connecting-given-up',
+    'knock-failed',
+    'joined',
+    'versions-differ',
+    'match-began',
+    'match-went-on',
+    'stuck',
+    'unstuck',
+    'connection-lost',
+    'coming-back',
+    'not-back',
+    'stopped-waiting',
+    'broke-down',
+    'other-left',
+    'left',
+  ),
   step_reason: word,
   other_game_version: word,
 } satisfies Columns;
@@ -152,7 +186,8 @@ export interface SentUsage {
 }
 
 /** The most that one match may have. */
-export const MAX_FIGHTS = 100, MAX_SHIPS = 400;
+export const MAX_FIGHTS = 100,
+  MAX_SHIPS = 400;
 /** The most steps of online games in one message. */
 export const MAX_ONLINE_STEPS = 100;
 /** The most characters in a message. */
@@ -160,10 +195,14 @@ export const MAX_USAGE_LENGTH = 200_000;
 
 /** The columns that are missing in what should be a row, or hold what they may not. */
 const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
-  Object.entries(columns).filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column])).map(([column]) => `${name}.${column}`);
+  Object.entries(columns)
+    .filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column]))
+    .map(([column]) => `${name}.${column}`);
 /** Are two of these rows the same one to the database, by these columns? (Those that are no numbers are wrong anyway.) */
 function twice(rows: readonly unknown[], ...key: string[]): boolean {
-  const keys = rows.map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k])).filter((k) => k.every((v) => typeof v === 'number'));
+  const keys = rows
+    .map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k]))
+    .filter((k) => k.every((v) => typeof v === 'number'));
   return new Set(keys.map((k) => k.join())).size < keys.length;
 }
 const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
@@ -178,7 +217,13 @@ export function wrongInUsage(sent: unknown): string[] {
   if (!isList(online_steps, MAX_ONLINE_STEPS)) wrong.push('online_steps');
   else {
     if (twice(online_steps, 'step_number_in_visit')) wrong.push('step.step_number_in_visit');
-    wrong.push(...new Set(online_steps.flatMap((step) => wrongIn('step', { ...ONLINE_STEP, seconds_ago: whole(1000 * DAY_SECONDS) }, step))));
+    wrong.push(
+      ...new Set(
+        online_steps.flatMap((step) =>
+          wrongIn('step', { ...ONLINE_STEP, seconds_ago: whole(1000 * DAY_SECONDS) }, step),
+        ),
+      ),
+    );
   }
   if (match === null) return wrong;
   const { fights } = (match ?? {}) as { fights?: unknown };

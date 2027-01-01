@@ -13,7 +13,13 @@ test.beforeEach(({ page }) => noReflections(page));
  * Pictures to take: this long into a match, at these moments (seconds into the warning, or into `phase`), read this many
  * pixels to the side of the hazard's middle line. `seen`: how much of the hazard's reach to show, from the body's centre (all of it if left out).
  */
-interface Shoot { matchTime: number; moments: number[]; aside: number; phase?: 'warning' | 'firing'; seen?: number }
+interface Shoot {
+  matchTime: number;
+  moments: number[];
+  aside: number;
+  phase?: 'warning' | 'firing';
+  seen?: number;
+}
 
 /**
  * Draw the outward half of a hazard on its own. For each picture of
@@ -21,50 +27,62 @@ interface Shoot { matchTime: number; moments: number[]; aside: number; phase?: '
  * it), from the body's centre (the start of the list) to its full reach, or as much as is `seen` (the end).
  */
 async function drawHazard(page: Page, kind: CentralBodyKind, shoots: Shoot[]) {
-  return page.evaluate(({ kind, shoots }) => {
-    const k = window.starMelee;
-    for (let seed = 1; seed < 500; seed++) {
-      k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
-      if (k.world!.theme.centralBody.kind === kind) break;
-    }
-    const w = k.world!;
-    k.setRendering(true);
-    k.renderer.composer.render = () => {}; // (only the hazard is looked at, drawn on its own below)
-    k.tick(1 / 60);
-    const h = w.hazards[0], view = k.renderer.views.get(h.id)!, gl = k.renderer.gl;
-    const mesh = view.obj!;
-    mesh.removeFromParent();
-    mesh.visible = true; // the shader gate may still be holding it back
-    const reach = mesh.scale.x, { width, height } = gl.domElement;
-    const camera = k.renderer.bgCamera.clone();
-    camera.aspect = width / height;
-    camera.fov = Math.atan(height / width / 2) * 2 * 180 / Math.PI;
-    camera.near = 1; camera.far = reach * 2;
-    camera.rotation.set(0, 0, 0);
-    camera.updateProjectionMatrix();
-    const copy = document.createElement('canvas');
-    copy.width = width; copy.height = 3;
-    const ctx = copy.getContext('2d', { willReadFrequently: true })!;
-    h.duration = 3; h.angle = 0 as typeof h.angle;
-    gl.setRenderTarget(null);
-    gl.setClearColor('#000000');
-    return shoots.map(({ matchTime, moments, aside, phase = 'warning', seen = 1 }) => moments.map((t) => {
-      // Straight above, seeing from the body's centre (left) to the hazard's full reach, or `seen` of it (right).
-      camera.position.set(reach * seen / 2, 0, reach * seen);
-      camera.updateMatrixWorld();
-      h.phase = phase;
-      w.time = matchTime + t; h.t = h.duration - t;
-      view.update(h, w, 1 / 60);
-      gl.clear();
-      gl.render(mesh, camera);
-      // Three pixels deep: the jets' line is thin.
-      ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
-      const { data } = ctx.getImageData(0, 0, width, 3);
-      const line = new Array<number>(width).fill(0);
-      for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
-      return line;
-    }));
-  }, { kind, shoots });
+  return page.evaluate(
+    ({ kind, shoots }) => {
+      const k = window.starMelee;
+      for (let seed = 1; seed < 500; seed++) {
+        k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
+        if (k.world!.theme.centralBody.kind === kind) break;
+      }
+      const w = k.world!;
+      k.setRendering(true);
+      k.renderer.composer.render = () => {}; // (only the hazard is looked at, drawn on its own below)
+      k.tick(1 / 60);
+      const h = w.hazards[0],
+        view = k.renderer.views.get(h.id)!,
+        gl = k.renderer.gl;
+      const mesh = view.obj!;
+      mesh.removeFromParent();
+      mesh.visible = true; // the shader gate may still be holding it back
+      const reach = mesh.scale.x,
+        { width, height } = gl.domElement;
+      const camera = k.renderer.bgCamera.clone();
+      camera.aspect = width / height;
+      camera.fov = (Math.atan(height / width / 2) * 2 * 180) / Math.PI;
+      camera.near = 1;
+      camera.far = reach * 2;
+      camera.rotation.set(0, 0, 0);
+      camera.updateProjectionMatrix();
+      const copy = document.createElement('canvas');
+      copy.width = width;
+      copy.height = 3;
+      const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+      h.duration = 3;
+      h.angle = 0 as typeof h.angle;
+      gl.setRenderTarget(null);
+      gl.setClearColor('#000000');
+      return shoots.map(({ matchTime, moments, aside, phase = 'warning', seen = 1 }) =>
+        moments.map((t) => {
+          // Straight above, seeing from the body's centre (left) to the hazard's full reach, or `seen` of it (right).
+          camera.position.set((reach * seen) / 2, 0, reach * seen);
+          camera.updateMatrixWorld();
+          h.phase = phase;
+          w.time = matchTime + t;
+          h.t = h.duration - t;
+          view.update(h, w, 1 / 60);
+          gl.clear();
+          gl.render(mesh, camera);
+          // Three pixels deep: the jets' line is thin.
+          ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
+          const { data } = ctx.getImageData(0, 0, width, 3);
+          const line = new Array<number>(width).fill(0);
+          for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
+          return line;
+        }),
+      );
+    },
+    { kind, shoots },
+  );
 }
 
 /** Pictures a second of a warning. */
@@ -78,7 +96,8 @@ function flashes(values: number[]): number[] {
     return v / (near.reduce((a, b) => a + b) / near.length);
   });
   const peaks: number[] = [];
-  let rising = true, extreme = 0;
+  let rising = true,
+    extreme = 0;
   steady.forEach((v, i) => {
     if (rising ? v > steady[extreme] : v < steady[extreme]) extreme = i;
     else if (Math.abs(v - steady[extreme]) > 0.1) {
@@ -91,7 +110,9 @@ function flashes(values: number[]): number[] {
 }
 
 for (const kind of ['star', 'blackHole'] as const) {
-  test(`a ${kind}'s warning pulses slowly, quickening, however long the match has run, and fills outward`, async ({ page }) => {
+  test(`a ${kind}'s warning pulses slowly, quickening, however long the match has run, and fills outward`, async ({
+    page,
+  }) => {
     await openGame(page);
     const moments = Array.from({ length: 3 * RATE }, (_, i) => i / RATE);
     const [early, late, pictures] = await drawHazard(page, kind, [
@@ -99,11 +120,15 @@ for (const kind of ['star', 'blackHole'] as const) {
       { matchTime: 300, moments, aside: 0 },
       { matchTime: 100, moments: [0.9, 1.5, 2.25, 2.95], aside: 10 },
     ]);
-    for (const [matchTime, lines] of [[5, early], [300, late]] as const) {
+    for (const [matchTime, lines] of [
+      [5, early],
+      [300, late],
+    ] as const) {
       // One patch of it, a quarter of the way out.
       const seen = lines.map((line) => line.slice(line.length * 0.2, line.length * 0.3).reduce((a, b) => a + b));
       expect(Math.min(...seen), 'something is drawn').toBeGreaterThan(0);
-      const peaks = flashes(seen), count = peaks.length;
+      const peaks = flashes(seen),
+        count = peaks.length;
       expect(count, `${matchTime} s into a match it pulses`).toBeGreaterThanOrEqual(3);
       expect(count, `${matchTime} s into a match it never flashes fast`).toBeLessThanOrEqual(6);
       // Only the jets': a flare's fill crosses the patch as well, which looks like one more flash.
@@ -125,21 +150,30 @@ for (const kind of ['star', 'blackHole'] as const) {
     for (let i = 1; i < edges.length; i++) expect(edges[i], `${edges}`).toBeGreaterThan(edges[i - 1] + 0.1);
     expect(edges[3], `${edges}`).toBeGreaterThan(0.9);
     // Inside the edge it is brighter than beyond it.
-    const half = pictures[1], edge = Math.round(edges[1] * half.length);
+    const half = pictures[1],
+      edge = Math.round(edges[1] * half.length);
     expect(half[edge - 20]).toBeGreaterThan(half[edge + 20] * 1.5);
   });
 }
 
 test("a black hole's jets touch its round edge all the way across", async ({ page }) => {
   // A hole of 90 units and jets 140 wide that reach 1050, whatever the match rolls.
-  await openGame(page, { tweaks: { 'config/game.json': {
-    centralBody: { radius: 90, ionJets: { width: 140, reach: 1050 } },
-    variety: { centralBodyRadiusMultiplier: [1, 1] },
-  } } });
+  await openGame(page, {
+    tweaks: {
+      'config/game.json': {
+        centralBody: { radius: 90, ionJets: { width: 140, reach: 1050 } },
+        variety: { centralBodyRadiusMultiplier: [1, 1] },
+      },
+    },
+  });
   // 210 units across the picture's 320 pixels. 60 units to the side, near the jets' edge, the hole ends
   // 67 units out (pixel 102), though on the middle line it ends 90 out (pixel 137).
   const shoot = { matchTime: 5, moments: [1.5], aside: 91, seen: 0.2 };
-  const pictures = await drawHazard(page, 'blackHole', [{ ...shoot, phase: 'warning' }, { ...shoot, phase: 'firing' }, { ...shoot, moments: [0.1] }]);
+  const pictures = await drawHazard(page, 'blackHole', [
+    { ...shoot, phase: 'warning' },
+    { ...shoot, phase: 'firing' },
+    { ...shoot, moments: [0.1] },
+  ]);
   for (const [i, phase] of (['warning', 'firing'] as const).entries()) {
     const [line] = pictures[i];
     expect(Math.min(...line.slice(107, 137)), `${phase}: no gap beside the hole`).toBeGreaterThan(0);
@@ -147,7 +181,8 @@ test("a black hole's jets touch its round edge all the way across", async ({ pag
   }
   // The fill starts where the band's edges meet the hole, 57 units out: a tenth of a second in, its bright
   // line is 90 out (pixel 137). Had it started level with the hole's far point, it would be at pixel 186.
-  const [start] = pictures[2], brightest = start.indexOf(Math.max(...start));
+  const [start] = pictures[2],
+    brightest = start.indexOf(Math.max(...start));
   expect(brightest, 'the fill comes out of the hole').toBeGreaterThan(127);
   expect(brightest, 'the fill comes out of the hole').toBeLessThan(147);
 });

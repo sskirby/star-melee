@@ -29,12 +29,25 @@ function wantBlink(pilot: AIPilot, ab: BlinkAbility, sit: Situation, other: Abil
   const { enemy, distance, danger } = sit;
   if (!safeLanding(pilot, ab, sit)) return false;
   // A damaging dive goes straight through an enemy dead ahead.
-  if (ab.pathDamage && enemy && !(sit.target === enemy && guardLeft(enemy) > 0) && !danger && distance < ab.distance - enemy.r && sit.noseWithin(sit.hitTolerance(pilot.minimumAim.dive, enemy.r * DIVE_TARGET_SHARE))) return true;
+  if (
+    ab.pathDamage &&
+    enemy &&
+    !(sit.target === enemy && guardLeft(enemy) > 0) &&
+    !danger &&
+    distance < ab.distance - enemy.r &&
+    sit.noseWithin(sit.hitTolerance(pilot.minimumAim.dive, enemy.r * DIVE_TARGET_SHARE))
+  )
+    return true;
   // In danger from the central body: jump if we are pointing roughly away from it.
   if (sit.fromBody()) return within(normAngle(angleOf(-sit.bodyDx, -sit.bodyDy) - s.angle), BLINK_ESCAPE_CONE);
   if (!enemy) return false;
   if (incoming(pilot, JUMP_WARNING)) return true;
-  return distance > ab.distance + BLINK_CLOSE_IN_ROOM && sit.aimedWithin(BLINK_CLOSE_IN_AIM) && s.cd.primary <= 0 && s.energy > ab.energyCost + (other?.energyCost ?? 0);
+  return (
+    distance > ab.distance + BLINK_CLOSE_IN_ROOM &&
+    sit.aimedWithin(BLINK_CLOSE_IN_AIM) &&
+    s.cd.primary <= 0 &&
+    s.energy > ab.energyCost + (other?.energyCost ?? 0)
+  );
 }
 
 /**
@@ -43,7 +56,14 @@ function wantBlink(pilot: AIPilot, ab: BlinkAbility, sit: Situation, other: Abil
  * inside the body comes out right beside it, so that is no safer.)
  */
 function safeLanding(pilot: AIPilot, ab: BlinkAbility, sit: Situation): boolean {
-  const w = pilot.world, s = pilot.ship;
+  const w = pilot.world,
+    s = pilot.ship;
   const landing = w.arena.pointFrom(s, s.angle, ab.distance);
-  return w.solidBodies().every((b) => (b === sit.body && sit.fromBody()) || w.arena.distance(landing, b) >= pilot.safeDistance(b) + BLINK_LANDING_ROOM);
+  return w
+    .solidBodies()
+    .every(
+      (b) =>
+        (b === sit.body && sit.fromBody()) ||
+        w.arena.distance(landing, b) >= pilot.safeDistance(b) + BLINK_LANDING_ROOM,
+    );
 }

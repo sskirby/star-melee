@@ -15,13 +15,21 @@ export const MARK_REACH = MARK_SIZE * 1.1 + EDGE;
 
 /** One shape for the mark: its edge, which is the mark in black drawn a little to every side, and the mark itself over that. */
 function shapeOf({ parts }: ShipMark): THREE.BufferGeometry {
-  const shapes = parts.map((part) => new THREE.Shape(part.map(([x, y]) => new THREE.Vector2(x * MARK_SIZE, y * MARK_SIZE))));
+  const shapes = parts.map(
+    (part) => new THREE.Shape(part.map(([x, y]) => new THREE.Vector2(x * MARK_SIZE, y * MARK_SIZE))),
+  );
   const copy = (x: number, y: number, light: number) => {
     const g = new THREE.ShapeGeometry(shapes).translate(x, y, 0);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(light), 3));
+    g.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(light), 3),
+    );
     return g;
   };
-  const edges = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * FULL_TURN; return copy(EDGE * Math.cos(a), EDGE * Math.sin(a), 0); });
+  const edges = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * FULL_TURN;
+    return copy(EDGE * Math.cos(a), EDGE * Math.sin(a), 0);
+  });
   return mergeGeometries([...edges, copy(0, 0, 1)]);
 }
 
@@ -31,7 +39,16 @@ export class ShipMarkMesh {
 
   constructor(mark: ShipMark, color: THREE.ColorRepresentation) {
     this.mark = mark;
-    this.mesh = new THREE.Mesh(shapeOf(mark), new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthTest: false, depthWrite: false }));
+    this.mesh = new THREE.Mesh(
+      shapeOf(mark),
+      new THREE.MeshBasicMaterial({
+        color,
+        vertexColors: true,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
     this.mesh.renderOrder = 10; // (over the hulls and shots)
   }
 

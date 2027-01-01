@@ -23,7 +23,8 @@ export async function slowShaders(page: Page): Promise<void> {
       const proto = Ctx.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
       const getExtension = proto.getExtension;
       proto.getExtension = function (this: unknown, name: unknown) {
-        if (name === 'KHR_parallel_shader_compile') return { COMPLETION_STATUS_KHR: COMPLETION_STATUS, maxShaderCompilerThreadsKHR() {} };
+        if (name === 'KHR_parallel_shader_compile')
+          return { COMPLETION_STATUS_KHR: COMPLETION_STATUS, maxShaderCompilerThreadsKHR() {} };
         return getExtension.call(this, name);
       };
       const link = proto.linkProgram;
@@ -38,7 +39,14 @@ export async function slowShaders(page: Page): Promise<void> {
         return getProgramParameter.call(this, p, name);
       };
       // Everything else that reads a program waits for it to be built.
-      for (const k of ['getProgramInfoLog', 'getUniformLocation', 'getAttribLocation', 'getActiveUniform', 'getActiveAttrib', 'useProgram']) {
+      for (const k of [
+        'getProgramInfoLog',
+        'getUniformLocation',
+        'getAttribLocation',
+        'getActiveUniform',
+        'getActiveAttrib',
+        'useProgram',
+      ]) {
         const real = proto[k];
         proto[k] = function (this: unknown, p: unknown, ...rest: unknown[]) {
           if (building.has(p as WebGLProgram)) state.waits++;

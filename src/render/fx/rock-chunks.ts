@@ -16,8 +16,15 @@ const MAX_CHUNKS = 160;
 const PER_ROCK = 14;
 
 interface Chunk extends Particle {
-  z: number; vx: number; vy: number; vz: number;
-  size: number; stretch: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  size: number;
+  stretch: THREE.Vector3;
+  turn: THREE.Quaternion;
+  axis: THREE.Vector3;
+  spin: number;
   color: THREE.Color;
 }
 
@@ -27,7 +34,19 @@ export class RockChunks {
   /** Made when the first rock breaks up. */
   batch?: THREE.InstancedMesh;
   pool = new ParticlePool<Chunk>(MAX_CHUNKS, () => ({
-    life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, stretch: new THREE.Vector3(), turn: new THREE.Quaternion(), axis: new THREE.Vector3(), spin: 0, color: new THREE.Color(),
+    life: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    size: 1,
+    stretch: new THREE.Vector3(),
+    turn: new THREE.Quaternion(),
+    axis: new THREE.Vector3(),
+    spin: 0,
+    color: new THREE.Color(),
   }));
   rng = makeRng(3131);
   private at = new THREE.Vector3();
@@ -42,13 +61,19 @@ export class RockChunks {
 
   /** Break up a rock `size` across that was moving at (vx, vy). */
   burst(x: number, y: number, size: number, color: THREE.Color, vx: number, vy: number): void {
-    if (!this.batch) this.root.add(this.batch = buildChunks(MAX_CHUNKS));
+    if (!this.batch) this.root.add((this.batch = buildChunks(MAX_CHUNKS)));
     const rng = this.rng;
     for (let i = 0; i < PER_ROCK; i++) {
       const c = this.pool.add();
-      const a = (i + rng()) / PER_ROCK * FULL_TURN, out = size * (0.1 + rng() * 0.4), speed = 25 + rng() * 95;
-      c.x = x + Math.cos(a) * out; c.y = y + Math.sin(a) * out; c.z = (rng() - 0.5) * size * 0.5;
-      c.vx = vx + Math.cos(a) * speed; c.vy = vy + Math.sin(a) * speed; c.vz = (rng() - 0.5) * 60;
+      const a = ((i + rng()) / PER_ROCK) * FULL_TURN,
+        out = size * (0.1 + rng() * 0.4),
+        speed = 25 + rng() * 95;
+      c.x = x + Math.cos(a) * out;
+      c.y = y + Math.sin(a) * out;
+      c.z = (rng() - 0.5) * size * 0.5;
+      c.vx = vx + Math.cos(a) * speed;
+      c.vy = vy + Math.sin(a) * speed;
+      c.vz = (rng() - 0.5) * 60;
       c.life = 0.8 + rng() * 1.1;
       c.size = size * (0.06 + rng() ** 2 * 0.16);
       c.stretch.set(1, 0.6 + rng() * 0.4, 0.5 + rng() * 0.4);
@@ -64,7 +89,9 @@ export class RockChunks {
     if (!batch) return;
     let widest = 0;
     pool.step(dt, (c, i) => {
-      c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.z += c.vz * dt;
       this.ground.keepOut(c, c, c.size);
       c.turn.multiply(this.step.setFromAxisAngle(c.axis, c.spin * dt));
       // Crumbling away through the last half second.
@@ -82,7 +109,7 @@ export class RockChunks {
       a.needsUpdate = true;
     }
     // (A rock reaches at most half as far again as its size.)
-    pool.bound(batch.boundingSphere ??= new THREE.Sphere(), widest * 1.6);
+    pool.bound((batch.boundingSphere ??= new THREE.Sphere()), widest * 1.6);
   }
 
   clear(): void {

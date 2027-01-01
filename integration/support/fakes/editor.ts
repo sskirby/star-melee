@@ -11,7 +11,13 @@ class FakeEditor {
 
   constructor({ onClose, ...options }: ConfigEditorOptions) {
     this.onClose = onClose;
-    this.edits = new ConfigEdits({ ...options, view: { showFile() {}, showFiles() {}, showStatus() {} }, reload: () => { this.reloads++; } });
+    this.edits = new ConfigEdits({
+      ...options,
+      view: { showFile() {}, showFiles() {}, showStatus() {} },
+      reload: () => {
+        this.reloads++;
+      },
+    });
   }
 
   open(): void {
@@ -23,4 +29,5 @@ class FakeEditor {
   }
 }
 
-export const fakeEditor = (options: ConfigEditorOptions): ConfigEditor => new FakeEditor(options) as unknown as ConfigEditor;
+export const fakeEditor = (options: ConfigEditorOptions): ConfigEditor =>
+  new FakeEditor(options) as unknown as ConfigEditor;

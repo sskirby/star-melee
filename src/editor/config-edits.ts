@@ -7,7 +7,15 @@
 
 import { loadConfig } from '../config/config.ts';
 import { describeProblems, problemText, type Problem } from '../config/schema.ts';
-import { TweakStore, applyTweak, tweakedReadJson, tweakFor, findNull, exportTweaks, parseTweaks } from '../config/tweaks.ts';
+import {
+  TweakStore,
+  applyTweak,
+  tweakedReadJson,
+  tweakFor,
+  findNull,
+  exportTweaks,
+  parseTweaks,
+} from '../config/tweaks.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -31,7 +39,9 @@ function shipsIn(text: string | undefined): string[] {
   try {
     const ships = JSON.parse(text || 'null')?.ships;
     return Array.isArray(ships) ? ships : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** The most mistakes to list under the text box. */
@@ -42,13 +52,26 @@ class Doubts extends Error {
   readonly problems: Problem[];
   /** What the player has let through already (problemText). */
   readonly accepted: string[];
-  constructor(problems: Problem[], accepted: string[]) { super(describeProblems(problems)); this.problems = problems; this.accepted = accepted; }
+  constructor(problems: Problem[], accepted: string[]) {
+    super(describeProblems(problems));
+    this.problems = problems;
+    this.accepted = accepted;
+  }
 }
 
 /** A file the player can pick. `unlisted`: a ship that is not in the ship list. */
-export interface ListedFile { path: string; label: string; ship?: boolean; unlisted?: boolean }
+export interface ListedFile {
+  path: string;
+  label: string;
+  ship?: boolean;
+  unlisted?: boolean;
+}
 
-export interface Said { text: string; isError: boolean; offer: boolean }
+export interface Said {
+  text: string;
+  isError: boolean;
+  offer: boolean;
+}
 
 /** What draws the edits. */
 export interface EditsView {
@@ -138,36 +161,61 @@ export class ConfigEdits {
     this.listFiles();
   }
 
-  listFiles(): void { this.view.showFiles(this.fileList()); }
+  listFiles(): void {
+    this.view.showFiles(this.fileList());
+  }
 
   /** What the field at this place in the text is for. */
   helpAt(at: number): { field: string; doc: string } | null {
     if (!this.current) return null;
     const { text } = this;
     let value: Json;
-    try { value = JSON.parse(text); } catch { value = this.base.get(this.current); } // half-typed: go by the game's own file
+    try {
+      value = JSON.parse(text);
+    } catch {
+      value = this.base.get(this.current);
+    } // half-typed: go by the game's own file
     return fieldHelp(this.current, jsonPathAt(text, at), value);
   }
 
   /** Files to list: the fixed ones, then every ship in the (draft, saved or shipped) ship list. */
   fileList(): ListedFile[] {
     const ids: string[] = [];
-    try { ids.push(...JSON.parse(this.drafts.get(SHIP_LIST) ?? 'null').ships); } catch { /* bad draft: fall back */ }
-    if (!ids.length) try { ids.push(...this.effective(SHIP_LIST).ships); } catch { /* saved as something else: only the ships below */ }
+    try {
+      ids.push(...JSON.parse(this.drafts.get(SHIP_LIST) ?? 'null').ships);
+    } catch {
+      /* bad draft: fall back */
+    }
+    if (!ids.length)
+      try {
+        ids.push(...this.effective(SHIP_LIST).ships);
+      } catch {
+        /* saved as something else: only the ships below */
+      }
     const names = new Map(this.ships.map((s) => [s.id, s.name]));
     // Ship files that are tweaked or drafted but not listed still show, so they can be fixed or removed.
     const extra = [...new Set([...Object.keys(this.saved), ...this.drafts.keys()])]
-      .filter((p) => p.startsWith('config/ships/') && p !== SHIP_LIST).map((p) => p.slice(13, -5));
+      .filter((p) => p.startsWith('config/ships/') && p !== SHIP_LIST)
+      .map((p) => p.slice(13, -5));
     return [
       ...FIXED_FILES.map(([path, label]) => ({ path, label })),
-      ...[...new Set([...ids, ...extra])].map((id) => ({ path: shipPath(id), label: names.get(id) ?? id, ship: true, unlisted: !ids.includes(id) })),
+      ...[...new Set([...ids, ...extra])].map((id) => ({
+        path: shipPath(id),
+        label: names.get(id) ?? id,
+        ship: true,
+        unlisted: !ids.includes(id),
+      })),
     ];
   }
 
   shippedFile(path: string): Json {
     if (!this.base.has(path)) {
       let file: Json = null;
-      try { file = this.readJson(path); } catch { /* the game has none */ }
+      try {
+        file = this.readJson(path);
+      } catch {
+        /* the game has none */
+      }
       this.base.set(path, file);
     }
     return structuredClone(this.base.get(path));
@@ -177,11 +225,16 @@ export class ConfigEdits {
   effective(path: string, files: TweakFiles = this.saved): Json {
     const base = this.shippedFile(path);
     if (!(path in files)) return base;
-    return tweakedReadJson(() => { if (base === null) throw new Error('missing'); return base; }, files)(path);
+    return tweakedReadJson(() => {
+      if (base === null) throw new Error('missing');
+      return base;
+    }, files)(path);
   }
 
   /** What the save button is called: online, saving applies the tweaks without reloading. */
-  get saveName(): string { return this.live ? 'Save & apply' : 'Save & reload'; }
+  get saveName(): string {
+    return this.live ? 'Save & apply' : 'Save & reload';
+  }
 
   /** Say this. `offer`: it is about mistakes that Save anyway would accept (`doubts`). */
   status(text: string, isError = false, offer = false): void {
@@ -253,25 +306,39 @@ export class ConfigEdits {
   withNewShips(now: TweakFiles, drafts: Map<string, string>): Map<string, string> {
     const text = drafts.get(SHIP_LIST);
     const ships = shipsIn(text);
-    const added = (this.savedList(now).ships ?? []).filter((id) => !this.listSeen.includes(id) && !ships.includes(id)
-      && drafts.get(shipPath(id)) !== ''); // (not one deleted here)
+    const added = (this.savedList(now).ships ?? []).filter(
+      (id) => !this.listSeen.includes(id) && !ships.includes(id) && drafts.get(shipPath(id)) !== '',
+    ); // (not one deleted here)
     if (!text || !ships.length || !added.length) return drafts;
     return new Map(drafts).set(SHIP_LIST, pretty({ ...JSON.parse(text), ships: [...ships, ...added] }));
   }
 
   /** Draft the file being edited as a new ship. Whether it could. */
   copyShip(id: string): boolean {
-    if (!/^[a-z0-9_-]+$/i.test(id)) { this.status('Give the new ship an id made of letters, digits, _ or -.', true); return false; }
+    if (!/^[a-z0-9_-]+$/i.test(id)) {
+      this.status('Give the new ship an id made of letters, digits, _ or -.', true);
+      return false;
+    }
     let ship: Json;
     try {
       ship = JSON.parse(this.text);
-    } catch (e) { this.status(`Fix this file first: ${(e as Error).message}`, true); return false; }
-    if (typeof ship !== 'object' || !ship || Array.isArray(ship)) { this.status('Fix this file first: a ship is an object, in { }.', true); return false; }
+    } catch (e) {
+      this.status(`Fix this file first: ${(e as Error).message}`, true);
+      return false;
+    }
+    if (typeof ship !== 'object' || !ship || Array.isArray(ship)) {
+      this.status('Fix this file first: a ship is an object, in { }.', true);
+      return false;
+    }
     const index = this.shipList();
     if (!index) return false;
     // A ship of the player's own may be missing from the list, or saved by another tab. (One just deleted has an empty draft.)
-    const draft = this.drafts.get(shipPath(id)), own = draft === undefined ? shipPath(id) in this.store.load() : !!draft.trim();
-    if (own || index.ships.includes(id) || (this.shippedFile(shipPath(id))) !== null) { this.status(`There is already a ship called "${id}".`, true); return false; }
+    const draft = this.drafts.get(shipPath(id)),
+      own = draft === undefined ? shipPath(id) in this.store.load() : !!draft.trim();
+    if (own || index.ships.includes(id) || this.shippedFile(shipPath(id)) !== null) {
+      this.status(`There is already a ship called "${id}".`, true);
+      return false;
+    }
     ship.id = id;
     ship.name = `${ship.name ?? id} II`;
     this.setDraft(shipPath(id), ship);
@@ -288,20 +355,38 @@ export class ConfigEdits {
     for (const [path, text] of drafts) {
       let value: Json = null;
       if (text.trim()) {
-        try { value = JSON.parse(text); } catch (e) { this.select(path); throw new Error(`${path} is not valid JSON: ${(e as Error).message}`); }
+        try {
+          value = JSON.parse(text);
+        } catch (e) {
+          this.select(path);
+          throw new Error(`${path} is not valid JSON: ${(e as Error).message}`);
+        }
         const nul = findNull(value);
-        if (nul) { this.select(path); throw new Error(`${path}: null values can't be saved (at ${nul}). Remove the field instead.`); }
+        if (nul) {
+          this.select(path);
+          throw new Error(`${path}: null values can't be saved (at ${nul}). Remove the field instead.`);
+        }
       }
       const base = this.shippedFile(path);
-      if (value === null && base !== null) { this.select(path); throw new Error(`${path} can't be empty. Use Restore default instead.`); }
+      if (value === null && base !== null) {
+        this.select(path);
+        throw new Error(`${path} can't be empty. Use Restore default instead.`);
+      }
       const patch = value === null ? undefined : base === null ? value : tweakFor(path, base, value);
       if (patch === undefined) delete files[path];
       else files[path] = patch;
     }
     // What the game can live with is asked about, but only in the files being saved: not for a tweak saved long ago, nor
     // for the game's own signature of a ship, which no longer fits once the player has changed the ability it is for.
-    const doubts = (this.check(files)).filter((p) => !accepted.includes(problemText(p))
-      && [...drafts.keys()].some((path) => p.where.startsWith(`${path}:`) && (p.where !== `${path}: signature` || files[path]?.signature !== undefined)));
+    const doubts = this.check(files).filter(
+      (p) =>
+        !accepted.includes(problemText(p)) &&
+        [...drafts.keys()].some(
+          (path) =>
+            p.where.startsWith(`${path}:`) &&
+            (p.where !== `${path}: signature` || files[path]?.signature !== undefined),
+        ),
+    );
     if (doubts.length) throw new Doubts(doubts, accepted);
     return files;
   }
@@ -310,7 +395,9 @@ export class ConfigEdits {
   check(files: TweakFiles): Problem[] {
     let harmless: Problem[] = [];
     try {
-      loadConfig(tweakedReadJson(this.readJson, files), (problems) => { harmless = problems; });
+      loadConfig(tweakedReadJson(this.readJson, files), (problems) => {
+        harmless = problems;
+      });
     } catch (e) {
       throw new Error(`The game couldn't load this config: ${(e as Error).message}`);
     }
@@ -320,20 +407,30 @@ export class ConfigEdits {
   failed(e: Error): void {
     if (e instanceof Doubts) {
       this.doubts = [...e.accepted, ...e.problems.map(problemText)];
-      this.status(`Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`, true, true);
+      this.status(
+        `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`,
+        true,
+        true,
+      );
     } else this.status(e.message, true);
   }
 
   /** The tweaks saved in this browser at this moment, to save others on top of. Throws if that would lose some. */
   stored(): TweakFiles {
     const files = this.store.load();
-    if (this.store.newer) throw new Error('Your saved tweaks come from a newer version of the game, and this would overwrite them. To do without them, copy any edits you want to keep, then use Reset all tweaks.');
+    if (this.store.newer)
+      throw new Error(
+        'Your saved tweaks come from a newer version of the game, and this would overwrite them. To do without them, copy any edits you want to keep, then use Reset all tweaks.',
+      );
     return files;
   }
 
   /** Save the drafts, and play with them. `accepted`: mistakes to save all the same. */
   save(accepted: string[] = []): void {
-    if (this.reading) { this.status('Still reading the file to import. Save once it is in.', true); return; } // (the reload would lose it)
+    if (this.reading) {
+      this.status('Still reading the file to import. Save once it is in.', true);
+      return;
+    } // (the reload would lose it)
     let files: TweakFiles;
     try {
       const saved = this.stored(); // (another tab may have saved some since the editor opened)
@@ -367,15 +464,21 @@ export class ConfigEdits {
   /** Play with the tweaks in this file, in place of the saved ones and the drafts. Not if the editor has closed by the time it is read: a match may be on. */
   async import(file: Blob): Promise<void> {
     let files: TweakFiles;
-    const notes: string[] = [], drafts = () => JSON.stringify([...this.drafts]), before = drafts();
+    const notes: string[] = [],
+      drafts = () => JSON.stringify([...this.drafts]),
+      before = drafts();
     try {
       this.reading = file;
       const text = await file.text();
       if (this.reading !== file || !this.isOpen()) return; // (another was picked since, or all tweaks reset)
-      if (drafts() !== before) throw new Error('Not imported, as you changed something while the file was being read. Import it again to replace that too.');
+      if (drafts() !== before)
+        throw new Error(
+          'Not imported, as you changed something while the file was being read. Import it again to replace that too.',
+        );
       const parsed = parseTweaks(text);
       files = parsed.files;
-      if (parsed.warnings.length) notes.push(`These were made for an older config format: ${parsed.warnings.join(' ')}`);
+      if (parsed.warnings.length)
+        notes.push(`These were made for an older config format: ${parsed.warnings.join(' ')}`);
       const harmless = this.check(files);
       if (harmless.length) notes.push(`Something in them is not right: ${describeProblems(harmless)}`);
       this.stored(); // the saved ones are replaced, but not if they come from a newer version
@@ -400,9 +503,20 @@ export class ConfigEdits {
   /** The saved tweaks as a file's text, to share or keep. Null if there are none it can give, which the status then says. */
   export(): string | null {
     const files = this.store.load();
-    if (this.store.newer) { this.status('Your saved tweaks come from a newer version of the game, so only that version can export them.', true); return null; }
-    if (!Object.keys(files).length) { this.status('You have no saved tweaks to export yet.', true); return null; }
-    this.status(this.drafts.size ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.');
+    if (this.store.newer) {
+      this.status(
+        'Your saved tweaks come from a newer version of the game, so only that version can export them.',
+        true,
+      );
+      return null;
+    }
+    if (!Object.keys(files).length) {
+      this.status('You have no saved tweaks to export yet.', true);
+      return null;
+    }
+    this.status(
+      this.drafts.size ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.',
+    );
     return `${JSON.stringify(exportTweaks(files), null, 2)}\n`;
   }
 

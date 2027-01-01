@@ -18,7 +18,8 @@ import { clamp } from '../../maths/util.ts';
 /** How far out from the middle the line starts and ends, in radii of the body. */
 const REACH = 2.2;
 /** How much further out it starts for a body that is coming, whose glow would show already, and the share of the change in which it catches up. */
-const HIDDEN = 1.6, FIRST = 0.15;
+const HIDDEN = 1.6,
+  FIRST = 0.15;
 
 export class CentralBodyView {
   obj = new THREE.Group();
@@ -58,11 +59,16 @@ export class CentralBodyView {
     // The slingshot zone: inside this dashed ring, ships fall faster, and engines are stronger and may pass top speed.
     const sling = at.slingshot && at.slingshot.radiusMultiplier > 0 ? at.slingshot.radiusMultiplier : 0;
     if (sling) {
-      const r = p.radius * sling, dashes = 48, mat = new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: 0.22, depthWrite: false });
+      const r = p.radius * sling,
+        dashes = 48,
+        mat = new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: 0.22, depthWrite: false });
       const dash = FULL_TURN / dashes;
       // One shape for all the dashes: one draw, and it reaches the GPU whole
       // (as separate meshes, each dash was uploaded only once it came into view).
-      const parts = Array.from({ length: dashes }, (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55));
+      const parts = Array.from(
+        { length: dashes },
+        (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55),
+      );
       const ring = new THREE.Mesh(mergeGeometries(parts), mat);
       for (const g of parts) g.dispose();
       ring.position.z = -p.radius;
@@ -76,7 +82,12 @@ export class CentralBodyView {
       if (sling && Math.abs(k - sling) < 0.5) continue; // the dashed slingshot ring stands in for it (by default the outer one)
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(p.radius * k - 0.6, p.radius * k + 0.6, 128),
-        new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: (0.16 / k) * pull, depthWrite: false }),
+        new THREE.MeshBasicMaterial({
+          color: atmoColor,
+          transparent: true,
+          opacity: (0.16 / k) * pull,
+          depthWrite: false,
+        }),
       );
       ring.position.z = -p.radius;
       this.gravityRings.add(ring);
@@ -93,7 +104,9 @@ export class CentralBodyView {
 
   /** Draw it `r` big: on its own, or as the body that turns into another or that another turns into, which is `k` of the way there (0 to 1). */
   show(r: number, as: 'only' | 'from' | 'to', k: number): void {
-    const { reveal, body, obj, rings } = this, scale = body.radius > 0 ? r / body.radius : 1, there = as === 'from' ? 1 - k : k;
+    const { reveal, body, obj, rings } = this,
+      scale = body.radius > 0 ? r / body.radius : 1,
+      there = as === 'from' ? 1 - k : k;
     obj.scale.setScalar(scale);
     reveal.ragged.value = r * 0.45;
     reveal.side.value = as === 'from' ? 1 : as === 'to' ? -1 : 0;

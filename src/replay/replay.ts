@@ -26,7 +26,11 @@ export interface FightSetup {
 const STEPS_PAST_END = 30;
 
 /** What a recording took down of a fight: each ship's packed keys, step after step, what was called for, and which ships a person took over, before which step. */
-export interface Taken { keys: Iterable<number>[]; calls: Recording['calls']; handed: [ship: number, step: number][] }
+export interface Taken {
+  keys: Iterable<number>[];
+  calls: Recording['calls'];
+  handed: [ship: number, step: number][];
+}
 
 /** The keys of a fight, taken down as it is played. */
 export class Recording {
@@ -55,22 +59,27 @@ export class Recording {
   }
 
   /** How many steps it has. */
-  get steps(): number { return this.keys.length / this.world.ships.length; }
+  get steps(): number {
+    return this.keys.length / this.world.ships.length;
+  }
 
   /** Call before each step of the world, with every ship's packed keys. Online, steps may come after the end: they aren't part of the fight. */
   add(keys: number[]): void {
     if (!this.world.over) {
       this.noteLosses();
       this.keys.push(...keys);
-    }
-    else if (this.endings.length < STEPS_PAST_END) this.endings.push(this.saved());
+    } else if (this.endings.length < STEPS_PAST_END) this.endings.push(this.saved());
   }
 
   /** Call as the fight ends too, before the ships drift on. */
-  noteLosses(): void { this.log.look(this.steps); }
+  noteLosses(): void {
+    this.log.look(this.steps);
+  }
 
   /** As `add`, with the keys not packed yet. */
-  addInputs(inputs: Partial<Input>[]): void { this.add(inputs.map((i) => packInput(i as Input))); }
+  addInputs(inputs: Partial<Input>[]): void {
+    this.add(inputs.map((i) => packInput(i as Input)));
+  }
 
   /** Call the ark for help, for the ship in this seat, before the next step. Returns whether it could. */
   call(kind: HelpKind, seat?: number): boolean {
@@ -87,15 +96,23 @@ export class Recording {
   }
 
   /** A person takes over ship i from the computer, before the next step. */
-  handOver(i: number): void { this.handed.set(i, this.steps); }
+  handOver(i: number): void {
+    this.handed.set(i, this.steps);
+  }
 
   /** Has a person taken over ship i by this step? */
-  isHanded(i: number, step: number): boolean { return step >= (this.handed.get(i) ?? Infinity); }
+  isHanded(i: number, step: number): boolean {
+    return step >= (this.handed.get(i) ?? Infinity);
+  }
 
   /** All that was taken down, for a report (src/replay/fight-report.ts). */
   taken(): Taken {
     const { length } = this.world.ships;
-    return { keys: Array.from({ length }, (_, i) => this.keys.filter((_, n) => n % length === i)), calls: this.calls, handed: [...this.handed] };
+    return {
+      keys: Array.from({ length }, (_, i) => this.keys.filter((_, n) => n % length === i)),
+      calls: this.calls,
+      handed: [...this.handed],
+    };
   }
 
   /** Have it hold what another took down of the same fight. */
@@ -106,7 +123,9 @@ export class Recording {
     for (const [i, step] of handed) this.handed.set(i, step);
   }
 
-  private saved(): string { return JSON.stringify(saveWorld(this.world)); }
+  private saved(): string {
+    return JSON.stringify(saveWorld(this.world));
+  }
 
   /** Online, call before the host's ending replaces the world: if ours ended the same way, the recording still holds. */
   hostEnding(state: WorldState): void {
@@ -114,7 +133,9 @@ export class Recording {
   }
 
   /** Its keys lead from the start to where the fight is: no other world was loaded on the way (a resync, or arriving mid-match), which no keys lead to. */
-  get unbroken(): boolean { return this.world.loads === 0 || this.confirmed; }
+  get unbroken(): boolean {
+    return this.world.loads === 0 || this.confirmed;
+  }
 
   /** It leads to the fight's deciding blow. */
   get complete(): boolean {
@@ -122,8 +143,12 @@ export class Recording {
   }
 
   /** Ship i's keys on a step. */
-  at(step: number, i: number): Input { return unpackInput(this.packedAt(step, i)); }
-  packedAt(step: number, i: number): number { return this.keys[step * this.world.ships.length + i]; }
+  at(step: number, i: number): Input {
+    return unpackInput(this.packedAt(step, i));
+  }
+  packedAt(step: number, i: number): number {
+    return this.keys[step * this.world.ships.length + i];
+  }
 }
 
 /** How many steps apart a replay keeps the fight as it was, to go back to. A jump plays at most this many again, unseen. */
@@ -134,7 +159,11 @@ const RUN_IN_STEPS = 120;
 const RUN_IN_FRAME = 4;
 
 /** A fight as it was before one of its steps: the world, and what isn't saved with it. */
-interface Checkpoint { world: WorldState; energyUsed: number[]; pilots: (PilotMemory | null)[] }
+interface Checkpoint {
+  world: WorldState;
+  energyUsed: number[];
+  pilots: (PilotMemory | null)[];
+}
 
 /** A recorded fight, played again in a world of its own. */
 export class Replay {
@@ -171,17 +200,31 @@ export class Replay {
   }
 
   /** The step its run-in starts from. */
-  private get runIn(): number { return Math.max(0, this.target - RUN_IN_STEPS); }
+  private get runIn(): number {
+    return Math.max(0, this.target - RUN_IN_STEPS);
+  }
   /** It has got near enough to the part to show to `land`. */
-  get ready(): boolean { return this.step >= this.runIn; }
-  get over(): boolean { return this.step >= this.recording.steps; }
+  get ready(): boolean {
+    return this.step >= this.runIn;
+  }
+  get over(): boolean {
+    return this.step >= this.recording.steps;
+  }
   /** The step that comes next. */
-  get at(): number { return this.step; }
-  get still(): boolean { return this.paused || this.held; }
+  get at(): number {
+    return this.step;
+  }
+  get still(): boolean {
+    return this.paused || this.held;
+  }
   /** How long the whole fight took, in seconds. */
-  get length(): number { return this.recording.steps * this.world.dt; }
+  get length(): number {
+    return this.recording.steps * this.world.dt;
+  }
   /** How far into the fight it is, or is on its way to: from 0, the start, to 1, the end. */
-  get position(): number { return Math.max(this.step, this.target) / this.recording.steps; }
+  get position(): number {
+    return Math.max(this.step, this.target) / this.recording.steps;
+  }
 
   /** The start of the next step: what was called for before it, and what each ship then does. */
   think(): Input[] {
@@ -194,7 +237,8 @@ export class Replay {
     return this.pilots.map((p, i) => {
       if (!p || recording.isHanded(i, step)) return recording.at(step, i);
       const input = p.update();
-      if (step < recording.steps && packInput(input) !== (recording.packedAt(step, i) & CONTROL_BITS)) this.strayed ??= step;
+      if (step < recording.steps && packInput(input) !== (recording.packedAt(step, i) & CONTROL_BITS))
+        this.strayed ??= step;
       return input;
     });
   }
@@ -208,7 +252,8 @@ export class Replay {
     this.world.step(inputs);
     this.step++;
     for (const ev of this.world.events.slice(seen)) {
-      if (ev.type === 'explosion' && ev.id !== undefined) for (const id of ev.pieces ?? []) this.rockOrigins.set(id, this.rockOrigins.get(ev.id) ?? ev.id);
+      if (ev.type === 'explosion' && ev.id !== undefined)
+        for (const id of ev.pieces ?? []) this.rockOrigins.set(id, this.rockOrigins.get(ev.id) ?? ev.id);
     }
   }
 
@@ -222,7 +267,9 @@ export class Replay {
 
   /** Play on towards the part to show, unseen and unheard, for about `ms` milliseconds at most: a long fight can take a phone a second. */
   catchUp(ms: number): void {
-    this.unheard(() => { for (const end = performance.now() + ms; !this.ready && performance.now() < end;) this.advance(); });
+    this.unheard(() => {
+      for (const end = performance.now() + ms; !this.ready && performance.now() < end; ) this.advance();
+    });
     this.world.drainEvents(); // what happened on the way is not for showing
   }
 
@@ -243,11 +290,19 @@ export class Replay {
   private unheard(play: () => void): void {
     const { onEvent } = this.world;
     this.world.onEvent = undefined;
-    try { play(); } finally { this.world.onEvent = onEvent; }
+    try {
+      play();
+    } finally {
+      this.world.onEvent = onEvent;
+    }
   }
 
   private checkpoint(): Checkpoint {
-    return { world: saveWorld(this.world), energyUsed: [...this.world.energyUsed], pilots: this.pilots.map((p) => p?.memory() ?? null) };
+    return {
+      world: saveWorld(this.world),
+      energyUsed: [...this.world.energyUsed],
+      pilots: this.pilots.map((p) => p?.memory() ?? null),
+    };
   }
 
   private restore(index: number): void {

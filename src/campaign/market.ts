@@ -35,39 +35,65 @@ const SEEDS = { goods: 0x3a7, ships: 0x3b9, deals: 0xdea1, dealShips: 0xdeb3 };
 
 /** The market that the ark is at, while it can trade: also after its work for the turn, but not in a battle. */
 export function marketOf(c: Campaign): { place: Place; rules: CampaignMarket; stalls: Stalls } | null {
-  const place = c.here, rules = place && c.kindOf(place).options.find((o) => o.market)?.market;
+  const place = c.here,
+    rules = place && c.kindOf(place).options.find((o) => o.market)?.market;
   return rules && place.market && c.canDoQuests ? { place, rules, stalls: place.market } : null;
 }
 
 /** Fill the market that the ark is at with what it has in this turn. */
 export function openStalls(c: Campaign): void {
-  const place = c.here, rules = place && c.kindOf(place).options.find((o) => o.market)?.market, { turn } = c.state;
+  const place = c.here,
+    rules = place && c.kindOf(place).options.find((o) => o.market)?.market,
+    { turn } = c.state;
   if (!rules || place.market?.turn === turn) return;
   let stalls = place.market;
   if (!stalls || turn >= stalls.next) {
-    const ships = newShips(c, SEEDS.ships), table = ships.splice(0, rules.table).map((ship) => ({ ship }));
-    const some = c.shuffle(rules.shop.goods.map((_, i) => i), SEEDS.goods).slice(0, rules.shop.stock);
-    stalls = { next: turn + rules.shop.every, table, shop: rules.shop.goods.filter((_, i) => some.includes(i)).flatMap((lot) => lotOf(c, lot, ships) ?? []), deal: null, turn };
+    const ships = newShips(c, SEEDS.ships),
+      table = ships.splice(0, rules.table).map((ship) => ({ ship }));
+    const some = c
+      .shuffle(
+        rules.shop.goods.map((_, i) => i),
+        SEEDS.goods,
+      )
+      .slice(0, rules.shop.stock);
+    stalls = {
+      next: turn + rules.shop.every,
+      table,
+      shop: rules.shop.goods.filter((_, i) => some.includes(i)).flatMap((lot) => lotOf(c, lot, ships) ?? []),
+      deal: null,
+      turn,
+    };
   }
   // (Something else than what the shop and the table have.)
-  const has = [...stalls.table.map((t) => t.ship), ...stalls.shop.map(({ gives }) => gives.blueprint)], ships = newShips(c, SEEDS.dealShips).filter((id) => !has.includes(id));
+  const has = [...stalls.table.map((t) => t.ship), ...stalls.shop.map(({ gives }) => gives.blueprint)],
+    ships = newShips(c, SEEDS.dealShips).filter((id) => !has.includes(id));
   const [deal = null] = c.shuffle(rules.deals, SEEDS.deals).flatMap((lot) => lotOf(c, lot, ships) ?? []);
   place.market = { ...stalls, deal, turn };
 }
 
-const newShips = (c: Campaign, draw: number): string[] => c.shuffle(c.newShips().map((s) => s.id), draw);
+const newShips = (c: Campaign, draw: number): string[] =>
+  c.shuffle(
+    c.newShips().map((s) => s.id),
+    draw,
+  );
 
 /** What the config says of something for sale, with the ship that it is: the next of these. Null if there is none left. */
 function lotOf(c: Campaign, { takes, gives: { blueprint, ...gives } }: MarketLot, ships: string[]): Lot | null {
   const ship = blueprint ? ships.shift() : undefined;
-  return (blueprint && !ship) || (gives.mods && !hasModsToOffer(c)) ? null : { takes: { ...takes }, gives: { ...gives, ...(ship ? { blueprint: ship } : {}) } };
+  return (blueprint && !ship) || (gives.mods && !hasModsToOffer(c))
+    ? null
+    : { takes: { ...takes }, gives: { ...gives, ...(ship ? { blueprint: ship } : {}) } };
 }
 
 /** Is there still something in it that the ark hasn't? It may have found the same ship elsewhere since. */
-export const isOfUse = (c: Campaign, { gives: { metal, crew, probes, blueprint, mods } }: Lot): boolean => !!(metal || crew || probes) || (!!blueprint && !c.state.blueprints.includes(blueprint)) || (!!mods && hasModsToOffer(c));
+export const isOfUse = (c: Campaign, { gives: { metal, crew, probes, blueprint, mods } }: Lot): boolean =>
+  !!(metal || crew || probes) ||
+  (!!blueprint && !c.state.blueprints.includes(blueprint)) ||
+  (!!mods && hasModsToOffer(c));
 
 /** Can the ark pay for this? */
-export const canPay = (c: Campaign, { metal = 0, crew = 0 }: CampaignGoods): boolean => c.state.metal >= metal && c.state.crew >= crew;
+export const canPay = (c: Campaign, { metal = 0, crew = 0 }: CampaignGoods): boolean =>
+  c.state.metal >= metal && c.state.crew >= crew;
 
 function pay(c: Campaign, { metal = 0, crew = 0 }: CampaignGoods): void {
   c.state.metal -= metal;
@@ -90,7 +116,8 @@ export const canBuy = (c: Campaign, lot: Lot): boolean => {
 /** Buy something from the shop, or take the deal. */
 export function buy(c: Campaign, lot: Lot): Outcome | null {
   if (!canBuy(c, lot)) return null;
-  const { probes = 0, blueprint: ship, ...goods } = lot.gives, blueprint = ship && !c.state.blueprints.includes(ship) ? ship : undefined;
+  const { probes = 0, blueprint: ship, ...goods } = lot.gives,
+    blueprint = ship && !c.state.blueprints.includes(ship) ? ship : undefined;
   pay(c, lot.takes);
   lot.sold = true;
   const came = c.give(goods, []);
@@ -100,14 +127,19 @@ export function buy(c: Campaign, lot: Lot): Outcome | null {
 }
 
 /** The blueprints on the table that the ark can still have. */
-export const onTheTable = (c: Campaign): string[] => (marketOf(c)?.stalls.table ?? []).filter((t) => !t.swapped && !c.state.blueprints.includes(t.ship)).map((t) => t.ship);
+export const onTheTable = (c: Campaign): string[] =>
+  (marketOf(c)?.stalls.table ?? [])
+    .filter((t) => !t.swapped && !c.state.blueprints.includes(t.ship))
+    .map((t) => t.ship);
 /** Can this blueprint of the ark's go for one of those? */
-export const canSwapPlans = (c: Campaign, wanted: string, mine: string): boolean => onTheTable(c).includes(wanted) && c.state.blueprints.includes(mine);
+export const canSwapPlans = (c: Campaign, wanted: string, mine: string): boolean =>
+  onTheTable(c).includes(wanted) && c.state.blueprints.includes(mine);
 
 /** Give a blueprint away for one on the table. Ships of the fleet that were built from it stay as they are. */
 export function swapPlans(c: Campaign, wanted: string, mine: string): Outcome | null {
   if (!canSwapPlans(c, wanted, mine)) return null;
-  const { stalls } = marketOf(c)!, { state } = c;
+  const { stalls } = marketOf(c)!,
+    { state } = c;
   stalls.table.find((t) => t.ship === wanted)!.swapped = true;
   state.blueprints = state.blueprints.filter((id) => id !== mine);
   c.learnFrom(wanted);
@@ -115,8 +147,28 @@ export function swapPlans(c: Campaign, wanted: string, mine: string): Outcome | 
 }
 
 /** Is this what a market could have under these rules? May throw if it is nothing like it. */
-export function stallsFit(s: Stalls, { count, amount, shipIds }: { count(n: unknown): boolean; amount(n: unknown): boolean; shipIds(ids: string[]): boolean }): boolean {
+export function stallsFit(
+  s: Stalls,
+  {
+    count,
+    amount,
+    shipIds,
+  }: { count(n: unknown): boolean; amount(n: unknown): boolean; shipIds(ids: string[]): boolean },
+): boolean {
   const goods = ({ metal = 0, crew = 0 }: CampaignGoods) => amount(metal) && amount(crew);
-  const lot = ({ takes, gives, sold }: Lot) => goods(takes) && goods(gives) && count(gives.probes ?? 0) && shipIds(gives.blueprint === undefined ? [] : [gives.blueprint]) && count(gives.mods ?? 0) && [undefined, true].includes(sold);
-  return count(s.next) && count(s.turn) && shipIds(s.table.map((t) => t.ship)) && s.table.every((t) => [undefined, true].includes(t.swapped)) && s.shop.every(lot) && (s.deal === null || lot(s.deal));
+  const lot = ({ takes, gives, sold }: Lot) =>
+    goods(takes) &&
+    goods(gives) &&
+    count(gives.probes ?? 0) &&
+    shipIds(gives.blueprint === undefined ? [] : [gives.blueprint]) &&
+    count(gives.mods ?? 0) &&
+    [undefined, true].includes(sold);
+  return (
+    count(s.next) &&
+    count(s.turn) &&
+    shipIds(s.table.map((t) => t.ship)) &&
+    s.table.every((t) => [undefined, true].includes(t.swapped)) &&
+    s.shop.every(lot) &&
+    (s.deal === null || lot(s.deal))
+  );
 }

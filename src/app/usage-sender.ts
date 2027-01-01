@@ -9,7 +9,13 @@ import { BALANCE, RELEASE } from '../browser/release.ts';
 import { browserStorage, keep } from '../browser/storage.ts';
 import { reports, reportError, sendAnyway, visit, whoReports } from '../telemetry/telemetry.ts';
 import type { NotedStep } from '../online/online-log.ts';
-import { matchesAtLeast, MAX_ONLINE_STEPS, USAGE_SERVICE, type SentUsage, type VisitRow } from '../telemetry/usage-rows.ts';
+import {
+  matchesAtLeast,
+  MAX_ONLINE_STEPS,
+  USAGE_SERVICE,
+  type SentUsage,
+  type VisitRow,
+} from '../telemetry/usage-rows.ts';
 
 /** How many matches this browser has played. */
 const PLAYED_KEY = 'starMelee.matchesPlayed';
@@ -23,10 +29,22 @@ const howMany = (): number => {
 
 /** The browsers that say what they are in their user agent, the first that fits first: most call themselves Chrome or Safari besides. */
 const BROWSERS: readonly [RegExp, string][] = [
-  [/HeadlessChrome/, 'headless-chrome'], [/Edg(e|A|iOS)?\//, 'edge'], [/OPR\/|OPiOS\//, 'opera'], [/SamsungBrowser\//, 'samsung'], [/Firefox\/|FxiOS\//, 'firefox'], [/Chrome\/|CriOS\//, 'chrome'], [/Safari\//, 'safari'],
+  [/HeadlessChrome/, 'headless-chrome'],
+  [/Edg(e|A|iOS)?\//, 'edge'],
+  [/OPR\/|OPiOS\//, 'opera'],
+  [/SamsungBrowser\//, 'samsung'],
+  [/Firefox\/|FxiOS\//, 'firefox'],
+  [/Chrome\/|CriOS\//, 'chrome'],
+  [/Safari\//, 'safari'],
 ];
 const SYSTEMS: readonly [RegExp, string][] = [
-  [/iPhone|iPod/, 'ios'], [/iPad/, 'ipados'], [/Android/, 'android'], [/Windows/, 'windows'], [/CrOS/, 'chromeos'], [/Macintosh/, 'macos'], [/Linux/, 'linux'],
+  [/iPhone|iPod/, 'ios'],
+  [/iPad/, 'ipados'],
+  [/Android/, 'android'],
+  [/Windows/, 'windows'],
+  [/CrOS/, 'chromeos'],
+  [/Macintosh/, 'macos'],
+  [/Linux/, 'linux'],
 ];
 /** The browser and the system that this user agent names. (An iPad says that it is a Mac, but a Mac has no touch screen.) */
 export function deviceOf(userAgent: string, touch: boolean): Pick<VisitRow, 'browser' | 'operating_system'> {
@@ -37,7 +55,11 @@ export function deviceOf(userAgent: string, touch: boolean): Pick<VisitRow, 'bro
 
 function hostOf(address: string): string {
   let host = '';
-  try { host = new URL(address).hostname; } catch { /* there is none */ }
+  try {
+    host = new URL(address).hostname;
+  } catch {
+    /* there is none */
+  }
   return host.startsWith('[') ? 'other' : host || 'none'; // (a bare IPv6 address says nothing)
 }
 
@@ -47,9 +69,19 @@ let row: VisitRow | null = null;
 function visitRow(page: VisitRow['page_name']): VisitRow {
   const touch = navigator.maxTouchPoints > 0;
   return {
-    visit_id: visit, page_name: page, game_version: RELEASE.id, balance_version: BALANCE ?? 0, matches_played_before_at_least: matchesAtLeast(howMany()), ...deviceOf(navigator.userAgent, touch),
-    screen_width: Math.round(screen.width), screen_height: Math.round(screen.height), window_width: Math.round(innerWidth), window_height: Math.round(innerHeight),
-    pixel_density: Math.round(devicePixelRatio * 100) / 100 || 1, has_touch_screen: touch, referring_site: hostOf(document.referrer),
+    visit_id: visit,
+    page_name: page,
+    game_version: RELEASE.id,
+    balance_version: BALANCE ?? 0,
+    matches_played_before_at_least: matchesAtLeast(howMany()),
+    ...deviceOf(navigator.userAgent, touch),
+    screen_width: Math.round(screen.width),
+    screen_height: Math.round(screen.height),
+    window_width: Math.round(innerWidth),
+    window_height: Math.round(innerHeight),
+    pixel_density: Math.round(devicePixelRatio * 100) / 100 || 1,
+    has_touch_screen: touch,
+    referring_site: hostOf(document.referrer),
   };
 }
 
@@ -78,16 +110,38 @@ export function sendOnlineStep(step: NotedStep): void {
 }
 
 function send(match: SentUsage['match']): void {
-  const going = unsent.slice(-MAX_ONLINE_STEPS), online_steps = going.map(({ at, ...step }) => ({ ...step, seconds_ago: Math.max(0, Math.round((performance.now() - at) / 1000)) }));
+  const going = unsent.slice(-MAX_ONLINE_STEPS),
+    online_steps = going.map(({ at, ...step }) => ({
+      ...step,
+      seconds_ago: Math.max(0, Math.round((performance.now() - at) / 1000)),
+    }));
   unsent = [];
-  const keepSteps = () => { unsent.push(...going); }; // (the service keeps once what it gets twice)
+  const keepSteps = () => {
+    unsent.push(...going);
+  }; // (the service keeps once what it gets twice)
   // (performance.now() counts from when this page began to load, whatever the device's clock says.)
-  const usage: SentUsage = { is_trial: whoReports() !== 'production', visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) }, match, ...(online_steps.length && { online_steps }) }, body = JSON.stringify(usage);
+  const usage: SentUsage = {
+      is_trial: whoReports() !== 'production',
+      visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) },
+      match,
+      ...(online_steps.length && { online_steps }),
+    },
+    body = JSON.stringify(usage);
   // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
-  sendAnyway(fetch)(`${USAGE_SERVICE}/usage`, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
-    if (res.ok) return;
-    if (res.status === 429 || res.status >= 500) { keepSteps(); return; } // (this address sent too much, or the service has a trouble of its own, which it reports itself)
-    const { wrong = [] } = await res.json().catch(() => ({})) as { wrong?: string[] };
-    reportError(new Error(`The usage service did not take what we sent: ${res.status} ${wrong.join(', ')}`), {}, 'usage-refused');
-  }, keepSteps); // (no connection, or something in the browser that blocks it)
+  sendAnyway(fetch)(`${USAGE_SERVICE}/usage`, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(
+    async (res) => {
+      if (res.ok) return;
+      if (res.status === 429 || res.status >= 500) {
+        keepSteps();
+        return;
+      } // (this address sent too much, or the service has a trouble of its own, which it reports itself)
+      const { wrong = [] } = (await res.json().catch(() => ({}))) as { wrong?: string[] };
+      reportError(
+        new Error(`The usage service did not take what we sent: ${res.status} ${wrong.join(', ')}`),
+        {},
+        'usage-refused',
+      );
+    },
+    keepSteps,
+  ); // (no connection, or something in the browser that blocks it)
 }

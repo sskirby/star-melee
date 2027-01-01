@@ -8,7 +8,8 @@ const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a
 
 /** A box 20 long (x), 40 wide (y) and 10 high, in a thing at (300, 100) that a beam is fired at from its left. */
 function boxed(material: THREE.Material = new THREE.MeshStandardMaterial()) {
-  const obj = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(20, 40, 10), material);
+  const obj = new THREE.Group(),
+    box = new THREE.Mesh(new THREE.BoxGeometry(20, 40, 10), material);
   obj.position.set(300, 100, 0);
   obj.add(box);
   return { obj, box, from: (x: number, y: number, angle = 0) => hullAlong(obj, obj, x, y, angle) };
@@ -21,18 +22,24 @@ test('a beam meets the near side of a hull, as it is turned, moved and sized now
   near(from(0, 0), 0); // from inside it
   obj.rotation.z = Math.PI / 2;
   near(from(-100, 0), 80);
-  obj.rotation.z = 0; box.position.x = -5;
+  obj.rotation.z = 0;
+  box.position.x = -5;
   near(from(-100, 0), 85);
   box.scale.x = 2;
   near(from(-100, 0), 75);
-  box.scale.x = 1; box.position.x = 0; box.rotation.y = Math.PI / 2; // on its end: only 10 long from above
+  box.scale.x = 1;
+  box.position.x = 0;
+  box.rotation.y = Math.PI / 2; // on its end: only 10 long from above
   near(from(-100, 0), 95);
   box.rotation.set(Math.PI / 2, 0, 0); // rolled on its side: only 10 wide
   near(from(0, 100, -Math.PI / 2), 95);
 });
 
 test('a slanted side is met where the beam crosses it, and a shape without an index works too', () => {
-  const wedge = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 30, 0, -20, -30, 0, 20, -30, 0], 3));
+  const wedge = new THREE.BufferGeometry().setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([0, 30, 0, -20, -30, 0, 20, -30, 0], 3),
+  );
   const obj = new THREE.Mesh(wedge, new THREE.MeshStandardMaterial());
   near(hullAlong(obj, obj, -100, 0, 0), 90);
   near(hullAlong(obj, obj, -100, 15, 0), 95);

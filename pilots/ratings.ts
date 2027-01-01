@@ -51,51 +51,86 @@ function solve(m: number[][], v: number[][]): number[][] {
 
 /** The strengths (natural logarithms) that fit these points best, and the variance of each. That of `anchor` is 0, for sure. */
 function fit(points: Points, anchor: number): { strength: number[]; variance: number[] } {
-  const n = points.length, others = points.map((_, a) => a).filter((a) => a !== anchor);
-  const strength = new Array<number>(n).fill(0), variance = new Array<number>(n).fill(0);
+  const n = points.length,
+    others = points.map((_, a) => a).filter((a) => a !== anchor);
+  const strength = new Array<number>(n).fill(0),
+    variance = new Array<number>(n).fill(0);
   /** How much more each got than its strength says, and how sharply that changes with the strengths. */
   const slopes = () => {
-    const extra = others.map(() => [0]), sharp = others.map(() => others.map(() => 0));
-    for (const [i, a] of others.entries()) for (let b = 0; b < n; b++) {
-      if (b === a) continue;
-      const met = points[a][b] + points[b][a] + DRAWS_BEFORE, wins = 1 / (1 + Math.exp(strength[b] - strength[a]));
-      extra[i][0] += points[a][b] + DRAWS_BEFORE / 2 - met * wins;
-      const sharpness = met * wins * (1 - wins);
-      sharp[i][i] += sharpness;
-      if (b !== anchor) sharp[i][others.indexOf(b)] -= sharpness;
-    }
+    const extra = others.map(() => [0]),
+      sharp = others.map(() => others.map(() => 0));
+    for (const [i, a] of others.entries())
+      for (let b = 0; b < n; b++) {
+        if (b === a) continue;
+        const met = points[a][b] + points[b][a] + DRAWS_BEFORE,
+          wins = 1 / (1 + Math.exp(strength[b] - strength[a]));
+        extra[i][0] += points[a][b] + DRAWS_BEFORE / 2 - met * wins;
+        const sharpness = met * wins * (1 - wins);
+        sharp[i][i] += sharpness;
+        if (b !== anchor) sharp[i][others.indexOf(b)] -= sharpness;
+      }
     return { extra, sharp };
   };
   for (let round = 0, moved = 1; round < ROUNDS && moved > 1e-9; round++) {
-    const { extra, sharp } = slopes(), steps = solve(sharp, extra).map(([x]) => x);
+    const { extra, sharp } = slopes(),
+      steps = solve(sharp, extra).map(([x]) => x);
     // (A long step can overshoot, so all are made shorter together.)
     const shorter = Math.min(1, 1 / Math.max(...steps.map(Math.abs), 1e-12));
-    others.forEach((a, i) => { strength[a] += steps[i] * shorter; });
+    others.forEach((a, i) => {
+      strength[a] += steps[i] * shorter;
+    });
     moved = Math.max(0, ...steps.map(Math.abs));
   }
-  const inverse = solve(slopes().sharp, others.map((_, i) => others.map((__, j) => (i === j ? 1 : 0))));
-  others.forEach((a, i) => { variance[a] = inverse[i][i]; });
+  const inverse = solve(
+    slopes().sharp,
+    others.map((_, i) => others.map((__, j) => (i === j ? 1 : 0))),
+  );
+  others.forEach((a, i) => {
+    variance[a] = inverse[i][i];
+  });
   return { strength, variance };
 }
 
 /** Rate those who are in these fights, the best first. `anchor`, who must be one of them, gets 1000. */
 export function rate(results: readonly Result[], anchor: number): Rating[] {
-  const entrants = [...new Set(results.flatMap((r) => r.seats))].sort((a, b) => a - b), zero = entrants.indexOf(anchor);
+  const entrants = [...new Set(results.flatMap((r) => r.seats))].sort((a, b) => a - b),
+    zero = entrants.indexOf(anchor);
   if (zero < 0) return [];
   const fitted = (some: readonly Result[]) => {
     const points: Points = entrants.map(() => entrants.map(() => 0));
-    for (const r of some) add(points, r.seats.map((e) => entrants.indexOf(e)), r.points);
+    for (const r of some)
+      add(
+        points,
+        r.seats.map((e) => entrants.indexOf(e)),
+        r.points,
+      );
     return fit(points, zero);
   };
   const { strength, variance } = fitted(results);
 
   // An arena is drawn again for everybody at once: all flew in the same ones, and an odd one is odd for them all.
-  const arenas = [...Map.groupBy(results, (r) => r.arena).values()], rng = makeRng(1);
-  const redrawn = Array.from({ length: REDRAWS }, () => fitted(arenas.flatMap(() => arenas[Math.floor(rng() * arenas.length)])).strength);
-  return entrants.map((entrant, n): Rating => {
-    const sorted = redrawn.map((s) => s[n]).sort((a, b) => a - b), at = (share: number) => sorted[Math.round(share * (REDRAWS - 1))];
-    const off = SURE * Math.sqrt(variance[n]), points = (s: number) => 1000 + POINTS * s;
-    const mine = results.filter((r) => r.seats.includes(entrant)), got = mine.reduce((t, r) => t + (r.seats[0] === entrant ? r.points : 1 - r.points), 0);
-    return { entrant, rating: points(strength[n]), low: points(Math.min(strength[n] - off, at(0.025))), high: points(Math.max(strength[n] + off, at(0.975))), share: got / mine.length, fights: mine.length };
-  }).sort((a, b) => b.rating - a.rating);
+  const arenas = [...Map.groupBy(results, (r) => r.arena).values()],
+    rng = makeRng(1);
+  const redrawn = Array.from(
+    { length: REDRAWS },
+    () => fitted(arenas.flatMap(() => arenas[Math.floor(rng() * arenas.length)])).strength,
+  );
+  return entrants
+    .map((entrant, n): Rating => {
+      const sorted = redrawn.map((s) => s[n]).sort((a, b) => a - b),
+        at = (share: number) => sorted[Math.round(share * (REDRAWS - 1))];
+      const off = SURE * Math.sqrt(variance[n]),
+        points = (s: number) => 1000 + POINTS * s;
+      const mine = results.filter((r) => r.seats.includes(entrant)),
+        got = mine.reduce((t, r) => t + (r.seats[0] === entrant ? r.points : 1 - r.points), 0);
+      return {
+        entrant,
+        rating: points(strength[n]),
+        low: points(Math.min(strength[n] - off, at(0.025))),
+        high: points(Math.max(strength[n] + off, at(0.975))),
+        share: got / mine.length,
+        fights: mine.length,
+      };
+    })
+    .sort((a, b) => b.rating - a.rating);
 }

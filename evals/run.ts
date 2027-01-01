@@ -40,16 +40,21 @@ for (const model of client ? models : []) {
   judges.set(model, verdicts);
   judges.set(`Word list, then ${model}`, either(words, verdicts));
   notes.push(`${model}: ${tokens.input} tokens in and ${tokens.output} out, in all.`);
-  for (const [problem, which] of problems) notes.push(`${model} gave no verdict on ${which.length} of the names: ${problem}`);
+  for (const [problem, which] of problems)
+    notes.push(`${model} gave no verdict on ${which.length} of the names: ${problem}`);
   if (gaveUp) {
     notes.push(`${model} stopped answering, so the rest were not asked.`);
     process.exitCode = 1;
   }
 }
 
-const text = [
-  `# Telling rude names from innocent ones${draft ? ', with a draft of the prompt' : ''}`, report(TUNING, EITHER_WAY, judges),
-  '## Names held back from tuning the prompt', totals(HELD_BACK, judges), ...notes,
-].join('\n\n') + '\n';
+const text =
+  [
+    `# Telling rude names from innocent ones${draft ? ', with a draft of the prompt' : ''}`,
+    report(TUNING, EITHER_WAY, judges),
+    '## Names held back from tuning the prompt',
+    totals(HELD_BACK, judges),
+    ...notes,
+  ].join('\n\n') + '\n';
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);

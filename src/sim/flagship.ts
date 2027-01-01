@@ -23,7 +23,13 @@ import type { Part, PartKind, Point, Ship, SolidBody, Target } from './entities.
 import type { FlagshipFit, StatMultipliers, SummonAbility } from '../config/types.ts';
 
 /** Where a part is on the hull: ahead of the flagship's middle and to its left, and how big, as shares of the hull's `size` (src/render/models/hulls/flagship.ts draws them there). `faces`: the middle of what a battery can fire at, in degrees from the nose. */
-interface Spot { kind: PartKind; x: number; y: number; r: number; faces?: number }
+interface Spot {
+  kind: PartKind;
+  x: number;
+  y: number;
+  r: number;
+  faces?: number;
+}
 export const PARTS = {
   nose: { kind: 'nose', x: 0.82, y: 0, r: 0.22 },
   hangar: { kind: 'hangar', x: 0.46, y: 0, r: 0.25 },
@@ -57,7 +63,9 @@ export const isBehindEscorts = (s: Ship): boolean => s.flagship?.phase === 1;
 export function escortsLeft(world: World, s: Ship): number {
   const side = world.ships.filter((o) => o.side === s.side);
   if (side.length < 2) return 0; // (no seat for them while it flies)
-  return side.filter((o) => o !== s && o.alive).length + Math.max(0, world.fleets[s.player].length - 1 - lastFlown(side));
+  return (
+    side.filter((o) => o !== s && o.alive).length + Math.max(0, world.fleets[s.player].length - 1 - lastFlown(side))
+  );
 }
 
 /** The parts that a flagship still has. */
@@ -66,12 +74,20 @@ const has = (s: Ship, name: PartName): boolean => !s.flagship!.lost.includes(nam
 
 /** What something here on a ship's hull sits on, all in the ship's own frame: the part of a flagship that it touches, or else the ship. */
 export function middleUnder(s: Ship, { x, y, r }: Point & { r: number }): Point & { r: number } {
-  let under = { x: 0, y: 0, r: s.r }, nearest = Infinity;
+  let under = { x: 0, y: 0, r: s.r },
+    nearest = Infinity;
   if (!s.flagship) return under;
   const { size } = s.cfg.flagship!;
   for (const name of PART_NAMES) {
-    const part = PARTS[name], px = part.x * size, py = part.y * size, pr = part.r * size, d = hypot(x - px, y - py);
-    if (has(s, name) && d < pr + r && d / pr < nearest) { nearest = d / pr; under = { x: px, y: py, r: pr }; }
+    const part = PARTS[name],
+      px = part.x * size,
+      py = part.y * size,
+      pr = part.r * size,
+      d = hypot(x - px, y - py);
+    if (has(s, name) && d < pr + r && d / pr < nearest) {
+      nearest = d / pr;
+      under = { x: px, y: py, r: pr };
+    }
   }
   return under;
 }
@@ -82,7 +98,25 @@ export function fitFlagship(world: World, s: Ship): void {
   s.flagship = { phase: 1, lost: [], launch: 0, ram: 0 };
   for (const name of PART_NAMES) {
     const { kind, r } = PARTS[name];
-    world.add(world.parts, { id: world.nextId++, kind: 'part', name, side: s.side, owner: s, angle: s.angle, x: 0, y: 0, vx: 0, vy: 0, r: r * size, mass: 0, alive: true, hp: hp[kind], maxHp: hp[kind], aim: 0, rest: 1 });
+    world.add(world.parts, {
+      id: world.nextId++,
+      kind: 'part',
+      name,
+      side: s.side,
+      owner: s,
+      angle: s.angle,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: r * size,
+      mass: 0,
+      alive: true,
+      hp: hp[kind],
+      maxHp: hp[kind],
+      aim: 0,
+      rest: 1,
+    });
   }
   moveParts(world);
 }
@@ -90,7 +124,8 @@ export function fitFlagship(world: World, s: Ship): void {
 /** Put every part where its flagship has it now. */
 export function moveParts(world: World): void {
   for (const p of world.parts) {
-    const { owner: s, name } = p, size = s.cfg.flagship!.size;
+    const { owner: s, name } = p,
+      size = s.cfg.flagship!.size;
     const at = pointAheadAndLeft(s, s.angle, PARTS[name].x * size, PARTS[name].y * size);
     world.arena.place(p, at.x, at.y);
     p.vx = s.vx;
@@ -106,7 +141,10 @@ export function updateFlagships(world: World): void {
     if (!s.alive || !s.flagship) continue;
     s.flagship.ram = drain(s.flagship.ram, world.dt);
     changePhase(world, s);
-    if (s.status.shutdown > 0) { for (const p of partsOf(world, s)) p.aim = 0; continue; }
+    if (s.status.shutdown > 0) {
+      for (const p of partsOf(world, s)) p.aim = 0;
+      continue;
+    }
     for (const p of partsOf(world, s)) {
       const { kind } = PARTS[p.name];
       if (kind === 'nose' && s.flagship.phase < 3) aimNose(world, s, p);
@@ -118,9 +156,13 @@ export function updateFlagships(world: World): void {
 }
 
 function changePhase(world: World, s: Ship): void {
-  const f = s.flagship!, { rage } = s.cfg.flagship!;
+  const f = s.flagship!,
+    { rage } = s.cfg.flagship!;
   if (f.phase === 1) {
-    if (escortsLeft(world, s)) { s.shield = Math.max(s.shield, HELD_UP); return; }
+    if (escortsLeft(world, s)) {
+      s.shield = Math.max(s.shield, HELD_UP);
+      return;
+    }
     f.phase = 2;
     s.shield = 0;
     burstOut(world, s);
@@ -133,25 +175,41 @@ function changePhase(world: World, s: Ship): void {
 }
 
 /** A ripple over the whole hull, for all to see that a new phase has begun. It does nothing. */
-const burstOut = (world: World, s: Ship): void => world.emit({ type: 'pulse', x: s.x, y: s.y, radius: hullReach(s) * 1.6, color: s.cfg.flagship!.nose.color, look: 'deflector' });
+const burstOut = (world: World, s: Ship): void =>
+  world.emit({
+    type: 'pulse',
+    x: s.x,
+    y: s.y,
+    radius: hullReach(s) * 1.6,
+    color: s.cfg.flagship!.nose.color,
+    look: 'deflector',
+  });
 
 /** The nearest enemy that this part can see, if its gun turns no further than `arc` from `middle`. */
 function targetOf(world: World, p: Part, middle: Radians, arc: number, range: number): Ship | null {
-  let best: Ship | null = null, nearest = range;
+  let best: Ship | null = null,
+    nearest = range;
   for (const t of world.ships) {
-    if (!t.alive || t.side === p.side || isCloaked(t) || !within(normAngle(world.arena.bearing(p, t) - middle), arc)) continue;
+    if (!t.alive || t.side === p.side || isCloaked(t) || !within(normAngle(world.arena.bearing(p, t) - middle), arc))
+      continue;
     const d = world.arena.distance(p, t) - t.r;
-    if (d < nearest) { nearest = d; best = t; }
+    if (d < nearest) {
+      nearest = d;
+      best = t;
+    }
   }
   return best;
 }
 
 /** The nose gun follows an enemy that is ahead, shows where it will fire for a while, and then fires a heavy beam there. */
 function aimNose(world: World, s: Ship, p: Part): void {
-  const { nose } = s.cfg.flagship!, { dt } = world, arc = toRadians(times(nose.arc, 0.5));
+  const { nose } = s.cfg.flagship!,
+    { dt } = world,
+    arc = toRadians(times(nose.arc, 0.5));
   const foe = targetOf(world, p, s.angle, arc, nose.range);
   const wanted = foe ? world.arena.bearing(p, foe) : p.aim > 0 ? p.angle : s.angle; // (once it aims it fires, whoever has got away)
-  const off = normAngle(wanted - p.angle), most = turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt);
+  const off = normAngle(wanted - p.angle),
+    most = turnIn(p.aim > 0 ? nose.aimTurnRate : nose.turnRate, dt);
   p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
   const swung = normAngle(p.angle - s.angle);
   if (!within(swung, arc)) p.angle = turned(s.angle, times(arc, Math.sign(swung))); // (the ship turns under it)
@@ -170,57 +228,114 @@ function aimNose(world: World, s: Ship, p: Part): void {
 }
 
 /** The line that the nose gun's beam would go along now, from its muzzle. */
-export const partLine = (world: World, p: Part): Ray => new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+export const partLine = (world: World, p: Part): Ray =>
+  new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
 /** How far that beam gets: the central body stops it. */
-export const partReach = (world: World, p: Part): number => { const { range } = p.owner.cfg.flagship!.nose; return clearLength(world, partLine(world, p), range); };
+export const partReach = (world: World, p: Part): number => {
+  const { range } = p.owner.cfg.flagship!.nose;
+  return clearLength(world, partLine(world, p), range);
+};
 /** Could that beam hit a thing here, with `room` round it? */
 export const isInNoseLine = (world: World, p: Part, { x, y, r }: Point & { r: number }, room: number): boolean =>
-  p.alive && p.aim > 0 && partLine(world, p).entry({ x, y }, r + p.owner.cfg.flagship!.nose.width / 2 + room, partReach(world, p)) !== null;
+  p.alive &&
+  p.aim > 0 &&
+  partLine(world, p).entry({ x, y }, r + p.owner.cfg.flagship!.nose.width / 2 + room, partReach(world, p)) !== null;
 
 /** A battery fires a fan of bolts at the nearest enemy on its side of the ship. */
 function fireBattery(world: World, s: Ship, p: Part): void {
-  const { battery: b } = s.cfg.flagship!, middle = turned(s.angle, toRadians(degrees(PARTS[p.name as 'port'].faces)));
+  const { battery: b } = s.cfg.flagship!,
+    middle = turned(s.angle, toRadians(degrees(PARTS[p.name as 'port'].faces)));
   const foe = targetOf(world, p, middle, BATTERY_ARC, b.range);
   p.rest = drain(p.rest, world.dt);
-  p.angle = foe ? aimAgainstDrift(world.arena.dx(p, foe), world.arena.dy(p, foe), s.vx - foe.vx, s.vy - foe.vy, b.speed) : middle;
+  p.angle = foe
+    ? aimAgainstDrift(world.arena.dx(p, foe), world.arena.dy(p, foe), s.vx - foe.vx, s.vy - foe.vy, b.speed)
+    : middle;
   if (!foe || p.rest > 0 || s.energy < b.energyCost) return;
   world.useEnergy(s, b.energyCost);
   p.rest = b.every;
   for (let i = 0; i < b.shots; i++) {
     const a = turned(p.angle, times(toRadians(b.spread), b.shots > 1 ? i / (b.shots - 1) - 0.5 : 0));
     spawnProjectile(world, s, {
-      ...world.arena.pointFrom(p, a, p.r * 0.6), angle: a, speed: b.speed, vx: s.vx, vy: s.vy, noFriendly: true,
-      ab: { damage: b.damage, radius: 4, lifetime: b.range / b.speed, color: b.color, look: 'bolt', gravity: false, mass: 0 },
+      ...world.arena.pointFrom(p, a, p.r * 0.6),
+      angle: a,
+      speed: b.speed,
+      vx: s.vx,
+      vy: s.vy,
+      noFriendly: true,
+      ab: {
+        damage: b.damage,
+        radius: 4,
+        lifetime: b.range / b.speed,
+        color: b.color,
+        look: 'bolt',
+        gravity: false,
+        mass: 0,
+      },
     });
   }
   world.emit({ type: 'ability', id: s.id, slot: 'primary', ability: 'projectile', look: 'bolt' });
 }
 
 /** What the hangar launches, as an ability: this many fighters at once. */
-function fighters({ hangar: { crew, seconds, speed, turnRate, damage, fireCooldown, color } }: FlagshipFit, count: number): SummonAbility {
-  return { type: 'summon', energyCost: 0, drone: 'fighter', count, maxActive: 0, droneCrew: crew, droneLifetime: seconds, droneRadius: 7, speed, turnRate, damage, fireCooldown, drainPerSecond: 0, drainTotal: 0, crewPerSecond: 0, boardTime: 0, captives: false, crewFromShip: false, recall: false, color };
+function fighters(
+  { hangar: { crew, seconds, speed, turnRate, damage, fireCooldown, color } }: FlagshipFit,
+  count: number,
+): SummonAbility {
+  return {
+    type: 'summon',
+    energyCost: 0,
+    drone: 'fighter',
+    count,
+    maxActive: 0,
+    droneCrew: crew,
+    droneLifetime: seconds,
+    droneRadius: 7,
+    speed,
+    turnRate,
+    damage,
+    fireCooldown,
+    drainPerSecond: 0,
+    drainTotal: 0,
+    crewPerSecond: 0,
+    boardTime: 0,
+    captives: false,
+    crewFromShip: false,
+    recall: false,
+    color,
+  };
 }
 
 function launchFighters(world: World, s: Ship): void {
-  const f = s.flagship!, { hangar } = s.cfg.flagship!;
+  const f = s.flagship!,
+    { hangar } = s.cfg.flagship!;
   f.launch = drain(f.launch, world.dt);
   if (f.launch > 0) return;
   f.launch = hangar.every;
-  const out = world.drones.filter((d) => d.alive && d.type === 'fighter' && d.owner === s /* (those that were turned are the enemy's) */).length, count = Math.min(hangar.count, hangar.maxActive - out);
+  const out = world.drones.filter(
+      (d) => d.alive && d.type === 'fighter' && d.owner === s /* (those that were turned are the enemy's) */,
+    ).length,
+    count = Math.min(hangar.count, hangar.maxActive - out);
   if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
 }
 
 /** Is this the flagship or a part of it, while its escorts keep its shield up? Nothing that aims by itself aims at it then. */
-export const isShieldedHull = (t: { kind: string }): boolean => (t.kind === 'ship' ? isBehindEscorts(t as Ship) : t.kind === 'part' && isBehindEscorts((t as Part).owner));
+export const isShieldedHull = (t: { kind: string }): boolean =>
+  t.kind === 'ship' ? isBehindEscorts(t as Ship) : t.kind === 'part' && isBehindEscorts((t as Part).owner);
 
 /** Which hull a thing belongs to, by its id: a part to its flagship. Whatever hits an area, pierces or arcs hurts a hull once, however many parts it has. */
-export const hullId = (t: { kind?: string; id?: number }): number | undefined => (t.kind === 'part' ? (t as Part).owner.id : t.id);
+export const hullId = (t: { kind?: string; id?: number }): number | undefined =>
+  t.kind === 'part' ? (t as Part).owner.id : t.id;
 
 /** These things without those of a flagship's middle and parts that something at `at` is further from than another: it hits the nearest. */
 export function oncePerHull<T extends Target>(world: World, at: Point, things: T[]): T[] {
   if (!world.parts.length) return things;
   const far = (t: T) => world.arena.distance(at, t) - t.r;
-  return things.filter((t) => !things.some((o) => o !== t && hullId(o) === hullId(t) && (far(o) < far(t) || (far(o) === far(t) && o.id < t.id))));
+  return things.filter(
+    (t) =>
+      !things.some(
+        (o) => o !== t && hullId(o) === hullId(t) && (far(o) < far(t) || (far(o) === far(t) && o.id < t.id)),
+      ),
+  );
 }
 
 /** How fast a ship is pushed out that has got in among the parts. */
@@ -228,7 +343,10 @@ const PUSHED_OUT = 260;
 /** That is, this deep in one of them, in its own radii. */
 const DEEP = 0.4;
 /** Is this ship inside the flagship's hull, as after a blink? Its middle and its parts would push it to and fro for ever. */
-export const isInHull = (world: World, o: Ship, s: Ship): boolean => !!s.flagship && o !== s && world.parts.some((p) => p.alive && p.owner === s && world.arena.distance(o, p) < p.r + o.r * DEEP);
+export const isInHull = (world: World, o: Ship, s: Ship): boolean =>
+  !!s.flagship &&
+  o !== s &&
+  world.parts.some((p) => p.alive && p.owner === s && world.arena.distance(o, p) < p.r + o.r * DEEP);
 /** Send it out of there, straight away from the middle. */
 export function pushOut(world: World, o: Ship, s: Ship): void {
   const out = world.arena.bearing(s, o);
@@ -263,7 +381,8 @@ export function endParts(world: World): void {
 
 /** What losing its engines, and being desperate, does to how a flagship flies. */
 export function flagshipMultiplier(s: Ship, key: keyof StatMultipliers): number {
-  const { crippled, rage } = s.cfg.flagship!, engines = has(s, 'engines');
+  const { crippled, rage } = s.cfg.flagship!,
+    engines = has(s, 'engines');
   if (key === 'thrustMultiplier') return engines ? (s.flagship!.phase === 3 ? rage.thrust : 1) : crippled.thrust;
   if (key === 'maxSpeedMultiplier') return engines && s.flagship!.phase === 3 ? rage.maxSpeed : 1;
   if (key === 'turnMultiplier') return engines ? 1 : crippled.turnRate;
@@ -276,7 +395,9 @@ export function flagshipRam(s: Ship): number {
   return s.cfg.flagship!.rage.ramDamage;
 }
 /** It has just done so. */
-export function spendFlagshipRam(s: Ship): void { if (s.flagship) s.flagship.ram = RAM_EVERY; }
+export function spendFlagshipRam(s: Ship): void {
+  if (s.flagship) s.flagship.ram = RAM_EVERY;
+}
 
 /** Does this touch the ship's hull: the ship itself, or any part it still has? */
 export const touchesHull = (world: World, e: Point & { r: number }, s: Ship): boolean =>
@@ -286,7 +407,9 @@ export const touchesHull = (world: World, e: Point & { r: number }, s: Ship): bo
 export function partsOffBody(world: World, body: SolidBody, restitution: number): void {
   for (const p of world.parts) {
     if (!p.alive || !world.arena.touching(p, body)) continue;
-    const { owner: s } = p, was = { x: p.x, y: p.y }, whole: Part = { ...p, mass: s.mass, vx: s.vx, vy: s.vy };
+    const { owner: s } = p,
+      was = { x: p.x, y: p.y },
+      whole: Part = { ...p, mass: s.mass, vx: s.vx, vy: s.vy };
     bounce(world, whole, body, restitution);
     world.arena.shift(s, world.arena.dx(was, whole), world.arena.dy(was, whole));
     s.vx = whole.vx;

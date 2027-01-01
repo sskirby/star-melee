@@ -11,11 +11,20 @@ afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit,
 export function storageIs(t: TestContext, get: () => unknown, where: Where = 'localStorage'): void {
   const before = Object.getOwnPropertyDescriptor(globalThis, where);
   Object.defineProperty(globalThis, where, { configurable: true, get });
-  t.after(() => { if (before) Object.defineProperty(globalThis, where, before); else Reflect.deleteProperty(globalThis, where); });
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, where, before);
+    else Reflect.deleteProperty(globalThis, where);
+  });
 }
 
 /** The browser's storage holds this and has no room for more. */
 export function full(t: TestContext, holds: Record<string, string> = {}, where?: Where): void {
-  const storage = Object.create({ getItem: () => null, setItem() { throw new DOMException('Over the quota.', 'QuotaExceededError'); }, removeItem() {} });
+  const storage = Object.create({
+    getItem: () => null,
+    setItem() {
+      throw new DOMException('Over the quota.', 'QuotaExceededError');
+    },
+    removeItem() {},
+  });
   storageIs(t, () => Object.assign(storage, holds), where);
 }

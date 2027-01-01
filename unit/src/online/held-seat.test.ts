@@ -16,7 +16,10 @@ test('a second that has begun counts as one that is left', () => {
   assert.equal(seat.secondsLeft, 2);
 });
 
-for (const [what, kept, says] of [['a kept seat is open again', true, ''], ['a seat that could not be kept stays closed', false, SHUT]] as const) {
+for (const [what, kept, says] of [
+  ['a kept seat is open again', true, ''],
+  ['a seat that could not be kept stays closed', false, SHUT],
+] as const) {
   test(`${what} once the room code works again`, () => {
     const seat = new HeldSeat({ goneFor: '', seconds: 60, shutOut: true, kept });
     seat.codeWorks(true);

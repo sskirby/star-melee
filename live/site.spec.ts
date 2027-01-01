@@ -16,7 +16,10 @@ async function open(page: Page, query: string): Promise<void> {
     Object.defineProperty(window, 'starMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['starMelee']) => { game = g; g.setManual(true); },
+      set: (g: Window['starMelee']) => {
+        game = g;
+        g.setManual(true);
+      },
     });
   });
   await page.goto(`${query}&fresh=${Date.now()}`); // (an address no server has an old copy of)
@@ -27,31 +30,48 @@ async function open(page: Page, query: string): Promise<void> {
 async function holds(request: APIRequestContext, served: string, release: string): Promise<boolean> {
   if (served === release) return true;
   const token = process.env.GH_TOKEN; // (without one, GitHub answers only 60 questions an hour)
-  const r = await request.get(`https://api.github.com/repos/${REPOSITORY}/compare/${release}...${served}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  return r.ok() && (await r.json() as { status: string }).status === 'ahead';
+  const r = await request.get(`https://api.github.com/repos/${REPOSITORY}/compare/${release}...${served}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  return r.ok() && ((await r.json()) as { status: string }).status === 'ahead';
 }
 
 test('the site serves the version just deployed, or a later one', async ({ request, baseURL }) => {
   const release = process.env.LIVE_RELEASE;
   test.skip(!release, 'LIVE_RELEASE does not say which commit to expect');
   // The commit is in one of the game's scripts, for error reports. Old copies can linger on GitHub's servers for a while.
-  await expect.poll(async () => {
-    const html = await (await request.get(`?fresh=${Date.now()}`)).text();
-    const scripts = [...html.matchAll(/<(?:script[^>]* src|link rel="modulepreload"[^>]* href)="([^"]+)"/g)].map(([, src]) => src);
-    if (!scripts.length) return 'a page with no script';
-    const texts = await Promise.all(scripts.map(async (src) => (await request.get(new URL(src, baseURL).href)).text()));
-    const commits = texts.flatMap((text) => text.match(/\b[0-9a-f]{40}\b/g) ?? []);
-    for (const c of new Set(commits)) if (await holds(request, c, release!)) return 'up to date';
-    return `built from ${commits.join() || 'no commit'}, which does not hold ${release}`;
-  }, { timeout: 80_000, intervals: [2000, 5000] }).toBe('up to date');
+  await expect
+    .poll(
+      async () => {
+        const html = await (await request.get(`?fresh=${Date.now()}`)).text();
+        const scripts = [...html.matchAll(/<(?:script[^>]* src|link rel="modulepreload"[^>]* href)="([^"]+)"/g)].map(
+          ([, src]) => src,
+        );
+        if (!scripts.length) return 'a page with no script';
+        const texts = await Promise.all(
+          scripts.map(async (src) => (await request.get(new URL(src, baseURL).href)).text()),
+        );
+        const commits = texts.flatMap((text) => text.match(/\b[0-9a-f]{40}\b/g) ?? []);
+        for (const c of new Set(commits)) if (await holds(request, c, release!)) return 'up to date';
+        return `built from ${commits.join() || 'no commit'}, which does not hold ${release}`;
+      },
+      { timeout: 80_000, intervals: [2000, 5000] },
+    )
+    .toBe('up to date');
 });
 
 test('a match can be started and played', async ({ page, baseURL }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); }); // three.js reports a broken shader here
-  page.on('response', (r) => { if (r.url().startsWith(baseURL!) && r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
-  page.on('requestfailed', (r) => { if (r.url().startsWith(baseURL!)) problems.push(`${r.failure()?.errorText} ${r.url()}`); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text());
+  }); // three.js reports a broken shader here
+  page.on('response', (r) => {
+    if (r.url().startsWith(baseURL!) && r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    if (r.url().startsWith(baseURL!)) problems.push(`${r.failure()?.errorText} ${r.url()}`);
+  });
 
   await open(page, '?notelemetry');
   await expect(page.locator('#menu')).toBeVisible();
@@ -75,7 +95,8 @@ test('a match can be started and played', async ({ page, baseURL }) => {
     k.renderer.scene.visible = false;
     const sky = picture();
     k.renderer.scene.visible = true;
-    const colours = new Set(all).size, inScene = all.filter((c, i) => c !== sky[i]).length;
+    const colours = new Set(all).size,
+      inScene = all.filter((c, i) => c !== sky[i]).length;
     return { state: k.state, ships: k.world!.ships.length, time: k.world!.time, colours, inScene };
   });
   expect(played.state).toBe('playing');
@@ -85,8 +106,13 @@ test('a match can be started and played', async ({ page, baseURL }) => {
   expect(played.inScene, 'pixels of ships and planet').toBeGreaterThan(50);
   await expect(page.locator('#hud')).toBeVisible();
   // Then with the game's own clock, as for a player (undrawn, which is slow here).
-  await page.evaluate(() => { window.starMelee.setRendering(false); window.starMelee.setManual(false); });
-  await expect.poll(() => page.evaluate(() => window.starMelee.world!.time), 'the game runs by itself').toBeGreaterThan(played.time + 0.5);
+  await page.evaluate(() => {
+    window.starMelee.setRendering(false);
+    window.starMelee.setManual(false);
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.starMelee.world!.time), 'the game runs by itself')
+    .toBeGreaterThan(played.time + 0.5);
   expect(problems).toEqual([]);
 });
 
@@ -96,14 +122,18 @@ test('the game starts by itself, with sound, and a fight can be flown', async ({
 
 test('GoatCounter takes the page view', async ({ page }) => {
   const counted: number[] = [];
-  page.on('response', (r) => { if (new URL(r.url()).hostname.endsWith('.goatcounter.com')) counted.push(r.status()); });
+  page.on('response', (r) => {
+    if (new URL(r.url()).hostname.endsWith('.goatcounter.com')) counted.push(r.status());
+  });
   await open(page, '?telemetry');
   await expect.poll(() => counted).toEqual([200]);
 });
 
 test('the usage service takes what the game tells of a visit', async ({ page }) => {
   const answers: number[] = [];
-  page.on('response', (r) => { if (r.url().includes('//star-melee-usage.')) answers.push(r.status()); });
+  page.on('response', (r) => {
+    if (r.url().includes('//star-melee-usage.')) answers.push(r.status());
+  });
   test.skip(!process.env.LIVE_RELEASE, 'the site may not send anything yet'); // (a PR's check)
   await open(page, '?telemetry'); // (a trial, as a test drives the browser: checked, but not kept)
   await expect.poll(() => answers).toEqual([202]);
@@ -111,7 +141,8 @@ test('the usage service takes what the game tells of a visit', async ({ page }) 
 
 test('Sentry takes error and speed reports', async ({ page }) => {
   /** Sentry's answers to what holds an error, and to what holds the page load's timings. */
-  const errors: number[] = [], speeds: number[] = [];
+  const errors: number[] = [],
+    speeds: number[] = [];
   page.on('response', (r) => {
     if (!new URL(r.url()).hostname.endsWith('.sentry.io')) return;
     const sent = r.request().postData() ?? '';
@@ -121,7 +152,11 @@ test('Sentry takes error and speed reports', async ({ page }) => {
   await open(page, '?telemetry');
   await page.waitForFunction(() => '__SENTRY__' in window); // error reporting has loaded
   // Always the same words, so that Sentry keeps them all as one issue.
-  await page.evaluate(() => { setTimeout(() => { throw new Error('Live-site check: thrown on purpose after each deploy'); }); });
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new Error('Live-site check: thrown on purpose after each deploy');
+    });
+  });
   await expect.poll(() => errors, 'an error').toEqual([200]);
   await expect.poll(() => speeds, 'the page load').toContain(200);
 });

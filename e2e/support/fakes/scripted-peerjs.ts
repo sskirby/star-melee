@@ -12,7 +12,10 @@ class OpeningChannel extends EventTarget {
   readyState: RTCDataChannelState = 'connecting';
   constructor() {
     super();
-    setTimeout(() => { this.readyState = 'open'; this.dispatchEvent(new Event('open')); });
+    setTimeout(() => {
+      this.readyState = 'open';
+      this.dispatchEvent(new Event('open'));
+    });
   }
   send() {}
 }
@@ -25,7 +28,9 @@ class ScriptedConnection extends JsonConnection {
   /** Every message sent on it. */
   sent: unknown[] = [];
   peerConnection = { createDataChannel: () => new OpeningChannel() };
-  send(m: unknown) { if (this.encode(m) !== null) this.sent.push(m); }
+  send(m: unknown) {
+    if (this.encode(m) !== null) this.sent.push(m);
+  }
   close() {}
 }
 
@@ -49,8 +54,16 @@ class ScriptedPeer extends Emitter {
     this.conns.push(c);
     return c;
   }
-  destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('close'); } }
-  reconnect() { this.disconnected = false; this.reconnects++; }
+  destroy() {
+    if (!this.destroyed) {
+      this.destroyed = true;
+      this.emit('close');
+    }
+  }
+  reconnect() {
+    this.disconnected = false;
+    this.reconnects++;
+  }
 }
 
 declare global {

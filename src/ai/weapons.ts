@@ -28,7 +28,9 @@ const LONG_SHOT_RANGES = 1.3;
 export const lasts = (b: SolidBody, t: number): boolean => b.kind !== 'well' || t < b.t;
 
 /** For how many seconds yet nothing can hurt this ship: a shield of its own or from a power-up, or the moment after a blink or a rewind. */
-export function guardLeft(s: Ship): number { return Math.max(s.shield, s.invuln); }
+export function guardLeft(s: Ship): number {
+  return Math.max(s.shield, s.invuln);
+}
 
 /** From how far off an enemy sets this shot off: the trigger of a mine or of a bomb, 0 if it has to touch. */
 export function tripsFrom(shot: ProjectileAbility | Projectile): number {
@@ -36,14 +38,17 @@ export function tripsFrom(shot: ProjectileAbility | Projectile): number {
 }
 
 /** Is this beam charged, and waiting for its key to be let go? */
-export function isHeldReady({ ab, t }: NonNullable<Ship['charging']>): boolean { return ab.firesOnRelease && t <= 0; }
+export function isHeldReady({ ab, t }: NonNullable<Ship['charging']>): boolean {
+  return ab.firesOnRelease && t <= 0;
+}
 
 export function isWeapon(ab: Ability | undefined): ab is ProjectileAbility | BeamAbility | ChannelAbility {
   return !!ab && (ab.type === 'beam' || burns(ab) || (ab.type === 'projectile' && !ab.triggerRadius));
 }
 
 /** Is this a weapon that hits what is in front of the ship? Not one whose shots leave for the enemy, whatever is ahead. */
-export const shootsAhead = (ab: Ability | undefined): ab is ProjectileAbility | BeamAbility | ChannelAbility => isWeapon(ab) && !(ab.type === 'projectile' && ab.aimsItself);
+export const shootsAhead = (ab: Ability | undefined): ab is ProjectileAbility | BeamAbility | ChannelAbility =>
+  isWeapon(ab) && !(ab.type === 'projectile' && ab.aimsItself);
 
 /** This ship's storm, if it throws one. */
 export function stormOf(s: Ship): ProjectileAbility | undefined {
@@ -55,7 +60,11 @@ export function stormOf(s: Ship): ProjectileAbility | undefined {
  * than keeping back a shot. Doing the same for Basilica's ram lost it fights.
  */
 export function isDefence(ab: Ability): boolean {
-  return (ab.type === 'area' && (!!ab.subvert || !!ab.status)) || (ab.type === 'buff' && !!ab.zeroVelocity) || (ab.type === 'teleport' && ab.destination !== 'behindEnemy');
+  return (
+    (ab.type === 'area' && (!!ab.subvert || !!ab.status)) ||
+    (ab.type === 'buff' && !!ab.zeroVelocity) ||
+    (ab.type === 'teleport' && ab.destination !== 'behindEnemy')
+  );
 }
 
 /** Is this a held beam that burns? */
@@ -73,7 +82,8 @@ export function isBeam(ab: Ability | undefined): ab is BeamAbility {
 }
 
 /** Within this, a ship that can change its mode changes to the one for dogfights. */
-export const dogfightDistance = (s: Ship): number => (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * DOGFIGHT_RANGES;
+export const dogfightDistance = (s: Ship): number =>
+  (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * DOGFIGHT_RANGES;
 
 /** How far this ship, in the mode it is in, reaches with an ability. */
 export function abilityRange(s: Ship, ab: Ability | undefined): number {
@@ -83,7 +93,10 @@ export function abilityRange(s: Ship, ab: Ability | undefined): number {
     if (ab.returns) return ab.speed * ab.returns.after * LONG_SHOT_RANGES;
     // A flak shell's cloud reaches past where the shell bursts.
     const reach = ab.speed * shotLifetime(s, ab);
-    return (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) + (ab.flak?.radius ?? 0);
+    return (
+      (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) +
+      (ab.flak?.radius ?? 0)
+    );
   }
   return 0;
 }
