@@ -533,9 +533,9 @@ test('a run played alone pauses when its player looks away, as a run at home doe
   assert.equal(game.state, 'paused');
 });
 
-test('the pause of a run played alone offers to end the run, and tells of no connection', async () => {
+test('the pause of a run played alone offers to end the run, held, and tells of no connection', async () => {
   const { p } = await looksAway();
-  p.assertSays('pause', 'End the run');
+  p.assertSays('pause', 'End the run (hold)');
   assert.ok(!p.shows('net-info'));
 });
 

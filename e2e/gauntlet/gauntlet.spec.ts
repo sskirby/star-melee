@@ -3,6 +3,7 @@ import {
   test,
   expect,
   gameState,
+  hold,
   middleOf,
   noPixels,
   openGame,
@@ -1107,6 +1108,18 @@ test.describe('on an iPhone SE', () => {
     expect(await gameState(page), 'let go').toBe('menu');
     await fingers.tap(spot);
     expect(await gameState(page), 'tapped').toBe('playing');
+  });
+
+  test('on the pause screen "End the run" ends the run only if it is held', async ({ page }) => {
+    await openGame(page);
+    await beginRun(page);
+    await page.locator('#touch-pause').tap();
+    const quit = page.locator('#btn-quit');
+    await quit.tap();
+    await tick(page, 70);
+    expect(await gameState(page), 'tapped').toBe('paused');
+    await hold(page, quit);
+    expect(await gameState(page), 'held').toBe('menu');
   });
 
   test('a thumb picks an upgrade while another finger rests on "End the run"', async ({ page }) => {

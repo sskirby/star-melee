@@ -186,6 +186,12 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     if (this.toSend) void game.gauntlet.leaderboard.send(this.toSend, game.myName, { byItself, shared, partner });
   }
 
+  // (Leaving an online game doesn't end the run for the other player, who may wait.)
+  override holdsToQuit(): boolean {
+    const { online } = this.game;
+    return !online || online.gauntlet.alone;
+  }
+
   // (Its button is on the gauntlet's menu, whether for one or two.)
   mayHold(action: HeldAction): boolean {
     return action === 'deleteRuns' && this.game.overlay === 'menu';

@@ -1134,7 +1134,11 @@ export class Game extends MatchFlow {
       // Also if the next fight started meanwhile (online the other player may start it).
       case 'leave':
       case 'hangUp':
-        return this.state === 'between' || this.state === 'playing';
+        return (
+          this.state === 'between' ||
+          this.state === 'playing' ||
+          (this.state === 'paused' && !!this.current?.holdsToQuit())
+        );
       case 'resetTweaks':
         return this.overlay === 'tweaks';
       default:
