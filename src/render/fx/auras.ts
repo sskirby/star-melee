@@ -719,7 +719,8 @@ export class AbilityFx {
     const dark = this.status(aura, e, 'shutdown', t, dt, 18, hidden, () => {
       const paint = hullMaterial('dead', '#0a0a10');
       aura.blackout = coverHull(model, paint);
-      for (const m of aura.blackout) m.renderOrder = -1; // under the flash of a hit
+      // Over each mesh it covers, glows that are drawn late among them, and under the flash of a hit.
+      for (const m of aura.blackout) m.renderOrder -= 0.25;
       const arcs = plane(ARCS, STATUS_COLORS.shutdown);
       arcs.position.z = 1.2;
       model.root.add(arcs);

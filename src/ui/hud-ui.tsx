@@ -264,7 +264,7 @@ function HudPanel({
           'status absolute rounded-md border border-current bg-space/95 px-2 text-xs font-bold tabular-nums phone:text-2xs',
           // (Inside a melee's box there is nothing for it to lie under: the ark's buttons, the pause button and the fight's rule are all beside them.)
           crowd
-            ? 'inset-x-0 top-0 text-center'
+            ? 'inset-x-0 top-0 truncate text-center'
             : cx('top-full mt-1 whitespace-nowrap', right ? '-right-px' : '-left-px'),
         )}
         hidden

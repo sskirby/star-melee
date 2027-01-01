@@ -167,6 +167,7 @@ export function coverHull(model: ShipModel, mat: FxMaterial): THREE.Mesh[] {
     const m = new THREE.Mesh(t.geometry, mat);
     m.userData.fxSkip = true;
     m.scale.setScalar(1.04);
+    m.renderOrder = t.renderOrder + 0.5; // over its own mesh, and over dark paint on it (auras.ts)
     t.add(m);
     return m;
   });

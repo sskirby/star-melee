@@ -15,6 +15,7 @@ import { withUpgrade } from '../../src/fight-setup/upgrades.ts';
 import type { PropView } from '../../src/render/views/props.ts';
 import { TEAR_CLOSES } from '../../src/sim/fields.ts';
 import { FireView, FoldView, TearView } from '../../src/render/views/fields.ts';
+import { STATUS_COLORS } from '../../src/render/views/view.ts';
 import type { PowerUp } from '../../src/sim/entities.ts';
 import type { PowerUpKind, TweakFiles } from '../../src/config/types.ts';
 import { NO_KEYS, fight, fighting, near, play, shared, use } from '../support/scene-game.ts';
@@ -61,8 +62,8 @@ for (const [name, look] of Object.entries(LOOKS))
 const STATUSES = ['invert', 'scramble', 'freeze', 'shutdown'] as const;
 
 /** A fight, with the second ship to put a status on, and which status looks it shows. */
-async function ailing() {
-  const { k, w, r } = await fighting(),
+async function ailing(ships?: [string, string]) {
+  const { k, w, r } = await fighting(ships),
     [, s] = w.ships;
   const shown = () => STATUSES.filter((kind) => r.abilityFx.auras.get(s.id)?.layers.get(kind)?.obj.visible);
   return { k, w, r, s, shown };
@@ -102,14 +103,49 @@ test('the dark paint over a shut-down hull comes off as the shutdown ends', asyn
   assert.equal(meshes(), bare);
 });
 
-test('a shut-down ship has arcs on it, and dark paint that covers its hull under the flash of a hit', async () => {
+test('a shut-down ship has arcs on it, and dark paint that covers its hull', async () => {
   const { k, r, s } = await ailing();
   s.status.shutdown = 2;
   k.tick(1 / 20);
   const aura = r.abilityFx.auras.get(s.id)!;
   assert.equal(aura.layers.get('shutdown')!.obj.parent, r.shipView(s.id)!.model.root);
-  const paint = aura.blackout![0];
-  assert.deepEqual([(paint.material as THREE.Material).blending, paint.renderOrder], [THREE.NormalBlending, -1]);
+  assert.equal((aura.blackout![0].material as THREE.Material).blending, THREE.NormalBlending);
+});
+
+// (The Shard Lattice's crystals are drawn late.)
+test('the dark paint is drawn over each part it covers, and under the flash of a hit', async () => {
+  const { k, r, s } = await ailing(['bastion_carrier', 'shard_lattice']);
+  s.status.shutdown = 2;
+  k.tick(1 / 20);
+  r.shipView(s.id)!.hit(6, false);
+  k.tick(1 / 20);
+  const paint = r.abilityFx.auras.get(s.id)!.blackout!;
+  assert.ok(paint.some((m) => m.parent!.renderOrder > 0));
+  for (const m of paint) {
+    const flash = m.parent!.children.find((c) => c !== m && c.userData.fxSkip)!;
+    assert.ok(m.parent!.renderOrder < m.renderOrder && m.renderOrder < flash.renderOrder);
+  }
+});
+
+test('a cloaked ship that is shut down throws no sparks', async () => {
+  const { k, r, s } = await ailing();
+  let sparks = 0;
+  const spawn = r.spawnParticles.bind(r);
+  r.spawnParticles = (...args: Parameters<typeof spawn>) => {
+    if (args[3] === STATUS_COLORS.shutdown) sparks++;
+    spawn(...args);
+  };
+  const shudder = () => {
+    sparks = 0;
+    for (let i = 0; i < 20; i++) {
+      s.status.shutdown = 2;
+      k.tick(1 / 20);
+    }
+    return sparks > 0;
+  };
+  assert.equal(shudder(), true);
+  s.cloak = 99;
+  assert.equal(shudder(), false);
 });
 
 test('the ghost of a reversed ship rolls over', async () => {
