@@ -1,4 +1,4 @@
-// What the player reads of how a tug of war ended (src/campaign/fight-words.ts).
+// What the player reads of a tug of war, in the fight and after it (src/campaign/fight-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
