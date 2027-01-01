@@ -1,5 +1,5 @@
 // Tells the owner through Sentry that something is wrong with the leaderboard or the usage service: both (their worker.ts) and
-// the job that checks runs (tools/leaderboard.ts) use this. Never put a player's name in a report.
+// the job that checks runs (services/leaderboard/github-actions/runs.ts) use this. Never put a player's name in a report.
 
 import { SENTRY_DSN } from '../../src/telemetry/sentry-dsn.ts';
 

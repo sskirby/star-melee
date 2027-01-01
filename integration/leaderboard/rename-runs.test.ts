@@ -1,5 +1,5 @@
 // Giving a run on the leaderboard the name its player has now, and the mark on one whose name was found rude (src/leaderboard/leaderboard.ts,
-// src/gauntlet/ui/gauntlet-ui.tsx). What the service and Claude do: unit/tools/leaderboard-names.test.ts. In its line on the list: e2e/gauntlet/gauntlet.spec.ts.
+// src/gauntlet/ui/gauntlet-ui.tsx). What the service and Claude do: unit/services/leaderboard/github-actions/rude-names/check.test.ts. In its line on the list: e2e/gauntlet/gauntlet.spec.ts.
 import { clearReports, errors } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';

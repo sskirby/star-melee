@@ -614,7 +614,7 @@ The comment at the top of each file in `src/` says what it is for.
 | `unit/` | Unit tests, each at the path of the file it is about: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts` |
 | `integration/` | Tests that play the whole game without a browser (`mise run test` runs both) |
 | `e2e/`, `live/` | Browser tests of the built game (`mise run e2e`), and of the live site |
-| `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)) |
+| `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)). Of each, `cloudflare/` is what runs there, and `github-actions/`, where there is one, what GitHub's jobs run |
 | `tools/` | Dev server, balance simulator and other scripts |
 | `tla/` | TLA+ models of online play (see `tla/README.md`) |
 | `public/` | Files copied into the build as they are |

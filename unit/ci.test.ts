@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ROUNDS } from '../pilots/authors/contestants.ts';
@@ -100,7 +100,7 @@ const ALL_HISTORY = /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/;
 
 for (const [file, step] of [
   ['pages.yml', '- run: npx vite build'],
-  ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay'],
+  ['leaderboard-check.yml', '- run: node services/leaderboard/github-actions/runs.ts replay'],
 ])
   test(`what counts the balance version in ${file} has all of main's history`, () => {
     const checkout = read(`.github/workflows/${file}`).split(step)[0].split('actions/checkout').at(-1)!;
@@ -147,7 +147,7 @@ test('a check of the leaderboard runs on one machine, one job after another', ()
 
 test('whichever job of a leaderboard check fails or runs out of time, the owner hears of it', () => {
   assert.match(checking, ON_FAILURE);
-  assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
+  assert.match(checking, /node services\/leaderboard\/github-actions\/runs\.ts failed$/m);
 });
 
 /** The steps of the job that saves what the leaderboard check found. */
@@ -155,18 +155,24 @@ const stepsOfSave = () => /^  save:\n([\s\S]*?)^  failed:/m.exec(checking)![1].s
 
 test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
   const steps = stepsOfSave();
-  const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
+  const names = steps.filter((s) => /rude-names\/check\.ts|npm ci/.test(s));
   assert.equal(names.length, 4);
   for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
   assert.match(names[3], /^if: contains\(steps\.\*\.outcome, 'failure'\)\n/);
-  assert.match(names[3], /leaderboard-names\.ts failed verdicts\.json/);
-  assert.match(steps.at(-1)!, /^if: needs\.fetch\.outputs\.runs != '0'\n {8}run: node tools\/leaderboard\.ts save/);
+  assert.match(names[3], /rude-names\/check\.ts failed verdicts\.json/);
+  assert.match(
+    steps.at(-1)!,
+    /^if: needs\.fetch\.outputs\.runs != '0'\n {8}run: node services\/leaderboard\/github-actions\/runs\.ts save/,
+  );
 });
 
 test('new names are judged also when no run waits', () => {
   assert.match(checking, /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
   assert.match(checking, /^ {6}names: \$\{\{ steps\.fetch\.outputs\.names \}\}$/m);
-  assert.match(read('tools/leaderboard.ts'), /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/);
+  assert.match(
+    read('services/leaderboard/github-actions/runs.ts'),
+    /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/,
+  );
 });
 
 const LISTING = `Listing tests:
@@ -404,11 +410,30 @@ test("a deploy that is run again finds the site it uploaded, not the first try's
   assert.deepEqual(names, Array(3).fill('github-pages-${{ github.run_attempt }}')); // the upload, and both tries at deploying it
 });
 
+/** A file of ours that a workflow or a mise task starts. */
+const STARTED = /\bnode (?:--\S+ )*([\w./-]+\.ts)\b/g;
+
+/** The files that start others of ours. */
+const STARTERS = [
+  'mise.toml',
+  ...globSync('.github/workflows/*.yml', { cwd: root }).filter((f) => read(f).search(STARTED) >= 0),
+];
+
+for (const starter of STARTERS)
+  test(`${starter} starts only files that are there`, () => {
+    const started = [...read(starter).matchAll(STARTED)].map((m) => m[1]);
+    assert.ok(started.length > 0);
+    assert.deepEqual(
+      started.filter((file) => !existsSync(new URL(file, root))),
+      [],
+    );
+  });
+
 /** An import of one of our own files that is there when the code runs. */
 const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 
 /** Our services on Cloudflare, with how many files each is made of at least. */
-const SERVICES = { leaderboard: 40, usage: 3 };
+const SERVICES = { leaderboard: 40, usage: 6 };
 
 /** A file of the repository, and every file of ours that it imports, and that one imports, and so on. */
 function reachedFrom(file: string, seen = new Set<string>()): Set<string> {
@@ -429,7 +454,8 @@ function notListed(workflow: string, files: Iterable<string>): string[] {
 
 for (const [service, files] of Object.entries(SERVICES))
   test(`the ${service} service is deployed again when any file of it changes`, () => {
-    const seen = reachedFrom(`services/${service}/worker.ts`);
+    const seen = reachedFrom(`services/${service}/cloudflare/worker.ts`);
+    reachedFrom('services/deploy.ts', seen); // what the deploy does first
     seen.add('services/package-lock.json'); // the wrangler that deploys it
     assert.ok(seen.size > files);
     assert.deepEqual(notListed(`${service}-deploy.yml`, seen), []);
@@ -440,15 +466,15 @@ for (const service of Object.keys(SERVICES)) {
     const commands = code(`${service}-deploy.yml`).match(/npx wrangler [^;)\n]+/g)!;
     assert.ok(commands.length > 4);
     assert.deepEqual(
-      commands.filter((c) => !c.endsWith(` --config ${service}/wrangler.json`)),
+      commands.filter((c) => !c.endsWith(` --config ${service}/cloudflare/wrangler.json`)),
       [],
     );
   });
 
   test(`the deploy of the ${service} service prepares that service`, () => {
     assert.deepEqual(
-      [...code(`${service}-deploy.yml`).matchAll(/cloudflare\.ts prepare (\S+)/g)].map((m) => m[1]),
-      [`services/${service}`],
+      [...code(`${service}-deploy.yml`).matchAll(/deploy\.ts prepare (\S+)/g)].map((m) => m[1]),
+      [`services/${service}/cloudflare`],
     );
   });
 
@@ -484,7 +510,7 @@ for (const folder of [...Object.keys(SERVICES), 'shared'])
 
 test('SERVICES has every service, so that these tests look at each', () => {
   assert.deepEqual(
-    globSync('services/*/wrangler.json', { cwd: root })
+    globSync('services/*/cloudflare/wrangler.json', { cwd: root })
       .map((f) => f.split('/')[1])
       .sort(),
     Object.keys(SERVICES).sort(),
@@ -511,7 +537,7 @@ function leaderboardCheck() {
 
 test("the job that plays strangers' leaderboard runs never has a secret, and the ones with the token never play a run", () => {
   for (const job of leaderboardCheck().jobs) {
-    const plays = /leaderboard\.ts replay/.test(job);
+    const plays = /runs\.ts replay/.test(job);
     assert.equal(/secrets\.|github\.token/.test(job), !plays, job.split('\n')[0]);
   }
 });

@@ -10,16 +10,20 @@ pressed, and came to the points it shows.
 | The runs that were sent and haven't arrived | `src/leaderboard/unsent-runs.ts` |
 | The runs finished with no name, which wait for one | `src/leaderboard/held-runs.ts` |
 | The secrets with which a browser can delete the runs it sent | `src/leaderboard/sent-runs.ts` |
-| The service that takes runs and gives out the list, a Cloudflare Worker | `services/leaderboard/worker.ts` |
-| Its database, Cloudflare's D1 | `services/leaderboard/migrations/` |
+| The service that takes runs and gives out the list, a Cloudflare Worker | `services/leaderboard/cloudflare/worker.ts` |
+| Its database, Cloudflare's D1 | `services/leaderboard/cloudflare/migrations/` |
 | The days of the daily run | `src/leaderboard/day.ts`, and in the game `src/leaderboard/daily.ts` |
-| The ships and fights it is drawn from | `services/leaderboard/roster.ts` |
-| Playing a run again | `src/leaderboard/gauntlet-replay.ts`, and for two players `src/leaderboard/coop-replay.ts`, started by `tools/replay-run.ts` |
-| What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
+| The ships and fights it is drawn from | `services/leaderboard/cloudflare/roster.ts` |
+| Playing a run again | `src/leaderboard/gauntlet-replay.ts`, and for two players `src/leaderboard/coop-replay.ts`, started by `services/leaderboard/github-actions/replay-run.ts` |
+| What GitHub's jobs do with the database and the replays | `services/leaderboard/github-actions/runs.ts`, which reaches the database with `services/shared/cloudflare.ts` |
 | The words that no name may have | `src/leaderboard/rude-names.ts` |
-| Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
+| Having Claude judge the names | `services/leaderboard/github-actions/rude-names/check.ts`, with the prompt from `services/leaderboard/github-actions/rude-names/judge.ts` |
+| How well it judges them | `services/leaderboard/github-actions/rude-names/evals/` ([how to run them](github-actions/rude-names/evals/README.md)) |
 | Which balance version a release has | `tools/balance.ts` |
-| The jobs | `.github/workflows/leaderboard-*.yml` |
+| The jobs: what puts the service on Cloudflare | `.github/workflows/leaderboard-deploy.yml`, with `services/deploy.ts` |
+| What plays the runs again, judges their names and puts them on the list | `.github/workflows/leaderboard-check.yml` |
+| What takes an entry off | `.github/workflows/leaderboard-remove.yml` |
+| What tests the judging of names, started by hand | `.github/workflows/leaderboard-rude-names-evals.yml` |
 | Reports to Sentry when something is wrong | `services/shared/report.ts` |
 
 ## How a run gets on the list
@@ -57,7 +61,7 @@ A replay can't tell who pressed the keys, or how fast the game ran while they di
 
 1. The service refuses a name that has one of the most blatant words in it (`src/leaderboard/rude-names.ts`), and the game says so while it is typed.
 2. Before the check puts a run on the list, it asks Claude whether the name is rude. Claude gets the name and nothing else. A
-   name that was judged before isn't asked about again. `evals/README.md` says how well this works, and what it costs.
+   name that was judged before isn't asked about again. `services/leaderboard/github-actions/rude-names/evals/README.md` says how well this works, and what it costs.
 3. A run whose name is rude is listed as "Pilot" and a number. On the list, its player sees a mark beside it, with a note that says why.
 4. Players can give any run they sent from the same browser the name they have now, in its line on the list. That name is judged
    before anyone sees it, in a check that the service starts for it. A rude one gets a stand-in too.
@@ -94,7 +98,7 @@ named, kept and deleted as those of one are, in the same table, where `partner` 
 - Each of them renames only their own part: the other's stays as the list has it. If Claude refuses the pair, whichever of them has the rude name has to change it.
 - Online the computers draw their chance apart from the fight's, so a run says if it was played there (`online`), and the replay does the same.
 - With a computer as wingman, `partner` says how well that flew (`computer`: `easy`, `normal` or `hard`) and has no keys: the replay flies it again. There is no second name on the run, and the page lists it as "Ann + Easy AI".
-- A release from before there were runs of two can't send one (`fileOf`, `tools/release-files.ts`).
+- A release from before there were runs of two can't send one (`fileOf`, `services/leaderboard/github-actions/release-files.ts`).
 
 ## What is kept
 
@@ -126,11 +130,11 @@ The owner hears of it from Sentry (project `star-melee`, environment `leaderboar
 | The service broke down over a request, such as one for the list. Said once in ten minutes by each copy of the service that Cloudflare runs, with the error's stack (in the bundle that `wrangler` made) | |
 | As many runs wait for their check as may, so the service takes no more. Said as often as the last | |
 
-To tell the runs' faults from its own, the check also replays `tools/good-run.json`, a run that is known to be good,
+To tell the runs' faults from its own, the check also replays `services/leaderboard/github-actions/good-run.json`, a run that is known to be good,
 whenever a run doesn't pass. If that one doesn't pass either, the check itself has failed.
 
 A report names what sent it as its release: the commit of the check, or the service's version at Cloudflare, with the time it was deployed.
-Why Claude gave no verdict is a short code there (`codeOf`, `tools/leaderboard-names.ts`), and as `reasonOf` puts it in the job's log.
+Why Claude gave no verdict is a short code there (`codeOf`, `services/leaderboard/github-actions/rude-names/check.ts`), and as `reasonOf` puts it in the job's log.
 
 The game reports none of the 5xx answers, as the service does. But the service says nothing when it can't start at all, or when Cloudflare stops it for taking too long,
 and Cloudflare answers in its place. A browser may not let the game read such an answer: then it looks like a service out of reach, which the game only logs, but for a run that failed to be sent three times.
@@ -204,4 +208,4 @@ The account has limits (`services/README.md`). A full list is up to 200 rows, th
 the best 100 on the newest balance version, so
 the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best.
 
-`services/README.md` says how to try it locally. The unit tests (`unit/services/leaderboard/worker.test.ts`; of the job: `unit/tools/leaderboard.test.ts`) run the service in Node on a SQLite database.
+`services/README.md` says how to try it locally. The unit tests (`unit/services/leaderboard/cloudflare/worker.test.ts`; of the job: `unit/services/leaderboard/github-actions/runs.test.ts`) run the service in Node on a SQLite database.

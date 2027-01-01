@@ -6,10 +6,13 @@ Two small services on Cloudflare: Workers, each with a D1 database of its own. T
 |---|---|
 | `services/leaderboard/` | The shared gauntlet leaderboard ([how it works](leaderboard/README.md)) |
 | `services/usage/` | How the game is played ([how it works](usage/README.md)) |
-| `services/shared/` | What any service may use: reading what was sent, telling the owner of trouble through Sentry, and telling senders apart for the limit on how much each may send |
+| `services/<service>/cloudflare/` | What runs on Cloudflare: the Worker, its database's migrations, and `wrangler.json`. `.github/workflows/<service>-deploy.yml` puts it there |
+| `services/<service>/github-actions/` | What runs on GitHub, for the service's other workflows, `.github/workflows/<service>-*.yml`. Each says at its top where its code is. Only the leaderboard has any |
+| `services/shared/` | What any service may use: reading what was sent, asking Cloudflare about our databases from GitHub's jobs, telling the owner of trouble through Sentry, and telling senders apart for the limit on how much each may send |
+| `services/deploy.ts` | What a deploy does before wrangler: make the database and the web address, if there are none |
 | `services/package.json` | wrangler, which deploys them all. Apart from the game's packages, which every CI job installs |
 
-A service never imports from another's folder. What two of them need goes in `services/shared/`, and what the game needs too in `src/`. (The usage page, `src/pages/tools/usage.html`, is not part of the game, and takes the shape of its totals from `services/usage/totals.ts`.)
+A service never imports from another's folder. What two of them need goes in `services/shared/`, and what the game needs too in `src/`. (The usage page, `src/pages/tools/usage.html`, is not part of the game, and takes the shape of its totals from `services/usage/cloudflare/totals.ts`.)
 
 ## Setting up the account
 
@@ -30,6 +33,6 @@ of the rows written (`services/usage/README.md`, Limits). Beyond the limits they
 From this folder, after `npm ci`, with `usage` in place of `leaderboard` for the other one:
 
 ```sh
-npx wrangler d1 migrations apply star-melee-leaderboard --local --config leaderboard/wrangler.json
-npx wrangler dev --config leaderboard/wrangler.json
+npx wrangler d1 migrations apply star-melee-leaderboard --local --config leaderboard/cloudflare/wrangler.json
+npx wrangler dev --config leaderboard/cloudflare/wrangler.json
 ```

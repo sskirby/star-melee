@@ -31,7 +31,7 @@ for (const name of ['localhost', '[::1]'])
 test('every test file with code that speaks of fetch has unit/support/no-network.ts', () => {
   const asks = new Set(
     filesWith(
-      globSync('{src,services,tools,pilots,evals,unit,integration}/**/*.{ts,tsx}', {
+      globSync('{src,services,tools,pilots,unit,integration}/**/*.{ts,tsx}', {
         cwd: ROOT,
         exclude: ['**/node_modules/**'],
       }),

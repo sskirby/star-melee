@@ -1,9 +1,9 @@
-// What the game sends about how it is played, and the service that keeps it (services/usage/worker.ts) takes: one visit, with the
+// What the game sends about how it is played, and the service that keeps it (services/usage/cloudflare/worker.ts) takes: one visit, with the
 // match that has just ended if there is one, its fights, and the ships in them. Every row is a table's row with the same column
-// names, which services/usage/migrations explains. The service fills in the columns that aren't here: the ids that join the rows,
+// names, which services/usage/cloudflare/migrations explains. The service fills in the columns that aren't here: the ids that join the rows,
 // the times and the country. It has no page and imports nothing of the game's, so that the service can check rows with it.
 
-/** Where the service is: its name in services/usage/wrangler.json, at the account's address. */
+/** Where the service is: its name in services/usage/cloudflare/wrangler.json, at the account's address. */
 export const USAGE_SERVICE = 'https://star-melee-usage.sskirby-melee.workers.dev';
 
 /** Whether a value may stand in a column. */
@@ -94,7 +94,7 @@ export const VISIT = {
 export const MATCH = {
   match_id: isId,
   shared_online_match_id: orNull(word),
-  /** 'watching' is the old word for 'spectator', and kept as that (services/usage/worker.ts). The last release to send it is e19971a, of 31 December 2026 (UTC). */
+  /** 'watching' is the old word for 'spectator', and kept as that (services/usage/cloudflare/worker.ts). The last release to send it is e19971a, of 31 December 2026 (UTC). */
   browser_role: oneOf('local', 'host', 'guest', 'spectator', 'watching'),
   mode: oneOf('melee', 'gauntlet', 'campaign', 'practice'),
   melee_sides: oneOf('duel', 'free', 'teams', 'pve', 'not-applicable'),

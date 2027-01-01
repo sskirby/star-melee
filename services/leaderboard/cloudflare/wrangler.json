@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "star-melee-leaderboard",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "version_metadata": { "binding": "VERSION" },
+  "d1_databases": [{ "binding": "DB", "database_name": "star-melee-leaderboard", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "SENDING", "namespace_id": "1", "simple": { "limit": 2, "period": 60 } },
+    { "name": "DELETING", "namespace_id": "2", "simple": { "limit": 10, "period": 60 } }]
+}

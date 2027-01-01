@@ -1,5 +1,5 @@
 // Playing a gauntlet run of two again, as src/leaderboard/gauntlet-replay.ts does those of one. That it is in a release tells the job that checks
-// runs that the release knows of these (tools/release-files.ts): an older one would play the first ship's keys alone. No DOM and no npm packages.
+// runs that the release knows of these (services/leaderboard/github-actions/release-files.ts): an older one would play the first ship's keys alone. No DOM and no npm packages.
 
 import { AIPilot } from '../ai/ai.ts';
 import type { Config } from '../config/types.ts';

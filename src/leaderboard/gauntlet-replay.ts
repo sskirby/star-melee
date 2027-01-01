@@ -1,5 +1,5 @@
 // Playing a whole gauntlet run again from what a player sent, to see what it really came to. The job that checks the
-// shared leaderboard runs this file of the release the run was played on (tools/replay-run.ts), so whatever a fight of
+// shared leaderboard runs this file of the release the run was played on (services/leaderboard/github-actions/replay-run.ts), so whatever a fight of
 // the gauntlet is started with has to come from GauntletRun.start, as in the game. No DOM and no npm packages.
 
 import { AIPilot } from '../ai/ai.ts';

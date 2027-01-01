@@ -1,9 +1,9 @@
-// Runs played in the real game, and played again by the job that checks them (tools/leaderboard.ts), each with its own release.
+// Runs played in the real game, and played again by the job that checks them (services/leaderboard/github-actions/runs.ts), each with its own release.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { check, type Checked } from '../../tools/leaderboard.ts';
+import { check, type Checked } from '../../services/leaderboard/github-actions/runs.ts';
 import { goodRun } from '../support/gauntlet-player.ts';
 import {
   bare,
@@ -16,7 +16,7 @@ import {
   second,
   DAY,
   START,
-} from '../../unit/tools/releases.set-up.ts';
+} from '../../unit/services/leaderboard/github-actions/releases.set-up.ts';
 
 const AT = START + 4 * DAY;
 type Job = Parameters<typeof check>[1][number];

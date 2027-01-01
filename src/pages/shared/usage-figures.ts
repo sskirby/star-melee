@@ -1,4 +1,4 @@
-// What the usage page says (src/pages/tools/usage.tsx), worked out from the service's totals (services/usage/totals.ts) for what is picked on it: how the
+// What the usage page says (src/pages/tools/usage.tsx), worked out from the service's totals (services/usage/cloudflare/totals.ts) for what is picked on it: how the
 // ships do against their scores, which options earn their place, and who plays. It never touches the page.
 
 import {
@@ -9,7 +9,7 @@ import {
   type Option,
   type Slice,
   type Totals,
-} from '../../../services/usage/totals.ts';
+} from '../../../services/usage/cloudflare/totals.ts';
 import { ROSTER_LINE, winRateAgainst } from './score-line.ts';
 
 /** What is picked at the top of the page. */

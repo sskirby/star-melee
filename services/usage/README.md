@@ -10,10 +10,10 @@ goes on when the host reloads.
 | What the game tells of a match: its options, its fights, and how each ship did | `src/match/match-usage.ts` |
 | What happened in its online games, step by step | `src/online/online-log.ts` |
 | What it tells of the visit, and sending it all | `src/app/usage-sender.ts` |
-| The service that takes it, a Cloudflare Worker | `services/usage/worker.ts` |
-| The totals that it counts for the page | `services/usage/totals.ts` |
+| The service that takes it, a Cloudflare Worker | `services/usage/cloudflare/worker.ts` |
+| The totals that it counts for the page | `services/usage/cloudflare/totals.ts` |
 | The page, at https://sskirby.github.io/star-melee/tools/usage.html | `src/pages/tools/usage.html`, `src/pages/tools/usage.tsx`, and `src/pages/shared/usage-figures.ts` for the numbers and when one is enough to act on |
-| Its database, Cloudflare's D1, with what each column means | `services/usage/migrations/` |
+| Its database, Cloudflare's D1, with what each column means | `services/usage/cloudflare/migrations/` |
 | Deploying it | `.github/workflows/usage-deploy.yml`, once the account is set up (`services/README.md`) |
 
 ## The tables
@@ -83,11 +83,11 @@ The key is the secret `USAGE_PAGE_KEY` of the GitHub repository (Settings, Secre
 The deploy hands it on to the service, so run the workflow "Deploy the usage service" after setting or changing it. Whoever reads the totals without the page sends it along:
 `GET /totals` with the header `authorization: Bearer <key>`.
 
-A new option gets a line in `OPTIONS` (`services/usage/totals.ts`) and a name in `src/pages/shared/usage-figures.ts`; a new setting only the name.
+A new option gets a line in `OPTIONS` (`services/usage/cloudflare/totals.ts`) and a name in `src/pages/shared/usage-figures.ts`; a new setting only the name.
 
 ## Another column
 
-Add it to `src/telemetry/usage-rows.ts` and in a new file in `services/usage/migrations/`, with a default for the rows there are. A page may stay open for days, so
+Add it to `src/telemetry/usage-rows.ts` and in a new file in `services/usage/cloudflare/migrations/`, with a default for the rows there are. A page may stay open for days, so
 the service must go on taking messages without the new column, with a value that says it isn't known.
 
 ## Another word in a column
@@ -99,7 +99,7 @@ is open keeps the words of its own release until it is loaded again. So the serv
 - **A word that the game no longer sends**, as it was renamed or removed, stays listed for at least a month, with a comment that names the last release that sent it. Take it out once no match
   of the last month came from that release or an older one: `matches` has the time (`ended_at`) and `visits` the `game_version`, joined by `visit_id`. (`visits` alone won't do, as a page that
   was opened long ago may still send matches.)
-- **A renamed word** is stored by its new name, whichever arrives: the PR that renames it also has `services/usage/worker.ts` change the old one before it is kept. The rows from before keep the old one,
+- **A renamed word** is stored by its new name, whichever arrives: the PR that renames it also has `services/usage/cloudflare/worker.ts` change the old one before it is kept. The rows from before keep the old one,
   as rows are never changed, so what counts them takes both.
 
 What comes from `config/` (`ship_id`, `special_rule`, `mission_id`...) is any `word`, so that a new ship needs no new service. A renamed one has rows by both names, too.
@@ -113,7 +113,7 @@ refuses everything beyond until midnight UTC. So this service takes 50,000 rows 
 Nothing is ever charged.
 
 Counting the totals reads each visit, match, fight and ship some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
-From 125,000 rows on (some 20,000 duels, or fewer with much online play, as the steps of online games count there too) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`services/usage/totals.ts`).
+From 125,000 rows on (some 20,000 duels, or fewer with much online play, as the steps of online games count there too) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`services/usage/cloudflare/totals.ts`).
 
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
@@ -132,4 +132,4 @@ Sentry hears of it. The service says each thing once in ten minutes at most, fro
 A page says nothing when it can't reach the service, sends too often, or is told that the service has a trouble of its own (any 5xx): its match is then lost.
 Nobody hears of a service that can't even start, as Cloudflare answers for it: that shows in the matches that stop coming.
 
-`services/README.md` says how to try it locally. The unit tests (`unit/services/usage/worker.test.ts`) run the service in Node on a SQLite database.
+`services/README.md` says how to try it locally. The unit tests (`unit/services/usage/cloudflare/worker.test.ts`) run the service in Node on a SQLite database.

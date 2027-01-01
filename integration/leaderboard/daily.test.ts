@@ -1,4 +1,4 @@
-// The daily run in the real game: what everyone flies on a day, its lists, and what is sent of it. (Its service: unit/services/leaderboard/worker.daily.test.ts.)
+// The daily run in the real game: what everyone flies on a day, its lists, and what is sent of it. (Its service: unit/services/leaderboard/cloudflare/worker.daily.test.ts.)
 import { clearReports, counted, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

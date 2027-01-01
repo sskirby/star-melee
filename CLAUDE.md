@@ -7,7 +7,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
 what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
-`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `rude-names-evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -126,7 +126,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
   take the campaign first (`wayOf(c, patrol)`): its fights (`src/campaign/campaign-fight.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
 - **Computer pilot:** `src/ai/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
-- **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
+- **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. In it, a folder says where the code runs: `cloudflare/` (the Worker and its database) or `github-actions/` (what its workflows start). What any of them may need goes in `services/shared/`: `services/README.md`.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `pilots/guest-pilot.ts`. A new kind of
   thing that they should know of goes in `pilots/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/pages/arena.tsx`.
 - **New kind of thing in the world:** its type in `src/sim/world/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/world/things.ts`: what online play

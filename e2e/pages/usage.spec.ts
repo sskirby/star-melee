@@ -1,5 +1,5 @@
-// The page of how the game is played (tools/usage.html). Its numbers: unit/src/pages/shared/usage-figures.test.ts, and what the service counts: unit/services/usage/totals.test.ts.
-import type { PackedTotals, Totals } from '../../services/usage/totals.ts';
+// The page of how the game is played (tools/usage.html). Its numbers: unit/src/pages/shared/usage-figures.test.ts, and what the service counts: unit/services/usage/cloudflare/totals.test.ts.
+import type { PackedTotals, Totals } from '../../services/usage/cloudflare/totals.ts';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures.ts';
 

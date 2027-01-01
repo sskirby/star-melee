@@ -1,5 +1,5 @@
 // What the usage service is told of a match (src/match/match-usage.ts), from the real game in Node.
-// Online: unit/src/online/online.match-usage.test.ts. How it is sent: unit/src/app/usage-sender.test.ts. What the service does with it: unit/services/usage/worker.test.ts.
+// Online: unit/src/online/online.match-usage.test.ts. How it is sent: unit/src/app/usage-sender.test.ts. What the service does with it: unit/services/usage/cloudflare/worker.test.ts.
 import { options as sentry } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import '../../unit/support/chance.ts';
 import { test } from 'node:test';
