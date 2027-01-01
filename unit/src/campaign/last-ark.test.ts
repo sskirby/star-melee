@@ -12,9 +12,9 @@ import { hexDistance } from '../../../src/maths/hex.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
-import { loadedWith } from './state.set-up.ts';
 import { begin } from './last-ark.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -239,8 +239,8 @@ test("a wreck that names what a tweak took away since doesn't spoil the campaign
 
 test('junk in place of what is in the wreck is no campaign', () => {
   const c = begin(RICH);
-  assert.equal(loadedWith(c, { lastArk: { blueprints: [3] } }), null);
-  for (const fallen of [{ name: 3 }, { name: 'Plan B', perk: 5 }]) assert.equal(loadedWith(c, { fallen }), null);
+  assert.equal(reload(c, { lastArk: { blueprints: [3] } }), null);
+  for (const fallen of [{ name: 3 }, { name: 'Plan B', perk: 5 }]) assert.equal(reload(c, { fallen }), null);
 });
 
 test('a campaign with a wreck is the same after it was kept', () => {
@@ -356,7 +356,7 @@ test("a rare mod can't be got out of the wreck", () => {
 test('what is left of an ark from before there were mods is as many as its parts come to', () => {
   const c = begin(RICH),
     lastArk = { ...c.state.lastArk, mods: undefined, refits: ['smelter', 'plating', 'jammer'] };
-  assert.deepEqual(loadedWith(c, { lastArk })!.state.lastArk!.mods, ['salvage', 'stealth']);
+  assert.deepEqual(reload(c, { lastArk })!.state.lastArk!.mods, ['salvage', 'stealth']);
 });
 
 for (const [what, option] of [

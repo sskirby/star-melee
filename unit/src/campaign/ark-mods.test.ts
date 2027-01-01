@@ -38,9 +38,9 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { hexIndex, reload, withRules } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
-import { hexIndex, loadedWith, withRules } from './state.set-up.ts';
 import { destroy, unhurt, until } from '../sim/arena.ts';
 import type { ArkMod, ArkModLevel, CampaignGift, CampaignPlace, FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
@@ -943,7 +943,7 @@ for (const [what, wrong] of [
   ['in an offer that is no list', { modOffers: ['bays'] }],
 ] as const) {
   test(`a kept campaign with a mod ${what} is refused`, () => {
-    assert.equal(loadedWith(bare(), wrong), null);
+    assert.equal(reload(bare(), wrong), null);
   });
 }
 
@@ -1086,6 +1086,6 @@ for (const wrong of [
   { lastArk: { blueprints: [], refits: 5 } },
 ]) {
   test(`a kept campaign with ${JSON.stringify(wrong)} is refused`, () => {
-    assert.equal(loadedWith(bare(), wrong), null);
+    assert.equal(reload(bare(), wrong), null);
   });
 }

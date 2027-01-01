@@ -17,7 +17,7 @@ import { advance } from '../../../src/campaign/quests.ts';
 import { captainOf } from '../../../src/campaign/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../../../src/config/types.ts';
 import { readJson } from '../../support/helpers.ts';
-import { reload } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
 

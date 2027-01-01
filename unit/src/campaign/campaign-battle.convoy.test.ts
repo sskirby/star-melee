@@ -8,7 +8,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { byId } from '../sim/arena.ts';
 import { flyBattle } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { crews, endBattle, reload } from './battle-end.set-up.ts';
+import { crews, endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),

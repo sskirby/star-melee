@@ -10,9 +10,9 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { coverUp, reload } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
-import { coverUp, loadedWith } from './state.set-up.ts';
 import type { ArkMod, CampaignPlace } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
@@ -627,8 +627,8 @@ test('the map says of a far hex when the ark can jump again', () => {
 
 test('a campaign that says anything but yes to whether its rare mod was offered is not read', () => {
   const c = at();
-  assert.equal(loadedWith(c, { rareOffered: 'x' }), null);
-  assert.ok(loadedWith(c, { rareOffered: true }));
+  assert.equal(reload(c, { rareOffered: 'x' }), null);
+  assert.ok(reload(c, { rareOffered: true }));
 });
 
 test('when the ark last jumped and took a battle back is kept', () => {
@@ -640,7 +640,7 @@ test('when the ark last jumped and took a battle back is kept', () => {
 
 for (const when of ['jumped', 'tookBack'] as const) {
   test(`a campaign whose ${when} is no turn is not read`, () => {
-    assert.equal(loadedWith(at(), { [when]: 'x' }), null);
+    assert.equal(reload(at(), { [when]: 'x' }), null);
   });
 }
 

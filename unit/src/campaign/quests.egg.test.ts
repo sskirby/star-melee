@@ -8,7 +8,8 @@ import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { callOf, ended, noneLeft, places, reloadWith, shipped, ships, upgrades } from './quests.set-up.ts';
 
 const EGG = shipped.quests.list.find((q) => q.id === 'egg')!,

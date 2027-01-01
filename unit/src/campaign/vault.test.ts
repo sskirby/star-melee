@@ -9,7 +9,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { sized } from '../../../src/campaign/factions.ts';
 import { readJson, unsigned } from '../../support/helpers.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 

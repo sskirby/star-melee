@@ -9,9 +9,8 @@ import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } fro
 import { lotText } from '../../../src/campaign/campaign-words.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson } from '../../support/helpers.ts';
-import { reload } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
-import { loadedWith } from './state.set-up.ts';
 import type { CampaignMarket } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
@@ -356,7 +355,7 @@ test('there is no trading during a battle', () => {
 
 /** The market with this changed in what it has on offer, as it loads: null if it is refused. */
 const loadedWithStalls = (c: Campaign, over: object) =>
-  loadedWith(c, { places: [{ ...c.state.places[0], market: { ...stalls(c), ...over } }] });
+  reload(c, { places: [{ ...c.state.places[0], market: { ...stalls(c), ...over } }] });
 
 test('a kept campaign with nonsense in its market is not gone on with', () => {
   const c = trading();
@@ -470,7 +469,7 @@ test('a campaign with a bought probe is kept', () => {
 
 test("a kept campaign can't have more bought probes than probes", () => {
   const { c } = probeReady();
-  assert.equal(loadedWith(c, { probes: { left: 0, next: 1, extra: 1 } }), null);
+  assert.equal(reload(c, { probes: { left: 0, next: 1, extra: 1 } }), null);
 });
 
 /** A market whose deal brings a blueprint, crew and a mod at once. */

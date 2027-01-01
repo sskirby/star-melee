@@ -11,7 +11,8 @@ import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, rockAt } from '../sim/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

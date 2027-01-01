@@ -1,12 +1,5 @@
-// How battles of the campaign end, in the tests, and the campaign as it loads afterwards.
-import { type Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
-import { loadConfig } from '../../../src/config/config.ts';
-import { readJson } from '../../support/helpers.ts';
-
-const {
-  ships,
-  gauntlet: { upgrades },
-} = loadConfig(readJson);
+// How battles of the campaign end, in the tests.
+import type { Campaign, Outcome } from '../../../src/campaign/campaign.ts';
 
 /** The crew of each of the ark's ships. */
 export const crews = (c: Campaign): number[] => c.state.fleet.map((s) => s.crew);
@@ -34,7 +27,3 @@ export const endBattle = (
   c: Campaign,
   { ours = crews(c), theirs, flew, held, stopped, rebels, taken }: BattleEnd,
 ): Outcome => c.settle([ours, theirs], flew, held, stopped, rebels, taken);
-
-/** The campaign after the page was loaded again, by its own rules and the shipped ships: null if it doesn't load. */
-export const reload = (c: Campaign): Campaign | null =>
-  parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades);

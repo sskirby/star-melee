@@ -10,8 +10,11 @@ const {
   gauntlet: { upgrades },
 } = loadConfig(readJson);
 
-/** The campaign as it loads with this in place of what it saved, by its own rules and the shipped ships: null if it is refused. */
-export const loadedWith = (c: Campaign, over: object): Campaign | null =>
+/**
+ * The campaign after the page was loaded again, by its own rules and the shipped ships: null if it doesn't load.
+ * `over`: what was saved otherwise than it is now.
+ */
+export const reload = (c: Campaign, over: object = {}): Campaign | null =>
   parseCampaign(JSON.stringify({ ...c.state, ...over }), c.rules, ships, upgrades);
 
 /** The number by which the campaign's state knows a hex. */

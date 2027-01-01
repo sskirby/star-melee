@@ -18,9 +18,9 @@ import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { lend, questsOf } from '../../../src/campaign/quests.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
-import { coverUp, loadedWith } from './state.set-up.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
@@ -589,7 +589,7 @@ test('a kept campaign with nonsense in its terrain or probes is refused', () => 
     { charted: ['x'] },
     { swung: 'x' },
   ]) {
-    assert.equal(loadedWith(c, over), null, JSON.stringify(over));
+    assert.equal(reload(c, over), null, JSON.stringify(over));
   }
 });
 
@@ -777,7 +777,7 @@ test('the turn after the ark was caught can be one of lying low again', () => {
 
 test('a kept campaign that says wrongly whether the turn was busy is refused', () => {
   const caught = caughtInNebula();
-  assert.equal(loadedWith(caught, { busy: 'x' }), null);
+  assert.equal(reload(caught, { busy: 'x' }), null);
 });
 
 test('a turn in which the ark has worked is no turn of lying low', () => {

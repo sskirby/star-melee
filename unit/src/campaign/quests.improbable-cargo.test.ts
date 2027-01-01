@@ -6,7 +6,7 @@ import { hasSpot, nothing, oddityOf, questsHere } from '../../../src/campaign/qu
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { reload } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { answerCall, ended, foretell, on, placeOf, reloadWith, shipped, ships, start, win } from './quests.set-up.ts';
 
 const { oddities } = shipped.quests;

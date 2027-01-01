@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, stepOf } from '../../../src/campaign/quests.ts';
 import { equip } from './equipped.ts';
-import { crews, endBattle, reload } from './battle-end.set-up.ts';
+import { crews, endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { go, on } from './quests.set-up.ts';
 
 const duel = () => on('last-duel', { ship: 'kharr_raptor' });

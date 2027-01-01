@@ -11,7 +11,8 @@ import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/camp
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),

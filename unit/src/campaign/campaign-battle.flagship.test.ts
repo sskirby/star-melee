@@ -16,7 +16,8 @@ import { readJson } from '../../support/helpers.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/flagship.set-up.ts';
 import { lastFight, lastBattle, told, rebelsHeld } from './flagship.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, reload } from './battle-end.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { foretell } from './quests.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -59,23 +60,20 @@ function escortsInReserve() {
   w.step([{}]);
   return { w, b, e };
 }
-/** Beats the escort that is there, and waits until the next one is in and can be hurt. */
-function nextEscort({ w, e }: ReturnType<typeof escortsInReserve>) {
-  e.invuln = 0;
-  beat(w, e);
+/** Once an escort is beaten: waits until the next one is in and can be hurt. */
+function nextEscort(w: World) {
   for (let i = 0; i < 30 / w.dt && !w.ships[2].alive; i++) still(w, w.dt);
   assert.ok(w.ships[2].alive);
   still(w, 4); // (it can't be hurt as it comes in)
 }
 
 test('the shield waits for escorts in reserve too', () => {
-  const fight = escortsInReserve(),
-    { w, b, e } = fight;
+  const { w, b, e } = escortsInReserve();
   assert.equal(holdText(w), 'Shielded: beat its 2 escorts');
   e.invuln = 0;
   beat(w, e);
   assert.deepEqual([b.flagship!.phase, holdText(w)], [1, 'Shielded: beat its last escort']);
-  nextEscort(fight);
+  nextEscort(w);
   assert.equal(b.flagship!.phase, 1);
   beat(w, w.ships[2]);
   assert.equal(b.flagship!.phase, 2);

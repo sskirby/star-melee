@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type QuestState } from '../../../src/campaign/quests.ts';
-import { reload } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { guards, on, onCard, reloadWith, shipped, step, written } from './quests.set-up.ts';
 
 /** The last duel was taken on. */

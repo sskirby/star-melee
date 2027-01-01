@@ -5,7 +5,8 @@ import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, lend, nothing, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle, reload } from './battle-end.set-up.ts';
+import { crews, endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { answerCall, ended, foesWith, on, onCard, placeOf, ships, start, step, win } from './quests.set-up.ts';
 
 /** The trojan freighter was taken on, about the guards of the mine. */

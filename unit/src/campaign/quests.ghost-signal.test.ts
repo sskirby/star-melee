@@ -17,7 +17,7 @@ import {
   takeOn,
 } from '../../../src/campaign/quests.ts';
 import { arkAt } from './ark.set-up.ts';
-import { reload } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { answerCall, arkStays, draw, onCard, shipped, start, step } from './quests.set-up.ts';
 
 /** A campaign that is after the ghost signal, on a map with nothing else on it. */
