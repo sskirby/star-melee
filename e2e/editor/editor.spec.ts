@@ -756,3 +756,10 @@ test('the sound board compares with the default only a sound of the game that a 
   await expect(compare('mine_own')).toHaveCount(0);
   await expect(compare('railgun')).toHaveCount(0);
 });
+
+test('the sound board says when each sound plays', async ({ page }) => {
+  await page.goto('tools/sound-board.html');
+  await expect(page.locator('.card[data-name="shellThump"] .when')).toHaveText(
+    "Fired: the Chrome Raider's Blast Shells.",
+  );
+});

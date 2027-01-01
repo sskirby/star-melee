@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee sound board</title>
-  <!-- Every recipe in config/sound.json with a play button, for working on sounds.
+  <!-- Every recipe in config/sound.json with when the game plays it and a play button, for working on sounds.
        Part of the site, linked from the config editor, and plays the player's saved tweaks (src/pages/shared/page-config.ts).
        Save a change in the editor (or, on the dev server, in config/sound.json) and press "Reload recipes" to hear it.
        Beside it, on the dev server, "Compare with main" plays the same sound from the main branch on GitHub; on the
@@ -18,9 +18,10 @@
     button { background: #15203a; color: #cfd8ea; border: 1px solid #2c3d63; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
     button:hover { border-color: #f2c14e; }
     main { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 16px; }
-    .card { background: #0c1326; border: 1px solid #1d2944; border-radius: 6px; padding: 8px 10px; }
+    .card { display: flex; flex-direction: column; background: #0c1326; border: 1px solid #1d2944; border-radius: 6px; padding: 8px 10px; }
     .card .name { font-weight: 600; color: #e8eefc; }
-    .card .uses { color: #7d8db0; font-size: 11px; min-height: 14px; margin: 2px 0 6px; overflow-wrap: anywhere; }
+    .card .when { font-size: 12px; margin-top: 2px; }
+    .card .uses { color: #7d8db0; font-size: 11px; min-height: 14px; margin: 2px 0 auto; padding-bottom: 6px; overflow-wrap: anywhere; }
     .card canvas { width: 100%; height: 36px; display: block; background: #060a16; border-radius: 3px; }
     .card .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
     .card .stats { margin-left: auto; color: #7d8db0; font-size: 11px; }

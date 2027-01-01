@@ -1,4 +1,4 @@
-// The sound board (tools/sound-board.html): every recipe of config/sound.json with a button that plays it, and one that compares.
+// The sound board (tools/sound-board.html): every recipe of config/sound.json with when the game plays it, a button that plays it here, and one that compares.
 
 import * as sentry from '../../telemetry/sentry.ts';
 import { startErrorReporting } from '../../telemetry/telemetry.ts';
@@ -8,6 +8,7 @@ import { readShipped } from '../../config/shipped-config.ts';
 import { loadConfig } from '../../config/config.ts';
 import { sameJson } from '../../config/merge-patch.ts';
 import { PROTOCOL_VERSION } from '../../online/protocol.ts';
+import { whenPlayed } from './when-played.ts';
 import { $ } from '../../browser/element.ts';
 import type { SoundSettings } from '../../config/sound-recipe.ts';
 
@@ -131,6 +132,7 @@ function build(): void {
   board.textContent = '';
   const uses: Record<string, string[]> = {};
   for (const [ev, name] of Object.entries(mine.cfg.events)) if (name) (uses[name] ??= []).push(ev);
+  const when = whenPlayed(mine, config.ships);
   for (const name of Object.keys(mine.cfg.sounds)) {
     const card = document.createElement('div');
     card.className = 'card';
@@ -138,6 +140,9 @@ function build(): void {
     const title = document.createElement('div');
     title.className = 'name';
     title.textContent = name + (mine.cfg.sounds[name].loop ? ' (loop)' : '');
+    const told = document.createElement('div');
+    told.className = 'when';
+    told.textContent = when[name];
     const used = document.createElement('div');
     used.className = 'uses';
     used.textContent = (uses[name] ?? []).join(', ');
@@ -171,7 +176,7 @@ function build(): void {
     )
       row.append(otherBtn);
     row.append(st);
-    card.append(title, used, canvas, row);
+    card.append(title, told, used, canvas, row);
     board.append(card);
   }
   status.textContent = problem ?? `${Object.keys(mine.cfg.sounds).length} sounds`;

@@ -286,8 +286,9 @@ game is silent until then. The speaker button in the bottom-right corner shows w
 sound is on, muted, or waiting for a key press, and toggles mute when clicked.
 
 Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
-tweaks editor links to (locally `/tools/sound-board.html`): it plays each sound, your saved tweaks included, draws its
-waveform and compares it with the game's own (on the dev server, `mise run serve`, with `main`'s).
+tweaks editor links to (locally `/tools/sound-board.html`): it says when each sound plays,
+plays it, your saved tweaks included, draws its waveform and compares it with the game's own (on the dev server,
+`mise run serve`, with `main`'s).
 
 Every `config/sound.json` setting outside the recipes, including every event name, is in
 [docs/config-reference.md](docs/config-reference.md#configsoundjson).
