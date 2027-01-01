@@ -12,7 +12,7 @@ goes on when the host reloads.
 | What it tells of the visit, and sending it all | `src/app/usage-sender.ts` |
 | The service that takes it, a Cloudflare Worker | `services/usage/worker.ts` |
 | The totals that it counts for the page | `services/usage/totals.ts` |
-| The page, at https://sskirby.github.io/star-melee/tools/usage.html | `tools/usage.html`, `src/pages/tools/usage.tsx`, and `src/pages/shared/usage-figures.ts` for the numbers and when one is enough to act on |
+| The page, at https://sskirby.github.io/star-melee/tools/usage.html | `src/pages/tools/usage.html`, `src/pages/tools/usage.tsx`, and `src/pages/shared/usage-figures.ts` for the numbers and when one is enough to act on |
 | Its database, Cloudflare's D1, with what each column means | `services/usage/migrations/` |
 | Deploying it | `.github/workflows/usage-deploy.yml`, once the account is set up (`services/README.md`) |
 

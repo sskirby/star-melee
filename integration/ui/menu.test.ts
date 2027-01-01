@@ -20,7 +20,7 @@ const PICKS = 'starMelee.picks';
 
 test('the game has the same name everywhere, and nowhere its old one', async () => {
   const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
-  const page = read('index.html'),
+  const page = read('src/pages/index.html'),
     app = JSON.parse(read('public/manifest.webmanifest')) as Record<string, string>;
   const p = await openGame();
   const title = /<title>(.*)<\/title>/.exec(page)?.[1],

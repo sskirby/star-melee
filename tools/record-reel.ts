@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 // The Playwright that comes with the machine (with its own Chromium), not a project dependency.
 const { chromium }: typeof import('@playwright/test') = require('playwright');
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const configFile = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 const out = path.resolve(process.argv[2] ?? 'star-melee-reel.mp4');
 const FPS = 30;
 const SIZE = { width: 1280, height: 720 };
@@ -53,8 +53,8 @@ const MATCHES = [
 ];
 
 // Record the built game, the same files GitHub Pages serves.
-await build({ root, logLevel: 'warn' });
-const server = await preview({ root, preview: { port: 0, host: '127.0.0.1' } });
+await build({ configFile, logLevel: 'warn' });
+const server = await preview({ configFile, preview: { port: 0, host: '127.0.0.1' } });
 const url = server.resolvedUrls?.local[0];
 if (!url) throw new Error('the preview server has no local URL');
 

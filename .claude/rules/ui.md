@@ -1,7 +1,5 @@
 ---
 paths:
-  - "styles.css"
-  - "*.html"
   - "src/**/*.tsx"
   - "src/**/ui/**"
   - "src/ui/**"
@@ -27,7 +25,7 @@ They are styled with Tailwind utility classes in the markup (Tailwind 4 through
 its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
 `Badge`...) live in `src/ui/kit/ui-kit.tsx` and own their classes: use them, and add
 one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
-`styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
+`src/pages/shared/styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
 `border-line`, `bg-panel/85`...) rather than new hex values; `mise run lint` finds those in class names. Plain class names
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `src/ui/hud.ts`; keep them. The config editor keeps ordinary CSS in

@@ -31,7 +31,7 @@ import { parseSync } from 'vite';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The files it reads. */
-const FILES = '{*.{ts,html},{src,unit,integration,e2e,live,tools,evals,services,pilots}/**/*.{ts,tsx}}';
+const FILES = '{*.ts,src/**/*.html,{src,unit,integration,e2e,live,tools,evals,services,pilots}/**/*.{ts,tsx}}';
 /** Tests, which only the rules on waiting are for. */
 const TESTS = /^(unit|integration|e2e|live)\//;
 /** Browser tests: no rules on maths there, as much of it runs inside the page (see IN_PAGE). */
@@ -753,7 +753,7 @@ function main(): void {
     return;
   }
   const files = filesToLint(positionals);
-  const colors = themeColors(readFileSync(join(ROOT, 'styles.css'), 'utf8'));
+  const colors = themeColors(readFileSync(join(ROOT, 'src/pages/shared/styles.css'), 'utf8'));
   let count = 0,
     fixable = 0,
     rewritten = 0;

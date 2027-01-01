@@ -114,8 +114,9 @@ export async function openKit({
   mkdirSync(out, { recursive: true });
   let server: Awaited<ReturnType<typeof preview>> | undefined;
   if (!url) {
-    await build({ root: ROOT, logLevel: 'warn' });
-    server = await preview({ root: ROOT, preview: { port: 0, host: '127.0.0.1' } });
+    const configFile = path.join(ROOT, 'vite.config.ts');
+    await build({ configFile, logLevel: 'warn' });
+    server = await preview({ configFile, preview: { port: 0, host: '127.0.0.1' } });
     url = server.resolvedUrls!.local[0];
   }
   // Software WebGL, so it draws the same with or without a GPU.
