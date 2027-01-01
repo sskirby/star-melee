@@ -6,7 +6,7 @@ import { arrive, choose, lend, lookAt, takeOn } from '../../../src/campaign/ques
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { crews, endFight, foesWith, noneLeft } from './fight-end.set-up.ts';
+import { crews, endFight, foesWith, noneLeft } from './fight-result.set-up.ts';
 import { answerCall, callOf, go, on, places, shipped, ships, start, step, upgrades } from './quests.set-up.ts';
 
 for (const alive of [true, false]) {

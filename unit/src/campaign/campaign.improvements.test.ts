@@ -5,7 +5,7 @@ import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
 import { improved } from '../../../src/fight-setup/improvements.ts';
 import { unsigned } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import {
   atStation,
   attacksFlagship,

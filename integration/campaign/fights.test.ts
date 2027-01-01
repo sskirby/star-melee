@@ -281,7 +281,7 @@ async function atTheFlagship() {
   arkOn(c, c.state.flagship);
   c.state.escorts.length = 2; // (all in the fight from the start)
   p.game.render();
-  return { p };
+  return { p, c };
 }
 /** The flagship and its escorts have been beaten, and the result is up. */
 async function flagshipBeaten() {
@@ -315,6 +315,18 @@ test('after a campaign that is won, the menu offers a new one', async () => {
   pressWhenReady(p);
   assert.equal(p.game.campaign.run!.state.turn, 1);
 });
+
+for (const [over, title, color] of [
+  ['won', 'The galaxy is free!', 'crew'],
+  ['lost', 'The ark is lost', 'muted'],
+] as const) {
+  test(`the result of a campaign that is ${over} says so, in its colour`, async () => {
+    const { p, c } = await flagshipBeaten();
+    c.state.over = over;
+    p.game.render();
+    assert.deepEqual([p.title('over'), p.titleColor('over')], [title, color]);
+  });
+}
 
 /** The alarm is full, the flagship is four hexes off and knows where the ark is, and the cursor is on it. */
 async function alarmFull() {

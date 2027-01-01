@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { endTurns, galaxy, neighboursOf, readBack, shipped, spot, turnNews } from './campaign.set-up.ts';
 
 const FULL = shipped.alarm.max;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { lend } from '../../../src/campaign/quests.ts';
-import { crews, endFight, foesWith, noneLeft } from './fight-end.set-up.ts';
+import { crews, endFight, foesWith, noneLeft } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { entered, on, round } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';

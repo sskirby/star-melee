@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-result.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
@@ -12,7 +12,7 @@ import { byId, calm, run, lose, playOut } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, heldOut } from '../sim/missions/hold-out.set-up.ts';
-import { crews, endFight, noneLeft } from './fight-end.set-up.ts';
+import { crews, endFight, noneLeft } from './fight-result.set-up.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -130,7 +130,11 @@ for (const [held, left, what] of [
   test(`Shower season ${what}`, () => {
     const c = showerSeason(),
       { crew } = c.state,
-      came = endFight(c, { ours: held ? crews(c) : noneLeft(c), theirs: [left], held });
+      came = endFight(c, {
+        ours: held ? crews(c) : noneLeft(c),
+        theirs: [left],
+        task: { kind: held ? 'lasted' : 'none' },
+      });
     assert.deepEqual([came.won ?? false, c.state.crew - crew >= shower.gives!.crew!], [held, held]);
     assert.equal(c.state.quests!.length, 0);
   });

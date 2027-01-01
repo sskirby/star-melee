@@ -9,7 +9,7 @@ import type { CampaignQuest } from '../../../src/config/types.ts';
 import type { Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkBeside } from './ark.set-up.ts';
-import { endFight, foesWith } from './fight-end.set-up.ts';
+import { endFight, foesWith } from './fight-result.set-up.ts';
 import { placeOf } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson);

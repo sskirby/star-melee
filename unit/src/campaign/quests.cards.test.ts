@@ -6,7 +6,7 @@ import { sameHex } from '../../../src/maths/hex.ts';
 import { giveFor, lend, nothing, oddityOf, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight } from './fight-end.set-up.ts';
+import { crews, endFight } from './fight-result.set-up.ts';
 import { guards, onCard, ships, step } from './quests.set-up.ts';
 import { cameOfTurn } from './state.set-up.ts';
 

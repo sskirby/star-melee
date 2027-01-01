@@ -123,7 +123,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/app/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/ui/hud-ui.tsx`, and what changes on it every frame in `src/ui/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
-  take the campaign first (`wayOf(c, patrol)`): its fights (`src/campaign/campaign-fight.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
+  take the campaign first (`wayOf(c, patrol)`): its fights (`src/campaign/campaign-fight.ts`) and how they ended (`src/campaign/fight-result.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
 - **Computer pilot:** `src/ai/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. In it, a folder says where the code runs: `cloudflare/` (the Worker and its database) or `github-actions/` (what its workflows start). What any of them may need goes in `services/shared/`: `services/README.md`.

@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-result.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { byId, destroy, run, playOut } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight } from './fight-end.set-up.ts';
+import { crews, endFight } from './fight-result.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
 

@@ -16,7 +16,7 @@ import {
   alarmSteps,
   alarmText,
   atOnceText,
-  fightResult,
+  fightHeadline,
   END_TURN,
   enteredText,
   goodsText,
@@ -33,6 +33,7 @@ import {
   signalText,
   TAKE_BACK,
   outcomeText,
+  overHeadline,
   modHints,
   modNow,
   modsNews,
@@ -40,14 +41,16 @@ import {
   slotsText,
   pickText,
   progressText,
+  type QuestResult,
   startText,
   PROBE_TEXT,
   probeWayText,
   scansText,
   shipsLeft,
-  trialResult,
+  trialHeadline,
   trustText,
   turnsText,
+  wasWon,
   whyNot,
   type MapAction,
   placesWithFact,
@@ -74,6 +77,7 @@ import {
   switchedOffBy,
   workingOf,
 } from '../ark-mods.ts';
+import { fightResultOf, type FightResult } from '../fight-result.ts';
 import { hardestWin, isOpen } from '../campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../market.ts';
@@ -85,7 +89,6 @@ import { sameHex, type Hex } from '../../maths/hex.ts';
 import { cardOf, lookAt, type QuestState, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
 import { canGraft, type Improvement } from '../../fight-setup/improvements.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
-import { isGuest } from '../../sim/world/seats.ts';
 import {
   Badge,
   Button,
@@ -116,7 +119,6 @@ import type {
   ShipConfig,
 } from '../../config/types.ts';
 import { Fleets } from '../../melee/ui/melee-ui.tsx';
-import { wardLost } from '../../sim/missions/ward.ts';
 import type { World } from '../../sim/world/world.ts';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { startsOf } from '../../config/campaign-rules.ts';
@@ -2265,45 +2267,35 @@ function ShipToImprove({ g, c, s, one }: MapProps & { s: ShipConfig; one: Improv
 
 // ---------------------------------------------------------------- results
 
-/** Did ships of our own, not of those who joined in, fly into the way out? (Not if it was `held`: then it is the ships of the others that were sent off.) */
-const ownShipsGotAway = (world: World | null | undefined): boolean =>
-  !world?.held && !!world?.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
-
-/** Whether the ship to protect is safe. Null if there was none, or it is still there but ours aren't. */
-function wardSaved(world: World | null | undefined, won: boolean): boolean | null {
-  if (!world?.ward) return null;
-  if (won) return true;
-  return wardLost(world) ? false : null;
-}
-
 function campaignResult(g: Game): Result | null {
   const c = g.campaign.run;
   if (!c) return null;
-  const [winner] = g.world?.winners() ?? [],
-    news = g.campaign.news,
-    quest = !!news && 'won' in news,
-    questLost = !!news && 'quests' in news && !!news.quests?.some((q) => q.how === 'failed');
-  if (news && 'trial' in news)
-    return {
-      ...trialResult(news.trial === 'passed'),
-      color: news.trial === 'passed' ? 'var(--color-crew)' : 'var(--color-muted)',
-    };
-  const went = quest || winner === 0 ? 'won' : winner || g.world?.ward ? 'lost' : 'drawn',
-    good = (c.state.over ?? went) === 'won';
-  const gotAway = went !== 'won' && !c.state.over && ownShipsGotAway(g.world);
-  return {
-    ...fightResult(
-      c,
-      went,
-      !!g.world?.held,
-      !!g.world?.convoys.length,
-      questLost,
-      gotAway,
-      g.world?.towedBy,
-      wardSaved(g.world, went === 'won'),
-    ),
-    color: good ? 'var(--color-crew)' : gotAway ? 'var(--color-gold)' : 'var(--color-muted)',
-  };
+  const { news } = g.campaign,
+    { over } = c.state;
+  if (news && 'trial' in news) {
+    const passed = news.trial === 'passed';
+    return { ...trialHeadline(passed), color: passed ? WON_COLOR : LOST_COLOR };
+  }
+  if (over) return { ...overHeadline(over), color: over === 'won' ? WON_COLOR : LOST_COLOR };
+  if (!g.world) return null;
+  const result = fightResultOf(g.world),
+    quest = questResultIn(news);
+  return { ...fightHeadline(c, result, quest), color: fightColor(result, quest) };
+}
+
+/** What the news of a fight says that it did for a quest. */
+function questResultIn(news: Game['campaign']['news']): QuestResult {
+  if (!news || 'caught' in news) return undefined;
+  if (news.won) return 'won';
+  return news.quests?.some((q) => q.how === 'failed') ? 'failed' : undefined;
+}
+
+const WON_COLOR = 'var(--color-crew)',
+  GOT_AWAY_COLOR = 'var(--color-gold)',
+  LOST_COLOR = 'var(--color-muted)';
+function fightColor(result: FightResult, quest: QuestResult): string {
+  if (wasWon(result, quest)) return WON_COLOR;
+  return result.gotAway ? GOT_AWAY_COLOR : LOST_COLOR;
 }
 
 /** The whole campaign once it is over, in place of who fought in its final fight: what it came to, beside the map as it was at the end. */

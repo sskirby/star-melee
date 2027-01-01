@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { fightResult, holdText } from '../../../src/campaign/campaign-words.ts';
+import { fightHeadline, holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
 import { run, playOut, lose } from '../sim/arena.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight, WON } from './fight-result.set-up.ts';
 import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
@@ -49,7 +49,7 @@ function wonTug() {
   c.act(0);
   const metal = c.state.metal,
     count = c.state.fleet.length,
-    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, held: true });
+    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, task: { kind: 'wreck', to: 'us' } });
   return { c, y, metal, count, came };
 }
 
@@ -69,7 +69,7 @@ test('whoever tows a wreck away has what it holds', () => {
 test('a wreck that was towed away is gone from the map, and the result says so', () => {
   const { c, y } = wonTug();
   assert.ok(!c.state.places.includes(y));
-  assert.equal(fightResult(c, 'won', true, false, false, false, 0).title, 'Towed away');
+  assert.equal(fightHeadline(c, { ...WON, task: { kind: 'wreck', to: 'us' } }).title, 'Towed away');
 });
 
 test('a wreck that the others tow away brings nothing', () => {
@@ -90,7 +90,7 @@ test('a wreck that the others tow away is gone from the map', () => {
 test('if they tow it away as our last ship is lost, the ark falls back', () => {
   const { c, y } = atWreck();
   c.act(0);
-  endFight(c, { ours: [0, 0, 0], theirs: [9, 9], flew: 3, taken: true });
+  endFight(c, { ours: [0, 0, 0], theirs: [9, 9], flew: 3, task: { kind: 'wreck', to: 'them' } });
   assert.ok(hexDistance(c.state.ark, y) > 0);
   assert.equal(c.state.fleet.length, 0);
 });
@@ -143,15 +143,15 @@ test('the fight of the tow job is a tug of war over a wreck that falls', () => {
   assert.deepEqual(c.fight!.tug, { side: 0, spec, falls: true });
 });
 
-for (const [saved, what] of [
-  [true, 'a ship that is towed out in the tow job is yours'],
-  [false, 'beating the guard of the tow job is not enough: the ship is gone'],
+for (const [saved, task, what] of [
+  [true, { kind: 'wreck', to: 'us' }, 'a ship that is towed out in the tow job is yours'],
+  [false, { kind: 'none' }, 'beating the guard of the tow job is not enough: the ship is gone'],
 ] as const) {
   test(what, () => {
     const { c, q } = atTowJob();
     c.fightFor(q);
     const n = c.state.fleet.length,
-      came = endFight(c, { ours: [8, 8, 8], theirs: saved ? [9] : [0], flew: 3, held: saved });
+      came = endFight(c, { ours: [8, 8, 8], theirs: saved ? [9] : [0], flew: 3, task });
     assert.equal(c.state.fleet.length, n + (saved ? 1 : 0));
     assert.deepEqual(
       came.quests?.map((one) => one.how),
@@ -164,6 +164,6 @@ test("computers fly the campaign's own fight for it to its end", () => {
   const { c } = atWreck();
   c.act(0);
   assert.ok(worldOf(game, c.fight!).wrecks.length);
-  const [[ours, theirs]] = flyFight(game, c.fight!);
+  const { ours, theirs } = flyFight(game, c.fight!).crew;
   assert.ok(ours.length && theirs.length);
 });

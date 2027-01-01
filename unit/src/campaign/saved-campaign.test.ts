@@ -11,11 +11,12 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Campaign, parseCampaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { type CampaignFight, howItWent } from '../../../src/campaign/campaign-fight.ts';
+import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
+import { type FightResult, fightResultOf } from '../../../src/campaign/fight-result.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { endFight, noneLeft } from './fight-end.set-up.ts';
+import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -95,12 +96,13 @@ function withRareMods(): CampaignState[] {
   return all;
 }
 /** A fight that is broken off as soon as it begins, which takes no time. */
-const brokenOff = (fight: CampaignFight) => howItWent(worldOf(game, fight));
+const brokenOff = (fight: CampaignFight) => fightResultOf(worldOf(game, fight));
 /** Such a fight as if it had been won. `costly`: with the loss of the first ship, if there is more than one. */
-function wonAtOnce(fight: CampaignFight, costly: boolean): ReturnType<typeof brokenOff> {
-  const [[ours, theirs], ...rest] = brokenOff(fight),
+function wonAtOnce(fight: CampaignFight, costly: boolean): FightResult {
+  const result = brokenOff(fight),
+    { ours, theirs } = result.crew,
     left = ours.map((crew, i) => (i === 0 && ours.length > 1 && costly ? 0 : crew));
-  return [[left, theirs.map(() => 0)], ...rest];
+  return { ...result, crew: { ours: left, theirs: theirs.map(() => 0) } };
 }
 
 /** Plays the campaigns, and saves those that have something new, in a file named after the last commit. */
@@ -145,7 +147,7 @@ for (const [release, states] of saves) {
 
     test(`${name} can be played on`, () => {
       const c = load(saved);
-      if (c.fight) c.settle(...brokenOff(c.fight));
+      if (c.fight) c.settle(brokenOff(c.fight));
       if (c.state.over === null) playTurn(c, brokenOff);
       assert.ok(c.state.over !== null || c.state.turn === saved.turn + 1);
     });

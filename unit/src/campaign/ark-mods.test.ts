@@ -36,7 +36,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { hexIndex, reload, withRules, placeOf } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
 import { destroy, unhurt, until } from '../sim/arena.ts';

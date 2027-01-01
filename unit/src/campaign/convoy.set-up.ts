@@ -6,7 +6,7 @@ import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 import { onlyPlace } from './state.set-up.ts';
 
@@ -35,7 +35,7 @@ export function stoppedConvoy(stopped: number) {
     had = c.state.crew;
   c.act(0);
   const fought = c.fight!.convoy,
-    came = endFight(c, { theirs: [A.crew, 0], flew: 2, held: true, stopped });
+    came = endFight(c, { theirs: [A.crew, 0], flew: 2, task: convoyOver(stopped) });
   return { c, had, fought, came };
 }
 

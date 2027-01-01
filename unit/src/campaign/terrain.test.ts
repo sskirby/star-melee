@@ -12,7 +12,7 @@ import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { lend, questsOf } from '../../../src/campaign/quests.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';

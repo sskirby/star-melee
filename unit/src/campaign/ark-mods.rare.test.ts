@@ -10,7 +10,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight, foesWith } from './fight-end.set-up.ts';
+import { endFight, foesWith, convoyOver } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
@@ -412,7 +412,7 @@ function foughtConvoy(stopped: number): Campaign {
   const convoy = shipped.places.find((p) => p.id === 'convoy')!,
     c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
   c.act(0);
-  endFight(c, { theirs: foesWith(c, 5), flew: 1, held: true, stopped });
+  endFight(c, { theirs: foesWith(c, 5), flew: 1, task: convoyOver(stopped) });
   return c;
 }
 

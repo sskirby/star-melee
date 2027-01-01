@@ -15,7 +15,8 @@ import {
   withoutCall,
 } from '../../fight-setup/ark-help.ts';
 import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
-import { type CampaignFight, foeName, howItWent } from '../../campaign/campaign-fight.ts';
+import { type CampaignFight, foeName } from '../../campaign/campaign-fight.ts';
+import { fightResultOf } from '../../campaign/fight-result.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
 import {
   actionsAt,
@@ -891,7 +892,7 @@ export class CampaignMode extends GameMode {
       [first, theirs] = campaign.state.fleet;
     const before = alarmOf(campaign),
       { questsDone } = campaign.state;
-    this.news = campaign.settle(...howItWent(this.game.world!));
+    this.news = campaign.settle(fightResultOf(this.game.world!));
     this.questWon = !campaign.state.over && campaign.state.questsDone !== questsDone;
     this.alarmedNow = alarmNews(campaign, before);
     if (this.twoFly) keepSecondPlayersShip(campaign, first, theirs);

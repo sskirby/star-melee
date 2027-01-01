@@ -2,7 +2,7 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightResult, outcomeText } from '../../src/campaign/campaign-words.ts';
+import { fightHeadline, outcomeText } from '../../src/campaign/campaign-words.ts';
 import { hexDistance, sameHex } from '../../src/maths/hex.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../../src/campaign/quests.ts';
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
@@ -11,7 +11,7 @@ import { caughtBy } from '../../src/campaign/campaign-fight.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
-import { endFight } from '../../unit/src/campaign/fight-end.set-up.ts';
+import { endFight, WON, LOST, DRAWN } from '../../unit/src/campaign/fight-result.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const { keptCampaignNews } = await import('../../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
@@ -392,7 +392,7 @@ test('the news tells how many rounds of the tournament are won', async () => {
 
 test('a duel of the tournament leaves the rest of the fleet as it was', async () => {
   const { c } = await secondRound();
-  assert.equal(fightResult(c, 'won').sub, '3 ships left.');
+  assert.equal(fightHeadline(c, WON).sub, '3 ships left.');
 });
 
 test('a ship that is in the tournament counts, with no other left', async () => {
@@ -403,8 +403,8 @@ test('a ship that is in the tournament counts, with no other left', async () => 
 
 test('a duel lost with no other ship makes the ark fall back', async () => {
   const { c } = await onlyTheShipInIt();
-  assert.equal(fightResult(c, 'lost').sub, 'The ark falls back.');
-  assert.deepEqual(fightResult(c, 'drawn'), { title: 'Nobody is left', sub: 'The ark falls back.' });
+  assert.equal(fightHeadline(c, LOST).sub, 'The ark falls back.');
+  assert.deepEqual(fightHeadline(c, DRAWN), { title: 'Nobody is left', sub: 'The ark falls back.' });
 });
 
 /** What the menu says of a campaign that is kept. */
@@ -649,7 +649,7 @@ test('with two ships, there is a button to lend one', async () => {
 
 test('a ship that is away is not counted among those left', async () => {
   const { c } = await shipLent();
-  assert.equal(fightResult(c, 'won').sub, '1 ship left.');
+  assert.equal(fightHeadline(c, WON).sub, '1 ship left.');
 });
 
 test('the list of quests says which ship is away, and for how long', async () => {

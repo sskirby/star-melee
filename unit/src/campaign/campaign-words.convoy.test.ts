@@ -10,7 +10,7 @@ import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
 import { fight, stop } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -92,7 +92,7 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
   const c = there();
   for (const s of c.state.fleet) s.name = 'Ace';
   c.act(0);
-  const came = endFight(c, { theirs: [0, 0], flew: 2, held: true, stopped: transports }),
+  const came = endFight(c, { theirs: [0, 0], flew: 2, task: convoyOver(transports) }),
     says = told(came);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });

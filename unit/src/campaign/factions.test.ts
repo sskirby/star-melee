@@ -27,7 +27,7 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../../../src/camp
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endFight, noneLeft } from './fight-end.set-up.ts';
+import { crews, endFight, noneLeft, convoyOver } from './fight-result.set-up.ts';
 import { upgraded } from '../../../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../../../src/config/types.ts';
 import { told, infoAt } from './words.set-up.ts';
@@ -342,7 +342,7 @@ function convoyFight(stopped: number) {
   Object.assign(convoy, at, { visited: true, guards: [['iron_swarm']] });
   c.state.from = at;
   attack(c, at);
-  return { f, came: endFight(c, { ours: [5, 5, 5], theirs: [5], flew: 1, held: true, stopped }) };
+  return { f, came: endFight(c, { ours: [5, 5, 5], theirs: [5], flew: 1, task: convoyOver(stopped) }) };
 }
 
 for (const [what, stopped] of [
