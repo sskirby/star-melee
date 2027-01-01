@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   build,
   createServer,
+  type HotPayload,
   loadConfigFromFile,
   resolveConfig,
   type InlineConfig,
@@ -299,18 +300,28 @@ test('the dev server notices a new file in any folder that the pages load from',
   await untilWatched(await devServer(t, {}), folders, t.signal);
 });
 
-// (The watcher is told of a file that isn't there: a real one in src/ would be in the way of other tests.)
-test('the dev server writes its styles again when there is a new file', { timeout: 5_000 }, async (t) => {
-  const server = await devServer(t, {}),
-    { client } = server.environments;
+/** What the dev server tells the open pages when there is a new file, once it has loaded the game's styles. */
+async function toldOfNewFile(t: TestContext, server: ViteDevServer): Promise<string[]> {
+  const { client } = server.environments,
+    told = Promise.withResolvers<string[]>();
   await client.transformRequest('/shared/styles.css');
-  const sheet = (await client.moduleGraph.getModuleByUrl('/shared/styles.css'))!;
-  assert.ok(sheet.transformResult);
+  t.mock.method(client.hot, 'send', (message: HotPayload) =>
+    told.resolve(message.type === 'update' ? message.updates.map((u) => u.path) : [message.type]),
+  );
+  // (A file that isn't there: a real one in src/ would be in the way of other tests.)
   server.watcher.emit('add', path.join(path.dirname(FILE), 'src/ui/new-screen.tsx'));
-  while (sheet.transformResult) {
-    t.signal.throwIfAborted();
-    await new Promise((next) => setImmediate(next));
-  }
+  return told.promise;
+}
+
+test('the dev server has the pages take their styles again when there is a new file', { timeout: 5_000 }, async (t) => {
+  assert.deepEqual(await toldOfNewFile(t, await devServer(t, {})), ['/shared/styles.css']);
+});
+
+test('a new file loads no page again because of a style sheet that has failed', { timeout: 5_000 }, async (t) => {
+  const server = await devServer(t, {});
+  // (As Vite has one that it was asked for, and could not make.)
+  await server.environments.client.moduleGraph.ensureEntryFromUrl('/tools/tools.css');
+  assert.deepEqual(await toldOfNewFile(t, server), ['/shared/styles.css']);
 });
 
 /** Where a build with this --outDir goes, from the repository's folder, and whether it empties that first. */

@@ -75,7 +75,10 @@ const classesOfNewFiles = (): Plugin => ({
   apply: 'serve',
   hotUpdate({ type, modules }) {
     if (type !== 'create') return;
-    const sheets = [...this.environment.moduleGraph.idToModuleMap.values()].filter((m) => m.file?.endsWith('.css'));
+    // (Not one that failed to load: nothing on a page takes that, so Vite would load every page again.)
+    const sheets = [...this.environment.moduleGraph.idToModuleMap.values()].filter(
+      (m) => m.file?.endsWith('.css') && m.isSelfAccepting,
+    );
     return [...modules, ...sheets];
   },
 });
