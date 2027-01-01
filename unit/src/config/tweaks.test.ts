@@ -803,6 +803,35 @@ test('tweaks that leave the status sound alone are left as they are', () => {
   assert.deepEqual(migrateTweaks(structuredClone(files), ONE_STATUS_SOUND).files, files);
 });
 
+test('a removed "status" event stays silent for all four status effects', () => {
+  const r = migrateTweaks({ 'config/sound.json': { events: { status: null } } }, ONE_STATUS_SOUND);
+  assert.deepEqual(r.files['config/sound.json'], { events: onEvery(false) });
+});
+
+test('a deleted "status" sound keeps all four status effects silent', () => {
+  const r = migrateTweaks({ 'config/sound.json': { sounds: { status: null } } }, ONE_STATUS_SOUND);
+  assert.deepEqual(r.files['config/sound.json'], { events: onEvery(false) });
+});
+
+const OTHER_USES: [what: string, files: TweakFiles][] = [
+  ['another event', { 'config/sound.json': { events: { over: 'status' } } }],
+  ["a loop's start", { 'config/sound.json': { sounds: { engine: { start: 'status' } } } }],
+  ["a ship's ability", { 'config/ships/hex_bloom.json': { secondary: { sound: 'status' } } }],
+];
+for (const [what, files] of OTHER_USES)
+  test(`the "status" sound is kept for ${what} that plays it`, () => {
+    const r = migrateTweaks(structuredClone(files), ONE_STATUS_SOUND);
+    const sound = r.files['config/sound.json'] as { sounds: { status: { layers: unknown[] } } };
+    assert.equal(sound.sounds.status.layers.length, 1);
+  });
+
+test('a tweaked "status" sound that nothing plays is dropped with a warning', () => {
+  const files = { 'config/sound.json': { events: { status: 'transporter' }, sounds: { status: { reverb: 1 } } } };
+  const r = migrateTweaks(files, ONE_STATUS_SOUND);
+  assert.deepEqual(r.files['config/sound.json'], { events: onEvery('transporter') });
+  assert.equal(r.warnings.length, 1);
+});
+
 test('tweaks from a newer build are switched off, not overwritten', () => {
   const r = migrateTweaks({ 'config/game.json': { a: 1 } }, 9, TEST_MIGRATIONS);
   assert.ok(r.newer);

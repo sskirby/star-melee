@@ -283,7 +283,7 @@ for (const [player, side] of [
   });
 }
 
-test('the status a ship is under hangs by its box, which keeps its size, in a duel and in a melee', async ({
+test('the status a ship is under is said by its box, which keeps its size: under it in a duel, over its name in a melee', async ({
   page,
 }) => {
   await openGame(page);
@@ -303,20 +303,31 @@ test('the status a ship is under hangs by its box, which keeps its size, in a du
       }
       k.tick(1 / 60);
     }, count);
-    const box = page.locator('#hud .p0'),
-      status = box.locator('.status');
-    await expect(status).toBeHidden();
-    const before = (await box.boundingBox())!;
-    await page.evaluate(() => {
-      const k = window.starMelee;
-      k.world!.ships[0].status.freeze = 2.5;
-      k.tick(1 / 60);
-    });
-    await expect(status).toHaveText('Frozen 3');
-    const after = (await box.boundingBox())!,
-      label = (await status.boundingBox())!;
-    expect(after, 'the box is as it was').toEqual(before);
-    const beside = label.x >= before.x + before.width || label.y >= before.y + before.height;
-    expect(beside, 'the words cover none of the box').toBe(true);
+    // (The second ship's box is on the right, mirrored.)
+    for (const player of [0, 1]) {
+      const box = page.locator(`#hud .p${player}`),
+        status = box.locator('.status');
+      await expect(status).toBeHidden();
+      const before = (await box.boundingBox())!;
+      await page.evaluate((player) => {
+        const k = window.starMelee;
+        k.world!.ships[player].status.freeze = 2.5;
+        k.tick(1 / 60);
+      }, player);
+      await expect(status).toHaveText('Frozen 3');
+      await expect(status).toHaveCSS('color', 'rgb(191, 232, 255)');
+      const after = (await box.boundingBox())!,
+        label = (await status.boundingBox())!;
+      expect(after, 'the box is as it was').toEqual(before);
+      if (count > 2) {
+        expect(label.y + label.height, 'inside the box').toBeLessThanOrEqual(before.y + before.height);
+        expect(label.x).toBeGreaterThanOrEqual(before.x);
+        expect(label.x + label.width).toBeLessThanOrEqual(before.x + before.width);
+      } else {
+        expect(label.y, 'under the box').toBeGreaterThanOrEqual(before.y + before.height);
+        const edge = player ? before.x + before.width - label.x - label.width : label.x - before.x;
+        expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
+      }
+    }
   }
 });

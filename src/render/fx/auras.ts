@@ -259,6 +259,8 @@ interface Transient {
 /** How fast a reversed ship's ghost rolls over, in radians a second, and how much bigger than the hull it is. */
 const FLIP_RATE = 4.5;
 const FLIP_SIZE = 1.25;
+/** How much brighter than a plain shell that ghost glows. */
+const GHOST_GLOW = 2;
 /** How often a scrambled ship's torn copies jump, times a second, and how far, where the ship's radius is 1. */
 const GLITCH_RATE = 11;
 const GLITCH_REACH = 0.75;
@@ -614,11 +616,14 @@ export class AbilityFx {
     t: number,
     dt: number,
     rate: number,
+    hidden: boolean,
     make: () => Omit<Layer, 'level'>,
   ): Layer | null {
     const told = !(kind === 'invert' && e.status?.scramble > 0); // a scramble reverses the helm too
-    const left = e.alive && told ? (e.status?.[kind] ?? 0) : 0;
+    const left = e.alive && told && !hidden ? (e.status?.[kind] ?? 0) : 0;
     const l = this.lit(aura, kind, left > 0, dt, rate, make);
+    // Made anew the next time, from the hull as it is by then.
+    if (!l) this.forget(aura, kind);
     if (!l) return null;
     const alpha = l.level * (left > 0 && left < ENDING && wave(t, 40) < 0 ? 0.35 : 1);
     for (const mat of l.mats) {
@@ -628,14 +633,28 @@ export class AbilityFx {
     return l;
   }
 
-  /** The look of each status effect, none like another. */
-  private statuses(aura: Aura, model: AuraModel, e: Ship, t: number, dt: number): void {
+  /** Take a status's look off its ship. */
+  private forget(aura: Aura, kind: StatusKind): void {
+    const l = aura.layers.get(kind);
+    if (!l) return;
+    aura.layers.delete(kind);
+    l.obj.removeFromParent();
+    for (const mat of l.mats) freeMaterial(mat);
+    if (kind !== 'shutdown') return;
+    for (const m of aura.blackout ?? []) m.removeFromParent();
+    aura.blackout = undefined;
+  }
+
+  /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
+  private statuses(aura: Aura, model: AuraModel, e: Ship, t: number, dt: number, hidden: boolean): void {
     /** Copies of the hull, one in each colour. */
     const copies = (look: HullLook, colors: Color[]) => () => {
       const g = new THREE.Group();
       const mats = colors.map((color) => {
         const mat = hullMaterial(look, color);
-        g.add(this.hullCopy(model, mat, false));
+        const copy = this.hullCopy(model, mat, false);
+        copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
+        g.add(copy);
         return mat;
       });
       model.root.add(g);
@@ -643,21 +662,17 @@ export class AbilityFx {
     };
 
     // Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored.
-    const flip = this.status(
-      aura,
-      e,
-      'invert',
-      t,
-      dt,
-      14,
-      copies('shell', [STATUS_COLORS.invert, STATUS_COLORS.invert]),
-    );
+    const flip = this.status(aura, e, 'invert', t, dt, 14, hidden, () => {
+      const made = copies('shell', [STATUS_COLORS.invert])();
+      made.mats[0].uniforms.uColor.value.multiplyScalar(GHOST_GLOW);
+      return made;
+    });
     if (flip)
       for (const ghost of flip.obj.children)
         ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
 
     // Scrambled: the picture tears, and two copies of the hull jump about.
-    const torn = this.status(aura, e, 'scramble', t, dt, 14, copies('shell', GLITCH_COLORS));
+    const torn = this.status(aura, e, 'scramble', t, dt, 14, hidden, copies('shell', GLITCH_COLORS));
     if (torn && aura.glitch !== Math.floor(t * GLITCH_RATE)) {
       aura.glitch = Math.floor(t * GLITCH_RATE);
       for (const copy of torn.obj.children)
@@ -665,12 +680,13 @@ export class AbilityFx {
     }
 
     // Frozen: frost creeps over the hull, and icicles bristle out round it.
-    const ice = this.status(aura, e, 'freeze', t, dt, 7, () => {
+    const ice = this.status(aura, e, 'freeze', t, dt, 7, hidden, () => {
       const g = new THREE.Group();
       const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, true);
       spikes.scale.setScalar(2.5);
       const frost = hullMaterial('frost', STATUS_COLORS.freeze);
       const hull = this.hullCopy(model, frost, false);
+      hull.visible = true;
       hull.scale.setScalar(1.05);
       g.add(spikes, hull);
       model.root.add(g);
@@ -700,9 +716,10 @@ export class AbilityFx {
     }
 
     // Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks).
-    const dark = this.status(aura, e, 'shutdown', t, dt, 18, () => {
+    const dark = this.status(aura, e, 'shutdown', t, dt, 18, hidden, () => {
       const paint = hullMaterial('dead', '#0a0a10');
       aura.blackout = coverHull(model, paint);
+      for (const m of aura.blackout) m.renderOrder = -1; // under the flash of a hit
       const arcs = plane(ARCS, STATUS_COLORS.shutdown);
       arcs.position.z = 1.2;
       model.root.add(arcs);
@@ -850,7 +867,7 @@ export class AbilityFx {
       halt.obj.rotation.z = -e.angle; // keep the clamps still while the ship turns inside
     }
 
-    this.statuses(aura, model, e, t, dt);
+    this.statuses(aura, model, e, t, dt, e.cloak > 0 && !revealed);
 
     // Jump drive and fold space spool-ups.
     const spool = alive && e.spool ? e.spool : null;

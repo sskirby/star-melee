@@ -1092,26 +1092,34 @@ export const MIGRATIONS: Migration[] = [
     note: 'each status effect has a sound of its own: the events "status.invert", "status.scramble", "status.freeze" and "status.shutdown" are in place of "status"',
     run: (m) => {
       const file = 'config/sound.json';
-      const patch = m.files[file];
-      if (!isObj(patch)) return;
+      const patch = isObj(m.files[file]) ? m.files[file] : {};
       const events = isObj(patch.events) ? patch.events : {},
         sounds = isObj(patch.sounds) ? patch.sounds : {};
-      if (events.status === undefined && sounds.status === undefined) return;
-      // What they hear now for all four: their own choice of sound, or their own version of the one there was.
-      let which = events.status ?? 'status';
+      const tweaked = events.status !== undefined || sounds.status !== undefined;
+      // What they heard for all four: their own choice of sound (none, if they removed the line), or the one there was.
+      let which = events.status === undefined ? 'status' : (events.status ?? false);
       if (which === 'status' && sounds.status === null) which = false;
+      // The old sound is kept if it still plays: for the four, or for anything else of theirs that names it.
       const used =
-        which === 'status' ||
-        Object.values(events).includes('status') ||
+        (tweaked && which === 'status') ||
+        Object.entries(events).some(([event, name]) => event !== 'status' && name === 'status') ||
         Object.values(sounds).some((r) => isObj(r) && r.start === 'status') ||
         m.paths('config/ships/*.json').some((path) => namesSound(m.files[path], 'status'));
-      delete events.status;
-      patch.events = events;
-      for (const kind of ['invert', 'scramble', 'freeze', 'shutdown']) events[`status.${kind}`] = which;
-      if (used && sounds.status !== null) {
+      if (!tweaked && !used) return;
+      if (tweaked) {
+        delete events.status;
+        for (const kind of ['invert', 'scramble', 'freeze', 'shutdown']) events[`status.${kind}`] = which;
+        patch.events = events;
+      }
+      const deleted = sounds.status === null;
+      if (deleted) delete sounds.status;
+      if (used && !deleted) {
         sounds.status = { ...STATUS_SOUND, ...(isObj(sounds.status) ? sounds.status : {}) };
         patch.sounds = sounds;
-      } else if (sounds.status !== undefined) m.drop(file, 'sounds.status', 'nothing plays it');
+      }
+      if (patch.sounds && !Object.keys(patch.sounds).length) delete patch.sounds;
+      m.files[file] = patch;
+      if (!used && sounds.status !== undefined) m.drop(file, 'sounds.status', 'nothing plays it');
     },
   },
 ];

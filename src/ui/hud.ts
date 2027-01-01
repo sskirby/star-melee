@@ -187,8 +187,11 @@ export class HudUpdates implements Hud {
       seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
     const ships = this.g.renderer.shipSpots(world, seen);
     const behind = panels.map((panel) => {
-      const box = panel.getBoundingClientRect();
-      return ships.some((ship) => circleMeetsBox(ship, box));
+      // (With the status words, which in a duel hang outside the box.)
+      const boxes = [panel, panel.querySelector('.status:not([hidden])')].flatMap((el) =>
+        el ? [el.getBoundingClientRect()] : [],
+      );
+      return ships.some((ship) => boxes.some((box) => circleMeetsBox(ship, box)));
     });
     panels.forEach((panel, i) => panel.toggleAttribute('data-behind', behind[i]));
   }

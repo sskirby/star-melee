@@ -257,14 +257,15 @@ function HudPanel({
       style={playerColor(color)}
     >
       {children}
-      {/* The status effects the ship is under, and their seconds left (HudUpdates). It hangs outside the box, which keeps its size: under it in a duel, and in a melee, where boxes are stacked, beside it. */}
+      {/* The status effects the ship is under, and their seconds left (HudUpdates). The box keeps its size: it hangs under it in a duel, and in a melee, where boxes are stacked, lies over its name. */}
       <div
         data-keep-clear
         className={cx(
-          'status absolute rounded-md border border-current bg-space/85 px-2 text-xs font-bold whitespace-nowrap tabular-nums phone:text-2xs',
+          'status absolute rounded-md border border-current bg-space/95 px-2 text-xs font-bold tabular-nums phone:text-2xs',
+          // (Inside a melee's box there is nothing for it to lie under: the ark's buttons, the pause button and the fight's rule are all beside them.)
           crowd
-            ? cx('top-0', right ? 'right-full mr-2' : 'left-full ml-2')
-            : cx('top-full mt-1', right ? '-right-px' : '-left-px'),
+            ? 'inset-x-0 top-0 text-center'
+            : cx('top-full mt-1 whitespace-nowrap', right ? '-right-px' : '-left-px'),
         )}
         hidden
       ></div>
