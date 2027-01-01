@@ -261,6 +261,8 @@ const FLIP_RATE = 4.5;
 const FLIP_SIZE = 1.25;
 /** How much brighter than a plain shell that ghost glows. */
 const GHOST_GLOW = 2;
+/** Draws what belongs on top of a shut-down hull after its dark paint. */
+const OVER_PAINT = 10;
 /** How often a scrambled ship's torn copies jump, times a second, and how far, where the ship's radius is 1. */
 const GLITCH_RATE = 11;
 const GLITCH_REACH = 0.75;
@@ -653,6 +655,7 @@ export class AbilityFx {
       const mats = colors.map((color) => {
         const mat = hullMaterial(look, color);
         const copy = this.hullCopy(model, mat, false);
+        copy.traverse((o) => void (o.renderOrder += OVER_PAINT)); // (a ship may be shut down too)
         copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
         g.add(copy);
         return mat;
@@ -719,10 +722,11 @@ export class AbilityFx {
     const dark = this.status(aura, e, 'shutdown', t, dt, 18, hidden, () => {
       const paint = hullMaterial('dead', '#0a0a10');
       aura.blackout = coverHull(model, paint);
-      // Over each mesh it covers, glows that are drawn late among them, and under the flash of a hit.
-      for (const m of aura.blackout) m.renderOrder -= 0.25;
+      // In step with each mesh it covers, some of which are drawn late, and under the flash of a hit.
+      for (const m of aura.blackout) m.renderOrder = m.parent!.renderOrder;
       const arcs = plane(ARCS, STATUS_COLORS.shutdown);
       arcs.position.z = 1.2;
+      arcs.renderOrder = OVER_PAINT;
       model.root.add(arcs);
       return { obj: arcs, mats: [arcs.material, paint] };
     });

@@ -113,7 +113,7 @@ test('a shut-down ship has arcs on it, and dark paint that covers its hull', asy
 });
 
 // (The Shard Lattice's crystals are drawn late.)
-test('the dark paint is drawn over each part it covers, and under the flash of a hit', async () => {
+test('the dark paint is drawn over each part it covers, under the arcs and under the flash of a hit', async () => {
   const { k, r, s } = await ailing(['bastion_carrier', 'shard_lattice']);
   s.status.shutdown = 2;
   k.tick(1 / 20);
@@ -123,7 +123,9 @@ test('the dark paint is drawn over each part it covers, and under the flash of a
   assert.ok(paint.some((m) => m.parent!.renderOrder > 0));
   for (const m of paint) {
     const flash = m.parent!.children.find((c) => c !== m && c.userData.fxSkip)!;
-    assert.ok(m.parent!.renderOrder < m.renderOrder && m.renderOrder < flash.renderOrder);
+    assert.equal(m.renderOrder, m.parent!.renderOrder);
+    assert.ok(m.renderOrder < flash.renderOrder);
+    assert.ok(m.renderOrder < r.abilityFx.auras.get(s.id)!.layers.get('shutdown')!.obj.renderOrder);
   }
 });
 
