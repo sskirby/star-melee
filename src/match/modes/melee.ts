@@ -11,6 +11,7 @@ import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../../config/types.ts';
 import { GameMode } from './mode.ts';
+import { DIALOG_GRACE_SECONDS } from '../online-room.ts';
 import { newSeed } from '../../maths/chance.ts';
 
 /** What a fight goes by besides its ships and pilots: each player's side, if there are teams, and what the two fight about, or their mission. */
@@ -171,6 +172,10 @@ export class MeleeMode extends GameMode {
         `goal/${goal.kind}/${world!.held ? (goal.kind === 'tug' ? 'towed' : goal.kind === 'tow' ? (world!.winner === goal.attackers ? 'burned' : 'saved') : world!.winner === goal.attackers ? 'stopped' : 'got-away') : 'fleet-lost'}`,
       );
     super.fightOver(result);
+    // (Enter was offered to go to this result: one meant for that may come just after, or once too often.)
+    const here = game.playersHere();
+    if (!online && here.length && here.every((i) => isOut(world!, world!.ships[i])))
+      game.resultGrace = DIALOG_GRACE_SECONDS;
   }
 
   override fightInfo() {

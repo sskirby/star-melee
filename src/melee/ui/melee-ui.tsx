@@ -391,8 +391,13 @@ const flown = (g: Game, i: number): number =>
   lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
 
 /** What is said of the players here who have no ship left. */
-export const outText = (g: Game): string[] =>
+const outText = (g: Game): string[] =>
   g.melee.out.map((i) => (i === g.you ? "You're out" : `${g.playerName(i)} is out`));
+
+/** What is said while the rest of a fight is worked out. */
+const WORKING = 'Working out the rest of the fight…';
+/** ...and all of it as one line, for a screen reader. */
+export const outNews = (g: Game): string => (g.skipping ? WORKING : outText(g).join('. '));
 
 /** Says who is out of the melee, and offers the result to whoever has nothing left to wait for. (Clear of the thumbs, and of the ships' boxes.) */
 export function OutNote({ g }: GameProps) {
@@ -405,10 +410,11 @@ export function OutNote({ g }: GameProps) {
       className={cx(
         'absolute left-1/2 z-10 flex w-max -translate-x-1/2 flex-col items-center gap-1.5 rounded-md border border-line bg-space/80 px-3.5 py-2 text-center font-semibold phone:text-sm',
         g.touchUi ? 'bottom-34 phone:bottom-auto phone:top-14' : 'bottom-14',
+        (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */,
       )}
     >
       {g.skipping ? (
-        <span>Working out the rest of the fight…</span>
+        <span>{WORKING}</span>
       ) : (
         <>
           {lines.map((line) => (

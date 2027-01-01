@@ -246,7 +246,7 @@ export abstract class MatchFlow {
   resultWorld: World | null = null;
   /** The rest of the fight on screen is being worked out unseen, to get to its result (MeleeMode.skip). */
   skipping = false;
-  /** Seconds for which Enter still starts no rematch, on a result that was skipped to: it may be pressed once too often. */
+  /** Seconds for which Enter still starts no rematch, on a result that it could have skipped to (MeleeMode.fightOver). */
   resultGrace = 0;
 
   constructor(config: Config, tweaks: TweakInfo = {}) {
@@ -1108,7 +1108,7 @@ export abstract class MatchFlow {
   showResult() {
     const skipped = this.skipping;
     this.skipping = false;
-    this.resultGrace = skipped ? DIALOG_GRACE_SECONDS : 0;
+    this.resultGrace = 0;
     if (skipped) this.skippedTo(this.world!);
     this.endTracking('finished');
     this.crewLeft = this.world ? resultOf(this.world).crew : [];

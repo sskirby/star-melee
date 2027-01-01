@@ -808,7 +808,7 @@ export class Game extends MatchFlow {
 
   /** Whoever plays here can't just now (see watchLookAway): a local match, or a replay, waits until they say to go on. */
   lookedAway(): void {
-    if (this.rewatch.reel) return; // (it is soon over, and has nothing to go on with)
+    if (this.rewatch.reel || this.skipping) return; // (it is soon over, and nobody flies in it)
     if (this.rewatch.replay) {
       this.rewatch.replay.held = false; // (letting go of the timeline may go unnoticed)
       if (!this.rewatch.replay.paused) this.rewatch.pause();
@@ -927,6 +927,7 @@ export class Game extends MatchFlow {
     world.drainEvents();
     this.renderer.cut(world, new Map());
     this.renderer.updateCamera(world, 0, true);
+    this.sound.newFight(this.renderer.ownSeats); // (or what went on unheard would sound now)
   }
   forgetReplay(): void {
     this.rewatch.forget();
@@ -1306,7 +1307,8 @@ export class Game extends MatchFlow {
       (CARD_SCREENS.includes(this.overlay) || this.onlinePaused) /* (its pause screen is up over no overlay) */
     )
       this.portraits.work(); // (the pictures that these screens asked for)
-    const drawing = this.rendering && this.overlay !== 'campaign' /* (which hides the arena) */ && !this.skipping;
+    // (The campaign's map hides the arena. While a fight is worked out unseen the last picture stays, but a pause is drawn.)
+    const drawing = this.rendering && this.overlay !== 'campaign' && !(this.skipping && this.state === 'playing');
     const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;
     if (due) {
