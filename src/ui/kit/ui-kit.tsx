@@ -309,9 +309,14 @@ export function Button({
 
 /** The key that does this on the screen that is up, in brackets, as the end of a button's words. Nothing if it has none, or by touch. */
 export function KeyOf({ g, act, room }: { g: Game; act: Act | undefined; room?: string }) {
-  const key = g.acts.nameFor(act);
-  if (key) return <small> ({key})</small>;
-  return room && !g.touchUi ? <small className="invisible"> ({keyLabel(room)})</small> : null;
+  const key = g.acts.nameFor(act),
+    name = key ?? (room && !g.touchUi && keyLabel(room));
+  return name ? (
+    <>
+      {' '}
+      <small className={key ? undefined : 'invisible'}>({name})</small>
+    </>
+  ) : null;
 }
 
 /** A button for what a key may do too (src/match/screen-keys.ts). If one does, it says which, by itself. `room`: the key it has most of the time. While that is for something else the button stays as wide. */
