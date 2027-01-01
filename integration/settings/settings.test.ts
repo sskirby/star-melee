@@ -622,6 +622,12 @@ test('the settings over a pause say that tweaks are on, and where to change them
   assert.equal((await pausedWithTweaks()).text('tweaks-on'), 'Your tweaks are on: change them from the main menu.');
 });
 
+test('the settings over the menu, which have the way to the tweaks, do not say where it is', async () => {
+  const p = await openGame({ tweaks: { 'config/sound.json': { masterVolume: 0.3 } } });
+  p.game.openSidePage('settings');
+  p.assertNeverSays('settings', 'Your tweaks are on');
+});
+
 test('the settings do not send a guest with sounds of their own to an editor that only the host has', async () => {
   const p = await openGame({ tweaks: { 'config/sound.json': { masterVolume: 0.3 } } });
   asGuest(p, {});
