@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { suits, withUpgrade } from '../../../src/fight-setup/upgrades.ts';
-import type { Ability, ProjectileAbility } from '../../../src/config/types.ts';
+import type { Ability, ProjectileAbility, ShipConfig } from '../../../src/config/types.ts';
 import { near, readJson } from '../../support/helpers.ts';
+import { decide, enemyAt } from '../ai/ai.set-up.ts';
 import { byId } from '../sim/arena.ts';
 
 const {
@@ -78,3 +79,22 @@ for (const [what, primary] of Object.entries(REACHES_NOWHERE))
     const barrel = upgrades.find((u) => u.id === 'barrel')!;
     assert.ok(!suits({ ...byId('talon_interceptor'), primary }, barrel));
   });
+
+// (Ships that need the energy for when the fight gets close: from further off they win less.)
+for (const [id, reach] of Object.entries({
+  kharr_raptor: 612,
+  dominion_wedge: 680,
+  hive_kraken: 571,
+  paradox_box: 428,
+})) {
+  const { multiply } = upgrades.find((u) => u.id === 'barrel')!,
+    fires = (ship: ShipConfig, distance: number) => decide(enemyAt(distance), ship).primary;
+
+  test(`the computer in a ${id} fires from as far as it can hit`, () => {
+    assert.equal(fires(byId(id), reach - 10), true);
+  });
+
+  test(`the long barrel has the computer in a ${id} fire from no further`, () => {
+    assert.equal(fires(withUpgrade(byId(id), { multiply }), reach + 10), false);
+  });
+}

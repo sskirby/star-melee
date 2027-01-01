@@ -64,6 +64,9 @@
    "properties": {
     "preferredRange": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "longestShot": {
+     "$ref": "#/definitions/Positive"
     }
    },
    "additionalProperties": false,

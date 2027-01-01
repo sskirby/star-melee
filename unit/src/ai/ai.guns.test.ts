@@ -41,3 +41,15 @@ test('the computer holds its railgun until an enemy is near enough to be worth t
   assert.equal(fires(1300), false);
   assert.equal(fires(2000), false);
 });
+
+test('the computer fires no shot of its main gun from further than the longest that its ship is given', () => {
+  const ship = { ...byId('singularity_frigate'), ai: { preferredRange: 450, longestShot: 400 } };
+  const fires = (distance: number) => decide(enemyAt(distance), ship).primary;
+  assert.equal(fires(390), true);
+  assert.equal(fires(410), false);
+});
+
+test('the longest shot of its main gun does not hold back the special of a ship', () => {
+  const ship = { ...byId('torch_corvette'), ai: { preferredRange: 150, longestShot: 400 } };
+  assert.equal(decide(enemyAt(1000), ship).secondary, true);
+});

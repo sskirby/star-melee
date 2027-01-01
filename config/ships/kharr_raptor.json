@@ -57,6 +57,7 @@
     }
   },
   "ai": {
-    "preferredRange": 432
+    "preferredRange": 432,
+    "longestShot": 612
   }
 }

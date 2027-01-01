@@ -26,7 +26,7 @@ export const SHIP_FIELDS: Record<keyof ShipConfig, string> = {
   turnRate: 'Turn rate, in degrees per second.',
   model:
     'How it looks: { type (the hull; every one is in the hull gallery, tools/ship-gallery.html), color (hull), accent (trim and glowing details), engine (flames), windows (optional), scale }.',
-  ai: 'Settings for the computer pilot: { preferredRange (the distance it tries to fight at) }.',
+  ai: 'Settings for the computer pilot: { preferredRange (the distance it tries to fight at), longestShot (optional) }.',
   primary: 'The first ability: { type, ... }. Its fields depend on its type.',
   secondary: 'The second (special) ability: { type, ... }. Its fields depend on its type.',
   signature:
@@ -45,6 +45,8 @@ export const SHIP_SUBFIELDS: Record<string, string> = {
   'model.windows': 'Lit window colour (#hex), optional.',
   'model.scale': 'Extra size multiplier for the model only (not the collision size).',
   'ai.preferredRange': 'The distance the computer pilot tries to fight at.',
+  'ai.longestShot':
+    'The computer pilot fires a plain shot of the first ability from no further than this, also when an upgrade has it fly further. For a ship that needs its energy for when the fight gets close. Leave it out for a ship that fires from as far as its shots are worth it.',
   'signature.name': 'What it is called.',
   'signature.description': 'What the player reads about it.',
   'signature.change':

@@ -213,7 +213,7 @@ export interface ShipConfig {
   maxSpeed: NonNegative;
   turnRate: Degrees;
   model: ModelConfig;
-  ai: { preferredRange: NonNegative };
+  ai: { preferredRange: NonNegative; longestShot?: Positive };
   primary?: Ability;
   secondary?: Ability;
   signature?: ShipSignature;
