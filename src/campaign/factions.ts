@@ -7,7 +7,7 @@
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { both, nothing } from './quests.ts';
-import { makeRng, shuffled } from '../maths/util.ts';
+import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignConfig, CampaignFaction, ShipConfig } from '../config/types.ts';
 
@@ -82,22 +82,27 @@ export function settleFactions(
   patron?: string,
 ): FactionState[] {
   const rng = makeRng((seed ^ FACTION_SEED) >>> 0),
-    drawn = shuffled(
-      factions.list.filter((f, i, all) => all.findIndex((one) => one.id === f.id) === i),
-      rng,
-    );
-  const there = [...drawn.filter((f) => f.id === patron), ...drawn.filter((f) => f.id !== patron)];
+    there = drawFactions(factions.list, patron, rng);
   return places
     .filter((p) => kinds.find((k) => k.id === p.kind)!.homeworld)
     .slice(0, there.length)
     .map((p, i) => {
-      p.name = there[i].homes[Math.floor(rng() * there[i].homes.length)];
+      const { id, homes } = there[i];
+      p.name = homes[Math.floor(rng() * homes.length)];
       return {
-        id: there[i].id,
+        id,
         home: { row: p.row, col: p.col },
-        ...(there[i].id === patron ? { trust: factions.steps.small, step: 1, patron: true } : { trust: 0, step: 0 }),
+        ...(id === patron ? { trust: factions.steps.small, step: 1, patron: true } : { trust: 0, step: 0 }),
       };
     });
+}
+/** The factions in the order that they get a homeworld: the patron first. (Of those with the same id, only the first.) */
+function drawFactions(list: readonly CampaignFaction[], patron: string | undefined, rng: Rng): CampaignFaction[] {
+  const drawn = shuffled(
+    list.filter((f, i) => list.findIndex((one) => one.id === f.id) === i),
+    rng,
+  );
+  return [...drawn.filter((f) => f.id === patron), ...drawn.filter((f) => f.id !== patron)];
 }
 
 /** Whose space a hex is in: that of the nearest homeworld, if it is near enough. (Of two as near, the one that was placed first.) */

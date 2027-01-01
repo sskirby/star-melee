@@ -276,3 +276,12 @@ function holds(now: unknown, saved: unknown): boolean {
   );
 }
 const count = (list: readonly unknown[], one: unknown) => list.filter((v) => v === one).length;
+
+for (const damaged of ['waiting', 'acesLost'])
+  test(`a campaign saved with nothing at all for ${damaged} goes on, and its next ace gets a name`, () => {
+    const { state } = Campaign.start(rules, ships, 1, upgrades);
+    state.fleet[0].wins = 9;
+    const c = parseCampaign(JSON.stringify({ ...state, [damaged]: null }), rules, ships, upgrades)!;
+    c.board();
+    assert.ok(c.honourAll()[0].name);
+  });

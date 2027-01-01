@@ -4,7 +4,7 @@
 // (On the screen and here a mod is this. What players change in the game itself are tweaks: src/config/tweaks.ts.)
 
 import { both, nothing } from './quests.ts';
-import { makeRng, shuffled } from '../maths/util.ts';
+import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
 import type { ArkMod, ArkModLevel, CampaignConfig } from '../config/types.ts';
 import { fromParts } from '../config/old-ark-parts.ts';
@@ -52,6 +52,12 @@ export const workingOf = (c: Campaign): ArkModLevel[] =>
   modsAboard(c)
     .filter(({ mod }) => !switchedOffBy(c, mod).length && !isForOnePlayer(c, mod))
     .map((m) => m.does);
+/** How likely the mods aboard make something, or the share of it that they get, all together: 1 at most. */
+export const chanceOf = (c: Campaign, of: 'saves' | 'scrap' | 'pods' | 'recruits' | 'tows'): number =>
+  Math.min(
+    1,
+    workingOf(c).reduce((sum, m) => sum + (m[of] ?? 0), 0),
+  );
 
 /** How many slots the ark has: a few, and one for each Dominion world that is free. */
 export function slotsOf(c: Campaign): number {
@@ -86,31 +92,30 @@ export const hasModsToOffer = (c: Campaign): boolean => openMods(c).some((m) => 
 const isForBattles = ({ levels: [{ adds, help, lone, phoenix }] }: ArkMod): boolean =>
   !!adds?.wing || !!help || !!lone || !!phoenix;
 
+const hasModForBattles = (c: Campaign): boolean =>
+  modsAboard(c).some(({ mod }) => isForBattles(mod) && !isForOnePlayer(c, mod));
+
 /** Let the player pick one of a few, so many times. As long as the ark has none that is for battles, one of them is, also for two players. Once in some campaigns, one is rare. Returns whether there is anything to pick. */
 export function offerMods(c: Campaign, count = 1): boolean {
-  const {
-      state,
-      rules: {
-        arkMods: { choices },
-      },
-    } = c,
+  const { state } = c,
     rng = c.rngFor(MOD_SEED + (state.modDraws ?? 0));
   state.modDraws = (state.modDraws ?? 0) + 1;
   for (let i = 0; i < count && hasModsToOffer(c); i++) {
-    const all = shuffled(openMods(c), rng),
-      open = all.filter((m) => !m.rare),
-      first = modsAboard(c).some((m) => isForBattles(m.mod) && !isForOnePlayer(c, m.mod))
-        ? undefined
-        : open.find((m) => isForBattles(m) && !m.levels[0].lone);
-    const rare = choices > (first ? 1 : 0) && isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
-    if (rare.length) state.rareOffered = true;
-    const drawn = [...(first ? [first] : []), ...rare, ...open.filter((m) => m !== first)];
-    // (One more than there is to pick from, in case one of them is of no use by then.)
-    (state.modOffers ??= []).push(
-      [...shuffled(drawn.slice(0, choices), rng), ...drawn.slice(choices, choices + 1)].map((m) => m.id),
-    );
+    const drawn = drawModOffer(c, rng);
+    (state.modOffers ??= []).push(drawn);
   }
   return count > 0 && !!state.modOffers?.length;
+}
+/** The mods (ids) of one offer, and one more than there is to pick from, in case one of them is of no use by then. */
+function drawModOffer(c: Campaign, rng: Rng): string[] {
+  const { choices } = c.rules.arkMods,
+    all = shuffled(openMods(c), rng),
+    open = all.filter((m) => !m.rare),
+    first = hasModForBattles(c) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
+  const rare = choices > (first ? 1 : 0) && isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
+  if (rare.length) c.state.rareOffered = true;
+  const drawn = [...(first ? [first] : []), ...rare, ...open.filter((m) => m !== first)];
+  return [...shuffled(drawn.slice(0, choices), rng), ...drawn.slice(choices, choices + 1)].map((m) => m.id);
 }
 
 /** What there is to pick from now: of the first offer, those that are still of use. Empty if there is nothing to pick. */

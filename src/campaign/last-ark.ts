@@ -93,14 +93,16 @@ export function leftAt(c: Campaign, place: Place, option: number): Left | null {
   const { lastArk, blueprints } = c.state,
     { left } = c.kindOf(place).options[option];
   if (!lastArk) return null;
+  if (left === 'ace' && lastArk.ace) return { ace: lastArk.ace };
   // (A tweak may have taken away a ship or a part since.)
-  const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined =>
-    ids.flatMap((id) => of(id) ?? [])[0];
-  const ship =
-    left === 'blueprint' &&
-    first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
+  if (left === 'blueprint') {
+    const ship = lastArk.blueprints
+      .flatMap((id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)) ?? [])
+      .at(0);
+    return ship ? { ship } : null;
+  }
   const mods = left === 'mod' ? newMods(c, lastArk.mods ?? []) : [];
-  return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : mods.length ? { mods } : null;
+  return mods.length ? { mods } : null;
 }
 
 /** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
@@ -110,28 +112,31 @@ export function nothingLeft(c: Campaign, place: Place, option: number): boolean 
   return left === 'scrap' ? options.some((_, i) => leftAt(c, place, i)) : !!left && !leftAt(c, place, option);
 }
 
-/** Save it. An ace has the wins it takes to be one, and waits for a ship (`Campaign.board`). */
+/** Save it. */
 export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
-  const { state } = c;
   if (mods) {
-    (state.modOffers ??= []).push(mods.map((m) => m.id));
+    (c.state.modOffers ??= []).push(mods.map((m) => m.id));
     return { ...nothing(), mods: true };
   }
   if (ship) {
     c.learnFrom(ship.id);
     return { ...nothing(), blueprints: [ship.id] };
   }
+  saveAce(c, ace!);
+  return { ...nothing(), found: ace!.name };
+}
+/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`Campaign.board`). */
+function saveAce(c: Campaign, ace: Pilot): void {
   const wins = c.winsForAce,
     [any] = c.perks,
-    perk = c.perks.find((p) => p.id === ace!.perk)?.id;
+    perk = c.perks.find((p) => p.id === ace.perk)?.id;
   // (One who never got to choose a perk, or whose perk is no more, does so now: `board` draws them anew.)
-  (state.waiting ??= []).push({
-    name: ace!.name,
+  (c.state.waiting ??= []).push({
+    name: ace.name,
     wins,
     winsElsewhere: wins,
     ...(perk ? { perk } : any ? { perks: [any.id] } : {}),
   });
-  return { ...nothing(), found: ace!.name };
 }
 
 /** Is this anything like what could have been aboard? (It may name what a tweak has taken away since: that is left out.) */

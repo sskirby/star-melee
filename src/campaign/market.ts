@@ -33,42 +33,49 @@ export interface Stalls {
 /** Set what a market has apart from the campaign's other draws, and each from the others: the same number would put the lists in the same order. */
 const SEEDS = { goods: 0x3a7, ships: 0x3b9, deals: 0xdea1, dealShips: 0xdeb3 };
 
+/** What the config says of the market at a place, if it is one. */
+const marketAt = (c: Campaign, place: Place): CampaignMarket | undefined =>
+  c.kindOf(place).options.find((o) => o.market)?.market;
+
 /** The market that the ark is at, while it can trade: also after its work for the turn, but not in a battle. */
 export function marketOf(c: Campaign): { place: Place; rules: CampaignMarket; stalls: Stalls } | null {
   const place = c.here,
-    rules = place && c.kindOf(place).options.find((o) => o.market)?.market;
+    rules = place && marketAt(c, place);
   return rules && place.market && c.canDoQuests ? { place, rules, stalls: place.market } : null;
 }
 
 /** Fill the market that the ark is at with what it has in this turn. */
 export function openStalls(c: Campaign): void {
   const place = c.here,
-    rules = place && c.kindOf(place).options.find((o) => o.market)?.market,
+    rules = place && marketAt(c, place),
     { turn } = c.state;
   if (!rules || place.market?.turn === turn) return;
-  let stalls = place.market;
-  if (!stalls || turn >= stalls.next) {
-    const ships = newShips(c, SEEDS.ships),
-      table = ships.splice(0, rules.table).map((ship) => ({ ship }));
-    const some = c
-      .shuffle(
-        rules.shop.goods.map((_, i) => i),
-        SEEDS.goods,
-      )
-      .slice(0, rules.shop.stock);
-    stalls = {
-      next: turn + rules.shop.every,
-      table,
-      shop: rules.shop.goods.filter((_, i) => some.includes(i)).flatMap((lot) => lotOf(c, lot, ships) ?? []),
-      deal: null,
-      turn,
-    };
-  }
-  // (Something else than what the shop and the table have.)
-  const has = [...stalls.table.map((t) => t.ship), ...stalls.shop.map(({ gives }) => gives.blueprint)],
+  const { market } = place,
+    stalls = !market || turn >= market.next ? newStalls(c, rules) : market;
+  place.market = { ...stalls, deal: drawDeal(c, rules, stalls), turn };
+}
+
+/** New goods, and other blueprints on the table. There is no deal yet. */
+function newStalls(c: Campaign, { shop, table }: CampaignMarket): Stalls {
+  const { turn } = c.state,
+    ships = newShips(c, SEEDS.ships),
+    onTable = ships.splice(0, table).map((ship) => ({ ship }));
+  const places = shop.goods.map((_, i) => i),
+    some = c.shuffle(places, SEEDS.goods).slice(0, shop.stock);
+  return {
+    next: turn + shop.every,
+    table: onTable,
+    shop: shop.goods.filter((_, i) => some.includes(i)).flatMap((lot) => lotOf(c, lot, ships) ?? []),
+    deal: null,
+    turn,
+  };
+}
+
+/** The deal of this turn: something else than what the shop and the table have. */
+function drawDeal(c: Campaign, { deals }: CampaignMarket, { table, shop }: Stalls): Lot | null {
+  const has = [...table.map((t) => t.ship), ...shop.map(({ gives }) => gives.blueprint)],
     ships = newShips(c, SEEDS.dealShips).filter((id) => !has.includes(id));
-  const [deal = null] = c.shuffle(rules.deals, SEEDS.deals).flatMap((lot) => lotOf(c, lot, ships) ?? []);
-  place.market = { ...stalls, deal, turn };
+  return c.shuffle(deals, SEEDS.deals).flatMap((lot) => lotOf(c, lot, ships) ?? [])[0] ?? null;
 }
 
 const newShips = (c: Campaign, draw: number): string[] =>

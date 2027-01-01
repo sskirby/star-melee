@@ -15,6 +15,7 @@ import type {
   CampaignGift,
   CampaignGuards,
   CampaignOddity,
+  CampaignPlace,
   CampaignQuest,
   CampaignStep,
   FittedShip,
@@ -100,12 +101,11 @@ export const questsHere = (c: Campaign): QuestState[] =>
 export const hasSpot = (q: QuestState): boolean => !q.lent && q.held === undefined && !q.signal;
 
 /** What to look at on the map for a quest: the hex where it goes on, also while a ship is away for it, or the ark, for what is aboard. For a signal, the nearest hex that it could come from. */
-export const lookAt = (c: Campaign, q: QuestState): Hex =>
-  q.signal
-    ? couldBe(c, q).sort((a, b) => hexDistance(a, c.state.ark) - hexDistance(b, c.state.ark))[0]
-    : q.held === undefined
-      ? q.at
-      : c.state.ark;
+export function lookAt(c: Campaign, q: QuestState): Hex {
+  const { ark } = c.state;
+  if (q.signal) return couldBe(c, q).sort((a, b) => hexDistance(a, ark) - hexDistance(b, ark))[0];
+  return q.held === undefined ? q.at : ark;
+}
 
 /** Does one of the quests make battles odd? */
 export const hasOdd = (c: Campaign): boolean => questsOf(c).some((q) => cardOf(c, q.id).odd);
@@ -154,28 +154,37 @@ const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
   );
 };
 
-/** Could this quest be taken on now, as far as what it is about goes? */
-function makesSense(c: Campaign, card: CampaignQuest): boolean {
-  const { ship, steps } = card;
-  if (ship === undefined && speaksOfShip(card)) return false;
-  if (
-    steps.some(
-      (s) =>
-        [s.go, s.track, s.give, s.fight, s.lend, s.hold, s.choose].filter(Boolean).length !== 1 ||
-        (s.fight?.rounds && s.fight.fly !== 'first'),
-    ) ||
-    !hasTerrain(c, card)
-  )
-    return false;
-  const about =
-    ship === undefined ||
-    (ship === 'lost'
-      ? !!c.state.wrecked?.length
-      : ship === 'new'
-        ? c.newShips(card.score).length > 0
-        : c.newShips().some((s) => s.id === ship));
-  return about && (!gifts(card).some((g) => g.weakens) || !!targetOf(c)) && hasPrize(c, card);
+/** Does this card make sense by itself? If it speaks of a ship it has one, each of its steps is of one kind, and only a fight that one ship flies has rounds. */
+const isWhole = (card: CampaignQuest): boolean =>
+  (card.ship !== undefined || !speaksOfShip(card)) &&
+  card.steps.every(
+    (s) =>
+      [s.go, s.track, s.give, s.fight, s.lend, s.hold, s.choose].filter(Boolean).length === 1 &&
+      (!s.fight?.rounds || s.fight.fly === 'first'),
+  );
+
+/** Is there a ship of the kind that this quest is about, if it is about one: lost by the ark, or new to it? */
+function hasShip(c: Campaign, { ship, score }: CampaignQuest): boolean {
+  if (ship === undefined) return true;
+  if (ship === 'lost') return !!c.state.wrecked?.length;
+  return ship === 'new' ? c.newShips(score).length > 0 : c.newShips().some((s) => s.id === ship);
 }
+/** That ship (id). */
+function drawShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
+  if (ship === 'lost') return c.state.wrecked!.at(-1);
+  return ship === 'new' ? c.shuffle(c.newShips(score), QUEST_SEED)[0].id : ship;
+}
+
+/** Does this quest weaken a place? */
+const needsTarget = (card: CampaignQuest): boolean => gifts(card).some((g) => g.weakens);
+
+/** Could this quest be taken on now, as far as what it is about goes? */
+const makesSense = (c: Campaign, card: CampaignQuest): boolean =>
+  isWhole(card) &&
+  hasTerrain(c, card) &&
+  hasShip(c, card) &&
+  (!needsTarget(card) || !!targetOf(c)) &&
+  hasPrize(c, card);
 
 /** The quest that a call the ark has just come to is about: one that nobody has called for yet. Undefined if there is none left. */
 export function drawQuest(c: Campaign): Call | undefined {
@@ -188,13 +197,8 @@ export function drawQuest(c: Campaign): Call | undefined {
     QUEST_SEED,
   )[0];
   if (!card) return undefined;
-  const ship =
-    card.ship === 'lost'
-      ? state.wrecked!.at(-1)
-      : card.ship === 'new'
-        ? c.shuffle(c.newShips(card.score), QUEST_SEED)[0].id
-        : card.ship;
-  const target = gifts(card).some((g) => g.weakens) ? targetOf(c) : undefined;
+  const ship = drawShip(c, card),
+    target = needsTarget(card) ? targetOf(c) : undefined;
   return {
     id: card.id,
     ...(ship ? { ship } : {}),
@@ -234,31 +238,36 @@ function begin(c: Campaign, q: QuestState): void {
     q.held = c.state.turn + hold;
     q.until += hold; // (the steps after it have the time that was left)
   }
-  if (go || track) {
-    const [least, most] = (go ?? track!).distance,
-      off = (h: Hex) => {
-        const n = hexDistance(h, c.state.ark);
-        return Math.max(0, least - n, n - most);
-      };
-    const free = go?.terrain
-      ? hexesWith(c, go.terrain)
-      : c.shuffle(
-          c.freeHexes.filter(
-            (h) =>
-              !sameHex(h, c.state.ark) &&
-              !questsOf(c).some((other) => [other.at, other.signal].some((one) => one && sameHex(one, h))),
-          ),
-          QUEST_SEED,
-        );
-    const to = free.sort((a, b) => off(a) - off(b))[0] ?? q.at;
-    if (go) q.at = to;
-    else {
-      Object.assign(q, { signal: { row: to.row, col: to.col }, readings: [], tried: [] });
-      hear(c, q); // (whoever asks for it hears it, too)
-    }
-    if (go?.terrain) c.uncover(q.at);
-  }
+  if (go) {
+    q.at = drawSpot(c, q, go);
+    if (go.terrain) c.uncover(q.at);
+  } else if (track) hideSignal(c, q, drawSpot(c, q, track));
   if (fight) q.guards = c.drawGuards(guardsNow(c, q), QUEST_SEED);
+}
+
+/** Where a step goes on: on a free hex, or the nearest with the right terrain, as far from the ark as it says, or else as near to that as there is. */
+function drawSpot(
+  c: Campaign,
+  q: QuestState,
+  { distance: [least, most], terrain }: NonNullable<CampaignStep['go']>,
+): Hex {
+  const off = (h: Hex) => {
+    const n = hexDistance(h, c.state.ark);
+    return Math.max(0, least - n, n - most);
+  };
+  const open = terrain ? hexesWith(c, terrain) : c.shuffle(unclaimedHexes(c), QUEST_SEED);
+  return open.sort((a, b) => off(a) - off(b))[0] ?? q.at;
+}
+/** The free hexes that no quest is about, but for the one where the ark is. */
+function unclaimedHexes(c: Campaign): Hex[] {
+  const claimed = questsOf(c).flatMap((q) => (q.signal ? [q.at, q.signal] : [q.at]));
+  return c.freeHexes.filter((h) => !sameHex(h, c.state.ark) && !claimed.some((one) => sameHex(one, h)));
+}
+
+/** A signal comes from this hex. Whoever asks for it hears it, too. */
+function hideSignal(c: Campaign, q: QuestState, { row, col }: Hex): void {
+  Object.assign(q, { signal: { row, col }, readings: [], tried: [] });
+  hear(c, q);
 }
 
 const hear = (c: Campaign, q: QuestState): void => {
@@ -332,6 +341,18 @@ export function borrowed(c: Campaign, { ship, crew = Infinity }: QuestState): Fi
 
 /** The step is done: on to the next, or to the end. Returns what the whole quest gave if that was the last. */
 export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outcome | null {
+  finishStep(q);
+  if (!gives && ++q.step < cardOf(c, q.id).steps.length) {
+    begin(c, q);
+    return null;
+  }
+  end(c, q);
+  c.state.questsDone = (c.state.questsDone ?? 0) + 1;
+  return both(bringPrize(c, q, gives ?? cardOf(c, q.id).gives ?? {}), helped(c, q.from));
+}
+
+/** Forget what was only for the step that is done. */
+function finishStep(q: QuestState): void {
   delete q.guards;
   delete q.held;
   delete q.won;
@@ -339,28 +360,22 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   delete q.signal;
   delete q.readings;
   delete q.tried;
-  if (!gives && ++q.step < cardOf(c, q.id).steps.length) {
-    begin(c, q);
-    return null;
-  }
-  end(c, q);
-  c.state.questsDone = (c.state.questsDone ?? 0) + 1;
-  const gift = gives ?? cardOf(c, q.id).gives ?? {},
-    target = q.target && c.placeAt(q.target),
+}
+
+/** Bring what a quest gives at its end: also its ship, or the blueprint of that, and guards who are weaker at the place that it is about. */
+function bringPrize(c: Campaign, q: QuestState, gift: CampaignGift): Outcome {
+  const target = q.target && c.placeAt(q.target),
     weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
   if (gift.ship && q.ship)
     c.state.fleet.push({ id: q.ship, crew: q.crew === undefined ? c.bunksOf(q.ship) : borrowed(c, q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
-  return both(
-    {
-      ...came,
-      quests: [{ id: q.id, how: 'done' }, ...(came.quests ?? [])],
-      ...(gift.ship && q.ship ? { joined: [q.ship] } : {}),
-      ...(weakens ? { weakened: target.name } : {}),
-    },
-    helped(c, q.from),
-  );
+  return {
+    ...came,
+    quests: [{ id: q.id, how: 'done' }, ...(came.quests ?? [])],
+    ...(gift.ship && q.ship ? { joined: [q.ship] } : {}),
+    ...(weakens ? { weakened: target.name } : {}),
+  };
 }
 
 function end(c: Campaign, q: QuestState): void {
@@ -430,62 +445,71 @@ export function nextTurn(c: Campaign): Outcome | null {
   return questsOf(c)
     .map((q): Outcome | null => {
       if (!questsOf(c).includes(q)) return null; // (called off by what another has brought)
-      if (q.lent) {
-        if (turn < q.lent.back) return null;
-        const back = comeBack(c, q),
-          came = advance(c, q);
-        const [news, ...others] = came?.quests ?? [{ id: q.id, how: 'next' }];
-        return { ...(came ?? nothing()), quests: [{ ...news, ...back }, ...others] };
-      }
-      if (q.held !== undefined && turn >= q.held)
-        return advance(c, q) ?? { ...nothing(), quests: [{ id: q.id, how: 'next' }] };
+      if (q.lent) return turn < q.lent.back ? null : endLoan(c, q);
+      if (q.held !== undefined && turn >= q.held) return advance(c, q) ?? onToNext(q);
       return turn > q.until ? { ...nothing(), quests: [fail(c, q)] } : null;
     })
     .reduce(both, null);
+}
+const onToNext = (q: QuestState): Outcome => ({ ...nothing(), quests: [{ id: q.id, how: 'next' }] });
+
+/** The ship that was lent is back, and that step is done. */
+function endLoan(c: Campaign, q: QuestState): Outcome {
+  const back = comeBack(c, q),
+    came = advance(c, q) ?? onToNext(q),
+    [news, ...others] = came.quests!;
+  return { ...came, quests: [{ ...news, ...back }, ...others] };
 }
 
 /** How far from the ark those who are after a quest's cargo come up: it has a turn to see them coming. */
 const CHASED_FROM = 3;
 
 /** Send others after the ark, for the quests that have somebody after them. They come up on the way to where the quest goes on. Returns their names. `only`: for this quest (id). */
-export function sendChasers(c: Campaign, only?: string): string[] {
-  const { state, rules } = c;
-  return questsOf(c).flatMap((q) => {
-    const { chased } = cardOf(c, q.id),
-      kind = rules.places.find((p) => p.id === chased?.by);
-    if (
-      !chased ||
-      !kind?.moves ||
-      (only && q.id !== only) ||
-      (state.turn - (q.taken ?? q.until - cardOf(c, q.id).turns)) % chased.every
-    )
-      return [];
-    const guards = kind.options.map((o) => (o.guards ? c.drawGuards(o.guards, QUEST_SEED) : [])),
-      off = (h: Hex) => Math.abs(hexDistance(h, state.ark) - CHASED_FROM),
-      to = q.signal ? lookAt(c, q) : q.at;
-    const at = c
-      .shuffle(
-        c.freeHexes.filter((h) => !sameHex(h, state.ark) && !c.keepsOut(h)),
-        QUEST_SEED,
-      )
-      .sort((a, b) => off(a) - off(b) || hexDistance(a, to) - hexDistance(b, to))[0];
-    if (!at || !guards.some((g) => g.length)) return [];
-    const others = state.places.filter((p) => p.kind === kind.id).map((p) => p.name),
-      names = c.shuffle(kind.names, QUEST_SEED),
-      name = names.find((n) => !others.includes(n)) ?? names[0];
-    state.places.push({
-      row: at.row,
-      col: at.col,
-      kind: kind.id,
-      name,
-      guards,
-      held: false,
-      after: q.id,
-      goal: { ...state.ark },
-    });
-    c.uncover(at);
-    return [name];
+export const sendChasers = (c: Campaign, only?: string): string[] =>
+  questsOf(c).flatMap((q) => ((only && q.id !== only) || !isChaseDue(c, q) ? [] : (sendAfter(c, q) ?? [])));
+
+/** Does somebody come after the ark for this quest in this turn: the one in which it was taken on, and then every few? */
+function isChaseDue(c: Campaign, q: QuestState): boolean {
+  const { chased, turns } = cardOf(c, q.id),
+    taken = q.taken ?? q.until - turns;
+  return !!chased && (c.state.turn - taken) % chased.every === 0;
+}
+
+/** Ships come up that are after the ark for this quest. Returns their name, if there are any and a hex for them. */
+function sendAfter(c: Campaign, q: QuestState): string | undefined {
+  const { state, rules } = c,
+    { chased } = cardOf(c, q.id),
+    kind = rules.places.find((p) => p.id === chased!.by);
+  if (!kind?.moves) return undefined;
+  const guards = kind.options.map((o) => (o.guards ? c.drawGuards(o.guards, QUEST_SEED) : [])),
+    at = drawHexToComeUp(c, q.signal ? lookAt(c, q) : q.at);
+  if (!at || !guards.some((g) => g.length)) return undefined;
+  const name = drawName(c, kind);
+  state.places.push({
+    row: at.row,
+    col: at.col,
+    kind: kind.id,
+    name,
+    guards,
+    held: false,
+    after: q.id,
+    goal: { ...state.ark },
   });
+  c.uncover(at);
+  return name;
+}
+/** A free hex CHASED_FROM the ark, or as near to that as there is, and of those the one nearest to where the quest goes on (`to`). */
+function drawHexToComeUp(c: Campaign, to: Hex): Hex | undefined {
+  const { ark } = c.state,
+    off = (h: Hex) => Math.abs(hexDistance(h, ark) - CHASED_FROM);
+  const open = c.freeHexes.filter((h) => !sameHex(h, ark) && !c.keepsOut(h));
+  return c.shuffle(open, QUEST_SEED).sort((a, b) => off(a) - off(b) || hexDistance(a, to) - hexDistance(b, to))[0];
+}
+/** A name for another place of this kind: one that none on the map has, if there is one. */
+function drawName(c: Campaign, { id, names }: CampaignPlace): string {
+  const taken = c.state.places.filter((p) => p.kind === id).map((p) => p.name),
+    drawn = c.shuffle(names, QUEST_SEED);
+  return drawn.find((n) => !taken.includes(n)) ?? drawn[0];
 }
 
 /** Can a ship be lent? Not the last one. */
@@ -587,7 +611,7 @@ export const callFits = (
 };
 
 /** What `fits` (src/campaign/campaign.ts) checks things by. */
-interface Checks {
+export interface Checks {
   count: (n: unknown) => boolean;
   amount: (n: unknown) => boolean;
   onMap: (h: Hex) => boolean;
@@ -613,20 +637,21 @@ export function questsFit(quests: readonly QuestState[], list: readonly Campaign
         !!step.fight === !!q.guards &&
         !!step.hold === (q.held !== undefined) &&
         (q.held === undefined || count(q.held)) &&
-        (step.track
-          ? onMap(q.signal!) &&
-            q.tried!.every(onMap) &&
-            q.readings!.length > 0 &&
-            q.readings!.every((r) => onMap(r) && r.away === hexDistance(r, q.signal!))
-          : !q.signal && !q.readings && !q.tried) &&
+        (step.track ? signalFits(q, is) : !q.signal && !q.readings && !q.tried) &&
         (q.won === undefined ? !q.entered : count(q.won) && q.won > 0 && q.won <= (step.fight?.rounds?.length ?? 0)) &&
-        (!q.entered || (shipIds([q.entered.id]) && amount(q.entered.crew) && q.entered.crew > 0)) &&
-        (!q.lent ||
-          (!!step.lend && shipIds([q.lent.id]) && amount(q.lent.crew) && q.lent.crew > 0 && count(q.lent.back)))
+        (!q.entered || shipFits(q.entered, is)) &&
+        (!q.lent || (!!step.lend && shipFits(q.lent, is) && count(q.lent.back)))
       );
     })
   );
 }
+const signalFits = ({ signal, tried, readings }: QuestState, { onMap }: Checks): boolean =>
+  onMap(signal!) &&
+  tried!.every(onMap) &&
+  readings!.length > 0 &&
+  readings!.every((r) => onMap(r) && r.away === hexDistance(r, signal!));
+const shipFits = ({ id, crew }: FleetShip, { shipIds, amount }: Checks): boolean =>
+  shipIds([id]) && amount(crew) && crew > 0;
 
 /** One of a quest's texts, with the names in it. */
 export function questText(c: Campaign, { ship, target }: Call, text: string): string {
