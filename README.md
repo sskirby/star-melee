@@ -510,7 +510,7 @@ A campaign that doesn't fit your tweaks any more, such as one with a ship you to
 ## Online play
 
 Two people on different computers can fight each other, up to four in a [Melee](#melee), or two side by side in the [Gauntlet](#gauntlet). Click **Play online**, then
-**Host a game** and send your friend the five-letter room code or the invite link
+**Host a game** and send your friend the six-letter room code or the invite link
 (`?join=CODE`). They type the code under **join a friend's game**, or just open the link.
 The host is Player 1. Each of you picks your own ship (either set of keys works) and
 presses **Ready!** (or Enter); the match starts when you both have. Press it again, or change your pick, to take it back. Either of you can press Esc to pause

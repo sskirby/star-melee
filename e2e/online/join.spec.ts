@@ -397,17 +397,18 @@ test.describe('on a phone', () => {
     await expect(page.locator('#join-code')).toHaveAttribute('data-typing', 'true');
     await page.keyboard.type('abc');
     await page.keyboard.press('Enter');
-    await expect(status(page)).toHaveText(/5 letters/);
+    await expect(status(page)).toHaveText('A room code has 6 characters.');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await expect(page.locator('#join-code')).not.toHaveAttribute('data-typing');
     // Whoever has a keyboard of their own can type on.
-    await page.keyboard.type('m2');
-    await expect(page.locator('#join-code')).toHaveValue('ABCm2');
+    await page.keyboard.type('m2x');
+    await expect(page.locator('#join-code')).toHaveValue('ABCm2x');
     expect(await page.evaluate(() => window.starMelee.sound.muted)).toBe(false);
     await page.keyboard.press('Enter');
+    await expect(status(page), 'the code is looked up').not.toContainText('6 characters');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Backspace');
-    await expect(page.locator('#join-code')).toHaveValue('ABCM');
+    await expect(page.locator('#join-code')).toHaveValue('ABCM2');
     await page.keyboard.press('Enter');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Enter');
