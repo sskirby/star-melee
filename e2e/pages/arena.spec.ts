@@ -34,6 +34,59 @@ const serve = (page: Page, fights: SavedFight[]) =>
 const winnerOf = ({ seats, points }: SavedFight) =>
   points === 0.5 ? 'Nobody wins' : `${WATCHED.find((p) => p.id === seats[points ? 0 : 1])!.name} wins`;
 
+/** How much wider and higher the canvas is than its place on the page. */
+const canvasOverItsPlace = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector('canvas')!,
+      box = c.parentElement!;
+    return [c.clientWidth - box.clientWidth, c.clientHeight - box.clientHeight];
+  });
+const seedShown = (page: Page) => page.evaluate(() => window.arenaPlayer!.fight!.seed);
+/** The widths of the two crew bars, drawn with the world's ships at these shares of their crews for a moment. */
+const crewBarsWithCrews = (page: Page, shares: [number, number]) =>
+  page.evaluate(([first, second]) => {
+    const p = window.arenaPlayer!,
+      [a, b] = p.replay!.world.ships,
+      crews = [a.crew, b.crew];
+    [a.crew, b.crew] = [a.cfg.crew * first, b.cfg.crew * second];
+    p.renderer.shake = 3;
+    p.tick(0.01);
+    [a.crew, b.crew] = crews; // (or the fight would go differently)
+    return [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n} .crew .fill`)!.style.width);
+  }, shares);
+const colorsOfSides = (page: Page) =>
+  page.evaluate(() =>
+    [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n}`)!.style.getPropertyValue('--pc')),
+  );
+/** Whether a ship that is left still has its engine on, a few frames after the end. */
+const stillThrustingAMomentLater = (page: Page) =>
+  page.evaluate(() => {
+    const p = window.arenaPlayer!;
+    for (let i = 0; i < 6; i++) p.tick(0.05);
+    return p.replay!.world.ships.some((s) => s.alive && s.thrusting);
+  });
+/** Well after the end, in how many places the winner is drawn over a dozen frames. */
+const placesOfTheWinnerAfterAWhile = (page: Page) =>
+  page.evaluate(() => {
+    const p = window.arenaPlayer!,
+      { renderer } = p,
+      { world } = p.replay!,
+      seen = new Set<string>();
+    for (let i = 0; i < 60; i++) p.tick(0.05);
+    const winner = world.ships.find((s) => s.alive) ?? world.asteroids[0];
+    for (let i = 0; i < 12; i++) {
+      p.tick(1 / 144);
+      const { x, y } = renderer.views.get(winner.id)!.obj.position;
+      seen.add(`${x} ${y}`);
+    }
+    return seen.size;
+  });
+const scrollingOfThePage = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.scrollingElement!;
+    return { longer: el.scrollHeight > innerHeight, noWider: el.scrollWidth <= innerWidth };
+  });
+
 test('a fight plays at once, other pilots can be picked, and it can be stopped and seen again', async ({ page }) => {
   const fights = await fly([one.id, two.id], [two.id, one.id], [three.id, one.id], [hard.id, one.id]);
   await serve(page, fights);
@@ -49,17 +102,11 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect.poll(() => page.evaluate(() => window.arenaPlayer!.replay!.at)).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('AI models wrote these pilots');
   // The picture is as big as its place on the page, not as the window.
-  expect(
-    await page.evaluate(() => {
-      const c = document.querySelector('canvas')!,
-        box = c.parentElement!;
-      return [c.clientWidth - box.clientWidth, c.clientHeight - box.clientHeight];
-    }),
-  ).toEqual([0, 0]);
+  expect(await canvasOverItsPlace(page)).toEqual([0, 0]);
 
-  const first = await page.evaluate(() => window.arenaPlayer!.fight!.seed);
+  const first = await seedShown(page);
   await page.getByRole('button', { name: 'Another fight of these two' }).click();
-  await expect.poll(() => page.evaluate(() => window.arenaPlayer!.fight!.seed)).not.toBe(first);
+  await expect.poll(() => seedShown(page)).not.toBe(first);
   // The one picked on the right stays there, though they sit first in this fight.
   const against = page.getByRole('group', { name: 'against' });
   await against.getByRole('button', { name: three.name }).click();
@@ -76,23 +123,8 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   // Bars and colours are those of the ship on that side: here the second and the first.
-  expect(
-    await page.evaluate(() => {
-      const p = window.arenaPlayer!,
-        [a, b] = p.replay!.world.ships,
-        crews = [a.crew, b.crew];
-      [a.crew, b.crew] = [a.cfg.crew / 4, b.cfg.crew / 2];
-      p.renderer.shake = 3;
-      p.tick(0.01);
-      [a.crew, b.crew] = crews; // (or the fight would go differently)
-      return [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n} .crew .fill`)!.style.width);
-    }),
-  ).toEqual(['50%', '25%']);
-  const colors = () =>
-    page.evaluate(() =>
-      [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n}`)!.style.getPropertyValue('--pc')),
-    );
-  const [left, right] = await colors();
+  expect(await crewBarsWithCrews(page, [1 / 4, 1 / 2])).toEqual(['50%', '25%']);
+  const [left, right] = await colorsOfSides(page);
   expect(left).not.toBe(right);
   // A paused picture holds still.
   expect(await page.evaluate(() => window.arenaPlayer!.renderer.shake)).toBe(0);
@@ -107,7 +139,7 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await page.locator('#chart > div', { hasText: two.name }).getByRole('button', { name: 'Watch' }).click();
   await expect(names).toHaveText([two.name, one.name]);
   const inOrder = await page.evaluate((id) => window.arenaPlayer!.fight!.seats[0] === id, two.id);
-  expect(await colors()).toEqual(inOrder ? [right, left] : [left, right]); // (a colour goes with the seat, and those two sat the other way round)
+  expect(await colorsOfSides(page)).toEqual(inOrder ? [right, left] : [left, right]); // (a colour goes with the seat, and those two sat the other way round)
   await expect(against.getByRole('button', { name: three.name })).toBeDisabled();
   await expect(
     page.locator('#chart > div', { hasText: WATCHED.filter((p) => p.maker)[3].name }).getByRole('button'),
@@ -123,36 +155,11 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
     undefined,
   ]);
   // The arena moves on for a moment with the engines off, so the winner doesn't hang there in a flame.
-  const thrust = () =>
-    page.evaluate(() => {
-      const p = window.arenaPlayer!;
-      for (let i = 0; i < 6; i++) p.tick(0.05);
-      return p.replay!.world.ships.some((s) => s.alive && s.thrusting);
-    });
-  expect(await thrust()).toBe(false);
+  expect(await stillThrustingAMomentLater(page)).toBe(false);
   // Then everything stands still.
-  const places = await page.evaluate(() => {
-    const p = window.arenaPlayer!,
-      { renderer } = p,
-      { world } = p.replay!,
-      seen = new Set<string>();
-    for (let i = 0; i < 60; i++) p.tick(0.05);
-    const winner = world.ships.find((s) => s.alive) ?? world.asteroids[0];
-    for (let i = 0; i < 12; i++) {
-      p.tick(1 / 144);
-      const { x, y } = renderer.views.get(winner.id)!.obj.position;
-      seen.add(`${x} ${y}`);
-    }
-    return seen.size;
-  });
-  expect(places).toBe(1);
+  expect(await placesOfTheWinnerAfterAWhile(page)).toBe(1);
   // The page is longer than the window, and no wider. Keys scroll it.
-  expect(
-    await page.evaluate(() => {
-      const el = document.scrollingElement!;
-      return [el.scrollHeight > innerHeight, el.scrollWidth <= innerWidth];
-    }),
-  ).toEqual([true, true]);
+  expect(await scrollingOfThePage(page)).toEqual({ longer: true, noWider: true });
   await page.reload();
   await expect(names.first()).toBeVisible();
   // (Again until it does: the browser can miss a key just after a page has loaded.)

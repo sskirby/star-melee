@@ -1,4 +1,5 @@
 // The blades of the knife missiles in the real renderer: how brightly they catch the light.
+import type { Page } from '@playwright/test';
 import { test, expect, openGame } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Mesh, MeshStandardMaterial } from 'three';
@@ -6,12 +7,10 @@ import type { Mesh, MeshStandardMaterial } from 'three';
 // (Small, as software GL pays per pixel, and wide, as the light meets a blade at another angle in each part of the screen.)
 test.use({ viewport: { width: 440, height: 200 } });
 
-test('a knife missile is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points', async ({
-  page,
-}) => {
-  await plainPictures(page);
-  await openGame(page, { query: '?quality=low' });
-  const { lit, middling, brightest, threshold } = await page.evaluate(() => {
+/** Fill the screen with the blades of a knife missile, each turned another way, and say how bright they are, as the bloom sees
+ * them: how many pixels are `lit`, the `middling` and the `brightest` of those, and the bloom's `threshold`. */
+const lightOfAScreenOfBlades = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       { scene, camera, gl, view } = r;
@@ -68,6 +67,13 @@ test('a knife missile is of grey steel that never shines so brightly that it glo
       threshold: k.config.game.render.bloom.threshold,
     };
   });
+
+test('a knife missile is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points', async ({
+  page,
+}) => {
+  await plainPictures(page);
+  await openGame(page, { query: '?quality=low' });
+  const { lit, middling, brightest, threshold } = await lightOfAScreenOfBlades(page);
   expect(lit, 'the blades are there').toBeGreaterThan(5000);
   expect(middling, 'grey where it does not catch the sun').toBeLessThan(0.25);
   expect(brightest, 'still catches the light').toBeGreaterThan(0.4);

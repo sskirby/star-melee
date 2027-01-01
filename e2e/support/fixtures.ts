@@ -2,6 +2,7 @@
 import { test as base, expect } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { chanceSeed } from '../../unit/support/chance-seed.ts';
+import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 
 export { expect };
@@ -23,6 +24,10 @@ declare global {
      * `frames` can't be async: what comes after its first `await` would be painted.
      */
     unpainted(frames: () => void): void;
+    /** A link to other players who never say a word, for `connectOnline`. */
+    silentLink(): NetLink;
+    /** Do these boxes lie over each other? */
+    overlapping(a: DOMRect, b: DOMRect): boolean;
   }
 }
 
@@ -110,6 +115,8 @@ export async function openGame(
         calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] }));
       }
     };
+    window.silentLink = () => ({ send() {}, close() {}, onMessage() {}, onClose() {} }) as unknown as NetLink;
+    window.overlapping = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     window.setOut = (seed) => {
       const { campaign } = window.starMelee;
       campaign.startNew(seed);
@@ -221,11 +228,138 @@ export async function waitForGame(
   );
 }
 
-/** Play this many frames of 1/60 s. */
-const frames = (page: Page, n: number): Promise<void> =>
+/** Play this many frames of 1/60 s, drawn as the game does just now. */
+export const frames = (page: Page, n: number): Promise<void> =>
   page.evaluate((n) => {
     for (let i = 0; i < n; i++) window.starMelee.tick(1 / 60);
   }, n);
+
+/** Play this many frames of 1/60 s without drawing any, also later on. */
+export const tick = (page: Page, n = 1): Promise<void> =>
+  page.evaluate((n) => {
+    const k = window.starMelee;
+    k.setRendering(false);
+    for (let i = 0; i < n; i++) k.tick(1 / 60);
+  }, n);
+
+/** A match begins, of what is picked on the menu, but for what `how` says. No frame of it is played yet. */
+export const startMatch = (page: Page, how?: Parameters<Window['starMelee']['startMatch']>[0]): Promise<void> =>
+  page.evaluate((how) => {
+    window.starMelee.startMatch(how);
+  }, how);
+
+/** Pause the fight, or go on with a paused one. */
+export const togglePause = (page: Page): Promise<void> => page.evaluate(() => window.starMelee.togglePause());
+
+/** As for a player who plays by touch, or with `false` by keys and the mouse. */
+export const setTouchUi = (page: Page, on: boolean): Promise<void> =>
+  page.evaluate((on) => {
+    const k = window.starMelee;
+    k.touchUi = on;
+    k.render();
+  }, on);
+
+/** Draw no frame from here on. */
+export const stopDrawing = (page: Page): Promise<void> => page.evaluate(() => window.starMelee.setRendering(false));
+
+/** Press a key, and play a frame, not drawn, in which the game takes it. */
+export async function press(page: Page, key: string): Promise<void> {
+  await page.keyboard.press(key);
+  await tick(page);
+}
+
+export const gameState = (page: Page): Promise<Window['starMelee']['state']> =>
+  page.evaluate(() => window.starMelee.state);
+
+export const isMuted = (page: Page): Promise<boolean> => page.evaluate(() => window.starMelee.sound.muted);
+
+/** The ship that this player has picked for a duel. */
+export const pickedShip = (page: Page, player = 0): Promise<string> =>
+  page.evaluate((player) => window.starMelee.picks[player].ship, player);
+
+/**
+ * A duel has begun, and `frames` of it have been played, not drawn. `ships`: the first two there are, if left out.
+ * With no frames, drawing goes on as before.
+ */
+export async function startDuel(
+  page: Page,
+  {
+    ships,
+    humans = [true, false],
+    seed = 7,
+    frames = 1,
+  }: { ships?: [string, string]; humans?: [boolean, boolean]; seed?: number; frames?: number } = {},
+): Promise<void> {
+  await page.evaluate(
+    ({ ships, humans, seed }) => {
+      const k = window.starMelee;
+      k.startMatch({ ships: ships ?? [k.config.ships[0].id, k.config.ships[1].id], humans, seed });
+    },
+    { ships, humans, seed },
+  );
+  if (frames) await tick(page, frames);
+}
+
+/**
+ * A fight of the first `count` ships there are, each for itself and only the first flown by a player, takes the place of the
+ * one that is on.
+ */
+export const startCrowd = (page: Page, count: number, seed = 5): Promise<void> =>
+  page.evaluate(
+    ([count, seed]) => {
+      const k = window.starMelee;
+      k.newWorld(
+        k.config.ships.slice(0, count).map((ship, i) => ({ ship, human: !i })),
+        seed,
+      );
+      k.fightCrowd = Array.from({ length: count }, () => ({ ...k.pair[0] }));
+      k.beginPlaying();
+    },
+    [count, seed] as const,
+  );
+
+/** This player's ship is destroyed by a hit, and `frames` go by, in which a duel ends. */
+export async function destroy(page: Page, ship: number, { frames = 200 }: { frames?: number } = {}): Promise<void> {
+  await page.evaluate((ship) => {
+    const w = window.starMelee.world!;
+    w.damageShip(w.ships[ship], 999);
+  }, ship);
+  await tick(page, frames);
+}
+
+/** The game is online, with a silent link to the others. `me`: this player's place, or SPECTATOR (src/online/protocol.ts). */
+export const goOnline = (page: Page, me = 0, code = 'TEST'): Promise<void> =>
+  page.evaluate(
+    ({ me, code }) => {
+      window.starMelee.connectOnline(window.silentLink(), me, code);
+    },
+    { me, code },
+  );
+
+/** What a phone's notch or camera may cover at each edge of the glass, in pixels. */
+export async function safeAreaInsets(
+  page: Page,
+  { left = 0, right = 0, top = 0 }: { left?: number; right?: number; top?: number },
+): Promise<void> {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { left, leftMax: left, right, rightMax: right, top, topMax: top },
+  });
+}
+
+/** How far something is from the left and from the right side of the window. */
+export const sidesOf = (of: Locator): Promise<[number, number]> =>
+  of.evaluate((el) => {
+    const { left, right } = el.getBoundingClientRect();
+    return [left, innerWidth - right];
+  });
+
+/** The middle of this element's box. */
+export const middleOf = async (of: Locator): Promise<{ x: number; y: number }> => middle((await of.boundingBox())!);
+
+/** How far something's content goes over its own box, in pixels. */
+export const spill = (of: Locator): Promise<{ across: number; down: number }> =>
+  of.evaluate((el) => ({ across: el.scrollWidth - el.clientWidth, down: el.scrollHeight - el.clientHeight }));
 
 /**
  * Play on until `done`, looking every `step` frames, for what takes both frames and time, such as a picture that is painted elsewhere.

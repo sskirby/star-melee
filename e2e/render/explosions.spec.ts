@@ -1,12 +1,13 @@
+import type { Page } from '@playwright/test';
 import type * as THREE from 'three';
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
 
 test.use({ viewport: { width: 480, height: 300 } });
 
-test("a big bomb's flash fades away to nothing at its edge, and nothing cuts into it", async ({ page }) => {
-  await noReflections(page);
-  await openGame(page, { query: '?quality=low' });
-  const { line, behind } = await page.evaluate(() => {
+/** A flash part-way through its life, drawn alone: how red each pixel is along the middle row of the screen. `line`: the flash by itself.
+ * `behind`: with something dark standing above it, as a hull's tower does. */
+const drawAFlash = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer;
     k.setRendering(true);
@@ -41,6 +42,11 @@ test("a big bomb's flash fades away to nothing at its edge, and nothing cuts int
     for (let i = 0; i < 4; i++) draw(0.03, true); // part-way through its life
     return { line: draw(0, false), behind: draw(0, true) };
   });
+
+test("a big bomb's flash fades away to nothing at its edge, and nothing cuts into it", async ({ page }) => {
+  await noReflections(page);
+  await openGame(page, { query: '?quality=low' });
+  const { line, behind } = await drawAFlash(page);
   const middle = Math.max(...line),
     step = Math.max(...line.slice(1).map((v, i) => Math.abs(v - line[i])));
   expect(middle, line.join()).toBeGreaterThan(150);

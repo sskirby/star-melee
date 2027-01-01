@@ -1,13 +1,14 @@
 // The hexes on a shield's bubble, as pixels: a big one far from the middle of the screen is seen partly from its side.
+import type { Page } from '@playwright/test';
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
 import type { Mesh, ShaderMaterial } from 'three';
 
 test.use({ viewport: { width: 320, height: 200 } });
 
-test('the hexes on a shield are as wide as they are high from every side, not only from above', async ({ page }) => {
-  await noReflections(page);
-  await openGame(page);
-  const shapes = await page.evaluate(async () => {
+/** A shield's bubble alone, from above and from each side: how much its picture changes from one pixel to the next, `across` and
+ * `up`, which is alike where the hexes are regular. */
+const hexShapes = (page: Page) =>
+  page.evaluate(async () => {
     const k = window.starMelee,
       r = k.renderer,
       { gl } = r;
@@ -71,6 +72,11 @@ test('the hexes on a shield are as wide as they are high from every side, not on
       back: from(0, 1, 0),
     };
   });
+
+test('the hexes on a shield are as wide as they are high from every side, not only from above', async ({ page }) => {
+  await noReflections(page);
+  await openGame(page);
+  const shapes = await hexShapes(page);
   for (const [side, { across, up }] of Object.entries(shapes)) {
     expect(across, `there are hexes from the ${side}`).toBeGreaterThan(5000);
     expect(up / across, `the hexes from the ${side}: ${JSON.stringify(shapes)}`).toBeGreaterThan(0.6);

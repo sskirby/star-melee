@@ -1,6 +1,6 @@
 // What the HUD shows of what changes every frame (src/ui/hud.ts): which way its arrows point, its colours and its bars.
 // Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.spec.ts.
-import { test, expect, noPixels, openGame } from '../support/fixtures.ts';
+import { test, expect, noPixels, openGame, safeAreaInsets, sidesOf, startCrowd, tick } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
 /** A duel that stands still, with no rocks and nothing drawn. */
@@ -48,13 +48,13 @@ const protecting = (page: Page, away: number, inView: boolean) =>
     [away, inView] as const,
   );
 
-test('the arrow of a pointer shows the way to what is out of view, all round', async ({ page }) => {
-  await still(page);
-  const ways = await page.evaluate(() => {
+/** Where the arrow of the pointer points, for a power-up this many degrees round from the middle of the view, each in turn. */
+const arrowWays = (page: Page, turns: number[]) =>
+  page.evaluate((turns) => {
     const k = window.starMelee,
       w = k.world!,
       what = w.game.powerUps.kinds[0];
-    return [0, 90, 180, 270].map((turn) => {
+    return turns.map((turn) => {
       const a = (turn / 180) * Math.PI;
       Object.assign(k.renderer.view, { x: 0, y: 0, h: 700 });
       w.powerUps[0] = { x: 1340 * Math.cos(a), y: 1340 * Math.sin(a), r: 10, what } as (typeof w.powerUps)[0];
@@ -64,13 +64,21 @@ test('the arrow of a pointer shows the way to what is out of view, all round', a
       );
       return `${Math.round(right)} right, ${Math.round(down)} down`.replaceAll('-0', '0');
     });
-  });
-  expect(ways).toEqual(['1 right, 0 down', '0 right, -1 down', '-1 right, 0 down', '0 right, 1 down']);
+  }, turns);
+
+test('the arrow of a pointer shows the way to what is out of view, all round', async ({ page }) => {
+  await still(page);
+  expect(await arrowWays(page, [0, 90, 180, 270])).toEqual([
+    '1 right, 0 down',
+    '0 right, -1 down',
+    '-1 right, 0 down',
+    '0 right, 1 down',
+  ]);
 });
 
-test('a pointer has the colour of the power-up that it points to', async ({ page }) => {
-  await still(page);
-  const [pointers, kinds] = await page.evaluate(() => {
+/** The pointer's colour as it points to each of two kinds of power-up, and those kinds' own colours, as the page writes them. */
+const pointerAndPowerUpColours = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       w = k.world!,
       kinds = w.game.powerUps.kinds.slice(0, 2),
@@ -89,6 +97,10 @@ test('a pointer has the colour of the power-up that it points to', async ({ page
       }),
     ];
   });
+
+test('a pointer has the colour of the power-up that it points to', async ({ page }) => {
+  await still(page);
+  const [pointers, kinds] = await pointerAndPowerUpColours(page);
   expect(pointers).toEqual(kinds);
 });
 
@@ -118,17 +130,10 @@ test('the arrow of a rock out of view points the way that the rock flies', async
 test('on a phone with a notch the marks of rocks are placed by all of the glass, as the rocks are', async ({
   page,
 }) => {
-  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {
-    insets: { left: 62, leftMax: 62, right: 62, rightMax: 62 },
-  });
+  await safeAreaInsets(page, { left: 62, right: 62 });
   await still(page);
   await protecting(page, 600, true);
-  expect(
-    await page.locator('#rock-marks').evaluate((el) => {
-      const { left, right } = el.getBoundingClientRect();
-      return [left, innerWidth - right];
-    }),
-  ).toEqual([0, 0]);
+  expect(await sidesOf(page.locator('#rock-marks'))).toEqual([0, 0]);
 });
 
 test('the mark of a rock gets redder as the rock comes closer', async ({ page }) => {
@@ -143,14 +148,16 @@ test('the mark of a rock gets redder as the rock comes closer', async ({ page })
   expect(await green(300)).toBeLessThan(await green(900));
 });
 
-test('the energy bar shows what the player has used, before the host has said so', async ({ page }) => {
-  await still(page);
-  const filled = await page.evaluate(() => {
+/**
+ * The first ship has 9 energy, and 4 as the screen shows it, as a guest's does, which plays ahead of the host
+ * (src/online/foresight.ts): how much the bar is filled with.
+ */
+const energyFilledWhenAhead = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       w = k.world!,
       [s, ...rest] = w.ships;
     s.energy = 9;
-    // (As a guest's screen does, which plays ahead of the host: src/online/foresight.ts.)
     Object.defineProperty(k, 'shown', {
       configurable: true,
       value: Object.create(w, { ships: { value: [Object.create(s, { energy: { value: 4 } }), ...rest] } }),
@@ -160,26 +167,35 @@ test('the energy bar shows what the player has used, before the host has said so
       (parseFloat(document.querySelector<HTMLElement>('#hud .p0 .energy .fill')!.style.width) / 100) * s.cfg.energy.max
     );
   });
-  expect(filled).toBeCloseTo(4, 2);
+
+test('the energy bar shows what the player has used, before the host has said so', async ({ page }) => {
+  await still(page);
+  expect(await energyFilledWhenAhead(page)).toBeCloseTo(4, 2);
   await expect(page.locator('#hud .p0 .energy .label')).toHaveText('Energy 4');
 });
 
+/** Where the words of player 2's energy bar start, with each of these amounts of energy. */
+const energyWordsStart = (page: Page, amounts: number[]) =>
+  page.evaluate(
+    (amounts) =>
+      amounts.map((energy) => {
+        const k = window.starMelee;
+        k.world!.ships[1].energy = energy;
+        k.hud.update();
+        return document.querySelector('#hud .p1 .energy .label')!.getBoundingClientRect().left;
+      }),
+    amounts,
+  );
+
 test('the words of an energy bar stay in place while the number changes', async ({ page }) => {
   await still(page);
-  const lefts = await page.evaluate(() =>
-    [20, 19, 14, 11, 10].map((energy) => {
-      const k = window.starMelee;
-      k.world!.ships[1].energy = energy;
-      k.hud.update();
-      return document.querySelector('#hud .p1 .energy .label')!.getBoundingClientRect().left;
-    }),
-  );
+  const lefts = await energyWordsStart(page, [20, 19, 14, 11, 10]);
   expect(new Set(lefts).size, String(lefts)).toBe(1);
 });
 
-test('the line of a power-up at work has its colour', async ({ page }) => {
-  await still(page);
-  const [line, color] = await page.evaluate(() => {
+/** With a power-up at work on the first ship: the colour of its line on the HUD, and the power-up's own. */
+const boostLineColours = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       w = k.world!,
       what = w.game.powerUps.kinds[1],
@@ -189,6 +205,10 @@ test('the line of a power-up at work has its colour', async ({ page }) => {
     probe.style.color = what.color;
     return [document.querySelector<HTMLElement>('#hud .p0 .boost')!.style.color, probe.style.color];
   });
+
+test('the line of a power-up at work has its colour', async ({ page }) => {
+  await still(page);
+  const [line, color] = await boostLineColours(page);
   expect(line).toBe(color);
 });
 
@@ -229,9 +249,9 @@ test('the only player at the screen sees a box fade over their own cloaked ship'
   expect(await fadedWithFirstShipAt(page, 100, 40, 5)).toEqual([true, false]);
 });
 
-test('the crew bar is marked low for a ship that is nearly lost, and not once it is', async ({ page }) => {
-  await still(page);
-  const low = await page.evaluate(() => {
+/** Is the first ship's crew bar marked low, with its full crew, with one left, and once it is lost? */
+const crewMarkedLow = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       [s] = k.world!.ships;
     return [
@@ -244,7 +264,10 @@ test('the crew bar is marked low for a ship that is nearly lost, and not once it
       return document.querySelector('#hud .p0 .crew')!.hasAttribute('data-low');
     });
   });
-  expect(low).toEqual([false, true, false]);
+
+test('the crew bar is marked low for a ship that is nearly lost, and not once it is', async ({ page }) => {
+  await still(page);
+  expect(await crewMarkedLow(page)).toEqual([false, true, false]);
 });
 
 /**
@@ -283,37 +306,46 @@ for (const [player, side] of [
   });
 }
 
+/** A fight of this many ships is on: a duel, or a melee. */
+async function startFightOf(page: Page, count: number) {
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setRendering(false);
+    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
+  });
+  if (count > 2) await startCrowd(page, count);
+  await tick(page);
+}
+
+/** This player's ship is frozen for 2.5 s, and a frame goes by. */
+const freeze = (page: Page, player: number) =>
+  page.evaluate((player) => {
+    const k = window.starMelee;
+    k.world!.ships[player].status.freeze = 2.5;
+    k.tick(1 / 60);
+  }, player);
+
+/** From here on a ship is drawn at this spot of the screen, or with none no ship anywhere. */
+const drawShipAt = (page: Page, spot?: { x: number; y: number }) =>
+  page.evaluate((spot) => {
+    const k = window.starMelee;
+    k.renderer.shipSpots = () => (spot ? [{ ...spot, r: 1 }] : []);
+    k.tick(1 / 60);
+  }, spot);
+
 test('the status a ship is under is said by its box, which keeps its size: under it in a duel, over its name in a melee', async ({
   page,
 }) => {
   await openGame(page);
   for (const count of [2, 4]) {
-    await page.evaluate((count) => {
-      const k = window.starMelee,
-        { ships } = k.config;
-      k.setRendering(false);
-      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
-      if (count > 2) {
-        k.newWorld(
-          ships.slice(0, count).map((ship, i) => ({ ship, human: !i })),
-          5,
-        );
-        k.fightCrowd = Array.from({ length: count }, () => ({ ...k.pair[0] }));
-        k.beginPlaying();
-      }
-      k.tick(1 / 60);
-    }, count);
+    await startFightOf(page, count);
     // (The second ship's box is on the right, mirrored.)
     for (const player of [0, 1]) {
       const box = page.locator(`#hud .p${player}`),
         status = box.locator('.status');
       await expect(status).toBeHidden();
       const before = (await box.boundingBox())!;
-      await page.evaluate((player) => {
-        const k = window.starMelee;
-        k.world!.ships[player].status.freeze = 2.5;
-        k.tick(1 / 60);
-      }, player);
+      await freeze(page, player);
       await expect(status).toHaveText('Frozen 3');
       await expect(status).toHaveCSS('color', 'rgb(191, 232, 255)');
       const after = (await box.boundingBox())!,
@@ -328,19 +360,9 @@ test('the status a ship is under is said by its box, which keeps its size: under
         const edge = player ? before.x + before.width - label.x - label.width : label.x - before.x;
         expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
         // A ship behind the words alone fades the box, and they with it.
-        await page.evaluate(
-          ({ x, y }) => {
-            const k = window.starMelee;
-            k.renderer.shipSpots = () => [{ x, y, r: 1 }];
-            k.tick(1 / 60);
-          },
-          { x: label.x + label.width / 2, y: label.y + label.height - 2 },
-        );
+        await drawShipAt(page, { x: label.x + label.width / 2, y: label.y + label.height - 2 });
         await expect(box).toHaveAttribute('data-behind');
-        await page.evaluate(() => {
-          window.starMelee.renderer.shipSpots = () => [];
-          window.starMelee.tick(1 / 60);
-        });
+        await drawShipAt(page);
       }
     }
   }

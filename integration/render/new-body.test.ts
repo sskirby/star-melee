@@ -129,7 +129,9 @@ test('it grows and its line moves between two steps too', async () => {
     before = sizeAndAge();
   w.step();
   const after = sizeAndAge();
-  between.withWorldAt(0.5, () => sizeAndAge().forEach((x, i) => assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9)));
+  between.withWorldAt(0.5, () =>
+    sizeAndAge().forEach((x, i) => assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9)),
+  );
   assert.deepEqual(sizeAndAge(), after);
 });
 

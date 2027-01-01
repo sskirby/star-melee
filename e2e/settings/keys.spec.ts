@@ -1,19 +1,11 @@
 // The Keys page of the Settings: that its controls are connected. (What they do: integration/settings/keys.test.ts.)
-import { test, expect, openGame } from '../support/fixtures.ts';
-import type { Page } from '@playwright/test';
-
-const tick = (page: Page) =>
-  page.evaluate(() => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    k.tick(1 / 60);
-  });
+import { test, expect, openGame, press, stopDrawing, tick } from '../support/fixtures.ts';
 
 test('a player picks a layout, sees it on the keyboard, and changes a key by clicking it and pressing another', async ({
   page,
 }) => {
   await openGame(page);
-  await page.evaluate(() => window.starMelee.setRendering(false));
+  await stopDrawing(page);
   await page.locator('#btn-settings').click();
   await page.locator('#btn-keys').click();
   const keys = page.locator('#keys'),
@@ -46,8 +38,7 @@ test('a player picks a layout, sees it on the keyboard, and changes a key by cli
   await drawn('Numpad2').click();
   await page.keyboard.press('Numpad5');
   await expect(drawn('Numpad5')).toHaveText('5special');
-  await page.keyboard.press('Escape');
-  await tick(page);
+  await press(page, 'Escape');
   await expect(page.locator('#settings')).toBeVisible();
   await expect(page.locator('#btn-settings-close')).toBeFocused();
 });

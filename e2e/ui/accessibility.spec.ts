@@ -1,40 +1,51 @@
 // What players who ask for less motion, or use a screen reader, get.
-import { test, expect, noPixels, openGame, waitForGame } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  frames,
+  noPixels,
+  openGame,
+  startDuel,
+  startMatch,
+  stopDrawing,
+  togglePause,
+  waitForGame,
+} from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
 const heard = (page: Page) => page.locator('#announcer');
+
+/** A duel of two players has begun. */
+const startFight = async (page: Page) => {
+  await stopDrawing(page);
+  await startDuel(page, { ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
+};
+
+/** How hard a ship blowing up shakes the camera. */
+const shakeOfAnExplosion = (page: Page) =>
+  page.evaluate(() => {
+    const { renderer: r, world } = window.starMelee;
+    r.shake = 0;
+    r.explode({ type: 'explosion', what: 'ship', x: 0, y: 0, size: 50, color: '#ffffff' }, world!);
+    return r.shake;
+  });
+
+const pauseAndOpenSettings = async (page: Page) => {
+  await togglePause(page);
+  await page.evaluate(() => window.starMelee.openSidePage('settings'));
+};
 
 test('explosions shake the camera unless the system asks for less motion, and the switch on the Settings page is remembered', async ({
   page,
 }) => {
   await openGame(page); // with reduced motion, as every test here (playwright.config.ts)
-  const fight = () =>
-    page.evaluate(() => {
-      const k = window.starMelee;
-      k.setRendering(false);
-      k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
-      k.tick(1 / 60);
-    });
-  /** How hard a ship blowing up shakes the camera. */
-  const shake = () =>
-    page.evaluate(() => {
-      const { renderer: r, world } = window.starMelee;
-      r.shake = 0;
-      r.explode({ type: 'explosion', what: 'ship', x: 0, y: 0, size: 50, color: '#ffffff' }, world!);
-      return r.shake;
-    });
-  await fight();
+  const shake = () => shakeOfAnExplosion(page);
+  await startFight(page);
   expect(await shake()).toBe(0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await shake()).toBeGreaterThan(0);
 
-  const open = () =>
-    page.evaluate(() => {
-      const k = window.starMelee;
-      k.togglePause();
-      k.openSidePage('settings');
-    });
-  await open();
+  await pauseAndOpenSettings(page);
   const group = page.getByRole('group', { name: 'Camera shake' });
   const on = group.getByRole('button', { name: 'On' }),
     off = group.getByRole('button', { name: 'Off' });
@@ -47,13 +58,23 @@ test('explosions shake the camera unless the system asks for less motion, and th
 
   await page.reload();
   await waitForGame(page);
-  await fight();
+  await startFight(page);
   expect(await shake(), 'after a reload').toBeGreaterThan(0);
-  await open();
+  await pauseAndOpenSettings(page);
   await off.click();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await shake()).toBe(0);
 });
+
+/** Go on with the paused duel, in which player 2's ship is then destroyed, and play on until its result. */
+const goOnAndWin = async (page: Page) => {
+  await togglePause(page);
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.world!.damageShip(k.world!.ships[1], 999);
+    for (let i = 0; i < 1200 && k.state !== 'over'; i++) k.tick(1 / 60);
+  });
+};
 
 test('messages and results reach a screen reader through a live region that is always there', async ({ page }) => {
   await openGame(page);
@@ -62,27 +83,15 @@ test('messages and results reach a screen reader through a live region that is a
   await heard(page).evaluate((el) => {
     el.dataset.same = 'yes';
   }); // a region made anew with its text would go unread
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    k.toast('Something to know.');
-  });
+  await stopDrawing(page);
+  await page.evaluate(() => window.starMelee.toast('Something to know.'));
   await expect(heard(page)).toContainText('Something to know.');
 
   // A duel, from its pause to its result.
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
-    k.tick(1 / 60);
-    k.togglePause();
-  });
+  await startDuel(page, { ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
+  await togglePause(page);
   await expect(heard(page)).toContainText('Paused.');
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.togglePause();
-    k.world!.damageShip(k.world!.ships[1], 999);
-    for (let i = 0; i < 1200 && k.state !== 'over'; i++) k.tick(1 / 60);
-  });
+  await goOnAndWin(page);
   const title = await page.locator('#over h1').innerText(),
     sub = await page.locator('#over h1 + div > p:first-child').innerText();
   expect(title).toMatch(/^Player 1 wins!$/);
@@ -93,11 +102,23 @@ test('messages and results reach a screen reader through a live region that is a
 /** The tab that is on, which opens the mode's options. */
 const TAB = '#mode-tabs [aria-pressed="true"]';
 
-async function toEditorByKeyboard(page: Page) {
-  for (const button of ['#btn-settings', '#btn-tweaks']) {
+/** Somebody at the keyboard alone. */
+const keyboard = (page: Page) => ({
+  /** Tab to this button, and press Enter on it. */
+  open: async (button: string) => {
     await page.locator(button).focus();
     await page.keyboard.press('Enter');
-  }
+  },
+  press: async (key: string) => {
+    await page.keyboard.press(key);
+    await frames(page, 1); // (the game's clock stands still here)
+  },
+});
+
+async function toEditorByKeyboard(page: Page) {
+  const { open } = keyboard(page);
+  await open('#btn-settings');
+  await open('#btn-tweaks');
   await expect(page.locator('#tweaks .cm-content')).toBeVisible();
 }
 
@@ -114,8 +135,7 @@ test('the settings opened by their key, after the tweaks editor went for another
     ['F10', true],
     ['Escape', false],
   ] as const) {
-    await page.keyboard.press(key);
-    await page.evaluate(() => window.starMelee.tick(1 / 60));
+    await keyboard(page).press(key);
     await expect(page.locator('#settings')).toBeVisible({ visible: shown });
   }
   await expect(page.locator('#btn-settings')).not.toBeFocused();
@@ -128,8 +148,7 @@ test('whoever went from the settings to the tweaks editor by keyboard is back on
   await openGame(page);
   await toEditorByKeyboard(page);
   for (const closed of ['#tweaks', '#settings']) {
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => window.starMelee.tick(1 / 60));
+    await keyboard(page).press('Escape');
     await expect(page.locator(closed)).toBeHidden();
   }
   await expect(page.locator('#btn-settings')).toBeFocused();
@@ -138,47 +157,30 @@ test('whoever went from the settings to the tweaks editor by keyboard is back on
 test('whoever opens a page or a panel from the keyboard is back on its button as they close it', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  const openedByKey = async (button: string) => {
-    await page.locator(button).focus();
-    await page.keyboard.press('Enter');
-  };
-  const back = async () => {
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => window.starMelee.tick(1 / 60));
-  }; // (the game's clock stands still here)
-  await openedByKey(TAB);
+  const { open, press } = keyboard(page);
+  const back = () => press('Escape');
+  await open(TAB);
   for (const button of ['#btn-arena', '#btn-how', '#btn-settings']) {
-    await openedByKey(button);
+    await open(button);
     expect(await page.evaluate(() => window.starMelee.sidePage), button).not.toBeNull();
     await back();
     await expect(page.locator(button)).toBeFocused();
   }
-  await openedByKey('#btn-settings');
-  await openedByKey('#btn-keys'); // (a page opened from a page)
+  await open('#btn-settings');
+  await open('#btn-keys'); // (a page opened from a page)
   await back();
   await expect(page.locator('#btn-keys')).toBeFocused();
   await back();
-  await openedByKey(TAB);
-  await openedByKey('#btn-arena');
+  await open(TAB);
+  await open('#btn-arena');
   await back();
-  await openedByKey('#btn-custom-hazards');
+  await open('#btn-custom-hazards');
   await expect(page.locator('#custom-hazards')).toBeVisible();
   await back();
   await expect(page.locator('#btn-custom-hazards')).toBeFocused();
 });
 
 // (Two cases each, as opening the page is what takes the time.)
-const keyboard = (page: Page) => ({
-  open: async (button: string) => {
-    await page.locator(button).focus();
-    await page.keyboard.press('Enter');
-  },
-  press: async (key: string) => {
-    await page.keyboard.press(key);
-    await page.evaluate(() => window.starMelee.tick(1 / 60));
-  }, // (the game's clock stands still here)
-});
-
 test('a page closed with the mouse, or opened with it, leaves no button with the focus, so that Enter starts the fight', async ({
   page,
 }) => {
@@ -285,11 +287,8 @@ test("a key that opens another page does not lose the way back to the first one'
 test('a page that the game closes gives no button the focus', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ seed: 1 });
-    k.togglePause();
-  });
+  await startMatch(page, { seed: 1 });
+  await togglePause(page);
   await keyboard(page).open('#btn-settings');
   await page.evaluate(() => window.starMelee.quitMatch());
   await expect(page.locator('#menu')).toBeVisible();

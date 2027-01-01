@@ -56,3 +56,9 @@ export async function slowShaders(page: Page): Promise<void> {
     }
   });
 }
+
+/** Every program that is still building is ready now. */
+export const finishShaders = (page: Page): Promise<void> => page.evaluate(() => window.__shaders.finish());
+/** How often the page has waited for a program still building. */
+export const shaderWaits = (page: Page): Promise<number> => page.evaluate(() => window.__shaders.waits);
+export const shadersBuilding = (page: Page): Promise<number> => page.evaluate(() => window.__shaders.building.size);

@@ -24,13 +24,11 @@ async function startStill(page: Page): Promise<void> {
   });
 }
 
-test('crew lights the left of the ring and energy the right, from the bottom up, whichever way the ship faces', async ({
-  page,
-}) => {
-  await noReflections(page);
-  await openGame(page, { query: '?quality=low' });
-  await startStill(page);
-  const lit = await page.evaluate(() => {
+/** The colour of each ship's gauge circle at six places round it (lower left, left, upper left, upper right, right, lower right):
+ * with both gauges empty (`none`), full of `crew`, full of `energy`, with a little crew, and empty just after an ability was
+ * `refused`. */
+const gaugeColours = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       w = k.world!;
@@ -99,6 +97,14 @@ test('crew lights the left of the ring and energy the right, from the bottom up,
     for (const s of w.ships) w.emit({ type: 'refused', id: s.id, slot: 'primary' });
     return { ...lit, refused: sample(0, 0, at) };
   });
+
+test('crew lights the left of the ring and energy the right, from the bottom up, whichever way the ship faces', async ({
+  page,
+}) => {
+  await noReflections(page);
+  await openGame(page, { query: '?quality=low' });
+  await startStill(page);
+  const lit = await gaugeColours(page);
   for (let ship = 0; ship < 2; ship++) {
     const none = lit.none[ship],
       more = (k: 'crew' | 'energy' | 'someCrew', i: number) => ({
@@ -126,11 +132,9 @@ test('crew lights the left of the ring and energy the right, from the bottom up,
   }
 });
 
-test("each ship's gauges are one draw call a frame", async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await startStill(page);
-  const draws = await page.evaluate(() => {
+/** How many draw calls each ship's gauges take in a frame. */
+const gaugeDraws = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl as unknown as { renderBufferDirect: (...a: unknown[]) => void };
@@ -149,5 +153,11 @@ test("each ship's gauges are one draw call a frame", async ({ page }) => {
     gl.renderBufferDirect = draw;
     return counts;
   });
+
+test("each ship's gauges are one draw call a frame", async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await startStill(page);
+  const draws = await gaugeDraws(page);
   expect(draws).toEqual([1, 1]);
 });

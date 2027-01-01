@@ -92,30 +92,37 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
       bottom: innerHeight,
     };
 
-    // Nothing scrolls sideways, and what should fit does.
-    for (const el of all)
-      if (
-        scrolls(el) &&
-        seen(el) &&
-        !el.matches('textarea, .cm-scroller, [class*="overflow-x-auto"], #map-room' /* (made to) */) &&
-        el.scrollWidth > el.clientWidth + 1
-      )
-        faults.add(`${name(el).split(' "')[0]} scrolls sideways, by ${el.scrollWidth - el.clientWidth}`);
-    // A list with more in it than it shows has room for a line or two.
-    for (const el of all)
-      if (
-        scrolls(el) &&
-        seen(el) &&
-        !el.matches('textarea') &&
-        el.scrollHeight > el.clientHeight + 1 &&
-        el.clientHeight < 45
-      )
-        faults.add(`${name(el).split(' "')[0]} is only ${el.clientHeight} px high`);
-    // (On a phone the menu's columns scroll in a room of their own.)
-    if (fits)
+    /** Nothing scrolls sideways, and what should fit does. */
+    const findSidewaysScrolling = () => {
+      for (const el of all)
+        if (
+          scrolls(el) &&
+          seen(el) &&
+          !el.matches('textarea, .cm-scroller, [class*="overflow-x-auto"], #map-room' /* (made to) */) &&
+          el.scrollWidth > el.clientWidth + 1
+        )
+          faults.add(`${name(el).split(' "')[0]} scrolls sideways, by ${el.scrollWidth - el.clientWidth}`);
+    };
+
+    /** A list with more in it than it shows has room for a line or two. */
+    const findListsTooLow = () => {
+      for (const el of all)
+        if (
+          scrolls(el) &&
+          seen(el) &&
+          !el.matches('textarea') &&
+          el.scrollHeight > el.clientHeight + 1 &&
+          el.clientHeight < 45
+        )
+          faults.add(`${name(el).split(' "')[0]} is only ${el.clientHeight} px high`);
+    };
+
+    /** (On a phone the menu's columns scroll in a room of their own.) */
+    const findWhatHasToBeScrolled = () => {
       for (const el of [top, top?.querySelector('#players-room')])
         if (el && el.scrollHeight > el.clientHeight + 1)
           faults.add(`${name(el).split(' "')[0]} has to be scrolled, by ${el.scrollHeight - el.clientHeight}`);
+    };
 
     // The words: each line of them, where it is drawn.
     type Line = { el: HTMLElement; box: Box; at: number };
@@ -132,71 +139,76 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
       if (el.matches('script, style, option, noscript') || !seen(el)) continue;
       for (const [at, box] of rectsOf(el).entries()) if (box.width > 1) lines.push({ el, box, at });
     }
-    for (const { el, box } of lines) {
-      const up = [el, ...parents(el)],
-        shortened = up.find((p) => style(p).textOverflow === 'ellipsis' || style(p).webkitLineClamp !== 'none');
-      if (shortened) {
-        // (Cut on purpose, with an ellipsis, as long as there is something left to read.)
-        if (wide(box) > shortened.clientWidth && shortened.clientWidth < LEAST_ROOM)
-          faults.add(`${name(el)} is cut to ${shortened.clientWidth} px`);
-        continue;
-      }
-      // (So is what wraps to a second line of a box as high as one: whole words there is no room for.)
-      if (
-        up.some(
-          (p) =>
-            style(p).flexWrap === 'wrap' &&
-            style(p).overflowY === 'hidden' &&
-            box.top > p.getBoundingClientRect().bottom - SLACK,
+    /** Words that are cut off, reach out of their box, or can't be scrolled to. */
+    const findWordsCutOrOutOfPlace = () => {
+      for (const { el, box } of lines) {
+        const up = [el, ...parents(el)],
+          shortened = up.find((p) => style(p).textOverflow === 'ellipsis' || style(p).webkitLineClamp !== 'none');
+        if (shortened) {
+          // (Cut on purpose, with an ellipsis, as long as there is something left to read.)
+          if (wide(box) > shortened.clientWidth && shortened.clientWidth < LEAST_ROOM)
+            faults.add(`${name(el)} is cut to ${shortened.clientWidth} px`);
+          continue;
+        }
+        // (So is what wraps to a second line of a box as high as one: whole words there is no room for.)
+        if (
+          up.some(
+            (p) =>
+              style(p).flexWrap === 'wrap' &&
+              style(p).overflowY === 'hidden' &&
+              box.top > p.getBoundingClientRect().bottom - SLACK,
+          )
         )
-      )
-        continue;
-      // What cuts it off for good: a box that hides what sticks out of it, inside of what can be scrolled.
-      const mover = up.find(scrolls),
-        cut = inView(
-          el,
-          style(el).overflowX === 'visible' || el === mover ? box : both(box, el.getBoundingClientRect()),
-          (p) => p !== mover && (!mover || mover.contains(p)),
-        );
-      if (out(box, cut) > SLACK) faults.add(`${name(el)} is cut off`);
-      // The box that is drawn round it.
-      const frame = up.find(
-        (p) => p.matches('button, a, input') || parseFloat(style(p).borderLeftWidth) > 0 || scrolls(p),
-      );
-      // (A round button's name may reach a little over its edge.)
-      if (
-        frame &&
-        !scrolls(frame) &&
-        style(el).position !== 'absolute' &&
-        out(box, frame.getBoundingClientRect()) > (frame.matches('.rounded-full') ? 8 : SLACK)
-      )
-        faults.add(`${name(el)} reaches out of ${name(frame).split(' "')[0]}`);
-      // Nothing scrolls to what is before the start.
-      if (mover) {
-        const r = mover.getBoundingClientRect();
-        if (Math.max(r.top - box.top - mover.scrollTop, r.left - box.left - mover.scrollLeft) > SLACK)
-          faults.add(`${name(el)} is before the start of ${name(mover).split(' "')[0]}`);
-      }
-      if (!mover && out(box, page) > SLACK) faults.add(`${name(el)} is off the screen`);
-    }
-
-    // What is typed in, or chosen from, has room for its words.
-    for (const el of all)
-      if (
-        seen(el) &&
-        el.matches('select, input:not([type]), input:is([type="text"], [type="search"], [type="number"])')
-      ) {
-        const { paddingLeft, paddingRight, borderLeftWidth } = style(el),
-          room = Math.round(
-            wide(el.getBoundingClientRect()) -
-              2 * parseFloat(borderLeftWidth) -
-              parseFloat(paddingLeft) -
-              parseFloat(paddingRight),
+          continue;
+        // What cuts it off for good: a box that hides what sticks out of it, inside of what can be scrolled.
+        const mover = up.find(scrolls),
+          cut = inView(
+            el,
+            style(el).overflowX === 'visible' || el === mover ? box : both(box, el.getBoundingClientRect()),
+            (p) => p !== mover && (!mover || mover.contains(p)),
           );
-        if (room < LEAST_ROOM) faults.add(`${name(el)} has only ${room} px for its words`);
+        if (out(box, cut) > SLACK) faults.add(`${name(el)} is cut off`);
+        // The box that is drawn round it.
+        const frame = up.find(
+          (p) => p.matches('button, a, input') || parseFloat(style(p).borderLeftWidth) > 0 || scrolls(p),
+        );
+        // (A round button's name may reach a little over its edge.)
+        if (
+          frame &&
+          !scrolls(frame) &&
+          style(el).position !== 'absolute' &&
+          out(box, frame.getBoundingClientRect()) > (frame.matches('.rounded-full') ? 8 : SLACK)
+        )
+          faults.add(`${name(el)} reaches out of ${name(frame).split(' "')[0]}`);
+        // Nothing scrolls to what is before the start.
+        if (mover) {
+          const r = mover.getBoundingClientRect();
+          if (Math.max(r.top - box.top - mover.scrollTop, r.left - box.left - mover.scrollLeft) > SLACK)
+            faults.add(`${name(el)} is before the start of ${name(mover).split(' "')[0]}`);
+        }
+        if (!mover && out(box, page) > SLACK) faults.add(`${name(el)} is off the screen`);
       }
+    };
 
-    // No words over other words, nor over a button that they aren't part of.
+    /** What is typed in, or chosen from, has room for its words. */
+    const findFieldsWithoutRoom = () => {
+      for (const el of all)
+        if (
+          seen(el) &&
+          el.matches('select, input:not([type]), input:is([type="text"], [type="search"], [type="number"])')
+        ) {
+          const { paddingLeft, paddingRight, borderLeftWidth } = style(el),
+            room = Math.round(
+              wide(el.getBoundingClientRect()) -
+                2 * parseFloat(borderLeftWidth) -
+                parseFloat(paddingLeft) -
+                parseFloat(paddingRight),
+            );
+          if (room < LEAST_ROOM) faults.add(`${name(el)} has only ${room} px for its words`);
+        }
+    };
+
+    /** What of this box of the element is drawn. */
     const drawn = (el: Element, box: Box) =>
       both(
         inView(el, style(el).overflowX === 'visible' ? box : both(box, el.getBoundingClientRect()), () => true),
@@ -237,92 +249,111 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
     const pressed: Line[] = controls
       .filter((el) => !scrolls(el))
       .map((el) => ({ el, at: -1 /* (the whole of it) */, box: drawn(el, el.getBoundingClientRect()) }));
-    for (const [i, a] of shown.entries())
-      for (const b of [...shown.slice(i + 1), ...pressed]) {
-        if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el) || !meet(a, b)) continue;
-        // (What scrolls under a bar of buttons is fine, if it can be scrolled out from under it.)
-        const apart = [a, b].some(
-          ({ el }) =>
-            parents(el).some(scrolls) &&
-            (['center', 'start', 'end'] as const).some((block) => {
-              bring(el, block);
-              const clear = !meet(lineNow(a), lineNow(b));
-              back();
-              return clear;
-            }),
-        );
-        if (!apart) faults.add(`${name(a.el)} and ${name(b.el)} are drawn over each other`);
-      }
-
-    // No words across the side of a box that they aren't in, on the same page. (But for a bar that stays while the rest scrolls under it.)
-    const stays = once((el) => [el, ...parents(el)].some((p) => style(p).position === 'sticky'));
-    const framed = all
-      .filter(
-        (el) =>
-          seen(el) && !stays(el) && parseFloat(style(el).borderLeftWidth) > 0 && wide(el.getBoundingClientRect()) > 1,
-      )
-      .map((el) => ({ el, box: el.getBoundingClientRect(), mover: parents(el).find(scrolls) }));
-    for (const { el, box } of shown) {
-      const mover = parents(el).find(scrolls);
-      if (mover && !stays(el))
-        for (const f of framed)
-          if (
-            f.mover === mover &&
-            !f.el.contains(el) &&
-            !el.contains(f.el) &&
-            meet({ el, box }, f) &&
-            Math.max(f.box.left - box.left, box.right - f.box.right) > SLACK
-          )
-            faults.add(`${name(el)} runs into ${name(f.el)}`);
-    }
-
-    // What says that others keep clear of it doesn't lie over another such thing.
-    const kept = all
-      .filter((el) => el.matches('[data-keep-clear]') && seen(el))
-      .map((el) => ({ el, box: el.getBoundingClientRect() }))
-      .filter(({ box }) => box.width > 1);
-    for (const [i, a] of kept.entries())
-      for (const b of kept.slice(i + 1))
-        if (!a.el.contains(b.el) && !b.el.contains(a.el) && meet(a, b))
-          faults.add(`${name(a.el)} and ${name(b.el)} lie over each other`);
-
-    // Every control can be brought into view, whole, with nothing over it.
-    for (const el of controls) {
-      if (scrolls(el) || (el as HTMLInputElement).type === 'file') continue; // (a list that is itself a stop for Tab may be longer than its room)
-      let wrong: string[] = [];
-      for (const block of ['nearest', 'center'] as const) {
-        bring(el, block);
-        const box = el.getBoundingClientRect(),
-          hidden = Math.round(
-            out(
-              box,
-              both(
-                inView(el, box, () => true),
-                page,
-              ),
-            ),
+    /** No words over other words, nor over a button that they aren't part of. */
+    const findWordsDrawnOver = () => {
+      for (const [i, a] of shown.entries())
+        for (const b of [...shown.slice(i + 1), ...pressed]) {
+          if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el) || !meet(a, b)) continue;
+          // (What scrolls under a bar of buttons is fine, if it can be scrolled out from under it.)
+          const apart = [a, b].some(
+            ({ el }) =>
+              parents(el).some(scrolls) &&
+              (['center', 'start', 'end'] as const).some((block) => {
+                bring(el, block);
+                const clear = !meet(lineNow(a), lineNow(b));
+                back();
+                return clear;
+              }),
           );
-        if (hidden > SLACK) {
-          wrong = [`${name(el)} can't be brought into view, ${hidden} px of it`];
-          continue;
+          if (!apart) faults.add(`${name(a.el)} and ${name(b.el)} are drawn over each other`);
         }
-        // (Not in a corner that is rounded off.)
-        const { borderTopLeftRadius: round } = style(el),
-          inset = Math.min(
-            Math.max(5, 0.3 * parseFloat(round) * (round.includes('%') ? wide(box) / 100 : 1)),
-            wide(box) / 3,
-            high(box) / 3,
-          );
-        const xs = [box.left + inset, (box.left + box.right) / 2, box.right - inset],
-          ys = [box.top + inset, (box.top + box.bottom) / 2, box.bottom - inset];
-        const over = xs
-          .flatMap((x) => ys.map((y) => document.elementFromPoint(x, y)))
-          .filter((hit) => hit && !el.contains(hit) && !hit.contains(el) && !hit.closest('label')?.contains(el));
-        wrong = over.map((hit) => `${name(hit!)} covers ${name(el)}`);
-        if (!wrong.length) break;
+    };
+
+    /** No words across the side of a box that they aren't in, on the same page. (But for a bar that stays while the rest scrolls under it.) */
+    const findWordsAcrossBoxes = () => {
+      const stays = once((el) => [el, ...parents(el)].some((p) => style(p).position === 'sticky'));
+      const framed = all
+        .filter(
+          (el) =>
+            seen(el) && !stays(el) && parseFloat(style(el).borderLeftWidth) > 0 && wide(el.getBoundingClientRect()) > 1,
+        )
+        .map((el) => ({ el, box: el.getBoundingClientRect(), mover: parents(el).find(scrolls) }));
+      for (const { el, box } of shown) {
+        const mover = parents(el).find(scrolls);
+        if (mover && !stays(el))
+          for (const f of framed)
+            if (
+              f.mover === mover &&
+              !f.el.contains(el) &&
+              !el.contains(f.el) &&
+              meet({ el, box }, f) &&
+              Math.max(f.box.left - box.left, box.right - f.box.right) > SLACK
+            )
+              faults.add(`${name(el)} runs into ${name(f.el)}`);
       }
-      for (const fault of wrong) faults.add(fault);
-    }
+    };
+
+    /** What says that others keep clear of it doesn't lie over another such thing. */
+    const findKeptClearOverlapping = () => {
+      const kept = all
+        .filter((el) => el.matches('[data-keep-clear]') && seen(el))
+        .map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 1);
+      for (const [i, a] of kept.entries())
+        for (const b of kept.slice(i + 1))
+          if (!a.el.contains(b.el) && !b.el.contains(a.el) && meet(a, b))
+            faults.add(`${name(a.el)} and ${name(b.el)} lie over each other`);
+    };
+
+    /** Every control can be brought into view, whole, with nothing over it. */
+    const findControlsOutOfReach = () => {
+      for (const el of controls) {
+        if (scrolls(el) || (el as HTMLInputElement).type === 'file') continue; // (a list that is itself a stop for Tab may be longer than its room)
+        let wrong: string[] = [];
+        for (const block of ['nearest', 'center'] as const) {
+          bring(el, block);
+          const box = el.getBoundingClientRect(),
+            hidden = Math.round(
+              out(
+                box,
+                both(
+                  inView(el, box, () => true),
+                  page,
+                ),
+              ),
+            );
+          if (hidden > SLACK) {
+            wrong = [`${name(el)} can't be brought into view, ${hidden} px of it`];
+            continue;
+          }
+          // (Not in a corner that is rounded off.)
+          const { borderTopLeftRadius: round } = style(el),
+            inset = Math.min(
+              Math.max(5, 0.3 * parseFloat(round) * (round.includes('%') ? wide(box) / 100 : 1)),
+              wide(box) / 3,
+              high(box) / 3,
+            );
+          const xs = [box.left + inset, (box.left + box.right) / 2, box.right - inset],
+            ys = [box.top + inset, (box.top + box.bottom) / 2, box.bottom - inset];
+          const over = xs
+            .flatMap((x) => ys.map((y) => document.elementFromPoint(x, y)))
+            .filter((hit) => hit && !el.contains(hit) && !hit.contains(el) && !hit.closest('label')?.contains(el));
+          wrong = over.map((hit) => `${name(hit!)} covers ${name(el)}`);
+          if (!wrong.length) break;
+        }
+        for (const fault of wrong) faults.add(fault);
+      }
+    };
+
+    findSidewaysScrolling();
+    findListsTooLow();
+    if (fits) findWhatHasToBeScrolled();
+    findWordsCutOrOutOfPlace();
+    findFieldsWithoutRoom();
+    findWordsDrawnOver();
+    findWordsAcrossBoxes();
+    findKeptClearOverlapping();
+    findControlsOutOfReach();
     back();
     return [...faults];
   }, fits);

@@ -1,17 +1,27 @@
 // The menu and the overlays (drawn by src/ui/ui.tsx) follow the game's state and drive it with clicks.
-import { test, expect, noPixels, openGame, resize, tickUntil } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  destroy,
+  isMuted,
+  noPixels,
+  openGame,
+  pickedShip,
+  press,
+  resize,
+  spill,
+  startDuel,
+  tick,
+  tickUntil,
+} from '../support/fixtures.ts';
+import { penOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
-import type { NetLink } from '../../src/online/net.ts';
+import { SPECTATOR } from '../../src/online/protocol.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-// State checks only: the 3D view isn't drawn, which would make hundreds of steps very slow.
-const tick = (page: Page, n = 1) =>
-  page.evaluate((n) => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    for (let i = 0; i < n; i++) k.tick(1 / 60);
-  }, n);
+/** Where this part of the pause screen is. */
+const onPauseScreen = async (page: Page, sel: string) => (await page.locator(`#pause ${sel}`).boundingBox())!;
 
 test('clicking picks a ship and switches human / computer', async ({ page }) => {
   await openGame(page);
@@ -19,13 +29,20 @@ test('clicking picks a ship and switches human / computer', async ({ page }) => 
   const id = await page.evaluate(() => window.starMelee.config.ships[3].id);
   await p2.locator(`.ships li[data-id="${id}"]`).click();
   await expect(p2.locator('.ships li.sel')).toHaveAttribute('data-id', id);
-  expect(await page.evaluate(() => window.starMelee.picks[1].ship)).toBe(id);
+  expect(await pickedShip(page, 1)).toBe(id);
 
   await expect(p2.locator('.skill')).toBeVisible();
   await p2.getByRole('button', { name: 'Human' }).click();
   await expect(p2.getByRole('button', { name: 'Human' })).toHaveAttribute('aria-pressed', 'true');
   await expect(p2.locator('.skill')).toBeHidden(); // that is for the computer
 });
+
+/** The name of the first ship of the first player's team. */
+const firstOfTheTeam = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    return k.ship(k.picks[0].team[0]).name;
+  });
 
 test('the team picker changes budget and shows the stat card on hover', async ({ page }) => {
   await openGame(page);
@@ -40,10 +57,7 @@ test('the team picker changes budget and shows the stat card on hover', async ({
   await expect(p1.locator('.budget .val')).toHaveText(String(before));
 
   const first = p1.locator('.team-list li').first();
-  const name = await page.evaluate(() => {
-    const k = window.starMelee;
-    return k.ship(k.picks[0].team[0]).name;
-  });
+  const name = await firstOfTheTeam(page);
   await first.hover();
   await expect(page.locator('#ship-tip h3')).toContainText(name);
   // A click keeps the ship, and so does its button; New leaves it.
@@ -58,18 +72,11 @@ test('the team picker changes budget and shows the stat card on hover', async ({
   await expect(keep).toHaveText('Kept');
   // A pen's tap on the ship is for its stats, and its next on the card closes them. (Not the mouse:
   // coming over the card is a hover over no ship, which closes it before a click can land.)
-  const pen = await page.context().newCDPSession(page);
+  const pen = await penOn(page);
+  /** Near the upper left corner of it. */
   const penTap = async (on: Locator) => {
     const { x, y } = (await on.boundingBox())!;
-    for (const type of ['mousePressed', 'mouseReleased'] as const)
-      await pen.send('Input.dispatchMouseEvent', {
-        type,
-        x: x + 20,
-        y: y + 10,
-        button: 'left',
-        clickCount: 1,
-        pointerType: 'pen',
-      });
+    await pen.tap({ x: x + 20, y: y + 10 });
   };
   await penTap(first);
   await expect(page.locator('#ship-tip')).toContainText('Tap to close');
@@ -78,13 +85,19 @@ test('the team picker changes budget and shows the stat card on hover', async ({
   await expect(page.locator('#ship-tip')).toHaveCount(0);
 });
 
+/** Which way each bar of this player's box shades. */
+const barShading = (page: Page, player: string) =>
+  page
+    .locator(`#hud ${player} .fill`)
+    .evaluateAll((els) => els.map((el) => /to \w+/.exec(getComputedStyle(el).backgroundImage)?.[0]));
+
+/** How solid the background of something is, 0 to 1. */
+const opacityOfGround = (of: Locator) =>
+  of.evaluate((el) => Number(/\/ ([\d.]+)\)$/.exec(getComputedStyle(el).backgroundColor)?.[1]));
+
 test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 1 });
-  });
-  await tick(page, 2);
+  await startDuel(page, { seed: 1, frames: 2 });
   await expect(page.locator('#menu')).toHaveCount(0);
   await expect(page.locator('#hud .p0 .ship')).toHaveText(
     await page.evaluate(() => window.starMelee.config.ships[0].name),
@@ -92,12 +105,8 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   await expect(page.locator('#hud .p1 .ship')).toContainText('(CPU)');
   await expect(page.locator('#hud .p0 .crew .label')).toHaveText(/^Crew \d+$/);
   // Each player's bars are dark at the end their label is on.
-  const gradient = (p: string) =>
-    page
-      .locator(`#hud ${p} .fill`)
-      .evaluateAll((els) => els.map((el) => /to \w+/.exec(getComputedStyle(el).backgroundImage)?.[0]));
-  expect(await gradient('.p0')).toEqual(['to right', 'to right']);
-  expect(await gradient('.p1')).toEqual(['to left', 'to left']);
+  expect(await barShading(page, '.p0')).toEqual(['to right', 'to right']);
+  expect(await barShading(page, '.p1')).toEqual(['to left', 'to left']);
 
   await page.keyboard.press('Escape');
   await tick(page);
@@ -116,26 +125,19 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
     await expect(sheet).toContainText(`Special: ${s.secondary!.name}`);
   }
   // The sheets are a little see-through, so a ship under one still shows (the hover card isn't).
-  const alpha = await page
-    .locator('#pause .pause-ship.p0')
-    .evaluate((el) => Number(/\/ ([\d.]+)\)$/.exec(getComputedStyle(el).backgroundColor)?.[1]));
+  const alpha = await opacityOfGround(page.locator('#pause .pause-ship.p0'));
   expect(alpha).toBeGreaterThan(0.6);
   expect(alpha).toBeLessThan(0.85);
   const [left, menu, right] = await Promise.all(
-    ['.pause-ship.p0', '#btn-resume', '.pause-ship.p1'].map(
-      async (sel) => (await page.locator(`#pause ${sel}`).boundingBox())!.x,
-    ),
+    ['.pause-ship.p0', '#btn-resume', '.pause-ship.p1'].map(async (sel) => (await onPauseScreen(page, sel)).x),
   );
   expect(left).toBeLessThan(menu);
   expect(menu).toBeLessThan(right);
   // Too narrow for three columns: the sheets go side by side under the menu.
   await resize(page, 900, 700);
-  const box = (sel: string) =>
-    page
-      .locator(`#pause ${sel}`)
-      .boundingBox()
-      .then((b) => b!);
-  const [quit, p0, p1] = await Promise.all([box('#btn-quit'), box('.pause-ship.p0'), box('.pause-ship.p1')]);
+  const [quit, p0, p1] = await Promise.all(
+    ['#btn-quit', '.pause-ship.p0', '.pause-ship.p1'].map((sel) => onPauseScreen(page, sel)),
+  );
   expect(p0.y).toBeGreaterThan(quit.y);
   expect(p1.y).toBe(p0.y);
   expect(p0.x).toBeLessThan(p1.x);
@@ -143,12 +145,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(page.locator('#pause')).toHaveCount(0);
 
-  // Blow up player 2's ship: player 1 wins.
-  await page.evaluate(() => {
-    const w = window.starMelee.world!;
-    w.damageShip(w.ships[1], 999);
-  });
-  await tick(page, 200);
+  await destroy(page, 1); // player 1 wins
   await expect(page.locator('#over h1')).toHaveText('You win!');
   await page.getByRole('button', { name: /Change ships/ }).click();
   await expect(page.locator('#menu')).toBeVisible();
@@ -156,34 +153,25 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
 
 test("two players' pause cards stay three across, or both go under the menu, beside a scrollbar", async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, true], seed: 1 });
-  });
-  await tick(page, 2);
-  await page.keyboard.press('Escape');
-  await tick(page);
+  await startDuel(page, { humans: [true, true], seed: 1, frames: 2 });
+  await press(page, 'Escape');
   await expect(page.locator('#pause .pause-ship.p1')).toContainText('Player 2');
   await expect(page.locator('#pause .pause-ship.p1')).not.toContainText('(CPU)');
   // The test browser hides scrollbars; a desktop one takes about 15px off a short screen that scrolls.
   await page.addStyleTag({ content: '#pause { padding-right: 15px }' });
-  const box = (sel: string) =>
-    page
-      .locator(`#pause ${sel}`)
-      .boundingBox()
-      .then((b) => b!);
   for (const width of [1200, 1215, 1240, 1300]) {
     await resize(page, width, 400);
-    const [p0, p1] = await Promise.all([box('.pause-ship.p0'), box('.pause-ship.p1')]);
+    const [p0, p1] = await Promise.all(['.pause-ship.p0', '.pause-ship.p1'].map((sel) => onPauseScreen(page, sel)));
     expect(p1.y, `at ${width}px`).toBe(p0.y);
   }
 });
 
-test("every ship's stat card is written out in words", async ({ page }) => {
-  await page.setViewportSize({ width: 940, height: 720 }); // (wider, and the picker has its own place for it: picker.spec)
-  await openGame(page);
-  // (In one go: hovering over each with the mouse takes ten times as long.)
-  const cards = await page.evaluate(async () => {
+/**
+ * Bring up every ship's stat card in turn, and give its words and its rows of stats. (In one go: hovering over each with
+ * the mouse takes ten times as long.)
+ */
+const everyStatCard = (page: Page) =>
+  page.evaluate(async () => {
     const cards = [];
     for (const { id, name } of window.starMelee.config.ships) {
       const row = document.querySelector(`#players .player .ships li[data-id="${id}"]`)!;
@@ -206,6 +194,11 @@ test("every ship's stat card is written out in words", async ({ page }) => {
     }
     return cards;
   });
+
+test("every ship's stat card is written out in words", async ({ page }) => {
+  await page.setViewportSize({ width: 940, height: 720 }); // (wider, and the picker has its own place for it: picker.spec)
+  await openGame(page);
+  const cards = await everyStatCard(page);
   expect(cards.length).toBeGreaterThan(30);
   for (const { id, name, text, stats } of cards) {
     expect(text).toContain(name);
@@ -223,17 +216,15 @@ test('the mute key works on the Play online screen, but not while typing a room 
   await openGame(page);
   await page.getByRole('button', { name: 'Play online' }).click();
   await expect(page.locator('#join-code')).toBeVisible();
-  const muted = () => page.evaluate(() => window.starMelee.sound.muted);
-  const before = await muted();
+  const before = await isMuted(page);
   const key = await page.evaluate(() => window.starMelee.config.controls.mute!);
   await page.locator('#join-code').press(key);
   await tick(page);
-  expect(await muted()).toBe(before);
+  expect(await isMuted(page)).toBe(before);
 
   await page.locator('#join-code').blur();
-  await page.keyboard.press(key);
-  await tick(page);
-  expect(await muted()).toBe(!before);
+  await press(page, key);
+  expect(await isMuted(page)).toBe(!before);
   await expect(page.locator('#join-code')).toBeVisible(); // the dialog stays open
 });
 
@@ -244,21 +235,35 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
   await page.keyboard.type('pm'); // the pause and mute keys
   await tick(page);
   await expect(page.locator('#join-code')).toHaveValue('pm');
-  expect(await page.evaluate(() => window.starMelee.sound.muted)).toBe(false);
-  await page.keyboard.press('Escape');
-  await tick(page);
+  expect(await isMuted(page)).toBe(false);
+  await press(page, 'Escape');
   await expect(page.locator('#online')).toHaveCount(0);
   await expect(page.locator('#menu')).toBeVisible();
 });
 
-test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 420 });
-  await openGame(page);
-  await page.evaluate(() => {
+const pressTimes = async (page: Page, key: string, times: number) => {
+  for (let i = 0; i < times; i++) await press(page, key);
+};
+
+/** On the melee's tab, with the first side's budget as high as it goes. */
+const meleeWithTheLargestTeam = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('melee');
     for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1);
   });
+
+const startAFightAndLeaveIt = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.startMatch();
+    k.showMenu();
+  });
+
+test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await openGame(page);
+  await meleeWithTheLargestTeam(page);
   const inSight = async (sel: string, height = 420) => {
     const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(),
       list = (await page.locator('.team-list').first().boundingBox())!;
@@ -267,29 +272,19 @@ test('the ship that the keys are on in a melee stays in sight, in a low window a
       Math.min(height, sel === 'li.on' ? list.y + list.height : height) + 1,
     );
   };
-  const press = async (key: string, times: number) => {
-    for (let i = 0; i < times; i++) {
-      await page.keyboard.press(key);
-      await tick(page);
-    }
-  };
-  await press('KeyS', 8);
+  await pressTimes(page, 'KeyS', 8);
   await inSight('li.on');
-  await press('KeyW', 12);
+  await pressTimes(page, 'KeyW', 12);
   await inSight('.budget.on');
-  await press('KeyS', 8);
+  await pressTimes(page, 'KeyS', 8);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch();
-    k.showMenu();
-  });
+  await startAFightAndLeaveIt(page);
   await inSight('li.on', 720);
 });
 
-test('a player who is out of a melee can press a button to get to the result', async ({ page }) => {
-  await openGame(page);
-  await page.evaluate(() => {
+/** A melee of three on which the first player's ship, their last, has just been shot down. */
+const beShotOutOfAMelee = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('melee');
     while (k.seating.crowd.length < 3) k.seating.addSeat('computer');
@@ -300,11 +295,28 @@ test('a player who is out of a melee can press a button to get to the result', a
     own.arriving = own.shield = own.invuln = 0;
     w.damageShip(own, 999);
   });
+
+test('a player who is out of a melee can press a button to get to the result', async ({ page }) => {
+  await openGame(page);
+  await beShotOutOfAMelee(page);
   await tick(page);
   await expect(page.locator('#out-note')).toContainText("You're out");
   await page.getByRole('button', { name: 'See the result' }).click();
   await tickUntil(page, () => page.locator('#over').isVisible());
 });
+
+/** From where to where the first player's picked ship, and the list it is in, reach down the screen. */
+const pickedRowAndList = (page: Page) =>
+  page
+    .locator('#players .player')
+    .first()
+    .evaluate((el) => {
+      const box = (sel: string) => {
+        const r = el.querySelector(sel)!.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      };
+      return { card: box('.ships li.sel'), list: box('.ships') };
+    });
 
 for (const height of [720, 500])
   test(`picking a ship with the keys keeps it in sight, in a window ${height}px high`, async ({ page }) => {
@@ -317,20 +329,8 @@ for (const height of [720, 500])
       ['KeyW', 6],
     ] as const) {
       // down, up, and round to the end
-      for (let i = 0; i < times; i++) {
-        await page.keyboard.press(key);
-        await tick(page);
-      }
-      const { card, list } = await page
-        .locator('#players .player')
-        .first()
-        .evaluate((el) => {
-          const box = (sel: string) => {
-            const r = el.querySelector(sel)!.getBoundingClientRect();
-            return { top: r.top, bottom: r.bottom };
-          };
-          return { card: box('.ships li.sel'), list: box('.ships') };
-        });
+      await pressTimes(page, key, times);
+      const { card, list } = await pickedRowAndList(page);
       expect(card.top, `${times} × ${key}`).toBeGreaterThanOrEqual(list.top - 1);
       expect(card.bottom, `${times} × ${key}`).toBeLessThanOrEqual(list.bottom + 1);
       expect(card.top, `${times} × ${key}`).toBeGreaterThanOrEqual(-1);
@@ -338,64 +338,56 @@ for (const height of [720, 500])
     }
   });
 
-test("the stat card goes when its row becomes another ship's", async ({ page }) => {
-  await openGame(page);
-  await page.evaluate(() => window.starMelee.setMode('melee'));
-  await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
-  await expect(page.locator('#ship-tip')).toBeVisible();
-  // As when an online opponent draws a new team. Looked at in the same turn: where the redraw puts another element under the resting
-  // mouse, the browser then sends it a mouseover, which opens the new ship's card.
-  const cards = await page.evaluate(() => {
+/**
+ * Redraw as when an online opponent draws a new team, and count the stat cards in the same turn: where the redraw puts
+ * another element under the resting mouse, the browser then sends it a mouseover, which opens the new ship's card.
+ */
+const cardsAfterANewFirstShip = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       p = k.picks[1];
     p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)];
     k.render();
     return document.querySelectorAll('#ship-tip').length;
   });
-  expect(cards).toBe(0);
+
+test("the stat card goes when its row becomes another ship's", async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.starMelee.setMode('melee'));
+  await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
+  await expect(page.locator('#ship-tip')).toBeVisible();
+  expect(await cardsAfterANewFirstShip(page)).toBe(0);
 });
 
-test("a mod's very long word wraps inside the stat card, hovered or picked", async ({ page }) => {
-  await page.setViewportSize({ width: 940, height: 720 });
-  await openGame(page);
-  const id = await page.evaluate(() => {
+/** As a mod might: a ship with two modes is given a very long word for one of them. Gives the ship. */
+const giveAModeALongName = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       ship = k.config.ships.find((s) => s.secondary?.type === 'transform')!;
     Object.assign(ship.secondary!, { modes: ['W'.repeat(60), 'Guardian'] });
     return ship.id;
   });
+
+test("a mod's very long word wraps inside the stat card, hovered or picked", async ({ page }) => {
+  await page.setViewportSize({ width: 940, height: 720 });
+  await openGame(page);
+  const id = await giveAModeALongName(page);
   await page.locator('#players .player').first().locator(`.ships li[data-id="${id}"]`).hover();
   const tip = page.locator('#ship-tip');
   await expect(tip).toContainText('WWWW');
-  expect(await tip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect((await spill(tip)).across).toBe(0);
   await page.evaluate((id) => window.starMelee.choose(0, id), id);
   for (const width of [1024, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     const card = page.locator('.picked-sheet.p0');
     await expect(card).toContainText('WWWW');
-    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px wide`).toBe(0);
+    expect((await spill(card)).across, `${width} px wide`).toBe(0);
   }
 });
 
-test("the HUD names each player's abilities, with keys and energy costs, and dims what there isn't the energy for", async ({
-  page,
-}) => {
-  await openGame(page);
-  const start = (humans: [boolean, boolean]) =>
-    page.evaluate((humans) => {
-      const k = window.starMelee;
-      k.startMatch({ ships: ['talon_interceptor', 'dawnstar_battleship'], humans, seed: 1 });
-    }, humans);
-  const label = (i: number, slot: string) => page.locator(`#hud .p${i} .ability[data-slot="${slot}"]`);
-  const setEnergy = async (energy: number) => {
-    await page.evaluate((energy) => {
-      for (const s of window.starMelee.world!.ships) s.energy = energy;
-    }, energy);
-    await tick(page);
-  };
-  await start([true, true]);
-  await tick(page);
-  const abilities = await page.evaluate(() =>
+/** Each ship's two abilities: what they are called, what they cost, and whether they pour out all there is. */
+const abilitiesOfShips = (page: Page) =>
+  page.evaluate(() =>
     window.starMelee.world!.ships.map((s) =>
       [s.cfg.primary!, s.cfg.secondary!].map((a) => ({
         name: a.name!,
@@ -404,6 +396,52 @@ test("the HUD names each player's abilities, with keys and energy costs, and dim
       })),
     ),
   );
+
+/** In one turn of the page's script, as a player goes from touch to keys: the labels are made anew. */
+const goFromTouchToKeys = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    for (const touch of [true, false]) {
+      k.touchUi = touch;
+      k.render();
+    }
+  });
+
+/** A match between a hull given the Kestrel's two modes and the Kestrel itself. */
+const startWithGraftedModes = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      kestrel = k.shipById('variable_kestrel')!,
+      grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
+    k.config.ships.push(grafted);
+    k.startMatch({ ships: ['grafted', 'variable_kestrel'], humans: [true, true], seed: 1 });
+  });
+
+/** The second ability of the second ship, which has modes. */
+const secondShipsSecondary = (page: Page) =>
+  page.evaluate(() => window.starMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] });
+
+/** Every ship is in the second mode of its abilities. */
+const switchToTheSecondMode = (page: Page) =>
+  page.evaluate(() => {
+    for (const s of window.starMelee.world!.ships) s.mode = 1;
+  });
+
+test("the HUD names each player's abilities, with keys and energy costs, and dims what there isn't the energy for", async ({
+  page,
+}) => {
+  await openGame(page);
+  const start = (humans: [boolean, boolean]) =>
+    startDuel(page, { ships: ['talon_interceptor', 'dawnstar_battleship'], humans, seed: 1 });
+  const label = (i: number, slot: string) => page.locator(`#hud .p${i} .ability[data-slot="${slot}"]`);
+  const setEnergy = async (energy: number) => {
+    await page.evaluate((energy) => {
+      for (const s of window.starMelee.world!.ships) s.energy = energy;
+    }, energy);
+    await tick(page);
+  };
+  await start([true, true]);
+  const abilities = await abilitiesOfShips(page);
   const keys = [
     ['F', 'G'],
     [';', "'"],
@@ -418,63 +456,42 @@ test("the HUD names each player's abilities, with keys and energy costs, and dim
   }
   await setEnergy(0);
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '0.45');
-  // New ones (here as a player goes from touch to keys) come up dimmed, before the next frame.
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    for (const touch of [true, false]) {
-      k.touchUi = touch;
-      k.render();
-    }
-  });
+  // New ones come up dimmed, before the next frame.
+  await goFromTouchToKeys(page);
   await expect(label(0, 'secondary')).toHaveCSS('opacity', '0.45');
   await setEnergy(await page.evaluate(() => Math.min(...window.starMelee.world!.ships.map((s) => s.cfg.energy.max))));
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '1');
 
   // The one that switches a ship between two modes says which it is in, but for the hull that shows it.
-  await page.evaluate(() => {
-    const k = window.starMelee,
-      kestrel = k.shipById('variable_kestrel')!,
-      grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
-    k.config.ships.push(grafted);
-    k.startMatch({ ships: ['grafted', 'variable_kestrel'], humans: [true, true], seed: 1 });
-  });
+  await startWithGraftedModes(page);
   await tick(page);
-  const mode = await page.evaluate(
-    () => window.starMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] },
-  );
+  const mode = await secondShipsSecondary(page);
   await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[0]}`);
-  await page.evaluate(() => {
-    for (const s of window.starMelee.world!.ships) s.mode = 1;
-  });
+  await switchToTheSecondMode(page);
   await tick(page);
   await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[1]}`);
   await expect(label(1, 'secondary').locator('.name')).toHaveText(mode.name);
   // Nor does the mode stay there for the next ship in that seat.
-  await page.evaluate(() =>
-    window.starMelee.startMatch({ ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 }),
-  );
-  await tick(page);
+  await startDuel(page, { ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 });
   await expect(label(0, 'secondary').locator('.name')).toHaveText(mode.name);
 
   // Nothing for the computer's ship, nor in a replay, where the keys do nothing.
   await start([true, false]);
-  await tick(page);
   await expect(page.locator('#hud .p0 .ability')).toHaveCount(2);
   await expect(page.locator('#hud .p1 .ability')).toHaveCount(0);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.world!.damageShip(k.world!.ships[1], 999);
-  });
-  await tick(page, 300);
+  await destroy(page, 1, { frames: 300 });
   await page.locator('#btn-replay').click();
   await tick(page, 5);
   await expect(page.locator('#replay-timeline')).toBeVisible();
   await expect(page.locator('#hud .ability')).toHaveCount(0);
 });
 
-test('the HUD dims a held ability, and names one that has no name', async ({ page }) => {
-  await openGame(page);
-  const slot = await page.evaluate(() => {
+/**
+ * A match in the ship with a held ability, with no energy for it, and whose other ability has no name.
+ * Gives which slot is which.
+ */
+const startOutOfEnergyForTheHeldOne = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       jet = k.ship('grid_lightjet');
     const held = jet.primary?.type === 'channel' ? 'primary' : 'secondary',
@@ -484,6 +501,10 @@ test('the HUD dims a held ability, and names one that has no name', async ({ pag
     k.world!.ships[0].energy = 0;
     return { held, other };
   });
+
+test('the HUD dims a held ability, and names one that has no name', async ({ page }) => {
+  await openGame(page);
+  const slot = await startOutOfEnergyForTheHeldOne(page);
   await tick(page);
   const held = page.locator(`#hud .ability[data-slot="${slot.held}"]`);
   await expect(held.locator('.cost')).toHaveText(/^\d+\/s$/);
@@ -492,18 +513,22 @@ test('the HUD dims a held ability, and names one that has no name', async ({ pag
   await expect(page.locator(`#hud .ability[data-slot="${slot.other}"] .name`)).toHaveText(fallback);
 });
 
-test('a ship name too long for the HUD stays inside its panel', async ({ page }) => {
-  await openGame(page);
-  await page.evaluate(() => {
+/** A paused match whose first player's ship has a very long name, as a mod might give it, and the second's a short one. */
+const pauseWithOneLongName = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       [a, b] = k.config.ships;
-    a.name = b.name = 'W'.repeat(60); // as a mod might
+    a.name = b.name = 'W'.repeat(60);
     k.setRendering(false);
     k.startMatch({ ships: [a.id, b.id], humans: [true, false], seed: 1 });
     k.tick(1 / 60);
     k.world!.ships[1].cfg = { ...k.world!.ships[1].cfg, name: 'Talon' };
     k.togglePause(); // draws the HUD with the second player's name short again
   });
+
+test('a ship name too long for the HUD stays inside its panel', async ({ page }) => {
+  await openGame(page);
+  await pauseWithOneLongName(page);
   // The other player's panel keeps its own height.
   const height = async (p: string) => (await page.locator(`#hud ${p}`).boundingBox())!.height;
   expect(await height('.p1')).toBeLessThan(await height('.p0'));
@@ -525,12 +550,9 @@ test.describe('on the smallest phone that we support', () => {
     return top >= 0 && bottom <= end && el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2));
   };
 
-  test('how to get full screen on an iPhone is clear of the status line of an online match that is paused', async ({
-    page,
-  }) => {
-    await noPixels(page);
-    await openGame(page);
-    await page.evaluate(() => {
+  /** On an iPhone, where the hint for full screen shows, the other player has paused a match online. */
+  const theirPauseOnAnIPhone = (page: Page) =>
+    page.evaluate(() => {
       Object.defineProperty(document, 'fullscreenEnabled', { value: false });
       const k = window.starMelee,
         define = (o: object, values: object) => {
@@ -539,25 +561,29 @@ test.describe('on the smallest phone that we support', () => {
       k.homeHint = true;
       k.startMatch();
       const { world } = k;
-      k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'ABCDE');
+      k.connectOnline(window.silentLink(), 0, 'ABCDE');
       define(k.online!, { rtt: 38, paused: true, pausedBy: 1, hostTicks: { pausedBy: 1, delayTicks: 3, world } });
       define(k, { countdownSeconds: 0 });
       k.state = 'playing';
       k.setOverlay('pause');
     });
+
+  test('how to get full screen on an iPhone is clear of the status line of an online match that is paused', async ({
+    page,
+  }) => {
+    await noPixels(page);
+    await openGame(page);
+    await theirPauseOnAnIPhone(page);
     await expect(page.locator('#pause')).toContainText('paused the game');
     expect(await page.locator('#pause .home-hint span').evaluate(inView)).toBe(true);
   });
 
-  for (const mode of ['duel', 'gauntlet'] as const) {
-    test(`whoever watches sees the button for the free place on the result screen without scrolling, after a ${mode === 'duel' ? 'duel' : 'run for two'}`, async ({
-      page,
-    }) => {
-      await noPixels(page);
-      await openGame(page);
-      await page.evaluate((mode) => {
+  /** Watching the result of a fight online, after a player has left: their place is free. */
+  const watchAResultWithAFreePlace = (page: Page, mode: 'duel' | 'gauntlet') =>
+    page.evaluate(
+      ([mode, spectator]) => {
         const k = window.starMelee;
-        k.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST');
+        k.connectOnline(window.silentLink(), spectator, 'TEST');
         const watching = k.online!;
         k.online = null;
         k.setMode(mode);
@@ -572,7 +598,17 @@ test.describe('on the smallest phone that we support', () => {
         Object.defineProperty(watching, 'waiting', { value: true });
         k.online = watching;
         k.render();
-      }, mode);
+      },
+      [mode, SPECTATOR] as const,
+    );
+
+  for (const mode of ['duel', 'gauntlet'] as const) {
+    test(`whoever watches sees the button for the free place on the result screen without scrolling, after a ${mode === 'duel' ? 'duel' : 'run for two'}`, async ({
+      page,
+    }) => {
+      await noPixels(page);
+      await openGame(page);
+      await watchAResultWithAFreePlace(page, mode);
       expect(await page.locator('#over #btn-take-seat').evaluate(inView), 'the button').toBe(true);
       expect(await page.locator('#over').getByText('take their place').evaluate(inView), 'what it is for').toBe(true);
     });

@@ -103,15 +103,11 @@ async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy
 
 const drawnFrom = (page: Page) => page.evaluate(() => (window as unknown as { __drawn: string[][] }).__drawn);
 
-test('copies of the arena that are out of view cost no draw calls, even with sparks, walls and beams about', async ({
-  page,
-}) => {
-  await noPixels(page);
-  await startFight(page);
-  await page.evaluate(() => {
+/** Both ships near the middle, so the camera is there and zoomed in: only the middle copy of the arena is in view. */
+const bringTheShipsToTheMiddle = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setManual(true);
-    // Both ships near the middle, so the camera is there and zoomed in: only the middle copy is in view.
     k.world!.ships.forEach((s, i) => {
       s.x = i ? 150 : -150;
       s.y = 200;
@@ -119,8 +115,11 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
     });
     k.renderer.updateCamera(k.world, 0, true);
   });
-  await lightUp(page, [{ x: -40, y: 200, dx: 80, dy: 0 }]);
-  const passes = await page.evaluate(() => {
+
+/** With particles of every kind where the ships are, draw a frame: for each copy of the arena, whether it is the `middle` one
+ * and how many draw calls it took (`out`); how many particles are `live`; and where the world has `moved` to. */
+const drawCallsByCopy = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl;
@@ -152,6 +151,15 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
       moved: r.root.position.toArray(),
     };
   });
+
+test('copies of the arena that are out of view cost no draw calls, even with sparks, walls and beams about', async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  await bringTheShipsToTheMiddle(page);
+  await lightUp(page, [{ x: -40, y: 200, dx: 80, dy: 0 }]);
+  const passes = await drawCallsByCopy(page);
   for (const n of passes.live) expect(n, 'particles, sparks and smoke are alive').toBeGreaterThan(0);
   const middle = passes.out.filter((p) => p.middle),
     others = passes.out.filter((p) => !p.middle);
@@ -169,11 +177,10 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
   ).toEqual([1, 1, 1, 1]);
 });
 
-// (One test: they share a fight at the edge, which takes a browser a while to set up.)
-test('a ship, walls, beams and a chain at the edge of the arena still show across it', async ({ page }) => {
-  await noPixels(page);
-  await startFight(page);
-  const calls = await page.evaluate(() => {
+/** Put the ships either side of the left and right edge, a short way apart across it, where the camera frames them, and draw:
+ * the draw calls of each copy of the arena that had something in view. */
+const drawShipsEitherSideOfTheEdge = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl;
@@ -200,16 +207,26 @@ test('a ship, walls, beams and a chain at the edge of the arena still show acros
     gl.render = render;
     return out.filter((n) => n > 0);
   });
-  expect(calls.length, 'two copies of the arena have something in view').toBe(2);
 
-  // A wall on each side of the edge, and beams and a chain that reach across it: none of them vanishes.
-  const w = await page.evaluate(() => {
+/** Turn the first ship, by the left edge, so that its held beam points out over it. Returns half the arena's width. */
+const aimOutOverTheEdge = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setManual(true);
     // The first ship is by the left edge: its held beam points out over it.
     k.world!.ships[0].angle = Math.PI as import('../../src/maths/angles.ts').Radians;
     return k.renderer.arena.width / 2;
   });
+
+// (One test: they share a fight at the edge, which takes a browser a while to set up.)
+test('a ship, walls, beams and a chain at the edge of the arena still show across it', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page);
+  const calls = await drawShipsEitherSideOfTheEdge(page);
+  expect(calls.length, 'two copies of the arena have something in view').toBe(2);
+
+  // A wall on each side of the edge, and beams and a chain that reach across it: none of them vanishes.
+  const w = await aimOutOverTheEdge(page);
   await lightUp(page, [
     { x: w - 60, y: 40, dx: 20, dy: 0 },
     { x: -w + 40, y: 40, dx: 20, dy: 0 },
@@ -222,10 +239,9 @@ test('a ship, walls, beams and a chain at the edge of the arena still show acros
   expect(drawn[0][0], 'the walls by different copies').not.toBe(drawn[1][0]);
 });
 
-test('only the live particles are drawn and sent to the GPU', async ({ page }) => {
-  await noPixels(page);
-  await startFight(page);
-  const seen = await page.evaluate(() => {
+/** Spawn 30 particles and a burst of 20 sparks, and say what of each batch is drawn and how much is sent to the GPU over a frame. */
+const particlesSent = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer;
     k.setManual(true);
@@ -257,6 +273,11 @@ test('only the live particles are drawn and sent to the GPU', async ({ page }) =
       places: r.pool.items.length,
     };
   });
+
+test('only the live particles are drawn and sent to the GPU', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page);
+  const seen = await particlesSent(page);
   expect(seen.idle, 'with nothing alive the batches are not drawn at all').toEqual({
     visible: false,
     sparks: false,
@@ -292,6 +313,64 @@ const skyReady = (page: Page) =>
     composer.render = compose;
   });
 
+/** With the camera at each corner of the arena: where the edges of the nebulas' sheet are on the screen, which runs from -1 to 1
+ * (`corners`), and how many other meshes are `big` enough to be a second sheet to fill the screen with. */
+const lookFromEveryCorner = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      r = k.renderer,
+      sky = r.sky!,
+      corners: number[][] = [];
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        k.world!.ships.forEach((s) => {
+          s.x = sx * (r.arena.width / 2 - 1);
+          s.y = sy * (r.arena.height / 2 - 1);
+        });
+        r.updateCamera(k.world, 0, true);
+        r.render(k.world, 0);
+        r.bgCamera.updateMatrixWorld();
+        sky.picture.updateWorldMatrix(true, false);
+        // Where the sheet's edges are on the screen, which runs from -1 to 1.
+        const at = (x: number, y: number) =>
+          sky.picture.position.clone().set(x, y, 0).applyMatrix4(sky.picture.matrixWorld).project(r.bgCamera);
+        const { width: w } = sky.picture.geometry.parameters,
+          low = at(-w / 2, -0.5),
+          high = at(w / 2, 0.5);
+        corners.push([low.x, low.y, high.x, high.y]);
+      }
+    // Anything else as big as the view would be a second sheet to fill the screen with.
+    const big = sky.obj.children.filter(
+      (m) => m !== sky.picture && m.type === 'Mesh' && m.scale.y > sky.picture.scale.y / 3,
+    ).length;
+    return { corners, big };
+  });
+
+/** Fit the sky to a window of this shape: how wide its picture was before, and is after. */
+const fitTheSkyTo = (page: Page, aspect: number) =>
+  page.evaluate((aspect) => {
+    const { sky, bgCamera } = window.starMelee.renderer,
+      before = sky!.picture.scale.x;
+    bgCamera.aspect = aspect;
+    sky!.fit(bgCamera);
+    return [before, sky!.picture.scale.x];
+  }, aspect);
+
+/** Draw frames as for windows that have no shape, and then one as before: how high the view is. */
+const heightAfterWindowsWithoutAShape = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      r = k.renderer,
+      { aspect } = r;
+    for (const none of [Infinity, NaN, 0]) {
+      r.aspect = none;
+      r.updateCamera(k.world, 1 / 60);
+    }
+    r.aspect = aspect;
+    r.updateCamera(k.world, 0, true);
+    return r.view.h;
+  });
+
 test('the nebulas are one sheet, which fills the view in a window of any shape wherever the camera drifts', async ({
   page,
 }) => {
@@ -305,35 +384,7 @@ test('the nebulas are one sheet, which fills the view in a window of any shape w
     [200, 320],
   ]) {
     await resizeTo(page, width, height);
-    const seen = await page.evaluate(() => {
-      const k = window.starMelee,
-        r = k.renderer,
-        sky = r.sky!,
-        corners: number[][] = [];
-      for (const sx of [-1, 1])
-        for (const sy of [-1, 1]) {
-          k.world!.ships.forEach((s) => {
-            s.x = sx * (r.arena.width / 2 - 1);
-            s.y = sy * (r.arena.height / 2 - 1);
-          });
-          r.updateCamera(k.world, 0, true);
-          r.render(k.world, 0);
-          r.bgCamera.updateMatrixWorld();
-          sky.picture.updateWorldMatrix(true, false);
-          // Where the sheet's edges are on the screen, which runs from -1 to 1.
-          const at = (x: number, y: number) =>
-            sky.picture.position.clone().set(x, y, 0).applyMatrix4(sky.picture.matrixWorld).project(r.bgCamera);
-          const { width: w } = sky.picture.geometry.parameters,
-            low = at(-w / 2, -0.5),
-            high = at(w / 2, 0.5);
-          corners.push([low.x, low.y, high.x, high.y]);
-        }
-      // Anything else as big as the view would be a second sheet to fill the screen with.
-      const big = sky.obj.children.filter(
-        (m) => m !== sky.picture && m.type === 'Mesh' && m.scale.y > sky.picture.scale.y / 3,
-      ).length;
-      return { corners, big };
-    });
+    const seen = await lookFromEveryCorner(page);
     for (const [left, bottom, right, top] of seen.corners) {
       expect(Math.max(left, bottom), `${width}x${height}`).toBeLessThanOrEqual(-1);
       expect(Math.min(right, top), `${width}x${height}`).toBeGreaterThanOrEqual(1);
@@ -342,38 +393,18 @@ test('the nebulas are one sheet, which fills the view in a window of any shape w
   }
   // A window with no height or no size at all has no shape to fit.
   for (const aspect of [Infinity, NaN, 0]) {
-    const [before, after] = await page.evaluate((aspect) => {
-      const { sky, bgCamera } = window.starMelee.renderer,
-        before = sky!.picture.scale.x;
-      bgCamera.aspect = aspect;
-      sky!.fit(bgCamera);
-      return [before, sky!.picture.scale.x];
-    }, aspect);
+    const [before, after] = await fitTheSkyTo(page, aspect);
     expect(after, `aspect ${aspect}`).toBe(before);
   }
   // Nor does a frame drawn in one lose the camera once there is a window again.
-  const height = await page.evaluate(() => {
-    const k = window.starMelee,
-      r = k.renderer,
-      { aspect } = r;
-    for (const none of [Infinity, NaN, 0]) {
-      r.aspect = none;
-      r.updateCamera(k.world, 1 / 60);
-    }
-    r.aspect = aspect;
-    r.updateCamera(k.world, 0, true);
-    return r.view.h;
-  });
+  const height = await heightAfterWindowsWithoutAShape(page);
   expect(height).toBeGreaterThan(0);
 });
 
-test('stars reach every part of the widest window, and the sky stays put when the camera wraps around the arena', async ({
-  page,
-}) => {
-  await noPixels(page);
-  await startFight(page);
-  await resizeTo(page, 640, 180);
-  const seen = await page.evaluate(() => {
+/** How many stars each tenth of the window's width has, from three places (`columns`), and where the sky's camera is either side
+ * of each edge of the arena (`edges`). */
+const starsAndEdges = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       sky = r.sky!,
@@ -415,16 +446,22 @@ test('stars reach every part of the widest window, and the sky stays put when th
       ],
     };
   });
+
+test('stars reach every part of the widest window, and the sky stays put when the camera wraps around the arena', async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  await resizeTo(page, 640, 180);
+  const seen = await starsAndEdges(page);
   for (const count of seen.columns.flat()) expect(Math.min(...count), JSON.stringify(count)).toBeGreaterThan(5);
   for (const [one, other] of seen.edges)
     expect(Math.hypot(one[0] - other[0], one[1] - other[1]), 'one step across the edge').toBeLessThan(1);
 });
 
-test('the big galaxies stay clear of each other in a window taller than wide', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await resizeTo(page, 200, 320);
-  const overlaps = await page.evaluate(() => {
+/** The matches, of twelve, in which two of the big galaxies are drawn over each other. */
+const seedsWithOverlappingGalaxies = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       out: string[] = [];
@@ -446,13 +483,19 @@ test('the big galaxies stay clear of each other in a window taller than wide', a
     }
     return out;
   });
+
+test('the big galaxies stay clear of each other in a window taller than wide', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await resizeTo(page, 200, 320);
+  const overlaps = await seedsWithOverlappingGalaxies(page);
   expect(overlaps).toEqual([]);
 });
 
-test("the central body's pictures are asked for before the sky's", async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  const asked = await page.evaluate(() => {
+/** Start matches until one has a planet: where in the workers' jobs the last face of the `planet` and the first of the `sky` are,
+ * and how many `faces` there are. */
+const picturesAskedFor = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       kinds: string[] = [],
       post = Worker.prototype.postMessage;
@@ -474,17 +517,20 @@ test("the central body's pictures are asked for before the sky's", async ({ page
       sky: kinds.indexOf('sky'),
     };
   });
+
+test("the central body's pictures are asked for before the sky's", async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const asked = await picturesAskedFor(page);
   expect(asked.faces, 'all of it: with few workers, what is asked for later waits for the sky').toBe(6);
   expect(asked.sky).toBeGreaterThan(asked.planet);
 });
 
-test('dust hides the galaxies and stars behind it, not the stars in front, and its gas adds light', async ({
-  page,
-}) => {
-  await plainPictures(page);
-  await startFight(page, { seen: false });
-  await skyReady(page);
-  const lit = await page.evaluate(() => {
+/** With the nebulas' painting filled with one colour and alpha: how many pixels of the stars and galaxies behind it show through
+ * a `clear` sky and thick `dust`, and of the stars in `front` through dust; and how much red an empty sky has (`dark`), and
+ * with `gas`. */
+const brightPixelsThroughDust = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       { picture } = r.sky!;
@@ -521,6 +567,14 @@ test('dust hides the galaxies and stars behind it, not the stars in front, and i
       gas: count([128, 0, 0, 0], behind).level,
     };
   });
+
+test('dust hides the galaxies and stars behind it, not the stars in front, and its gas adds light', async ({
+  page,
+}) => {
+  await plainPictures(page);
+  await startFight(page, { seen: false });
+  await skyReady(page);
+  const lit = await brightPixelsThroughDust(page);
   expect(lit.clear, 'seen through clear sky').toBeGreaterThan(50);
   expect(lit.dust, 'hidden by thick dust').toBe(0);
   expect(lit.front).toBeGreaterThan(50);
@@ -540,6 +594,29 @@ test('the canvas has no antialiasing of its own, and the slingshot ring is one s
   });
   expect(seen).toEqual({ antialias: false, ring: 'Mesh', parts: 0 });
 });
+
+/** Lose the GPU's context and get it back, and draw an empty frame: how blue it is. */
+const blueOfTheFirstFrameAfterAReset = (page: Page) =>
+  page.evaluate(async () => {
+    const k = window.starMelee,
+      r = k.renderer,
+      { canvas, gl } = r;
+    const event = (name: string) => new Promise((done) => canvas.addEventListener(name, done, { once: true }));
+    const ext = gl.getContext().getExtension('WEBGL_lose_context')!;
+    const lost = event('webglcontextlost');
+    ext.loseContext();
+    await lost;
+    await new Promise((done) => setTimeout(done)); // (it can't be asked back until the event has been dealt with)
+    const back = event('webglcontextrestored');
+    ext.restoreContext();
+    await back;
+    r.scene.visible = r.bgScene.visible = false;
+    r.render(k.world, 0);
+    const copy = new OffscreenCanvas(1, 1).getContext('2d')!;
+    copy.drawImage(canvas, 0, 0);
+    r.scene.visible = r.bgScene.visible = true;
+    return copy.getImageData(0, 0, 1, 1).data[2];
+  });
 
 test('after a real reset of the GPU the sky and the ships are as bright as before', async ({ page }) => {
   // All is built twice over, before and after the reset: 11 to 23 s on CI, and five times that on the slowest machine it has given us.
@@ -617,26 +694,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   expect(before.ship, 'the ship is lit').toBeGreaterThan(20);
   // The deep blue of EMPTY_SPACE (src/render/textures/skygen.ts), which the nebulas are painted to go with, as it comes out on the screen.
   [4, 9, 31].forEach((v, i) => expect(Math.abs(before.empty[i] - v), `empty space is ${before.empty}`).toBeLessThan(2));
-  const firstFrame = await page.evaluate(async () => {
-    const k = window.starMelee,
-      r = k.renderer,
-      { canvas, gl } = r;
-    const event = (name: string) => new Promise((done) => canvas.addEventListener(name, done, { once: true }));
-    const ext = gl.getContext().getExtension('WEBGL_lose_context')!;
-    const lost = event('webglcontextlost');
-    ext.loseContext();
-    await lost;
-    await new Promise((done) => setTimeout(done)); // (it can't be asked back until the event has been dealt with)
-    const back = event('webglcontextrestored');
-    ext.restoreContext();
-    await back;
-    r.scene.visible = r.bgScene.visible = false;
-    r.render(k.world, 0);
-    const copy = new OffscreenCanvas(1, 1).getContext('2d')!;
-    copy.drawImage(canvas, 0, 0);
-    r.scene.visible = r.bgScene.visible = true;
-    return copy.getImageData(0, 0, 1, 1).data[2];
-  });
+  const firstFrame = await blueOfTheFirstFrameAfterAReset(page);
   expect(firstFrame, 'deep blue from the first frame on').toBeGreaterThan(20);
   // (New shaders are built in the background, and what needs them waits out of sight.)
   let after = before;
@@ -707,20 +765,24 @@ test("the arena is drawn at the screen's own sharpness when that changes, with o
   expect(await size()).toEqual({ canvas: 2, composer: 2, stars: 2, cluster: 2 });
 });
 
+/** The size of the canvas, and what of it is drawn on. */
+const canvasAndViewport = (page: Page) =>
+  page.evaluate(() => {
+    const { gl, canvas } = window.starMelee.renderer,
+      context = gl.getContext();
+    return {
+      canvas: [0, 0, canvas.width, canvas.height],
+      drawnOn: [...(context.getParameter(context.VIEWPORT) as Int32Array)],
+    };
+  });
+
 test.describe('at 1.25 pixels a CSS pixel', () => {
   test.use({ viewport: { width: 318, height: 203 }, deviceScaleFactor: 1.25 }); // (which leaves half a pixel or more over, both ways)
 
   test('the picture fills the canvas pixel for pixel, not stretched', async ({ page }) => {
     await noPixels(page);
     await startFight(page);
-    const { canvas, drawnOn } = await page.evaluate(() => {
-      const { gl, canvas } = window.starMelee.renderer,
-        context = gl.getContext();
-      return {
-        canvas: [0, 0, canvas.width, canvas.height],
-        drawnOn: [...(context.getParameter(context.VIEWPORT) as Int32Array)],
-      };
-    });
+    const { canvas, drawnOn } = await canvasAndViewport(page);
     expect(canvas).toEqual([0, 0, 397, 253]);
     expect(drawnOn).toEqual(canvas);
   });
@@ -780,13 +842,10 @@ test("the stars are smaller in a low window, such as a phone's, so they don't cr
   expect(next).toEqual([0.5, 0.5]);
 });
 
-test("a renderer that has handed its canvas to the next one no longer follows the screen's sharpness", async ({
-  page,
-}) => {
-  await noPixels(page);
-  await startFight(page);
-  const cdp = await page.context().newCDPSession(page);
-  await page.evaluate(() => {
+/** Have the game replace its renderer, as an online match with the host's own settings does, and count in `window.oldResizes`
+ * how often the old one is resized from now on. */
+const replaceTheRendererAndCountItsResizes = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       old = k.renderer;
     // (What an online match with the host's own settings does.)
@@ -800,6 +859,14 @@ test("a renderer that has handed its canvas to the next one no longer follows th
       resize();
     };
   });
+
+test("a renderer that has handed its canvas to the next one no longer follows the screen's sharpness", async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  const cdp = await page.context().newCDPSession(page);
+  await replaceTheRendererAndCountItsResizes(page);
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 318,
     height: 200,
@@ -810,6 +877,19 @@ test("a renderer that has handed its canvas to the next one no longer follows th
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
   expect(await page.evaluate(() => (window as unknown as { oldResizes: number }).oldResizes)).toBe(0);
 });
+
+/** Draw a fight and ask for an enormous number of particles and a big explosion: how much was made of each. */
+const makeTheMostOfEverything = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      r = k.renderer;
+    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
+    k.setRendering(true);
+    k.tick(1 / 60);
+    r.spawnParticles(0, 0, 1e9, '#ffffff', 10, 5);
+    r.explosions.ship(0, 0, 50, '#ffffff', null);
+    return { particles: r.pool.live, puffs: r.explosions.sprites.length, blasts: r.explosions.pending.length };
+  });
 
 test('a config that asks for the most stars and explosions it may still draws, within limits', async ({ page }) => {
   await noPixels(page);
@@ -825,27 +905,15 @@ test('a config that asks for the most stars and explosions it may still draws, w
       },
     },
   });
-  const made = await page.evaluate(() => {
-    const k = window.starMelee,
-      r = k.renderer;
-    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
-    k.setRendering(true);
-    k.tick(1 / 60);
-    r.spawnParticles(0, 0, 1e9, '#ffffff', 10, 5);
-    r.explosions.ship(0, 0, 50, '#ffffff', null);
-    return { particles: r.pool.live, puffs: r.explosions.sprites.length, blasts: r.explosions.pending.length };
-  });
+  const made = await makeTheMostOfEverything(page);
   expect(made.particles).toBe(4000);
   expect(made.puffs).toBeLessThan(500);
   expect(made.blasts).toBeLessThanOrEqual(50);
 });
 
-test('the smoothed picture is copied out once a frame, without its depths, however many copies of the arena are drawn', async ({
-  page,
-}) => {
-  await noPixels(page);
-  await startFight(page);
-  const { resolves, scenes, colours } = await page.evaluate(() => {
+/** Draw a frame: what each resolve of the smoothed buffer copies, how often the arena is drawn, and the bit for colours. */
+const resolvesOfAFrame = (page: Page) =>
+  page.evaluate(() => {
     const { renderer: r } = window.starMelee,
       ctx = r.gl.getContext() as WebGL2RenderingContext,
       resolves: number[] = [];
@@ -861,14 +929,20 @@ test('the smoothed picture is copied out once a frame, without its depths, howev
     r.composer.render(0);
     return { resolves, scenes, colours: ctx.COLOR_BUFFER_BIT };
   });
+
+test('the smoothed picture is copied out once a frame, without its depths, however many copies of the arena are drawn', async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  const { resolves, scenes, colours } = await resolvesOfAFrame(page);
   expect(scenes, 'copies of the arena drawn').toBeGreaterThan(1);
   expect(resolves, 'what each resolve copies').toEqual([colours]);
 });
 
-test('every frame is drawn into the same smoothed buffer', async ({ page }) => {
-  await noPixels(page);
-  await startFight(page);
-  const made = await page.evaluate(() => {
+/** Have the smoothed buffer made again and draw three frames: the samples of each buffer made. */
+const samplesOfANewBuffer = (page: Page) =>
+  page.evaluate(() => {
     const { renderer: r } = window.starMelee,
       ctx = r.gl.getContext() as WebGL2RenderingContext,
       made: number[] = [];
@@ -881,13 +955,17 @@ test('every frame is drawn into the same smoothed buffer', async ({ page }) => {
     for (let i = 0; i < 3; i++) r.composer.render(0);
     return made;
   });
+
+test('every frame is drawn into the same smoothed buffer', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page);
+  const made = await samplesOfANewBuffer(page);
   expect(made, 'samples of its colours and of its depths').toEqual([4, 4]);
 });
 
-test('low detail draws no glow', async ({ page }) => {
-  await noPixels(page);
-  await startFight(page, { query: '?quality=low' });
-  const passes = await page.evaluate(() => {
+/** How many times a frame draws something other than the arena and the sky. */
+const passesBesideTheScenes = (page: Page) =>
+  page.evaluate(() => {
     const { renderer: r } = window.starMelee,
       render = r.gl.render.bind(r.gl);
     let passes = 0;
@@ -898,6 +976,11 @@ test('low detail draws no glow', async ({ page }) => {
     r.composer.render(0);
     return passes;
   });
+
+test('low detail draws no glow', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page, { query: '?quality=low' });
+  const passes = await passesBesideTheScenes(page);
   expect(passes, 'only the one that puts the picture on the screen').toBe(1);
 });
 
@@ -911,9 +994,9 @@ async function startFlash(page: Page): Promise<void> {
   });
 }
 
-test('what is bright glows', async ({ page }) => {
-  await startFlash(page);
-  const [without, glowing] = await page.evaluate(() => {
+/** All the light in the picture, with the glow at no strength and at 3. */
+const lightWithoutAndWithGlow = (page: Page) =>
+  page.evaluate(() => {
     const { renderer: r } = window.starMelee,
       ctx = r.gl.getContext();
     /** All the light in the picture. */
@@ -927,12 +1010,16 @@ test('what is bright glows', async ({ page }) => {
     };
     return [light(0), light(3)];
   });
+
+test('what is bright glows', async ({ page }) => {
+  await startFlash(page);
+  const [without, glowing] = await lightWithoutAndWithGlow(page);
   expect(glowing).toBeGreaterThan(without * 1.1);
 });
 
-test('the glow is worked out without adding it to the frame, as the last pass does that', async ({ page }) => {
-  await startFlash(page);
-  const { lit, changed } = await page.evaluate(() => {
+/** Draw a frame with a strong glow: how many values of the picture were `lit` before the glow pass, and how many it `changed`. */
+const whatTheGlowPassChanges = (page: Page) =>
+  page.evaluate(() => {
     const { renderer: r } = window.starMelee,
       { glowPass, composer } = r,
       frame = () => {
@@ -954,6 +1041,10 @@ test('the glow is worked out without adding it to the frame, as the last pass do
     composer.render(0);
     return { lit, changed };
   });
+
+test('the glow is worked out without adding it to the frame, as the last pass does that', async ({ page }) => {
+  await startFlash(page);
+  const { lit, changed } = await whatTheGlowPassChanges(page);
   expect(lit, 'there is a picture in it').toBeGreaterThan(1000);
   expect(changed).toBe(0);
 });

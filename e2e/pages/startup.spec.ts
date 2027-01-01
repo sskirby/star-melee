@@ -1,21 +1,15 @@
 // Before the game is up, and when it breaks: the loading screen, code that doesn't arrive, frames that
 // fail, and saved tweaks that hang the page. (What the "could not start" screen says of a bad config: e2e/editor/editor.spec.ts.)
 import { test, expect, openGame, waitForGame, noPixels, TWEAKS_KEY } from '../support/fixtures.ts';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { holdBack } from '../support/fakes/held-download.ts';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
 const TWEAKS = { 'config/teams.json': { budgetStep: 10 } };
 
 test('the title and "Loading" show until the code has arrived', async ({ page }) => {
-  let arrive = () => {};
-  const held = new Promise<void>((resolve) => {
-    arrive = resolve;
-  });
-  await page.route('**/assets/index-*.js', async (route) => {
-    await held;
-    await route.continue();
-  });
+  const arrive = await holdBack(page, '**/assets/index-*.js');
   const opened = openGame(page, { wait: false });
   await expect(page.locator('#loading')).toBeVisible();
   // An error in a browser extension's script is no failure of the game's.
@@ -30,34 +24,42 @@ test('the title and "Loading" show until the code has arrived', async ({ page })
   await expect(page.locator('#loading')).toHaveCount(0);
 });
 
+/** How wide some words are drawn on the page, in this font, or the page's own. */
+const widthOfWords = (page: Page, family: string) =>
+  page.evaluate((family) => {
+    const span = Object.assign(document.createElement('span'), { textContent: 'Choose the ships' });
+    if (family) span.style.fontFamily = family;
+    document.body.append(span);
+    const { width } = span.getBoundingClientRect();
+    span.remove();
+    return width;
+  }, family);
+
 test('the page is drawn in the font that comes with the game', async ({ page }) => {
   await openGame(page);
-  const width = (family: string) =>
-    page.evaluate((family) => {
-      const span = Object.assign(document.createElement('span'), { textContent: 'Choose the ships' });
-      if (family) span.style.fontFamily = family;
-      document.body.append(span);
-      const { width } = span.getBoundingClientRect();
-      span.remove();
-      return width;
-    }, family);
-  expect(await width('')).toBe(await width('"Inter Variable"'));
-  expect(await width(''), 'and that has arrived').not.toBe(await width('system-ui'));
+  expect(await widthOfWords(page, '')).toBe(await widthOfWords(page, '"Inter Variable"'));
+  expect(await widthOfWords(page, ''), 'and that has arrived').not.toBe(await widthOfWords(page, 'system-ui'));
 });
 
-test('the four arrows that name keys are drawn in one font', async ({ page, context }) => {
-  await openGame(page);
-  await page.evaluate(() => {
-    const arrows = Object.assign(document.createElement('p'), { id: 'arrows', textContent: '←→↑↓' });
-    document.body.append(arrows);
-    arrows.getBoundingClientRect(); // (lays it out: until then Chromium says that it has no fonts)
-  });
+/** The fonts that these words are drawn in, once they are on the page (in `#words`). */
+async function fontsThatDraw(page: Page, context: BrowserContext, words: string) {
+  await page.evaluate((words) => {
+    const line = Object.assign(document.createElement('p'), { id: 'words', textContent: words });
+    document.body.append(line);
+    line.getBoundingClientRect(); // (lays it out: until then Chromium says that it has no fonts)
+  }, words);
   const cdp = await context.newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   const { root } = await cdp.send('DOM.getDocument'),
-    { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#arrows' });
+    { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#words' });
   const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  return fonts;
+}
+
+test('the four arrows that name keys are drawn in one font', async ({ page, context }) => {
+  await openGame(page);
+  const fonts = await fontsThatDraw(page, context, '←→↑↓');
   expect(fonts.map((font) => font.glyphCount)).toEqual([4]);
   // On the fonts of these tests any unknown name gives one font too, so see that it is the one of styles.css.
   const loaded = await page.evaluate(() =>
@@ -66,36 +68,31 @@ test('the four arrows that name keys are drawn in one font', async ({ page, cont
   expect(loaded).toEqual(['loaded']);
 });
 
+/** Where each picked ship's card stands, how high it is, and what it has left out to fit. */
+const placesOfCards = (page: Page) =>
+  page
+    .locator('.picked-sheet')
+    .evaluateAll((all) =>
+      all.map((el) => [
+        el.style.top,
+        (el as HTMLElement).offsetHeight,
+        'brief' in (el as HTMLElement).dataset,
+        'bare' in (el as HTMLElement).dataset,
+      ]),
+    );
+
 test("the ships' cards are fitted again when the font arrives after the menu", async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 }); // (where the taller cards go without their words)
-  const places = () =>
-    page
-      .locator('.picked-sheet')
-      .evaluateAll((all) =>
-        all.map((el) => [
-          el.style.top,
-          (el as HTMLElement).offsetHeight,
-          'brief' in (el as HTMLElement).dataset,
-          'bare' in (el as HTMLElement).dataset,
-        ]),
-      );
-  let arrive = () => {};
-  const held = new Promise<void>((resolve) => {
-    arrive = resolve;
-  });
-  await page.route('**/*.woff2', async (route) => {
-    await held;
-    await route.continue();
-  });
+  const arrive = await holdBack(page, '**/*.woff2');
   const opened = openGame(page, { wait: false }); // (which waits for the font)
   await expect(page.locator('.picked-sheet')).toHaveCount(2);
-  const early = await places();
+  const early = await placesOfCards(page);
   arrive();
   await opened;
   await waitForGame(page);
-  const late = await places();
+  const late = await placesOfCards(page);
   await page.evaluate(() => window.starMelee.render());
-  expect(late).toEqual(await places());
+  expect(late).toEqual(await placesOfCards(page));
   expect(late, 'as they were in the other font').not.toEqual(early);
 });
 
@@ -133,6 +130,29 @@ test('opened from disk, the page says how to serve it', async ({ page }) => {
   await expect(page.locator('#loading')).toContainText('Run "mise run serve"');
 });
 
+/** Let the loop run, without drawing the game, into a frame that draws the menus again, which fails the first two times (React tries
+ * once more by itself). */
+const failDrawingTheMenusTwice = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.setRendering(false);
+    k.tick(0); // (the first draws the menus again anyway)
+    let left = 2;
+    Object.defineProperty(k, 'spectating', {
+      configurable: true,
+      get: () => {
+        if (left-- > 0) throw new Error('frame test error');
+        return false;
+      },
+    });
+    const { tick } = k;
+    k.tick = () => {
+      k.tick = tick;
+      k.render();
+    };
+    k.setManual(false);
+  });
+
 // (What else a failed frame does and doesn't: integration/app/failed-frames.test.ts.)
 test.describe('a frame that fails', () => {
   test.use({ allowedErrors: /frame test error/ });
@@ -164,25 +184,7 @@ test.describe('a frame that fails', () => {
 
   test('in drawing the menus has them drawn again', async ({ page }) => {
     await openGame(page);
-    await page.evaluate(() => {
-      const k = window.starMelee;
-      k.setRendering(false);
-      k.tick(0); // (the first draws the menus again anyway)
-      let left = 2; // (React tries once more by itself)
-      Object.defineProperty(k, 'spectating', {
-        configurable: true,
-        get: () => {
-          if (left-- > 0) throw new Error('frame test error');
-          return false;
-        },
-      });
-      const { tick } = k;
-      k.tick = () => {
-        k.tick = tick;
-        k.render();
-      };
-      k.setManual(false);
-    });
+    await failDrawingTheMenusTwice(page);
     await expect.poll(() => page.evaluate(() => window.starMelee.reported.size)).toBe(1);
     await expect(page.locator('#menu')).toBeVisible();
   });
@@ -214,6 +216,38 @@ test.describe('saved tweaks that hang the page', () => {
     await page.waitForFunction(() => window.starMelee, null, { polling: 100 }); // (not on frames, as there may be none)
   };
 
+  /** Building the game needs a WebGL context: note in `window.markThen` what the mark says as it asks for one. */
+  const noteTheMarkAsTheGameIsBuilt = (page: Page) =>
+    page.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        ...args: Parameters<typeof getContext>
+      ) {
+        (window as { markThen?: string | null }).markThen ??= sessionStorage.getItem('starMelee.starting');
+        return getContext.apply(this, args);
+      } as typeof getContext;
+    });
+  /** The first frame is the wait for a paint, the second the game's own. No other comes after those. */
+  const giveTwoFramesOnly = (page: Page) =>
+    page.addInitScript(() => {
+      const { requestAnimationFrame } = window;
+      let left = 2;
+      window.requestAnimationFrame = (run) => (left-- > 0 ? requestAnimationFrame(run) : 0);
+    });
+  /** Until it is loaded again, every frame takes over a second, by its clock. */
+  const crawlOnTheFirstLoad = (page: Page) =>
+    page.addInitScript(() => {
+      if (sessionStorage.getItem('crawled')) return;
+      const { requestAnimationFrame } = window;
+      let now = performance.now();
+      window.requestAnimationFrame = (run) =>
+        requestAnimationFrame(() => {
+          run((now = Math.max(now, performance.now()) + 1500));
+          sessionStorage.setItem('crawled', '1');
+        });
+    });
+
   test('are left out if the player likes, on the next load', async ({ page }) => {
     await hang(page);
     await start(page, TWEAKS);
@@ -239,28 +273,13 @@ test.describe('saved tweaks that hang the page', () => {
   });
 
   test('are found out while the game is being set up too', async ({ page }) => {
-    // Building the game needs a WebGL context: look at the mark as it asks for one.
-    await page.addInitScript(() => {
-      const { getContext } = HTMLCanvasElement.prototype;
-      HTMLCanvasElement.prototype.getContext = function (
-        this: HTMLCanvasElement,
-        ...args: Parameters<typeof getContext>
-      ) {
-        (window as { markThen?: string | null }).markThen ??= sessionStorage.getItem('starMelee.starting');
-        return getContext.apply(this, args);
-      } as typeof getContext;
-    });
+    await noteTheMarkAsTheGameIsBuilt(page);
     await openGame(page, { tweaks: TWEAKS });
     expect(await page.evaluate(() => (window as { markThen?: string | null }).markThen)).toBe('1');
   });
 
   test('are not suspected when a healthy game is reloaded at once', async ({ page }) => {
-    // The first frame is the wait for a paint, the second the game's own. No other comes before the reload.
-    await page.addInitScript(() => {
-      const { requestAnimationFrame } = window;
-      let left = 2;
-      window.requestAnimationFrame = (run) => (left-- > 0 ? requestAnimationFrame(run) : 0);
-    });
+    await giveTwoFramesOnly(page);
     await start(page, TWEAKS);
     await page.waitForFunction(() => window.starMelee.played === 1, null, { polling: 100 });
     expect(await page.evaluate(() => sessionStorage.getItem('starMelee.starting'))).toBe('1');
@@ -273,17 +292,7 @@ test.describe('saved tweaks that hang the page', () => {
   });
 
   test('are suspected when a game that crawls is reloaded', async ({ page }) => {
-    // Every frame takes over a second, by its clock.
-    await page.addInitScript(() => {
-      if (sessionStorage.getItem('crawled')) return;
-      const { requestAnimationFrame } = window;
-      let now = performance.now();
-      window.requestAnimationFrame = (run) =>
-        requestAnimationFrame(() => {
-          run((now = Math.max(now, performance.now()) + 1500));
-          sessionStorage.setItem('crawled', '1');
-        });
-    });
+    await crawlOnTheFirstLoad(page);
     await start(page, TWEAKS);
     await page.waitForFunction(() => window.starMelee.played > 2, null, { polling: 100 });
     await page.reload();
@@ -299,8 +308,9 @@ test.describe('saved tweaks that hang the page', () => {
   });
 });
 
-test("what was saved under the game's old name is there from the first frame", async ({ page }) => {
-  await page.addInitScript(() => {
+/** From the next load: a name, a volume, a setting and a tweak are saved under the names they had under the game's old one. */
+const saveUnderTheOldName = (page: Page) =>
+  page.addInitScript(() => {
     localStorage.setItem('kirbyMelee.name', 'Ann');
     localStorage.setItem('kirbyMelee.volume', '0.25');
     localStorage.setItem('kirbyMelee.settings', '{"frameRate":true}');
@@ -314,6 +324,9 @@ test("what was saved under the game's old name is there from the first frame", a
       }),
     );
   });
+
+test("what was saved under the game's old name is there from the first frame", async ({ page }) => {
+  await saveUnderTheOldName(page);
   await openGame(page);
   expect(
     await page.evaluate(() => {
