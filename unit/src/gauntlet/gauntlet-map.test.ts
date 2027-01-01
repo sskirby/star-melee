@@ -85,15 +85,14 @@ test("a run doesn't begin at a dock", () => {
   assert.equal(drawMap({ ...gauntlet, fights }, 5)[0][0].kind, 'ship');
 });
 
+/** A run of three fights, each with a ship or a dock, on a day with two opponents only. */
+function dayOfTwo(): GauntletRun {
+  const fights = gauntlet.fights.slice(0, 3).map((f) => ({ ...f, stops: ['ship', 'dock'] as StopKind[] }));
+  return new GauntletRun(talon, { ...config, gauntlet: { ...gauntlet, fights } }, 5, [concord, concord]);
+}
+
 test('a day with fewer opponents than there are fights has a map of as many stops', () => {
-  const rules = {
-    ...config,
-    gauntlet: {
-      ...gauntlet,
-      fights: gauntlet.fights.slice(0, 3).map((f) => ({ ...f, stops: ['ship', 'dock'] as StopKind[] })),
-    },
-  };
-  const { map, length } = new GauntletRun(talon, rules, 5, [concord, concord]);
+  const { map, length } = dayOfTwo();
   assert.deepEqual([length, map.length, map[1].map((s) => s.kind)], [2, 2, ['ship', 'ship']]);
 });
 
@@ -105,11 +104,12 @@ test('the bosses come half way and at the end, with no way round them', () => {
   );
 });
 
+/** The mission of each stop of a map that has one, bosses aside. */
+const missionIds = (map: GauntletMap) => map.flat().flatMap((s) => (s.kind === 'mission' ? [s.mission!.id] : []));
+
 test('no mission comes twice on a map before each has come once', () => {
   for (let seed = 0; seed < 20; seed++) {
-    const ids = mapOf(seed)
-      .flat()
-      .flatMap((s) => (s.kind === 'mission' ? [s.mission!.id] : []));
+    const ids = missionIds(mapOf(seed));
     assert.equal(new Set(ids).size, Math.min(ids.length, gauntlet.missions.length), ids.join());
   }
 });
@@ -291,14 +291,30 @@ test('a mission in which the ship is lost ends the run', () => {
   assert.ok(run.lost && run.over);
 });
 
-test('a dock brings crew back without a fight, and no points', () => {
+/** A run with 1 crew left that has just come to a dock, and the points that it had on its way there. */
+function docked() {
   const { run } = runTo('dock', { more: { crewBackPerWin: 0 } });
   run.record(1);
+  const { points } = run;
   run.take(1);
+  return { run, points };
+}
+
+test('a dock brings crew back', () => {
+  const { run } = docked();
   assert.equal(run.stop.kind, 'dock');
-  const { crew, points } = run;
   assert.equal(run.gained.crew, Math.ceil(run.ship.crew * gauntlet.dock));
-  assert.deepEqual([run.offers, run.ways, crew > run.gained.crew, points === run.points], [[], [0], true, true]);
+  assert.ok(run.crew > run.gained.crew);
+});
+
+test('a dock brings no points', () => {
+  const { run, points } = docked();
+  assert.equal(run.points, points);
+});
+
+test('a dock has no fight and no offers, only the way on', () => {
+  const { run } = docked();
+  assert.deepEqual([run.offers, run.ways], [[], [0]]);
   run.take(0);
   assert.equal(run.fight.number, 3);
 });
@@ -319,6 +335,12 @@ test('a ship or an ace comes alone, in a plain fight', () => {
 
 /** The world of the run's second stop. */
 const worldAt = (...args: Parameters<typeof at>) => stopWorld(config.game, at(...args).start);
+/** The ship of this boss as it comes to one player. */
+const bossShip = (boss: GauntletMission) => worldAt('boss', { boss }).ships[1].cfg;
+/** The other side has won a fight of this world. */
+const theyWin = (world: ReturnType<typeof worldAt>) => {
+  world.winner = 1;
+};
 
 for (const { id } of gauntlet.missions) {
   test(`a fight of ${id} begins with the crew that the ship has left`, () => {
@@ -344,8 +366,8 @@ for (const [name, boss] of [
   ['flagship', FLAGSHIP],
 ] as const) {
   test(`the ${name} has less energy for one player than in a melee, for it meets a hurt ship`, () => {
-    const [, { cfg }] = worldAt('boss', { boss }).ships,
-      usual = worldAt('boss', { boss: { ...boss, power: undefined } }).ships[1].cfg;
+    const cfg = bossShip(boss),
+      usual = bossShip({ ...boss, power: undefined });
     assert.ok(cfg.energy.max < usual.energy.max && cfg.energy.regenPerSecond < usual.energy.regenPerSecond);
   });
 }
@@ -367,14 +389,14 @@ test("a ship that the wreck's fall has sent off keeps its crew, and the mission 
     [me] = world.ships,
     { crew } = me;
   Object.assign(me, { alive: false, left: true });
-  world.winner = 1;
+  theyWin(world);
   assert.deepEqual([resultOf(world).crew[0], resultOf(world).failed], [crew, true]);
 });
 
 test('a lost ship is no failed mission', () => {
   const world = worldAt('mission', { id: 'tug' });
   world.ships[0].alive = false;
-  world.winner = 1;
+  theyWin(world);
   assert.deepEqual([resultOf(world).crew[0], resultOf(world).failed], [0, undefined]);
 });
 

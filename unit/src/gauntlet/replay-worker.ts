@@ -50,8 +50,19 @@ const { pairs, aiPairs, runs } = workerData as {
   runs: number[];
 };
 const out: ReplayResult = { failures: [], hashes: {} };
-for (const [i, j] of pairs) {
-  const hazardLevel = HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length];
+const hazardsOf = (i: number, j: number) => HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length];
+
+/** Fly until the fight is over. */
+function flyToEnd(world: Fight, pilots: AIPilot[]): void {
+  while (!world.over) {
+    world.step(pilots.map((p) => p.update()));
+    world.events.length = 0;
+  }
+}
+
+/** Two ships with random keys, saved halfway and loaded into another world, which then has to carry on the same. */
+function replaySaved(i: number, j: number): void {
+  const hazardLevel = hazardsOf(i, j);
   const a = new Fight(game, [ships[i], ships[j]], { seed: i * 31 + j, hazardLevel });
   const b = new Fight(game, [ships[i], ships[j]], { seed: 999, hazardLevel });
   const p1 = randomInputs(i * 7 + j),
@@ -73,19 +84,20 @@ for (const [i, j] of pairs) {
   if (hashWorld(b) !== hashWorld(a)) out.failures.push(`${name}: hashes differ`);
   else if (!isDeepStrictEqual(saveWorld(b), saveWorld(a))) out.failures.push(`${name}: saved states differ`);
 }
-for (const [i, j] of aiPairs) {
-  const world = new Fight(game, [ships[i], ships[j]], {
-    seed: 5000 + i * 31 + j,
-    hazardLevel: HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length],
-  });
+
+function replayComputers(i: number, j: number): void {
+  const world = new Fight(game, [ships[i], ships[j]], { seed: 5000 + i * 31 + j, hazardLevel: hazardsOf(i, j) });
   const pilots = world.ships.map((s) => new AIPilot(world, s));
+  // (For all its ticks, also past the end of the fight.)
   for (let t = 0; t < AI_TICKS; t++) {
     world.step(pilots.map((p) => p.update()));
     world.events.length = 0;
   }
   out.hashes[`ai: ${ships[i].id} vs ${ships[j].id}`] = hashWorld(world);
 }
-for (const i of runs) {
+
+/** A whole gauntlet run of a ship, flown by computers, taking one offer or another. */
+function replayRun(i: number): void {
   const run = new GauntletRun(ships[i], config, 9000 + i),
     ends: number[] = [];
   while (!run.over) {
@@ -96,15 +108,16 @@ for (const i of runs) {
     const { start } = run,
       world = stopWorld(game, start),
       pilots = world.ships.map((s, k) => new AIPilot(world, s, k ? start.seats[k].skill : 'hard'));
-    while (!world.over) {
-      world.step(pilots.map((p) => p.update()));
-      world.events.length = 0;
-    }
+    flyToEnd(world, pilots);
     ends.push(hashWorld(world));
     const { crew, failed } = resultOf(world);
     run.record(crew[0], !failed);
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
 }
+
+for (const [i, j] of pairs) replaySaved(i, j);
+for (const [i, j] of aiPairs) replayComputers(i, j);
+for (const i of runs) replayRun(i);
 if (chance.state !== chanceBefore) out.failures.push('a fight was decided by src/maths/chance.ts: use world.rng');
 parentPort!.postMessage(out);

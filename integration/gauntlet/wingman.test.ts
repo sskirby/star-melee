@@ -32,11 +32,16 @@ async function firstFight(): Promise<BareGame> {
   p.game.startsIn = 0; // (past the countdown, if there is one)
   return p;
 }
+/** Both ships win the fight, with 9 crew left. */
+function winWithBoth(p: BareGame): void {
+  for (const ship of p.game.world!.ships.slice(0, 2)) Object.assign(ship, { crew: 9, invuln: 99 });
+  p.destroy(2, 3);
+}
+const pressAll = (p: BareGame, ...codes: string[]) => codes.forEach((code) => p.press(code));
 /** The first fight is won, and both ships are offered something. The keys count already. */
 async function choosing(): Promise<BareGame> {
   const p = await firstFight();
-  for (const ship of p.game.world!.ships.slice(0, 2)) Object.assign(ship, { crew: 9, invuln: 99 });
-  p.destroy(2, 3);
+  winWithBoth(p);
   p.tick(70);
   return p;
 }
@@ -171,7 +176,7 @@ test('a fight with a wingman counts as one against the computer', async () => {
 
 test('a finished run with a wingman is counted apart from those of two people', async () => {
   const p = await choosing();
-  for (const key of ['KeyF', 'KeyF']) p.press(key);
+  pressAll(p, 'KeyF', 'KeyF');
   clearReports();
   p.destroy(0, 1);
   assert.deepEqual(ofRuns(), ['gauntlet/wingman-won-1']);
@@ -207,20 +212,20 @@ test("once their own is picked, the highlight goes on to the wingman's", async (
 
 test('the same pick again takes it back', async () => {
   const p = await choosing();
-  for (const key of ['KeyF', 'KeyA', 'KeyF']) p.press(key);
+  pressAll(p, 'KeyF', 'KeyA', 'KeyF');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
   assert.deepEqual(highlighted(p), ['0.0']);
 });
 
 test('up goes back through the offers', async () => {
   const p = await choosing();
-  for (const key of ['KeyS', 'KeyS', 'KeyW']) p.press(key);
+  pressAll(p, 'KeyS', 'KeyS', 'KeyW');
   assert.deepEqual(highlighted(p), ['0.1']);
 });
 
 test('the highlight stops at the first offer', async () => {
   const p = await choosing();
-  for (const key of ['KeyW', 'KeyS']) p.press(key);
+  pressAll(p, 'KeyW', 'KeyS');
   assert.deepEqual(highlighted(p), ['0.1']);
 });
 
@@ -233,7 +238,7 @@ test('the highlight stops at the last offer', async () => {
 
 test('the arrows move the highlight too', async () => {
   const p = await choosing();
-  for (const key of ['ArrowRight', 'ArrowDown']) p.press(key);
+  pressAll(p, 'ArrowRight', 'ArrowDown');
   assert.deepEqual(highlighted(p), ['1.1']);
 });
 
@@ -291,10 +296,9 @@ test('without a key for down, the screen says what right does', async () => {
 
 test('the next choice starts on their own ship again', async () => {
   const p = await choosing();
-  for (const key of ['KeyD', 'KeyF', 'KeyF']) p.press(key); // (the wingman's first, so that theirs is the last)
+  pressAll(p, 'KeyD', 'KeyF', 'KeyF'); // (the wingman's first, so that theirs is the last)
   p.game.coop.chooseFor(1);
-  for (const ship of p.game.world!.ships.slice(0, 2)) Object.assign(ship, { crew: 9, invuln: 99 });
-  p.destroy(2, 3);
+  winWithBoth(p);
   assert.deepEqual(highlighted(p), ['0.0']);
 });
 
@@ -308,7 +312,7 @@ test('each ship gets what was picked for it', async () => {
   const p = await choosing(),
     { runs } = p.game.coop.run!,
     offered = runs.map((r) => r.offers);
-  for (const key of ['KeyS', 'KeyF', 'KeyS', 'KeyS', 'KeyF']) p.press(key);
+  pressAll(p, 'KeyS', 'KeyF', 'KeyS', 'KeyS', 'KeyF');
   assert.deepEqual(
     runs.map((r) => r.upgrades[0]),
     [1, 2].map((k, i) => (offered[i][k] as { upgrade: unknown }).upgrade),
@@ -344,8 +348,7 @@ test('by touch the screen names no keys', async () => {
   const p = await menu({ touch: true });
   p.game.startMatch({ seed: 5 });
   p.game.startsIn = 0;
-  for (const ship of p.game.world!.ships.slice(0, 2)) Object.assign(ship, { crew: 9, invuln: 99 });
-  p.destroy(2, 3);
+  winWithBoth(p);
   p.assertSays('gauntlet-between', 'Pick for both ships.');
   p.assertNeverSays('gauntlet-between', 'go from one to the other');
 });
@@ -366,52 +369,32 @@ test("a phone says beside the wingman's crew that it was towed home", async () =
 
 test('a screen reader hears that the wingman gets what was picked for it', async () => {
   const p = await choosing();
-  for (const key of ['KeyD', 'KeyF']) p.press(key);
+  pressAll(p, 'KeyD', 'KeyF');
   p.assertSays('announcer', 'Computer wingman gets ');
 });
 
 // ---------------------------------------------------------------- the leaderboard
 
+/** A run for two as a list has it: player 1's Concord and a computer's Talon, both with these picks. */
+function runBesideComputer(computer: 'easy' | 'hard', picks = { upgrades: [] as string[], repairs: 0 }) {
+  const partner = { ship: TALON, ...picks, computer };
+  return { id: 1, at: 1, ship: CONCORD, points: 300, won: 2, of: 8, ...picks, partner };
+}
+/** What a list of these runs says. `first`: the place of the run that is opened. */
+const listSays = (g: BareGame['game'], runs: object[], first?: number) =>
+  words(htmlOf(RunList, { g, className: '', first, runs: runs as never, marked: () => false }));
+
 test('a list says how well the computer beside a player flew', async () => {
-  const { game } = await menu(),
-    run = { id: 1, at: 1, ship: CONCORD, points: 300, won: 2, of: 8, upgrades: [], repairs: 0 };
-  const listed = (computer: 'easy' | 'hard') =>
-    words(
-      htmlOf(RunList, {
-        g: game,
-        className: '',
-        runs: [{ ...run, name: 'Ann', partner: { ship: TALON, upgrades: [], repairs: 0, computer } }],
-        marked: () => false,
-      }),
-    );
+  const { game } = await menu();
+  const listed = (computer: 'easy' | 'hard') => listSays(game, [{ ...runBesideComputer(computer), name: 'Ann' }]);
   assert.ok(listed('easy').includes('Ann + Easy AI'), listed('easy'));
   assert.ok(listed('hard').includes('Ann + Hard AI'), listed('hard'));
 });
 
 /** One of this browser's own runs in a list, opened, which has no name on it. */
 async function ownRunOpened(): Promise<string> {
-  const { game } = await menu(),
-    picks = { upgrades: ['battery'], repairs: 0 };
-  return words(
-    htmlOf(RunList, {
-      g: game,
-      className: '',
-      first: 1,
-      runs: [
-        {
-          id: 1,
-          at: 1,
-          ship: CONCORD,
-          points: 300,
-          won: 2,
-          of: 8,
-          ...picks,
-          partner: { ship: TALON, ...picks, computer: 'hard' },
-        },
-      ],
-      marked: () => false,
-    }),
-  );
+  const { game } = await menu();
+  return listSays(game, [runBesideComputer('hard', { upgrades: ['battery'], repairs: 0 })], 1);
 }
 
 test('a best run of this browser says how well the computer flew', async () => {

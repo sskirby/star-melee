@@ -24,7 +24,7 @@ import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import { act, type KeyUse } from '../screen-keys.ts';
-import { RunMode, stopInfo } from './run.ts';
+import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 
 /** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
@@ -42,11 +42,9 @@ export class GauntletMode extends RunMode<GauntletRun> {
   choice = 0;
   /** Every key pressed in it. */
   private keys = new KeyLog();
-  /** This browser's best runs, best first. */
   bestRuns: RunRecord[] = loadBestRuns();
   /** What each ship has come to, in this browser. */
   shipRecords = loadShipRecords();
-  /** The same for the daily runs of the last days. */
   dayRuns: DayRuns[] = loadDayRuns();
   /** The best runs of every player, and how sending one goes. */
   readonly leaderboard = new Leaderboard(() => this.game.render());
@@ -188,14 +186,10 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
   override choosingKeys(): boolean {
-    const { keys, steering } = this.game,
-      run = this.run!,
+    const run = this.run!,
       last = Math.max(0, (run.offers.length || run.ways.length) - 1);
     let { choice } = this;
-    for (const k of steering) {
-      if (keys.consume(k.left) || keys.consume(k.thrust)) choice = Math.max(0, choice - 1);
-      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) choice = Math.min(last, choice + 1);
-    }
+    for (const k of this.game.steering) choice = this.highlightBy(k, choice, last);
     if (choice !== this.choice) {
       this.choice = choice;
       this.game.render();
@@ -219,9 +213,6 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   override upgradesOf(seat: number): string[] {
     return seat ? [] : this.run!.fitted.map((u) => u.id);
-  }
-  override fightInfo() {
-    return stopInfo(this.run!.stop);
   }
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
@@ -250,15 +241,6 @@ export class GauntletMode extends RunMode<GauntletRun> {
     this.shipRecords = saveShipRecord(run, this.shipRecords);
     if (this.runOf) this.dayRuns = saveDayRun(this.runOf.day, run, this.dayRuns);
     else this.bestRuns = saveBestRun(run, this.bestRuns);
-  }
-
-  /** This browser's best runs of a day. */
-  bestOf(day: number): readonly RunRecord[] {
-    return this.dayRuns.find((d) => d.day === day)?.runs ?? [];
-  }
-
-  get itsBestRuns(): readonly RunRecord[] {
-    return this.runOf ? this.bestOf(this.runOf.day) : this.bestRuns;
   }
 
   /** This finished run, as it is sent. */
@@ -294,21 +276,21 @@ export class GauntletMode extends RunMode<GauntletRun> {
   /** Load the lists again every so often, until no run waits for its new name, or the player has gone on. */
   private lookForNames(times = LOOKS): void {
     clearTimeout(this.looking);
-    this.looking = setTimeout(
-      () =>
-        void (async () => {
-          if (this.game.overlay !== 'menu') return;
-          await this.reloadLists();
-          const { leaderboard } = this,
-            days = [this.daily, this.game.coop.daily].flatMap((d) => d.list?.runs ?? []);
-          if (
-            times > 1 &&
-            (leaderboard.awaitsName || days.some((r) => leaderboard.isMine(r) && leaderboard.isRenaming(r)))
-          )
-            this.lookForNames(times - 1);
-        })(),
-      LOOK_MS,
-    );
+    this.looking = setTimeout(() => void this.lookOnce(times), LOOK_MS);
+  }
+
+  /** ...of which this is one, with so many `times` left. */
+  private async lookOnce(times: number): Promise<void> {
+    if (this.game.overlay !== 'menu') return;
+    await this.reloadLists();
+    if (times > 1 && this.awaitsName) this.lookForNames(times - 1);
+  }
+
+  /** Is a run of this player on any list, of a season or a day, to get another name? */
+  private get awaitsName(): boolean {
+    const { leaderboard } = this,
+      days = [this.daily, this.game.coop.daily].flatMap((d) => d.list?.runs ?? []);
+    return leaderboard.awaitsName || days.some((r) => leaderboard.isMine(r) && leaderboard.isRenaming(r));
   }
 
   private async reloadLists(): Promise<void> {

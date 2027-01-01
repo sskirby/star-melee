@@ -2,7 +2,7 @@
 // the first fight of a match until it ends or is left, and the page then sends what it comes to (src/app/usage-sender.ts) to the
 // service that keeps it (services/usage/README.md). What the columns mean: services/usage/migrations. It changes nothing about a fight, and never touches the page.
 
-import { isCustom } from '../melee/arena-choice.ts';
+import { isCustom, type ArenaChoice } from '../melee/arena-choice.ts';
 import { CUSTOM_KEYS, NORMAL_CUSTOM, type CustomHazards } from '../sim/world/custom-hazards.ts';
 import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { Slot } from '../config/types.ts';
@@ -248,21 +248,24 @@ function resultFor(world: World, side: number): FightShipRow['fight_result'] {
 /** The names of the options without a column of their own that were changed for this match, with what they were changed to. */
 function otherOptions(game: MatchFlow): { [key: string]: Json } {
   const {
-      arena: { hazards },
-      seating,
-      config: {
-        teams: { defaultBudget },
-      },
-    } = game,
-    own = game.mode === 'melee' ? game.seating : null;
+    arena: { hazards },
+    gauntlet,
+    coop,
+  } = game;
   const changed: { [key: string]: Json } = {};
   if (!isAgainstComputer(game.mode) && isCustom(hazards)) changed.customHazards = unusualOf(hazards);
-  if ((game.gauntlet.run && game.gauntlet.runOf) || (game.coop.run && game.coop.runOf)) changed.dailyRun = true;
-  if (game.coop.run?.wingman) changed.wingman = game.coop.run.wingman;
-  if (own && !own.inTeams && own.crowd.some((p) => p.budget !== defaultBudget))
-    changed.budgets = own.crowd.map((p) => p.budget);
-  if (own?.inTeams && own.fleets.some((f) => f.extra)) changed.extraPoints = own.fleets.map((f) => f.extra);
-  const kept = own ? (seating.inTeams ? own.fleets : own.crowd).map((f) => keptOf(f).length) : [];
+  if ((gauntlet.run && gauntlet.runOf) || (coop.run && coop.runOf)) changed.dailyRun = true;
+  if (coop.run?.wingman) changed.wingman = coop.run.wingman;
+  return game.mode === 'melee' ? { ...changed, ...fleetOptions(game) } : changed;
+}
+
+/** ...those about what the players of a melee may spend, and the ships that they kept. */
+function fleetOptions({ seating: { inTeams, crowd, fleets }, config }: MatchFlow): { [key: string]: Json } {
+  const changed: { [key: string]: Json } = {},
+    kept = (inTeams ? fleets : crowd).map((f) => keptOf(f).length);
+  if (!inTeams && crowd.some((p) => p.budget !== config.teams.defaultBudget))
+    changed.budgets = crowd.map((p) => p.budget);
+  if (inTeams && fleets.some((f) => f.extra)) changed.extraPoints = fleets.map((f) => f.extra);
   if (kept.some(Boolean)) changed.shipsKept = kept;
   return changed;
 }
@@ -291,6 +294,28 @@ function difficultyOf({ seating, campaign }: MatchFlow): MatchRow['difficulty'] 
   return campaign.on ? (campaign.run?.state.difficulty ?? 'normal') : NONE;
 }
 
+/** How many people fly in the match. */
+function peopleIn(game: MatchFlow): number {
+  if (game.practice.on) return 1;
+  return game.mode === 'melee' ? game.seating.crowd.filter((p) => p.human).length : game.people().length;
+}
+
+/** How many players there are in a melee or a duel, computers too. */
+const seatsIn = ({ mode, seating }: MatchFlow): number => (mode === 'melee' ? seating.crowd.length : 2);
+
+/** Who fights whom, where players fight each other. */
+function meleeSidesOf({ mode, practice, seating }: MatchFlow): MatchRow['melee_sides'] {
+  if (practice.on || isAgainstComputer(mode)) return NONE;
+  return mode === 'melee' ? seating.sides : 'duel';
+}
+
+/** What the teams of a melee are about. */
+const teamGoalOf = ({ mode, seating }: MatchFlow): MatchRow['team_goal'] =>
+  mode === 'melee' && seating.sides === 'teams' ? seating.goal.kind : NONE;
+
+const reportedHazards = ({ hazards }: ArenaChoice): MatchRow['hazard_level'] =>
+  isCustom(hazards) ? 'custom' : hazards;
+
 /** As many of these names as a column holds. */
 function fitting(names: readonly string[]): string[] {
   let length = 2;
@@ -307,22 +332,21 @@ export class MatchUsage {
   /** The first fight of the match is on in `game`. `id`: another for every match. */
   constructor(game: MatchFlow, id: string, fromPage: FromPage) {
     this.game = game;
-    const { online, seating, arena, mode, practice } = game,
-      versus = !isAgainstComputer(mode),
-      melee = mode === 'melee';
-    const people = practice.on ? 1 : melee ? seating.crowd.filter((p) => p.human).length : game.people().length;
+    const { online, arena } = game,
+      versus = !isAgainstComputer(game.mode),
+      people = peopleIn(game);
     this.row = {
       match_id: id,
       shared_online_match_id: online?.sharedMatchId ?? null,
       browser_role: roleOf(game),
       mode: reportedMode(game),
-      melee_sides: practice.on || !versus ? NONE : melee ? seating.sides : 'duel',
-      team_goal: melee && seating.sides === 'teams' ? seating.goal.kind : NONE,
+      melee_sides: meleeSidesOf(game),
+      team_goal: teamGoalOf(game),
       difficulty: difficultyOf(game),
       human_count: people,
-      computer_count: !versus || practice.on ? 0 : (melee ? seating.crowd.length : 2) - people,
-      hazard_level: !versus ? NONE : isCustom(arena.hazards) ? 'custom' : arena.hazards,
-      special_rule: !versus ? NONE : game.reportedRule(arena.rule),
+      computer_count: versus && !game.practice.on ? seatsIn(game) - people : 0,
+      hazard_level: versus ? reportedHazards(arena) : NONE,
+      special_rule: versus ? game.reportedRule(arena.rule) : NONE,
       has_changing_central_body: !!arena.changing && game.mayChangeBody,
       ...fromPage,
       tweaked_field_names_json: fitting(fromPage.tweaked_field_names_json),

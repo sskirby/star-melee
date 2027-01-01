@@ -32,6 +32,8 @@ const LOOKS: Record<StopKind, { color: string; icon: string }> = {
 };
 
 type Rules = Pick<Config, 'gauntlet' | 'missions'>;
+/** Any stop but a dock. */
+type FoughtStop = Stop & { kind: Exclude<StopKind, 'dock'> };
 
 /** What a mission is called, and what to do in it. */
 export function missionText(config: Rules, m: GauntletMission): { name: string; what: string } {
@@ -57,18 +59,31 @@ export function missionText(config: Rules, m: GauntletMission): { name: string; 
 
 /** What a stop is called on the map, short, for there is little room. */
 export function stopName(config: Rules, { kind, mission }: Stop): string {
-  const is = mission && missionAt(config, mission)?.kind;
-  return kind === 'ace'
-    ? 'Ace'
-    : kind === 'dock'
-      ? 'Repair dock'
-      : is === 'protect'
-        ? 'Jump ship'
-        : is === 'storm'
-          ? 'Storm'
-          : mission
-            ? missionText(config, mission).name
-            : 'Fight';
+  if (kind === 'ace') return 'Ace';
+  if (kind === 'dock') return 'Repair dock';
+  if (!mission) return 'Fight';
+  const is = missionAt(config, mission)?.kind;
+  if (is === 'protect') return 'Jump ship';
+  if (is === 'storm') return 'Storm';
+  return missionText(config, mission).name;
+}
+
+/** How many of its crew each ship gets back at a dock. */
+const dockText = (runs: readonly GauntletRun[]): string =>
+  runs.map((r) => `${r.dockCrew} crew back${runs.length > 1 ? ` for the ${r.base.name}` : ''}`).join(', ');
+
+/** What a win at a stop brings: something to pick, unless it is the last, and points. */
+function rewardText(config: Rules, runs: readonly GauntletRun[], column: number, stop: FoughtStop): string {
+  const points = `~${runs.reduce((sum, r) => sum + r.worthOf(column, stop), 0)} points`,
+    isLast = column === runs[0].length - 1;
+  return isLast ? points : `${pickingText(config, runs, stop)}, ${points}`;
+}
+
+/** What there is to pick from after a stop. */
+function pickingText(config: Rules, runs: readonly GauntletRun[], { kind }: FoughtStop): string {
+  if (kind === 'mission' && runs.some((r) => r.maySign)) return 'Signature on offer';
+  const picks = config.gauntlet.picks[kind];
+  return picks === 1 ? 'Upgrade or repair' : `${picks} upgrades or repairs`;
 }
 
 /** All there is to say of a stop that can be next: what it is, who is there, and what it brings. `runs`: of each player. */
@@ -86,15 +101,10 @@ export function stopText(
     return {
       title: 'Repair dock',
       what: 'No fight, and no points',
-      reward: runs.map((r) => `${r.dockCrew} crew back${runs.length > 1 ? ` for the ${r.base.name}` : ''}`).join(', '),
+      reward: dockText(runs),
       ships,
     };
-  const points = `~${runs.reduce((sum, r) => sum + r.worthOf(column, stop), 0)} points`,
-    picks = config.gauntlet.picks[kind];
-  const reward =
-    column === run.length - 1
-      ? points
-      : `${kind === 'mission' && runs.some((r) => r.maySign) ? 'Signature on offer' : picks === 1 ? 'Upgrade or repair' : `${picks} upgrades or repairs`}, ${points}`;
+  const reward = rewardText(config, runs, column, { ...stop, kind });
   if (mission) {
     const { name, what } = missionText(config, mission);
     return { title: kind === 'boss' ? `Boss: ${name}` : name, what, reward, ships };
@@ -122,6 +132,93 @@ interface Way {
   choice?: number;
 }
 
+/** Where everything on a map is: how large it is, how far down a stop, and how far along its column. */
+interface Layout {
+  width: number;
+  height: number;
+  x(column: number): number;
+  y(stop: Stop): number;
+}
+
+/** `small`: for a narrow panel, without room for the stops' names. */
+function layoutOf(map: GauntletMap, small = false): Layout {
+  const column = small ? 58 : COLUMN,
+    edge = small ? 32 : EDGE,
+    height = small ? 170 : HEIGHT;
+  return {
+    width: 2 * edge + (map.length - 1) * column,
+    height,
+    x: (i) => edge + i * column,
+    y: (s) => (small ? 0 : 8) + s.y * (height - (small ? 0 : 26)),
+  };
+}
+
+/** The way from one stop on to another: flown, open to choose now, or neither, and then faint if the run can't come by it any more (`reachable` false). */
+function Leg({ from, to, is, reachable }: { from: Point; to: Point; is?: 'been' | 'open'; reachable: boolean }) {
+  return (
+    <line
+      x1={from.x}
+      y1={from.y}
+      x2={to.x}
+      y2={to.y}
+      className={is}
+      stroke={is ? LEG_COLORS[is] : 'var(--color-stop-way)'}
+      strokeWidth={is ? 3.5 : 1.8}
+      strokeDasharray={is === 'been' ? undefined : '6 6'}
+      opacity={is || reachable ? 1 : 0.35}
+    />
+  );
+}
+interface Point {
+  x: number;
+  y: number;
+}
+const LEG_COLORS = { been: 'var(--color-crew)', open: 'white' };
+
+/** The shape round a stop's picture: a diamond for a boss, a square for a mission, a circle for the rest. */
+function Frame({ kind, at: { x, y }, chosen }: { kind: StopKind; at: Point; chosen: boolean }) {
+  const props = {
+    fill: 'var(--color-panel)',
+    stroke: chosen ? 'white' : LOOKS[kind].color,
+    strokeWidth: chosen ? 4 : 2,
+  };
+  if (kind === 'boss')
+    return (
+      <path
+        d={`M${x} ${y - SIZE * 1.3}l${SIZE * 1.3} ${SIZE * 1.3}l${-SIZE * 1.3} ${SIZE * 1.3}l${-SIZE * 1.3} ${-SIZE * 1.3}z`}
+        {...props}
+      />
+    );
+  if (kind === 'mission')
+    return <rect x={x - SIZE} y={y - SIZE} width={2 * SIZE} height={2 * SIZE} rx="5" {...props} />;
+  return <circle cx={x} cy={y} r={SIZE} {...props} />;
+}
+
+/** What is in a stop's place: its frame with its picture, and below it its `name`, if that is to be there. */
+function StopMark({ kind, at, chosen, name }: { kind: StopKind; at: Point; chosen: boolean; name?: string }) {
+  const { color, icon } = LOOKS[kind];
+  return (
+    <>
+      <Frame kind={kind} at={at} chosen={chosen} />
+      <path
+        d={icon}
+        fill={color}
+        fillRule="evenodd"
+        transform={`translate(${at.x - 10} ${at.y - 10}) scale(${20 / 24})`}
+      />
+      {name !== undefined && (
+        <text x={at.x} y={at.y + SIZE + 17} textAnchor="middle" fontSize="13" fill={color}>
+          {name}
+        </text>
+      )}
+    </>
+  );
+}
+
+/** The map in words. */
+const mapText = (config: Rules, map: GauntletMap): string =>
+  `The map: ${map.map((column, i) => `${i + 1}, ${column.map((s) => stopName(config, s)).join(' or ')}`).join('. ')}.`;
+
 /** The map. `way`: of the run that is on (default: none yet, so that all of it is open). `pressing`: what a press on a stop to choose from does. `small`: without names, for a narrow panel. */
 export function RunMap({
   config,
@@ -140,80 +237,56 @@ export function RunMap({
 }) {
   const { path, ways, choice } = way,
     at = path.length - 1,
-    column = small ? 58 : COLUMN,
-    edge = small ? 32 : EDGE,
-    height = small ? 170 : HEIGHT,
-    width = 2 * edge + (map.length - 1) * column;
-  const x = (i: number) => edge + i * column,
-    y = (s: Stop) => (small ? 0 : 8) + s.y * (height - (small ? 0 : 26));
-  const isOpen = (i: number, k: number) =>
-    i <= at ? path[i] === k : at < 0 || reachable(map, at, path[at], i).includes(k);
+    { width, height, x, y } = layoutOf(map, small);
+  const place = (i: number, stop: Stop): Point => ({ x: x(i), y: y(stop) }),
+    isOpen = (i: number, k: number) =>
+      i <= at ? path[i] === k : at < 0 || reachable(map, at, path[at], i).includes(k);
+  /** What the way from stop k of column i to stop `to` of the next is to this run. */
+  const legIs = (i: number, k: number, to: number) => {
+    if (path[i] !== k) return undefined;
+    if (path[i + 1] === to) return 'been';
+    return i === at && ways.includes(to) ? 'open' : undefined;
+  };
   return (
     <svg
       className={cx('run-map rounded-lg border border-line bg-panel/85', className)}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`The map: ${map.map((column, i) => `${i + 1}, ${column.map((s) => stopName(config, s)).join(' or ')}`).join('. ')}.`}
+      aria-label={mapText(config, map)}
     >
-      {map.slice(0, -1).flatMap((column, i) =>
-        column.flatMap((from, a) =>
-          from.to.map((b) => {
-            const been = path[i] === a && path[i + 1] === b,
-              next = i === at && path[i] === a && ways.includes(b);
-            return (
-              <line
-                key={`${i}.${a}.${b}`}
-                x1={x(i)}
-                y1={y(from)}
-                x2={x(i + 1)}
-                y2={y(map[i + 1][b])}
-                className={been ? 'been' : next ? 'open' : undefined}
-                stroke={been ? 'var(--color-crew)' : next ? 'white' : 'var(--color-stop-way)'}
-                strokeWidth={been || next ? 3.5 : 1.8}
-                strokeDasharray={been ? undefined : '6 6'}
-                opacity={been || next || (isOpen(i, a) && i > at) ? 1 : 0.35}
+      {map
+        .slice(0, -1)
+        .flatMap((column, i) =>
+          column.flatMap((from, k) =>
+            from.to.map((to) => (
+              <Leg
+                key={`${i}.${k}.${to}`}
+                from={place(i, from)}
+                to={place(i + 1, map[i + 1][to])}
+                is={legIs(i, k, to)}
+                reachable={isOpen(i, k) && i > at}
               />
-            );
-          }),
-        ),
-      )}
+            )),
+          ),
+        )}
       {map.flatMap((column, i) =>
         column.map((stop, k) => {
-          const { color, icon } = LOOKS[stop.kind],
-            cx0 = x(i),
-            cy = y(stop),
-            n = i === at + 1 ? ways.indexOf(k) : -1,
-            chosen = n >= 0 && n === choice,
-            props = { fill: 'var(--color-panel)', stroke: chosen ? 'white' : color, strokeWidth: chosen ? 4 : 2 };
+          const n = i === at + 1 ? ways.indexOf(k) : -1, // (which of those to choose from it is)
+            mayPick = n >= 0;
           return (
             <g
               key={`${i}.${k}`}
               data-stop={`${i}.${k}`}
-              className={cx('stop', stop.kind, n >= 0 && pressing && 'cursor-pointer', path[i] === k && 'been')}
+              className={cx('stop', stop.kind, mayPick && pressing && 'cursor-pointer', path[i] === k && 'been')}
               opacity={isOpen(i, k) ? 1 : 0.35}
-              {...(n >= 0 && pressing?.(n))}
+              {...(mayPick && pressing?.(n))}
             >
-              {stop.kind === 'boss' ? (
-                <path
-                  d={`M${cx0} ${cy - SIZE * 1.3}l${SIZE * 1.3} ${SIZE * 1.3}l${-SIZE * 1.3} ${SIZE * 1.3}l${-SIZE * 1.3} ${-SIZE * 1.3}z`}
-                  {...props}
-                />
-              ) : stop.kind === 'mission' ? (
-                <rect x={cx0 - SIZE} y={cy - SIZE} width={2 * SIZE} height={2 * SIZE} rx="5" {...props} />
-              ) : (
-                <circle cx={cx0} cy={cy} r={SIZE} {...props} />
-              )}
-              <path
-                d={icon}
-                fill={color}
-                fillRule="evenodd"
-                transform={`translate(${cx0 - 10} ${cy - 10}) scale(${20 / 24})`}
+              <StopMark
+                kind={stop.kind}
+                at={place(i, stop)}
+                chosen={mayPick && n === choice}
+                name={small ? undefined : stopName(config, stop)}
               />
-              {!small && (
-                <text x={cx0} y={cy + SIZE + 17} textAnchor="middle" fontSize="13" fill={color}>
-                  {stopName(config, stop)}
-                </text>
-              )}
             </g>
           );
         }),

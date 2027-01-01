@@ -89,48 +89,54 @@ const items: Item[] = params.has('props') ? propItems() : params.has('planets') 
 
 /** The rocks, drones and shots. */
 function propItems(): Item[] {
-  const owner = (id: string) => ships.find((s) => s.id === id) ?? ships[0];
-  const { playerColors } = game.render;
-  const shot = (look: string, id: string, slot: 'primary' | 'secondary' = 'primary', player?: string): Item => {
-    const cfg = owner(id),
-      ab = cfg[slot]!;
-    const p = buildProjectile(look, (ab as { color: string }).color, cfg.model, player)!;
-    return {
-      name: look === 'mine' ? 'mine (Mine layer upgrade)' : `${look} (${cfg.name})`,
-      root: p.obj,
-      update: (t: number, dt: number) => animateParts(p.anim, t, dt, 1),
-    };
-  };
+  const color = game.render.playerColors[0];
   const items: Item[] = [
-    ...ROCKS.map(({ kind }, i) => {
-      const root = new THREE.Group(),
-        rock = buildRock(i, game.variety?.centralBodyTypes?.[0]?.asteroidColors?.[0] ?? '#888', 30);
-      root.add(rock);
-      return {
-        name: `${kind} asteroid`,
-        root,
-        update: () => {
-          rock.material.emissiveIntensity = params.has('worn') ? 1 : 0;
-        },
-      };
-    }),
-    ...DRONE_TYPES.map((type) => {
-      const cfg = ships.find((s) => (s.secondary as { drone?: string } | undefined)?.drone === type) ?? ships[0];
-      const d = buildDrone(type, playerColors[0], cfg.model);
-      return {
-        name: `${type} drone (${cfg.name})`,
-        root: d.obj,
-        update: (t: number, dt: number) => animateParts(d.anim, t, dt, 1),
-      };
-    }),
-    shot('slug', 'bastion_carrier'),
-    shot('missile', 'talon_interceptor', 'secondary', playerColors[0]),
-    shot('crystal', 'shard_lattice'),
-    shot('mine', 'mire_leech', 'secondary', playerColors[0]),
-    shot('shard', 'shard_lattice'),
+    ...ROCKS.map(({ kind }, i) => rockItem(kind, i)),
+    ...DRONE_TYPES.map((type) => droneItem(type, color)),
+    shotItem('slug', 'bastion_carrier'),
+    shotItem('missile', 'talon_interceptor', 'secondary', color),
+    shotItem('crystal', 'shard_lattice'),
+    shotItem('mine', 'mire_leech', 'secondary', color),
+    shotItem('shard', 'shard_lattice'),
   ];
   for (const it of items) it.root.scale.setScalar(SIZE * 0.8);
   return items;
+}
+
+/** The rock at this place in ROCKS. */
+function rockItem(kind: string, i: number): Item {
+  const root = new THREE.Group(),
+    rock = buildRock(i, game.variety?.centralBodyTypes?.[0]?.asteroidColors?.[0] ?? '#888', 30);
+  root.add(rock);
+  return {
+    name: `${kind} asteroid`,
+    root,
+    update: () => {
+      rock.material.emissiveIntensity = params.has('worn') ? 1 : 0;
+    },
+  };
+}
+
+/** A drone, as the first ship that has such drones sends them out. */
+function droneItem(type: (typeof DRONE_TYPES)[number], color: string): Item {
+  const cfg = ships.find((s) => (s.secondary as { drone?: string } | undefined)?.drone === type) ?? ships[0];
+  const d = buildDrone(type, color, cfg.model);
+  return {
+    name: `${type} drone (${cfg.name})`,
+    root: d.obj,
+    update: (t, dt) => animateParts(d.anim, t, dt, 1),
+  };
+}
+
+/** A shot of this ship's ability. `player`: the colour of whoever fired it, for a shot that shows it. */
+function shotItem(look: string, shipId: string, slot: 'primary' | 'secondary' = 'primary', player?: string): Item {
+  const cfg = ships.find((s) => s.id === shipId) ?? ships[0];
+  const p = buildProjectile(look, (cfg[slot] as { color: string }).color, cfg.model, player)!;
+  return {
+    name: look === 'mine' ? 'mine (Mine layer upgrade)' : `${look} (${cfg.name})`,
+    root: p.obj,
+    update: (t, dt) => animateParts(p.anim, t, dt, 1),
+  };
 }
 
 /** Every planet in every one of its palettes. */
@@ -256,14 +262,21 @@ function resize() {
   gl.setSize(w, h);
   composer.setSize(w, h);
   camera.aspect = w / h;
+  arrangeGrid();
+  fitNames((CELL / fitCamera()) * h);
+}
+
+/** Give everything its place. */
+function arrangeGrid(): void {
   // As many columns as suit the window's shape, so that everything is as large as it can be.
   cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
   rows = Math.ceil(items.length / cols);
   for (const [i, m] of models.entries())
     m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
-  const needH = fitCamera();
-  // Names no wider than a ship's place, and smaller where that is narrow.
-  const width = (CELL / needH) * h;
+}
+
+/** Names no wider than a ship's place, which is `width` pixels, and smaller where that is narrow. */
+function fitNames(width: number): void {
   for (const m of models) {
     m.label.textContent = width < 80 && m.item.short ? m.item.short : m.item.name; // (on a phone, the hull's name alone)
     m.label.style.width = `${width * 0.94}px`;
@@ -302,16 +315,28 @@ canvas.addEventListener('pointerup', (e) => {
   canvas.style.cursor = 'grab';
   if (moved) return;
   const m = shipAt(e.clientX, e.clientY);
-  if (m && models.length > 1) {
-    const q = new URLSearchParams(location.search);
-    q.set('only', m.item.id!);
-    location.search = q.toString();
-  }
+  if (m && models.length > 1) location.search = addressFor(m.item.id!);
 });
 canvas.addEventListener('pointercancel', () => {
   drag = null;
   canvas.style.cursor = 'grab';
 });
+
+/** This page's address (from its "?") with only this ship, or with all of them. */
+function addressFor(shipId: string | null): string {
+  const q = new URLSearchParams(location.search);
+  if (shipId) q.set('only', shipId);
+  else q.delete('only');
+  return `?${q}`;
+}
+
+/** Where on the screen a point of the grid is, in pixels. (The next call changes what this one returned.) */
+function onScreen(x: number, y: number): THREE.Vector3 {
+  const p = v.set(x, y, 0).project(camera);
+  p.x = (p.x * 0.5 + 0.5) * canvas.clientWidth;
+  p.y = (-p.y * 0.5 + 0.5) * canvas.clientHeight;
+  return p;
+}
 
 /** The ship whose grid cell is under a point on screen, if any. */
 function shipAt(px: number, py: number): (typeof models)[number] | null {
@@ -319,11 +344,9 @@ function shipAt(px: number, py: number): (typeof models)[number] | null {
     bestD = Infinity;
   for (const m of models) {
     if (!m.item.id) continue;
-    const c = v.copy(m.holder.position).project(camera);
-    const cx = (c.x * 0.5 + 0.5) * canvas.clientWidth,
-      cy = (-c.y * 0.5 + 0.5) * canvas.clientHeight;
-    const e = v.set(m.holder.position.x + CELL / 2, m.holder.position.y, 0).project(camera);
-    const half = Math.abs((e.x * 0.5 + 0.5) * canvas.clientWidth - cx);
+    const { x, y } = m.holder.position;
+    const { x: cx, y: cy } = onScreen(x, y);
+    const half = Math.abs(onScreen(x + CELL / 2, y).x - cx);
     const d = Math.hypot(px - cx, py - cy);
     if (d < half && d < bestD) {
       best = m;
@@ -337,12 +360,10 @@ function shipAt(px: number, py: number): (typeof models)[number] | null {
 const TOP_BUTTON = 'touch-manipulation px-3.5 py-3 leading-5 opacity-80 hover:opacity-100';
 
 if (params.get('only')) {
-  const q = new URLSearchParams(location.search);
-  q.delete('only');
   const back = document.createElement('a');
   back.id = 'back';
   back.className = `${TOP_BUTTON} absolute top-0 left-0`;
-  back.href = `?${q}`;
+  back.href = addressFor(null);
   back.textContent = '← All ships';
   document.body.appendChild(back);
 }
@@ -361,9 +382,7 @@ if (models.length === 1 && models[0].item.id) {
     m.item = shipItem(cfg);
     m.holder.add(m.item.root);
     m.label.textContent = m.item.name;
-    const q = new URLSearchParams(location.search);
-    q.set('only', id);
-    history.replaceState(null, '', `?${q}`);
+    history.replaceState(null, '', addressFor(id));
   };
   const buttons = document.createElement('div');
   buttons.id = 'step';
@@ -396,9 +415,9 @@ function draw(t: number): void {
     if (!m.item.upright) m.item.root.rotation.z = (top ? Math.PI / 2 : t * spin + i * 0.5) + yaw;
     m.holder.rotation.x = tilt;
     m.item.update(t, dt);
-    v.set(m.holder.position.x, m.holder.position.y - CELL * 0.36, 0).project(camera);
-    m.label.style.left = `${(v.x * 0.5 + 0.5) * gl.domElement.clientWidth}px`;
-    m.label.style.top = `${(-v.y * 0.5 + 0.5) * gl.domElement.clientHeight}px`;
+    const place = onScreen(m.holder.position.x, m.holder.position.y - CELL * 0.36);
+    m.label.style.left = `${place.x}px`;
+    m.label.style.top = `${place.y}px`;
   }
   composer.render();
 }

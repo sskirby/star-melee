@@ -194,14 +194,15 @@ test('neither a fire key nor time takes a choice', async () => {
   assert.equal(p.game.state, 'between');
 });
 
+const shipPlaces = ({ game }: BareGame) => game.world!.ships.map(({ x, y }) => [x, y]);
+
 test('the last fight stands still and silent while the player chooses', async (t) => {
   const p = await choosing(),
     { game } = p;
-  const places = () => game.world!.ships.map(({ x, y }) => [x, y]),
-    before = places();
+  const before = shipPlaces(p);
   const reset = t.mock.method(game.sound, 'reset');
   p.tick(1200);
-  assert.deepEqual(places(), before);
+  assert.deepEqual(shipPlaces(p), before);
   assert.ok(reset.mock.callCount(), 'no engine goes on');
 });
 
@@ -251,11 +252,16 @@ test('a repair brings back no more crew than the ship has room for', async () =>
   assert.equal(p.game.world!.ships[0].crew, 12, '5 left, 3 back with the win and 4 with the repair');
 });
 
-test('a player who flies with Enter takes the highlighted choice with it', async () => {
+/** The keys as shipped, but that player 1 thrusts with Enter. */
+function thrustingWithEnter() {
   const {
     players: [one, two],
   } = readJson('config/controls.json');
-  const p = await firstFight({ tweaks: { 'config/controls.json': { players: [{ ...one, thrust: 'Enter' }, two] } } });
+  return { 'config/controls.json': { players: [{ ...one, thrust: 'Enter' }, two] } };
+}
+
+test('a player who flies with Enter takes the highlighted choice with it', async () => {
+  const p = await firstFight({ tweaks: thrustingWithEnter() });
   win(p);
   p.tickUntil(() => offers(p).length > 0, 1200);
   p.tick(120);
@@ -583,18 +589,28 @@ const asTheRunSays = (run: GauntletRun) => [
   { hazards: run.fight.hazards },
 ];
 
-test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async (t) => {
-  const p = await menu(),
-    { game } = p;
+/** The menu is set otherwise than a run is: high hazards, and player 1's seat a computer's, with hard pilots. */
+function setMenuOtherwise(game: BareGame['game']): void {
   game.setArena({ hazards: 'high' });
   game.setHuman(0, false);
   for (const i of [0, 1]) game.setSkill(i, 'hard');
+}
+/** Take an upgrade that leaves the crew as it is. */
+function takeOtherThanCrew({ game }: BareGame): void {
+  const { offers: offered } = game.gauntlet.run!;
+  game.gauntlet.choose(offered.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));
+}
+
+test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async (t) => {
+  const p = await menu(),
+    { game } = p;
+  setMenuOtherwise(game);
   const { mock } = t.mock.method(game, 'newWorld');
   game.startMatch({ seed: 21 });
   const run = game.gauntlet.run!,
     want = [asTheRunSays(run)];
   win(p, 4);
-  game.gauntlet.choose(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));
+  takeOtherThanCrew(p);
   want.push(asTheRunSays(run));
   assert.deepEqual(
     mock.calls.map((call) => startedWith(call.arguments)),
@@ -605,14 +621,19 @@ test('each fight has the crew, pilot, hazards and seed the run says, whatever th
   assert.ok('human' in game.controllers[0], 'the player flies, though the computer had the seat in a duel');
 });
 
+/** The next fight that the game tries to start fails. */
+function failNextStart(t: TestContext, game: BareGame['game']): void {
+  const fail = () => {
+    throw new Error('once');
+  };
+  t.mock.method(game, 'newWorld', fail, { times: 1 });
+}
+
 test('a fight that failed to start can be tried again', async (t) => {
   const p = await choosing(),
     { game } = p;
   p.press('KeyD');
-  const failOnce = () => {
-    throw new Error('once');
-  };
-  t.mock.method(game, 'newWorld', failOnce, { times: 1 });
+  failNextStart(t, game);
   assert.throws(() => p.press('Enter'), /once/);
   game.render();
   assert.ok(offers(p)[0].startsWith('Carry on'));

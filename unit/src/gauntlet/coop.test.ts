@@ -146,24 +146,34 @@ test('nothing changes a run after it is over', () => {
   assert.equal(run.won, 1);
 });
 
+/** The points of a run for one with this player's ship and the same opponents, for a first fight won with this crew. */
+function pointsAlone({ base, opponents }: GauntletRun, crew: number): number {
+  const run = new GauntletRun(base, config, 1, opponents);
+  run.record(crew);
+  return run.points;
+}
+
 test('the score is what both would have got for beating their ship of the pair', () => {
   const run = start();
   run.record([20, 6]);
-  const alone = run.runs.map((r, i) => {
-    const one = new GauntletRun(r.base, config, 1, r.opponents);
-    one.record([20, 6][i]);
-    return one.points;
-  });
-  assert.equal(run.points, alone[0] + alone[1]);
+  const [first, second] = run.runs;
+  assert.equal(run.points, pointsAlone(first, 20) + pointsAlone(second, 6));
   assert.equal(run.gained, run.points);
 });
 
-test('all eight won clears it, with one ship lost in the last fight too', () => {
+/** Both ships have won every fight but the last. */
+function beforeLastFight() {
   const run = start();
-  while (!run.over) {
-    run.record(run.won === run.length - 1 ? [5, 0] : [9, 9]);
-    if (!run.over) take(run);
+  while (run.won < run.length - 1) {
+    run.record([9, 9]);
+    take(run);
   }
+  return run;
+}
+
+test('all eight won clears it, with one ship lost in the last fight too', () => {
+  const run = beforeLastFight();
+  run.record([5, 0]);
   assert.deepEqual([run.cleared, run.lost, run.won, run.towed[1]], [true, false, gauntlet.fights.length, true]);
 });
 
@@ -298,31 +308,40 @@ test('the list of best runs for two holds the best, best first', () => {
   assert.deepEqual([list.length, list[0].at], [BEST_RUNS, BEST_RUNS + 2]);
 });
 
-test('whatever makes no sense in a saved list is left out', () => {
-  const good = {
-    at: 1,
-    points: 5,
-    won: 1,
-    of: 8,
-    ship: 'a',
-    upgrades: [],
-    repairs: 0,
-    partner: { ship: 'b', upgrades: ['x'], repairs: 2 },
-  };
+/** A kept run as it is saved, that makes sense. */
+const SAVED: CoopRecord = {
+  at: 1,
+  points: 5,
+  won: 1,
+  of: 8,
+  ship: 'a',
+  upgrades: [],
+  repairs: 0,
+  partner: { ship: 'b', upgrades: ['x'], repairs: 2 },
+};
+
+test('a saved run that makes no sense is left out of the list', () => {
   const bad = [
     null,
     3,
     {},
-    { ...good, partner: undefined },
-    { ...good, partner: null },
-    { ...good, partner: { upgrades: [] } },
-    { ...good, partner: { ship: 4 } },
-    { ...good, points: -1 },
+    { ...SAVED, partner: undefined },
+    { ...SAVED, partner: null },
+    { ...SAVED, partner: { upgrades: [] } },
+    { ...SAVED, partner: { ship: 4 } },
+    { ...SAVED, points: -1 },
   ];
-  assert.deepEqual(parseCoopRuns(JSON.stringify([...bad, good])), [good]);
-  assert.deepEqual(parseCoopRuns(JSON.stringify([{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b' } }])), [
-    { ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b', upgrades: [], repairs: 0 } },
+  assert.deepEqual(parseCoopRuns(JSON.stringify([...bad, SAVED])), [SAVED]);
+});
+
+test('a saved partner of whom only the ship is told has no upgrades or repairs', () => {
+  const own = { ...SAVED, upgrades: ['y'], repairs: 3 };
+  assert.deepEqual(parseCoopRuns(JSON.stringify([{ ...own, partner: { ship: 'b' } }])), [
+    { ...own, partner: { ship: 'b', upgrades: [], repairs: 0 } },
   ]);
+});
+
+test('a saved text that is no list of runs reads as an empty one', () => {
   for (const text of [null, '', '{', '{}', '7']) assert.deepEqual(parseCoopRuns(text), []);
 });
 

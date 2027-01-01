@@ -102,31 +102,30 @@ function assertPlayedTheSame(verdict: Checked, { points, won }: { points: number
   assert.deepEqual([verdict.played.points, verdict.played.won], [points, won], JSON.stringify(verdict));
 }
 
-const quiet = (t: TestContext) => t.mock.method(console, 'error', () => {}); // (what broke down, for the job's log)
+type Flown = Awaited<ReturnType<typeof flownRun>>;
+/** A run of the quick release, whose replay takes no time. */
+const shortRun = (sent: Flown['sent']) => ({ ...sent, release: quick, points: 7 });
 
-test('each run is played again with the release it was played on, which needs no packages installed', async (t) => {
-  // (one test: flying a run, and playing it again from a real git repository, take many seconds)
-  const flown = await flownRun(),
-    { sent } = flown,
+/** One run of each kind that the check has something else to say of. The first is the one that was flown. */
+function oneOfEachKind(flown: Flown): Omit<Job, 'sentAt'>[] {
+  const { sent } = flown,
     daily = asDailyRun(flown);
-  quiet(t);
-  addWorktreeWhoseFolderIsGone();
-  const verdicts = checked(
-    [
-      { ...sent, id: 1 },
-      { ...sent, id: 2, release: broken },
-      { ...sent, id: 3, release: bare },
-      { ...sent, id: 4, release: 'b'.repeat(40) },
-      { ...sent, id: 5, keys: '?' },
-      { ...sent, id: 6, picks: [] },
-      { ...sent, id: 7, release: second },
-      { ...daily, id: 8 },
-      { ...daily, id: 9, release: beforeDaily },
-      { ...daily, id: 10, of: undefined },
-    ],
-    sent,
-  );
+  return [
+    { ...sent, id: 1 },
+    { ...sent, id: 2, release: broken },
+    { ...sent, id: 3, release: bare },
+    { ...sent, id: 4, release: 'b'.repeat(40) },
+    { ...sent, id: 5, keys: '?' },
+    { ...sent, id: 6, picks: [] },
+    { ...sent, id: 7, release: second },
+    { ...daily, id: 8 },
+    { ...daily, id: 9, release: beforeDaily },
+    { ...daily, id: 10, of: undefined },
+  ];
+}
 
+/** What the check makes of `oneOfEachKind`. */
+function assertVerdicts(verdicts: Checked[], flown: Flown): void {
   assertPlayedTheSame(verdicts[0], flown);
   assert.equal((verdicts[0] as { balance: number }).balance, 1);
   assert.deepEqual(verdicts.slice(1, 6), [
@@ -141,27 +140,47 @@ test('each run is played again with the release it was played on, which needs no
   assertPlayedTheSame(today, flown);
   assert.deepEqual(old, { id: 9, problem: 'a release from before there were daily runs' });
   assert.ok('problem' in lost && /not the run of that day/.test(lost.problem), JSON.stringify(lost));
+}
 
-  // What breaks down for a run that is known to be good too says nothing about any run, and fails the check.
-  const alone = (options: Partial<Options>) => checked([{ ...sent, id: 1 }], sent, options);
-  assertCheckGoesWrong(() => alone({ main: 'nowhere' }), 'its check breaks down');
-  assertCheckGoesWrong(() => alone({ replaySeconds: 0.01 }), 'its replay takes too long');
+/** What breaks down for a run that is known to be good too says nothing about any run, and fails the check. */
+function assertFailsAsAWhole(sent: Flown['sent']): void {
+  const alone = (options: Partial<Options>) => () => checked([{ ...sent, id: 1 }], sent, options);
+  assertCheckGoesWrong(alone({ main: 'nowhere' }), 'its check breaks down');
+  assertCheckGoesWrong(alone({ replaySeconds: 0.01 }), 'its replay takes too long');
   // So does one whose replays only come to something else, as after an update of Node.
-  const short = { ...sent, release: quick, points: 7 };
+  const short = shortRun(sent);
   const unlikeGood = (odd: Partial<Job>) => () => checked([{ ...short, id: 1, ...odd }], { ...short, points: 2 });
   assertCheckGoesWrong(unlikeGood({ release: broken }));
   assertCheckGoesWrong(unlikeGood({ picks: [] }));
   assertCheckGoesWrong(unlikeGood({ points: 1 }));
-  // A git that is killed once is not the run's doing either.
-  assertKilledGitBreaksOnlyOneCheck('cat-file', short);
-  assertKilledGitBreaksOnlyOneCheck('worktree', short);
-  assertKilledGitBreaksOnlyOneCheck('rev-parse', short);
+}
 
-  assert.deepEqual(alone({ minutes: 0 }), [{ id: 1, late: true }], 'the rest wait for the next job');
+function assertNothingLeftBehind(): void {
   const worktrees = git('worktree', 'list').split('\n');
   assert.equal(worktrees.length, 2, 'nothing is left behind');
   assert.ok(
     worktrees[1].includes('/.git/away '),
     'and a worktree of the developer, whose folder is not there just now, is not forgotten',
   );
+}
+
+const quiet = (t: TestContext) => t.mock.method(console, 'error', () => {}); // (what broke down, for the job's log)
+
+test('each run is played again with the release it was played on, which needs no packages installed', async (t) => {
+  // (one test: flying a run, and playing it again from a real git repository, take many seconds)
+  const flown = await flownRun(),
+    { sent } = flown;
+  quiet(t);
+  addWorktreeWhoseFolderIsGone();
+  assertVerdicts(checked(oneOfEachKind(flown), sent), flown);
+  assertFailsAsAWhole(sent);
+  // A git that is killed once is not the run's doing either.
+  const short = shortRun(sent);
+  assertKilledGitBreaksOnlyOneCheck('cat-file', short);
+  assertKilledGitBreaksOnlyOneCheck('worktree', short);
+  assertKilledGitBreaksOnlyOneCheck('rev-parse', short);
+
+  const noTime = checked([{ ...sent, id: 1 }], sent, { minutes: 0 });
+  assert.deepEqual(noTime, [{ id: 1, late: true }], 'the rest wait for the next job');
+  assertNothingLeftBehind();
 });

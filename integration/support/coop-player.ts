@@ -56,6 +56,22 @@ export async function openWithWingman(wins: number, skill: Skill): Promise<BareG
   return p;
 }
 
+type Player = Room<BareGame['game']>['host' | 'guest'];
+
+/** Player `i` takes an offer, unless they have. (Of two ways the two pick different ones, and chance decides.) */
+function takeAnOffer({ coop }: Player, i: 0 | 1): void {
+  const run = coop.run!;
+  if (run.picked[i] === null) coop.choose(i, (run.won + i) % run.choices(i));
+}
+
+/** Both browsers' players take theirs, each of them where that browser asks. */
+function takeOffersOnline(games: Player[]): void {
+  for (const g of games) {
+    const me = g.online?.me;
+    if (g.coop.run && g.state === 'between' && (me === 0 || me === 1)) takeAnOffer(g, me);
+  }
+}
+
 /** Fly a run to its end at one keyboard, the first one of a few with a win. */
 export function flyCoopRun({ game }: BareGame): void {
   for (let seed = 1; !game.coop.toSend; seed++) {
@@ -63,12 +79,7 @@ export function flyCoopRun({ game }: BareGame): void {
     game.startMatch({ seed });
     for (let frames = 0; game.state !== 'over'; frames++) {
       assert.ok(frames < 200_000, 'the run ends');
-      if (game.state === 'between') {
-        const run = game.coop.run!,
-          { won } = run;
-        // (Of two ways they pick different ones, and chance decides.)
-        for (const i of [0, 1]) if (run.picked[i] === null) game.coop.choose(i, (won + i) % run.choices(i));
-      }
+      if (game.state === 'between') for (const i of [0, 1] as const) takeAnOffer(game, i);
       game.tick(1 / 60);
     }
   }
@@ -99,12 +110,7 @@ export function flyOnlineRun(
     assert.ok(frames < 200_000, 'the run ends');
     if (host.state === 'between') {
       inFight = 0;
-      for (const g of [host, r.guest]) {
-        const run = g.coop.run,
-          me = g.online?.me;
-        if (run && g.state === 'between' && (me === 0 || me === 1) && run.picked[me] === null)
-          g.coop.choose(me, (run.won + me) % run.choices(me));
-      }
+      takeOffersOnline([host, r.guest]);
     } else at?.(host.coop.run!.won, inFight++);
     r.run(1);
   }

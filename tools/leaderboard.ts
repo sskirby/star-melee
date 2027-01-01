@@ -80,39 +80,48 @@ export async function take(query: Query, now: number, random = Math.random): Pro
   const all = await query(`SELECT id, taken FROM runs WHERE status = 'unchecked' AND retry_at <= ? ORDER BY id`, now);
   const fresh = all.filter((r) => !r.taken),
     again = all.filter((r) => r.taken);
-  let batch = fresh;
-  if (!fresh.length || (again.length && random() < 0.5)) {
-    for (let i = again.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [again[i], again[j]] = [again[j], again[i]];
-    }
-    batch = again.slice(0, Math.ceil(again.length / 2));
-  }
+  const batch = !fresh.length || (again.length && random() < 0.5) ? halfOf(again, random) : fresh;
   const ids = batch.slice(0, AT_ONCE).map((r) => r.id as number);
   const rows = await query(
     `UPDATE runs SET taken = 1 WHERE status = 'unchecked' AND id IN (SELECT value FROM json_each(?)) RETURNING id, release, ship, seed, picks, keys, points, sent_at, day, partner`,
     JSON.stringify(ids),
   );
-  const daysIn = async (table: string) =>
-    (await query(`SELECT * FROM ${table}`)).map(
-      (d) => ({ ...d, opponents: JSON.parse(d.opponents as string) }) as unknown as DayRun,
-    );
   const daily = rows.filter((r) => r.day !== null),
-    days = daily.some((r) => r.partner === null) ? await daysIn('days') : [],
-    daysOfTwo = daily.some((r) => r.partner !== null) ? await daysIn('days_of_two') : [];
+    days = daily.some((r) => r.partner === null) ? await daysIn(query, 'days') : [],
+    daysOfTwo = daily.some((r) => r.partner !== null) ? await daysIn(query, 'days_of_two') : [];
   return rows
     .sort((a, b) => (a.id as number) - (b.id as number))
-    .map(
-      ({ sent_at, picks, day, partner, ...r }) =>
-        ({
-          ...r,
-          picks: JSON.parse(picks as string),
-          sentAt: sent_at,
-          ...(day !== null && { day, of: (partner === null ? days : daysOfTwo).find((d) => d.day === day) }),
-          ...(partner !== null && { partner: JSON.parse(partner as string) }),
-        }) as unknown as Waiting,
-    );
+    .map((r) => asWaiting(r, r.partner === null ? days : daysOfTwo));
 }
+
+/** Half of these, rounded up, drawn at random. */
+function halfOf<T>(list: readonly T[], random: () => number): T[] {
+  const mixed = [...list];
+  for (let i = mixed.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+  }
+  return mixed.slice(0, Math.ceil(mixed.length / 2));
+}
+
+/** What everyone flies on each day that is kept, alone or as two. */
+const daysIn = async (query: Query, table: 'days' | 'days_of_two'): Promise<DayRun[]> =>
+  (await query(`SELECT * FROM ${table}`)).map(
+    (d) => ({ ...d, opponents: JSON.parse(d.opponents as string) }) as unknown as DayRun,
+  );
+
+/** A run as the database has it, with what was flown on its day, if it is a daily run. */
+const asWaiting = (
+  { sent_at, picks, day, partner, ...r }: Awaited<ReturnType<Query>>[number],
+  days: DayRun[],
+): Waiting =>
+  ({
+    ...r,
+    picks: JSON.parse(picks as string),
+    sentAt: sent_at,
+    ...(day !== null && { day, of: days.find((d) => d.day === day) }),
+    ...(partner !== null && { partner: JSON.parse(partner as string) }),
+  }) as unknown as Waiting;
 
 /**
  * The names that Claude is to judge now, each once: those of runs on the list, a new one that their player chose first, and
@@ -134,6 +143,31 @@ export const passing = (verdicts: Checked[]): string =>
   JSON.stringify(verdicts.flatMap((v) => ('played' in v ? [[v.id, v.played.points]] : [])));
 
 const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+const names = (ids: unknown): boolean => Array.isArray(ids) && ids.every((u) => typeof u === 'string');
+
+/** Could a replay have come to this? */
+const makesSense = ({ season, points, won, of, upgrades, repairs, partner }: PlayedRun): boolean =>
+  [season, points, won, of, repairs].every(count) &&
+  names(upgrades) &&
+  (!partner || (typeof partner.ship === 'string' && names(partner.upgrades) && count(partner.repairs)));
+
+/** What a replay came to, without anything else that was in it. */
+const onlyKnown = ({ season, points, won, of, upgrades, repairs, partner }: PlayedRun): PlayedRun => ({
+  season,
+  points,
+  won,
+  of,
+  upgrades,
+  repairs,
+  ...(partner && {
+    partner: {
+      ship: partner.ship,
+      upgrades: partner.upgrades,
+      repairs: partner.repairs,
+      ...(isSkill(partner.computer) && { computer: partner.computer }),
+    },
+  }),
+});
 
 /** What `replay` left in its file, checked: the job that wrote it worked on what strangers sent. */
 export function readVerdicts(text: string): Checked[] {
@@ -142,26 +176,9 @@ export function readVerdicts(text: string): Checked[] {
     if ('late' in v) return { id: v.id, late: true };
     if ('problem' in v)
       return { id: v.id, problem: String(v.problem).slice(0, 300), ...('broken' in v ? { broken: true } : {}) };
-    const { season, points, won, of, upgrades, repairs, partner } = v.played;
-    const names = (ids: unknown) => Array.isArray(ids) && ids.every((u) => typeof u === 'string');
-    if (
-      ![season, points, won, of, repairs].every(count) ||
-      !names(upgrades) ||
-      (partner && !(typeof partner.ship === 'string' && names(partner.upgrades) && count(partner.repairs))) ||
-      !(v.balance === null || count(v.balance))
-    )
+    if (!makesSense(v.played) || !(v.balance === null || count(v.balance)))
       throw new Error(`a verdict that makes no sense, on run ${v.id}`);
-    const theirs = partner && {
-      ship: partner.ship,
-      upgrades: partner.upgrades,
-      repairs: partner.repairs,
-      ...(isSkill(partner.computer) && { computer: partner.computer }),
-    };
-    return {
-      id: v.id,
-      played: { season, points, won, of, upgrades, repairs, ...(theirs && { partner: theirs }) },
-      balance: v.balance,
-    };
+    return { id: v.id, played: onlyKnown(v.played), balance: v.balance };
   });
 }
 
@@ -172,47 +189,10 @@ export function readVerdicts(text: string): Checked[] {
  */
 export async function save(query: Query, verdicts: Checked[], now = Date.now()): Promise<number[]> {
   for (const v of verdicts) {
-    if ('late' in v) {
-      await query(`UPDATE runs SET taken = 0 WHERE id = ? AND status = 'unchecked'`, v.id);
-      continue;
-    }
-    if ('broken' in v) {
-      await query(
-        `UPDATE runs SET taken = 0, breakdowns = breakdowns + 1, retry_at = ?, checked_at = ?, status = CASE WHEN breakdowns + 1 >= ${BREAKDOWNS} THEN 'failed' ELSE status END, problem = ?
-        WHERE id = ? AND status = 'unchecked' AND taken = 1`,
-        now + RETRY_MS,
-        now,
-        v.problem,
-        v.id,
-      );
-      continue;
-    }
-    if ('problem' in v) {
-      await query(
-        `UPDATE runs SET status = 'failed', problem = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
-        v.problem,
-        now,
-        v.id,
-      );
-      continue;
-    }
-    const { season, points, won, of, upgrades, repairs, partner } = v.played;
-    await query(
-      `UPDATE runs SET status = CASE WHEN points = ? THEN 'shown' ELSE 'failed' END, problem = CASE WHEN points = ? THEN NULL ELSE 'said ' || points || ' points' END,
-        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, partner_result = ?, balance = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
-      points,
-      points,
-      points,
-      season,
-      won,
-      of,
-      JSON.stringify(upgrades),
-      repairs,
-      partner ? JSON.stringify(partner) : null,
-      v.balance,
-      now,
-      v.id,
-    );
+    if ('late' in v) await query(`UPDATE runs SET taken = 0 WHERE id = ? AND status = 'unchecked'`, v.id);
+    else if ('broken' in v) await tryLater(query, v, now);
+    else if ('problem' in v) await fail(query, v, now);
+    else await showIfSame(query, v, now);
   }
   // (Asked at the end, so that a job that is run again after it died halfway reports them all.)
   const failed = await query(
@@ -220,6 +200,45 @@ export async function save(query: Query, verdicts: Checked[], now = Date.now()):
     JSON.stringify(verdicts.map((v) => v.id)),
   );
   return failed.map((r) => r.id as number);
+}
+
+const tryLater = (query: Query, v: { id: number; problem: string }, now: number) =>
+  query(
+    `UPDATE runs SET taken = 0, breakdowns = breakdowns + 1, retry_at = ?, checked_at = ?, status = CASE WHEN breakdowns + 1 >= ${BREAKDOWNS} THEN 'failed' ELSE status END, problem = ?
+        WHERE id = ? AND status = 'unchecked' AND taken = 1`,
+    now + RETRY_MS,
+    now,
+    v.problem,
+    v.id,
+  );
+
+const fail = (query: Query, v: { id: number; problem: string }, now: number) =>
+  query(
+    `UPDATE runs SET status = 'failed', problem = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
+    v.problem,
+    now,
+    v.id,
+  );
+
+/** Put a run that was played again on the list, or fail it if it came to other points than it was sent with. */
+function showIfSame(query: Query, v: Extract<Checked, { played: PlayedRun }>, now: number) {
+  const { season, points, won, of, upgrades, repairs, partner } = v.played;
+  return query(
+    `UPDATE runs SET status = CASE WHEN points = ? THEN 'shown' ELSE 'failed' END, problem = CASE WHEN points = ? THEN NULL ELSE 'said ' || points || ' points' END,
+        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, partner_result = ?, balance = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
+    points,
+    points,
+    points,
+    season,
+    won,
+    of,
+    JSON.stringify(upgrades),
+    repairs,
+    partner ? JSON.stringify(partner) : null,
+    v.balance,
+    now,
+    v.id,
+  );
 }
 
 /** Where to read on. */
@@ -287,6 +306,54 @@ export function releaseProblem(repo: string, release: string, sentAt: number, ma
 /** A run that is known to be good, on a release that loads. If even its replay goes wrong, that is not the runs' doing. (`replay-run.ts` has to go on understanding that release.) */
 const GOOD_RUN = new URL('./good-run.json', import.meta.url);
 
+/** Put this release in `game`, unless it is there already. */
+function checkOut(repo: string, release: string, game: string): void {
+  if (existsSync(game)) return;
+  // (Forced, or a stopped one before it would be in the way.)
+  try {
+    git(repo, 'worktree', 'add', '-f', '-f', '--detach', game, release);
+  } catch (e) {
+    rmSync(game, { recursive: true, force: true }); // half a release, which the next run would take for all of it
+    throw e;
+  }
+}
+
+/** Why the release in `game` can't play this run, or null if it can. */
+function tooOldFor(run: SentRun, game: string): string | null {
+  if (!fileOf(game, 'replay')) return 'a release from before there was a leaderboard';
+  // (Such a release would take no notice of the day, and play whatever the sender chose.)
+  if (run.day !== undefined && !fileOf(game, 'day')) return 'a release from before there were daily runs';
+  // (Such a release would play only the first ship's keys, as those of a run for one.)
+  if (run.partner && !fileOf(game, 'two')) return 'a release from before runs of two were taken';
+  return null;
+}
+
+/** Play this run by the release in `game`, in a process of its own. */
+function playAgain(
+  id: number,
+  run: SentRun & Pick<Waiting, 'of'>,
+  game: string,
+  seconds: number,
+): Verdict | { problem: string; broken: true } {
+  const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], {
+    input: JSON.stringify(run),
+    encoding: 'utf8',
+    timeout: seconds * 1000,
+    killSignal: 'SIGKILL',
+  });
+  if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT')
+    return { problem: 'its replay takes too long', broken: true };
+  // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.
+  if (played.status !== 0) {
+    console.error(`run ${id} on ${run.release}:\n${played.stderr || played.error}`);
+    return { problem: 'its replay breaks down', broken: true };
+  }
+  return JSON.parse(played.stdout) as Verdict;
+}
+
+/** Did this run come to the points that it was sent with? */
+const isRight = (v: Checked, run: SentRun): boolean => 'played' in v && v.played.points === run.points;
+
 /** Play each run again, each release in a checkout of its own. Throws if it is the check itself that goes wrong. */
 export function check(
   repo: string,
@@ -307,35 +374,10 @@ export function check(
     const problem = releaseProblem(repo, run.release, sentAt, main);
     if (problem) return { id, problem };
     const game = path.join(folder, run.release);
-    if (!existsSync(game)) {
-      // (Forced, or a stopped one before it would be in the way.)
-      try {
-        git(repo, 'worktree', 'add', '-f', '-f', '--detach', game, run.release);
-      } catch (e) {
-        rmSync(game, { recursive: true, force: true }); // half a release, which the next run would take for all of it
-        throw e;
-      }
-    }
-    if (!fileOf(game, 'replay')) return { id, problem: 'a release from before there was a leaderboard' };
-    // (Such a release would take no notice of the day, and play whatever the sender chose.)
-    if (run.day !== undefined && !fileOf(game, 'day'))
-      return { id, problem: 'a release from before there were daily runs' };
-    // (Such a release would play only the first ship's keys, as those of a run for one.)
-    if (run.partner && !fileOf(game, 'two')) return { id, problem: 'a release from before runs of two were taken' };
-    const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], {
-      input: JSON.stringify({ ...run, of }),
-      encoding: 'utf8',
-      timeout: replaySeconds * 1000,
-      killSignal: 'SIGKILL',
-    });
-    if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT')
-      return { id, problem: 'its replay takes too long', broken: true };
-    // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.
-    if (played.status !== 0) {
-      console.error(`run ${id} on ${run.release}:\n${played.stderr || played.error}`);
-      return { id, problem: 'its replay breaks down', broken: true };
-    }
-    const said = JSON.parse(played.stdout) as Verdict;
+    checkOut(repo, run.release, game);
+    const tooOld = tooOldFor(run, game);
+    if (tooOld) return { id, problem: tooOld };
+    const said = playAgain(id, { ...run, of }, game, replaySeconds);
     if ('problem' in said) return { id, ...said };
     if (!balances.has(run.release)) balances.set(run.release, balanceOf(repo, run.release, first));
     return { id, ...said, balance: balances.get(run.release) ?? null };
@@ -351,10 +393,9 @@ export function check(
   try {
     const end = performance.now() + minutes * 60_000;
     const verdicts = runs.map((run): Checked => (performance.now() < end ? tried(run) : { id: run.id, late: true }));
-    if (verdicts.some((v, i) => !('late' in v) && !('played' in v && v.played.points === runs[i].points))) {
+    if (verdicts.some((v, i) => !('late' in v) && !isRight(v, runs[i]))) {
       const v = tried({ ...good, id: 0, sentAt: 0 }); // (sent so early that its release is never too old)
-      if (!('played' in v) || v.played.points !== good.points)
-        throw new Error(`the check itself goes wrong, on a good run too: ${JSON.stringify(v)}`);
+      if (!isRight(v, good)) throw new Error(`the check itself goes wrong, on a good run too: ${JSON.stringify(v)}`);
     }
     return verdicts;
   } finally {
@@ -367,58 +408,60 @@ export function check(
 
 // ---------------------------------------------------------------- the commands
 
-async function main([command, ...files]: string[]): Promise<void> {
-  if (command === 'fetch') {
-    const query = await connect(),
-      runs = await take(query, Date.now());
-    // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
-    const names = await unjudged(query, Date.now()).catch((e) => {
-      console.error("the names can't be counted:", e);
-      return [];
-    });
-    writeFileSync(files[0], JSON.stringify(runs));
-    console.log(`${runs.length} to check, ${names.length} names to judge`);
-    if (process.env.GITHUB_OUTPUT)
-      appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);
-    return;
-  }
-  if (command === 'replay') {
-    if (process.env.CLOUDFLARE_API_TOKEN) throw new Error('not with the token about');
-    const verdicts = check(
-      path.join(import.meta.dirname, '..'),
-      JSON.parse(readFileSync(files[0], 'utf8')) as Waiting[],
+async function fetchRuns(file: string): Promise<void> {
+  const query = await connect(),
+    runs = await take(query, Date.now());
+  // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
+  const names = await unjudged(query, Date.now()).catch((e) => {
+    console.error("the names can't be counted:", e);
+    return [];
+  });
+  writeFileSync(file, JSON.stringify(runs));
+  console.log(`${runs.length} to check, ${names.length} names to judge`);
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);
+}
+
+function replayRuns(from: string, to: string): void {
+  if (process.env.CLOUDFLARE_API_TOKEN) throw new Error('not with the token about');
+  const verdicts = check(path.join(import.meta.dirname, '..'), JSON.parse(readFileSync(from, 'utf8')) as Waiting[]);
+  for (const v of verdicts)
+    console.log(
+      v.id,
+      'late' in v ? 'left for the next check' : 'problem' in v ? v.problem : `${v.played.points} points`,
     );
-    for (const v of verdicts)
-      console.log(
-        v.id,
-        'late' in v ? 'left for the next check' : 'problem' in v ? v.problem : `${v.played.points} points`,
-      );
-    writeFileSync(files[1], JSON.stringify(verdicts));
-    return;
-  }
-  if (command === 'save') {
-    const verdicts = readVerdicts(readFileSync(files[0], 'utf8'));
-    await reportRuns(verdicts, await save(await connect(), verdicts));
-    return;
-  }
-  if (command === 'failed') {
-    await report('check-failed', "The check of the leaderboard's runs failed", {
-      service: 'leaderboard',
-      extra: { job: thisJob() },
-    });
-    return;
-  }
-  if (command === 'remove') {
-    const { inputs } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, 'utf8')) as {
-      inputs: { name: string; points: string };
-    };
-    const points = Number(inputs.points.replace(/[,\s]/g, ''));
-    const removed = await remove(await connect(), inputs.name.trim(), points);
-    if (!removed) throw new Error('nobody on the list has that name and those points');
-    console.log(`${removed} removed`);
-    return;
-  }
-  throw new Error('fetch, replay, save, failed or remove? (see the top of this file)');
+  writeFileSync(to, JSON.stringify(verdicts));
+}
+
+async function saveVerdicts(file: string): Promise<void> {
+  const verdicts = readVerdicts(readFileSync(file, 'utf8'));
+  await reportRuns(verdicts, await save(await connect(), verdicts));
+}
+
+const reportFailure = () =>
+  report('check-failed', "The check of the leaderboard's runs failed", {
+    service: 'leaderboard',
+    extra: { job: thisJob() },
+  });
+
+/** Remove the entry that GitHub's form was filled in with. */
+async function removeAsked(): Promise<void> {
+  const { inputs } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, 'utf8')) as {
+    inputs: { name: string; points: string };
+  };
+  const points = Number(inputs.points.replace(/[,\s]/g, ''));
+  const removed = await remove(await connect(), inputs.name.trim(), points);
+  if (!removed) throw new Error('nobody on the list has that name and those points');
+  console.log(`${removed} removed`);
+}
+
+async function main([command, ...files]: string[]): Promise<void> {
+  if (command === 'fetch') await fetchRuns(files[0]);
+  else if (command === 'replay') replayRuns(files[0], files[1]);
+  else if (command === 'save') await saveVerdicts(files[0]);
+  else if (command === 'failed') await reportFailure();
+  else if (command === 'remove') await removeAsked();
+  else throw new Error('fetch, replay, save, failed or remove? (see the top of this file)');
 }
 
 if (import.meta.main) await main(process.argv.slice(2));

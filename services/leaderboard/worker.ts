@@ -475,6 +475,10 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { taken: true, deletable: !!entry.hash });
 }
 
+/** Are these secrets of runs, and no more than may come at once? */
+const areSecrets = (list: unknown): list is string[] =>
+  Array.isArray(list) && list.length <= MAX_DELETED && list.every(isSecret);
+
 /** Whether a second player has a name on a run, which a computer hasn't. */
 const BESIDE = `(partner IS NOT NULL AND partner ->> '$.computer' IS NULL)`;
 
@@ -507,19 +511,9 @@ async function wantName(
  */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const {
-    secret,
-    name: typed,
-    beside,
-    sameDay = [],
-  } = ((await jsonOf(request, MAX_BODY)) ?? {}) as {
-    secret?: unknown;
-    name?: unknown;
-    beside?: unknown;
-    sameDay?: unknown;
-  };
-  if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret))
-    return answer(400, { error: 'secret' });
+  const asked = (await jsonOf(request, MAX_BODY)) ?? {},
+    { secret, name: typed, beside, sameDay = [] } = asked as Partial<Record<string, unknown>>;
+  if (!isSecret(secret) || !areSecrets(sameDay)) return answer(400, { error: 'secret' });
   const [alone, both] = [namesTyped(typed, null), namesTyped(typed, beside)];
   if (!alone) return refuse(400, 'name');
   const hash = await hashOf(secret);
@@ -539,8 +533,7 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
 async function erase(request: Request, env: Env): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
   const secrets = ((await jsonOf(request, MAX_BODY)) as { secrets?: unknown } | null)?.secrets;
-  if (!Array.isArray(secrets) || secrets.length > MAX_DELETED || !secrets.every(isSecret))
-    return answer(400, { error: 'secrets' });
+  if (!areSecrets(secrets)) return answer(400, { error: 'secrets' });
   const { results } = await env.DB.prepare(
     `UPDATE runs SET status = 'deleted', ${ERASE} WHERE secret_hash IN (SELECT value FROM json_each(?)) RETURNING id`,
   )
@@ -550,28 +543,36 @@ async function erase(request: Request, env: Env): Promise<Response> {
   return answer(200, { deleted: results.map((r) => r.id) });
 }
 
-async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
-  const url = new URL(request.url),
-    two = url.searchParams.get('players') === '2';
-  if (url.pathname === '/runs/delete')
-    return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/rename')
-    return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/daily')
-    return request.method === 'GET' ? daily(env, url.searchParams.get('day'), two) : answer(405, { error: 'method' });
-  if (url.pathname === '/runs/health')
-    return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
-  if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
-  if (request.method === 'GET') {
-    const season = Number(url.searchParams.get('season'));
-    return Number.isInteger(season) && season > 0 && season <= SEASON
-      ? list(env, season, two)
-      : answer(400, { error: 'season' });
-  }
-  // The game sends its run as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
-  if (request.method === 'POST') return take(request, env, context);
-  return answer(405, { error: 'method' });
+/** A season's list, if `asked` is a season that has one. */
+function seasonList(env: Env, asked: string | null, two: boolean): Response | Promise<Response> {
+  const season = Number(asked);
+  return Number.isInteger(season) && season > 0 && season <= SEASON
+    ? list(env, season, two)
+    : answer(400, { error: 'season' });
 }
+
+async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
+  const { pathname, searchParams } = new URL(request.url),
+    two = searchParams.get('players') === '2';
+  switch (`${request.method} ${pathname}`) {
+    case 'GET /runs':
+      return seasonList(env, searchParams.get('season'), two);
+    case 'GET /runs/daily':
+      return daily(env, searchParams.get('day'), two);
+    case 'GET /runs/health':
+      return answer(200, await healthOf(env));
+    case 'POST /runs':
+      // (Sent as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.)
+      return take(request, env, context);
+    case 'POST /runs/rename':
+      return rename(request, env, context);
+    case 'POST /runs/delete':
+      return erase(request, env);
+  }
+  return ADDRESSES.includes(pathname) ? answer(405, { error: 'method' }) : answer(404, { error: 'not-found' });
+}
+/** All there are: another method is refused at these, and nothing is found anywhere else. */
+const ADDRESSES: readonly string[] = ['/runs', '/runs/daily', '/runs/health', '/runs/rename', '/runs/delete'];
 
 /** Delete the runs of the days that are no longer kept, and those days. */
 async function deleteOldDays(env: Env, now: number): Promise<void> {

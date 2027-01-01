@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import worker, { type Env, type Health } from '../../../services/leaderboard/worker.ts';
 import * as exported from '../../../services/leaderboard/worker.ts';
-import { remove, save, take, type Checked } from '../../../tools/leaderboard.ts';
+import { remove, save, take } from '../../../tools/leaderboard.ts';
 import type { Query } from '../../../tools/cloudflare.ts';
 import { leaderboardDatabase } from '../fakes/d1.ts';
 import { dayAt } from '../../../src/leaderboard/day.ts';
@@ -191,6 +191,12 @@ test('a verdict that comes late changes nothing of a run that failed', async () 
   );
 });
 
+/** How many runs there are of each status, and the first of them. */
+const tally = async (query: Query) =>
+  (await query('SELECT status, COUNT(*) AS n, MIN(id) AS first FROM runs GROUP BY status ORDER BY status')).map((r) =>
+    Object.values(r),
+  );
+
 test('only the newest failed runs are kept, so that junk never fills the database', async () => {
   const s = service();
   const add = (count: number, status: string, from: number) => addRuns(s.query, from, count, { status, keys: 'k' });
@@ -199,17 +205,12 @@ test('only the newest failed runs are kept, so that junk never fills the databas
   await add(2, 'removed', 2001);
   await add(1, 'unchecked', 3001);
   await take(s.query, NOW);
-  assert.deepEqual(
-    await s
-      .query('SELECT status, COUNT(*) AS n, MIN(id) AS first FROM runs GROUP BY status ORDER BY status')
-      .then((r) => r.map((x) => Object.values(x))),
-    [
-      ['failed', 1000, 6],
-      ['removed', 2, 1006],
-      ['shown', 3, 1],
-      ['unchecked', 1, 1008],
-    ],
-  );
+  assert.deepEqual(await tally(s.query), [
+    ['failed', 1000, 6],
+    ['removed', 2, 1006],
+    ['shown', 3, 1],
+    ['unchecked', 1, 1008],
+  ]);
 });
 const rows = async (query: Query, what: string) =>
   (await query(`SELECT ${what} FROM runs ORDER BY id`)).map((r) => Object.values(r));
@@ -776,6 +777,12 @@ function sentryStillReached(t: TestContext): string[] {
   return told;
 }
 
+/** What GitHub says of the check's runs, of which the latest has this status, or which there are none of. */
+const checkRuns = (latest: string, conclusion: string) =>
+  Response.json({
+    workflow_runs: latest ? [{ status: latest, conclusion: latest === 'completed' ? conclusion : null }] : [],
+  });
+
 /** GitHub, as the service sees it. `asked`: how often it was asked to start a check. */
 function gitHub(t: TestContext) {
   const it = {
@@ -798,13 +805,7 @@ function gitHub(t: TestContext) {
     assert.ok(headers.get('user-agent'));
     assert.equal(headers.get('authorization'), 'Bearer secret');
     if (at === '/runs?per_page=1' && !init.method)
-      return it.status === 204
-        ? Response.json({
-            workflow_runs: it.latest
-              ? [{ status: it.latest, conclusion: it.latest === 'completed' ? it.conclusion : null }]
-              : [],
-          })
-        : new Response(null, { status: it.status });
+      return it.status === 204 ? checkRuns(it.latest, it.conclusion) : new Response(null, { status: it.status });
     assert.deepEqual([at, init.method, init.body], ['/dispatches', 'POST', '{"ref":"main"}']);
     it.asked++;
     return new Response(null, { status: it.status });
@@ -977,6 +978,11 @@ test('the owner hears once an hour that GitHub does not start the check', async 
 });
 
 const healthOf = async (s: ReturnType<typeof service>) => (await s.ask('/runs/health')).body as unknown as Health;
+/** The replay of this run, which a check has taken, breaks down at `now`. */
+async function breaksDown(query: Query, id: number, now: number): Promise<void> {
+  await query('UPDATE runs SET taken = 1 WHERE id = ?', id);
+  await save(query, [{ id, ...BROKEN }], now);
+}
 /**
  * Nine runs, sent ten minutes before the hour `at`. 1 to 3 take 61, 121 and 361 s, 4 breaks down before it passes,
  * 5 comes to other points, 6 is no run, 7 breaks down thrice, 8 once and is an hour older, and 9 is new.
@@ -985,18 +991,13 @@ async function nineRuns() {
   const s = service(),
     at = Math.ceil(Date.now() / HOUR) * HOUR + HOUR,
     sent = at - 10 * 60_000;
-  const BROKE: Omit<Extract<Checked, { problem: string }>, 'id'> = { problem: 'its replay breaks down', broken: true };
   for (let seed = 1; seed <= 9; seed++) await s.post({ ...RUN, seed, name: 'Pilot' });
   await s.query('UPDATE runs SET sent_at = ?', sent);
   await s.query('UPDATE runs SET sent_at = ? WHERE id = 8', sent - HOUR);
   await s.query('UPDATE runs SET day = ? WHERE id = 2', dayAt(at));
-  const breaks = async (id: number, now: number) => {
-    await s.query('UPDATE runs SET taken = 1 WHERE id = ?', id);
-    await save(s.query, [{ id, ...BROKE }], now);
-  };
   await save(s.query, [passes(1)], sent + 61_000);
   await save(s.query, [passes(2)], sent + 121_000);
-  for (const id of [4, 7, 7, 7, 8]) await breaks(id, sent + 200_000);
+  for (const id of [4, 7, 7, 7, 8]) await breaksDown(s.query, id, sent + 200_000);
   await save(s.query, [passes(3), passes(4), passes(5, 5), { id: 6, problem: 'x'.repeat(300) }], sent + 361_000);
   return { ...s, at };
 }

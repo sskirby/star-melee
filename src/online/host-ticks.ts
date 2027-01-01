@@ -34,15 +34,13 @@ import {
   pauseFlip,
   unpackInput,
 } from '../replay/packed-input.ts';
-import { SPECTATOR, type NetMessage, type Received } from './protocol.ts';
+import { SPECTATOR, type NetMessage, type Came, type Received } from './protocol.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { DelayTuning, Input } from '../config/types.ts';
 import { isInt } from '../maths/util.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
 type Send = (msg: NetMessage, to?: number) => void;
-/** A message of this type, as it arrives. */
-type Came<T extends Received['type']> = Extract<Received, { type: T }>;
 type Snapshot = { n: number; s: WorldState; p?: unknown; by?: unknown; goes?: unknown };
 
 /** Ticks of input history kept, so a resync can replay from the host's snapshot. */

@@ -13,10 +13,12 @@ const PARTNER = { ship: 'concord_explorer', picks: [1, 2], keys: 'BBBB' },
   FOR_TWO = { ...RUN, partner: PARTNER };
 const RESULT = { ship: PARTNER.ship, upgrades: ['reactor'], repairs: 2 };
 
-/** The verdict on a run of two that came to so many points. */
-function passesForTwo(id: number, points = RUN.points): Checked {
-  const verdict = passes(id, points) as Extract<Checked, { played: unknown }>;
-  return { ...verdict, played: { ...verdict.played, partner: RESULT } };
+type Passed = Extract<Checked, { played: unknown }>;
+
+/** The verdict on a run of two that came to so many points, and to this for player 2. */
+function passesForTwo(id: number, points = RUN.points, partner: Passed['played']['partner'] = RESULT): Passed {
+  const verdict = passes(id, points) as Passed;
+  return { ...verdict, played: { ...verdict.played, partner } };
 }
 /** Ann and Ben's run is on the list, and so is a run that Sean flew alone. */
 async function oneOfEach() {
@@ -121,9 +123,8 @@ test('the check hears how well a wingman flew', async () => {
 test('the list of runs of two says how well a wingman flew', async () => {
   const s = service();
   await s.post({ ...WITH_WINGMAN, name: 'Ann' });
-  const verdict = passes(1) as Extract<Checked, { played: unknown }>,
-    partner = { ...RESULT, computer: 'easy' as const };
-  await save(s.query, readVerdicts(JSON.stringify([{ ...verdict, played: { ...verdict.played, partner } }])));
+  const partner = { ...RESULT, computer: 'easy' as const };
+  await save(s.query, readVerdicts(JSON.stringify([passesForTwo(1, RUN.points, partner)])));
   const { runs } = (await s.ask(`/runs?season=${SEASON}&players=2`)).body as { runs: ShownRun[] };
   assert.deepEqual(
     runs.map((r) => [r.name, r.partner]),
@@ -147,11 +148,8 @@ test('a run with a wingman gets no second name by being renamed', async () => {
 });
 
 test('a verdict with a level that there is not says nothing of it', () => {
-  const verdict = passesForTwo(1) as Extract<Checked, { played: unknown }>,
-    partner = { ...RESULT, computer: 'superb' },
-    [read] = readVerdicts(
-      JSON.stringify([{ ...verdict, played: { ...verdict.played, partner } }]),
-    ) as (typeof verdict)[];
+  const partner = { ...RESULT, computer: 'superb' as 'hard' },
+    [read] = readVerdicts(JSON.stringify([passesForTwo(1, RUN.points, partner)])) as Passed[];
   assert.equal(read.played.partner!.computer, undefined);
 });
 
@@ -159,6 +157,12 @@ test('a verdict with a level that there is not says nothing of it', () => {
 
 const NOON = Date.UTC(2026, 11, 24, 17),
   TODAY = dayAt(NOON);
+/** The keys of a run that are so many steps long. */
+function keysOfLength(steps: number): string {
+  const log = new KeyLog();
+  for (let i = 0; i < steps; i++) log.add(3);
+  return log.text();
+}
 /** It is noon, and the day's run of two has been drawn. */
 async function dailyForTwo(t: TestContext) {
   t.mock.timers.enable({ apis: ['Date'], now: NOON });
@@ -166,19 +170,14 @@ async function dailyForTwo(t: TestContext) {
     day = async (query = '?players=2') =>
       (await s.ask(`/runs/daily${query}`)).body as unknown as { run: DayRun; runs: ShownRun[] };
   const { run } = await day();
-  const keys = (n: number) => {
-    const log = new KeyLog();
-    for (let i = 0; i < n; i++) log.add(3);
-    return log.text();
-  };
   const sent = (seed: number, more: object = {}) => ({
     ...RUN,
     name: 'Ann',
     seed,
     day: TODAY,
     ship: run.ship,
-    keys: keys(seed),
-    partner: { ...PARTNER, ship: run.partner!, keys: keys(3) },
+    keys: keysOfLength(seed),
+    partner: { ...PARTNER, ship: run.partner!, keys: keysOfLength(3) },
     ...more,
   });
   /** The day's list of runs of one. */

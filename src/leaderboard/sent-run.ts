@@ -101,15 +101,20 @@ export const MARK_LENGTH = 16;
 const whole = (n: unknown, most: number): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 
+/** A release, by its commit. (A copy not built by GitHub is 'dev', which is none.) */
+const isCommit = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
+const isShipId = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{1,60}$/.test(s);
+const arePicks = (list: unknown): list is number[] =>
+  Array.isArray(list) && list.length <= MAX_PICKS && list.every((p) => whole(p, 99));
+/** Could this be what KeyLog makes of the keys of a run? */
+const areKeys = (s: unknown): s is string =>
+  typeof s === 'string' && s !== '' && s.length <= MAX_KEYS_LENGTH && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
+
 /** One player's part in what somebody sent, or null if it can't be one. A `computer` presses no keys. */
 function asPart(sent: unknown, computer = false): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null {
   const { ship, picks, keys } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>;
-  if (typeof ship !== 'string' || !/^[\w-]{1,60}$/.test(ship)) return null;
-  if (!Array.isArray(picks) || picks.length > MAX_PICKS || !picks.every((p) => whole(p, 99))) return null;
-  if (computer) return keys === '' ? { ship, picks: [...picks], keys } : null;
-  if (typeof keys !== 'string' || !keys || keys.length > MAX_KEYS_LENGTH || !/^[A-Za-z0-9+/]+={0,2}$/.test(keys))
-    return null;
-  return { ship, picks: [...picks], keys };
+  if (!isShipId(ship) || !arePicks(picks)) return null;
+  return (computer && keys === '') || (!computer && areKeys(keys)) ? { ship, picks: [...picks], keys } : null;
 }
 
 /** The run in what somebody sent, without anything else that was in it, or null if it can't be one. */
@@ -118,7 +123,7 @@ export function asSentRun(sent: unknown): SentRun | null {
     own = asPart(sent),
     { online, computer } = (partner ?? {}) as Partial<SentPartner>,
     theirs = partner === undefined ? undefined : asPart(partner, computer !== undefined);
-  if (typeof release !== 'string' || !/^[0-9a-f]{40}$/.test(release)) return null; // (a copy not built by GitHub is 'dev')
+  if (!isCommit(release)) return null;
   if (!own || theirs === null || (computer !== undefined && !isSkill(computer))) return null;
   if (!whole(seed, 2 ** 32 - 1) || !whole(points, 1e9)) return null;
   if (day !== undefined && !whole(day, 1e6)) return null;

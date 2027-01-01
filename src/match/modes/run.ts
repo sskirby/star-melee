@@ -12,11 +12,12 @@ import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Stop } from '../../gauntlet/gauntlet-map.ts';
 import type { Daily } from '../../leaderboard/daily.ts';
 import type { DayRun } from '../../leaderboard/day.ts';
-import type { Config, GauntletMission, ShipConfig } from '../../config/types.ts';
+import type { Config, GauntletMission, PlayerKeys, ShipConfig } from '../../config/types.ts';
+import type { DayRuns } from '../choices.ts';
 import { GameMode } from './mode.ts';
 
 /** What a fight at this stop is about, for the usage service. */
-export const stopInfo = ({ kind, mission }: Stop) => ({
+const stopInfo = ({ kind, mission }: Stop) => ({
   ...(kind !== 'dock' && { gauntlet_stop_kind: kind }),
   ...(mission && { mission_id: mission.id }),
 });
@@ -30,12 +31,16 @@ export interface TodaysRun<R> {
   ahead: R;
 }
 
-export abstract class RunMode<
-  R extends { readonly over: boolean; readonly cleared: boolean } = {
-    readonly over: boolean;
-    readonly cleared: boolean;
-  },
-> extends GameMode {
+/** What a run of one and one of two both say of themselves. */
+interface AnyRun {
+  readonly over: boolean;
+  readonly cleared: boolean;
+  /** Where it is, or was last. */
+  readonly stop: Stop;
+}
+
+/** `R`: a run of this mode, and `K`: what the lists of best runs keep of one. */
+export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = RunRecord> extends GameMode {
   override readonly inParts = true;
   /** The run being flown, or whose result is on screen. */
   abstract readonly run: R | null;
@@ -44,8 +49,20 @@ export abstract class RunMode<
   /** When it began: which run it is in the list of best runs. */
   protected startedAt = 0;
 
+  /** This browser's best runs, best first. */
+  abstract bestRuns: K[];
+  /** The same for the daily runs of the last days. */
+  abstract dayRuns: DayRuns<K>[];
+
+  /** This browser's best runs of a day. */
+  bestOf(day: number): readonly K[] {
+    return this.dayRuns.find((d) => d.day === day)?.runs ?? [];
+  }
+
   /** The list of best runs that the run on screen may be in, best first. */
-  abstract get itsBestRuns(): readonly RunRecord[];
+  get itsBestRuns(): readonly K[] {
+    return this.runOf ? this.bestOf(this.runOf.day) : this.bestRuns;
+  }
 
   /** Where the run on screen stands in that list: 0 is the best, -1 not in it. */
   get rank(): number {
@@ -65,8 +82,6 @@ export abstract class RunMode<
   abstract get today(): boolean;
   /** ...or is not any more. */
   abstract setToday(on: boolean): void;
-  /** This browser's best runs of a day. */
-  abstract bestOf(day: number): readonly RunRecord[];
   /** The run of a day, with its ships. */
   protected abstract runOn(of: DayRun, ships: ShipConfig[], opponents: ShipConfig[]): R;
 
@@ -202,6 +217,19 @@ export abstract class RunMode<
   ): void {
     if (mission && this.keepsRuns)
       countEvent(`gauntlet/${who}${mission.id}-${lost ? 'lost' : failed ? 'failed' : 'won'}`);
+  }
+
+  override fightInfo() {
+    return stopInfo(this.run!.stop);
+  }
+
+  /** Where these keys of a player take a highlight that is `at` one of several things side by side, the last of them number `last`. */
+  protected highlightBy(k: Partial<PlayerKeys>, at: number, last: number): number {
+    const { keys } = this.game;
+    let to = at;
+    if (keys.consume(k.left) || keys.consume(k.thrust)) to = Math.max(0, to - 1);
+    if (keys.consume(k.right) || (k.down && keys.consume(k.down))) to = Math.min(last, to + 1);
+    return to;
   }
 
   /** The run goes on: have the screen up that offers something for a win, or the way. */
