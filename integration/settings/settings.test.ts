@@ -622,6 +622,12 @@ test('the settings over a pause say that tweaks are on, and where to change them
   assert.equal((await pausedWithTweaks()).text('tweaks-on'), 'Your tweaks are on: change them from the main menu.');
 });
 
+test('the settings over the menu, which have the way to the tweaks, do not say where it is', async () => {
+  const p = await openGame({ tweaks: { 'config/sound.json': { masterVolume: 0.3 } } });
+  p.game.openSidePage('settings');
+  p.assertNeverSays('settings', 'Your tweaks are on');
+});
+
 test('the settings do not send a guest with sounds of their own to an editor that only the host has', async () => {
   const p = await openGame({ tweaks: { 'config/sound.json': { masterVolume: 0.3 } } });
   asGuest(p, {});
@@ -663,6 +669,10 @@ const galleryLink = (p: BareGame) => p.html('id="settings"').includes('href="too
 
 test('the settings over the menu lead to the model gallery', async () => {
   assert.ok(galleryLink(await settingsOverMenu()));
+});
+
+test('the way to the model gallery has a section of its own, apart from what is said of the settings', async () => {
+  (await settingsOverMenu()).assertSays('settings', 'every player has their own.', 'Model gallery', 'Open the gallery');
 });
 
 test('the settings over a paused fight do not lead to the model gallery, which would end it', async () => {
