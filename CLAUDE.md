@@ -223,6 +223,8 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   Opening the game (`openGame`) takes about 20 ms and a `World` less than one: start afresh for each test.
 - **Name the situation, not the steps to it.** Set-up that a few tests share goes in a function named after what it leaves
   (`choosing()`: the first fight is won and the offers are up), so that each test begins where its behaviour does. See `integration/gauntlet/coop.test.ts`.
+- **No logic in a test, and readable before short.** A helper doesn't branch on a flag to set up another situation: that is two helpers, or a line in one of the tests.
+  Repeat the calls of high-level helpers in as many tests as need them. What a row or a helper takes has one shape, never "an id or a whole config".
 - **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertNeverSays`, `p.title(id)`
   and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assert.equal`, `includes` or `startsWith`, with the text as the message. A regex is for a real pattern, and short.
   Reading the HTML goes in a named helper (`highlighted(p)`).

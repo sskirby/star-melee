@@ -11,7 +11,7 @@ import {
   type Row,
   type Scene,
 } from './ai.set-up.ts';
-import { withAbility } from '../sim/arena.ts';
+import { byId, withAbility } from '../sim/arena.ts';
 
 function climbing({ s }: Scene): void {
   s.vy = 100;
@@ -19,7 +19,7 @@ function climbing({ s }: Scene): void {
 
 export const ESCAPE_ROWS: Row[] = [
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'secondary',
     type: 'blink',
     decision: 'blinks away from a mine before it goes off',
@@ -27,7 +27,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: both(enemyAt(400), mineComing(300)),
   },
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'secondary',
     type: 'blink',
     decision: 'blinks away from a shot about to hit',
@@ -35,7 +35,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'secondary',
     type: 'blink',
     decision: 'blinks to close in on a distant enemy ahead',
@@ -43,7 +43,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: enemyAt(600, 40),
   },
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'secondary',
     type: 'blink',
     decision: 'blinks out of a fall only when pointing away from it',
@@ -51,7 +51,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: falling(90),
   },
   {
-    ship: 'teardrop_probe',
+    ship: byId('teardrop_probe'),
     slot: 'secondary',
     type: 'blink',
     decision: 'dives through an enemy dead ahead',
@@ -59,7 +59,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: enemyAt(250, 60),
   },
   {
-    ship: 'chrome_raider',
+    ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
     decision: 'jumps away from a close enemy when badly hurt',
@@ -67,7 +67,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: both(enemyAt(250), crewLeft(0.6)),
   },
   {
-    ship: 'chrome_raider',
+    ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
     decision: 'jumps on just enough energy for it',
@@ -75,7 +75,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: both(enemyAt(250), crewLeft(0.3), energy(11)),
   },
   {
-    ship: 'chrome_raider',
+    ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
     decision: 'jumps out of a fall',
@@ -83,7 +83,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds away from a shot about to hit',
@@ -91,7 +91,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: shotAt(400),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds out of a fall',
@@ -99,7 +99,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'secondary',
     type: 'maneuver',
     decision: 'reverses out of a fall, but not back into one',
@@ -107,7 +107,7 @@ export const ESCAPE_ROWS: Row[] = [
     leave: both(falling(90), climbing),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'secondary',
     type: 'maneuver',
     decision: 'reverses when rushing into a close enemy',

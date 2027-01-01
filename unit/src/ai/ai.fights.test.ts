@@ -14,19 +14,20 @@ function finishes(a: number, b: number): boolean {
   return w.over;
 }
 
-test('AI vs AI matches finish', () => {
-  for (const [a, b] of [
-    [0, 1],
-    [1, 2],
-    [0, 2],
-    [3, 11],
-    [5, 8],
-    [6, 10],
-    [4, 9],
-    [7, 2],
-  ])
-    assert.ok(finishes(a, b), `${ships[a].id} vs ${ships[b].id} did not finish`);
-});
+for (const [a, b] of [
+  [0, 1],
+  [1, 2],
+  [0, 2],
+  [3, 11],
+  [5, 8],
+  [6, 10],
+  [4, 9],
+  [7, 2],
+]) {
+  test(`a fight between a computer ${ships[a].name} and ${ships[b].name} comes to an end`, () => {
+    assert.ok(finishes(a, b));
+  });
+}
 
 /** Every order of fields that the ships, rocks, shots and so on of these worlds have, by kind of thing. */
 function fieldOrders(all: Iterable<Fight>): Record<string, string[]> {

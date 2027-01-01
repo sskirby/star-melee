@@ -16,7 +16,7 @@ test('the computer shields against a beam in either slot of the enemy', () => {
     const armed: Setup = ({ t }) => {
       t.cfg = { ...t.cfg, primary, secondary };
     };
-    return decide(both(beamBears(180), armed), 'tomb_scythe').secondary;
+    return decide(both(beamBears(180), armed), byId('tomb_scythe')).secondary;
   };
   assert.deepEqual([shields(beam, short), shields(short, beam), shields(short, short)], [true, true, false]);
 });

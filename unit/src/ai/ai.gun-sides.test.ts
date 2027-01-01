@@ -42,47 +42,85 @@ const shieldPowerUpAbove =
   };
 
 /** An enemy at rest this far off and `side` degrees to the left, and which way the Dreadnought turns. */
-const BROADSIDE: [string, number, number, string][] = [
-  ['is side-on to an enemy beyond the reach of its broadside, on its left', 900, 90, 'left, burning'],
-  ['leans in at an enemy beyond reach', 900, 60, 'neither, burning'],
-  ['turns back when it leans in too far', 900, 45, 'right, burning'],
-  ['is side-on to an enemy beyond reach, with its other deck', 900, -90, 'right, burning'],
-  ['leans in at an enemy beyond reach on its right', 900, -60, 'neither, burning'],
-  ['stays side-on to an enemy within reach', 600, 90, 'neither, burning'],
-  ['turns side-on to an enemy within reach', 600, 60, 'right, burning'],
-  ['is side-on, ready to fire, to an enemy just past where it fires', 630, 90, 'neither, burning'],
+type Keys = { left: boolean; right: boolean; thrust: boolean };
+const BURNING_LEFT: Keys = { left: true, right: false, thrust: true },
+  BURNING_RIGHT: Keys = { left: false, right: true, thrust: true },
+  BURNING_AHEAD: Keys = { left: false, right: false, thrust: true };
+
+const BROADSIDE: [string, number, number, Keys][] = [
+  ['is side-on to an enemy beyond the reach of its broadside, on its left', 900, 90, BURNING_LEFT],
+  ['leans in at an enemy beyond reach', 900, 60, BURNING_AHEAD],
+  ['turns back when it leans in too far', 900, 45, BURNING_RIGHT],
+  ['is side-on to an enemy beyond reach, with its other deck', 900, -90, BURNING_RIGHT],
+  ['leans in at an enemy beyond reach on its right', 900, -60, BURNING_AHEAD],
+  ['stays side-on to an enemy within reach', 600, 90, BURNING_AHEAD],
+  ['turns side-on to an enemy within reach', 600, 60, BURNING_RIGHT],
+  ['is side-on, ready to fire, to an enemy just past where it fires', 630, 90, BURNING_AHEAD],
 ];
 
 for (const [what, setup, turns, thrust] of HULK) {
   test(`the computer Ravager Hulk, whose gun points backwards, ${what}`, () => {
-    const { left, right, thrust: burns } = decide(both(...setup), 'ravager_hulk');
+    const { left, right, thrust: burns } = decide(both(...setup), byId('ravager_hulk'));
     assert.deepEqual({ turns: left || right, thrust: burns }, { turns, thrust });
   });
 }
 
 test('the computer Ravager Hulk keeps its tail to an enemy that charges at it', () => {
   const charged = both(enemyAt(500, 180), enemyDrifting(200));
-  assert.deepEqual([decide(charged, 'ravager_hulk').left, decide(charged, 'ravager_hulk').right], [false, false]);
-  const waiting = decide(enemyAt(500, 180), 'ravager_hulk');
+  assert.deepEqual(
+    [decide(charged, byId('ravager_hulk')).left, decide(charged, byId('ravager_hulk')).right],
+    [false, false],
+  );
+  const waiting = decide(enemyAt(500, 180), byId('ravager_hulk'));
   assert.ok(waiting.left || waiting.right, 'one that waits, it turns to');
 });
 
-test('the computer Ravager Hulk finishes turning its gun to an enemy, even if they stop nearing each other half-way', () => {
-  const { w, s, t } = scene(byId('ravager_hulk')),
-    pilot = new AIPilot(w, s);
+/** The pilot of a Ravager Hulk, and the way it turns with its nose this many degrees from the enemy, flying at it at this speed. */
+function hulkPilot() {
+  const at = scene(byId('ravager_hulk')),
+    pilot = new AIPilot(at.w, at.s);
   const turns = (deg: number, vx: number) => {
-    facing(deg)({ w, s, t });
-    s.vx = vx;
+    facing(deg)(at);
+    at.s.vx = vx;
     const { left, right } = pilot.think();
-    return left ? 'left' : right ? 'right' : 'neither';
+    return { left, right };
   };
-  assert.equal(turns(10, 150), 'left', 'time to turn round');
-  assert.equal(turns(40, 0), 'left', 'and on it goes');
+  return { ...at, pilot, turns };
+}
+const LEFT = { left: true, right: false },
+  RIGHT = { left: false, right: true };
+
+test('the computer Ravager Hulk flies nose first at an enemy that it is not nearing', () => {
+  const { turns } = hulkPilot();
+  assert.deepEqual(turns(40, 0), RIGHT);
+});
+
+test('the computer Ravager Hulk finishes turning its gun to an enemy, even if they stop nearing each other half-way', () => {
+  const { turns } = hulkPilot();
+  assert.deepEqual(turns(10, 150), LEFT, 'time to turn round');
+  assert.deepEqual(turns(40, 0), LEFT, 'and on it goes');
+});
+
+test('the computer Ravager Hulk does not go on with a turn that it has no memory of', () => {
+  const { w, s, pilot, turns } = hulkPilot();
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
   pilot.remember(new AIPilot(w, s).memory());
-  assert.equal(turns(40, 0), 'right', 'a pilot that had not begun flies there nose first');
-  assert.equal(turns(10, 150), 'left');
+  assert.deepEqual(turns(40, 0), RIGHT);
+});
+
+test('the computer Ravager Hulk can begin a turn again that it has no memory of', () => {
+  const { w, s, pilot, turns } = hulkPilot();
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
+  pilot.remember(new AIPilot(w, s).memory());
+  assert.deepEqual(turns(40, 0), RIGHT, 'forgotten');
+  assert.deepEqual(turns(10, 150), LEFT);
+});
+
+test('the computer Ravager Hulk may fly nose first again once it has been round', () => {
+  const { turns } = hulkPilot();
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
   turns(180, 0);
-  assert.equal(turns(140, 0), 'right', 'once it has been round, it may fly there again');
+  assert.deepEqual(turns(140, 0), RIGHT);
 });
 
 test('the computer Ravager Hulk forgets a turn that something else interrupted', () => {
@@ -143,31 +181,41 @@ test('a ship with a gun that points backwards aims its storm, which does not, ah
 
 for (const [what, distance, side, does] of BROADSIDE) {
   test(`the computer Basilica Dreadnought ${what}`, () => {
-    const { left, right, thrust } = decide(both(enemyAt(distance, side), energy(5)), 'basilica_dreadnought');
-    assert.equal(`${left ? 'left' : right ? 'right' : 'neither'}${thrust ? ', burning' : ''}`, does);
+    const { left, right, thrust } = decide(both(enemyAt(distance, side), energy(5)), byId('basilica_dreadnought'));
+    assert.deepEqual({ left, right, thrust }, does);
   });
 }
 
-test('a computer ship whose guns point backwards or sideways closes in on an enemy that waits for it', () => {
-  const none: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
-  // The Basilica starts side-on, its guns lined up but out of reach, and is there to fire them: it can't stop, so it only has to stay near.
-  for (const [ship, side, near, end] of [
-    ['ravager_hulk', 180, 220, Infinity],
-    ['basilica_dreadnought', 90, 650, 800],
-    ['basilica_dreadnought', -90, 650, 800],
-  ] as const) {
-    const { w, s, t } = scene(byId(ship));
-    s.x = -600; // the enemy stays out of the slingshot zone, and in one piece
-    enemyAt(700, side)({ w, s, t });
-    const pilot = new AIPilot(w, s);
-    let nearest = Infinity;
-    for (let i = 0; i < 10 / w.dt; i++) {
-      w.step([pilot.update(), none]);
-      nearest = Math.min(nearest, w.arena.distance(s, t));
-    }
-    const last = w.arena.distance(s, t);
-    assert.ok(t.alive, 'there is an enemy to stay near');
-    assert.ok(nearest < near, `${ship} at ${side} came no nearer than ${nearest.toFixed(0)}`);
-    assert.ok(last < end, `${ship} at ${side} ended ${last.toFixed(0)} away`);
+/** The pilot of this ship flies for 10 seconds, with an enemy at rest 700 away on this side: how near it came, and how far off it ended. */
+function closingIn(ship: string, side: number) {
+  const { w, s, t } = scene(byId(ship));
+  s.x = -600; // the enemy stays out of the slingshot zone, and in one piece
+  enemyAt(700, side)({ w, s, t });
+  const pilot = new AIPilot(w, s);
+  let nearest = Infinity;
+  for (let i = 0; i < 10 / w.dt; i++) {
+    w.step([pilot.update(), NO_KEYS]);
+    nearest = Math.min(nearest, w.arena.distance(s, t));
   }
+  assert.ok(t.alive, 'there is an enemy to stay near');
+  return { nearest, last: w.arena.distance(s, t) };
+}
+
+const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
+
+test('the computer Ravager Hulk, whose gun points backwards, closes in on an enemy that waits for it', () => {
+  const { nearest } = closingIn('ravager_hulk', 180);
+  assert.ok(nearest < 220, `no nearer than ${nearest.toFixed(0)}`);
 });
+
+// The Basilica starts side-on, its guns lined up but out of reach, and is there to fire them: it can't stop, so it only has to stay near.
+for (const [where, side] of [
+  ['on its left', 90],
+  ['on its right', -90],
+] as const) {
+  test(`the computer Basilica Dreadnought closes in on an enemy that waits for it ${where}, and stays near`, () => {
+    const { nearest, last } = closingIn('basilica_dreadnought', side);
+    assert.ok(nearest < 650, `no nearer than ${nearest.toFixed(0)}`);
+    assert.ok(last < 800, `it ended ${last.toFixed(0)} away`);
+  });
+}

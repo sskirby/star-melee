@@ -61,23 +61,34 @@ test('a pilot that is leaving does not jump to behind an enemy', () => {
   assert.equal(fleeing().jumped, false);
 });
 
-/** Whether a Fold Navigator's pilot presses to jump behind an enemy in sight that looks away. */
-function jumps({ leaving }: { leaving: boolean }) {
+/** A Fold Navigator and a partner against one enemy. */
+function navigatorAgainstOne() {
   const w = battle({
-      teamFleets: [
-        [byId('fold_navigator'), B],
-        [B, A],
-      ],
-    }),
-    [f, , foe, other] = w.ships;
+    teamFleets: [
+      [byId('fold_navigator'), B],
+      [B, A],
+    ],
+  });
   w.time = 10;
-  other.alive = false;
-  if (leaving) callWayOut(w, 0);
+  w.ships[3].alive = false;
+  return w;
+}
+
+/** Does the Navigator's pilot press to jump, with the enemy in sight and looking away? */
+function jumps(w: ReturnType<typeof battle>) {
+  const [f, , foe] = w.ships;
   put(f, -400, 1100, { angle: radians(0), energy: f.cfg.energy.max });
   put(foe, 400, 1100, { angle: radians(0), invuln: 0 });
   return new AIPilot(w, f).think().secondary;
 }
 
-test('a pilot that is leaving does not jump to behind an enemy that looks away, as it otherwise would', () => {
-  assert.deepEqual([jumps({ leaving: false }), jumps({ leaving: true })], [true, false]);
+test('a pilot jumps to behind an enemy that looks away', () => {
+  const w = navigatorAgainstOne();
+  assert.equal(jumps(w), true);
+});
+
+test('a pilot that is leaving does not jump to behind an enemy that looks away', () => {
+  const w = navigatorAgainstOne();
+  callWayOut(w, 0);
+  assert.equal(jumps(w), false);
 });

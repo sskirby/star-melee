@@ -50,7 +50,7 @@ const HOOK: Partial<Projectile> = { tether: { duration: 4, reelSpeed: 220, minLe
 export const SHIELDED_ROWS: Row[] = [
   // Shields: nothing gets through but a pull, a leech, or what waits for the end
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'holds a shot that would only hit a shield, and fires one that gets there as it ends',
@@ -58,7 +58,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(0.8)),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'counts how fast it and the enemy move when it judges that',
@@ -66,7 +66,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(0.45), drifting(300)),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'holds its fire while nothing can hurt the enemy after a blink',
@@ -74,7 +74,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(200), enemyUnhurtable(0.3)),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires at a decoy though the enemy behind it is shielded',
@@ -82,7 +82,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'primary',
     type: 'projectile',
     decision: 'starts charging a shot in time for the end of a shield',
@@ -90,7 +90,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(2)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'primary',
     type: 'projectile',
     decision: 'keeps holding a charged shot until the shield is about to end',
@@ -98,7 +98,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), charging(1), enemyShield(0.2)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'puts no bomb beside an enemy whose shield outlasts it',
@@ -106,7 +106,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyShield(3)),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'primary',
     type: 'projectile',
     decision: 'keeps throwing knives that circle it until a shield ends, but not where they would strike at once',
@@ -114,7 +114,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5)),
   },
   {
-    ship: 'bastion_carrier',
+    ship: byId('bastion_carrier'),
     slot: 'primary',
     type: 'projectile',
     decision: 'bursts its flak for a shot coming in, not for a shielded enemy',
@@ -122,7 +122,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(200), enemyShield(5)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'holds its beam while the enemy is shielded',
@@ -130,7 +130,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(0.2)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'starts charging its beam in time for the end of a shield',
@@ -138,7 +138,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(0.6)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'holds a charged beam until a shield is down',
@@ -154,7 +154,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5), ({ s }) => charge(s, 0.1)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires a beam that aims itself past a shielded enemy at its drone',
@@ -162,7 +162,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(200), enemyShield(5)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'secondary',
     type: 'channel',
     decision: 'does not burn a shield',
@@ -170,7 +170,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(1)),
   },
   {
-    ship: 'hive_kraken',
+    ship: byId('hive_kraken'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches its drones when they would get there after a shield ends',
@@ -178,7 +178,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(800), enemyShield(5)),
   },
   {
-    ship: 'basilica_dreadnought',
+    ship: byId('basilica_dreadnought'),
     slot: 'secondary',
     type: 'buff',
     decision: 'does not ram a shield',
@@ -186,7 +186,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5)),
   },
   {
-    ship: 'teardrop_probe',
+    ship: byId('teardrop_probe'),
     slot: 'secondary',
     type: 'blink',
     decision: 'does not dive through a shield',
@@ -194,7 +194,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(250), enemyShield(1)),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'secondary',
     type: 'area',
     decision: 'does not try to shut down a shielded enemy',
@@ -202,7 +202,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(250), enemyShield(1)),
   },
   {
-    ship: 'fold_navigator',
+    ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
     decision: 'does not fold in behind a shielded enemy',
@@ -210,7 +210,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(800), enemyShield(3)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'does not rewind away from a shot that its shield will stop',
@@ -218,7 +218,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50), shield(1)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds away from a claw, which holds a shielded ship too',
@@ -226,7 +226,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50), shield(1)),
   },
   {
-    ship: 'golden_improbability',
+    ship: byId('golden_improbability'),
     slot: 'secondary',
     type: 'improbability',
     decision: 'does not try its luck against a shot that its shield will stop',
@@ -234,7 +234,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(energy(20), shotAt(80), shield(1)),
   },
   {
-    ship: 'wraithsong_corsair',
+    ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
     decision: 'raises no holo-field behind a shield',
@@ -242,7 +242,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(beamBears(180), shield(1)),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'secondary',
     type: 'area',
     decision: 'clears away shots only when they can hurt it',
@@ -250,7 +250,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(80), shotAt(120), shield(1)),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'secondary',
     type: 'area',
     decision: 'turns shots around behind a shield too',
@@ -258,7 +258,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shield(1), shotAt(400)),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires at an enemy that flees its shot until the shield is gone',
@@ -266,7 +266,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyDrifting(-300), enemyShield(0.6)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'primary',
     type: 'projectile',
     decision: 'counts how long a homing shot takes to speed up',
@@ -274,7 +274,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(700), enemyShield(2.2)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'primary',
     type: 'projectile',
     decision: 'counts its own speed only up to the top speed of a homing shot',
@@ -282,7 +282,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(700), drifting(240), enemyShield(1.75)),
   },
   {
-    ship: 'mine_layer',
+    ship: byId('mine_layer'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lays no mine that would chase the enemy down before its shield ends',
@@ -298,7 +298,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'primary',
     type: 'projectile',
     decision: 'throws a knife that strikes as a shield ends',
@@ -314,7 +314,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(armedAs('polite_disagreement'), enemyAt(900), enemyShield(20)),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'primary',
     type: 'projectile',
     decision: 'throws a knife at a decoy though the enemy is shielded',
@@ -322,7 +322,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5)),
   },
   {
-    ship: 'torch_corvette',
+    ship: byId('torch_corvette'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires its spiral at a shot coming in, not at a shielded enemy',
@@ -330,7 +330,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(200), enemyShield(5)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy whose guns fire a spiral',
@@ -338,7 +338,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyArmedAs('torch_corvette'), enemyFacing(90)),
   },
   {
-    ship: 'bastion_carrier',
+    ship: byId('bastion_carrier'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches fighters at a decoy though the enemy is shielded',
@@ -346,7 +346,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyShield(5)),
   },
   {
-    ship: 'teardrop_probe',
+    ship: byId('teardrop_probe'),
     slot: 'secondary',
     type: 'blink',
     decision: 'dives through a decoy though the enemy is shielded',
@@ -354,7 +354,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(250), enemyShield(5)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its beam at a decoy though the enemy is shielded',
@@ -362,7 +362,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(5)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'secondary',
     type: 'channel',
     decision: 'burns a decoy though the enemy is shielded',
@@ -370,7 +370,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(5)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches its decoy near a shielded enemy too',
@@ -378,7 +378,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyShield(5)),
   },
   {
-    ship: 'basilica_dreadnought',
+    ship: byId('basilica_dreadnought'),
     slot: 'secondary',
     type: 'buff',
     decision: 'rams an enemy whose shield ends before it gets there',
@@ -386,7 +386,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyShield(5)),
   },
   {
-    ship: 'chrome_raider',
+    ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
     decision: 'jumps away from a shielded enemy too',
@@ -394,7 +394,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(250), crewLeft(0.6), enemyShield(5)),
   },
   {
-    ship: 'shard_lattice',
+    ship: byId('shard_lattice'),
     slot: 'primary',
     type: 'projectile',
     decision: 'does not let go of a crystal in flight because a shield comes up',
@@ -436,7 +436,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(2)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds away from a storm that outlasts its shield',
@@ -444,7 +444,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50, STORM), shield(5)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds away from a flak shell whose cloud outlasts its shield',
@@ -452,7 +452,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50, FLAK), shield(1)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'rewinds away from a gravity well, which pulls a shielded ship too',
@@ -460,7 +460,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50), shield(1)),
   },
   {
-    ship: 'paradox_box',
+    ship: byId('paradox_box'),
     slot: 'secondary',
     type: 'rewind',
     decision: 'judges a bomb on a timer by when it goes off, behind its shield',
@@ -468,7 +468,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50, TIMED), shield(1)),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'secondary',
     type: 'area',
     decision: 'clears away shots that will outlast its shield',
@@ -492,7 +492,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(5)),
   },
   {
-    ship: 'mine_layer',
+    ship: byId('mine_layer'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'counts how fast it is going when it lays a mine',
@@ -508,7 +508,7 @@ export const SHIELDED_ROWS: Row[] = [
     ] as const
   ).map(
     ([ship, type, distance]): Row => ({
-      ship,
+      ship: byId(ship),
       slot: 'secondary',
       type,
       decision: 'uses on a shielded enemy what does something all the same',

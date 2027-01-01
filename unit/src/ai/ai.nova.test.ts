@@ -172,14 +172,18 @@ test('the forecast of where a bomb goes off stays short, however long the bomb l
   assert.ok(moved() > 0 && moved() < 2000, String(moved()));
 });
 
-test('the computer pilot knows when a nova that waits for its owner to get clear goes off', () => {
-  for (const distance of [380, 450, 600]) {
-    const { expected, took, left, short, long } = thrownAt(distance);
-    assert.ok(Math.abs(expected - took) < 0.1, `${distance} away: expected after ${expected}, went off after ${took}`);
-    assert.ok(left > 0.3);
-    assert.deepEqual([short, long], [false, true], `${distance} away: only the shield that is still up then stops it`);
-  }
-});
+for (const distance of [380, 450, 600]) {
+  test(`the computer pilot knows when a nova that waits for its owner to get clear goes off ${distance} away`, () => {
+    const { expected, took } = thrownAt(distance);
+    assert.ok(Math.abs(expected - took) < 0.1, `expected after ${expected}, went off after ${took}`);
+  });
+
+  test(`the computer pilot knows that only a shield that is still up then stops a nova from ${distance} away`, () => {
+    const { left, short, long } = thrownAt(distance);
+    assert.ok(left > 0.3, 'the short shield is down by then');
+    assert.deepEqual({ short, long }, { short: false, long: true });
+  });
+}
 
 test('the computer pilot knows that a nova with no wait goes off as soon as the enemy is near enough', () => {
   const { hurtsOwner: _, ...harmless } = ability(byId('nova_ascendant'), 'secondary', 'projectile').explode!;

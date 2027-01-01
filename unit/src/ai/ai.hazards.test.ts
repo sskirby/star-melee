@@ -100,21 +100,39 @@ test('the computer pilot keeps further from a denser central body, which pulls h
   assert.notDeepEqual(byBody(1), dense, 'a plain planet at the same distance is no danger');
 });
 
+/** This ship right in a firing jet, with an enemy near. */
+function insideJet(ship: string) {
+  const { w, h, s, t } = firing('blackHole', ship);
+  Object.assign(t, { x: 500, y: 250 });
+  Object.assign(s, { x: 500, y: 0 });
+  return { w, h, s };
+}
+
+/** Its hull clear of the jet, but not the circle its knives fly on or the place behind it where a mine is laid. */
+function besideJet(ship: string) {
+  const { w, h, s } = insideJet(ship);
+  s.y = jets.width / 2 + s.r + 5;
+  return { w, h, s };
+}
+
 for (const [what, ship, slot] of [
   ['drones', 'bastion_carrier', 'secondary'],
   ['knives', 'polite_disagreement', 'primary'],
   ['mines', 'mine_layer', 'secondary'],
 ] as const) {
-  test(`the computer pilot launches no ${what} into a firing jet from inside it or right beside it`, () => {
-    const { w, h, s, t } = firing('blackHole', ship);
-    Object.assign(t, { x: 500, y: 250 });
-    // Its hull clear of the jet, but not the circle its knives fly on or the place behind it where a mine is laid.
-    const beside = jets.width / 2 + s.r + 5;
-    for (const y of [0, beside]) {
-      Object.assign(s, { x: 500, y });
-      assert.equal(new AIPilot(w, s).think()[slot], false, `at ${y}`);
-    }
+  test(`the computer pilot launches no ${what} into a firing jet from inside it`, () => {
+    const { w, s } = insideJet(ship);
+    assert.equal(new AIPilot(w, s).think()[slot], false);
+  });
+
+  test(`the computer pilot launches no ${what} into a firing jet from right beside it`, () => {
+    const { w, s } = besideJet(ship);
+    assert.equal(new AIPilot(w, s).think()[slot], false);
+  });
+
+  test(`the computer pilot launches ${what} beside a jet once it is over`, () => {
+    const { w, h, s } = besideJet(ship);
     h.phase = 'calm';
-    assert.equal(new AIPilot(w, s).think()[slot], true, 'once it is over');
+    assert.equal(new AIPilot(w, s).think()[slot], true);
   });
 }

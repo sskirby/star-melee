@@ -50,28 +50,22 @@ function isTransportHurt(w: Fight, keys: () => Partial<Input>[]): boolean {
   return t.hp < 1000;
 }
 
-test('every ship can hurt a transport of the other side', () => {
-  for (const cfg of ships) {
+for (const cfg of ships) {
+  test(`a computer ${cfg.name} can hurt a transport of the other side`, () => {
     const w = belowTransport(cfg, 0),
       pilot = new AIPilot(w, w.ships[0], 'hard');
-    assert.equal(
-      isTransportHurt(w, () => [pilot.update(), {}]),
-      true,
-      cfg.id,
-    );
-  }
-});
+    const hurt = isTransportHurt(w, () => [pilot.update(), {}]);
+    assert.equal(hurt, true);
+  });
+}
 
-test("an escort's own weapons do nothing to its transport", () => {
-  for (const cfg of ships) {
-    const holdsItsGun = [{}, { primary: true }];
-    assert.equal(
-      isTransportHurt(belowTransport(cfg, 1), () => holdsItsGun),
-      false,
-      cfg.id,
-    );
-  }
-});
+for (const cfg of ships) {
+  test(`the gun of the ${cfg.name} does nothing to the transport that it escorts`, () => {
+    const w = belowTransport(cfg, 1);
+    const hurt = isTransportHurt(w, () => [{}, { primary: true }]);
+    assert.equal(hurt, false);
+  });
+}
 
 /** A computer Basilica Dreadnought at rest here, its prow on a transport that flies to the right this fast. */
 function facingTransport(x: number, y: number, speed: number): { w: Fight; me: Ship; rams: () => boolean } {
@@ -102,9 +96,9 @@ test('the computer Basilica Dreadnought does not count on a tear to slow a trans
  * One transport has just come in, and a computer pilot of this ship is close below it, its nose upwards. The escort is far
  * off.
  */
-function besideTransport(ship: string | ShipConfig): { w: Fight; me: Ship; pilot: AIPilot } {
+function besideTransport(ship: ShipConfig): { w: Fight; me: Ship; pilot: AIPilot } {
   const w = firstIn(1, {
-    ours: [typeof ship === 'string' ? byId(ship) : ship, B],
+    ours: [ship, B],
     spec: { ...spec, speed: 1, hp: 1e6 },
   });
   const [t] = w.transports,
@@ -172,13 +166,13 @@ function usesOn({ x, y }: Point, away: number, { w, me }: { w: Fight; me: Ship }
   return !!new AIPilot(w, me, 'hard').update().secondary;
 }
 
-function usesOnTransport(ship: string | ShipConfig, away: number, more: Beside = () => {}): boolean {
+function usesOnTransport(ship: ShipConfig, away: number, more: Beside = () => {}): boolean {
   const at = besideTransport(ship);
   return usesOn(at.w.transports[0], away, at, more);
 }
 
 /** The same with the escort in the transport's place. */
-function usesOnShip(ship: string | ShipConfig, away: number, more: Beside = () => {}): boolean {
+function usesOnShip(ship: ShipConfig, away: number, more: Beside = () => {}): boolean {
   const at = besideTransport(ship),
     { w } = at,
     [t] = w.transports,
@@ -194,7 +188,7 @@ const STATUS_FIELD = withAbility('concord_explorer', 'secondary', {
 });
 
 /** What the pilot decides, and the ship, how far off and what else is about, and whether it presses for a transport and for a ship. */
-const OF_USE: [string, string | ShipConfig, number, Beside | undefined, [boolean, boolean]][] = [
+const OF_USE: [string, ShipConfig, number, Beside | undefined, [boolean, boolean]][] = [
   [
     'puts no status on a transport, which has no crew, whatever else is near',
     STATUS_FIELD,
@@ -202,10 +196,10 @@ const OF_USE: [string, string | ShipConfig, number, Beside | undefined, [boolean
     twoShotsBeside,
     [false, true],
   ],
-  ['sees no use in getting behind a transport', 'fold_navigator', 700, undefined, [false, true]],
-  ['sees no use in a bomb beside a transport', 'ragnarok_ark', 250, undefined, [false, true]],
-  ['lays a light wall against a transport, which that stops', 'grid_lightjet', -300, undefined, [true, true]],
-  ['finds one shot of the escort worth turning round', 'polite_disagreement', 400, shotBeside, [true, true]],
+  ['sees no use in getting behind a transport', byId('fold_navigator'), 700, undefined, [false, true]],
+  ['sees no use in a bomb beside a transport', byId('ragnarok_ark'), 250, undefined, [false, true]],
+  ['lays a light wall against a transport, which that stops', byId('grid_lightjet'), -300, undefined, [true, true]],
+  ['finds one shot of the escort worth turning round', byId('polite_disagreement'), 400, shotBeside, [true, true]],
 ];
 
 for (const [what, ship, away, more, uses] of OF_USE) {
@@ -215,7 +209,7 @@ for (const [what, ship, away, more, uses] of OF_USE) {
 }
 
 test('a computer pilot foresees that its lightning arcs on to a transport', () => {
-  const { w, me, pilot } = besideTransport('psion_arbiter'),
+  const { w, me, pilot } = besideTransport(byId('psion_arbiter')),
     beam = ability(me.cfg, 'primary', 'beam'),
     [t] = w.transports;
   w.arena.place(me, t.x - 300, t.y - 80);
@@ -226,8 +220,8 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
   assert.ok(t.hp < t.maxHp);
 });
 
-/** Where gravity is enormous, does a Nova Ascendant's bomb trip on a transport ahead, taken for one or for a ship? */
-function tripsOnTransport({ takenForAShip }: { takenForAShip: boolean }): boolean {
+/** A Nova Ascendant with a bomb that doesn't fall, and a transport straight ahead of it, where gravity is enormous. */
+function bombBeforeTransport() {
   const rules = { ...weightless, physics: { ...weightless.physics, gravitationalConstant: 1e9 } },
     w = new Fight(rules, seated([byId('nova_ascendant'), B], { sides: [0, 1] }), {
       seed: 1,
@@ -240,15 +234,18 @@ function tripsOnTransport({ takenForAShip }: { takenForAShip: boolean }): boolea
     pilot = new AIPilot(w, me, 'hard');
   w.arena.place(me, t.x - 500, t.y);
   Object.assign(me, { vx: 0, vy: 0, angle: radians(0) });
-  const at = pilot.transportToStop()!;
-  return willTrip(pilot, bomb, takenForAShip ? { ...at, id: -1 } : at);
+  return { pilot, bomb, transport: pilot.transportToStop()! };
 }
 
 test("a computer pilot aims its bomb at a transport as one that doesn't fall", () => {
-  assert.deepEqual(
-    [tripsOnTransport({ takenForAShip: true }), tripsOnTransport({ takenForAShip: false })],
-    [false, true],
-  );
+  const { pilot, bomb, transport } = bombBeforeTransport();
+  assert.equal(willTrip(pilot, bomb, transport), true);
+});
+
+test('a computer pilot sees that a ship in the place of a transport would fall out of the way of its bomb', () => {
+  const { pilot, bomb, transport } = bombBeforeTransport(),
+    ship = { ...transport, id: -1 };
+  assert.equal(willTrip(pilot, bomb, ship), false);
 });
 
 /** How near the pilot of `foe`, the third ship, comes to the transport in 3 seconds. */

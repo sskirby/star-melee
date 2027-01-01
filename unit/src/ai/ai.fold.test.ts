@@ -16,7 +16,6 @@ import { byId, withAbility } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { test } from 'node:test';
 import { FOLD_ROWS, enemyTurning } from './fold.set-up.ts';
-import { type ShipConfig } from '../../../src/config/types.ts';
 import assert from 'node:assert/strict';
 
 /** A Fold Navigator starting to fold toward an enemy at rest dead ahead, which has turned its nose to our left. */
@@ -45,18 +44,27 @@ const turnsAndBurns = (at: Scene) => [think(at).left, think(at).thrust];
 
 for (const row of FOLD_ROWS) test(rowName(row), () => checkRow(row));
 
-test('the pilot folds in with a jump that lands far back, or a ship that fights close in', () => {
-  const folds = (cfg: ShipConfig, enemySpeed = 0, distance = 1000) => {
-    return decide(both(enemyAt(distance), enemyDrifting(enemySpeed)), cfg).secondary;
-  };
-  const navigator = byId('fold_navigator');
-  const farBack = withAbility('fold_navigator', 'secondary', { behindDistance: 500 });
-  assert.ok(folds(farBack));
-  assert.ok(!folds(farBack, 400), 'but not where it would be left behind');
-  assert.ok(!folds(farBack, 0, 600), 'nor from about as far as it would land: it would fold again at once');
-  for (const preferredRange of [0, 100])
-    assert.ok(folds({ ...navigator, ai: { ...navigator.ai, preferredRange } }), `${preferredRange}`);
+const navigator = byId('fold_navigator'),
+  landsFarBack = withAbility('fold_navigator', 'secondary', { behindDistance: 500 });
+
+test('the pilot folds in with a jump that lands far back', () => {
+  assert.equal(decide(enemyAt(1000), landsFarBack).secondary, true);
 });
+
+test('the pilot does not fold in with a jump that lands far back where it would be left behind', () => {
+  assert.equal(decide(both(enemyAt(1000), enemyDrifting(400)), landsFarBack).secondary, false);
+});
+
+test('the pilot does not fold in from about as far as it would land, as it would fold again at once', () => {
+  assert.equal(decide(enemyAt(600), landsFarBack).secondary, false);
+});
+
+for (const preferredRange of [0, 100]) {
+  test(`the pilot folds in with a ship that fights from ${preferredRange} away`, () => {
+    const closeIn = { ...navigator, ai: { ...navigator.ai, preferredRange } };
+    assert.equal(decide(enemyAt(1000), closeIn).secondary, true);
+  });
+}
 
 test('before its fold spools up, the pilot flies straight at the enemy', () => {
   const at = folding();

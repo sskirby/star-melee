@@ -44,8 +44,8 @@ export function scene(cfg: ShipConfig, foe = 'dominion_wedge'): Scene {
 export const think = ({ w, s }: Scene): Input => new AIPilot(w, s).think();
 
 /** What the pilot of this ship does in that position. */
-export function decide(setup: Setup, ship: string | ShipConfig = 'starwing_brawler'): Input {
-  const at = scene(typeof ship === 'string' ? byId(ship) : ship);
+export function decide(setup: Setup, ship: ShipConfig = byId('starwing_brawler')): Input {
+  const at = scene(ship);
   setup(at);
   return think(at);
 }
@@ -262,7 +262,7 @@ export const rockInTheWay =
   };
 
 export interface Row {
-  ship: string | ShipConfig;
+  ship: ShipConfig;
   slot: Slot;
   type: AbilityType;
   decision: string;
@@ -398,15 +398,12 @@ export function asGuardian({ s }: Scene): void {
   s.modeAb = ability(s.cfg, 'secondary', 'transform');
 }
 
-const cfgOf = ({ ship }: Row): ShipConfig => (typeof ship === 'string' ? byId(ship) : ship);
-
-export const rowName = (row: Row): string => `the computer ${cfgOf(row).name} ${row.decision}`;
+export const rowName = (row: Row): string => `the computer ${row.ship.name} ${row.decision}`;
 
 /** The pilot presses the row's button in one position, and leaves it in the other. */
 export function checkRow(row: Row): void {
-  const cfg = cfgOf(row),
-    { slot, type, press, leave } = row;
-  ability(cfg, slot, type); // throws if the ship has changed
-  assert.equal(decide(press, cfg)[slot], true, 'presses');
-  assert.equal(decide(leave, cfg)[slot], false, 'leaves it');
+  const { ship, slot, type, press, leave } = row;
+  ability(ship, slot, type); // throws if the ship has changed
+  assert.equal(decide(press, ship)[slot], true, 'presses');
+  assert.equal(decide(leave, ship)[slot], false, 'leaves it');
 }

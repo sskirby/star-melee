@@ -31,20 +31,33 @@ function aimErrors(times: number): number[] {
   });
 }
 
+/** Where the pilot of a Psion Arbiter turns, its nose between an enemy that crosses, which is to its right, and where that one is going. */
+function arbiterTurns(...setup: Setup[]) {
+  const { left, right } = decide(both(enemyRising(200), facing(12), ...setup), byId('psion_arbiter'));
+  return { left, right };
+}
+const AHEAD = { left: true, right: false },
+  AT_IT = { left: false, right: true };
+
 test('the computer Psion Arbiter aims its storm ahead of an enemy beyond the reach of its beam', () => {
-  const turns = (...setup: Setup[]) => {
-    const { left, right } = decide(both(enemyRising(200), facing(12), ...setup), 'psion_arbiter');
-    return left ? 'ahead' : right ? 'at it' : 'neither';
-  };
-  assert.equal(turns(enemyAt(600, 0)), 'ahead');
-  assert.equal(turns(enemyAt(300, 0)), 'at it', 'in reach of the beam');
-  assert.equal(turns(enemyAt(600, 0), energy(11)), 'at it', 'no energy for a storm');
-  assert.equal(turns(enemyAt(600, 0), stormShortOfEnemyBy(300)), 'at it', 'its last storm is still in flight');
-  assert.equal(
-    turns(enemyAt(600, 0), ({ s }) => charge(s, 0.5)),
-    'at it',
-    'its beam is charging',
-  );
+  assert.deepEqual(arbiterTurns(enemyAt(600, 0)), AHEAD);
+});
+
+test('the computer Psion Arbiter aims its beam at an enemy in reach of it', () => {
+  assert.deepEqual(arbiterTurns(enemyAt(300, 0)), AT_IT);
+});
+
+test('the computer Psion Arbiter aims no storm ahead that it has no energy for', () => {
+  assert.deepEqual(arbiterTurns(enemyAt(600, 0), energy(11)), AT_IT);
+});
+
+test('the computer Psion Arbiter aims no storm ahead while its last one is still in flight', () => {
+  assert.deepEqual(arbiterTurns(enemyAt(600, 0), stormShortOfEnemyBy(300)), AT_IT);
+});
+
+test('the computer Psion Arbiter aims no storm ahead while its beam is charging', () => {
+  const chargingBeam: Setup = ({ s }) => charge(s, 0.5);
+  assert.deepEqual(arbiterTurns(enemyAt(600, 0), chargingBeam), AT_IT);
 });
 
 test('the computer pilot aims ahead of a moving target', () => {
@@ -53,15 +66,15 @@ test('the computer pilot aims ahead of a moving target', () => {
 });
 
 test('the computer pilot points a held beam, which goes straight ahead, right at an enemy in its range', () => {
-  assert.equal(decide(both(enemyAt(350), enemyRising(100)), 'zealot_lantern').left, false);
+  assert.equal(decide(both(enemyAt(350), enemyRising(100)), byId('zealot_lantern')).left, false);
 });
 
 test('the computer pilot leads with its torpedoes an enemy that is out of the range of its held beam', () => {
-  assert.equal(decide(both(enemyAt(700), enemyRising(100)), 'zealot_lantern').left, true);
+  assert.equal(decide(both(enemyAt(700), enemyRising(100)), byId('zealot_lantern')).left, true);
 });
 
 test('the computer pilot leads with its gun while it has not the energy for its beam', () => {
-  assert.equal(decide(both(enemyAt(350), enemyRising(100), energy(3)), 'zealot_lantern').left, true);
+  assert.equal(decide(both(enemyAt(350), enemyRising(100), energy(3)), byId('zealot_lantern')).left, true);
 });
 
 test('the computer pilot sticks to a decision for its reaction time', () => {
@@ -102,20 +115,24 @@ test('how far off the computer pilot may aim and still fire is a setting', () =>
   assert.equal(fires(4, degrees(2)), false, 'a tighter one holds fire (the target itself spans under 3 degrees)');
 });
 
-test('while a beam charges, the computer pilot aims that beam and not its main gun', () => {
-  const steer = (charging: boolean) => {
-    const w = new Fight(exact, [byId('dawnstar_battleship'), byId('iron_swarm')], { seed: 2 });
-    const [s, t] = w.ships;
-    s.x = 0;
-    s.y = 900;
-    s.angle = radians(0);
-    t.x = 600;
-    t.y = 900;
-    t.vy = 200; // straight ahead, crossing
-    if (charging) s.charging = { ab: ability(s.cfg, 'secondary', 'beam'), slot: 'secondary', t: 1 };
-    const { left, right } = new AIPilot(w, s).think();
-    return { left, right };
-  };
-  assert.deepEqual(steer(false), { left: true, right: false }, 'leads the target for its bolts');
-  assert.deepEqual(steer(true), { left: false, right: false }, 'keeps an instant beam right on it');
+/** A Dawnstar Battleship with its nose on an enemy that crosses ahead of it. */
+function enemyCrossing() {
+  const w = new Fight(exact, [byId('dawnstar_battleship'), byId('iron_swarm')], { seed: 2 });
+  const [s, t] = w.ships;
+  put(s, 0, 900, { angle: radians(0) });
+  put(t, 600, 900, { vy: 200 });
+  return { w, s };
+}
+
+test('the computer pilot leads a crossing enemy for the bolts of its main gun', () => {
+  const { w, s } = enemyCrossing();
+  const { left, right } = new AIPilot(w, s).think();
+  assert.deepEqual({ left, right }, { left: true, right: false });
+});
+
+test('while a beam charges, the computer pilot keeps that beam right on a crossing enemy, and does not aim its main gun', () => {
+  const { w, s } = enemyCrossing();
+  s.charging = { ab: ability(s.cfg, 'secondary', 'beam'), slot: 'secondary', t: 1 };
+  const { left, right } = new AIPilot(w, s).think();
+  assert.deepEqual({ left, right }, { left: false, right: false });
 });

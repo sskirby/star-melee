@@ -32,32 +32,34 @@ const PLAIN = {
 };
 
 const bomb = (radius: number, proximity?: number) => ({ explode: { radius, damage: 5, proximity } });
-/** Things that can hurt from further off, or can still turn in, count although they would pass 100 clear. */
-const SHOTS: [string, boolean, Parameters<typeof threatens>][] = [
-  ['a shot dead on', true, [-byId(OURS).radius]],
-  ['a shot that clips its hull', true, [0]],
-  ['a plain shot passing 100 clear', false, [100]],
-  ['a shot flying away', false, [100, { vx: 400 }]],
-  ['a mine with a 150 trigger', true, [100, { triggerRadius: 150 }]],
-  ['a bomb with a 150 blast', true, [100, bomb(150)]],
-  ['a bomb whose blast falls short', false, [100, bomb(60)]],
-  ['a bomb still too far off to touch it', false, [200, bomb(240), 900]],
-  ['a bomb whose trigger it reaches sooner than its hull', true, [200, bomb(240, 220), 550]],
-  ['the same bomb with no trigger', false, [200, bomb(240), 550]],
-  [
-    "a bomb with a mine's trigger too, of which the wider counts",
-    true,
-    [200, { ...bomb(240, 220), triggerRadius: 40 }, 550],
-  ],
-  ['a shot that leaves a storm', true, [100, { zone: { radius: 150 } }]],
-  ['a shot that leaves a gravity well', true, [100, { well: { radius: 150 } }]],
-  ['a homing shot', true, [100, { homing: { turnRate: 90 } }]],
-  ['a drifting shot', true, [100, { drift: { acceleration: 100 } }]],
-  ['an orbiting shot', true, [100, { orbit: { radius: 50 } }]],
-  ['a disc that comes back', true, [100, { returns: { after: 1 } }]],
+/** (Things that can hurt from further off, or can still turn in, count although they would pass 100 clear.) */
+const COMING: [string, Parameters<typeof threatens>][] = [
+  ['a shot dead on', [-byId(OURS).radius]],
+  ['a shot that clips its hull', [0]],
+  ['a mine with a 150 trigger', [100, { triggerRadius: 150 }]],
+  ['a bomb with a 150 blast', [100, bomb(150)]],
+  ['a bomb whose trigger it reaches sooner than its hull', [200, bomb(240, 220), 550]],
+  ["a bomb with a mine's trigger too, of which the wider counts", [200, { ...bomb(240, 220), triggerRadius: 40 }, 550]],
+  ['a shot that leaves a storm', [100, { zone: { radius: 150 } }]],
+  ['a shot that leaves a gravity well', [100, { well: { radius: 150 } }]],
+  ['a homing shot', [100, { homing: { turnRate: 90 } }]],
+  ['a drifting shot', [100, { drift: { acceleration: 100 } }]],
+  ['an orbiting shot', [100, { orbit: { radius: 50 } }]],
+  ['a disc that comes back', [100, { returns: { after: 1 } }]],
 ];
 
-for (const [what, coming, shot] of SHOTS) {
-  test(`the computer pilot ${coming ? 'reacts to' : 'takes no notice of'} ${what}`, () =>
-    assert.equal(threatens(...shot), coming));
+const NOT_COMING: [string, Parameters<typeof threatens>][] = [
+  ['a plain shot passing 100 clear', [100]],
+  ['a shot flying away', [100, { vx: 400 }]],
+  ['a bomb whose blast falls short', [100, bomb(60)]],
+  ['a bomb still too far off to touch it', [200, bomb(240), 900]],
+  ['the same bomb with no trigger', [200, bomb(240), 550]],
+];
+
+for (const [what, shot] of COMING) {
+  test(`the computer pilot reacts to ${what}`, () => assert.equal(threatens(...shot), true));
+}
+
+for (const [what, shot] of NOT_COMING) {
+  test(`the computer pilot takes no notice of ${what}`, () => assert.equal(threatens(...shot), false));
 }

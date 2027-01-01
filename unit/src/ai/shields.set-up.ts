@@ -157,12 +157,17 @@ function lightningForRocks(...distances: number[]): Setup {
   };
 }
 
-/** An Umbral Weaver in the middle of its sweep, which has or hasn't hit us yet, with this much energy left. */
-function sweeping(hitUs: boolean, left: number): Setup {
-  return both(beamBears(180, 'umbral_weaver'), ({ s, t }) => {
+/** An Umbral Weaver in the middle of its sweep, which has not hit us yet, with this much energy left. */
+function sweeping(left: number): Setup {
+  return both(beamBears(180, 'umbral_weaver'), ({ t }) => {
     t.energy = left;
-    t.sweep = { ab: ability(t.cfg, 'primary', 'beam'), t: 0.2, hit: new Set(hitUs ? [s.id] : []), mult: 1 };
+    t.sweep = { ab: ability(t.cfg, 'primary', 'beam'), t: 0.2, hit: new Set(), mult: 1 };
   });
+}
+
+/** The same, once its sweep has hit us. */
+function sweptUs(left: number): Setup {
+  return both(sweeping(left), ({ s, t }) => t.sweep!.hit.add(s.id));
 }
 
 /** A Dawnstar Battleship 200 to our right, its nose 15 degrees off us, charging its cannon to this many times its damage. */
@@ -198,7 +203,7 @@ function acrossTheBody(room: number): Setup {
 
 export const SHIELD_ROWS: Row[] = [
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that tracks anywhere in its arc, or clips its hull',
@@ -206,7 +211,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(180 - 21, 'concord_explorer'),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a shot about to hit',
@@ -214,7 +219,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: shotAt(400),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a bomb drifting level with it just before its fuse runs out',
@@ -222,7 +227,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: arkBomb(20, 1),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield early against a bomb on a timer that it is closing on',
@@ -230,7 +235,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: arkBomb(20, 2.4, -100),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a bomb whose blast will not reach it',
@@ -238,7 +243,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: arkBomb(110, 0.2),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a bomb about to go off on the central body, before its fuse runs out',
@@ -246,7 +251,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: bombLanding(60),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields when an enemy beam bears on it',
@@ -254,7 +259,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(0),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a beam the enemy has no energy for',
@@ -262,7 +267,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyEnergy(1)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: "does not shield against a beam that has just fired, though the enemy's other ability is ready",
@@ -270,7 +275,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyReloading(0.3)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that is charging, with no energy left for another',
@@ -278,7 +283,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyEnergy(0)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a beam of a ship that is shut down',
@@ -286,7 +291,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyShutDown(1)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a beam of a ship about to jump, which cannot fire it',
@@ -294,7 +299,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyAboutToJump),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam in the middle of its sweep, not against one while another charges',
@@ -302,7 +307,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(180), enemyChargingItsOtherBeam),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: "shields against a beam that aims itself, wherever the enemy's nose points, once it is in range",
@@ -310,7 +315,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(0, 'nova_ascendant'), enemyAt(400)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a beam that aims itself while it has one of our shots to fire at',
@@ -318,7 +323,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(beamBears(0, 'nova_ascendant'), ourShotComing(20)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that sweeps anywhere in its arc, or clips its hull',
@@ -326,23 +331,23 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(180 - 40, 'umbral_weaver'),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a sweep that has hit it already',
-    press: sweeping(false, 0),
-    leave: sweeping(true, 0),
+    press: sweeping(0),
+    leave: sweptUs(0),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields after a sweep has hit it if the enemy has the energy for the next',
-    press: sweeping(true, 7),
-    leave: sweeping(true, 6),
+    press: sweptUs(7),
+    leave: sweptUs(6),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: "shields against a beam it is only just in reach of, which starts at the enemy's nose",
@@ -350,7 +355,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(180, 'ragnarok_ark', 565),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that would clip its hull from right beside it',
@@ -358,7 +363,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(180 - 45, 'ragnarok_ark', 60),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that is wider for charging with a whole battery',
@@ -366,7 +371,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: waveCannon(1),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'counts a beam with a tiny sweep like a straight one',
@@ -374,7 +379,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: tinySweep(169),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that aims itself at one of our shots, when we are in the way',
@@ -382,7 +387,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: aimedAtOurShot(90),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'counts a beam that charges first as going straight ahead, though it would sweep or aim itself',
@@ -390,7 +395,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: chargesFirst(160),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a mine before it goes off',
@@ -398,7 +403,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: mineComing(300),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against beams for every shot when it is in front of a shot that is not the nearest',
@@ -406,7 +411,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: betweenNovaAndShot(90),
   },
   {
-    ship: 'wraithsong_corsair',
+    ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
     decision: 'raises its holo-field against a shot about to hit',
@@ -414,7 +419,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: shotAt(500),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against lightning that would arc to it from an asteroid',
@@ -422,7 +427,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: lightningAt(500),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against lightning for every asteroid that would arc to it from one behind another',
@@ -430,7 +435,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: lightningForRocks(300, 400),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against lightning that is spent on another asteroid first',
@@ -438,7 +443,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: lightningAt(180, 1),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a plain beam that hits an asteroid beside it',
@@ -446,7 +451,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(lightningAt(180), enemyArmedAs('concord_explorer')),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against lightning from a beam that will aim itself elsewhere',
@@ -454,7 +459,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(lightningAt(180), lightningAimsItself, ourShotRoundEnemy(0, 100)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against lightning from a beam that its own shot will stop',
@@ -463,7 +468,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(lightningAt(180), lightningAimsItself, ourShotRoundEnemy(180 - 60, 100)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against lightning for every shot, one of which it will arc on to us from',
@@ -471,7 +476,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: lightningForShots(0, 90),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against lightning for a shot behind another, which other lightning takes',
@@ -479,7 +484,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: lightningForShots(90, 90),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a beam that the central body stops',
@@ -487,7 +492,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: acrossTheBody(-40),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that is charging behind the central body, which may come round it first',
@@ -495,7 +500,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: acrossTheBody(-40),
   },
   {
-    ship: 'wraithsong_corsair',
+    ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
     decision: 'raises its holo-field when an enemy beam bears on it',
@@ -503,7 +508,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(0),
   },
   {
-    ship: 'wraithsong_corsair',
+    ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
     decision: "raises its holo-field against a beam that aims itself, wherever the enemy's nose points",
@@ -511,7 +516,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(0),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'shields against a beam that is held once it is all but charged, not one only pointed at it',
@@ -519,7 +524,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: beamBears(180, 'veiled_crescent'),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'does not shield against a held beam from behind the central body',
@@ -527,7 +532,7 @@ export const SHIELD_ROWS: Row[] = [
     leave: both(lanceFromBehindTheBody, enemyCharging(0)),
   },
   {
-    ship: 'tomb_scythe',
+    ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
     decision: 'waits for a beam that is held to charge',

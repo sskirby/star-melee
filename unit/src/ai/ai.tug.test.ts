@@ -97,13 +97,12 @@ function towsHomeRound(cfg: ShipConfig, up: number): number | null {
   return w.towedBy;
 }
 
-for (const [cfg, up] of [
-  [A, 40],
-  [A, -40],
-  [B, 40],
-  [byId('starwing_brawler'), -40],
+for (const [cfg, where, up] of [
+  [A, 'above', 40],
+  [A, 'below', -40],
+  [B, 'above', 40],
+  [byId('starwing_brawler'), 'below', -40],
 ] as const) {
-  const where = up > 0 ? 'above' : 'below';
   test(`a computer ${cfg.name} tows the wreck round the central body from ${where} its middle, and not into it`, () => {
     assert.equal(towsHomeRound(cfg, up), 0);
   });
@@ -159,14 +158,16 @@ function secondsHome(side: number, [out, y]: [number, number], speed = 0): numbe
   return w.time;
 }
 
-test('a computer brings the wreck straight home when it is nearly there at speed', () => {
-  for (const [out, y, speed] of [
-    [-700, 0, 300],
-    [-900, 0, 200],
-    [-600, 40, 250],
-  ])
-    assert.ok(secondsHome(0, [out, y], speed) < 6, `${out} at ${speed}`);
-});
+for (const [out, y, speed] of [
+  [-700, 0, 300],
+  [-900, 0, 200],
+  [-600, 40, 250],
+]) {
+  test(`a computer brings the wreck straight home when it nears the gate at ${speed}`, () => {
+    const seconds = secondsHome(0, [out, y], speed);
+    assert.ok(seconds < 6, `${seconds}`);
+  });
+}
 
 test('a computer brings the wreck straight home from close to the gate of the others', () => {
   const beside: [number, number][] = [
@@ -208,18 +209,22 @@ test('a computer foresees that the wreck behind it, on its way down, pulls it do
   assert.ok(pilot.fallsIn(), 'the wreck on its way down');
 });
 
+/** How fast the ship can come down, the wreck beside it, and still get away with its engine, nose out. */
+function fastestItGetsAwayFrom({ s, h, pilot }: ReturnType<typeof towingOnAnOrbit>): number {
+  for (let v = 0; ; v += 5) {
+    Object.assign(s, { vx: -v, vy: 0 });
+    Object.assign(h, { vx: -v, vy: 0 });
+    if (pilot.fallsIn(3)) return v;
+  }
+}
+
 test('a computer foresees that it has less of a push with the wreck behind it', () => {
-  const { s, h, pilot } = towingOnAnOrbit();
-  /** How fast it can come down and still get away with its engine, nose out. */
-  const most = (tows: boolean) => {
-    h.by = tows ? s.id : null;
-    for (let v = 0; ; v += 5) {
-      Object.assign(s, { vx: -v, vy: 0 });
-      Object.assign(h, { vx: -v, vy: 0 });
-      if (pilot.fallsIn(3)) return v;
-    }
-  };
-  assert.ok(most(true) < most(false) - 10, `${most(true)} and ${most(false)}`);
+  const towing = towingOnAnOrbit(),
+    free = towingOnAnOrbit();
+  free.h.by = null;
+  const withWreck = fastestItGetsAwayFrom(towing),
+    without = fastestItGetsAwayFrom(free);
+  assert.ok(withWreck < without - 10, `${withWreck} and ${without}`);
 });
 
 /** The wreck is free, with one of ours 500 behind it on its orbit and the other 900 behind. */

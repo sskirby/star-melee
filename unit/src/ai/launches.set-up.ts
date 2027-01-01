@@ -38,7 +38,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(500), crewOf(23)),
   },
   {
-    ship: 'mire_leech',
+    ship: byId('mire_leech'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches limpets while there is room for more on the enemy',
@@ -46,7 +46,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(500), limpetsOn(5)),
   },
   {
-    ship: 'mire_leech',
+    ship: byId('mire_leech'),
     slot: 'secondary',
     type: 'summon',
     decision: 'counts the limpets on their way as on the enemy',
@@ -54,7 +54,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(500), limpetsOn(4), limpetFlying),
   },
   {
-    ship: 'mire_leech',
+    ship: byId('mire_leech'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches no limpet at a decoy of a shielded enemy',
@@ -62,7 +62,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(500), droneAt(200, 'decoy'), enemyShield(5)),
   },
   {
-    ship: 'mire_leech',
+    ship: byId('mire_leech'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches no limpet that would get to a shield',
@@ -70,7 +70,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyShield(3)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches a decoy when the enemy is close',
@@ -78,7 +78,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches a decoy when a homing shot hunts it',
@@ -86,7 +86,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(700), shotAt(300)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches a decoy when a mine drifts after it',
@@ -95,7 +95,7 @@ export const LAUNCH_ROWS: Row[] = [
   },
   ...(['fighter', 'swarmer', 'boarder', 'limpet'] as const).map(
     (type): Row => ({
-      ship: 'red_marlin',
+      ship: byId('red_marlin'),
       slot: 'secondary',
       type: 'summon',
       decision: `launches a decoy against a ${type}, not a leech, which isn't worth one`,
@@ -104,7 +104,7 @@ export const LAUNCH_ROWS: Row[] = [
     }),
   ),
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: "launches no decoy because of the enemy's",
@@ -112,7 +112,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(700), droneAt(400, 'decoy')),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches no decoy against a boarder that is on it already',
@@ -120,7 +120,7 @@ export const LAUNCH_ROWS: Row[] = [
     leave: both(enemyAt(700), droneAt(300, 'boarder'), latchedOn(0)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'secondary',
     type: 'summon',
     decision: 'launches no decoy against a fighter on its way home',
@@ -129,7 +129,7 @@ export const LAUNCH_ROWS: Row[] = [
   },
   ...['bastion_carrier', 'hive_kraken', 'ravager_hulk', 'shard_lattice'].map(
     (ship): Row => ({
-      ship,
+      ship: byId(ship),
       slot: 'secondary',
       type: 'summon',
       decision: 'launches its drones at an enemy they can reach',

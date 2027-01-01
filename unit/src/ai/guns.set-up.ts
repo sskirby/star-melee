@@ -4,7 +4,7 @@ import { byId, withAbility } from '../sim/arena.ts';
 
 export const GUN_ROWS: Row[] = [
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires a gun at an enemy in its sights',
@@ -12,7 +12,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(300, 40),
   },
   {
-    ship: 'starwing_brawler',
+    ship: byId('starwing_brawler'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires a gun within its range',
@@ -20,7 +20,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(700),
   },
   {
-    ship: 'basilica_dreadnought',
+    ship: byId('basilica_dreadnought'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires a broadside when a gun deck, not the nose, faces the enemy',
@@ -28,7 +28,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires a homing shot while the enemy is roughly ahead',
@@ -36,7 +36,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(500, 60),
   },
   {
-    ship: 'bastion_carrier',
+    ship: byId('bastion_carrier'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires an all-round burst when the enemy is inside it, wherever the nose points',
@@ -44,7 +44,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'bastion_carrier',
+    ship: byId('bastion_carrier'),
     slot: 'primary',
     type: 'projectile',
     decision: 'fires an all-round burst at a shot inside it',
@@ -52,7 +52,7 @@ export const GUN_ROWS: Row[] = [
     leave: both(enemyAt(900), shotAt(500)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'primary',
     type: 'projectile',
     decision: 'starts charging a shot with the enemy in front',
@@ -60,7 +60,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(500, 80),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'primary',
     type: 'projectile',
     decision: 'keeps charging, and lets go once charged and lined up',
@@ -68,7 +68,7 @@ export const GUN_ROWS: Row[] = [
     leave: both(enemyAt(400), charging(0.9)),
   },
   {
-    ship: 'red_marlin',
+    ship: byId('red_marlin'),
     slot: 'primary',
     type: 'projectile',
     decision: 'holds a charged shot until it is lined up',
@@ -76,7 +76,7 @@ export const GUN_ROWS: Row[] = [
     leave: both(enemyAt(400), charging(0.9)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'beams a bomb onto an enemy in range, wherever the nose points',
@@ -84,7 +84,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(850),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'primary',
     type: 'projectile',
     decision: 'sends out orbiting knives before the enemy is close',
@@ -103,7 +103,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'mine_layer',
+    ship: byId('mine_layer'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lays mines when the enemy is near, wherever the nose points',
@@ -111,7 +111,7 @@ export const GUN_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'talon_interceptor',
+    ship: byId('talon_interceptor'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'keeps enough energy for its gun when using its second weapon',

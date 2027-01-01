@@ -54,7 +54,7 @@ test('the computer goes on steering a ram into a ship whose shield has come up',
 
 for (const [what, enemy] of OUT_OF_REACH) {
   test(`the computer Basilica Dreadnought doesn't ram an enemy that ${what}`, () => {
-    assert.equal(decide(enemy, 'basilica_dreadnought').secondary, false);
+    assert.equal(decide(enemy, byId('basilica_dreadnought')).secondary, false);
   });
 }
 
@@ -90,30 +90,33 @@ test('the computer Basilica Dreadnought does not ram an enemy too far off, thoug
 test('the computer Basilica Dreadnought rams an enemy that gets away too fast but for the tear that it is in', () => {
   const fleeing = both(enemyAt(400, 30), enemyRising(250));
   const torn: Setup = ({ w, s, t }) => tearAt(w, s, t);
-  assert.equal(decide(fleeing, 'basilica_dreadnought').secondary, false);
-  assert.equal(decide(both(fleeing, torn), 'basilica_dreadnought').secondary, true);
+  assert.equal(decide(fleeing, byId('basilica_dreadnought')).secondary, false);
+  assert.equal(decide(both(fleeing, torn), byId('basilica_dreadnought')).secondary, true);
 });
 
 test('the computer Basilica Dreadnought starts no ram while it dodges a rock', () => {
-  assert.equal(decide(both(enemyAt(400), rockInTheWay(100)), 'basilica_dreadnought').secondary, false);
+  assert.equal(decide(both(enemyAt(400), rockInTheWay(100)), byId('basilica_dreadnought')).secondary, false);
 });
 
 test('the computer Basilica Dreadnought rams further round while a power-up makes it turn faster', () => {
   const quick: Setup = ({ s }) => {
     s.boost = { what: { name: 'Quick helm', color: '#ffffff', weight: 1, turnMultiplier: 4 }, t: 9, duration: 9 };
   };
-  assert.equal(decide(enemyAt(300, 80), 'basilica_dreadnought').secondary, false);
-  assert.equal(decide(both(enemyAt(300, 80), quick), 'basilica_dreadnought').secondary, true);
+  assert.equal(decide(enemyAt(300, 80), byId('basilica_dreadnought')).secondary, false);
+  assert.equal(decide(both(enemyAt(300, 80), quick), byId('basilica_dreadnought')).secondary, true);
 });
 
 test('the computer Basilica Dreadnought leads by the speed of its charge from the thought that starts it', () => {
   // At the speed it has before, it would lead by 52 degrees, at that of the charge by 32.
-  const { left, right, secondary } = decide(both(enemyAt(400), enemyRising(150), facing(42)), 'basilica_dreadnought');
+  const { left, right, secondary } = decide(
+    both(enemyAt(400), enemyRising(150), facing(42)),
+    byId('basilica_dreadnought'),
+  );
   assert.deepEqual([left, right, secondary], [false, true, true]);
 });
 
 test('the computer Basilica Dreadnought rams an enemy that it drifts back to, as its engine waits for the turn', () => {
-  const back = decide(both(enemyAt(200, 160), drifting(-190)), 'basilica_dreadnought');
+  const back = decide(both(enemyAt(200, 160), drifting(-190)), byId('basilica_dreadnought'));
   assert.deepEqual([back.thrust, back.secondary], [false, true]);
 });
 
@@ -122,29 +125,29 @@ test('the computer Basilica Dreadnought rams with the fall of its enemy in mind'
   const low: Setup = ({ s }) => {
     s.y = 700;
   };
-  assert.equal(decide(both(low, enemyAt(350, -50)), 'basilica_dreadnought').secondary, false);
-  assert.equal(decide(enemyAt(350, -50), 'basilica_dreadnought').secondary, true, 'far from it');
+  assert.equal(decide(both(low, enemyAt(350, -50)), byId('basilica_dreadnought')).secondary, false);
+  assert.equal(decide(enemyAt(350, -50), byId('basilica_dreadnought')).secondary, true, 'far from it');
   const floating: Setup = ({ s, t }) => {
     t.buff = { ab: { ...ability(s.cfg, 'secondary', 'buff'), ignoreGravity: true }, t: 2 };
   };
-  const { secondary } = decide(both(low, enemyAt(350, -50), floating), 'basilica_dreadnought');
+  const { secondary } = decide(both(low, enemyAt(350, -50), floating), byId('basilica_dreadnought'));
   assert.equal(secondary, true, 'an enemy that gravity does not pull');
 });
 
 test('the computer Basilica Dreadnought steers a ram ahead of an enemy that flies across', () => {
-  const { left, thrust } = decide(both(enemyAt(400), enemyRising(150), ramming), 'basilica_dreadnought');
+  const { left, thrust } = decide(both(enemyAt(400), enemyRising(150), ramming), byId('basilica_dreadnought'));
   assert.deepEqual([left, thrust], [true, true]);
 });
 
 test('the computer Basilica Dreadnought turns to an enemy beside it in the thought that starts the ram', () => {
-  const { left, thrust, secondary } = decide(enemyAt(400, 45), 'basilica_dreadnought');
+  const { left, thrust, secondary } = decide(enemyAt(400, 45), byId('basilica_dreadnought'));
   assert.deepEqual([left, thrust, secondary], [true, true, true]);
 });
 
 test('the computer pilot points its prow, not its guns, at an enemy it is about to ram', () => {
-  const ram = decide(enemyAt(400, 45), 'basilica_dreadnought');
+  const ram = decide(enemyAt(400, 45), byId('basilica_dreadnought'));
   assert.deepEqual([ram.left, ram.right], [true, false], 'swings its prow round');
   // Without the energy to ram it brings the nearer gun deck to bear instead, the other way round.
-  const broadside = decide(both(enemyAt(400, 45), energy(5)), 'basilica_dreadnought');
+  const broadside = decide(both(enemyAt(400, 45), energy(5)), byId('basilica_dreadnought'));
   assert.deepEqual([broadside.left, broadside.right], [false, true]);
 });

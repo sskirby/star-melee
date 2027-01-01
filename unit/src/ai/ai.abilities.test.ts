@@ -49,9 +49,7 @@ test("every type of ability, and every ship's special one, has a row in a table 
     ABILITY_TYPES.filter((type) => !ROWS.some((r) => r.type === type)),
     [],
   );
-  const tested = new Set(
-    ROWS.filter((r) => r.slot === 'secondary').map((r) => (typeof r.ship === 'string' ? r.ship : r.ship.id)),
-  );
+  const tested = new Set(ROWS.filter((r) => r.slot === 'secondary').map((r) => r.ship.id));
   // These share every line of their decision with another in the tables: a plain or homing shot.
   const sameAsAnother = ['formic_breaker', 'torch_corvette'];
   assert.deepEqual(

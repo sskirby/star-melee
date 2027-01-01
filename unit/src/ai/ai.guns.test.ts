@@ -1,5 +1,6 @@
 // When the computer pilot fires its guns. As all tables of decisions: for each ability, a position where the pilot must press the
 // button and one where it must not. Whole fights: unit/src/ai/ai.fights.test.ts.
+import { byId } from '../sim/arena.ts';
 import { test } from 'node:test';
 import { GUN_ROWS } from './guns.set-up.ts';
 import { both, checkRow, decide, enemyAt, enemyRising, facing, rowName, type Setup } from './ai.set-up.ts';
@@ -9,11 +10,15 @@ import { angleOf, toDegrees } from '../../../src/maths/angles.ts';
 for (const row of GUN_ROWS) test(rowName(row), () => checkRow(row));
 
 /** What the computer in a Torch Corvette, with its spiral of flames and its railgun, presses. */
-const corvette = (setup: Setup) => decide(setup, 'torch_corvette');
+const corvette = (setup: Setup) => decide(setup, byId('torch_corvette'));
 
-test('the computer fires its spiral at whatever is in reach, on any side', () => {
-  for (const off of [0, 90, 160, -90])
-    assert.equal(corvette(enemyAt(200, off)).primary, true, `${off} degrees off the nose`);
+for (const off of [0, 90, 160, -90]) {
+  test(`the computer fires its spiral at an enemy in reach ${off} degrees off its nose`, () => {
+    assert.equal(corvette(enemyAt(200, off)).primary, true);
+  });
+}
+
+test('the computer does not fire its spiral at an enemy out of reach', () => {
   assert.equal(corvette(enemyAt(350)).primary, false);
 });
 
@@ -31,7 +36,7 @@ test('the computer leads an enemy that crosses with its railgun', () => {
 });
 
 test('the computer holds its railgun until an enemy is near enough to be worth the energy, however far the slug flies', () => {
-  const fires = (distance: number) => decide(enemyAt(distance), 'torch_corvette').secondary;
+  const fires = (distance: number) => decide(enemyAt(distance), byId('torch_corvette')).secondary;
   assert.equal(fires(1000), true);
   assert.equal(fires(1300), false);
   assert.equal(fires(2000), false);

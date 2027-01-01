@@ -20,11 +20,11 @@ function flyPast(pilot: AIPilot, { w, t }: Scene, seconds: number, at: Point): v
   }
 }
 
-/** The pilot flies `id` for `seconds` from above the central body, an enemy held still beyond it; returns the crew lost. */
-const crewLostFrom = (id: string, y: number, noseUp: boolean, seconds: number, setup: Setup = () => {}) => {
+/** The pilot flies `id` for `seconds` from above the central body, its nose this many degrees up, an enemy held still beyond it; returns the crew lost. */
+const crewLostFrom = (id: string, y: number, nose: number, seconds: number, setup: Setup = () => {}) => {
   const at = scene(byId(id), 'iron_swarm');
   const { w, s, t } = at;
-  Object.assign(s, { x: 0, y, angle: fromDegrees(noseUp ? 90 : -90) });
+  Object.assign(s, { x: 0, y, angle: fromDegrees(nose) });
   Object.assign(t, { x: 0, y: -250 });
   setup(at);
   t.status.shutdown = seconds;
@@ -73,14 +73,14 @@ test('the computer pilot does not burn its own way into the central body', () =>
 });
 
 test('the computer pilot lets go of a tractor that would drag it into the central body', () => {
-  assert.equal(crewLostFrom('dominion_wedge', 420, true, 4), 0);
+  assert.equal(crewLostFrom('dominion_wedge', 420, 90, 4), 0);
 });
 
 test('the computer pilot breaks off a ram to get clear of the central body', () => {
   const startedRamming: Setup = ({ w }) => {
     w.step([{ secondary: true }]);
   };
-  assert.equal(crewLostFrom('basilica_dreadnought', 500, false, 4, startedRamming), 0);
+  assert.equal(crewLostFrom('basilica_dreadnought', 500, -90, 4, startedRamming), 0);
   // Away from it, the ram goes on.
   const { w, s, t } = scene(byId('basilica_dreadnought'));
   w.step([{ secondary: true }]);
@@ -102,15 +102,28 @@ test('the forecast of a fall knows how fast the ship turns now', () => {
   assert.ok(heights(1) < heights(0), 'a Guardian turns faster, so it looks less far ahead');
 });
 
-test('the forecast of a fall knows when a buff that ignores gravity runs out', () => {
+/** A Veiled Crescent low over the central body, at rest, and its buff that ignores gravity. */
+function lowCrescent() {
   const { w, s } = scene(byId('veiled_crescent'));
   put(s, 0, 260);
-  const ab = ability(s.cfg, 'secondary', 'buff');
-  const falls = (buffLeft: number) => {
-    s.buff = buffLeft ? { ab, t: buffLeft } : null;
-    return new AIPilot(w, s).fallsIn();
-  };
-  assert.deepEqual([falls(0), falls(0.05), falls(10)], [true, true, false]);
+  return { w, s, ab: ability(s.cfg, 'secondary', 'buff') };
+}
+
+test('the computer pilot sees that a ship low over the central body falls', () => {
+  const { w, s } = lowCrescent();
+  assert.equal(new AIPilot(w, s).fallsIn(), true);
+});
+
+test('the computer pilot sees no fall while a buff lasts that ignores gravity', () => {
+  const { w, s, ab } = lowCrescent();
+  s.buff = { ab, t: 10 };
+  assert.equal(new AIPilot(w, s).fallsIn(), false);
+});
+
+test('the computer pilot sees the fall that comes once a buff that ignores gravity has run out', () => {
+  const { w, s, ab } = lowCrescent();
+  s.buff = { ab, t: 0.05 };
+  assert.equal(new AIPilot(w, s).fallsIn(), true);
 });
 
 test('a fall counts from a little above the surface', () => {
@@ -192,14 +205,12 @@ test('a ship that cannot turn at all does not hang the computer pilot', () => {
   assert.equal(new AIPilot(w, s).fallsIn(), false);
 });
 
-test('no computer pilot falls into the central body from a slow start above it', () => {
-  const fell: string[] = [];
-  for (const cfg of ships) {
+for (const cfg of ships) {
+  test(`the computer ${cfg.name} does not fall into the central body from a slow start above it`, () => {
     const w = new Fight(exact, [cfg], { seed: 2 });
-    const s = w.ships[0];
+    const [s] = w.ships;
     Object.assign(s, { x: 0, y: 600, vx: Math.sqrt(w.GM / 600) * 0.4, vy: 0, angle: radians(0) });
     fly(w, 10, [new AIPilot(w, s)]);
-    if (s.crew < cfg.crew) fell.push(cfg.id);
-  }
-  assert.deepEqual(fell, []);
-});
+    assert.equal(crewLost(s), 0);
+  });
+}

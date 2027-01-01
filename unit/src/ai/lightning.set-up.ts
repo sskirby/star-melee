@@ -1,4 +1,5 @@
 // What the computer pilot decides about lightning that arcs on, one row per decision.
+import { byId } from '../sim/arena.ts';
 import {
   both,
   droneAt,
@@ -20,15 +21,18 @@ function decoyAside(at: Scene): void {
   at.w.arena.placeFrom(at.w.drones[0], at.s, fromDegrees(-60), 240);
 }
 
-/** We are 200 off the central body's surface and face it; the enemy is this far round it from where our beam strikes, near to us (or on its far side, if negative). */
-function byTheBody(aside: number): Setup {
+/** We are 200 off the central body's surface and face it; the enemy is 130 from where our beam strikes, in this direction. */
+function byWhereWeStrike(degreesRound: number): Setup {
   return ({ w, s, t }) => {
     const { centralBody } = w;
     w.arena.placeFrom(s, centralBody, fromDegrees(180), centralBody.r + 200);
     const strikes = w.arena.pointFrom(centralBody, fromDegrees(180), centralBody.r);
-    w.arena.placeFrom(t, strikes, fromDegrees(aside > 0 ? 120 : 60), Math.abs(aside));
+    w.arena.placeFrom(t, strikes, fromDegrees(degreesRound), 130);
   };
 }
+
+const beforeTheBody = byWhereWeStrike(120),
+  behindTheBody = byWhereWeStrike(60);
 
 /** One of the enemy's drones beyond it, with this much room between their hulls. */
 function besideEnemy(gap: number): Setup {
@@ -42,7 +46,7 @@ function besideEnemy(gap: number): Setup {
 
 export const LIGHTNING_ROWS: Row[] = [
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not count on its lightning arcing from a shielded enemy to a leech on its hull',
@@ -50,7 +54,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(180), leechOnUs, enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shielded enemy when it would arc on to a drone',
@@ -58,7 +62,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'knows how far lightning arcs on from a shielded enemy, from hull to hull',
@@ -66,7 +70,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(300), besideEnemy(181), enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at an asteroid that it would arc on to the enemy from',
@@ -74,7 +78,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: enemyAt(330, 40),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire its lightning at an asteroid when it would only arc on to a shield',
@@ -82,7 +86,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision:
@@ -91,7 +95,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), besideEnemy(110), enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire its lightning by way of an asteroid at a shield while it is after a decoy',
@@ -99,7 +103,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), decoyAside, enemyShield(3)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shot that it would arc on to the enemy from',
@@ -107,15 +111,15 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: enemyAt(330, 40),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at the central body when it would arc on to the enemy from there',
-    press: byTheBody(130),
-    leave: byTheBody(-130),
+    press: beforeTheBody,
+    leave: behindTheBody,
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shielded enemy with a shot near it that it would arc on to',

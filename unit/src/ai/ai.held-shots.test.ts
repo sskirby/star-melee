@@ -60,30 +60,36 @@ test('a rock that the pilot lets fly hits an enemy that flies past, though it go
   }
 });
 
-test('a pilot of any skill thinks often enough to find the moment to let a rock fly', () => {
-  for (const [skill, share] of [
-    ['easy', 0.5],
-    ['normal', 0.8],
-    ['hard', 0.8],
-  ] as const) {
-    let thrown = 0,
-      whirls = 0;
-    for (const distance of [300, 400, 500])
-      for (let off = 0; off < 360; off += 15) {
-        if (whirlsUntilItLetsFly(skill, distance, off)) thrown++;
-        whirls++;
-      }
-    assert.ok(thrown / whirls >= share, `${skill}: ${thrown} of ${whirls}`);
-  }
+/** Every 15 degrees that the rock may begin at, with the enemy at each of three distances. */
+const WHIRLS = [300, 400, 500].flatMap((distance) => Array.from({ length: 24 }, (_, i) => ({ distance, off: 15 * i })));
+
+for (const [skill, share] of [
+  ['easy', 0.5],
+  ['normal', 0.8],
+  ['hard', 0.8],
+] as const) {
+  test(`a pilot of ${skill} skill thinks often enough to find the moment to let a rock fly`, () => {
+    const thrown = WHIRLS.filter(({ distance, off }) => whirlsUntilItLetsFly(skill, distance, off));
+    assert.ok(thrown.length >= share * WHIRLS.length, `${thrown.length} of ${WHIRLS.length}`);
+  });
+}
+
+/** A Red Marlin with a rock that comes straight at it. */
+function rockComing() {
+  const { w, s, t } = scene(byId('red_marlin'));
+  const rock = w.spawnAsteroid({ x: s.x + 90, y: s.y + 5, r: 20, vx: -300, vy: 0 });
+  return { w, s, t, rock };
+}
+
+test('a pilot steers clear of a rock that comes at it', () => {
+  const { w, s } = rockComing();
+  const { left, right } = new AIPilot(w, s).think();
+  assert.ok(left || right);
 });
 
 test('a pilot does not steer clear of a rock that hangs on a claw, which bumps into nothing', () => {
-  const dodges = (held: boolean) => {
-    const { w, s, t } = scene(byId('red_marlin'));
-    const rock = w.spawnAsteroid({ x: s.x + 90, y: s.y + 5, r: 20, vx: -300, vy: 0 });
-    if (held) rock.held = { by: 1, side: t.side, x: 0, y: 0 };
-    const { left, right } = new AIPilot(w, s).think();
-    return left || right;
-  };
-  assert.deepEqual([dodges(false), dodges(true)], [true, false]);
+  const { w, s, t, rock } = rockComing();
+  rock.held = { by: 1, side: t.side, x: 0, y: 0 };
+  const { left, right } = new AIPilot(w, s).think();
+  assert.deepEqual([left, right], [false, false]);
 });
