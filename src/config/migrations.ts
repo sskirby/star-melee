@@ -23,11 +23,12 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
-import { diffPatch, isObj, sameJson } from './merge-patch.ts';
+import { diffPatch, sameJson } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
 import type { PlayerKeys } from './types.ts';
 import { checkKeys, checkPlayer, GAME_KEYS, type OwnKeys } from './key-names.ts';
 import { fromParts } from './old-ark-parts.ts';
+import { isObject } from '../maths/util.ts';
 
 /** The recipe config/sound.json had as "flame" until it was removed. */
 const FLAME_SOUND = {
@@ -361,8 +362,7 @@ export const MIGRATIONS: Migration[] = [
         const shipped = SHIPS_THEN.filter((id) => !unseen.includes(id));
         const added = ships.filter((id) => !shipped.includes(id)),
           removed = shipped.filter((id) => !ships.includes(id));
-        const same =
-          JSON.stringify([...shipped.filter((id) => ships.includes(id)), ...added]) === JSON.stringify(ships);
+        const same = sameJson([...shipped.filter((id) => ships.includes(id)), ...added], ships);
         return { ...(added.length && { added }), ...(removed.length && { removed }), ...(!same && { order: ships }) };
       });
       const list = m.files[file];
@@ -627,9 +627,7 @@ export const MIGRATIONS: Migration[] = [
                 isObj(o) &&
                 isObj(o.guards) &&
                 Object.keys(o.guards).length === 4 &&
-                Object.entries(was).every(
-                  ([k, v]) => JSON.stringify((o.guards as Record<string, Json>)[k]) === JSON.stringify(v),
-                );
+                Object.entries(was).every(([k, v]) => sameJson((o.guards as Record<string, Json>)[k], v));
               if (!p.options.some(held)) return p; // (other guards are the player's own)
               return {
                 ...p,
@@ -1145,6 +1143,8 @@ const inPlaceOf = (was: Json, value: Json): Json =>
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
 
+/** Is it a plain object? What it holds can be anything of JSON. */
+const isObj: (v: unknown) => v is Record<string, Json> = isObject;
 const split = (field: string): string[] => (field ? field.split('.') : []);
 
 function getAt(obj: Json, keys: string[]): Json {

@@ -70,19 +70,20 @@ export function lookUp<T>(table: Record<string, T>, name: string): T | undefined
   return Object.hasOwn(table, name) ? table[name] : undefined;
 }
 
+/** Is it a plain object, and no list? */
+export const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /** Deep merge plain objects: values in `over` win. Arrays are replaced. */
 export function deepMerge<T>(base: T, over: unknown): T;
 export function deepMerge(base: any, over: any): any {
   if (over === undefined) return structuredClone(base);
-  if (typeof base !== 'object' || base === null || Array.isArray(base)) return structuredClone(over);
+  if (!isObject(base)) return structuredClone(over);
   const out = structuredClone(base);
   for (const [k, v] of Object.entries(over)) {
     // Setting this one swaps the object's prototype, whose fields the config checks don't see but the game would use.
     if (k === '__proto__') continue;
-    out[k] =
-      k in base && typeof v === 'object' && v !== null && !Array.isArray(v)
-        ? deepMerge(base[k], v)
-        : structuredClone(v);
+    out[k] = k in base && isObject(v) ? deepMerge(base[k], v) : structuredClone(v);
   }
   return out;
 }

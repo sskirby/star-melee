@@ -10,7 +10,7 @@ import type { Radians } from '../../maths/angles.ts';
 import { drain } from '../../maths/curves.ts';
 import { aimAgainstDrift, turnToward } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
-import { Ray } from '../space/ray.ts';
+import type { Ray } from '../space/ray.ts';
 import { clearLength, isCloaked } from '../world/bodies.ts';
 import type { Part, Ship } from '../world/entities.ts';
 import { PARTS } from '../world/parts.ts';

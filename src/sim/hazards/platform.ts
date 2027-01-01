@@ -10,7 +10,7 @@ import { drain } from '../../maths/curves.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { makeRng } from '../../maths/util.ts';
 import { courseOf, turnToward } from '../space/motion.ts';
-import { Ray } from '../space/ray.ts';
+import type { Ray } from '../space/ray.ts';
 import { clearLength, isCloaked, isWhole } from '../world/bodies.ts';
 import type { EveryField, Platform, Ship } from '../world/entities.ts';
 import type { PlatformGuard } from '../world/plans.ts';

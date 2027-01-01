@@ -1,16 +1,13 @@
 // JSON Merge Patches (RFC 7386), the form a player's tweaks are kept in (src/config/tweaks.ts): only the fields that changed, with null
-// meaning "removed". The migrations of old tweaks (src/config/migrations.ts) make them too.
+// meaning "removed". The migrations of old tweaks (src/config/migrations.ts) make them too. Also `sameJson`, for whoever compares two values of JSON.
 
 import type { Json } from './types.ts';
-
-/** Is it a plain object, and no list? */
-export const isObj = (v: unknown): v is Record<string, Json> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+import { isObject } from '../maths/util.ts';
 
 /** Apply a JSON Merge Patch: objects merge, null deletes, anything else replaces. */
 export function mergePatch(target: Json, patch: Json): Json {
-  if (!isObj(patch)) return structuredClone(patch);
-  const out: Record<string, Json> = isObj(target) ? structuredClone(target) : {};
+  if (!isObject(patch)) return structuredClone(patch);
+  const out: Record<string, Json> = isObject(target) ? structuredClone(target) : {};
   for (const [k, v] of Object.entries(patch)) {
     if (k === '__proto__') continue; // see deepMerge
     if (v === null) delete out[k];
@@ -21,7 +18,7 @@ export function mergePatch(target: Json, patch: Json): Json {
 
 /** The smallest merge patch that turns `base` into `edited` (undefined when they are equal). */
 export function diffPatch(base: Json, edited: Json): Json {
-  if (!isObj(base) || !isObj(edited)) return sameJson(base, edited) ? undefined : structuredClone(edited);
+  if (!isObject(base) || !isObject(edited)) return sameJson(base, edited) ? undefined : structuredClone(edited);
   const patch: Record<string, Json> = {};
   for (const k of Object.keys(base)) if (!(k in edited)) patch[k] = null;
   for (const [k, v] of Object.entries(edited)) {

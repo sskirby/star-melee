@@ -19,6 +19,7 @@ import {
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
+import { isObject } from '../maths/util.ts';
 
 const FIXED_FILES: [path: string, label: string][] = [
   ['config/game.json', 'Game rules'],
@@ -370,7 +371,7 @@ export class ConfigEdits {
       this.status(`Fix this file first: ${(e as Error).message}`, true);
       return null;
     }
-    if (typeof ship !== 'object' || !ship || Array.isArray(ship)) {
+    if (!isObject(ship)) {
       this.status('Fix this file first: a ship is an object, in { }.', true);
       return null;
     }

@@ -8,7 +8,8 @@ import { KeyLog, readKeys } from './run-keys.ts';
 import { Recording, Replay, type FightSetup, type Taken } from './replay.ts';
 import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig } from '../config/types.ts';
-import { isObj, sameJson } from '../config/merge-patch.ts';
+import { sameJson } from '../config/merge-patch.ts';
+import { isObject } from '../maths/util.ts';
 
 /** The rules that a fight is played by: they aren't in the report. */
 export interface Rules {
@@ -44,7 +45,7 @@ function patchOf(base: Fields, value: Fields): Patch {
   const patch: Patch = { set: {}, within: {}, gone: Object.keys(base).filter((k) => value[k] === undefined) };
   for (const [k, v] of Object.entries(value)) {
     if (v === undefined || v === base[k] || sameJson(v, base[k])) continue;
-    if (isObj(v) && isObj(base[k])) patch.within[k] = patchOf(base[k], v);
+    if (isObject(v) && isObject(base[k])) patch.within[k] = patchOf(base[k], v);
     else patch.set[k] = v;
   }
   return patch;
@@ -72,7 +73,7 @@ class Writer {
         ? value
         : { $number: Object.entries(ODD_NUMBERS).find(([, n]) => Object.is(n, value))![0] };
     if (Array.isArray(value)) return value.map((v) => this.write(v));
-    if (!isObj(value)) return value as Plain;
+    if (!isObject(value)) return value as Plain;
     const base = 'primary' in value && this.own.find((s) => s.id === value.id);
     return base ? { $ship: this.shipNumber(value, base) } : this.fields(value);
   }
@@ -125,7 +126,7 @@ class Reader {
 
   read(value: Plain): unknown {
     if (Array.isArray(value)) return value.map((v) => this.read(v));
-    if (!isObj(value)) return value;
+    if (!isObject(value)) return value;
     if (value.$ship !== undefined) return this.ship(value.$ship as number);
     if (value.$number !== undefined) return ODD_NUMBERS[value.$number as keyof typeof ODD_NUMBERS];
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.read(v)]));

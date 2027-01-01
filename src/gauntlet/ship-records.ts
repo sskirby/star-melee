@@ -1,4 +1,4 @@
-// What this browser keeps of each ship in the gauntlet: the best points a run with it came to, and whether one got past
+import { isObject } from '../maths/util.ts'; // What this browser keeps of each ship in the gauntlet: the best points a run with it came to, and whether one got past
 // every stop. The list of best runs (src/gauntlet/gauntlet.ts) holds only ten, over all ships.
 
 export interface ShipRecord {
@@ -41,7 +41,7 @@ export function parseShipRecords(text: string | null): ShipRecords {
   } catch {
     saved = null;
   }
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+  if (!isObject(saved)) return {};
   return Object.fromEntries(
     Object.entries(saved as Record<string, Partial<ShipRecord> | null>).flatMap(([ship, r]) =>
       r && Number.isSafeInteger(r.points) && r.points! >= 0

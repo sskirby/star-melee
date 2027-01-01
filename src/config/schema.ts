@@ -18,7 +18,7 @@ import ship from '../../schemas/ship.json' with { type: 'json' };
 import shipList from '../../schemas/ship-list.json' with { type: 'json' };
 import sound from '../../schemas/sound.json' with { type: 'json' };
 import teams from '../../schemas/teams.json' with { type: 'json' };
-import { isObj } from './merge-patch.ts';
+import { isObject } from '../maths/util.ts';
 
 /** The JSON Schema keywords the checker knows. unit/src/config/schema.test.ts fails if a schema uses another. */
 export interface Schema {
@@ -142,7 +142,7 @@ type Obj = Record<string, unknown>;
 /** A value, as short as an error message needs it. */
 function show(v: unknown): string {
   if (Array.isArray(v)) return `a list of ${v.length}`;
-  if (isObj(v)) return 'an object';
+  if (isObject(v)) return 'an object';
   const text = JSON.stringify(v) ?? String(v);
   return short(text);
 }
@@ -155,7 +155,7 @@ const TYPES: Record<string, { is: (v: unknown) => boolean; name: string }> = {
   string: { is: (v) => typeof v === 'string', name: 'text' },
   boolean: { is: (v) => typeof v === 'boolean', name: 'true or false' },
   array: { is: Array.isArray, name: 'a list' },
-  object: { is: isObj, name: 'an object' },
+  object: { is: isObject, name: 'an object' },
 };
 
 /** Everything wrong with a config file's contents, before defaults are filled in. */
@@ -193,7 +193,7 @@ class FileCheck {
     else if (typeof v === 'number') this.checkNumber(v, s, at);
     else if (typeof v === 'string') this.checkText(v, s, name, at);
     else if (Array.isArray(v)) this.checkList(v, s, name, at);
-    else if (isObj(v) && s.type === 'object') this.checkObject(v, s, at);
+    else if (isObject(v) && s.type === 'object') this.checkObject(v, s, at);
   }
 
   /** Something the game can't be played with. `quoted`: a value `message` shows, which reports leave out if it is text. */
@@ -224,7 +224,7 @@ class FileCheck {
     const choice = pick(v, choices, this.root),
       types = choices.map((c) => typeOf(c, this.root));
     if (choice) this.visit(v, choice, at);
-    else if (!isObj(v) || types.includes(undefined))
+    else if (!isObject(v) || types.includes(undefined))
       this.refuse(at, `must be ${oneOf(choices.map((c) => expected(c, this.root)))}, not ${show(v)}`, v);
     else if (v.type === undefined) this.refuse(`${at}.type`, 'is missing, and the game needs it');
     else this.refuse(`${at}.type`, `must be ${oneOf(types.map(show))}, not ${show(v.type)}`, v.type);
@@ -317,7 +317,7 @@ function madeUpNames(s: Schema): (key: string) => Schema | false | undefined {
 export function fillIn(kind: ConfigFileKind, value: unknown, shipped: unknown): unknown {
   const root = SCHEMAS[kind];
   const fill = (v: unknown, from: unknown, schema: Schema): unknown => {
-    if (!isObj(v) || !isObj(from)) return v;
+    if (!isObject(v) || !isObject(from)) return v;
     let s = resolve(schema, root).schema;
     if (s.anyOf) {
       const choice = pick(v, s.anyOf, root);
@@ -355,7 +355,7 @@ export function solidColors<T>(kind: ConfigFileKind, value: T): T {
     }
     if (name === 'Color' && typeof v === 'string') return v.length === 5 ? v.slice(0, 4) : v.slice(0, 7);
     if (Array.isArray(v)) return s.items ? v.map((x) => solid(x, s.items!)) : v;
-    if (!isObj(v)) return v;
+    if (!isObject(v)) return v;
     return Object.fromEntries(
       Object.entries(v).map(([key, x]) => {
         const inside = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
