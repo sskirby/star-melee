@@ -954,6 +954,32 @@ test("a name of player 2's that the leaderboard left out isn't offered again", a
   assert.ok(!line.includes('Rename'), line);
 });
 
+test("two tries at today's run for two are told apart", async () => {
+  const p = await todayForTwo();
+  p.game.startMatch();
+  const first = p.game.coop.runOf!.attempt;
+  p.game.startMatch();
+  assert.notEqual(p.game.coop.runOf!.attempt, first);
+});
+
+test("the keys that pick ships do nothing to the players' own while today's run is up", async () => {
+  const p = await todayForTwo(),
+    ships = () => p.game.picks.map((pick) => pick.ship),
+    before = ships();
+  for (const { left, right, thrust } of p.game.config.controls.players)
+    for (const key of [thrust, left, right]) p.press(key);
+  assert.deepEqual(ships(), before);
+});
+
+test('once this browser has deleted its runs, the list of today for two is loaded again', async () => {
+  const p = await todayForTwo();
+  p.board().assertSays('leaderboard', 'Ann & Ben');
+  listed = [];
+  p.game.gauntlet.deleteSent();
+  await settled(p);
+  p.board().assertNeverSays('leaderboard', 'Ann & Ben');
+});
+
 // ---------------------------------------------------------------- today's run online
 
 /** The host was ready, and then the guest switched to today's run. */
@@ -977,6 +1003,17 @@ test("neither is ready any more once the guest has switched to today's run", asy
     host.picks.map((pick) => !!pick.ready),
     [false, false],
   );
+});
+
+test("online the key that switches to today's run does so for both, and back", async () => {
+  const { p, r, other } = await onlineAsGuest(),
+    { secondary } = p.game.config.controls.players[0];
+  p.press(secondary);
+  r.settle();
+  assert.deepEqual([p.game.coop.today, other.coop.today], [true, true]);
+  p.press(secondary);
+  r.settle();
+  assert.deepEqual([p.game.coop.today, other.coop.today], [false, false]);
 });
 
 test("the switch to today's run online says nothing about this browser's own menu", async () => {
@@ -1144,6 +1181,7 @@ const REFUSED: [string, Partial<DayRun>][] = [
   ['a fight against one ship', { opponents: IN_TWOS.opponents.slice(1) }],
   ['no opponents', { opponents: [] }],
   ["a ship that we don't have", { partner: 'nobody' }],
+  ["an opponent that we don't have", { opponents: [...IN_TWOS.opponents.slice(1), 'nobody'] }],
 ];
 for (const [what, change] of TAKEN)
   test(`a guest takes ${what} from the host`, async () => assert.equal(await takes(change), true));

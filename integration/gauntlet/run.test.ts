@@ -434,6 +434,16 @@ test('a lost run says what it was worth', async () => {
   p.assertSays('announcer', `${points} points. Your best run yet!`);
 });
 
+test('a run behind three better ones says which number it is', async () => {
+  const p = await choosing(),
+    { gauntlet } = p.game,
+    [own] = gauntlet.bestRuns;
+  gauntlet.bestRuns = [1, 2, 3].map((n) => ({ ...own, at: n, points: 1_000_000 * n }));
+  take(p, 'Repair');
+  p.destroy(0);
+  p.assertSays('over', 'Number 4 of your best runs.');
+});
+
 test('the result has a replay, and no score of duels', async () => {
   const p = await runOver();
   assert.ok(p.shows('btn-replay'));
