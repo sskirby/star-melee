@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { FILES, namedIn, unread } from '../../../support/style-sheets.ts';
 
 test("the classes of the tool pages are made, in their HTML and their code, a new one's too", () => {
-  const theirs = FILES.filter((f) => f.startsWith('pages/tools/') && !f.endsWith('.css'));
+  const theirs = FILES.filter((f) => /^pages\/tools\/.*\.(html|tsx?)$/.test(f));
   assert.ok(theirs.length);
   assert.deepEqual(unread(theirs, namedIn('pages/tools/tools.css')), []);
 });

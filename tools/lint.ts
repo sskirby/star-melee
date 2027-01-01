@@ -748,6 +748,12 @@ export function filesToLint(named: string[] = []): string[] {
     .sort();
 }
 
+const colorsIn = (sheet: string) => themeColors(readFileSync(join(ROOT, sheet), 'utf8'));
+const SHARED = colorsIn('src/pages/shared/theme.css'),
+  WITH_TOOLS = new Map([...SHARED, ...colorsIn(`${TOOL_PAGES}tools.css`)]);
+/** The names of the colours that the classes in a file can use. */
+export const colorsFor = (file: string) => (file.startsWith(TOOL_PAGES) ? WITH_TOOLS : SHARED);
+
 function main(): void {
   const { values, positionals } = parseArgs({ options: { fix: { type: 'boolean' } }, allowPositionals: true });
   const wrong = positionals.filter((p) => !existsSync(p) || (statSync(p).isFile() && !/\.(tsx?|html)$/.test(p)));
@@ -757,13 +763,11 @@ function main(): void {
     return;
   }
   const files = filesToLint(positionals);
-  const shared = themeColors(readFileSync(join(ROOT, 'src/pages/shared/theme.css'), 'utf8')),
-    withTools = new Map([...themeColors(readFileSync(join(ROOT, TOOL_PAGES, 'tools.css'), 'utf8')), ...shared]);
   let count = 0,
     fixable = 0,
     rewritten = 0;
   for (const file of files) {
-    const colors = file.startsWith(TOOL_PAGES) ? withTools : shared;
+    const colors = colorsFor(file);
     let source = readFileSync(join(ROOT, file), 'utf8'),
       faults: Fault[];
     try {
