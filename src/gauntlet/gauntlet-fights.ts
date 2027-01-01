@@ -55,54 +55,83 @@ export function missionAt(
   );
 }
 
-export function stopFight(
+/** What the fight at this stop is started with. */
+export function stopFight(config: StopRules, { mission }: Stop, fighters: Fighters): StopFight {
+  const special = mission && missionAt(config, mission);
+  if (special) return specialMission(config, special, fighters);
+  if (mission?.id === RAID) return { ...sideAgainstSide(fighters), convoy: convoyToRaid(config, fighters.ours.length) };
+  if (mission?.id === TUG) return { ...sideAgainstSide(fighters), tug: { side: OURS, spec: config.missions.tugs } };
+  return fighters.ours.length === 1 ? oneAgainstOne(fighters) : sideAgainstSide(fighters);
+}
+
+/** One of the missions of config/missions.json, which brings its own enemies. */
+function specialMission(
   config: StopRules,
-  { mission }: Stop,
-  { ours, foes, skill, hazards, seed }: Fighters,
+  mission: MissionConfig,
+  { ours, skill, hazards, seed }: Fighters,
 ): StopFight {
-  const flown = ours.map(({ ship, crew }): Seat => ({ ship, crew, human: true })),
-    players = ours.length;
-  const { convoy } = config.gauntlet,
-    { convoys, tugs, list } = config.missions,
-    special = mission && missionAt(config, mission);
-  if (mission && special) {
-    const rules = { ...missionRules(config), list: list.map((m) => (m.id === special.id ? special : m)) };
-    const { seats, ...fight } = missionFight(
-      rules,
-      config.ships,
-      { id: special.id, level: skill },
-      ours.map((o) => o.ship),
-      players,
-      seed,
-    );
-    // (Alone against a stream of enemies nobody is saved by the clock: the way out still has to be reached.)
-    const leaves = special.kind === 'holdOut' && {
-      holdOut: { side: OURS, seconds: special.seconds!, exit: true },
-      wayOut: config.campaign.retreat,
-    };
-    return { ...fight, ...leaves, seats: seats.map((seat, i) => ({ ...seat, ...flown[i] })), seed, hazards };
-  }
-  const raid = mission?.id === RAID,
-    tug = mission?.id === TUG;
-  if (!raid && !tug && players === 1) return { seats: [...flown, { ship: foes[0], skill }], seed, hazards };
-  const teamFleets = [ours.map((o) => o.ship), [...foes]],
+  const { seats, ...fight } = missionFight(
+    rulesWith(config, mission),
+    config.ships,
+    { id: mission.id, level: skill },
+    ours.map((o) => o.ship),
+    ours.length,
+    seed,
+  );
+  const flown = playerSeats(ours);
+  return {
+    ...fight,
+    ...(mission.kind === 'holdOut' && holdOutAndLeave(config, mission)),
+    seats: seats.map((seat, i) => ({ ...seat, ...flown[i] })),
+    seed,
+    hazards,
+  };
+}
+
+/** The rules of the missions, with this one in place of the one of the same name. */
+const rulesWith = (config: StopRules, mission: MissionConfig) => ({
+  ...missionRules(config),
+  list: config.missions.list.map((m) => (m.id === mission.id ? mission : m)),
+});
+
+/** Alone against a stream of enemies nobody is saved by the clock: the way out still has to be reached. */
+const holdOutAndLeave = (
+  { campaign }: StopRules,
+  { seconds }: MissionConfig,
+): Pick<StopFight, 'holdOut' | 'wayOut'> => ({
+  holdOut: { side: OURS, seconds: seconds!, exit: true },
+  wayOut: campaign.retreat,
+});
+
+/** The players' seats: each with their ship and the crew it has left. */
+const playerSeats = (ours: Fighters['ours']): Seat[] => ours.map(({ ship, crew }) => ({ ship, crew, human: true }));
+
+const oneAgainstOne = ({ ours, foes, skill, seed, hazards }: Fighters): StopFight => ({
+  seats: [...playerSeats(ours), { ship: foes[0], skill }],
+  seed,
+  hazards,
+});
+
+/** All the players on one side, and all that come for them on the other. */
+function sideAgainstSide({ ours, foes, skill, seed, hazards }: Fighters): StopFight {
+  const flown = playerSeats(ours),
+    teamFleets = [ours.map((o) => o.ship), [...foes]],
     sides = [...ours.map(() => OURS), ...foes.map(() => THEIRS)];
   return {
     seats: teamSeats(teamFleets, sides).map((seat, i): Seat => ({ ...seat, ...(flown[i] ?? { skill }) })),
     seed,
     hazards,
     teamFleets,
-    ...(raid && {
-      convoy: {
-        side: THEIRS,
-        count: convoy.transports,
-        spec: { ...convoys, hp: forPlayers(convoy.hp, players) },
-        wins: Math.min(convoy.stop, convoy.transports),
-      },
-    }),
-    ...(tug && { tug: { side: OURS, spec: tugs } }),
   };
 }
+
+/** The convoy that so many players are to stop. */
+const convoyToRaid = ({ gauntlet: { convoy }, missions }: StopRules, players: number): StopFight['convoy'] => ({
+  side: THEIRS,
+  count: convoy.transports,
+  spec: { ...missions.convoys, hp: forPlayers(convoy.hp, players) },
+  wins: Math.min(convoy.stop, convoy.transports),
+});
 
 /** How good a pilot an ace is: one better than the others there. */
 export const aceSkill = (skill: Skill): Skill => SKILLS[Math.min(SKILLS.length - 1, SKILLS.indexOf(skill) + 1)];

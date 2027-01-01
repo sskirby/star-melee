@@ -28,21 +28,15 @@ const STEEPEST = 0.5;
 
 /** The map of a run: which kinds there are in each column is in the config, and where they lie, the ways and the missions are drawn. */
 export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'missions'>, seed: number): GauntletMap {
-  const rng = makeRng((seed ^ MAP_SEED) >>> 0);
-  let left: GauntletMission[] = [];
-  const nextMission = (): GauntletMission | undefined => {
-    if (!left.length) left = shuffled(missions, rng); // (each comes once before any comes again)
-    return left.pop();
-  };
+  const rng = makeRng((seed ^ MAP_SEED) >>> 0),
+    nextMission = missionsInTurn(missions, rng);
   const map = fights.map(({ stops = ['ship'], boss }, i) => {
-    const last = i === fights.length - 1,
+    const isEnd = i === 0 || i === fights.length - 1,
       kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
     return kinds.map((kind, k): Stop => {
       const mission = kind === 'boss' ? boss : kind === 'mission' ? nextMission() : undefined;
-      // (A mod may have a mission or a boss without saying which, or begin or end at a dock.)
       return {
-        kind:
-          ((kind === 'boss' || kind === 'mission') && !mission) || (kind === 'dock' && (!i || last)) ? 'ship' : kind,
+        kind: isPossible(kind, mission, isEnd) ? kind : 'ship',
         ...(mission && { mission }),
         y: (k + 0.5) / kinds.length,
         to: [],
@@ -51,6 +45,21 @@ export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
   });
   map.slice(0, -1).forEach((column, i) => lay(column, map[i + 1], rng));
   return map;
+}
+
+/** Draws one mission after the other. Each comes once before any comes again. */
+function missionsInTurn(missions: readonly GauntletMission[], rng: Rng): () => GauntletMission | undefined {
+  let left: GauntletMission[] = [];
+  return () => {
+    if (!left.length) left = shuffled(missions, rng);
+    return left.pop();
+  };
+}
+
+/** A mod may have a mission or a boss without saying which, or begin or end at a dock. */
+function isPossible(kind: StopKind, mission: GauntletMission | undefined, isEnd: boolean): boolean {
+  if (kind === 'boss' || kind === 'mission') return !!mission;
+  return kind !== 'dock' || !isEnd;
 }
 
 /**
@@ -88,16 +97,20 @@ export function drawAces(
   each = 1,
 ): ShipConfig[][] {
   const used = new Set(taken.map((s) => s.id));
-  return fights.map(({ score: [min, max] }, i) =>
+  return fights.map(({ score }, i) =>
     Array.from({ length: each }, () => {
-      const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max),
-        others = ships.filter((s) => !used.has(s.id)),
-        pool = others.length ? others : ships;
-      const nearest = Math.min(...pool.map(off)),
+      const others = ships.filter((s) => !used.has(s.id)),
         draw = (s: ShipConfig) => hashText(`${seed} ace ${i} ${s.id}`);
-      const [ace] = pool.filter((s) => off(s) === nearest).sort((a, b) => (draw(a) < draw(b) ? -1 : 1));
+      const [ace] = nearestTo(score, others.length ? others : ships).sort((a, b) => (draw(a) < draw(b) ? -1 : 1));
       used.add(ace.id);
       return ace;
     }),
   );
+}
+
+/** The ships with a score in this range, or if there are none, those that are the least outside it. */
+function nearestTo([min, max]: GauntletFight['score'], ships: readonly ShipConfig[]): ShipConfig[] {
+  const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max),
+    nearest = Math.min(...ships.map(off));
+  return ships.filter((s) => off(s) === nearest);
 }
