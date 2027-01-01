@@ -6,10 +6,12 @@ import { goalFight, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../../fight-setup/missions.ts';
 import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/seats.ts';
 import { starters, TEAMS } from '../../sim/sides.ts';
+import { isOut } from '../../sim/gates.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../../config/types.ts';
 import { GameMode } from './mode.ts';
+import { DIALOG_GRACE_SECONDS } from '../online-room.ts';
 import { newSeed } from '../../maths/chance.ts';
 
 /** What a fight goes by besides its ships and pilots: each player's side, if there are teams, and what the two fight about, or their mission. */
@@ -99,6 +101,47 @@ export class MeleeMode extends GameMode {
       );
   }
 
+  /** The players at this screen who have no ship left in a fight that is still to be decided. */
+  get out(): number[] {
+    const { game } = this,
+      { world } = game;
+    if (!this.on || game.state !== 'playing' || !world || world.endTimer !== null) return [];
+    return game.playersHere().filter((i) => isOut(world, world.ships[i]));
+  }
+
+  /** Nobody who flies here has anything left to fly, up to the result of an offline melee: a phone's flight controls can go. */
+  get grounded(): boolean {
+    const { game } = this,
+      { world } = game;
+    if (!this.on || game.online || game.state !== 'playing' || !world) return false;
+    const here = game.playersHere();
+    return here.length > 0 && here.every((i) => isOut(world, world.ships[i]));
+  }
+
+  /** Nobody who flies here has a ship left, so they may go straight to the result. (Not online, where others are still playing.) */
+  get maySkip(): boolean {
+    const { game } = this,
+      { length } = this.out;
+    return !game.online && !game.skipping && length > 0 && length === game.playersHere().length;
+  }
+
+  /** Work out the rest of the fight unseen (MatchFlow.playWorld), and show its result. */
+  skip(): void {
+    const { game } = this;
+    if (!this.maySkip) return;
+    countEvent('melee/skipped');
+    game.skipping = true;
+    game.countIn(); // (there is nobody to count down for)
+    game.silence();
+    game.render();
+  }
+
+  override fightKeys(): void {
+    const { game } = this,
+      enter = game.unlessFlown('Enter');
+    if (enter && this.maySkip && game.keys.consumeEnter()) this.skip();
+  }
+
   /** (Online only the host knows whether they are still the same: it tells the others the score.) */
   override contenders(): string[] | null {
     const { game } = this,
@@ -138,6 +181,10 @@ export class MeleeMode extends GameMode {
         `goal/${goal.kind}/${world!.held ? (goal.kind === 'tug' ? 'towed' : goal.kind === 'tow' ? (world!.winner === goal.attackers ? 'burned' : 'saved') : world!.winner === goal.attackers ? 'stopped' : 'got-away') : 'fleet-lost'}`,
       );
     super.fightOver(result);
+    // (Enter was offered to go to this result: one meant for that may come just after, or once too often.)
+    const here = game.playersHere();
+    if (!online && here.length && here.every((i) => isOut(world!, world!.ships[i])))
+      game.resultGrace = DIALOG_GRACE_SECONDS;
   }
 
   override fightInfo() {

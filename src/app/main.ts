@@ -808,7 +808,7 @@ export class Game extends MatchFlow {
 
   /** Whoever plays here can't just now (see watchLookAway): a local match, or a replay, waits until they say to go on. */
   lookedAway(): void {
-    if (this.rewatch.reel) return; // (it is soon over, and has nothing to go on with)
+    if (this.rewatch.reel || this.skipping) return; // (it is soon over, and nobody flies in it)
     if (this.rewatch.replay) {
       this.rewatch.replay.held = false; // (letting go of the timeline may go unnoticed)
       if (!this.rewatch.replay.paused) this.rewatch.pause();
@@ -920,8 +920,14 @@ export class Game extends MatchFlow {
       : this.unlessFlown(HIGHLIGHTS_KEY);
   }
 
-  showHighlights(then: () => void): boolean {
-    return this.rewatch.showHighlights(then);
+  showHighlights(then: () => void, skipped: boolean): boolean {
+    return this.rewatch.showHighlights(then, skipped);
+  }
+  skippedTo(world: World): void {
+    world.drainEvents();
+    this.renderer.cut(world, new Map());
+    this.renderer.updateCamera(world, 0, true);
+    this.sound.newFight(this.renderer.ownSeats); // (or what went on unheard would sound now)
   }
   forgetReplay(): void {
     this.rewatch.forget();
@@ -952,7 +958,8 @@ export class Game extends MatchFlow {
   frame(at: number): void {
     const now = Math.max(at, this.last);
     if (this.played && now - this.last < UP_WITHIN_MS) this.isUp();
-    if (this.matchStats && this.fighting && this.startsIn <= 0) this.matchStats.frame(now - this.last);
+    if (this.matchStats && this.fighting && this.startsIn <= 0 && !this.skipping)
+      this.matchStats.frame(now - this.last);
     this.frameMs = at - this.last;
     const passed = (now - this.last) / 1000,
       dt = Math.min(0.1, passed);
@@ -1203,7 +1210,8 @@ export class Game extends MatchFlow {
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
     if (this.current && !this.current.keysFirst && this.choosing && !this.parted) this.choosingKeys(this.current, dt);
     if (this.state === 'menu' || this.state === 'over') {
-      if (this.keys.consumeEnter()) this.startMatch();
+      this.resultGrace -= dt;
+      if (this.keys.consumeEnter() && (this.state === 'menu' || this.resultGrace <= 0)) this.startMatch();
     }
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
     if (this.rewatch.possible && !this.rewatch.replay && this.keys.consume(this.replayKey)) this.rewatch.watch();
@@ -1299,7 +1307,8 @@ export class Game extends MatchFlow {
       (CARD_SCREENS.includes(this.overlay) || this.onlinePaused) /* (its pause screen is up over no overlay) */
     )
       this.portraits.work(); // (the pictures that these screens asked for)
-    const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
+    // (The campaign's map hides the arena. While a fight is worked out unseen the last picture stays, but a pause is drawn.)
+    const drawing = this.rendering && this.overlay !== 'campaign' && !(this.skipping && this.state === 'playing');
     const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;
     if (due) {
@@ -1318,7 +1327,7 @@ export class Game extends MatchFlow {
     this.holdSound();
     if (this.onlinePaused || this.resuming) {
       /* the sound is held */
-    } else if (standstill || this.choosing) this.sound.reset();
+    } else if (standstill || this.choosing || this.skipping) this.sound.reset();
     else if (running) {
       const v = this.renderer.view;
       this.sound.update(
@@ -1336,6 +1345,9 @@ export class Game extends MatchFlow {
       this.rewatch.toldMoment?.at,
       this.campaign.mayRetreat,
       this.countdown,
+      this.melee.out.join(),
+      this.melee.grounded,
+      this.skipping,
       this.newRule?.id,
       this.onlinePaused,
       (this.state === 'paused' || this.onlinePaused) && this.pace.still,

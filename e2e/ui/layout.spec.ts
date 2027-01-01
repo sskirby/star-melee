@@ -500,6 +500,26 @@ for (const device of ['computer', 'touch'] as const)
         });
         if (mode === 'duel') await look(page, 'duel without a rule, paused', { sizes: PAUSE_SIZES[device] });
         if (mode === 'practice') continue;
+        // Whoever flies here has lost their last ship, and two of the others fly on: the note that says so, with its button.
+        if (mode === 'melee') {
+          await page.evaluate(() => {
+            const g = window.starMelee;
+            g.togglePause();
+            g.startsIn = 0;
+            g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+            const w = g.world!;
+            for (const i of g.playersHere()) {
+              (w.fleets as unknown as unknown[][])[i].length = 1;
+              w.ships[i].invuln = w.ships[i].arriving = w.ships[i].shield = 0;
+              w.damageShip(w.ships[i], 9999);
+            }
+            g.tick(1 / 60);
+          });
+          await expect(page.locator('#btn-skip-fight')).toBeVisible();
+          await look(page, 'a melee with its players out');
+          await message(page, 'with its players out');
+          await page.evaluate(() => window.starMelee.togglePause());
+        }
         await page.evaluate(() => {
           const g = window.starMelee;
           g.togglePause();

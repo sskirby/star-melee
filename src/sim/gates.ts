@@ -78,6 +78,9 @@ export function shipsToCome(world: World, s: Ship): number {
         Math.max(0, world.fleets[s.player].length - placeAfter(world, s.returns ? { ...s, returns: false } : s));
 }
 
+/** Has the player of this ship none left: it is lost, and no other is to come? */
+export const isOut = (world: World, s: Ship): boolean => !s.alive && shipsToCome(world, s) <= 0;
+
 /** The ship its player flies after this one, if any. */
 export function shipAfter(world: World, s: Ship): ShipConfig | undefined {
   const fleet = world.fleets[s.player];

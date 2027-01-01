@@ -47,7 +47,7 @@ import { pickedNews } from '../gauntlet/ui/coop-ui.tsx';
 import { deletingNews, sendingNews, unsentNews } from '../gauntlet/ui/gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from '../campaign/ui/campaign-ui.tsx';
 import { guardClicks } from '../browser/double-clicks.ts';
-import { rematchCrowdNote } from '../melee/ui/melee-ui.tsx';
+import { outNews, OutNote, rematchCrowdNote } from '../melee/ui/melee-ui.tsx';
 import { HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './kit/player-name-box.tsx';
 import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
@@ -272,7 +272,8 @@ export function App({ g }: GameProps) {
     if (fighting && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.blur();
   }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null,
-    flying = touchP !== null && !g.onlinePaused;
+    // (No controls for one who has nothing left to fly: they would lie over the button to the result.)
+    flying = touchP !== null && !g.onlinePaused && !g.melee.grounded;
   // By touch a message goes at a tap on it, as it may lie over buttons (one with a button of its own only at its ✕, as a tap may miss that button).
   // Not in a fight, where thumbs come down anywhere.
   const closes = g.touchUi && (ov !== null || g.onlinePaused);
@@ -296,8 +297,9 @@ export function App({ g }: GameProps) {
             typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
-        {((ov === null && !g.onlinePaused) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
+        {((ov === null && !g.onlinePaused && !g.skipping) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
+        {ov === null && !g.onlinePaused && <OutNote g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && (
           <Float
@@ -595,6 +597,7 @@ function Announcer({ g }: GameProps) {
   const onResult = g.overlay === 'over' || g.overlay === 'replay' || !!g.rewatch.reel?.again; // (or it is read again after them)
   const lines: Record<string, string | null | undefined> = {
     toast: g.toastText,
+    out: g.overlay === null ? outNews(g) : '',
     'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),

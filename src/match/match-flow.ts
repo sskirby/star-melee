@@ -150,6 +150,8 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
 const RULE_SECONDS = 4;
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
 const GO_SECONDS = 0.8;
+/** How long a frame may spend on a fight that is worked out unseen (MeleeMode.skip), in milliseconds: the page stays responsive. */
+const SKIP_FRAME_MS = 30;
 
 export abstract class MatchFlow {
   /** Which release this page runs, as the other player of an online game is told. (A field for the tests, which set it.) */
@@ -242,6 +244,10 @@ export abstract class MatchFlow {
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
   resultWorld: World | null = null;
+  /** The rest of the fight on screen is being worked out unseen, to get to its result (MeleeMode.skip). */
+  skipping = false;
+  /** Seconds for which Enter still starts no rematch, on a result that it could have skipped to (MeleeMode.fightOver). */
+  resultGrace = 0;
 
   constructor(config: Config, tweaks: TweakInfo = {}) {
     this.config = config;
@@ -906,12 +912,13 @@ export abstract class MatchFlow {
     this.resultWorld = null;
     this.forgetReplay();
     this.hands = [];
+    this.skipping = false;
     world.onEvent = (ev, w) => {
       if (ev.type === 'over' && this.state !== 'playing') return; // the menu's demo counts for nothing
       this.usage?.happened(ev, w);
       const ahead = this.online?.ahead;
       if (ahead?.truth === w) ahead.confirmed(ev);
-      else this.happened(ev, w);
+      else if (!this.skipping) this.happened(ev, w);
     };
     this.controllers = world.ships.map(
       (s, i): Controller =>
@@ -1047,7 +1054,7 @@ export abstract class MatchFlow {
 
   /** The countdown starts, if there is one. */
   countIn(): void {
-    const all = this.countdownSeconds,
+    const all = this.skipping ? 0 : this.countdownSeconds,
       { time } = this.shown!;
     this.startsIn = all || -GO_SECONDS;
     if (all || !time) this.waited = -time;
@@ -1099,6 +1106,10 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- going on
 
   showResult() {
+    const skipped = this.skipping;
+    this.skipping = false;
+    this.resultGrace = 0;
+    if (skipped) this.skippedTo(this.world!);
     this.endTracking('finished');
     this.crewLeft = this.world ? resultOf(this.world).crew : [];
     const mode = this.current!,
@@ -1112,15 +1123,17 @@ export abstract class MatchFlow {
         this.playResult(cue);
       };
     this.recording?.noteLosses();
-    if (!this.showHighlights(show)) show();
+    if (!this.showHighlights(show, skipped)) show();
   }
 
-  /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. (Only the page can.) */
-  showHighlights(_then: () => void): boolean {
+  /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. (Only the page can.) `skipped`: the player asked for the result, so they are only there to be asked for. */
+  showHighlights(_then: () => void, _skipped: boolean): boolean {
     return false;
   }
   /** Nothing of the last fight is watched again any more. */
   forgetReplay(): void {}
+  /** The fight on screen has been worked out unseen, up to here: what is drawn of it is behind. */
+  skippedTo(_world: World): void {}
 
   /** Time passes in this state. */
   get running(): boolean {
@@ -1146,30 +1159,20 @@ export abstract class MatchFlow {
       if (this.startsIn > 0) return;
     }
     const play = () => {
+      if (this.skipping) {
+        for (const until = performance.now() + SKIP_FRAME_MS; !world.over && performance.now() < until; )
+          this.playStep(world);
+        world.drainEvents(); // what happened on the way is not for showing
+        this.acc = 0;
+        return;
+      }
       this.acc += dt;
       let steps = 0;
       while (this.acc >= world.dt && steps++ < 30) {
-        // (Before the pilots look, as in a replay.)
-        if (this.current && this.state === 'playing') {
-          this.current.beforeStep(world);
-          if (this.startsIn > 0) {
-            this.acc = 0;
-            break;
-          }
+        if (!this.playStep(world)) {
+          this.acc = 0;
+          break;
         }
-        // After an online duel ends the ships just drift; nobody steers them any more.
-        const inputs =
-          this.online?.gauntlet.alone && this.state === 'playing'
-            ? this.online.gauntlet.inputsAlone()
-            : this.online && this.state !== 'menu'
-              ? []
-              : this.controllers.map((c, i) =>
-                  'ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {},
-                );
-        if (this.state !== 'over') this.recording?.addInputs(inputs); // (the menu's demo too: an error in it is reported with it)
-        if (this.state === 'playing') this.usage?.step();
-        if (!world.over) this.current?.played(inputs as Input[]);
-        world.step(inputs);
         this.acc -= world.dt;
         // The result is that of the step that ended the fight, however many steps this frame has, or a replay would come to another.
         if (world.over && this.state === 'playing') break;
@@ -1187,6 +1190,29 @@ export abstract class MatchFlow {
       this.current!.fightOver(resultOf(this.world!));
     }
     if (this.world!.over && this.state === 'menu') this.startDemo();
+  }
+
+  /** Play one step of the fight on screen. False if the fight waits for a countdown instead. */
+  private playStep(world: World): boolean {
+    // (Before the pilots look, as in a replay.)
+    if (this.current && this.state === 'playing') {
+      this.current.beforeStep(world);
+      if (this.startsIn > 0) return false;
+    }
+    // After an online duel ends the ships just drift; nobody steers them any more.
+    const inputs =
+      this.online?.gauntlet.alone && this.state === 'playing'
+        ? this.online.gauntlet.inputsAlone()
+        : this.online && this.state !== 'menu'
+          ? []
+          : this.controllers.map((c, i) =>
+              'ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {},
+            );
+    if (this.state !== 'over') this.recording?.addInputs(inputs); // (the menu's demo too: an error in it is reported with it)
+    if (this.state === 'playing') this.usage?.step();
+    if (!world.over) this.current?.played(inputs as Input[]);
+    world.step(inputs);
+    return true;
   }
 
   // ---------------------------------------------------------------- pausing and leaving

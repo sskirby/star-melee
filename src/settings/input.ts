@@ -173,7 +173,7 @@ export class Keyboard {
 
   /**
    * Was Enter pressed, for a screen to do something at? A ship that fires with it doesn't, until it is pressed again.
-   * Ask only where Enter means that, never in a fight.
+   * Ask only where Enter means that: in a fight only once nobody who flies with it has a ship.
    */
   consumeEnter(): boolean {
     const [key] = this.enterKeys.filter((key) => this.consumeForScreen(key));

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
 import { framed } from '../../../src/sim/framing.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
-import { CLOSING_SECONDS, swapShip } from '../../../src/sim/gates.ts';
+import { CLOSING_SECONDS, isOut, swapShip } from '../../../src/sim/gates.ts';
 import { afflict, openWell, spawnProjectile } from '../../../src/sim/projectiles.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
@@ -614,4 +614,16 @@ test('no gate opens on a singularity', () => {
   const { x, y } = opensAt(),
     other = opensAt({ x, y });
   assert.ok(other.w.clearOfBodies(other, MARLIN.radius), `${other.x}, ${other.y}`);
+});
+
+test('a player with a ship to come is not out, though theirs is lost', () => {
+  const w = four();
+  lose(w, 1);
+  assert.equal(isOut(w, w.ships[1]), false);
+});
+
+test('a player who has lost their last ship is out', () => {
+  const w = four([[], [], [], []]);
+  lose(w, 1);
+  assert.equal(isOut(w, w.ships[1]), true);
 });
