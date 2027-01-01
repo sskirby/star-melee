@@ -106,7 +106,7 @@ the instructions cold, and checks each command and claim against the repository.
 Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, and whether
 `main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:
 which rule, and how to split or name it instead. One finding for each test file is enough.
-So is code the PR adds or changes that breaks a rule of "Code that reads well" in `CLAUDE.md` or uses a word against `.claude/rules/words.md`: which rule, and what to
+So is code outside the tests that the PR adds or changes and that breaks a rule of "Code that reads well" in `CLAUDE.md` or uses a word against `.claude/rules/words.md`: which rule, and what to
 write instead. One finding for each function is enough, and none for code the PR only moves.
 Ask them to report everything they believe is real and leave the weeding to step 3.
 

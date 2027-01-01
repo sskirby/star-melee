@@ -20,14 +20,14 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | projectile | What a weapon fires and is then in the world | shot, which is the act of firing ("its own shot", "shot down", "bank shot") |
 | thing | Anything in the world (`thingCount`) | body |
 | body | Anything round that collides (`Body`) | |
-| solid body | The central body or a singularity: what stops ships and projectiles. An asteroid isn't one | body |
-| zone | A lingering area: a storm, a light wall, a tear, a fold | field, which is the asteroid field |
+| solid body | The central body or a singularity: what stops ships and projectiles. An asteroid isn't one. "The body" alone is fine where only the central body can be meant | body, for either of the two |
+| zone | A round area that lingers (`Zone`): a storm, a flak cloud, fire, a tear, a fold. A light wall isn't one | field, which is the asteroid field, or the directory for zones, walls and singularities |
 | wreck | A ship that is lost, or that is towed | hulk |
 | enemy | Whoever is on another side | foe |
 | fight | From the first step to the result | match or battle, which can be several |
 | roll | To pick by chance (`rollByWeight`) | draw |
 | salvo | Several volleys by one press | burst, round |
-| burst | What a projectile does that breaks into others | |
+| burst | What a projectile does that comes apart: into shards, a flak cloud or flames | |
 | destroy | To end a drone, a limpet or a projectile | kill, drop |
 | subvert | To take over an enemy's projectiles and drones | turn |
 | half width | How wide a beam is to each side | reach, which is how far it gets |
