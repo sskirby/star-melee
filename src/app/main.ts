@@ -489,6 +489,7 @@ export class Game extends MatchFlow {
       readJson: (path) => this.readJson(path),
       ships: this.ownConfig.ships,
       apply: (files) => this.applyTweaks(files),
+      onNewShip: (id) => this.pickNewShip(id),
       onChange: () => {
         this.redraw = true; // (whether Close has to be held)
       },

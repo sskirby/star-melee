@@ -20,6 +20,7 @@ import {
   checkTweakFiles,
 } from '../config/tweaks.ts';
 import { shipTweaks, SOUNDS } from '../config/ship-tweaks.ts';
+import { browserStorage, keepIn } from '../browser/storage.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -39,6 +40,9 @@ const FIXED_FILES: [path: string, label: string][] = [
 const SHIPS_FOLDER = 'config/ships/';
 /** Is it in the ships' folder, as every ship's file is, and the ship list? */
 export const isInShips = (path: string): boolean => path.startsWith(SHIPS_FOLDER);
+
+/** What the file that was open is kept under. */
+const FILE_KEY = 'starMelee.tweakedFile';
 
 /** The most mistakes, or clashes of an import, to list under the text box. */
 const MOST_PROBLEMS_LISTED = 8;
@@ -92,7 +96,11 @@ export interface ConfigEditsOptions {
   /** Play with these tweaks without reloading the page. Returns what happened, for the editor to say. */
   apply: (files: TweakFiles) => string;
   reload: () => void;
+  /** This new ship, the last one that was copied, is saved and on the ship list, and the page is about to load afresh, or plays with it already. */
+  onNewShip: (id: string) => void;
   store?: TweakStore;
+  /** Keeps which file was open over a reload, for this tab alone. */
+  tab?: Pick<Storage, 'getItem' | 'setItem'> | null;
 }
 
 export class ConfigEdits {
@@ -101,7 +109,9 @@ export class ConfigEdits {
   ships: Pick<ShipConfig, 'id' | 'name'>[];
   apply: (files: TweakFiles) => string;
   reload: () => void;
+  onNewShip: (id: string) => void;
   store: TweakStore;
+  private readonly tab: ConfigEditsOptions['tab'];
   /** Opened while hosting online: saved tweaks are applied without reloading, which would drop the connection. */
   live = false;
   /** Path -> the game's own file (or null if it has none). */
@@ -125,27 +135,57 @@ export class ConfigEdits {
   said: Said = { text: '', isError: false };
   /** The mistakes that Save anyway accepts (problemText): those it was offered for, and those it accepted before. */
   doubts: string[] = [];
+  /** The files of the ships that were copied since the last save, in that order. */
+  private copies: string[] = [];
   /** The import that waits for the player to pick a side, for as long as the message that asks is there. */
   private clashing: { imported: Imported; clashes: Clash[]; question: string } | null = null;
 
-  constructor({ view, readJson, ships, apply, reload, store = new TweakStore() }: ConfigEditsOptions) {
+  constructor({
+    view,
+    readJson,
+    ships,
+    apply,
+    reload,
+    onNewShip,
+    store = new TweakStore(),
+    tab = browserStorage('sessionStorage'),
+  }: ConfigEditsOptions) {
     this.view = view;
     this.readJson = readJson;
     this.ships = ships;
     this.apply = apply;
     this.reload = reload;
+    this.onNewShip = onNewShip;
     this.store = store;
+    this.tab = tab;
   }
 
-  open(path: string = this.current ?? FIXED_FILES[0][0]): void {
+  /** Open this file, or the one that was open last, also before the page loaded afresh. */
+  open(path?: string): void {
     this.saved = this.store.load();
-    this.select(path);
+    this.select(path ?? this.fileToOpen());
+  }
+
+  /** The one that was open last, or the first if that is not there, as a ship that is gone with its tweak. */
+  private fileToOpen(): string {
+    const last = this.current ?? this.fileBeforeReload(),
+      files = this.fileList().map(({ path }) => path);
+    return last !== null && files.includes(last) ? last : files[0];
+  }
+
+  private fileBeforeReload(): string | null {
+    try {
+      return this.tab?.getItem(FILE_KEY) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** The editor closes: whatever isn't saved goes, and so does a file still being read for an import, as a match may be on by then. */
   discard(): void {
     this.reading = null;
     this.clashing = null;
+    this.copies = [];
     this.drafts.clear();
   }
 
@@ -156,12 +196,22 @@ export class ConfigEdits {
 
   select(path: string): void {
     this.current = path;
+    this.rememberFile(path);
     this.defaultText = pretty(this.shippedFile(path));
     this.savedText = pretty(this.effective(path));
     this.text = this.drafts.get(path) ?? this.savedText;
     this.view.showFile();
     this.status('');
     this.listFiles();
+  }
+
+  /** For when the page has loaded afresh. */
+  private rememberFile(path: string): void {
+    try {
+      keepIn(this.tab ?? null, FILE_KEY, path, 'sessionStorage');
+    } catch {
+      /* then the editor opens on its first file */
+    }
   }
 
   /** The player changed the text to this. */
@@ -392,6 +442,7 @@ export class ConfigEdits {
     this.setDraft(shipPath(id), ship);
     index.ships = [...index.ships, id];
     this.setDraft(SHIP_LIST, index);
+    this.copies.push(shipPath(id));
     this.select(shipPath(id));
     this.status(`New ship "${id}" added to the ship list. Change it, then ${this.saveName}.`);
   }
@@ -506,16 +557,25 @@ export class ConfigEdits {
     this.saved = files;
     if (!this.live) {
       this.status(`${done}. Reloading...`);
+      this.tellOfNewShip();
       this.reload();
       return;
     }
     try {
       const said = this.apply(files);
+      this.tellOfNewShip();
       this.select(this.current!); // the marks now show the saved file
       this.status(`${done}. ${said}`);
     } catch (e) {
       this.failed(e as Error);
     }
+  }
+
+  private tellOfNewShip(): void {
+    const listed = (this.savedList(this.saved).ships ?? []).map(shipPath),
+      last = this.copies.findLast((path) => listed.includes(path)); // (not one that was deleted again)
+    this.copies = [];
+    if (last) this.onNewShip(this.effective(last).id); // (the player may have given it another id than its file's)
   }
 
   /** Add the tweaks in this file to the saved ones, and play with them. */

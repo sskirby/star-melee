@@ -207,8 +207,10 @@ test('copy a ship into a new one that can be picked', async ({ page }) => {
   await saveAndReload(page);
   expect((await shipCfg(page, 'my_talon'))?.name).toBe('Talon Interceptor II');
   await expect(page.locator('#players .ships li[data-id="my_talon"]').first()).toBeVisible();
-  // The new ship can be removed again.
-  await openEditor(page, 'config/ships/my_talon.json');
+  expect(await pickedShip(page)).toBe('my_talon');
+  // The new ship, on which the editor opens again, can be removed.
+  await openEditor(page);
+  await expect(page.locator('#tweaks .path')).toHaveText('config/ships/my_talon.json');
   await expect(page.locator('#tweaks .btn-default')).toHaveText('Delete ship');
   await page.click('#tweaks .btn-default');
   await saveAndReload(page);

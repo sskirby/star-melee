@@ -523,3 +523,21 @@ test('a host who has left the room saves with a reload, as anyone on their own',
   assert.equal(game.editor!.edits.said.text, 'Saved. Reloading...');
   assert.equal(reloads(p), 1);
 });
+
+test('a ship that the host has copied and saved is picked for the host on both screens', async () => {
+  const { p, r } = await hosting();
+  openTalon(p);
+  p.game.editor!.edits.copyShip('mine');
+  p.game.editor!.edits.save();
+  r.settle();
+  assert.deepEqual([p.game.picks[0].ship, r.guest.picks[0].ship], ['mine', 'mine']);
+});
+
+test('a ship that the host has copied and given another id is picked by that id', async () => {
+  const { p } = await hosting();
+  openTalon(p);
+  p.game.editor!.edits.copyShip('mine');
+  write(p, (talon) => ({ ...talon, id: 'other' }));
+  p.game.editor!.edits.save();
+  assert.equal(p.game.picks[0].ship, 'other');
+});
