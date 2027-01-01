@@ -354,7 +354,7 @@ const pausedCountdown = shared(countingDownAfterPause);
 
 test('after a pause the world, its picture and its sound stand still while it counts down', async () => {
   const { p, world, time, seen } = await pausedCountdown();
-  assert.equal(p.text('countdown'), '3');
+  p.assertStarts('countdown', '3');
   assert.deepEqual([world.time, seen.steps, seen.held], [time, 0, true]);
 });
 

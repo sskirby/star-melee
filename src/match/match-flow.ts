@@ -41,10 +41,12 @@ import { holdText } from '../campaign/campaign-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
+import { ReadyKeys } from './ready-keys.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
+import { packInput } from '../replay/packed-input.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
 import { Fight } from '../sim/fight.ts';
 import { MAX_THINGS, type World, type WorldOptions } from '../sim/world/world.ts';
@@ -238,6 +240,8 @@ export abstract class MatchFlow {
   startsIn = -GO_SECONDS;
   /** Seconds counted down so far, less those that the fight had gone on for before: with its own clock, how long it is since the countdown started. */
   waited = 0;
+  /** Who here is ready for the fight to begin before its countdown is over. */
+  readonly readyKeys = new ReadyKeys();
   /** What Esc, Enter or a button is being held for, and for how many seconds so far. `letGo`: Enter or a button was let go too early, so many seconds ago. `tap`: what Esc does if it is let go at once. */
   hold: {
     action: HeldAction;
@@ -1154,6 +1158,7 @@ export abstract class MatchFlow {
     const all = this.skipping ? 0 : this.countdownSeconds,
       { time } = this.shown!;
     this.startsIn = all || -GO_SECONDS;
+    this.readyKeys.startAfresh();
     if (all || !time) this.waited = -time;
   }
 
@@ -1161,7 +1166,8 @@ export abstract class MatchFlow {
   goesOnIn(seconds: number): void {
     const all = this.countdownSeconds;
     if (!all) return;
-    if (seconds > 0 || this.startsIn > 0) this.waited = all - seconds - this.shown!.time;
+    if (seconds > this.startsIn) this.readyKeys.startAfresh(); // (it starts anew)
+    if (seconds > 0) this.waited = all - seconds - this.shown!.time; // (not once it is over, which may be early)
     this.startsIn = seconds;
   }
 
@@ -1248,6 +1254,7 @@ export abstract class MatchFlow {
     // The match is over here, but the guest may have lost our word on the last ticks and still be
     // playing towards the end: keep sending it until it says it has it.
     if (hostTicks && this.state === 'over') hostTicks.flush();
+    this.noteReadyKeys();
     if (hostTicks && this.state === 'playing') this.online!.step(hostTicks, dt);
     else this.playWorld(dt);
   }
@@ -1268,9 +1275,33 @@ export abstract class MatchFlow {
     if (this.world!.over && this.state === 'menu') this.startDemo();
   }
 
-  /** The countdown to the fight goes on by `dt` seconds, and then the "Go!", if there is one. */
+  /** The countdown to the fight goes on by `dt` seconds, or ends at once if everyone is ready, and then the "Go!", if there is one. */
   private countDown(dt: number): void {
-    if (this.state === 'playing' && this.startsIn > -GO_SECONDS) this.goesOnIn(this.startsIn - dt);
+    if (this.state !== 'playing' || this.startsIn <= -GO_SECONDS) return;
+    const ready = this.startsIn > 0 && this.readyKeys.areReady(this.playersToCountIn());
+    this.goesOnIn(ready ? 0 : this.startsIn - dt);
+  }
+
+  /** What the players here press while it counts down, which may make them ready. (Online the host says if it did, by the keys it is sent: HostTicks.) */
+  private noteReadyKeys(): void {
+    if (!this.countdown || this.startsIn <= 0) return;
+    for (const ship of this.playersToCountIn()) this.readyKeys.note(ship, packInput(this.inputHere(ship)));
+  }
+
+  /** The players here who have a ship to begin with: the countdown is for them. */
+  private playersToCountIn(): number[] {
+    return this.playersHere().filter((i) => this.shown!.ships[i].alive);
+  }
+
+  /** Whether the player here who flies this ship is ready, while the countdown still goes on. */
+  readyInCountdown(ship: number): boolean {
+    if (this.startsIn <= 0) return false;
+    return this.online?.hostTicks?.ready.has(ship) ?? this.readyKeys.isReady(ship);
+  }
+
+  /** What a player here, who flies this ship, asks of it now. */
+  private inputHere(ship: number): Input {
+    return this.online ? this.online.localInput() : this.humanInput(this.playerAt(ship), undefined, ship);
   }
 
   /** Work the fight out for as long as a frame may take: nobody watches. */

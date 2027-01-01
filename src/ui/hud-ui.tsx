@@ -20,7 +20,7 @@ type GameProps = { g: Game };
 type PlayerProps = { g: Game; i: number };
 
 /** The labels of the keys that do `action` for player i's ship. Online, either set of keys flies your own ship; offline, each player has their own. */
-function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
+export function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
   const { players } = g.config.controls;
   const codes = (g.online ? players : [players[g.playerAt(i)]]).map((k) => k[action]).filter((c): c is string => !!c);
   return [...new Set(codes)].map(keyLabel);

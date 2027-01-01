@@ -606,6 +606,97 @@ test('a pause in the countdown starts it again from the top, however long it is 
   assert.deepEqual([numbers(p), game.world!.time], [['0: 5', '1: 5'], 0]);
 });
 
+test('a player who is alone skips the countdown by pressing a key with each hand', async () => {
+  const p = await duel([true, false]);
+  p.tick(30);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(2);
+  assert.ok(p.game.world!.time > 0);
+  assert.deepEqual(numbers(p), ['0: Go!']);
+});
+
+test('the two keys that skip a countdown may come one after the other', async () => {
+  const p = await duel([true, false]);
+  p.tick(2);
+  p.holdFor('KeyA', 3);
+  p.holdFor('KeyG', 3);
+  assert.ok(p.game.world!.time > 0);
+});
+
+for (const keys of [
+  ['KeyW', 'KeyD'],
+  ['KeyF', 'KeyG'],
+])
+  test(`${keys.join(' and ')}, of one hand, skip no countdown`, async () => {
+    const p = await duel([true, false]);
+    for (const key of keys) p.down(key);
+    assertCountsDown(p, [0]);
+  });
+
+test('of two at one keyboard, the one who skips their countdown is ready, and the other is still counted in', async () => {
+  const p = await duel();
+  p.tick(2);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(2);
+  assert.deepEqual([numbers(p), p.game.world!.time], [['0: Ready', '1: 3'], 0]);
+});
+
+test('the fight of two at one keyboard starts early once both have skipped their countdowns', async () => {
+  const p = await duel();
+  p.tick(2);
+  for (const key of ['KeyW', 'KeyF', 'KeyJ', 'Quote']) p.holdFor(key, 2);
+  assert.ok(p.game.world!.time > 0);
+});
+
+test('keys still held from before a pause skip nothing of the countdown after it', async () => {
+  const p = await duel([true, false]);
+  p.tick(240);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(2);
+  p.pauseAndGoOn();
+  assertCountsDown(p, [0]);
+});
+
+test('the clock of the start ring does not jump as a countdown is skipped', async () => {
+  const p = await duel([true, false]),
+    age = () => p.game.waited + p.game.world!.time;
+  p.tick(30);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(3);
+  assert.ok(age() < 0.6, `${age()} s`);
+});
+
+test('keys pressed before a pause skip nothing of the countdown after it', async () => {
+  const p = await duel();
+  p.tick(2);
+  p.holdFor('KeyW', 2);
+  p.holdFor('KeyF', 2);
+  p.press('Escape');
+  p.press('Escape');
+  p.tick(2);
+  assert.deepEqual(numbers(p), ['0: 3', '1: 3']);
+});
+
+test('nobody waits for a player whose ship is lost to skip the countdown after a pause', async () => {
+  const p = await openGame({ countdown: true }),
+    { game } = p;
+  game.setMode('melee');
+  game.seating.addSeat('player 2');
+  game.startMatch({ seed: 1 });
+  p.tick(240);
+  p.strikeOut(1);
+  p.tick(2);
+  const { time } = game.world!;
+  p.pauseAndGoOn();
+  p.holdFor('KeyW', 2);
+  p.holdFor('KeyF', 2);
+  assert.ok(game.world!.time > time);
+});
+
 for (const me of [0, 1]) {
   const alone = () => duel([me === 0, me === 1]);
 

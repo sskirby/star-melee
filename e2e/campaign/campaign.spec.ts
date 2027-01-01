@@ -382,9 +382,9 @@ async function lettingGoIsNoClick(page: Page): Promise<void> {
 async function launchIntoFight(page: Page): Promise<void> {
   await page.locator('#map-option-0').click();
   expect(await page.evaluate(() => window.starMelee.state)).toBe('playing');
-  await expect(page.locator('#countdown')).toHaveText('3');
+  await expect(page.locator('#countdown [data-number]')).toHaveText('3');
   await frames(page, 190);
-  await expect(page.locator('#countdown')).toHaveText('Go!');
+  await expect(page.locator('#countdown [data-number]')).toHaveText('Go!');
   const ship = await page.evaluate(() => window.starMelee.launchSpot(0)!),
     from = await page
       .locator('[data-launch]')
@@ -402,12 +402,12 @@ async function countdownFitsSmallWindows(page: Page): Promise<void> {
   await page.setViewportSize({ width: 640, height: 480 });
   const card = (await page.locator('#hud .p2').boundingBox())!,
     below = "below the ships' cards in a small window";
-  const numberTop = async () => (await page.locator('#countdown span').boundingBox())!.y;
+  const numberTop = async () => (await page.locator('#countdown [data-number]').boundingBox())!.y;
   expect(await numberTop(), below).toBeGreaterThan(card.y + card.height);
   await page.setViewportSize({ width: 560, height: 340 });
   expect(await numberTop(), below).toBeGreaterThan(card.y + card.height);
   await page.setViewportSize({ width: 800, height: 300 });
-  const low = (await page.locator('#countdown span').boundingBox())!;
+  const low = (await page.locator('#countdown [data-number]').boundingBox())!;
   expect(low.y + low.height, 'and all of it in a very low one').toBeLessThanOrEqual(300);
   await page.setViewportSize(size);
 }

@@ -26,6 +26,7 @@ export interface Link {
 /** The ticks of the fight, the same on every screen (HostTicks). */
 interface FightTicks {
   request: 'pause' | 'resume' | null;
+  readonly ready: ReadonlySet<number>;
   flush(): void;
 }
 
@@ -66,6 +67,7 @@ export interface OnlineRoom extends SeatingRoom {
   meleeNext: boolean;
   hostTweaks?: number;
   begin(): void;
+  localInput(): Input;
   close(): void;
   step(hostTicks: FightTicks, dt: number): void;
   playable(part: () => void): boolean;

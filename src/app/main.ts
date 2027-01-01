@@ -1458,7 +1458,7 @@ export class Game extends MatchFlow {
   }
 
   /**
-   * What changes on its own, all of it: what the keys on the buttons go by (the state), which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button),
+   * What changes on its own, all of it: what the keys on the buttons go by (the state), which ship each player has or has coming back, the countdown to a fight and the keys pressed in it, what is held (Esc, Enter or a button),
    * the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
    */
   private changesByItself(): string {
@@ -1468,6 +1468,7 @@ export class Game extends MatchFlow {
       this.rewatch.toldMoment?.at,
       this.campaign.mayRetreat,
       this.countdown,
+      this.countdown && this.startsIn > 0 && this.keysInCountdown(),
       this.melee.out.join(),
       this.melee.grounded,
       this.skipping,
@@ -1479,6 +1480,16 @@ export class Game extends MatchFlow {
       this.online && netInfoText(this.online),
       this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled],
     ].join('|');
+  }
+
+  /** For each player here while it counts down: where their ship is drawn, which their keys are by, which of these they have pressed, and whether they are ready. */
+  private keysInCountdown(): string {
+    const players = this.playersHere().map((i) => {
+      const spot = this.launchSpot(i),
+        pressed = Object.values(this.readyKeys.pressedFor(i));
+      return [spot && [Math.round(spot.x), Math.round(spot.y)], ...pressed, this.readyInCountdown(i)];
+    });
+    return players.join();
   }
 
   // ---------------------------------------------------------------- online (see online.ts)

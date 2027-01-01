@@ -38,10 +38,12 @@
 (* played the same inputs, which is checked separately (InputsAgree).      *)
 (* Each player's input at a tick is abstracted to what steers the          *)
 (* protocol, a set with what it asks for: nothing, {"P"} (to pause) or     *)
-(* {"R"} (to resume).                                                      *)
+(* {"R"} (to resume). With the host's may come "S": the countdown is over. *)
 (*                                                                         *)
 (* The world stands still for Count ticks as the match begins, and each    *)
 (* time it goes on after a pause. Ticks go on meanwhile, as in a pause.    *)
+(* The host may end that in any tick (HostTicks.sayWhoIsReady).            *)
+(* Which keys make it do so is not in the model: only the host looks.      *)
 (*                                                                         *)
 (* The guest schedules its keys some way ahead of the tick it plays, by a  *)
 (* delay that follows the lag, and by its own clock while the host's word  *)
@@ -191,7 +193,8 @@ BasicStep(s) ==
       i1  == s.inp[1][t]
       ask == IF s.paused THEN "R" ELSE "P"
       p2  == IF ask \in i0 \cup i1 THEN ~s.paused ELSE s.paused
-      goes2 == IF s.paused /\ ~p2 THEN t + Count ELSE s.goes
+      goes2 == IF s.paused /\ ~p2 THEN t + Count
+               ELSE IF "S" \in i0 /\ ~p2 /\ t < s.goes THEN t ELSE s.goes
       old == t + 1 - History
       inp2 == IF old >= 0 THEN [q \in {0, 1} |-> [s.inp[q] EXCEPT ![old] = {None}]] ELSE s.inp
   IN [s EXCEPT !.paused = p2, !.goes = goes2, !.tick = t + 1, !.inp = inp2,
@@ -242,16 +245,16 @@ FullStep(s, n) ==
 (* Actions *)
 
 (* The host decides on both inputs for its next tick (HostTicks.settle): what it asks for itself, `mine`, and what came from
-   the guest, or if that asks for nothing, what it asked for late. *)
-Settle(mine) ==
+   the guest, or if that asks for nothing, what it asked for late. With `start` the countdown is over. *)
+Settle(mine, start) ==
   LET s == node[H]
       t == s.tick
       came == IF None \in s.inp[1][t] THEN {} ELSE s.inp[1][t]
-  IN [s EXCEPT !.inp[0][t] = Ask(mine), !.inp[1][t] = IF came = {} THEN Ask(late) ELSE came, !.req = "N"]
+  IN [s EXCEPT !.inp[0][t] = Ask(mine) \cup start, !.inp[1][t] = IF came = {} THEN Ask(late) ELSE came, !.req = "N"]
 
-(* It plays that tick. *)
-Play(mine) ==
-  LET s == Settle(mine)
+(* It plays that tick. While it counts down, everyone may have got ready. *)
+Play(mine) == \E start \in IF node[H].paused \/ node[H].tick >= node[H].goes THEN {{}} ELSE {{}, {"S"}} :
+  LET s == Settle(mine, start)
       r == FullStep(s, H)
   IN /\ node' = [node EXCEPT ![H] = r.s]
      /\ chan' = Send(chan, r.out)

@@ -36,7 +36,7 @@ export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['Y
 /** The seconds stand this far on from their arrow, in CSS pixels. */
 const BY_ARROW = 26;
 /** All on the screen that pointers keep clear of. */
-const keptClear = (): DOMRect[] =>
+export const keptClear = (): DOMRect[] =>
   [...document.querySelectorAll('[data-keep-clear]')]
     .map((el) => el.getBoundingClientRect())
     .filter((box) => box.width > 0);
