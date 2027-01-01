@@ -9,6 +9,7 @@ import { flyCoopRun, flyOnlineRun, openForTwo, openOnline } from '../support/coo
 import { htmlOf } from '../support/react.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { inALine } from '../../unit/support/helpers.ts';
+import type { SentMatch } from '../../src/match/match-usage.ts';
 import type { DayRun } from '../../src/leaderboard/day.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import type { OnlineSession } from '../../src/online/online.ts';
@@ -960,6 +961,20 @@ test("two tries at today's run for two are told apart", async () => {
   const first = p.game.coop.runOf!.attempt;
   p.game.startMatch();
   assert.notEqual(p.game.coop.runOf!.attempt, first);
+});
+
+test("the usage service is told that a run for two was today's", async () => {
+  const p = await todayForTwo(),
+    sent: SentMatch[] = [];
+  p.game.sendUsage = (match) => {
+    sent.push(match);
+  };
+  p.game.startMatch();
+  p.game.quitMatch();
+  assert.deepEqual(
+    sent.map((m) => m.other_changed_options_json),
+    [{ dailyRun: true }],
+  );
 });
 
 test("the keys that pick ships do nothing to the players' own while today's run is up", async () => {

@@ -189,10 +189,11 @@ test('a player whose tweaks are on gets the newer release too', async (t) => {
 });
 
 /** Set off on a campaign, and go back to the menu. */
-const beganCampaign = ({ game }: BareGame) => {
-  game.setMode('campaign');
-  game.campaign.startNew(1);
-  game.showMenu();
+const beganCampaign = (p: BareGame) => {
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(1);
+  p.tick(); // (a player sees the map for a frame at least, without which the menu may not be drawn anew)
+  p.game.showMenu();
 };
 
 test('a campaign that is saved does not stop it', async (t) => {
