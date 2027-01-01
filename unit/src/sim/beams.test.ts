@@ -496,6 +496,24 @@ test('a light wall burns a ship that flies through it and stops shots', () => {
   assert.equal(t.crew, crew - ability(s.cfg, 'secondary', 'channel').trail!.damage);
 });
 
+test('a ship that one light wall burnt can be burnt by the next a moment later', () => {
+  const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', { rules: weightless }), { damage } = ability(s.cfg, 'secondary', 'channel').trail!;
+  const through = () => {
+    w.walls = [];
+    w.step([{ secondary: true }]);
+    s.x += 60;
+    w.step([{ secondary: true }]);
+    const crew = t.crew, [wall] = w.walls.slice(-1);
+    t.x = wall.x; t.y = wall.y;
+    w.step([{}]);
+    t.x = s.x; t.y = s.y + 800;
+    return crew - t.crew;
+  };
+  const first = through();
+  run(w, 1);
+  assert.deepEqual([first, through()], [damage, damage]);
+});
+
 test('a beam says what it ended on, for drawing it up to that', () => {
   const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge'), beam = ability(s.cfg, 'primary', 'beam');
   const on = (ab = beam) => { w.drainEvents(); w.fireBeam(s, ab, s.angle); return w.drainEvents().flatMap((e) => (e.type === 'beam' ? [e.on?.id] : [])); };

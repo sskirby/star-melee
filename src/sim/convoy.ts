@@ -6,6 +6,7 @@
 
 import { HALF_TURN, radians } from '../maths/angles.ts';
 import { cos, sin } from '../maths/trig.ts';
+import { drain } from '../maths/curves.ts';
 import { SIZE } from './gates.ts';
 import { flyOff } from './hold-out.ts';
 import type { World } from './sim.ts';
@@ -46,7 +47,7 @@ export function convoyWonBy(world: World): number | undefined {
 
 export function updateConvoys(world: World): void {
   for (const c of world.convoys) {
-    c.t = Math.max(0, c.t - world.dt);
+    c.t = drain(c.t, world.dt);
     if (c.sent < c.count && c.t <= 0 && world.endTimer === null) sendOne(world, c);
   }
   for (const t of world.transports) {

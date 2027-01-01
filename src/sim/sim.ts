@@ -22,7 +22,7 @@ import { lureOf, quarryOf, updateDrone, leechesDrain, regrip } from './drones.ts
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './flagship.ts';
 import { placeMines, placePlanetMines, updateMines, type Minefield } from './mines.ts';
 import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './platforms.ts';
-import { paceOf, updateZones } from './fields.ts';
+import { collapseSpentWells, fadeSpentWalls, paceOf, updateZones } from './fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './hazards.ts';
 import { shipsToCome, updateGates } from './gates.ts';
 import { updateBend } from './bend.ts';
@@ -482,14 +482,10 @@ export class World {
     this.beforeStep?.();
     this.time += this.dt;
 
-    for (const w of this.wells) {
-      w.t -= this.dt;
-      if (w.t <= 0) { w.alive = false; this.emit({ type: 'collapse', x: w.x, y: w.y, color: w.color }); }
-    }
-    this.wells = living(this.wells);
+    collapseSpentWells(this);
     if (this.zones.length) together(this, () => updateZones(this));
     updateHazards(this);
-    for (const wl of this.walls) { wl.t -= this.dt; if (wl.t <= 0) wl.alive = false; }
+    fadeSpentWalls(this);
 
     takeTurns(this, inputs);
     if (this.ships.some((s) => s.cfg.flagship)) together(this, () => updateFlagships(this));
@@ -512,6 +508,16 @@ export class World {
     regrip(this);
     endParts(this);
 
+    this.removeDead();
+    updateAsteroidSupply(this);
+    updateBodyChange(this);
+    updateBend(this);
+    updateGates(this);
+    this.checkEnd();
+  }
+
+  /** Take what was destroyed or has run out off the world's lists. (Wells, zones and the rest go as they are updated.) */
+  private removeDead(): void {
     this.projectiles = living(this.projectiles);
     this.drones = living(this.drones);
     this.platforms = living(this.platforms);
@@ -520,11 +526,6 @@ export class World {
     this.parts = living(this.parts);
     this.asteroids = living(this.asteroids);
     this.walls = living(this.walls);
-    updateAsteroidSupply(this);
-    updateBodyChange(this);
-    updateBend(this);
-    updateGates(this);
-    this.checkEnd();
   }
 
   /** The players who won: everyone of the side that did. None in a draw, or while the fight goes on. */

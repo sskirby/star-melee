@@ -15,7 +15,7 @@ import { damageShip, isGuarded, settle } from './damage.ts';
 import type { World } from './sim.ts';
 import type { Ability, Color, Input, ProjectileAbility, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../config/types.ts';
 import type { Body, Moving, Ship, Target, Turns } from './entities.ts';
-import { rampUp } from '../maths/curves.ts';
+import { drain, rampUp } from '../maths/curves.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 
 type Keys = Readonly<Partial<Input>>;
@@ -55,52 +55,58 @@ const STATUSES = Object.keys({ invert: 0, scramble: 0, freeze: 0, shutdown: 0 } 
 
 /** The first part of a ship's turn: its timers, damage over time, steering, thrust and flight. */
 function moveShip(world: World, s: Ship, keys: Keys): void {
-  const dt = world.dt;
-  const c = s.cfg;
-
-  s.cd.primary = Math.max(0, s.cd.primary - dt);
-  s.cd.secondary = Math.max(0, s.cd.secondary - dt);
-  s.shield = Math.max(0, s.shield - dt);
-  s.invuln = Math.max(0, s.invuln - dt);
-  s.arriving = Math.max(0, s.arriving - dt);
-  s.centralBodyHitCooldown = Math.max(0, s.centralBodyHitCooldown - dt);
-  if (s.boost) {
-    s.boost.t -= dt;
-    if (s.boost.t <= 0) s.boost = null;
-  }
-  s.energy = Math.min(c.energy.max, s.energy + c.energy.regenPerSecond * (s.boost?.what.regenMultiplier ?? 1) * dt);
-  if (s.cloak > 0) {
-    s.cloak -= dt;
-    if (s.cloak <= 0) { s.cloak = 0.0001; decloak(world, s); }
-  }
-  if (s.buff) {
-    s.buff.t -= dt;
-    if (s.buff.t <= 0) s.buff = null;
-  }
-  const buff = s.buff?.ab;
-  s.wallHitCooldown = Math.max(0, s.wallHitCooldown - dt);
-  if (s.burnCooldown) s.burnCooldown = Math.max(0, s.burnCooldown - dt);
-  for (const k of STATUSES) s.status[k] = Math.max(0, s.status[k] - dt);
+  runDownTimers(world, s);
+  regainEnergy(world, s);
   updateDots(world, s);
   if (s.status.shutdown > 0) s.holdCharge = null; // a charge being built up drains away
   const input = obeyed(s, keys);
-  const mult = (k: keyof StatMultipliers) => statMultiplier(s, k);
-
-  const turn = s.status.freeze > 0 ? 0 : (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  s.angle = normAngle(s.angle + turnIn(times(times(c.turnRate, turn), mult('turnMultiplier')), dt));
-
+  steer(world, s, input);
   s.thrusting = !!input.thrust;
-  if (s.thrusting) burnEngine(world, s, s, dt);
-  flyOn(world, s, !buff?.ignoreGravity);
-  if (c.gear) updateGear(world, s);
-  if (s.trail) {
-    s.trailTimer -= dt;
-    if (s.trailTimer <= 0) {
-      s.trailTimer += TRAIL_STEP;
-      s.trail.push([s.x, s.y, s.vx, s.vy, s.angle]);
-      if (s.trail.length > s.trailMax) s.trail.shift();
-    }
+  if (s.thrusting) burnEngine(world, s, s, world.dt);
+  flyOn(world, s, !s.buff?.ab.ignoreGravity);
+  if (s.cfg.gear) updateGear(world, s);
+  if (s.trail) recordTrail(world, s, s.trail);
+}
+
+/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a burst or a jump's spool, keeps its own time.) */
+function runDownTimers(world: World, s: Ship): void {
+  const { dt } = world;
+  s.cd.primary = drain(s.cd.primary, dt);
+  s.cd.secondary = drain(s.cd.secondary, dt);
+  s.shield = drain(s.shield, dt);
+  s.invuln = drain(s.invuln, dt);
+  s.arriving = drain(s.arriving, dt);
+  s.centralBodyHitCooldown = drain(s.centralBodyHitCooldown, dt);
+  s.wallHitCooldown = drain(s.wallHitCooldown, dt);
+  if (s.burnCooldown) s.burnCooldown = drain(s.burnCooldown, dt);
+  for (const k of STATUSES) s.status[k] = drain(s.status[k], dt);
+  if (s.boost && (s.boost.t -= dt) <= 0) s.boost = null;
+  if (s.buff && (s.buff.t -= dt) <= 0) s.buff = null;
+  if (s.cloak > 0 && (s.cloak -= dt) <= 0) {
+    s.cloak = 0.0001; // (decloak only takes off one that is on)
+    decloak(world, s);
   }
+}
+
+/** The battery charges, faster with some power-ups. */
+function regainEnergy(world: World, s: Ship): void {
+  const { max, regenPerSecond } = s.cfg.energy;
+  s.energy = Math.min(max, s.energy + regenPerSecond * (s.boost?.what.regenMultiplier ?? 1) * world.dt);
+}
+
+/** Turn the ship the way its pilot steers, unless its helm is locked. */
+function steer(world: World, s: Ship, input: Keys): void {
+  const way = s.status.freeze > 0 ? 0 : (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  s.angle = normAngle(s.angle + turnIn(times(times(s.cfg.turnRate, way), statMultiplier(s, 'turnMultiplier')), world.dt));
+}
+
+/** Note where the ship is every TRAIL_STEP seconds, for a rewind to go back to. */
+function recordTrail(world: World, s: Ship, trail: NonNullable<Ship['trail']>): void {
+  s.trailTimer -= world.dt;
+  if (s.trailTimer > 0) return;
+  s.trailTimer += TRAIL_STEP;
+  trail.push([s.x, s.y, s.vx, s.vy, s.angle]);
+  if (trail.length > s.trailMax) trail.shift();
 }
 
 /** The second part: what changes the ship itself, or where it is. */

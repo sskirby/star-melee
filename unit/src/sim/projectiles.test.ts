@@ -10,7 +10,7 @@ import { subvertShot } from '../../../src/sim/abilities.ts';
 import { applyStatus } from '../../../src/sim/ships.ts';
 import { World } from '../../../src/sim/sim.ts';
 import type { Ship, SimEvent } from '../../../src/sim/sim.ts';
-import type { Asteroid } from '../../../src/sim/entities.ts';
+import type { Asteroid, Projectile } from '../../../src/sim/entities.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../../../src/config/types.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
@@ -1362,6 +1362,27 @@ test('an identity disc comes back to be caught and refunds energy', () => {
   assert.equal(s.energy, afterThrow + ab.returns!.refund!);
 });
 
+/** A disc on its way back, right at the ship that threw it, and what the next step tells. */
+function discAtHand(patch: object, prepare: (s: Ship, disc: Projectile) => void = () => {}): string[] {
+  const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', { aCfg: withAbility('grid_lightjet', 'primary', patch), rules: weightless });
+  w.step([{ primary: true }]);
+  const disc = w.projectiles[0], events: string[] = [];
+  Object.assign(disc, { x: s.x, y: s.y, age: 2, returning: true });
+  t.x = s.x + 100; t.y = s.y;
+  prepare(s, disc);
+  w.onEvent = (e: SimEvent) => { events.push(e.type); };
+  w.step([]);
+  return events;
+}
+
+test('a disc that is a mine too does not go off as it is caught', () => {
+  const events = discAtHand({ triggerRadius: 80 });
+  assert.ok(events.includes('catch'));
+  assert.ok(!events.includes('explosion'));
+});
+
+test('a disc whose ship is gone fizzles out', () => assert.ok(discAtHand({}, (s) => { s.alive = false; }).includes('fizzle')));
+
 test('an identity disc bounces off the planet', () => {
   const { w, s } = duel('grid_lightjet', 'dominion_wedge');
   s.angle = radians(-Math.PI / 2); // straight down at the planet
@@ -1423,6 +1444,15 @@ test('a drifting shot is pulled toward the enemy, but never past its top drift s
   for (let i = 0; i < 3 / w.dt; i++) { hold(w, w.dt, [{}], t, s); fastest = Math.max(fastest, speedOf(mine)); }
   assert.ok(mine.vy < 0 && Math.abs(mine.vx) < 1, 'straight at the enemy');
   assert.ok(Math.abs(fastest - ab.drift!.maxSpeed) < 1, `reaches its top speed and no more (${fastest})`);
+});
+
+test('a drifting shot that flies past the enemy loses its sideways speed', () => {
+  const { w, s, t } = duel('mine_layer', 'dominion_wedge', { rules: weightless });
+  w.step([{ secondary: true }]);
+  const mine = w.projectiles[0];
+  Object.assign(mine, { x: 0, y: 900, vx: 0, vy: 100 }); s.x = -900; t.x = 1200; t.y = 900;
+  hold(w, 1.5, [{}], t, s);
+  assert.ok(Math.abs(mine.vy) < 20, `still flies up at ${mine.vy}`);
 });
 
 test('a mine that has crept up to the enemy goes off', () => {

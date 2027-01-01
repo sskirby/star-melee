@@ -2,11 +2,11 @@
 // they do when they burst, explode, stop or hit.
 
 import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
-import { courseOf, kick, limitSpeed, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
-import { afterTurns, isCloaked, isExposed, isLoose, type ShotLaunch } from './common.ts';
+import { courseOf, kick, limitSpeed, pointAheadAndLeft, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
+import { afterTurns, isExposed, isLoose, type ShotLaunch } from './common.ts';
 import { applyStatus, shotLifetime } from './ships.ts';
 import { hullId, oncePerHull } from './flagship.ts';
-import { quarryOf } from './drones.ts';
+import { visibleQuarry } from './drones.ts';
 import { bankOff, banks, canBank, swing } from './gear.ts';
 import { countActive } from './abilities.ts';
 import { updateClaw } from './claw.ts';
@@ -17,79 +17,88 @@ import { cos, hypot, sin } from '../maths/trig.ts';
 import { proximityOf, volleyGroups } from '../config/abilities/projectile.ts';
 import type { World } from './sim.ts';
 import type { ProjectileAbility } from '../config/types.ts';
-import type { Blast, Body, ChainReaction, EveryField, Projectile, Ship, SolidBody, Target, Turns, Zone } from './entities.ts';
+import type { Blast, Body, ChainReaction, EveryField, Point, Projectile, Ship, SolidBody, Target, Turns, Zone } from './entities.ts';
 import { rampDown } from '../maths/curves.ts';
 
+/** One step in the life of a shot. */
 export function updateProjectile(world: World, p: Projectile): void {
-  const dt = world.dt;
-  p.age += dt;
-  if (p.tether) {
-    // A claw doesn't burst or fade at the end of its time: it goes home.
-    if (!p.owner.alive || (p.lifetime && p.age >= p.lifetime)) p.returning = true;
-    if (p.returning) { updateClaw(world, p); return; }
-  }
-  if (p.lifetime && p.age >= p.lifetime) { // a lifetime of 0 lasts until something destroys it
-    runOut(world, p);
+  p.age += world.dt;
+  if (p.tether && (!p.owner.alive || isTimeUp(p))) p.returning = true; // a claw doesn't burst or fade at the end of its time: it goes home
+  if (p.tether && p.returning) { updateClaw(world, p); return; }
+  if (isTimeUp(p)) { runOut(world, p); return; }
+  if (p.orbit && !p.launched) { orbitProjectile(world, p); return; }
+
+  if (p.returns && p.age >= p.returns.after) p.returning = true;
+  if (p.returning) flyBack(world, p);
+  if (!p.alive) return;
+  if (p.homing) homeIn(world, p);
+  if (p.drift) driftToEnemy(world, p);
+  moveShot(world, p);
+
+  if (isArmedMine(world, p) && enemyTrips(world, p)) setOffMine(world, p);
+  if (p.alive && proximityTripped(world, p)) goOff(world, p);
+}
+
+/** Has it flown for as long as it may? A lifetime of 0 lasts until something destroys it. */
+const isTimeUp = (p: Projectile): boolean => p.lifetime > 0 && p.age >= p.lifetime;
+
+/** A thrown disc turns back to the hand that threw it, and is caught there. */
+function flyBack(world: World, p: Projectile): void {
+  const o = p.owner, back = p.returns!;
+  if (!o.alive) { p.alive = false; world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color }); return; }
+  const dx = world.arena.dx(p, o), dy = world.arena.dy(p, o);
+  if (hypot(dx, dy) < o.r + p.r + CATCH_REACH) {
+    p.alive = false;
+    o.energy = Math.min(o.cfg.energy.max, o.energy + (back.refund ?? 0));
+    world.emit({ type: 'catch', id: o.id, x: p.x, y: p.y, color: p.color });
     return;
   }
-  if (p.orbit && !p.launched) { orbitProjectile(world, p); return; }
-  if (p.returns && !p.returning && p.age >= p.returns.after) p.returning = true;
-  if (p.returning) {
-    // A thrown disc flies back to the hand that threw it.
-    const o = p.owner;
-    if (!o.alive) { p.alive = false; world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color }); return; }
-    const tx = world.arena.dx(p, o), ty = world.arena.dy(p, o);
-    const d = hypot(tx, ty);
-    if (d < o.r + p.r + 4) {
-      p.alive = false;
-      o.energy = Math.min(o.cfg.energy.max, o.energy + (p.returns!.refund ?? 0));
-      world.emit({ type: 'catch', id: o.id, x: p.x, y: p.y, color: p.color });
-      return;
-    }
-    const maxTurn = turnIn(p.returns!.turnRate ?? degrees(360), dt);
-    const heading = turnToward(courseOf(p), angleOf(tx, ty), maxTurn);
-    setCourse(p, heading, Math.max(p.speed, speedOf(o) * 1.3));
-  }
-  if (p.homing) {
-    const target = quarryOf(world, p.owner, p);
-    let heading = courseOf(p);
-    if (target && !isCloaked(target)) heading = turnToward(heading, world.arena.bearing(p, target), turnIn(p.homing.turnRate, dt));
-    setCourse(p, heading, Math.min(p.homing.maxSpeed, speedOf(p) + p.homing.acceleration * dt));
-  }
-  if (p.drift) {
-    // Pulled toward flying straight at the enemy. A launch faster than maxSpeed keeps its speed if it is
-    // already heading there, and loses it in the turn if not. (A pull at the enemy itself would leave its
-    // sideways speed alone, and the shot could circle it for ever.)
-    const target = quarryOf(world, p.owner, p);
-    if (target && !isCloaked(target)) {
-      const d = Math.max(1e-6, world.arena.distance(p, target));
-      const before = speedOf(p), top = Math.max(before, p.drift.maxSpeed);
-      const wantX = (world.arena.dx(p, target) / d) * top - p.vx, wantY = (world.arena.dy(p, target) / d) * top - p.vy;
-      const change = hypot(wantX, wantY);
-      if (change > 0) kick(p, wantX / change, wantY / change, Math.min(change, p.drift.acceleration * dt));
-      limitSpeed(p, top);
-    }
-  }
+  const heading = turnToward(courseOf(p), angleOf(dx, dy), turnIn(back.turnRate ?? degrees(360), world.dt));
+  setCourse(p, heading, Math.max(p.speed, speedOf(o) * CATCH_UP));
+}
+/** How far off its hull a ship catches its disc. */
+const CATCH_REACH = 4;
+/** How many times as fast as its ship a disc flies back at least, to catch up with it. */
+const CATCH_UP = 1.3;
+
+/** A homing shot turns toward its target, as far as it can in a step, and speeds up. With none to see it flies straight on. */
+function homeIn(world: World, p: Projectile): void {
+  const { turnRate, maxSpeed, acceleration } = p.homing!, target = visibleQuarry(world, p.owner, p);
+  let heading = courseOf(p);
+  if (target) heading = turnToward(heading, world.arena.bearing(p, target), turnIn(turnRate, world.dt));
+  setCourse(p, heading, Math.min(maxSpeed, speedOf(p) + acceleration * world.dt));
+}
+
+/**
+ * A drifting shot is pulled toward flying straight at the enemy. A launch faster than maxSpeed keeps its speed if it is
+ * already heading there, and loses it in the turn if not. (A pull at the enemy itself would leave its
+ * sideways speed alone, and the shot could circle it for ever.)
+ */
+function driftToEnemy(world: World, p: Projectile): void {
+  const { maxSpeed, acceleration } = p.drift!, target = visibleQuarry(world, p.owner, p);
+  if (!target) return;
+  const d = Math.max(1e-6, world.arena.distance(p, target));
+  const top = Math.max(speedOf(p), maxSpeed);
+  const wantX = (world.arena.dx(p, target) / d) * top - p.vx, wantY = (world.arena.dy(p, target) / d) * top - p.vy;
+  const change = hypot(wantX, wantY);
+  if (change > 0) kick(p, wantX / change, wantY / change, Math.min(change, acceleration * world.dt));
+  limitSpeed(p, top);
+}
+
+/** The shot flies on for a step, under gravity if it feels any, with its nose the way it goes. */
+function moveShot(world: World, p: Projectile): void {
   if (p.tether) {
     // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (updateClaw).
-    const slowed = dt * paceOf(world, p);
+    const slowed = world.dt * paceOf(world, p);
     if (p.gravity) world.applyGravity(p, slowed);
     world.arena.shift(p, p.vx * slowed, p.vy * slowed);
   } else world.integrate(p, p.gravity);
   if (p.vx || p.vy) p.angle = courseOf(p);
-
-  // Proximity mines.
-  if (isArmedMine(world, p)) {
-    for (const t of world.hostileTargets(p.owner)) {
-      if (t.kind !== 'mine' && world.arena.distance(p, t) < p.triggerRadius + t.r) {
-        setOffMine(world, p);
-        break;
-      }
-    }
-  }
-
-  if (p.alive && proximityTripped(world, p)) goOff(world, p);
 }
+
+/** Is an enemy within this mine's trigger distance? */
+const enemyTrips = (world: World, p: Projectile): boolean =>
+  world.hostileTargets(p.owner).some((t) => t.kind !== 'mine' && world.arena.distance(p, t) < p.triggerRadius + t.r);
 
 /** Whether this shot is a mine that something can set off by now. */
 export const isArmedMine = (world: World, p: Projectile): boolean => p.triggerRadius > 0 && p.age > world.game.combat.projectileArmTime * 2;
@@ -138,8 +147,8 @@ export function orbitProjectile(world: World, p: Projectile): void {
   p.vx = o.vx - sin(p.theta) * ob.radius * w;
   p.vy = o.vy + cos(p.theta) * ob.radius * w;
   p.angle = angleOf(p.vx - o.vx, p.vy - o.vy);
-  const t = quarryOf(world, o, p);
-  if (t && !isCloaked(t) && world.arena.distance(p, t) <= ob.strikeRange) strikeAt(world, p, t);
+  const t = visibleQuarry(world, o, p);
+  if (t && world.arena.distance(p, t) <= ob.strikeRange) strikeAt(world, p, t);
 }
 
 /** A knife that circles its ship breaks off, straight at this target. */
@@ -217,64 +226,95 @@ function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
 
 /** The way to what a shot that aims itself goes for: straight ahead, if there is nobody to see. */
 function toEnemy(world: World, s: Ship): Radians {
-  const t = quarryOf(world, s, s);
-  return t && !isCloaked(t) ? world.arena.bearing(s, t) : s.angle;
+  const t = visibleQuarry(world, s, s);
+  return t ? world.arena.bearing(s, t) : s.angle;
 }
 
+/** Fire one volley. `round` counts the volleys of a burst before this one. */
 export function fireProjectiles(world: World, s: Ship, ab: ProjectileAbility, mult = 1, size = 1, round = 0, lifetime = shotLifetime(s, ab)): void {
   if (ab.spawnAt === 'enemy') { beamIn(world, s, ab, mult, lifetime); return; }
-  if (ab.orbit) {
-    spawnProjectile(world, s, { x: s.x, y: s.y, angle: s.angle, vx: s.vx, vy: s.vy, ab, ability: ab, mult, lifetime, theta: freeOrbitPlace(world, s, ab) });
-    return;
-  }
+  if (ab.orbit) { sendCircling(world, s, ab, mult, lifetime); return; }
+  const shots: Projectile[] = [];
+  for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime)) shots.push(spawnProjectile(world, s, launch));
+  if (ab.recoil && ab.mass) recoil(world, s, ab, shots);
+}
+
+/** A new knife missile starts to circle its ship. */
+function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number, lifetime: number): void {
+  spawnProjectile(world, s, { x: s.x, y: s.y, angle: s.angle, vx: s.vx, vy: s.vy, ab, ability: ab, mult, lifetime, theta: freeOrbitPlace(world, s, ab) });
+}
+
+/**
+ * Where each shot of a volley starts and which way it flies: from every muzzle on every side (`sides` fires the same volley
+ * in several directions: 90 and -90 are broadsides), a group of them fanned out, side by side or all round the ship.
+ * One at a time, so that a volley of far too many stops where the world is full.
+ */
+function* layOutVolley(world: World, s: Ship, ab: ProjectileAbility, mult: number, size: number, round: number, lifetime: number): Generator<ShotLaunch> {
   // (The guns of a burst with `turn` swivel where they stand, a step for each round before this one.)
   const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), round)));
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
-  const noseX = cos(ahead), noseY = sin(ahead);
-  const count = ab.count ?? 1;
-  const spread = toRadians(ab.spread ?? degrees(0));
-  const ring = spread >= FULL_TURN - 1e-6;
-  let kickX = 0, kickY = 0;
-  // `sides` fires the same volley in several directions (90 and -90 = broadsides).
-  const sides = ab.sides?.length ? ab.sides : [degrees(0)];
-  const groups = volleyGroups(ab);
-  // No more than it may have out, shared among the sides and muzzles. (One is always let go: a charged shot is paid for
-  // before a stolen one, turned back, may take the last place.)
-  const volley = ab.maxActive ? Math.min(count * groups, Math.max(1, ab.maxActive - countActive(world, s, ab))) : count * groups;
+  const ring = isRing(ab), fromHull = s.r + ab.radius + 2;
+  const share = ab.inheritFraction ?? 1; // (of the ship's velocity)
+  const groups = volleyGroups(ab), count = volleySize(world, s, ab, groups);
   let group = 0;
-  for (const sideDegrees of sides) {
-    const side = toRadians(sideDegrees), fc = cos(side), fs = sin(side);
-    let muzzles = ab.muzzles?.length ? ab.muzzles : [{ x: s.r * fc, y: s.r * fs }];
-    if (ab.alternateMuzzles) muzzles = [muzzles[s.muzzleIndex++ % muzzles.length]];
-    for (const m of muzzles) {
-      const shots = Math.floor(volley / groups) + (group++ < volley % groups ? 1 : 0);
+  for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
+    const side = toRadians(sideDegrees);
+    for (const muzzle of muzzlesOn(s, ab, side)) {
+      const shots = Math.floor(count / groups) + (group++ < count % groups ? 1 : 0);
       for (let i = 0; i < shots; i++) {
-        let off = 0, lateral = 0;
-        if (shots > 1) {
-          if (ring) off = (i * FULL_TURN) / shots;
-          else if (spread > 0) off = -spread / 2 + (spread * i) / (shots - 1);
-          else lateral = (i - (shots - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
-        }
-        if (ab.jitter) off += toRadians(times(ab.jitter, world.rng() * 2 - 1));
-        // Side-by-side shots line up across the firing direction.
-        const mx = ring ? 0 : m.x - fs * lateral, my = m.y + fc * lateral;
-        const a = turned(radians(ahead + side + off), aside);
-        const startR = ring ? s.r + ab.radius + 2 : 0;
-        spawnProjectile(world, s, {
-          x: s.x + mx * noseX - my * noseY + cos(a) * startR,
-          y: s.y + mx * noseY + my * noseX + sin(a) * startR,
-          angle: a, vx: ab.inheritVelocity ? s.vx * (ab.inheritFraction ?? 1) : 0, vy: ab.inheritVelocity ? s.vy * (ab.inheritFraction ?? 1) : 0,
+        const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), aside);
+        const abreast = besideOthers(s, ab, i, shots);
+        const at = pointAheadAndLeft(s, ahead, ring ? 0 : muzzle.x - sin(side) * abreast, muzzle.y + cos(side) * abreast);
+        yield {
+          x: ring ? at.x + cos(angle) * fromHull : at.x, y: ring ? at.y + sin(angle) * fromHull : at.y, angle,
+          vx: ab.inheritVelocity ? s.vx * share : 0, vy: ab.inheritVelocity ? s.vy * share : 0,
           ab, ability: ab, mult, size, lifetime,
-        });
-        kickX += cos(a); kickY += sin(a);
+        };
       }
     }
   }
-  if (ab.recoil && ab.mass) {
-    // Momentum goes both ways: the shot's push shoves the ship backwards.
-    const k = (ab.recoil * ab.mass * ab.speed) / s.mass;
-    afterTurns(world, () => kick(s, kickX, kickY, -k));
-  }
+}
+
+/**
+ * How many shots a volley has: no more than the ship may have out, shared among the sides and muzzles. (One is always let go:
+ * a charged shot is paid for before a stolen one, turned back, may take the last place.)
+ */
+function volleySize(world: World, s: Ship, ab: ProjectileAbility, groups: number): number {
+  const full = (ab.count ?? 1) * groups;
+  return ab.maxActive ? Math.min(full, Math.max(1, ab.maxActive - countActive(world, s, ab))) : full;
+}
+
+/** The muzzles that fire on this side: its own ones, one after another with alternateMuzzles, or a single one on the hull. */
+function muzzlesOn(s: Ship, ab: ProjectileAbility, side: Radians): readonly Point[] {
+  const muzzles = ab.muzzles?.length ? ab.muzzles : [{ x: s.r * cos(side), y: s.r * sin(side) }];
+  return ab.alternateMuzzles ? [muzzles[s.muzzleIndex++ % muzzles.length]] : muzzles;
+}
+
+/** Do the shots go off all round the ship? */
+const isRing = (ab: ProjectileAbility): boolean => toRadians(ab.spread ?? degrees(0)) >= FULL_TURN - 1e-6;
+
+/** How far to the side of its muzzle's aim the `i`th of so many shots flies: spread evenly over the ability's `spread`. */
+function fannedOut(ab: ProjectileAbility, i: number, shots: number): Radians {
+  const spread = toRadians(ab.spread ?? degrees(0));
+  if (shots === 1 || spread <= 0) return radians(0);
+  return radians(isRing(ab) ? (i * FULL_TURN) / shots : -spread / 2 + (spread * i) / (shots - 1));
+}
+
+/** How far from the middle of its group the `i`th of so many shots starts: those that don't fan out line up across the firing direction. */
+function besideOthers(s: Ship, ab: ProjectileAbility, i: number, shots: number): number {
+  if (shots === 1 || toRadians(ab.spread ?? degrees(0)) > 0) return 0;
+  return (i - (shots - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
+}
+
+/** How far off its aim a gun that isn't exact sends this shot, by chance. */
+const jitter = (world: World, ab: ProjectileAbility): Radians => (ab.jitter ? toRadians(times(ab.jitter, world.rng() * 2 - 1)) : radians(0));
+
+/** Momentum goes both ways: the push that a volley of heavy shots gets shoves the ship backwards. */
+function recoil(world: World, s: Ship, ab: ProjectileAbility, shots: readonly Projectile[]): void {
+  let x = 0, y = 0;
+  for (const { angle } of shots) { x += cos(angle); y += sin(angle); }
+  const push = (ab.recoil! * ab.mass! * ab.speed) / s.mass;
+  afterTurns(world, () => kick(s, x, y, -push));
 }
 
 export function burst(world: World, p: Projectile): void {

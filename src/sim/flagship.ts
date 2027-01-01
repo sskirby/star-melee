@@ -8,7 +8,7 @@
 
 import { degrees, normAngle, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
 import { drain } from '../maths/curves.ts';
-import { aimAgainstDrift } from './motion.ts';
+import { aimAgainstDrift, pointAheadAndLeft } from './motion.ts';
 import { Ray } from './ray.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { shootAlong } from './beams.ts';
@@ -90,8 +90,9 @@ export function fitFlagship(world: World, s: Ship): void {
 /** Put every part where its flagship has it now. */
 export function moveParts(world: World): void {
   for (const p of world.parts) {
-    const { owner: s, name } = p, size = s.cfg.flagship!.size, c = cos(s.angle), n = sin(s.angle), x = PARTS[name].x * size, y = PARTS[name].y * size;
-    world.arena.place(p, s.x + x * c - y * n, s.y + x * n + y * c);
+    const { owner: s, name } = p, size = s.cfg.flagship!.size;
+    const at = pointAheadAndLeft(s, s.angle, PARTS[name].x * size, PARTS[name].y * size);
+    world.arena.place(p, at.x, at.y);
     p.vx = s.vx;
     p.vy = s.vy;
   }

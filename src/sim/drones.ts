@@ -69,6 +69,12 @@ export function quarryOf(world: World, owner: Ship, from: Point, shipsOnly = fal
   return best;
 }
 
+/** What quarryOf finds, unless that is cloaked. */
+export function visibleQuarry(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
+  const quarry = quarryOf(world, owner, from, shipsOnly);
+  return quarry && !isCloaked(quarry) ? quarry : null;
+}
+
 /** Can a decoy draw this drone off? Not one that has latched on already, is on its way home, or is a decoy itself. */
 export function chasesDecoys(d: Drone): boolean {
   return !d.returning && !d.attached && d.type !== 'decoy';
@@ -248,9 +254,9 @@ export function leechesDrain(world: World): void {
 function fly(world: World, d: Drone): void {
   const dt = world.dt;
   if (d.type === 'fighter' && d.owner.recalled) { guard(world, d); return; }
-  const target = quarryOf(world, d.owner, d, LATCHING.has(d.type) && d.type !== 'swarmer');
+  const target = visibleQuarry(world, d.owner, d, LATCHING.has(d.type) && d.type !== 'swarmer');
   let heading = courseOf(d);
-  if (target && !isCloaked(target)) {
+  if (target) {
     let tx = world.arena.dx(d, target), ty = world.arena.dy(d, target);
     if (d.type === 'fighter') [tx, ty] = circling(d, target, tx, ty);
     heading = turnToward(heading, angleOf(tx, ty), turnIn(d.ab.turnRate, dt));

@@ -55,6 +55,28 @@ test('a velocity-rotating flip turns the ship and its course together', () => {
   assert.ok(Math.abs(s.vx + 50) < 1e-9 && Math.abs(s.vy - 200) < 1e-9);
 });
 
+/** The velocity of a ship that flew at (200, 50), after a quarter turn by a maneuver of this kind. */
+function courseAfter(velocity: 'keep' | 'stop'): [number, number] {
+  const w = new World(still, [withAbility('starwing_brawler', 'secondary', { rotate: degrees(90), velocity })], { seed: 1 }), s = w.ships[0];
+  s.vx = 200; s.vy = 50; s.energy = 99;
+  w.useAbility(s, 'secondary');
+  return [s.vx, s.vy];
+}
+
+test('a flip that keeps its course drifts on as before', () => assert.deepEqual(courseAfter('keep'), [200, 50]));
+
+test('a flip that stops leaves the ship at rest', () => assert.deepEqual(courseAfter('stop'), [0, 0]));
+
+/** What a ship tells the screen and the sound as it uses its special. */
+function told(ship: string): string[] {
+  const { w } = duel(ship, 'dominion_wedge'), events: string[] = [];
+  w.onEvent = (e: SimEvent) => { events.push(e.type); };
+  w.step([{ secondary: true }]);
+  return events;
+}
+const SHOWN = { buff: 'wraithsong_corsair', transform: 'variable_kestrel', impact: 'starwing_brawler' };
+for (const [event, ship] of Object.entries(SHOWN)) test(`the special of ${ship} is shown: ${event}`, () => assert.ok(told(ship).includes(event)));
+
 test('a holo-field lets some shots pass through', () => {
   const { w, s, t } = duel('iron_swarm', 'wraithsong_corsair');
   s.cfg = { ...s.cfg, energy: { max: 999, regenPerSecond: 999 } };

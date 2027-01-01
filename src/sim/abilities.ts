@@ -2,7 +2,7 @@
 // ability type. What the abilities are and their settings: src/config/abilities/.
 
 import { degrees, HALF_TURN, normAngle, radians, toRadians, turned, type Radians } from '../maths/angles.ts';
-import { courseOf, kick, setCourse, speedOf } from './motion.ts';
+import { courseOf, kick, setCourse, speedOf, turnCourse } from './motion.ts';
 import { Ray } from './ray.ts';
 import { abilityOfType } from '../config/abilities/index.ts';
 import { endsOnRelease } from '../config/abilities/projectile.ts';
@@ -13,13 +13,13 @@ import { fireProjectiles, runOut, shootDown, strikeAt } from './projectiles.ts';
 import { layMine, swing } from './gear.ts';
 import { fireBeam, inRange, autoTargets, trackedTarget, HELD_LOOK } from './beams.ts';
 import { damage, damageAsteroid } from './damage.ts';
-import { killDrone, quarryOf } from './drones.ts';
+import { killDrone, visibleQuarry } from './drones.ts';
 import { openWayBack, tearOpen, wayBackOf } from './fields.ts';
 import { hullId } from './flagship.ts';
 import { TRANSFORMING_HULL } from '../config/hull-names.ts';
 import { cos, exp, hypot, sin } from '../maths/trig.ts';
 import type { World } from './sim.ts';
-import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../config/types.ts';
+import type { Ability, AreaAbility, BeamAbility, BlinkAbility, BuffAbility, ChannelAbility, CloakAbility, Color, ImprobabilityAbility, ManeuverAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility, TransformAbility } from '../config/types.ts';
 import type { Asteroid, Body, Drone, EveryField, Point, Projectile, Ship, Target, Zone } from './entities.ts';
 import { rampUp } from '../maths/curves.ts';
 
@@ -258,67 +258,78 @@ function doAbility(world: World, s: Ship, slot: Slot, ab: Ability, mult: number,
   if (slot === 'secondary') layMine(world, s); // (first, as a jump leaves it where the ship was)
   switch (ab.type) {
     case 'projectile': fireShots(world, s, ab, slot, mult); break;
-    case 'beam':
-      if (ab.chargeTime > 0 || ab.firesOnRelease) { endBursts(s); s.charging = { ab, slot, t: ab.chargeTime, mult }; world.emit({ type: 'charge', id: s.id, slot, time: ab.chargeTime, color: ab.color }); }
-      else if (ab.sweepArc > 0) s.sweep = { ab, t: 0, hit: new Set(), mult, ...(s.cfg.gear?.swing ? { off: swing(s, ab) } : {}) };
-      else {
-        const off = swing(s, ab);
-        if (!ab.autoAim) fireBeam(world, s, ab, turned(s.angle, off), { mult });
-        // Beams for every shot leave alone what one before them has hit: they pass a ship that dodged, and one in the way is hurt only once.
-        const hitSet = new Set<number>(), dodged = new Set<number>();
-        for (const aim of aims) fireBeam(world, s, ab, turned(world.arena.bearing(s, aim), off), { hitSet, dodged, mult });
-      }
-      break;
-    case 'shield':
-      s.shield = ab.duration;
-      break;
+    case 'beam': startBeam(world, s, ab, slot, mult, aims); break;
+    case 'shield': s.shield = ab.duration; break;
     case 'blink': blink(world, s, ab); break;
     case 'summon': summon(world, s, ab); break;
-    case 'buff':
-      s.buff = { ab, t: ab.duration };
-      if (ab.zeroVelocity) { s.vx = 0; s.vy = 0; }
-      world.emit({ type: 'buff', id: s.id, color: ab.color });
-      break;
+    case 'buff': startBuff(world, s, ab); break;
     case 'area': pulse(world, s, ab); break;
-    case 'cloak':
-      endBursts(s);
-      s.cloak = ab.duration;
-      world.emit({ type: 'cloak', id: s.id, x: s.x, y: s.y, color: ab.color });
-      break;
-    case 'maneuver': {
-      const turn = toRadians(ab.rotate ?? degrees(180));
-      s.angle = normAngle(s.angle + turn);
-      // velocity: "keep" (drift on as before), "rotate" (turn the velocity with
-      // the ship, so a 180 flip reverses course), "reverse" (back the way it
-      // came, whatever the turn) or "stop".
-      if (ab.velocity === 'stop') { s.vx = 0; s.vy = 0; }
-      else if (ab.velocity === 'reverse') { s.vx = -s.vx; s.vy = -s.vy; }
-      else if (ab.velocity === 'rotate') {
-        const c = cos(turn), sn = sin(turn);
-        [s.vx, s.vy] = [s.vx * c - s.vy * sn, s.vx * sn + s.vy * c];
-      }
-      if (ab.tear) tearOpen(world, s, ab.tear);
-      world.emit({ type: 'impact', x: s.x, y: s.y, color: ab.color });
-      break;
-    }
+    case 'cloak': cloak(world, s, ab); break;
+    case 'maneuver': maneuver(world, s, ab); break;
     case 'rewind': rewind(world, s, ab); break;
-    case 'transform':
-      s.mode = s.mode ? 0 : 1;
-      s.modeAb = ab;
-      if (ab.sideShield) s.sideShield = s.mode ? ab.sideShield.soaks : 0;
-      world.emit({ type: 'transform', id: s.id, x: s.x, y: s.y, mode: s.mode, color: ab.color });
-      break;
+    case 'transform': transform(world, s, ab); break;
     case 'improbability': improbable(world, s, ab); break;
-    case 'teleport':
-      endBursts(s);
-      s.spool = { ab, t: ab.spoolTime ?? 0 };
-      world.emit({ type: 'spool', id: s.id, x: s.x, y: s.y, time: ab.spoolTime ?? 0, color: ab.color });
-      break;
+    case 'teleport': spoolUp(world, s, ab); break;
     case 'channel': break; // held: `attack` (ships.ts) runs these through channel(), never through here
     // Every type has its case above, or this doesn't type-check.
     default: console.warn(`Unknown ability type "${(ab satisfies never as Ability).type}" on ${s.cfg.id}`);
   }
   world.emit({ type: 'ability', id: s.id, slot, ability: ab.type });
+}
+
+/** A beam's key went down: it starts to charge, to sweep, or goes off at once. */
+function startBeam(world: World, s: Ship, ab: BeamAbility, slot: Slot, mult: number, aims: Body[]): void {
+  if (ab.chargeTime > 0 || ab.firesOnRelease) {
+    endBursts(s);
+    s.charging = { ab, slot, t: ab.chargeTime, mult };
+    world.emit({ type: 'charge', id: s.id, slot, time: ab.chargeTime, color: ab.color });
+  } else if (ab.sweepArc > 0) s.sweep = { ab, t: 0, hit: new Set(), mult, ...(s.cfg.gear?.swing ? { off: swing(s, ab) } : {}) };
+  else if (ab.autoAim) fireAtEach(world, s, ab, mult, aims);
+  else fireBeam(world, s, ab, turned(s.angle, swing(s, ab)), { mult });
+}
+
+/** A beam for each of these. They leave alone what one before them has hit: they pass a ship that dodged, and one in the way is hurt only once. */
+function fireAtEach(world: World, s: Ship, ab: BeamAbility, mult: number, aims: Body[]): void {
+  const off = swing(s, ab), hitSet = new Set<number>(), dodged = new Set<number>();
+  for (const aim of aims) fireBeam(world, s, ab, turned(world.arena.bearing(s, aim), off), { hitSet, dodged, mult });
+}
+
+function startBuff(world: World, s: Ship, ab: BuffAbility): void {
+  s.buff = { ab, t: ab.duration };
+  if (ab.zeroVelocity) { s.vx = 0; s.vy = 0; }
+  world.emit({ type: 'buff', id: s.id, color: ab.color });
+}
+
+function cloak(world: World, s: Ship, ab: CloakAbility): void {
+  endBursts(s);
+  s.cloak = ab.duration;
+  world.emit({ type: 'cloak', id: s.id, x: s.x, y: s.y, color: ab.color });
+}
+
+/** An instant turn of the ship, and what becomes of its course (`velocity`): on as before, round with the ship, back the way it came or none. */
+function maneuver(world: World, s: Ship, ab: ManeuverAbility): void {
+  const turn = toRadians(ab.rotate ?? degrees(180));
+  s.angle = normAngle(s.angle + turn);
+  if (ab.velocity === 'stop') { s.vx = 0; s.vy = 0; }
+  else if (ab.velocity === 'reverse') { s.vx = -s.vx; s.vy = -s.vy; }
+  else if (ab.velocity === 'rotate') turnCourse(s, turn);
+  if (ab.tear) tearOpen(world, s, ab.tear);
+  world.emit({ type: 'impact', x: s.x, y: s.y, color: ab.color });
+}
+
+/** Change to the ship's other mode, or back. */
+function transform(world: World, s: Ship, ab: TransformAbility): void {
+  s.mode = s.mode ? 0 : 1;
+  s.modeAb = ab;
+  if (ab.sideShield) s.sideShield = s.mode ? ab.sideShield.soaks : 0;
+  world.emit({ type: 'transform', id: s.id, x: s.x, y: s.y, mode: s.mode, color: ab.color });
+}
+
+/** The jump drive starts up: the ship jumps once it is ready (switchOn, ships.ts). */
+function spoolUp(world: World, s: Ship, ab: TeleportAbility): void {
+  endBursts(s);
+  s.spool = { ab, t: ab.spoolTime ?? 0 };
+  world.emit({ type: 'spool', id: s.id, x: s.x, y: s.y, time: ab.spoolTime ?? 0, color: ab.color });
 }
 
 export function release(world: World, s: Ship, slot: Slot): void {
@@ -704,8 +715,8 @@ function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbility): b
 function throwKnives(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (!p.alive || p.owner !== s || !p.orbit || p.launched) continue;
-    const t = quarryOf(world, s, p);
-    if (t && !isCloaked(t)) strikeAt(world, p, t);
+    const t = visibleQuarry(world, s, p);
+    if (t) strikeAt(world, p, t);
   }
 }
 
