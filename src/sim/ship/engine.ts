@@ -45,7 +45,7 @@ export function flyOn(
 ): void {
   const extra = (world.game.centralBody.slingshot?.fallMultiplier ?? 1) - 1;
   if (gravity && extra && world.inSlingshotZone(body)) pullIntoDive(world, body, extra, seconds);
-  world.integrate(body, { gravity, seconds: seconds });
+  world.integrate(body, { gravity, seconds });
 }
 
 /** The pull on top of gravity's that a dive in the slingshot zone gets: `extra` times as much again for a fall straight down. */

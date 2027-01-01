@@ -17,6 +17,7 @@ const FOUND: Record<string, string> = {
   'one handed to a method of something else': 'game.toast(text, true);',
   'one handed to a function of another file': "import { split } from './split.ts';\nsplit(a, true);",
   'one handed to a class of ours': 'new Planet(a, true);',
+  'one handed to the class it extends': 'class Moon extends Planet { constructor() { super(a, true); } }',
 };
 for (const [what, source] of Object.entries(FOUND))
   test(`the linter finds ${what}`, () => assert.equal(said(source).length, 1));
@@ -26,6 +27,8 @@ const LET_BE: Record<string, string> = {
   'a flag with a name': 'split(a, { canSplit: true });',
   'a number or a text': "split(a, 1, 'true');",
   'a method of the browser': "addEventListener('blur', f); window.addEventListener('blur', f, true);",
+  'a method of an element or a drawing': "el.classList.toggle('a', true); ctx.arc(x, y, r, a, b, true);",
+  'a function called with another this': 'draw.call(null, a); draw.bind(null, a);',
   'a function of a library': "import { split } from 'splitter';\nsplit(a, true);",
   'a class of the browser': 'new Response(null, { status: 204 });',
   'a class of a library': "import * as THREE from 'three';\nnew THREE.TubeGeometry(curve, 8, 1, 8, false);",

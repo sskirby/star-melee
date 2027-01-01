@@ -7,13 +7,22 @@
 /** Methods of the browser, Node and three.js that take a bare flag. */
 const THEIRS = new Set([
   'addEventListener',
+  'apply',
+  'arc',
+  'bind',
+  'call',
+  'defineProperty',
+  'ellipse',
+  'insertBefore',
   'intersectObjects',
+  'pushState',
   'reduce',
   'removeEventListener',
   'replaceState',
   'set',
   'setFromObject',
   'stringify',
+  'toggle',
   'updateWorldMatrix',
   'waitForFunction',
 ]);
@@ -55,6 +64,7 @@ function calledName({ type, callee }: Node): string | undefined {
   if (type === 'NewExpression')
     return callee.type === 'Identifier' && !(callee.name in globalThis) ? callee.name : undefined;
   if (type !== 'CallExpression') return undefined;
+  if (callee.type === 'Super') return 'super';
   return callee.name ?? (callee.computed ? undefined : callee.property?.name);
 }
 

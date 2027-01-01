@@ -1222,12 +1222,13 @@ export class Renderer {
     if (world) this.setTheme(world.theme);
     this.buildTheme();
     this.rocks ??= prepareRocks(this.gl); // (after the sky and central body, which show first)
+    const moveOn = () => this.moveOn(world, frameDt, realDt);
     if (world) {
       this.meet(world);
       this.handleEvents(world.drainEvents(), world);
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
-      this.betweenSteps.withWorldAt(share, () => this.moveOn(world, frameDt, realDt), drift);
-    } else this.moveOn(world, frameDt, realDt);
+      this.betweenSteps.withWorldAt(share, moveOn, drift);
+    } else moveOn();
     this.aimCameras(frameDt);
     this.composer.render(frameDt);
   }

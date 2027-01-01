@@ -461,7 +461,8 @@ export class ConfigEdits {
     if (e instanceof Doubts) {
       this.doubts = [...e.accepted, ...e.problems.map(problemText)];
       this.status(
-        `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`, { isError: true, offer: 'saveAnyway' },
+        `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`,
+        { isError: true, offer: 'saveAnyway' },
       );
     } else this.status(e.message, { isError: true });
   }
@@ -582,7 +583,8 @@ export class ConfigEdits {
     if (more > 0) listed.push(`(and ${more} more)`);
     this.clashing = { imported, clashes };
     this.status(
-      `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`, { isError: true, offer: 'pickSide' },
+      `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`,
+      { isError: true, offer: 'pickSide' },
     );
   }
 
@@ -636,9 +638,9 @@ export class ConfigEdits {
   export(): string | null {
     const files = this.store.load();
     if (this.store.newer) {
-      this.status(
-        'Your saved tweaks come from a newer version of the game, so only that version can export them.', { isError: true },
-      );
+      this.status('Your saved tweaks come from a newer version of the game, so only that version can export them.', {
+        isError: true,
+      });
       return null;
     }
     if (!Object.keys(files).length) {
