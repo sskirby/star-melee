@@ -80,20 +80,20 @@ export function improvementsOf(
       const own = signatureOf(ship);
       return own ? [{ ...own, room: 1 }] : [];
     }),
-    ...ships.flatMap((from) => {
-      const graft = graftOf(from, blueprints.grafts.does[from.id]),
-        { room } = blueprints.grafts;
-      return graft
-        ? [
-            {
-              ...graft,
-              room,
-              description: `${graft.description}Takes the place of a ship's own special${room > 1 ? `, and the room of ${room} improvements` : ''}`,
-            },
-          ]
-        : [];
-    }),
+    ...graftsOf(blueprints, ships),
   ];
+}
+
+/** A graft for each of these ships that has a special, with what it costs a ship to take it. */
+function graftsOf(
+  { grafts: { does, room } }: CampaignConfig['blueprints'],
+  ships: readonly ShipConfig[],
+): Improvement[] {
+  const price = `Takes the place of a ship's own special${room > 1 ? `, and the room of ${room} improvements` : ''}`;
+  return ships.flatMap((from) => {
+    const graft = graftOf(from, does[from.id]);
+    return graft ? [{ ...graft, room, description: `${graft.description}${price}` }] : [];
+  });
 }
 
 /** The gauntlet's upgrades that can be the perk of an ace. */

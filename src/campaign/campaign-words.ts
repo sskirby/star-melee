@@ -55,7 +55,7 @@ import {
 } from './factions.ts';
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
-import { listed } from '../maths/util.ts';
+import { listed, counted } from '../maths/util.ts';
 import {
   difficultyOf,
   shipsLost,
@@ -88,10 +88,10 @@ import type {
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-export const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
-const shipsText = (n: number): string => `${n} ship${n === 1 ? '' : 's'}`;
-const hexesText = (n: number): string => `${n} hex${n === 1 ? '' : 'es'}`;
-const probesText = (n: number): string => `${n} more probe${n === 1 ? '' : 's'}`;
+export const turnsText = (n: number): string => counted(n, 'turn');
+const shipsText = (n: number): string => counted(n, 'ship');
+const hexesText = (n: number): string => counted(n, 'hex', 'hexes');
+const probesText = (n: number): string => counted(n, 'more probe');
 const slowText = (moves: number, turns: number): string =>
   `goes ${moves ? `only ${hexesText(moves)} a turn` : 'nowhere'} for ${turnsText(turns)}`;
 
@@ -123,7 +123,7 @@ const goodsIn = ({
   [
     metal && `${metal} metal`,
     crew && `${crew} crew`,
-    blueprints && `${blueprints} blueprint${blueprints === 1 ? '' : 's'}`,
+    blueprints && counted(blueprints, 'blueprint'),
     improvements && `${improvements === 1 ? 'an improvement' : `${improvements} improvements`} of a blueprint`,
     rareImprovements &&
       `${rareImprovements === 1 ? 'a rare improvement' : `${rareImprovements} rare improvements`} of a blueprint`,
@@ -332,7 +332,7 @@ function convoyFacts(c: Campaign, place: Place): [string, string][] {
     ? [
         [
           'Convoy',
-          `${transports} unarmed transport${transports === 1 ? '' : 's'}. Beating the escort doesn't stop ${transports === 1 ? 'it' : 'them'}: shoot out the engines.`,
+          `${counted(transports, 'unarmed transport')}. Beating the escort doesn't stop ${transports === 1 ? 'it' : 'them'}: shoot out the engines.`,
         ],
       ]
     : [];
@@ -380,7 +380,7 @@ function platformFacts(c: Campaign, place: Place): [string, string][] {
         ...mines,
         [
           'Defenses',
-          `${n} beam platform${n === 1 ? '' : 's'}. ${n === 1 ? 'It aims' : 'They aim'} before ${n === 1 ? 'it fires' : 'they fire'}: get out of the line.`,
+          `${counted(n, 'beam platform')}. ${n === 1 ? 'It aims' : 'They aim'} before ${n === 1 ? 'it fires' : 'they fire'}: get out of the line.`,
         ],
       ]
     : mines;
@@ -620,7 +620,7 @@ export function signalText(c: Campaign, q: QuestState): string {
       n > 1 && !c.state.acted && !tellsMore(c, q)
         ? ' All of them are as far from here, so another reading has to be somewhere else.'
         : '';
-  return `${taken} reading${taken === 1 ? '' : 's'} so far. ${left}${noUse}`;
+  return `${counted(taken, 'reading')} so far. ${left}${noUse}`;
 }
 
 /** What the odd rule of a battle stands under. */
@@ -759,9 +759,7 @@ function flagshipInfo(
       ['Crew', String(flagship.crew)],
       ['Energy', String(Math.round(flagship.energy.max))],
       ...(weak.length ? [['Weakened by', `${held} of ${weak.length} worlds`] as [string, string]] : []),
-      ...(rebels.length
-        ? [['On your side', `${rebels.length} rebel ship${rebels.length === 1 ? '' : 's'}`] as [string, string]]
-        : []),
+      ...(rebels.length ? [['On your side', counted(rebels.length, 'rebel ship')] as [string, string]] : []),
       ...terrainFacts(c, at),
     ],
     ships: [flagship, ...shipsNamed(escorts, shipById)] as ShipConfig[],
@@ -1128,7 +1126,7 @@ const lacksShipsHere = (c: Campaign, quests: readonly QuestState[]): boolean =>
 function tooFarText(c: Campaign, at: Hex): string {
   const { movesLeft, slowed } = c,
     far = movesLeft
-      ? `Too far for this turn: the ark can go ${movesLeft} more hex${movesLeft === 1 ? '' : 'es'}.`
+      ? `Too far for this turn: the ark can go ${counted(movesLeft, 'more hex', 'more hexes')}.`
       : "The ark can't go any further this turn.",
     slow = slowed ? ` It is slowed down for this turn${slowed.turns > 1 ? ` and ${slowed.turns - 1} more` : ''}.` : '',
     jump = c.jumpWait && c.isSeen(at) ? ` It can jump again in ${turnsText(c.jumpWait)}.` : '';
@@ -1285,7 +1283,7 @@ export function outcomeText(
       }[through],
     blocked && `Something was in the ark\'s way: ${blocked}.`,
     met && (met === true ? "Ships of the Dominion are in the ark's way!" : `The ${met} is in the ark\'s way!`),
-    swung && `The ark swings round the star: ${swung} more hex${swung === 1 ? '' : 'es'} this turn.`,
+    swung && `The ark swings round the star: ${counted(swung, 'more hex', 'more hexes')} this turn.`,
     probe && `The probe hit something: ${probe}.`,
     probe === null && 'The probe flew off the map, with nothing in its way.',
     ...quests.flatMap((q) => questNews(q, questsAll, shipById)),
@@ -1490,9 +1488,7 @@ export const holdText = (world: World | null | undefined, here: readonly number[
 /** How many transports there are left to stop, and how the others fared. (Short: small screens have little room.) */
 const convoyText = (convoy: World['convoys'][number]): string =>
   [
-    convoy.caught || convoy.away
-      ? `${underWay(convoy)} to stop`
-      : `${convoy.count} transport${convoy.count === 1 ? '' : 's'} to stop`,
+    convoy.caught || convoy.away ? `${underWay(convoy)} to stop` : `${counted(convoy.count, 'transport')} to stop`,
     convoy.caught && `${convoy.caught} stopped`,
     convoy.away && `${convoy.away} got away`,
   ]

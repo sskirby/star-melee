@@ -34,26 +34,26 @@ function shipHelp(path: (string | number)[], ship: Json): FieldHelp | null {
   const [top, field] = path;
   if (typeof top !== 'string') return null;
   if (!Object.hasOwn(SHIP_FIELDS, top)) return { field: top, doc: 'Not a ship setting: the game ignores it.' };
-  if ((top === 'primary' || top === 'secondary') && typeof field === 'string') {
-    const type = own(own(ship, top), 'type');
-    if (field === 'type') {
-      const kind =
-        typeof type === 'string' && Object.hasOwn(ABILITIES, type) ? ABILITIES[type as keyof typeof ABILITIES] : null;
-      return {
-        field: `${top}.type`,
-        doc: `${kind ? `${kind.type}: ${kind.doc} ` : ''}One of ${ABILITY_TYPES.join(', ')}.`,
-      };
-    }
-    const info = typeof type === 'string' ? abilityField(type, field) : undefined;
-    if (info) return { field: `${top}.${field}`, doc: info.doc };
-    return {
-      field: `${top}.${field}`,
-      doc: typeof type === 'string' ? `Not a ${type} setting: the game ignores it.` : "Set this ability's type first.",
-    };
-  }
+  if ((top === 'primary' || top === 'secondary') && typeof field === 'string')
+    return { field: `${top}.${field}`, doc: aboutAbility(own(own(ship, top), 'type'), field) };
   const sub = typeof field === 'string' ? SHIP_SUBFIELDS[`${top}.${field}`] : undefined;
   if (sub) return { field: `${top}.${field}`, doc: sub };
   return { field: top, doc: SHIP_FIELDS[top as keyof typeof SHIP_FIELDS] };
+}
+
+/** What a field of an ability is for, if it is of this type. */
+function aboutAbility(type: Json, field: string): string {
+  const named = typeof type === 'string' ? type : undefined;
+  if (field === 'type') return aboutType(named);
+  if (named === undefined) return "Set this ability's type first.";
+  return abilityField(named, field)?.doc ?? `Not a ${named} setting: the game ignores it.`;
+}
+
+/** What this type of ability does, if there is such a type, and which there are. */
+function aboutType(type: string | undefined): string {
+  const kind =
+    type !== undefined && Object.hasOwn(ABILITIES, type) ? ABILITIES[type as keyof typeof ABILITIES] : undefined;
+  return `${kind ? `${kind.type}: ${kind.doc} ` : ''}One of ${ABILITY_TYPES.join(', ')}.`;
 }
 
 /** The reference for every config file as Markdown (docs/config-reference.md; `mise run docs` writes it). */

@@ -94,6 +94,34 @@ function inWords(e: SimEvent, name: (id: number) => string | null): string | nul
 const whole = (n: number) => String(Math.round(n)),
   tenth = (n: number) => String(Number(n.toFixed(1)));
 
+/** The start of a row of the table: the time, how both ships stand and how far apart. */
+function standing(world: Fight, seat: number): string {
+  const me = world.ships[seat],
+    enemy = world.ships[1 - seat],
+    { arena } = world;
+  const ship = (s: Ship) =>
+    s.alive
+      ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}`
+      : 'gone | | |';
+  return `| ${tenth(world.time)} | ${ship(me)} | ${ship(enemy)} | ${me.alive && enemy.alive ? whole(arena.distance(me, enemy)) : ''} |`;
+}
+
+/** Add what happened in a step to what is said of its row, with how often. */
+function noteStep(
+  said: Map<string, number>,
+  world: Fight,
+  happened: readonly SimEvent[],
+  name: (id: number) => string | null,
+): void {
+  // (A held ability is no event.)
+  for (const s of world.ships.slice(0, 2))
+    if (s.channel) said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
+  for (const e of happened) {
+    const words = inWords(e, name);
+    if (words) said.set(words, (said.get(words) ?? 0) + 1);
+  }
+}
+
 /** The fight from `from` to `to` as a table, seen from this seat. */
 export function timeline(roster: Roster, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
   if (from >= flight.result.seconds || from >= to)
@@ -114,28 +142,13 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
     if (world.time > end) return true;
     if (world.time + world.dt / 2 >= next) {
       close();
-      const me = world.ships[seat],
-        enemy = world.ships[1 - seat],
-        { arena } = world;
-      const ship = (s: Ship) =>
-        s.alive
-          ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}`
-          : 'gone | | |';
-      row = `| ${tenth(world.time)} | ${ship(me)} | ${ship(enemy)} | ${me.alive && enemy.alive ? whole(arena.distance(me, enemy)) : ''} |`;
+      row = standing(world, seat);
       next += width;
     }
     const ids = world.ships.map((s) => s.id),
       name = (id: number) => (id === ids[seat] ? 'you' : id === ids[1 - seat] ? 'enemy' : null);
     const happened = after();
-    // (A held ability is no event.)
-    if (row !== null)
-      for (const s of world.ships.slice(0, 2))
-        if (s.channel)
-          said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
-    for (const e of happened) {
-      const words = row === null ? null : inWords(e, name);
-      if (words) said.set(words, (said.get(words) ?? 0) + 1);
-    }
+    if (row !== null) noteStep(said, world, happened, name);
   });
   close();
   const ship = (who: string) => `${who} crew | energy | speed | height`;

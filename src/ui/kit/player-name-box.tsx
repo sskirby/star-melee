@@ -19,12 +19,24 @@ const stillTyping = (second: boolean) =>
 /** A box has the focus, which nothing that comes up may take from it. */
 export const nameBoxInUse = (): boolean => inUse !== null;
 
+/** Enter or Esc, but not one that is an input method's. (229: Safari's Enter that accepts what was composed.) */
+const leavesTheBox = (e: KeyboardEvent): boolean =>
+  !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape');
+
+/** Cut what is typed to what a name may hold, with the cursor staying where it was. */
+function cutToName(el: HTMLInputElement): void {
+  const cursor = el.selectionStart ?? el.value.length;
+  const { before, after } = typedName(el.value.slice(0, cursor), el.value.slice(cursor));
+  if (before + after === el.value) return;
+  el.value = before + after;
+  el.setSelectionRange(before.length, before.length);
+}
+
 /** Typing a name presses none of the game's keys. Enter and Esc leave the box, and Enter goes on to `next`. */
 function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | null): void {
   if (isFunctionKey(e.code)) return;
   e.stopPropagation();
-  // (229: Safari's Enter that accepts what an input method composed.)
-  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+  if (!leavesTheBox(e)) return;
   e.preventDefault();
   e.currentTarget.blur();
   if (e.key === 'Enter') next?.()?.focus();
@@ -68,15 +80,7 @@ export function PlayerNameBox({
       });
   }, [g, second]);
   const change = (el: HTMLInputElement, composing: boolean) => {
-    if (!composing) {
-      // (cutting short what an input method composes would double its letters)
-      const cursor = el.selectionStart ?? el.value.length;
-      const { before, after } = typedName(el.value.slice(0, cursor), el.value.slice(cursor));
-      if (before + after !== el.value) {
-        el.value = before + after;
-        el.setSelectionRange(before.length, before.length);
-      }
-    }
+    if (!composing) cutToName(el); // (cutting short what an input method composes would double its letters)
     setTyped(el.value);
     inUse = { text: el.value, typedAt: performance.now(), second };
     if (second) g.coop.setPartnerName(el.value);

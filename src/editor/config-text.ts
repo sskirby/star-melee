@@ -35,37 +35,52 @@ export interface Mark {
   hunk?: Hunk;
 }
 
+/** What one change adds to the marks of its lines. */
+type Change = { kind: MarkKind; tip: string; hunk?: Hunk };
+
+/** What the default was where a change is made, in words. `last`: the last line of the text. */
+function defaultWords({ start, end, old }: Hunk, last: number): string {
+  const lines = old.filter((l) => l.trim()).join('\n');
+  if (start === end) return `Removed from the default ${start > last ? 'after' : 'above'} this line:\n${lines}`;
+  return lines ? `Default:\n${lines}` : 'Added (not in the default)';
+}
+
+/** The mark of a change from the game's default, which can be put back. */
+const fromDefault = (hunk: Hunk, last: number): Change => ({
+  kind: hunk.start === hunk.end ? 'gone' : 'tweak',
+  tip: `${defaultWords(hunk, last)}\n\nClick ↺ to restore the default.`,
+  hunk,
+});
+
+/** Mark the lines from `start` to `end` with a change, on top of the marks they have. */
+function markLines(marks: Map<number, Mark>, { start, end }: Hunk, { kind, tip, hunk }: Change, last: number): void {
+  // (Lines removed at the very end have none after them to mark.)
+  const from = Math.min(start, last);
+  for (let i = from; i < Math.max(end, from + 1); i++) {
+    const m = marks.get(i) ?? { kinds: [], tip: '' };
+    marks.set(i, { kinds: [...m.kinds, kind], tip: [m.tip, tip].filter(Boolean).join('\n\n'), hunk: hunk ?? m.hunk });
+  }
+}
+
 /** The marks of a text, by line (the first is 0). */
 export function marksOf(text: string, { shipped, saved }: Originals): Map<number, Mark> {
   const marks = new Map<number, Mark>(),
     last = text.split('\n').length - 1;
-  const add = (hunks: Hunk[], mark: (h: Hunk) => { kind: MarkKind; tip: string; hunk?: Hunk }) => {
-    for (const h of hunks) {
-      const { kind, tip, hunk } = mark(h);
-      // (Lines removed at the very end have none after them to mark.)
-      for (let i = Math.min(h.start, last); i < Math.max(h.end, Math.min(h.start, last) + 1); i++) {
-        const m = marks.get(i) ?? { kinds: [], tip: '' };
-        marks.set(i, {
-          kinds: [...m.kinds, kind],
-          tip: [m.tip, tip].filter(Boolean).join('\n\n'),
-          hunk: hunk ?? m.hunk,
-        });
-      }
-    }
-  };
-  add(diffHunks(shipped, text), (h) => {
-    if (!shipped) return { kind: 'tweak', tip: "Not in the game's files (new)" };
-    const old = h.old.filter((l) => l.trim()).join('\n'),
-      gone = h.start === h.end;
-    const tip = gone
-      ? `Removed from the default ${h.start > last ? 'after' : 'above'} this line:\n${old}`
-      : old
-        ? `Default:\n${old}`
-        : 'Added (not in the default)';
-    return { kind: gone ? 'gone' : 'tweak', tip: `${tip}\n\nClick ↺ to restore the default.`, hunk: h };
-  });
-  add(diffHunks(saved, text), () => ({ kind: 'unsaved', tip: '' }));
+  for (const h of diffHunks(shipped, text)) {
+    const change: Change = shipped ? fromDefault(h, last) : { kind: 'tweak', tip: "Not in the game's files (new)" };
+    markLines(marks, h, change, last);
+  }
+  for (const h of diffHunks(saved, text)) markLines(marks, h, { kind: 'unsaved', tip: '' }, last);
   return marks;
+}
+
+/** How many characters two texts share at their start and, in what is left, at their end. */
+function sharedEnds(a: string, b: string): { start: number; end: number } {
+  let start = 0,
+    end = 0;
+  while (start < a.length && a[start] === b[start]) start++;
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+  return { start, end };
 }
 
 /** From here on the text is compared with these. */
@@ -261,10 +276,7 @@ export class ConfigText {
     const before = this.text,
       after = revertHunk(before, hunk);
     // Only the part that differs, so that the cursor and the scroll position stay.
-    let from = 0,
-      end = 0;
-    while (from < before.length && before[from] === after[from]) from++;
-    while (end < Math.min(before.length, after.length) - from && before.at(-1 - end) === after.at(-1 - end)) end++;
+    const { start: from, end } = sharedEnds(before, after);
     this.view.dispatch({
       changes: { from, to: before.length - end, insert: after.slice(from, after.length - end) },
       selection: { anchor: after.length - end },

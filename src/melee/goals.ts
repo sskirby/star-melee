@@ -2,6 +2,7 @@
 // convoy that one team brings through and the other attacks (src/sim/missions/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up. Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
 // it. The numbers are in config/missions.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
 
+import { counted } from '../maths/util.ts';
 import { forPlayers } from '../fight-setup/missions.ts';
 import { TEAM_NAMES } from '../sim/world/sides.ts';
 import { toGetAway } from '../sim/world/task.ts';
@@ -64,73 +65,70 @@ export function goalFight(
   return {};
 }
 
-const some = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`;
-
 /** What to do, for the menu. */
 export function goalIntro(
   { goals: { tug, convoy, tow } }: Pick<GoalRules, 'goals'>,
   { kind, attackers }: GoalChoice,
 ): string {
-  if (kind === 'tug') return `The first team to tow ${some(tug.wrecks, 'wreck')} through its own gate wins.`;
+  if (kind === 'tug') return `The first team to tow ${counted(tug.wrecks, 'wreck')} through its own gate wins.`;
   if (kind === 'convoy')
-    return `${TEAM_NAMES[1 - attackers]} brings ${some(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${toStop(convoy)}.`;
+    return `${TEAM_NAMES[1 - attackers]} brings ${counted(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${toStop(convoy)}.`;
   if (kind === 'tow')
-    return `${TEAM_NAMES[1 - attackers]} has to save ${some(toSave(tow), 'falling wreck')}. ${TEAM_NAMES[attackers]} wins if ${toBurn(tow)} ${toBurn(tow) === 1 ? 'burns' : 'burn'} up.`;
+    return `${TEAM_NAMES[1 - attackers]} has to save ${counted(toSave(tow), 'falling wreck')}. ${TEAM_NAMES[attackers]} wins if ${toBurn(tow)} ${toBurn(tow) === 1 ? 'burns' : 'burn'} up.`;
   return 'Whoever loses a ship flies the next one in the list. The last team with ships left wins.';
 }
 
 /** How the goal stands, over the fight, on two lines: for whoever is on side `own` (null: on both, or on neither), with these ships (players) flown from this screen. '' once it is decided. (Short, for the room between a phone's buttons.) */
 export function goalText(world: World, own: number | null, here: readonly number[]): string {
-  const [c] = world.convoys,
-    [wreck] = world.hulks;
   if (world.held || world.endTimer !== null) return '';
-  if (world.tug) {
-    const { side, wins, burns } = world.tug,
-      stops = !!burns && own === 1 - side,
-      tower = wreck && towerOf(world, wreck);
-    const score = !burns
-      ? `First to ${wins}: blue ${towedIn(world, 0)}, orange ${towedIn(world, 1)}`
-      : `${towedIn(world, side)} of ${wins} saved, ${towedIn(world, 1 - side)} of ${burns} burned up`;
-    const doing = !tower
-      ? stops
-        ? 'Keep them off the wreck'
-        : burns
-          ? own === null
-            ? 'The wreck is falling'
-            : 'Hook the wreck before it falls'
-          : 'Fly to the wreck to hook it'
-      : own === null
-        ? `${TEAM_NAMES[tower.side]} has the wreck`
-        : tower.side !== own
-          ? 'They have the wreck: stop them'
-          : here.includes(tower.player)
-            ? 'Tow it into your gate'
-            : 'Your side tows it: cover them';
-    return `${score}\n${doing}`;
-  }
-  if (!c) return '';
-  const toDo =
-    own === null
-      ? some(c.count, 'transport')
-      : own === c.side
-        ? `Get ${some(toGetAway(c), 'transport')} away`
-        : `Stop ${some(c.wins!, 'transport')}`;
-  return `${toDo}\n${c.caught} stopped, ${c.away} got away`;
+  if (world.tug) return `${tugScore(world, world.tug)}\n${tugToDo(world, world.tug, own, here)}`;
+  const [c] = world.convoys;
+  return c ? `${convoyToDo(c, own)}\n${c.caught} stopped, ${c.away} got away` : '';
+}
+
+type Tug = NonNullable<World['tug']>;
+
+const tugScore = (world: World, { side, wins, burns }: Tug): string =>
+  burns
+    ? `${towedIn(world, side)} of ${wins} saved, ${towedIn(world, 1 - side)} of ${burns} burned up`
+    : `First to ${wins}: blue ${towedIn(world, 0)}, orange ${towedIn(world, 1)}`;
+
+function tugToDo(world: World, tug: Tug, own: number | null, here: readonly number[]): string {
+  const [wreck] = world.hulks,
+    tower = wreck && towerOf(world, wreck);
+  if (!tower) return looseWreckToDo(tug, own);
+  if (own === null) return `${TEAM_NAMES[tower.side]} has the wreck`;
+  if (tower.side !== own) return 'They have the wreck: stop them';
+  return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
+}
+
+/** ...about a wreck that nobody has. */
+function looseWreckToDo({ side, burns }: Tug, own: number | null): string {
+  if (!burns) return 'Fly to the wreck to hook it';
+  if (own === null) return 'The wreck is falling';
+  return own === side ? 'Hook the wreck before it falls' : 'Keep them off the wreck';
+}
+
+function convoyToDo(c: World['convoys'][number], own: number | null): string {
+  if (own === null) return counted(c.count, 'transport');
+  return own === c.side ? `Get ${counted(toGetAway(c), 'transport')} away` : `Stop ${counted(c.wins!, 'transport')}`;
 }
 
 /** Why the fight ended as it did, if it was the goal that decided it. */
 export function goalResult(world: World): string | null {
-  const [c] = world.convoys;
-  if (!world.held || world.winner === null) return null;
-  if (world.tug?.burns)
-    return world.winner === world.tug.side
-      ? `${some(towedIn(world, world.winner), 'wreck')} saved, ${towedIn(world, 1 - world.winner)} burned up`
-      : `${some(towedIn(world, world.winner), 'wreck')} burned up, ${towedIn(world, 1 - world.winner)} saved`;
-  if (world.tug)
-    return `${some(towedIn(world, world.winner), 'wreck')} towed in, against ${towedIn(world, 1 - world.winner)}`;
-  return c
-    ? c.side === world.winner
-      ? `${c.away} of ${c.count} transports got away`
-      : `${c.caught} of ${c.count} transports stopped`
-    : null;
+  const { held, winner, tug } = world,
+    [c] = world.convoys;
+  if (!held || winner === null) return null;
+  if (tug) return tugResult(world, tug, winner);
+  if (!c) return null;
+  return c.side === winner
+    ? `${c.away} of ${c.count} transports got away`
+    : `${c.caught} of ${c.count} transports stopped`;
+}
+
+function tugResult(world: World, { side, burns }: Tug, winner: number): string {
+  const won = counted(towedIn(world, winner), 'wreck'),
+    lost = towedIn(world, 1 - winner);
+  if (!burns) return `${won} towed in, against ${lost}`;
+  return winner === side ? `${won} saved, ${lost} burned up` : `${won} burned up, ${lost} saved`;
 }

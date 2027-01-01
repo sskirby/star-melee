@@ -152,6 +152,23 @@ export const forClaude = (): Anthropic.Tool[] =>
 
 export type Input = Record<string, string | number | boolean | string[] | undefined>;
 
+/** What is wrong with what was given for a field, or null. */
+function wrongWithField(name: string, kind: Kind, value: unknown): string | null {
+  const isA = (type: string, v: unknown) =>
+    typeof v === type && (type !== 'number' || (Number.isFinite(v) && (v as number) >= 0));
+  if (kind.type === 'array') {
+    if (!Array.isArray(value) || !value.length || !value.every((v) => typeof v === 'string'))
+      return `\`${name}\` has to be a list of names`;
+    const bad = (value as string[]).find((v) => kind.items.enum && !kind.items.enum.includes(v));
+    return bad === undefined ? null : `\`${name}\` can't have ${bad} in it. There are ${kind.items.enum!.join(', ')}`;
+  }
+  if (!isA(kind.type, value))
+    return `\`${name}\` has to be a ${kind.type}${kind.type === 'number' ? ', 0 or more' : ''}`;
+  if (kind.type === 'string' && kind.enum && !kind.enum.includes(value as string))
+    return `\`${name}\` has to be one of ${kind.enum.join(', ')}`;
+  return null;
+}
+
 /** What is wrong with what a model asks of a tool, or null. */
 export function wrongWith(tool: string, input: unknown): string | null {
   if (!Object.hasOwn(TOOLS, tool)) return `There is no tool called ${tool}`;
@@ -160,18 +177,8 @@ export function wrongWith(tool: string, input: unknown): string | null {
   for (const name of required) if (!Object.hasOwn(input, name)) return `\`${name}\` is missing`;
   for (const [name, value] of Object.entries(input)) {
     if (!Object.hasOwn(fields, name)) return `There is no \`${name}\` here, only ${Object.keys(fields).join(', ')}`;
-    const kind = fields[name],
-      isA = (type: string, v: unknown) =>
-        typeof v === type && (type !== 'number' || (Number.isFinite(v) && (v as number) >= 0));
-    if (kind.type === 'array') {
-      if (!Array.isArray(value) || !value.length || !value.every((v) => typeof v === 'string'))
-        return `\`${name}\` has to be a list of names`;
-      const bad = (value as string[]).find((v) => kind.items.enum && !kind.items.enum.includes(v));
-      if (bad !== undefined) return `\`${name}\` can't have ${bad} in it. There are ${kind.items.enum!.join(', ')}`;
-    } else if (!isA(kind.type, value))
-      return `\`${name}\` has to be a ${kind.type}${kind.type === 'number' ? ', 0 or more' : ''}`;
-    else if (kind.type === 'string' && kind.enum && !kind.enum.includes(value as string))
-      return `\`${name}\` has to be one of ${kind.enum.join(', ')}`;
+    const wrong = wrongWithField(name, fields[name], value);
+    if (wrong) return wrong;
   }
   return null;
 }

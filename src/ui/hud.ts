@@ -14,11 +14,21 @@ import { isLowCrew } from '../sim/fight-cues.ts';
 import { clock } from '../maths/util.ts';
 import type { World } from '../sim/world/world.ts';
 import type { Point } from '../sim/space/motion.ts';
+import type { Spot } from '../sim/world/framing.ts';
 import type { Ship } from '../sim/world/entities.ts';
 import type { ShipConfig, Slot, StatusKind } from '../config/types.ts';
 import type { Game } from '../app/main.ts';
 import type { Box } from '../browser/element.ts';
 import type { Hud } from '../app/screens.ts';
+
+type OutOfView = ReturnType<Game['renderer']['outOfView']>;
+/** A pointer that shows, and which way it is to point. */
+interface Pointer {
+  el: HTMLElement;
+  way: Point;
+}
+/** An element of a ship's box, by its selector. */
+type Part = (selector: string) => HTMLElement;
 
 /** On the practice range, what the two sides are called. */
 export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
@@ -34,6 +44,76 @@ const keptClear = (): DOMRect[] =>
 const setText = (el: Element | null, text: string): void => {
   if (el && el.textContent !== text) el.textContent = text;
 };
+
+/** Is one of these ships behind a player's box, or behind its status words, which in a duel hang outside it? */
+function hasShipBehind(panel: Element, ships: readonly Spot[]): boolean {
+  const boxes = [panel, panel.querySelector('.status:not([hidden])')].flatMap((el) =>
+    el ? [el.getBoundingClientRect()] : [],
+  );
+  return ships.some((ship) => boxes.some((box) => circleMeetsBox(ship, box)));
+}
+
+/** Show the pointer with this id as pointing to `at`, and add it to `pointers`; or hide it if there is no way to point. */
+function fillPointer(pointers: Pointer[], id: string, at: OutOfView[number] | undefined, color = '', name = ''): void {
+  const el = document.getElementById(id),
+    way = at?.way;
+  if (!el) return;
+  el.hidden = !way;
+  if (!way) return;
+  el.style.color = color;
+  const label = el.querySelector('.name')!;
+  if (label.textContent !== name) label.textContent = name;
+  el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
+  pointers.push({ el, way });
+}
+
+/** Put the pointers at the edge of the screen. Everything is measured first and moved after, so that the page is laid out once. */
+function movePointers(pointers: readonly Pointer[]): void {
+  const taken = keptClear();
+  const spots = placePointers(
+    pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })),
+    { width: window.innerWidth, height: window.innerHeight },
+    taken,
+  );
+  pointers.forEach(({ el }, i) => {
+    el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`;
+  });
+}
+
+/** Show a rock's mark, its seconds in the colour for how soon that is; or hide it if there is none. */
+function writeRockMark(el: HTMLElement, mark: ReturnType<Game['renderer']['rockMarks']>[number] | undefined): void {
+  el.hidden = !mark;
+  if (!mark) return;
+  const { x, y, way, seconds } = mark,
+    [arrow, text] = el.querySelectorAll<HTMLElement>('span');
+  el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
+  el.style.transform = `translate(${x}px, ${y}px)`;
+  arrow.hidden = way === null;
+  if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
+  text.style.transform = secondsPlace(way);
+  setText(text, String(Math.max(1, Math.ceil(seconds))));
+}
+
+/** Where a mark's seconds stand: on the spot, or with an arrow on the path behind it, where there is room. */
+function secondsPlace(way: number | null): string {
+  const onArrow = way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`;
+  return `translate(-50%, -50%)${onArrow}`;
+}
+
+/** Where an element belongs on the screen. (`offset...` leave a move out.) */
+function homeOf(el: HTMLElement): Box {
+  const area = el.offsetParent!.getBoundingClientRect();
+  return {
+    left: area.left + el.offsetLeft,
+    top: area.top + el.offsetTop,
+    width: el.offsetWidth,
+    height: el.offsetHeight,
+  };
+}
+
+/** The box where it is, or null while a ship is under it. */
+const unlessCovered = (box: Box, ships: readonly Spot[]): Box | null =>
+  ships.some((ship) => circleMeetsBox(ship, box)) ? null : box;
 
 /** How long what a hit took stays on a crew bar, pale, before it drains, in seconds... */
 const PALE_HOLD = 0.5;
@@ -108,6 +188,36 @@ export function statusesUnder(s: Pick<Ship, 'status' | 'alive'>): { kind: Status
   );
 }
 
+/** The crew bar, with the pale part that shows what hits took, red once the crew is low. */
+function writeCrewBar(part: Part, s: Ship, trail: CrewTrail): void {
+  const crewLeft = s.crew / s.cfg.crew;
+  part('.crew .fill').style.width = `${100 * crewLeft}%`;
+  part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
+  part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
+  part('.crew .label').textContent = `Crew ${s.crew}`;
+}
+
+function writeEnergyBar(part: Part, s: Ship, energy: number): void {
+  part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
+  part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
+}
+
+/** The power-up a ship has, and its seconds. */
+function writeBoost(boost: HTMLElement, s: Ship): void {
+  boost.hidden = !s.alive || !s.boost;
+  if (!s.boost) return;
+  boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
+  boost.style.color = s.boost.what.color;
+}
+
+function writeStatus(status: HTMLElement, s: Ship): void {
+  const under = statusesUnder(s);
+  status.hidden = !under.length;
+  if (!under.length) return;
+  setText(status, under.map((u) => u.words).join(' · '));
+  status.style.color = STATUS_COLORS[under[0].kind];
+}
+
 /** Writes into the HUD what changes every frame. */
 export class HudUpdates implements Hud {
   private readonly g: Game;
@@ -123,127 +233,106 @@ export class HudUpdates implements Hud {
   }
 
   update() {
-    if (settings().frameRate) {
-      const el = document.getElementById('fps');
-      if (el) el.textContent = this.g.fps.text;
-    }
+    this.writeFrameRate();
     if (!this.g.world || this.g.state === 'menu') return;
-    this.updatePanels(); // (these two first: they measure the page, which is slow after a change to it)
+    this.fadeBoxesOverShips(); // (these two first: they measure the page, which is slow after a change to it)
     this.updateTouch();
     this.updateLabels();
-    this.g.world.ships.forEach((s, i) => {
-      const p = document.querySelector(`#hud .p${i}`);
-      if (!p) return;
-      const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
-      const crewLeft = s.crew / s.cfg.crew,
-        width = `${100 * crewLeft}%`;
-      part('.crew .fill').style.width = width;
-      const trail = (this.trails[i] = followCrew(this.trails[i], s, this.g.world!));
-      part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
-      part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
-      part('.crew .label').textContent = `Crew ${s.crew}`;
-      const { energy } = this.g.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
-      part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
-      part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
-      const boost = part('.boost');
-      boost.hidden = !s.alive || !s.boost;
-      if (s.boost) {
-        boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
-        boost.style.color = s.boost.what.color;
-      }
-      const status = part('.status'),
-        under = statusesUnder(s);
-      status.hidden = !under.length;
-      if (under.length) {
-        setText(status, under.map((u) => u.words).join(' · '));
-        status.style.color = STATUS_COLORS[under[0].kind];
-      }
-      p.classList.toggle('dead', !s.alive);
-    });
-    const holdClock = document.getElementById('hold-clock');
-    if (holdClock) {
-      holdClock.textContent = this.g.clockText;
-      holdClock.hidden = !holdClock.textContent;
-    }
+    this.g.world.ships.forEach((s, i) => this.writeShipBox(s, i));
+    this.writeHoldClock();
     this.updatePointers();
     this.updateRocks();
+    this.moveTimeline();
+  }
+
+  private writeFrameRate(): void {
+    if (!settings().frameRate) return;
+    const el = document.getElementById('fps');
+    if (el) el.textContent = this.g.fps.text;
+  }
+
+  /** Write player i's box: its bars, its power-up, what it is under, and whether it is destroyed. */
+  private writeShipBox(s: Ship, i: number): void {
+    const p = document.querySelector(`#hud .p${i}`);
+    if (!p) return;
+    const part: Part = (sel) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
+    this.trails[i] = followCrew(this.trails[i], s, this.g.world!);
+    writeCrewBar(part, s, this.trails[i]);
+    const { energy } = this.g.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
+    writeEnergyBar(part, s, energy);
+    writeBoost(part('.boost'), s);
+    writeStatus(part('.status'), s);
+    p.classList.toggle('dead', !s.alive);
+  }
+
+  /** A battle's clock, while there is one to tell. */
+  private writeHoldClock(): void {
+    const holdClock = document.getElementById('hold-clock');
+    if (!holdClock) return;
+    holdClock.textContent = this.g.clockText;
+    holdClock.hidden = !holdClock.textContent;
+  }
+
+  /** Move a replay's timeline, and write the time beside it, to where the replay is. */
+  private moveTimeline(): void {
     const timeline = this.g.rewatch.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
-    if (timeline) {
-      const { position, length } = this.g.rewatch.replay!;
-      timeline.value = String(Math.round(position * Number(timeline.max)));
-      const at = clock(position * length);
-      document.getElementById('replay-time')!.textContent = at;
-      timeline.ariaValueText = `${at} of ${clock(length)}`;
-    }
+    if (!timeline) return;
+    const { position, length } = this.g.rewatch.replay!;
+    timeline.value = String(Math.round(position * Number(timeline.max)));
+    const at = clock(position * length);
+    document.getElementById('replay-time')!.textContent = at;
+    timeline.ariaValueText = `${at} of ${clock(length)}`;
   }
 
   /** Fade each player's box while a ship is behind it, so that the ship shows: the camera takes no account of the boxes. */
-  private updatePanels() {
+  private fadeBoxesOverShips() {
     const world = this.g.shown;
     if (!world) return;
     const panels = [...document.querySelectorAll('#hud [data-panel]')];
     if (!panels.length) return;
-    // (A cloaked ship doesn't count, so as not to give it away, unless it is that of the one player at this screen, who sees it.)
-    const here = this.g.playersHere(),
-      seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
-    const ships = this.g.renderer.shipSpots(world, seen);
-    const behind = panels.map((panel) => {
-      // (With the status words, which in a duel hang outside the box.)
-      const boxes = [panel, panel.querySelector('.status:not([hidden])')].flatMap((el) =>
-        el ? [el.getBoundingClientRect()] : [],
-      );
-      return ships.some((ship) => boxes.some((box) => circleMeetsBox(ship, box)));
-    });
+    const ships = this.g.renderer.shipSpots(world, this.seenThoughCloaked(world));
+    const behind = panels.map((panel) => hasShipBehind(panel, ships));
     panels.forEach((panel, i) => panel.toggleAttribute('data-behind', behind[i]));
+  }
+
+  /** The ids of the ships that show here though cloaked. Others don't count, so as not to give them away; that of the one player at this screen, who sees it, does. */
+  private seenThoughCloaked(world: World): Set<number> {
+    const here = this.g.playersHere();
+    return new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
   }
 
   /** Show which way a power-up, a transport, a wreck or a gate is that is out of view, and each ship (EdgePointers in hud-ui.tsx), clear of what is marked `data-keep-clear`. */
   updatePointers() {
     const world = this.g.shown,
       out = world ? this.g.renderer.outOfView(world) : [],
-      pointers: { el: HTMLElement; way: Point }[] = [];
-    const fill = (id: string, at: (typeof out)[number] | undefined, color = '', name = '') => {
-      const el = document.getElementById(id),
-        way = at?.way;
-      if (!el) return;
-      el.hidden = !way;
-      if (!way) return;
-      el.style.color = color;
-      const label = el.querySelector('.name')!;
-      if (label.textContent !== name) label.textContent = name;
-      el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
-      pointers.push({ el, way });
-    };
-    const sent = out.find((p) => p.what),
-      transport = out.find((p) => p.transport),
-      wayOut = out.find((p) => p.wayOut !== undefined),
-      goal = out.find((p) => p.goal !== undefined),
-      wreck = out.find((p) => p.wreck),
-      ward = out.find((p) => p.ward);
-    fill('power-up-pointer', sent, sent?.what!.color, sent?.what!.name);
-    fill('transport-pointer', transport, transport?.transport, 'Transport');
-    fill('gate-pointer', wayOut ?? goal, this.g.colors[wayOut?.wayOut ?? goal?.goal ?? 0], 'Gate');
-    fill('wreck-pointer', wreck, wreck?.wreck, 'Wreck');
-    fill('ward-pointer', ward, ward?.ward, 'Ship to protect');
+      pointers: Pointer[] = [];
+    this.fillThingPointers(out, pointers);
     world?.ships.forEach((_, i) =>
-      fill(
+      fillPointer(
+        pointers,
         `ship-pointer-${i}`,
         out.find((p) => p.player === i),
         this.g.colors[i],
         this.pointerName(i),
       ),
     );
-    if (!pointers.length) return;
-    // Measure everything first and move the pointers after, so that the page is laid out once.
-    const taken = keptClear();
-    const spots = placePointers(
-      pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })),
-      { width: window.innerWidth, height: window.innerHeight },
-      taken,
-    );
-    pointers.forEach(({ el }, i) => {
-      el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`;
-    });
+    if (pointers.length) movePointers(pointers);
+  }
+
+  /** The pointers to all but ships. Those that show are added to `pointers`. */
+  private fillThingPointers(out: OutOfView, pointers: Pointer[]): void {
+    const sent = out.find((p) => p.what),
+      transport = out.find((p) => p.transport),
+      wayOut = out.find((p) => p.wayOut !== undefined),
+      goal = out.find((p) => p.goal !== undefined),
+      wreck = out.find((p) => p.wreck),
+      ward = out.find((p) => p.ward);
+    fillPointer(pointers, 'power-up-pointer', sent, sent?.what!.color, sent?.what!.name);
+    fillPointer(pointers, 'transport-pointer', transport, transport?.transport, 'Transport');
+    const gate = this.g.colors[wayOut?.wayOut ?? goal?.goal ?? 0];
+    fillPointer(pointers, 'gate-pointer', wayOut ?? goal, gate, 'Gate');
+    fillPointer(pointers, 'wreck-pointer', wreck, wreck?.wreck, 'Wreck');
+    fillPointer(pointers, 'ward-pointer', ward, ward?.ward, 'Ship to protect');
   }
 
   /** The seconds that each rock takes to hit the ship that is being protected, and an arrow where its path comes into view (RockMarks in hud-ui.tsx). */
@@ -251,20 +340,7 @@ export class HudUpdates implements Hud {
     const all = document.querySelectorAll<HTMLElement>('#rock-marks > *');
     if (!all.length) return;
     const marks = this.g.shown ? this.g.renderer.rockMarks(this.g.shown, keptClear) : [];
-    all.forEach((el, i) => {
-      const mark = marks[i];
-      el.hidden = !mark;
-      if (!mark) return;
-      const { x, y, way, seconds } = mark,
-        [arrow, text] = el.querySelectorAll<HTMLElement>('span');
-      el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
-      el.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.hidden = way === null;
-      if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
-      // (With an arrow, they stand on the path behind it, where there is room.)
-      text.style.transform = `translate(-50%, -50%)${way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`}`;
-      setText(text, String(Math.max(1, Math.ceil(seconds))));
-    });
+    all.forEach((el, i) => writeRockMark(el, marks[i]));
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
@@ -293,21 +369,12 @@ export class HudUpdates implements Hud {
    */
   private placeStickHint(rest: HTMLElement, world: World, own: Ship): void {
     const moved = this.stickUsed ? null : this.hintSpot;
-    // (Where it belongs: `offset...` leave a move out.)
-    const area = rest.offsetParent!.getBoundingClientRect();
-    const home: Box = {
-      left: area.left + rest.offsetLeft,
-      top: area.top + rest.offsetTop,
-      width: rest.offsetWidth,
-      height: rest.offsetHeight,
-    };
+    const home = homeOf(rest);
     // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
     const ships = this.g.renderer.shipSpots(world, new Set([own.id]));
     // (The hint itself keeps off the ships' boxes, the ping and the frame rate, which say that others keep clear of them.)
     const spot = this.stickUsed
-      ? ships.some((ship) => circleMeetsBox(ship, home))
-        ? null
-        : home
+      ? unlessCovered(home, ships)
       : clearSpot(home, ships, keptClear(), { width: innerWidth, height: innerHeight }, moved);
     this.hintSpot = spot;
     rest.toggleAttribute('data-over-ship', !spot);

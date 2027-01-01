@@ -106,6 +106,12 @@ export class MeleeSeating {
     this.game = game;
   }
 
+  /** The room that we are in as a guest: what is shared there is its host's to change, so we ask. */
+  private get hostToAsk(): SeatingRoom | null {
+    const { online } = this.game;
+    return online && online.me !== 0 ? online : null;
+  }
+
   // ---------------------------------------------------------------- what is kept, and put back
 
   /** What this browser remembers of it for the next visit. */
@@ -153,8 +159,7 @@ export class MeleeSeating {
     const { online } = this.game;
     for (const p of this.crowd) this.refit(p, online ? p.budget : (p.chosen ?? this.usualBudget));
     this.settleTeams();
-    if (online && online.me !== 0)
-      for (const f of this.fleets) if (!f.team.every((id) => this.game.shipById(id))) f.team = []; // (until the host says)
+    if (this.hostToAsk) for (const f of this.fleets) if (!f.team.every((id) => this.game.shipById(id))) f.team = []; // (until the host says)
   }
 
   /** Playing online begins, as player `me`: the seats are the room's from now on. Those of this keyboard are kept for `bringBack`, unless it is another room after one. */
@@ -197,36 +202,41 @@ export class MeleeSeating {
   /** In a melee: everyone for themselves, two teams, or one with a mission. Online any player may say so, but only the host changes it. */
   setSides(sides: MeleeSides): void {
     if (this.game.mode !== 'melee' || !this.game.mayPickMode || sides === this.sides) return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askMode('melee', { sides });
+    if (this.hostToAsk) {
+      this.hostToAsk.askMode('melee', { sides });
       return;
     }
-    // (Everyone is on one side in a mission: that says nothing of who wants to fight whom.)
-    for (const p of this.crowd) {
-      if (this.inMission) p.side = p.sideBefore;
-      else if (sides === 'pve' && p.side !== undefined) p.sideBefore = p.side;
-    }
-    if (this.inTeams) this.lastFleets[this.sides] = this.fleets;
-    if (sides !== 'free') this.fleets = this.lastFleets[sides] ?? [];
+    this.swapPlaces(sides);
+    this.swapFleets(sides);
     this.sides = sides;
     while (!this.game.online && this.crowd.length < this.leastSeats) this.crowd.push(this.newcomer(false));
-    for (const p of this.crowd) p.ready = false;
+    this.unready();
     this.settleTeams();
     this.fleetsChanged();
   }
 
+  /** Everyone is on one side in a mission, which says nothing of who wants to fight whom: after it they are back where they were. */
+  private swapPlaces(next: MeleeSides): void {
+    for (const p of this.crowd) {
+      if (this.inMission) p.side = p.sideBefore;
+      else if (next === 'pve' && p.side !== undefined) p.sideBefore = p.side;
+    }
+  }
+
+  /** Put the fleets of these sides away, and take out those that the next ones last had. */
+  private swapFleets(next: MeleeSides): void {
+    if (this.inTeams) this.lastFleets[this.sides] = this.fleets;
+    if (next !== 'free') this.fleets = this.lastFleets[next] ?? [];
+  }
+
   /** Pick a mission, or how hard it is. As with the sides, any player may. */
   setMission(change: Partial<MissionChoice>): void {
-    const mission = checkMission(this.game.config.missions, { ...this.mission, ...change });
-    if (
-      !mission ||
-      !this.inMission ||
-      !this.game.mayPickMode ||
-      (mission.id === this.mission.id && mission.level === this.mission.level)
-    )
-      return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askMode('melee', { mission });
+    const before = this.mission,
+      mission = checkMission(this.game.config.missions, { ...before, ...change });
+    if (!mission || !this.inMission || !this.game.mayPickMode) return;
+    if (mission.id === before.id && mission.level === before.level) return;
+    if (this.hostToAsk) {
+      this.hostToAsk.askMode('melee', { mission });
       return;
     }
     this.mission = mission;
@@ -236,17 +246,12 @@ export class MeleeSeating {
 
   /** Pick what two teams fight about, or which team attacks. As with the sides, any player may. */
   setGoal(change: Partial<GoalChoice>): void {
-    const goal = checkGoal({ ...this.goal, ...change });
-    if (
-      !goal ||
-      this.game.mode !== 'melee' ||
-      this.sides !== 'teams' ||
-      !this.game.mayPickMode ||
-      (goal.kind === this.goal.kind && goal.attackers === this.goal.attackers)
-    )
-      return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askMode('melee', { goal });
+    const before = this.goal,
+      goal = checkGoal({ ...before, ...change });
+    if (!goal || this.game.mode !== 'melee' || this.sides !== 'teams' || !this.game.mayPickMode) return;
+    if (goal.kind === before.kind && goal.attackers === before.attackers) return;
+    if (this.hostToAsk) {
+      this.hostToAsk.askMode('melee', { goal });
       return;
     }
     this.goal = goal;
@@ -279,7 +284,7 @@ export class MeleeSeating {
 
   /** ...and what the teams may cost: the host decides it for everyone. */
   get mayBudget(): boolean {
-    return !this.game.online || this.game.online.me === 0;
+    return !this.hostToAsk;
   }
 
   /** Whether this side's ships are this browser's to draw: online its own side's, and the host's also those of a team of computers... */
@@ -353,8 +358,8 @@ export class MeleeSeating {
   /** Draw new ships for a team, around those that are kept. Online its players ask the host for it. */
   redrawSide(side: number): void {
     if (!this.inTeams || !this.mayDraw(side)) return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askFleet('draw');
+    if (this.hostToAsk) {
+      this.hostToAsk.askFleet('draw');
       return;
     }
     this.drawSide(side);
@@ -363,8 +368,8 @@ export class MeleeSeating {
   /** Keep the ship at this place of a team's list, or let go of it again. */
   toggleKeepIn(side: number, at: number): void {
     if (!this.inTeams || !this.mayKeepIn(side) || !(at in this.fleets[side].team)) return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askFleet('keep', at, !this.keptOf(this.fleets[side]).includes(at));
+    if (this.hostToAsk) {
+      this.hostToAsk.askFleet('keep', at, !this.keptOf(this.fleets[side]).includes(at));
       return;
     }
     this.keepInSide(side, at);
@@ -373,8 +378,8 @@ export class MeleeSeating {
   /** Player i goes over to the other team. */
   switchSide(i: number): void {
     if (!this.inTeams || !this.crowd[i] || !this.maySwitchSide(i)) return;
-    if (this.game.online && this.game.online.me !== 0) {
-      this.game.online.askFleet('switch');
+    if (this.hostToAsk) {
+      this.hostToAsk.askFleet('switch');
       return;
     }
     this.changeSide(i);
@@ -406,18 +411,12 @@ export class MeleeSeating {
 
   /** Everyone in a melee of teams has a side, and each side ships that fit. The host's to say, and nobody's to change in a match. */
   settleTeams(): void {
-    if (this.sides === 'free' || !this.crowd.length || (this.game.online && this.game.online.me !== 0)) return;
-    const { crowd, fleets } = this;
+    if (this.sides === 'free' || !this.crowd.length || this.hostToAsk) return;
+    const { crowd } = this,
+      { ships, teams } = this.game.config;
     if (this.sides === 'pve') for (const p of crowd) p.side = OURS;
     else takeSides(crowd, !this.game.online);
-    const extras = (!this.game.online && this.sides === 'teams' && this.game.localChoices.extras) || [],
-      had = TEAMS.map((_, side) => fleets[side] ?? { extra: extras[side] ?? 0, budget: NaN, team: [] });
-    this.fleets = fitFleets(
-      this.sides === 'pve' ? had.slice(0, 1) : had,
-      crowd,
-      this.game.config.ships,
-      this.game.config.teams,
-    );
+    this.fleets = fitFleets(this.fleetsToFit(), crowd, ships, teams);
     // (A team that only has computers left lets go of what was kept, as nothing shows it any more.)
     this.fleets.forEach((f, side) => {
       if (!this.hasPeople(side)) f.keep = undefined;
@@ -427,6 +426,14 @@ export class MeleeSeating {
     this.settledFor = this.terms();
   }
   private settledFor = '';
+
+  /** The fleet that each side has, or for one without any an empty one, to be drawn: with the handicap that is remembered of this keyboard's teams. */
+  private fleetsToFit(): SideFleet[] {
+    const extras = (!this.game.online && this.sides === 'teams' && this.game.localChoices.extras) || [],
+      had = TEAMS.map((_, side) => this.fleets[side] ?? { extra: extras[side] ?? 0, budget: NaN, team: [] });
+    return this.sides === 'pve' ? had.slice(0, 1) : had;
+  }
+
   /** Who fights whom, and in what. */
   private terms(): string {
     return JSON.stringify([this.teamTerms(0), this.fleets[1]?.team]);
@@ -572,46 +579,66 @@ export class MeleeSeating {
 
   /** Melee picker keys: thrust / down move over the budget and the ships, left / right change the budget or draw a new team, and fire keeps a ship. */
   teamPickKeys(pick: PlayerPick, k: PlayerKeys): boolean {
-    let changed = false;
-    const i = this.game.picks.indexOf(pick),
-      { length } = this.fleetOf(i).team,
-      first = this.firstRow,
-      shared = this.inTeams,
-      side = pick.side!;
-    const move = (d: number) => {
-      const row = Math.max(first, Math.min(length, this.teamRow(pick) + d));
-      if (row !== this.teamRow(pick)) {
-        pick.row = row;
-        this.game.render();
-      }
-    };
-    // (A team's ships are changed for everyone in it, who hear of it from there.)
-    const budget = (d: number) => {
-      if (shared) this.stepSideBudget(side, d);
-      else if (this.changeBudget(pick, d)) {
-        pick.ready = false;
-        changed = true;
-      }
-    };
-    // (Without a key for down, up goes round to the last ship.)
-    if (this.game.keys.consumeRepeating(k.thrust)) move(this.teamRow(pick) > first || k.down ? -1 : length);
-    if (this.game.keys.consumeRepeating(k.down)) move(1);
-    const row = this.teamRow(pick);
-    if (row === 0) {
-      if (this.game.keys.consumeRepeating(k.left)) budget(-1);
-      if (this.game.keys.consumeRepeating(k.right)) budget(1);
-    } else if (this.game.keys.consume(k.left) || this.game.keys.consume(k.right)) {
-      if (shared) this.redrawSide(side);
-      else {
-        this.rollTeam(pick);
-        pick.ready = false;
-        changed = true;
-      }
-    }
-    if (this.game.keys.consume(k.primary) && row > 0) {
-      if (shared) this.toggleKeepIn(side, row - 1);
-      else this.toggleKeep(i, row - 1);
-    }
+    this.moveRowByKeys(pick, k);
+    const row = this.teamRow(pick),
+      changed = row === 0 ? this.budgetByKeys(pick, k) : this.redrawByKeys(pick, k);
+    if (this.game.keys.consume(k.primary) && row > 0) this.keepByKey(pick, row - 1);
     return changed;
+  }
+
+  /** (Without a key for down, up goes round to the last ship.) */
+  private moveRowByKeys(pick: PlayerPick, k: PlayerKeys): void {
+    const { keys, picks } = this.game;
+    if (keys.consumeRepeating(k.thrust)) {
+      const atTop = this.teamRow(pick) <= this.firstRow;
+      this.moveRow(pick, atTop && !k.down ? this.fleetOf(picks.indexOf(pick)).team.length : -1);
+    }
+    if (keys.consumeRepeating(k.down)) this.moveRow(pick, 1);
+  }
+
+  private moveRow(pick: PlayerPick, by: number): void {
+    const last = this.fleetOf(this.game.picks.indexOf(pick)).team.length,
+      before = this.teamRow(pick),
+      row = Math.max(this.firstRow, Math.min(last, before + by));
+    if (row === before) return;
+    pick.row = row;
+    this.game.render();
+  }
+
+  // (The two below return whether the player's own ships changed: a team's are changed for everyone in it, who hear of it from there.)
+
+  private budgetByKeys(pick: PlayerPick, k: PlayerKeys): boolean {
+    const { keys } = this.game;
+    let changed = false;
+    if (keys.consumeRepeating(k.left)) changed = this.budgetByKey(pick, -1);
+    if (keys.consumeRepeating(k.right)) changed = this.budgetByKey(pick, 1) || changed;
+    return changed;
+  }
+
+  private budgetByKey(pick: PlayerPick, dir: number): boolean {
+    if (this.inTeams) {
+      this.stepSideBudget(pick.side!, dir);
+      return false;
+    }
+    if (!this.changeBudget(pick, dir)) return false;
+    pick.ready = false;
+    return true;
+  }
+
+  private redrawByKeys(pick: PlayerPick, k: PlayerKeys): boolean {
+    const { keys } = this.game;
+    if (!keys.consume(k.left) && !keys.consume(k.right)) return false;
+    if (this.inTeams) {
+      this.redrawSide(pick.side!);
+      return false;
+    }
+    this.rollTeam(pick);
+    pick.ready = false;
+    return true;
+  }
+
+  private keepByKey(pick: PlayerPick, at: number): void {
+    if (this.inTeams) this.toggleKeepIn(pick.side!, at);
+    else this.toggleKeep(this.game.picks.indexOf(pick), at);
   }
 }

@@ -3,6 +3,7 @@
 import { fromDegrees, normAngle, turned, within } from '../maths/angles.ts';
 import { speedToward } from '../sim/space/motion.ts';
 import type { ChannelAbility } from '../config/types.ts';
+import type { Ship, Target } from '../sim/world/world.ts';
 import { stopsOnSolidBody, trackedTarget } from '../sim/beam/targets.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
@@ -37,48 +38,57 @@ export const channel: AbilityRules<ChannelAbility> = {
 
 /** Hold a channelled ability (light wall, burn, web or tractor)? */
 function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolean {
-  const w = pilot.world,
-    s = pilot.ship;
   const { enemy, target, distance } = sit;
   if (!enemy || !target || !canHold(pilot, ab)) return false;
   // A light wall goes up when the enemy is behind us.
   if (ab.trail) return distance < TRAIL_DISTANCE && sit.noseBeyond(TRAIL_ANGLE);
-  if (ab.damagePerSecond > 0 && ab.trackArc > 0) {
-    // It aims itself at what is in its arc. That may be a drone, which isn't worth the energy.
-    const tracked = trackedTarget(w, s, ab);
-    if (tracked)
-      return (
-        (tracked.target.kind === 'ship'
-          ? guardLeft(tracked.target) <= 0
-          : tracked.target.kind === 'transport' ||
-            (tracked.target.kind === 'drone' && tracked.target.type === 'decoy')) &&
-        !stopsOnSolidBody(w, s, tracked.target, ab.range, turned(s.angle, tracked.aim))
-      );
-    // With nothing to track (it can't see a cloaked ship, as we may close by) it goes straight ahead.
-  }
-  if (ab.damagePerSecond > 0)
-    return (
-      distance < ab.range + enemy.r &&
-      sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) &&
-      !stopsOnSolidBody(w, s, target, ab.range, s.angle)
-    );
+  if (ab.damagePerSecond > 0) return wantBurn(pilot, ab, enemy, target, sit);
   if (enemy.cloak > 0) return false; // neither a web nor a tractor can grip a cloaked ship
-  if (w.enemyOf(s) !== enemy) return false; // both grip the nearest enemy, and that isn't always the one we fight
-  // Never the decoy that we may be aiming at.
-  const gap = pilot.world.arena.distance(s, enemy);
+  if (pilot.world.enemyOf(pilot.ship) !== enemy) return false; // both grip the nearest enemy, and that isn't always the one we fight
+  return ab.pullForce ? wantTractor(pilot, ab, enemy, sit) : wantWeb(pilot, ab, enemy, sit);
+}
+
+/** Would a held beam burn what we are after? */
+function wantBurn(pilot: AIPilot, ab: ChannelAbility, enemy: Ship, target: Target, sit: Situation): boolean {
+  const w = pilot.world,
+    s = pilot.ship,
+    tracked = ab.trackArc > 0 ? trackedTarget(w, s, ab) : null;
+  // It aims itself at what is in its arc. That may be a drone, which isn't worth the energy.
+  if (tracked)
+    return (
+      isWorthBurning(tracked.target) && !stopsOnSolidBody(w, s, tracked.target, ab.range, turned(s.angle, tracked.aim))
+    );
+  // With nothing to track (it can't see a cloaked ship, as we may close by) it goes straight ahead.
+  return (
+    sit.distance < ab.range + enemy.r &&
+    sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) &&
+    !stopsOnSolidBody(w, s, target, ab.range, s.angle)
+  );
+}
+
+/** A ship without a shield up, its decoy or a transport. */
+const isWorthBurning = (t: Target): boolean =>
+  t.kind === 'ship' ? guardLeft(t) <= 0 : t.kind === 'transport' || (t.kind === 'drone' && t.type === 'decoy');
+
+/** Hold a web on this enemy, while its nose is turned away from us? (On the ship itself, never the decoy that we may be aiming at.) */
+function wantWeb(pilot: AIPilot, ab: ChannelAbility, enemy: Ship, sit: Situation): boolean {
+  const s = pilot.ship,
+    { arena } = pilot.world,
+    gap = arena.distance(s, enemy);
   // A web that reaches further than we like to fight leaves the energy for our guns until they are near.
-  if (
-    !ab.pullForce &&
-    gap > sit.preferredRange &&
-    s.energy < (s.cfg.primary?.energyCost ?? 0) * (s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE)
-  )
-    return false;
-  if (!ab.pullForce)
-    return gap < ab.range && !within(normAngle(pilot.world.arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
+  const shots = s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE;
+  if (gap > sit.preferredRange && s.energy < (s.cfg.primary?.energyCost ?? 0) * shots) return false;
+  return gap < ab.range && !within(normAngle(arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
+}
+
+/** A tractor is for an enemy that keeps away, with energy that the guns can spare: it reels them in to where we like to fight, and no closer. */
+function wantTractor(pilot: AIPilot, ab: ChannelAbility, enemy: Ship, sit: Situation): boolean {
   if (sit.fromBody()) return false; // the beam pulls us too, harder than a big ship's engine
-  // A tractor is for an enemy that keeps away, with energy that the guns can spare: it reels them in to where we like to fight, and no closer.
+  const s = pilot.ship,
+    { arena } = pilot.world,
+    gap = arena.distance(s, enemy);
   const held = s.channel === ab,
-    nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, w.arena.dx(s, enemy), w.arena.dy(s, enemy), gap);
+    nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, arena.dx(s, enemy), arena.dy(s, enemy), gap);
   if (s.energy < s.cfg.energy.max * (held ? TRACTOR_STOP : TRACTOR_START) || (nearing > 0 && !held)) return false;
   return gap < ab.range && gap > Math.max(s.r + enemy.r + TRACTOR_HULL_GAP, sit.preferredRange);
 }

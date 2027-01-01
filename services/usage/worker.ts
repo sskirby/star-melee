@@ -113,6 +113,14 @@ function countryOf(request: Request): string {
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : 'unknown';
 }
 
+/** Add the rows that this will write to those of the day. */
+const countingRows = (db: Env['DB'], usage: SentUsage, now: number) =>
+  db
+    .prepare(
+      'INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count',
+    )
+    .bind(Math.floor(now / DAY_MS), rowsOf(usage));
+
 async function take(request: Request, env: Env, context: Context): Promise<Response> {
   const sent = await jsonOf(request, MAX_USAGE_LENGTH),
     wrong = wrongInUsage(sent);
@@ -120,9 +128,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   const usage = sent as SentUsage;
   if (usage.is_trial) return answer(202, { kept: false });
   const now = Date.now(),
-    counted = env.DB.prepare(
-      'INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count',
-    ).bind(Math.floor(now / DAY_MS), rowsOf(usage));
+    counted = countingRows(env.DB, usage, now);
   try {
     await env.DB.batch([counted, ...keeping(env.DB, usage, now, countryOf(request))]);
   } catch (e) {
@@ -143,6 +149,10 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
 const digestOf = async (text: string) =>
   new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).join();
 
+/** Whether the request has the key to the totals. (Digests are compared, so that how long it takes says nothing about the key.) */
+const bringsKey = async (request: Request, key: string): Promise<boolean> =>
+  (await digestOf(request.headers.get('authorization') ?? '')) === (await digestOf(`Bearer ${key}`));
+
 const TOTALS_TROUBLES = {
   'too-much-to-count': 'The usage service has too many rows to count, so its totals stay as they are',
   'totals-not-kept': 'The usage service could not keep its totals',
@@ -159,9 +169,7 @@ async function giveTotals(request: Request, { DB, PAGE_KEY, VERSION }: Env, cont
     );
     return answer(503, { error: 'no-key-set' });
   }
-  // (Digests are compared, so that how long it takes says nothing about the key.)
-  if ((await digestOf(request.headers.get('authorization') ?? '')) !== (await digestOf(`Bearer ${PAGE_KEY}`)))
-    return answer(401, { error: 'key' });
+  if (!(await bringsKey(request, PAGE_KEY))) return answer(401, { error: 'key' });
   const totals = await totalsJson(DB, Date.now(), (what, cause) =>
     context.waitUntil(reportNowAndThen(DB, what, TOTALS_TROUBLES[what], { ...running('usage', VERSION), cause })),
   );

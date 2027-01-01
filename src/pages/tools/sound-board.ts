@@ -94,7 +94,11 @@ function stats(buf: AudioBuffer): Level {
       n++;
     }
   }
-  // Loudness: the loudest 100 ms (a long reverb tail shouldn't make a sound read quieter).
+  return { peak, rms: Math.sqrt(sum / n), loud: loudest100ms(buf), seconds: buf.duration };
+}
+
+/** Loudness: that of the loudest 100 ms (a long reverb tail shouldn't make a sound read quieter). */
+function loudest100ms(buf: AudioBuffer): number {
   const win = Math.floor(buf.sampleRate * 0.1);
   let loud = 0;
   for (let i0 = 0; i0 + win <= buf.length; i0 += win / 2) {
@@ -105,7 +109,7 @@ function stats(buf: AudioBuffer): Level {
     }
     loud = Math.max(loud, Math.sqrt(e / (win * buf.numberOfChannels)));
   }
-  return { peak, rms: Math.sqrt(sum / n), loud, seconds: buf.duration };
+  return loud;
 }
 
 function draw(canvas: HTMLCanvasElement, buf: AudioBuffer): void {
@@ -133,57 +137,73 @@ function build(): void {
   const uses: Record<string, string[]> = {};
   for (const [ev, name] of Object.entries(mine.cfg.events)) if (name) (uses[name] ??= []).push(ev);
   const when = whenPlayed(mine, config.ships);
-  for (const name of Object.keys(mine.cfg.sounds)) {
-    const card = document.createElement('div');
-    card.className =
-      'card flex flex-col rounded-md border border-board-line bg-board-card px-2.5 py-2 [&.playing]:border-board-gold';
-    card.dataset.name = name;
-    const title = document.createElement('div');
-    title.className = 'font-semibold text-board-name';
-    title.textContent = name + (mine.cfg.sounds[name].loop ? ' (loop)' : '');
-    const told = document.createElement('div');
-    told.className = 'when mt-0.5 text-xs';
-    told.textContent = when[name];
-    const used = document.createElement('div');
-    used.className = 'mt-0.5 mb-auto min-h-5 pb-1.5 text-2xs wrap-anywhere text-board-quiet';
-    used.textContent = (uses[name] ?? []).join(', ');
-    const canvas = document.createElement('canvas');
-    canvas.className = 'h-9 w-full rounded-[3px] bg-board-wave';
-    const row = document.createElement('div');
-    row.className = 'mt-1.5 flex items-center gap-1.5';
-    const playBtn = document.createElement('button');
-    playBtn.className = 'board-button';
-    playBtn.textContent = 'Play';
-    playBtn.addEventListener('click', () => play(mine, name, card));
-    const otherBtn = document.createElement('button');
-    otherBtn.className = 'board-button';
-    otherBtn.textContent = `Compare with ${other}`;
-    otherBtn.title =
-      other === 'main'
-        ? 'The same sound from the main branch on GitHub'
-        : 'The same sound as the game ships it, without your tweaks';
-    otherBtn.addEventListener('click', async () => {
-      try {
-        await play(await loadOther(), name, card);
-        status.textContent = `${name}: ${other}`;
-      } catch (e) {
-        status.textContent = String(e);
-      }
-    });
-    const st = document.createElement('span');
-    st.className = 'stats ml-auto text-2xs text-board-quiet';
-    row.append(playBtn);
-    // (A sound that a tweak added has nothing to be compared with.)
-    if (
-      other === 'main' ||
-      (name in shipped.sounds && (allChanged || !sameJson(mine.cfg.sounds[name], shipped.sounds[name])))
-    )
-      row.append(otherBtn);
-    row.append(st);
-    card.append(title, told, used, canvas, row);
-    board.append(card);
-  }
+  for (const name of Object.keys(mine.cfg.sounds)) board.append(soundCard(name, when[name], uses[name] ?? []));
   status.textContent = problem ?? `${Object.keys(mine.cfg.sounds).length} sounds`;
+}
+
+/** A sound's card: its name, when it is played and by which events, its wave and its buttons. */
+function soundCard(name: string, when: string, events: readonly string[]): HTMLElement {
+  const card = element(
+    'div',
+    'card flex flex-col rounded-md border border-board-line bg-board-card px-2.5 py-2 [&.playing]:border-board-gold',
+  );
+  card.dataset.name = name;
+  const title = element('div', 'font-semibold text-board-name', name + (mine.cfg.sounds[name].loop ? ' (loop)' : ''));
+  const told = element('div', 'when mt-0.5 text-xs', when);
+  const used = element(
+    'div',
+    'mt-0.5 mb-auto min-h-5 pb-1.5 text-2xs wrap-anywhere text-board-quiet',
+    events.join(', '),
+  );
+  const canvas = element('canvas', 'h-9 w-full rounded-[3px] bg-board-wave');
+  card.append(title, told, used, canvas, buttonRow(name, card));
+  return card;
+}
+
+/** A card's buttons, and the room beside them for how long and loud the sound is. */
+function buttonRow(name: string, card: HTMLElement): HTMLElement {
+  const row = element('div', 'mt-1.5 flex items-center gap-1.5');
+  const playBtn = element('button', 'board-button', 'Play');
+  playBtn.addEventListener('click', () => play(mine, name, card));
+  row.append(playBtn);
+  if (canCompare(name)) row.append(compareButton(name, card));
+  row.append(element('span', 'stats ml-auto text-2xs text-board-quiet'));
+  return row;
+}
+
+/** Whether there is something to compare the sound with that may differ. (A sound that a tweak added has nothing.) */
+const canCompare = (name: string): boolean =>
+  other === 'main' ||
+  (name in shipped.sounds && (allChanged || !sameJson(mine.cfg.sounds[name], shipped.sounds[name])));
+
+/** The button that plays what the sound is compared with. */
+function compareButton(name: string, card: HTMLElement): HTMLButtonElement {
+  const button = element('button', 'board-button', `Compare with ${other}`);
+  button.title =
+    other === 'main'
+      ? 'The same sound from the main branch on GitHub'
+      : 'The same sound as the game ships it, without your tweaks';
+  button.addEventListener('click', async () => {
+    try {
+      await play(await loadOther(), name, card);
+      status.textContent = `${name}: ${other}`;
+    } catch (e) {
+      status.textContent = String(e);
+    }
+  });
+  return button;
+}
+
+/** A new element with these classes, and maybe this text. */
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
 }
 
 // (The tweaks, and on the dev server the file, are read as the page loads.)

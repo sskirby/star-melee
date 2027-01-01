@@ -60,16 +60,18 @@ function shipChange(shipped: string[], ships: string[]): ShipListChange {
 
 /** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
-  const kind = kindOf(path);
-  // (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.)
-  const file =
-    kind === 'shipList' && isObj(patch) && isShipListChange(patch.ships)
-      ? {
-          ...mergePatch(base, { ...patch, ships: undefined }),
-          ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships),
-        }
-      : mergePatch(base, patch);
+  const kind = kindOf(path),
+    file = kind === 'shipList' ? patchShipList(base, patch) : mergePatch(base, patch);
   return kind ? fillIn(kind, file, base) : file;
+}
+
+/** The ship list with this tweak. (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.) */
+function patchShipList(base: Json, patch: Json): Json {
+  if (!isObj(patch) || !isShipListChange(patch.ships)) return mergePatch(base, patch);
+  return {
+    ...mergePatch(base, { ...patch, ships: undefined }),
+    ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships),
+  };
 }
 
 /** The tweak that turns the config file at `path`, `base` as the game ships it, into `edited` (undefined if it needs none). */
@@ -189,6 +191,22 @@ export function exportTweaks(files: TweakFiles, configVersion = CONFIG_VERSION) 
  * Throws a readable error if it isn't one.
  */
 export function parseTweaks(text: string, migrations?: Migration[]): { files: TweakFiles; warnings: string[] } {
+  const { files: all, configVersion } = readExport(text);
+  // (Whoever made the file set these for themselves, so they don't change the player's own.)
+  const { 'config/controls.json': keys, ...files } = checkTweakFiles(all);
+  const m = migrateTweaks(files, configVersion ?? 1, migrations);
+  if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
+  const warnings = [...m.warnings];
+  if (Object.keys(m.settings).length)
+    warnings.push(
+      'The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.',
+    );
+  if (keys) warnings.push('The keys are picked on the Settings page now, which these leave as it is.');
+  return { files: m.files, warnings };
+}
+
+/** What is in an exported tweak file. Throws if that is no such file, or one of a newer game. */
+function readExport(text: string): Record<string, Json> {
   let data: Json;
   try {
     data = JSON.parse(text);
@@ -198,20 +216,7 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   const ours = isObj(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
   if (!ours || !isObj(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
-  checkTweakFiles(data.files);
-  // (Whoever made the file set these for themselves, so they don't change the player's own.)
-  const { 'config/controls.json': keys, ...files } = data.files;
-  const m = migrateTweaks(files, data.configVersion ?? 1, migrations);
-  if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
-  const settings = [
-    ...(Object.keys(m.settings).length
-      ? [
-          'The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.',
-        ]
-      : []),
-    ...(keys ? ['The keys are picked on the Settings page now, which these leave as it is.'] : []),
-  ];
-  return { files: m.files, warnings: [...m.warnings, ...settings] };
+  return data;
 }
 
 /** The parts of localStorage TweakStore uses. */
@@ -247,13 +252,7 @@ export class TweakStore {
    * storage is unavailable. Old tweaks are migrated and saved back (if there is room: otherwise they are migrated again next time).
    */
   load(): TweakFiles {
-    let data: Json;
-    try {
-      const raw = this.storage?.getItem(this.key);
-      data = raw ? JSON.parse(raw) : null;
-    } catch {
-      data = null;
-    }
+    const data = this.read();
     const newerFormat = data?.version > TWEAKS_VERSION; // (then who knows how the rest is laid out)
     if (!isObj(data?.files) && !newerFormat) {
       this.warnings = [];
@@ -269,14 +268,26 @@ export class TweakStore {
     this.warnings = m.warnings;
     this.settings = m.settings;
     this.newer = !!m.newer;
-    if (m.changed) {
-      try {
-        this.save(m.files);
-      } catch {
-        /* the old ones are still there */
-      }
-    }
+    if (m.changed) this.saveIfItFits(m.files);
     return m.files;
+  }
+
+  /** What is in the storage, as it is. Null if that is nothing, or can't be read. */
+  private read(): Json {
+    try {
+      const raw = this.storage?.getItem(this.key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private saveIfItFits(files: TweakFiles): void {
+    try {
+      this.save(files);
+    } catch {
+      /* the old ones are still there */
+    }
   }
 
   /** Throws a readable error if the browser won't keep them. */

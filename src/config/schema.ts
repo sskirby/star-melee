@@ -110,14 +110,17 @@ export function withoutTyped(p: Problem): Problem {
     message = `${message.slice(0, at)}(typed text)${message.slice(at + p.typed.length)}`;
   }
   message = message.replace(/^(is |\()".*"(?=[,)])/s, '$1(typed text)'); // an id or a name (src/config/config.ts)
-  for (const name of p.named ?? []) {
-    const at = where.indexOf(': '); // past the file's path, which has dots of its own
-    const path = `.${where.slice(at + 2)}`,
-      i = Math.max(...['.', '['].map((after) => `${path}.`.indexOf(`.${name}${after}`)));
-    if (i >= 0)
-      where = `${where.slice(0, at + 2)}${`${path.slice(0, i + 1)}(name)${path.slice(i + 1 + name.length)}`.slice(1)}`;
-  }
+  for (const name of p.named ?? []) where = withoutName(where, name);
   return { ...p, where, message };
+}
+
+/** 'config/sound.json: sounds.(name).volume', for 'config/sound.json: sounds.boom.volume' and "boom". */
+function withoutName(where: string, name: string): string {
+  const start = where.indexOf(': ') + 2; // past the file's path, which has dots of its own
+  const path = `.${where.slice(start)}`,
+    i = Math.max(...['.', '['].map((after) => `${path}.`.indexOf(`.${name}${after}`)));
+  if (i < 0) return where;
+  return `${where.slice(0, start)}${`${path.slice(0, i + 1)}(name)${path.slice(i + 1 + name.length)}`.slice(1)}`;
 }
 
 /** 'config/game.json: arena.width must be a number, not "wide"' */
@@ -161,109 +164,149 @@ export function checkFile(kind: ConfigFileKind, value: unknown, file: string): P
 }
 
 export function checkValue(value: unknown, root: Schema, file: string): Problem[] {
-  const problems: Problem[] = [];
+  const check = new FileCheck(root, file);
+  check.visit(value, root, '');
+  return check.problems;
+}
+
+/** One check of a file against its schema: each value, and then all that is in it. */
+class FileCheck {
+  readonly problems: Problem[] = [];
   /** How many of each kind there are: enough is enough. */
-  const found = { serious: 0, harmless: 0 };
+  private readonly found = { serious: 0, harmless: 0 };
   /** The made-up names we are inside (additionalProperties). */
-  const named: string[] = [];
+  private readonly named: string[] = [];
+  private readonly root: Schema;
+  private readonly file: string;
 
-  const visit = (v: unknown, from: Schema, at: string): void => {
-    if (found.serious >= MOST_FOUND) return;
-    /** `quoted`: a value `message` shows, which reports leave out if it is text. */
-    const add = (message: string, harmless = false, where = at, quoted?: unknown) => {
-      if (found[harmless ? 'harmless' : 'serious']++ < MOST_FOUND)
-        problems.push({
-          where: `${file}:${where && ` ${where}`}`,
-          message,
-          ...(harmless && { harmless }),
-          ...(typeof quoted === 'string' && { typed: show(quoted) }),
-          ...(named.length && { named: [...named] }),
-        });
-    };
-    const { schema: s, name } = resolve(from, root);
+  constructor(root: Schema, file: string) {
+    this.root = root;
+    this.file = file;
+  }
 
-    if (s.anyOf) {
-      const choice = pick(v, s.anyOf, root);
-      const types = s.anyOf.map((c) => typeOf(c, root));
-      if (choice) visit(v, choice, at);
-      else if (isObj(v) && !types.includes(undefined))
-        add(
-          v.type === undefined
-            ? 'is missing, and the game needs it'
-            : `must be ${oneOf(types.map(show))}, not ${show(v.type)}`,
-          false,
-          `${at}.type`,
-          v.type,
-        );
-      else add(`must be ${oneOf(s.anyOf.map((c) => expected(c, root)))}, not ${show(v)}`, false, at, v);
-      return;
-    }
-    if (s.const !== undefined ? v !== s.const : s.enum ? !s.enum.includes(v) : s.type && !TYPES[s.type].is(v)) {
-      add(`must be ${expected(s, root)}, not ${show(v)}`, false, at, v);
-      return;
-    }
+  /** Check the value `at` this path, '' for the whole file. */
+  visit(v: unknown, from: Schema, at: string): void {
+    if (this.found.serious >= MOST_FOUND) return;
+    const { schema: s, name } = resolve(from, this.root);
+    if (s.anyOf) this.checkChoice(v, s.anyOf, at);
+    else if (!isAllowed(v, s)) this.refuse(at, `must be ${expected(s, this.root)}, not ${show(v)}`, v);
+    else if (typeof v === 'number') this.checkNumber(v, s, at);
+    else if (typeof v === 'string') this.checkText(v, s, name, at);
+    else if (Array.isArray(v)) this.checkList(v, s, name, at);
+    else if (isObj(v) && s.type === 'object') this.checkObject(v, s, at);
+  }
 
-    if (typeof v === 'number') {
-      if (Math.abs(v) > MAX_NUMBER) add(`is too big a number for the game: ${v}`);
-      if (s.exclusiveMinimum !== undefined && v <= s.exclusiveMinimum)
-        add(`must be more than ${s.exclusiveMinimum}, not ${v}`);
-      if (s.minimum !== undefined && v < s.minimum) add(`must be at least ${s.minimum}, not ${v}`);
-      if (s.maximum !== undefined && v > s.maximum) add(`must be at most ${s.maximum}, not ${v}`);
-      if (s.exclusiveMaximum !== undefined && v >= s.exclusiveMaximum)
-        add(`must be less than ${s.exclusiveMaximum}, not ${v}`);
-    } else if (typeof v === 'string') {
-      if (v.length > MAX_STRING) add(`is too long (${MAX_STRING} characters at most)`);
-      if (s.pattern && !new RegExp(s.pattern).test(v))
-        add(`must be ${(name && LOOKS_LIKE[name]) ?? `text that matches ${s.pattern}`}, not ${show(v)}`, false, at, v);
-    } else if (Array.isArray(v)) {
-      const { minItems: least = 0, maxItems: most = Infinity } = s;
-      if (v.length < least || v.length > most)
-        add(
-          `needs ${least === most ? '' : v.length < least ? 'at least ' : 'at most '}${v.length < least ? least : most} in its list, not ${v.length}`,
-        );
-      if (s.uniqueItems) {
-        const seen = new Set<unknown>();
-        v.forEach((x, i) => {
-          if (seen.has(x)) add(`is in the list twice: ${show(x)}`, false, `${at}[${i}]`, x);
-          seen.add(x);
-        });
+  /** Something the game can't be played with. `quoted`: a value `message` shows, which reports leave out if it is text. */
+  private refuse(at: string, message: string, quoted?: unknown): void {
+    if (this.found.serious++ < MOST_FOUND)
+      this.problems.push({
+        ...this.problem(at, message),
+        ...(typeof quoted === 'string' && { typed: show(quoted) }),
+        ...this.inside(),
+      });
+  }
+
+  /** Something the game can be played with all the same. */
+  private note(at: string, message: string): void {
+    if (this.found.harmless++ < MOST_FOUND)
+      this.problems.push({ ...this.problem(at, message), harmless: true, ...this.inside() });
+  }
+
+  private problem(at: string, message: string): Problem {
+    return { where: `${this.file}:${at && ` ${at}`}`, message };
+  }
+
+  private inside(): Pick<Problem, 'named'> {
+    return this.named.length ? { named: [...this.named] } : {};
+  }
+
+  private checkChoice(v: unknown, choices: Schema[], at: string): void {
+    const choice = pick(v, choices, this.root),
+      types = choices.map((c) => typeOf(c, this.root));
+    if (choice) this.visit(v, choice, at);
+    else if (!isObj(v) || types.includes(undefined))
+      this.refuse(at, `must be ${oneOf(choices.map((c) => expected(c, this.root)))}, not ${show(v)}`, v);
+    else if (v.type === undefined) this.refuse(`${at}.type`, 'is missing, and the game needs it');
+    else this.refuse(`${at}.type`, `must be ${oneOf(types.map(show))}, not ${show(v.type)}`, v.type);
+  }
+
+  private checkNumber(v: number, s: Schema, at: string): void {
+    if (Math.abs(v) > MAX_NUMBER) this.refuse(at, `is too big a number for the game: ${v}`);
+    if (s.exclusiveMinimum !== undefined && v <= s.exclusiveMinimum)
+      this.refuse(at, `must be more than ${s.exclusiveMinimum}, not ${v}`);
+    if (s.minimum !== undefined && v < s.minimum) this.refuse(at, `must be at least ${s.minimum}, not ${v}`);
+    if (s.maximum !== undefined && v > s.maximum) this.refuse(at, `must be at most ${s.maximum}, not ${v}`);
+    if (s.exclusiveMaximum !== undefined && v >= s.exclusiveMaximum)
+      this.refuse(at, `must be less than ${s.exclusiveMaximum}, not ${v}`);
+  }
+
+  private checkText(v: string, { pattern }: Schema, name: string | undefined, at: string): void {
+    if (v.length > MAX_STRING) this.refuse(at, `is too long (${MAX_STRING} characters at most)`);
+    if (pattern && !new RegExp(pattern).test(v))
+      this.refuse(at, `must be ${(name && LOOKS_LIKE[name]) ?? `text that matches ${pattern}`}, not ${show(v)}`, v);
+  }
+
+  private checkList(v: unknown[], s: Schema, name: string | undefined, at: string): void {
+    this.checkLength(v, s, at);
+    if (s.uniqueItems) this.checkRepeats(v, at);
+    if (s.items) v.forEach((x, i) => this.visit(x, s.items!, `${at}[${i}]`));
+    const [low, high] = v;
+    if (name?.endsWith('Range') && typeof low === 'number' && typeof high === 'number' && low > high)
+      this.note(`${at}[0]`, `(${low}) must not be more than ${at}[1] (${high})`);
+  }
+
+  private checkLength(
+    { length }: unknown[],
+    { minItems: least = 0, maxItems: most = Infinity }: Schema,
+    at: string,
+  ): void {
+    const needs = (words: string) => this.refuse(at, `needs ${words} in its list, not ${length}`);
+    if (length < least) needs(least === most ? `${least}` : `at least ${least}`);
+    else if (length > most) needs(least === most ? `${most}` : `at most ${most}`);
+  }
+
+  private checkRepeats(v: unknown[], at: string): void {
+    const seen = new Set<unknown>();
+    v.forEach((x, i) => {
+      if (seen.has(x)) this.refuse(`${at}[${i}]`, `is in the list twice: ${show(x)}`, x);
+      seen.add(x);
+    });
+  }
+
+  private checkObject(v: Obj, s: Schema, at: string): void {
+    const inside = (key: string) => (at ? `${at}.${short(key)}` : short(key)),
+      known = s.properties ?? {};
+    for (const key of s.required ?? [])
+      if (!Object.hasOwn(v, key)) this.refuse(inside(key), 'is missing, and the game needs it');
+    if (Object.keys(v).length < (s.minProperties ?? 0))
+      this.refuse(at, `needs ${oneOf(Object.keys(known).map((k) => `"${k}"`))}`);
+    const madeUp = madeUpNames(s);
+    for (const [key, x] of Object.entries(v)) {
+      if (Object.hasOwn(known, key)) {
+        this.visit(x, known[key], inside(key));
+        continue;
       }
-      if (s.items) v.forEach((x, i) => visit(x, s.items!, `${at}[${i}]`));
-      if (name?.endsWith('Range') && typeof v[0] === 'number' && typeof v[1] === 'number' && v[0] > v[1])
-        add(`(${v[0]}) must not be more than ${at}[1] (${v[1]})`, true, `${at}[0]`);
-    } else if (isObj(v) && s.type === 'object') {
-      const inside = (key: string) => (at ? `${at}.${short(key)}` : short(key));
-      const known = s.properties ?? {};
-      const patterns = Object.entries(s.patternProperties ?? {}).map(([p, schema]) => ({
-        matches: new RegExp(p),
-        schema,
-      }));
-      for (const key of s.required ?? [])
-        if (!Object.hasOwn(v, key)) add('is missing, and the game needs it', false, inside(key));
-      if (Object.keys(v).length < (s.minProperties ?? 0))
-        add(`needs ${oneOf(Object.keys(known).map((k) => `"${k}"`))}`);
-      for (const [key, x] of Object.entries(v)) {
-        const pattern = patterns.find((p) => p.matches.test(key));
-        if (Object.hasOwn(known, key)) visit(x, known[key], inside(key));
-        else if (pattern) {
-          named.push(short(key)); // a note, `_` and whatever its writer called it
-          visit(x, pattern.schema, inside(key));
-          named.pop();
-        } else if (s.additionalProperties) {
-          named.push(short(key));
-          visit(x, s.additionalProperties, inside(key));
-          named.pop();
-        } else if (s.additionalProperties === false && found.harmless < MOST_FOUND) {
-          named.push(short(key));
-          add(`is not a setting the game knows${suggest(key, Object.keys(known))}`, true, inside(key));
-          named.pop();
-        }
-      }
+      const schema = madeUp(key);
+      this.named.push(short(key));
+      if (schema) this.visit(x, schema, inside(key));
+      else if (schema === false && this.found.harmless < MOST_FOUND)
+        this.note(inside(key), `is not a setting the game knows${suggest(key, Object.keys(known))}`);
+      this.named.pop();
     }
-  };
+  }
+}
 
-  visit(value, root, '');
-  return problems;
+/** Is this the right kind of value, whatever is in it? */
+function isAllowed(v: unknown, s: Schema): boolean {
+  if (s.const !== undefined) return v === s.const;
+  if (s.enum) return s.enum.includes(v);
+  return !s.type || TYPES[s.type].is(v);
+}
+
+/** What a field has to be that isn't one of the schema's own `properties`, by its name: a note (`_` and whatever its writer called it), or what somebody made up. False if there can't be any. */
+function madeUpNames(s: Schema): (key: string) => Schema | false | undefined {
+  const patterns = Object.entries(s.patternProperties ?? {}).map(([p, schema]) => ({ matches: new RegExp(p), schema }));
+  return (key) => patterns.find((p) => p.matches.test(key))?.schema ?? s.additionalProperties;
 }
 
 /**
@@ -282,17 +325,8 @@ export function fillIn(kind: ConfigFileKind, value: unknown, shipped: unknown): 
       s = resolve(choice, root).schema;
     }
     const missing = (s.required ?? []).filter((key) => !Object.hasOwn(v, key) && Object.hasOwn(from, key));
-    // What was missing goes where it is in the shipped file.
-    const keys = missing.length
-      ? [
-          ...new Set([
-            ...Object.keys(from).filter((key) => Object.hasOwn(v, key) || missing.includes(key)),
-            ...Object.keys(v),
-          ]),
-        ]
-      : Object.keys(v);
     return Object.fromEntries(
-      keys.map((key) => {
+      keysWith(missing, v, from).map((key) => {
         if (missing.includes(key)) return [key, structuredClone(from[key])];
         const known = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
         return [key, known && Object.hasOwn(from, key) ? fill(v[key], from[key], known) : v[key]];
@@ -300,6 +334,14 @@ export function fillIn(kind: ConfigFileKind, value: unknown, shipped: unknown): 
     );
   };
   return fill(value, shipped, root);
+}
+
+/** The keys of `v` and those it is `missing`, which go where they are in the shipped file. */
+function keysWith(missing: readonly string[], v: Obj, shipped: Obj): string[] {
+  const own = Object.keys(v);
+  if (!missing.length) return own;
+  const inPlace = Object.keys(shipped).filter((key) => Object.hasOwn(v, key) || missing.includes(key));
+  return [...new Set([...inPlace, ...own])];
 }
 
 /** `value` with the transparency taken off its colours (#rgba, #rrggbbaa): what is drawn from them is solid, and three.js draws such a colour white. */

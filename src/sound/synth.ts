@@ -81,18 +81,22 @@ export class Synth {
     const gain = this.ctx.createGain();
     gain.connect(out);
     const v = (r.vary ?? vary) || {};
-    const rnd = (x = 0) => 1 + (Math.random() * 2 - 1) * x;
-    const detune = (r.detune ? (Math.random() * 2 - 1) * r.detune : 0) + 1200 * Math.log2(rnd(v.pitch));
-    ev = { ...ev, intensity: (ev.intensity ?? 1) * rnd(v.volume), filterK: rnd(v.filter) };
+    const detune = drawDetune(r, v);
+    ev = { ...ev, intensity: (ev.intensity ?? 1) * drawFactor(v.volume), filterK: drawFactor(v.filter) };
+    return { gain, out, end: this.parts(r, gain, t0, detune, ev) };
+  }
+
+  /** The layers of a recipe at once, or the parts of its sequence one after another. Returns when the last ends. */
+  private parts(r: Recipe, out: AudioNode, t0: number, detune: number, ev: SoundContext): number {
     let end = t0;
     if (r.sequence) {
       r.sequence.forEach((part, i) => {
-        end = Math.max(end, this.voice(part, gain, t0 + i * (r.step ?? 0.15), detune, ev));
+        end = Math.max(end, this.voice(part, out, t0 + i * (r.step ?? 0.15), detune, ev));
       });
     } else {
-      for (const part of r.layers ?? [r]) end = Math.max(end, this.voice(part, gain, t0, detune, ev));
+      for (const part of r.layers ?? [r]) end = Math.max(end, this.voice(part, out, t0, detune, ev));
     }
-    return { gain, out, end };
+    return end;
   }
 
   /** One layer, maybe repeated. Returns its end time. */
@@ -115,20 +119,9 @@ export class Synth {
 
   /** One note of a layer with its volume envelope. Returns its end time. */
   note(v: Voice, out: AudioNode, t0: number, dur: number, vol: number, detune: number, fk = 1): number {
-    const ctx = this.ctx;
-    const attack = Math.min(v.attack ?? 0.005, dur / 2);
-    const hold = Math.min(
-      Math.max(0, v.fadeOut === undefined ? (v.hold ?? 0) : dur - attack - v.fadeOut),
-      dur - attack - 0.01,
-    );
     const t1 = t0 + dur;
     const { node, sources } = this.build(v, t0, t1, detune, 1, fk);
-    const g = ctx.createGain();
-    const peak = Math.max(0.0002, vol);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
-    if (hold > 0) g.gain.setValueAtTime(peak, t0 + attack + hold);
-    g.gain.exponentialRampToValueAtTime(0.0001, t1);
+    const g = envelope(this.ctx, v, t0, dur, vol);
     node.connect(g);
     this.place(g, v.pan).connect(out);
     for (const s of sources) {
@@ -159,8 +152,26 @@ export class Synth {
     pitch: number,
     fk = 1,
   ): { node: AudioNode; sources: Started[] } {
-    const ctx = this.ctx;
     const sources: Started[] = [];
+    let node: AudioNode = this.unison(v, [t0, t1], detune, pitch, sources);
+    if (v.drive) node = this.overdrive(v.drive, node);
+    if (v.crush) node = this.crush(v.crush, node);
+    if (v.ring) node = this.ring(v, node, t0, t1, detune, pitch, sources);
+    if (v.resonate?.freqs?.length) node = this.resonate(v.resonate, node, detune, pitch);
+    if (v.filter) node = this.filter(v.filter, node, t0, t1, pitch * fk, sources);
+    if (v.tremolo) node = this.tremolo(v.tremolo, node, sources);
+    return { node, sources };
+  }
+
+  /** The copies of a layer's source, spread in pitch and from side to side, mixed into one. */
+  private unison(
+    v: Voice,
+    [t0, t1]: readonly [start: number, end: number | undefined],
+    detune: number,
+    pitch: number,
+    sources: Started[],
+  ): GainNode {
+    const ctx = this.ctx;
     const n = Math.max(1, Math.min(MAX_UNISON, Math.round(v.unison ?? 1)));
     const spread = v.spread ?? 15;
     const width = v.width ?? 0.5;
@@ -177,48 +188,53 @@ export class Synth {
         src.connect(mix);
       }
     }
-    let node: AudioNode = mix;
-    if (v.drive) {
-      const ws = ctx.createWaveShaper();
-      ws.curve = this.shaper(v.drive);
-      ws.oversample = '2x';
-      node = node.connect(ws);
+    return mix;
+  }
+
+  /** Saturate it: see `shaper`. */
+  private overdrive(drive: number, input: AudioNode): AudioNode {
+    const ws = this.ctx.createWaveShaper();
+    ws.curve = this.shaper(drive);
+    ws.oversample = '2x';
+    return input.connect(ws);
+  }
+
+  /** Round it to fewer bits: see `crusher`. */
+  private crush(bits: number, input: AudioNode): AudioNode {
+    const ws = this.ctx.createWaveShaper();
+    ws.curve = this.crusher(bits);
+    return input.connect(ws);
+  }
+
+  /** A struck-metal body: narrow bands that ring along with it, at the pitch it is played at. */
+  private resonate(body: NonNullable<Voice['resonate']>, input: AudioNode, detune: number, pitch: number): AudioNode {
+    const q = body.q ?? 40;
+    const sum = this.ctx.createGain();
+    // A narrow band passes little energy: make up for it so `volume` stays meaningful.
+    sum.gain.value = Math.sqrt(q / body.freqs.length);
+    const k = pitch * 2 ** (detune / 1200);
+    for (const f of body.freqs) {
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f * k;
+      bp.Q.value = q;
+      input.connect(bp).connect(sum);
     }
-    if (v.crush) {
-      const ws = ctx.createWaveShaper();
-      ws.curve = this.crusher(v.crush);
-      node = node.connect(ws);
-    }
-    if (v.ring) node = this.ring(v, node, t0, t1, detune, pitch, sources);
-    if (v.resonate?.freqs?.length) {
-      const q = v.resonate.q ?? 40;
-      const sum = ctx.createGain();
-      // A narrow band passes little energy: make up for it so `volume` stays meaningful.
-      sum.gain.value = Math.sqrt(q / v.resonate.freqs.length);
-      const k = pitch * 2 ** (detune / 1200);
-      for (const f of v.resonate.freqs) {
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = f * k;
-        bp.Q.value = q;
-        node.connect(bp).connect(sum);
-      }
-      node = sum;
-    }
-    if (v.filter) node = this.filter(v.filter, node, t0, t1, pitch * fk, sources);
-    if (v.tremolo) {
-      const depth = clamp01(v.tremolo.depth ?? 0.5);
-      const g = ctx.createGain();
-      g.gain.value = 1 - depth / 2;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = v.tremolo.rate ?? 8;
-      const amount = ctx.createGain();
-      amount.gain.value = depth / 2;
-      lfo.connect(amount).connect(g.gain);
-      sources.push({ node: lfo });
-      node = node.connect(g);
-    }
-    return { node, sources };
+    return sum;
+  }
+
+  /** A wobble of the volume. */
+  private tremolo(wobble: NonNullable<Voice['tremolo']>, input: AudioNode, sources: Started[]): AudioNode {
+    const depth = clamp01(wobble.depth ?? 0.5);
+    const g = this.ctx.createGain();
+    g.gain.value = 1 - depth / 2;
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = wobble.rate ?? 8;
+    const amount = this.ctx.createGain();
+    amount.gain.value = depth / 2;
+    lfo.connect(amount).connect(g.gain);
+    sources.push({ node: lfo });
+    return input.connect(g);
   }
 
   /** One oscillator (with its vibrato and FM) or noise source; adds what must be started to `sources`. */
@@ -382,6 +398,22 @@ export class Synth {
   }
 }
 
+/** The volume of a note over time: up to `vol` in its attack, held there, and down to silence as it ends. */
+function envelope(ctx: BaseAudioContext, v: Voice, t0: number, dur: number, vol: number): GainNode {
+  const attack = Math.min(v.attack ?? 0.005, dur / 2);
+  const hold = Math.min(
+    Math.max(0, v.fadeOut === undefined ? (v.hold ?? 0) : dur - attack - v.fadeOut),
+    dur - attack - 0.01,
+  );
+  const g = ctx.createGain();
+  const peak = Math.max(0.0002, vol);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+  if (hold > 0) g.gain.setValueAtTime(peak, t0 + attack + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  return g;
+}
+
 /** Master bus: soften harsh highs, add body, keep stacked explosions from clipping. Returns its input. */
 function masterChain(ctx: BaseAudioContext, m: MasterSettings, dest: AudioNode): AudioNode {
   let tail: AudioNode = dest;
@@ -413,6 +445,15 @@ function masterChain(ctx: BaseAudioContext, m: MasterSettings, dest: AudioNode):
     chain(lp);
   }
   return tail;
+}
+
+/** 1, give or take up to `x`, by chance. */
+const drawFactor = (x = 0): number => 1 + (Math.random() * 2 - 1) * x;
+
+/** Cents that one play of a recipe is off its pitch, by chance: within its own `detune`, and by what `vary` says of pitch. */
+function drawDetune(r: Recipe, vary: Vary): number {
+  const own = r.detune ? (Math.random() * 2 - 1) * r.detune : 0;
+  return own + 1200 * Math.log2(drawFactor(vary.pitch));
 }
 
 /** Seconds a one-shot recipe lasts, before its reverb tail. */

@@ -5,13 +5,14 @@ import { MELEE_SEATS, MELEE_SIDES } from '../melee-seating.ts';
 import { GOAL_KINDS, goalIntro, goalResult, hasAttackers, type GoalKind } from '../goals.ts';
 import { isDone, missionOf, OURS } from '../../fight-setup/missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
-import { listed } from '../../maths/util.ts';
+import { listed, counted } from '../../maths/util.ts';
 import { lastFlown } from '../../sim/world/fleets.ts';
 import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { Button, cx, KeyButton, Panel, playerColor, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import { wardLost } from '../../sim/missions/ward.ts';
 import type { World } from '../../sim/world/world.ts';
+import type { PlayerPick } from '../player-pick.ts';
 import type { Game } from '../../app/main.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
@@ -33,6 +34,14 @@ type PlayerProps = GameProps & { i: number };
 
 // ---------------------------------------------------------------- menu
 
+/** What is said under the name of whoever has seat i, where there is nothing to press. */
+function seatNote({ human, skill, away, ready }: PlayerPick, i: number): string {
+  if (!human) return `Skill: ${SKILL_NAMES[skill]}`;
+  if (away) return 'Switched away';
+  if (ready) return '';
+  return i === 0 ? 'Host, choosing' : 'Choosing';
+}
+
 /** Who has seat i, over their team, in two lines: the second is for your name (offline for what your `keys` do), or a computer's `skill`, which online only the host sets. */
 function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
   const pick = g.picks[i],
@@ -40,15 +49,6 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
     me = o?.me ?? -1,
     mine = g.seating.mayKeep(i),
     host = !o || me === 0;
-  const note = !pick.human
-    ? `Skill: ${SKILL_NAMES[pick.skill]}`
-    : pick.away
-      ? 'Switched away'
-      : pick.ready
-        ? ''
-        : i === 0
-          ? 'Host, choosing'
-          : 'Choosing';
   return (
     // (On a phone in one line, but for a computer's skill, to leave the room to the ships.)
     <div
@@ -93,7 +93,7 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
             <RemoveSeat g={g} i={i} />
           </>
         ) : (
-          <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{note}</span>
+          <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{seatNote(pick, i)}</span>
         )}
       </div>
     </div>
@@ -309,6 +309,13 @@ const ChipButton = ({
   </Button>
 );
 
+/** Who the seats that nobody has are for. */
+function openSeatsNote(g: Game): string {
+  if (g.online?.codeGone) return 'Your room code has stopped working: host again to let others in';
+  if (g.online) return 'Friends can join with the room code';
+  return g.seating.maySeatPlayer2 ? 'For computers, or someone at this keyboard' : 'For computers';
+}
+
 /** The seats that nobody has: how to fill them. */
 function FreeSeats({ g }: GameProps) {
   const o = g.online,
@@ -327,15 +334,7 @@ function FreeSeats({ g }: GameProps) {
     <OpenSeats
       className="min-w-[190px] flex-1 phone:min-w-[140px]"
       title={free === 1 ? '1 open seat' : `${free} open seats`}
-      note={
-        !o
-          ? g.seating.maySeatPlayer2
-            ? 'For computers, or someone at this keyboard'
-            : 'For computers'
-          : o.codeGone
-            ? 'Your room code has stopped working: host again to let others in'
-            : 'Friends can join with the room code'
-      }
+      note={openSeatsNote(g)}
     >
       {o && !o.codeGone && (
         <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>
@@ -435,27 +434,35 @@ export function OutNote({ g }: GameProps) {
   );
 }
 
+/** How many players shared this one's ships as the fight began, they too: those who came to seats that were empty then don't count. */
+function partnersAtStart({ teamed, sides, late }: World, i: number): number {
+  return teamed ? Math.max(1, sides.filter((s, j) => s === sides[i] && !late[j]).length) : 1;
+}
+
+/** How many ships player i, or their team, has still to come (`left`), and the most that there were. */
+function shipsInReserve(g: Game, world: World, i: number): { left: number; most: number } {
+  const fleet = world.fleets[i] ?? [],
+    fliesAgain = world.ships.some((s) => s.returns && world.fleets[s.player] === fleet),
+    ships = fleet.length + (fliesAgain ? 1 : 0);
+  return { left: ships - (1 + flown(g, i)), most: ships - partnersAtStart(world, i) };
+}
+
+/** Whether player i is one of a mission's enemies who keep coming until time is up: more of them may be on their way than ever come. */
+const keepsComing = (g: Game, world: World, i: number): boolean =>
+  !!g.melee.mission && !!world.holdOut && world.sides[i] !== OURS;
+
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
 export function ShipsLeft({ g, i }: PlayerProps) {
-  const { world } = g,
-    fleet = world?.fleets[i] ?? [],
-    after = 1 + flown(g, i),
-    back = world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet)
-      ? 1
-      : 0 /* (one that flies a second time) */,
-    left = fleet.length - after + back;
-  const started = world?.teamed
-    ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length)
-    : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
-  const most = fleet.length - started + back;
-  if (most <= 0 || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */)
-    return null;
+  const { world } = g;
+  if (!world || keepsComing(g, world, i)) return null;
+  const { left, most } = shipsInReserve(g, world, i);
+  if (most <= 0) return null;
   return (
     <span
       className="ships-left flex flex-none gap-1"
       data-left={left}
       role="img"
-      aria-label={`${left} more ship${left === 1 ? '' : 's'}`}
+      aria-label={counted(left, 'more ship')}
     >
       {most > DOTS ? (
         <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)">
@@ -486,7 +493,7 @@ const isLost = (g: Game, p: number, k: number): boolean =>
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {
   const { kind, name } = missionOf(g.config.missions, g.melee.mission),
-    left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+    left = `${counted(ships, 'ship')} left.`;
   const watching = !g.playersHere().length,
     who = watching ? 'They' : 'You';
   if (isDone(world)) {
@@ -507,24 +514,38 @@ function missionResult(g: Game, world: World, ships: number): Result {
 }
 
 function meleeResult(g: Game): Result | null {
-  if (!g.world || g.world.winner === null) return null;
-  if (g.melee.mission) return missionResult(g, g.world, g.world.fleets[0].filter((_, k) => !isLost(g, 0, k)).length);
-  const [w] = g.world.winners(),
-    side = g.world.sides[w];
+  const { world } = g;
+  if (!world || world.winner === null) return null;
+  if (g.melee.mission) return missionResult(g, world, shipsKept(g, world, 0));
+  const [w] = world.winners();
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
-  // (The winner's last ship may have been lost in the same moment, with more to come.)
-  const left = g.world.fleets[w].filter((_, k) => !isLost(g, w, k)).length;
-  if (g.world.teamed)
-    return {
-      title: g.you !== null && g.world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`,
-      color: g.colors[w],
-      sub: (g.melee.goal && goalResult(g.world)) ?? `${left} ship${left === 1 ? '' : 's'} left`,
-    };
-  const ship = g.world.ships[w];
-  const sub = !ship.alive
-    ? `${left} ship${left === 1 ? '' : 's'} left`
-    : `${ship.cfg.name} with ${g.crewLeft[w]} crew${left > 1 ? ` and ${left - 1} more ship${left === 2 ? '' : 's'}` : ''} left`;
-  return { title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`, color: g.colors[w], sub };
+  return world.teamed ? teamWon(g, world, w) : playerWon(g, world, w);
+}
+
+/** How many ships player p, or their team, has left. */
+const shipsKept = (g: Game, world: World, p: number): number =>
+  world.fleets[p].filter((_, k) => !isLost(g, p, k)).length;
+
+/** The team of player w won. */
+function teamWon(g: Game, world: World, w: number): Result {
+  const side = world.sides[w];
+  return {
+    title: g.you !== null && world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`,
+    color: g.colors[w],
+    sub: (g.melee.goal && goalResult(world)) ?? `${counted(shipsKept(g, world, w), 'ship')} left`,
+  };
+}
+
+/** Player w won, alone. (Their last ship may have been lost in the same moment, with more to come.) */
+function playerWon(g: Game, world: World, w: number): Result {
+  const ship = world.ships[w],
+    left = shipsKept(g, world, w),
+    more = left > 1 ? ` and ${counted(left - 1, 'more ship')}` : '';
+  return {
+    title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`,
+    color: g.colors[w],
+    sub: ship.alive ? `${ship.cfg.name} with ${g.crewLeft[w]} crew${more} left` : `${counted(left, 'ship')} left`,
+  };
 }
 
 /** Everyone's ships at the end of a melee, or both teams', the lost ones struck out. */
@@ -705,6 +726,13 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
   );
 }
 
+/** Move this list just as far as it takes to have what is picked in it in view. */
+function scrollToPicked(list: HTMLElement): void {
+  const all = list.getBoundingClientRect(),
+    one = list.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+  list.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+}
+
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
   const { list: missions } = g.config.missions,
@@ -714,11 +742,7 @@ function MissionColumn({ g }: GameProps) {
   // (On a phone only two or three fit. The list alone moves, not the columns.)
   useLayoutEffect(() => {
     const box = list.current!,
-      show = () => {
-        const all = box.getBoundingClientRect(),
-          one = box.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
-        box.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
-      };
+      show = () => scrollToPicked(box);
     show();
     const resized = new ResizeObserver(show); // (a phone was turned)
     resized.observe(box);
@@ -782,17 +806,38 @@ function MissionColumn({ g }: GameProps) {
 /** A team's ships in a melee between two, in a few words. */
 function teamNews(g: Game, side: number): string {
   const fleet = g.seating.fleets[side],
-    kept = g.seating.keptOf(fleet);
-  return `${teamName(g, side)}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
+    kept = g.seating.keptOf(fleet),
+    ships = fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`);
+  return `${teamName(g, side)}: ${fleet.budget} points, ${ships.join(', ')}.`;
 }
 
 /** Player i in a melee between two teams, in a few words. */
 function pilotNews(g: Game, i: number): string {
   const pick = g.picks[i],
     o = g.online,
+    { inMission } = g.seating,
     theirs = !!o && (o.watching || i !== o.me);
-  // (Against a mission everyone is on the same team, so a person there has nothing else to say for themselves.)
-  return `${seatName(g, i)}: ${[pick.side !== undefined && !g.seating.inMission && TEAM_NAMES[pick.side].toLowerCase(), pick.human && g.seating.inMission && 'human', !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
+  const facts = [
+    pick.side !== undefined && !inMission && TEAM_NAMES[pick.side].toLowerCase(),
+    pick.human && inMission && 'human', // (everyone there is on the same team, so a person has nothing else to say for themselves)
+    !pick.human && `skill ${SKILL_NAMES[pick.skill]}`,
+    theirs && pick.away && 'switched away',
+    pick.ready && 'ready',
+  ];
+  return `${seatName(g, i)}: ${facts.filter(Boolean).join(', ')}.`;
+}
+
+/** What two teams fight about, in a few words. */
+function goalNews(g: Game): string {
+  const { kind, attackers } = g.seating.goal,
+    who = hasAttackers(kind) ? ` The ${TEAM_NAMES[attackers].toLowerCase()} attacks.` : '';
+  return `Goal: ${GOAL_NAMES[kind]}.${who}`;
+}
+
+/** The mission, in a few words. */
+function missionNews(g: Game): string {
+  const { mission } = g.seating;
+  return `Mission: ${missionOf(g.config.missions, mission).name}, ${SKILL_NAMES[mission.level].toLowerCase()}.`;
 }
 
 /** A column for each player or team, and the seats that are still free. */
@@ -813,22 +858,8 @@ const menuNews = (g: Game): Record<string, string> =>
           [`row ${i}`, rowNews(g, i)],
         ]),
         ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
-        ...(g.seating.sides === 'teams'
-          ? [
-              [
-                'goal',
-                `Goal: ${GOAL_NAMES[g.seating.goal.kind]}.${hasAttackers(g.seating.goal.kind) ? ` The ${TEAM_NAMES[g.seating.goal.attackers].toLowerCase()} attacks.` : ''}`,
-              ],
-            ]
-          : []),
-        ...(g.seating.inMission
-          ? [
-              [
-                'mission',
-                `Mission: ${missionOf(g.config.missions, g.seating.mission).name}, ${SKILL_NAMES[g.seating.mission.level].toLowerCase()}.`,
-              ],
-            ]
-          : []),
+        ...(g.seating.sides === 'teams' ? [['goal', goalNews(g)]] : []),
+        ...(g.seating.inMission ? [['mission', missionNews(g)]] : []),
       ]);
 
 export const MELEE_SCREENS: ModeScreens = {

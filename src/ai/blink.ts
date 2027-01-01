@@ -1,6 +1,7 @@
 // When the computer pilot blinks.
 
 import { angleOf, fromDegrees, normAngle, within } from '../maths/angles.ts';
+import type { Ship } from '../sim/world/world.ts';
 import type { Ability, BlinkAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
@@ -25,30 +26,30 @@ export const blink: AbilityRules<BlinkAbility> = {
 
 /** Jump ahead, with the energy for it: through an enemy, out of trouble or to close in? `other` is our other ability. */
 function wantBlink(pilot: AIPilot, ab: BlinkAbility, sit: Situation, other: Ability | undefined): boolean {
-  const s = pilot.ship;
-  const { enemy, distance, danger } = sit;
+  const { enemy } = sit;
   if (!safeLanding(pilot, ab, sit)) return false;
-  // A damaging dive goes straight through an enemy dead ahead.
-  if (
-    ab.pathDamage &&
-    enemy &&
-    !(sit.target === enemy && guardLeft(enemy) > 0) &&
-    !danger &&
-    distance < ab.distance - enemy.r &&
-    sit.noseWithin(sit.hitTolerance(pilot.minimumAim.dive, enemy.r * DIVE_TARGET_SHARE))
-  )
-    return true;
-  // In danger from the central body: jump if we are pointing roughly away from it.
-  if (sit.fromBody()) return within(normAngle(angleOf(-sit.bodyDx, -sit.bodyDy) - s.angle), BLINK_ESCAPE_CONE);
-  if (!enemy) return false;
-  if (incoming(pilot, JUMP_WARNING)) return true;
-  return (
-    distance > ab.distance + BLINK_CLOSE_IN_ROOM &&
-    sit.aimedWithin(BLINK_CLOSE_IN_AIM) &&
-    s.cd.primary <= 0 &&
-    s.energy > ab.energyCost + (other?.energyCost ?? 0)
-  );
+  if (ab.pathDamage && enemy && divesThrough(pilot, ab, enemy, sit)) return true;
+  if (sit.fromBody()) return pointsAwayFromBody(pilot, sit);
+  return !!enemy && (incoming(pilot, JUMP_WARNING) || closesIn(pilot, ab, sit, other));
 }
+
+/** Would a damaging dive go straight through this enemy, dead ahead and with no shield up? */
+const divesThrough = (pilot: AIPilot, ab: BlinkAbility, enemy: Ship, sit: Situation): boolean =>
+  !(sit.target === enemy && guardLeft(enemy) > 0) &&
+  !sit.danger &&
+  sit.distance < ab.distance - enemy.r &&
+  sit.noseWithin(sit.hitTolerance(pilot.minimumAim.dive, enemy.r * DIVE_TARGET_SHARE));
+
+/** Are we pointing roughly away from the body that we are about to hit? */
+const pointsAwayFromBody = ({ ship }: AIPilot, { bodyDx, bodyDy }: Situation): boolean =>
+  within(normAngle(angleOf(-bodyDx, -bodyDy) - ship.angle), BLINK_ESCAPE_CONE);
+
+/** Would it bring us nearer to an enemy far ahead, with a shot of the `other` ability ready there, and the energy for it? */
+const closesIn = ({ ship: s }: AIPilot, ab: BlinkAbility, sit: Situation, other: Ability | undefined): boolean =>
+  sit.distance > ab.distance + BLINK_CLOSE_IN_ROOM &&
+  sit.aimedWithin(BLINK_CLOSE_IN_AIM) &&
+  s.cd.primary <= 0 &&
+  s.energy > ab.energyCost + (other?.energyCost ?? 0);
 
 /**
  * Would a blink leave us clear of the central body? If we are already falling

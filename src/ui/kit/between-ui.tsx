@@ -8,7 +8,7 @@ import { TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
 import { matchesIn } from '../../match/tally.ts';
 import type { Color } from '../../config/types.ts';
 import { Button, cx, HoldButton, KeyButton, Note } from './ui-kit.tsx';
-import { listed } from '../../maths/util.ts';
+import { listed, counted } from '../../maths/util.ts';
 
 type GameProps = { g: Game };
 
@@ -138,7 +138,7 @@ export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
 export const isLong = (title: string): boolean => title.length > 20;
 
 /** How many matches were drawn, as the end of a running score. */
-const drawsNote = (draws: number): string => (!draws ? '' : `, ${draws} draw${draws === 1 ? '' : 's'}`);
+const drawsNote = (draws: number): string => (!draws ? '' : `, ${counted(draws, 'draw')}`);
 
 /** Who has a place in the running score, as its result screen calls them, and in which colour. */
 function contenders(g: Game): { name: string; color: Color }[] {

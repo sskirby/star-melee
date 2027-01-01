@@ -1,5 +1,6 @@
 // What the authors are told: the brief, the same for them all, and after each round how their pilot fought.
 
+import { counted } from '../../src/maths/util.ts';
 import { readFile } from 'node:fs/promises';
 import { Fight } from '../../src/sim/fight.ts';
 import { matchInfo, pilotView } from '../pilot-view.ts';
@@ -82,7 +83,17 @@ export const KILLERS = {
   asteroid: 'flew into an asteroid',
   combat: 'was shot down or rammed',
 };
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** Why a round's answer left its author without a program that can be loaded, or null if it didn't. */
+function whyNoProgram({ code, cut, written }: Round): string | null {
+  if (code !== null)
+    return isTooLong(code)
+      ? `Your program has ${code.length} characters. One with more than ${MAX_CODE} can't be loaded.`
+      : null;
+  if (cut === 'length')
+    return `Your last answer was cut off after ${written} tokens, so there was no whole program in it.`;
+  return cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
+}
 
 /** What its author hears of a round. `results` are the fights of its pilot, in the version `flown`, and `foe` says who the others in them were. */
 export function report(
@@ -98,19 +109,8 @@ export function report(
   const next =
     left === 1
       ? 'Now send your last version, the one that counts.'
-      : `Now send your next version. After it you have ${count(left - 1, 'round')} left.`;
-  const missing =
-    last.cut === 'length'
-      ? `Your last answer was cut off after ${last.written} tokens, so there was no whole program in it.`
-      : last.cut === 'refused'
-        ? 'Your last answer was refused.'
-        : 'Your last answer had no program in a ```js block.';
-  const lost =
-    last.code === null
-      ? missing
-      : isTooLong(last.code)
-        ? `Your program has ${last.code.length} characters. One with more than ${MAX_CODE} can't be loaded.`
-        : null;
+      : `Now send your next version. After it you have ${counted(left - 1, 'round')} left.`;
+  const lost = whyNoProgram(last);
   const parts = [
     lost === null
       ? `Your program has ${last.code!.length} characters. It can't be loaded with more than ${MAX_CODE}.`
@@ -143,7 +143,7 @@ export const deathsIn = (ends: readonly End[]): string =>
       (e) => KILLERS[e.killer!],
     ),
   ]
-    .map(([how, some]) => `${count(some.length, 'time')} it ${how}`)
+    .map(([how, some]) => `${counted(some.length, 'time')} it ${how}`)
     .join(', ') || 'never';
 
 function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
@@ -174,11 +174,11 @@ function fights(results: readonly Result[], pilot: number, foe: (entrant: number
     `How your ship was lost: ${deathsIn(mine.map((m) => m.me))}.`,
     ...(grounded
       ? [
-          `In ${count(grounded, 'fight')} your code couldn't be loaded, or \`start\` failed, so your ship did nothing at all.`,
+          `In ${counted(grounded, 'fight')} your code couldn't be loaded, or \`start\` failed, so your ship did nothing at all.`,
         ]
       : []),
     broke
-      ? `Your code went wrong ${count(faults, 'time')}. The first, ${broke.fault.first}`
+      ? `Your code went wrong ${counted(faults, 'time')}. The first, ${broke.fault.first}`
       : 'Your code never went wrong.',
     ...shown.map((m) =>
       [

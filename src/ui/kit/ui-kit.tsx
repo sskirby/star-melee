@@ -228,6 +228,15 @@ function useTapWithoutClick() {
   );
   const strayed = (t: { clientX: number; clientY: number }, from: { x: number; y: number }) =>
     Math.hypot(t.clientX - from.x, t.clientY - from.y) > TAP_SLOP;
+  // Another finger may have been down as it landed, be down now, or have come and gone in between. Or it was a long press.
+  const getsNoClick = (
+    e: ReactTouchEvent,
+    from: { at: number; noClick: boolean; stopped: boolean; crowdings: number },
+  ) =>
+    from.noClick ||
+    e.touches.length > 0 ||
+    from.crowdings !== crowdings ||
+    (e.timeStamp - from.at > LONG_PRESS && !from.stopped);
   return {
     onTouchStart: (e: ReactTouchEvent) => {
       const noClick = e.touches.length > e.changedTouches.length || e.defaultPrevented;
@@ -251,33 +260,19 @@ function useTapWithoutClick() {
       const t = e.changedTouches[0],
         from = taps.current.get(t.identifier);
       taps.current.delete(t.identifier);
-      // Another finger may have been down as it landed, be down now, or have come and gone in between.
-      if (
-        !from ||
-        !(
-          from.noClick ||
-          e.touches.length ||
-          from.crowdings !== crowdings ||
-          (e.timeStamp - from.at > LONG_PRESS && !from.stopped)
-        ) ||
-        strayed(t, from) ||
-        !endedOn(e)
-      )
-        return;
+      if (!from || !getsNoClick(e, from) || strayed(t, from) || !endedOn(e)) return;
       taps.current.clear(); // another finger on this button was part of the same press
       e.preventDefault(); // no second click from the browser
-      e.currentTarget.dispatchEvent(
-        new MouseEvent('click', {
-          bubbles: true,
-          cancelable: true,
-          view: window,
-          detail: 1,
-          clientX: t.clientX,
-          clientY: t.clientY,
-        }),
-      ); // (as a browser's own: `click()` looks like a key's)
+      clickAt(e.currentTarget, t);
     },
   };
+}
+
+/** Click the element where this finger is, as a browser does itself: `click()` looks like a key's. */
+function clickAt(el: Element, { clientX, clientY }: { clientX: number; clientY: number }): void {
+  el.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }),
+  );
 }
 
 /** Did the finger lift over what it pressed, rather than slide off it first? */
@@ -364,28 +359,7 @@ export function HoldButton({
     if (off || atOnce || !g.holdButton(action)) return;
     pressedBy.current = finger;
     // Let go anywhere: the button may be gone by then, when the next duel starts under it.
-    const until = new AbortController(),
-      { signal } = until;
-    const release = () => {
-      until.abort();
-      g.releaseButton(action);
-    };
-    for (const type of ['pointerup', 'pointercancel'] as const)
-      window.addEventListener(
-        type,
-        (e) => {
-          if (e.pointerId === finger) release();
-        },
-        { signal },
-      ); // (not a thumb still resting from the fight)
-    window.addEventListener('blur', release, { signal });
-    window.addEventListener(
-      'keyup',
-      (e) => {
-        if (isPress(e)) release();
-      },
-      { signal, capture: true },
-    ); // (the config editor keeps keys from the window)
+    onceLetGo(finger, () => g.releaseButton(action));
   };
   return (
     <Button
@@ -428,6 +402,38 @@ export function HoldButton({
     </Button>
   );
 }
+
+/** Call `then` as this pointer lifts or is taken away, until `signal` aborts. (On the window: a finger or mouse can be let go anywhere.) */
+function whenLifted(pointer: number | undefined, then: () => void, signal: AbortSignal): void {
+  for (const type of ['pointerup', 'pointercancel'] as const)
+    window.addEventListener(
+      type,
+      (e) => {
+        if (e.pointerId === pointer) then();
+      },
+      { signal },
+    );
+}
+
+/** Call `then` once, as a press ends: this finger lifts (not a thumb still resting from the fight), Enter or Space comes up, or the window loses the focus. */
+function onceLetGo(finger: number | undefined, then: () => void): void {
+  const until = new AbortController(),
+    { signal } = until;
+  const release = () => {
+    until.abort();
+    then();
+  };
+  whenLifted(finger, release, signal);
+  window.addEventListener('blur', release, { signal });
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      if (isPress(e)) release();
+    },
+    { signal, capture: true },
+  ); // (the config editor keeps keys from the window)
+}
+
 /** A browser ties a finger to what it came down on, so that sliding off that says nothing (pointerleave) until it lifts. Untie it. */
 function letSlide({ target, pointerId }: ReactPointerEvent): void {
   if (target instanceof Element && target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
@@ -531,17 +537,15 @@ export function Slider({
         if (e.button !== 0 || dragging.current) return; // the browser's menu, or a second finger, which moves nothing
         onStart('pointer'); // (Safari doesn't focus a slider for the mouse)
         const slider = e.currentTarget,
-          { pointerId } = e;
+          drag = new AbortController();
         dragging.current = true;
-        // (On the window: a finger or mouse can be let go anywhere.)
-        const done = (up: PointerEvent) => {
-          if (up.pointerId !== pointerId) return; // another finger lifting is not the drag ending
+        const done = () => {
+          drag.abort();
           dragging.current = false;
-          for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, done);
           slider.blur();
           onSettle();
         };
-        for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, done);
+        whenLifted(e.pointerId, done, drag.signal); // (another finger lifting is not the drag ending)
       }}
       onKeyDown={(e) => {
         if (!SLIDER_KEYS.has(e.key)) return;

@@ -229,19 +229,29 @@ export class Replay {
 
   /** The start of the next step: what was called for before it, and what each ship then does. */
   think(): Input[] {
+    this.makeRecordedCalls();
+    const { step } = this;
+    return this.pilots.map((p, i) => this.inputOf(p, i, step));
+  }
+
+  /** Make the calls that were made at this step: for a way out, or for help. */
+  private makeRecordedCalls(): void {
     const { recording, step } = this;
     for (const call of recording.calls) {
       if (call.step !== step) continue;
       if (call.kind === 'wayOut') callWayOut(this.world, 0);
       else sendHelp(this.world, call.kind, recording.setup.help!, call.seat);
     }
-    return this.pilots.map((p, i) => {
-      if (!p || recording.isHanded(i, step)) return recording.at(step, i);
-      const input = p.update();
-      if (step < recording.steps && packInput(input) !== (recording.packedAt(step, i) & CONTROL_BITS))
-        this.strayed ??= step;
-      return input;
-    });
+  }
+
+  /** Seat i's keys at a step: as recorded, or as its computer pilot flies again, which notes if that strays. */
+  private inputOf(pilot: (typeof this.pilots)[number], i: number, step: number): Input {
+    const { recording } = this;
+    if (!pilot || recording.isHanded(i, step)) return recording.at(step, i);
+    const input = pilot.update();
+    if (step < recording.steps && packInput(input) !== (recording.packedAt(step, i) & CONTROL_BITS))
+      this.strayed ??= step;
+    return input;
   }
 
   /** Play the fight's next step. */

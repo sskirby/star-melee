@@ -206,6 +206,33 @@ export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
   } as unknown as Totals;
 }
 
+/** Take it on to count anew what was last counted then. False if somebody else just has. */
+async function claimCount(db: Database, countedAt: number, now: number): Promise<boolean> {
+  const [
+    {
+      results: [mine],
+    },
+  ] = await db.batch([
+    db
+      .prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1')
+      .bind(now, SHAPE, countedAt),
+  ]);
+  return !!mine;
+}
+
+/** Count everything as of now. Returns it as it is given out, and how many rows that took to read. */
+async function countTotals(db: Database, now: number): Promise<{ json: string; rowsRead: number }> {
+  const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
+  const counted = await db.batch<object>(
+    names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)),
+  );
+  const json = JSON.stringify({
+    counted_at: now,
+    ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])),
+  });
+  return { json, rowsRead: counted.reduce((sum, { meta }) => sum + meta.rows_read, 0) };
+}
+
 /**
  * The PackedTotals, as JSON: those that were kept, or new ones. Null: there are none, and too many rows to count.
  * `trouble` tells the owner what is wrong with them all the same.
@@ -231,28 +258,9 @@ export async function totalsJson(
     trouble('too-much-to-count');
     return kept?.totals_json ?? null;
   }
-  if (kept) {
-    // (Of several who ask at once, one counts, and the others get the older ones. So does whoever asks after a count that broke down.)
-    const [
-      {
-        results: [mine],
-      },
-    ] = await db.batch([
-      db
-        .prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1')
-        .bind(now, SHAPE, kept.counted_at),
-    ]);
-    if (!mine) return kept.totals_json;
-  }
-  const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
-  const counted = await db.batch<object>(
-    names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)),
-  );
-  const json = JSON.stringify({
-    counted_at: now,
-    ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])),
-  });
-  const rowsRead = counted.reduce((sum, { meta }) => sum + meta.rows_read, 0);
+  // (Of several who ask at once, one counts, and the others get the older ones. So does whoever asks after a count that broke down.)
+  if (kept && !(await claimCount(db, kept.counted_at, now))) return kept.totals_json;
+  const { json, rowsRead } = await countTotals(db, now);
   try {
     await db.batch([
       db

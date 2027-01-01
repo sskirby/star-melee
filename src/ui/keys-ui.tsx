@@ -132,8 +132,8 @@ const px = (n: number) => n * UNIT;
 /** A laptop's flat arrows, but for the one that goes up: there is no room on them for what they do, so it is below them. */
 const isLow = ([, , y, , h = 1]: DrawnKey): boolean => h < 1 && y > 4;
 
-/** The players' keys on a keyboard, in their colours. They light up while pressed. */
-function Board({ g }: GameProps) {
+/** The keys that are held down now. */
+function useKeysDown(): ReadonlySet<KeyCode> {
   const [down, setDown] = useState<ReadonlySet<KeyCode>>(new Set());
   useEffect(() => {
     const hold = (e: KeyboardEvent) => setDown((was) => (was.has(e.code) ? was : new Set([...was, e.code])));
@@ -148,13 +148,25 @@ function Board({ g }: GameProps) {
       window.removeEventListener('blur', none);
     };
   }, []);
-  const { controls, game } = g.config,
-    keys = boardFor(controls),
-    width = Math.max(...keys.map(([, x, , w = 1]) => x + w));
+  return down;
+}
+
+/** The drawing's frame: as wide as its keys, with room below for what a low arrow does, if one is flown with. */
+function viewBoxOf(controls: ControlsConfig, keys: readonly DrawnKey[]): string {
+  const width = Math.max(...keys.map(([, x, , w = 1]) => x + w)),
+    below = keys.some((key) => isLow(key) && slotOf(controls, key[0])?.player !== undefined);
+  return `-2 -2 ${px(width) + 4} ${px(5) + (below ? 16 : 4)}`;
+}
+
+/** The players' keys on a keyboard, in their colours. They light up while pressed. */
+function Board({ g }: GameProps) {
+  const down = useKeysDown();
+  const { controls } = g.config,
+    keys = boardFor(controls);
   return (
     <svg
       id="keyboard"
-      viewBox={`-2 -2 ${px(width) + 4} ${px(5) + (keys.some((key) => isLow(key) && slotOf(controls, key[0])?.player !== undefined) ? 16 : 4)}`}
+      viewBox={viewBoxOf(controls, keys)}
       role="img"
       aria-label="A keyboard with each player's keys"
       className={cx(
@@ -162,69 +174,75 @@ function Board({ g }: GameProps) {
         g.online ? 'max-h-[max(120px,min(38vh,100vh-476px))]' : 'max-h-[max(150px,min(38vh,100vh-430px))]',
       )}
     >
-      {keys.map(([code, x, y, w = 1, h = 1]) => {
-        const slot = slotOf(controls, code),
-          flown = slot?.player !== undefined,
-          waits = !!slot && sameSlot(g.rebinding, slot),
-          lit = waits || (flown && down.has(code));
-        const middle = px(x + w / 2),
-          room = flown && h >= 1,
-          below = flown && isLow([code, x, y, w, h]);
-        return (
-          <g
-            key={code}
-            data-key={code}
-            data-lit={lit || undefined}
-            className={cx(flown && 'cursor-pointer')}
-            style={flown ? playerColor(game.render.playerColors[slot.player!]) : undefined}
-            onClick={flown ? () => g.askForKey(slot) : undefined}
-          >
-            <rect
-              x={px(x) + 2}
-              y={px(y) + 2}
-              width={px(w) - 4}
-              height={px(h) - 4}
-              rx="6"
-              className={lit ? 'fill-gold stroke-gold' : 'fill-btn stroke-line'}
-            />
-            {flown && !lit && (
-              <rect
-                x={px(x) + 2}
-                y={px(y) + 2}
-                width={px(w) - 4}
-                height={px(h) - 4}
-                rx="6"
-                className="fill-(--pc)/25 stroke-(--pc)"
-              />
-            )}
-            <text
-              x={middle}
-              y={px(y + h / 2) + (room ? 0 : 4)}
-              textAnchor="middle"
-              className={cx(lit ? 'fill-black' : 'fill-ink', flown ? 'text-md font-bold' : 'text-xs opacity-50')}
-            >
-              {onKey(code)}
-            </text>
-            {below && (
-              <text x={middle} y={px(5) + 10} textAnchor="middle" fontSize="10" className="fill-ink">
-                {ON_USED[slot.use as keyof PlayerKeys]}
-              </text>
-            )}
-            {room && (
-              <text
-                x={middle}
-                y={px(y + h / 2) + 13}
-                textAnchor="middle"
-                fontSize="10"
-                className={lit ? 'fill-black' : 'fill-ink'}
-              >
-                {ON_USED[slot.use as keyof PlayerKeys]}
-              </text>
-            )}
-          </g>
-        );
-      })}
+      {keys.map((drawn) => (
+        <Keycap key={drawn[0]} g={g} drawn={drawn} held={down.has(drawn[0])} />
+      ))}
     </svg>
+  );
+}
+
+/** One key of the drawing, with what is printed on it, and what it does if a player flies with it. */
+function Keycap({ g, drawn, held }: GameProps & { drawn: DrawnKey; held: boolean }) {
+  const [code, x, y, w = 1, h = 1] = drawn;
+  const { controls, game } = g.config;
+  const slot = slotOf(controls, code),
+    flown = slot?.player !== undefined,
+    waits = !!slot && sameSlot(g.rebinding, slot),
+    lit = waits || (flown && held);
+  const middle = px(x + w / 2),
+    room = flown && h >= 1,
+    below = flown && isLow(drawn);
+  return (
+    <g
+      data-key={code}
+      data-lit={lit || undefined}
+      className={cx(flown && 'cursor-pointer')}
+      style={flown ? playerColor(game.render.playerColors[slot.player!]) : undefined}
+      onClick={flown ? () => g.askForKey(slot) : undefined}
+    >
+      <rect
+        x={px(x) + 2}
+        y={px(y) + 2}
+        width={px(w) - 4}
+        height={px(h) - 4}
+        rx="6"
+        className={lit ? 'fill-gold stroke-gold' : 'fill-btn stroke-line'}
+      />
+      {flown && !lit && (
+        <rect
+          x={px(x) + 2}
+          y={px(y) + 2}
+          width={px(w) - 4}
+          height={px(h) - 4}
+          rx="6"
+          className="fill-(--pc)/25 stroke-(--pc)"
+        />
+      )}
+      <text
+        x={middle}
+        y={px(y + h / 2) + (room ? 0 : 4)}
+        textAnchor="middle"
+        className={cx(lit ? 'fill-black' : 'fill-ink', flown ? 'text-md font-bold' : 'text-xs opacity-50')}
+      >
+        {onKey(code)}
+      </text>
+      {below && (
+        <text x={middle} y={px(5) + 10} textAnchor="middle" fontSize="10" className="fill-ink">
+          {ON_USED[slot.use as keyof PlayerKeys]}
+        </text>
+      )}
+      {room && (
+        <text
+          x={middle}
+          y={px(y + h / 2) + 13}
+          textAnchor="middle"
+          fontSize="10"
+          className={lit ? 'fill-black' : 'fill-ink'}
+        >
+          {ON_USED[slot.use as keyof PlayerKeys]}
+        </text>
+      )}
+    </g>
   );
 }
 

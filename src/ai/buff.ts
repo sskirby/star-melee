@@ -10,7 +10,7 @@ import { aimAgainstDrift, speedAlong, turnToward } from '../sim/space/motion.ts'
 import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
 import type { AbilityRules } from './rule.ts';
 import { THRUST_CONE, type Situation } from './situation.ts';
-import { guardLeft } from './weapons.ts';
+import { guardLeft, topSpeed } from './weapons.ts';
 import { beamOnMe, incoming } from './threats.ts';
 import type { AIPilot } from './ai.ts';
 
@@ -54,14 +54,7 @@ function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: b
     return affordable && within(normAngle(sit.ramHeading - s.angle), KAMIKAZE_AIM);
   }
   if (!affordable) return false;
-  if (ab.ramDamage) {
-    if (!enemy || danger || gap > RAM_DISTANCE) return false;
-    const charging: Ship = { ...s, buff: { ab, t: ab.duration } };
-    if (!chargeLands(pilot, charging, ab, enemy)) return false;
-    sit.thrustOverride = true;
-    sit.ramHeading = chargeHeading(pilot.world, charging, enemy);
-    return true;
-  }
+  if (ab.ramDamage) return !!enemy && !danger && gap <= RAM_DISTANCE && startsRam(pilot, ab, enemy, sit);
   if (ab.evadeChance) return incoming(pilot, EVADE_WARNING) || (guardLeft(s) < EVADE_WARNING && beamOnMe(pilot));
   if (ab.zeroVelocity) return sit.fallingIntoBody(1);
   if (danger) {
@@ -71,15 +64,18 @@ function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: b
   return !!enemy && distance > BOOST_DISTANCE && sit.aimedWithin(BOOST_AIM);
 }
 
+/** Start a ram, if it would land: steer for the enemy from now on. */
+function startsRam(pilot: AIPilot, ab: BuffAbility, enemy: Ship, sit: Situation): boolean {
+  const charging: Ship = { ...pilot.ship, buff: { ab, t: ab.duration } };
+  if (!chargeLands(pilot, charging, ab, enemy)) return false;
+  sit.thrustOverride = true;
+  sit.ramHeading = chargeHeading(pilot.world, charging, enemy);
+  return true;
+}
+
 /** Which way a ship that burns at full speed has to point to run into a target that flies straight on: into its own drift. */
 export function chargeHeading({ arena }: World, s: Ship, target: Moving): Radians {
-  return aimAgainstDrift(
-    arena.dx(s, target),
-    arena.dy(s, target),
-    s.vx - target.vx,
-    s.vy - target.vy,
-    s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier'),
-  );
+  return aimAgainstDrift(arena.dx(s, target), arena.dy(s, target), s.vx - target.vx, s.vy - target.vy, topSpeed(s));
 }
 
 /** Would our ship, as it will be while it charges, hit this enemy, the turn to them included, hard enough to hurt before it runs out, if they only coast? */
@@ -99,12 +95,15 @@ function chargeLands(pilot: AIPilot, charging: Ship, ab: BuffAbility, enemy: Shi
     flyOn(w, us, !ab.ignoreGravity, RAM_FORECAST_STEP);
     flyOn(w, them, theyFall, RAM_FORECAST_STEP);
     if (solid.some((b) => w.arena.touching(us, b))) return false;
-    if (!w.arena.touching(us, them)) continue;
-    const apart = w.arena.distance(us, them) || 1;
-    const closing = speedAlong(us, them, w.arena.dx(us, them) / apart, w.arena.dy(us, them) / apart);
-    return closing >= w.game.collisions.minDamageSpeed;
+    if (w.arena.touching(us, them)) return impactSpeed(w, us, them) >= w.game.collisions.minDamageSpeed;
   }
   return false;
+}
+
+/** How fast these two that touch run into each other. */
+function impactSpeed({ arena }: World, us: Moving, them: Moving): number {
+  const apart = arena.distance(us, them) || 1;
+  return speedAlong(us, them, arena.dx(us, them) / apart, arena.dy(us, them) / apart);
 }
 
 /** Is it time to die ramming this enemy? Only if that takes them along, or as the last of our side, with no more to come; not while there is a power-up to fetch. */

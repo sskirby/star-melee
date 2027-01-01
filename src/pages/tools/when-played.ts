@@ -169,13 +169,9 @@ function eventWords(words: Words, uses: readonly Use[]): string {
     .join(' ');
 }
 
-/** When each sound of these settings plays. One that nothing plays says so. */
-export function whenPlayed(
-  sound: Pick<Sound, 'cfg' | 'abilitySound'>,
-  ships: readonly ShipConfig[],
-): Record<string, string> {
-  const { events, sounds } = sound.cfg;
-  const uses = ships.flatMap((ship): Use[] => {
+/** Every ability of these ships, in every slot. */
+function usesOf(ships: readonly ShipConfig[]): Use[] {
+  return ships.flatMap((ship): Use[] => {
     const signature = signatureOf(ship);
     const signed = signature ? improved(ship, [signature]) : ship;
     return SLOTS.flatMap((slot) => {
@@ -183,16 +179,26 @@ export function whenPlayed(
       return ab ? { ship, ab, changed: signed[slot] ?? ab } : [];
     });
   });
+}
+
+/** The event that is heard when this one happens, with these events given a sound. (A beam is an energy weapon too.) */
+function heardAs(event: string, events: Sound['cfg']['events']): string {
+  const plain = event.split('.')[0];
+  if (event in events || !FALLS_BACK.includes(plain)) return event;
+  return event === 'hit.beam' && 'hit.energy' in events ? 'hit.energy' : plain;
+}
+
+/** When each sound of these settings plays. One that nothing plays says so. */
+export function whenPlayed(
+  sound: Pick<Sound, 'cfg' | 'abilitySound'>,
+  ships: readonly ShipConfig[],
+): Record<string, string> {
+  const { events, sounds } = sound.cfg;
+  const uses = usesOf(ships);
   /** (A beam is heard as it fires, also with a sound of its own. What is held on has only its event's.) */
   const ownSound = ({ ab }: Use) => {
     if (ab.type === 'channel') return null;
     return ab.type === 'beam' ? ab.sound : sound.abilitySound(ab);
-  };
-  /** The event that is heard when this one happens. (A beam is an energy weapon too.) */
-  const heardAs = (event: string): string => {
-    const plain = event.split('.')[0];
-    if (event in events || !FALLS_BACK.includes(plain)) return event;
-    return event === 'hit.beam' && 'hit.energy' in events ? 'hit.energy' : plain;
   };
   const lines = (name: string): string[] => {
     const plays = (event: string) => events[event] === name;
@@ -203,7 +209,7 @@ export function whenPlayed(
       shots.length ? `Fired: ${listed(shots)}.` : '',
       others.length ? `Used: ${listed(others)}.` : '',
       ...Object.keys(EVENT_WORDS)
-        .filter((event) => plays(heardAs(event)))
+        .filter((event) => plays(heardAs(event, events)))
         .map((event) => eventWords(EVENT_WORDS[event], uses)),
       ...Object.keys(events)
         .filter((event) => plays(event) && !event.startsWith('ability.') && !Object.hasOwn(EVENT_WORDS, event))

@@ -1,6 +1,7 @@
 // The Settings page (src/settings/settings.ts), opened from the menu or the pause screen, and the volume slider, which the speaker
 // in the corner has too. Every change counts at once.
 
+import { counted } from '../maths/util.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Game } from '../app/main.ts';
 import { KEY_LAYOUTS } from '../settings/key-layouts.ts';
@@ -72,11 +73,11 @@ const playsAsHost = ({ online, config, ownConfig }: Game): boolean =>
 
 /** What the Settings say of the tweaks there are, '' if there are none. */
 function tweaksNote(g: Game): string {
-  const { tweaked, tweaksOff, saved } = g.tweaks;
+  const { tweaked = 0, tweaksOff, saved } = g.tweaks;
   if (g.online?.hostTweaks) return "You are playing with the host's tweaks.";
   if (!saved && !tweaked) return '';
   if (playsAsHost(g)) return "The ships and rules are the host's, not your own.";
-  return tweaksOff ? 'Yours are off for this visit.' : `${tweaked} file${tweaked === 1 ? '' : 's'} changed.`;
+  return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;
 }
 
 /** Over the gear's lower right, while tweaks are played with. */

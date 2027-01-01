@@ -223,27 +223,42 @@ export class OnlineLobby {
       if (this.pending !== link) return;
       this.again = null;
       this.showCode(code);
-      if (again && code !== again.code) this.game.onlineLog.opens(); // (another room than before)
-      this.game.onlineLog.note('host', 'room-opened', {
-        reason: !again ? 'new' : code === again.code ? 'after-reload' : 'after-reload-new-code',
-      });
-      if (again && code === again.code && this.game.reopenOnline(link, again)) {
-        Object.assign(this, { pending: null, stage: null });
-        countEvent('online/reopened/match');
-        return;
-      }
-      this.setStatus(
-        !again || (code === again.code && !again.token)
-          ? waiting(this.game)
-          : code === again.code
-            ? `Your room is open again, with the same code. Waiting for your ${otherIs(this.game)} to come back...`
-            : 'Your old room code could not be had again, so send your friend this one.',
-        !!again && code !== again.code,
-      );
-      countEvent(again ? 'online/reopened' : 'online/hosting');
+      if (!again) this.newRoomOpened();
+      else if (code === again.code) this.sameRoomOpened(link, again);
+      else this.otherRoomOpened();
     } catch (err) {
       this.failed(link, err);
     }
+  }
+
+  private newRoomOpened(): void {
+    this.game.onlineLog.note('host', 'room-opened', { reason: 'new' });
+    this.setStatus(waiting(this.game));
+    countEvent('online/hosting');
+  }
+
+  /** The room from before a reload is open again, with the match that was played in it if there was one. */
+  private sameRoomOpened(link: NetLink, again: RoomToReopen): void {
+    this.game.onlineLog.note('host', 'room-opened', { reason: 'after-reload' });
+    if (this.game.reopenOnline(link, again)) {
+      Object.assign(this, { pending: null, stage: null });
+      countEvent('online/reopened/match');
+      return;
+    }
+    this.setStatus(
+      again.token
+        ? `Your room is open again, with the same code. Waiting for your ${otherIs(this.game)} to come back...`
+        : waiting(this.game),
+    );
+    countEvent('online/reopened');
+  }
+
+  /** ...or another instead, as its code could not be had. */
+  private otherRoomOpened(): void {
+    this.game.onlineLog.opens();
+    this.game.onlineLog.note('host', 'room-opened', { reason: 'after-reload-new-code' });
+    this.setStatus('Your old room code could not be had again, so send your friend this one.', true);
+    countEvent('online/reopened');
   }
 
   /** The room code to share, and its invite link. */
@@ -504,21 +519,9 @@ export class OnlineLobby {
     else if (this.game.parted) this.game.roomLost('Your room code has stopped working.');
     else this.game.leaveOnline({ quiet: true });
     if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
-    if (back?.reload && !final) {
-      countEvent(back.closed ? 'online/host-closed' : 'online/not-reloaded');
-      this.game.onlineLog.note(this.wasThere(back.code), 'not-back', {
-        reason: back.closed ? 'host-page-closed' : 'host-not-reloaded',
-      });
-      this.setStatus(NOT_RELOADED, true);
-      return;
-    }
     if (back && !final) {
-      countEvent('online/not-back/join'); // no fault of the join: the host is gone, or out of reach
-      this.game.onlineLog.note(this.wasThere(back.code), 'not-back', { reason: e.kind });
-      this.setStatus(
-        e.kind === 'peer-unavailable' ? `${NOT_BACK} The host's game is gone.` : `${NOT_BACK} ${e.message}`,
-        true,
-      );
+      if (back.reload) this.hostStayedAway(back);
+      else this.notBack(back, e);
       return;
     }
     if (e.kind !== 'empty-code') {
@@ -528,5 +531,21 @@ export class OnlineLobby {
       });
     }
     this.setStatus(e.message, true);
+  }
+
+  /** The host's page was to open the room again, and has not. */
+  private hostStayedAway({ code, closed }: Return): void {
+    countEvent(closed ? 'online/host-closed' : 'online/not-reloaded');
+    this.game.onlineLog.note(this.wasThere(code), 'not-back', {
+      reason: closed ? 'host-page-closed' : 'host-not-reloaded',
+    });
+    this.setStatus(NOT_RELOADED, true);
+  }
+
+  /** We were lost from a match, and could not get back into it in time. */
+  private notBack({ code }: Return, e: JoinError): void {
+    countEvent('online/not-back/join'); // no fault of the join: the host is gone, or out of reach
+    this.game.onlineLog.note(this.wasThere(code), 'not-back', { reason: e.kind });
+    this.setStatus(`${NOT_BACK} ${e.kind === 'peer-unavailable' ? "The host's game is gone." : e.message}`, true);
   }
 }

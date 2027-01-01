@@ -131,33 +131,41 @@ class Sandbox {
   /** Load the pilot's code. Answers with what is wrong with it, if anything. */
   load(code: string): string | null {
     if (code.length > MAX_CODE) return `the code is longer than ${MAX_CODE} characters`;
-    const bad = this.guard(WORK_TO_START, () => {
-      const r = this.vm.evalCode(code, 'pilot.js');
-      if (!r.error) {
-        r.value.dispose();
-        return null;
-      }
-      // (What it threw may be anything, so ask it for no more than texts, with the work still counted.)
-      const thrown = r.error,
-        text = (h: QuickJSHandle) =>
-          this.vm.typeof(h) === 'object' || this.vm.typeof(h) === 'function' ? '' : this.vm.getString(h);
-      const part = (name: string) => this.vm.getProp(thrown, name).consume(text);
-      const why = this.overworked() ?? (text(thrown) || `${part('name')}: ${part('message')} ${part('stack')}`);
-      r.error.dispose();
-      return why;
-    });
+    const bad = this.guard(WORK_TO_START, () => this.run(code));
     if (bad) return /^\s*export\b/m.test(code) ? `${bad} (\`export\` doesn't work here)` : bad;
-    for (const name of ['start', 'think'] as const) {
-      // (Looked up by name, as `const think = ...` isn't on the global object.)
-      const r = this.vm.evalCode(`typeof ${name} === 'function' ? ${name} : undefined`);
-      if (r.error) {
-        r.error.dispose();
-        continue;
-      }
-      if (this.vm.typeof(r.value) === 'function') this.fn[name] = this.keep(r.value);
-      else r.value.dispose();
-    }
+    for (const name of ['start', 'think'] as const) this.findFunction(name);
     return this.fn.think ? null : "the code has no function called think (one that is async doesn't count)";
+  }
+
+  /** Run the code as it stands. Answers with why it failed, if it did. */
+  private run(code: string): string | null {
+    const r = this.vm.evalCode(code, 'pilot.js');
+    if (!r.error) {
+      r.value.dispose();
+      return null;
+    }
+    const why = this.whatWasThrown(r.error);
+    r.error.dispose();
+    return why;
+  }
+
+  /** What the code threw, in words. (It may be anything, so ask it for no more than texts, with the work still counted.) */
+  private whatWasThrown(thrown: QuickJSHandle): string {
+    const text = (h: QuickJSHandle) =>
+      this.vm.typeof(h) === 'object' || this.vm.typeof(h) === 'function' ? '' : this.vm.getString(h);
+    const part = (name: string) => this.vm.getProp(thrown, name).consume(text);
+    return this.overworked() ?? (text(thrown) || `${part('name')}: ${part('message')} ${part('stack')}`);
+  }
+
+  /** Keep hold of the function that the code calls this, if there is one. (Looked up by name, as `const think = ...` isn't on the global object.) */
+  private findFunction(name: 'start' | 'think'): void {
+    const r = this.vm.evalCode(`typeof ${name} === 'function' ? ${name} : undefined`);
+    if (r.error) {
+      r.error.dispose();
+      return;
+    }
+    if (this.vm.typeof(r.value) === 'function') this.fn[name] = this.keep(r.value);
+    else r.value.dispose();
   }
 
   /** Call the pilot's `start` or `think` with this. Throws if it fails, or answers with no more than MAX_ANSWER characters. */
@@ -255,22 +263,30 @@ export class GuestPilot {
   /** Called once per simulation step, like the computer pilot's. */
   update(): Input {
     const s = this.world.ships[this.seat];
-    if (this.stepsLeft <= 0) {
-      this.stepsLeft = STEPS_PER_DECISION;
-      this.orders = NO_ORDERS;
-      if (this.ready && s.alive)
-        this.running(() => {
-          this.orders = readOrders(this.sandbox.ask('think', pilotView(this.world, this.seat)));
-        });
-      this.turnLeft = this.orders.turn;
-    }
+    if (this.stepsLeft <= 0) this.decide(s.alive);
     this.stepsLeft--;
-    // Hold the key for as many steps as come nearest to the turn it wants.
+    const way = this.holdTurnKey(s);
+    const { thrust, primary, secondary } = this.orders;
+    return { left: way > 0, right: way < 0, thrust, primary, secondary };
+  }
+
+  /** Ask for the orders to fly by until the next decision. Without an answer, no key is pressed. */
+  private decide(alive: boolean): void {
+    this.stepsLeft = STEPS_PER_DECISION;
+    this.orders = NO_ORDERS;
+    if (this.ready && alive)
+      this.running(() => {
+        this.orders = readOrders(this.sandbox.ask('think', pilotView(this.world, this.seat)));
+      });
+    this.turnLeft = this.orders.turn;
+  }
+
+  /** Which way to turn in this step: -1, 0 or 1. The key is held for as many steps as come nearest to the turn it wants. */
+  private holdTurnKey(s: World['ships'][number]): number {
     const perStep = times(toRadians(s.cfg.turnRate), statMultiplier(s, 'turnMultiplier') * this.world.dt);
     const way = perStep > 0 && Math.abs(this.turnLeft) >= perStep / 2 ? Math.sign(this.turnLeft) : 0;
     this.turnLeft -= way * perStep;
-    const { thrust, primary, secondary } = this.orders;
-    return { left: way > 0, right: way < 0, thrust, primary, secondary };
+    return way;
   }
 
   /** What it has logged, for whoever wrote it. */

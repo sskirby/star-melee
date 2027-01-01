@@ -25,6 +25,11 @@ interface LastingSound {
   done: number;
 }
 
+/** The simulation's events of these types. */
+type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
+
+const shipOf = (world: World, id: number): Ship | undefined => world.ships.find((s) => s.id === id);
+
 const chargeKey = (ship: number, slot: Slot) => `charge:${ship}:${slot}`,
   spoolKey = (ship: number) => `spool:${ship}`;
 const hazardKey = (hazard: Hazard['type'], phase: Hazard['phase']) => `${phase}:${hazard}`;
@@ -273,16 +278,19 @@ export class Sound {
     const recipe = name ? this.cfg.sounds[name] : undefined,
       AC = audioContextClass();
     if (!recipe || this.muted || !this.cfg.enabled || !AC) return;
-    if (!this.aside) {
-      const ctx = new AC(),
-        master = ctx.createGain();
-      master.connect(ctx.destination);
-      this.aside = { ctx, master, synth: new Synth(ctx, master, this.cfg.master) };
-    }
+    this.aside ??= this.openAside(AC);
     const { ctx, synth } = this.aside;
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     this.applyVolume();
     synth.oneShot(recipe, ctx.currentTime, 0, {}, this.cfg.vary);
+  }
+
+  /** Audio of its own, for the blip while the fight's is stopped. */
+  private openAside(AC: typeof AudioContext): NonNullable<Sound['aside']> {
+    const ctx = new AC(),
+      master = ctx.createGain();
+    master.connect(ctx.destination);
+    return { ctx, master, synth: new Synth(ctx, master, this.cfg.master) };
   }
 
   /** Quieter while the AI demo plays behind the menu. */
@@ -333,66 +341,33 @@ export class Sound {
   /** One simulation event (see World.emit). */
   onEvent(ev: SimEvent, world: World): void {
     if (!this.ready) return;
-    if (ev.type === 'charge') this.begin(chargeKey(ev.id, ev.slot)); // (while muted as well: it may be heard before it ends)
-    if (ev.type === 'spool') this.begin(spoolKey(ev.id));
-    if (ev.type === 'hazard' && hazardLasts(ev.hazard, ev.phase)) this.begin(hazardKey(ev.hazard, ev.phase));
+    this.noteWhatBegins(ev); // (while muted as well: it may be heard before it ends)
     if (this.muted) return;
     const ev2sound = this.cfg.events;
     switch (ev.type) {
-      case 'ability': {
-        const ship = world.ships.find((s) => s.id === ev.id);
-        const ab = ship?.cfg[ev.slot];
-        if (!ab) return;
-        const name = this.abilitySound(ab);
-        const r = name ? this.cfg.sounds[name] : undefined;
-        if (r?.loop && this.ctx) {
-          // A looped sound for an ability (a flamethrower's roar) runs while the trigger keeps firing.
-          this.held.set(`${name}:${ship!.id}`, {
-            name: name as string,
-            ship: ship!.id,
-            until: this.ctx.currentTime + (r.holdFor ?? 0.3),
-          });
-          return;
-        }
-        this.play(name, ship!.x);
+      case 'ability':
+        this.hearAbility(ev, world);
         return;
-      }
       case 'over':
         return; // the game says when, and how it ended for the players here: see `result`
       case 'refused':
-        for (const s of world.ships)
-          if (s.id === ev.id && this.ownSeats.has(s.player)) this.play(ev2sound.refused, s.x);
+        this.hearRefusal(ev, world);
         return;
       case 'charge':
       case 'spool':
         return; // these last: see `updateLasting`
-      case 'explosion': {
-        // By what blew up ("explosion.ship", "explosion.asteroid"...), else plain "explosion".
-        const key = `explosion.${ev.what}`;
-        this.play(key in ev2sound ? ev2sound[key] : ev2sound.explosion, ev.x);
+      case 'explosion':
+        this.hearExplosion(ev);
         return;
-      }
-      case 'bump': {
-        // Louder the harder things hit; rock-on-rock clacks are quieter still.
-        const k = rampUp(ev.speed ?? 0, this.cfg.bumpMaxVolumeSpeed) * (ev.rocks ? 0.4 : 1);
-        if (k > 0.05) this.play(ev2sound.bump, ev.x, { intensity: k });
+      case 'bump':
+        this.hearBump(ev);
         return;
-      }
       case 'status':
         this.play(ev2sound[`status.${ev.kind}`], ev.x); // by the effect it puts on a ship ("status.freeze"...)
         return;
-      case 'beam': {
-        // Sweeping beams emit a beam event every step; per-sound minInterval keeps that sane.
-        const ship = world.ships.find((s) => s.id === ev.owner);
-        const ab =
-          ship && [ship.cfg.primary, ship.cfg.secondary].find((a) => a?.type === 'beam' && a.color === ev.color);
-        if (ab && ab.sound !== undefined) {
-          this.play(ab.sound, ev.x);
-          return;
-        }
-        this.play(ev2sound.beam, ev.x);
+      case 'beam':
+        this.hearBeam(ev, world);
         return;
-      }
       case 'hazard': {
         // "hazard.flare.firing"... (What lasts: see `updateLasting`.)
         if (!hazardLasts(ev.hazard, ev.phase))
@@ -410,28 +385,86 @@ export class Sound {
         return;
       case 'hit':
       case 'impact':
-      case 'deflect': {
-        // By weapon: "hit.<look>", then "hit.kinetic" / "hit.energy", then plain "hit".
-        let x: number | undefined = ev.x;
-        if (x === undefined && ev.type !== 'impact') x = world.ships.find((s) => s.id === ev.id)?.x;
-        const shot = ev.type === 'hit' && ev.by && ev.by.look !== 'beam';
-        const k =
-          shot && this.cfg.hitMaxVolumeDamage > 0
-            ? Math.min(
-                1,
-                this.cfg.hitMinVolume + ((1 - this.cfg.hitMinVolume) * ev.amount) / this.cfg.hitMaxVolumeDamage,
-              )
-            : 1;
-        this.play(this.weaponSound(ev.type, ev.by), x, { intensity: k });
+      case 'deflect':
+        this.hearStrike(ev, world);
         return;
-      }
-      default: {
-        const e = ev as Partial<{ x: number; id: number; time: number }>;
-        let x = e.x;
-        if (x === undefined && e.id !== undefined) x = world.ships.find((s) => s.id === e.id)?.x;
-        this.play(ev2sound[ev.type], x, e);
-      }
+      default:
+        this.hearByItsName(ev, world);
     }
+  }
+
+  /** What builds up to something, or lasts, begins: see `updateLasting`. */
+  private noteWhatBegins(ev: SimEvent): void {
+    if (ev.type === 'charge') this.begin(chargeKey(ev.id, ev.slot));
+    if (ev.type === 'spool') this.begin(spoolKey(ev.id));
+    if (ev.type === 'hazard' && hazardLasts(ev.hazard, ev.phase)) this.begin(hazardKey(ev.hazard, ev.phase));
+  }
+
+  /** A ship uses an ability. */
+  private hearAbility(ev: EventOf<'ability'>, world: World): void {
+    const ship = shipOf(world, ev.id);
+    const ab = ship?.cfg[ev.slot];
+    if (!ab) return;
+    const name = this.abilitySound(ab);
+    const r = name ? this.cfg.sounds[name] : undefined;
+    // A looped sound for an ability (a flamethrower's roar) runs while the trigger keeps firing.
+    if (r?.loop && this.ctx) this.holdLoop(name as string, ship!, r.holdFor ?? 0.3);
+    else this.play(name, ship!.x);
+  }
+
+  /** Have a looped sound go on for a ship, for this many seconds more (see `keepHeldLoops`). */
+  private holdLoop(name: string, ship: Ship, seconds: number): void {
+    this.held.set(`${name}:${ship.id}`, { name, ship: ship.id, until: this.ctx!.currentTime + seconds });
+  }
+
+  /** A pilot can't pay for an ability: only those flying from this screen hear that. */
+  private hearRefusal(ev: EventOf<'refused'>, world: World): void {
+    for (const s of world.ships)
+      if (s.id === ev.id && this.ownSeats.has(s.player)) this.play(this.cfg.events.refused, s.x);
+  }
+
+  /** By what blew up ("explosion.ship", "explosion.asteroid"...), else plain "explosion". */
+  private hearExplosion(ev: EventOf<'explosion'>): void {
+    const map = this.cfg.events,
+      key = `explosion.${ev.what}`;
+    this.play(key in map ? map[key] : map.explosion, ev.x);
+  }
+
+  /** Louder the harder things hit; rock-on-rock clacks are quieter still. */
+  private hearBump(ev: EventOf<'bump'>): void {
+    const k = rampUp(ev.speed ?? 0, this.cfg.bumpMaxVolumeSpeed) * (ev.rocks ? 0.4 : 1);
+    if (k > 0.05) this.play(this.cfg.events.bump, ev.x, { intensity: k });
+  }
+
+  /** The beam's own sound if its ability has one, else the plain one. (Sweeping beams emit an event every step; per-sound minInterval keeps that sane.) */
+  private hearBeam(ev: EventOf<'beam'>, world: World): void {
+    const ship = shipOf(world, ev.owner);
+    const ab = ship && [ship.cfg.primary, ship.cfg.secondary].find((a) => a?.type === 'beam' && a.color === ev.color);
+    if (ab && ab.sound !== undefined) this.play(ab.sound, ev.x);
+    else this.play(this.cfg.events.beam, ev.x);
+  }
+
+  /** A weapon strikes, or is turned away: by weapon, "hit.<look>", then "hit.kinetic" / "hit.energy", then plain "hit". */
+  private hearStrike(ev: EventOf<'hit' | 'impact' | 'deflect'>, world: World): void {
+    let x: number | undefined = ev.x;
+    if (x === undefined && ev.type !== 'impact') x = shipOf(world, ev.id)?.x;
+    this.play(this.weaponSound(ev.type, ev.by), x, { intensity: this.strikeLoudness(ev) });
+  }
+
+  /** A shot's hit is louder the more damage it does. Anything else, a beam's too, is at full volume. */
+  private strikeLoudness(ev: EventOf<'hit' | 'impact' | 'deflect'>): number {
+    const shot = ev.type === 'hit' && ev.by && ev.by.look !== 'beam';
+    return shot && this.cfg.hitMaxVolumeDamage > 0
+      ? Math.min(1, this.cfg.hitMinVolume + ((1 - this.cfg.hitMinVolume) * ev.amount) / this.cfg.hitMaxVolumeDamage)
+      : 1;
+  }
+
+  /** Any other event: the sound of its own name, where it happened, or else where its ship is. */
+  private hearByItsName(ev: SimEvent, world: World): void {
+    const e = ev as Partial<{ x: number; id: number; time: number }>;
+    let x = e.x;
+    if (x === undefined && e.id !== undefined) x = shipOf(world, e.id)?.x;
+    this.play(this.cfg.events[ev.type], x, e);
   }
 
   /** A duel or a whole battle ended: "over.draw", "over.loss" or "over.duel" if events lists it, else plain "over". */
@@ -479,35 +512,48 @@ export class Sound {
     const cues = this.watch.look(world.ships, told); // even while nothing can be heard, or old news would sound once it can
     if (!this.ready) return;
     this.letGo();
-    if (view)
-      this.listener = {
-        x: view.x,
-        halfWidth: Math.max(200, (view.width || world.arena.width) /* a window of no size has no width */ / 2),
-        arena: world.arena,
-      };
+    if (view) this.listenFrom(view, world.arena);
+    this.playCues(cues);
+    const want = new Set<string>();
+    this.keepShipLoops(world, want);
+    this.keepHeldLoops(world, want);
+    for (const key of [...this.loops.keys()]) if (!want.has(key)) this.stopLoop(key);
+    this.updateLasting(world, pace);
+  }
+
+  /** Hear the fight from where the screen shows it. */
+  private listenFrom(view: { x: number; width?: number }, arena: Arena): void {
+    const width = view.width || arena.width; // a window of no size has no width
+    this.listener = { x: view.x, halfWidth: Math.max(200, width / 2), arena };
+  }
+
+  /** A shield that ran out is heard by all; crew getting low, only by the ship's own player. */
+  private playCues(cues: ReturnType<ShipWatch['look']>): void {
     for (const { cue, ship } of cues)
       if (cue !== 'lowCrew' || this.ownSeats.has(ship.player)) this.play(this.cfg.events[cue], ship.x);
-    const want = new Set<string>();
+  }
+
+  /** Keep the engines and held beams of the ships running, and add their keys to `want`. */
+  private keepShipLoops(world: World, want: Set<string>): void {
     for (const s of world.ships) {
       if (!s.alive) continue;
       const hidden = s.cloak > 0; // cloaked ships run silent
       if (s.thrusting && !hidden) want.add(this.loop('thrust', s));
-      if (s.channel)
-        want.add(
-          this.loop(s.channel.trail ? 'lightWall' : s.channel.damagePerSecond > 0 ? 'channelBeam' : 'tractor', s),
-        );
+      if (s.channel) want.add(this.loop(channelEvent(s.channel), s));
     }
+  }
+
+  /** Keep the looped sounds of abilities running while they are held (see `holdLoop`), and add their keys to `want`. */
+  private keepHeldLoops(world: World, want: Set<string>): void {
     const now = this.ctx?.currentTime ?? 0;
     for (const [key, h] of this.held) {
-      const ship = world.ships.find((s) => s.id === h.ship);
+      const ship = shipOf(world, h.ship);
       if (!ship?.alive || now > h.until) {
         this.held.delete(key);
         continue;
       }
       want.add(this.loopSound(h.name, ship));
     }
-    for (const key of [...this.loops.keys()]) if (!want.has(key)) this.stopLoop(key);
-    this.updateLasting(world, pace);
   }
 
   /**
@@ -598,10 +644,7 @@ export class Sound {
     let l = this.loops.get(key);
     const now = ctx.currentTime;
     if (!l) {
-      const pitch = r.sizePitch
-        ? (REFERENCE_RADIUS / Math.max(4, ship.cfg.radius || REFERENCE_RADIUS)) ** r.sizePitch
-        : 1;
-      const { node, sources, pan } = this.synth.startLoop(r, now, pitch);
+      const { node, sources, pan } = this.synth.startLoop(r, now, sizePitch(r, ship));
       l = { sources, gain: node, pan, r };
       this.loops.set(key, l);
       if (r.start) this.play(r.start, ship.x);
@@ -639,17 +682,30 @@ export class Sound {
     const len = r.loop ? (seconds ?? 1.5) : recipeLength(r, time) + tail;
     const ctx = new OfflineAudioContext(2, Math.ceil((len + 0.1) * rate), rate);
     const synth = new Synth(ctx, ctx.destination, this.cfg.master);
-    if (r.loop) {
-      const { node, sources } = synth.startLoop(r, 0, 1);
-      const fade = r.fade ?? 0.08;
-      node.gain.setTargetAtTime(1, 0, fade / 3);
-      node.gain.setTargetAtTime(0, len - fade, fade / 3);
-      for (const s of sources) s.stop(len);
-    } else {
-      synth.oneShot(r, 0, 0, { time, intensity }, this.cfg.vary);
-    }
+    if (r.loop) playLoopOnce(synth, r, len);
+    else synth.oneShot(r, 0, 0, { time, intensity }, this.cfg.vary);
     return ctx.startRendering();
   }
+}
+
+/** The event whose sound runs for as long as this is held. */
+function channelEvent(channel: NonNullable<Ship['channel']>): string {
+  if (channel.trail) return 'lightWall';
+  return channel.damagePerSecond > 0 ? 'channelBeam' : 'tractor';
+}
+
+/** The pitch of a ship's loop: lower for a bigger ship, if the recipe goes by size. */
+function sizePitch(r: Recipe, ship: Ship): number {
+  return r.sizePitch ? (REFERENCE_RADIUS / Math.max(4, ship.cfg.radius || REFERENCE_RADIUS)) ** r.sizePitch : 1;
+}
+
+/** A looped recipe from the start, faded in, and out again by `len` seconds. */
+function playLoopOnce(synth: Synth, r: Recipe, len: number): void {
+  const { node, sources } = synth.startLoop(r, 0, 1);
+  const fade = r.fade ?? 0.08;
+  node.gain.setTargetAtTime(1, 0, fade / 3);
+  node.gain.setTargetAtTime(0, len - fade, fade / 3);
+  for (const s of sources) s.stop(len);
 }
 
 function audioContextClass(): typeof AudioContext | undefined {

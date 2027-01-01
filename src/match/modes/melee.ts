@@ -4,6 +4,7 @@
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { goalFight, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../../fight-setup/missions.ts';
+import type { World } from '../../sim/world/world.ts';
 import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/world/seats.ts';
 import { starters, TEAMS } from '../../sim/world/sides.ts';
 import { isOut } from '../../sim/gates/gates.ts';
@@ -21,6 +22,18 @@ interface MeleeFight {
   goal?: GoalChoice;
   mission?: MissionChoice;
   seed?: number;
+}
+
+/** Who flies in a seat. */
+type Pilot = Pick<Seat, 'human' | 'computer' | 'skill' | 'name'>;
+
+/** How the two teams' goal went, for the reports. */
+function goalEnding({ held, winner }: World, { kind, attackers }: GoalChoice): string {
+  if (!held) return 'fleet-lost';
+  if (kind === 'tug') return 'towed';
+  const attackersWon = winner === attackers;
+  if (kind === 'tow') return attackersWon ? 'burned' : 'saved';
+  return attackersWon ? 'stopped' : 'got-away';
 }
 
 export class MeleeMode extends GameMode {
@@ -52,39 +65,14 @@ export class MeleeMode extends GameMode {
   }
 
   /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
-  newFight(
-    teams: string[][],
-    pilots: Pick<Seat, 'human' | 'computer' | 'skill' | 'name'>[],
-    { sides, goal, mission, seed = newSeed() }: MeleeFight = {},
-  ): void {
+  newFight(teams: string[][], pilots: Pilot[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
     const { game } = this,
       fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
     this.goal = goal && goal.kind !== 'last' ? goal : null;
     this.enemies = [];
     if (mission) {
-      const { seats, ...fight } = missionFight(
-          missionRules(game.config),
-          game.config.ships,
-          mission,
-          fleets[OURS],
-          pilots.length,
-          seed,
-        ),
-        online = !!game.online;
-      game.newWorld(
-        seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })),
-        seed,
-        fight,
-      );
-      this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({
-        ...game.firstChoice(1),
-        side,
-        human: false,
-        skill,
-        team: fight.teamFleets[side].map((s) => s.id),
-        filter: '',
-      }));
+      this.flyMission(mission, fleets[OURS], pilots, seed);
       return;
     }
     const bodyChanges = !this.goal && !!game.arena.changing;
@@ -102,6 +90,27 @@ export class MeleeMode extends GameMode {
       );
   }
 
+  /** The same for a mission, with this fleet. */
+  private flyMission(mission: MissionChoice, fleet: ShipConfig[], pilots: readonly Pilot[], seed: number): void {
+    const { game } = this,
+      { config } = game,
+      online = !!game.online;
+    const { seats, ...fight } = missionFight(missionRules(config), config.ships, mission, fleet, pilots.length, seed);
+    game.newWorld(
+      seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })),
+      seed,
+      fight,
+    );
+    this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({
+      ...game.firstChoice(1),
+      side,
+      human: false,
+      skill,
+      team: fight.teamFleets[side].map((s) => s.id),
+      filter: '',
+    }));
+  }
+
   /** The players at this screen who have no ship left in a fight that is still to be decided. */
   get out(): number[] {
     const { game } = this,
@@ -114,8 +123,12 @@ export class MeleeMode extends GameMode {
   get grounded(): boolean {
     const { game } = this,
       { world } = game;
-    if (!this.on || game.online || game.state !== 'playing' || !world) return false;
-    const here = game.playersHere();
+    return this.on && !game.online && game.state === 'playing' && !!world && this.allOut(world);
+  }
+
+  /** Whether there is anyone who flies here, and none of them has a ship left. */
+  private allOut(world: World): boolean {
+    const here = this.game.playersHere();
     return here.length > 0 && here.every((i) => isOut(world, world.ships[i]));
   }
 
@@ -170,22 +183,23 @@ export class MeleeMode extends GameMode {
   }
 
   fightOver(result: DuelResult): void {
-    const { game, mission, goal } = this,
-      { online, world } = game;
-    // (By its kind, as a player may have made up the id. Once for everyone who plays online.)
-    if (mission && (!online || online.me === 0))
-      countEvent(
-        `mission/${missionOf(game.config.missions, mission).kind}/${mission.level}/${isDone(game.world!) ? 'won' : 'lost'}`,
-      );
-    if (goal && (!online || online.me === 0))
-      countEvent(
-        `goal/${goal.kind}/${world!.held ? (goal.kind === 'tug' ? 'towed' : goal.kind === 'tow' ? (world!.winner === goal.attackers ? 'burned' : 'saved') : world!.winner === goal.attackers ? 'stopped' : 'got-away') : 'fleet-lost'}`,
-      );
+    const { game } = this,
+      { online } = game,
+      world = game.world!;
+    if (!online || online.me === 0) this.countEnding(world); // (once for everyone who plays online)
     super.fightOver(result);
     // (Enter was offered to go to this result: one meant for that may come just after, or once too often.)
-    const here = game.playersHere();
-    if (!online && here.length && here.every((i) => isOut(world!, world!.ships[i])))
-      game.resultGrace = DIALOG_GRACE_SECONDS;
+    if (!online && this.allOut(world)) game.resultGrace = DIALOG_GRACE_SECONDS;
+  }
+
+  /** Count how the mission or the goal went. */
+  private countEnding(world: World): void {
+    const { mission, goal } = this;
+    if (mission) {
+      const { kind } = missionOf(this.game.config.missions, mission); // (not its id, which a player may have made up)
+      countEvent(`mission/${kind}/${mission.level}/${isDone(world) ? 'won' : 'lost'}`);
+    }
+    if (goal) countEvent(`goal/${goal.kind}/${goalEnding(world, goal)}`);
   }
 
   override fightInfo() {
