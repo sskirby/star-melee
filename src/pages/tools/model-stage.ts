@@ -10,17 +10,20 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { fromDegrees } from '../../maths/angles.ts';
 import { clamp } from '../../maths/util.ts';
 import { Portraits, type Model as Pictured } from '../../render/models/portraits.ts';
+import { forgetKept, keepShadersOf } from '../../render/dispose.ts';
 import { prepareSurfaces } from '../../render/models/models.ts';
 import { addLights } from '../../render/render.ts';
 import { rowsFor, type Rows } from './model-rows.ts';
-import type { Built, Model } from './model-catalogue.ts';
+import type { Model } from './model-catalogue.ts';
+import { opensTab, type Place } from './model-places.ts';
+import { Turntable } from './model-turntable.ts';
 
 /** How much of its place a model fills. */
 const FILLS = 0.92;
-/** How far what lies is tipped towards the viewer, in radians: at 0 it would be seen from above. */
-const TIPPED = 0.57;
 /** How a model in a small picture is turned. */
 const PICTURE_TURN = 0.6;
+/** How far it reaches there. (Shrunk further, a planet's rings, which are drawn deeper than they are, would be out of the camera's sight.) */
+const PICTURE_REACH = 100;
 /** For so many milliseconds of a frame, models are built: all of a kind at once would hold the page up for a second or more. */
 const BUILDING_MS = 12;
 /** How strongly lights glow: most on models up to so many pixels across, and less on larger ones, which are all light otherwise. */
@@ -28,37 +31,12 @@ const BLOOM = { most: 0.6, least: 0.18, size: 90 };
 /** How far a press may move and still be a click, in pixels. */
 const STILL = 4;
 
-/** What is on show, and how. */
-export interface Show {
-  models: readonly Model[];
-  /** One model, without its name, which stands on the page. */
-  alone: boolean;
-  fromAbove: boolean;
-  worn: boolean;
-}
-
 /** A model's place. */
 interface Spot {
   model: Model;
   holder: THREE.Group;
-  label?: HTMLButtonElement;
-  built?: Built;
-  table?: THREE.Group;
-}
-
-/** What stands on the turntable: a model with its middle on it, which reaches 1 from there. */
-function onTurntable({ root, reach }: Built): THREE.Group {
-  const table = new THREE.Group();
-  if (reach) root.scale.multiplyScalar(1 / reach);
-  else {
-    const box = new THREE.Box3().setFromObject(root, true),
-      size = box.getSize(new THREE.Vector3()),
-      middle = box.getCenter(new THREE.Vector3()),
-      shrink = 2 / (Math.max(size.x, size.y) || 2);
-    root.scale.multiplyScalar(shrink);
-    root.position.set(-middle.x * shrink, -middle.y * shrink, 0);
-  }
-  return table.add(root);
+  label?: HTMLAnchorElement;
+  table?: Turntable;
 }
 
 export class ModelStage {
@@ -66,13 +44,14 @@ export class ModelStage {
   private readonly gl: THREE.WebGLRenderer;
   private readonly host: HTMLElement;
   private readonly picked: (model: Model) => void;
+  private readonly address: (model: Model) => string;
   private readonly spin: number;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(16);
   private readonly composer: EffectComposer;
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.most, 0.4, 0.82);
   private readonly portraits: Portraits;
-  private show: Show = { models: [], alone: false, fromAbove: false, worn: false };
+  private at?: Place;
   private spots: Spot[] = [];
   private rows: Rows = rowsFor(0, 1, 1, false);
   /** How far everything has been turned and tilted by hand. */
@@ -82,17 +61,23 @@ export class ModelStage {
   private last?: number;
 
   /**
-   * `host`: the box that it fills. `spin`: how fast the turntable turns, in radians a second. `picked`: a model was clicked. `pictured`: there is a new small picture.
+   * `host`: the box that it fills. `spin`: how fast the turntable turns, in radians a second. `picked`: a model was clicked. `address`: where a model is shown alone. `pictured`: there is a new small picture.
    */
   constructor(
     gl: THREE.WebGLRenderer,
     host: HTMLElement,
-    { spin, picked, pictured }: { spin: number; picked: (model: Model) => void; pictured: () => void },
+    {
+      spin,
+      picked,
+      address,
+      pictured,
+    }: { spin: number; picked: (model: Model) => void; address: (model: Model) => string; pictured: () => void },
   ) {
     this.gl = gl;
     this.host = host;
     this.spin = spin;
     this.picked = picked;
+    this.address = address;
     gl.setPixelRatio(Math.min(devicePixelRatio, 2));
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 0.9;
@@ -103,31 +88,46 @@ export class ModelStage {
     const { scene, camera } = this;
     scene.background = new THREE.Color('#000000');
     addLights(scene);
-    scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture;
+    keepShadersOf(gl);
+    this.addReflections();
     this.composer = new EffectComposer(gl);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.portraits = new Portraits(() => ({ gl, scene, prepare: prepareSurfaces }), pictured);
 
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      forgetKept();
+      this.addReflections(); // (they were drawn by the GPU that was reset)
+    });
     this.listen();
     new ResizeObserver(() => this.arrange()).observe(host);
     gl.setAnimationLoop((ms) => this.draw(ms / 1000));
   }
 
-  /** Have these on show from now on. Those that are there already stay as they are. */
-  set(show: Show): void {
-    const before = this.show;
-    this.show = show;
-    if (
-      before.alone !== show.alone ||
-      before.models.length !== show.models.length ||
-      before.models.some((m, i) => m !== show.models[i])
-    ) {
+  /** Show this place from now on. What is there already stays as it is, and among models of a kind, each is seen as the last one was turned. */
+  set(at: Place): void {
+    const before = this.at;
+    this.at = at;
+    if (at.kind !== before?.kind || !at.model !== !before.model || at.fromAbove !== before.fromAbove)
+      this.yaw = this.tilt = 0;
+    if (at.kind !== before?.kind || at.model !== before.model) {
       for (const spot of this.spots) this.clear(spot);
-      this.spots = show.models.map((model) => this.spotFor(model));
+      this.spots = (at.model ? [at.model] : at.kind.models).map((model) => this.spotFor(model));
+      this.portraits.waitOnlyFor(at.model ? at.kind.models.map((m) => m.id) : []);
     }
+    for (const { model, label } of this.spots) if (label) label.href = this.address(model);
     this.arrange();
+  }
+
+  /** Give the name under this model the keyboard's focus. */
+  focus(model: Model): void {
+    this.spots.find((s) => s.model === model)?.label?.focus({ preventScroll: true });
+  }
+
+  /** The room that hulls mirror. */
+  private addReflections(): void {
+    this.scene.environment = new THREE.PMREMGenerator(this.gl).fromScene(new RoomEnvironment(), 0.04).texture;
   }
 
   /** The address of a small picture of this model, or nothing until there is one. */
@@ -138,25 +138,29 @@ export class ModelStage {
   private spotFor(model: Model): Spot {
     const holder = new THREE.Group();
     this.scene.add(holder);
-    if (this.show.alone) return { model, holder };
-    const label = document.createElement('button');
+    if (this.at?.model) return { model, holder };
+    const label = document.createElement('a');
     label.className =
-      'model-name absolute -translate-x-1/2 cursor-pointer rounded-md text-center leading-[1.2] outline-focus hover:text-white focus-visible:outline-2';
+      'model-name absolute -translate-x-1/2 rounded-md text-center leading-[1.2] text-starlight no-underline outline-focus hover:text-white focus-visible:outline-2';
     const name = document.createElement('span'),
       sub = document.createElement('span');
     name.textContent = model.name;
     sub.textContent = model.sub ?? '';
     sub.className = 'block text-[0.85em] text-gallery-dim low:[display:none]';
     label.append(name, sub);
-    label.addEventListener('click', () => this.picked(model));
+    label.addEventListener('click', (e) => {
+      if (opensTab(e)) return;
+      e.preventDefault();
+      this.picked(model);
+    });
     this.host.appendChild(label);
     return { model, holder, label };
   }
 
-  private clear({ holder, label, built }: Spot): void {
+  private clear({ holder, label, table }: Spot): void {
     this.scene.remove(holder);
     label?.remove();
-    built?.free();
+    table?.free();
   }
 
   // ---------------------------------------------------------------- places
@@ -176,7 +180,7 @@ export class ModelStage {
     camera.position.z = dist;
     camera.updateProjectionMatrix();
 
-    this.rows = rowsFor(spots.length, width, height, !this.show.alone);
+    this.rows = rowsFor(spots.length, width, height, !this.at?.model);
     this.bloom.strength = clamp((BLOOM.most * BLOOM.size) / this.rows.size, BLOOM.least, BLOOM.most);
     spots.forEach(({ holder, label }, i) => {
       const { x, y } = this.rows.spots[i];
@@ -208,7 +212,7 @@ export class ModelStage {
     });
     canvas.addEventListener('pointermove', (e) => {
       const { drag } = this;
-      if (!drag) canvas.style.cursor = !this.show.alone && this.modelAt(e.offsetX, e.offsetY) ? 'pointer' : 'grab';
+      if (!drag) canvas.style.cursor = !this.at?.model && this.modelAt(e.offsetX, e.offsetY) ? 'pointer' : 'grab';
       if (e.pointerId !== drag?.pointer) return;
       canvas.style.cursor = 'grabbing';
       this.yaw += (e.clientX - drag.x) * 0.01;
@@ -224,7 +228,7 @@ export class ModelStage {
       return e.type === 'pointerup' && e.button === 0 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= STILL;
     };
     canvas.addEventListener('pointerup', (e) => {
-      const model = letGo(e) && !this.show.alone && this.modelAt(e.offsetX, e.offsetY);
+      const model = letGo(e) && !this.at?.model && this.modelAt(e.offsetX, e.offsetY);
       if (model) this.picked(model);
     });
     canvas.addEventListener('pointercancel', letGo);
@@ -236,7 +240,11 @@ export class ModelStage {
     const dt = Math.min(0.1, time - (this.last ?? time));
     this.last = time;
     this.buildSome();
-    this.spots.forEach((spot, i) => this.pose(spot, i, time, dt));
+    const { fromAbove = false, worn = false } = this.at ?? {};
+    this.spots.forEach(({ table }, i) => {
+      table?.pose({ fromAbove, turn: time * this.spin + i * 0.5, yaw: this.yaw, tilt: this.tilt });
+      table?.update(time, dt, worn);
+    });
     this.composer.render();
   }
 
@@ -244,32 +252,22 @@ export class ModelStage {
   private buildSome(): void {
     const from = performance.now();
     for (const spot of this.spots) {
-      if (spot.built) continue;
-      spot.built = spot.model.build();
-      spot.table = onTurntable(spot.built);
-      spot.holder.add(spot.table);
+      if (spot.table) continue;
+      spot.table = new Turntable(spot.model, spot.model.build());
+      spot.holder.add(spot.table.obj);
       if (performance.now() - from > BUILDING_MS) return;
     }
     this.portraits.work();
-  }
-
-  private pose({ model: { stands }, holder, built, table }: Spot, i: number, time: number, dt: number): void {
-    if (!built || !table) return;
-    const { fromAbove, worn } = this.show;
-    if (stands === 'lying') {
-      holder.rotation.x = this.tilt - (fromAbove ? 0 : TIPPED);
-      table.rotation.z = (fromAbove ? Math.PI / 2 : time * this.spin + i * 0.5) + this.yaw;
-    } else if (stands === 'upright') holder.rotation.set(this.tilt, this.yaw, 0);
-    built.update?.(time, dt, worn);
   }
 }
 
 /** A model as it is photographed: at the same angle as on the stage. */
 function pictured(model: Model): Pictured {
-  const built = model.build(),
-    table = onTurntable(built),
-    obj = new THREE.Group().add(table);
-  built.update?.(0, 0, false);
-  if (model.stands === 'lying') table.rotation.set(-TIPPED, 0, PICTURE_TURN);
-  return { obj, across: 2, free: () => built.free() };
+  const built = model.build(true),
+    table = new Turntable(model, built),
+    obj = new THREE.Group().add(table.obj);
+  table.update(0, 0, false);
+  table.pose({ fromAbove: false, turn: PICTURE_TURN, yaw: 0, tilt: 0 });
+  obj.scale.setScalar(PICTURE_REACH);
+  return { obj, across: 2 * PICTURE_REACH, free: () => table.free() };
 }

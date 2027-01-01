@@ -11,7 +11,7 @@ import { $ } from '../../browser/element.ts';
 import { cx } from '../../ui/kit/ui-kit.tsx';
 import { pageConfig } from '../shared/page-config.ts';
 import { catalogue, findModel, type Model } from './model-catalogue.ts';
-import { addressOf, neighbour, placeAt, type Place } from './model-places.ts';
+import { addressOf, neighbour, opensTab, placeAt, type Place } from './model-places.ts';
 import { ModelStage } from './model-stage.ts';
 
 const { config, tweaked, problem } = pageConfig(location.search);
@@ -40,7 +40,7 @@ const GoLink = ({ to, go, ...props }: GoLinkProps) => (
   <a
     href={addressOf(to, location.search)}
     onClick={(e: MouseEvent) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (opensTab(e)) return;
       e.preventDefault();
       go(to);
     }}
@@ -165,7 +165,6 @@ function Strip({ at, model, go, stage }: { at: Place; model: Model; go: (to: Pla
             key={m.id}
             to={{ ...at, model: m }}
             go={go}
-            aria-label={m.sub ? `${m.name}, ${m.sub}` : m.name}
             aria-current={m === model || undefined}
             className={cx(
               'flex w-26 shrink-0 flex-col items-center rounded-lg border px-1 pb-1.5 text-center text-xs/tight text-ink no-underline -outline-offset-2 outline-focus first:ml-auto last:mr-auto focus-visible:outline-2 low:w-14 low:p-0.5',
@@ -175,9 +174,9 @@ function Strip({ at, model, go, stage }: { at: Place; model: Model; go: (to: Pla
             <span className="flex size-22 items-center justify-center low:size-12">
               {picture && <img src={picture} alt="" className="size-full" />}
             </span>
-            <span className="low:[display:none]">
-              {m.name}
-              {m.sub?.startsWith('variation') && <span className="block text-gallery-dim">{m.sub}</span>}
+            {/* (Its name isn't in an aria-label: Sentry takes those down, and a player may have given it.) */}
+            <span className="low:sr-only">
+              {m.name} {m.sub?.startsWith('variation') && <span className="block text-gallery-dim">{m.sub}</span>}
             </span>
           </GoLink>
         );
@@ -211,10 +210,10 @@ function Ways({ at, go }: { at: Place; go: (to: Place) => void }) {
   );
 }
 
-/** The WebGL context, or why there is none. */
-function openStage(host: HTMLElement, picked: (model: Model) => void, pictured: () => void): ModelStage | string {
+/** What draws, or why nothing can. */
+function gpuOrWhyNot(): ReturnType<typeof openGpu> | string {
   try {
-    return new ModelStage(openGpu({ antialias: true }), host, { spin: SPIN, picked, pictured });
+    return openGpu({ antialias: true });
   } catch (err) {
     reportPlayerProblem(err as Error, { where: 'webgl' });
     return (err as Error).message;
@@ -227,8 +226,11 @@ function Gallery() {
   const [trouble, setTrouble] = useState('');
   const [, redraw] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const shown = useRef(at.model);
   const go = (to: Place, as: 'pushState' | 'replaceState' = 'pushState') => {
-    history[as](null, '', addressOf(to, location.search));
+    const address = addressOf(to, location.search),
+      same = address === addressOf(at, location.search); // (or Back would lead to what is shown already)
+    history[same ? 'replaceState' : as](null, '', address);
     setAt(to);
   };
   const open = (to: Place) => go(to);
@@ -237,13 +239,17 @@ function Gallery() {
   now.current = { at, go };
 
   useEffect(() => {
-    const opened = openStage(
-      box.current!,
-      (model) => now.current.go({ ...now.current.at, model }),
-      () => redraw((n) => n + 1),
-    );
-    if (typeof opened === 'string') setTrouble(opened);
-    else setStage(opened);
+    const gl = gpuOrWhyNot();
+    if (typeof gl === 'string') setTrouble(gl);
+    else
+      setStage(
+        new ModelStage(gl, box.current!, {
+          spin: SPIN,
+          picked: (model) => now.current.go({ ...now.current.at, model }),
+          address: (model) => addressOf({ ...now.current.at, model }, location.search),
+          pictured: () => redraw((n) => n + 1),
+        }),
+      );
     const back = () => setAt(placeAt(KINDS, location.search));
     const press = (e: KeyboardEvent) => {
       const { at, go } = now.current;
@@ -259,8 +265,15 @@ function Gallery() {
   }, []);
 
   useEffect(() => {
-    const { kind, model, fromAbove, worn } = at;
-    stage?.set({ models: model ? [model] : kind.models, alone: !!model, fromAbove, worn });
+    stage?.set(at);
+    // What had the keyboard's focus may be gone, or another model: it goes to the one that is shown, or to the one that was left.
+    const { model } = at,
+      left = shown.current;
+    shown.current = model;
+    const focus = document.activeElement;
+    if (left === model || (focus !== document.body && !focus?.closest('#strip'))) return;
+    if (model) document.querySelector<HTMLElement>('#strip [aria-current]')?.focus({ preventScroll: true });
+    else if (left) stage?.focus(left);
   }, [stage, at]);
 
   return (

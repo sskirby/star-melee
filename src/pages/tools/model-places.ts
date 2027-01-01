@@ -33,6 +33,10 @@ export function addressOf({ kind, model, fromAbove, worn }: Place, search: strin
   return `?${q}`;
 }
 
+/** Whether a click on a link is for a tab or a window of its own. */
+export const opensTab = (e: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>): boolean =>
+  e.ctrlKey || e.metaKey || e.shiftKey;
+
 /** The model so many places further on among its kind, from the last back to the first. */
 export const neighbour = ({ models }: ModelKind, model: Model, step: number): Model =>
   models[(models.indexOf(model) + step + models.length) % models.length];

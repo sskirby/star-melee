@@ -111,6 +111,11 @@ export class Portraits {
     return made ?? null;
   }
 
+  /** Of those that were asked for, draw only the ones with these keys. */
+  waitOnlyFor(keys: readonly string[]): void {
+    for (const key of this.waiting.keys()) if (!keys.includes(key)) this.waiting.delete(key);
+  }
+
   /** Get on with the pictures that were asked for: call it once a frame, outside the drawing of the arena. */
   work(): void {
     if (this.main().gl.getContext().isContextLost()) return; // what is drawn now would be blank, and kept

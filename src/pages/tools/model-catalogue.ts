@@ -5,6 +5,7 @@ import type { CentralBodyType, Config, DroneType, PlaceLook, ShipConfig } from '
 import { isHullType } from '../../config/hull-names.ts';
 import { times, toRadians } from '../../maths/angles.ts';
 import { wave } from '../../maths/curves.ts';
+import { MINE_COLOR } from '../../sim/abilities/gear.ts';
 import { rollTheme } from '../../sim/world/theme.ts';
 import { blackHoleView, CORONA, DISC, starView } from '../../render/fx/bodies.ts';
 import { PlanetLook } from '../../render/fx/planet.ts';
@@ -41,7 +42,7 @@ export interface Tie {
 }
 
 export interface Model {
-  /** What the address says (?only=). That of a ship is the ship's. */
+  /** What the address says (?only=). That of a ship is the ship's, and any other has a dot in it, which a ship's can't have. */
   id: string;
   name: string;
   /** A word more, under the name. */
@@ -49,7 +50,8 @@ export interface Model {
   /** How it is seen. What lies as in a fight, its top up, turns on a turntable, and can be seen from above. What is upright faces the viewer, and only a drag turns it. What is flat has no other side. */
   stands: 'lying' | 'upright' | 'flat';
   ties: Tie[];
-  build(): Built;
+  /** `small`: for a small picture. */
+  build(small?: boolean): Built;
 }
 
 export type KindId = 'ships' | 'drones' | 'projectiles' | 'planets' | 'stars' | 'asteroids' | 'hazards' | 'places';
@@ -88,11 +90,11 @@ const SLOTS = [
 function sentOut(ship: ShipConfig, slot: 'primary' | 'secondary'): string[] {
   const ability = ship[slot];
   if (!ability) return [];
-  if (ability.type === 'summon') return isDroneWithModel(ability.drone) ? [`drone-${ability.drone}`] : [];
+  if (ability.type === 'summon') return isDroneWithModel(ability.drone) ? [`drone.${ability.drone}`] : [];
   if (ability.type !== 'projectile') return [];
   return [ability.look, ...(ability.burst ? ['shard'] : [])]
     .filter((look) => PROJECTILE_LOOKS.includes(look))
-    .map((look) => `projectile-${look}`);
+    .map((look) => `projectile.${look}`);
 }
 
 const isDroneWithModel = (drone: DroneType): boolean => DRONE_TYPES.includes(drone);
@@ -177,7 +179,7 @@ function spareHulls({ ships, campaign }: Config): Model[] {
     .filter(isHullType)
     .filter((type) => !worn.has(type))
     .map((type) => ({
-      id: `hull-${type}`,
+      id: `hull.${type}`,
       name: type === 'flagship' ? campaign.flagship.name : inWords(type),
       sub: type,
       stands: 'lying',
@@ -208,7 +210,7 @@ const asPart = ({ obj, anim }: NonNullable<ReturnType<typeof buildProjectile>>):
 
 /** A drone, as the first ship that has such drones sends them out. */
 function droneOf(config: Config, type: DroneType): Model {
-  const id = `drone-${type}`,
+  const id = `drone.${type}`,
     senders = sendersOf(config, id);
   return {
     id,
@@ -220,12 +222,11 @@ function droneOf(config: Config, type: DroneType): Model {
 }
 
 /** The look of the mines that the gauntlet's Mine layer leaves, which are no ship's own. */
-const LAID_MINE = 'mine',
-  LAID_MINE_COLOR = '#b8ff4a';
+const LAID_MINE = 'mine';
 
 /** A projectile, as the first ship that fires such ones does. */
 function projectileOf(config: Config, look: string): Model {
-  const id = `projectile-${look}`,
+  const id = `projectile.${look}`,
     senders = sendersOf(config, id),
     [first] = senders;
   const ability = first?.ship[first.slot],
@@ -241,7 +242,7 @@ function projectileOf(config: Config, look: string): Model {
       asPart(
         buildProjectile(
           look,
-          ability?.color ?? LAID_MINE_COLOR,
+          ability?.color ?? MINE_COLOR,
           first?.ship.model,
           homes || look === LAID_MINE ? config.game.render.playerColors[0] : undefined, // (only what flies or lies about for long shows whose it is)
         )!,
@@ -253,24 +254,27 @@ function projectileOf(config: Config, look: string): Model {
 
 /** Every central body of these types, in every one of its palettes. */
 function bodiesOf(config: Config, which: (type: CentralBodyType) => boolean): Model[] {
-  return config.game.variety.centralBodyTypes.filter(which).flatMap((type) =>
-    inEachPalette(type).map((only, i, all) => ({
-      id: `body-${type.type}-${i + 1}`,
-      name: inWords(type.type),
-      sub: variation(i, all.length),
+  const bodies = config.game.variety.centralBodyTypes.filter(which).flatMap(inEachPalette);
+  return bodies.map((only) => {
+    const alike = bodies.filter((b) => b.type === only.type),
+      i = alike.indexOf(only);
+    return {
+      id: `body.${only.type}.${i + 1}`,
+      name: inWords(only.type),
+      sub: variation(i, alike.length),
       stands: 'flat',
       ties: [],
-      build: () => buildBody(config, only, i + 1),
-    })),
-  );
+      build: (small) => buildBody(config, only, i + 1, small),
+    };
+  });
 }
 
-function buildBody({ game }: Config, only: CentralBodyType, seed: number): Built {
+function buildBody({ game }: Config, only: CentralBodyType, seed: number, small = false): Built {
   const { centralBody } = rollTheme({ ...game, variety: { ...game.variety, centralBodyTypes: [only] } }, seed),
     body = { ...centralBody, radius: BODY_RADIUS },
     turn = toRadians(body.rotationSpeed);
   if (body.kind === 'planet') {
-    const look = new PlanetLook(body, false);
+    const look = new PlanetLook(body, small);
     return {
       root: look.obj,
       reach: BODY_RADIUS * (body.rings ? 2 : AIR),
@@ -297,7 +301,7 @@ function asteroidsOf({ game }: Config): Model[] {
   return ROCKS.map(({ kind }, which) => {
     const alike = ROCKS.filter((r) => r.kind === kind);
     return {
-      id: `asteroid-${which + 1}`,
+      id: `asteroid.${which + 1}`,
       name: inWords(kind),
       sub: variation(alike.indexOf(ROCKS[which]), alike.length),
       stands: 'lying',
@@ -328,15 +332,15 @@ function hazardsOf({ game, campaign, missions }: Config): Model[] {
     build,
   });
   return [
-    lying('platform', 'Platform', 'orbital defense', () => {
+    lying('hazard.platform', 'Platform', 'orbital defense', () => {
       const { group } = platformModel(campaign.platforms.color);
       return { root: group, free: () => freeTree(group) };
     }),
-    lying('mine', 'Mine', 'of a minefield', () => {
+    lying('hazard.mine', 'Mine', 'of a minefield', () => {
       const { body } = mineModel(campaign.mines.color);
       return { root: body, free: () => freeTree(body) };
     }),
-    lying('transport', 'Transport', 'of a convoy', () => {
+    lying('hazard.transport', 'Transport', 'of a convoy', () => {
       const { body, engines } = transportModel(missions.convoys.color);
       return {
         root: body,
@@ -346,13 +350,13 @@ function hazardsOf({ game, campaign, missions }: Config): Model[] {
         free: () => freeTree(body),
       };
     }),
-    lying('wreck', 'Wreck', 'to tow away', () => {
+    lying('hazard.wreck', 'Wreck', 'to tow away', () => {
       const { body } = wreckModel(missions.tugs.color);
       return { root: body, free: () => freeTree(body) };
     }),
     ...game.powerUps.kinds.map(
       (what, i): Model => ({
-        id: `power-up-${i + 1}`,
+        id: `power-up.${i + 1}`,
         name: what.name,
         sub: 'power-up',
         stands: 'flat',
@@ -371,7 +375,7 @@ function hazardsOf({ game, campaign, missions }: Config): Model[] {
 function placesOf({ campaign }: Config): Model[] {
   const looks = new Set<PlaceLook>(campaign.places.map((p) => p.look).filter(hasPlaceModel));
   return [...looks].map((look) => ({
-    id: `place-${look}`,
+    id: `place.${look}`,
     name: look === 'call' ? 'Call for help' : inWords(look),
     stands: 'upright',
     ties: [],

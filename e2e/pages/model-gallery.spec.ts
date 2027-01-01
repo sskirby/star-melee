@@ -1,6 +1,7 @@
 // The model gallery in a browser: that its tabs, names, strip and links are connected, and what the mouse, the keys and fingers do.
 // (Which models there are, and what leads where: unit/src/pages/tools/model-catalogue.test.ts.)
 import { test, expect, noPixels, openGame, savedBeforeLoad } from '../support/fixtures.ts';
+import { layoutFaults } from '../support/layout.ts';
 import type { Page } from '@playwright/test';
 
 /** The gallery at this address. Its models stand still. */
@@ -26,6 +27,7 @@ async function spotOf(page: Page, name: string) {
   return [box.x + box.width / 2, box.y - 20] as const;
 }
 
+// (The gallery is slow to open, so each test does with it all that belongs to one way through it.)
 test('a player goes from the settings to a ship, on to the drone it launches, and back', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
@@ -34,7 +36,7 @@ test('a player goes from the settings to a ship, on to the drone it launches, an
   await nameUnder(page, 'Mire Leech').click();
   await showsAlone(page, 'mire_leech', 'Mire Leech');
   await page.locator('#ties a', { hasText: 'Limpet' }).click();
-  await showsAlone(page, 'drone-limpet', 'Limpet');
+  await showsAlone(page, 'drone.limpet', 'Limpet');
   await expect(tab(page, 'Drones')).toHaveAttribute('aria-current', 'true');
   await page.goBack();
   await showsAlone(page, 'mire_leech', 'Mire Leech');
@@ -46,13 +48,13 @@ test('the strip and its link lead to another planet and to all planets', async (
   await gallery(page, 'kind=ships');
   await tab(page, 'Planets').click();
   await nameUnder(page, 'Ice').first().click();
-  await page.getByRole('navigation', { name: 'All planets' }).getByRole('link', { name: 'Ice, variation 2' }).click();
-  await showsAlone(page, 'body-ice-2', 'Ice');
+  await page.getByRole('navigation', { name: 'All planets' }).getByRole('link', { name: 'Ice variation 2' }).click();
+  await showsAlone(page, 'body.ice.2', 'Ice');
   await page.click('#all');
   await showsAll(page, 'planets');
 });
 
-test('asteroids can be shot to pieces and seen from above', async ({ page }) => {
+test('the buttons for how asteroids are seen are kept in the address', async ({ page }) => {
   await gallery(page, 'kind=asteroids');
   await page.getByRole('button', { name: 'Shot to pieces' }).click();
   await page.getByRole('button', { name: 'From above' }).click();
@@ -60,15 +62,71 @@ test('asteroids can be shot to pieces and seen from above', async ({ page }) => 
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(2);
 });
 
-test('the right and left keys show the neighbours of a model, and Esc all of its kind', async ({ page }) => {
-  await gallery(page, 'only=drone-limpet');
+test('the arrow keys and Esc lead through a kind without the mouse', async ({ page }) => {
+  await gallery(page, 'only=drone.limpet');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#model-name')).not.toHaveText('Limpet');
   await page.keyboard.press('ArrowLeft');
-  await showsAlone(page, 'drone-limpet', 'Limpet');
+  await showsAlone(page, 'drone.limpet', 'Limpet');
   await page.keyboard.press('Escape');
   await showsAll(page, 'drones');
 });
+
+test('Alt and an arrow are left to the browser, as its way back', async ({ page }) => {
+  await gallery(page, 'only=drone.limpet');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('ArrowLeft'); // (which goes to another model, so that it shows if the first did anything)
+  await showsAlone(page, 'drone.boarder', 'Boarder');
+});
+
+test('the keyboard goes on from the model that was opened, and from the one that was left', async ({ page }) => {
+  await gallery(page, 'kind=drones');
+  await nameUnder(page, 'Limpet').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#strip a', { hasText: 'Limpet' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(nameUnder(page, 'Limpet')).toBeFocused();
+});
+
+test('a click on the tab that is open adds nothing for Back to go through', async ({ page }) => {
+  await gallery(page, 'kind=drones');
+  const before = await page.evaluate(() => history.length);
+  await tab(page, 'Drones').click();
+  expect(await page.evaluate(() => history.length)).toBe(before);
+});
+
+test('the wheel moves the strip sideways', async ({ page }) => {
+  await gallery(page, 'only=iron_swarm');
+  await page.locator('#strip').hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.locator('#strip').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(200);
+});
+
+test('the strip shows its models in small pictures', async ({ page }) => {
+  await gallery(page, 'only=drone.limpet');
+  await expect(page.locator('#strip img')).toHaveCount(5, { timeout: 30_000 });
+});
+
+test('the stage draws a model, and again when it is seen from above', async ({ page }) => {
+  await page.goto('tools/model-gallery.html?spin=0&only=hazard.mine');
+  const { width, height } = page.viewportSize()!;
+  const middle = { x: width / 2 - 100, y: height / 2 - 100, width: 200, height: 200 }; // (clear of all buttons)
+  const tipped = await page.screenshot({ clip: middle });
+  await page.getByRole('button', { name: 'From above' }).click();
+  await expect.poll(async () => (await page.screenshot({ clip: middle })).equals(tipped)).toBe(false);
+});
+
+for (const [width, height] of [
+  [1024, 650],
+  [667, 311],
+  [756, 308],
+]) {
+  test(`a model with links on all sides fits at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await gallery(page, 'only=projectile.slug');
+    expect(await layoutFaults(page)).toEqual([]);
+  });
+}
 
 // (With saved tweaks, so that the note has a line under the ships.)
 for (const [width, height] of [
@@ -90,7 +148,6 @@ for (const [width, height] of [
   });
 }
 
-// (The gallery is slow to open, so these tests try all that should open nothing at once.)
 test('only the left button, without a drag, opens a model', async ({ page }) => {
   await gallery(page, 'kind=drones');
   const limpet = await spotOf(page, 'Limpet');
@@ -100,15 +157,19 @@ test('only the left button, without a drag, opens a model', async ({ page }) => 
   await page.mouse.down();
   await page.mouse.move(...limpet);
   await page.mouse.up();
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
   await expect(page.locator('#model-name')).toHaveCount(0);
   await page.mouse.click(...limpet);
-  await showsAlone(page, 'drone-limpet', 'Limpet');
+  await showsAlone(page, 'drone.limpet', 'Limpet');
 });
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
 
-  test('a tap opens a model, but not that of a second finger', async ({ page }) => {
+  test('only the first finger opens a model', async ({ page }) => {
     await gallery(page, 'kind=drones');
     const [x, y] = await spotOf(page, 'Limpet');
     const resting = { x: 5, y: 70, id: 1 }; // (beside the models, and lifted last, as the ids say)
@@ -118,6 +179,6 @@ test.describe('on a phone', () => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(page.locator('#model-name')).toHaveCount(0);
     await page.touchscreen.tap(x, y);
-    await showsAlone(page, 'drone-limpet', 'Limpet');
+    await showsAlone(page, 'drone.limpet', 'Limpet');
   });
 });

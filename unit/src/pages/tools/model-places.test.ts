@@ -1,9 +1,10 @@
 // The addresses in the model gallery (src/pages/tools/model-places.ts).
 
+import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Model, ModelKind } from '../../../../src/pages/tools/model-catalogue.ts';
-import { addressOf, neighbour, placeAt } from '../../../../src/pages/tools/model-places.ts';
+import { addressOf, neighbour, opensTab, placeAt } from '../../../../src/pages/tools/model-places.ts';
 
 const model = (id: string): Model => ({
   id,
@@ -58,4 +59,15 @@ test('the next model of the last one is the first', () => {
 
 test('the model before the first one is the last', () => {
   assert.equal(neighbour(SHIPS, RAPTOR, -1), WEDGE);
+});
+
+const PLAIN = { ctrlKey: false, metaKey: false, shiftKey: false };
+for (const key of ['ctrlKey', 'metaKey', 'shiftKey'] as const) {
+  test(`a click with ${key} is for the browser, which opens a tab or a window`, () => {
+    assert.equal(opensTab({ ...PLAIN, [key]: true }), true);
+  });
+}
+
+test('a plain click stays on the page', () => {
+  assert.equal(opensTab(PLAIN), false);
 });

@@ -51,6 +51,12 @@ test("a convoy's way is drawn from gate to gate, and once no more come only its 
   assert.equal(way.obj.children[0].children.filter((o) => o.visible).length, 2);
 });
 
+test('a transport is drawn as large as it is', async () => {
+  const { t, ship } = await convoy();
+  const [hull] = ship.obj.children;
+  assert.equal(hull.scale.x, t.r);
+});
+
 test("a transport's bar shows what is left of it", async () => {
   const { w, t, ship, bar } = await convoy();
   t.hp = t.maxHp / 2;
@@ -98,6 +104,12 @@ async function towed(by: 0 | 1) {
   assert.equal(h.by, s.id);
   return { ...f, s };
 }
+
+test('a wreck is drawn as large as it is', async () => {
+  const { h, view } = await wreck();
+  assert.equal(view.hull.scale.x, h.r);
+  assert.ok(view.obj.children.includes(view.hull));
+});
 
 test('a wreck that nobody tows has no cable, and is pointed to when it is out of view', async () => {
   const { w, h, view, gates, look, pointed } = await wreck();
