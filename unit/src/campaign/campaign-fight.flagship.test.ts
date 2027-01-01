@@ -15,7 +15,7 @@ import { byId, destroy, hold, run, unhurt, weightless, seated } from '../sim/are
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/turn/flagship.set-up.ts';
-import { lastFight, finalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
+import { inFinalFight, beforeFinalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-end.set-up.ts';
 import { reload } from './state.set-up.ts';
@@ -86,7 +86,7 @@ test('a flagship that is badly damaged turns desperate', () => {
 });
 
 test('in the final fight of a campaign the flagship comes first, then its escorts', () => {
-  const { c, w, b, escorts } = lastFight();
+  const { c, w, b, escorts } = inFinalFight();
   assert.equal(b.cfg.name, campaign.flagship.name);
   assert.equal(escorts.length, 2);
   assert.equal(w.fleets[b.player].length, 1 + c.state.escorts.length);
@@ -94,7 +94,7 @@ test('in the final fight of a campaign the flagship comes first, then its escort
 });
 
 test('a campaign is won once the flagship is gone', () => {
-  const { c } = lastFight();
+  const { c } = inFinalFight();
   endFight(c, { ours: [1], theirs: [0, 0, 0], flew: 1 });
   assert.equal(c.state.over, 'won');
 });
@@ -120,7 +120,7 @@ test('a fight with one ship of each side at a time can be won: there is no seat 
 
 /** The final fight of a campaign in which the shipyard world is held. `all`: the flagship's escorts. */
 function shipyardHeld() {
-  const c = finalFight(['shipyard-world']);
+  const c = beforeFinalFight(['shipyard-world']);
   return { c, all: [...c.state.escorts] };
 }
 /** That fight was fought, and the escort in it was beaten. */
@@ -161,7 +161,7 @@ test('the escorts that stayed away are back once the shipyard world is lost', ()
 });
 
 test('nobody learns anything from escorts that stayed away', () => {
-  const c = finalFight(['shipyard-world']);
+  const c = beforeFinalFight(['shipyard-world']);
   c.state.alarm = 0;
   arkAt(c, c.state.flagship);
   c.state.escorts = ['tomb_scythe', 'zealot_lantern', 'zealot_lantern'];
@@ -175,7 +175,7 @@ for (const [what, held] of [
   ["isn't held its shield comes back", []],
 ] as const) {
   test(`while the shield world ${what} in the last phase`, () => {
-    const { w, b } = facing({ change: finalFight([...held]).flagship.flagship });
+    const { w, b } = facing({ change: beforeFinalFight([...held]).flagship.flagship });
     still(w, 0.1);
     assert.equal(b.flagship!.phase, 2);
     b.crew = 1;
@@ -330,13 +330,13 @@ test('there are no rebels while the Dominion has their world', () => {
 });
 
 test('the two rebels are different ships', () => {
-  const c = finalFight(['rebel-world']);
+  const c = beforeFinalFight(['rebel-world']);
   for (c.state.seed = 0; c.state.seed < 100; c.state.seed++)
     assert.equal(new Set(c.rebels).size, 2, `seed ${c.state.seed}`);
 });
 
 test('with only one kind of ship to draw from, both rebels fly that', () => {
-  const c = finalFight(['rebel-world']),
+  const c = beforeFinalFight(['rebel-world']),
     others = ships.map((s) => s.id).filter((id) => !campaign.dominion.includes(id));
   const few = new Campaign(
     { ...c.rules, dominion: [...campaign.dominion, ...others.slice(1)] },
@@ -351,7 +351,7 @@ test('with only one kind of ship to draw from, both rebels fly that', () => {
 const REBEL = 7;
 /** The final fight has begun, with a fleet of four and the rebels on the player's side. `here`: which rebel ship is there. */
 function rebelFight() {
-  const c = finalFight(['rebel-world'], 4);
+  const c = beforeFinalFight(['rebel-world'], 4);
   c.attackFlagship();
   const fight = c.fight!,
     w = worldOf(game, fight),
@@ -482,7 +482,7 @@ test('after the second rebel ship no other comes', () => {
 
 /** The final fight of an ark with one ship, which is lost once the rebels have come. `rebel`: their seat. */
 function lastShipLost() {
-  const c = finalFight(['rebel-world'], 1);
+  const c = beforeFinalFight(['rebel-world'], 1);
   c.attackFlagship();
   const w = worldOf(game, c.fight!),
     rebel = w.sides.length - 1;

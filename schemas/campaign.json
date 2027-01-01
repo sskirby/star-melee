@@ -1831,7 +1831,7 @@
          "^_": {}
         }
        },
-       "description": "What is different about the guards of each fight after the first.",
+       "description": "What is different about the guards of each round after the first.",
        "minItems": 1
       }
      },

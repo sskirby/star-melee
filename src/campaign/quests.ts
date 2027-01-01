@@ -306,7 +306,7 @@ export function takeReading(c: Campaign, q: QuestState): Outcome | null {
   };
 }
 
-/** What the config says of those to beat in the fight that is next: each round may have others. */
+/** What the config says of those to beat in the round that is next: each may have others. */
 export function guardsNow(c: Campaign, q: QuestState): CampaignGuards {
   const { guards, rounds = [] } = stepOf(c, q).fight!;
   return q.won ? { ...guards, ...rounds[q.won - 1] } : guards;
@@ -322,7 +322,7 @@ function nextRound(c: Campaign, q: QuestState): Outcome {
   return { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: q.won, of: roundsOf(c, q) } }] };
 }
 
-/** A fight of a quest is won: on to its next round, or that step is done. */
+/** A round of a quest's fight is won: on to its next round, or that step is done. */
 export const winQuest = (c: Campaign, q: QuestState): Outcome | null =>
   (q.won ?? 0) + 1 < roundsOf(c, q) ? nextRound(c, q) : advance(c, q);
 

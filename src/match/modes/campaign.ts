@@ -110,7 +110,7 @@ const newsIn = (came: unknown): Outcome | DominionNews | null =>
   came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
 
 /** What each seat of a fight is called on screen: '' for a player's own. */
-function seatNames(
+function namesOnScreen(
   campaign: Campaign,
   seats: CampaignFight['seats'],
   isHuman: (side: number, i: number) => boolean,
@@ -690,7 +690,7 @@ export class CampaignMode extends GameMode {
     const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
     this.news = null;
     this.foes = foesTitle(campaign);
-    const names = seatNames(campaign, seats, isHuman);
+    const names = namesOnScreen(campaign, seats, isHuman);
     this.readyArkHelp(start.help);
     this.takeOvers = [];
     game.newWorld(

@@ -19,7 +19,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 /** The campaign's final fight, one step in. */
-export function lastFight() {
+export function inFinalFight() {
   const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
   arkAt(c, c.state.flagship);
   assert.ok(c.attackFlagship());
@@ -30,7 +30,7 @@ export function lastFight() {
 }
 
 /** A campaign just before the final fight, with a fleet of so many, that holds these worlds. */
-export function finalFight(held: string[], fleet = 3) {
+export function beforeFinalFight(held: string[], fleet = 3) {
   const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
   for (const p of c.state.places) p.held = held.includes(p.kind);
   c.state.fleet = Array.from({ length: fleet }, () => ({
@@ -47,6 +47,6 @@ export const onYourSide = (c: Campaign) => ofFlagship(c).facts.find(([name]) => 
 
 /** The final fight of a campaign in which the rebel world is held is ahead. */
 export function rebelsHeld() {
-  const c = finalFight(['rebel-world']);
+  const c = beforeFinalFight(['rebel-world']);
   return { c, rebels: c.rebels };
 }

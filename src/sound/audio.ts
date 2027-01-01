@@ -505,7 +505,7 @@ export class Sound {
     this.play(this.cfg.events[ev.type], x, e);
   }
 
-  /** A duel or a whole fight ended: "over.draw", "over.loss" or "over.duel" if events lists it, else plain "over". */
+  /** A fight or a whole match ended: "over.draw", "over.loss" or "over.duel" if events lists it, else plain "over". */
   result(cue: ResultCue): void {
     const map = this.cfg.events;
     this.play(cue in map ? map[cue] : map.over);

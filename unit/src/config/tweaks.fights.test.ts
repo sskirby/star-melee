@@ -23,3 +23,18 @@ test('migration 56: the trust that a tweak gives for a fight stays', () => {
   const { files } = migrateCampaign({ factions: { trust: { battle: 5, quest: 4 } } }, 56);
   assert.deepEqual(files[CAMPAIGN], { factions: { trust: { fight: 5, quest: 4 } } });
 });
+
+const CARGO = 'improbable-cargo';
+test("migration 56: a player's own words for the improbable cargo stay", () => {
+  const { quests } = shippedCampaign(),
+    list = quests.list.map((q) =>
+      q.id === CARGO ? { ...q, steps: q.steps.map((step) => ({ ...step, text: 'Every battle is odd now.' })) } : q,
+    );
+  assert.deepEqual(updated({ quests: { list } }, 56).campaign.quests.list, list);
+});
+
+for (const broken of [{ terrain: 'x' }, { places: 'x' }, { quests: { list: 'x' } }]) {
+  test(`migration 56: what should be a list and isn't is left alone: ${JSON.stringify(broken)}`, () => {
+    assert.deepEqual(migrateCampaign(broken, 56).files[CAMPAIGN], broken);
+  });
+}

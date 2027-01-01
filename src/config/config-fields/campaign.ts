@@ -381,8 +381,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.fly':
       'Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out.',
     'quests.list[].steps[].fight.rounds':
-      'More fights after the first, one by one, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One fight, if left out.',
-    'quests.list[].steps[].fight.rounds[].score': '[min, max] balance score of those to beat in this one.',
+      'More rounds after the first, each a fight of its own, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One round, if left out.',
+    'quests.list[].steps[].fight.rounds[].score': '[min, max] balance score of those to beat in this round.',
     'quests.list[].steps[].fight.rounds[].skill': 'How well computers fly them: "easy", "normal" or "hard".',
     'quests.list[].steps[].lend': 'Lend a ship for this many turns.',
     'quests.list[].steps[].hold': 'Keep something aboard for this many turns, wherever the ark goes.',

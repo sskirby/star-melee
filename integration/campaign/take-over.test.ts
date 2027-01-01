@@ -107,6 +107,11 @@ async function reserveForTwo() {
 /** The buttons of the fleet that give a ship to a player. */
 const giveButtons = (p: BareGame) => p.buttons('fleet').filter((b) => /^P\d|Lead/.test(b));
 
+test('the map asks who flies the fights', async () => {
+  const { p } = await oneFlies();
+  p.assertSays('who-flies', 'Fights');
+});
+
 test('the map offers one player, two, or the crew to fly', async () => {
   const { p } = await oneFlies();
   assert.deepEqual(p.buttons('who-flies'), ['One flies', 'Two fly', 'Crew flies']);

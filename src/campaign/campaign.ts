@@ -2049,10 +2049,13 @@ function readState(
   } // (it is no JSON, or something is missing in it)
 }
 
-/** A campaign kept by a release that called its fights battles has them under the names of now. */
-function withFights(kept: CampaignState & { battle?: Cause | null; battles?: number }): CampaignState {
+/** A campaign as releases kept it that called its fights battles. */
+type WithBattles = Omit<CampaignState, 'fight' | 'fights'> & { battle: CampaignState['fight']; battles: number };
+
+/** A campaign kept by any release, with its fight and its count of them under the names of now. */
+function withFights(kept: CampaignState | WithBattles): CampaignState {
   if (!kept || !('battle' in kept)) return kept;
-  const { battle = null, battles = 0, ...others } = kept;
+  const { battle, battles, ...others } = kept;
   return { ...others, fight: battle, fights: battles };
 }
 

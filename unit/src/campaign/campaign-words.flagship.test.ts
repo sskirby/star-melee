@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { damage } from '../../../src/sim/encounters/damage.ts';
 import { readJson } from '../../support/helpers.ts';
 import { facing } from '../sim/turn/flagship.set-up.ts';
-import { lastFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
+import { inFinalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -18,7 +18,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 test("the map says that the flagship's shield holds until its escorts are gone", () => {
-  const { text } = ofFlagship(lastFight().c);
+  const { text } = ofFlagship(inFinalFight().c);
   assert.ok(text.includes('shield holds until its escorts'), text);
 });
 

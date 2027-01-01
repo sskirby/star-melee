@@ -1303,7 +1303,7 @@ export interface CampaignStep {
     ship?: boolean;
     fly?: 'first' | 'ship';
     /**
-     * What is different about the guards of each fight after the first.
+     * What is different about the guards of each round after the first.
      * @minItems 1
      */
     rounds?: { score: NonNegativeRange; skill: CampaignGuards['skill'] }[];

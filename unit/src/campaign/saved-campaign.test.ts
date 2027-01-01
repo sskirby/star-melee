@@ -317,3 +317,8 @@ test('a campaign that was saved with battles is saved with fights from then on',
     [],
   );
 });
+
+test('a campaign that was saved with battles, but not with how many, is refused as damaged', () => {
+  const { battles: _, ...damaged } = JSON.parse(savedInABattle());
+  assert.equal(parseCampaign(JSON.stringify(damaged), rules, ships, upgrades), null);
+});
