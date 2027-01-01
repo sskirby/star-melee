@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
-import { wave } from '../../../maths/curves.ts';
+import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent, ring } from '../parts.ts';
+import { wave, lerp } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
 export const monitor: HullBuilder = (m, k) => {
@@ -94,16 +94,10 @@ export const monitor: HullBuilder = (m, k) => {
       [x, 0, z],
       g,
     );
-  for (let i = 0; i < 12; i++) {
-    // ribs along the muzzle, and a sight line of slots lit from inside the barrel
-    const a = (i / 12) * FULL_TURN;
-    k.mesh(
-      k.rbox(0.17, 0.014, 0.024, 0.004),
-      pale,
-      [0.69, Math.sin(a) * 0.139, z + Math.cos(a) * 0.139],
-      g,
-    ).rotation.set(-a, 0, 0);
-  }
+  // Ribs along the muzzle, and a sight line of slots lit from inside the barrel.
+  ring(12, 0.139, (up, across, a) => {
+    k.mesh(k.rbox(0.17, 0.014, 0.024, 0.004), pale, [0.69, across, z + up], g).rotation.set(-a, 0, 0);
+  });
   row(k, g, [0.31, 0, z + 0.106], [0.47, 0, z + 0.102], 5, [0.018, 0.04, 0.012], k.glow(m.engine, 0.9, 0.9));
   k.mesh(
     new THREE.SphereGeometry(0.118, 32, 12, 0, FULL_TURN, 0, PI / 2).scale(1, 0.45, 1).rotateZ(-PI / 2),
@@ -335,7 +329,7 @@ export const monitor: HullBuilder = (m, k) => {
       k.mesh(
         new THREE.BoxGeometry(0.052, 0.006, 0.006),
         metal,
-        [root[0] + (tip[0] - root[0]) * t, side * (root[1] + (tip[1] - root[1]) * t), 0.02],
+        [lerp(root[0], tip[0], t), side * lerp(root[1], tip[1], t), 0.02],
         g,
       ).rotation.z = side * (i % 2 ? 0.7 : -0.7);
     }

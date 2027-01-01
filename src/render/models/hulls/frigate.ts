@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { PI, NAV, V3 } from './kit.ts';
 import type { Engine, HullBuilder, XYZ } from './kit.ts';
-import { collar, hatch, jets, pipe, row, steel } from '../parts.ts';
+import { collar, hatch, jets, pipe, row, steel, ring } from '../parts.ts';
 import { loft } from '../shapes.ts';
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
@@ -175,15 +175,9 @@ export const frigate: HullBuilder = (m, k) => {
     [-0.16, 0, 0],
     g,
   );
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * FULL_TURN;
-    k.mesh(
-      new THREE.BoxGeometry(0.034, 0.018, 0.014),
-      metal,
-      [-0.16 + Math.cos(a) * 0.117, Math.sin(a) * 0.117, 0.113],
-      g,
-    ).rotation.z = a;
-  }
+  ring(12, 0.117, (x, y, a) => {
+    k.mesh(new THREE.BoxGeometry(0.034, 0.018, 0.014), metal, [-0.16 + x, y, 0.113], g).rotation.z = a;
+  });
   const core = k.moving(k.mesh(new THREE.SphereGeometry(0.045, 24, 16), k.glow('#6a8cff', 1.7), [-0.16, 0, 0.115], g));
   for (const a of [0, PI / 2])
     k.mesh(new THREE.TorusGeometry(0.075, 0.005, 6, 28, PI).rotateX(PI / 2), metal, [-0.16, 0, 0.1], g).rotation.z =

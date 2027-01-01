@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { sculpt, limb } from '../shapes.ts';
+import { sculpt, limb, pointAlong } from '../shapes.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
+import { ring } from '../parts.ts';
 
 export const thargoid: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -181,15 +182,10 @@ export const thargoid: HullBuilder = (m, k) => {
       hub.length * 3 - 3,
       80,
       (u, v) => {
-        const i = Math.min(hub.length - 2, Math.floor(u * (hub.length - 1))),
-          f = u * (hub.length - 1) - i,
+        const [out, up] = pointAlong(hub, u),
           a = v * FULL_TURN;
-        const r = lerp(hub[i][0], hub[i + 1][0], f) * (1 + 0.025 * Math.cos(a * 8 + PI) * u);
-        return [
-          Math.cos(a) * r,
-          Math.sin(a) * r,
-          lerp(hub[i][1], hub[i + 1][1], f) + 0.004 * Math.cos(a * 32) * (u > 0.75 ? 1 : 0),
-        ];
+        const r = out * (1 + 0.025 * Math.cos(a * 8 + PI) * u);
+        return [Math.cos(a) * r, Math.sin(a) * r, up + 0.004 * Math.cos(a * 32) * (u > 0.75 ? 1 : 0)];
       },
       (u, v) =>
         deep
@@ -246,16 +242,14 @@ export const thargoid: HullBuilder = (m, k) => {
       6,
     )
     .rotateY(-PI / 2);
-  for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) / 24) * FULL_TURN,
-      at: XYZ = [Math.cos(a) * 0.275, Math.sin(a) * 0.275, 0.078];
-    const cell = k.mesh(wall, shell, at, g);
+  const honeycomb = (x: number, y: number, a: number, i: number) => {
+    const cell = k.mesh(wall, shell, [x, y, 0.078], g);
     cell.scale.setScalar(0.034);
     cell.rotation.z = a;
     if (i % 3)
-      k.mesh(new THREE.CircleGeometry(0.024, 6), k.glow(m.accent, 0.7), [at[0], at[1], at[2] + 0.014], g).rotation.z =
-        a;
-  }
+      k.mesh(new THREE.CircleGeometry(0.024, 6), k.glow(m.accent, 0.7), [x, y, 0.078 + 0.014], g).rotation.z = a;
+  };
+  ring(24, 0.275, honeycomb, 0.5);
   // The heart, bright in the middle of a dimmer glow.
   const core = k.moving(new THREE.Group());
   core.position.z = 0.08;

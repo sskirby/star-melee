@@ -131,8 +131,17 @@ export class Portraits {
   }
 
   private draw({ obj, across, pixels = SIZE }: Model): Portrait {
+    const { scene, camera, holder } = this.frame(obj, across);
+    try {
+      return asPortrait(photograph(this.main().gl, scene, camera, pixels), pixels);
+    } finally {
+      scene.remove(holder);
+    }
+  }
+
+  /** Puts `obj` in the pictures' own scene, lit as the arena is, with a camera over it that takes in all of it. */
+  private frame(obj: THREE.Object3D, across?: number) {
     const {
-      gl,
       scene: { environment },
     } = this.main();
     if (!this.scene) addLights((this.scene = new THREE.Scene()));
@@ -148,28 +157,37 @@ export class Portraits {
     scene.add(holder);
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 1, reach * 20);
     camera.position.z = reach * 10;
-    const target = new THREE.WebGLRenderTarget(pixels, pixels, { samples: 4, colorSpace: THREE.SRGBColorSpace });
-    const drawn = new Uint8Array(pixels * pixels * 4),
-      clear = gl.getClearColor(new THREE.Color()),
-      alpha = gl.getClearAlpha(),
-      before = gl.getRenderTarget();
-    try {
-      gl.setRenderTarget(target);
-      gl.setClearColor('#000', 0);
-      gl.clear();
-      gl.render(scene, camera);
-      gl.readRenderTargetPixels(target, 0, 0, pixels, pixels, drawn);
-    } finally {
-      gl.setRenderTarget(before);
-      gl.setClearColor(clear, alpha);
-      target.dispose();
-      scene.remove(holder);
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = pixels;
-    canvas.getContext('2d')!.putImageData(new ImageData(asPicture(drawn, pixels), pixels), 0, 0);
-    return { canvas, url: canvas.toDataURL() };
+    return { scene, camera, holder };
   }
+}
+
+/** What the camera sees of the scene on nothing, `pixels` square, as the GPU gives it. Leaves `gl` as it found it. */
+function photograph(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, pixels: number): Uint8Array {
+  const target = new THREE.WebGLRenderTarget(pixels, pixels, { samples: 4, colorSpace: THREE.SRGBColorSpace });
+  const drawn = new Uint8Array(pixels * pixels * 4),
+    clear = gl.getClearColor(new THREE.Color()),
+    alpha = gl.getClearAlpha(),
+    before = gl.getRenderTarget();
+  try {
+    gl.setRenderTarget(target);
+    gl.setClearColor('#000', 0);
+    gl.clear();
+    gl.render(scene, camera);
+    gl.readRenderTargetPixels(target, 0, 0, pixels, pixels, drawn);
+  } finally {
+    gl.setRenderTarget(before);
+    gl.setClearColor(clear, alpha);
+    target.dispose();
+  }
+  return drawn;
+}
+
+/** What the GPU drew, as a picture on the page. */
+function asPortrait(drawn: Uint8Array, pixels: number): Portrait {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = pixels;
+  canvas.getContext('2d')!.putImageData(new ImageData(asPicture(drawn, pixels), pixels), 0, 0);
+  return { canvas, url: canvas.toDataURL() };
 }
 
 /** What the GPU drew over nothing, bottom row first and its colours dimmed at the edges and in glows, as a picture has it. It is made for a dark background. */

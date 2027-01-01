@@ -18,6 +18,48 @@ const vec = (p: XYZ) => new THREE.Vector3(...p);
 export const steel = (k: Toolkit, color: THREE.ColorRepresentation = '#5c636d') =>
   k.plain(color, { metalness: 0.8, roughness: 0.55 });
 
+/**
+ * `n` spots evenly round a circle of `radius`: `place` gets each one's x and y in the circle's own plane, the angle
+ * there and its number. `step` moves them all on by that part of the gap between two, `turn` by an angle.
+ */
+export function ring(
+  n: number,
+  radius: number,
+  place: (x: number, y: number, a: number, i: number) => void,
+  step = 0,
+  turn = 0,
+): void {
+  for (let i = 0; i < n; i++) {
+    const a = ((i + step) / n) * FULL_TURN + turn;
+    place(Math.cos(a) * radius, Math.sin(a) * radius, a, i);
+  }
+}
+
+/** The line from one point of a plane to another, as what lies along it needs it: how long, where its middle is and which way it runs. */
+export function lineBetween([x0, y0]: [number, number], [x1, y1]: [number, number]) {
+  return {
+    length: Math.hypot(x1 - x0, y1 - y0),
+    x: (x0 + x1) / 2,
+    y: (y0 + y1) / 2,
+    turn: Math.atan2(y1 - y0, x1 - x0),
+  };
+}
+
+/** A straight bar from one spot to another, `r` in radius and with `sides` flat sides. */
+export function bar(
+  k: Toolkit,
+  g: THREE.Object3D,
+  a: XYZ,
+  b: XYZ,
+  { r, sides = 8, material }: { r: number; sides?: number; material: THREE.Material },
+): void {
+  const from = vec(a),
+    to = vec(b),
+    way = to.clone().sub(from);
+  const m = k.mesh(new THREE.CylinderGeometry(r, r, way.length(), sides), material, from.lerp(to, 0.5).toArray(), g);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize());
+}
+
 /** A conduit through `pts`, bending smoothly, with a collar at each end. */
 export function pipe(k: Toolkit, g: THREE.Object3D, pts: XYZ[], r = 0.01, material: THREE.Material = steel(k)): void {
   const curve = new THREE.CatmullRomCurve3(pts.map(vec), false, 'catmullrom', 0.2);
@@ -138,15 +180,9 @@ export function hatch(
     [0, 0, 0],
     h,
   );
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * FULL_TURN;
-    k.mesh(
-      new THREE.SphereGeometry(r * 0.07, 6, 4),
-      metal,
-      [Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, r * 0.22],
-      h,
-    );
-  }
+  ring(8, r, (x, y) => {
+    k.mesh(new THREE.SphereGeometry(r * 0.07, 6, 4), metal, [x * 0.9, y * 0.9, r * 0.22], h);
+  });
   g.add(h);
   return h;
 }

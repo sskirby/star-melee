@@ -197,6 +197,54 @@ function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeo
   return wreck;
 }
 
+/** How a puff of smoke looks `k` of the way through its life. */
+function colorSmoke({ obj: { material }, t, tint }: Puff, k: number): void {
+  if (tint) material.color.set(tint);
+  else material.color.setRGB(0.09, 0.08, 0.08);
+  material.opacity = 0.55 * rampUp(t, 0.3) * (1 - k);
+}
+
+/** A piece of debris `k` of the way through its life: white-hot for a moment, then a flickering ember that darkens, and shrinks to nothing at the end. */
+function coolDown(d: Debris, k: number): void {
+  const mat = d.obj.material,
+    flicker = 0.75 + 0.25 * wave(d.t, 23, d.spin * 7) * wave(d.t, 11),
+    heat = rampDown(d.t, 0.6),
+    shrink = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+  mat.emissiveIntensity = (heat * 0.9 + d.burn * 0.22 * (1 - k)) * flicker;
+  mat.color.copy(mat.userData.baseColor).multiplyScalar(lerp(0.75, 0.25, k));
+  d.obj.scale.copy(d.scale).multiplyScalar(shrink);
+}
+
+/** A piece of a hull: its shape and where that is in the world, how big it is there, and whether the shape is this piece's own (see Debris.ownShape). */
+interface HullPiece {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshStandardMaterial;
+  matrix: THREE.Matrix4;
+  r: number;
+  own: boolean;
+}
+
+/** What a hull comes apart into, the biggest first. Solid parts only: lights, flames and the shield just vanish in the blast. */
+function solidParts(body: THREE.Object3D): HullPiece[] {
+  const parts: HullPiece[] = [],
+    sphere = new THREE.Sphere();
+  body.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.visible || !obj.material?.isMeshStandardMaterial) return;
+    const material = obj.material as THREE.MeshStandardMaterial;
+    const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, own: boolean) => {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const r = sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix).radius;
+      parts.push({ geometry, material, matrix, r, own });
+    };
+    // A merged hull comes apart into what it was built from.
+    const pieces = partsOf(obj);
+    if (pieces)
+      for (const p of pieces) add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), true);
+    else add(obj.geometry, obj.matrixWorld, false);
+  });
+  return parts.sort((a, b) => b.r - a.r);
+}
+
 export class Explosions {
   root: THREE.Object3D;
   cfg: ExplosionConfig;
@@ -289,12 +337,20 @@ export class Explosions {
     vx = 0,
     vy = 0,
   ): void {
-    const c = this.cfg,
-      rng = this.rng;
+    const c = this.cfg;
     if (body) this.breakApart(body, x, y, size, vx, vy);
     this.fireball(x, y, size * 0.32, c.fireballPuffs, vx * 0.3, vy * 0.3, 0);
     this.fireball(x, y, size * 0.2, 4, vx * 0.3, vy * 0.3, 0, color);
-    for (let i = 0; i < c.secondaryBlasts; i++) {
+    this.lightFuses(x, y, size, vx, vy);
+    this.sparkBurst(x, y, c.sparks, size * 3, vx, vy);
+    this.wave(x, y, size * 2.4, '#ffc890', 0.8);
+    this.wave(x, y, size * 1.4, color, 0.55);
+  }
+
+  /** Secondary blasts go off all about a ship in the next second. */
+  private lightFuses(x: number, y: number, size: number, vx: number, vy: number): void {
+    const rng = this.rng;
+    for (let i = 0; i < this.cfg.secondaryBlasts; i++) {
       const a = rng() * FULL_TURN,
         d = size * (0.15 + rng() * 0.35);
       this.pending.push({
@@ -306,9 +362,6 @@ export class Explosions {
         vy,
       });
     }
-    this.sparkBurst(x, y, c.sparks, size * 3, vx, vy);
-    this.wave(x, y, size * 2.4, '#ffc890', 0.8);
-    this.wave(x, y, size * 1.4, color, 0.55);
   }
 
   /** A smaller blast (mines and the like). */
@@ -433,60 +486,30 @@ export class Explosions {
 
   /** Turn the ship's meshes into loose, tumbling, burning debris. */
   breakApart(body: THREE.Object3D, x: number, y: number, size: number, vx: number, vy: number): void {
-    const c = this.cfg,
-      rng = this.rng;
     this.root.updateMatrixWorld(true);
     body.updateMatrixWorld(true);
-    const rootInv = this.root.matrixWorld.clone().invert();
-    const parts: {
-      geometry: THREE.BufferGeometry;
-      material: THREE.MeshStandardMaterial;
-      matrix: THREE.Matrix4;
-      r: number;
-      own: boolean;
-    }[] = [];
-    const box = new THREE.Box3(),
-      sphere = new THREE.Sphere();
-    body.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
-      // Solid hull parts only: lights, flames and the shield just vanish in the blast.
-      if (!obj.material?.isMeshStandardMaterial) return;
-      const material = obj.material as THREE.MeshStandardMaterial;
-      const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, own: boolean) => {
-        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-        parts.push({
-          geometry,
-          material,
-          matrix,
-          own,
-          r: sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix).radius,
-        });
-      };
-      // A merged hull comes apart into what it was built from.
-      const pieces = partsOf(obj);
-      if (pieces)
-        for (const p of pieces) add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), true);
-      else add(obj.geometry, obj.matrixWorld, false);
-    });
-    parts.sort((a, b) => b.r - a.r);
-    let hullMat: THREE.MeshStandardMaterial | null = null;
-    for (const { geometry, material, matrix, own } of parts.slice(0, c.maxPieces)) {
+    const rootInv = this.root.matrixWorld.clone().invert(),
+      parts = solidParts(body).slice(0, this.cfg.maxPieces);
+    for (const { geometry, material, matrix, own } of parts) {
       const piece = new THREE.Mesh(geometry, wreckOf(material, geometry));
       new THREE.Matrix4().multiplyMatrices(rootInv, matrix).decompose(piece.position, piece.quaternion, piece.scale);
-      hullMat ??= material;
       this.addDebris(piece, x, y, size, vx, vy, own);
     }
-    // Extra jagged fragments so even simple hulls shatter convincingly.
-    if (hullMat) {
-      box.setFromObject(body);
-      for (let i = 0; i < c.extraShards; i++) {
-        const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, wreckOf(hullMat, SHARD));
-        const k = size * (0.03 + rng() * 0.05);
-        piece.scale.set(k * (0.6 + rng()), k * (0.4 + rng() * 0.5), k * (0.2 + rng() * 0.3));
-        piece.position.set(lerp(box.min.x, box.max.x, rng()), lerp(box.min.y, box.max.y, rng()), 0);
-        piece.quaternion.random();
-        this.addDebris(piece, x, y, size, vx, vy);
-      }
+    if (parts.length)
+      for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, x, y, size, vx, vy);
+  }
+
+  /** Extra jagged fragments from all over a hull, so that even simple ones shatter convincingly. One at a time: each is thrown by the same chance (`rng`) that shapes the next. */
+  private *shardsOf(body: THREE.Object3D, hull: THREE.MeshStandardMaterial, size: number): Generator<Debris['obj']> {
+    const rng = this.rng,
+      { min, max } = new THREE.Box3().setFromObject(body);
+    for (let i = 0; i < this.cfg.extraShards; i++) {
+      const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, wreckOf(hull, SHARD));
+      const k = size * (0.03 + rng() * 0.05);
+      piece.scale.set(k * (0.6 + rng()), k * (0.4 + rng() * 0.5), k * (0.2 + rng() * 0.3));
+      piece.position.set(lerp(min.x, max.x, rng()), lerp(min.y, max.y, rng()), 0);
+      piece.quaternion.random();
+      yield piece;
     }
   }
 
@@ -528,6 +551,17 @@ export class Explosions {
     });
   }
 
+  /** (Not its shape: that is three.js's own, which all sprites share.) */
+  private freePuff({ obj }: Puff): void {
+    this.root.remove(obj);
+    freeMaterial(obj.material);
+  }
+
+  private freeWave({ obj }: Shockwave): void {
+    this.root.remove(obj);
+    freeTree(obj);
+  }
+
   freeDebris(d: Debris): void {
     this.root.remove(d.obj);
     freeMaterial(d.obj.material);
@@ -546,7 +580,16 @@ export class Explosions {
   }
 
   update(dt: number): void {
-    // Secondary blasts.
+    this.setOffBlasts(dt);
+    this.swellPuffs(dt);
+    this.tumbleDebris(dt);
+    this.spreadWaves(dt);
+    this.flySparks(dt);
+    this.driftSmoke(dt);
+  }
+
+  /** Secondary blasts, each once its time has come. */
+  private setOffBlasts(dt: number): void {
     this.pending = this.pending.filter((b) => {
       b.t -= dt;
       b.x += b.vx * dt;
@@ -557,19 +600,21 @@ export class Explosions {
       this.sparkBurst(b.x, b.y, 25, b.size * 8, b.vx, b.vy);
       return false;
     });
-    // Puffs: grow, drift, turn, run through the flame colors, fade.
+  }
+
+  /** Puffs grow, drift, turn, run through the flame colors and fade. */
+  private swellPuffs(dt: number): void {
+    const slow = Math.pow(0.35, dt);
     this.sprites = this.sprites.filter((p) => {
       p.t += dt;
       if (p.t < 0) return true;
       const k = p.t / p.life;
       if (k >= 1) {
-        this.root.remove(p.obj);
-        freeMaterial(p.obj.material);
+        this.freePuff(p);
         return false;
       }
       const s = p.obj;
       s.visible = true;
-      const slow = Math.pow(0.35, dt);
       p.vx *= slow;
       p.vy *= slow;
       s.position.x += p.vx * dt;
@@ -577,18 +622,21 @@ export class Explosions {
       this.ground.keepOut(s.position, p);
       s.scale.setScalar(lerp(p.s0, p.s1, easeOut(k)));
       s.material.rotation += p.spin * dt;
-      if (p.flame) {
-        flameColor(k, s.material.color);
-        if (p.tint) s.material.color.lerp(this.tmp.set(p.tint).multiplyScalar(1.5), 0.35 * (1 - k));
-        s.material.opacity = rampUp(p.t, 0.05) * (1 - k * k);
-      } else {
-        if (p.tint) s.material.color.set(p.tint);
-        else s.material.color.setRGB(0.09, 0.08, 0.08);
-        s.material.opacity = 0.55 * rampUp(p.t, 0.3) * (1 - k);
-      }
+      if (p.flame) this.colorFlame(p, k);
+      else colorSmoke(p, k);
       return true;
     });
-    // Debris: drift, tumble, glow like embers, trail fire and smoke, then burn out.
+  }
+
+  /** How a puff of fire looks `k` of the way through its life. */
+  private colorFlame({ obj: { material }, t, tint }: Puff, k: number): void {
+    flameColor(k, material.color);
+    if (tint) material.color.lerp(this.tmp.set(tint).multiplyScalar(1.5), 0.35 * (1 - k));
+    material.opacity = rampUp(t, 0.05) * (1 - k * k);
+  }
+
+  /** Debris drifts, tumbles, glows like embers, trails fire and smoke, then burns out. */
+  private tumbleDebris(dt: number): void {
     this.debris = this.debris.filter((d) => {
       d.t += dt;
       const k = d.t / d.life;
@@ -602,36 +650,33 @@ export class Explosions {
       o.position.z += d.vz * dt;
       o.rotateOnWorldAxis(d.axis, d.spin * dt);
       this.bounce(d);
-      const mat = o.material;
-      const flicker = 0.75 + 0.25 * wave(d.t, 23, d.spin * 7) * wave(d.t, 11);
-      // White-hot for a moment, then a flickering ember glow.
-      const heat = rampDown(d.t, 0.6);
-      mat.emissiveIntensity = (heat * 0.9 + d.burn * 0.22 * (1 - k)) * flicker;
-      mat.color.copy(mat.userData.baseColor).multiplyScalar(lerp(0.75, 0.25, k));
-      const shrink = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
-      o.scale.copy(d.scale).multiplyScalar(shrink);
-      for (let n = d.trail.due(TRAIL_RATE * d.burn * (1 - k), dt); n > 0; n--) {
-        this.spawnParticles(o.position.x, o.position.y, 1, '#ff8a30', 20, 0.45, d.vx * 0.3, d.vy * 0.3);
-        if (this.cfg.smoke) this.smokeAt(o.position.x, o.position.y, d.vx * 0.2, d.vy * 0.2);
-      }
+      coolDown(d, k);
+      this.trailFire(d, k, dt);
       return true;
     });
-    // Shockwaves.
+  }
+
+  /** Fire and smoke behind a piece of debris, less as it cools. */
+  private trailFire(d: Debris, k: number, dt: number): void {
+    const { x, y } = d.obj.position;
+    for (let n = d.trail.due(TRAIL_RATE * d.burn * (1 - k), dt); n > 0; n--) {
+      this.spawnParticles(x, y, 1, '#ff8a30', 20, 0.45, d.vx * 0.3, d.vy * 0.3);
+      if (this.cfg.smoke) this.smokeAt(x, y, d.vx * 0.2, d.vy * 0.2);
+    }
+  }
+
+  private spreadWaves(dt: number): void {
     this.waves = this.waves.filter((w) => {
       w.t += dt;
       const k = w.t / w.duration;
       if (k >= 1) {
-        this.root.remove(w.obj);
-        w.obj.geometry.dispose();
-        freeMaterial(w.obj.material);
+        this.freeWave(w);
         return false;
       }
       w.obj.scale.setScalar(w.radius * (0.1 + 0.9 * easeOut(k)));
       w.obj.material.opacity = 0.6 * (1 - k) ** 2;
       return true;
     });
-    this.updateSparks(dt);
-    this.updateSmoke(dt);
   }
 
   smokeAt(x: number, y: number, vx: number, vy: number): void {
@@ -643,7 +688,7 @@ export class Explosions {
     d.max = d.life = 0.9 + this.rng() * 0.8;
   }
 
-  updateSparks(dt: number): void {
+  private flySparks(dt: number): void {
     const pos = this.sPos,
       col = this.sCol;
     const slow = Math.pow(0.5, dt);
@@ -676,7 +721,7 @@ export class Explosions {
     this.sparks.show(this.sparkLines, 2, longest * Math.SQRT2);
   }
 
-  updateSmoke(dt: number): void {
+  private driftSmoke(dt: number): void {
     const pos = this.mPos,
       col = this.mCol;
     this.smoke.step(dt, (d, i) => {
@@ -697,16 +742,9 @@ export class Explosions {
   }
 
   clear(): void {
-    for (const p of this.sprites) {
-      this.root.remove(p.obj);
-      freeMaterial(p.obj.material);
-    }
+    for (const p of this.sprites) this.freePuff(p);
     for (const d of this.debris) this.freeDebris(d);
-    for (const w of this.waves) {
-      this.root.remove(w.obj);
-      w.obj.geometry.dispose();
-      freeMaterial(w.obj.material);
-    }
+    for (const w of this.waves) this.freeWave(w);
     this.sprites = [];
     this.debris = [];
     this.waves = [];

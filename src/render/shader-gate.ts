@@ -43,28 +43,34 @@ export class ShaderGate {
    */
   hold(scene: THREE.Scene, camera: THREE.Camera): void {
     scene.traverseVisible((o) => {
-      if (!isDrawn(o)) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) {
-        // (A material disposed since, or a GPU context lost and restored, has no programs any more: look again.)
-        let programs = this.programs(m);
-        if (programs?.size && this.ready.has(m)) continue;
-        // A material made like an earlier one (same shader code and settings) gets the programs already built.
-        if (!programs?.size) {
-          this.gl.compile(o, camera, scene);
-          programs = this.programs(m);
-        }
-        // A see-through two-sided material is drawn in two passes, each with its own program.
-        // (No program after compile: three.js draws nothing with it, so there is nothing to wait for.)
-        if (!programs || allReady(programs)) {
-          this.ready.add(m);
-          continue;
-        }
-        o.visible = false;
-        this.hidden.push(o);
-        return;
-      }
+      if (!isDrawn(o) || this.buildShaders(o, scene, camera)) return;
+      o.visible = false;
+      this.hidden.push(o);
     });
+  }
+
+  /** Starts building the shaders of `o` that nobody has started on. True if all of them are ready. */
+  private buildShaders(o: Drawn, scene: THREE.Scene, camera: THREE.Camera): boolean {
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (!this.makeReady(m, o, scene, camera)) return false;
+    return true;
+  }
+
+  /** Starts building this material of `o`'s, if nobody has. True if `o` can be drawn with it. */
+  private makeReady(m: THREE.Material, o: Drawn, scene: THREE.Scene, camera: THREE.Camera): boolean {
+    // (A material disposed since, or a GPU context lost and restored, has no programs any more: look again.)
+    let programs = this.programs(m);
+    if (programs?.size && this.ready.has(m)) return true;
+    // A material made like an earlier one (same shader code and settings) gets the programs already built.
+    if (!programs?.size) {
+      this.gl.compile(o, camera, scene);
+      programs = this.programs(m);
+    }
+    // A see-through two-sided material is drawn in two passes, each with its own program.
+    // (No program after compile: three.js draws nothing with it, so there is nothing to wait for.)
+    if (programs && !allReady(programs)) return false;
+    this.ready.add(m);
+    return true;
   }
 
   /** Show again what `hold` hid. */

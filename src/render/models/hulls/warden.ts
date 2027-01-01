@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V3, PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { collar } from '../parts.ts';
+import { collar, ring } from '../parts.ts';
 import { shell } from '../shapes.ts';
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
@@ -99,15 +99,10 @@ export const warden: HullBuilder = (m, k) => {
         dome,
       );
     const ribs = r > 0.13 ? 16 : 12;
-    for (let i = 0; i < ribs; i++) {
-      const a = (i / ribs) * FULL_TURN;
+    ring(ribs, 1, (c, s, a) => {
       const arc = Array.from({ length: 9 }, (_, j) => {
         const u = (j / 8) * 1.3;
-        return V3(
-          Math.cos(a) * Math.cos(u) * r * 1.005,
-          Math.sin(a) * Math.cos(u) * r * 1.005,
-          0.064 + Math.sin(u) * r * 0.725,
-        );
+        return V3(c * Math.cos(u) * r * 1.005, s * Math.cos(u) * r * 1.005, 0.064 + Math.sin(u) * r * 0.725);
       });
       k.mesh(k.taperTube(arc, 0.0055, 0.003, 10, 5), bright, [0, 0, 0], dome);
       k.mesh(
@@ -116,13 +111,8 @@ export const warden: HullBuilder = (m, k) => {
         [Math.cos(a + 0.1) * r * 1.052, Math.sin(a + 0.1) * r * 1.052, 0.033],
         dome,
       ).rotation.z = a + 0.1;
-      k.mesh(
-        new THREE.SphereGeometry(0.008, 6, 4),
-        bright,
-        [Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03, 0.066],
-        dome,
-      );
-    }
+      k.mesh(new THREE.SphereGeometry(0.008, 6, 4), bright, [c * r * 1.03, s * r * 1.03, 0.066], dome);
+    });
     k.mesh(
       k.disc(
         [
@@ -316,10 +306,7 @@ export const warden: HullBuilder = (m, k) => {
     [0.92, 0, 0.01],
     g,
   );
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * FULL_TURN + PI / 4,
-      y = Math.cos(a),
-      z = Math.sin(a);
+  const prong = (y: number, z: number) => {
     k.mesh(
       k.taperTube(
         [
@@ -337,20 +324,17 @@ export const warden: HullBuilder = (m, k) => {
       [0, 0, 0],
       g,
     );
-  }
+  };
+  ring(4, 1, prong, 0, PI / 4);
   const light = k.live(k.glow('#6ad8ff', 1.3));
   const emitter = k.moving(new THREE.Group());
   emitter.position.set(0.965, 0, 0.01);
   g.add(emitter);
   for (const r of [0.03, 0.055, 0.08])
     k.mesh(new THREE.TorusGeometry(r, 0.0035, 6, 6).rotateY(PI / 2), light, [0, 0, 0], emitter);
-  for (let i = 0; i < 6; i++)
-    k.mesh(
-      new THREE.BoxGeometry(0.004, 0.005, 0.086),
-      light,
-      [0, Math.sin((i * PI) / 3) * 0.043, Math.cos((i * PI) / 3) * 0.043],
-      emitter,
-    ).rotation.x = (-i * PI) / 3;
+  ring(6, 0.043, (up, across, a) => {
+    k.mesh(new THREE.BoxGeometry(0.004, 0.005, 0.086), light, [0, across, up], emitter).rotation.x = -a;
+  });
   k.mesh(new THREE.SphereGeometry(0.02, 16, 12), light, [0, 0, 0], emitter);
   k.mesh(new THREE.ConeGeometry(0.012, 0.09, 12).rotateZ(-PI / 2), light, [0.05, 0, 0], emitter);
 

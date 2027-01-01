@@ -3,16 +3,16 @@
 // renderer makes a new view when it changes.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FULL_TURN, turnIn } from '../../maths/angles.ts';
 import { rampUp } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
+import { joined } from '../joined.ts';
 import { newReveal, revealed, type Reveal } from '../fx/reveal.ts';
 import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../../settings/settings.ts';
 import type { Theme } from '../../sim/world/theme.ts';
-import type { GameConfig } from '../../config/types.ts';
+import type { Color, GameConfig } from '../../config/types.ts';
 import { clamp } from '../../maths/util.ts';
 
 /** How far out from the middle the line starts and ends, in radii of the body. */
@@ -20,6 +20,18 @@ const REACH = 2.2;
 /** How much further out it starts for a body that is coming, whose glow would show already, and the share of the change in which it catches up. */
 const HIDDEN = 1.6,
   FIRST = 0.15;
+
+/**
+ * A dashed circle this far out, as one shape: one draw, and it reaches the GPU whole
+ * (as separate meshes, each dash was uploaded only once it came into view).
+ */
+function dashesAround(r: number): THREE.BufferGeometry {
+  const dashes = 48,
+    dash = FULL_TURN / dashes;
+  return joined(
+    Array.from({ length: dashes }, (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55)),
+  );
+}
 
 export class CentralBodyView {
   obj = new THREE.Group();
@@ -45,55 +57,53 @@ export class CentralBodyView {
     const at = game.centralBody;
     this.body = p;
     this.obj.position.set(at.x, at.y, 0);
-    const atmoColor = p.atmosphereColor ?? '#6ab8ff';
-    if (p.kind === 'planet') {
-      this.planet = new PlanetLook(p, lowPower);
-      this.obj.add(this.planet.obj);
-      this.spin = this.planet.spin;
-    } else {
-      this.look = p.kind === 'star' ? starView(p) : blackHoleView(p);
-      this.obj.add(this.look.obj);
-      this.spin = this.look.spin;
-    }
+    this.spin = this.addBody(p, lowPower);
 
-    // The slingshot zone: inside this dashed ring, ships fall faster, and engines are stronger and may pass top speed.
-    const sling = at.slingshot && at.slingshot.radiusMultiplier > 0 ? at.slingshot.radiusMultiplier : 0;
-    if (sling) {
-      const r = p.radius * sling,
-        dashes = 48,
-        mat = new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: 0.22, depthWrite: false });
-      const dash = FULL_TURN / dashes;
-      // One shape for all the dashes: one draw, and it reaches the GPU whole
-      // (as separate meshes, each dash was uploaded only once it came into view).
-      const parts = Array.from(
-        { length: dashes },
-        (_, i) => new THREE.RingGeometry(r - 1.2, r + 1.2, 6, 1, i * dash, dash * 0.55),
-      );
-      const ring = new THREE.Mesh(mergeGeometries(parts), mat);
-      for (const g of parts) g.dispose();
-      ring.position.z = -p.radius;
-      this.obj.add(ring);
-      this.slingRing = ring;
-    }
+    const sling = Math.max(0, at.slingshot?.radiusMultiplier ?? 0),
+      color = p.atmosphereColor ?? '#6ab8ff';
+    if (sling) this.slingRing = this.addSlingRing(p.radius, sling, color);
+    this.addGravityRings(p, clamp(p.mass / at.mass, 0.6, 1.6), sling, color);
+    this.reveal = newReveal(at.x, at.y);
+    this.revealAll();
+  }
 
-    // Ring spacing follows the body's size; brightness hints at its pull.
-    const pull = clamp(p.mass / at.mass, 0.6, 1.6);
+  /** Returns what turns of it. */
+  private addBody(p: Theme['centralBody'], lowPower: boolean): THREE.Object3D {
+    const shown =
+      p.kind === 'planet'
+        ? (this.planet = new PlanetLook(p, lowPower))
+        : (this.look = p.kind === 'star' ? starView(p) : blackHoleView(p));
+    this.obj.add(shown.obj);
+    return shown.spin;
+  }
+
+  /** The slingshot zone, out to `sling` radii: inside this dashed ring, ships fall faster, and engines are stronger and may pass top speed. */
+  private addSlingRing(radius: number, sling: number, color: Color): THREE.Mesh {
+    const ring = new THREE.Mesh(
+      dashesAround(radius * sling),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }),
+    );
+    ring.position.z = -radius;
+    this.obj.add(ring);
+    return ring;
+  }
+
+  /** Their spacing follows the body's size, and their brightness hints at its `pull`. */
+  private addGravityRings({ radius }: Theme['centralBody'], pull: number, sling: number, color: Color): void {
     for (const k of [2, 3.2, 4.6]) {
       if (sling && Math.abs(k - sling) < 0.5) continue; // the dashed slingshot ring stands in for it (by default the outer one)
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(p.radius * k - 0.6, p.radius * k + 0.6, 128),
-        new THREE.MeshBasicMaterial({
-          color: atmoColor,
-          transparent: true,
-          opacity: (0.16 / k) * pull,
-          depthWrite: false,
-        }),
+        new THREE.RingGeometry(radius * k - 0.6, radius * k + 0.6, 128),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: (0.16 / k) * pull, depthWrite: false }),
       );
-      ring.position.z = -p.radius;
+      ring.position.z = -radius;
       this.gravityRings.add(ring);
     }
     this.obj.add(this.gravityRings);
-    this.reveal = newReveal(at.x, at.y);
+  }
+
+  /** Have all of it show up and give way along the line. */
+  private revealAll(): void {
     this.obj.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const { material } = o;

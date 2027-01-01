@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { FULL_TURN, QUARTER_TURN } from '../../maths/angles.ts';
 import { markMoving, mergeHull } from './hull-merge.ts';
-import { dish, hatch, mast, row, steel } from './parts.ts';
+import { bar, dish, hatch, mast, ring, row, steel } from './parts.ts';
 import { sculpt } from './shapes.ts';
 import { layPlating, toolkit, type Toolkit, type XYZ } from './models.ts';
 import { buildRock } from './rocks.ts';
@@ -22,19 +22,27 @@ const PALE = '#b4bdca',
 /** Adds the model to `g`. `seed` picks the rock it stands on, if there is one. */
 type Builder = (k: Toolkit, g: THREE.Group, seed: number) => void;
 
-/** A straight bar between two spots. */
-function bar(k: Toolkit, g: THREE.Object3D, a: XYZ, b: XYZ, r: number, material: THREE.Material): void {
-  const from = new THREE.Vector3(...a),
-    to = new THREE.Vector3(...b),
-    way = to.clone().sub(from);
-  const m = k.mesh(new THREE.CylinderGeometry(r, r, way.length(), 8), material, from.lerp(to, 0.5).toArray(), g);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize());
-}
 /** A lamp in a halo of its light. */
 const lamp = (k: Toolkit, g: THREE.Object3D, at: XYZ, r: number, color: Color, bright = 2) => {
   k.mesh(new THREE.SphereGeometry(r, 10, 8), k.glow(color, bright, 1), at, g);
   k.mesh(new THREE.SphereGeometry(r * 2.4, 12, 8), k.glow(color, 0.5, 0.35), at, g);
 };
+/** A signal going out from `at`: two arcs to each side, each one further out more see-through, and glowing less by `fade`. */
+function signalArcs(
+  k: Toolkit,
+  g: THREE.Object3D,
+  at: XYZ,
+  color: Color,
+  { radii, tube, fade }: { radii: number[]; tube: number; fade: number },
+): void {
+  for (const [i, r] of radii.entries())
+    for (const s of [0, 2]) {
+      const arc = new THREE.TorusGeometry(r, tube, 6, 20, 1.1);
+      const m = k.mesh(arc, k.glow(color, 1.5 - i * fade, 0.95 - i * 0.3), at, g);
+      m.rotation.x = QUARTER_TURN * 0.62;
+      m.rotateZ(s * QUARTER_TURN - 0.55);
+    }
+}
 /** A tower of girders on a square foot, from `at` up. */
 function tower(
   k: Toolkit,
@@ -52,10 +60,10 @@ function tower(
     return [x + (i === 0 || i === 3 ? -w : w), y + (i < 2 ? -w : w), z + height * t];
   };
   for (let i = 0; i < 4; i++) {
-    bar(k, g, corner(i, 0), corner(i, 1), thick, material);
+    bar(k, g, corner(i, 0), corner(i, 1), { r: thick, material });
     for (let b = 0; b < bays; b++) {
-      bar(k, g, corner(i, b / bays), corner((i + 1) % 4, (b + 1) / bays), thick * 0.6, material);
-      bar(k, g, corner(i, (b + 1) / bays), corner((i + 1) % 4, (b + 1) / bays), thick * 0.6, material);
+      bar(k, g, corner(i, b / bays), corner((i + 1) % 4, (b + 1) / bays), { r: thick * 0.6, material });
+      bar(k, g, corner(i, (b + 1) / bays), corner((i + 1) % 4, (b + 1) / bays), { r: thick * 0.6, material });
     }
   }
 }
@@ -110,10 +118,10 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
         g,
       );
     }
-    bar(k, g, [0.52, 0.12, 0.36], [0.52, 0.12, 1], 0.045, yellow);
-    bar(k, g, [0.3, 0.12, 0.98], [1.08, -0.08, 0.98], 0.035, yellow);
-    bar(k, g, [0.52, 0.12, 1.14], [1.05, -0.08, 0.98], 0.014, metal);
-    bar(k, g, [0.96, -0.05, 0.98], [0.96, -0.05, 0.62], 0.012, metal);
+    bar(k, g, [0.52, 0.12, 0.36], [0.52, 0.12, 1], { r: 0.045, material: yellow });
+    bar(k, g, [0.3, 0.12, 0.98], [1.08, -0.08, 0.98], { r: 0.035, material: yellow });
+    bar(k, g, [0.52, 0.12, 1.14], [1.05, -0.08, 0.98], { r: 0.014, material: metal });
+    bar(k, g, [0.96, -0.05, 0.98], [0.96, -0.05, 0.62], { r: 0.012, material: metal });
     k.mesh(k.rbox(0.2, 0.18, 0.15, 0.02), k.hull('#4f7f9c'), [0.96, -0.05, 0.55], g);
     // Straps right round the rock.
     k.mesh(new THREE.TorusGeometry(0.9, 0.035, 8, 48), metal, [0, 0.05, -0.12], g).scale.set(1.02, 0.86, 1.6);
@@ -173,7 +181,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       g,
     );
     for (const s of SIDES) {
-      bar(k, g, [0, 0, 0.75], [s * 0.36, 0, 0.75], 0.03, metal);
+      bar(k, g, [0, 0, 0.75], [s * 0.36, 0, 0.75], { r: 0.03, material: metal });
       const wing = k.mesh(new THREE.BoxGeometry(0.62, 0.34, 0.02), cells, [s * 0.66, 0, 0.75], g);
       wing.rotation.x = 0.7;
       const frame = new THREE.Group();
@@ -190,7 +198,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       const s = new THREE.Group();
       s.rotation.z = a;
       g.add(s);
-      bar(k, s, [1, 0, 0], [1.14, 0, 0], 0.035, metal);
+      bar(k, s, [1, 0, 0], [1.14, 0, 0], { r: 0.035, material: metal });
       k.mesh(
         k.lathe(
           [
@@ -238,14 +246,14 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     for (const y of SIDES) {
       k.mesh(k.rbox(2.3, 0.2, 0.14, 0.03), dark, [0, y * 0.62, -0.46], g);
       row(k, g, [-1.1, y * 0.62, -0.37], [1.1, y * 0.62, -0.37], 24, [0.02, 0.2, 0.05], metal);
-      bar(k, g, [-1.13, y * 0.73, -0.3], [1.13, y * 0.73, -0.3], 0.01, orange);
+      bar(k, g, [-1.13, y * 0.73, -0.3], [1.13, y * 0.73, -0.3], { r: 0.01, material: orange });
       row(k, g, [-1.12, y * 0.73, -0.36], [1.12, y * 0.73, -0.36], 17, [0.012, 0.012, 0.13], orange);
       k.windows(g, [-1.08, y * 0.62 - 0.105, -0.46], [1.08, y * 0.62 - 0.105, -0.46], 16, 0.035, WARM);
     }
     for (let i = 0; i < 7; i++) {
       const x = -1 + i / 3;
-      bar(k, g, [x, -0.55, -0.46], [x, 0.55, -0.46], 0.03, metal);
-      if (i < 6) bar(k, g, [x, -0.55, -0.46], [x + 1 / 3, 0.55, -0.46], 0.016, metal);
+      bar(k, g, [x, -0.55, -0.46], [x, 0.55, -0.46], { r: 0.03, material: metal });
+      if (i < 6) bar(k, g, [x, -0.55, -0.46], [x + 1 / 3, 0.55, -0.46], { r: 0.016, material: metal });
     }
     k.mesh(k.rbox(0.36, 0.17, 0.17, 0.03), pale, [-0.45, -0.63, -0.31], g);
     k.windows(g, [-0.58, -0.72, -0.3], [-0.32, -0.72, -0.3], 5, 0.035, WARM);
@@ -254,7 +262,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     k.mesh(k.rbox(0.12, 0.14, 0.12, 0.015), k.hull('#c8963c'), [0.35, -0.62, -0.2], g);
     // The cradle that holds the hull.
     for (const x of [-0.7, -0.2, 0.3, 0.72])
-      for (const y of SIDES) bar(k, g, [x, y * 0.56, -0.42], [x, y * 0.24, -0.2], 0.03, orange);
+      for (const y of SIDES) bar(k, g, [x, y * 0.56, -0.42], [x, y * 0.24, -0.2], { r: 0.03, material: orange });
     const ship = new THREE.Group();
     ship.scale.setScalar(1.22);
     ship.position.set(-0.03, 0, 0.06);
@@ -308,17 +316,9 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
         [-0.08 - i * 0.1, 0, 0],
         ship,
       );
-    for (let i = 0; i < 10; i++) {
-      const a = (FULL_TURN * i) / 10;
-      bar(
-        k,
-        ship,
-        [-0.9, Math.cos(a) * 0.28, Math.sin(a) * 0.28 * flat],
-        [0, Math.cos(a) * 0.35, Math.sin(a) * 0.35 * flat],
-        0.011,
-        orange,
-      );
-    }
+    ring(10, 1, (c, s) => {
+      bar(k, ship, [-0.9, c * 0.28, s * 0.28 * flat], [0, c * 0.35, s * 0.35 * flat], { r: 0.011, material: orange });
+    });
     for (const z of [-0.1, 0.04]) k.mesh(new THREE.BoxGeometry(0.84, 0.5, 0.012), dark, [-0.46, 0, z], ship);
     k.mesh(
       k.lathe(
@@ -349,7 +349,8 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
         lamp(k, g, [x, y * 0.5, 0.68], 0.03, WARM);
       }
       for (const z of [0.7, 0.8])
-        for (const side of SIDES) bar(k, g, [x + side * 0.05, -0.66, z], [x + side * 0.05, 0.66, z], 0.016, orange);
+        for (const side of SIDES)
+          bar(k, g, [x + side * 0.05, -0.66, z], [x + side * 0.05, 0.66, z], { r: 0.016, material: orange });
       for (let i = 0; i < 8; i++)
         for (const side of SIDES)
           bar(
@@ -357,18 +358,17 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
             g,
             [x + side * 0.05, -0.64 + i * 0.16, i % 2 ? 0.7 : 0.8],
             [x + side * 0.05, -0.48 + i * 0.16, i % 2 ? 0.8 : 0.7],
-            0.01,
-            orange,
+            { r: 0.01, material: orange },
           );
     }
     for (const y of SIDES) {
-      bar(k, g, [-1.05, y * 0.6, 0.84], [1.05, y * 0.6, 0.84], 0.024, metal);
+      bar(k, g, [-1.05, y * 0.6, 0.84], [1.05, y * 0.6, 0.84], { r: 0.024, material: metal });
       row(k, g, [-0.98, y * 0.6, 0.87], [0.98, y * 0.6, 0.87], 9, [0.035, 0.035, 0.03], lamps);
     }
     k.mesh(k.rbox(0.14, 1.3, 0.07, 0.02), orange, [-0.4, 0, 0.9], g);
     k.mesh(k.rbox(0.2, 0.18, 0.13, 0.03), pale, [-0.4, -0.12, 0.98], g);
     for (const side of SIDES)
-      bar(k, g, [-0.4 + side * 0.09, -0.12, 0.88], [-0.4 + side * 0.13, -0.12, 0.52], 0.007, metal);
+      bar(k, g, [-0.4 + side * 0.09, -0.12, 0.88], [-0.4 + side * 0.13, -0.12, 0.52], { r: 0.007, material: metal });
     k.mesh(k.rbox(0.34, 0.24, 0.025, 0.01), plated, [-0.4, -0.12, 0.5], g).rotation.y = 0.12;
     for (const at of [
       [-0.12, -0.3, 0.14],
@@ -507,17 +507,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       k.mesh(new THREE.TorusGeometry(0.26 - z * 0.12, 0.03, 6, 4), metal, [0, 0, z], g).rotation.z = QUARTER_TURN / 2;
     k.mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.3, 6).rotateX(QUARTER_TURN), metal, [0, 0, 1.28], g);
     lamp(k, g, [0, 0, 1.44], 0.085, RED, 2.2);
-    for (const [i, r] of [0.34, 0.54].entries())
-      for (const s of [0, 2])
-        k
-          .mesh(
-            new THREE.TorusGeometry(r, 0.024, 6, 20, 1.1),
-            k.glow(RED, 1.5 - i * 0.5, 0.95 - i * 0.3),
-            [0, 0, 1.44],
-            g,
-          )
-          .rotation.set(QUARTER_TURN * 0.62, 0, 0),
-          g.children.at(-1)!.rotateZ(s * QUARTER_TURN - 0.55);
+    signalArcs(k, g, [0, 0, 1.44], RED, { radii: [0.34, 0.54], tube: 0.024, fade: 0.5 });
   },
 
   // A great dish on a rock, that listens, with a hut under it.
@@ -569,14 +559,11 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       const s = new THREE.Group();
       s.rotation.z = (FULL_TURN * i) / 12;
       bowl.add(s);
-      bar(k, s, [0.1, 0, -0.1], [0.34, 0, -0.05], 0.01, metal);
-      bar(k, s, [0.34, 0, -0.05], [0.63, 0, 0.12], 0.01, metal);
-      bar(k, s, [0.63, 0, 0.12], [0.87, 0, 0.345], 0.01, metal);
+      bar(k, s, [0.1, 0, -0.1], [0.34, 0, -0.05], { r: 0.01, material: metal });
+      bar(k, s, [0.34, 0, -0.05], [0.63, 0, 0.12], { r: 0.01, material: metal });
+      bar(k, s, [0.63, 0, 0.12], [0.87, 0, 0.345], { r: 0.01, material: metal });
     }
-    for (let i = 0; i < 3; i++) {
-      const a = (FULL_TURN * i) / 3 + 0.4;
-      bar(k, bowl, [Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0.18], [0, 0, 0.82], 0.02, metal);
-    }
+    ring(3, 0.72, (x, y) => bar(k, bowl, [x, y, 0.18], [0, 0, 0.82], { r: 0.02, material: metal }), 0, 0.4);
     k.mesh(
       k.disc(
         [
@@ -664,7 +651,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       const s = new THREE.Group();
       s.rotation.z = a;
       g.add(s);
-      bar(k, s, [0.5, 0, -0.08], [0.72, 0, -0.08], 0.05, metal);
+      bar(k, s, [0.5, 0, -0.08], [0.72, 0, -0.08], { r: 0.05, material: metal });
       const body = k.hull(['#7a8f9c', '#a0605a', '#8f86a8', '#7f9468', '#5f82a8', '#b08a4a'][i], { plating: 'scrap' });
       k.mesh(k.rbox(0.44, 0.26, 0.24, 0.05), body, [0.92, 0, -0.06], s);
       k.mesh(k.rbox(0.16, 0.18, 0.16, 0.04), metal, [1.18, 0, -0.06], s);
@@ -683,7 +670,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
         g,
       ).rotation.z = a;
     }
-    bar(k, g, [0, 0, 0.5], [0, 0, 1.02], 0.03, metal);
+    bar(k, g, [0, 0, 0.5], [0, 0, 1.02], { r: 0.03, material: metal });
     k.mesh(
       new THREE.TorusGeometry(0.17, 0.035, 8, 24).rotateX(QUARTER_TURN * 0.62),
       k.glow('#ff5ad0', 1.7, 1),
@@ -691,17 +678,23 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       g,
     );
     k.mesh(new THREE.OctahedronGeometry(0.08), k.glow('#ffe27a', 1.7, 1), [0, 0, 1.12], g);
-    for (let line = 0; line < 6; line++)
-      for (let i = 1; i < 6; i++) {
-        const a = (FULL_TURN * line) / 6 + 0.35,
-          t = i / 6;
-        k.mesh(
-          new THREE.SphereGeometry(0.034, 8, 6),
-          k.glow(colors[(i + line) % 5], 1.7, 1),
-          [Math.cos(a) * t * 0.95, Math.sin(a) * t * 0.95, 1 - t * 0.85 - Math.sin(t * Math.PI) * 0.16],
-          g,
-        );
-      }
+    ring(
+      6,
+      1,
+      (c, s, _, line) => {
+        for (let i = 1; i < 6; i++) {
+          const t = i / 6;
+          k.mesh(
+            new THREE.SphereGeometry(0.034, 8, 6),
+            k.glow(colors[(i + line) % 5], 1.7, 1),
+            [c * t * 0.95, s * t * 0.95, 1 - t * 0.85 - Math.sin(t * Math.PI) * 0.16],
+            g,
+          );
+        }
+      },
+      0,
+      0.35,
+    );
   },
 
   // What the precursors left: a needle split into four blades round a light, on carved steps under six bent horns, with writing that
@@ -916,19 +909,9 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     hatch(k, boat, [-0.1, 0, 0.34], 0.14);
     k.nozzle(boat, -0.68, 0, 0, 0.18);
     for (const s of SIDES) k.mesh(k.rbox(0.3, 0.26, 0.05, 0.02), pale, [-0.5, s * 0.42, 0], boat);
-    bar(k, g, [0.05, 0, 0.3], [0.05, 0, 0.92], 0.025, steel(k));
+    bar(k, g, [0.05, 0, 0.3], [0.05, 0, 0.92], { r: 0.025, material: steel(k) });
     lamp(k, g, [0.05, 0, 0.98], 0.1, AMBER, 2);
-    for (const [i, r] of [0.34, 0.56].entries())
-      for (const s of [0, 2]) {
-        const m = k.mesh(
-          new THREE.TorusGeometry(r, 0.026, 6, 20, 1.1),
-          k.glow(AMBER, 1.5 - i * 0.4, 0.95 - i * 0.3),
-          [0.05, 0, 0.98],
-          g,
-        );
-        m.rotation.x = QUARTER_TURN * 0.62;
-        m.rotateZ(s * QUARTER_TURN - 0.55);
-      }
+    signalArcs(k, g, [0.05, 0, 0.98], AMBER, { radii: [0.34, 0.56], tube: 0.026, fade: 0.4 });
   },
 
   // The nest of a beast, which lies in the middle of it: eggs that glow, in a ring of ribs and slime.

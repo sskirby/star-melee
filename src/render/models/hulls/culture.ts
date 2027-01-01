@@ -9,6 +9,7 @@ import type { HullBuilder } from './kit.ts';
 import { shell } from '../shapes.ts';
 import { lerp, wave, rampUp } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
+import { ring } from '../parts.ts';
 
 export const culture: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -166,23 +167,15 @@ export const culture: HullBuilder = (m, k) => {
   k.mesh(new THREE.TorusGeometry(0.235, 0.012, 10, 64).rotateY(PI / 2), pearl, [-1.055, 0, 0], g);
   const field = k.live(k.glow(m.engine, 1.2));
   k.mesh(new THREE.TorusGeometry(0.235, 0.017, 10, 64).rotateY(PI / 2), field, [-1.03, 0, 0], g);
-  for (let i = 0; i < 6; i++) {
-    const a = ((i + 0.5) / 6) * FULL_TURN,
-      y = Math.sin(a),
-      z = Math.cos(a);
-    k.mesh(
-      k.taperTube(
-        [V3(-0.86, y * 0.2, z * 0.115), V3(-0.95, y * 0.235, z * 0.2), V3(-1.01, y * 0.235, z * 0.235)],
-        0.016,
-        0.008,
-        16,
-        8,
-      ),
-      pearl,
-      [0, 0, 0],
-      g,
-    );
-  }
+  ring(
+    6,
+    1,
+    (z, y) => {
+      const vane = [V3(-0.86, y * 0.2, z * 0.115), V3(-0.95, y * 0.235, z * 0.2), V3(-1.01, y * 0.235, z * 0.235)];
+      k.mesh(k.taperTube(vane, 0.016, 0.008, 16, 8), pearl, [0, 0, 0], g);
+    },
+    0.5,
+  );
   k.mesh(
     k
       .lathe(

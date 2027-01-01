@@ -7,10 +7,9 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { dish, hatch, mast, pipe, row, steel, vent } from '../parts.ts';
+import { dish, hatch, mast, pipe, row, steel, vent, ring } from '../parts.ts';
 import { loft } from '../shapes.ts';
 import { lerp, wave } from '../../../maths/curves.ts';
-import { FULL_TURN } from '../../../maths/angles.ts';
 
 /** The hull's lines, stern to bow: [x, half width, deck height, keel depth]. */
 const LINES = [
@@ -129,15 +128,9 @@ export const battleship: HullBuilder = (m, k) => {
     g,
   );
   k.mesh(new THREE.TorusGeometry(0.103, 0.008, 8, 36).rotateY(PI / 2), red, [1.03, 0, 0.01], g);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * FULL_TURN;
-    k.mesh(
-      new THREE.BoxGeometry(0.07, 0.008, 0.012),
-      metal,
-      [1.035, Math.sin(a) * 0.076, 0.01 + Math.cos(a) * 0.076],
-      g,
-    ).rotation.x = -a;
-  }
+  ring(12, 0.076, (up, across, a) => {
+    k.mesh(new THREE.BoxGeometry(0.07, 0.008, 0.012), metal, [1.035, across, 0.01 + up], g).rotation.x = -a;
+  });
   const muzzle = k.mesh(
     new THREE.RingGeometry(0.045, 0.07, 32).rotateY(PI / 2),
     k.live(k.glow('#7fe0ff', 1.4, 0.8)),

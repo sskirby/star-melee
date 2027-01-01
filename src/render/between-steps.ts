@@ -149,13 +149,7 @@ export class BetweenSteps {
     }
     const known = this.count,
       { time, dt } = world;
-    // What appeared during the step (a shot) came from a step's flight behind where it is, at the ship that is drawn there.
-    for (const thing of thingsIn(world) as Thing[]) {
-      if (thing.id! < this.nextId || !(thing.vx || thing.vy)) continue;
-      const { before } = this.add(thing);
-      before.x = thing.x! - thing.vx! * dt;
-      before.y = thing.y! - thing.vy! * dt;
-    }
+    this.addNewcomers();
     const count = this.count;
     this.count = known;
     for (let i = 0; i < count; i++) {
@@ -168,6 +162,17 @@ export class BetweenSteps {
     } finally {
       world.time = time;
       for (let i = 0; i < count; i++) restore(moves[i].thing, moves[i].now);
+    }
+  }
+
+  /** What appeared during the step (a shot) came from a step's flight behind where it is, at the ship that is drawn there. */
+  private addNewcomers(): void {
+    const { world } = this;
+    for (const thing of thingsIn(world) as Thing[]) {
+      if (thing.id! < this.nextId || !(thing.vx || thing.vy)) continue;
+      const { before } = this.add(thing);
+      before.x = thing.x! - thing.vx! * world.dt;
+      before.y = thing.y! - thing.vy! * world.dt;
     }
   }
 

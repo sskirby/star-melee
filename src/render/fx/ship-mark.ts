@@ -2,8 +2,8 @@
 // dark edge, and the same size on screen however far the camera is.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FULL_TURN } from '../../maths/angles.ts';
+import { joined } from '../joined.ts';
 import { type ShipMark } from '../ship-marks.ts';
 
 /** Half the mark's width and height on screen, how thick its dark edge is, and its distance from the ship's ring or gauges, in CSS pixels. */
@@ -30,7 +30,7 @@ function shapeOf({ parts }: ShipMark): THREE.BufferGeometry {
     const a = (i / 8) * FULL_TURN;
     return copy(EDGE * Math.cos(a), EDGE * Math.sin(a), 0);
   });
-  return mergeGeometries([...edges, copy(0, 0, 1)]);
+  return joined([...edges, copy(0, 0, 1)]);
 }
 
 export class ShipMarkMesh {

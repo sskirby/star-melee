@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { canopy, plate, row, steel } from '../parts.ts';
+import { canopy, plate, row, steel, lineBetween } from '../parts.ts';
 import { wave } from '../../../maths/curves.ts';
 
 export const lightjet: HullBuilder = (m, k) => {
@@ -26,15 +26,8 @@ export const lightjet: HullBuilder = (m, k) => {
   // A lit strip from point to point at height z, and circuit traces with a pad at each end.
   const strip = (pts: [number, number][], z: number, width = 0.012, height = 0.01) => {
     for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1],
-        [x1, y1] = pts[i];
-      const s = k.mesh(
-        new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + width * 0.8, width, height),
-        neon,
-        [(x0 + x1) / 2, (y0 + y1) / 2, z],
-        g,
-      );
-      s.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      const { length, x, y, turn } = lineBetween(pts[i - 1], pts[i]);
+      k.mesh(new THREE.BoxGeometry(length + width * 0.8, width, height), neon, [x, y, z], g).rotation.z = turn;
     }
   };
   const circuit = (pts: [number, number][], z: number) => {

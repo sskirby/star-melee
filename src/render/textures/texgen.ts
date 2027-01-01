@@ -93,6 +93,22 @@ export const smooth = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * Which way a surface faces, into `out` (not yet of length 1): square to its slopes from `across` numbers before
+ * a point of `place` (x y z, point after point) to `across` after it, and likewise `down`.
+ */
+export function slopeNormal(place: Float32Array, at: number, across: number, down: number, out: number[]): void {
+  const ux = place[at + across] - place[at - across],
+    uy = place[at + across + 1] - place[at - across + 1],
+    uz = place[at + across + 2] - place[at - across + 2];
+  const vx = place[at + down] - place[at - down],
+    vy = place[at + down + 1] - place[at - down + 1],
+    vz = place[at + down + 2] - place[at - down + 2];
+  out[0] = uy * vz - uz * vy;
+  out[1] = uz * vx - ux * vz;
+  out[2] = ux * vy - uy * vx;
+}
+
 // ---------------------------------------------------------------- jobs
 
 /** One texture (or part of one) to make. */

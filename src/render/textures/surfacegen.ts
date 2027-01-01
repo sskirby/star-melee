@@ -138,7 +138,7 @@ function circuitHeight(N: number): Float32Array {
         if (d <= 5) h[at(cx + i, cy + j)] = d > 3 ? 0.42 : 0.52;
       }
   };
-  for (let n = 0; n < 70; n++) {
+  const trace = () => {
     let x = Math.floor(rng() * (N / S)) * S,
       y = Math.floor(rng() * (N / S)) * S;
     let dir = Math.floor(rng() * 4);
@@ -156,7 +156,8 @@ function circuitHeight(N: number): Float32Array {
       dir = (dir + (rng() < 0.5 ? 1 : 3)) % 4;
     }
     pad(x, y);
-  }
+  };
+  for (let n = 0; n < 70; n++) trace();
   return h;
 }
 
@@ -200,6 +201,51 @@ function nacreHeight(N: number): Float32Array {
   return h;
 }
 
+/** How high a surface stands at each place of the unit square. */
+type Relief = (u: number, v: number) => number;
+
+function fleshRelief(): Relief {
+  const a = tileNoise(21, 14, 3, true),
+    b = tileNoise(22, 32, 2);
+  return (u, v) => a(u, v) * 0.6 + b(u, v) * 0.4;
+}
+
+function chitinRelief(): Relief {
+  const a = tileNoise(33, 10, 3, true),
+    b = tileNoise(34, 32, 2);
+  return (u, v) => Math.pow(Math.max(0, a(u, v)), 3) * 0.8 + b(u, v) * 0.15;
+}
+
+/**
+ * Grooves follow the zero lines of two smooth noises, so they curve and
+ * swirl like engraving. Each noise is divided by its slope to get the
+ * distance to its line, so lines keep one width everywhere. A raised lip
+ * runs beside each groove and a faint hammered dimple covers the rest.
+ */
+function filigreeRelief(): Relief {
+  const a = tileNoise(58, 3, 2),
+    b = tileNoise(59, 7, 1),
+    d = tileNoise(60, 40, 2),
+    e = 1 / SKIN_SIZE;
+  const dist = (n: Relief, u: number, v: number) => {
+    const x = n(u, v);
+    return Math.abs(x) / (Math.hypot(n(u + e, v) - x, n(u, v + e) - x) / e + 1e-6);
+  };
+  const line = (x: number, w: number) => Math.exp(-((x / w) ** 2));
+  return (u, v) => {
+    const x = dist(a, u, v),
+      y = dist(b, u, v);
+    return line(x, 0.012) * 0.35 - line(x, 0.004) - line(y, 0.003) * 0.6 + line(y, 0.009) * 0.25 + d(u, v) * 0.03;
+  };
+}
+
+/** A relief as a height field of N x N. */
+function heightField(relief: Relief, N: number): Float32Array {
+  const h = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = relief(i / N, j / N);
+  return h;
+}
+
 /** Detail maps: `flesh` (wrinkled), `chitin` (ridged shell), `filigree`
  *  (flowing lines engraved into smooth, faintly hammered metal, for ornate
  *  alien hulls), `circuit` (panels and right-angled traces) and `nacre` (domed, overlapping plates). */
@@ -211,40 +257,6 @@ export function skinPixels(kind: SkinKind): SkinPixels {
   });
   if (kind === 'circuit') return maps(blur(circuitHeight(N), N), 10);
   if (kind === 'nacre') return maps(nacreHeight(N), 6);
-  const h = new Float32Array(N * N);
-  const fns: Record<Exclude<SkinKind, 'circuit' | 'nacre'>, () => (u: number, v: number) => number> = {
-    flesh: () => {
-      const a = tileNoise(21, 14, 3, true),
-        b = tileNoise(22, 32, 2);
-      return (u, v) => a(u, v) * 0.6 + b(u, v) * 0.4;
-    },
-    chitin: () => {
-      const a = tileNoise(33, 10, 3, true),
-        b = tileNoise(34, 32, 2);
-      return (u, v) => Math.pow(Math.max(0, a(u, v)), 3) * 0.8 + b(u, v) * 0.15;
-    },
-    // Grooves follow the zero lines of two smooth noises, so they curve and
-    // swirl like engraving. Each noise is divided by its slope to get the
-    // distance to its line, so lines keep one width everywhere. A raised lip
-    // runs beside each groove and a faint hammered dimple covers the rest.
-    filigree: () => {
-      const a = tileNoise(58, 3, 2),
-        b = tileNoise(59, 7, 1),
-        d = tileNoise(60, 40, 2),
-        e = 1 / N;
-      const dist = (n: (u: number, v: number) => number, u: number, v: number) => {
-        const x = n(u, v);
-        return Math.abs(x) / (Math.hypot(n(u + e, v) - x, n(u, v + e) - x) / e + 1e-6);
-      };
-      const line = (x: number, w: number) => Math.exp(-((x / w) ** 2));
-      return (u, v) => {
-        const x = dist(a, u, v),
-          y = dist(b, u, v);
-        return line(x, 0.012) * 0.35 - line(x, 0.004) - line(y, 0.003) * 0.6 + line(y, 0.009) * 0.25 + d(u, v) * 0.03;
-      };
-    },
-  };
-  const f = fns[kind](); // circuit and nacre returned above
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = f(i / N, j / N);
-  return maps(h, { flesh: 3, chitin: 4, filigree: 5 }[kind]);
+  const relief = { flesh: fleshRelief, chitin: chitinRelief, filigree: filigreeRelief }[kind];
+  return maps(heightField(relief(), N), { flesh: 3, chitin: 4, filigree: 5 }[kind]);
 }

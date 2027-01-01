@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { buildChunks } from '../models/rocks.ts';
-import { ParticlePool, type Particle } from '../particle-pool.ts';
+import { ParticlePool, sendFirst, type Particle } from '../particle-pool.ts';
 import { rampUp } from '../../maths/curves.ts';
 import { freeMaterial } from '../dispose.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
@@ -103,11 +103,7 @@ export class RockChunks {
     batch.visible = pool.live > 0;
     if (!batch.visible) return;
     batch.count = pool.live;
-    for (const a of [batch.instanceMatrix, batch.instanceColor!]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, pool.live * a.itemSize);
-      a.needsUpdate = true;
-    }
+    for (const a of [batch.instanceMatrix, batch.instanceColor!]) sendFirst(a, pool.live);
     // (A rock reaches at most half as far again as its size.)
     pool.bound((batch.boundingSphere ??= new THREE.Sphere()), widest * 1.6);
   }

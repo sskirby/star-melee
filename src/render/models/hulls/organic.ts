@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { sculpt, limb, paint } from '../shapes.ts';
+import { sculpt, limb, paint, pointAlong } from '../shapes.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
@@ -82,17 +82,12 @@ export const organic: HullBuilder = (m, k) => {
     [-0.03, 0.165],
     [-0.1, 0.15],
   ];
-  const lipAt = (u: number) => {
-    const i = Math.min(lip.length - 2, Math.floor(u * (lip.length - 1))),
-      f = u * (lip.length - 1) - i;
-    return [lerp(lip[i][0], lip[i + 1][0], f), lerp(lip[i][1], lip[i + 1][1], f)];
-  };
   k.mesh(
     sculpt(
       28,
       96,
       (u, v) => {
-        const [x, r] = lipAt(u),
+        const [x, r] = pointAlong(lip, u),
           a = v * FULL_TURN,
           pucker = 1 + 0.05 * Math.cos(a * 18) * u;
         return [x, Math.cos(a) * r * pucker, Math.sin(a) * r * pucker];

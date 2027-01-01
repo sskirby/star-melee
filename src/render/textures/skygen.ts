@@ -18,6 +18,7 @@ import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp } from '../../maths/curves.ts';
 import { makeRng, type Rng, clamp } from '../../maths/util.ts';
 import type { Color as ColorString } from '../../config/types.ts';
+import { smooth } from './texgen.ts';
 
 /** The picture's size in pixels. */
 export const SKY_W = 1920,
@@ -45,18 +46,16 @@ const GAS_HIDES = 25;
 const EARTH = [1, 0.62, 0.36] as const;
 
 type RGB = readonly [number, number, number];
-const smooth = (from: number, to: number, x: number): number => {
-  const t = clamp01((x - from) / (to - from));
-  return t * t * (3 - 2 * t);
-};
 /** The larger of two, with the crease between them rounded off over `k`: joins two shapes. */
 const smoothMax = (a: number, b: number, k: number): number => {
   const h = Math.max(0, k - Math.abs(a - b)) / k;
   return Math.max(a, b) + h * h * k * 0.25;
 };
 
+type PlaneNoise = (x: number, y: number) => number;
+
 /** Seeded 2D gradient noise, about -1 to 1. */
-function gradientNoise(seed: number): (x: number, y: number) => number {
+function gradientNoise(seed: number): PlaneNoise {
   const rng = makeRng(seed);
   const perm = new Uint8Array(512),
     gx = new Float32Array(256),
@@ -101,7 +100,7 @@ function gradientNoise(seed: number): (x: number, y: number) => number {
 }
 
 /** `octaves` layers of a noise, each half as strong and twice as fine as the last. */
-function fbm(noise: (x: number, y: number) => number, x: number, y: number, octaves: number): number {
+function fbm(noise: PlaneNoise, x: number, y: number, octaves: number): number {
   let sum = 0,
     amp = 0.5;
   for (let i = 0; i < octaves; i++) {
@@ -217,6 +216,12 @@ export function texture(seed: number) {
 /** How far the texture is dragged along by the broad swirls (see Broad's warp). */
 export const TEXTURE_WARP = 0.1;
 
+/** Where the stars that light a painting stand, in the nebula's own frame. */
+function lightAbove(rng: Rng, kind: NebulaKind): { u: number; v: number } {
+  if (kind === 'bubble') return { u: 0, v: 0.42 };
+  return kind === 'horsehead' ? { u: rng.range(-0.3, 0.3), v: 0.72 } : { u: rng.range(-0.35, 0.35), v: 0.7 };
+}
+
 /** Everything about a painting that its seed settles, and the broad strokes made from it. */
 export function plan({ kind, seed }: SkySpec) {
   const rng = makeRng(seed);
@@ -229,12 +234,7 @@ export function plan({ kind, seed }: SkySpec) {
   const foot = { x: side * rng.range(0.3, 0.5), y: -0.36 };
   const cos = Math.cos(turn),
     sin = Math.sin(turn);
-  const lightAt =
-    kind === 'bubble'
-      ? { u: 0, v: 0.42 }
-      : kind === 'horsehead'
-        ? { u: rng.range(-0.3, 0.3), v: 0.72 }
-        : { u: rng.range(-0.35, 0.35), v: 0.7 };
+  const lightAt = lightAbove(rng, kind);
   const light = { x: foot.x + lightAt.u * cos - lightAt.v * sin, y: foot.y + lightAt.u * sin + lightAt.v * cos };
   const shape = kind === 'pillars' ? pillars(rng) : kind === 'horsehead' ? horsehead(rng) : null;
   const radius = rng.range(0.27, 0.34);
@@ -292,6 +292,273 @@ export function plan({ kind, seed }: SkySpec) {
 /** Where the stars that light a painting are: right and up from its middle, in picture heights. */
 export const skyLight = (spec: SkySpec): { x: number; y: number } => plan(spec).light;
 
+/** Where each of the broad strokes sits among the numbers that a place of the grid keeps. */
+const DUST = 0,
+  GAS = 1,
+  HUE = 2,
+  FAR = 3,
+  WARP_X = 4,
+  WARP_Y = 5,
+  /** How much of the stars' light reaches the place, and how near it is to them. */
+  LIT = 6,
+  GLOW = 7,
+  /** How steeply the dust and the gas fall away towards the stars. */
+  DUST_FALL = 8,
+  GAS_FALL = 9,
+  THIN = 10,
+  HEART = 11,
+  FIELDS = 12;
+
+type Painting = ReturnType<typeof plan>;
+
+/** The broad strokes of a whole picture of W x H pixels: FIELDS numbers for every GRID-th pixel. */
+interface BroadField {
+  cols: number;
+  rows: number;
+  values: Float32Array;
+  W: number;
+  H: number;
+  aspect: number;
+}
+
+/** A painting's broad strokes on the grid, before any shadows. */
+function broadField({ broad, aspect }: Painting, W: number, H: number): BroadField {
+  const cols = Math.ceil(W / GRID) + 2,
+    rows = Math.ceil(H / GRID) + 2;
+  // The whole grid, whichever rows are wanted: a shadow can fall from anywhere.
+  const values = new Float32Array(cols * rows * FIELDS);
+  for (let j = 0, at = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++, at += FIELDS) {
+      const b = broad(((i * GRID) / W - 0.5) * aspect, (j * GRID) / H - 0.5);
+      values[at + DUST] = b.dust;
+      values[at + GAS] = b.gas;
+      values[at + HUE] = b.hue;
+      values[at + FAR] = b.far;
+      values[at + WARP_X] = b.warpX;
+      values[at + WARP_Y] = b.warpY;
+      values[at + THIN] = b.thin;
+      values[at + HEART] = b.heart;
+    }
+  return { cols, rows, values, W, H, aspect };
+}
+
+/** Lets the stars' light fall on the broad strokes: what reaches each place, and which slopes it lights. */
+function castShadows(field: BroadField, light: Place): void {
+  const { cols, rows, values, W, H, aspect } = field;
+  for (let j = 0, at = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++, at += FIELDS) {
+      const x = ((i * GRID) / W - 0.5) * aspect,
+        y = (j * GRID) / H - 0.5;
+      const to = towards(light, x, y);
+      values[at + LIT] = Math.exp(-dustTowards(field, x, y, to) * 14);
+      values[at + GLOW] = 1 / (1 + (to.dist / 0.42) ** 2);
+      lightSlopes(field, i, j, to);
+    }
+}
+
+/** How much dust is in the way from a place to the stars. */
+function dustTowards(field: BroadField, x: number, y: number, to: ReturnType<typeof towards>): number {
+  const { cols, rows, values, W, H, aspect } = field,
+    { dx, dy, dist } = to;
+  const STEPS = 24,
+    STEP = 0.018;
+  let inTheWay = 0;
+  for (let s = 1; s <= STEPS && s * STEP < dist; s++) {
+    const gi = Math.round((((x + dx * s * STEP) / aspect + 0.5) * W) / GRID),
+      gj = Math.round(((y + dy * s * STEP + 0.5) * H) / GRID);
+    if (gi < 0 || gj < 0 || gi >= cols || gj >= rows) break;
+    inTheWay += clamp(values[(gj * cols + gi) * FIELDS + DUST] + 0.004, 0, 0.06);
+  }
+  return inTheWay;
+}
+
+/** How steeply the dust and the gas fall away towards the stars at a place of the grid: such slopes are lit. */
+function lightSlopes(
+  { cols, rows, values, H }: BroadField,
+  i: number,
+  j: number,
+  to: { dx: number; dy: number },
+): void {
+  const at = (j * cols + i) * FIELDS;
+  const l = i ? -FIELDS : 0,
+    r = i < cols - 1 ? FIELDS : 0,
+    b = j ? -FIELDS * cols : 0,
+    t = j < rows - 1 ? FIELDS * cols : 0;
+  const fall = (k: number) =>
+    (facing(to, values[at + r + k] - values[at + l + k], values[at + t + k] - values[at + b + k]) / 2 / GRID) * H;
+  values[at + DUST_FALL] = fall(DUST);
+  values[at + GAS_FALL] = fall(GAS);
+}
+
+/** The broad strokes at a pixel, blended from the four places of the grid around it, into `into`. */
+function sampleField({ cols, values }: BroadField, px: number, py: number, into: Float32Array): void {
+  const gx = px / GRID,
+    gy = py / GRID,
+    i = Math.floor(gx),
+    j = Math.floor(gy),
+    u = gx - i,
+    v = gy - j;
+  const a = (j * cols + i) * FIELDS,
+    b = a + cols * FIELDS;
+  for (let k = 0; k < FIELDS; k++) {
+    const lo = values[a + k] + (values[a + FIELDS + k] - values[a + k]) * u,
+      hi = values[b + k] + (values[b + FIELDS + k] - values[b + k]) * u;
+    into[k] = lo + (hi - lo) * v;
+  }
+}
+
+/** One row of the texture of dust and gas, with one pixel to spare at its end. */
+interface TextureRow {
+  lumps: Float32Array;
+  fine: Float32Array;
+  /** 1 where nothing is painted, which saves most of the work. */
+  empty: Uint8Array;
+}
+const textureRow = (W: number): TextureRow => ({
+  lumps: new Float32Array(W + 1),
+  fine: new Float32Array(W + 1),
+  empty: new Uint8Array(W + 1),
+});
+
+/** The texture of a row, dragged along by the broad strokes' swirls. */
+function fillTextureRow(field: BroadField, brush: ReturnType<typeof texture>, py: number, into: TextureRow): void {
+  const { W, H, aspect } = field,
+    f = new Float32Array(FIELDS);
+  for (let px = 0; px <= W; px++) {
+    sampleField(field, px, py, f);
+    into.empty[px] = f[GAS] < 0.002 && f[FAR] < 0.002 && (f[DUST] < -0.12 || f[THIN] > 0.998) ? 1 : 0;
+    if (into.empty[px]) {
+      into.lumps[px] = into.fine[px] = 0;
+      continue;
+    }
+    const x = (px / W - 0.5) * aspect + f[WARP_X] * TEXTURE_WARP,
+      y = py / H - 0.5 + f[WARP_Y] * TEXTURE_WARP;
+    into.lumps[px] = brush.lumps(x, y);
+    into.fine[px] = brush.fine(x, y);
+  }
+}
+
+/** The colours that a sky is painted with. */
+interface Tints {
+  main: RGB[];
+  near: RGB[];
+  farOff: RGB[];
+  space: RGB;
+}
+
+function tintsOf({ palettes }: SkySpec): Tints {
+  const all = palettes.map((p) => p.map(rgb));
+  return { main: all[0], near: all[1 % all.length], farOff: all[2 % all.length], space: rgb(EMPTY_SPACE) };
+}
+
+/** One channel of the colour `t` of the way along a palette. */
+function ramp(p: RGB[], t: number, k: 0 | 1 | 2): number {
+  const at = clamp01(t) * (p.length - 1),
+    i = Math.floor(at);
+  return lerp(p[i][k], p[Math.min(p.length - 1, i + 1)][k], at - i);
+}
+
+/** What the streaks of a painting's gas are made with. */
+interface Curtain {
+  /** The way up the nebula. */
+  up: Place;
+  streaky: number;
+  f1: PlaneNoise;
+  f2: PlaneNoise;
+}
+
+/** The fine detail at a pixel: where it is, its texture, and how steeply that falls away towards the stars. */
+interface Detail {
+  x: number;
+  y: number;
+  lumps: number;
+  fine: number;
+  lumpFall: number;
+  fineFall: number;
+}
+
+/** What the light of a pixel is made of. */
+interface Light {
+  gas: number;
+  bright: number;
+  mixNear: number;
+  farBody: number;
+  cover: number;
+  rim: number;
+  haze: number;
+  skin: number;
+  /** A trace of noise, so that faint gradients don't show as steps. */
+  dither: number;
+  /** Red, green and blue, as they are put together. */
+  painted: number[];
+}
+
+/** How much a row of the texture faces the light at a pixel, by how it rises to the next pixel and to the row above. */
+const fallTowards = (to: { dx: number; dy: number }, row: Float32Array, above: Float32Array, px: number): number =>
+  facing(to, row[px + 1] - row[px], above[px] - row[px]);
+
+/** The glowing gas at a pixel: lumpy, streaked like a curtain's folds that run towards the stars, and lit from their side. */
+function lightGas(light: Light, { up, streaky, f1, f2 }: Curtain, f: Float32Array, detail: Detail): void {
+  const { x, y, lumps, fine, lumpFall, fineFall } = detail,
+    glow = f[GLOW];
+  let gas = f[GAS] * (1 + lumps * 0.5 + fine * 0.09);
+  const relief = f[GAS_FALL] * 0.1 + lumpFall * 0.012 + fineFall * 0.002;
+  const across = x * up.y - y * up.x + f[WARP_X] * 0.16,
+    along = x * up.x + y * up.y;
+  gas *=
+    1 + streaky * (f2(across * 17, along * 1.3) + 0.6 * f1(across * 43, along * 2) + 0.35 * f2(across * 95, along * 3));
+  gas = Math.max(0, gas) * (0.72 + 0.28 * f[LIT]);
+  const glare = gas * (0.2 + 0.8 * gas) * (0.06 + 0.75 * f[HEART] + 0.2 * glow) * Math.max(0.45, 1 + relief);
+  light.gas = gas;
+  light.bright = glare / (1 + 1.6 * glare); // held back, so that ships and shots stand out against it
+  // Near the stars the gas takes on the second colour set.
+  light.mixNear = clamp01(glow * 1.7 - 0.6 + f[HUE] * 0.9);
+  light.farBody = f[FAR] * (0.8 + lumps * 0.5 + fine * 0.1);
+}
+
+/** The dust at a pixel: how much it hides, how its lumps catch the light, and the haze boiling off its lit edges. */
+function lightDust(light: Light, f: Float32Array, { lumps, fine, lumpFall, fineFall }: Detail): void {
+  const height = f[DUST] + lumps * 0.03 + fine * 0.005,
+    glow = f[GLOW];
+  const cover = smooth(-0.006, 0.022, height) * (1 - f[THIN]);
+  const steep = 0.1 + f[DUST_FALL] * 0.3 + lumpFall * 0.024 + fineFall * 0.0025;
+  const slope = 0.5 * (steep + Math.sqrt(steep * steep + 0.02)); // no harsh line where a slope turns away
+  const reach = f[LIT] * (0.15 + 1.1 * glow);
+  light.cover = cover;
+  light.rim = cover * (1 - smooth(0.004, 0.03, height)) * slope * reach * 1.1;
+  light.haze = (1 - cover) * Math.exp(Math.min(0, height) * 40) * reach * 0.14 * (1 - f[THIN]);
+  light.skin =
+    cover *
+    ((0.0025 + 0.026 * glow * f[HEART]) * Math.max(0.25, 1 + lumps * 2 + fine * 0.3 + lumpFall * 0.03) +
+      0.3 * slope * reach);
+}
+
+/** Puts a pixel's light together in the sky's colours, into `out` at `o`. */
+function paintPixel(
+  out: Uint8ClampedArray,
+  o: number,
+  { main, near, farOff, space }: Tints,
+  { gas, bright, mixNear, farBody, cover, rim, haze, skin, dither, painted }: Light,
+): void {
+  const last = main.length - 1;
+  let gasLight = 0; // its brightest colour's
+  for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
+    const gasColor = ramp(main, gas * 0.72, k) * (1 - mixNear) + ramp(near, gas * 0.72, k) * mixNear;
+    const glowing = gasColor * bright * 0.95 + ramp(farOff, farBody * 0.62, k) * farBody * 0.34;
+    gasLight = Math.max(gasLight, glowing);
+    painted[k] =
+      glowing * (1 - cover * 0.97) +
+      rim * main[last][k] +
+      haze * (main[last][k] + main[Math.max(0, last - 1)][k]) * 0.6 +
+      skin * (main[Math.max(0, last - 1)][k] * 0.5 + 0.5 * EARTH[k]);
+  }
+  // Things behind shine through the thin gas and are lost in the thick, or they would look as if they were in front of it.
+  const pastDust = 1 - cover * 0.97,
+    pastGas = Math.exp(-gasLight * GAS_HIDES);
+  for (let k = 0; k < 3; k++) out[o + k] = srgb(painted[k] + space[k] * pastDust * (1 - pastGas)) + dither;
+  out[o + 3] = (1 - pastDust * pastGas) * 255;
+}
+
 /**
  * Rows y0..y1 (from the bottom) of the sky: how much light it adds, as sRGB, and in alpha how much
  * of what is behind it the dust and the glowing gas hide. So blend it as `picture + behind * (1 - alpha)`.
@@ -299,181 +566,57 @@ export const skyLight = (spec: SkySpec): { x: number; y: number } => plan(spec).
  */
 export function skyPixels(spec: SkySpec, y0 = 0, y1 = SKY_H, H = SKY_H): Uint8ClampedArray {
   const W = Math.round((H * SKY_W) / SKY_H);
-  const { broad, light, up, aspect, seed, kind } = plan(spec);
-  const cols = Math.ceil(W / GRID) + 2,
-    rows = Math.ceil(H / GRID) + 2;
-  // The whole grid, whichever rows are wanted: a shadow can fall from anywhere.
-  const FIELDS = 12,
-    grid = new Float32Array(cols * rows * FIELDS);
-  for (let j = 0, at = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++, at += FIELDS) {
-      const b = broad(((i * GRID) / W - 0.5) * aspect, (j * GRID) / H - 0.5);
-      grid[at] = b.dust;
-      grid[at + 1] = b.gas;
-      grid[at + 2] = b.hue;
-      grid[at + 3] = b.far;
-      grid[at + 4] = b.warpX;
-      grid[at + 5] = b.warpY;
-      grid[at + 10] = b.thin;
-      grid[at + 11] = b.heart;
-    }
-  // How much light reaches each place: look towards the stars and add up the dust in the way.
-  const STEPS = 24,
-    STEP = 0.018;
-  for (let j = 0, at = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++, at += FIELDS) {
-      const x = ((i * GRID) / W - 0.5) * aspect,
-        y = (j * GRID) / H - 0.5;
-      const to = towards(light, x, y),
-        { dx, dy, dist: d } = to;
-      let inTheWay = 0;
-      for (let s = 1; s <= STEPS && s * STEP < d; s++) {
-        const gi = Math.round((((x + dx * s * STEP) / aspect + 0.5) * W) / GRID),
-          gj = Math.round(((y + dy * s * STEP + 0.5) * H) / GRID);
-        if (gi < 0 || gj < 0 || gi >= cols || gj >= rows) break;
-        inTheWay += clamp(grid[(gj * cols + gi) * FIELDS] + 0.004, 0, 0.06);
-      }
-      grid[at + 6] = Math.exp(-inTheWay * 14);
-      grid[at + 7] = 1 / (1 + (d / 0.42) ** 2);
-      // How steeply the dust and the gas fall away towards the stars: such slopes are lit.
-      const l = i ? -FIELDS : 0,
-        r = i < cols - 1 ? FIELDS : 0,
-        b = j ? -FIELDS * cols : 0,
-        t = j < rows - 1 ? FIELDS * cols : 0;
-      const fall = (k: number) =>
-        (facing(to, grid[at + r + k] - grid[at + l + k], grid[at + t + k] - grid[at + b + k]) / 2 / GRID) * H;
-      grid[at + 8] = fall(0);
-      grid[at + 9] = fall(1);
-    }
+  const painting = plan(spec),
+    { aspect, seed } = painting;
+  const field = broadField(painting, W, H);
+  castShadows(field, painting.light);
 
-  const palettes = spec.palettes.map((p) => p.map(rgb));
-  const main = palettes[0],
-    near = palettes[1 % palettes.length],
-    farOff = palettes[2 % palettes.length];
-  const ramp = (p: RGB[], t: number, k: 0 | 1 | 2) => {
-    const at = clamp01(t) * (p.length - 1),
-      i = Math.floor(at);
-    return lerp(p[i][k], p[Math.min(p.length - 1, i + 1)][k], at - i);
+  const brush = texture(seed),
+    tints = tintsOf(spec);
+  const curtain: Curtain = {
+    up: painting.up,
+    streaky: painting.kind === 'horsehead' ? 0.5 : 0.14,
+    f1: brush.f1,
+    f2: brush.f2,
   };
-
-  const space = rgb(EMPTY_SPACE);
-  const { f1, f2, lumps: lumpsAt, fine: fineAt } = texture(seed);
   const out = new Uint8ClampedArray(W * (y1 - y0) * 4);
+  // All three are written over for every pixel.
   const f = new Float32Array(FIELDS),
-    painted = [0, 0, 0];
-  const sample = (px: number, py: number) => {
-    const gx = px / GRID,
-      gy = py / GRID,
-      i = Math.floor(gx),
-      j = Math.floor(gy),
-      u = gx - i,
-      v = gy - j;
-    const a = (j * cols + i) * FIELDS,
-      b = a + cols * FIELDS;
-    for (let k = 0; k < FIELDS; k++) {
-      const lo = grid[a + k] + (grid[a + FIELDS + k] - grid[a + k]) * u,
-        hi = grid[b + k] + (grid[b + FIELDS + k] - grid[b + k]) * u;
-      f[k] = lo + (hi - lo) * v;
-    }
-  };
-  // The texture of dust and gas, a row at a time so that its slope can be read off its neighbours:
-  // lumps like a cauliflower's, with round tops and creases between them, and a fine grain.
-  type Row = {
-    lumps: Float32Array;
-    fine: Float32Array;
-    /** 1 where nothing is painted, which saves most of the work. */
-    empty: Uint8Array;
-  };
-  const row = (): Row => ({
-    lumps: new Float32Array(W + 1),
-    fine: new Float32Array(W + 1),
-    empty: new Uint8Array(W + 1),
-  });
-  const fill = (py: number, into: Row) => {
-    for (let px = 0; px <= W; px++) {
-      sample(px, py);
-      into.empty[px] = f[1] < 0.002 && f[3] < 0.002 && (f[0] < -0.12 || f[10] > 0.998) ? 1 : 0;
-      if (into.empty[px]) {
-        into.lumps[px] = into.fine[px] = 0;
-        continue;
-      }
-      const x = (px / W - 0.5) * aspect + f[4] * TEXTURE_WARP,
-        y = py / H - 0.5 + f[5] * TEXTURE_WARP;
-      into.lumps[px] = lumpsAt(x, y);
-      into.fine[px] = fineAt(x, y);
-    }
-  };
-  let below = row(),
-    here = row();
-  fill(y0, below);
-  const streaky = kind === 'horsehead' ? 0.5 : 0.14;
-  const last = main.length - 1;
+    detail: Detail = { x: 0, y: 0, lumps: 0, fine: 0, lumpFall: 0, fineFall: 0 },
+    light: Light = {
+      gas: 0,
+      bright: 0,
+      mixNear: 0,
+      farBody: 0,
+      cover: 0,
+      rim: 0,
+      haze: 0,
+      skin: 0,
+      dither: 0,
+      painted: [0, 0, 0],
+    };
+  // The texture of the row being painted and of the one above, so that its slope can be read off its neighbours.
+  let below = textureRow(W),
+    here = textureRow(W);
+  fillTextureRow(field, brush, y0, below);
   for (let py = y0; py < y1; py++) {
-    fill(py + 1, here);
-    const grain = makeRng(seed + 7 + py); // a trace of noise, so that faint gradients don't show as steps
+    fillTextureRow(field, brush, py + 1, here);
+    const grain = makeRng(seed + 7 + py);
     for (let px = 0; px < W; px++) {
       if (below.empty[px]) continue;
-      sample(px, py);
-      const x = (px / W - 0.5) * aspect,
-        y = py / H - 0.5;
-      const lumps = below.lumps[px],
-        fine = below.fine[px],
-        height = f[0] + lumps * 0.03 + fine * 0.005,
-        hue = f[2],
-        far = f[3],
-        lit = f[6],
-        glow = f[7];
-      const to = towards(light, x, y);
+      sampleField(field, px, py, f);
+      detail.x = (px / W - 0.5) * aspect;
+      detail.y = py / H - 0.5;
+      detail.lumps = below.lumps[px];
+      detail.fine = below.fine[px];
+      const to = towards(painting.light, detail.x, detail.y);
+      detail.lumpFall = fallTowards(to, below.lumps, here.lumps, px) * H;
+      detail.fineFall = fallTowards(to, below.fine, here.fine, px) * H;
 
-      // Glowing gas, its billows lit from the stars' side.
-      const fall = (now: Float32Array, next: Float32Array) => facing(to, now[px + 1] - now[px], next[px] - now[px]) * H;
-      const lumpFall = fall(below.lumps, here.lumps),
-        fineFall = fall(below.fine, here.fine);
-      let gas = f[1] * (1 + lumps * 0.5 + fine * 0.09);
-      const relief = f[9] * 0.1 + lumpFall * 0.012 + fineFall * 0.002;
-      // A curtain's folds: streaks that run towards the stars.
-      const across = x * up.y - y * up.x + f[4] * 0.16,
-        along = x * up.x + y * up.y;
-      gas *=
-        1 +
-        streaky * (f2(across * 17, along * 1.3) + 0.6 * f1(across * 43, along * 2) + 0.35 * f2(across * 95, along * 3));
-      gas = Math.max(0, gas) * (0.72 + 0.28 * lit);
-      const glare = gas * (0.2 + 0.8 * gas) * (0.06 + 0.75 * f[11] + 0.2 * glow) * Math.max(0.45, 1 + relief);
-      const bright = glare / (1 + 1.6 * glare); // held back, so that ships and shots stand out against it
-      // Near the stars the gas takes on the second colour set.
-      const mixNear = clamp01(glow * 1.7 - 0.6 + hue * 0.9);
-      const farBody = far * (0.8 + lumps * 0.5 + fine * 0.1);
-
-      // Dust: how much it hides, how its lumps catch the light, and the haze boiling off its lit edges.
-      const cover = smooth(-0.006, 0.022, height) * (1 - f[10]);
-      const steep = 0.1 + f[8] * 0.3 + lumpFall * 0.024 + fineFall * 0.0025;
-      const slope = 0.5 * (steep + Math.sqrt(steep * steep + 0.02)); // no harsh line where a slope turns away
-      const reach = lit * (0.15 + 1.1 * glow);
-      const rim = cover * (1 - smooth(0.004, 0.03, height)) * slope * reach * 1.1;
-      const haze = (1 - cover) * Math.exp(Math.min(0, height) * 40) * reach * 0.14 * (1 - f[10]);
-      const skin =
-        cover *
-        ((0.0025 + 0.026 * glow * f[11]) * Math.max(0.25, 1 + lumps * 2 + fine * 0.3 + lumpFall * 0.03) +
-          0.3 * slope * reach);
-
-      const o = ((py - y0) * W + px) * 4,
-        dither = grain() - 0.5;
-      let gasLight = 0; // its brightest colour's
-      for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
-        const gasColor = ramp(main, gas * 0.72, k) * (1 - mixNear) + ramp(near, gas * 0.72, k) * mixNear;
-        const glowing = gasColor * bright * 0.95 + ramp(farOff, farBody * 0.62, k) * farBody * 0.34;
-        gasLight = Math.max(gasLight, glowing);
-        painted[k] =
-          glowing * (1 - cover * 0.97) +
-          rim * main[last][k] +
-          haze * (main[last][k] + main[Math.max(0, last - 1)][k]) * 0.6 +
-          skin * (main[Math.max(0, last - 1)][k] * 0.5 + 0.5 * EARTH[k]);
-      }
-      // Things behind shine through the thin gas and are lost in the thick, or they would look as if they were in front of it.
-      const pastDust = 1 - cover * 0.97,
-        pastGas = Math.exp(-gasLight * GAS_HIDES);
-      for (let k = 0; k < 3; k++) out[o + k] = srgb(painted[k] + space[k] * pastDust * (1 - pastGas)) + dither;
-      out[o + 3] = (1 - pastDust * pastGas) * 255;
+      lightGas(light, curtain, f, detail);
+      lightDust(light, f, detail);
+      light.dither = grain() - 0.5;
+      paintPixel(out, ((py - y0) * W + px) * 4, tints, light);
     }
     [below, here] = [here, below];
   }
@@ -497,6 +640,154 @@ const OLD = [1, 0.74, 0.46] as const,
   YOUNG = [0.5, 0.68, 1] as const,
   PINK = [1, 0.22, 0.4] as const;
 
+/** What the seed of a galaxy settles about its shape. */
+interface Galaxy {
+  n1: PlaneNoise;
+  n2: PlaneNoise;
+  seed: number;
+  /** The disc's tilt: 1 is face on. */
+  squash: number;
+  arms: number;
+  wind: number;
+  /** Which way round the arms go: 1 or -1. */
+  hand: number;
+  bar: number;
+  ringAt: number;
+  off: Place;
+}
+
+/** A place in a galaxy: on the picture (x and y, -1 to 1), and in its disc (dx, dy, how far out and how far round). */
+interface DiscPlace {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  r: number;
+  turn: number;
+  /** How far out in the bulge. */
+  ball: number;
+  mottle: number;
+}
+
+/** How much there is of each kind of thing at a place. */
+interface Starlight {
+  old: number;
+  young: number;
+  pink: number;
+  dust: number;
+}
+
+function placeInDisc({ n1, squash, hand }: Galaxy, x: number, y: number, into: DiscPlace): void {
+  const dx = x,
+    dy = y / squash;
+  into.x = x;
+  into.y = y;
+  into.dx = dx;
+  into.dy = dy;
+  into.r = Math.hypot(dx, dy);
+  into.turn = Math.atan2(dy, dx) * hand;
+  into.mottle = fbm(n1, dx * 7 + 20, dy * 7, 4);
+  // The bulge is a ball, so it is not squashed as flat as the disc.
+  into.ball = Math.hypot(x, y / (0.5 + squash / 2));
+}
+
+function ellipticalGalaxy(_: Galaxy, { r }: DiscPlace, light: Starlight): void {
+  light.old = 9 * Math.exp(-7.5 * Math.sqrt(r)) + 0.12 * Math.exp(-r * 4.5);
+}
+
+function edgeOnGalaxy({ n1, n2, seed }: Galaxy, { x, y }: DiscPlace, light: Starlight): void {
+  const warp = y + 0.03 * Math.sin(x * 3 + seed) * x,
+    thick = Math.abs(warp);
+  const along = Math.exp(-Math.abs(x) * 3);
+  light.old = 1.1 * along * Math.exp(-thick / 0.045) + 1.6 * Math.exp(-Math.hypot(x, y * 1.5) / 0.075);
+  light.young = 0.9 * Math.exp(-Math.abs(x) * 2) * Math.exp(-thick / 0.022) * (0.7 + 1.6 * fbm(n1, x * 14, y * 30, 4));
+  light.dust =
+    Math.exp(-(((warp + 0.012 * fbm(n2, x * 9, 3, 3)) / 0.016) ** 2)) *
+    (1 - smooth(0.45, 0.8, Math.abs(x))) *
+    (0.95 + fbm(n2, x * 22, y * 40, 3));
+}
+
+function irregularGalaxy({ n2, off }: Galaxy, { dx, dy, r, mottle }: DiscPlace, light: Starlight): void {
+  const cloud =
+    Math.exp(-((Math.hypot(dx - off.x, dy - off.y) / 0.42) ** 2)) * clamp01(0.5 + 1.9 * fbm(n2, dx * 3, dy * 3, 5));
+  light.old = 0.35 * Math.exp(-((r / 0.35) ** 2));
+  light.young = 1.1 * cloud;
+  light.pink = 1.6 * cloud * smooth(0.12, 0.5, mottle);
+  light.dust = 0.7 * smooth(0.0, 0.45, fbm(n2, dx * 5 + 40, dy * 5, 5));
+}
+
+function ringGalaxy({ n1, n2, ringAt }: Galaxy, { dx, dy, r, ball, mottle }: DiscPlace, light: Starlight): void {
+  const at = r + 0.05 * fbm(n2, dx * 3, dy * 3, 3),
+    ring = Math.exp(-(((at - ringAt) / 0.075) ** 2));
+  const spokes =
+    0.12 *
+    smooth(0.12, 0.3, r) *
+    (1 - smooth(ringAt - 0.1, ringAt, r)) *
+    clamp01(0.35 + 2.4 * fbm(n1, dx * 6 + 50, dy * 6, 4));
+  light.old = 1.7 * Math.exp(-ball / 0.075) + 0.12 * Math.exp(-r * 3);
+  light.young = ring * clamp01(0.6 + 1.8 * mottle) + spokes;
+  light.pink = 1.3 * ring * smooth(0.1, 0.5, fbm(n2, dx * 11, dy * 11, 4));
+}
+
+/** The old stars of a disc galaxy: a bulge of size `core`, and a disc as bright as `disc`. */
+function bulgeAndDisc({ r, ball }: DiscPlace, light: Starlight, core: number, disc: number): void {
+  light.old = 1.9 * Math.exp(-ball / core) + disc * Math.exp(-r / 0.3);
+}
+
+/** Arms from `start` out, wound tighter towards the middle, ragged, with dust along their inner edge. */
+function spiralArms({ n1, n2, arms, wind }: Galaxy, at: DiscPlace, light: Starlight, start: number): void {
+  const { dx, dy, r, turn, mottle } = at;
+  const wave = arms * (turn - wind * Math.log(Math.max(r, 0.02) / start)) + 2.6 * fbm(n2, dx * 2.6, dy * 2.6, 4);
+  const inArm = (0.5 + 0.5 * Math.cos(wave)) ** 2.5,
+    inDust = (0.5 + 0.5 * Math.cos(wave + 1.15)) ** 5;
+  const begun = smooth(start * 0.7, start * 1.6, r) * (1 - smooth(0.72, 1, r));
+  light.young = (2.1 * inArm * clamp01(0.55 + 2 * mottle) + 0.16) * begun * Math.exp(-r / 0.42);
+  light.pink = 3 * begun * inArm * smooth(0.12, 0.5, fbm(n1, dx * 15 + 5, dy * 15, 4)) * Math.exp(-r / 0.5);
+  light.dust = begun * clamp01(inDust * (0.8 + 2 * mottle) + 0.5 * smooth(0, 0.45, fbm(n2, dx * 9, dy * 9, 5)));
+}
+
+function spiralGalaxy(galaxy: Galaxy, at: DiscPlace, light: Starlight): void {
+  bulgeAndDisc(at, light, 0.075, 0.4);
+  spiralArms(galaxy, at, light, 0.07);
+}
+
+function barredGalaxy(galaxy: Galaxy, at: DiscPlace, light: Starlight): void {
+  const { bar } = galaxy;
+  bulgeAndDisc(at, light, 0.075, 0.4);
+  light.old += 0.9 * Math.exp(-(((at.dx / bar) ** 2) ** 2)) * Math.exp(-((at.dy / 0.05) ** 2));
+  spiralArms(galaxy, at, light, bar);
+}
+
+/** A smooth disc without arms, with one thin ring of dust. */
+function lenticularGalaxy(_: Galaxy, at: DiscPlace, light: Starlight): void {
+  bulgeAndDisc(at, light, 0.09, 0.3);
+  light.dust = 0.7 * Math.exp(-(((at.r - 0.33) / 0.03) ** 2)) * clamp01(0.5 + 2 * at.mottle);
+}
+
+const GALAXY_SHAPES: Record<GalaxyType, (galaxy: Galaxy, at: DiscPlace, light: Starlight) => void> = {
+  spiral: spiralGalaxy,
+  barred: barredGalaxy,
+  elliptical: ellipticalGalaxy,
+  edgeOn: edgeOnGalaxy,
+  irregular: irregularGalaxy,
+  ring: ringGalaxy,
+  lenticular: lenticularGalaxy,
+};
+
+/** The colour of a pixel of a galaxy, `away` from its middle, fading out towards the picture's edge. */
+function paintStarlight(out: Uint8ClampedArray, o: number, light: Starlight, tinted: RGB, away: number): void {
+  const { old, young, pink, dust } = light;
+  const fade = 1 - smooth(0.72, 1, away),
+    clear = 1 - 0.85 * clamp01(dust);
+  for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
+    const blue = YOUNG[k] * 0.55 + tinted[k] * 0.45,
+      red = 1 - (1 - clear) * (0.75 + k * 0.125); // dust lets red through best
+    out[o + k] = srgb(
+      Math.max(0, (OLD[k] * old + blue * Math.max(0, young)) * red + PINK[k] * pink * clear) * fade * 0.55,
+    );
+  }
+}
+
 /** A distant galaxy, already tilted, on black (it is added to what is behind it): size x size RGBA pixels. */
 export function galaxyPixels({ type, tint, seed, size }: GalaxySpec): Uint8ClampedArray {
   const rng = makeRng(seed),
@@ -504,13 +795,18 @@ export function galaxyPixels({ type, tint, seed, size }: GalaxySpec): Uint8Clamp
     n2 = gradientNoise(seed + 2);
   const out = new Uint8ClampedArray(size * size * 4);
   const tinted = rgb(tint);
-  const squash = type === 'elliptical' ? rng.range(0.55, 0.95) : rng.range(0.35, 0.95); // the disc's tilt: 1 is face on
+  const squash = type === 'elliptical' ? rng.range(0.55, 0.95) : rng.range(0.35, 0.95);
   const arms = type === 'barred' ? 2 : 2 + Math.floor(rng() * 2),
     wind = rng.range(2.6, 4.2),
     hand = rng() < 0.5 ? 1 : -1;
   const bar = 0.26,
     ringAt = rng.range(0.52, 0.66);
   const off = { x: rng.range(-0.15, 0.15), y: rng.range(-0.15, 0.15) };
+  const galaxy: Galaxy = { n1, n2, seed, squash, arms, wind, hand, bar, ringAt, off };
+  const shape = GALAXY_SHAPES[type];
+  // Both are written over for every pixel.
+  const at: DiscPlace = { x: 0, y: 0, dx: 0, dy: 0, r: 0, turn: 0, ball: 0, mottle: 0 },
+    light: Starlight = { old: 0, young: 0, pink: 0, dust: 0 };
   for (let py = 0; py < size; py++)
     for (let px = 0; px < size; px++) {
       const x = ((px + 0.5) / size) * 2 - 1,
@@ -519,78 +815,10 @@ export function galaxyPixels({ type, tint, seed, size }: GalaxySpec): Uint8Clamp
       const o = (py * size + px) * 4;
       out[o + 3] = 255;
       if (away >= 1) continue;
-      // Where in the disc this is, and how far out.
-      const dx = x,
-        dy = y / squash,
-        r = Math.hypot(dx, dy),
-        turn = Math.atan2(dy, dx) * hand;
-      const mottle = fbm(n1, dx * 7 + 20, dy * 7, 4);
-      let old = 0,
-        young = 0,
-        pink = 0,
-        dust = 0;
-      // The bulge is a ball, so it is not squashed as flat as the disc.
-      const ball = Math.hypot(x, y / (0.5 + squash / 2));
-      if (type === 'elliptical') {
-        old = 9 * Math.exp(-7.5 * Math.sqrt(r)) + 0.12 * Math.exp(-r * 4.5);
-      } else if (type === 'edgeOn') {
-        const warp = y + 0.03 * Math.sin(x * 3 + seed) * x,
-          thick = Math.abs(warp);
-        const along = Math.exp(-Math.abs(x) * 3);
-        old = 1.1 * along * Math.exp(-thick / 0.045) + 1.6 * Math.exp(-Math.hypot(x, y * 1.5) / 0.075);
-        young = 0.9 * Math.exp(-Math.abs(x) * 2) * Math.exp(-thick / 0.022) * (0.7 + 1.6 * fbm(n1, x * 14, y * 30, 4));
-        dust =
-          Math.exp(-(((warp + 0.012 * fbm(n2, x * 9, 3, 3)) / 0.016) ** 2)) *
-          (1 - smooth(0.45, 0.8, Math.abs(x))) *
-          (0.95 + fbm(n2, x * 22, y * 40, 3));
-      } else if (type === 'irregular') {
-        const cloud =
-          Math.exp(-((Math.hypot(dx - off.x, dy - off.y) / 0.42) ** 2)) *
-          clamp01(0.5 + 1.9 * fbm(n2, dx * 3, dy * 3, 5));
-        old = 0.35 * Math.exp(-((r / 0.35) ** 2));
-        young = 1.1 * cloud;
-        pink = 1.6 * cloud * smooth(0.12, 0.5, mottle);
-        dust = 0.7 * smooth(0.0, 0.45, fbm(n2, dx * 5 + 40, dy * 5, 5));
-      } else if (type === 'ring') {
-        const at = r + 0.05 * fbm(n2, dx * 3, dy * 3, 3),
-          ring = Math.exp(-(((at - ringAt) / 0.075) ** 2));
-        const spokes =
-          0.12 *
-          smooth(0.12, 0.3, r) *
-          (1 - smooth(ringAt - 0.1, ringAt, r)) *
-          clamp01(0.35 + 2.4 * fbm(n1, dx * 6 + 50, dy * 6, 4));
-        old = 1.7 * Math.exp(-ball / 0.075) + 0.12 * Math.exp(-r * 3);
-        young = ring * clamp01(0.6 + 1.8 * mottle) + spokes;
-        pink = 1.3 * ring * smooth(0.1, 0.5, fbm(n2, dx * 11, dy * 11, 4));
-      } else {
-        const disc = Math.exp(-r / 0.3),
-          smoothDisc = type === 'lenticular';
-        old = 1.9 * Math.exp(-ball / (smoothDisc ? 0.09 : 0.075)) + (smoothDisc ? 0.3 : 0.4) * disc;
-        if (type === 'barred') old += 0.9 * Math.exp(-(((dx / bar) ** 2) ** 2)) * Math.exp(-((dy / 0.05) ** 2));
-        if (smoothDisc) {
-          dust = 0.7 * Math.exp(-(((r - 0.33) / 0.03) ** 2)) * clamp01(0.5 + 2 * mottle);
-        } else {
-          // Arms wound tighter towards the middle, ragged, with dust along their inner edge.
-          const start = type === 'barred' ? bar : 0.07;
-          const wave =
-            arms * (turn - wind * Math.log(Math.max(r, 0.02) / start)) + 2.6 * fbm(n2, dx * 2.6, dy * 2.6, 4);
-          const inArm = (0.5 + 0.5 * Math.cos(wave)) ** 2.5,
-            inDust = (0.5 + 0.5 * Math.cos(wave + 1.15)) ** 5;
-          const begun = smooth(start * 0.7, start * 1.6, r) * (1 - smooth(0.72, 1, r));
-          young = (2.1 * inArm * clamp01(0.55 + 2 * mottle) + 0.16) * begun * Math.exp(-r / 0.42);
-          pink = 3 * begun * inArm * smooth(0.12, 0.5, fbm(n1, dx * 15 + 5, dy * 15, 4)) * Math.exp(-r / 0.5);
-          dust = begun * clamp01(inDust * (0.8 + 2 * mottle) + 0.5 * smooth(0, 0.45, fbm(n2, dx * 9, dy * 9, 5)));
-        }
-      }
-      const fade = 1 - smooth(0.72, 1, away),
-        clear = 1 - 0.85 * clamp01(dust);
-      for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
-        const blue = YOUNG[k] * 0.55 + tinted[k] * 0.45,
-          red = 1 - (1 - clear) * (0.75 + k * 0.125); // dust lets red through best
-        out[o + k] = srgb(
-          Math.max(0, (OLD[k] * old + blue * Math.max(0, young)) * red + PINK[k] * pink * clear) * fade * 0.55,
-        );
-      }
+      placeInDisc(galaxy, x, y, at);
+      light.old = light.young = light.pink = light.dust = 0;
+      shape(galaxy, at, light);
+      paintStarlight(out, o, light, tinted, away);
     }
   return out;
 }

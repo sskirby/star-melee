@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { canopy, collar } from '../parts.ts';
+import { canopy, collar, ring } from '../parts.ts';
 import { shell } from '../shapes.ts';
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
@@ -144,34 +144,31 @@ export const improbable: HullBuilder = (m, k) => {
     [0.77, 0.011, 5],
   ].map(([r, thick, beads]) => {
     const hoop = k.moving(new THREE.Group()),
-      ring = k.moving(new THREE.Group());
+      wheel = k.moving(new THREE.Group());
     hoop.position.x = -0.08;
     g.add(hoop);
-    hoop.add(ring);
-    k.mesh(new THREE.TorusGeometry(r, thick, 10, 96).rotateY(PI / 2), gold, [0, 0, 0], ring);
-    for (let i = 0; i < beads * 6; i++) {
-      const a = (i / (beads * 6)) * FULL_TURN,
-        y = Math.cos(a) * r,
-        z = Math.sin(a) * r;
+    hoop.add(wheel);
+    k.mesh(new THREE.TorusGeometry(r, thick, 10, 96).rotateY(PI / 2), gold, [0, 0, 0], wheel);
+    ring(beads * 6, r, (y, z, a, i) => {
       if (i % 6)
-        k.mesh(new THREE.BoxGeometry(thick * 2.3, thick * 0.5, thick * 2.3), shade, [0, y, z], ring).rotation.x = a;
+        k.mesh(new THREE.BoxGeometry(thick * 2.3, thick * 0.5, thick * 2.3), shade, [0, y, z], wheel).rotation.x = a;
       else {
         k.mesh(
           new THREE.SphereGeometry(thick * 1.5, 14, 10),
           k.glow((i / 6) % 2 ? '#ff7ad8' : '#7affe0', 1.3),
           [0, y, z],
-          ring,
+          wheel,
         );
         for (const s of [1, -1])
           k.mesh(
             new THREE.TorusGeometry(thick * 1.25, thick * 0.4, 5, 12).rotateX(PI / 2),
             gold,
             [0, Math.cos(a + (s * thick * 1.9) / r) * r, Math.sin(a + (s * thick * 1.9) / r) * r],
-            ring,
+            wheel,
           ).rotation.x = a;
       }
-    }
-    return { hoop, ring };
+    });
+    return { hoop, wheel };
   });
   const engines = [k.nozzle(g, -0.95, 0, 0, 0.13, 0.14)];
   return {
@@ -179,11 +176,11 @@ export const improbable: HullBuilder = (m, k) => {
     engines,
     update(t) {
       // Each hoop leans over, and the way it leans goes slowly round the hull, which it always clears.
-      hoops.forEach(({ hoop, ring }, i) => {
+      hoops.forEach(({ hoop, wheel }, i) => {
         const lean = 0.42 + 0.12 * wave(t, 0.7, i * 2),
           way = i ? 2.4 - t * 0.35 : t * 0.5;
         hoop.rotation.set(0, Math.cos(way) * lean, Math.sin(way) * lean);
-        ring.rotation.x = i ? -t * 0.6 : t * 0.9;
+        wheel.rotation.x = i ? -t * 0.6 : t * 0.9;
       });
       grip.rotation.z = t * 0.8;
     },

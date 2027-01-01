@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { collar, dish, hatch, mast, pipe, row, steel, vent } from '../parts.ts';
+import { collar, dish, hatch, mast, pipe, row, steel, vent, ring } from '../parts.ts';
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
@@ -288,12 +288,11 @@ export const reaver: HullBuilder = (m, k) => {
       [x, 0, 0.01],
       g,
     );
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * FULL_TURN + 0.2,
-      y = Math.sin(a) * 0.128,
-      z = 0.01 + Math.cos(a) * 0.128;
-    k.mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.27, 6).rotateZ(PI / 2), black, [-0.665, y, z], g);
-  }
+  const rod = (up: number, across: number) => {
+    const geo = new THREE.CylinderGeometry(0.007, 0.007, 0.27, 6).rotateZ(PI / 2);
+    k.mesh(geo, black, [-0.665, across, 0.01 + up], g);
+  };
+  ring(8, 0.128, rod, 0, 0.2);
   [-0.57, -0.655, -0.74].forEach((x, i) => {
     for (const side of [1, -1]) {
       if (i === 1 && side < 0) {

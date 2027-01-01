@@ -5,10 +5,22 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { collar, hatch, row, steel } from '../parts.ts';
+import { collar, hatch, row, steel, ring } from '../parts.ts';
 import { radiusAt } from '../shapes.ts';
 import { lerp } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
+
+/**
+ * A group to build a pylon flat in, with its span along +y: tilted up about x so that +y runs from `root` to `tip`
+ * (each [y, z]), and mirrored to starboard. Also how long that span is.
+ */
+function tilted(side: number, root: [number, number], tip: [number, number]) {
+  const pylon = new THREE.Group();
+  pylon.position.set(0, root[0], root[1]);
+  pylon.scale.y = side;
+  pylon.rotation.x = Math.atan2(tip[1] - root[1], Math.abs(tip[0] - root[0])) * side;
+  return { pylon, span: Math.hypot(tip[0] - root[0], tip[1] - root[1]) };
+}
 
 export const saucer: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -56,32 +68,31 @@ export const saucer: HullBuilder = (m, k) => {
     o.rotation.z = a;
     return o;
   };
+  /** Bends a flat shape drawn round the saucer's middle down onto its top. */
+  const lay = (geo: THREE.BufferGeometry, lift: number) => {
+    const p = geo.attributes.position;
+    for (let j = 0; j < p.count; j++) p.setZ(j, top(Math.hypot(p.getX(j), p.getY(j))) + lift);
+    geo.computeVertexNormals();
+    return geo;
+  };
   // Concentric seams, spokes, and the painted rings.
   for (const r of [0.6, 0.53, 0.4, 0.315, 0.25])
     k.mesh(new THREE.TorusGeometry(r, 0.0022, 4, 96), seam, [sx, 0, top(r) + 0.001], g);
   k.mesh(new THREE.TorusGeometry(0.46, 0.008, 6, 96), blue, [sx, 0, top(0.46)], g);
   k.mesh(new THREE.TorusGeometry(0.185, 0.007, 6, 64), blue, [sx, 0, top(0.185)], g);
-  for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) / 24) * FULL_TURN,
-      inner = top(0.33),
+  const spokeAt = (x: number, y: number, a: number) => {
+    const inner = top(0.33),
       outer = top(0.58),
       spoke = new THREE.BoxGeometry(Math.hypot(0.25, inner - outer), 0.003, 0.004);
-    const s = k.mesh(
-      spoke.rotateY(Math.atan2(inner - outer, 0.25)),
-      seam,
-      [sx + Math.cos(a) * 0.455, Math.sin(a) * 0.455, (inner + outer) / 2 + 0.003],
-      g,
-    );
+    const s = k.mesh(spoke.rotateY(Math.atan2(inner - outer, 0.25)), seam, [sx + x, y, (inner + outer) / 2 + 0.003], g);
     s.rotation.z = a;
-  }
+  };
+  ring(24, 0.455, spokeAt, 0.5);
   // Tinted panels between the spokes, phaser strips, lifeboat hatches and windows, all the way round.
   for (let i = 0; i < 24; i += 2) {
     const a = (i / 24) * FULL_TURN,
       arc = new THREE.RingGeometry(0.475, 0.525, 8, 1, a - 0.1, 0.2);
-    const p = arc.attributes.position;
-    for (let j = 0; j < p.count; j++) p.setZ(j, top(Math.hypot(p.getX(j), p.getY(j))) + 0.003);
-    arc.computeVertexNormals();
-    k.mesh(arc, shade, [sx, 0, 0], g);
+    k.mesh(lay(arc, 0.003), shade, [sx, 0, 0], g);
   }
   for (const side of [1, -1]) {
     const strip = new THREE.TorusGeometry(0.565, 0.006, 5, 48, 1.5);
@@ -187,12 +198,7 @@ export const saucer: HullBuilder = (m, k) => {
     // Built flat with its span along +y, then tilted up about x around its root.
     const ny = side * 0.38,
       nz = 0.12;
-    const root: [number, number] = [side * 0.04, -0.1];
-    const span = Math.hypot(ny - root[0], nz - 0.05 - root[1]);
-    const pylon = new THREE.Group();
-    pylon.position.set(0, root[0], root[1]);
-    pylon.scale.y = side;
-    pylon.rotation.x = Math.atan2(nz - 0.05 - root[1], Math.abs(ny - root[0])) * side;
+    const { pylon, span } = tilted(side, [side * 0.04, -0.1], [ny, nz - 0.05]);
     g.add(pylon);
     k.mesh(
       k.slab(

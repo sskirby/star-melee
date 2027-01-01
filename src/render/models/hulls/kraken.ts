@@ -6,9 +6,35 @@
 import * as THREE from 'three';
 import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { spines } from '../parts.ts';
+import { spines, ring } from '../parts.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
+import type { Noise } from '../../textures/texgen.ts';
+
+/**
+ * The `i`th carapace plate, from the front: a half shell of `l` along, `w` to each side and `h` high, ridged from its
+ * spine down to a scalloped rim, darker at the root and paler at the lip.
+ */
+function carapace(noise: Noise, i: number, l: number, w: number, h: number): THREE.BufferGeometry {
+  const shell = new THREE.SphereGeometry(1, 72, 28, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2);
+  const p = shell.attributes.position,
+    col = new Float32Array(p.count * 3);
+  for (let j = 0; j < p.count; j++) {
+    const px = p.getX(j),
+      py = p.getY(j),
+      pz = p.getZ(j),
+      out = Math.abs(py);
+    const ridge = 0.03 * Math.cos(out * 22) * (1 - pz) + 0.05 * noise.fbm(px * 3 + i * 5, py * 3, pz * 3, 3);
+    const lip = clamp01((-px - 0.35) / 0.5) * pz; // the trailing edge flares up over the next plate
+    const scale = 1 + ridge;
+    p.setXYZ(j, px * scale * l - 0.02 * out, py * scale * w, pz * h * (1 + ridge) + lip * 0.035);
+    const tone = lerp(0.62, 1.25, clamp01(0.45 - px * 0.6 + noise.fbm(px * 5, py * 5 + i, pz * 5, 2)));
+    col.set([tone, tone * 0.92, tone], j * 3);
+  }
+  shell.computeVertexNormals();
+  shell.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return shell;
+}
 
 export const kraken: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -27,8 +53,7 @@ export const kraken: HullBuilder = (m, k) => {
   const girth = (x: number) => Math.sqrt(Math.max(0, 1 - (x / 0.675) ** 2));
   k.mesh(k.lumpy(0.5, 0.18, 21, 6), flesh, [0, 0, -0.02], g).scale.set(1.35, 0.85, 0.42);
 
-  // Carapace plates, front to back, each a half shell that hugs the back,
-  // ridged from its spine down to a scalloped rim, darker at the root and paler at the lip.
+  // Carapace plates, front to back, each hugging the back.
   const z0 = -0.03,
     noise = makeNoise(77);
   [
@@ -42,24 +67,7 @@ export const kraken: HullBuilder = (m, k) => {
       h = 0.03 + 0.21 * f - z0,
       w = 0.425 * f + 0.045,
       l = r * 0.62;
-    const shell = new THREE.SphereGeometry(1, 72, 28, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2);
-    const p = shell.attributes.position,
-      col = new Float32Array(p.count * 3);
-    for (let j = 0; j < p.count; j++) {
-      const px = p.getX(j),
-        py = p.getY(j),
-        pz = p.getZ(j),
-        out = Math.abs(py);
-      const ridge = 0.03 * Math.cos(out * 22) * (1 - pz) + 0.05 * noise.fbm(px * 3 + i * 5, py * 3, pz * 3, 3);
-      const lip = clamp01((-px - 0.35) / 0.5) * pz; // the trailing edge flares up over the next plate
-      const scale = 1 + ridge;
-      p.setXYZ(j, px * scale * l - 0.02 * out, py * scale * w, pz * h * (1 + ridge) + lip * 0.035);
-      const tone = lerp(0.62, 1.25, clamp01(0.45 - px * 0.6 + noise.fbm(px * 5, py * 5 + i, pz * 5, 2)));
-      col.set([tone, tone * 0.92, tone], j * 3);
-    }
-    shell.computeVertexNormals();
-    shell.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    k.mesh(shell, chitin, [x, 0, z0], g);
+    k.mesh(carapace(noise, i, l, w, h), chitin, [x, 0, z0], g);
     // Bone spines down the back and out to each side.
     spines(k, g, [x + l * 0.3, 0, z0 + h * 0.95], [x - l * 0.45, 0, z0 + h * 0.95], 3, 0.026, 0.05, bone, 0.95);
     for (const side of [1, -1]) {
@@ -152,16 +160,15 @@ export const kraken: HullBuilder = (m, k) => {
 
   // The maw: a ring of lips and teeth round a glowing gullet, inside the crown of tentacles.
   k.mesh(new THREE.TorusGeometry(0.105, 0.03, 12, 36).rotateY(PI / 2).scale(1, 1, 0.8), flesh, [0.62, 0, 0], g);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * FULL_TURN;
+  ring(16, 1, (c, s, a) => {
     const tooth = k.mesh(
       new THREE.ConeGeometry(0.011, 0.075, 6).translate(0, 0.03, 0).rotateZ(-PI / 2 + 0.5),
       bone,
-      [0.63, Math.cos(a) * 0.1, Math.sin(a) * 0.08],
+      [0.63, c * 0.1, s * 0.08],
       g,
     );
     tooth.rotation.x = a + PI;
-  }
+  });
   const limb = (pts: THREE.Vector3[], r: number, mat: THREE.Material, pivot: THREE.Group) => {
     k.mesh(k.taperTube(pts, r, r * 0.1, 32, 12), mat, [0, 0, 0], pivot);
     // Suckers and barbs along it.
@@ -173,22 +180,26 @@ export const kraken: HullBuilder = (m, k) => {
     }
   };
   const tentacles: { pivot: THREE.Group; phase: number }[] = [];
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * FULL_TURN;
-    const pivot = k.moving(new THREE.Group());
-    pivot.position.set(0.6, Math.cos(a) * 0.15, Math.sin(a) * 0.07);
-    const dy = Math.cos(a) * 0.2,
-      dz = Math.sin(a) * 0.05,
-      reach = i % 2 ? 1 : 0.8;
-    limb(
-      [V3(0, 0, 0), V3(0.15 * reach, dy * 0.6, dz), V3(0.32 * reach, dy, dz * 0.5), V3(0.46 * reach, dy * 0.55, 0)],
-      0.036,
-      flesh,
-      pivot,
-    );
-    g.add(pivot);
-    tentacles.push({ pivot, phase: i * 1.1 });
-  }
+  ring(
+    8,
+    1,
+    (c, s, _, i) => {
+      const pivot = k.moving(new THREE.Group());
+      pivot.position.set(0.6, c * 0.15, s * 0.07);
+      const dy = c * 0.2,
+        dz = s * 0.05,
+        reach = i % 2 ? 1 : 0.8;
+      limb(
+        [V3(0, 0, 0), V3(0.15 * reach, dy * 0.6, dz), V3(0.32 * reach, dy, dz * 0.5), V3(0.46 * reach, dy * 0.55, 0)],
+        0.036,
+        flesh,
+        pivot,
+      );
+      g.add(pivot);
+      tentacles.push({ pivot, phase: i * 1.1 });
+    },
+    0.5,
+  );
   const maw = k.moving(k.mesh(new THREE.CircleGeometry(0.095, 28), k.glow('#ff6bd0', 1.6), [0.645, 0, 0], g));
   maw.rotation.y = PI / 2;
   // Propulsion fronds, rooted in a knot of flesh round the glowing siphon.

@@ -81,6 +81,13 @@ export function raised(
   );
 }
 
+/** The point `u` of the way (0 to 1) along a line through `points`, each stretch of it an equal share of `u`. */
+export function pointAlong(points: number[][], u: number): [number, number] {
+  const i = Math.min(points.length - 2, Math.floor(u * (points.length - 1))),
+    f = u * (points.length - 1) - i;
+  return [lerp(points[i][0], points[i + 1][0], f), lerp(points[i][1], points[i + 1][1], f)];
+}
+
 /** The radius of a lathe's `profile` at x. */
 export function radiusAt(profile: [number, number][], x: number): number {
   const i = Math.max(
