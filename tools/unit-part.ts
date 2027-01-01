@@ -12,8 +12,9 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
 import { run } from 'node:test';
 import { spec } from 'node:test/reporters';
 import { noted, shareOf } from './deal.ts';
@@ -35,6 +36,19 @@ const PATIENCE = 8 * 60;
 export const TEST_FILES = '{unit,integration}/**/*.test.ts';
 export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
+/** Where the test files' processes leave the code that they compiled for each other. */
+const COMPILED = join(import.meta.dirname, '../node_modules/.cache/node-compile');
+/** That folder is emptied when it has more files than this. A run of all tests leaves about 4,000, and adds some hundreds each time, for what tests write in new folders. */
+const MOST_COMPILED = 12_000;
+
+/** The environment of the test files' processes, which share the code they compile, as starting one is mostly compiling: with the whole game 1 s of
+ *  the processor, or 0.5 s with this. Node compiles a changed file anew, and leaves this out by itself while it measures coverage. */
+export function testEnv(folder = COMPILED, most = MOST_COMPILED): NodeJS.ProcessEnv {
+  const held = globSync('**', { cwd: folder, withFileTypes: true }).filter((f) => f.isFile()).length;
+  if (held > most) rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); // (another run may be writing there)
+  return { NODE_COMPILE_CACHE: folder, ...process.env };
+}
+
 /** The files that part `part` (from 1) of `parts` runs, slowest first, given how many seconds the slow ones take. */
 export const dealFiles = (
   files: string[],
@@ -48,7 +62,7 @@ async function runInOrder(files: string[], patience: number): Promise<boolean> {
   let passed = false;
   const stop = new AbortController(),
     running = new Set<string>();
-  const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal });
+  const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal, env: testEnv() });
   // (These two come at once. The rest is held back until the files before it have ended.)
   tests.on('test:dequeue', ({ name, nesting }) => {
     if (!nesting && files.includes(name)) running.add(name);
@@ -82,12 +96,16 @@ export function coreSeconds(printed: string): number {
 /** How many seconds of one core each file takes, with others beside it. */
 async function timeFiles(files: string[]): Promise<Record<string, number>> {
   const left = [...files],
+    env = testEnv(),
     took: Record<string, number> = {},
     failed: string[] = [];
   await Promise.all(
     Array.from({ length: CI_CORES }, async () => {
       for (let file = left.shift(); file && !failed.length; file = left.shift()) {
-        const child = spawn('bash', ['-c', TIMED, process.execPath, file], { stdio: ['ignore', 'ignore', 'pipe'] });
+        const child = spawn('bash', ['-c', TIMED, process.execPath, file], {
+          stdio: ['ignore', 'ignore', 'pipe'],
+          env,
+        });
         let said = '';
         child.stderr.on('data', (data) => {
           said += data;

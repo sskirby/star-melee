@@ -14,7 +14,7 @@ import { once } from 'node:events';
 import { availableParallelism } from 'node:os';
 import { globSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { TEST_FILES } from './unit-part.ts';
+import { TEST_FILES, testEnv } from './unit-part.ts';
 
 const args = process.argv.slice(2);
 const options = args.filter((a) => a.startsWith('-')),
@@ -34,7 +34,7 @@ const atOnce = `--test-concurrency=${availableParallelism()}`;
 const child = spawn(
   process.execPath,
   ['--test', '--test-reporter=spec', atOnce, ...options, ...(files.length ? files : [TEST_FILES])],
-  { stdio: ['inherit', whole ? 'inherit' : 'pipe', 'inherit'] },
+  { stdio: ['inherit', whole ? 'inherit' : 'pipe', 'inherit'], env: testEnv() },
 );
 
 // Stopped by hand, node names the files that were still running. Ctrl-C reaches it by itself.

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coreSeconds, dealFiles, testFiles } from '../../tools/unit-part.ts';
+import { coreSeconds, dealFiles, testEnv, testFiles } from '../../tools/unit-part.ts';
 
 const root = new URL('../../', import.meta.url);
 const files = ['a', 'b', 'c', 'd'].map((f) => `unit/${f}.test.ts`);
@@ -54,13 +54,15 @@ test('the list of slow unit test files names real ones', () => {
   );
 });
 
+const CACHE = fileURLToPath(new URL('node_modules/.cache/node-compile', root));
+
 const PASSES = "test('fine', () => {});",
   FAILS = "test('bad', () => { throw new Error('no energy'); });";
 
 /** A folder with these test files (their names and code), one of CI's own checks, and a list of slow files. */
 function smallFolder(t: TestContext, files: Record<string, string>, slow = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'unit-part-'));
-  t.after(() => rmSync(folder, { recursive: true }));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(join(folder, 'unit'));
   writeFileSync(join(folder, 'unit/slow-files.json'), JSON.stringify(slow));
   for (const [name, code] of Object.entries({ ci: "test('CI is checked', () => {});", ...files }))
@@ -70,20 +72,55 @@ function smallFolder(t: TestContext, files: Record<string, string>, slow = {}) {
 
 /** Runs the tool in that folder. */
 function tool(cwd: string, ...args: string[]) {
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
+  const { NODE_TEST_CONTEXT: _, NODE_COMPILE_CACHE: __, ...env } = process.env; // (or it would think that it is a test file itself, and share compiled code as we do)
   return spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), ...args], {
     cwd,
     encoding: 'utf8',
-    env,
+    env: { ...env, NODE_V8_COVERAGE: undefined }, // (left out, node would pass on its own, and share nothing)
     timeout: 40_000,
   });
 }
+
+/** A test that fails if its process keeps no compiled code in our own folder for it. */
+const KEEPS = `const { getCompileCacheDir } = await import('node:module');
+  test('keeps', () => { if (!getCompileCacheDir()?.startsWith(${JSON.stringify(CACHE)})) throw new Error('kept in ' + getCompileCacheDir()); });`;
 
 /** Runs a part of these test files, as a machine of CI does. */
 const runPart = (t: TestContext, files: Record<string, string>, part = '1', parts = '1', slow = {}) =>
   tool(smallFolder(t, files, slow), part, parts);
 
 test('a machine whose tests all pass, passes', (t) => assert.equal(runPart(t, { a: PASSES }).status, 0));
+
+test('test files share the code that they compiled', (t) => {
+  const { status, stdout } = runPart(t, { a: KEEPS });
+  assert.equal(status, 0, stdout);
+});
+
+test('test files share it while they are timed, too', (t) => {
+  const { status, stderr } = tool(smallFolder(t, { a: KEEPS }), 'times');
+  assert.equal(status, 0, stderr);
+});
+
+/** A folder with two files in all, both in a folder inside it. */
+function twoFiles(t: TestContext) {
+  const folder = smallFolder(t, {});
+  return { folder, full: () => existsSync(join(folder, 'unit/ci.test.ts')) };
+}
+
+test('a folder of compiled code with too many files is emptied', (t) => {
+  const { folder, full } = twoFiles(t);
+  testEnv(folder, 1);
+  assert.ok(!full());
+});
+
+test('a folder of compiled code with few enough files is kept', (t) => {
+  const { folder, full } = twoFiles(t);
+  testEnv(folder, 2);
+  assert.ok(full());
+});
+
+test('a folder of compiled code that is not there yet is no problem', () =>
+  assert.doesNotThrow(() => testEnv(join(tmpdir(), 'no-such-folder'), 0)));
 
 test('the slowest file starts first, whatever its name', (t) => {
   const { stdout } = runPart(t, { a: "test('quick', () => {});", z: "test('slow', () => {});" }, '1', '1', {

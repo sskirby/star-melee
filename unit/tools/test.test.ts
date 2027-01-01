@@ -13,8 +13,12 @@ const file = (name: string, code: string) => {
 };
 /** Where and in what environment somebody runs tools/test.ts by hand, or CI does. */
 function asRunBy(ci: string) {
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or node thinks that it is one of our own test files)
-  return { cwd: new URL('../../', import.meta.url), env: { ...env, CI: ci }, encoding: 'utf8' as const };
+  const { NODE_TEST_CONTEXT: _, NODE_COMPILE_CACHE: __, ...env } = process.env; // (or node thinks that it is one of our own test files, and shares compiled code as they do)
+  return {
+    cwd: new URL('../../', import.meta.url),
+    env: { ...env, CI: ci, NODE_V8_COVERAGE: undefined },
+    encoding: 'utf8' as const,
+  };
 }
 /** Runs tools/test.ts as somebody would by hand, or on CI. */
 function run(args: string[], ci = '') {
@@ -32,6 +36,11 @@ const good = file('good.test.ts', "test('flies', () => {}); test('lands', () => 
 test('tests that pass are only counted, but on CI each is listed', () => {
   assert.match(run([good]).said, /^tests 2, pass 2, \d+s\n$/);
   assert.match(run([good], '1').said, /✔ flies .*✔ lands /s);
+});
+
+test('test files share the code that they compiled', () => {
+  const keeps = file('keeps.test.ts', "console.log((await import('node:module')).getCompileCacheDir());");
+  assert.ok(run([keeps]).said.includes('/node_modules/.cache/node-compile/'));
 });
 
 /** A run with a test that passes, one that fails, one that is skipped and a file that does not load. Run once, for the tests below. */
