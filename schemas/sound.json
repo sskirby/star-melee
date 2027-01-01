@@ -852,7 +852,7 @@
      "const": false
     }
    ],
-   "description": "The music of a place: one of the game's own pieces (anthem, uncharted, stations), or the address of a sound file of your own. false for none."
+   "description": "The music of a place: one of the game's own pieces (anthem, voyage, stations), or the address of a sound file of your own. false for none."
   }
  }
 }

@@ -17,7 +17,7 @@ interface Piece {
 /** The game's own pieces, by the names that config/sound.json has for them. */
 const PIECES: Record<string, Piece> = {
   anthem: { url: new URL('./music/anthem.mp3', import.meta.url).href, loop: 56.84210884 },
-  uncharted: { url: new URL('./music/uncharted.mp3', import.meta.url).href, loop: 56.47058957 },
+  voyage: { url: new URL('./music/voyage.mp3', import.meta.url).href, loop: 51.42857143 },
   stations: { url: new URL('./music/stations.mp3', import.meta.url).href, loop: 41.14285714 },
 };
 

@@ -31,7 +31,7 @@ function music(
   });
   t.mock.method(console, 'warn', (text: string) => void warned.push(text));
   t.mock.method(console, 'error', () => {});
-  const m = new Music({ volume: 1, menu: 'anthem', map: 'uncharted', fight: 'stations', ...cfg });
+  const m = new Music({ volume: 1, menu: 'anthem', map: 'voyage', fight: 'stations', ...cfg });
   const at = async (place: MusicPlace | null, audible = true) => {
     m.play(ctx, place, audible);
     await new Promise(setImmediate);
@@ -61,7 +61,7 @@ test('a piece is downloaded only once', async (t) => {
   await at('menu');
   await at('map');
   await at('menu');
-  assert.deepEqual(asked, ['anthem.mp3', 'uncharted.mp3']);
+  assert.deepEqual(asked, ['anthem.mp3', 'voyage.mp3']);
 });
 
 test('a piece that is downloaded already plays again', async (t) => {
@@ -228,7 +228,7 @@ test('a misspelt name is not asked for, and the player is told which there are',
   await at('menu');
   assert.deepEqual(asked, []);
   assert.equal(warned.length, 1);
-  assertSays(warned[0], 'anthm', 'anthem, uncharted, stations or an address');
+  assertSays(warned[0], 'anthm', 'anthem, voyage, stations or an address');
 });
 
 startErrorReporting(sentry as unknown as Parameters<typeof startErrorReporting>[0], 1);

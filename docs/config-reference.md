@@ -687,7 +687,7 @@ Sound effects, synthesized live with Web Audio (only the music is recorded). Pre
 | `master.reverb.volume` | How loud the reverb is. |
 | `music` | The music, for players who have it on (the Settings page). Each piece is downloaded when it is first heard. |
 | `music.volume` | How loud the music is next to everything else, 0 to 1. |
-| `music.menu` | Plays on the menu: anthem, uncharted or stations, the address of a sound file of your own (https://..., on a site that lets other pages read it), or false for none. |
+| `music.menu` | Plays on the menu: anthem, voyage or stations, the address of a sound file of your own (https://..., on a site that lets other pages read it), or false for none. |
 | `music.map` | Plays on the campaign's map and between the fights of a gauntlet. See music.menu. |
 | `music.fight` | Plays in a fight, until it is decided. See music.menu. |
 | `bumpMaxVolumeSpeed` | A collision at this closing speed or faster plays the bump at full volume; slower ones are quieter. |

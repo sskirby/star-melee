@@ -287,7 +287,7 @@ sound is on, muted, or waiting for a key press, and toggles mute when clicked.
 
 The music is recorded: a piece each for the menu, the map (and between the fights of a gauntlet) and the fights, in
 `src/sound/music/`. None is downloaded before it is first heard, so the game starts as fast without it, and players can turn it
-off in Settings. `music` in `config/sound.json` says which piece plays where and how loud: `anthem`, `uncharted` or `stations`,
+off in Settings. `music` in `config/sound.json` says which piece plays where and how loud: `anthem`, `voyage` or `stations`,
 the address of a sound file of your own, or `false`. The instruments are those of the
 [FluidR3 soundfont](public/fluidr3-license.txt).
 
