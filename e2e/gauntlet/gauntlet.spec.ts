@@ -386,6 +386,41 @@ test("nor while today's run for two is still on its way", async ({ page }) => {
   expect(await gameState(page)).toBe('menu');
 });
 
+/** Today's run with a wingman is on the menu: the card of the ship that the wingman flies. */
+async function wingmansCard(page: Page) {
+  await answerDaily(page);
+  await openGauntlet(page);
+  await page.evaluate(() => {
+    window.starMelee.coop.addWingman();
+    window.starMelee.runMode.setToday(true);
+  });
+  await expect(page.locator('.todays-run .skill')).toBeVisible();
+  return page.locator('.todays-run li').nth(1);
+}
+
+for (const [what, use] of [
+  ['a computer', { viewport: { width: 1366, height: 768 } }],
+  ['a phone', { viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test.describe(`the ✕ of today's wingman on ${what}`, () => {
+    test.use(use);
+
+    test("is in the upper right corner of their ship's card", async ({ page }) => {
+      const card = await wingmansCard(page),
+        box = (await card.boundingBox())!,
+        remove = (await card.getByRole('button', { name: 'Remove the wingman' }).boundingBox())!;
+      expect(remove.y - box.y, 'at the top').toBeLessThan(18);
+      expect(box.x + box.width - (remove.x + remove.width), 'at the right edge').toBeLessThan(18);
+    });
+
+    test('sends them off at a press, with no area of the skill over it', async ({ page }) => {
+      const card = await wingmansCard(page);
+      await card.getByRole('button', { name: 'Remove the wingman' }).click();
+      await expect(page.locator('#btn-add-wingman')).toBeVisible();
+    });
+  });
+}
+
 test("two players by mouse: player 2 takes the open seat, and they fly today's run for two", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await answerDaily(page);

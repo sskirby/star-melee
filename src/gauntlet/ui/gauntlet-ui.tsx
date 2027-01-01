@@ -212,12 +212,15 @@ const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
           </span>
         </>
       )}
-      {i > 0 && <RemovePlayer2 g={g} />}
     </Detail>
     {/* (Its line is always there, so that the cards below don't move.) */}
     <Detail>{seatNameRefused(g, i) ?? '\u00a0'}</Detail>
   </>
 );
+
+/** The ✕ in the corner of a card: no higher than the score, and on a phone over the areas of the skill's buttons, which reach up to it. */
+const OVER_SKILL =
+  '-my-0.5 phone:text-2xs phone:relative phone:z-1 phone:after:absolute phone:after:-top-2 phone:after:-right-2 phone:after:bottom-0 phone:after:-left-0.5';
 
 /** In place of the ship list: what everyone flies today. */
 export function TodaysShips({ g, className }: GameProps & { className: string }) {
@@ -242,7 +245,10 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
               <span className="name min-w-0 font-semibold wrap-anywhere">
                 {ship.name} <Role>{ship.role}</Role>
               </span>
-              <Badge title="Balance score">{scoreText(ship.score)}</Badge>
+              <span className="flex shrink-0 items-center gap-1.5">
+                <Badge title="Balance score">{scoreText(ship.score)}</Badge>
+                {i > 0 && g.coop.isPicked && <RemovePlayer2 g={g} className={OVER_SKILL} />}
+              </span>
             </div>
             {g.coop.isPicked && !online ? (
               <SeatDetails g={g} i={i} />
@@ -1923,12 +1929,12 @@ const OpenSeat = ({ g, className }: GameProps & { className?: string }) => (
 );
 
 /** Empties player 2's seat. */
-export const RemovePlayer2 = ({ g }: GameProps) =>
+export const RemovePlayer2 = ({ g, className }: GameProps & { className?: string }) =>
   g.online ? null : (
     <Button
       id="btn-remove-player"
       ref={handOn}
-      className="ml-auto px-2 py-0.5 text-xs"
+      className={cx('ml-auto px-2 py-0.5 text-xs', className)}
       aria-label={g.coop.wingmanPicked ? 'Remove the wingman' : 'Remove player 2'}
       title={g.coop.wingmanPicked ? 'Remove the wingman' : 'Remove this player'}
       onClick={() => g.coop.setTogether(false)}
