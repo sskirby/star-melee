@@ -1867,7 +1867,6 @@ for (const device of ['computer', 'touch'] as const)
         for (let i = 0; i < 600 && g.overlay !== 'replay'; i++) g.tick(1 / 60);
       });
     const openFile = (page: Page, file: string) => page.locator(`#tweaks .files button[title^="${file}"]`).click();
-    /** Save the file that is open with every key in it misspelled. */
     /** Import a file that describes all the ships otherwise than the player's own tweaks do. */
     const importWithManyClashes = async (page: Page) => {
       const described = (letter: string) =>
@@ -1881,6 +1880,7 @@ for (const device of ['computer', 'touch'] as const)
       const buffer = Buffer.from(JSON.stringify(exportTweaks(described('M'))));
       await page.setInputFiles('#tweaks .import-file', { name: 'theirs.json', mimeType: 'application/json', buffer });
     };
+    /** Save the file that is open with every key in it misspelled. */
     const saveWithEveryKeyWrong = async (page: Page) => {
       await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
       await page.locator('#tweaks .btn-save').click();

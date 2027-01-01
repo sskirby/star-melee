@@ -88,8 +88,12 @@ function addShipLists(file: Versions, settling: Settling): Json {
 
 const union = (a: string[] = [], b: string[] = []): string[] => [...new Set([...a, ...b])];
 
-/** The order that one of them gave the ships, if any. */
+/** The order that one of them gave the ships, if any. Two clash only over the ships that both have: any other comes last. */
 function shipOrder(mine: ShipListChange, theirs: ShipListChange, settling: Settling): string[] | undefined {
   if (!mine.order || !theirs.order) return mine.order ?? theirs.order;
+  if (sameJson(shared(mine.order, theirs.order), shared(theirs.order, mine.order))) return mine.order;
   return pickAndNoteClash({ path: SHIP_LIST, field: 'order', mine: mine.order, theirs: theirs.order }, settling);
 }
+
+/** Those of `ids` that are in `others` too. */
+const shared = (ids: string[], others: string[]): string[] => ids.filter((id) => others.includes(id));

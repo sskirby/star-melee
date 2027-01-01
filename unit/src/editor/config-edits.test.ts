@@ -383,6 +383,14 @@ test('a clash that came up since the question was asked is asked about too', asy
   assert.equal(b.tweaks()?.[TEAMS].budgetStep, 20);
 });
 
+test('a clash that is gone since the question was asked is not asked about again', async () => {
+  const { b, tab } = await clashing();
+  b.put({ [TALON]: { crew: 31 } });
+  tab.edits.settle('mine');
+  assert.equal(tab.said, 'Imported. Reloading...');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 31 }, [TEAMS]: { budgetStep: 10 } });
+});
+
 test('a side that could not be saved says why, and the other can still be picked', async (t) => {
   const { b, tab } = await clashing();
   const full = () => {
@@ -390,9 +398,9 @@ test('a side that could not be saved says why, and the other can still be picked
   };
   t.mock.method(b.storage, 'setItem', full, { times: 1 });
   tab.edits.settle('theirs');
-  assertSaid(tab, 'quota');
+  assertSaid(tab, 'quota', 'still pick the other one');
   tab.edits.settle('mine');
-  assert.equal(b.tweaks()?.[TALON].crew, 30);
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 }, [TEAMS]: { budgetStep: 10 } });
 });
 
 test('picking another file calls off the question about the first', async () => {

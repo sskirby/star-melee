@@ -546,10 +546,10 @@ export class ConfigEdits {
     const { imported, clashes: asked } = this.clashing;
     try {
       const { files, clashes } = this.withSaved(imported, side);
-      if (sameJson(clashes, asked)) this.playWithImport(imported, files);
+      if (!clashes.length || sameJson(clashes, asked)) this.playWithImport(imported, files);
       else this.askForSide(imported, clashes); // (another tab has saved something meanwhile)
     } catch (e) {
-      this.status((e as Error).message, true, 'pickSide'); // (the other side may still do)
+      this.status(`${(e as Error).message}\nYou can still pick the other one.`, true, 'pickSide');
     }
   }
 

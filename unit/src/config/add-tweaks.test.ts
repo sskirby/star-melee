@@ -1,4 +1,5 @@
 // Adding a friend's tweaks to one's own (src/config/add-tweaks.ts).
+import '../../support/no-network.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addTweaks, type Side } from '../../../src/config/add-tweaks.ts';
@@ -102,6 +103,12 @@ test('two different orders of the ship list are a clash, which the winner settle
   const { ships, clashes } = addLists(MY_ORDER, THEIR_ORDER, 'theirs');
   assert.deepEqual(clashes, [{ path: SHIP_LIST, field: 'order', mine: ['a', 'b'], theirs: ['b', 'a'] }]);
   assert.deepEqual(ships, THEIR_ORDER);
+});
+
+test('two lists in the same order are no clash, though one of them has a ship more', () => {
+  const { ships, clashes } = addLists(MY_ORDER, { added: ['c'], order: ['a', 'c', 'b'] });
+  assert.deepEqual(clashes, []);
+  assert.deepEqual(ships, { added: ['c'], ...MY_ORDER });
 });
 
 test('a ship list written out by hand is only taken whole', () => {
