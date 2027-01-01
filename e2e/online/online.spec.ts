@@ -958,6 +958,7 @@ const drawAnEndingWithEmptyShips = (p: Player) =>
       asteroidRespawnTimers: [],
       orphans: [],
       leaving: null,
+      safeSide: null,
       towedBy: null,
       towed: [],
       winner: null,

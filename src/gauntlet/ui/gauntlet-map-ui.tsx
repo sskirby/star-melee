@@ -2,13 +2,12 @@
 // a card for each stop that can be picked next. For one player and for two, and on the menu for today's run. What it says of a stop is here too.
 
 import type { GauntletRun } from '../gauntlet.ts';
-import { missionAt } from '../gauntlet-fights.ts';
+import { missionAt, ownRulesOf } from '../gauntlet-fights.ts';
 import { reachable, type GauntletMap, type Stop } from '../gauntlet-map.ts';
 import { SKILL_NAMES } from '../../config/skill.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
 import type { Config, GauntletMission, ShipConfig, StopKind } from '../../config/types.ts';
 import { cx } from '../../ui/kit/ui-kit.tsx';
-import { RAID, TUG } from '../../config/reserved-ids.ts';
 
 /** The colour of each kind of stop, as a CSS colour, and its picture, as an SVG path in a square 24 wide. */
 const LOOKS: Record<StopKind, { color: string; icon: string }> = {
@@ -37,14 +36,9 @@ type FoughtStop = Stop & { kind: Exclude<StopKind, 'dock'> };
 
 /** What a mission is called, and what to do in it. */
 export function missionText(config: Rules, m: GauntletMission): { name: string; what: string } {
-  const { convoy } = config.gauntlet,
+  const own = ownRulesOf(m),
     mission = missionAt(config, m);
-  if (m.id === RAID)
-    return {
-      name: 'Convoy raid',
-      what: `Stop ${Math.min(convoy.stop, convoy.transports)} of ${convoy.transports} transports`,
-    };
-  if (m.id === TUG) return { name: 'Tug of war', what: 'Tow the wreck into your gate, before they tow it into theirs' };
+  if (own) return { name: own.name, what: own.what(config) };
   if (!mission) return { name: 'Fight', what: '' };
   const { name, kind, seconds = 0, text } = mission;
   const what = {

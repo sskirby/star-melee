@@ -34,7 +34,7 @@ import type {
   FittedShip,
   ShipSignature,
 } from './types.ts';
-import { SURPRISE, RAID, TUG } from './reserved-ids.ts';
+import { OWN_MISSIONS, SURPRISE } from './reserved-ids.ts';
 import { isSolid, wreckOf, captainsOption, isTrial, speaksOfShip, startsOf } from './campaign-rules.ts';
 
 /** A ship's JSON with every missing field filled in from the defaults. */
@@ -367,7 +367,7 @@ function uselessUpgrades({ upgrades }: Config['gauntlet']): Problem[] {
 /** Missions and bosses of the gauntlet that aren't there. */
 function unknownMissions({ gauntlet, missions }: Config): Problem[] {
   const problems: Problem[] = [],
-    known = [RAID, TUG, ...missions.list.map((m) => m.id)];
+    known = [...OWN_MISSIONS, ...missions.list.map((m) => m.id)];
   const check = (where: string, id: string) => {
     if (!known.includes(id))
       problems.push({

@@ -15,7 +15,7 @@ import type { Gate, Wreck, Ship } from '../world/entities.ts';
 import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
-import { flyOff } from './hold-out.ts';
+import { sendOthersOff, holdFor, type Task } from './task.ts';
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -24,6 +24,19 @@ const TUMBLE = degrees(12),
   SWING = degrees(120);
 /** How much of its speed it keeps as it bounces off the central body or a singularity. */
 const BOUNCE = 0.5;
+
+export const wreckTask: Task = {
+  isIn: ({ tug }) => !!tug,
+  side: ({ tug }) => (tug!.falls ? tug!.side : undefined),
+  mustBeDone: ({ tug }) => !!tug!.falls && !tug!.burns,
+  wonBy: (world) => {
+    if (world.towedBy === null) return undefined;
+    return world.towedBy < 0 ? opposingSide(world) : world.towedBy;
+  },
+};
+
+/** The side up against the one that is to save a wreck that falls. */
+const opposingSide = (world: World): number => world.sides.find((side) => side !== world.tug!.side) ?? -1;
 
 export function placeTug(world: World, plan: TugPlan): void {
   const { side, spec, falls } = plan;
@@ -157,7 +170,7 @@ function bringIn(world: World, h: Wreck, gate: Gate): void {
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
   if (!scored(world, side, world.tug!.wins)) return;
   world.towedBy = side;
-  flyOff(world, side);
+  holdFor(world, side);
 }
 
 /** One more wreck counts for this side: has it won by that? If it takes more of them (`least`), the next one is there. */
@@ -175,9 +188,13 @@ function burnUp(world: World, h: Wreck): void {
   h.alive = false;
   world.emit({ type: 'explosion', x: h.x, y: h.y, size: h.r * 4, color: h.spec.color, what: 'ship' });
   if (world.endTimer !== null) return;
-  const others = world.sides.find((side) => side !== world.tug!.side) ?? -1,
-    { burns } = world.tug!;
-  if (burns && !scored(world, others, burns)) return;
-  world.towedBy = burns ? others : -1;
-  flyOff(world, others);
+  const { burns } = world.tug!,
+    side = opposingSide(world);
+  if (!burns) {
+    world.towedBy = -1;
+    sendOthersOff(world, side);
+  } else if (scored(world, side, burns)) {
+    world.towedBy = side;
+    holdFor(world, side);
+  }
 }

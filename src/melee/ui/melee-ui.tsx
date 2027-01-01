@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MELEE_SEATS, MELEE_SIDES } from '../melee-seating.ts';
-import { GOAL_KINDS, goalIntro, goalResult, hasAttackers, type GoalKind } from '../goals.ts';
+import { GOAL_KINDS, goalIntro, goalResult, GOALS } from '../goals.ts';
 import { isDone, missionOf, OURS } from '../../fight-setup/missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
 import { listed, counted } from '../../maths/util.ts';
@@ -41,8 +41,6 @@ const SIDES_NAMES: Record<Game['sides'], string> = {
   teams: 'Two teams',
   pve: 'PvE',
 };
-
-const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
 
 /** What there is to choose on the melee's tab, a duel or not: what the fight is about, and under a line where it is. */
 export const MeleeOptions = ({ g, about }: GameProps & { about: ReactNode }) => (
@@ -86,7 +84,7 @@ const GoalSwitch = ({ g }: GameProps) => (
         disabled={!g.mayPickMode}
         onClick={() => g.seating.setGoal({ kind })}
       >
-        {GOAL_NAMES[kind]}
+        {GOALS[kind].name}
       </SwitchButton>
     ))}
   </SwitchRow>
@@ -94,7 +92,7 @@ const GoalSwitch = ({ g }: GameProps) => (
 
 /** What is picked of them, in the few words there is room for on the tab: the sides, and what is out of the ordinary. */
 export const pickedSides = (g: Game): string =>
-  [SIDES_NAMES[g.sides], g.seating.hasGoal && GOAL_NAMES[g.seating.goal.kind], arenaWord(g)]
+  [SIDES_NAMES[g.sides], g.seating.hasGoal && GOALS[g.seating.goal.kind].name, arenaWord(g)]
     .filter(Boolean)
     .join(' · ');
 
@@ -442,7 +440,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
         <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm">
           <TeamMark side={side} />
           <span id={`team-name-${side}`}>{teamName(g, side)}</span>
-          {g.seating.hasGoal && hasAttackers(g.seating.goal.kind) && <TeamRole g={g} side={side} />}
+          {g.seating.hasGoal && GOALS[g.seating.goal.kind].hasAttackers && <TeamRole g={g} side={side} />}
         </h2>
         <Pilots g={g} side={side} />
         {!g.online &&
@@ -874,8 +872,8 @@ function teamNews(g: Game, side: number): string {
 /** What two teams fight about, in a few words. */
 function goalNews(g: Game): string {
   const { kind, attackers } = g.seating.goal,
-    who = hasAttackers(kind) ? ` The ${TEAM_NAMES[attackers].toLowerCase()} attacks.` : '';
-  return `Goal: ${GOAL_NAMES[kind]}.${who}`;
+    who = GOALS[kind].hasAttackers ? ` The ${TEAM_NAMES[attackers].toLowerCase()} attacks.` : '';
+  return `Goal: ${GOALS[kind].name}.${who}`;
 }
 
 /** The mission, in a few words. */

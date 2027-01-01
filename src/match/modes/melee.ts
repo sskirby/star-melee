@@ -2,7 +2,7 @@
 // that takes on a mission (src/fight-setup/missions.ts). Two teams may have a goal besides (src/melee/goals.ts). Who sits down for one, and what they bring, is picked on the menu (src/melee/melee-seating.ts); online the room says (src/online/online.ts, src/online/melee.ts).
 
 import type { PlayerPick } from '../../melee/player-pick.ts';
-import { goalFight, type GoalChoice } from '../../melee/goals.ts';
+import { goalFight, GOALS, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../../fight-setup/missions.ts';
 import type { World } from '../../sim/world/world.ts';
 import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/world/seats.ts';
@@ -227,8 +227,6 @@ export class MeleeMode extends GameMode {
 /** How the two teams' goal went, for the reports. */
 function goalEnding({ held, winner }: World, { kind, attackers }: GoalChoice): string {
   if (!held) return 'fleet-lost';
-  if (kind === 'tug') return 'towed';
-  const attackersWon = winner === attackers;
-  if (kind === 'tow') return attackersWon ? 'burned' : 'saved';
-  return attackersWon ? 'stopped' : 'got-away';
+  const { attackersWon, attackersLost } = GOALS[kind].ending;
+  return winner === attackers ? attackersWon : attackersLost;
 }

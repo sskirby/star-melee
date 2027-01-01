@@ -24,7 +24,7 @@ import {
   type SentUsage,
 } from '../telemetry/usage-rows.ts';
 import { percent } from '../maths/util.ts';
-import { wardLost } from '../sim/missions/ward.ts';
+import { taskedSide, taskFailed } from '../sim/missions/tasks.ts';
 
 export type SentMatch = NonNullable<SentUsage['match']>;
 /** What the page knows of a match: this browser's settings, and the names of the fields that its player has tweaked. */
@@ -240,9 +240,9 @@ const shipIdOf = ({ cfg }: Ship): string => (cfg.flagship ? 'flagship' : reporte
 
 /** How the fight went for this side. */
 function resultFor(world: World, side: number): FightShipRow['fight_result'] {
-  const { winner, ward } = world;
+  const { winner } = world;
   if (winner === null) return 'unfinished';
-  if (wardLost(world)) return side === ward!.side ? 'lost' : 'won';
+  if (taskFailed(world)) return side === taskedSide(world) ? 'lost' : 'won';
   if (winner === -1) return 'draw';
   return winner === side ? 'won' : 'lost';
 }

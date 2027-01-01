@@ -14,12 +14,20 @@ import type { ConvoyPlan } from '../world/plans.ts';
 import { convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
-import { flyOff } from './hold-out.ts';
+import { holdFor, type Task } from './task.ts';
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */
 const ACROSS = 0.72;
 /** The room there is at least between their way and the arena's edge. */
 const FROM_EDGE = 150;
+
+export const convoyTask: Task = {
+  isIn: ({ convoys }) => convoys.length > 0,
+  side: (world) => huntersOf(world, world.convoys[0]),
+  mustBeDone: ({ convoys: [c] }) => !c.wins,
+  wonBy: (world) => (world.held ? wonByConvoy(world, world.convoys[0]) : undefined),
+  advance: endConvoy,
+};
 
 /** The convoy comes from the left or the right, and passes the central body on one side or the other. */
 export function placeConvoy(world: World, { side, count, spec, wins }: ConvoyPlan): void {
@@ -121,12 +129,18 @@ export function damageTransport(world: World, t: Transport, amount: number): voi
   world.add(world.gates, { id: world.nextId++, kind: 'gate', player, x: t.x, y: t.y, r: t.r * SIZE, t: 0 });
 }
 
+/** A convoy that has got away whole has won, though those who were after it stay. */
+function wonByConvoy(world: World, c: Convoy): number | undefined {
+  if (c.wins) return convoyWonBy(world);
+  return c.caught ? huntersOf(world, c) : c.side;
+}
+
 /** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. Between two teams, whoever has lost does. */
-export function convoyThrough(world: World): void {
+function endConvoy(world: World): void {
   const [c] = world.convoys;
-  if (!c || world.held || world.endTimer !== null) return;
+  if (world.held || world.endTimer !== null) return;
   const stays = whoStays(world, c);
-  if (stays !== undefined && world.sidesLeft().includes(stays)) flyOff(world, stays);
+  if (stays !== undefined && world.sidesLeft().includes(stays)) holdFor(world, stays);
 }
 
 /** The side that stays now that the convoy is done with, or undefined while it isn't: between two teams the one that won, else those who were after it. */

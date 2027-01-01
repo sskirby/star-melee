@@ -8,7 +8,6 @@ import { living } from './world/bodies.ts';
 import type { Asteroid, Hit, Projectile, Ship, Target } from './world/entities.ts';
 import { followSight, framed, newSight } from './world/framing.ts';
 import type { Seated } from './world/seats.ts';
-import { convoyWonBy } from './world/task.ts';
 import { together } from './world/turns.ts';
 import { World } from './world/world.ts';
 import type { WorldOptions } from './world/world.ts';
@@ -37,10 +36,10 @@ import { advancePlatforms, placeDefenses, placePlatforms } from './hazards/platf
 import { advancePowerUps, powerUpWait } from './hazards/power-up.ts';
 import { advanceClaw, moveClaws } from './claw/claw.ts';
 import { advanceGates } from './gates/gates.ts';
-import { advanceConvoys, convoyThrough, placeConvoy } from './missions/convoy.ts';
-import { endHoldOut, gotOut, isDecided } from './missions/hold-out.ts';
+import { advanceConvoys, placeConvoy } from './missions/convoy.ts';
+import { advanceTask, isDecided, wonBy } from './missions/tasks.ts';
 import { placeTug, towWrecks } from './missions/tug.ts';
-import { advanceWards, placeWard, wardLost } from './missions/ward.ts';
+import { advanceWards, placeWard } from './missions/ward.ts';
 import { useAbility } from './abilities/use.ts';
 import { advanceFlagships } from './turn/flagship.ts';
 import { takeTurns } from './turn/turn.ts';
@@ -166,42 +165,14 @@ export class Fight extends World {
   /** The fight is over a moment after it is decided. */
   checkEnd(): void {
     if (this.over) return;
-    endHoldOut(this);
-    convoyThrough(this);
+    advanceTask(this);
     if (isDecided(this) && this.endTimer === null) this.endTimer = this.game.match.endDelay;
     if (this.endTimer === null) return;
     this.endTimer -= this.dt;
     if (this.endTimer > 0) return;
     this.over = true;
-    this.winner = this.wonBy();
+    this.winner = wonBy(this);
     this.emit({ type: 'over', winner: this.winner });
-  }
-
-  /** The side that has won the fight, now that it is over, or -1 if none has. */
-  private wonBy(): number {
-    if (this.held) return this.doneBy();
-    if (wardLost(this)) return -1;
-    if (gotOut(this)) return this.holdOut!.side;
-    return this.sidesLeft()[0] ?? this.gotAway();
-  }
-
-  /** The side that has won by what it had to do. A convoy that has got away whole has won, and so have the others if the wreck fell. */
-  private doneBy(): number {
-    if (this.towedBy !== null)
-      return this.towedBy < 0 ? this.sides.find((side) => side !== this.tug!.side)! : this.towedBy;
-    const [c] = this.convoys;
-    return convoyWonBy(this) ?? (c && !c.caught ? c.side : this.tasked!);
-  }
-
-  /** With nobody left in the fight, those who flew out of it have outlived the others: they win, but for what they had to do. */
-  private gotAway(): number {
-    return this.leaving !== null &&
-      !this.convoys.length &&
-      !this.holdOut?.toTheEnd &&
-      !this.tug?.falls &&
-      this.ships.some((s) => s.flewOff)
-      ? this.leaving
-      : -1;
   }
 
   // ---------------------------------------------------------------- systems

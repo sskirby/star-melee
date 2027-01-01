@@ -11,7 +11,7 @@ import type { Rng } from '../../maths/util.ts';
 import { Arena } from '../space/arena.ts';
 import { kick, limitSpeed, pullPerDistance } from '../space/motion.ts';
 import type { Moving, Point } from '../space/motion.ts';
-import { huntersOf, isBehindEscorts, isExposed, isSolidAsteroid, paceOf, structures } from './bodies.ts';
+import { isBehindEscorts, isExposed, isSolidAsteroid, paceOf, structures } from './bodies.ts';
 import type {
   Asteroid,
   CentralBody,
@@ -143,8 +143,10 @@ export abstract class World {
   readonly late: readonly boolean[];
   readonly holdOut?: HoldOut;
   readonly ambush?: AmbushPlan;
-  /** The side that had something else to do than beat the others (`tasked`) has done so. */
+  /** What the fight is about, besides beating the others, is over with (src/sim/missions/task.ts), and the ships that are left only wait for its end. */
   held = false;
+  /** While it is held: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/missions/tasks.ts says who wins). */
+  safeSide: number | null = null;
   /** The side that has called for a way out of the fight, and is on its way there (src/sim/gates/way-out.ts). */
   leaving: number | null = null;
   readonly wayOut?: WayOutConfig;
@@ -428,12 +430,6 @@ export abstract class World {
           .map((s) => s.side),
       ),
     ];
-  }
-
-  /** The side that has something else to do than beat the others: to last (`holdOut`), to stop a convoy, or to save a wreck that falls. */
-  get tasked(): number | undefined {
-    if (this.tug?.falls) return this.tug.side;
-    return this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side;
   }
 }
 
