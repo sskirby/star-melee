@@ -18,9 +18,18 @@ import { keys } from './host-ticks.set-up.ts';
 
 const WAY = 0.075; // seconds one way
 
+/** Two players who picked ships that fire shots. */
+async function twoGunships() {
+  const r = await room();
+  r.host.pick({ ship: 'iron_swarm' });
+  r.guest.pick({ ship: 'chrome_raider' });
+  r.settle();
+  return r;
+}
+
 /** A duel under way for a while, with the lag above. */
 async function flying(seconds = 5) {
-  const r = await room();
+  const r = await twoGunships();
   r.ready();
   r.play(seconds, 60, WAY);
   const { online } = r.guest,
@@ -658,7 +667,7 @@ const guestStandsStill = (from: number, long: number) => (at: number, player: nu
 
 test("what happened while the guest's page stood still is shown all the same", async () => {
   for (const still of [0.3, 0.6]) {
-    const r = await room();
+    const r = await twoGunships();
     r.ready();
     r.play(4, 60, 0.005);
     const heard = events(r.guest, 'ability'),

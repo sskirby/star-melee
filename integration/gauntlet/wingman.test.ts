@@ -137,6 +137,46 @@ test('a wingman remembered without a second player is none', async () => {
   assert.deepEqual([game.mode, game.coop.secondSeat], ['gauntlet', 'empty']);
 });
 
+test("a new player's wingman can be as easy as their first opponent in a duel", async () => {
+  const { game } = await menu();
+  game.setSkill(1, 'easy');
+  assert.equal(game.coop.wingmanPicked, 'easy');
+});
+
+/** The next visit of somebody whose browser remembers a wingman from before it had a level of its own. */
+async function wingmanOfAnOlderRelease() {
+  const players = [{ ship: CONCORD }, { ship: TALON, human: false, skill: 'hard' }],
+    picks = JSON.stringify({ mode: 'gauntlet', together: true, wingman: true, players });
+  return openGame({ saved: { 'starMelee.picks': picks } });
+}
+
+test('a wingman remembered by an older release flies as well as before', async () => {
+  const { game } = await wingmanOfAnOlderRelease();
+  assert.equal(game.coop.wingmanPicked, 'hard');
+});
+
+test("how well the wingman flies changes nothing about a duel's opponent", async () => {
+  const { game } = await menu();
+  game.setSkill(1, 'hard');
+  game.setMode('duel');
+  assert.equal(game.skillOf(1), 'easy');
+});
+
+test("how well a duel's opponent flies changes nothing about the wingman", async () => {
+  const { game } = await menu();
+  game.setMode('duel');
+  game.setSkill(1, 'hard');
+  game.setMode('gauntlet');
+  assert.equal(game.coop.wingmanPicked, 'normal');
+});
+
+test('the menu shows how well the wingman flies', async () => {
+  const p = await menu();
+  p.game.setSkill(1, 'hard');
+  p.assertSays('announcer', 'computer wingman (Hard)');
+  assert.ok(p.all('data-skill="hard"').at(-1)!.includes('aria-pressed="true"'));
+});
+
 test('by touch alone there can be a wingman too', async () => {
   const { game } = await menu({ touch: true });
   assert.equal(game.coop.wingmanPicked, 'normal');

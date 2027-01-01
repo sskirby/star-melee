@@ -613,24 +613,24 @@ test('each computer player has its own skill, which reaches its pilot and is rem
   const skill = (i: number) => page.locator('#players .player').nth(i).locator('.skill');
   const pressed = (i: number) => skill(i).locator('button[aria-pressed="true"]');
   await expect(skill(0), 'player 1 is a person').toBeHidden();
-  await expect(pressed(1)).toHaveText('Normal');
+  await expect(pressed(1)).toHaveText('Easy');
   const lists = () => topsOf(page, '#players .ships');
   const before = await lists();
   expect(before[0]).toBe(before[1]);
   await page.evaluate(() => window.starMelee.setHuman(0, false));
   expect(await lists(), 'the switch takes the place of the flight keys').toEqual(before);
   await skill(0).getByRole('button', { name: 'Hard' }).click();
-  await skill(1).getByRole('button', { name: 'Easy' }).click();
+  await skill(1).getByRole('button', { name: 'Normal' }).click();
   await page.reload();
   await waitForGame(page);
   await expect(pressed(0)).toHaveText('Hard');
-  await expect(pressed(1)).toHaveText('Easy');
+  await expect(pressed(1)).toHaveText('Normal');
   const pilots = () => page.evaluate(() => window.starMelee.controllers.map((c) => 'ai' in c && c.ai.skill));
   expect(await pilots(), 'the demo behind the menu').toEqual(['normal', 'normal']);
   await page.locator('#btn-fight').click();
-  expect(await pilots()).toEqual(['hard', 'easy']);
+  expect(await pilots()).toEqual(['hard', 'normal']);
   await expect(page.locator('#hud')).toContainText('(Hard)');
-  await expect(page.locator('#hud')).toContainText('(Easy)');
+  await expect(page.locator('#hud')).toContainText('(CPU)');
 });
 
 test('the lists keep their least height in a very short window, with the mouse and by touch', async ({ page }) => {

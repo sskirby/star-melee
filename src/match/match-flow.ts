@@ -152,6 +152,8 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   practice?: boolean;
 }
 
+/** What a player flies who has never picked a ship: one that takes some hits and is easy to aim. */
+const FIRST_SHIP = 'concord_explorer';
 /** How many seconds of a fight its special rule stays on screen, after the countdown. */
 const RULE_SECONDS = 4;
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
@@ -491,11 +493,12 @@ export abstract class MatchFlow {
 
   /** Player i's column as it is before anyone has chosen anything. */
   firstChoice(i: number): PlayerChoice & { budget: number } {
-    const { ships } = this.config;
+    const { ships } = this.config,
+      ship = (i === 0 && this.shipById(FIRST_SHIP)) || ships[i] || ships[0];
     return {
-      ship: (ships[i] ?? ships[0]).id,
+      ship: ship.id,
       human: i === 0,
-      skill: 'normal',
+      skill: i === 0 ? 'normal' : 'easy',
       budget: this.seating.withinBudgets(this.config.teams.defaultBudget),
       sort: 'score',
     };
@@ -753,11 +756,17 @@ export abstract class MatchFlow {
     else this.setPilots(i, this.practising && i === 1 ? 'computer' : 'human');
   }
 
+  /** How well the computer flies for player i, if it does: as a wingman, or else as an opponent. */
+  skillOf(i: number): Skill {
+    return (i === 1 && this.coop.wingmanPicked) || this.picks[i].skill;
+  }
+
   /** Easy, Normal or Hard was clicked, for a player the computer flies. */
   setSkill(i: number, skill: unknown): void {
-    if ((this.online && !(this.mayPick(i) && i !== this.online.me)) || !isSkill(skill) || skill === this.picks[i].skill)
+    if ((this.online && !(this.mayPick(i) && i !== this.online.me)) || !isSkill(skill) || skill === this.skillOf(i))
       return;
-    this.picks[i].skill = skill;
+    if (i === 1 && this.coop.wingmanPicked) this.coop.wingmanSkill = skill;
+    else this.picks[i].skill = skill;
     this.pickChanged(this.picks[i]);
   }
 
@@ -1450,9 +1459,15 @@ export abstract class MatchFlow {
     // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
+    if (me === 1 && !this.online) this.giveNewGuestFirstShip();
     const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
     this.online = this.newRoom(link, me, code);
     if (me !== 0) this.online.hostTweaks = hostTweaks;
+  }
+
+  /** A guest flies player 2's ship. If that is still a new player's first opponent, which is saved with any other change to the menu, they get a new player's own ship. */
+  private giveNewGuestFirstShip(): void {
+    if (this.pair[1].ship === this.firstChoice(1).ship) this.pair[1].ship = this.firstChoice(0).ship;
   }
 
   /**
