@@ -379,7 +379,12 @@ test('each way a fight can end has its sound', () => {
 
 for (const [what, happens, plays] of [
   ['a guest joining', (sound) => sound.joined(), 'duelOver'],
-  ['a ship built', (sound) => sound.built(), 'dockShip'],
+  ['a ship built', (sound) => sound.acted('built'), 'dockShip'],
+  ['the ark moving', (sound) => sound.acted('moved'), 'arkMove'],
+  ['the end of a turn', (sound) => sound.acted('turnEnded'), 'turnEnd'],
+  ['a purchase', (sound) => sound.acted('bought'), 'purchase'],
+  ['a finished quest', (sound) => sound.acted('questDone'), 'questDone'],
+  ['an upgrade taken', (sound) => sound.acted('upgraded'), 'upgrade'],
   ['sound coming on', (sound) => sound.sample(), 'blip'],
 ] satisfies [string, (sound: Sound) => void, string][])
   test(`${what} has its sound`, () => {

@@ -43,6 +43,11 @@ export const EVENT_WORDS: Record<string, Words> = {
       (ab.type === 'projectile' && ab.spawnAt === 'enemy') ||
       (ab.type === 'improbability' && ab.effects.some(({ kind }) => kind === 'jump' || kind === 'swap')),
   },
+  moved: "The ark moves on a campaign's map.",
+  turnEnded: 'A turn of a campaign ends.',
+  bought: "Something is bought or swapped at a campaign's market.",
+  questDone: 'A quest of a campaign is finished.',
+  upgraded: "An upgrade is taken: in a gauntlet, or for a campaign's ark, ships or aces.",
   cloak: { say: 'A ship cloaks', of: (ab) => ab.type === 'cloak' },
   decloak: 'A cloaked ship can be seen again.',
   pulse: {

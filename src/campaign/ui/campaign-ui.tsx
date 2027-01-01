@@ -1805,7 +1805,7 @@ function LotCard({ g, c, lot, id }: MapProps & { lot: Lot; id: string }) {
           className="px-2.5 py-1 aria-disabled:opacity-45"
           aria-label={gone ? `${name}: ${gone}` : `${name}, for ${price}`}
           onClick={() => {
-            if (canBuy(c, lot)) g.campaign.onMap((x) => buy(x, lot));
+            if (canBuy(c, lot)) g.campaign.trade((x) => buy(x, lot));
           }}
         >
           {gone || (deals ? 'Take it' : price)}
@@ -1833,7 +1833,7 @@ const SwapCard = ({
       className="px-2.5 py-1 aria-disabled:opacity-45"
       aria-label={`Swap ${goodsText(takes)} for ${goodsText(gives)}`}
       onClick={() => {
-        if (canPay(c, takes)) g.campaign.onMap((x) => swapGoods(x, i));
+        if (canPay(c, takes)) g.campaign.trade((x) => swapGoods(x, i));
       }}
     >
       Swap
@@ -1888,7 +1888,7 @@ function PlansToGive({ g, c, wanted }: MapProps & { wanted: string }) {
             id={`market-give-${m.id}`}
             className={SMALL}
             onClick={() => {
-              g.campaign.onMap((x) => {
+              g.campaign.trade((x) => {
                 document.getElementById(`market-plans-${wanted}`)?.focus(); /* (its own button goes) */
                 return swapPlans(x, wanted, m.id);
               });

@@ -351,6 +351,8 @@ export class CampaignMode extends GameMode {
   private showMap(campaign: Campaign): void {
     const { game } = this;
     game.enter(this);
+    if (this.questWon) game.acted('questDone');
+    this.questWon = false;
     this.run = campaign;
     this.wingman ||= campaign.pilots === 2; // (as it was when the page was last open)
     this.seatPilots();
@@ -384,6 +386,7 @@ export class CampaignMode extends GameMode {
     game.hold = null; // what it was held for may be different now
     if (!campaign || !game.choosing) return;
     const before = alarmOf(campaign),
+      { turn, questsDone } = campaign.state,
       said = this.news,
       came = what(campaign);
     this.alarmedNow ||= alarmNews(campaign, before);
@@ -396,6 +399,11 @@ export class CampaignMode extends GameMode {
       this.mapCursor = null;
     }
     this.keep(campaign);
+    if (!campaign.state.over /* that has a sound of its own */) {
+      if (campaign.state.questsDone !== questsDone) game.acted('questDone');
+      else if (campaign.state.turn !== turn) game.acted('turnEnded');
+      else if (campaign.state.ark !== at) game.acted('moved');
+    }
     if (campaign.battle && !this.mustSeeNewsFirst) this.startBattle(crewFlies);
     else if (campaign.state.over) this.overWithout(campaign);
     else game.render();
@@ -404,6 +412,15 @@ export class CampaignMode extends GameMode {
   /** Has the ark been caught, or run into somebody? The player sees that on the map before the battle comes up. */
   private get mustSeeNewsFirst(): boolean {
     return !!this.news && ('caught' in this.news || !!this.news.met);
+  }
+
+  /** Buy or swap something at a market. */
+  trade(what: (campaign: Campaign) => unknown): void {
+    this.onMap((c) => {
+      const came = what(c);
+      if (came) this.game.acted('bought');
+      return came;
+    });
   }
 
   /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
@@ -458,7 +475,7 @@ export class CampaignMode extends GameMode {
     const news = `The ${name(this.game.shipById(ship))} has ${name(campaign.choices.find((i) => i.id === improving))} now.`;
     this.onMap((c) => {
       this.improvedNow = news;
-      c.improve(ship, improving);
+      if (c.improve(ship, improving)) this.game.acted('upgraded');
       this.improving = c.choices.length ? '' : null;
     });
   }
@@ -467,7 +484,9 @@ export class CampaignMode extends GameMode {
   private onMod(id: string, what: (c: Campaign) => unknown, said: (name: string, level: number) => string): void {
     const { name } = this.run!.rules.arkMods.list.find((m) => m.id === id)!;
     this.onMap((c) => {
-      const came = what(c);
+      const level = levelOf(c, id),
+        came = what(c);
+      if (levelOf(c, id) > level) this.game.acted('upgraded');
       this.improvedNow = said(name, levelOf(c, id));
       return came;
     });
@@ -492,6 +511,7 @@ export class CampaignMode extends GameMode {
     if (!ship || !one) return;
     this.onMap((c) => {
       c.choosePerk(perk);
+      this.game.acted('upgraded');
       this.improvedNow = `${ship.name} has ${one.name} now.`;
       this.list = c.newAce ? 'ace' : null;
     });
@@ -631,7 +651,7 @@ export class CampaignMode extends GameMode {
       );
     else if (isBuild(action))
       this.onMap((c) => {
-        if (c.build(shipToBuild(action))) this.game.shipBuilt();
+        if (c.build(shipToBuild(action))) this.game.acted('built');
       });
     else if (action === 'newCampaign') this.giveUp();
     else if (action === 'retreat') this.retreat();
@@ -868,8 +888,10 @@ export class CampaignMode extends GameMode {
   fightOver(): void {
     const campaign = this.run!,
       [first, theirs] = campaign.state.fleet;
-    const before = alarmOf(campaign);
+    const before = alarmOf(campaign),
+      { questsDone } = campaign.state;
     this.news = campaign.settle(...howItWent(this.game.world!));
+    this.questWon = !campaign.state.over && campaign.state.questsDone !== questsDone;
     this.alarmedNow = alarmNews(campaign, before);
     if (this.twoFly) keepSecondPlayersShip(campaign, first, theirs);
     this.fewestBefore = this.fewestWonBefore(campaign);
@@ -959,6 +981,8 @@ export class CampaignMode extends GameMode {
     ];
   }
 
+  /** The last battle finished a quest, which the map has yet to sound. */
+  private questWon = false;
   /** What the ark can still do in this battle when it is called. */
   left: ArkHelp | null = null;
   /** How many volleys it has fired by itself for ships that were lost. */

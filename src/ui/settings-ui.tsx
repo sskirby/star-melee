@@ -261,6 +261,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
               <Row label="Volume">
                 <VolumeSlider g={g} />
               </Row>
+              <OnOff g={g} of="music" label="Music" />
             </Section>
           )}
         </div>

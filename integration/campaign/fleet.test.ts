@@ -95,7 +95,7 @@ async function readyToBuild() {
   game.dialogGrace = 0.2; // (left over from another screen)
   p.tick(20);
   game.campaign.showList('ships');
-  const sound = mock.method(game.sound, 'built', () => {}).mock,
+  const sound = mock.method(game.sound, 'acted', () => {}).mock,
     sounds = () => sound.callCount();
   const press = (ship: string, frames: number) => {
     assert.ok(game.holdButton(`build ${ship}`));

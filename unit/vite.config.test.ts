@@ -355,6 +355,10 @@ test("the font's licence goes with the built site, as it asks", () => {
   );
 });
 
+test("the licence of the music's instruments goes with the built site, as it asks", () => {
+  assert.ok(inRepository('public/fluidr3-license.txt').includes('Copyright © 2000-2002, 2008 Frank Wen'));
+});
+
 test("no link on the pages goes above the folder that the game is in, which is not the site's own", () => {
   const src = new URL('../src/', import.meta.url),
     files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(

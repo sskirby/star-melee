@@ -271,6 +271,7 @@ export class OnlineGauntlet {
       !run.settle(me, run.picked[me] === index ? null : index)
     )
       return;
+    if (!run.ways.length && run.picked[me] !== null) this.game.acted('upgraded'); // (not for taking it back)
     this.session.tellOther(this.choiceOf(me));
     if (me === 0) this.sayChoice(me);
     if (this.covered && run.ways.length) {

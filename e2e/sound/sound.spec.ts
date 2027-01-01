@@ -996,3 +996,19 @@ test.describe('on a phone', () => {
     expect(await isMuted(page)).toBe(false);
   });
 });
+
+test('the music is only downloaded once sound can play, and then it does', async ({ page }) => {
+  const music: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('.mp3')) music.push(new URL(r.url()).pathname.replace(/.*\/(\w+)-.*/, '$1'));
+  });
+  await openGame(page);
+  await stopDrawing(page);
+  const tick = () => page.evaluate(() => window.starMelee.tick(1 / 60));
+  await tick();
+  expect(music).toEqual([]);
+  await soundOn(page);
+  await tick();
+  await page.waitForFunction(() => !!window.starMelee.sound['music']['playing']);
+  expect(music).toEqual(['anthem']);
+});

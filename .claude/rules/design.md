@@ -38,3 +38,4 @@ The owner's standing choices. Something new keeps to them; if it can't, ask firs
 
 - Events come several times a second: a shot must be recognisable in its first 125 ms, an ability in about 250 ms. A longer, lighter finish is fine.
 - A shot that runs out without hitting anything or going off is silent.
+- The menu, the map and the fights each have music written for them, not one piece that is sped up. It never makes the game start any later.
