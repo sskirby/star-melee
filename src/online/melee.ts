@@ -23,7 +23,7 @@ import type { PlayerPick } from '../melee/player-pick.ts';
 import { MELEE_SEATS, MELEE_SIDES } from '../melee/melee-seating.ts';
 import { checkGoal } from '../melee/goals.ts';
 import { checkMission } from '../fight-setup/missions.ts';
-import { seatNames } from '../sim/seats.ts';
+import { seatNames } from '../sim/world/seats.ts';
 import type { Channel } from './net.ts';
 import type { HostTicks } from './host-ticks.ts';
 import type { OnlineSession } from './online.ts';

@@ -267,7 +267,7 @@ Everything about one ability type is in `src/config/abilities/<type>.ts`: its co
 defaults, a description of each field (the type checker insists every field has one)
 and how the stat card words it. The reference is generated from those files
 (`mise run docs`; a test fails while it is out of date). The simulation in
-`useAbility()` in `src/sim/abilities.ts` carries them out, and the ability type's file in `src/ai/` decides when the
+`useAbility()` in `src/sim/abilities/use.ts` carries them out, and the ability type's file in `src/ai/` decides when the
 computer pilot uses them.
 
 ### The roster
@@ -601,7 +601,7 @@ The comment at the top of each file in `src/` says what it is for.
 | `src/pages/` | The site's pages, each at its address: the game, the pilot arena, the ship gallery (`/tools/ship-gallery.html`), the sound board and the usage page |
 | `config/`, `schemas/` | The JSON the game loads, and the JSON schemas made from its types |
 | `docs/` | The config reference (`mise run docs` writes it) |
-| `unit/` | Unit tests, each at the path of the file it is about: `unit/src/sim/claw.test.ts` for `src/sim/claw.ts` |
+| `unit/` | Unit tests, each at the path of the file it is about: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts` |
 | `integration/` | Tests that play the whole game without a browser (`mise run test` runs both) |
 | `e2e/`, `live/` | Browser tests of the built game (`mise run e2e`), and of the live site |
 | `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)) |

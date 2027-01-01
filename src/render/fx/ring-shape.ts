@@ -1,5 +1,5 @@
 // The shape of the lines round a ship: its player ring, the crew and energy gauges, the ring of a power-up that works for
-// it and the ring that closes in at the start. They are circles, but diamonds for the orange team (src/sim/sides.ts), so that
+// it and the ring that closes in at the start. They are circles, but diamonds for the orange team (src/sim/world/sides.ts), so that
 // the teams differ by more than colour. A diamond stands on its corner whichever way the ship points, so whoever draws one undoes the ship's turn.
 
 import * as THREE from 'three';

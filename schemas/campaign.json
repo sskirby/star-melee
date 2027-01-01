@@ -753,7 +753,7 @@
     "radius"
    ],
    "additionalProperties": false,
-   "description": "The gate that a side leaves a fight through (src/sim/way-out.ts).",
+   "description": "The gate that a side leaves a fight through (src/sim/gates/way-out.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1392,7 +1392,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "An orbital defense platform (src/sim/platforms.ts).",
+   "description": "An orbital defense platform (src/sim/hazards/platform.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1452,7 +1452,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "The mines of a minefield (src/sim/mines.ts).",
+   "description": "The mines of a minefield (src/sim/hazards/mine.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1476,7 +1476,7 @@
     "away"
    ],
    "additionalProperties": false,
-   "description": "How ships that lie in wait come in (src/sim/ambush.ts).",
+   "description": "How ships that lie in wait come in (src/sim/gates/ambush.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -2524,7 +2524,7 @@
     "rage"
    ],
    "additionalProperties": false,
-   "description": "What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts).",
+   "description": "What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/turn/flagship.ts).",
    "patternProperties": {
     "^_": {}
    }

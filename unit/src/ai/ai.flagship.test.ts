@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Point } from '../../../src/sim/entities.ts';
+import { type Point } from '../../../src/sim/space/motion.ts';
 import { byId, put, weightless, seated } from '../sim/arena.ts';
-import { bigShip, beat } from '../sim/flagship.set-up.ts';
+import { bigShip, beat } from '../sim/turn/flagship.set-up.ts';
 
 const shipped = bigShip();
 

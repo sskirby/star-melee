@@ -14,7 +14,7 @@ import { isCustom } from '../melee/arena-choice.ts';
 import { isAgainstComputer } from '../config/modes.ts';
 import type { ConfigEditor, ConfigEditorOptions } from '../editor/editor.ts';
 import { Fight } from '../sim/fight.ts';
-import type { World } from '../sim/world.ts';
+import type { World } from '../sim/world/world.ts';
 import {
   firstVisit,
   homeHintClosed,
@@ -40,9 +40,10 @@ import { controlsFor, ownKeys, type KeyLayout } from '../settings/key-layouts.ts
 import { findLetters } from '../settings/key-letters.ts';
 import { rebind, slotName, type KeySlot } from '../settings/rebind.ts';
 import { headingOff, steerToward } from '../settings/touch.ts';
-import { fightColors, teamColors } from '../sim/sides.ts';
-import { shipAfter, shipsToCome } from '../sim/gates.ts';
-import { statMultiplier } from '../sim/ships.ts';
+import { fightColors, teamColors } from '../sim/world/sides.ts';
+import { shipAfter } from '../sim/gates/gates.ts';
+import { shipsToCome } from '../sim/world/fleets.ts';
+import { statMultiplier } from '../sim/ship/engine.ts';
 import { times, turnIn } from '../maths/angles.ts';
 import { Sound } from '../sound/audio.ts';
 import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
@@ -68,11 +69,11 @@ import { COOP_SIDES } from '../gauntlet/coop.ts';
 import type { GameMode } from '../match/modes/mode.ts';
 import { Portraits } from '../render/models/portraits.ts';
 import { rampUp } from '../maths/curves.ts';
-import type { Spot } from '../sim/framing.ts';
+import type { Spot } from '../sim/world/framing.ts';
 import { notDownloaded } from '../maths/util.ts';
 import { $ } from '../browser/element.ts';
 import type { Hud, Screens, Ui } from './screens.ts';
-import type { SimEvent } from '../sim/entities.ts';
+import type { SimEvent } from '../sim/world/entities.ts';
 import type { ResultCue } from '../sim/fight-cues.ts';
 import type {
   Color,

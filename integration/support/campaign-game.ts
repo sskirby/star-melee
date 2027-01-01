@@ -6,7 +6,7 @@ import { NO_RECORD, StartsStore } from '../../src/campaign/campaign-starts.ts';
 import { hexesOf, type Hex } from '../../src/maths/hex.ts';
 import type { Campaign, CampaignState, Place } from '../../src/campaign/campaign.ts';
 import type { Replay } from '../../src/replay/replay.ts';
-import type { Ship } from '../../src/sim/entities.ts';
+import type { Ship } from '../../src/sim/world/entities.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';

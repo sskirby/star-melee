@@ -3,7 +3,7 @@
 import { byId, put, still, stillRock, withAbility } from '../sim/arena.ts';
 import { degrees, fromDegrees, radians } from '../../../src/maths/angles.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Projectile, type Ship } from '../../../src/sim/world.ts';
+import { type Projectile, type Ship } from '../../../src/sim/world/world.ts';
 import {
   type AbilityType,
   type DroneType,
@@ -16,8 +16,9 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { type Mine, type Point, type Transport } from '../../../src/sim/entities.ts';
-import { spawnPowerUp } from '../../../src/sim/power-ups.ts';
+import { type Mine, type Transport } from '../../../src/sim/world/entities.ts';
+import { type Point } from '../../../src/sim/space/motion.ts';
+import { spawnPowerUp } from '../../../src/sim/hazards/power-up.ts';
 import assert from 'node:assert/strict';
 
 /** A pilot that aims exactly, so a test's angles mean what they say. */

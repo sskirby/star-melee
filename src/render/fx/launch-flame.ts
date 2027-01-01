@@ -1,13 +1,13 @@
-// The exhaust of a mine or a platform on its way up from a new central body (src/sim/launch.ts): a bright flame, and sparks that
+// The exhaust of a mine or a platform on its way up from a new central body (src/sim/hazards/launch.ts): a bright flame, and sparks that
 // hang where it was and draw its curve, until it is nearly in its orbit. And how the ring round one comes, which says how near is too near.
 
 import * as THREE from 'three';
 import { clamp01 } from '../../maths/curves.ts';
 import { Emission } from '../emission.ts';
-import { speedOf } from '../../sim/motion.ts';
-import { isWhole } from '../../sim/common.ts';
+import { speedOf } from '../../sim/space/motion.ts';
+import { isWhole } from '../../sim/world/bodies.ts';
 import { hot, type ViewHost } from '../views/view.ts';
-import type { Mine, Platform } from '../../sim/entities.ts';
+import type { Mine, Platform } from '../../sim/world/entities.ts';
 
 const COLOR = '#ffb060';
 /** Sparks a second, how fast they spread, and how long the longest last. */

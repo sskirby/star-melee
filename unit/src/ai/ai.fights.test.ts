@@ -55,7 +55,7 @@ function* fought(i: number, seconds: number) {
   }
 }
 
-// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/sim/entities.ts).
+// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/sim/world/entities.ts).
 test('all things of a kind have the same fields in the same order, whatever happens in a fight', () => {
   const orders = fieldOrders(
     (function* () {

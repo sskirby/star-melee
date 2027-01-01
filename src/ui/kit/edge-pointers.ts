@@ -1,9 +1,9 @@
 // Where the pointers to what is out of view go: a power-up's, and each ship's. One rule for every screen:
 // a pointer is at the edge of the window, and further in only where it would lie over something that is there on the
 // page (`taken`: whatever is marked `data-keep-clear`), as it measures right now. Plain geometry, without a page.
-// HudUpdates.updatePointers (src/ui/hud.ts) does the measuring, and wayOut (src/sim/framing.ts) says what is out of view, and which way.
+// HudUpdates.updatePointers (src/ui/hud.ts) does the measuring, and wayOut (src/sim/world/framing.ts) says what is out of view, and which way.
 
-import type { Point } from '../../sim/entities.ts';
+import type { Point } from '../../sim/space/motion.ts';
 import type { Box } from '../../browser/element.ts';
 
 /** Kept between a pointer and the edge of the window, in CSS pixels: as much as the players' panels keep. */

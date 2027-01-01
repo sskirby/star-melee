@@ -2,7 +2,7 @@
 
 import { fromDegrees } from '../maths/angles.ts';
 import type { ManeuverAbility } from '../config/types.ts';
-import { speedToward } from '../sim/motion.ts';
+import { speedToward } from '../sim/space/motion.ts';
 import type { TearConfig } from '../config/abilities/maneuver.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';

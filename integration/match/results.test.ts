@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { useAgain } from '../../unit/src/sim/arena.ts';
-import type { Drone, Ship } from '../../src/sim/entities.ts';
+import type { Drone, Ship } from '../../src/sim/world/entities.ts';
 
 /** Start a duel between the first two ships. */
 const duel = ({ game }: BareGame, humans: boolean[]) =>

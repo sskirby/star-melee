@@ -15,9 +15,9 @@ import {
 } from '../../../src/replay/highlights.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { damage } from '../../../src/sim/damage.ts';
-import type { Part, Ship } from '../../../src/sim/entities.ts';
-import { together } from '../../../src/sim/turns.ts';
+import { damage } from '../../../src/sim/encounters/damage.ts';
+import type { Part, Ship } from '../../../src/sim/world/entities.ts';
+import { together } from '../../../src/sim/world/turns.ts';
 import type { GameConfig, HighlightsConfig, Input, NonNegative, Slot } from '../../../src/config/types.ts';
 
 const TALON = byId('talon_interceptor').name,

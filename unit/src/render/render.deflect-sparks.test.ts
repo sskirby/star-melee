@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Renderer } from '../../../src/render/render.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import type { SimEvent } from '../../../src/sim/world.ts';
+import type { SimEvent } from '../../../src/sim/world/world.ts';
 
 /** The colours of the sparks as a shot is turned aside from a ship like this. */
 function sparkColors(ship: { cfg: object; shield?: number }): unknown[] {

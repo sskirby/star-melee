@@ -1,9 +1,9 @@
 // What the options of a mode say about the arena, and its two panels (src/melee/ui/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
-// comes of it in a fight, in the real game. What each hazard and rule does: unit/src/sim/custom-hazards.test.ts. Online: unit/src/online/online.test.ts.
+// comes of it in a fight, in the real game. What each hazard and rule does: unit/src/sim/world/custom-hazards.test.ts. Online: unit/src/online/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
-import { NORMAL_CUSTOM } from '../../src/sim/custom-hazards.ts';
+import { NORMAL_CUSTOM } from '../../src/sim/world/custom-hazards.ts';
 
 const ARENA_KEY = 'starMelee.arena';
 /** The game with the panel for each hazard open, by way of the mode's options. */

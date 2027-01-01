@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
-import { rollTheme } from '../../../src/sim/theme.ts';
-import { hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
-import { HAZARD_LEVELS } from '../../../src/sim/hazard-level.ts';
+import { rollTheme } from '../../../src/sim/world/theme.ts';
+import { hazardMultiplier, withHazardLevel } from '../../../src/sim/world/hazard-level.ts';
+import { HAZARD_LEVELS } from '../../../src/sim/world/hazard-level.ts';
 import { angleOf, fromDegrees, normAngle, radians, turned, type Radians } from '../../../src/maths/angles.ts';
 import { onTheWayOut, wayOut, type LastWay } from '../../../src/render/way-out.ts';
-import { engineThrust } from '../../../src/sim/ships.ts';
+import { engineThrust } from '../../../src/sim/ship/engine.ts';
 import { byId, config, ships, still } from '../sim/arena.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
 

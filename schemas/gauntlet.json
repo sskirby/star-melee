@@ -523,7 +523,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/gear.ts).",
+   "description": "What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/ship/gear.ts).",
    "patternProperties": {
     "^_": {}
    }

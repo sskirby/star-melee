@@ -1,17 +1,18 @@
 // What the computer pilot sees coming at its ship: shots, bombs, drones and beams.
 
-import { autoTargets } from '../sim/beams.ts';
+import { autoTargets } from '../sim/beam/targets.ts';
 import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../maths/angles.ts';
-import type { Ship, Projectile } from '../sim/world.ts';
+import type { Ship, Projectile } from '../sim/world/world.ts';
 import type { BeamAbility, ChannelAbility } from '../config/types.ts';
-import { beamReach } from '../sim/beam-shape.ts';
-import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/motion.ts';
-import { isPowered } from '../sim/abilities.ts';
-import { isExposed, isLoose } from '../sim/common.ts';
-import { arcsOnTo, behindBody, lightPasses, trackedTarget } from '../sim/beams.ts';
-import { chasesDecoys } from '../sim/drones.ts';
-import { Ray } from '../sim/ray.ts';
-import { sparesOwnerYet } from '../sim/projectiles.ts';
+import { beamReach } from '../sim/space/beam-shape.ts';
+import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
+import { isPowered } from '../sim/abilities/use.ts';
+import { isExposed, isLoose } from '../sim/world/bodies.ts';
+import { arcsOnTo, behindBody, trackedTarget } from '../sim/beam/targets.ts';
+import { lightPasses } from '../sim/beam/beam.ts';
+import { chasesDecoys } from '../sim/drone/drone.ts';
+import { Ray } from '../sim/space/ray.ts';
+import { sparesOwnerYet } from '../sim/projectile/bomb.ts';
 import { hypot } from '../maths/trig.ts';
 import { lasts, guardLeft, tripsFrom, burns, isBeam } from './weapons.ts';
 import type { AIPilot } from './ai.ts';

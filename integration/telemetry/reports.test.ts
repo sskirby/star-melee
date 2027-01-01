@@ -21,7 +21,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { MatchStats, NetStats, sendAnyway, setOwnShips, warnOnlyHere } from '../../src/telemetry/telemetry.ts';
-import { goalOf } from '../../src/sim/tug.ts';
+import { goalOf } from '../../src/sim/missions/tug.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { GoalKind } from '../../src/melee/goals.ts';

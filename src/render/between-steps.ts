@@ -9,8 +9,8 @@
 
 import { normAngle, times, turned, type Radians } from '../maths/angles.ts';
 import { lerp } from '../maths/curves.ts';
-import { thingsIn } from '../sim/things.ts';
-import type { World } from '../sim/world.ts';
+import { thingsIn } from '../sim/world/things.ts';
+import type { World } from '../sim/world/world.ts';
 
 /** How far something can be pushed or carried in one step on top of its own speed, in arena units. What goes further has jumped (a blink), and is drawn where it is now. */
 const PUSH = 15;

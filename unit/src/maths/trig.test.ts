@@ -137,7 +137,7 @@ function usesOwnMath(line: string): boolean {
   const code = line
     .replace(/\/\*.*?\*\//g, '')
     .replace(/^\s*(\*|\/\*|\/\/).*|\s\/\/.*/, '')
-    // samePower's rounding (src/sim/theme.ts) hides the difference, and a power of two written out is exact.
+    // samePower's rounding (src/sim/world/theme.ts) hides the difference, and a power of two written out is exact.
     .replace(/Math\.fround\(Math\.pow\(|2 \*\* 32/, '');
   return /\bMath\b(?!\.(abs|ceil|floor|imul|max|min|PI|LN2|random|round|sign|sqrt|trunc)\b)|\*\*/.test(code);
 }

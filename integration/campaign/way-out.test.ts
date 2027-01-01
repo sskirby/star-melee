@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../src/config/config.ts';
-import { wayOutOf } from '../../src/sim/way-out.ts';
+import { wayOutOf } from '../../src/sim/gates/way-out.ts';
 import { battleAt, holdFor, makeRebel, onNewMap, ourSeats, theirSeats } from '../support/campaign-game.ts';
 import { destroy, unhurt } from '../../unit/src/sim/arena.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
@@ -11,7 +11,7 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
-import { into } from '../../unit/src/sim/way-out.set-up.ts';
+import { into } from '../../unit/src/sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),

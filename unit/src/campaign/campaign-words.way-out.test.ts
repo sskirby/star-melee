@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { callWayOut } from '../../../src/sim/way-out.ts';
+import { callWayOut } from '../../../src/sim/gates/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle } from '../sim/way-out.set-up.ts';
+import { battle } from '../sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);

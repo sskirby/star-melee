@@ -10,11 +10,12 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { Synth } from '../../../src/sound/synth.ts';
 import type { Sound } from '../../../src/sound/audio.ts';
 import { degrees, toRadians } from '../../../src/maths/angles.ts';
-import { summon } from '../../../src/sim/abilities.ts';
-import { leechesDrain, advanceDrone } from '../../../src/sim/drones.ts';
-import { spawnProjectile, advanceProjectile } from '../../../src/sim/projectiles.ts';
-import type { SimEvent } from '../../../src/sim/world.ts';
-import type { Drone, Hazard } from '../../../src/sim/entities.ts';
+import { summon } from '../../../src/sim/abilities/summon.ts';
+import { leechesDrain } from '../../../src/sim/drone/boarding.ts';
+import { advanceDrone } from '../../../src/sim/drone/drone.ts';
+import { spawnProjectile, advanceProjectile } from '../../../src/sim/projectile/projectile.ts';
+import type { SimEvent } from '../../../src/sim/world/world.ts';
+import type { Drone, Hazard } from '../../../src/sim/world/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../../../src/config/types.ts';
 import type { Voice } from '../../../src/config/sound-recipe.ts';
 

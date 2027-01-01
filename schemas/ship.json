@@ -1810,7 +1810,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "What a ship's signature builds into it (src/sim/gear.ts).",
+   "description": "What a ship's signature builds into it (src/sim/ship/gear.ts).",
    "patternProperties": {
     "^_": {}
    }

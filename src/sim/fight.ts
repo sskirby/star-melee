@@ -1,42 +1,53 @@
 // A fight: what is there as it starts, what goes on in each step, and who wins. Pure TypeScript with no DOM or three.js, so the same
 // code drives the browser game and the headless balance simulator in tools/.
 
-import type { Radians } from '../maths/angles.ts';
-import { living } from './common.ts';
-import type { BeamSpec } from './common.ts';
-import { useAbility } from './abilities.ts';
-import { fireBeam, autoTargets } from './beams.ts';
-import { collide } from './collisions.ts';
-import { damage, damageShip, damageAsteroid } from './damage.ts';
-import { together } from './turns.ts';
-import { followSight, framed, newSight } from './framing.ts';
-import { moveAsteroids, replaceLostRocks, spawnAsteroid } from './asteroids.ts';
-import { lureOf, quarryOf, advanceDrone, leechesDrain, regrip } from './drones.ts';
-import { endParts, moveParts, advanceFlagships } from './flagship.ts';
-import { placeMines, placePlanetMines, advanceMines } from './mines.ts';
-import { advancePlatforms, placeDefenses, placePlatforms } from './platforms.ts';
-import { collapseSpentWells, fadeSpentWalls, advanceZones } from './fields.ts';
-import { advanceHazards, makeHazard } from './hazards.ts';
-import { advanceGates } from './gates.ts';
-import { bendRocks } from './bend.ts';
-import { advanceBodyChange } from './new-body.ts';
-import { placeTug, towWrecks } from './tug.ts';
-import { convoyThrough, convoyWonBy, placeConvoy, advanceConvoys } from './convoy.ts';
-import { placeWard, advanceWards, wardLost } from './ward.ts';
-import { gotOut, isDecided, endHoldOut } from './hold-out.ts';
-import type { Seated } from './seats.ts';
-import { powerUpWait, advancePowerUps } from './power-ups.ts';
-import { advanceProjectile } from './projectiles.ts';
-import { takeTurns, reelTether } from './ships.ts';
-import { advanceClaw, moveClaws } from './claw.ts';
 import type { BeamAbility, GameConfig, Input, Slot } from '../config/types.ts';
-import type { HurtBy, Asteroid, Point, Projectile, Ship, Target, HitBy } from './entities.ts';
-import type { Moving } from './entities.ts';
-import { World } from './world.ts';
-import type { WorldOptions } from './world.ts';
-import { makeShip } from './new-ship.ts';
+import type { Radians } from '../maths/angles.ts';
+import type { Moving, Point } from './space/motion.ts';
+import { living } from './world/bodies.ts';
+import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target } from './world/entities.ts';
+import { followSight, framed, newSight } from './world/framing.ts';
+import type { Seated } from './world/seats.ts';
+import { convoyWonBy } from './world/task.ts';
+import { together } from './world/turns.ts';
+import { World } from './world/world.ts';
+import type { WorldOptions } from './world/world.ts';
+import { bendRocks } from './asteroid/bend.ts';
+import { damageAsteroid } from './asteroid/breaking.ts';
+import { moveAsteroids, replaceLostRocks, spawnAsteroid } from './asteroid/supply.ts';
+import { endParts, moveParts } from './ship/flagship-hull.ts';
+import { damageShip } from './ship/hull.ts';
+import { regrip } from './ship/limpets.ts';
+import { makeShip } from './ship/new-ship.ts';
+import { lureOf, quarryOf } from './ship/targets.ts';
+import { reelTether } from './ship/tether.ts';
+import { advanceProjectile } from './projectile/projectile.ts';
+import { leechesDrain } from './drone/boarding.ts';
+import { advanceDrone } from './drone/drone.ts';
+import { fadeSpentWalls } from './field/wall.ts';
+import { collapseSpentWells } from './field/well.ts';
+import { advanceZones } from './field/zone.ts';
+import { fireBeam } from './beam/beam.ts';
+import type { BeamSpec } from './beam/beam.ts';
+import { autoTargets } from './beam/targets.ts';
+import { advanceHazards, makeHazard } from './hazards/flare-and-jets.ts';
+import { advanceMines, placeMines, placePlanetMines } from './hazards/mine.ts';
+import { advanceBodyChange } from './hazards/new-body.ts';
+import { advancePlatforms, placeDefenses, placePlatforms } from './hazards/platform.ts';
+import { advancePowerUps, powerUpWait } from './hazards/power-up.ts';
+import { advanceClaw, moveClaws } from './claw/claw.ts';
+import { advanceGates } from './gates/gates.ts';
+import { advanceConvoys, convoyThrough, placeConvoy } from './missions/convoy.ts';
+import { endHoldOut, gotOut, isDecided } from './missions/hold-out.ts';
+import { placeTug, towWrecks } from './missions/tug.ts';
+import { advanceWards, placeWard, wardLost } from './missions/ward.ts';
+import { useAbility } from './abilities/use.ts';
+import { advanceFlagships } from './turn/flagship.ts';
+import { takeTurns } from './turn/turn.ts';
+import { collide } from './encounters/collisions.ts';
+import { damage } from './encounters/damage.ts';
 
-/** A World that somebody fights in. It has no state of its own: a field goes in World, where online play and saved worlds know of it (src/sim/things.ts). */
+/** A World that somebody fights in. It has no state of its own: a field goes in World, where online play and saved worlds know of it (src/sim/world/things.ts). */
 export class Fight extends World {
   /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
   constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
@@ -186,7 +197,7 @@ export class Fight extends World {
   }
 
   // ---------------------------------------------------------------- systems
-  // What happens in a step lives in src/sim/*.ts, as functions of the world. `damage` is here for them, which only know a World
+  // What happens in a step lives in the directories beside this file, as functions of the world. `damage` is here for them, which only know a World
   // (so that what hurts a thing need not know every kind of thing there is), and the others for the tests.
 
   useAbility(s: Ship, slot: Slot, pressed = true): boolean {

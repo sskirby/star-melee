@@ -2,8 +2,8 @@
 paths:
   - "src/render/**"
   - "src/config/hull-names.ts"
-  - "src/sim/framing.ts"
-  - "src/sim/theme.ts"
+  - "src/sim/world/framing.ts"
+  - "src/sim/world/theme.ts"
 ---
 
 # Drawing (three.js)

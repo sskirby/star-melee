@@ -6,7 +6,7 @@ import { MAX_DELAY_TICKS } from './host-ticks.ts';
 import type { FleetView, PickView, PilotInfo, Received, StartInfo } from './protocol.ts';
 import { isSkill } from '../config/skill.ts';
 import { checkArena } from '../melee/arena-choice.ts';
-import { starters } from '../sim/sides.ts';
+import { starters } from '../sim/world/sides.ts';
 import { checkTeam } from '../fight-setup/teams.ts';
 import { clamp, isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';

@@ -1,12 +1,12 @@
 // What the campaign's map says and offers: the words for a hex and what is there, and the buttons for it
 // (src/campaign/ui/campaign-ui.tsx draws them, Space presses the first of them, and Enter ends the turn). No page here, so the tests read it as it is.
 
-import { underWay } from '../sim/convoy.ts';
-import { escortsLeft } from '../sim/flagship.ts';
-import { secondsToHold } from '../sim/hold-out.ts';
-import { towerOf } from '../sim/tug.ts';
-import { stillHere, wayOutOf } from '../sim/way-out.ts';
-import type { Hulk, World } from '../sim/world.ts';
+import { underWay } from '../sim/missions/convoy.ts';
+import { escortsLeft } from '../sim/world/bodies.ts';
+import { secondsToHold } from '../sim/world/task.ts';
+import { towerOf } from '../sim/missions/tug.ts';
+import { stillHere, wayOutOf } from '../sim/gates/way-out.ts';
+import type { Hulk, World } from '../sim/world/world.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
   canHear,

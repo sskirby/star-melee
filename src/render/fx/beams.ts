@@ -7,12 +7,12 @@
 // from LOOKS / HELD_LOOKS below, so a mod can give its beam any of them.
 
 import * as THREE from 'three';
-import type { Projectile, Ship, Wall } from '../../sim/entities.ts';
+import type { Projectile, Ship, Wall } from '../../sim/world/entities.ts';
 import type { ChannelAbility, Color } from '../../config/types.ts';
-import { BEAM_GLOW, BOLT_TAPER, TENDRIL, tendrilRibbon, tendrilWave } from '../../sim/beam-shape.ts';
+import { BEAM_GLOW, BOLT_TAPER, TENDRIL, tendrilRibbon, tendrilWave } from '../../sim/space/beam-shape.ts';
 import { angleOf, normAngle, turned, type Radians } from '../../maths/angles.ts';
 import { freeMaterial, markShared } from '../dispose.ts';
-import type { Arena } from '../../sim/arena.ts';
+import type { Arena } from '../../sim/space/arena.ts';
 import { approach, flicker, lerp, wave } from '../../maths/curves.ts';
 import { Emission } from '../emission.ts';
 import { lookUp } from '../../maths/util.ts';

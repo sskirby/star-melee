@@ -9,7 +9,7 @@ import {
   OURS,
   THEIRS,
 } from '../../../src/fight-setup/missions.ts';
-import { teamColors } from '../../../src/sim/sides.ts';
+import { teamColors } from '../../../src/sim/world/sides.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';

@@ -8,7 +8,7 @@ import {
   type PlanetPixels,
   type PlanetSpec,
 } from '../../../../src/render/textures/planetgen.ts';
-import { rollTheme } from '../../../../src/sim/theme.ts';
+import { rollTheme } from '../../../../src/sim/world/theme.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
 

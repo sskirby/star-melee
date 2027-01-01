@@ -62,32 +62,32 @@ test('a line of code that looks like the name of a file is not taken for one', (
 });
 
 const TESTS = new Map([
-  ['unit/src/sim/claw.test.ts', "import { clawsCatch } from '../../../src/sim/claw.ts';"],
-  ['unit/src/sim/mines.test.ts', "import { Fight } from '../../../src/sim/fight.ts';"],
+  ['unit/src/sim/claw/claw.test.ts', "import { clawsCatch } from '../../../../src/sim/claw/claw.ts';"],
+  ['unit/src/sim/hazards/mine.test.ts', "import { Fight } from '../../../../src/sim/fight.ts';"],
 ]);
 
 test('the tests about a file are those that import it', () => {
-  assert.deepEqual(testsAbout('src/sim/fight.ts', TESTS), ['unit/src/sim/mines.test.ts']);
+  assert.deepEqual(testsAbout('src/sim/fight.ts', TESTS), ['unit/src/sim/hazards/mine.test.ts']);
 });
 
 test('a test named after a file is about it, though it imports others', () => {
-  assert.deepEqual(testsAbout('src/sim/mines.ts', TESTS), ['unit/src/sim/mines.test.ts']);
+  assert.deepEqual(testsAbout('src/sim/hazards/mine.ts', TESTS), ['unit/src/sim/hazards/mine.test.ts']);
 });
 
 test('a test that is named after a file and imports it counts once', () => {
-  assert.deepEqual(testsAbout('src/sim/claw.ts', TESTS), ['unit/src/sim/claw.test.ts']);
+  assert.deepEqual(testsAbout('src/sim/claw/claw.ts', TESTS), ['unit/src/sim/claw/claw.test.ts']);
 });
 
 test('a test of one subject of a file, named after both, is about the file', () => {
   assert.deepEqual(
     testsAbout(
-      'src/sim/arena.ts',
+      'src/sim/space/arena.ts',
       new Map([
-        ['unit/src/sim/arena.property.test.ts', ''],
+        ['unit/src/sim/space/arena.property.test.ts', ''],
         ['unit/src/sim/arena-edge.test.ts', ''],
       ]),
     ),
-    ['unit/src/sim/arena.property.test.ts'],
+    ['unit/src/sim/space/arena.property.test.ts'],
   );
 });
 
@@ -131,19 +131,19 @@ test('a file that only lost lines is not broken', () => {
 });
 
 for (const [how, path] of [
-  ['its name', 'src/sim/claw.ts'],
-  ['./ in front', './src/sim/claw.ts'],
+  ['its name', 'src/sim/claw/claw.ts'],
+  ['./ in front', './src/sim/claw/claw.ts'],
   ['its folder', 'src/sim/'],
-  ['its full path', fileURLToPath(new URL('../../src/sim/claw.ts', import.meta.url))],
+  ['its full path', fileURLToPath(new URL('../../src/sim/claw/claw.ts', import.meta.url))],
 ]) {
   test(`one file can be asked for by ${how}`, () => {
-    assert.deepEqual(filesOf(plan(['src/simple.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
+    assert.deepEqual(filesOf(plan(['src/simple.ts', 'src/sim/claw/claw.ts'], [path])), ['src/sim/claw/claw.ts']);
   });
 }
 
 test('the changed files that were not asked for are counted, but not those that are never broken', () => {
   assert.equal(
-    plan(['src/sim/fight.ts', 'src/ai/ai.ts', 'src/sim/claw.ts', 'README.md'], ['src/ai/ai.ts']).leftAlone,
+    plan(['src/sim/fight.ts', 'src/ai/ai.ts', 'src/sim/claw/claw.ts', 'README.md'], ['src/ai/ai.ts']).leftAlone,
     2,
   );
 });
@@ -153,8 +153,11 @@ test('asking for a file that has not changed is refused, not answered with an em
 });
 
 test('the tests that the branch changed are told from the others', () => {
-  const { own, about } = plan(['src/sim/fight.ts', 'src/sim/claw.ts', 'unit/src/sim/claw.test.ts']);
-  assert.deepEqual({ own, about }, { own: ['unit/src/sim/claw.test.ts'], about: ['unit/src/sim/mines.test.ts'] });
+  const { own, about } = plan(['src/sim/fight.ts', 'src/sim/claw/claw.ts', 'unit/src/sim/claw/claw.test.ts']);
+  assert.deepEqual(
+    { own, about },
+    { own: ['unit/src/sim/claw/claw.test.ts'], about: ['unit/src/sim/hazards/mine.test.ts'] },
+  );
 });
 
 test('a changed file that no test is about is named', () => {
@@ -162,15 +165,15 @@ test('a changed file that no test is about is named', () => {
 });
 
 test('tests are named with commas between them, and spaces if you like', () => {
-  assert.deepEqual(testsNamed('unit/src/sim/claw.test.ts, unit/src/sim/mines.test.ts', TESTS), [
-    'unit/src/sim/claw.test.ts',
-    'unit/src/sim/mines.test.ts',
+  assert.deepEqual(testsNamed('unit/src/sim/claw/claw.test.ts, unit/src/sim/hazards/mine.test.ts', TESTS), [
+    'unit/src/sim/claw/claw.test.ts',
+    'unit/src/sim/hazards/mine.test.ts',
   ]);
 });
 
 test('the name of a test that does not exist is refused', () => {
   assert.throws(
-    () => testsNamed('unit/src/sim/claw.test.ts,unit/nope.test.ts', TESTS),
+    () => testsNamed('unit/src/sim/claw/claw.test.ts,unit/nope.test.ts', TESTS),
     /^Error: No such test: unit\/nope\.test\.ts /,
   );
 });
@@ -208,7 +211,7 @@ test("among the slow tests, the branch's own go first", () => {
 });
 
 test('every slow test first tries the files it is about, before any of them tries the rest', () => {
-  const about = (name: string) => (name === 'claw' ? ['src/sim/claw.ts'] : []);
+  const about = (name: string) => (name === 'claw' ? ['src/sim/claw/claw.ts'] : []);
   assert.deepEqual(
     inRounds(
       new Map([
@@ -218,14 +221,14 @@ test('every slow test first tries the files it is about, before any of them trie
       [],
       about,
     ),
-    [{ tests: ['claw'], files: ['src/sim/claw.ts'] }, { tests: ['any'] }, { tests: ['claw'] }],
+    [{ tests: ['claw'], files: ['src/sim/claw/claw.ts'] }, { tests: ['any'] }, { tests: ['claw'] }],
   );
 });
 
 test('a test is about the changed files that it is named after or imports', () => {
   assert.deepEqual(
-    plan(['src/sim/fight.ts', 'src/sim/mines.ts', 'src/ai/ai.ts']).filesOf('unit/src/sim/mines.test.ts'),
-    ['src/sim/fight.ts', 'src/sim/mines.ts'],
+    plan(['src/sim/fight.ts', 'src/sim/hazards/mine.ts', 'src/ai/ai.ts']).filesOf('unit/src/sim/hazards/mine.test.ts'),
+    ['src/sim/fight.ts', 'src/sim/hazards/mine.ts'],
   );
 });
 

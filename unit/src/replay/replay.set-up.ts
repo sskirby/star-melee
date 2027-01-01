@@ -4,7 +4,7 @@ import type { Input } from '../../../src/config/types.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import type { Recording, Replay } from '../../../src/replay/replay.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 
 /** One step of a fight with these keys, which its recording takes down. */
 export function stepRecorded(recording: Recording, world: Fight, keys: Input[] | Partial<Input>[]): void {

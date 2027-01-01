@@ -1,6 +1,6 @@
 // When the computer pilot uses a field around its ship.
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Ship } from '../../../src/sim/world.ts';
+import { type Ship } from '../../../src/sim/world/world.ts';
 import { checkRow, exact, rowName } from './ai.set-up.ts';
 import { byId } from '../sim/arena.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';

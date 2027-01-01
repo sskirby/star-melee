@@ -1,5 +1,5 @@
 // The central body: a planet, a star or a black hole, with the rings that mark
-// its slingshot zone and its pull. Each match rolls its own (src/sim/theme.ts), and the
+// its slingshot zone and its pull. Each match rolls its own (src/sim/world/theme.ts), and the
 // renderer makes a new view when it changes.
 
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { newReveal, revealed, type Reveal } from '../fx/reveal.ts';
 import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../../settings/settings.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 import type { GameConfig } from '../../config/types.ts';
 import { clamp } from '../../maths/util.ts';
 

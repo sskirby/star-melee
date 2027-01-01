@@ -14,11 +14,11 @@ import {
   type Scene,
   type Setup,
 } from './ai.set-up.ts';
-import { type Projectile } from '../../../src/sim/world.ts';
+import { type Projectile } from '../../../src/sim/world/world.ts';
 import { degrees, fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
 import { ability } from '../../support/helpers.ts';
 import { byId, put, stillRock, withAbility } from '../sim/arena.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 
 const enemyEnergy =
   (amount: number): Setup =>

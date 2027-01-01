@@ -1,5 +1,5 @@
 // What a player who has no ship left in a melee is told, and how they get to the result. (Who has none left:
-// unit/src/sim/gates.test.ts.)
+// unit/src/sim/gates/gates.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';

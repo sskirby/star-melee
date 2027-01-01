@@ -4,16 +4,17 @@
 
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
-import { teamSeats, type Seat } from '../sim/seats.ts';
-import { placesInTeam } from '../sim/sides.ts';
-import { lastFlown, partnersOf } from '../sim/gates.ts';
-import { returningCrew } from '../sim/phoenix.ts';
-import type { AmbushPlan } from '../sim/ambush.ts';
-import type { ConvoyPlan } from '../sim/convoy.ts';
-import type { TugPlan } from '../sim/tug.ts';
-import { lookOf, type WardPlan } from '../sim/ward.ts';
-import type { HoldOut } from '../sim/hold-out.ts';
-import type { PhoenixPlan } from '../sim/phoenix.ts';
+import { teamSeats, type Seat } from '../sim/world/seats.ts';
+import { placesInTeam } from '../sim/world/sides.ts';
+import { lastFlown, partnersOf } from '../sim/world/fleets.ts';
+import { returningCrew } from '../sim/gates/phoenix.ts';
+import type { AmbushPlan } from '../sim/world/plans.ts';
+import type { ConvoyPlan } from '../sim/world/plans.ts';
+import type { TugPlan } from '../sim/world/plans.ts';
+import { lookOf } from '../sim/missions/ward.ts';
+import { type WardPlan } from '../sim/world/plans.ts';
+import type { HoldOut } from '../sim/world/plans.ts';
+import type { PhoenixPlan } from '../sim/world/plans.ts';
 import {
   borrowed,
   both,
@@ -45,9 +46,9 @@ import {
   type Outcome,
   type Place,
 } from './campaign.ts';
-import type { Minefield } from '../sim/mines.ts';
-import type { PlatformGuard } from '../sim/platforms.ts';
-import type { Ship, World } from '../sim/world.ts';
+import type { Minefield } from '../sim/world/plans.ts';
+import type { PlatformGuard } from '../sim/world/plans.ts';
+import type { Ship, World } from '../sim/world/world.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import { workingOf } from './ark-mods.ts';

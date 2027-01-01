@@ -3,7 +3,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
-import { NOBODY } from '../../src/sim/common.ts';
+import { NOBODY } from '../../src/sim/hazards/mine.ts';
 import type { Hex } from '../../src/maths/hex.ts';
 import {
   arkAt,

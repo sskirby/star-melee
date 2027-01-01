@@ -1,9 +1,9 @@
 // When the computer pilot holds a channelled ability: a light wall, a burn, a web or a tractor.
 
 import { fromDegrees, normAngle, turned, within } from '../maths/angles.ts';
-import { speedToward } from '../sim/motion.ts';
+import { speedToward } from '../sim/space/motion.ts';
 import type { ChannelAbility } from '../config/types.ts';
-import { stopsOnBody, trackedTarget } from '../sim/beams.ts';
+import { stopsOnBody, trackedTarget } from '../sim/beam/targets.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';

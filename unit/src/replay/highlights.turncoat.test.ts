@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FightLog } from '../../../src/replay/highlights.ts';
-import { battle } from '../sim/turncoat.set-up.ts';
+import { battle } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from '../fight-setup/turncoat.set-up.ts';
 
 test('it is not told as a lost ship when the fight is shown again', () => {

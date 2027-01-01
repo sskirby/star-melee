@@ -1,4 +1,4 @@
-// What a part of the flagship (src/sim/flagship.ts) has on top of the hull, which draws its armour (src/render/models/hulls/flagship.ts):
+// What a part of the flagship (src/sim/ship/flagship-hull.ts) has on top of the hull, which draws its armour (src/render/models/hulls/flagship.ts):
 // the guns that turn, the line along which the nose gun is about to fire, and a small bar that says how much the part can
 // still take. While the flagship is behind its shield, and nothing can hurt it, there are no bars.
 
@@ -10,9 +10,11 @@ import { freeTree } from '../dispose.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { AimingLine } from '../fx/aiming-line.ts';
 import { kit } from '../models/models.ts';
-import { isPartGuarded, partReach, PARTS } from '../../sim/flagship.ts';
+import { isPartGuarded } from '../../sim/ship/flagship-hull.ts';
+import { partReach } from '../../sim/turn/flagship.ts';
+import { PARTS } from '../../sim/world/parts.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Part, World } from '../../sim/world.ts';
+import type { Part, World } from '../../sim/world/world.ts';
 
 /** The bar, in arena units. */
 const BAR = { width: 46, height: 5 };

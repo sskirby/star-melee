@@ -1,4 +1,4 @@
-// What an upgrade makes of a ship's stats (src/fight-setup/upgrades.ts). What the parts that it builds in do in a fight: unit/src/sim/gear.test.ts.
+// What an upgrade makes of a ship's stats (src/fight-setup/upgrades.ts). What the parts that it builds in do in a fight: unit/src/sim/ship/gear.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';

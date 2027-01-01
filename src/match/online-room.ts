@@ -5,7 +5,7 @@ import type { SeatingRoom } from '../melee/melee-seating.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import type { CoopRun } from '../gauntlet/coop.ts';
 import type { Input } from '../config/types.ts';
-import type { SimEvent } from '../sim/entities.ts';
+import type { SimEvent } from '../sim/world/entities.ts';
 import type { Fight } from '../sim/fight.ts';
 import type { RoomToReopen } from './choices.ts';
 

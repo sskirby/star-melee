@@ -12,7 +12,7 @@ import { drawOpponents } from './opponents.ts';
 import { makeRng, hashText } from '../maths/util.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 
-/** Which side each ship is on (src/sim/sides.ts) in a fight of two against two: the players', then the computer's. */
+/** Which side each ship is on (src/sim/world/sides.ts) in a fight of two against two: the players', then the computer's. */
 export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
 
 /** Sets the draw between two ways apart from those of what the computer picks. */

@@ -1,7 +1,7 @@
 // A fight with a convoy in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../../../src/sim/seats.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';

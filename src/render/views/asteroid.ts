@@ -8,8 +8,8 @@ import { FULL_TURN, normAngle, type Radians } from '../../maths/angles.ts';
 import { makeRng } from '../../maths/util.ts';
 import { drain, lerp } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
-import type { Asteroid, World } from '../../sim/world.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Asteroid, World } from '../../sim/world/world.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 import type { EntityView, RockLook, SolidMesh, ViewHost } from './view.ts';
 
 /** How long a hit keeps the rock glowing, in seconds. */

@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
-import { MAX_BODIES } from '../../../src/sim/world.ts';
+import { MAX_BODIES } from '../../../src/sim/world/world.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { calm, config, run, ships, seated } from '../sim/arena.ts';
-import { four, lose } from '../sim/gates.set-up.ts';
+import { four, lose } from '../sim/gates/gates.set-up.ts';
 const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
 
 /** A fight of four between computer pilots in which the first two have lost a ship, and the gates of their next are open. */

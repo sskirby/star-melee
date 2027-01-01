@@ -1,10 +1,10 @@
 // Which sound plays when, how loud and from which side: the events of a fight, sounds that last or loop, the volume, muting and
 // pausing. The sounds are recipes in config/sound.json, which the synthesizer plays (src/sound/synth.ts).
 
-import type { World, Ship, SimEvent } from '../sim/world.ts';
-import type { Hazard, HitBy } from '../sim/entities.ts';
+import type { World, Ship, SimEvent } from '../sim/world/world.ts';
+import type { Hazard, HitBy } from '../sim/world/entities.ts';
 import type { Ability, Slot, SoundConfig } from '../config/types.ts';
-import type { Arena } from '../sim/arena.ts';
+import type { Arena } from '../sim/space/arena.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';
 import { keep, readKept } from '../browser/storage.ts';
 import { ShipWatch, type ResultCue } from '../sim/fight-cues.ts';

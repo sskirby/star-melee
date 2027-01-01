@@ -1,19 +1,25 @@
 // What a duel or a melee has among its options about the arena (how many hazards there are, and a special rule), and the two panels that open
 // over the menu from there: the special rules, and, behind Custom, each hazard on its own beside a little map of what is picked. (Online everyone sees the
-// same, and may look even if they may not change it.) What the choices do: src/melee/arena-choice.ts, src/sim/custom-hazards.ts.
+// same, and may look even if they may not change it.) What the choices do: src/melee/arena-choice.ts, src/sim/world/custom-hazards.ts.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { isCustom } from '../arena-choice.ts';
-import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from '../../sim/custom-hazards.ts';
-import { HAZARD_LEVELS } from '../../sim/hazard-level.ts';
+import {
+  counts,
+  CUSTOM_CHOICES,
+  CUSTOM_KEYS,
+  type CustomHazards,
+  type CustomKey,
+} from '../../sim/world/custom-hazards.ts';
+import { HAZARD_LEVELS } from '../../sim/world/hazard-level.ts';
 import { Button, cx, Overlay, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import type { Game } from '../../app/main.ts';
 import { SURPRISE } from '../../config/reserved-ids.ts';
 
 type GameProps = { g: Game };
 
-/** What the Hazards switch does (src/sim/hazard-level.ts). */
+/** What the Hazards switch does (src/sim/world/hazard-level.ts). */
 const HAZARDS_HELP =
   'High brings more asteroids, stars, black holes, platforms, mines, flares, jets and bigger planets. Low brings less.';
 

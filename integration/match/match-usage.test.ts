@@ -10,7 +10,7 @@ import { loadConfig } from '../../src/config/config.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
-import { NORMAL_CUSTOM } from '../../src/sim/custom-hazards.ts';
+import { NORMAL_CUSTOM } from '../../src/sim/world/custom-hazards.ts';
 import { graftOf } from '../../src/fight-setup/improvements.ts';
 import { wrongInUsage, type FightShipRow } from '../../src/telemetry/usage-rows.ts';
 import { setOwnShips } from '../../src/telemetry/telemetry.ts';

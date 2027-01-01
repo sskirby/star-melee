@@ -27,7 +27,7 @@ import { freeMaterial, freeTree } from '../dispose.ts';
 import type { PulseLook } from '../../config/types.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { rampUp, rampDown, drain, flicker } from '../../maths/curves.ts';
-import { TEAR_CLOSES } from '../../sim/fields.ts';
+import { TEAR_CLOSES } from '../../sim/field/tear.ts';
 import { Emission } from '../emission.ts';
 
 /** Value noise and fbm, shared by the shaders of fields and clouds. */

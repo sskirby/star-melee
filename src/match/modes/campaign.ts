@@ -53,11 +53,11 @@ import {
 } from '../../campaign/ark-mods.ts';
 import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
-import { isGuest, type Seat } from '../../sim/seats.ts';
-import { placesInTeam } from '../../sim/sides.ts';
-import type { World } from '../../sim/world.ts';
-import { shipsToCome } from '../../sim/gates.ts';
-import { canLeave } from '../../sim/way-out.ts';
+import { isGuest, type Seat } from '../../sim/world/seats.ts';
+import { placesInTeam } from '../../sim/world/sides.ts';
+import type { World } from '../../sim/world/world.ts';
+import { shipsToCome } from '../../sim/world/fleets.ts';
+import { canLeave } from '../../sim/gates/way-out.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { CampaignStart, ShipConfig, Skill } from '../../config/types.ts';
 import { clamp } from '../../maths/util.ts';

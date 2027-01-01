@@ -70,14 +70,41 @@ Where two directories need the same thing, it goes in one lower than both.
 
 The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 
+### The directories of `src/sim/`
+
+In layers too, lowest first. What happens to a ship is below the shots and drones that do it, and what a ship does is above them.
+Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and `fight-cues.ts`.
+
+| Directory | Holds |
+|---|---|
+| `space/` | Points, motion, straight paths and the arena that wraps round |
+| `world/` | `World`, what is in it (`entities.ts`), who sits where, and what anyone may ask of a thing (`bodies.ts`) |
+| `asteroid/` | Rocks: where they come from, how they break |
+| `ship/` | What a ship is, and what happens to it: its hull, engine, status effects, and what holds on to it |
+| `projectile/` | Shots. Each way for one to behave has its file (`homing.ts`, `returning.ts`, `bomb.ts`...), and a shot can have several |
+| `drone/` | Drones: flying, fighting, boarding, docking |
+| `field/` | Storms, light walls, singularities, tears |
+| `beam/` | Beams and arcs |
+| `hazards/` | What the arena throws at ships: flares and jets, mines, platforms, power-ups, a central body that changes |
+| `claw/` | The claw on a chain, and what it carries |
+| `gates/` | How ships come into a fight and leave it |
+| `missions/` | What a fight is about besides the others: a convoy, a wreck, a ship to protect, holding out |
+| `abilities/` | What a ship does when its pilot presses a key: `use.ts`, and a file for each ability type |
+| `turn/` | The ships' turns in a step, and how the flagship fights |
+| `encounters/` | Everything that meets: bumps, shots that hit, and damage to any kind of thing |
+
+A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`).
+Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, ..., from)`); and whoever makes it, for
+what makes something new, which lives with what it makes (`spawnProjectile(world, owner, ...)`, in `projectile/`).
+
 ### Where new code goes
 
 - **Simulation step:** a plain function taking the world first
-  (`advanceProjectile(world, p)`), in `src/sim/<topic>.ts`. The `World` class
-  (`src/sim/world.ts`) holds the state and what every body shares (gravity, movement).
+  (`advanceProjectile(world, p)`), in the directory of its subject (above). The `World` class
+  (`src/sim/world/world.ts`) holds the state and what every body shares (gravity, movement).
   `Fight` (`src/sim/fight.ts`) extends it with how a fight starts, the order of a step and who wins:
   create a `Fight`, and take a `World`. What hurts any kind of thing (`Target`) calls `world.damage(...)`. Types of ships, shots, drones and events:
-  `src/sim/entities.ts`.
+  `src/sim/world/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee/melee-seating.ts`). What needs the page: `Game` (`src/app/main.ts`), which extends it.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/match/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
@@ -100,13 +127,13 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 - **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `pilots/guest-pilot.ts`. A new kind of
   thing that they should know of goes in `pilots/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/pages/arena.tsx`.
-- **New kind of thing in the world:** its type in `src/sim/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/things.ts`: what online play
+- **New kind of thing in the world:** its type in `src/sim/world/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/world/things.ts`: what online play
   has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
-  (`src/sim/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
+  (`src/sim/world/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/render/models/hulls/index.ts`, with the parts in `src/render/models/parts.ts` and the curved shapes in `src/render/models/shapes.ts`.
 - **Test:** `unit/`, `integration/` or `e2e/`, by the rules under "Where tests go" below.
-- **Simulation test:** the `unit/src/sim/<topic>.test.ts` of the file it is about. Set up worlds
+- **Simulation test:** at the path of the file it is about, in `unit/src/sim/`. It may use all of the simulation. Set up worlds
   with `duel`, `run` and `hold` from `unit/src/sim/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `unit/support/helpers.ts`.
 - **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
@@ -135,13 +162,13 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 in class names. It says what to write instead, and `--fix` does the simple ones. Where the plain sum says it better: `// lint-ok <rule>: <reason>`. What it can't see:
 
 - **Angles** (`src/maths/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
-- **Moving bodies** (`src/sim/motion.ts`): `turnToward`, `kick`...
-- **Distances and positions** (`world.arena`, `src/sim/arena.ts`): the arena wraps
+- **Moving bodies** (`src/sim/space/motion.ts`): `turnToward`, `kick`...
+- **Distances and positions** (`world.arena`, `src/sim/space/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
   (`src/maths/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
 - **Chance outside a fight** (`src/maths/chance.ts`): `chance`, `newSeed`. `Math.random` is only for what looks or sounds random, and the simulation has `world.rng`.
-- **Beams and other straight paths:** `Ray` (`src/sim/ray.ts`).
+- **Beams and other straight paths:** `Ray` (`src/sim/space/ray.ts`).
 - **Clamps between named bounds:** `clamp` (`src/maths/util.ts`).
 - **Pulses and smooth following** (`src/maths/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
 
@@ -197,12 +224,12 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 | Directory | Holds |
 |---|---|
-| `unit/` | Tests of one file, at its path: `unit/src/sim/claw.test.ts` for `src/sim/claw.ts`, `unit/tools/pr.test.ts` for `tools/pr.ts`. More of them for one file have a subject after a dot: `online.leaving.test.ts`. (`unit/ci.test.ts` is about `.github/workflows/`.) |
+| `unit/` | Tests of one file, at its path: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts`, `unit/tools/pr.test.ts` for `tools/pr.ts`. More of them for one file have a subject after a dot: `online.leaving.test.ts`. (`unit/ci.test.ts` is about `.github/workflows/`.) |
 | `integration/` | Tests that play the real `Game` without a browser (`openGame`), in areas named like the directories of `src/`, each file after what the player does |
 | `e2e/` | Browser tests, in the same areas |
 
-- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
-- **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse (but for the unit tests of such a helper, at its path: `unit/e2e/support/`). In `unit/src/` a test only imports what the file it is about may (the layers of `src/`), and helpers of its own directory or lower ones.
+- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/missions/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
+- **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse (but for the unit tests of such a helper, at its path: `unit/e2e/support/`). In `unit/src/` a test only imports what the file it is about may (the layers of `src/`, of which the simulation is one here), and helpers of its own directory or lower ones.
   A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.
 
 ### Tests that don't fail by chance

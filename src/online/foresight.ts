@@ -16,8 +16,8 @@ import { loadWorld, saveWorld } from '../sim/netstate.ts';
 import type { HostTicks } from './host-ticks.ts';
 import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from '../replay/packed-input.ts';
 import type { Fight } from '../sim/fight.ts';
-import type { World } from '../sim/world.ts';
-import type { SimEvent } from '../sim/entities.ts';
+import type { World } from '../sim/world/world.ts';
+import type { SimEvent } from '../sim/world/entities.ts';
 import type { Input } from '../config/types.ts';
 import type { Drift } from '../render/between-steps.ts';
 

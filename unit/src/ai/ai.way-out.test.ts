@@ -1,11 +1,11 @@
 // How computer pilots leave a battle (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
+import { callWayOut, wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, put } from '../sim/arena.ts';
-import { battle } from '../sim/way-out.set-up.ts';
+import { battle } from '../sim/gates/way-out.set-up.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 

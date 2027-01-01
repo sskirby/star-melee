@@ -215,7 +215,7 @@
       "waveSpeed"
      ],
      "additionalProperties": false,
-     "description": "How they go over from one layout to another when the central body changes (src/sim/bend.ts).",
+     "description": "How they go over from one layout to another when the central body changes (src/sim/asteroid/bend.ts).",
      "patternProperties": {
       "^_": {}
      }
@@ -346,7 +346,7 @@
     "kinds"
    ],
    "additionalProperties": false,
-   "description": "Things that drift in near the central body for the ships to fight over (src/sim/power-ups.ts).",
+   "description": "Things that drift in near the central body for the ships to fight over (src/sim/hazards/power-up.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -370,7 +370,7 @@
     "high"
    ],
    "additionalProperties": false,
-   "description": "The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/hazard-level.ts).",
+   "description": "The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/world/hazard-level.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -430,7 +430,7 @@
     "powerUpMultiplier"
    ],
    "additionalProperties": false,
-   "description": "What the words for each hazard picked on its own come to (src/sim/custom-hazards.ts).",
+   "description": "What the words for each hazard picked on its own come to (src/sim/world/custom-hazards.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -916,7 +916,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "game.json centralBody.solarFlares: what a star throws at ships (src/sim/hazards.ts).",
+   "description": "game.json centralBody.solarFlares: what a star throws at ships (src/sim/hazards/flare-and-jets.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -984,7 +984,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "game.json centralBody.ionJets: what a black hole throws at ships (src/sim/hazards.ts).",
+   "description": "game.json centralBody.ionJets: what a black hole throws at ships (src/sim/hazards/flare-and-jets.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1053,7 +1053,7 @@
     "width"
    ],
    "additionalProperties": false,
-   "description": "game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/platforms.ts).",
+   "description": "game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/hazards/platform.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1117,7 +1117,7 @@
     "width"
    ],
    "additionalProperties": false,
-   "description": "game.json centralBody.minefield: the belt of mines round some planets (src/sim/mines.ts).",
+   "description": "game.json centralBody.minefield: the belt of mines round some planets (src/sim/hazards/mine.ts).",
    "patternProperties": {
     "^_": {}
    }

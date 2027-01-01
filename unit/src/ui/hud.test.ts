@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, duel } from '../sim/arena.ts';
 import { followCrew, modeNames, statusesUnder, type CrewTrail } from '../../../src/ui/hud.ts';
-import type { Drone, Ship } from '../../../src/sim/entities.ts';
+import type { Drone, Ship } from '../../../src/sim/world/entities.ts';
 
 /** A ship that transforms with its primary ability, which has no name (a tweak can do that). */
 function transforming(hull?: string) {

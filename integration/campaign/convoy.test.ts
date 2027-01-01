@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../src/sim/fight.ts';
-import { damageTransport } from '../../src/sim/convoy.ts';
+import { damageTransport } from '../../src/sim/missions/convoy.ts';
 import { battleAt, onNewMap, tickUnhurt } from '../support/campaign-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
 const A = byId('iron_swarm');

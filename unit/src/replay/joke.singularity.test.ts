@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from '../sim/arena.ts';
 import { jokes } from './jokes.ts';
-import { scene } from '../sim/singularity.set-up.ts';
+import { scene } from '../sim/field/singularity.set-up.ts';
 
 /** A ship down to one crew has flown into a singularity. */
 function swallowed() {

@@ -18,7 +18,7 @@ import {
 import { checkGoal, LAST_TEAM, type GoalChoice } from './goals.ts';
 import type { PlayerPick } from './player-pick.ts';
 import { checkMission, missionOf, OURS, type MissionChoice } from '../fight-setup/missions.ts';
-import { TEAMS } from '../sim/sides.ts';
+import { TEAMS } from '../sim/world/sides.ts';
 import { teamFits } from '../fight-setup/teams.ts';
 import type { Config, PlayerKeys, ShipConfig } from '../config/types.ts';
 import type { Mode } from '../config/modes.ts';

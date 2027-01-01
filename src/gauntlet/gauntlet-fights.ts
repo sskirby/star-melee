@@ -5,9 +5,9 @@
 
 import type { Stop } from './gauntlet-map.ts';
 import { forPlayers, missionFight, missionRules, OURS, THEIRS } from '../fight-setup/missions.ts';
-import { teamSeats, type Seat } from '../sim/seats.ts';
+import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
-import { type WorldOptions } from '../sim/world.ts';
+import { type WorldOptions } from '../sim/world/world.ts';
 import { SKILLS } from '../config/skill.ts';
 import type {
   Config,

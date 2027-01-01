@@ -1,13 +1,15 @@
 // When the computer pilot fires a beam, or charges and holds one.
 
-import { autoTargets } from '../sim/beams.ts';
+import { autoTargets } from '../sim/beam/targets.ts';
 import { degrees, toRadians } from '../maths/angles.ts';
-import type { Ship, Target } from '../sim/world.ts';
+import type { Ship, Target } from '../sim/world/world.ts';
 import type { BeamAbility } from '../config/types.ts';
-import { beamReach } from '../sim/beam-shape.ts';
-import { isExposed, isLoose } from '../sim/common.ts';
-import { arcGap, arcsOnTo, behindBody, lightPasses, stopsOnBody } from '../sim/beams.ts';
-import { isNeutral } from '../sim/platforms.ts';
+import { beamReach } from '../sim/space/beam-shape.ts';
+import { isExposed, isLoose } from '../sim/world/bodies.ts';
+import { arcGap } from '../sim/beam/arcs.ts';
+import { arcsOnTo, behindBody, stopsOnBody } from '../sim/beam/targets.ts';
+import { lightPasses } from '../sim/beam/beam.ts';
+import { isNeutral } from '../sim/hazards/platform.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { CHARGE_START_RANGES, CHARGE_START_AIM, guardLeft, abilityRange } from './weapons.ts';

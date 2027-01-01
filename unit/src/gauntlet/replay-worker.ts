@@ -15,7 +15,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { saveWorld, loadWorld, hashWorld } from '../../../src/sim/netstate.ts';
 import { hashText } from '../../../src/maths/util.ts';
-import { HAZARD_LEVELS } from '../../../src/sim/hazard-level.ts';
+import { HAZARD_LEVELS } from '../../../src/sim/world/hazard-level.ts';
 import { chance } from '../../../src/maths/chance.ts';
 import { readJson, randomInputs } from '../../support/helpers.ts';
 import { stopWorld } from '../../../src/gauntlet/gauntlet-fights.ts';

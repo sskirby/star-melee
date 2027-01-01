@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { weightless, byId, config, game, put } from '../sim/arena.ts';
 import { enemyAt, limpetsOn, powerUpAt, scene, shieldKind, type Setup } from './ai.set-up.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { thrown } from '../sim/claw.set-up.ts';
+import { thrown } from '../sim/claw/claw.set-up.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { PowerUpKind } from '../../../src/config/types.ts';
-import { withPowerUps } from '../sim/power-ups.set-up.ts';
+import { withPowerUps } from '../sim/hazards/power-up.set-up.ts';
 
 test('no pilot goes after a power-up that hangs on a claw', () => {
   const { w, s, t, claw } = thrown();

@@ -5,15 +5,16 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { wantGuard } from '../../../src/ai/summon.ts';
 import { beamOnMe } from '../../../src/ai/threats.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { byId, duel, put, run, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
 import { mineAt, transportAt } from './ai.set-up.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type WorldOptions } from '../../../src/sim/world.ts';
+import { type WorldOptions } from '../../../src/sim/world/world.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { useAbility } from '../../../src/sim/abilities.ts';
-import type { Point, Ship } from '../../../src/sim/entities.ts';
+import { useAbility } from '../../../src/sim/abilities/use.ts';
+import type { Point } from '../../../src/sim/space/motion.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 import {
   signed,
   both,
@@ -25,7 +26,7 @@ import {
   boarded,
   folded,
   knives,
-} from '../sim/signatures.set-up.ts';
+} from '../sim/abilities/signatures.set-up.ts';
 
 const shipped = loadConfig(readJson);
 

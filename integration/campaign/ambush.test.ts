@@ -6,7 +6,7 @@ import { radians } from '../../src/maths/angles.ts';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import type { Fight } from '../../src/sim/fight.ts';
-import type { Gate } from '../../src/sim/world.ts';
+import type { Gate } from '../../src/sim/world/world.ts';
 import type { GameConfig } from '../../src/config/types.ts';
 import { GateView } from '../../src/render/views/gate.ts';
 import type { ViewHost } from '../../src/render/views/view.ts';

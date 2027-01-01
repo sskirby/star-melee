@@ -3,8 +3,8 @@
 // always true, a block left out), one at a time, and runs the tests that are about them on each. Whatever still passes is listed.
 //
 //   node tools/untested.ts                                       # all that differs from main
-//   node tools/untested.ts src/sim/claw.ts                       # only this file, or those in a folder
-//   node tools/untested.ts --tests unit/src/sim/claw.test.ts,unit/src/ai/ai.guns.test.ts   # by these tests instead
+//   node tools/untested.ts src/sim/claw/claw.ts                       # only this file, or those in a folder
+//   node tools/untested.ts --tests unit/src/sim/claw/claw.test.ts,unit/src/ai/ai.guns.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
 //   node tools/untested.ts --minutes 120                         # with more time than the usual 20 minutes
 //
@@ -483,7 +483,7 @@ export function testsNamed(list: string, all: ReadonlyMap<string, string>): stri
   const tests = list.split(',').map((t) => t.trim()),
     unknown = tests.filter((t) => !all.has(t));
   if (unknown.length)
-    throw new Unable(`No such test: ${unknown.join(', ')} (name them like unit/src/sim/claw.test.ts)`);
+    throw new Unable(`No such test: ${unknown.join(', ')} (name them like unit/src/sim/claw/claw.test.ts)`);
   return tests;
 }
 

@@ -1,13 +1,14 @@
-// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/ward.ts): above the rock (beside it or further off, where there is no room), or
+// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/missions/ward.ts): above the rock (beside it or further off, where there is no room), or
 // while that is out of view, where its path comes into the window, with an arrow the way it flies. Plain geometry, without a
 // page. The path itself is drawn in the arena (src/render/views/ward.ts).
 
-import type { Arena } from '../sim/arena.ts';
+import type { Arena } from '../sim/space/arena.ts';
 import { angleOf, type Radians } from '../maths/angles.ts';
 import { clamp01, lerp } from '../maths/curves.ts';
-import type { Asteroid, Point } from '../sim/entities.ts';
-import type { View } from '../sim/framing.ts';
-import type { Incoming } from '../sim/ward.ts';
+import type { Asteroid } from '../sim/world/entities.ts';
+import type { Point } from '../sim/space/motion.ts';
+import type { View } from '../sim/world/framing.ts';
+import type { Incoming } from '../sim/asteroid/forecast.ts';
 import { clamp } from '../maths/util.ts';
 import type { Box } from '../browser/element.ts';
 

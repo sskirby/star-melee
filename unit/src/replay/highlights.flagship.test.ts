@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FightLog } from '../../../src/replay/highlights.ts';
 import { byId, put, run } from '../sim/arena.ts';
-import type { Part, Ship } from '../../../src/sim/entities.ts';
-import { quiet, facing } from '../sim/flagship.set-up.ts';
+import type { Part, Ship } from '../../../src/sim/world/entities.ts';
+import { quiet, facing } from '../sim/turn/flagship.set-up.ts';
 
 /** Right ahead of this part, and flying back into it. */
 const aboutToRam = (s: Ship, part: Part) => put(s, part.x + part.r + s.r + 5, part.y, { vx: -600 });

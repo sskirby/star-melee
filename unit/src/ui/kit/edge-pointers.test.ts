@@ -1,5 +1,5 @@
 // Where the pointers to what is out of view go, at the edge of the window (src/ui/kit/edge-pointers.ts). What is out of view, and which
-// way, is in unit/src/sim/framing.test.ts and integration/render/scene.test.ts, and the real page in e2e/ui/power-ups.spec.ts.
+// way, is in unit/src/sim/world/framing.test.ts and integration/render/scene.test.ts, and the real page in e2e/ui/power-ups.spec.ts.
 import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

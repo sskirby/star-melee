@@ -7,12 +7,12 @@ import { byId, duel, stillShot } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { together } from '../../../src/online/foresight.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { NOBODY } from '../../../src/sim/common.ts';
-import { placePlatforms } from '../../../src/sim/platforms.ts';
+import { NOBODY } from '../../../src/sim/hazards/mine.ts';
+import { placePlatforms } from '../../../src/sim/hazards/platform.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import type { SimEvent } from '../../../src/sim/entities.ts';
+import type { SimEvent } from '../../../src/sim/world/entities.ts';
 import type { FakeGame } from './fakes/game.ts';
-import { speedOf } from '../../../src/sim/motion.ts';
+import { speedOf } from '../../../src/sim/space/motion.ts';
 import { onNextStep } from './steps.set-up.ts';
 import { keys } from './host-ticks.set-up.ts';
 

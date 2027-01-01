@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { byId } from '../sim/arena.ts';
-import { guarded } from '../sim/platforms.set-up.ts';
+import { guarded } from '../sim/hazards/platform.set-up.ts';
 import { EIGHT_WAYS, flyUntilFired } from './ai.set-up.ts';
 
 test("a computer pilot fires its point defense at an enemy's platform", () => {

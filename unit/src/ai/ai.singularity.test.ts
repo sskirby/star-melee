@@ -7,8 +7,8 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { bombsUs, willTrip } from '../../../src/ai/projectile.ts';
 import { untilBlast } from '../../../src/ai/threats.ts';
 import { radians, fromDegrees } from '../../../src/maths/angles.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
-import { open, scene } from '../sim/singularity.set-up.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
+import { open, scene } from '../sim/field/singularity.set-up.ts';
 
 const FRIGATE = 'singularity_frigate';
 const CHARGE = ability(byId(FRIGATE), 'secondary', 'projectile');

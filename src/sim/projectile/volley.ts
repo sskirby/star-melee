@@ -1,0 +1,239 @@
+// How a gun lays out the shots it fires at once: side by side, fanned out, in a ring, round its ship.
+
+import { volleyGroups } from '../../config/abilities/projectile.ts';
+import type { ProjectileAbility } from '../../config/types.ts';
+import {
+  FULL_TURN,
+  HALF_TURN,
+  degrees,
+  normAngle,
+  radians,
+  times,
+  toRadians,
+  turned,
+  within,
+} from '../../maths/angles.ts';
+import type { Radians } from '../../maths/angles.ts';
+import { cos, sin } from '../../maths/trig.ts';
+import { kick, pointAheadAndLeft } from '../space/motion.ts';
+import type { Point } from '../space/motion.ts';
+import type { Projectile, Ship } from '../world/entities.ts';
+import { afterTurns } from '../world/turns.ts';
+import type { World } from '../world/world.ts';
+import { swing } from '../ship/gear.ts';
+import { visibleQuarry } from '../ship/targets.ts';
+import { countActive, spawnProjectile } from './projectile.ts';
+import type { ShotLaunch } from './projectile.ts';
+
+/**
+ * Where round the ship a new knife missile goes: the first empty one of maxActive evenly
+ * spaced places, counted from the oldest knife still circling, or behind the ship if none is.
+ * Knives from both slots that keep to the same circle share its places, once both have some out.
+ */
+function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
+  const circling = world.projectiles.filter(
+    (p) =>
+      p.alive &&
+      p.owner === s &&
+      !p.launched &&
+      p.orbit?.radius === ab.orbit!.radius &&
+      p.orbit.degPerSecond === ab.orbit!.degPerSecond,
+  );
+  if (!circling.length) return turned(s.angle, HALF_TURN);
+  const sharing = new Set([ab, ...circling.map((p) => p.ability)]);
+  let places = 0;
+  for (const from of sharing) places += from?.maxActive || 6;
+  const gap = times(FULL_TURN, 1 / places);
+  const place = (n: number) => turned(circling[0].theta, times(gap, n));
+  for (let n = 1; n < places; n++) {
+    if (!circling.some((p) => within(normAngle(p.theta - place(n)), gap / 2))) return place(n);
+  }
+  if (circling.length >= places) return place(circling.length); // every place is taken: with no maxActive, they double up
+  // Knives thrown before the other slot's came out are between places, and can be in the way of two: into the widest gap.
+  let widest = 0,
+    middle = turned(s.angle, HALF_TURN);
+  for (const p of circling) {
+    const toNext = Math.min(
+      FULL_TURN,
+      ...circling.map((q) => normAngle(q.theta - p.theta - HALF_TURN) + HALF_TURN).filter((by) => by > 1e-9),
+    );
+    if (toNext > widest) {
+      widest = toNext;
+      middle = turned(p.theta, radians(toNext / 2));
+    }
+  }
+  return middle;
+}
+
+/** The way to what a shot that aims itself goes for: straight ahead, if there is nobody to see. */
+function toEnemy(world: World, s: Ship): Radians {
+  const t = visibleQuarry(world, s, s);
+  return t ? world.arena.bearing(s, t) : s.angle;
+}
+
+/** Fire one volley. `round` counts the volleys of a burst before this one. */
+export function fireProjectiles(
+  world: World,
+  s: Ship,
+  ab: ProjectileAbility,
+  mult = 1,
+  size = 1,
+  round = 0,
+  lifetime = shotLifetime(s, ab),
+): void {
+  if (ab.spawnAt === 'enemy') {
+    beamIn(world, s, ab, mult, lifetime);
+    return;
+  }
+  if (ab.orbit) {
+    sendCircling(world, s, ab, mult, lifetime);
+    return;
+  }
+  const shots: Projectile[] = [];
+  for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime))
+    shots.push(spawnProjectile(world, s, launch));
+  if (ab.recoil && ab.mass) recoil(world, s, ab, shots);
+}
+
+/** A new knife missile starts to circle its ship. */
+function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number, lifetime: number): void {
+  spawnProjectile(world, s, {
+    x: s.x,
+    y: s.y,
+    angle: s.angle,
+    vx: s.vx,
+    vy: s.vy,
+    ab,
+    ability: ab,
+    mult,
+    lifetime,
+    theta: freeOrbitPlace(world, s, ab),
+  });
+}
+
+/**
+ * Where each shot of a volley starts and which way it flies: from every muzzle on every side (`sides` fires the same volley
+ * in several directions: 90 and -90 are broadsides), a group of them fanned out, side by side or all round the ship.
+ * One at a time, so that a volley of far too many stops where the world is full.
+ */
+function* layOutVolley(
+  world: World,
+  s: Ship,
+  ab: ProjectileAbility,
+  mult: number,
+  size: number,
+  round: number,
+  lifetime: number,
+): Generator<ShotLaunch> {
+  // (The guns of a burst with `turn` swivel where they stand, a step for each round before this one.)
+  const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), round)));
+  const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
+  const ring = isRing(ab),
+    fromHull = s.r + ab.radius + 2;
+  const share = ab.inheritFraction ?? 1; // (of the ship's velocity)
+  const groups = volleyGroups(ab),
+    count = volleySize(world, s, ab, groups);
+  let group = 0;
+  for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
+    const side = toRadians(sideDegrees);
+    for (const muzzle of muzzlesOn(s, ab, side)) {
+      const shots = Math.floor(count / groups) + (group++ < count % groups ? 1 : 0);
+      for (let i = 0; i < shots; i++) {
+        const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), aside);
+        const abreast = besideOthers(s, ab, i, shots);
+        const at = pointAheadAndLeft(
+          s,
+          ahead,
+          ring ? 0 : muzzle.x - sin(side) * abreast,
+          muzzle.y + cos(side) * abreast,
+        );
+        yield {
+          x: ring ? at.x + cos(angle) * fromHull : at.x,
+          y: ring ? at.y + sin(angle) * fromHull : at.y,
+          angle,
+          vx: ab.inheritVelocity ? s.vx * share : 0,
+          vy: ab.inheritVelocity ? s.vy * share : 0,
+          ab,
+          ability: ab,
+          mult,
+          size,
+          lifetime,
+        };
+      }
+    }
+  }
+}
+
+/**
+ * How many shots a volley has: no more than the ship may have out, shared among the sides and muzzles. (One is always let go:
+ * a charged shot is paid for before a stolen one, turned back, may take the last place.)
+ */
+function volleySize(world: World, s: Ship, ab: ProjectileAbility, groups: number): number {
+  const full = (ab.count ?? 1) * groups;
+  return ab.maxActive ? Math.min(full, Math.max(1, ab.maxActive - countActive(world, s, ab))) : full;
+}
+
+/** The muzzles that fire on this side: its own ones, one after another with alternateMuzzles, or a single one on the hull. */
+function muzzlesOn(s: Ship, ab: ProjectileAbility, side: Radians): readonly Point[] {
+  const muzzles = ab.muzzles?.length ? ab.muzzles : [{ x: s.r * cos(side), y: s.r * sin(side) }];
+  return ab.alternateMuzzles ? [muzzles[s.muzzleIndex++ % muzzles.length]] : muzzles;
+}
+
+/** Do the shots go off all round the ship? */
+const isRing = (ab: ProjectileAbility): boolean => toRadians(ab.spread ?? degrees(0)) >= FULL_TURN - 1e-6;
+
+/** How far to the side of its muzzle's aim the `i`th of so many shots flies: spread evenly over the ability's `spread`. */
+function fannedOut(ab: ProjectileAbility, i: number, shots: number): Radians {
+  const spread = toRadians(ab.spread ?? degrees(0));
+  if (shots === 1 || spread <= 0) return radians(0);
+  return radians(isRing(ab) ? (i * FULL_TURN) / shots : -spread / 2 + (spread * i) / (shots - 1));
+}
+
+/** How far from the middle of its group the `i`th of so many shots starts: those that don't fan out line up across the firing direction. */
+function besideOthers(s: Ship, ab: ProjectileAbility, i: number, shots: number): number {
+  if (shots === 1 || toRadians(ab.spread ?? degrees(0)) > 0) return 0;
+  return (i - (shots - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
+}
+
+/** How far off its aim a gun that isn't exact sends this shot, by chance. */
+const jitter = (world: World, ab: ProjectileAbility): Radians =>
+  ab.jitter ? toRadians(times(ab.jitter, world.rng() * 2 - 1)) : radians(0);
+
+/** Momentum goes both ways: the push that a volley of heavy shots gets shoves the ship backwards. */
+function recoil(world: World, s: Ship, ab: ProjectileAbility, shots: readonly Projectile[]): void {
+  let x = 0,
+    y = 0;
+  for (const { angle } of shots) {
+    x += cos(angle);
+    y += sin(angle);
+  }
+  const push = (ab.recoil! * ab.mass! * ab.speed) / s.mass;
+  afterTurns(world, () => kick(s, x, y, -push));
+}
+
+/** Transporter: the shot appears right next to the enemy, drifting along with it. */
+export function beamIn(world: World, s: Ship, ab: ProjectileAbility, mult: number, lifetime: number): void {
+  const t = world.enemyOf(s);
+  if (!t) return;
+  const a = radians(world.rng() * FULL_TURN);
+  const off = t.r + ab.radius + (ab.spawnOffset ?? 10);
+  const p = spawnProjectile(world, s, {
+    x: t.x + cos(a) * off,
+    y: t.y + sin(a) * off,
+    angle: a,
+    speed: 0,
+    vx: t.vx,
+    vy: t.vy,
+    ab,
+    ability: ab,
+    mult,
+    lifetime,
+    noFriendly: true,
+  });
+  world.emit({ type: 'blink', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
+}
+
+/** How long a shot of this ability lasts if the ship fires it now (0 = until something destroys it): a transformed mode can change that. */
+export function shotLifetime(s: Ship, ab: ProjectileAbility): number {
+  return s.mode && s.modeAb ? ab.lifetime * s.modeAb.lifetimeMultiplier : ab.lifetime;
+}

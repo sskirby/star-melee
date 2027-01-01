@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { goalOf } from '../../../src/sim/tug.ts';
+import { goalOf } from '../../../src/sim/missions/tug.ts';
 import { byId, calm, put } from '../sim/arena.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
-import { battle, towedByFoe } from '../sim/tug.set-up.ts';
+import { battle, towedByFoe } from '../sim/missions/tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;

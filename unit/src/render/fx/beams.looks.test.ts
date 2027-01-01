@@ -8,7 +8,7 @@ import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { BEAM_GLOW } from '../../../../src/sim/beam-shape.ts';
+import { BEAM_GLOW } from '../../../../src/sim/space/beam-shape.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
 

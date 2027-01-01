@@ -9,7 +9,7 @@ import { Fight } from '../src/sim/fight.ts';
 import { packInput } from '../src/replay/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/replay/saved-fight.ts';
 import { GuestPilot, type Faults } from './guest-pilot.ts';
-import type { Ship } from '../src/sim/entities.ts';
+import type { Ship } from '../src/sim/world/entities.ts';
 import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */

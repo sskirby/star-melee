@@ -16,7 +16,7 @@ import type { Channel } from './net.ts';
 import type { OnlineSession } from './online.ts';
 import { isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
 import { limitsOf, takesOffers } from './received-checks.ts';
-import type { World } from '../sim/world.ts';
+import type { World } from '../sim/world/world.ts';
 import { countEvent } from '../telemetry/telemetry.ts';
 import { checkDuelResult, resultOf, type DuelResult } from '../fight-setup/teams.ts';
 import type { Input } from '../config/types.ts';

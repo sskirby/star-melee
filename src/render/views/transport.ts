@@ -1,4 +1,4 @@
-// A convoy (src/sim/convoy.ts): its transports, boxy freighters with a cab in front, two rows of containers and big
+// A convoy (src/sim/missions/convoy.ts): its transports, boxy freighters with a cab in front, two rows of containers and big
 // engines, each with a small bar of how much it can still take; and the way they go, a line of arrows from one gate to
 // the other, both of which stand open until the last of them is through.
 
@@ -9,10 +9,10 @@ import { freeTree } from '../dispose.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { GatePortal } from '../fx/gate.ts';
 import { kit } from '../models/models.ts';
-import { underWay } from '../../sim/convoy.ts';
-import { SIZE } from '../../sim/gates.ts';
+import { underWay } from '../../sim/missions/convoy.ts';
+import { SIZE } from '../../sim/gates/gates.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Convoy, Transport, World } from '../../sim/world.ts';
+import type { Convoy, Transport, World } from '../../sim/world/world.ts';
 
 /** The bar, in radii of the transport: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.14, below: 1.15 };

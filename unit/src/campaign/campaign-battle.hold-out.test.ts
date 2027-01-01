@@ -1,7 +1,7 @@
 // What the campaign makes of a battle that is won by lasting (src/campaign/campaign-battle.ts): what the player reads, and what it brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../../../src/sim/seats.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
@@ -11,7 +11,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beat, heldOut, playOut } from '../sim/hold-out.set-up.ts';
+import { battle, beat, heldOut, playOut } from '../sim/missions/hold-out.set-up.ts';
 import { crews, endBattle } from './battle-end.set-up.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 

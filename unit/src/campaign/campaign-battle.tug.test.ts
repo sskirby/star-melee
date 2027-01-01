@@ -8,11 +8,11 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
 import { run } from '../sim/arena.ts';
-import { playOut } from '../sim/hold-out.set-up.ts';
+import { playOut } from '../sim/missions/hold-out.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beside, atGate, beat } from '../sim/tug.set-up.ts';
+import { battle, beside, atGate, beat } from '../sim/missions/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 
 const loaded = loadConfig(readJson),

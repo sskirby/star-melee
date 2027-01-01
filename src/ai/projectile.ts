@@ -1,6 +1,6 @@
 // When the computer pilot fires, holds and lets go of a projectile weapon.
 
-import { lureOf } from '../sim/drones.ts';
+import { lureOf } from '../sim/ship/targets.ts';
 import { clamp } from '../maths/util.ts';
 import {
   degrees,
@@ -12,17 +12,19 @@ import {
   type Degrees,
   type Radians,
 } from '../maths/angles.ts';
-import type { Ship, Point, Projectile } from '../sim/world.ts';
+import type { Ship, Projectile } from '../sim/world/world.ts';
+import type { Point } from '../sim/space/motion.ts';
 import type { Ability, ProjectileAbility, Slot } from '../config/types.ts';
-import type { Moving } from '../sim/entities.ts';
+import type { Moving } from '../sim/space/motion.ts';
 import { abilityOfType } from '../config/abilities/index.ts';
 import { goesAllRound, proximityOf } from '../config/abilities/projectile.ts';
-import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../sim/motion.ts';
-import { isExposed, isLoose, isOwn } from '../sim/common.ts';
-import { inRange } from '../sim/beams.ts';
-import { letGoShare, whirledRocks } from '../sim/claw.ts';
-import { wallDist } from '../sim/fields.ts';
-import { flyOn, shotLifetime } from '../sim/ships.ts';
+import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
+import { isExposed, isLoose, isOwn } from '../sim/world/bodies.ts';
+import { inRange } from '../sim/beam/targets.ts';
+import { letGoShare, whirledRocks } from '../sim/claw/cargo.ts';
+import { wallDist } from '../sim/field/wall.ts';
+import { flyOn } from '../sim/ship/engine.ts';
+import { shotLifetime } from '../sim/projectile/volley.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';

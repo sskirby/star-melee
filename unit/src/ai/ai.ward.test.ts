@@ -9,7 +9,7 @@ import type { Input } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, rockAt } from '../sim/ward.set-up.ts';
+import { battle, rockAt } from '../sim/missions/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),

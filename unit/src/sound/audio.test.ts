@@ -8,7 +8,7 @@ import { fakeSound, hearSteps, openingGate, soundConfig } from './fakes/synth.ts
 import { near } from '../../support/helpers.ts';
 import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from '../sim/arena.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { callWayOut } from '../../../src/sim/way-out.ts';
+import { callWayOut } from '../../../src/sim/gates/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../../../src/config/types.ts';
 
 for (const [what, event, shot, sound] of [

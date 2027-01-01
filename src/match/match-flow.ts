@@ -29,7 +29,7 @@ import {
   underRule,
   type ArenaChoice,
 } from '../melee/arena-choice.ts';
-import type { CustomHazards } from '../sim/custom-hazards.ts';
+import type { CustomHazards } from '../sim/world/custom-hazards.ts';
 import { isAgainstComputer, isMode, isOnlineMode, tabOf, TABS, type Mode, type Tab } from '../config/modes.ts';
 import { CampaignMode } from './modes/campaign.ts';
 import { CoopMode } from './modes/coop.ts';
@@ -47,16 +47,16 @@ import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
 import { Fight } from '../sim/fight.ts';
-import { MAX_BODIES, type World, type WorldOptions } from '../sim/world.ts';
+import { MAX_BODIES, type World, type WorldOptions } from '../sim/world/world.ts';
 import { isSkill } from '../config/skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
-import type { Seat } from '../sim/seats.ts';
+import type { Seat } from '../sim/world/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import type { MatchStats } from '../telemetry/telemetry.ts';
 import { newId } from '../maths/util.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from '../config/tweaks.ts';
-import type { SimEvent } from '../sim/entities.ts';
+import type { SimEvent } from '../sim/world/entities.ts';
 import type { Keyboard } from '../settings/input.ts';
 import { boundKeys } from '../config/key-names.ts';
 import { cleanName, NO_NAMES } from '../settings/player-name.ts';

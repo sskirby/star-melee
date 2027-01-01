@@ -1,6 +1,6 @@
 // Which view draws which kind of thing in a World (things.ts).
 
-import type { Thing } from '../../sim/things.ts';
+import type { Thing } from '../../sim/world/things.ts';
 import { AsteroidView } from './asteroid.ts';
 import { FireView, FlakView, FoldView, StormView, TearView, WallView, WellView } from './fields.ts';
 import { GateView } from './gate.ts';

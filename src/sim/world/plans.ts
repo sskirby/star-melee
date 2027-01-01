@@ -1,0 +1,83 @@
+// What a fight can be set up with besides its ships (WorldOptions): platforms, mines, a convoy, a wreck to tow, a ship to protect... Each is carried
+// out by the file named after it, in gates/, hazards/ or missions/.
+
+import type {
+  AmbushConfig,
+  ConvoyConfig,
+  MineConfig,
+  PlatformConfig,
+  TugConfig,
+  WardConfig,
+} from '../../config/types.ts';
+import type { Ward } from './entities.ts';
+import type { Theme } from './theme.ts';
+
+/** The side that lies in wait. */
+export interface AmbushPlan {
+  side: number;
+  spec: AmbushConfig;
+}
+
+/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-battle.ts). */
+export interface ConvoyPlan {
+  side: number;
+  count: number;
+  spec: ConvoyConfig;
+  wins?: number;
+}
+
+/** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. `exit`: when the time is up its way out opens (WorldOptions.wayOut), which it still has to reach. */
+export interface HoldOut {
+  side: number;
+  seconds: number;
+  toTheEnd?: boolean;
+  exit?: boolean;
+}
+
+/** How many mines there are. */
+export interface Minefield {
+  count: number;
+  spec: MineConfig;
+}
+
+/** One body on its way to becoming another. */
+export interface BodyChange {
+  from: Theme['centralBody'];
+  to: Theme['centralBody'];
+  /** Seconds since it started: below 0 while it has yet to. */
+  since: number;
+  /** The old body has begun to go. */
+  started: boolean;
+}
+
+/** Whose first lost ship comes back, and with how much of a full crew: 0.5 is half. */
+export interface PhoenixPlan {
+  side: number;
+  crewShare: number;
+}
+
+/** Platforms for one side of a fight. */
+export interface PlatformGuard {
+  side: number;
+  count: number;
+  spec: PlatformConfig;
+}
+
+/**
+ * `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two
+ * teams, how many have to burn up for the others to win, who also win and lose by who is left.
+ */
+export interface TugPlan {
+  side: number;
+  spec: TugConfig;
+  falls?: boolean;
+  wins?: number;
+  burns?: number;
+}
+
+/** `look`: the ship that it is. */
+export interface WardPlan {
+  side: number;
+  spec: WardConfig;
+  look: Ward['look'];
+}

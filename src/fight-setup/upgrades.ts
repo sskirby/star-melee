@@ -2,7 +2,7 @@
 // the campaign's improvements (src/fight-setup/improvements.ts) and its harder enemies (src/campaign/factions.ts, src/campaign/rival.ts) all go through here.
 
 import { times } from '../maths/angles.ts';
-import { canBank, canSwing } from '../sim/gear.ts';
+import { canBank, canSwing } from '../sim/ship/gear.ts';
 import type { Ability, FittedShip, GauntletUpgrade, ShipConfig, UpgradeStats } from '../config/types.ts';
 
 /** What these upgrades come to together: the product of their multipliers, for each stat they touch. */

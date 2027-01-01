@@ -1,6 +1,6 @@
 // Procedural textures: a planet's cube maps, the sky's nebulas and
 // galaxies, and soft particle sprites. Planet and sky textures are made at the
-// start of each match, from that match's theme (src/sim/theme.ts). Their pixels
+// start of each match, from that match's theme (src/sim/world/theme.ts). Their pixels
 // come from src/render/textures/planetgen.ts and src/render/textures/skygen.ts, made in Web Workers
 // (src/render/textures/texture-jobs.ts), so they arrive a moment later, as promises.
 
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { PLANET_FACES } from './planetgen.ts';
 import { SKY_H, SKY_W, type GalaxySpec, type SkySpec } from './skygen.ts';
 import { runBands, runJob, runWhileWanted } from './texture-jobs.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 
 export { makeNoise, type Noise } from './texgen.ts';
 

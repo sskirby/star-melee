@@ -6,7 +6,7 @@ import { copyShipModel, type ShipModel } from '../models/models.ts';
 import { buildDrone, buildProjectile, animateParts, PROJECTILE_SCALE } from '../models/props.ts';
 import { flicker, wave } from '../../maths/curves.ts';
 import { freeMaterial, freeTree } from '../dispose.ts';
-import type { Drone, Projectile, Ship, World } from '../../sim/world.ts';
+import type { Drone, Projectile, Ship, World } from '../../sim/world/world.ts';
 import type { Color } from '../../config/types.ts';
 import { launcherOf, type EntityView, type ViewHost } from './view.ts';
 

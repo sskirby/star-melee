@@ -2,8 +2,8 @@
 // only, so the simulation knows nothing of them, but they bounce off a planet
 // (or a star, or a black hole) as ships do rather than fly through it.
 
-import type { Arena } from '../../sim/arena.ts';
-import type { Point } from '../../sim/entities.ts';
+import type { Arena } from '../../sim/space/arena.ts';
+import type { Point } from '../../sim/space/motion.ts';
 
 /** How much of its speed toward the surface a piece keeps when it bounces. */
 const BOUNCE = 0.35;

@@ -5,9 +5,9 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { damage } from '../../../src/sim/damage.ts';
+import { damage } from '../../../src/sim/encounters/damage.ts';
 import { readJson } from '../../support/helpers.ts';
-import { facing } from '../sim/flagship.set-up.ts';
+import { facing } from '../sim/turn/flagship.set-up.ts';
 import { lastFight, told, rebelsHeld } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
