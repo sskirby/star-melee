@@ -416,6 +416,11 @@ test('a host whose page reloads in a melee has it as it stood, paused, with the 
   assert.deepEqual(lost(r.host), [false, true, true]);
 });
 
+test('a host whose page reloads in a melee does not read that the others lost the connection', async () => {
+  const { r } = await reloaded(await melee());
+  assert.equal(r.host.toastText, null);
+});
+
 test("the players of a melee have their own ships again after the host's reload", async () => {
   const { r } = await reloaded(await melee()),
     here = await meleeBack(r);
