@@ -32,7 +32,7 @@ class MusicCard {
   private readonly button = movable('button', 'board-button shrunk:py-0', 'Play');
   private readonly time = movable(
     'span',
-    'stats ml-auto min-w-[11ch] text-right text-2xs text-board-quiet tabular-nums shrunk:order-3 shrunk:pt-1 shrunk:max-[900px]:[display:none]',
+    'stats ml-auto min-w-[11ch] text-right text-2xs text-board-quiet tabular-nums shrunk:order-3 shrunk:pt-1 shrunk:max-[1150px]:[display:none]',
   );
   /** Dims the part of the wave that is still to come. */
   private readonly rest = element('div', 'absolute inset-y-0 right-0 bg-board-wave/60');
