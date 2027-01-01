@@ -77,6 +77,9 @@ for (const look of Object.keys(LOOKS))
       const ribbons = meshes(fx.obj);
       assert.equal(ribbons.length, LOOKS[look].shape === 'lightning' ? 3 : 1, 'a bolt has two forks');
       for (const m of ribbons) assertEnclosed(m, `${look} at ${k}`);
+      const first = ribbons[0].geometry.getAttribute('position') as THREE.BufferAttribute;
+      const far = Math.max(...Array.from({ length: first.count }, (_, i) => first.getX(i)));
+      assert.ok(far > 599, `the ${look} at ${k} is laid only ${far} of its 600 long`);
     }
   });
 
