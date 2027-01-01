@@ -49,34 +49,38 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
     o = g.online,
     me = o?.me ?? -1,
     mine = g.seating.mayKeep(i),
-    host = !o || me === 0;
+    host = !o || me === 0,
+    inOneLine = mine && !g.seating.mayRemoveSeat(i);
   return (
-    // (On a phone in one line, but for a computer's skill, to leave the room to the ships.)
+    // (Yours on a phone in one line, to leave the room to the ships, unless the ✕ takes the end of the first.)
     <div
       className={cx(
         'mb-2 flex shrink-0 flex-col gap-1 phone:mb-1',
-        mine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'),
+        inOneLine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'),
       )}
     >
-      <h2
-        id={`player-name-${i}`}
-        className={cx(
-          'm-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm',
-          mine && 'phone:shrink-0',
-          pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'),
-        )}
-      >
-        <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>
-        {o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}
-        {pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
-      </h2>
+      <div className={cx('flex items-center gap-1.5', inOneLine && 'phone:contents')}>
+        <h2
+          id={`player-name-${i}`}
+          className={cx(
+            'm-0 flex h-6 min-w-0 flex-1 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm',
+            inOneLine && 'phone:flex-none',
+            pick.ready && cx('pr-[84px]' /* the READY tag */, inOneLine && 'phone:pr-0'),
+          )}
+        >
+          <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>
+          {o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}
+          {pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
+        </h2>
+        <RemoveSeat g={g} i={i} />
+      </div>
       <div
         className={cx(
           'flex items-center gap-1.5',
           mine && !o
             ? 'min-h-8.5 phone:min-h-6' /* (two lines, as the names of keys can be long) */
             : 'h-8.5 phone:h-6',
-          mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]',
+          mine ? inOneLine && 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]',
         )}
       >
         <SeatRow g={g} i={i} skill={skill} keys={keys} />
@@ -93,24 +97,16 @@ function SeatRow({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: 
     return g.online ? (
       <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />
     ) : (
-      <>
-        <p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p>
-        <RemoveSeat g={g} i={i} />
-      </>
+      <p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p>
     );
-  if (sets && !pick.human)
-    return (
-      <>
-        {skill}
-        <RemoveSeat g={g} i={i} />
-      </>
-    );
+  if (sets && !pick.human) return skill;
   return <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{seatNote(pick, i)}</span>;
 }
 
-// On a phone what is drawn in a seat is about 20 px high: a finger may land this far round it, over the name above it and the gap under it.
+// On a phone what is drawn in a seat is about 20 px high: a finger may land this far round it, over what is above it and the gap under it.
 const SEAT_TAP = 'phone:relative phone:after:absolute phone:after:-top-3 phone:after:-bottom-1';
 
+/** In the upper right corner of a seat, as in the gauntlet. (On a phone no higher than the name, and over the areas of the skill's buttons below.) */
 const RemoveSeat = ({ g, i }: PlayerProps) => {
   const who = g.picks[i].human ? 'player' : 'computer';
   return g.seating.mayRemoveSeat(i) ? (
@@ -118,7 +114,7 @@ const RemoveSeat = ({ g, i }: PlayerProps) => {
       className={cx(
         'remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs',
         SEAT_TAP,
-        'phone:after:-left-0.5 phone:after:-right-2',
+        'phone:z-1 phone:-my-px phone:after:-left-0.5 phone:after:-right-2',
       )}
       aria-label={`Remove ${who} ${i + 1}`}
       title={`Remove this ${who}`}

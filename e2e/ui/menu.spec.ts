@@ -1,5 +1,6 @@
 // Smoke tests: the game boots, a match starts, and the modes switch.
 import {
+  column,
   test,
   expect,
   frames,
@@ -763,6 +764,66 @@ const budgetWords = (page: Page) =>
         .join(' / '),
     ),
   );
+
+/** A seat's ✕ is level with its name, at the top and the right edge of its box. */
+async function expectRemoveInCorner(page: Page, seat: number): Promise<void> {
+  const box = (await column(page, seat).boundingBox())!,
+    name = (await column(page, seat).locator('h2').boundingBox())!,
+    remove = (await column(page, seat)
+      .getByRole('button', { name: /^Remove/ })
+      .boundingBox())!;
+  const below = remove.y + remove.height / 2 - (name.y + name.height / 2);
+  expect(Math.abs(below), `seat ${seat}: level with the name`).toBeLessThan(4);
+  expect(remove.y - box.y, `seat ${seat}: at the top`).toBeLessThan(18);
+  expect(box.x + box.width - (remove.x + remove.width), `seat ${seat}: at the right edge`).toBeLessThan(18);
+}
+
+for (const [what, use] of [
+  ['a computer', { viewport: { width: 1366, height: 768 } }],
+  ['a phone', { viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test.describe(`emptying a seat on ${what}`, () => {
+    test.use(use);
+
+    test('the ✕ is in the upper right corner of every box of a melee', async ({ page }) => {
+      await openGame(page);
+      await page.keyboard.press('Shift'); // (a phone has room for player 2 only with a keyboard)
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('melee');
+        g.seating.setSides('free');
+        g.seating.addSeat('player 2');
+      });
+      await expect(column(page, 1).locator('h2')).toHaveText('Player 2');
+      await expectRemoveInCorner(page, 1);
+      await expectRemoveInCorner(page, 2);
+    });
+
+    test("a computer's team stays at its height when the ✕ over it goes", async ({ page }) => {
+      await openGame(page);
+      await page.evaluate(() => {
+        window.starMelee.setMode('melee');
+        window.starMelee.seating.setSides('free');
+      });
+      const remove = column(page, 1).getByRole('button', { name: /^Remove/ }),
+        topOfTeam = async () => (await column(page, 1).locator('.team-list').boundingBox())!.y;
+      await expect(remove).toBeVisible();
+      const before = await topOfTeam();
+      await page.evaluate(() => window.starMelee.seating.removeSeat(2));
+      await expect(remove).toHaveCount(0); // (as two are the fewest)
+      expect(await topOfTeam()).toBe(before);
+    });
+
+    test("the ✕ is in the upper right corner of the wingman's box in the gauntlet", async ({ page }) => {
+      await openGame(page);
+      await page.evaluate(() => {
+        window.starMelee.setMode('gauntlet');
+        window.starMelee.coop.addWingman();
+      });
+      await expectRemoveInCorner(page, 1);
+    });
+  });
+}
 
 test('a melee says what each team costs and how many ships it has, in whole words or not at all', async ({ page }) => {
   await noPixels(page);

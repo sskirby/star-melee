@@ -63,7 +63,7 @@ test("the host's menu offers to add a computer to an open seat", async () => {
 
 test('a computer that the host adds takes a column of its own and one of the open seats', async () => {
   const { p } = await withComputer();
-  assertStarts(p.playerColumns()[2], 'Computer 3EasyNormalHard✕');
+  assertStarts(p.playerColumns()[2], 'Computer 3✕EasyNormalHard');
   p.assertSays('open-seats', '1 open seat');
 });
 
