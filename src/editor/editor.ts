@@ -3,7 +3,7 @@
 // top of the game's own files. This is the page's side of it: the list of files, the buttons,
 // the keys and what is said. The text box is in config-text.ts; what is edited, checked and saved, in config-edits.ts.
 
-import { counted } from '../maths/util.ts';
+import { counted, isObject } from '../maths/util.ts';
 import {
   ConfigEdits,
   isInShips,
@@ -22,7 +22,7 @@ const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): 
 
 /** How many values a merge patch changes (each leaf counts once). */
 function countChanges(patch: Json): number {
-  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return 1;
+  if (!isObject(patch)) return 1;
   return Object.values(patch).reduce((n: number, v) => n + countChanges(v), 0);
 }
 

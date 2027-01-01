@@ -11,8 +11,9 @@ import { kit } from '../models/models.ts';
 import { underWay } from '../../sim/missions/convoy.ts';
 import { SIZE } from '../../sim/gates/gates.ts';
 import { healthBar } from './health-bar.ts';
-import { hot, type EntityView, type ViewHost } from './view.ts';
+import type { EntityView, ViewHost } from './view.ts';
 import type { Convoy, Transport, World } from '../../sim/world/world.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** The bar, in radii of the transport: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.14, below: 1.15 };

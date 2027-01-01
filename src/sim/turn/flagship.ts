@@ -8,17 +8,16 @@ import type { FlagshipFit, SummonAbility } from '../../config/types.ts';
 import { degrees, normAngle, times, toRadians, turnIn, turned, within } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { drain } from '../../maths/curves.ts';
-import { cos, sin } from '../../maths/trig.ts';
 import { aimAgainstDrift, turnToward } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
-import { Ray } from '../space/ray.ts';
+import type { Ray } from '../space/ray.ts';
 import { clearLength, isCloaked } from '../world/bodies.ts';
 import type { Part, Ship } from '../world/entities.ts';
 import { PARTS } from '../world/parts.ts';
 import type { World } from '../world/world.ts';
 import { changePhase, fitFlagship, moveParts, partsOf } from '../ship/flagship-hull.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
-import { shootAlong } from '../beam/beam.ts';
+import { shootAlong, fromNose } from '../beam/beam.ts';
 import { summon } from '../abilities/summon.ts';
 
 /** How far behind its middle the hull ends. */
@@ -103,8 +102,7 @@ function aimNoseThenFire(world: World, s: Ship, p: Part): void {
 }
 
 /** The line that the nose gun's beam would go along now, from its muzzle. */
-export const partLine = (world: World, p: Part): Ray =>
-  new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+export const partLine = (world: World, p: Part): Ray => fromNose(world, p, p.angle);
 /** How far that beam gets: the central body stops it. */
 export const partReach = (world: World, p: Part): number => {
   const { range } = p.owner.cfg.flagship!.nose;

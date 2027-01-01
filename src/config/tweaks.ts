@@ -17,14 +17,13 @@ import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from '../browser/storage.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
+import { isObject } from '../maths/util.ts';
 
 export const TWEAKS_KEY = 'starMelee.tweaks';
 export const TWEAKS_FORMAT = 'star-melee-tweaks';
 /** What files exported before 2026-12-31 say instead, when the game had another name. Players still have them. */
 const OLD_TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
-
-const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
  * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.
@@ -45,7 +44,7 @@ function changeShips(shipped: string[], { added = [], removed = [], order = [] }
 
 /** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
 const isShipListChange = (v: Json): v is ShipListChange =>
-  isObj(v) &&
+  isObject(v) &&
   Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
 
 /** What was done to the ship list `shipped` to make it `ships`. */
@@ -67,7 +66,7 @@ export function applyTweak(path: string, base: Json, patch: Json): Json {
 
 /** The ship list with this tweak. (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.) */
 function patchShipList(base: Json, patch: Json): Json {
-  if (!isObj(patch) || !isShipListChange(patch.ships)) return mergePatch(base, patch);
+  if (!isObject(patch) || !isShipListChange(patch.ships)) return mergePatch(base, patch);
   return {
     ...mergePatch(base, { ...patch, ships: undefined }),
     ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships),
@@ -118,13 +117,16 @@ export const countFightFiles = (files: TweakFiles = {}): number =>
   Object.entries(files).filter(
     ([path, patch]) =>
       /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path) ||
-      (path === 'config/campaign.json' && isObj(patch) && isObj(patch.blueprints) && 'grafts' in patch.blueprints),
+      (path === 'config/campaign.json' &&
+        isObject(patch) &&
+        isObject(patch.blueprints) &&
+        'grafts' in patch.blueprints),
   ).length;
 
 /** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
   const campaign = files['config/campaign.json'];
-  return 'config/missions.json' in files || (isObj(campaign) && 'flagship' in campaign);
+  return 'config/missions.json' in files || (isObject(campaign) && 'flagship' in campaign);
 }
 
 /** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */
@@ -132,7 +134,7 @@ export function tweaksCampaign(files: TweakFiles = {}): boolean {
   const missions = files['config/missions.json'];
   return (
     !!files['config/campaign.json'] ||
-    (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions))
+    (isObject(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions))
   );
 }
 
@@ -146,7 +148,7 @@ export const ownFiles = (files: TweakFiles = {}): TweakFiles =>
  */
 export function tweakedFields(files: TweakFiles = {}, readJson: ReadJson): string[] {
   const under = (patch: Json, base: Json, name: string): string[] =>
-    !isObj(patch) || !isObj(base)
+    !isObject(patch) || !isObject(base)
       ? [name]
       : Object.entries(patch).flatMap(([key, inside]) =>
           Object.hasOwn(base, key) ? under(inside, base[key], `${name}.${key}`) : [`${name}.new`],
@@ -169,13 +171,13 @@ const MAX_TWEAKED_FILES = 400;
 
 /** Tweaks from outside (an import, an online host): only config files, as objects, of a sane size. Throws if not. */
 export function checkTweakFiles(files: unknown): TweakFiles {
-  if (!isObj(files)) throw new Error('Tweaks must be an object of files.');
+  if (!isObject(files)) throw new Error('Tweaks must be an object of files.');
   if (Object.keys(files).length > MAX_TWEAKED_FILES)
     throw new Error(`Those tweaks change more than ${MAX_TWEAKED_FILES} files.`);
   for (const [path, patch] of Object.entries(files)) {
     if (!/^config\/(?:[\w-]+\/)?[\w-]+\.json$/.test(path))
       throw new Error(`Unexpected file in tweaks: ${String(path).slice(0, 80)}`);
-    if (!isObj(patch)) throw new Error(`Tweaks for ${path} must be an object.`);
+    if (!isObject(patch)) throw new Error(`Tweaks for ${path} must be an object.`);
   }
   if (JSON.stringify(files).length > MAX_TWEAKS_BYTES) throw new Error('Those tweaks are too big.');
   return files;
@@ -213,9 +215,9 @@ function readExport(text: string): Record<string, Json> {
   } catch (e) {
     throw new Error(`That file is not valid JSON: ${(e as Error).message}`);
   }
-  const ours = isObj(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
+  const ours = isObject(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
-  if (!ours || !isObj(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
+  if (!ours || !isObject(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
   return data;
 }
 
@@ -254,7 +256,7 @@ export class TweakStore {
   load(): TweakFiles {
     const data = this.read();
     const newerFormat = data?.version > TWEAKS_VERSION; // (then who knows how the rest is laid out)
-    if (!isObj(data?.files) && !newerFormat) {
+    if (!isObject(data?.files) && !newerFormat) {
       this.warnings = [];
       this.settings = {};
       this.newer = false;

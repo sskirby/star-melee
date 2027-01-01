@@ -8,6 +8,8 @@ import { KeyLog, readKeys } from './run-keys.ts';
 import { Recording, Replay, type FightSetup, type Taken } from './replay.ts';
 import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig } from '../config/types.ts';
+import { sameJson } from '../config/merge-patch.ts';
+import { isObject } from '../maths/util.ts';
 
 /** The rules that a fight is played by: they aren't in the report. */
 export interface Rules {
@@ -29,7 +31,6 @@ const MOST_STEPS = 1_000_000;
 
 type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
 type Fields = Record<string, unknown>;
-const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** What JSON has no word for. */
 const ODD_NUMBERS = { inf: Infinity, '-inf': -Infinity, '-0': -0, nan: NaN };
@@ -40,11 +41,10 @@ interface Patch {
   within: Record<string, Patch>;
   gone: string[];
 }
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 function patchOf(base: Fields, value: Fields): Patch {
   const patch: Patch = { set: {}, within: {}, gone: Object.keys(base).filter((k) => value[k] === undefined) };
   for (const [k, v] of Object.entries(value)) {
-    if (v === undefined || v === base[k] || same(v, base[k])) continue;
+    if (v === undefined || v === base[k] || sameJson(v, base[k])) continue;
     if (isObject(v) && isObject(base[k])) patch.within[k] = patchOf(base[k], v);
     else patch.set[k] = v;
   }

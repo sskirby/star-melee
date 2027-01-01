@@ -10,8 +10,8 @@ import type { Toolkit, XYZ } from './models.ts';
 import type { Color } from '../../config/types.ts';
 import { lerp } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
+import { PI } from './hulls/kit.ts';
 
-const PI = Math.PI;
 const vec = (p: XYZ) => new THREE.Vector3(...p);
 
 /** Bare steel, a shade lighter than `k.dark()`: collars, frames, pipes. */

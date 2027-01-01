@@ -30,7 +30,8 @@ import type { Ship, World } from '../../sim/world/world.ts';
 import type { Color } from '../../config/types.ts';
 import { HullLimpets } from './limpets.ts';
 import { HullSeats } from './hull-seats.ts';
-import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
+import { STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
+import { hot } from '../fx/shaders.ts';
 
 /** A ship's model plus the overlays added to it here. */
 type ShipParts = ShipModel & { ring?: GlowMesh; gauges?: Gauges; charge: GlowMesh; halo: GlowMesh };

@@ -3,6 +3,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHECK_SHIPS, PRACTICE_SHIPS } from './ships.ts';
 import { CHECKS } from './terms.ts';
+import { isObject } from '../../src/maths/util.ts';
 
 /** The most fights in one go, and how many there are if it doesn't say. */
 export const MOST_AT_ONCE = 480,
@@ -172,7 +173,7 @@ function wrongWithField(name: string, kind: Kind, value: unknown): string | null
 /** What is wrong with what a model asks of a tool, or null. */
 export function wrongWith(tool: string, input: unknown): string | null {
   if (!Object.hasOwn(TOOLS, tool)) return `There is no tool called ${tool}`;
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) return 'The input has to be an object';
+  if (!isObject(input)) return 'The input has to be an object';
   const { fields, required = [] }: Tool = TOOLS[tool as ToolName];
   for (const name of required) if (!Object.hasOwn(input, name)) return `\`${name}\` is missing`;
   for (const [name, value] of Object.entries(input)) {

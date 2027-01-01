@@ -23,11 +23,12 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
-import { diffPatch } from './merge-patch.ts';
+import { diffPatch, sameJson } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
 import type { PlayerKeys } from './types.ts';
 import { checkKeys, checkPlayer, GAME_KEYS, type OwnKeys } from './key-names.ts';
 import { fromParts } from './old-ark-parts.ts';
+import { isObject } from '../maths/util.ts';
 
 /** The recipe config/sound.json had as "flame" until it was removed. */
 const FLAME_SOUND = {
@@ -361,8 +362,7 @@ export const MIGRATIONS: Migration[] = [
         const shipped = SHIPS_THEN.filter((id) => !unseen.includes(id));
         const added = ships.filter((id) => !shipped.includes(id)),
           removed = shipped.filter((id) => !ships.includes(id));
-        const same =
-          JSON.stringify([...shipped.filter((id) => ships.includes(id)), ...added]) === JSON.stringify(ships);
+        const same = sameJson([...shipped.filter((id) => ships.includes(id)), ...added], ships);
         return { ...(added.length && { added }), ...(removed.length && { removed }), ...(!same && { order: ships }) };
       });
       const list = m.files[file];
@@ -627,9 +627,7 @@ export const MIGRATIONS: Migration[] = [
                 isObj(o) &&
                 isObj(o.guards) &&
                 Object.keys(o.guards).length === 4 &&
-                Object.entries(was).every(
-                  ([k, v]) => JSON.stringify((o.guards as Record<string, Json>)[k]) === JSON.stringify(v),
-                );
+                Object.entries(was).every(([k, v]) => sameJson((o.guards as Record<string, Json>)[k], v));
               if (!p.options.some(held)) return p; // (other guards are the player's own)
               return {
                 ...p,
@@ -1145,7 +1143,8 @@ const inPlaceOf = (was: Json, value: Json): Json =>
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
 
-const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Is it a plain object? What it holds can be anything of JSON. */
+const isObj: (v: unknown) => v is Record<string, Json> = isObject;
 const split = (field: string): string[] => (field ? field.split('.') : []);
 
 function getAt(obj: Json, keys: string[]): Json {
@@ -2003,7 +2002,6 @@ const MOD_PRICES: { was: Json; now: Json }[] = [
   { was: { metal: 60 }, now: { metal: 40 } },
   { was: { metal: 40, crew: 10 }, now: { metal: 25, crew: 10 } },
 ];
-const same = (a: Json, b: Json): boolean => JSON.stringify(a) === JSON.stringify(b);
 const DOMINION_WORLDS = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
 /** The same tweak with picks of a mod wherever it had a part of the ark, or the plans of one: in what places, quests and markets give, and in the starts. A Dominion world has one to pick, too. */
 function withArkMods(v: Json, inside = ''): Json {
@@ -2021,8 +2019,8 @@ function withArkMods(v: Json, inside = ''): Json {
     picks = count(refits) + count(refit) + count(plans);
   if (['gives', 'all'].includes(inside) && picks) out.mods = picks;
   if (isObj(out.gives) && isObj(v.gives) && v.gives.refit)
-    out.takes = MOD_PRICES.find(({ was }) => same(was, v.takes))?.now ?? out.takes;
-  if (inside === 'options' && v.name === 'Take the yard' && same(v.gives, { refits: 1 }))
+    out.takes = MOD_PRICES.find(({ was }) => sameJson(was, v.takes))?.now ?? out.takes;
+  if (inside === 'options' && v.name === 'Take the yard' && sameJson(v.gives, { refits: 1 }))
     out.gives = { mods: 1, metal: 25 };
   if (inside === 'starts' && Array.isArray(refits))
     out.mods = fromParts(refits.filter((id) => typeof id === 'string')).map((m) => m.id);

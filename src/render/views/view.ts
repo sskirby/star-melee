@@ -109,9 +109,6 @@ export const launcherOf = (e: Drone | Projectile): Ship => e.launcher ?? e.owner
 export type GlowMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 export type SolidMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
-/** A color pushed above 1.0 so the bloom pass picks it up. */
-export const hot = (c: THREE.ColorRepresentation, k = 2.5) => new THREE.Color(c).multiplyScalar(k);
-
 /** The colour of each status effect: of its look round the ship, its sparks and the words by its ship's box. */
 export const STATUS_COLORS: Record<StatusKind, Color> = {
   shutdown: '#ffb020',

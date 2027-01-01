@@ -34,7 +34,6 @@ import {
   builtFrom,
   makeView,
   rockLook,
-  hot,
   STATUS_COLORS,
   type EntityView,
   AsteroidView,
@@ -76,6 +75,8 @@ import { GpuWatch, openGpu } from '../telemetry/gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
 import { zoomed } from '../browser/screen.ts';
 import type { Box } from '../browser/element.ts';
+import { hot } from './fx/shaders.ts';
+import { sameJson } from '../config/merge-patch.ts';
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {
@@ -614,9 +615,7 @@ export class Renderer {
 
   /** The view of this central body: the one there is, or a new one. */
   private bodyView(body: Theme['centralBody']): CentralBodyView {
-    const known =
-      this.bodies.find((v) => v.body === body) ??
-      this.bodies.find((v) => JSON.stringify(v.body) === JSON.stringify(body));
+    const known = this.bodies.find((v) => v.body === body) ?? this.bodies.find((v) => sameJson(v.body, body));
     if (known) {
       known.body = body;
       return known;
