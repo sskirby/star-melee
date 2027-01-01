@@ -163,14 +163,14 @@ export class ConfigEdits {
   /** Open this file, or the one that was open last, also before the page loaded afresh. */
   open(path?: string): void {
     this.saved = this.store.load();
-    this.select(path ?? this.lastFile());
+    this.select(path ?? this.fileToOpen());
   }
 
-  /** The first file if the last is not there, as a ship that is gone with its tweak. */
-  private lastFile(): string {
+  /** The one that was open last, or the first if that is not there, as a ship that is gone with its tweak. */
+  private fileToOpen(): string {
     const last = this.current ?? this.fileBeforeReload(),
-      listed = this.fileList().map(({ path }) => path);
-    return last !== null && listed.includes(last) ? last : FIXED_FILES[0][0];
+      files = this.fileList().map(({ path }) => path);
+    return last !== null && files.includes(last) ? last : files[0];
   }
 
   private fileBeforeReload(): string | null {
@@ -573,7 +573,7 @@ export class ConfigEdits {
 
   private tellOfNewShip(): void {
     const listed = (this.savedList(this.saved).ships ?? []).map(shipPath),
-      last = this.copies.findLast((path) => path in this.saved && listed.includes(path)); // (not one that was deleted again)
+      last = this.copies.findLast((path) => listed.includes(path)); // (not one that was deleted again)
     this.copies = [];
     if (last) this.onNewShip(this.effective(last).id); // (the player may have given it another id than its file's)
   }
