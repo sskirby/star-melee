@@ -6,7 +6,6 @@ import {
   dealtGame,
   fightTheFlagship,
   gotOut,
-  holdFor,
   KEPT,
   makeRebel,
   reopened,
@@ -206,7 +205,7 @@ test('each of two players has keys of their own', async () => {
   const [one, two] = world.ships,
     before = [one.angle, two.angle],
     [, keys] = p.game.config.controls.players;
-  holdFor(p, keys.left, 10);
+  p.holdFor(keys.left, 10);
   assert.equal(one.angle, before[0]);
   assert.notEqual(two.angle, before[1]);
 });
@@ -358,7 +357,7 @@ for (const who of ['one', 'two'] as const) {
   test(`everything stands still for a countdown when a ship is taken over, and then goes on ${flying}`, async (t) => {
     const { p, world } = await handedOver(t),
       { time } = world;
-    assert.ok(p.text('countdown').startsWith('3'), p.text('countdown'));
+    p.assertStarts('countdown', '3');
     p.tick(170);
     assert.equal(world.time, time);
     p.tick(20);
@@ -372,7 +371,7 @@ for (const who of ['one', 'two'] as const) {
       ship = world.ships[2],
       { left, primary } = p.game.config.controls.players[lost],
       { angle } = ship;
-    holdFor(p, left, 10);
+    p.holdFor(left, 10);
     assert.notEqual(ship.angle, angle);
     assert.match(p.text('hud'), new RegExp(`P${lost + 1} ?Iron Swarm`));
     const label = p.text('hud').split('Iron Swarm')[1];
@@ -517,7 +516,7 @@ test('a replay of a battle with a take-over goes as the battle did, also after a
   loseShipForTheThird(world);
   p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
   sendForCrate(p); // (for the ship that they fly now)
-  for (const key of [left, thrust, primary]) holdFor(p, key, 40);
+  for (const key of [left, thrust, primary]) p.holdFor(key, 40);
   p.tick(120);
   const ended = asSaved(world),
     replay = replayWithTheBlow(p.game.recording!);

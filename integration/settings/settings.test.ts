@@ -1,7 +1,7 @@
 // The Settings page: what it sets, and that it is remembered. (Its layout, and clicks on it: e2e/settings/settings.spec.ts. What is drawn: integration/render/scene.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, savedKeys, type BareGame } from '../support/bare-game.ts';
+import { openGame, savedKeys, type BareGame, paused } from '../support/bare-game.ts';
 import { adoptSettings, changedSettings, setSetting, settings } from '../../src/settings/settings.ts';
 import type { ControlsConfig, TweakFiles } from '../../src/config/types.ts';
 
@@ -15,13 +15,6 @@ const pressed = (p: BareGame, label: string): string[] =>
 async function settingsOverMenu() {
   const p = await openGame();
   p.game.openSidePage('settings');
-  return p;
-}
-/** A fight that is paused. */
-async function paused() {
-  const p = await openGame();
-  p.game.startMatch({ seed: 1 });
-  p.press('Escape');
   return p;
 }
 /** What the gear's tooltip says. */
@@ -614,9 +607,7 @@ test('the settings over the menu have the way to the config editor', async () =>
 
 /** The settings over a paused fight of a tweaked game. */
 async function pausedWithTweaks() {
-  const p = await openGame({ tweaks: TWEAKS });
-  p.game.startMatch({ seed: 1 });
-  p.press('Escape');
+  const p = await paused({ tweaks: TWEAKS });
   p.game.openSidePage('settings');
   return p;
 }

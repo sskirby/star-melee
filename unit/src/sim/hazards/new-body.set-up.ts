@@ -1,5 +1,5 @@
 // Fights whose central body changes, for the tests of it.
-import { byId, config, destroy, seated, unhurt } from '../arena.ts';
+import { byId, config, seated, unhurt, lose } from '../arena.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { GameConfig } from '../../../../src/config/types.ts';
 /** No asteroids and no power-ups. */
@@ -32,10 +32,9 @@ export function melee({
   unhurt(w.ships);
   return w;
 }
-export const lose = (w: Fight, player = 0) => destroy(w, w.ships[player]);
 /** ...and the first ship is lost. */
 export function afterLoss(opts: Parameters<typeof melee>[0] = {}): Fight {
   const w = melee(opts);
-  lose(w);
+  lose(w, 0);
   return w;
 }

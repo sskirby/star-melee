@@ -2,7 +2,7 @@
 // (integration/support/bare-game.ts) at one end of a room, and a FakeGame, which has no screens, at the other.
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
-import { browser, meet, Room } from '../../unit/src/online/room.ts';
+import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy as destroyShip } from '../../unit/src/online/online-room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
@@ -46,14 +46,6 @@ export const destroy = (g: Game | FakeGame, i: number, ticks?: number) => destro
 
 /** Which picks show as ready, on the host's screen, the guest's, and every spectator's. */
 export const readyOnEach = (r: Duel) => r.all((g) => g.picks.map((x) => !!x.ready));
-
-/** Someone else comes to watch, and has all that the host sends them. */
-export async function addWatcher(r: Pick<Room, 'watch' | 'settle'>): Promise<FakeGame> {
-  const watcher = await browser();
-  r.watch(watcher);
-  r.settle();
-  return watcher;
-}
 
 /** A guest who has just paused a duel: the host has not heard of it yet. */
 export async function justPaused() {

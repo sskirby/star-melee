@@ -9,6 +9,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { joined, type Duel, dueling } from './screens.set-up.ts';
+import { asInABrowser } from '../support/bare-game.ts';
 
 /** The guest's page draws rocks that the host has none of, with the ids that the host's next shots get. */
 function driftWithRocks(k: Game): number[] {
@@ -56,10 +57,7 @@ test("after a resync the guest draws the host's things as what they are, whateve
 
 /** The page's own loop runs the game, as for players, from its first frame on. Until the test ends. */
 function runByItsOwnLoop(t: TestContext, game: Game): void {
-  Object.assign(globalThis, { requestAnimationFrame: () => 0 });
-  t.after(() => {
-    Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
-  });
+  asInABrowser(t);
   game.manual = false;
   loopFrames(game, 1000 / 60);
 }

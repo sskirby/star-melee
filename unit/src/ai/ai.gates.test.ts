@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
 import { MAX_BODIES } from '../../../src/sim/world/world.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
-import { calm, config, run, ships, seated } from '../sim/arena.ts';
-import { four, lose } from '../sim/gates/gates.set-up.ts';
-const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
+import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { calm, config, run, ships, seated, lose } from '../sim/arena.ts';
+import { four } from '../sim/gates/gates.set-up.ts';
+import { wire } from '../../support/helpers.ts';
 
 /** A fight of four between computer pilots in which the first two have lost a ship, and the gates of their next are open. */
 function twoGates(seed: number) {
@@ -75,7 +75,7 @@ function playOnAlike(a: Fleets, b: Fleets): void {
 
 /** Loads the fight as it is over its copy. */
 function copyOver(a: Fleets, b: Fleets): void {
-  loadWorld(b.w, copy(saveWorld(a.w)));
+  loadWorld(b.w, wire(saveWorld(a.w)));
   b.w.ships.forEach((s) => assert.equal(s.cfg, b.w.fleets[s.player][s.nth]));
   assert.equal(hashWorld(b.w), hashWorld(a.w), 'just copied');
 }

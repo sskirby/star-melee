@@ -21,6 +21,7 @@ import { arkAt } from './ark.set-up.ts';
 import { equip } from './equipped.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
+import { winning } from './starts.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -109,11 +110,6 @@ test('a difficulty that a tweak has made like normal says nothing', () => {
 
 // ---------------------------------------------------------------- what the player has won
 
-/** The record after this campaign was won, too. */
-const winning = (record: StartsRecord, c: Campaign) => {
-  c.state.over = 'won';
-  return withCampaign(record, c);
-};
 /** The record after a win from the first start in so many turns, for each of these. */
 const afterWins = (...wins: [Skill, number][]): StartsRecord =>
   wins.reduce((record, [difficulty, turn]) => {

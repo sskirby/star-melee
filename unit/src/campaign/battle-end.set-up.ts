@@ -27,3 +27,8 @@ export const endBattle = (
   c: Campaign,
   { ours = crews(c), theirs, flew, held, stopped, rebels, taken }: BattleEnd,
 ): Outcome => c.settle([ours, theirs], flew, held, stopped, rebels, taken);
+
+/** The other side of the battle that is on, each ship of it with this much crew. */
+export const foesWith = (c: Campaign, crew: number): number[] => c.battle!.teamFleets[1].map(() => crew);
+/** As many of the ark's ships as there are, with nobody left on any. */
+export const noneLeft = (c: Campaign): number[] => c.state.fleet.map(() => 0);

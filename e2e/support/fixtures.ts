@@ -452,3 +452,16 @@ export async function toEditor(page: Page): Promise<void> {
   await page.click('#btn-settings');
   await page.click('#btn-tweaks');
 }
+
+/** A player's column on the menu. */
+export const column = (page: Page, player: number): Locator => page.locator('#players .player').nth(player);
+
+/** Until the browser has drawn what has just changed. */
+export const drawn = (page: Page): Promise<void> =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
+/** Scroll a list or a panel to so many pixels from its top. */
+export const scrollTo = (of: Locator, top: number): Promise<void> =>
+  of.evaluate((el, top) => {
+    el.scrollTop = top;
+  }, top);

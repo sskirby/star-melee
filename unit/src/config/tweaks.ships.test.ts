@@ -4,16 +4,8 @@ import assert from 'node:assert/strict';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../../../src/config/migrations.ts';
 import type { Json, Slot } from '../../../src/config/types.ts';
 import { ability, shipById } from '../../support/helpers.ts';
-import {
-  assertInOrder,
-  CAMPAIGN,
-  SHIP_LIST,
-  fsRead,
-  LISTED,
-  loadTweaked,
-  migrateCampaign,
-  removed,
-} from './tweaks.set-up.ts';
+import { CAMPAIGN, SHIP_LIST, fsRead, LISTED, loadTweaked, migrateCampaign, removed } from './tweaks.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 const { ships: shippedShips } = fsRead(SHIP_LIST) as { ships: string[] };
 // Saved when there were 24 ships: the 12 that came next were never taken out.
@@ -73,7 +65,7 @@ test('migration 3: ability cooldowns are dropped with a warning, the rest of the
   assert.equal(r.version, CONFIG_VERSION);
   assert.deepEqual(r.files, { 'config/ships/red_marlin.json': { primary: { damage: 3 } } });
   assert.equal(r.warnings.length, 2);
-  assertInOrder(r.warnings[0], 'primary.cooldown in config/ships/red_marlin.json: ', 'energy');
+  assertSays(r.warnings[0], 'primary.cooldown in config/ships/red_marlin.json: ', 'energy');
 });
 
 /**
@@ -135,7 +127,7 @@ test("migration 12: tweaks to the shots of the Concord Explorer's old beam are d
   test('migration 30: the player is warned of each tweak of the mines that is dropped', () => {
     const { warnings } = withMines();
     assert.equal(warnings.length, 2);
-    assertInOrder(warnings[0], 'secondary.limpet');
+    assertSays(warnings[0], 'secondary.limpet');
   });
 
   test('migration 30: a tweak of the mines alone leaves nothing', () => {

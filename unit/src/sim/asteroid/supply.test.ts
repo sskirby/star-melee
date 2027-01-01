@@ -12,7 +12,6 @@ import {
   rollTheme,
   smallestBeltRadius,
 } from '../../../../src/sim/world/theme.ts';
-import { outOfSight } from '../../../../src/sim/world/framing.ts';
 import {
   config,
   ships,
@@ -30,7 +29,7 @@ import {
 import { near } from '../../../support/helpers.ts';
 import type { Asteroid, Projectile } from '../../../../src/sim/world/world.ts';
 import { toRadians } from '../../../../src/maths/angles.ts';
-import { field, watched, stepWatched, belted, showered } from './supply.set-up.ts';
+import { field, watched, stepWatched, belted, showered, unseen } from './supply.set-up.ts';
 
 /** Shoots every rock there is, and then what they break into, until none is left (for 20 steps at most). */
 function shootAll(w: Fight): void {
@@ -166,9 +165,6 @@ test('rocks that bump into each other bounce, and say so for the sound', () => {
     [[200, true]],
   );
 });
-
-/** Whether a rock is out of sight of both ships on every screen shape. */
-const unseen = (w: Fight, a: Asteroid) => outOfSight(w.arena, w.sight, a);
 
 test('the radius of the belt is rolled for each match', () => {
   assert.equal(new Set([1, 2, 3].map((seed) => belted(seed).f.radius)).size, 3);

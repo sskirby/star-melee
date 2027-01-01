@@ -2,12 +2,15 @@
 // As in integration/online/screens.*.test.ts: the real Game at one end, FakeGames at the others. The rules are in unit/src/online/melee.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertBegins, openGame, words, type BareGame } from '../support/bare-game.ts';
+import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, type Room } from '../../unit/src/online/room.ts';
 import { outOfShips } from '../../unit/src/sim/arena.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
+import { assertStarts } from '../../unit/support/says.ts';
+import { theseReady } from '../../unit/src/online/melee.set-up.ts';
+import { highlighted } from '../support/scene-game.ts';
 
 const NAMES = ['Ana', 'Bo', 'Cy', 'Di', 'Ed'];
 type Seat = 0 | 1 | 2 | 4;
@@ -30,10 +33,6 @@ async function melee(people: number, at: Seat) {
   r.settle();
   return { p, r, everyone };
 }
-const ready = (r: Pick<Room, 'settle'>, who: { online: FakeGame['online'] }[]) => {
-  for (const g of who) g.online!.setReady();
-  r.settle();
-};
 const boxes = (p: BareGame) => words(p.html('id="hud"'));
 
 /** The host's menu of a melee that one guest has joined. */
@@ -48,8 +47,8 @@ async function withComputer() {
 test("the host's menu has a column for each player", async () => {
   const { p } = await hostMenu();
   assert.equal(p.playerColumns().length, 2);
-  assertBegins(p.playerColumns()[0], 'Player 1 (you)');
-  assertBegins(p.playerColumns()[1], 'BoChoosing');
+  assertStarts(p.playerColumns()[0], 'Player 1 (you)');
+  assertStarts(p.playerColumns()[1], 'BoChoosing');
 });
 
 test("the host's menu counts the open seats and gives the room code for them", async () => {
@@ -64,7 +63,7 @@ test("the host's menu offers to add a computer to an open seat", async () => {
 
 test('a computer that the host adds takes a column of its own and one of the open seats', async () => {
   const { p } = await withComputer();
-  assertBegins(p.playerColumns()[2], 'Computer 3EasyNormalHard✕');
+  assertStarts(p.playerColumns()[2], 'Computer 3EasyNormalHard✕');
   p.assertSays('open-seats', '1 open seat');
 });
 
@@ -108,8 +107,8 @@ const guestMenu = () => melee(3, 2);
 
 test("a guest's own column is marked, and the host's says that they are choosing", async () => {
   const { p } = await guestMenu();
-  assertBegins(p.playerColumns()[2], 'Player 3 (you)');
-  assertBegins(p.playerColumns()[0], 'AnaHost, choosing');
+  assertStarts(p.playerColumns()[2], 'Player 3 (you)');
+  assertStarts(p.playerColumns()[0], 'AnaHost, choosing');
 });
 
 test('a guest can change no budget, and draw only their own team', async () => {
@@ -139,7 +138,7 @@ test('a guest sees the open seat and the room code, with no button to fill it', 
 
 test('a screen reader hears who is ready and who is still choosing', async () => {
   const { p, r } = await guestMenu();
-  ready(r, [r.guest]);
+  theseReady(r, [r.guest]);
   p.assertSays('announcer', 'Bo: 60 points, ', 'ready.');
   p.assertSays('announcer', 'Ana: choosing.');
 });
@@ -151,7 +150,7 @@ for (const [at, name] of [
   /** A fight of four, as this one of them sees it. */
   const fourFighting = async () => {
     const { p, r, everyone } = await melee(4, at);
-    ready(r, everyone);
+    theseReady(r, everyone);
     r.run(20);
     assert.equal(p.game.state, 'playing');
     return p;
@@ -197,14 +196,11 @@ test('a screen reader tells a spectator of a melee that they get the next free s
 test("a spectator of a melee sees everyone's box, two on each side", async () => {
   const { p, r, everyone } = await melee(5, 4);
   assert.equal(p.game.online!.me, SPECTATOR);
-  ready(r, everyone.slice(0, 4));
+  theseReady(r, everyone.slice(0, 4));
   r.run(20);
   assert.match(boxes(p), /Ana.*Bo.*Cy.*Di/);
   assert.equal(p.all('data-slot="').length, 0);
 });
-
-/** Of each ship in the scene, whether a start ring closes in on it. */
-const ringed = (game: BareGame['game']) => game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight);
 
 test("a melee's start rings close in on everyone's ship but the computer's, whoever looks", async () => {
   for (const at of [0, 1] as const) {
@@ -215,16 +211,16 @@ test("a melee's start rings close in on everyone's ship but the computer's, whoe
     } = await melee(2, at);
     everyone[0].online!.melee!.addComputer();
     r.settle();
-    ready(r, everyone);
+    theseReady(r, everyone);
     game.setRendering(true);
     r.run(20);
-    assert.deepEqual(ringed(game), [true, true, false], `seat ${at}`);
+    assert.deepEqual(highlighted(game), [true, true, false], `seat ${at}`);
   }
 });
 
 test('everyone sees for whom the computer flies, until they are back', async () => {
   const { p, r, everyone } = await melee(3, 2);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   const guest = r.guest as FakeGame;
   guest.hide();
@@ -239,7 +235,7 @@ test('everyone sees for whom the computer flies, until they are back', async () 
 /** A melee that the second player has paused, as the third sees it. */
 async function pausedByBo() {
   const { p, r, everyone } = await melee(3, 2);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   r.guest.togglePause();
   r.run(20);
@@ -275,17 +271,15 @@ function lose(r: { host: { world: FakeGame['world'] } } & Pick<Room, 'runUntil'>
 /** A melee that the host, Ana, has just won, as the third player sees it. */
 async function anaWon() {
   const { p, r, everyone } = await melee(3, 2);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
   return { p, r };
 }
 
 test('the result of a melee says who won, and with what left', async () => {
-  const { p } = await anaWon(),
-    over = p.text('over');
-  assertBegins(over, 'Ana wins!');
-  assert.ok(over.includes('left'), over);
+  const { p } = await anaWon();
+  p.assertStarts('over', 'Ana wins!', 'left');
 });
 
 const teamsListed = (p: BareGame) => p.html('id="over"').match(/class="[^"]*\bside\b/g)!.length;
@@ -305,7 +299,7 @@ test('the result of a melee offers a rematch with the same teams, or to change t
 /** The same once the host and the second player have asked for a rematch. */
 async function twoWantRematch() {
   const m = await anaWon();
-  ready(m.r, [m.r.host, m.r.guest]);
+  theseReady(m.r, [m.r.host, m.r.guest]);
   return m;
 }
 
@@ -324,10 +318,10 @@ test('the rematch of a melee starts once the last player wants it too', async ()
 /** A melee that the host has won, and asked for a rematch of. */
 async function hostWaits() {
   const { p, r, everyone } = await melee(3, 0);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
-  assertBegins(p.text('over'), 'You win!');
+  p.assertStarts('over', 'You win!');
   p.game.startMatch();
   r.settle();
   return { p, r };
@@ -364,7 +358,7 @@ function wonAsTheShipWentDown({ game }: BareGame): void {
 
 test('a winner whose last ship goes down in the same moment, with more to come, wins with those', async () => {
   const { p, r, everyone } = await melee(2, 0);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   const more = p.game.world!.fleets[0].length - 1;
   wonAsTheShipWentDown(p);
@@ -388,7 +382,7 @@ function freeze(game: FakeGame): void {
 
 test('a guest still reading the result sees it as it was, though the host has changed the room or gone back to duels', async () => {
   const { p, r, everyone } = await melee(3, 1);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   (r.watchers[0] as FakeGame).hide();
   r.run(20);
@@ -410,7 +404,7 @@ test('a guest still reading the result sees it as it was, though the host has ch
 test('the host, reading the result, is not told that the wrong player changed the next match', async () => {
   const { p, r, everyone } = await melee(3, 0),
     [, , third] = everyone;
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
   third.showMenu();
@@ -426,7 +420,7 @@ test('the host, reading the result, is not told that the wrong player changed th
 
 test('a fight that stands still says whom the host waits for', async () => {
   const { p, r, everyone } = await melee(3, 0);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   r.guestLink.drop();
   freeze(r.watchers[0] as FakeGame);
@@ -441,18 +435,18 @@ function touchTheScreen({ game }: BareGame): void {
 
 test('by touch a guest can leave a fight that stands still', async () => {
   const { p, r, everyone } = await melee(3, 2);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   freeze(r.host as FakeGame);
   r.run(200);
   touchTheScreen(p);
-  assertBegins(p.text('net-wait'), 'Waiting for Ana...');
+  p.assertStarts('net-wait', 'Waiting for Ana...');
   assert.ok(p.shows('btn-wait-leave'));
 });
 
 test("while the host looks elsewhere, a player is told so and can't resume", async () => {
   const { p, r, everyone } = await melee(3, 2);
-  ready(r, everyone);
+  theseReady(r, everyone);
   r.run(20);
   (r.host as FakeGame).hide();
   r.run(20);
@@ -507,7 +501,7 @@ test('a screen reader hears who a player against a mission is, and not an empty 
 /** A guest's screen in a melee of three, once they have lost their last ship and the others play on. */
 async function guestOut() {
   const m = await melee(3, 1);
-  ready(m.r, m.everyone);
+  theseReady(m.r, m.everyone);
   m.p.strikeOut(1);
   m.p.tick();
   return m;

@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { hexInfo } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
+import { infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -40,7 +40,10 @@ export function lastBattle(held: string[], fleet = 3) {
   arkAt(c, c.state.flagship);
   return c;
 }
-export const told = (c: Campaign) => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
+/** What the map's panel says of the flagship. */
+export const ofFlagship = (c: Campaign) => infoAt(c, c.state.flagship);
+/** What it says of those who will help the ark, if any will. */
+export const onYourSide = (c: Campaign) => ofFlagship(c).facts.find(([name]) => name === 'On your side');
 
 /** The last battle of a campaign in which the rebel world is held is ahead. */
 export function rebelsHeld() {

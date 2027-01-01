@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../../src/settings/player-name.ts';
-import { assertBegins, openGame, type BareGame } from '../support/bare-game.ts';
+import { openGame, type BareGame } from '../support/bare-game.ts';
 import { until } from '../../unit/src/sim/arena.ts';
 import { seatHeld } from '../../unit/src/online/seat-held.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../../src/online/protocol.ts';
@@ -116,11 +116,6 @@ function lose(p: BareGame, loser: number): void {
 }
 const LONGEST = 'W'.repeat(MAX_NAME);
 
-/** The words with this id start with `first`, and go on to say the rest, in this order. */
-function assertStarts(p: BareGame, id: string, first: string, ...later: string[]): void {
-  assertBegins(p.text(id), first);
-  p.assertSays(id, first, ...later);
-}
 /** Hosting, with a name of one's own and an opponent who has given none. */
 async function hosting() {
   const p = await openGame({ saved: { 'starMelee.name': 'Ann' } });
@@ -193,7 +188,7 @@ test('an opponent who switched away is still named', async () => {
 
 test('the opponent\'s name stands for them over the fight, and this player is "(you)"', async () => {
   const { p } = await fighting();
-  assertStarts(p, 'hud', 'P1 ', '(you)', 'Sean ');
+  p.assertStarts('hud', 'P1 ', '(you)', 'Sean ');
 });
 
 test('the pause screen names the opponent who paused', async () => {
@@ -206,7 +201,7 @@ test('the pause screen names the opponent who paused', async () => {
 
 test('the result names the winner, and the tally has "You" for this player', async () => {
   const { p } = await seanWon();
-  assertStarts(p, 'over', 'Sean wins!');
+  p.assertStarts('over', 'Sean wins!');
   assert.equal(p.text('tally'), 'You 0 – 1 Sean');
 });
 
@@ -218,13 +213,13 @@ test('the opponent is named when they want a rematch', async () => {
 
 test('the winner reads "You win!"', async () => {
   const { p } = await oneEach();
-  assertStarts(p, 'over', 'You win!');
+  p.assertStarts('over', 'You win!');
 });
 
 test('the result says who left, and the tally keeps their name', async () => {
   const { p, hears } = await oneEach();
   hears({ type: 'bye' });
-  assertStarts(p, 'over', 'You win!', 'Sean left the game.');
+  p.assertStarts('over', 'You win!', 'Sean left the game.');
   assert.equal(p.text('tally'), 'You 1 – 1 Sean');
 });
 
@@ -240,9 +235,9 @@ for (const [what, name] of [
     if (name !== null) hears({ type: 'name', who: 0, name });
     p.assertSays('players', 'Player 1 (online)', 'Player 2 (you)');
     fight();
-    assertStarts(p, 'hud', 'P1 ');
+    p.assertStarts('hud', 'P1 ');
     lose(p, 1);
-    assertStarts(p, 'over', 'You lose');
+    p.assertStarts('over', 'You lose');
     assert.equal(p.text('tally'), 'Your opponent 1 – 0 You');
   });
 }
@@ -269,7 +264,7 @@ test('a spectator reads "Player 2" for a player who gave no name', async () => {
 
 test('a spectator sees both names over the fight', async () => {
   const { p } = await watchingBothNamed();
-  assertStarts(p, 'hud', `${LONGEST} `, 'Sean ');
+  p.assertStarts('hud', `${LONGEST} `, 'Sean ');
 });
 
 /** The fight holds, as player 2 has lost connection. */
@@ -282,7 +277,7 @@ function loseTheOther({ p, hears, o }: Awaited<ReturnType<typeof watchingBothNam
 test('a spectator is told by name who lost connection', async () => {
   const here = await watchingBothNamed();
   loseTheOther(here);
-  assertStarts(here.p, 'net-wait', 'Sean lost connection.');
+  here.p.assertStarts('net-wait', 'Sean lost connection.');
 });
 
 test("a spectator's result and tally have both names, after a lost connection too", async () => {
@@ -291,7 +286,7 @@ test("a spectator's result and tally have both names, after a lost connection to
   loseTheOther(here);
   here.hears({ type: 'absent', absent: false });
   lose(p, 1);
-  assertStarts(p, 'over', `${LONGEST} wins!`);
+  p.assertStarts('over', `${LONGEST} wins!`);
   assert.equal(p.text('tally'), `${LONGEST} 1 – 0 Sean`);
 });
 
@@ -302,7 +297,7 @@ test('two at one keyboard, and one against the computer, are named as ever', asy
   assert.equal(p.all('id="picker-name"').length, 0);
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, true], seed: 1 });
   p.destroy(0);
-  assertStarts(p, 'over', 'Player 2 wins!');
+  p.assertStarts('over', 'Player 2 wins!');
   p.assertNeverSays('over', 'Ann');
 });
 
@@ -316,7 +311,7 @@ test('a name from the last online game is gone from the fights here after it', a
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, false], seed: 1 });
   p.assertSays('hud', 'P1 ', 'P2 ');
   p.destroy(0);
-  assertStarts(p, 'over', 'You lose');
+  p.assertStarts('over', 'You lose');
 });
 
 test('the browser remembers the name, as far as it is one', async () => {
@@ -469,5 +464,5 @@ test('a spectator is told by name who switched away', async () => {
   o.pace.waitShown = 1;
   game.render(); // (the wait shows: from here on only the message draws the page)
   hears({ type: 'away', who: 0, away: true });
-  assertStarts(p, 'net-wait', 'Ann switched away');
+  p.assertStarts('net-wait', 'Ann switched away');
 });

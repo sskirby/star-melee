@@ -11,11 +11,10 @@ import { callWayOut, wayOutOf } from '../../../../src/sim/gates/way-out.ts';
 import type { Hulk, Ship, Well } from '../../../../src/sim/world/entities.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
-import { byId, calm, eventsOf, put, run } from '../arena.ts';
+import { byId, calm, eventsOf, put, run, playOut, lose } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
-import { battle, beside, atGate, beat, towedByFoe } from './tug.set-up.ts';
-import { playOut } from './hold-out.set-up.ts';
+import { battle, beside, atGate, towedByFoe } from './tug.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -204,7 +203,7 @@ for (const side of [0, 1]) {
   test(`nothing can take the wreck, or a ship, from side ${side} once it is through its gate`, () => {
     const w = through(side),
       mine = side ? [2, 3] : [0, 1];
-    beat(w, ...mine);
+    lose(w, ...mine);
     playOut(w);
     assert.deepEqual([w.winner, mine.map((i) => w.ships[i].alive)], [side, [true, true]]);
   });
@@ -219,7 +218,7 @@ function aboutToComeIn() {
     ],
   });
   const incoming = () => w.gates.find((g) => g.player === 2 && !g.goal);
-  beat(w, 2);
+  lose(w, 2);
   while (!incoming()) w.step();
   incoming()!.t = 1e-6;
   return w;
@@ -238,7 +237,7 @@ test('nobody comes in for the others any more in the step in which the wreck goe
 test('a wreck that burns once the fight is decided is no news', () => {
   const w = battle({ falls: true }),
     body = w.centralBody;
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   run(w, 0.1);
   assert.notEqual(w.endTimer, null);
   w.arena.place(w.hulk, body.x + body.r, body.y);
@@ -343,7 +342,7 @@ test('once a wreck has burned up, the others have won', () => {
 /** A wreck that falls, with both of the others beaten. */
 function othersBeaten() {
   const w = battle({ falls: true });
-  beat(w, 2, 3);
+  lose(w, 2, 3);
   run(w, 5);
   return w;
 }
@@ -375,7 +374,7 @@ test('a wreck that falls is saved by hooking it and towing it home, also with th
 
 test('a wreck that falls is lost with nobody left to save it', () => {
   const w = battle({ falls: true });
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
@@ -385,7 +384,7 @@ test('a wreck that falls is not saved by leaving the battle', () => {
   callWayOut(w, 0);
   run(w, campaign.retreat.openSeconds + 0.1);
   into(w, ...w.ships.slice(0, 2));
-  beat(w, 2, 3);
+  lose(w, 2, 3);
   playOut(w);
   assert.notEqual(w.winner, 0);
 });
@@ -398,7 +397,7 @@ test('a gate to tow to is no gate that a ship comes through', () => {
       ],
     }),
     { waitSeconds } = w.game.match.gate;
-  beat(w, 0);
+  lose(w, 0);
   run(w, waitSeconds / 2);
   assert.ok(!w.ships[0].alive);
   run(w, waitSeconds / 2 + 0.2);

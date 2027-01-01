@@ -8,7 +8,7 @@ import { joinError, playersCanMend, linkCode } from '../../../src/online/net.ts'
 import type { NetConfig } from '../../../src/config/types.ts';
 import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../../../src/telemetry/telemetry.ts';
 import { readJson } from '../../support/helpers.ts';
-import { assertSays } from './net.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 test('anything else PeerJS throws keeps its own words', () => {
   const e = joinError('server', { type: 'invalid-key', message: 'API KEY "x" is invalid' });

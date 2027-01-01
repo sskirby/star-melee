@@ -15,7 +15,7 @@ import { type CampaignBattle, howItWent } from '../../../src/campaign/campaign-b
 import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endBattle, noneLeft } from './battle-end.set-up.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -88,7 +88,7 @@ function withRareMods(): CampaignState[] {
   ];
   c.state.seen.push(flagship.row * rules.map.width + flagship.col);
   c.jump(flagship);
-  endBattle(c, { ours: c.state.fleet.map(() => 0), theirs: c.battle!.teamFleets[1].map((s) => s.crew) });
+  endBattle(c, { ours: noneLeft(c), theirs: c.battle!.teamFleets[1].map((s) => s.crew) });
   keep();
   c.takeBack();
   keep();

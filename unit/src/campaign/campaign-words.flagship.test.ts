@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { damage } from '../../../src/sim/encounters/damage.ts';
 import { readJson } from '../../support/helpers.ts';
 import { facing } from '../sim/turn/flagship.set-up.ts';
-import { lastFight, told, rebelsHeld } from './flagship.set-up.ts';
+import { lastFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -18,7 +18,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 test("the map says that the flagship's shield holds until its escorts are gone", () => {
-  const { text } = told(lastFight().c);
+  const { text } = ofFlagship(lastFight().c);
   assert.ok(text.includes('shield holds until its escorts'), text);
 });
 
@@ -30,11 +30,10 @@ test("the words over the fight don't speak of a shield once the escort is beaten
 
 test("the map doesn't speak of a shield once the flagship has no escorts", () => {
   const c = Campaign.start(campaign, ships, 3, upgrades);
-  assert.match(told(c).text, /shield/);
+  assert.match(ofFlagship(c).text, /shield/);
   c.state.escorts = [];
-  assert.doesNotMatch(told(c).text, /shield/);
+  assert.doesNotMatch(ofFlagship(c).text, /shield/);
 });
-const onYourSide = (c: Campaign) => told(c).facts!.find(([name]) => name === 'On your side');
 
 test('the map says that two rebel ships are on your side', () => {
   assert.deepEqual(onYourSide(rebelsHeld().c), ['On your side', '2 rebel ships']);

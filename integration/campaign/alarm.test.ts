@@ -6,10 +6,11 @@ import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../../src/c
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, lose, pressWhenReady, setOut, storeCampaign, theirSeats } from '../support/campaign-game.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */
 function alarmAt(c: Campaign, kind: string, visited: boolean): string | undefined {
-  const place = c.state.places.find((p) => p.kind === kind)!;
+  const place = placeOf(c, kind);
   c.uncover(place);
   place.visited = visited;
   return hexInfo(c, place, (id) => c.ships.find((s) => s.id === id)).facts.find(([what]) => what === 'Alarm')?.[1];

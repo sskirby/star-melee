@@ -12,6 +12,7 @@
 //
 // The HUD's numbers aren't there: the game writes those to the page itself (src/ui/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
+import type { TestContext } from 'node:test';
 import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
 import { afterEach } from 'node:test';
@@ -30,6 +31,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import type { NetMessage } from '../../src/online/protocol.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { HudUpdates } from '../../src/ui/hud.ts';
+import { whatIsMissing } from '../../unit/support/says.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../../src/', import.meta.url);
@@ -90,10 +92,6 @@ function elements(html: string, attribute: string): string[] {
 export const savedKeys = (customKeys: object) => ({
   'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys }),
 });
-
-/** Fail unless the text begins with this. */
-export const assertBegins = (text: string, start: string): void =>
-  assert.ok(text.startsWith(start), `not "${start}..." but: ${text}`);
 
 /** These players have no ship to come after the one that they fly. */
 export function nothingToCome(w: Fight, ...players: number[]): void {
@@ -174,6 +172,24 @@ export class BareGame {
     this.tick();
   }
 
+  /** Hold a key down for this many frames. */
+  holdFor(code: string, frames: number): void {
+    this.down(code);
+    this.tick(frames);
+    this.up(code);
+  }
+
+  /** Pause the game, and go on with it. */
+  pauseAndGoOn(): void {
+    this.press('Escape');
+    this.press('Escape');
+  }
+
+  /** The HTML of a player's box on the HUD. */
+  hudBox(player: number): string {
+    return this.all(`class="p${player} `)[0];
+  }
+
   /** A duel of two players at this keyboard begins. */
   startDuelOfTwo(): void {
     this.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
@@ -240,16 +256,15 @@ export class BareGame {
 
   /** Fail unless the element with this id says each of these, as written here and in this order. */
   assertSays(id: string, ...parts: string[]): void {
+    const missing = whatIsMissing(this.text(id), parts);
+    assert.ok(missing === undefined, `${id}: ${missing}`);
+  }
+
+  /** ...and begins with the first of them. */
+  assertStarts(id: string, start: string, ...then: string[]): void {
     const text = this.text(id);
-    let from = 0;
-    for (const part of parts) {
-      const at = text.indexOf(part, from);
-      assert.ok(
-        at >= 0,
-        `"${part}" is not in ${id}${text.includes(part) ? ' at that point' : ''}, which says: ${text}`,
-      );
-      from = at + part.length;
-    }
+    assert.ok(text.startsWith(start), `${id} does not start "${start}": ${text}`);
+    this.assertSays(id, start, ...then);
   }
 
   /** Fail if the element with this id says any of these. */
@@ -388,4 +403,20 @@ export async function openGame({
   screen.game = open = game;
   screen.render();
   return new BareGame(game, page, screen);
+}
+
+/** A fight of what is picked on the menu, paused. */
+export async function paused(options?: Parameters<typeof openGame>[0]): Promise<BareGame> {
+  const p = await openGame(options);
+  p.game.startMatch({ seed: 1 });
+  p.press('Escape');
+  return p;
+}
+
+/** For the rest of the test, frames can be asked for as in a browser. */
+export function asInABrowser(t: TestContext): void {
+  Object.assign(globalThis, { requestAnimationFrame: () => 0 });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+  });
 }

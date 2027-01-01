@@ -1,25 +1,23 @@
 // What the player reads of a convoy (src/campaign/campaign-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headingText, hexInfo, holdText, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { headingText, holdText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { Fight } from '../../../src/sim/fight.ts';
-import { damageTransport } from '../../../src/sim/missions/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
-import { battle } from '../sim/missions/convoy.set-up.ts';
+import { battle, stop } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
+import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
   campaign = campaignRules(loaded);
 const kind = campaign.places.find((p) => p.id === 'convoy')!;
 const ship = (id: string) => ships.find((s) => s.id === id);
-const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 
 test("a convoy that is headed for the hex where the ark is, or was, isn't said to look for it", () => {
   const c = there(),
@@ -56,7 +54,7 @@ function fromAfar() {
 }
 /** All that the panel says of it. */
 function panelOf({ c, p }: ReturnType<typeof fromAfar>): string {
-  const { text, facts } = hexInfo(c, p, ship);
+  const { text, facts } = infoAt(c, p);
   return [text, ...facts.flat()].join(' ');
 }
 
@@ -86,7 +84,7 @@ test('a convoy whose transports bring nothing by themselves says what all of the
 test('the player hears which ship has an ace now that every transport was stopped', () => {
   const { c, came } = stoppedConvoy(transports),
     ace = c.state.fleet.find((s) => s.name)!,
-    says = outcomeText(came, ship, campaign.quests.list);
+    says = told(came);
   assert.ok(says.includes(`The ${ship(ace.id)!.name} is an ace now: ${ace.name}.`), says);
 });
 
@@ -95,6 +93,6 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
   for (const s of c.state.fleet) s.name = 'Ace';
   c.act(0);
   const came = endBattle(c, { theirs: [0, 0], flew: 2, held: true, stopped: transports }),
-    says = outcomeText(came, ship, campaign.quests.list);
+    says = told(came);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });

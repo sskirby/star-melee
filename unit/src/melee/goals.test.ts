@@ -2,7 +2,7 @@
 // one team is there to stop.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, run, weightless } from '../sim/arena.ts';
+import { byId, run, weightless, sendWorld, playOut } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { goalFight, goalIntro, goalText, type GoalChoice } from '../../../src/melee/goals.ts';
@@ -60,7 +60,6 @@ function lose(w: Fight, side: number): void {
       damageShip(w, s, 999);
     }
 }
-const end = (w: Fight) => run(w, w.game.match.endDelay + 0.1);
 /** The ship comes up behind the wreck, close enough to hook it. */
 function reachesWreck(w: Fight, ship: Ship): void {
   const [wreck] = w.hulks;
@@ -91,7 +90,7 @@ for (const side of [0, 1])
     towIn(w, 1 - side);
     towIn(w, side);
     towIn(w, side);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, side]);
   });
 
@@ -127,7 +126,7 @@ for (const [who, both, winner] of [
     lose(w, 0);
     if (both) lose(w, 1);
     towIn(w, 0);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, winner]);
   });
 
@@ -135,7 +134,7 @@ test('a team without ships loses the tug of war, though it is ahead', () => {
   const w = fight(TUG);
   towIn(w, 0);
   lose(w, 0);
-  end(w);
+  playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
 
@@ -150,7 +149,7 @@ for (const attackers of [0, 1]) {
     }
     assert.equal(w.held, false);
     stopOne(w);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, attackers]);
   });
 
@@ -162,7 +161,7 @@ for (const attackers of [0, 1]) {
     }
     assert.equal(w.held, false);
     letThrough(w);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, 1 - attackers]);
   });
 
@@ -170,7 +169,7 @@ for (const attackers of [0, 1]) {
     test(`side ${side} without ships loses the convoy, side ${attackers} attacking`, () => {
       const w = fight({ kind: 'convoy', attackers });
       lose(w, side);
-      end(w);
+      playOut(w);
       assert.deepEqual([w.over, w.winner], [true, 1 - side]);
     });
 }
@@ -182,7 +181,7 @@ test('attackers whose last ship is lost as they stop the third transport have lo
   nextComes(w);
   damageTransport(w, w.transports[0], 1e6);
   lose(w, 0);
-  end(w);
+  playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
 
@@ -195,7 +194,7 @@ for (const attackers of [0, 1]) {
     towIn(w, 1 - attackers);
     assert.equal(w.held, false);
     towIn(w, 1 - attackers);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, 1 - attackers]);
   });
 
@@ -205,7 +204,7 @@ for (const attackers of [0, 1]) {
     towIn(w, 1 - attackers);
     assert.equal(w.held, false);
     burn(w);
-    end(w);
+    playOut(w);
     assert.deepEqual([w.over, w.winner], [true, attackers]);
   });
 
@@ -213,7 +212,7 @@ for (const attackers of [0, 1]) {
     test(`side ${side} without ships loses the tow job, side ${attackers} attacking`, () => {
       const w = fight({ kind: 'tow', attackers });
       lose(w, side);
-      end(w);
+      playOut(w);
       assert.deepEqual([w.over, w.winner], [true, 1 - side]);
     });
 }
@@ -243,7 +242,7 @@ test('attackers whose last ship is lost as the second wreck burns up have lost',
   burn(w);
   lose(w, 0);
   burn(w);
-  end(w);
+  playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
 
@@ -314,7 +313,7 @@ test('the wrecks towed in so far are part of a saved world', () => {
   const w = fight(TUG),
     copy = fight(TUG);
   towIn(w, 1);
-  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  sendWorld(w, copy);
   assert.deepEqual([copy.towed, hashWorld(copy)], [[1], hashWorld(w)]);
   copy.towed = [0];
   assert.notEqual(hashWorld(copy), hashWorld(w));

@@ -7,6 +7,7 @@ import { MIGRATIONS, migrateTweaks, type Migration } from '../../../src/config/m
 import type { Problem } from '../../../src/config/schema.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { CampaignGuards, CampaignPlace, CampaignQuest, Json, TweakFiles } from '../../../src/config/types.ts';
+import { assertSays, saysInOrder } from '../../support/says.ts';
 
 export const fsRead = (path: string) => {
   let text: string;
@@ -25,34 +26,19 @@ export const fsRead = (path: string) => {
 export const CAMPAIGN = 'config/campaign.json',
   SHIP_LIST = 'config/ships/index.json';
 
-/** `text` says each of these parts, in this order. */
-export function assertInOrder(text: string, ...parts: string[]): void {
-  let from = 0;
-  for (const part of parts) {
-    const at = text.indexOf(part, from);
-    assert.ok(at >= 0, `"${part}" is not${text.includes(part) ? ' at that point' : ''} in: ${text}`);
-    from = at + part.length;
-  }
-}
-
 /** `run` throws, and its message says each of these, in this order. */
 export const assertFails = (run: () => unknown, ...parts: string[]) =>
   assert.throws(run, (e: Error) => {
-    assertInOrder(e.message, ...parts);
+    assertSays(e.message, ...parts);
     return true;
   });
 
 /** One of the warnings says each of these, in this order. */
 export function assertWarns(warnings: string[], ...parts: string[]): void {
-  const has = (text: string) => {
-    let from = 0;
-    return parts.every((part) => {
-      const at = text.indexOf(part, from);
-      from = at + part.length;
-      return at >= 0;
-    });
-  };
-  assert.ok(warnings.some(has), `no warning says ${JSON.stringify(parts)}:\n${warnings.join('\n')}`);
+  assert.ok(
+    warnings.some((text) => saysInOrder(text, ...parts)),
+    `no warning says ${JSON.stringify(parts)}:\n${warnings.join('\n')}`,
+  );
 }
 
 /** A tweak that takes these settings out of a file. */

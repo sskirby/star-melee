@@ -8,8 +8,7 @@ import type { WorldOptions } from '../../../../src/sim/world/world.ts';
 import { callWayOut, wayOutOf } from '../../../../src/sim/gates/way-out.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { GameConfig } from '../../../../src/config/types.ts';
-import { byId, destroy, run, unhurt, weightless } from '../arena.ts';
-import { playOut } from '../missions/hold-out.set-up.ts';
+import { byId, destroy, run, unhurt, weightless, playOut } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),

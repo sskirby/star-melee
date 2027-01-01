@@ -1,7 +1,7 @@
 // The trial of a vault in the real game: its panel, the duel and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arkAtMadeInto, assertStarts, onNewMap } from '../support/campaign-game.ts';
+import { arkAtMadeInto, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
@@ -30,7 +30,7 @@ const headingColour = (p: BareGame) => /color:var\(--color-(\w+)\)[^>]*>Trial/.e
 
 test('in the real game, the panel of a vault says what the trial is', async () => {
   const { p } = await atVault();
-  assertStarts(p, 'hex-info', 'Quiet Vault');
+  p.assertStarts('hex-info', 'Quiet Vault');
   p.assertSays(
     'hex-info',
     'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter',

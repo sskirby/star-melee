@@ -5,11 +5,13 @@ import type { FakeGame } from './fakes/game.ts';
 
 /** Everyone in the room, the host first. */
 export const all = (r: Room) => r.all((g) => g);
-/** These press ready: everyone in the room, unless `who` says otherwise. */
-export const ready = (r: Room, who: FakeGame[] = all(r)) => {
+/** These press ready, */
+export const theseReady = (r: Pick<Room, 'settle'>, who: readonly Pick<FakeGame, 'online'>[]): void => {
   for (const g of who) g.online!.setReady();
   r.settle();
 };
+/** ...or everyone in the room, unless `who` says otherwise. */
+export const ready = (r: Room, who: FakeGame[] = all(r)): void => theseReady(r, who);
 /** Play until the result of the fight is up on every screen. */
 export const playToTheEnd = (r: Room) =>
   r.runUntil(() => states(r).every((s) => s === 'over'), 'the match is over on every screen');

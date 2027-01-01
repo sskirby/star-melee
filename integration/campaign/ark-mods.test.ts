@@ -5,7 +5,7 @@ import type { BareGame } from '../support/bare-game.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import { levelOf, modsAboard, raisingCost, refundOf } from '../../src/campaign/ark-mods.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
-import { arkAt, assertStarts, campaign, storeCampaign } from '../support/campaign-game.ts';
+import { arkAt, campaign, storeCampaign } from '../support/campaign-game.ts';
 
 /** The ark's list is open, with these mods aboard, 100 metal, and these mods to pick from. */
 async function arkList(mods: Record<string, number>, offer?: string[]) {
@@ -106,7 +106,7 @@ test('raising a mod says its new level, and the list stays open', async () => {
 
 test('a screen reader hears that a mod was raised', async () => {
   const { p } = await docksRaised();
-  assertStarts(p, 'announcer', 'Dry dock: level 2 now.');
+  p.assertStarts('announcer', 'Dry dock: level 2 now.');
 });
 
 test("a mod can't be raised without the metal", async () => {

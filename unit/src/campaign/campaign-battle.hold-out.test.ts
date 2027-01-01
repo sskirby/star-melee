@@ -8,11 +8,11 @@ import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { byId, calm, run } from '../sim/arena.ts';
+import { byId, calm, run, lose, playOut } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beat, heldOut, playOut } from '../sim/missions/hold-out.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { battle, heldOut } from '../sim/missions/hold-out.set-up.ts';
+import { crews, endBattle, noneLeft } from './battle-end.set-up.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -36,7 +36,7 @@ test("enemies who flew off don't come back, and don't count as beaten", () => {
 test('a battle that is decided just before the time is up is not one that was held', () => {
   const w = battle({ arrivals: [0, 0, 0, 0] });
   run(w, 9.5);
-  beat(w, 2, 3);
+  lose(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '', 'and the clock is gone');
   playOut(w);
@@ -130,7 +130,7 @@ for (const [held, left, what] of [
   test(`Shower season ${what}`, () => {
     const c = showerSeason(),
       { crew } = c.state,
-      came = endBattle(c, { ours: held ? crews(c) : crews(c).map(() => 0), theirs: [left], held });
+      came = endBattle(c, { ours: held ? crews(c) : noneLeft(c), theirs: [left], held });
     assert.deepEqual([came.won ?? false, c.state.crew - crew >= shower.gives!.crew!], [held, held]);
     assert.equal(c.state.quests!.length, 0);
   });

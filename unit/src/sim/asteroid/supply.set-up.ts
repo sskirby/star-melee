@@ -1,8 +1,9 @@
 // Arenas with rocks, for the tests of them.
 import assert from 'node:assert/strict';
 import { Fight } from '../../../../src/sim/fight.ts';
+import type { Asteroid } from '../../../../src/sim/world/entities.ts';
 import { courseOf } from '../../../../src/sim/space/motion.ts';
-import { newSight } from '../../../../src/sim/world/framing.ts';
+import { newSight, outOfSight } from '../../../../src/sim/world/framing.ts';
 import { ships, game, put } from '../arena.ts';
 import { normAngle } from '../../../../src/maths/angles.ts';
 
@@ -61,3 +62,6 @@ export function showered(seed: number, options: Parameters<typeof field>[2] = {}
   const offCourse = (a: { vx: number; vy: number }) => Math.abs(normAngle(courseOf(a) - f.heading));
   return { w, heading: f.heading, offCourse };
 }
+
+/** Whether a rock is out of sight of both ships on every screen shape. */
+export const unseen = (w: Fight, a: Asteroid): boolean => outOfSight(w.arena, w.sight, a);

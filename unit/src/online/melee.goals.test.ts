@@ -1,12 +1,13 @@
 // The goals of two teams online: who picks them, and that everyone flies the same fight (src/online/melee.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, shipped, browser, type Room } from './room.ts';
+import { room, shipped, type Room } from './room.ts';
 import { lose } from './missions.set-up.ts';
 import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
 import type { GoalChoice } from '../../../src/melee/goals.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { checkStart } from '../../../src/online/received-checks.ts';
+import { watchedRoom } from './online-room.ts';
 const TUG: GoalChoice = { kind: 'tug', attackers: 0 };
 
 // ---------------------------------------------------------------- online
@@ -14,9 +15,7 @@ const TUG: GoalChoice = { kind: 'tug', attackers: 0 };
 /** A room of three, where the host has picked two teams. */
 async function twoTeams(): Promise<Room> {
   nothingSaved();
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
+  const r = await watchedRoom();
   r.host.setMode('melee');
   r.host.seating.setSides('teams');
   r.settle();

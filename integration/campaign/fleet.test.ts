@@ -9,7 +9,6 @@ import { picksText } from '../../src/campaign/campaign-words.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import {
   arkAt,
-  assertStarts,
   atTheLeech,
   campaign,
   keptState,
@@ -343,7 +342,7 @@ test('back on the map, the perks of a new ace are up', async () => {
 
 test('the panel says whose perk is to be picked, to a screen reader too', async () => {
   const { p, ship } = await acesOnTheMap();
-  assertStarts(p, 'map-panel', `★ ${ship.name}`);
+  p.assertStarts('map-panel', `★ ${ship.name}`);
   p.assertSays('map-panel', `★ ${ship.name}`, 'Later', `Your Iron Swarm. ${ship.name} is an ace. Pick a perk`);
   p.assertSays('announcer', 'is an ace. Pick a perk that is all its own.');
 });
@@ -369,7 +368,7 @@ test('the perks are said to be for the next ace once one is picked, so a double 
 test('the ace gets the perk that is picked, a screen reader hears it, and the next ace is up', async () => {
   const { p, ship, perk } = await perkPicked();
   assert.equal(ship.perk, perk.id);
-  assertStarts(p, 'announcer', `${ship.name} has ${perk.name} now.`);
+  p.assertStarts('announcer', `${ship.name} has ${perk.name} now.`);
   assert.equal(p.game.campaign.list, 'ace');
 });
 
@@ -388,7 +387,7 @@ test('a screen reader hears the list of ships to build', async () => {
   const { p, c } = await campaign();
   p.game.campaign.showList('ark');
   p.game.campaign.showList('ships');
-  assertStarts(p, 'announcer', `Build ships. 3 of 6 docks are free. You have ${c.state.metal} metal`);
+  p.assertStarts('announcer', `Build ships. 3 of 6 docks are free. You have ${c.state.metal} metal`);
 });
 
 /** A battle in which one of our ships was lost, and which was won once the ship that took its place was there. */
@@ -470,7 +469,7 @@ test('a new ship goes to who waits for one, and the list says so as it stays ope
   p.game.campaign.showList('ships');
   p.assertSays('map-panel', 'docks are free');
   buildFirst(p, c);
-  assertStarts(p, 'map-panel', `Build shipsDonePlan B flies the Iron Swarm now. You have ${c.state.metal} metal`);
+  p.assertStarts('map-panel', `Build shipsDonePlan B flies the Iron Swarm now. You have ${c.state.metal} metal`);
 });
 
 test('a screen reader hears who flies a new ship', async () => {

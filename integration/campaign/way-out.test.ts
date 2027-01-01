@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { wayOutOf } from '../../src/sim/gates/way-out.ts';
-import { battleAt, holdFor, makeRebel, onNewMap, ourSeats, theirSeats } from '../support/campaign-game.ts';
+import { battleAt, makeRebel, onNewMap, ourSeats, theirSeats } from '../support/campaign-game.ts';
 import { destroy, unhurt } from '../../unit/src/sim/arena.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
 import { openGame, type BareGame } from '../support/bare-game.ts';
@@ -31,7 +31,7 @@ async function flown(crewFlies = false, tweak: object = {}) {
 /** The retreat key was held for long enough. */
 async function retreating() {
   const all = await flown();
-  holdFor(all.p, 'KeyQ', 70);
+  all.p.holdFor('KeyQ', 70);
   return all;
 }
 /** Then the gate opened, one of the two ships was lost, and the other flew into the gate. `count`: ships before. */
@@ -56,7 +56,7 @@ test('the retreat button says to hold its key', async () => {
 
 /** The retreat key is pressed, and let go too soon. */
 function tapRetreat(p: BareGame): void {
-  holdFor(p, 'KeyQ', 30);
+  p.holdFor('KeyQ', 30);
   p.tick(60);
 }
 
@@ -69,7 +69,7 @@ test('a tap of the retreat key does nothing', async () => {
 test('after a tap, holding the retreat key still calls the way out', async () => {
   const { p, world } = await flown();
   tapRetreat(p);
-  holdFor(p, 'KeyQ', 70);
+  p.holdFor('KeyQ', 70);
   assert.equal(world.leaving, 0);
 });
 

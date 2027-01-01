@@ -16,7 +16,6 @@ import type { TweakFiles } from '../../../src/config/types.ts';
 import { checkStart } from '../../../src/online/received-checks.ts';
 import {
   TALON,
-  assertStarts,
   backToPicker,
   checksOff,
   crews,
@@ -33,7 +32,9 @@ import {
   startsAsIfReady,
   states,
   watchedRoom,
+  addWatcher,
 } from './online-room.ts';
+import { assertStarts } from '../../support/says.ts';
 
 test("a spectator who heard the host's hello before its own session began still gets the view (as when its welcome was lost and came again)", async () => {
   const r = await room();
@@ -272,8 +273,7 @@ async function atOwnIntervals(): Promise<Room> {
   const r = await room({ host: every(0.5), guest: every(3) });
   r.ready();
   r.run(30);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -351,8 +351,7 @@ test('someone who arrives during a match watches it live from there, and the rem
   r.ready();
   r.host.held = { ...r.host.held, thrust: true, left: true };
   r.run(90);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   assert.equal(r.watchers[0].state, 'playing');
   r.run(150); // over two fingerprint checks
   inStep(r);
@@ -387,8 +386,7 @@ async function watchingPaused(): Promise<Room> {
   r.run(30);
   pause(r.guest);
   r.run(20);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 

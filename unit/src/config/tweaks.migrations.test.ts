@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../../../src/config/migrations.ts';
-import { assertInOrder, TEST_MIGRATIONS } from './tweaks.set-up.ts';
+import { TEST_MIGRATIONS } from './tweaks.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 test('CONFIG_VERSION counts the migrations', () => {
   assert.equal(CONFIG_VERSION, 1 + MIGRATIONS.length);
@@ -32,7 +33,7 @@ test('migrations run in order from the saved version', () => {
 test('migrations say what they dropped', () => {
   const { warnings } = migrateTweaks(versionOne(), 1, TEST_MIGRATIONS);
   assert.equal(warnings.length, 1);
-  assertInOrder(warnings[0], 'energy.overcharge in config/ships/a.json: overcharge was removed');
+  assertSays(warnings[0], 'energy.overcharge in config/ships/a.json: overcharge was removed');
 });
 
 test('migrations that came before the saved version do not run again', () => {

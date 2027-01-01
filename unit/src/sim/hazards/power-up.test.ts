@@ -29,10 +29,8 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { PowerUp } from '../../../../src/sim/world/entities.ts';
 import type { BuffAbility, GameConfig, PowerUpKind, Slot } from '../../../../src/config/types.ts';
 import { speedOf } from '../../../../src/sim/space/motion.ts';
-import { withPowerUps } from './power-up.set-up.ts';
+import { withPowerUps, kindWith } from './power-up.set-up.ts';
 const cfg = config.powerUps;
-/** The shipped kind that has this effect. */
-const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k[effect])!;
 
 /** A fight of the two ships that most tests here have. */
 const match = (rules: GameConfig, seed = 1) =>
@@ -147,7 +145,7 @@ test('left alone it circles the central body, slowly, inside the slingshot zone,
   for (const type of ['terran', 'star', 'blackHole'])
     for (const size of config.variety.centralBodyRadiusMultiplier) {
       const w = match(roundABody(type, size), 3);
-      const p = spawnPowerUp(w, kind('crewShare'))!;
+      const p = spawnPowerUp(w, kindWith('crewShare'))!;
       unhurt(w.ships);
       for (let i = 0; i < (cfg.arrivalSeconds + cfg.lifetime - 0.1) / w.dt; i++) {
         park(w);
@@ -163,7 +161,7 @@ test('left alone it circles the central body, slowly, inside the slingshot zone,
 
 /** A crew power-up that is only just arriving, touching a ship that is short of crew. */
 function arrivingByAShip() {
-  const { w, s, p } = handed(kind('crewShare'));
+  const { w, s, p } = handed(kindWith('crewShare'));
   s.crew = 5;
   p.presence = 0;
   return { w, s };
@@ -204,7 +202,7 @@ test('a power-up is said to arrive, and then who took it', () => {
 
 test('when both ships touch it, the nearer has it, whichever player that is', () => {
   for (const nearer of [0, 1]) {
-    const { w, p } = handed(kind('damageMultiplier'));
+    const { w, p } = handed(kindWith('damageMultiplier'));
     w.ships.forEach((s, i) => beside(s, p, i === nearer ? -10 : -2, i ? 1 : -1));
     w.step();
     assert.deepEqual(boosted(w), [nearer === 0, nearer === 1]);
@@ -215,7 +213,7 @@ test('when both ships touch it, the nearer has it, whichever player that is', ()
 function floating(up: number, rules: GameConfig = still) {
   const w = match(withPowerUps(rules), 2),
     [s, t] = w.ships;
-  const p = put(spawnPowerUp(w, kind('damageMultiplier'))!, 0, up, { presence: 1 });
+  const p = put(spawnPowerUp(w, kindWith('damageMultiplier'))!, 0, up, { presence: 1 });
   park(w);
   return { w, s, t, p };
 }
@@ -343,7 +341,7 @@ test('one that something threw lower than a ship would draw it is not lifted by 
 });
 
 test('crew never passes what the ship can hold', () => {
-  const { w, s } = handed(kind('crewShare'));
+  const { w, s } = handed(kindWith('crewShare'));
   s.crew = s.crewMax - 1;
   w.step();
   assert.equal(s.crew, s.crewMax);
@@ -357,7 +355,7 @@ function refilledInASecond(w: Fight, s: Ship): number {
 }
 
 test('a power cell fills the battery, which then refills twice as fast for as long as it says', () => {
-  const what = kind('energyShare'),
+  const what = kindWith('energyShare'),
     { w, s } = handed(what);
   s.energy = 1;
   w.step();
@@ -369,7 +367,7 @@ test('a power cell fills the battery, which then refills twice as fast for as lo
 });
 
 test('a shield stops damage until it runs out, and never cuts short a longer one', () => {
-  const what = kind('shieldSeconds'),
+  const what = kindWith('shieldSeconds'),
     { w, s } = handed(what);
   w.step();
   w.damageShip(s, 5);
@@ -417,7 +415,7 @@ function crewLostToOneShot(ship: string, slot: Slot, what?: PowerUpKind): number
 }
 
 test('double damage also doubles what a shot does after it: shards, a storm and corrosion', () => {
-  const what = kind('damageMultiplier');
+  const what = kindWith('damageMultiplier');
   for (const [ship, slot] of [
     ['psion_arbiter', 'secondary'],
     ['shard_lattice', 'primary'],
@@ -449,7 +447,7 @@ function crewLostToABeam(what?: PowerUpKind): number {
 }
 
 test('double damage doubles shots and held beams', () => {
-  const what = kind('damageMultiplier');
+  const what = kindWith('damageMultiplier');
   assert.ok(shotDamage() > 0);
   assert.equal(shotDamage(what), 2 * shotDamage());
   assert.ok(crewLostToABeam() > 0);
@@ -458,7 +456,7 @@ test('double damage doubles shots and held beams', () => {
 });
 
 test('overdrive makes a ship faster and quicker to turn, on top of a buff of its own', () => {
-  const what = kind('thrustMultiplier'),
+  const what = kindWith('thrustMultiplier'),
     { w, s } = handed(what);
   w.step();
   Object.assign(s, { x: 0, y: 1200 }); // clear of the slingshot zone
@@ -510,7 +508,7 @@ test('kinds come as often as their weights say', () => {
 });
 
 test('even a tiny ship gets a crew member from a crate', () => {
-  const { w, s } = handed({ ...kind('crewShare'), crewShare: 0.01 });
+  const { w, s } = handed({ ...kindWith('crewShare'), crewShare: 0.01 });
   s.crew = 3;
   w.step();
   assert.equal(s.crew, 4);

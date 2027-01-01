@@ -20,6 +20,7 @@ import {
   withAbility,
   seated,
   stillRock,
+  steps,
 } from '../arena.ts';
 import { beamReach } from '../../../../src/sim/space/beam-shape.ts';
 import { attachTether } from '../../../../src/sim/ship/tether.ts';
@@ -30,11 +31,6 @@ import type { Ability, Input } from '../../../../src/config/types.ts';
 import { radians, degrees, fromDegrees, toRadians } from '../../../../src/maths/angles.ts';
 
 type Duel = ReturnType<typeof duel>;
-
-/** Steps the world this many times with the same input every step. */
-function stepTimes(w: Fight, times: number, input: Partial<Input>[] = [{}]) {
-  for (let i = 0; i < times; i++) w.step(input);
-}
 
 /** Fires `s`'s main weapon, a beam, the way the ship faces: how far it reached. */
 const fireMain = (w: Fight, s: Ship) => w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
@@ -84,7 +80,7 @@ test('tractor beam pulls the enemy closer', () => {
   const { w, s, t } = duel('dominion_wedge', 'iron_swarm');
   t.x = 300;
   const d0 = w.arena.distance(s, t);
-  stepTimes(w, 30, [{ secondary: true }]);
+  steps(w, 30, [{ secondary: true }]);
   assert.ok(w.arena.distance(s, t) < d0 - 10);
   assert.ok(s.energy < s.cfg.energy.max);
 });
@@ -99,7 +95,7 @@ test('the Dominion Wedge tractor reaches 800 and locks on whichever way the ship
     const d0 = w.arena.distance(s, t);
     w.step([{ secondary: true }]);
     assert.equal(s.tractorTarget, t, `facing ${facing}`);
-    stepTimes(w, 30, [{ secondary: true }]);
+    steps(w, 30, [{ secondary: true }]);
     assert.ok(w.arena.distance(s, t) < d0 - 10, `pulled while facing ${facing}`);
   }
 });
@@ -236,7 +232,7 @@ test('the grabba klaw hooks the enemy and reels it in', () => {
   until(w, () => !!s.tether, 0.33);
   assert.equal(s.tether?.target, t);
   const d0 = w.arena.distance(s, t);
-  stepTimes(w, 60);
+  steps(w, 60);
   assert.ok(w.arena.distance(s, t) < d0 - 50, `${w.arena.distance(s, t)} vs ${d0}`);
   run(w, ability(s.cfg, 'secondary', 'projectile').tether!.duration);
   assert.equal(s.tether, null);
@@ -246,7 +242,7 @@ test('a grapple without a reel speed holds the enemy where it is', () => {
   const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
   attachTether(w, s, t, { duration: 1 });
   const d0 = w.arena.distance(s, t);
-  stepTimes(w, 30);
+  steps(w, 30);
   near(w.arena.distance(s, t), d0, 50, 'how far apart they are, and were');
 });
 

@@ -10,6 +10,7 @@ import { ONLINE_STEP } from '../../../src/telemetry/usage-rows.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { browser, meet, Room, room, wait, type RoomLink } from './room.ts';
 import { newId } from '../../../src/maths/util.ts';
+import { addWatcher } from './online-room.ts';
 
 beforeEach(clearReports);
 
@@ -285,8 +286,7 @@ for (const [who, other] of [
 /** A duel that a third person watches. */
 async function watched(): Promise<Room> {
   const r = await joined();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   r.ready();
   r.run(10);
   forgetSteps(r);
@@ -477,8 +477,7 @@ test('a spectator tells of the room by the same id', async () => {
 
 test('a spectator who comes in the middle of a match tells that it goes on', async () => {
   const r = await dueling();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   assert.deepEqual(steps(r.watchers[0]), ['match-went-on']);
 });
 

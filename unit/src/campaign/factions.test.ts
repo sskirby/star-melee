@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, parseCampaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { hexInfo, nextShipText, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { nextShipText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import {
   factionCard,
@@ -27,9 +27,11 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../../../src/camp
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { crews, endBattle, noneLeft } from './battle-end.set-up.ts';
 import { upgraded } from '../../../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../../../src/config/types.ts';
+import { told, infoAt } from './words.set-up.ts';
+import { placeOf } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -38,8 +40,6 @@ const loaded = loadConfig(readJson),
   } = loaded,
   shipped = campaignRules(loaded);
 const { trust, steps, reach, apart, list } = shipped.factions;
-const ship = (id: string) => ships.find((s) => s.id === id);
-const say = (came: unknown) => outcomeText(came as Outcome, ship, shipped.quests.list);
 
 /** A campaign without terrain or anything that goes about, whose three homeworlds are these factions', in the map's order. */
 function galaxy(ids = ['captains', 'courts', 'brood'], over: Partial<CampaignRules> = {}): Campaign {
@@ -140,10 +140,10 @@ test('a battle won in their space earns trust', () => {
     [[{ name: 'The Free Captains', by: trust.battle, now: trust.battle }], ['The Free Captains']],
   );
   assert.ok(
-    say(came).endsWith(
+    told(came).endsWith(
       'The Free Captains: +1 trust, 1 now. The Free Captains will share a ship with you: choose which.',
     ),
-    say(came),
+    told(came),
   );
 });
 
@@ -187,7 +187,7 @@ test('a battle lost earns nothing', () => {
   const c = galaxy(),
     [f] = factionsOf(c);
   attack(c, mineOf(c, f));
-  assert.equal(endBattle(c, { ours: c.state.fleet.map(() => 0), theirs: [5] }).trust, undefined);
+  assert.equal(endBattle(c, { ours: noneLeft(c), theirs: [5] }).trust, undefined);
 });
 
 test("a battle won in nobody's space earns nothing", () => {
@@ -247,7 +247,7 @@ test('a homeworld that is lost again costs some trust', () => {
 test('the player is told of a lost homeworld, and of the trust that it cost', () => {
   const { home, news } = homeTakenBack();
   assert.ok(news?.taken.includes(home.name));
-  assert.ok(say(news).includes('The Free Captains: −1 trust, 2 now.'), say(news));
+  assert.ok(told(news).includes('The Free Captains: −1 trust, 2 now.'), told(news));
 });
 
 test('nobody gains by losing a homeworld and freeing it again', () => {
@@ -338,7 +338,7 @@ function convoyFight(stopped: number) {
   const c = galaxy(undefined, { places: shipped.places.filter((p) => ['colony', 'convoy'].includes(p.id)) }),
     [f] = factionsOf(c),
     at = c.hexes.find((h) => ownerOf(c, h) === f && !c.placeAt(h))!;
-  const convoy = c.state.places.find((p) => p.kind === 'convoy')!;
+  const convoy = placeOf(c, 'convoy');
   Object.assign(convoy, at, { visited: true, guards: [['iron_swarm']] });
   c.state.from = at;
   attack(c, at);
@@ -375,7 +375,7 @@ test('what two things earn at once is told of both, and the choice it brings onc
     came = both(helped(c, f.id), helped(c, f.id))!;
   assert.equal(came.trust!.length, 2);
   assert.equal(
-    say(came),
+    told(came),
     'The Free Captains: +2 trust, 2 now. The Free Captains: +2 trust, 4 now. The Free Captains will share a ship with you: choose which.',
   );
 });
@@ -423,7 +423,7 @@ test('the player learns of a faction by coming upon its space, and what a hex sa
   const c = galaxy(),
     [f] = factionsOf(c);
   c.state.seen = [];
-  const fact = (h: Hex) => hexInfo(c, h, ship).facts.find(([what]) => /^(Space|Homeworld) of$/.test(what));
+  const fact = (h: Hex) => infoAt(c, h).facts.find(([what]) => /^(Space|Homeworld) of$/.test(what));
   assert.deepEqual([knownFactions(c), fact(f.home)], [[], undefined]);
   const edge = c.hexes.find((h) => ownerOf(c, h) === f && !sameHex(h, f.home))!;
   c.uncover(edge);
@@ -459,7 +459,7 @@ test('a campaign from before there were factions goes on without', () => {
     [factionsOf(before), knownFactions(before), shipPick(before), ownerOf(before, f.home)],
     [[], [], null, undefined],
   );
-  assert.equal(win(before, before.state.places.find((p) => p.kind === 'colony')!).trust, undefined);
+  assert.equal(win(before, placeOf(before, 'colony')).trust, undefined);
 });
 
 for (const wrong of [
@@ -526,7 +526,7 @@ test('the odd rule of a battle is told before whose space it is in', () => {
   attack(c, at);
   c.state.odd = true;
   assert.deepEqual(
-    hexInfo(c, at, ship)
+    infoAt(c, at)
       .facts.slice(0, 2)
       .map(([what]) => what),
     ['Odd rule', 'Space of'],

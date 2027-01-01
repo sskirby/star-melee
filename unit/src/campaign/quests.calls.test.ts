@@ -7,7 +7,8 @@ import { choose, lend, stepOf, type Call, type QuestState } from '../../../src/c
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { answerCall, callOf, draw, moveOnto, on, placeOf, shipped, ships, start } from './quests.set-up.ts';
+import { answerCall, callOf, draw, moveOnto, on, shipped, ships, start } from './quests.set-up.ts';
+import { placeOf } from './state.set-up.ts';
 
 /**
  * The ark has answered one call for each quest there is, moving there each time. `each` looks after every answer. `ids`:

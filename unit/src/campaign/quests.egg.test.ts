@@ -8,9 +8,9 @@ import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
-import { reload } from './state.set-up.ts';
-import { callOf, ended, noneLeft, places, reloadWith, shipped, ships, upgrades } from './quests.set-up.ts';
+import { endBattle, noneLeft } from './battle-end.set-up.ts';
+import { reload, cameOfTurn } from './state.set-up.ts';
+import { callOf, places, shipped, ships, upgrades } from './quests.set-up.ts';
 
 const EGG = shipped.quests.list.find((q) => q.id === 'egg')!,
   HOLES = [
@@ -251,7 +251,7 @@ test('the egg comes up with a black hole at any distance if a later step may beg
 test("a kept campaign with a Kraken that isn't after anything is refused", () => {
   const { c } = withEgg();
   assert.ok(reload(c));
-  assert.equal(reloadWith(c, { quests: [] }), null);
+  assert.equal(reload(c, { quests: [] }), null);
 });
 
 test('a Kraken never comes up in a storm, which it could not get out of', () => {
@@ -361,7 +361,7 @@ test('every quest that ends in a turn is told, however it ends', () => {
   );
   c.state.fleet = [];
   assert.deepEqual(
-    ended(c)!.quests!.map((n) => [n.id, n.how]),
+    cameOfTurn(c)!.quests!.map((n) => [n.id, n.how]),
     [
       ['smugglers-run', 'failed'],
       ['egg', 'failed'],
@@ -375,6 +375,6 @@ test('a quest that is done where it was taken on is told as the turn ends', () =
   const cloud = withEgg([...HOLES, { kind: 'nebula', hexes: [{ row: 4, col: 2 }] }], {
     egg: { steps: [{ text: '', go: { distance: [0, 8], terrain: 'nebula' } }] },
   });
-  const came = ended(cloud.c)!;
+  const came = cameOfTurn(cloud.c)!;
   assert.deepEqual([came.quests, came.joined], [[{ id: 'egg', how: 'done' }], ['hive_kraken']]);
 });

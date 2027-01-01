@@ -5,19 +5,19 @@ import { Campaign, type FleetShip, type Outcome, type Place } from '../../../src
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { pickMod } from '../../../src/campaign/ark-mods.ts';
 import { flewIn } from '../../../src/campaign/campaign-battle.ts';
-import type { DominionNews } from '../../../src/campaign/dominion.ts';
-import { actionsAt, atOnceText, hexInfo, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { actionsAt, atOnceText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { lend, nextTurn, questsOf } from '../../../src/campaign/quests.ts';
 import { destroy, run } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
-import { reload } from './state.set-up.ts';
+import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { reload, cameOfTurn } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
-import { readJson, shipById } from '../../support/helpers.ts';
+import { readJson } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
-import type { CampaignGift, CampaignPlace } from '../../../src/config/types.ts';
+import { told, infoAt } from './words.set-up.ts';
+import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -26,35 +26,9 @@ const loaded = loadConfig(readJson),
     gauntlet: { upgrades },
   } = loaded,
   shipped = campaignRules(loaded);
-const shipOf = (id: string) => shipById(ships, id);
-const say = (came: unknown) => outcomeText(came as Outcome, shipOf, []);
-const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
-  id: 'spot',
-  look: 'wrecks',
-  names: ['Spot'],
-  description: '',
-  count: 1,
-  where: [0, 1],
-  alarm: 0,
-  options: [
-    {
-      name: 'Go',
-      gives,
-      ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}),
-    },
-  ],
-});
 /** A campaign with the ark at its only place, and plenty of metal. */
-function at(places = [spot()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
-  const c = Campaign.start(
-    { ...shipped, wing: 3, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over },
-    ships,
-    seed,
-    upgrades,
-  );
-  arkAt(c, c.state.places[0]);
-  Object.assign(c.state, { metal: 500, crew: 100 });
-  return c;
+function at(places = [quiet()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
+  return wellSupplied(places, { wing: 3, ...over }, seed);
 }
 /** The place of these tests at this hex, visited, and guarded by these ships. */
 const spotAt = ({ row, col }: Hex, guards = ['iron_swarm']): Place => ({
@@ -75,11 +49,11 @@ function inBattle(c: Campaign): Campaign {
 /** Win a battle, with this much crew left. */
 const win = (c: Campaign, crew?: number[], flew?: number): Outcome =>
   endBattle(inBattle(c), { ours: crew, theirs: [0], flew });
-const guarded = () => at([spot({}, true)]);
+const guarded = () => at([quietGuarded()]);
 
 /** A campaign as it ships, with the ark on a place that so many ships guard, and a fleet of four. */
 function begun(col = 1, guards = 3, over: Partial<CampaignRules> = {}): Campaign {
-  const c = Campaign.start({ ...shipped, terrain: [], places: [spot({}, true)], ...over }, ships, 1, upgrades),
+  const c = Campaign.start({ ...shipped, terrain: [], places: [quietGuarded()], ...over }, ships, 1, upgrades),
     [first] = c.state.fleet,
     [place] = c.state.places;
   Object.assign(place, { row: 4, col, visited: true, guards: [Array(guards).fill('iron_swarm')] });
@@ -150,14 +124,14 @@ test('a single enemy ship is said as one', () => {
 /** What the panel says of how many fight at a time at a hex that is seen: '' if nothing. */
 const saysAtOnce = (c: Campaign, h: Hex = c.state.ark): string => {
   c.state.seen = [...hexesOf(c.rules.map).keys()];
-  const { ships: there, atOnce } = hexInfo(c, h, shipOf);
+  const { ships: there, atOnce } = infoAt(c, h);
   return atOnce ? Object.values(atOnceText(atOnce, there.length)).filter(Boolean).join(', ') : '';
 };
 /** The ships (ids) that the panel shows at the ark's hex. */
-const shownThere = (c: Campaign) => hexInfo(c, c.state.ark, shipOf).ships.map((s) => s.id);
+const shownThere = (c: Campaign) => infoAt(c).ships.map((s) => s.id);
 /** That the battle at the ark, once it is on, is as the panel says. */
 function assertFoughtAsSaid(c: Campaign): void {
-  const { atOnce } = hexInfo(c, c.state.ark, shipOf);
+  const { atOnce } = infoAt(c);
   assert.deepEqual(
     [atOnce!.ours, atOnce!.theirs],
     [0, 1].map((side) => sides(c).filter((s) => s === side).length),
@@ -226,11 +200,11 @@ test('ships that have caught the ark fight as many at a time as is usual where i
 });
 
 /** The guards of a thing to do at a place. */
-const guardsThere = () => spot({}, true).options[0].guards!;
+const guardsThere = () => quietGuarded().options[0].guards!;
 type Guards = ReturnType<typeof guardsThere>;
 /** The ark is at a place with a thing to do for each of these guards, against them. */
 const choosingBetween = (...guards: Guards[]) =>
-  begun(1, 2, { places: [{ ...spot(), options: guards.map((g, i) => ({ name: `Option ${i}`, guards: g })) }] });
+  begun(1, 2, { places: [{ ...quiet(), options: guards.map((g, i) => ({ name: `Option ${i}`, guards: g })) }] });
 
 test('guards of two battles at one place are not counted together', () => {
   const guards = guardsThere(),
@@ -393,7 +367,7 @@ function twelveWins() {
     ranks.push({
       wins,
       aces: came.aces,
-      said: say(came),
+      said: told(came),
       offered: perks.length,
       fresh: perks.filter((p) => !c.perksOf(lead).includes(p)).length,
     });
@@ -496,11 +470,11 @@ test('an ace whose ship is lost is either home or gone', () => {
 
 test('the player reads that an ace got home in a pod, and what it flies now', () => {
   const home = withPods().find((o) => o.gotOut);
-  assert.match(say(home), /You lost the .*Plan B got home in a pod, and flies the .* now\./);
+  assert.match(told(home), /You lost the .*Plan B got home in a pod, and flies the .* now\./);
 });
 
 test("the player reads that an ace won't come home", () => {
-  assert.match(say(withPods().find((o) => o.gone)), /Plan B won't come home\./);
+  assert.match(told(withPods().find((o) => o.gone)), /Plan B won't come home\./);
 });
 
 /** With a flight school whose pods never fail, the ace of the first of three ships was lost with it. */
@@ -531,7 +505,7 @@ test('an ace who got home takes over the ship without an ace that has won least'
 
 test('an ace who got home waits if there is no ship without one', () => {
   const { c, came } = noShipLeft();
-  assert.ok(say(came).endsWith('Plan B got home in a pod.'), say(came));
+  assert.ok(told(came).endsWith('Plan B got home in a pod.'), told(came));
   assert.deepEqual(c.state.waiting, [PLAN_B]);
 });
 
@@ -555,13 +529,10 @@ test('an ace who waits boards nothing while there is no ship', () => {
   assert.equal(reload(noShipLeft().c)!.board(), null);
 });
 
-/** What there is to tell at the end of the turn. */
-const cameOfTurn = (c: Campaign) => (c.endTurn() as DominionNews & { came?: Outcome }).came;
-
 test('an ace who waits boards the next ship that is built', () => {
   const kept = reload(noShipLeft().c)!;
   assert.ok(kept.build(kept.state.blueprints[0]));
-  assert.match(say(cameOfTurn(kept)), /^Plan B flies the .* now\.$/);
+  assert.match(told(cameOfTurn(kept)), /^Plan B flies the .* now\.$/);
   assert.deepEqual(
     [kept.state.fleet[0].name, kept.state.fleet[0].more, kept.state.waiting],
     ['Plan B', PLAN_B.more, undefined],
@@ -601,7 +572,7 @@ test('two aces lost in one battle both get home, each with a name of their own',
     ]);
   c.state.waiting = [{ name: 'Before', wins: 5 }];
   const came = endBattle(c, { ours: [0, 0], theirs: [1] });
-  assert.match(say(came), new RegExp(`${a} got home in a pod\\. ${b} got home in a pod\\.$`));
+  assert.match(told(came), new RegExp(`${a} got home in a pod\\. ${b} got home in a pod\\.$`));
   assert.deepEqual(
     c.state.waiting!.map((p) => p.name),
     ['Before', a, b],
@@ -684,7 +655,7 @@ test('an ace that has won enough for two more perks picks both, one after the ot
 });
 
 test('the ranks that the config has for aces may be in any order', () => {
-  const c = at([spot()], { aces: { ...shipped.aces, ranks: [10, 6] } });
+  const c = at([quiet()], { aces: { ...shipped.aces, ranks: [10, 6] } });
   assert.equal(c.nextRank({ id: 'iron_swarm', crew: 1, name: 'A', wins: 4 }), 6);
 });
 
@@ -726,7 +697,7 @@ test('every ship of the wing that wins often enough gets a name of its own', () 
 
 test('the player reads the name of a new ace', () => {
   const { came, name } = aces();
-  assert.ok(say(came).includes(`The Iron Swarm is an ace now: ${name}.`), say(came));
+  assert.ok(told(came).includes(`The Iron Swarm is an ace now: ${name}.`), told(came));
 });
 
 test('a new ace is offered one of three perks', () => {
@@ -824,7 +795,7 @@ test('an ace fights under its name, with its perk', () => {
 
 test('an ace is lost with its ship', () => {
   const { c } = bunkedInBattle(),
-    says = say(endBattle(c, { ours: [0, 5, 5], theirs: [1] }));
+    says = told(endBattle(c, { ours: [0, 5, 5], theirs: [1] }));
   assert.ok(says.includes("You lost the Iron Swarm. Lucky Penny won't come home."), says);
   assert.ok(c.state.fleet.every((s) => s.name !== 'Lucky Penny'));
 });
@@ -971,7 +942,7 @@ const FIGHTING =
 
 /** The ark, with a sickbay, is in the battle of a quest with three Iron Swarms: two with two wins, one of them an ace. */
 function inQuestBattle(): Campaign {
-  const c = at([spot()]);
+  const c = at([quiet()]);
   equip(c, { sickbay: 1 });
   c.state.fleet = [
     { id: 'iron_swarm', crew: 8, wins: 2 },
@@ -990,7 +961,7 @@ function inQuestBattle(): Campaign {
 
 test('a battle of a quest is a win too, with all that comes home from it', () => {
   const c = inQuestBattle(),
-    came = endBattle(c, { ours: [6, 0, 8], theirs: c.battle!.teamFleets[1].map(() => 0), flew: 2 });
+    came = endBattle(c, { ours: [6, 0, 8], theirs: foesWith(c, 0), flew: 2 });
   assert.deepEqual([came.aces!.length, came.gone, came.saved], [1, ['Old Grudge'], 5]);
   assert.deepEqual(
     c.state.fleet.slice(0, 2).map((s) => s.wins),
@@ -1050,7 +1021,7 @@ test("an ace's perk waits for the battle to be over", () => {
 
 test('a perk is offered only to a ship that it does something for', () => {
   // Loose cannon does nothing for a ship whose knives go round it.
-  const c = at([spot({}, true)], { aces: { ...shipped.aces, wins: 1, perks: ['swing'] } });
+  const c = at([quietGuarded()], { aces: { ...shipped.aces, wins: 1, perks: ['swing'] } });
   c.state.fleet = [
     { id: 'iron_swarm', crew: 8 },
     { id: 'polite_disagreement', crew: 8 },
@@ -1068,7 +1039,7 @@ for (const [what, names, given] of [
   ['with no name to give, an ace is called after its kind of ship', [''], ['Iron Swarm', 'Iron Swarm']],
 ] as const) {
   test(what, () => {
-    const c = at([spot({}, true)], { aces: { ...shipped.aces, wins: 1, names: [...names] } });
+    const c = at([quietGuarded()], { aces: { ...shipped.aces, wins: 1, names: [...names] } });
     c.state.fleet = swarms(2);
     win(c);
     assert.deepEqual(

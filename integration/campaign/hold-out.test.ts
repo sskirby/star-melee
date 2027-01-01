@@ -9,6 +9,7 @@ import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -24,7 +25,7 @@ const struckOut = (p: BareGame) =>
 /** The real game, as the station has just begun to hold out against two ships. */
 async function holdingTheStation() {
   const { p, c } = await onNewMap(2),
-    at = wellEquipped(c).state.places.find((x) => x.kind === 'station')!;
+    at = placeOf(wellEquipped(c), 'station');
   arkAt(c, at);
   Object.assign(at, { visited: true, guards: [[A.id, B.id]] });
   p.game.campaign.onMap((x) => x.act(0));

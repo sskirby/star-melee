@@ -6,11 +6,12 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { askAll, enter } from '../../../pilots/authors/ask.ts';
 import { practise } from '../../../pilots/authors/practise.ts';
-import { astra, BRIEFLY, opus, program, says, withFolder, assertInOrder } from '../authors.ts';
+import { astra, BRIEFLY, opus, program, says, withFolder } from '../authors.ts';
 import { once } from '../../support/once.ts';
 import { ROUNDS } from '../../../pilots/authors/contestants.ts';
 import { isDone, loadEntries, spentOn } from '../../../pilots/authors/entries.ts';
 import type { Ask } from '../../../pilots/authors/models.ts';
+import { assertSays } from '../../support/says.ts';
 
 /**
  * A run of two authors through all its rounds (trying out their programs takes seconds): `rounds` has what asking and practising gave
@@ -66,7 +67,7 @@ test('what was said to an author before never changes', async () => {
 });
 
 test('after a round an author hears how its pilot fought, and how many rounds it has left', async () => {
-  assertInOrder(
+  assertSays(
     (await season()).told(1),
     'After round 1 of 5',
     'computer: hard',

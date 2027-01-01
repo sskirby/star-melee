@@ -124,3 +124,6 @@ export function parts<T>(o: Object3D, of: (m: Mesh) => T): NonNullable<T>[] {
   });
   return found;
 }
+
+/** Of each ship in the scene, whether a start ring closes in on it. */
+export const highlighted = (k: Game): boolean[] => k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight);

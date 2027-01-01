@@ -9,7 +9,8 @@ import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { calm, ships } from '../sim/arena.ts';
-import { keys, THRUST, LEFT, FIRE, PAUSE, RESUME, wire, untilItWaits } from './host-ticks.set-up.ts';
+import { keys, THRUST, LEFT, FIRE, PAUSE, RESUME, untilItWaits } from './host-ticks.set-up.ts';
+import { wire } from '../../support/helpers.ts';
 const fight = (players: number) =>
   new Fight(
     calm,

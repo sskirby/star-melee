@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { sameHex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endBattle, noneLeft } from './battle-end.set-up.ts';
 import { attacksFlagship, guards, place, rules, shipped, ships, there } from './campaign.set-up.ts';
 
 test('each place that weakens the flagship does so while it is held', () => {
@@ -21,7 +21,7 @@ test('the flagship beaten wins the campaign, even if an escort outlives the whol
   const c = there();
   c.state.escorts = ['iron_swarm'];
   attacksFlagship(c);
-  endBattle(c, { ours: c.state.fleet.map(() => 0), theirs: [0, 5] });
+  endBattle(c, { ours: noneLeft(c), theirs: [0, 5] });
   assert.equal(c.state.over, 'won');
 });
 

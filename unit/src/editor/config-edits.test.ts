@@ -9,7 +9,7 @@ import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
 import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
 import { readJson, memoryStorage } from '../../support/helpers.ts';
-import { assertInOrder } from '../config/schema.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 const TALON = 'config/ships/talon_interceptor.json',
   TEAMS = 'config/teams.json';
@@ -134,7 +134,7 @@ const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string =>
   JSON.stringify(exportTweaks(files, configVersion));
 const ship = (config: Config, id: string) => config.ships.find((s) => s.id === id);
 /** The editor's line of news says each of these, in this order. */
-const assertSaid = (tab: { said: string }, ...parts: string[]) => assertInOrder(tab.said, ...parts);
+const assertSaid = (tab: { said: string }, ...parts: string[]) => assertSays(tab.said, ...parts);
 /** Whatever the tab now saves can't be applied, as when an opponent is gone. */
 const failToApply = (tab: Tab, why: string) => {
   tab.edits.apply = () => {

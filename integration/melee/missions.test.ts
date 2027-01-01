@@ -7,19 +7,13 @@ import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-hazards.ts';
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
+import { pve, toTheEnd } from '../support/melee-game.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
 // ---------------------------------------------------------------- the menu
 
-/** The menu on PvE. */
-async function pve(options?: Parameters<typeof openGame>[0]) {
-  const p = await openGame(options),
-    { game } = p;
-  game.setMode('melee');
-  game.seating.setSides('pve');
-  return { p, game };
-}
 test('a screen reader hears which mission is picked, and how hard it is', async () => {
   const { p, game } = await pve();
   game.seating.setMission({ id: 'kraken', level: 'hard' });
@@ -41,7 +35,6 @@ const picked = (p: BareGame) =>
     .all('data-mission="')
     .filter((b) => b.includes('aria-pressed="true"'))
     .map(words);
-const sides = ({ seating }: MatchFlow) => seating.crowd.map((c) => c.side);
 
 test('PvE has everyone on one team, beside the missions', async () => {
   const { p, game } = await pve();
@@ -202,20 +195,15 @@ async function flown(id: string, change: Partial<MissionChoice> = {}) {
   game.startMatch({ seed: 5 });
   return { p, game, w: game.world! };
 }
-function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) {
-  p.tickUntil(() => game.state === 'over', 600);
-}
 /** Play on as the minute that a mission may last runs out. */
 function lastTheMinute(f: Awaited<ReturnType<typeof flown>>): void {
   f.w.time = 59.9;
   toTheEnd(f);
 }
-/** The box of ship i during the fight. */
-const box = (p: BareGame, i: number) => p.all(`class="p${i} `)[0];
-const countsShipsLeft = (p: BareGame, i: number) => box(p, i).includes('ships-left');
+const countsShipsLeft = (p: BareGame, i: number) => p.hudBox(i).includes('ships-left');
 /** Of each enemy's box, whether a low screen leaves it out. */
 const enemiesLeftOutWhenLow = (p: BareGame, w: Fight) =>
-  w.sides.flatMap((side, i) => (side === THEIRS ? [box(p, i).includes('max-height:600px')] : []));
+  w.sides.flatMap((side, i) => (side === THEIRS ? [p.hudBox(i).includes('max-height:600px')] : []));
 /** The ships named on the result screen. */
 const shipsListed = (p: BareGame) => p.all('data-tip-ship="');
 
@@ -231,7 +219,7 @@ test("the players come first in a mission, and its enemies are the computer's", 
 
 test('the box of the Kraken says its name once', async () => {
   const { p } = await flown('kraken');
-  assert.equal(words(box(p, 3)).split('The Kraken').length - 1, 1);
+  assert.equal(words(p.hudBox(3)).split('The Kraken').length - 1, 1);
 });
 
 test('the enemies of a hold-out have no dots for ships that may never come', async () => {

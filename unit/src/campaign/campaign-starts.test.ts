@@ -17,9 +17,10 @@ import { advance } from '../../../src/campaign/quests.ts';
 import { captainOf } from '../../../src/campaign/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../../../src/config/types.ts';
 import { readJson } from '../../support/helpers.ts';
-import { reload } from './state.set-up.ts';
+import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
+import { begin, startBy, winning } from './starts.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -27,9 +28,6 @@ const loaded = loadConfig(readJson),
     gauntlet: { upgrades },
   } = loaded,
   rules = campaignRules(loaded);
-const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
-/** The start that this kind of feat unlocks. */
-const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === by)!;
 /** What this campaign unlocks for somebody who had nothing. */
 const opened = (c: Campaign, record: StartsRecord = NO_RECORD) => withCampaign(record, c).unlocked;
 
@@ -376,7 +374,7 @@ const withRival = () =>
 
 test("the wins of a captain who joins don't count", () => {
   const c = withRival();
-  const captain = captainOf(c, c.state.places.find((p) => p.kind === 'rival')!)!;
+  const captain = captainOf(c, placeOf(c, 'rival'))!;
   assert.ok(captain.wins);
   c.state.fleet.push(captain);
   assert.equal(withCampaign(NO_RECORD, c).best.wins, 0);
@@ -419,11 +417,6 @@ test('a step before the last does not', () => {
   assert.equal(c.state.questsDone, undefined);
 });
 
-/** The record after this campaign was won, too. */
-const winning = (record: StartsRecord, c: Campaign) => {
-  c.state.over = 'won';
-  return withCampaign(record, c);
-};
 /** The record after winning a campaign from each of these starts. */
 const afterWins = (...from: string[]) => from.reduce((record, id) => winning(record, begin(id)), NO_RECORD);
 

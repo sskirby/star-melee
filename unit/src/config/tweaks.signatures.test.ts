@@ -6,7 +6,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../../../src/config/migrations.ts';
 import { describeProblems } from '../../../src/config/schema.ts';
 import type { Json, TweakFiles } from '../../../src/config/types.ts';
-import { assertInOrder, CAMPAIGN, fsRead, LISTED, migrateCampaign } from './tweaks.set-up.ts';
+import { CAMPAIGN, fsRead, LISTED, migrateCampaign } from './tweaks.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 /** The list of signatures that migration 35 makes of a tweaked one. */
 const movedSignatures = (signatures: Json[]) =>
@@ -38,7 +39,7 @@ const movedSignatures = (signatures: Json[]) =>
   test("migration 35: the setting for a boarded ship's helm goes, with a warning", () => {
     const { files, warnings } = withHelm();
     assert.deepEqual([files[file], warnings.length], [{ crew: 40 }, 1]);
-    assertInOrder(warnings[0], 'helmMultiplier');
+    assertSays(warnings[0], 'helmMultiplier');
   });
 
   test('migration 35: the setting for the helm goes from the primary too', () => {

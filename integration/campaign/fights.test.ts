@@ -8,7 +8,6 @@ import type { Hex } from '../../src/maths/hex.ts';
 import {
   arkAt,
   assertNoScansOfTheFlagship,
-  assertStarts,
   campaign,
   fightTheFlagship,
   hasButton,
@@ -25,6 +24,7 @@ import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { arkAt as arkOn, arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
+import { asInABrowser } from '../support/bare-game.ts';
 
 /** As a tweak may have it, every planet has defense platforms and a minefield of its own. */
 function defendEveryPlanet(p: BareGame): void {
@@ -134,13 +134,6 @@ test('a battle that the crew flies has no countdown', async () => {
   assert.ok(p.game.world!.time > 0);
 });
 
-/** For the rest of the test, frames can be asked for as in a browser. */
-function asInABrowser(t: TestContext): void {
-  Object.assign(globalThis, { requestAnimationFrame: () => 0 });
-  t.after(() => {
-    Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
-  });
-}
 /** Play this many frames as a browser does, which also counts them for the report. */
 function browserFrames(p: BareGame, n: number): void {
   for (let i = 0; i < n; i++) {
@@ -206,7 +199,7 @@ test('in a battle the player is "You", and the rest of the fleet are wings', asy
 
 test('a battle won says how many ships are left, and which was lost', async () => {
   const { p } = await planetWon();
-  assertStarts(p, 'over', 'Battle won2 ships left.You got ');
+  p.assertStarts('over', 'Battle won2 ships left.You got ');
   p.assertSays('over', 'You got ', 'You lost the Chrome Raider.');
 });
 
@@ -236,19 +229,19 @@ test('Enter on the result goes back to the map, where nobody of the battle is le
 
 test('a planet that is won is held', async () => {
   const { p, planet } = await mapAfterTheWin();
-  assertStarts(p, 'hex-info', planet.name);
+  p.assertStarts('hex-info', planet.name);
   p.assertSays('hex-info', planet.name, 'Yours.');
 });
 
 test('the map tells what came of a battle', async () => {
   const { p } = await mapAfterTheWin();
-  assertStarts(p, 'map-news', 'You got');
+  p.assertStarts('map-news', 'You got');
 });
 
 test('a battle that nobody survives says so, and the way is clear', async () => {
   const { p, c, planet } = await inPlanetBattle();
   lose(p, ...p.game.world!.ships.keys());
-  assertStarts(p, 'over', 'Nobody is leftThe ark falls back, without a ship left. Build more.');
+  p.assertStarts('over', 'Nobody is leftThe ark falls back, without a ship left. Build more.');
   assert.deepEqual([c.state.fleet, planet.guards[0], planet.held], [[], [], false]);
 });
 
@@ -311,14 +304,14 @@ test('the flagship is stronger than the ship that it is made of', async () => {
 
 test('beating the flagship wins the campaign', async () => {
   const { p } = await flagshipBeaten();
-  assertStarts(p, 'over', 'The galaxy is free!');
+  p.assertStarts('over', 'The galaxy is free!');
   assert.equal(p.buttons('over')[0], 'New campaign (Enter)');
 });
 
 test('after a campaign that is won, the menu offers a new one', async () => {
   const { p } = await flagshipBeaten();
   p.game.showMenu();
-  assertStarts(p, 'campaign-panel', 'A new campaign');
+  p.assertStarts('campaign-panel', 'A new campaign');
   pressWhenReady(p);
   assert.equal(p.game.campaign.run!.state.turn, 1);
 });
@@ -357,7 +350,7 @@ async function caughtByTheFlagship() {
 
 test('with the alarm full, the panel warns that the flagship is about to leave home', async () => {
   const { p } = await alarmFull();
-  assertStarts(p, 'hex-info', 'The flagshipThe alarm is full: it leaves home');
+  p.assertStarts('hex-info', 'The flagshipThe alarm is full: it leaves home');
 });
 
 test('the news tells that the flagship has left home', async () => {
@@ -367,19 +360,19 @@ test('the news tells that the flagship has left home', async () => {
 
 test('the panel tells that the flagship hunts the ark, and where it is headed', async () => {
   const { p } = await flagshipHunting();
-  assertStarts(p, 'hex-info', 'The flagshipIt has left home, and it hunts the ark.');
+  p.assertStarts('hex-info', 'The flagshipIt has left home, and it hunts the ark.');
   p.assertSays('hex-info', 'Headed forthe ark, 4 turns away');
 });
 
 test('a hunted ark can still end its turn', async () => {
   const { p } = await flagshipHunting();
-  assert.ok(p.text('map-end').startsWith('End turn'));
+  p.assertStarts('map-end', 'End turn');
 });
 
 test('the news and the panel tell that the flagship has caught the ark', async () => {
   const { p } = await caughtByTheFlagship();
   p.assertSays('map-news', 'The flagship has caught the ark!');
-  assertStarts(p, 'hex-info', 'Caught!The flagship has caught the ark.');
+  p.assertStarts('hex-info', 'Caught!The flagship has caught the ark.');
 });
 
 test('a flagship that has caught the ark still has no scans counted', async () => {
@@ -584,7 +577,7 @@ test('ships that have caught the ark are fought from the map', async () => {
   p.press('Space');
   assert.equal(p.game.state, 'playing');
   lose(p, ...theirSeats(p));
-  assertStarts(p, 'over', 'Battle won');
+  p.assertStarts('over', 'Battle won');
 });
 
 /** The ark holds a world whose rebels join in against the flagship. */

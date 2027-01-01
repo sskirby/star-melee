@@ -6,21 +6,8 @@ import { arrive, choose, lend, lookAt, takeOn } from '../../../src/campaign/ques
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
-import {
-  answerCall,
-  callOf,
-  foesWith,
-  go,
-  noneLeft,
-  on,
-  places,
-  shipped,
-  ships,
-  start,
-  step,
-  upgrades,
-} from './quests.set-up.ts';
+import { crews, endBattle, foesWith, noneLeft } from './battle-end.set-up.ts';
+import { answerCall, callOf, go, on, places, shipped, ships, start, step, upgrades } from './quests.set-up.ts';
 
 for (const alive of [true, false]) {
   test(`borrowed wings: the ship that is lent ${alive ? 'stays with the crew it has left' : 'is gone if it is lost'}`, () => {

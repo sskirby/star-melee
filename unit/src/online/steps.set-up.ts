@@ -19,3 +19,6 @@ export function atStep(world: Fight, n: number, then: (w: Fight) => void): void 
     if (Math.round(world.time / world.dt) === n) then(world);
   };
 }
+
+/** Where every ship of this world is, which way it points, and its energy. */
+export const whereShipsAre = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);

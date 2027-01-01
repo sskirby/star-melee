@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { checkFile, checkValue, describeProblems, kindOf, type Schema } from '../../../src/config/schema.ts';
 import { configSchemas } from '../../../tools/config-schemas.ts';
 import { cpuTime } from '../../support/helpers.ts';
-import { assertRefused, fsRead, harmless, TALON, assertInOrder } from './schema.set-up.ts';
+import { assertRefused, fsRead, harmless, TALON } from './schema.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 test('the shipped config passes its own checks', () => {
   assert.equal(harmless({}), '');
@@ -138,6 +139,6 @@ test('a big file is checked quickly, and what is wrong with it is not lost', () 
     { ...talon, ...Object.fromEntries(many(200, (i) => [`k${i}`, 1])), turnRate: 'fast' },
     TALON,
   );
-  assertInOrder(describeProblems(found.filter((p) => !p.harmless)), 'turnRate must be a number');
+  assertSays(describeProblems(found.filter((p) => !p.harmless)), 'turnRate must be a number');
   assert.equal(checkFile('shipList', { ships: many(300, () => 0) }, 'x.json').length, 100);
 });

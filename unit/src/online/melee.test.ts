@@ -12,6 +12,8 @@ import type { TweakFiles } from '../../../src/config/types.ts';
 import { atStep } from './steps.set-up.ts';
 import { all, ready } from './melee.set-up.ts';
 import { outOfShips } from '../sim/arena.ts';
+import { addWatcher, playOnly } from './online-room.ts';
+import { budgets } from '../melee/seats.set-up.ts';
 
 /** A room with this many people, where the host has just picked a melee. */
 async function melee(
@@ -91,7 +93,6 @@ test('each player draws their own team, which the others see', async () => {
   for (const g of all(r)) assert.deepEqual(teams(g), teams(third));
 });
 
-const budgets = (g: FakeGame) => g.seating.crowd.map((p) => p.budget);
 /** A melee of three where the third has said ready. */
 async function thirdReady() {
   const r = await melee(3),
@@ -200,8 +201,7 @@ async function guestPickedMelee() {
   const r = await room();
   r.guest.setMode('melee');
   r.settle();
-  for (let i = 0; i < 3; i++) r.watch(await browser());
-  r.settle();
+  for (let i = 0; i < 3; i++) await addWatcher(r);
   const [third, , fifth] = r.watchers;
   return { r, third, fifth };
 }
@@ -498,8 +498,7 @@ async function filledWithComputers() {
 /** The same once a third person has come. */
 async function personCameToo() {
   const r = await filledWithComputers();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -835,14 +834,6 @@ async function again(r: Room, token = 'token-2', release?: FakeGame['release']):
   if (release) back.release = release;
   r.watch(back, { token });
   return back;
-}
-
-/** Only these play this many frames, and what they send arrives. */
-function playOnly(r: Room, who: FakeGame[], frames: number): void {
-  for (let i = 0; i < frames; i++) {
-    for (const g of who) g.tick(1 / 60);
-    r.settle();
-  }
 }
 
 test('whoever joined first and joins again before anyone noticed that they were gone stops nobody, and has their seat back', async () => {

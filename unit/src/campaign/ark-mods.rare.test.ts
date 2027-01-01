@@ -3,43 +3,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
+import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { actionsAt, modHints, modNow, modsNews, outcomeText, whyNot } from '../../../src/campaign/campaign-words.ts';
+import { actionsAt, modHints, modNow, modsNews, whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
-import { readJson, shipById } from '../../support/helpers.ts';
+import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endBattle, foesWith } from './battle-end.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
-import type { ArkMod, CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/types.ts';
+import { told } from './words.set-up.ts';
+import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
-    ships,
     gauntlet: { upgrades },
   } = loaded,
   shipped = campaignRules(loaded),
   { arkMods } = shipped;
-const modOf = (id: string): ArkMod => arkMods.list.find((m) => m.id === id)!;
 const isRare = (id: string) => !!modOf(id).rare;
 const SEEDS = Array.from({ length: 60 }, (_, i) => i),
   MANY = Array.from({ length: 300 }, (_, i) => i);
 const GUARD = 'iron_swarm';
 
-const spot: CampaignPlace = {
-  id: 'spot',
-  look: 'wrecks',
-  names: ['Spot'],
-  description: '',
-  count: 1,
-  where: [0, 1],
-  alarm: 0,
-  options: [
-    { name: 'Go', gives: { metal: 10 }, guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } },
-  ],
-};
+const spot = quietGuarded({ metal: 10 });
 type Guards = NonNullable<CampaignPlace['options'][number]['guards']>;
 /** That place, guarded like this. */
 const guardedSo = (over: Partial<Guards>): CampaignPlace => ({
@@ -48,22 +37,11 @@ const guardedSo = (over: Partial<Guards>): CampaignPlace => ({
 });
 /** The ark is at the only place of its map, which one ship guards, with these mods, four ships and plenty of everything. All of the map is uncovered. */
 function at(mods: Record<string, number> = {}, over: Partial<CampaignRules> = {}, seed = 1): Campaign {
-  const c = equip(
-      Campaign.start(
-        { ...shipped, enemyWing: { two: 0, three: 0 }, dominion: [GUARD], terrain: [], places: [spot], ...over },
-        ships,
-        seed,
-        upgrades,
-      ),
-      mods,
-    ),
+  const c = equip(wellSupplied([spot], over, seed), mods),
     { state } = c;
   const [place] = state.places,
     [first] = state.fleet;
-  arkAt(c, place);
   Object.assign(state, {
-    metal: 500,
-    crew: 100,
     turn: 20,
     seen: hexesOf(c.rules.map).map((_, i) => i),
     fleet: Array.from({ length: 4 }, () => ({ ...first })),
@@ -429,15 +407,12 @@ test('who flies stays as the player chose after the battle', () => {
   assert.equal(c.pilots, 1);
 });
 
-/** What each ship of the other side has left, if they all have the same. */
-const eachOfTheirs = (c: Campaign, crew: number) => c.battle!.teamFleets[1].map(() => crew);
-
 /** An ark with a time core has fought a convoy, lost nobody, and stopped so many of its transports. */
 function foughtConvoy(stopped: number): Campaign {
   const convoy = shipped.places.find((p) => p.id === 'convoy')!,
     c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
   c.act(0);
-  endBattle(c, { theirs: eachOfTheirs(c, 5), flew: 1, held: true, stopped });
+  endBattle(c, { theirs: foesWith(c, 5), flew: 1, held: true, stopped });
   return c;
 }
 
@@ -458,7 +433,7 @@ test('a lost battle of a quest can be taken back', () => {
 test('a lost battle stays lost once the next one has begun', () => {
   const c = lost();
   c.begin('flagship');
-  endBattle(c, { ours: [9], theirs: eachOfTheirs(c, 0), flew: 1 });
+  endBattle(c, { ours: [9], theirs: foesWith(c, 0), flew: 1 });
   assert.ok(!c.canTakeBack);
 });
 
@@ -473,7 +448,7 @@ test('a campaign that was lost with the battle can be taken back', () => {
   c.state.alarm = c.rules.alarm.max;
   arkAt(c, c.state.flagship);
   c.attackFlagship();
-  endBattle(c, { ours: [0, 0, 0, 0], theirs: eachOfTheirs(c, 9), flew: 4 });
+  endBattle(c, { ours: [0, 0, 0, 0], theirs: foesWith(c, 9), flew: 4 });
   assert.equal(c.state.over, 'lost');
   assert.ok(c.takeBack());
   assert.deepEqual([c.state.over, c.state.battle], [null, 'flagship']);
@@ -508,10 +483,7 @@ test('with a wormhole drive the ark jumps to a hex far away', () => {
   const came = c.jump(to);
   assert.ok(came);
   assert.ok(sameHex(c.state.ark, to));
-  assert.equal(
-    outcomeText(came as Outcome, (id) => shipById(ships, id), []),
-    'The ark has jumped.',
-  );
+  assert.equal(told(came), 'The ark has jumped.');
 });
 
 test("a jump takes none of the ark's moves", () => {

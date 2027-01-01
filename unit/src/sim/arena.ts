@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { readJson, shipById } from '../../support/helpers.ts';
+import { readJson, shipById, wire } from '../../support/helpers.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import type {
@@ -133,6 +133,14 @@ export const run = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) =
   for (let i = 0; i < seconds / w.dt; i++) w.step(input);
 };
 
+/** Steps the world this many times with the same input. */
+export const steps = (w: Fight, count: number, input: Partial<Input>[] = [{}]) => {
+  for (let i = 0; i < count; i++) w.step(input);
+};
+
+/** Steps the world until a round or match that has been decided is over. */
+export const playOut = (w: Fight) => run(w, w.game.match.endDelay + 0.1);
+
 /** Steps the world while pinning entities in place (no gravity drift). */
 export const hold = (w: Fight, seconds: number, input: Partial<Input>[], ...pinned: Entity[]) => {
   for (let i = 0; i < seconds / w.dt; i++) {
@@ -180,6 +188,10 @@ export function useAgain(w: Fight, s: Ship, slot: Slot, energy = s.cfg.energy.ma
   return w.useAbility(s, slot);
 }
 
+/** Steps the world while every ship is pinned in place. */
+export const standStill = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) =>
+  hold(w, seconds, input, ...w.ships);
+
 /** Shoots these ships down at once, whatever protects them. */
 export function destroy(w: Fight, ...ships: Ship[]): void {
   for (const s of ships) {
@@ -187,6 +199,9 @@ export function destroy(w: Fight, ...ships: Ship[]): void {
     w.damageShip(s, 9999);
   }
 }
+
+/** Shoots down the ships in these seats. */
+export const lose = (w: Fight, ...seats: number[]): void => destroy(w, ...seats.map((i) => w.ships[i]));
 
 /** Nothing hurts these ships for the rest of a test. */
 export function unhurt(ships: readonly Ship[]): void {
@@ -271,7 +286,7 @@ export const stillRock = (w: Fight, x: number, y: number, r: number): Asteroid =
   w.spawnAsteroid({ x, y, r, vx: 0, vy: 0 });
 
 /** Makes `other` the same as this world, sent to it over the network. */
-export const sendWorld = (w: Fight, other: Fight): void => loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
+export const sendWorld = (w: Fight, other: Fight): void => loadWorld(other, wire(saveWorld(w)));
 
 /** These ships are gone without a blow, and nobody else of their fleets is to come. */
 export function outOfShips(w: Fight, ...ships: Ship[]): void {

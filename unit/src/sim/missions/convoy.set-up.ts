@@ -5,6 +5,7 @@ import { loadConfig } from '../../../../src/config/config.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, unhurt, until, weightless } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
+import { damageTransport } from '../../../../src/sim/missions/convoy.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -25,4 +26,6 @@ export function firstIn(count = 3, options?: Parameters<typeof battle>[1]): Figh
   until(w, () => w.transports.length > 0);
   return w;
 }
-export { beat } from './hold-out.set-up.ts';
+
+/** The first transport is stopped. */
+export const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);

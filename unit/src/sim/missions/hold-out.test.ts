@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starters } from '../../../../src/sim/world/sides.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { byId, eventsOf, run, seated, unhurt, weightless } from '../arena.ts';
+import { byId, eventsOf, run, seated, unhurt, weightless, lose, playOut } from '../arena.ts';
 import { near } from '../../../support/helpers.ts';
-import { battle, beat, playOut, lastMoments, timeUp, heldOut, wayOutOpen } from './hold-out.set-up.ts';
+import { battle, lastMoments, timeUp, heldOut, wayOutOpen } from './hold-out.set-up.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
@@ -61,7 +61,7 @@ function reinforcements(extra: number): [number, number][] {
   });
   unhurt(w.ships);
   run(w, 1);
-  beat(w, 3);
+  lose(w, 3);
   for (let there = 0; w.time < 20; ) {
     run(w, 0.1);
     const now = w.ships.filter((s) => s.side === 1 && s.alive).length;
@@ -131,7 +131,7 @@ for (const [toTheEnd, rule] of [
   test(rule, () => {
     const w = battle({ arrivals: [0, 0, 0, 0], toTheEnd });
     run(w, 1);
-    beat(w, 2, 3);
+    lose(w, 2, 3);
     playOut(w);
     assert.deepEqual([w.over, w.held], [!toTheEnd, false]);
     run(w, 10);
@@ -142,7 +142,7 @@ test('nobody of the side that has lasted is lost in the last moments', () => {
   const w = battle();
   run(w, 10.1);
   assert.ok(w.held && !w.over);
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   playOut(w);
   assert.deepEqual([w.winner, alive(w).slice(0, 2)], [0, [true, true]]);
 });
@@ -157,7 +157,7 @@ function oneStepLeft() {
 test('a last ship that is lost in the very step the time runs out has not lasted', () => {
   const w = oneStepLeft();
   assert.equal(w.held, false);
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   w.step([]);
   assert.ok(w.time >= 10);
   playOut(w);
@@ -167,7 +167,7 @@ test('a last ship that is lost in the very step the time runs out has not lasted
 test('beating those who are there is not enough while more are to come', () => {
   const w = battle({ arrivals: [0, 0, 0, 8] });
   run(w, 1);
-  beat(w, 2);
+  lose(w, 2);
   playOut(w);
   assert.equal(w.over, false);
 });
@@ -176,7 +176,7 @@ for (const toTheEnd of [false, true])
   test(`whoever has to last loses with their last ship, however long the clock still runs, in a battle that ${toTheEnd ? 'goes on to the end' : 'can be won early'}`, () => {
     const w = battle({ toTheEnd });
     run(w, 1);
-    beat(w, 0, 1);
+    lose(w, 0, 1);
     run(w, 11 + w.game.match.endDelay);
     assert.deepEqual([w.over, w.held, w.winner], [true, false, 1]);
   });
@@ -184,7 +184,7 @@ for (const toTheEnd of [false, true])
 test('a last ship that is lost with the last enemy is no win, though it had to go on to the end', () => {
   const w = battle({ arrivals: [0, 0, 0, 0], toTheEnd: true });
   run(w, 1);
-  beat(w, 0, 1, 2, 3);
+  lose(w, 0, 1, 2, 3);
   playOut(w);
   assert.deepEqual([w.over, w.held, w.winner], [true, false, -1]);
 });
@@ -197,7 +197,7 @@ test('with a way out to reach, the enemies stay when the time is up, and a gate 
 
 test('whoever is beaten before the way out has lost, though they lasted', () => {
   const w = wayOutOpen();
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });

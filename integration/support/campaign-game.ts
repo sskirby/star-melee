@@ -10,6 +10,7 @@ import type { Ship } from '../../src/sim/world/entities.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 export const KEPT = 'starMelee.campaign';
 
@@ -95,9 +96,7 @@ export function haveMoved(p: BareGame, c: Campaign): void {
 }
 /** Hold Enter for as long as it takes to end a turn that the ark could still use. */
 export function holdEnter(p: BareGame): void {
-  p.down('Enter');
-  p.tick(70);
-  p.up('Enter');
+  p.holdFor('Enter', 70);
 }
 /** Go on with other rules and ships, as after a tweak on the menu. */
 export function play(p: BareGame, config: BareGame['game']['ownConfig']): void {
@@ -109,11 +108,6 @@ export function play(p: BareGame, config: BareGame['game']['ownConfig']): void {
 export function lose(p: BareGame, ...ships: number[]): void {
   unhurt(p.game.world!.ships.filter((_, i) => !ships.includes(i))); // (from whatever is flying about)
   p.destroy(...ships);
-}
-/** Fail unless the element with this id begins with these words. */
-export function assertStarts(p: BareGame, id: string, start: string): void {
-  const text = p.text(id);
-  assert.ok(text.startsWith(start), `${id} doesn't begin with "${start}": ${text}`);
 }
 
 /** Space has been pressed at a planet with guards, and the battle for it is on. */
@@ -175,7 +169,7 @@ export function battleAt(
   kind: string,
   { guards, option = 0, crewFlies }: { guards?: string[]; option?: number; crewFlies?: boolean } = {},
 ) {
-  const at = c.state.places.find((x) => x.kind === kind)!;
+  const at = placeOf(c, kind);
   c.state.terrain = []; // (no ambush)
   c.state.ark = { row: at.row, col: at.col };
   if (guards) at.guards = [guards];
@@ -240,12 +234,6 @@ export function giveUp(p: BareGame): void {
 export function pressWhenReady(p: BareGame, code = 'Enter'): void {
   p.tick(60);
   p.press(code);
-}
-/** Hold a key down for this many frames, and let it go. */
-export function holdFor(p: BareGame, code: string, frames: number): void {
-  p.down(code);
-  p.tick(frames);
-  p.up(code);
 }
 
 /** Whether the map's panel has a button that says this first. */

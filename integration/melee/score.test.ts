@@ -8,6 +8,9 @@ import { browser, meet, room, type Room } from '../../unit/src/online/room.ts';
 import { packTally } from '../../src/match/tally.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
+import { addWatcher } from '../../unit/src/online/online-room.ts';
+import { all } from '../../unit/src/online/melee.set-up.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
 function loseAll(w: Fight, ...who: number[]): void {
@@ -196,7 +199,6 @@ test('a mission in between leaves the score of a melee as it was', async () => {
 
 // ---------------------------------------------------------------- online
 
-const all = (r: Room): FakeGame[] => r.all((g) => g);
 /** What everyone in the room has as the score: each one's wins, then the draws. */
 const scores = (r: Room) => all(r).map((g) => packTally(g.tally));
 const everyone = (r: Room, ...score: number[]) => all(r).map(() => score);
@@ -207,7 +209,6 @@ function match(r: Room, ...losers: number[]): void {
   playToTheEnd(r);
 }
 const playToTheEnd = (r: Room) => r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the match is over');
-const sidesOf = (g: FakeGame) => g.seating.crowd.map((s) => s.side);
 /** Somebody comes to the room, and a moment goes by. */
 async function comeLate(r: Room, asking?: { token: string }): Promise<FakeGame> {
   const late = await browser();
@@ -254,7 +255,7 @@ test('online whoever watches has the score of a melee too', async () => {
 
 test('online two teams have a score each', async () => {
   const r = await online(4, { teams: true });
-  assert.deepEqual(sidesOf(r.host), [0, 1, 0, 1]);
+  assert.deepEqual(sides(r.host), [0, 1, 0, 1]);
   match(r, 1, 3);
   match(r, 1, 3);
   match(r, 0, 2);
@@ -320,15 +321,14 @@ test('online the score of two teams goes on when the players of one sit in anoth
   await reload(r);
   r.watchers[1].seating.switchSide(3);
   r.settle();
-  assert.deepEqual(sidesOf(r.host), [0, 1, 1, 1]);
+  assert.deepEqual(sides(r.host), [0, 1, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
 
 test('online the score starts again for everyone once somebody new has a seat', async () => {
   const r = await twoPlayed();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   match(r, 1, 2, 3);
   assert.deepEqual(scores(r), everyone(r, 1, 0, 0, 0, 0));
 });
@@ -337,8 +337,7 @@ test('online the score starts again for everyone once somebody new has a seat', 
 async function replaceTheThird(r: Room): Promise<void> {
   r.watchers.shift()!.leaveOnline();
   r.settle();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
 }
 
 test('online the score starts again when one player goes and another takes their seat', async () => {
@@ -353,7 +352,7 @@ test('online the score of two teams starts again when a player changes sides', a
   match(r, 1);
   r.watchers[0].seating.switchSide(2);
   r.settle();
-  assert.deepEqual(sidesOf(r.host), [0, 1, 1]);
+  assert.deepEqual(sides(r.host), [0, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });

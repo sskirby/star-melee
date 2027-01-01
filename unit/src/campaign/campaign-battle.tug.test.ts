@@ -7,12 +7,11 @@ import { battleResult, holdText } from '../../../src/campaign/campaign-words.ts'
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
-import { run } from '../sim/arena.ts';
-import { playOut } from '../sim/missions/hold-out.set-up.ts';
+import { run, playOut, lose } from '../sim/arena.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beside, atGate, beat } from '../sim/missions/tug.set-up.ts';
+import { battle, beside, atGate } from '../sim/missions/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -28,7 +27,7 @@ test('losing the ship that tows it lets it go for others to grab', () => {
   run(w, 0.1);
   assert.equal(w.hulk.by, a.id, 'nobody takes it from a line');
   assert.equal(holdText(w), 'Tow it into your gate');
-  beat(w, 0);
+  lose(w, 0);
   run(w, 0.05);
   assert.equal(w.hulk.by, c.id);
   assert.equal(holdText(w), 'They have the wreck: stop them');
@@ -36,7 +35,7 @@ test('losing the ship that tows it lets it go for others to grab', () => {
 
 test('beating the others wins too, and once it is decided the wreck changes nothing', () => {
   const w = battle();
-  beat(w, 2, 3);
+  lose(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '');
   atGate(w, 1);

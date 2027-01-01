@@ -6,6 +6,7 @@ import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
+import { placeOf } from './state.set-up.ts';
 
 /** The tow job, with the ark where its fight is. */
 export const TOW_JOB = (c: Campaign) => ({
@@ -24,7 +25,7 @@ const loaded = loadConfig(readJson),
 /** An ark at the wreck, with three ships. */
 export function atWreck(rules = campaign) {
   const c = wellEquipped(Campaign.start(rules, ships, 3)),
-    y = c.state.places.find((p) => p.kind === 'tug')!;
+    y = placeOf(c, 'tug');
   c.state.terrain = [];
   c.state.factions = []; // (so that no trust brings blueprints of its own)
   arkAt(c, y);

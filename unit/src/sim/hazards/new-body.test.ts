@@ -1,7 +1,7 @@
 // A central body that changes into another whenever a ship is lost (src/sim/hazards/new-body.ts). How it looks: integration/render/new-body.test.ts. The switch: integration/melee/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillRock } from '../arena.ts';
+import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillRock, lose } from '../arena.ts';
 import { ability } from '../../../support/helpers.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
@@ -15,7 +15,7 @@ import { normAngle, radians } from '../../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../../src/sim/space/motion.ts';
 import type { Asteroid, Mine, Platform, PowerUp, Ship } from '../../../../src/sim/world/entities.ts';
 import type { CentralBodyKind, GameConfig, NonNegative } from '../../../../src/config/types.ts';
-import { melee, lose, afterLoss, quiet } from './new-body.set-up.ts';
+import { melee, afterLoss, quiet } from './new-body.set-up.ts';
 
 const { delaySeconds, seconds } = config.centralBody.change,
   WHOLE = delaySeconds + seconds + 0.1;
@@ -31,7 +31,7 @@ function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): Figh
   for (let seed = 1; ; seed++) {
     const w = melee({ rules, seed });
     if (w.theme.centralBody.kind !== from) continue;
-    lose(w);
+    lose(w, 0);
     if (w.bodyChange!.to.kind === to) return w;
   }
 }
@@ -47,7 +47,7 @@ test('the central body is one of another type after a ship is lost', () => {
   for (let seed = 1; seed < 30; seed++) {
     const w = melee({ seed }),
       before = typeOf(w);
-    lose(w);
+    lose(w, 0);
     run(w, WHOLE);
     assert.notEqual(typeOf(w), before, `seed ${seed}`);
   }
@@ -82,7 +82,7 @@ test('it stays as it is after the loss that decides the fight', () => {
   const ship = byId('talon_interceptor'),
     w = new Fight(quiet, [ship, ship], { seed: 1, bodyChanges: true }),
     before = w.theme.centralBody;
-  lose(w);
+  lose(w, 0);
   until(w, () => w.over);
   assert.equal(w.theme.centralBody, before);
 });
@@ -459,7 +459,7 @@ test('a power-up circles on round a heavier body', () => {
       p = spawnPowerUp(w)!;
     for (const s of w.ships) Object.assign(s, { x: 2300, y: 1300 });
     run(w, 1);
-    lose(w);
+    lose(w, 0);
     if (w.bodyChange!.to.mass < w.theme.centralBody.mass * 1.5) continue;
     heavier++;
     put(w.ships[1], 2300, 1300);
@@ -476,7 +476,7 @@ const sharesOfCircleSpeed = (w: Fight) =>
 test('the rocks of a belt stay in their orbits, whatever the new body weighs', () => {
   for (let seed = 1; seed < 12; seed++) {
     const w = melee({ rules: BELT, seed });
-    lose(w);
+    lose(w, 0);
     run(w, WHOLE);
     for (const share of sharesOfCircleSpeed(w))
       assert.ok(share > 0.6 && share < 1.4, `seed ${seed}: ${share} of the speed of a circle`);

@@ -8,8 +8,6 @@ import type { Channel } from '../../../src/online/net.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import {
   TALON,
-  assertSays,
-  assertStarts,
   hostSaves,
   inStep,
   pickOf,
@@ -19,6 +17,7 @@ import {
   watchedRoom,
   width,
 } from './online-room.ts';
+import { assertSays, assertStarts } from '../../support/says.ts';
 
 /** A host with a wider arena, a guest with a tweak of its own, and a spectator. */
 async function underHostTweaks(): Promise<Room> {

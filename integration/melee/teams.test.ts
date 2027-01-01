@@ -3,9 +3,9 @@
 import { destroy, seated, unhurt, until } from '../../unit/src/sim/arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertBegins, openGame, words, type BareGame } from '../support/bare-game.ts';
-import { allPaused, pause } from '../../unit/src/online/online-room.ts';
-import { browser, meet, room, type Room } from '../../unit/src/online/room.ts';
+import { openGame, words, type BareGame } from '../support/bare-game.ts';
+import { allPaused, pause, addWatcher, roomOf } from '../../unit/src/online/online-room.ts';
+import { browser, meet, type Room } from '../../unit/src/online/room.ts';
 import { SPECTATOR } from '../../src/online/protocol.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
@@ -18,29 +18,15 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { NetMessage, Received } from '../../src/online/protocol.ts';
 import { checkStart } from '../../src/online/received-checks.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
+import { assertSays, assertStarts } from '../../unit/support/says.ts';
+import { all, ready } from '../../unit/src/online/melee.set-up.ts';
+import { teams } from '../support/melee-game.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
-/** The menu on a melee of two teams. */
-async function teams(options?: Parameters<typeof openGame>[0]) {
-  const p = await openGame(options),
-    { game } = p;
-  game.setMode('melee');
-  game.seating.setSides('teams');
-  return { p, game };
-}
-const sides = ({ seating }: MatchFlow) => seating.crowd.map((p) => p.side);
 const panels = (p: BareGame) => p.all('data-side="').map(words);
 const pilots = (p: BareGame) => p.all('data-player="').map(words);
 const shipsOf = ({ seating }: MatchFlow) => seating.fleets.map((f) => f.team.join());
 const budgetsOf = ({ seating }: MatchFlow) => seating.fleets.map((f) => f.budget);
-/** Fail unless the text has each of these, in this order. */
-function assertInOrder(text: string, ...parts: string[]) {
-  let from = 0;
-  for (const part of parts) {
-    const at = text.indexOf(part, from);
-    assert.ok(at >= 0, `no "${part}" at that point in: ${text}`);
-    from = at + part.length;
-  }
-}
 
 test('the menu of a melee offers a duel, one side each, two teams or a mission', async () => {
   const { p } = await teams();
@@ -57,8 +43,8 @@ test('the menu of two teams has a panel for each, and still shows the open seat'
 test("the blue team's panel has its pilots, their keys, its budget and who starts", async () => {
   const { p } = await teams(),
     [blue] = panels(p);
-  assertBegins(blue, 'Blue team');
-  assertInOrder(
+  assertStarts(blue, 'Blue team');
+  assertSays(
     blue,
     'Player 1',
     'Computer 3',
@@ -76,8 +62,8 @@ test("the blue team's panel has its pilots, their keys, its budget and who start
 test("the orange team's panel has its pilot, its budget and who starts", async () => {
   const { p } = await teams(),
     [, orange] = panels(p);
-  assertBegins(orange, 'Orange team');
-  assertInOrder(orange, 'Computer 2', '120', 'Computer 2 starts in', 'Next 1');
+  assertStarts(orange, 'Orange team');
+  assertSays(orange, 'Computer 2', '120', 'Computer 2 starts in', 'Next 1');
 });
 
 test('going back to free for all gives everyone the team they had on their own', async () => {
@@ -122,7 +108,7 @@ test('two people start as partners', async () => {
 test("player 2's special key takes them over to the other team", async () => {
   const { p, game } = await apart();
   assert.deepEqual(sides(game), [0, 1, 1, 1]);
-  assertInOrder(panels(p)[1], 'Player 2', 'other team');
+  assertSays(panels(p)[1], 'Player 2', 'other team');
 });
 
 test('the last of a team cannot leave it with their key', async () => {
@@ -547,19 +533,12 @@ test("gates are in their team's colours", async () => {
 
 /** A room of this many, where the host has picked a melee of two teams. */
 async function online(people: number): Promise<Room> {
-  const r = await room();
-  for (let i = 2; i < people; i++) r.watch(await browser());
-  r.settle();
+  const r = await roomOf(people);
   r.host.setMode('melee');
   r.host.seating.setSides('teams');
   r.settle();
   return r;
 }
-const all = (r: Room) => r.all((g) => g);
-const ready = (r: Room, who = all(r)) => {
-  for (const g of who) g.online!.setReady();
-  r.settle();
-};
 const menu = (g: FakeGame) => [
   g.mode,
   g.seating.sides,
@@ -919,8 +898,7 @@ async function joinedInPlaceOfAComputer() {
   r.host.seating.changeSide(3);
   r.settle();
   assert.deepEqual(sides(r.host), [0, 1, 0, 0]);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -999,10 +977,10 @@ async function guestOfAna() {
 
 test('a guest sees the panels of both teams, their own as theirs', async () => {
   const { p } = await guestOfAna();
-  assertBegins(panels(p)[0], 'Blue teamAna');
-  assertInOrder(panels(p)[0], 'Ana starts in');
-  assertBegins(panels(p)[1], 'Orange teamyou');
-  assertInOrder(panels(p)[1], 'You start in');
+  assertStarts(panels(p)[0], 'Blue teamAna');
+  assertSays(panels(p)[0], 'Ana starts in');
+  assertStarts(panels(p)[1], 'Orange teamyou');
+  assertSays(panels(p)[1], 'You start in');
 });
 
 test('a guest of two teams can change no budget, and draw only their own team', async () => {

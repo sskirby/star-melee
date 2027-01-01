@@ -3,10 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { giveUp, KEPT, setOut } from '../support/campaign-game.ts';
 import { type BareGame, openGame } from '../support/bare-game.ts';
-import { Campaign, type CampaignState, type Place } from '../../src/campaign/campaign.ts';
-import { begin } from '../../unit/src/campaign/last-ark.set-up.ts';
-
-const wreckOf = (c: Campaign): Place => c.state.places.find((p) => p.kind === 'last-ark')!;
+import { type CampaignState } from '../../src/campaign/campaign.ts';
+import { begin, wreckOf } from '../../unit/src/campaign/last-ark.set-up.ts';
 
 const AHEAD = 'Your last ark is out there somewhere, broken.';
 /** A new campaign, after one that is kept like this. */

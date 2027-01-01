@@ -1,18 +1,19 @@
 // The precursor vault on the campaign's map (src/campaign/vault.ts), on a small map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
+import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-battle.ts';
-import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { actionsAt, factOf, goodsText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { sized } from '../../../src/campaign/factions.ts';
 import { readJson, unsigned } from '../../support/helpers.ts';
 import { endBattle } from './battle-end.set-up.ts';
-import { reload } from './state.set-up.ts';
+import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
+import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -44,8 +45,7 @@ function atVault(change?: Change, from = ships): Campaign {
   assert.ok(c.move({ row, col }));
   return c;
 }
-const vault = (c: Campaign) => c.state.places.find((p) => p.kind === 'vault')!;
-const text = (c: Campaign, came: Outcome) => outcomeText(came, shipById, c.rules.quests.list);
+const vault = (c: Campaign) => placeOf(c, 'vault');
 /** The trial that is on ends with this much crew left in the ship of each side. */
 const endTrial = (c: Campaign, ours: number, theirs: number) =>
   endBattle(c, { ours: [ours], theirs: [theirs], flew: 1 });
@@ -130,8 +130,8 @@ test('passing a trial leaves the ark as it was, and the vault is gone', () => {
 });
 
 test('the news of a passed trial says that there is an improvement to choose', () => {
-  const { c, came } = passed(),
-    said = text(c, came);
+  const { came } = passed(),
+    said = told(came);
   assert.ok(said.startsWith('You passed the trial. '), said);
   assert.ok(said.includes('There is an improvement to choose'), said);
 });
@@ -189,8 +189,8 @@ for (const [who, ours, theirs] of [
   });
 
   test(`${who} is told that the vault shuts for good`, () => {
-    const { c, came } = tried(ours, theirs),
-      said = text(c, came);
+    const { came } = tried(ours, theirs),
+      said = told(came);
     assert.ok(said.startsWith('The vault has seen enough, and shuts for good.'), said);
   });
 }
@@ -262,8 +262,8 @@ test('more than one ship there is a battle for the fleet', () => {
 });
 
 test('the scan of the ship that was beaten is in the news', () => {
-  const { c, came, id } = tried(3, 0),
-    said = text(c, came);
+  const { came, id } = tried(3, 0),
+    said = told(came);
   assert.ok(said.includes(`Scans: ${shipById(id)!.name} 1 of 2`), said);
 });
 
@@ -272,7 +272,7 @@ test('the news of the last scan of a ship says that it can be built now', () => 
     [[id]] = vault(c).guards;
   c.state.scans = { [id]: 1 };
   c.act(0);
-  const said = text(c, endTrial(c, 3, 0));
+  const said = told(endTrial(c, 3, 0));
   assert.ok(said.includes(`You can now build the ${shipById(id)!.name}`), said);
 });
 
@@ -311,7 +311,7 @@ test('from afar one sees which ship it is and that nothing is at stake, but not 
   const c = besideVault(),
     at = vault(c),
     [id] = at.guards[0],
-    { ships: there, facts } = hexInfo(c, at, shipById);
+    { ships: there, facts } = infoAt(c, at);
   assert.deepEqual(
     [there.map((s) => s.id), facts],
     [[id], [['A duel', `You are lent the ${shipById(id)!.name}, and so are they. None of your ships is at stake.`]]],
@@ -325,10 +325,7 @@ test('no danger is written over a trial', () => {
 
 test('at the vault one sees what there is to win', () => {
   const c = atVault();
-  assert.deepEqual(hexInfo(c, c.state.ark, shipById).facts[0], [
-    'Take the trial',
-    'a rare improvement of a blueprint, if you win',
-  ]);
+  assert.deepEqual(infoAt(c).facts[0], ['Take the trial', 'a rare improvement of a blueprint, if you win']);
 });
 
 /** What the config says is wrong where the vault's trial is changed like this: its guards, its place, or what it does. */

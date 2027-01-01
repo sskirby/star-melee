@@ -8,6 +8,7 @@ import { Campaign } from '../../src/campaign/campaign.ts';
 import { hexDistance } from '../../src/maths/hex.ts';
 import { buy, marketOf, onTheTable, swapGoods, swapPlans } from '../../src/campaign/market.ts';
 import { hasWorkLeft, marketNews } from '../../src/campaign/campaign-words.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 // ---------------------------------------------------------------- on the map
 
@@ -15,7 +16,7 @@ import { hasWorkLeft, marketNews } from '../../src/campaign/campaign-words.ts';
 async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   const p = await dealtGame(undefined, 99), // (with every rare place, so that there is a market)
     c = p.game.campaign.run!,
-    place = c.state.places.find((x) => x.kind === 'market')!;
+    place = placeOf(c, 'market');
   arkAt(c, c.freeHexes.find((h) => hexDistance(h, place) === 1)!);
   c.state.terrain = [];
   c.state.metal = 40;

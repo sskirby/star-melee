@@ -6,8 +6,8 @@ import { hasSpot, nothing, oddityOf, questsHere } from '../../../src/campaign/qu
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { reload } from './state.set-up.ts';
-import { answerCall, ended, foretell, on, placeOf, reloadWith, shipped, ships, start, win } from './quests.set-up.ts';
+import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
+import { answerCall, foretell, on, shipped, ships, start, win } from './quests.set-up.ts';
 
 const { oddities } = shipped.quests;
 /** The improbable cargo is aboard. */
@@ -35,8 +35,8 @@ function oddBattlesOver() {
   const all = oddBattles(),
     { c } = all;
   c.state.places = [];
-  ended(c);
-  ended(c);
+  c.endTurn();
+  c.endTurn();
   return all;
 }
 
@@ -83,7 +83,7 @@ test('improbable cargo: after those battles there is still nothing to do for it'
 test('improbable cargo: held for 3 turns, it pays off, and the odd rules are over', () => {
   const { c, q } = oddBattlesOver();
   assert.equal(q.held, c.state.turn + 1);
-  assert.deepEqual(ended(c), {
+  assert.deepEqual(cameOfTurn(c), {
     ...nothing(),
     metal: 45,
     blueprints: ['golden_improbability'],
@@ -109,8 +109,8 @@ function oddly(name: string, seed = 1) {
 function caughtOnLastTurn() {
   const { c, patrol } = oddly('Slippery space');
   Object.assign(c.state, { places: [], noticed: [] });
-  ended(c);
-  ended(c);
+  c.endTurn();
+  c.endTurn();
   const { row, col } = c.state.ark,
     next = oddityOf(c)!;
   c.state.places = [{ ...patrol, row, col: col ? col - 1 : col + 1, goal: { row, col } }];
@@ -133,7 +133,7 @@ test('the battle that ends the last turn of an odd quest still has the rule that
 test('that odd battle is kept with the campaign', () => {
   const { c } = caughtOnLastTurn();
   assert.deepEqual(reload(c)!.battle, c.battle);
-  assert.equal(reloadWith(c, { odd: 'very' }), null);
+  assert.equal(reload(c, { odd: 'very' }), null);
 });
 
 test('the battle after the last odd one has no odd rule', () => {

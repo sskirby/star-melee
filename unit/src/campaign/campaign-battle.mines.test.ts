@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { hexInfo } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
+import { infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -26,8 +26,7 @@ function atColony(seed: number, guards: string[]) {
   return { c, p };
 }
 /** The names of what the panel lists of it. */
-const facts = ({ c, p }: ReturnType<typeof atColony>) =>
-  hexInfo(c, p, (id) => ships.find((s) => s.id === id)).facts.map(([name]) => name);
+const facts = ({ c, p }: ReturnType<typeof atColony>) => infoAt(c, p).facts.map(([name]) => name);
 
 test('none is laid where a ship starts, not even with the ships in the belt', () => {
   let inBelt = 0;

@@ -9,6 +9,8 @@ import {
   setTouchUi,
   tick,
   waitForGame,
+  drawn,
+  scrollTo,
 } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 
@@ -48,10 +50,6 @@ async function noteLayoutShifts(page: Page) {
   });
   return () => page.evaluate(() => (window as Window & { shifts?: string[] }).shifts);
 }
-
-/** Wait until the page has drawn itself. */
-const drawn = (page: Page) =>
-  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 test('nothing moves as the page loads', async ({ page }) => {
   const shifts = await noteLayoutShifts(page);
@@ -581,16 +579,11 @@ const firstShipInSight = (list: Locator) =>
       ?.getAttribute('data-id'),
   );
 
-const scrollDownTo = (list: Locator, top: number) =>
-  list.evaluate((l, top) => {
-    l.scrollTop = top;
-  }, top);
-
 test('a mode change leaves a list at its place, and somebody typing in their box', async ({ page }) => {
   await openGame(page);
   const list = page.locator('#players .player').first().locator('.ships'),
     at = () => firstShipInSight(list);
-  await scrollDownTo(list, 300);
+  await scrollTo(list, 300);
   const top = await at();
   expect(top).not.toBe('random');
   const find = page.getByLabel('Find a ship for player 1');

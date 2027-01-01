@@ -2,13 +2,11 @@
 import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../../../src/config/config.ts';
 import { ConfigError } from '../../../src/config/schema.ts';
 import { asReported } from '../../../src/telemetry/telemetry.ts';
-import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
-import { fsRead, assertInOrder } from '../config/schema.set-up.ts';
-const load = (files: TweakFiles) => loadConfig(tweakedReadJson(fsRead, files));
+import { fsRead, load } from '../config/schema.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 const TALON = 'config/ships/talon_interceptor.json';
 
 const SINGULARITY = 'config/ships/singularity_frigate.json';
@@ -39,7 +37,7 @@ for (const [what, files, ...where] of [
     assert.ok(err instanceof ConfigError);
     assert.match(err.message, /"some[ _]words"/);
     const reported = asReported(err) as Error;
-    assertInOrder(reported.message, ...where);
+    assertSays(reported.message, ...where);
     assert.doesNotMatch(`${reported.name} ${reported.message} ${reported.stack}`, TYPED);
   });
 }

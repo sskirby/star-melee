@@ -11,7 +11,7 @@ import type { DominionNews } from '../../../src/campaign/dominion.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
-import type { CampaignGift, CampaignGuards, CampaignPlace, ShipSignature } from '../../../src/config/types.ts';
+import type { ArkMod, CampaignGift, CampaignGuards, CampaignPlace, ShipSignature } from '../../../src/config/types.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { wellEquipped } from './equipped.ts';
@@ -100,6 +100,9 @@ export function attacksFlagship(c: Campaign): Campaign {
 export const improvementOf = (c: Campaign, id: string) => c.improvements.find((i) => i.id === id)!;
 export const signatureOf = (c: Campaign, ship: string) => c.improvements.find((i) => i.signature?.ship === ship)!;
 
+/** A mod of the ark. */
+export const modOf = (id: string): ArkMod => shipped.arkMods.list.find((m) => m.id === id)!;
+
 /** The campaign as it loads from what it saves now, with these fields changed: null if it doesn't load. With the ships of these tests, and no upgrades. */
 export const readBack = (c: Campaign, over: object = {}): Campaign | null =>
   parseCampaign(JSON.stringify({ ...c.state, ...over }), c.rules, ships);
@@ -170,3 +173,31 @@ export function galaxy(
 }
 /** Where something is, as [row, col]. */
 export const spot = ({ row, col }: Hex) => [row, col];
+
+// ---------------------------------------------------------------- the shipped campaign's maps
+
+let dealt: Campaign[] | undefined;
+/** A hundred new campaigns as they are shipped. They take about a second to deal out, so the tests of a file share them. */
+export const shippedMaps = (): Campaign[] =>
+  (dealt ??= Array.from({ length: 100 }, (_, seed) => Campaign.start(shipped, shippedShips, seed)));
+
+// ---------------------------------------------------------------- places that raise no alarm
+
+type Option = CampaignPlace['options'][number];
+/** A place that raises no alarm and gives this to whoever goes there. */
+export const quiet = (gives: Option['gives'] = {}): CampaignPlace =>
+  place({ alarm: 0, options: [{ name: 'Go', gives }] });
+/** ...once its one guard is beaten. */
+export const quietGuarded = (gives: Option['gives'] = {}): CampaignPlace =>
+  place({ alarm: 0, options: [{ name: 'Go', gives, guards }] });
+/** A campaign of the shipped ships, with nothing but these places on its map, the ark at the first of them and plenty of metal and crew. */
+export function wellSupplied(places: CampaignPlace[], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
+  const c = Campaign.start(
+    { ...shipped, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over },
+    shippedShips,
+    seed,
+    upgrades,
+  );
+  Object.assign(c.state, { metal: 500, crew: 100 });
+  return arkAt(c, c.state.places[0]);
+}

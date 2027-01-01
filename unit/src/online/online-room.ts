@@ -21,20 +21,6 @@ export const pickOf = (g: FakeGame, change: Partial<Extract<Received, { type: 'p
     ...change,
   };
 };
-/** Fail unless `text` says each of these, in this order. */
-export function assertSays(text: string | null | undefined, ...parts: string[]) {
-  let from = 0;
-  for (const part of parts) {
-    const at = (text ?? '').indexOf(part, from);
-    assert.ok(at >= 0, `"${part}" is not${text?.includes(part) ? ' at that point' : ''} in: ${text}`);
-    from = at + part.length;
-  }
-}
-/** ...and starts with the first of them. */
-export function assertStarts(text: string | null | undefined, start: string, ...then: string[]) {
-  assert.ok(text?.startsWith(start), `does not start "${start}": ${text}`);
-  assertSays(text, start, ...then);
-}
 export const states = (r: Room) => r.all((g) => g.state);
 export const readies = (g: FakeGame) => g.picks.map((p) => !!p.ready);
 export const shipIds = (g: FakeGame) => g.world?.ships.map((s) => s.cfg.id);
@@ -65,11 +51,23 @@ export async function updatedBrowser(files: TweakFiles = {}): Promise<FakeGame> 
   return g;
 }
 
+/** Someone else comes to watch, and has all that the host sends them. */
+export async function addWatcher(r: Pick<Room, 'watch' | 'settle'>): Promise<FakeGame> {
+  const watcher = await browser();
+  r.watch(watcher);
+  r.settle();
+  return watcher;
+}
+/** A room with this many people: all but the host and the guest watch. */
+export async function roomOf(people: number): Promise<Room> {
+  const r = await room();
+  for (let i = 2; i < people; i++) await addWatcher(r);
+  return r;
+}
 /** A room with a spectator. */
 export async function watchedRoom(): Promise<Room> {
   const r = await room();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -110,8 +108,7 @@ export async function duelUnderway(): Promise<Room> {
 /** ...and with a spectator, who came to it. */
 export async function watchedDuel(): Promise<Room> {
   const r = await duelUnderway();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 export const checksOff = (r: Room) => {
@@ -222,6 +219,14 @@ export function goesOnAlone(g: FakeGame, frames: number, { dt = 1 / 60, each = (
   }
 }
 
+/** Only these pages go on, and what they send arrives. */
+export function playOnly(r: Room, who: FakeGame[], frames: number): void {
+  for (let i = 0; i < frames; i++) {
+    for (const g of who) g.tick(1 / 60);
+    r.settle();
+  }
+}
+
 /** Only this player's page goes on, frame by frame, until `done`. `each`: what happens after every frame. */
 export function tickUntil(g: FakeGame, done: () => boolean, what: string, each: () => void = () => {}): void {
   for (let i = 0; !done(); i++) {
@@ -229,4 +234,13 @@ export function tickUntil(g: FakeGame, done: () => boolean, what: string, each: 
     g.tick(1 / 60);
     each();
   }
+}
+
+// ---------------------------------------------------------------- a gauntlet for two
+
+/** Both take the first thing that they are offered. */
+export function bothTakeFirst(r: Pick<Room, 'settle'> & Record<'host' | 'guest', Pick<FakeGame, 'coop'>>): void {
+  r.host.coop.choose(0, 0);
+  r.guest.coop.choose(1, 0);
+  r.settle();
 }

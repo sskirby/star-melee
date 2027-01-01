@@ -9,18 +9,10 @@ import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
 import type { QuestState } from '../../src/campaign/quests.ts';
 import { caughtBy } from '../../src/campaign/campaign-battle.ts';
 import type { BareGame } from '../support/bare-game.ts';
-import {
-  arkAt,
-  assertStarts,
-  campaign,
-  haveMoved,
-  lose,
-  onScreen,
-  seeOnly,
-  timesSaid,
-} from '../support/campaign-game.ts';
+import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
 import { endBattle } from '../../unit/src/campaign/battle-end.set-up.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const { keptCampaignNews } = await import('../../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -86,7 +78,7 @@ test('once a quest is taken on, the ark can go on', async () => {
 test('the hex that a quest leads to says what to do there', async () => {
   const { p, q } = await smuggling();
   p.game.campaign.pointAt(q.at);
-  assertStarts(p, 'hex-info', "Smuggler's runBring the cargo across");
+  p.assertStarts('hex-info', "Smuggler's runBring the cargo across");
 });
 
 test('where a quest ends, the panel says in which ways, to a screen reader too', async () => {
@@ -152,7 +144,7 @@ test('the news names the Kraken that comes for the egg', async () => {
 test('the panel says where the Kraken is headed', async () => {
   const { p, kraken } = await krakenComing();
   p.game.campaign.pointAt(kraken);
-  assertStarts(p, 'hex-info', kraken.name);
+  p.assertStarts('hex-info', kraken.name);
   p.assertSays('hex-info', kraken.name, 'Headed forthe ark, 2 turns away');
 });
 
@@ -214,7 +206,7 @@ async function cargoHeld() {
 async function caughtWithCargo() {
   const s = await cargoHeld(),
     { p, c } = s;
-  const patrol = c.state.places.find((x) => c.kindOf(x).id === 'patrol')!,
+  const patrol = placeOf(c, 'patrol'),
     { row, col } = c.state.ark,
     rule = oddityOf(c)!;
   c.state.places = [{ ...patrol, row, col: col + 1, goal: { row, col } }];
@@ -229,7 +221,7 @@ test('a quest that brings an odd rule says which the next battle has', async () 
 
 test('a quest that is only to be kept leaves the hex of the call empty space', async () => {
   const { p } = await improbableCargo();
-  assertStarts(p, 'hex-info', 'Empty space');
+  p.assertStarts('hex-info', 'Empty space');
 });
 
 test('other quests say nothing of an odd rule', async () => {
@@ -247,7 +239,7 @@ test('the last turn of a quest that only has to be held out is no reason to hurr
 
 test('who is caught reads the odd rule before the fight', async () => {
   const { p, rule } = await caughtWithCargo();
-  assertStarts(p, 'hex-info', 'Caught!');
+  p.assertStarts('hex-info', 'Caught!');
   p.assertSays('hex-info', 'Caught!', `Odd rule${rule.name}. ${rule.text}`);
 });
 
@@ -277,7 +269,7 @@ async function ranIntoAPatrol() {
 test('who runs into ships unseen reads the odd rule too', async () => {
   const { p, c } = await ranIntoAPatrol();
   assert.ok(c.state.battle && !caughtBy(c));
-  assertStarts(p, 'hex-info', 'Patrol');
+  p.assertStarts('hex-info', 'Patrol');
   p.assertSays('hex-info', 'Patrol', `Odd rule${oddityOf(c)!.name}`);
 });
 
@@ -312,7 +304,7 @@ async function onlyTheShipInIt() {
   const s = await secondRound(),
     { p, c, q } = s;
   const [raider, brawler] = c.state.fleet,
-    patrol = { ...c.state.places.find((x) => c.kindOf(x).id === 'patrol')!, row: q.at.row, col: q.at.col },
+    patrol = { ...placeOf(c, 'patrol'), row: q.at.row, col: q.at.col },
     places = c.state.places;
   Object.assign(c.state, { fleet: [], places: [...places, patrol], acted: false });
   p.game.render();
@@ -667,7 +659,7 @@ test('the list of quests says which ship is away, and for how long', async () =>
 
 test('there is nothing to do at the call while the ship is away', async () => {
   const { p } = await shipLent();
-  assertStarts(p, 'hex-info', 'Empty space');
+  p.assertStarts('hex-info', 'Empty space');
 });
 
 test('a ship that was lent comes back, and the news says that those it was lent against are short of crew', async () => {
@@ -724,7 +716,7 @@ test('a quest whose battle nobody comes home from has failed, and the ark falls 
   p.game.startsIn = 0;
   p.destroy(...p.game.world!.ships.keys());
   assert.equal(c.state.fleet.length, ships, 'the fleet was not in it');
-  assertStarts(p, 'over', 'Nobody is leftThe ark falls back.');
+  p.assertStarts('over', 'Nobody is leftThe ark falls back.');
 });
 
 /** The ship to win back is where a patrol is, and the ark is far off, with the cursor on that hex. */
@@ -768,25 +760,25 @@ async function thereAlone() {
 
 test('a patrol in sight at the hex of a quest is what the panel tells of', async () => {
   const { p } = await oldFriendsAtAPatrol();
-  assertStarts(p, 'hex-info', 'Patrol');
+  p.assertStarts('hex-info', 'Patrol');
 });
 
 test("ships that the player can't see are a secret: the panel tells of the quest", async () => {
   const { p, c } = await oldFriendsAtAPatrol();
   c.state.seen = [];
   p.game.render();
-  assertStarts(p, 'hex-info', 'Old friends');
+  p.assertStarts('hex-info', 'Old friends');
 });
 
 test('once the ark is there, the panel is about the quest first, and then about the patrol', async () => {
   const { p } = await thereWithThePatrol();
-  assertStarts(p, 'hex-info', 'Old friends');
+  p.assertStarts('hex-info', 'Old friends');
   assert.match(p.text('hex-info'), /Attack the patrol30 metal, \d ships? to beat/);
 });
 
 test('with the patrol gone, the ship can be won back', async () => {
   const { p } = await thereAlone();
-  assertStarts(p, 'hex-info', 'Old friends');
+  p.assertStarts('hex-info', 'Old friends');
   assert.equal(p.text('map-quest-old-friends'), 'Win it back (Space)');
 });
 

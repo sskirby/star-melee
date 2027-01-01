@@ -1,17 +1,12 @@
 // A melee at one keyboard: the seats and their keys in the menu, the fight, its result, and what is remembered. (Online: unit/src/online/melee.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertBegins, openGame, teamTweaker, type BareGame } from '../support/bare-game.ts';
+import { openGame, teamTweaker, type BareGame } from '../support/bare-game.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
-import type { MatchFlow } from '../../src/match/match-flow.ts';
+import { assertStarts } from '../../unit/support/says.ts';
+import { melee } from '../support/melee-game.ts';
+import { budgets } from '../../unit/src/melee/seats.set-up.ts';
 
-/** The game with the menu on a melee. */
-async function melee(options?: Parameters<typeof openGame>[0]) {
-  const p = await openGame(options),
-    { game } = p;
-  game.setMode('melee');
-  return { p, game };
-}
 /** A melee with player 2 in the second seat, ahead of the two computers. */
 async function withPlayer2() {
   const m = await melee();
@@ -35,9 +30,9 @@ function lose(p: BareGame, ...who: number[]) {
 test('a melee starts with player 1 and two computers', async () => {
   const { p } = await melee();
   assert.deepEqual(seats(p), ['person', 'normal', 'normal']);
-  assertBegins(p.playerColumns()[0], 'Player 1');
+  assertStarts(p.playerColumns()[0], 'Player 1');
   assert.ok(p.playerColumns()[0].includes('new team'), p.playerColumns()[0]);
-  assertBegins(p.playerColumns()[1], 'Computer 2EasyNormalHard✕');
+  assertStarts(p.playerColumns()[1], 'Computer 2EasyNormalHard✕');
 });
 
 test('a melee starts with one open seat, for player 2 or a computer', async () => {
@@ -48,9 +43,9 @@ test('a melee starts with one open seat, for player 2 or a computer', async () =
 
 test('player 2 joins ahead of the computers, which move up', async () => {
   const { p } = await withPlayer2();
-  assertBegins(p.playerColumns()[1], 'Player 2');
+  assertStarts(p.playerColumns()[1], 'Player 2');
   assert.ok(p.playerColumns()[1].includes('✕'), p.playerColumns()[1]);
-  assertBegins(p.playerColumns()[3], 'Computer 4');
+  assertStarts(p.playerColumns()[3], 'Computer 4');
 });
 
 test('a full melee has no open seat, and a budget to change for every seat', async () => {
@@ -282,11 +277,9 @@ async function fourInTheFight() {
   game.startsIn = 0; // (past the countdown)
   return { p, game, teams };
 }
-/** A player's box in the HUD. */
-const box = (p: BareGame, i: number) => p.all(`class="p${i} `)[0];
-const isBig = (p: BareGame, i: number) => box(p, i).includes('w-[274px]');
+const isBig = (p: BareGame, i: number) => p.hudBox(i).includes('w-[274px]');
 const isMirrored = (p: BareGame, i: number) =>
-  /<[^>]*data-slot="primary"[^>]*>/.exec(box(p, i))![0].includes('flex-row-reverse');
+  /<[^>]*data-slot="primary"[^>]*>/.exec(p.hudBox(i))![0].includes('flex-row-reverse');
 /** Who flies each ship of the fight: the number of a player's keys, or how well the computer does. */
 const pilotsOf = (game: BareGame['game']) =>
   game.controllers.map((c) => ('human' in c ? c.human : 'ai' in c ? c.ai.skill : ''));
@@ -417,7 +410,6 @@ test('looking for others online, or playing with them, leaves the teams of the s
   }
 });
 
-const budgets = (game: MatchFlow) => game.seating.crowd.map((s) => s.budget);
 /** What the ships of player 1's team are worth together. */
 const firstTeamWorth = (game: BareGame['game']) =>
   game.seating.crowd[0].team.reduce((sum, id) => sum + game.ship(id).score, 0);

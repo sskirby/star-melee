@@ -339,11 +339,6 @@ function callShip(p: BareGame): void {
   callReserve(p);
   p.tick(150);
 }
-/** Pause the game, and go on with it. */
-function pauseAndGoOn(p: BareGame): void {
-  p.press('Escape');
-  p.press('Escape');
-}
 
 /** How many ships the pause screen lists. */
 const shipsOnPauseScreen = (p: BareGame) => (p.html('id="pause"').match(/pause-ship/g) ?? []).length;
@@ -369,7 +364,7 @@ for (const [fleet, dots] of [
 
   test(`with ${fleet} ships, a called ship gets its box only once it is there`, async () => {
     const { p, world } = await flown({ fleet });
-    pauseAndGoOn(p); // (also after a pause)
+    p.pauseAndGoOn(); // (also after a pause)
     callReserve(p);
     p.tick(30);
     assert.equal(wingBoxes(p), 2, 'still on its way');
@@ -412,7 +407,7 @@ async function countingDown(): Promise<BareGame> {
   p.press('KeyE');
   assert.equal(p.game.campaign.help, 'asked');
   p.game.config.campaign.countdown = 3;
-  pauseAndGoOn(p);
+  p.pauseAndGoOn();
   return p;
 }
 

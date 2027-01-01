@@ -13,6 +13,9 @@ import {
   tickUntil,
   waitForGame,
   WELL_EQUIPPED,
+  drawn,
+  setTouchUi,
+  scrollTo,
 } from '../support/fixtures.ts';
 import { lookAway, showConvoy, showTransport, showWayOut, showWreck } from '../support/missions.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
@@ -421,12 +424,6 @@ async function callTheArkInABattleWithAClock(page: Page): Promise<void> {
   await expect(page.locator('#hold-clock')).toHaveText(/^Hold out: 7[89] s$/);
 }
 
-const touchScreen = (page: Page, touch: boolean) =>
-  page.evaluate((touch) => {
-    const g = window.starMelee;
-    g.touchUi = touch;
-    g.render();
-  }, touch);
 /** What of `what` lies over something that it should keep clear of, or sticks out of the window. */
 const coveringSomething = (page: Page, what: string) =>
   page.evaluate((what) => {
@@ -450,7 +447,7 @@ async function expectClear(
 ): Promise<void> {
   for (const [width, height, touch] of sizes) {
     await page.setViewportSize({ width, height });
-    await touchScreen(page, touch);
+    await setTouchUi(page, touch);
     expect(await coveringSomething(page, what), `${what} lie over nothing at ${width}x${height}`).toEqual([]);
   }
 }
@@ -529,7 +526,7 @@ async function aConvoyIsClear(page: Page): Promise<void> {
     [667, 375, true],
   ]);
   await expectClear(page, [[568, 320, true]], '#hold-clock');
-  await touchScreen(page, false);
+  await setTouchUi(page, false);
   await cameraAsWithShipsAt(page, 2300, 100);
   await expect(page.locator('#transport-pointer')).toContainText('Transport');
 }
@@ -623,7 +620,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await test.step('the way out is pointed to', () => theWayOutIsPointedTo(page));
   await test.step('a wreck covers nothing', () => aWreckIsClear(page));
 
-  await touchScreen(page, false);
+  await setTouchUi(page, false);
   await page.setViewportSize(size);
   await changeGame(page, (g) => {
     Object.assign(g.world!, { holdOut: undefined });
@@ -1011,9 +1008,7 @@ async function doubleClickByTheEdge(page: Page): Promise<void> {
   await inOpenSpace(page);
   const room = page.locator('#map-room'),
     to = { row: 6, col: 6 };
-  await room.evaluate((r) => {
-    r.scrollTop = 0;
-  });
+  await scrollTo(room, 0);
   const { x, y } = await spot(page, to);
   await page.mouse.dblclick(x, y);
   expect(await scrollTop(room)).toBeGreaterThan(20);
@@ -1131,9 +1126,6 @@ const uncover = (page: Page, h: Hex) =>
     state.seen.push(row * rules.map.width + col);
     g.render();
   }, h);
-/** The map draws itself in one of the browser's frames. */
-const afterTheBrowsersFrames = (page: Page) =>
-  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 async function unexploredHexesAreDark(page: Page): Promise<void> {
   const { ark, flagship } = await page.evaluate(() => window.starMelee.campaign.run!.state);
@@ -1157,7 +1149,7 @@ async function brightnessOnAPatrolsWay(page: Page, inSight: boolean): Promise<nu
     state.seen = state.seen.filter((i) => i < 8 * width).concat(inSight ? [8 * width + 8] : []);
     g.render();
   }, inSight);
-  await afterTheBrowsersFrames(page);
+  await drawn(page);
   return brightness(page, { row: 8, col: 6 });
 }
 

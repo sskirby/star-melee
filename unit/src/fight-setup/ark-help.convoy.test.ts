@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { run, until } from '../sim/arena.ts';
+import { run, until, lose } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import type { Ship, Transport } from '../../../src/sim/world/entities.ts';
-import { battle, beat } from '../sim/missions/convoy.set-up.ts';
+import { battle } from '../sim/missions/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -26,7 +26,7 @@ test("the ark's volley is for a transport too, once it is the nearest", () => {
   until(w, () => w.transports.length > 0);
   const [t] = w.transports,
     [me, , foe] = w.ships;
-  beat(w, 2);
+  lose(w, 2);
   nearerThanTheEnemy(w, t, me, foe);
   assert.ok(sendHelp(w, 'volley', help));
   run(w, 2);

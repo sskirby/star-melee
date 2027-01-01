@@ -7,8 +7,8 @@ import { SHIP_FIELDS, SHIP_SUBFIELDS } from '../../../src/config/ship-fields.ts'
 import { FILE_DOCS, patternSegments, type JsonPath } from '../../../src/config/config-fields/index.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { ability, readJson, shipById } from '../../support/helpers.ts';
-import { assertInOrder } from './schema.set-up.ts';
 import type { Ability, Json } from '../../../src/config/types.ts';
+import { assertSays } from '../../support/says.ts';
 
 const { ships } = loadConfig(readJson),
   byId = (id: string) => shipById(ships, id);
@@ -150,7 +150,7 @@ for (const [file, field, ...words] of [
   ['config/controls.json', 'pause', 'Between two fights'],
 ] as const) {
   test(`the description of ${field} in ${file} says "${words.join('", then "')}"`, () => {
-    assertInOrder(FILE_DOCS[file].fields[field], ...words);
+    assertSays(FILE_DOCS[file].fields[field], ...words);
   });
 }
 

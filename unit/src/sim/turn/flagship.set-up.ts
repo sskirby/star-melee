@@ -6,9 +6,9 @@ import { loadConfig } from '../../../../src/config/config.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { damage } from '../../../../src/sim/encounters/damage.ts';
 import type { PartName } from '../../../../src/sim/world/parts.ts';
-import { byId, hold, put, weightless, seated } from '../arena.ts';
+import { byId, put, weightless, seated, standStill } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
-import type { FittedShip, FlagshipFit, Input, ShipConfig } from '../../../../src/config/types.ts';
+import type { FittedShip, FlagshipFit, ShipConfig } from '../../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -72,9 +72,6 @@ export function facing({
   w.step([{}]);
   return { w, s, b, e, part: (name: PartName) => w.parts.find((p) => p.name === name)! };
 }
-/** Plays on with every ship held where it is. */
-export const standStill = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) =>
-  hold(w, seconds, input, ...w.ships);
 export const beat = (w: Fight, ship: Fight['ships'][number]) => {
   damage(w, ship, 1000, ship.x, ship.y);
   w.step([{}]);
