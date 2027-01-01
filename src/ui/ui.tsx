@@ -273,7 +273,7 @@ export function App({ g }: GameProps) {
   }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null,
     // (No controls for one who has nothing left to fly: they would lie over the button to the result.)
-    flying = touchP !== null && !g.onlinePaused && !g.melee.maySkip && !g.skipping;
+    flying = touchP !== null && !g.onlinePaused && !g.melee.grounded;
   // By touch a message goes at a tap on it, as it may lie over buttons (one with a button of its own only at its ✕, as a tap may miss that button).
   // Not in a fight, where thumbs come down anywhere.
   const closes = g.touchUi && (ov !== null || g.onlinePaused);

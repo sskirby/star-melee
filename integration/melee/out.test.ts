@@ -190,3 +190,11 @@ test('nothing is skipped while a player at the keyboard still flies', async () =
   p.game.melee.skip();
   assert.equal(p.game.skipping, false);
 });
+
+test('by touch the controls do not come back once the others have decided the fight', async () => {
+  const p = await out(1, { touch: true });
+  for (const i of [1, 2]) lose(p, i);
+  p.tick();
+  assert.equal(p.game.state, 'playing');
+  assert.equal(p.shows('touch-controls'), false);
+});

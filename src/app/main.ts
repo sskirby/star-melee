@@ -1346,6 +1346,7 @@ export class Game extends MatchFlow {
       this.campaign.mayRetreat,
       this.countdown,
       this.melee.out.join(),
+      this.melee.grounded,
       this.skipping,
       this.newRule?.id,
       this.onlinePaused,

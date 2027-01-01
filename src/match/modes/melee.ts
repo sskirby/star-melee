@@ -109,6 +109,15 @@ export class MeleeMode extends GameMode {
     return game.playersHere().filter((i) => isOut(world, world.ships[i]));
   }
 
+  /** Nobody who flies here has anything left to fly, up to the result of an offline melee: a phone's flight controls can go. */
+  get grounded(): boolean {
+    const { game } = this,
+      { world } = game;
+    if (!this.on || game.online || game.state !== 'playing' || !world) return false;
+    const here = game.playersHere();
+    return here.length > 0 && here.every((i) => isOut(world, world.ships[i]));
+  }
+
   /** Nobody who flies here has a ship left, so they may go straight to the result. (Not online, where others are still playing.) */
   get maySkip(): boolean {
     const { game } = this,
