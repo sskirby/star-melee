@@ -6,8 +6,8 @@ import { drawTogether, frameBuffer } from '../../../src/render/passes.ts';
 test('only the last of several scenes has the smoothed buffer resolved', () => {
   const buffer = frameBuffer(true),
     samples: number[] = [],
-    scene = () => samples.push(buffer.samples);
-  drawTogether(buffer, [scene, scene, scene]);
+    draw = () => samples.push(buffer.samples);
+  drawTogether(buffer, [draw, draw, draw]);
   assert.deepEqual(samples, [0, 0, 4]); // (three.js resolves a buffer that has samples)
 });
 
