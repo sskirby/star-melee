@@ -194,7 +194,7 @@ async function leadChanged() {
   return { ...s, came };
 }
 
-test('what came of a battle stays as the fleet is changed, and with it the place of the buttons', async () => {
+test('what came of a fight stays as the fleet is changed, and with it the place of the buttons', async () => {
   const { p, came } = await leadChanged();
   assert.equal(p.text('map-news'), came);
 });
@@ -254,7 +254,7 @@ test('with nobody aboard the ark, the button that crews the fleet is off', async
   assert.ok(p.disabled('id="map-crew-all"'));
 });
 
-test('while a battle waits, there is no button to crew the fleet', async () => {
+test('while a fight waits, there is no button to crew the fleet', async () => {
   const { p, c, all } = await fleetShort();
   arkAt(p, c, 'planet');
   c.act(0);
@@ -267,7 +267,7 @@ test('the panel tells how many scans the ark has of a ship that guards a place',
   p.assertSays('campaign', 'Scans: 0 of 2');
 });
 
-test("a battle won against a ship that the ark can't build says how many scans of it there are", async () => {
+test("a fight won against a ship that the ark can't build says how many scans of it there are", async () => {
   const { p } = await leechBeaten();
   p.assertSays('over', 'Scans: Mire Leech 1 of 2. There is an improvement to choose for one of your blueprints.');
 });
@@ -286,13 +286,13 @@ test('Enter and Esc leave the map alone while the ships to build are listed', as
   arkAt(p, c, 'planet');
   p.press('Enter');
   p.press('Space');
-  assert.equal(c.state.battle, null);
+  assert.equal(c.state.fight, null);
   assert.deepEqual([c.state.turn, p.game.campaign.list], [1, 'ships']);
   p.press('Escape');
   assert.deepEqual([p.game.overlay, p.game.campaign.list], ['campaign', null]);
 });
 
-/** A battle has just been won that makes every ship of the fleet an ace. */
+/** A fight has just been won that makes every ship of the fleet an ace. */
 async function acesMade() {
   const { p, c } = await campaign();
   for (const s of c.state.fleet) s.wins = 2;
@@ -329,10 +329,10 @@ async function allPerksPicked() {
   return s;
 }
 
-test('a battle that makes an ace says so', async () => {
+test('a fight that makes an ace says so', async () => {
   const { p } = await acesMade(),
     [ship] = p.game.campaign.run!.state.fleet;
-  p.assertSays('battle-news', `is an ace now: ${ship.name}.`);
+  p.assertSays('fight-news', `is an ace now: ${ship.name}.`);
 });
 
 test('back on the map, the perks of a new ace are up', async () => {
@@ -390,7 +390,7 @@ test('a screen reader hears the list of ships to build', async () => {
   p.assertStarts('announcer', `Build ships. 3 of 6 docks are free. You have ${c.state.metal} metal`);
 });
 
-/** A battle in which one of our ships was lost, and which was won once the ship that took its place was there. */
+/** A fight in which one of our ships was lost, and which was won once the ship that took its place was there. */
 async function wonWithAShipThatCameIn() {
   const { p, c } = await campaign();
   c.state.fleet.push({ id: 'iron_swarm', crew: 8 }, { id: 'iron_swarm', crew: 8 });
@@ -407,7 +407,7 @@ async function wonWithAShipThatCameIn() {
   return p;
 }
 
-test('a ship that comes in for one that is lost has won the battle too', async () => {
+test('a ship that comes in for one that is lost has won the fight too', async () => {
   const p = await wonWithAShipThatCameIn();
   assert.deepEqual(
     p.game.campaign.run!.state.fleet.map((s) => s.wins),
@@ -495,9 +495,9 @@ test('who waited has the new ship, and waits no more', async () => {
   assert.equal(ship.name, 'Plan B');
 });
 
-test('an ace with enough battles picks another perk', async () => {
+test('an ace with enough fights picks another perk', async () => {
   const { p } = await secondPerk();
-  p.assertSays('map-panel', 'Plan B has won 10 battles. Pick another perk for it.');
+  p.assertSays('map-panel', 'Plan B has won 10 fights. Pick another perk for it.');
 });
 
 test('without a flight school nothing is said of pods', async () => {

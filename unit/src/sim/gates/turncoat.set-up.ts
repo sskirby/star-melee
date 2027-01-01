@@ -1,4 +1,4 @@
-// Battles with a seat for an enemy ship that comes over, for the tests of it.
+// Fights with a seat for an enemy ship that comes over, for the tests of it.
 import { teamSeats, type Seat } from '../../../../src/sim/world/seats.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, put, weightless } from '../arena.ts';
@@ -9,7 +9,7 @@ const A = byId('iron_swarm'),
   C = byId('talon_interceptor');
 
 /** Two ships of the ark's against two of the enemy's three, the first of which is nearer. */
-export function battle(
+export function fight(
   theirs: FittedShip[] = [B, C, B],
   more: Partial<ConstructorParameters<typeof Fight>[2]> = {},
 ): Fight {

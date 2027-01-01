@@ -346,9 +346,9 @@ test('the market stays open after a trade, also once the work of the turn is don
   assert.ok(marketOf(c), 'also after the work of the turn');
 });
 
-test('there is no trading during a battle', () => {
+test('there is no trading during a fight', () => {
   const c = trading();
-  c.state.battle = 'flagship';
+  c.state.fight = 'flagship';
   assert.equal(marketOf(c), null);
   assert.equal(swapGoods(c, 0), null);
 });
@@ -404,18 +404,18 @@ function endTurnCaught(c: Campaign): void {
   const { ark } = c.state;
   Object.assign(c, {
     dominionMoves: () => {
-      c.state.battle = { caughtBy: ark };
+      c.state.fight = { caughtBy: ark };
       return { taken: [], raids: [], caught: true };
     },
   });
   c.endTurn();
 }
 
-test("an ark that is caught at the market finds the next turn's deal there after the battle", () => {
+test("an ark that is caught at the market finds the next turn's deal there after the fight", () => {
   const c = trading();
   buy(c, stalls(c).deal!);
   endTurnCaught(c);
-  c.state.battle = null; // (the battle is over)
+  c.state.fight = null; // (the fight is over)
   assert.deepEqual([stalls(c).turn, !!stalls(c).deal!.sold], [2, false]);
 });
 

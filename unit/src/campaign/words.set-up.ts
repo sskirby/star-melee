@@ -9,7 +9,7 @@ const { list: quests } = shippedCampaign().quests;
 /** As the game looks one up, which also asks for ships that there are not. */
 const shipOf = (id: string) => ships.find((s) => s.id === id);
 
-/** What the player reads of what came of something: of an act, a move, a battle or a turn. */
+/** What the player reads of what came of something: of an act, a move, a fight or a turn. */
 export const told = (came: unknown): string => outcomeText(came as Outcome, shipOf, quests);
 
 /** What the map's panel says of a hex: the ark's, if none is named. */

@@ -123,7 +123,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/app/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/ui/hud-ui.tsx`, and what changes on it every frame in `src/ui/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
-  take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign/campaign-battle.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
+  take the campaign first (`wayOf(c, patrol)`): its fights (`src/campaign/campaign-fight.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
 - **Computer pilot:** `src/ai/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
@@ -292,7 +292,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
-  of a battle. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
+  of a fight. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
   `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/held-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.

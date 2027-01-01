@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, RingGeometry } from 'three';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
-import { crewLeft } from '../../src/campaign/campaign-battle.ts';
+import { crewLeft } from '../../src/campaign/campaign-fight.ts';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { LOOK_AHEAD } from '../../src/sim/asteroid/forecast.ts';
 import type { WardView } from '../../src/render/views/ward.ts';
@@ -14,7 +14,7 @@ import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { rampUp } from '../../src/maths/curves.ts';
 import { atIt } from '../../unit/src/campaign/ward.set-up.ts';
 
-/** The quest's battle in the real game, drawn, 4 seconds in. */
+/** The quest's fight in the real game, drawn, 4 seconds in. */
 async function inGame() {
   const p = await openGame(),
     { game: g } = p;
@@ -110,7 +110,7 @@ function watchDisposal(geometry: { addEventListener(type: 'dispose', told: () =>
 for (const [how, ending, says] of [
   ['saved', 'the ship got away', /^It got away safely ?3 ships left\./],
   ['destroyed', 'the ship was destroyed', /^The ship was destroyed ?3 ships left\. The ark falls back\./],
-  ['alone', 'your ships are all lost', /^Battle lost ?The ark falls back, without a ship left/],
+  ['alone', 'your ships are all lost', /^Fight lost ?The ark falls back, without a ship left/],
 ] as const) {
   test(`in the game, the result says that ${ending}`, async () => {
     const saved = how === 'saved',

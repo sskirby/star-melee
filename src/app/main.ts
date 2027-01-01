@@ -285,7 +285,7 @@ export class Game extends MatchFlow {
     this.render();
   }
 
-  /** Would leaving the page lose a match, a run or a place in an online room? (Between its battles a campaign is saved.) */
+  /** Would leaving the page lose a match, a run or a place in an online room? (Between its fights a campaign is saved.) */
   get leavingLoses(): boolean {
     return (
       !!this.online ||
@@ -640,7 +640,7 @@ export class Game extends MatchFlow {
       own = (renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]));
     renderer.followed = this.rewatch.seat ?? (here.length === 1 ? (next[0] ?? here[0]) : null);
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.gauntlet.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
-    renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
+    renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a fight has up to six ships: with a bright ring on each, none stands out)
   }
 
   /** Have the renderer show this world, with the camera on its ships. */
@@ -692,7 +692,7 @@ export class Game extends MatchFlow {
         ...(fight && this.current?.reportInfo()),
         frames_played: this.played,
         last_frame_ms: Math.round(this.frameMs * 10) / 10,
-        // (On the menu computers fight in the background, and on the campaign's map until there has been a battle.)
+        // (On the menu computers fight in the background, and on the campaign's map until there has been a fight.)
         ...(world && {
           [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100,
           [fight ? 'in_fight' : 'in_background']: world.ships

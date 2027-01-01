@@ -35,7 +35,7 @@ export function shower(rules: GameConfig, hazards: 'low' | 'high', seed: number,
   );
 }
 /** Ships of one side with a ship to protect, and no other rocks than those sent at it. */
-export function battle({
+export function fight({
   fleet = [A],
   change = {},
   seed = 4,

@@ -77,7 +77,7 @@ export const beat = (w: Fight, ship: Fight['ships'][number]) => {
   w.step([{}]);
 };
 
-/** The battle has gone on for a while, with an escort left. */
+/** The fight has gone on for a while, with an escort left. */
 export function escorted() {
   const all = facing({ escort: true });
   standStill(all.w, 8);

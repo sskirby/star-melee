@@ -6,7 +6,7 @@ import { markHue, markSpot, markSpots, type Sides } from '../../../src/render/ro
 import { incoming } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson, near } from '../../support/helpers.ts';
-import { battle, rockAt } from '../sim/missions/ward.set-up.ts';
+import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -16,7 +16,7 @@ type Box = { left: number; top: number; width: number; height: number };
 
 /** A rock flies at the ship from far off. `spot`: where its seconds go in a view this high (`h`), around the ship. */
 function marked() {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     { arena } = w,
     [e] = w.wards,
     a = rockAt(w, 1000),
@@ -69,7 +69,7 @@ test('the mark of a rock turns redder as its time runs out', () => {
 
 /** A window as wide as the arena units it shows: 1600 x 900 of them, with its top left at 0, 0. `mark`: where the seconds go for a path through these points. */
 function screen() {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     { arena } = w,
     rock = rockAt(w, 1000);
   const view = { x: 0, y: 0, h: 900 },
@@ -178,7 +178,7 @@ test('the seconds go only so far from the rock', () => {
 
 /** Where the seconds go for several rocks at once, each with a path through these points. */
 function together(...paths: [number, number][][]) {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     rocks = paths.map((path) => ({
       asteroid: rockAt(w, 1000),
       seconds: 5,

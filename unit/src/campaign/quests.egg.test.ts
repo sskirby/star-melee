@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
-import { caughtBy } from '../../../src/campaign/campaign-battle.ts';
+import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { endBattle, noneLeft } from './battle-end.set-up.ts';
+import { endFight, noneLeft } from './fight-end.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';
 import { callOf, places, shipped, ships, upgrades } from './quests.set-up.ts';
 
@@ -149,7 +149,7 @@ test('a Kraken that reaches the ark catches it', () => {
   const news = c.endTurn();
   assert.deepEqual([news && news.caught, caughtBy(c)], [first.name, first]);
   assert.deepEqual(
-    c.battle!.teamFleets[1].map((s) => s.id),
+    c.fight!.teamFleets[1].map((s) => s.id),
     ['hive_kraken'],
   );
 });
@@ -163,7 +163,7 @@ test('a Kraken goes for where the ark is, not where it was', () => {
 });
 
 /** A Kraken has caught the ark. */
-function krakenBattle() {
+function krakenFight() {
   const at = withEgg(),
     [k] = at.krakens();
   closeIn(k);
@@ -172,14 +172,14 @@ function krakenBattle() {
 }
 
 test('a Kraken that is beaten is gone, and the quest goes on', () => {
-  const won = krakenBattle();
-  endBattle(won.c, { theirs: [0] });
+  const won = krakenFight();
+  endFight(won.c, { theirs: [0] });
   assert.deepEqual([won.krakens().length, won.c.state.quests!.length, won.c.scansOf('hive_kraken')!.has], [0, 1, 1]);
 });
 
 test('a Kraken that wins takes the egg', () => {
-  const lost = krakenBattle(),
-    came = endBattle(lost.c, { ours: noneLeft(lost.c), theirs: [5] });
+  const lost = krakenFight(),
+    came = endFight(lost.c, { ours: noneLeft(lost.c), theirs: [5] });
   assert.deepEqual(
     [came.quests, lost.c.state.quests, lost.krakens()],
     [[{ id: 'egg', how: 'failed', ship: 'hive_kraken' }], [], []],
@@ -187,12 +187,12 @@ test('a Kraken that wins takes the egg', () => {
 });
 
 test('with nobody left on either side, the egg is still there', () => {
-  const drawn = krakenBattle(),
-    even = endBattle(drawn.c, { ours: noneLeft(drawn.c), theirs: [0] });
+  const drawn = krakenFight(),
+    even = endFight(drawn.c, { ours: noneLeft(drawn.c), theirs: [0] });
   assert.deepEqual([even.quests, drawn.c.state.quests!.length, drawn.krakens()], [undefined, 1, []]);
 });
 
-test('two Krakens that reach an ark without ships at once take the egg, and there is no battle', () => {
+test('two Krakens that reach an ark without ships at once take the egg, and there is no fight', () => {
   const empty = withEgg(),
     [k] = empty.krakens();
   closeIn(k);

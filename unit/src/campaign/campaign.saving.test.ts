@@ -4,16 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCampaign } from '../../../src/campaign/campaign.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { guarded, raider, readBack, ships, swarm, there } from './campaign.set-up.ts';
 
-test('a campaign that was kept goes on as it was, even in the middle of a battle', () => {
+test('a campaign that was kept goes on as it was, even in the middle of a fight', () => {
   const c = there({ places: [guarded()] });
   c.act(0);
   const again = readBack(c)!;
-  assert.deepEqual([again.state, again.battle], [c.state, c.battle]);
+  assert.deepEqual([again.state, again.fight], [c.state, c.fight]);
   const next = [c, again].map((x) => {
-    endBattle(x, { ours: [8, 12], theirs: [0, 0] });
+    endFight(x, { ours: [8, 12], theirs: [0, 0] });
     x.endTurn();
     return x.state;
   });
@@ -54,9 +54,9 @@ test('a kept campaign that makes no sense is refused', () => {
     { places: [{ ...state.places[0], guards: [] }] },
     { places: [{ ...state.places[0], visited: 'yes' }] },
     { over: 'maybe' },
-    { battle: { option: 4 } },
-    { battle: 'flagship', fleet: [] },
-    { battle: { caughtBy: { row: 0, col: 0 } } },
+    { fight: { option: 4 } },
+    { fight: 'flagship', fleet: [] },
+    { fight: { caughtBy: { row: 0, col: 0 } } },
     { trail: { row: 99, col: 0 } },
     { spotted: { row: 99, col: 0 } },
     { home: { row: 99, col: 0 } },

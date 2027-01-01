@@ -53,15 +53,15 @@ function fleetOf(c: Campaign, ships: number): void {
 }
 
 for (const [name, ships, who, players] of [
-  ['a battle of the campaign that one player flies is counted as against the computer', 3, 'one', 'vs-ai'],
-  ['a battle of the campaign that two players fly is counted as theirs', 3, 'two', 'two-players'],
+  ['a fight of the campaign that one player flies is counted as against the computer', 3, 'one', 'vs-ai'],
+  ['a fight of the campaign that two players fly is counted as theirs', 3, 'two', 'two-players'],
   [
-    'with one ship in the fleet, a battle that is set for two players is counted as against the computer',
+    'with one ship in the fleet, a fight that is set for two players is counted as against the computer',
     1,
     'two',
     'vs-ai',
   ],
-  ['a battle of the campaign that the crew flies is counted as one between computers', 3, 'crew', 'ai-vs-ai'],
+  ['a fight of the campaign that the crew flies is counted as one between computers', 3, 'crew', 'ai-vs-ai'],
 ] as const)
   test(name, async () => {
     const p = await openGame(),
@@ -339,7 +339,7 @@ test('an online match is reported with how its connection held up', async () => 
   assert.deepEqual([attributes.online_ping_ms, attributes.online_delay_ms], [42, 50]);
 });
 
-test("a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn't", async () => {
+test("a fight under tweaked campaign rules is reported as tweaked, a duel beside them isn't", async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
   assert.ok(game.gauntlet.keepsRuns);
   assert.equal(game.fightTweaked, 'no');
@@ -447,7 +447,7 @@ test('online games that go over a limit, in what they ask of the page or in time
   assert.ok(JSON.stringify(over[0]).includes(ships[0]));
 });
 
-/** The Dominion's flagship catches the ark. With `end` 'won' the ark is ready for the battle, and else it has no fleet left for one. */
+/** The Dominion's flagship catches the ark. With `end` 'won' the ark is ready for the fight, and else it has no fleet left for one. */
 function flagshipCatchesTheArk(game: Game, end: 'won' | 'lost'): void {
   const { state, rules } = game.campaign.run!,
     { row, col } = state.ark;
@@ -473,7 +473,7 @@ test('a campaign is counted as it begins, and once as it ends', async () => {
     game.campaign.startNew(7);
     flagshipCatchesTheArk(game, end);
     if (end === 'won') {
-      game.campaign.startBattle();
+      game.campaign.startFight();
       p.destroy(...theirSeats(p));
     }
     assert.equal(game.state, 'over');

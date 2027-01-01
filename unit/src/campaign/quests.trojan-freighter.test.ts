@@ -5,7 +5,7 @@ import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, lend, nothing, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle, foesWith } from './battle-end.set-up.ts';
+import { crews, endFight, foesWith } from './fight-end.set-up.ts';
 import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
 
@@ -84,7 +84,7 @@ test('trojan freighter: after 3 turns the ship is back with metal, and the guard
 });
 
 test('trojan freighter: then the guards of the place have half their crew', () => {
-  const foes = mineAttacked().c.battle!.teamFleets[1];
+  const foes = mineAttacked().c.fight!.teamFleets[1];
   assert.ok(foes.length);
   for (const s of foes) assert.equal(s.aboard, Math.ceil(s.crew / 2));
 });
@@ -116,13 +116,13 @@ test("the last ship can't be lent", () => {
   assert.ok(!lend(c, q, 'iron_swarm'));
 });
 
-test('guards are short of crew for one battle only', () => {
+test('guards are short of crew for one fight only', () => {
   const c = start(),
     mine = placeOf(c, 'mine');
   mine.weak = 0.5;
   arkAt(c, mine);
   c.act(0);
-  endBattle(c, { theirs: foesWith(c, 3) });
+  endFight(c, { theirs: foesWith(c, 3) });
   assert.equal(mine.weak, undefined);
 });
 

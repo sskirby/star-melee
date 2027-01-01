@@ -226,7 +226,7 @@ for (const s of startsOf(rules))
 
 /** Is this place one of the Dominion's worlds, that weaken the flagship? */
 const isWorld = (c: Campaign, p: Campaign['state']['places'][number]) =>
-  !!(c.kindOf(p).weakens || c.kindOf(p).lastBattle);
+  !!(c.kindOf(p).weakens || c.kindOf(p).finalFight);
 
 /** Does each kind of thing so many times in a campaign. */
 const DO: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign, n: number) => void> = {

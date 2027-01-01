@@ -378,8 +378,8 @@ async function lettingGoIsNoClick(page: Page): Promise<void> {
   }
 }
 
-/** The battle counts down, and the word that launches the fleet flies out of the ship. */
-async function launchIntoBattle(page: Page): Promise<void> {
+/** The fight counts down, and the word that launches the fleet flies out of the ship. */
+async function launchIntoFight(page: Page): Promise<void> {
   await page.locator('#map-option-0').click();
   expect(await page.evaluate(() => window.starMelee.state)).toBe('playing');
   await expect(page.locator('#countdown')).toHaveText('3');
@@ -413,9 +413,9 @@ async function countdownFitsSmallWindows(page: Page): Promise<void> {
 }
 
 /** The ark helps once, by mouse: its buttons take no focus, which Space and Enter would press in the fight. */
-async function callTheArkInABattleWithAClock(page: Page): Promise<void> {
+async function callTheArkInAFightWithAClock(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Call the ark' }).click();
-  // (As if it were a battle in which the ark's ships have to hold out, with its clock.)
+  // (As if it were a fight in which the ark's ships have to hold out, with its clock.)
   await changeGame(page, (g) => {
     Object.assign(g.world!, { holdOut: { side: 0, seconds: g.world!.time + 80 } });
   });
@@ -565,8 +565,8 @@ async function sendingInTakesNoFocus(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 }
 
-/** The other side's ships are all shot down, ours unharmed, and the battle's result comes up. */
-async function winTheBattle(page: Page): Promise<void> {
+/** The other side's ships are all shot down, ours unharmed, and the fight's result comes up. */
+async function winTheFight(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window.starMelee.world!;
     w.ships.forEach((s, i) => {
@@ -577,8 +577,8 @@ async function winTheBattle(page: Page): Promise<void> {
   await frames(page, 240);
 }
 
-async function theBattleIsWonAndKept(page: Page): Promise<void> {
-  await winTheBattle(page);
+async function theFightIsWonAndKept(page: Page): Promise<void> {
+  await winTheFight(page);
   await page.getByRole('button', { name: 'To the map' }).click();
   expect(await page.evaluate(() => window.starMelee.campaign.mapCursor)).toBeNull();
   await expect(page.locator('#hex-info')).toContainText('Yours.');
@@ -588,7 +588,7 @@ async function theBattleIsWonAndKept(page: Page): Promise<void> {
   await expect(page.locator('#campaign-panel')).toContainText('1 place held');
 }
 
-test('a campaign by mouse: set off, move over the map, build a ship, fly a battle and go on after a reload', async ({
+test('a campaign by mouse: set off, move over the map, build a ship, fly a fight and go on after a reload', async ({
   page,
 }) => {
   await noPixels(page);
@@ -610,9 +610,9 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await test.step('letting go of it is no click', () => lettingGoIsNoClick(page));
 
   const size = page.viewportSize()!;
-  await test.step('the battle counts down from the ship', () => launchIntoBattle(page));
+  await test.step('the fight counts down from the ship', () => launchIntoFight(page));
   await test.step('the countdown fits small windows', () => countdownFitsSmallWindows(page));
-  await test.step('the ark is called', () => callTheArkInABattleWithAClock(page));
+  await test.step('the ark is called', () => callTheArkInAFightWithAClock(page));
   await test.step("the ark's bar covers nothing", () => theArkBarIsClear(page));
   await test.step('a take over covers nothing', () => takingOverIsClear(page));
   await test.step('a rebel has a box where there is room', () => aRebelHasABoxWhereThereIsRoom(page));
@@ -626,7 +626,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     Object.assign(g.world!, { holdOut: undefined });
   });
   await test.step('sending in a ship takes no focus', () => sendingInTakesNoFocus(page));
-  await test.step('the battle is won, and kept over a reload', () => theBattleIsWonAndKept(page));
+  await test.step('the fight is won, and kept over a reload', () => theFightIsWonAndKept(page));
 });
 
 /**
@@ -1471,7 +1471,7 @@ const loseACampaign = (page: Page) =>
   page.evaluate(() => {
     const g = window.starMelee;
     window.setOut(7);
-    g.portraits.clear(); // (as after a battle that began at once in a page just opened)
+    g.portraits.clear(); // (as after a fight that began at once in a page just opened)
     g.campaign.onMap((c) => {
       c.state.over = 'lost';
     });
@@ -1498,7 +1498,7 @@ async function theResultHasASmallMap(page: Page): Promise<void> {
   expect(await page.locator('#final-map').getAttribute('data-words')).toBeNull();
 }
 
-/** The result of a battle with the flagship, lost, with a time core to take it back with. */
+/** The result of a fight with the flagship, lost, with a time core to take it back with. */
 const loseToTheFlagshipWithATimeCore = (page: Page) =>
   page.evaluate(() => {
     const g = window.starMelee;
@@ -1506,19 +1506,19 @@ const loseToTheFlagshipWithATimeCore = (page: Page) =>
     const { state } = g.campaign.run!;
     state.ark = { ...state.flagship };
     g.campaign.onMap((c) => c.attackFlagship());
-    Object.assign(state, { before: structuredClone(state), battle: null, mods: [{ id: 'time', level: 1 }] });
+    Object.assign(state, { before: structuredClone(state), fight: null, mods: [{ id: 'time', level: 1 }] });
     g.showResult();
   });
 
-/** With a time core, the button on the result of a lost battle begins that again. */
-async function aTimeCoreBeginsTheBattleAgain(page: Page): Promise<void> {
+/** With a time core, the button on the result of a lost fight begins that again. */
+async function aTimeCoreBeginsTheFightAgain(page: Page): Promise<void> {
   await loseToTheFlagshipWithATimeCore(page);
   await page.locator('#btn-take-back').click();
   await expect
     .poll(() =>
       page.evaluate(() => {
         const g = window.starMelee;
-        return [g.state, g.campaign.run!.state.battle];
+        return [g.state, g.campaign.run!.state.fight];
       }),
     )
     .toEqual(['playing', 'flagship']);
@@ -1551,7 +1551,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await test.step('raising a mod by keyboard', () => raisingAModKeepsTheFocus(page));
   await test.step("the menu's cards", () => theMenusCardsTellOfTheShips(page));
   await test.step("the result's small map", () => theResultHasASmallMap(page));
-  await test.step('a time core', () => aTimeCoreBeginsTheBattleAgain(page));
+  await test.step('a time core', () => aTimeCoreBeginsTheFightAgain(page));
 });
 
 /** Where "End turn" is with this on the map's panel, over the map just begun. */

@@ -569,7 +569,7 @@ export class MapPainter {
       size = s * (body === 'star' ? 3 : 2.4);
     if (body === 'blackHole') picture(g, look, x, y, size);
     g.save();
-    g.globalCompositeOperation = 'lighter'; // (as bright as in a battle, where they glow)
+    g.globalCompositeOperation = 'lighter'; // (as bright as in a fight, where they glow)
     picture(g, look, x, y, size);
     g.restore();
   }

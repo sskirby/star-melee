@@ -503,7 +503,7 @@
     "trust": {
      "type": "object",
      "properties": {
-      "battle": {
+      "fight": {
        "$ref": "#/definitions/Count"
       },
       "quest": {
@@ -517,7 +517,7 @@
       }
      },
      "required": [
-      "battle",
+      "fight",
       "quest",
       "home",
       "homeLost"
@@ -846,7 +846,7 @@
     "drifts": {
      "$ref": "#/definitions/Count"
     },
-    "battle": {
+    "fight": {
      "type": "object",
      "properties": {
       "body": {
@@ -1568,7 +1568,7 @@
     "volley"
    ],
    "additionalProperties": false,
-   "description": "What the ark can do for its ships in a battle, once (src/fight-setup/ark-help.ts).",
+   "description": "What the ark can do for its ships in a fight, once (src/fight-setup/ark-help.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1639,7 +1639,7 @@
     "text"
    ],
    "additionalProperties": false,
-   "description": "An odd rule that battles have while a quest is on: what it does to every ship on both sides, and to the arena.",
+   "description": "An odd rule that fights have while a quest is on: what it does to every ship on both sides, and to the arena.",
    "patternProperties": {
     "^_": {}
    }
@@ -1674,7 +1674,7 @@
     },
     "odd": {
      "type": "boolean",
-     "description": "Battles have one of `quests.oddities` while it is on."
+     "description": "Fights have one of `quests.oddities` while it is on."
     },
     "chased": {
      "type": "object",
@@ -1831,7 +1831,7 @@
          "^_": {}
         }
        },
-       "description": "What is different about the guards of each battle after the first.",
+       "description": "What is different about the guards of each fight after the first.",
        "minItems": 1
       }
      },
@@ -2590,7 +2590,7 @@
     "weakens": {
      "$ref": "#/definitions/UpgradeStats"
     },
-    "lastBattle": {
+    "finalFight": {
      "type": "object",
      "properties": {
       "fewerEscorts": {

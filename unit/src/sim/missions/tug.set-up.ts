@@ -19,7 +19,7 @@ const A = byId('iron_swarm'),
   SIDES = [0, 0, 1, 1];
 
 /** Two against two with a wreck between them. Nobody is hurt, unless they are to be. `people`: the seats that aren't computers. */
-export function battle({
+export function fight({
   falls = false,
   people = [],
   rules = weightless as GameConfig,
@@ -58,7 +58,7 @@ export function atGate(w: Fight & { wreck: Wreck }, side: number): void {
 
 /** One of the others has the wreck on its line. `d`, the other of them, is near the first of ours. */
 export function towedByFoe() {
-  const w = battle({ rules: game }),
+  const w = fight({ rules: game }),
     [a, , c, d] = w.ships;
   beside(w, c);
   run(w, 0.05);

@@ -522,8 +522,8 @@ test('on the practice range a tap changes ships with a thumb on the stick', asyn
   await fingers.liftAll();
 });
 
-/** A battle against the flagship (three ships a side), or a duel, with the longest names there are. */
-const battleWithLongestNames = (page: Page, { duel = false } = {}) =>
+/** A fight against the flagship (three ships a side), or a duel, with the longest names there are. */
+const fightWithLongestNames = (page: Page, { duel = false } = {}) =>
   page.evaluate(
     ({ duel, mods }) => {
       const g = window.starMelee;
@@ -538,7 +538,7 @@ const battleWithLongestNames = (page: Page, { duel = false } = {}) =>
         c.state.escorts.length = 2;
         c.state.mods = mods;
       };
-      /** One ship a side of the battle that is on, with its way out and its help. */
+      /** One ship a side of the fight that is on, with its way out and its help. */
       const makeItADuel = () => {
         const {
           campaign: { help },
@@ -553,7 +553,7 @@ const battleWithLongestNames = (page: Page, { duel = false } = {}) =>
       g.startsIn = 0;
       for (const s of g.world!.ships) s.invuln = 999;
       g.tick(1 / 60);
-      g.toast('A note from the menu that is still up as the battle begins', 60_000);
+      g.toast('A note from the menu that is still up as the fight begins', 60_000);
     },
     { duel, mods: WELL_EQUIPPED },
   );
@@ -621,7 +621,7 @@ const endTheCountdown = (page: Page) =>
     window.starMelee.startsIn = 0;
   });
 
-test("in a battle of the campaign the ark's buttons are at the top edge, beside the pause button and clear of the ships' boxes", async ({
+test("in a fight of the campaign the ark's buttons are at the top edge, beside the pause button and clear of the ships' boxes", async ({
   page,
 }) => {
   await noPixels(page);
@@ -630,7 +630,7 @@ test("in a battle of the campaign the ark's buttons are at the top edge, beside 
   }); // (a window that fills the screen can't be given another size)
   await openGame(page);
   for (const duel of [false, true]) {
-    await battleWithLongestNames(page, { duel });
+    await fightWithLongestNames(page, { duel });
     const at = `${duel ? 'duel' : 'three a side'} at 844x390`,
       shut = await arkButtons(page);
     expect({ ...shut, lowest: 0 }, at).toEqual({ count: 2, pause: true, lowest: 0, covered: [] });
@@ -645,7 +645,7 @@ test("in a battle of the campaign the ark's buttons are at the top edge, beside 
   }
   await page.setViewportSize({ width: 568, height: 320 });
   // Short on a phone, whole for a screen reader and on a tablet. The pause button between them can still be tapped.
-  await battleWithLongestNames(page);
+  await fightWithLongestNames(page);
   await page.evaluate(() => window.starMelee.campaign.retreat());
   await page.getByRole('button', { name: 'Call the ark' }).tap();
   const reserve = page.getByRole('button', { name: 'Reserve stays home' });
@@ -2292,8 +2292,8 @@ test('a tap leaves no focus ring behind, and a key brings it back', async ({ pag
   expect(await ring('#btn-host')).toBe('none');
 });
 
-/** A battle against the flagship, with three repair crates aboard the ark, which has just been asked for help. */
-const battleWithRepairCrates = (page: Page) =>
+/** A fight against the flagship, with three repair crates aboard the ark, which has just been asked for help. */
+const fightWithRepairCrates = (page: Page) =>
   page.evaluate(() => {
     const g = window.starMelee;
     g.setMode('campaign');
@@ -2323,7 +2323,7 @@ test('on the narrowest phone the button for repair crates shows how many are lef
   await noPixels(page);
   await page.setViewportSize({ width: 667, height: 311 });
   await openGame(page);
-  await battleWithRepairCrates(page);
+  await fightWithRepairCrates(page);
   const button = page.locator('#btn-help-crate');
   await expect(button).toHaveText('Repair crate ×2');
   const { words, end } = await wordsAndRoom(button);

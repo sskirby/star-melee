@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-battle.ts';
+import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { actionsAt, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { type LastArk, leftBy } from '../../../src/campaign/last-ark.ts';
@@ -12,7 +12,7 @@ import { hexDistance } from '../../../src/maths/hex.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { begin, wreckOf } from './last-ark.set-up.ts';
@@ -112,29 +112,29 @@ test('a lost ark that never had an ace leaves none', () => {
   assert.equal(leaves({})!.ace, undefined);
 });
 
-/** The last battle, with the fleet's first ship an ace, ends with this much crew in each of its ships. */
-function lastBattle(crew: number[], more: Partial<CampaignState> = {}): Campaign {
+/** The final fight, with the fleet's first ship an ace, ends with this much crew in each of its ships. */
+function finalFight(crew: number[], more: Partial<CampaignState> = {}): Campaign {
   const c = begin(),
     { state } = c;
   Object.assign(state, { ...more, hunt: { goal: state.ark }, ark: { ...state.flagship } });
   state.fleet = crew.map((_, i) => ({ id: 'chrome_raider', crew: 5, ...(i ? {} : { ...PENNY, wins: 4 }) }));
   assert.ok(c.attackFlagship());
-  endBattle(c, { ours: crew, theirs: [50] });
+  endFight(c, { ours: crew, theirs: [50] });
   return c;
 }
 
-test('an ace who is lost in the last battle can be found in the wreck', () => {
-  assert.deepEqual(leftBy(lastBattle([0]).state, rules, ships)!.ace, PENNY);
+test('an ace who is lost in the final fight can be found in the wreck', () => {
+  assert.deepEqual(leftBy(finalFight([0]).state, rules, ships)!.ace, PENNY);
 });
 
 test('of two aces lost with their ships, the one with more wins is left', () => {
-  const after = (best: string, wins: number) => lastBattle([0, 5], { fallen: { name: best, wins } }).state.fallen!.name;
+  const after = (best: string, wins: number) => finalFight([0, 5], { fallen: { name: best, wins } }).state.fallen!.name;
   assert.equal(after('Last Word', 6), 'Last Word');
   assert.equal(after('Last Word', 2), PENNY.name);
 });
 
 test('an ace who got out in a pod is not among the lost', () => {
-  const { state } = lastBattle([0, 5], { mods: [{ id: 'school', level: 3 }] });
+  const { state } = finalFight([0, 5], { mods: [{ id: 'school', level: 3 }] });
   assert.equal(state.fleet[0].name, PENNY.name); // (who took over the ship that is left)
   assert.equal(state.fallen, undefined);
 });
@@ -157,14 +157,14 @@ test('an ace who lost a duel went with the captain who won it, and is not in the
   const c = begin(),
     duel = meetRival(c);
   Object.assign(c.state.fleet[0], { ...PENNY, wins: 4 });
-  assert.equal(c.act(duel), 'battle');
-  endBattle(c, { ours: [0], theirs: [5], flew: 1 });
+  assert.equal(c.act(duel), 'fight');
+  endFight(c, { ours: [0], theirs: [5], flew: 1 });
   assert.equal(c.state.fleet.length, 2);
   assert.equal(c.state.fallen, undefined);
 });
 
-test('an ace who comes home from a battle is not among the lost', () => {
-  assert.equal(lastBattle([5, 0]).state.fallen, undefined);
+test('an ace who comes home from a fight is not among the lost', () => {
+  assert.equal(finalFight([5, 0]).state.fallen, undefined);
 });
 
 // ---------------------------------------------------------------- the wreck on the map
@@ -187,7 +187,7 @@ const labels = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.label);
 /** What the player reads once they have saved this. */
 function saved(c: Campaign, option: number): string {
   const came = c.act(option);
-  assert.ok(came && came !== 'battle');
+  assert.ok(came && came !== 'fight');
   const boarded = c.board();
   return outcomeText({ ...came, ...(boarded ? { boarded: boarded.boarded } : {}) }, shipById, rules.quests.list);
 }
@@ -390,8 +390,8 @@ test('those who guard the wreck are scavengers, not the Dominion', () => {
 
 test('the scavengers have to be beaten first', () => {
   const c = atWreck(RICH, { guarded: true });
-  assert.equal(c.act(MOD), 'battle');
-  const came = endBattle(c, { ours: [5], theirs: wreckOf(c).guards[MOD].map(() => 0), flew: 1 });
+  assert.equal(c.act(MOD), 'fight');
+  const came = endFight(c, { ours: [5], theirs: wreckOf(c).guards[MOD].map(() => 0), flew: 1 });
   assert.ok(came.mods);
 });
 
@@ -401,7 +401,7 @@ test("if the guards' scans already gave what the player fought for, the rest is 
   wreck.guards = wreck.guards.map(() => ['scrap_krusha']);
   c.state.scans = { scrap_krusha: rules.blueprints.scans - 1 };
   c.act(PLANS);
-  endBattle(c, { ours: [5], theirs: [0], flew: 1 });
+  endFight(c, { ours: [5], theirs: [0], flew: 1 });
   assert.ok(c.state.blueprints.includes('scrap_krusha'));
   c.endTurn();
   assert.deepEqual(labels(c), ['Wake the ace', 'Take out one of its mods']);

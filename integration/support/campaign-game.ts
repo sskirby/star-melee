@@ -104,29 +104,29 @@ export function play(p: BareGame, config: BareGame['game']['ownConfig']): void {
   p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules, missions };
   p.game.useGameConfig(p.game.ownConfig);
 }
-/** Destroy these ships of the battle, and play on to its result. */
+/** Destroy these ships of the fight, and play on to its result. */
 export function lose(p: BareGame, ...ships: number[]): void {
   unhurt(p.game.world!.ships.filter((_, i) => !ships.includes(i))); // (from whatever is flying about)
   p.destroy(...ships);
 }
 
-/** Space has been pressed at a planet with guards, and the battle for it is on. */
-export async function inPlanetBattle() {
+/** Space has been pressed at a planet with guards, and the fight for it is on. */
+export async function inPlanetFight() {
   const { p, c } = await campaign(),
     planet = arkAt(p, c, 'planet'),
     foes = planet.guards[0].length;
   p.press('Space');
   return { p, c, planet, foes };
 }
-/** The result of the battle for a planet: won, with the second ship lost and the first left with 5 crew. */
+/** The result of the fight for a planet: won, with the second ship lost and the first left with 5 crew. */
 export async function planetWon() {
-  const s = await inPlanetBattle(),
+  const s = await inPlanetFight(),
     { p, planet } = s;
   p.game.world!.ships[0].crew = 5;
   lose(p, 1, ...planet.guards[0].map((_, i) => 3 + i));
   return s;
 }
-/** Back on the map after that battle. */
+/** Back on the map after that fight. */
 export async function mapAfterTheWin() {
   const s = await planetWon();
   s.p.tick(60);
@@ -142,7 +142,7 @@ export async function atTheLeech() {
   p.game.render();
   return { p, c };
 }
-/** The battle against it is won, and its result is up. */
+/** The fight against it is won, and its result is up. */
 export async function leechBeaten() {
   const s = await atTheLeech();
   s.p.press('Space');
@@ -152,7 +152,7 @@ export async function leechBeaten() {
 
 /** Whether the element with this id is in the campaign's screen. */
 export const onScreen = (p: BareGame, id: string) => p.html('id="campaign"').includes(`id="${id}"`);
-/** Send the ark at the flagship, and return the world of that battle. */
+/** Send the ark at the flagship, and return the world of that fight. */
 export function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
   c.state.ark = { ...c.state.flagship };
   p.game.campaign.onMap((x) => x.attackFlagship(), crewFlies);
@@ -160,10 +160,10 @@ export function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
 }
 
 /**
- * The ark does something (`option`, the first if left out) at the first place of this kind, which comes to a battle, past its countdown.
+ * The ark does something (`option`, the first if left out) at the first place of this kind, which comes to a fight, past its countdown.
  * `guards`: the ships that wait there, in place of those that were drawn. `crewFlies`: as the player has set it, if left out.
  */
-export function battleAt(
+export function fightAt(
   p: BareGame,
   c: Campaign,
   kind: string,
@@ -186,11 +186,11 @@ export function tickUnhurt(p: BareGame, done: () => boolean, most: number): void
   }, most);
 }
 
-/** The seats of the other side's ships in the battle. */
+/** The seats of the other side's ships in the fight. */
 export const theirSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side ? [i] : []));
-/** The seats of the ark's ships in the battle, and of those who are on its side. */
+/** The seats of the ark's ships in the fight, and of those who are on its side. */
 export const ourSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side ? [] : [i]));
-/** This ship has flown out of the battle. */
+/** This ship has flown out of the fight. */
 export const gotOut = (ship: Ship): void => void Object.assign(ship, { alive: false, flewOff: true });
 /** The ship in this seat is a rebel's, who joins in, and no ship of the fleet. */
 export const makeRebel = (world: Fight, seat: number): void => void Object.assign(world.seats[seat], { joins: true });

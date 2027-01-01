@@ -97,7 +97,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
   );
 }
 
-/** In a battle of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
+/** In a fight of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
 const besideArk = (g: Game) =>
   g.touchUi &&
   (g.overlay === null || g.overlay === 'pause') &&

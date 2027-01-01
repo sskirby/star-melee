@@ -1,4 +1,4 @@
-// Battles that can be left, for the tests of it.
+// Fights that can be left, for the tests of it.
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../../src/sim/world/seats.ts';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
@@ -19,7 +19,7 @@ const A = byId('iron_swarm'),
   SIDES = [0, 0, 1, 1];
 
 /** Two ships and two more to come against two. */
-export function battle(more: WorldOptions = {}, rules: GameConfig = weightless): Fight {
+export function fight(more: WorldOptions = {}, rules: GameConfig = weightless): Fight {
   const teamFleets = more.teamFleets ?? [
       [A, B, B, A],
       [B, B, A],
@@ -46,7 +46,7 @@ export function openWayOut(w: Fight): Fight {
 
 /** The first ship, with 3 crew, has flown into the open gate. */
 export function oneAway() {
-  const w = battle(),
+  const w = fight(),
     [a, b] = w.ships;
   a.crew = 3;
   openWayOut(w);

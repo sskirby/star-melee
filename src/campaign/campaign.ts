@@ -2,11 +2,11 @@
 // Dominion, turns the metal and crew it finds into ships, and has to beat the flagship, which comes after the ark once the alarm is full.
 //
 // A turn: move the ark, do one thing at the place it is on, build and crew ships at any time, end the turn.
-// `Campaign` has the rules and nothing of how battles are flown: `battle` says what the next one starts with, and
+// `Campaign` has the rules and nothing of how fights are flown: `fight` says what the next one starts with, and
 // `settle` takes how it ended. Everything that changes is in `state`, plain JSON that a browser can keep (`parseCampaign`).
 //
-// What is about one subject has a file of its own, with functions that take the campaign first: battles
-// (src/campaign/campaign-battle.ts), the Dominion's ships and where they go (src/campaign/dominion.ts), quests, factions, markets, rivals...
+// What is about one subject has a file of its own, with functions that take the campaign first: fights
+// (src/campaign/campaign-fight.ts), the Dominion's ships and where they go (src/campaign/dominion.ts), quests, factions, markets, rivals...
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
@@ -55,7 +55,7 @@ import {
   sizeOf,
   type TrustNews,
 } from './factions.ts';
-import { battleOf, type CampaignBattle, foeName, settled, shareGuards } from './campaign-battle.ts';
+import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
@@ -97,7 +97,7 @@ import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 export interface FleetShip {
   id: string;
   crew: number;
-  /** Battles that it has won and come home from. */
+  /** Fights that it has won and come home from. */
   wins?: number;
   /** How many of those were not in the player's fleet: what an ace of the start or a captain who joins comes with. */
   winsElsewhere?: number;
@@ -133,11 +133,11 @@ export interface Place extends Hex {
   market?: Stalls;
   /** The quest (id) that they are after the ark for. They know where it is, and are gone once the quest is over. */
   after?: string;
-  /** How much of their crew its guards start a battle with, if a quest has weakened them: 0.5 is half. */
+  /** How much of their crew its guards start a fight with, if a quest has weakened them: 0.5 is half. */
   weak?: number;
 }
 
-/** What the battle that is on is for: an option of the place where the ark is, ships that caught it (and where they are), a quest (id), or the flagship. */
+/** What the fight that is on is for: an option of the place where the ark is, ships that caught it (and where they are), a quest (id), or the flagship. */
 export type Cause = { option: number } | { caughtBy: Hex } | { quest: string } | 'flagship';
 
 export interface CampaignState {
@@ -150,7 +150,7 @@ export interface CampaignState {
   crew: number;
   alarm: number;
   ark: Hex;
-  /** Where the ark was before its last move: it falls back there from a lost battle. */
+  /** Where the ark was before its last move: it falls back there from a lost fight. */
   from: Hex;
   /** How many hexes the ark has gone this turn. */
   moved: number;
@@ -168,11 +168,11 @@ export interface CampaignState {
   modDraws?: number;
   /** The rare mod that this campaign had for the ark was on offer. */
   rareOffered?: boolean;
-  /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
+  /** It began with one ship in a fight and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
   grows?: boolean;
   /** The crews of its ships are as large as their size makes them in the campaign (`sizes`). Missing in one from before that. */
   sized?: boolean;
-  /** Two players fly the battles (left out for one, or the crew). Kept, so that a battle under way is the same after the page is loaded again. */
+  /** Two players fly the fights (left out for one, or the crew). Kept, so that a fight under way is the same after the page is loaded again. */
   pilots?: 2;
   /** Aces who got home without their ship, and wait for another. */
   waiting?: Pilot[];
@@ -220,7 +220,7 @@ export interface CampaignState {
   home?: Hex;
   /** Who flies with the flagship (ids). */
   escorts: string[];
-  /** The rebels (ids) that are left to join in the battle against it. All that there were at first, if left out. */
+  /** The rebels (ids) that are left to join in the fight against it. All that there were at first, if left out. */
   rebels?: string[];
   /** The way it set off (`id` of a start in the rules). The one that is open to all, if left out. */
   start?: string;
@@ -235,20 +235,20 @@ export interface CampaignState {
   given?: string[];
   /** It was played with tweaked rules or ships at some time, so it unlocks no start. */
   tweaked?: boolean;
-  battle: Cause | null;
-  /** The campaign as it was in the battle that was just lost, until the turn ends: it can be taken back (`takeBack`). */
+  fight: Cause | null;
+  /** The campaign as it was in the fight that was just lost, until the turn ends: it can be taken back (`takeBack`). */
   before?: CampaignState;
-  /** The turns in which the ark last took a battle back, and last jumped. */
+  /** The turns in which the ark last took a fight back, and last jumped. */
   tookBack?: number;
   jumped?: number;
-  /** The battle that is on has an odd rule, though the quest that made it so ended as the turn began. */
+  /** The fight that is on has an odd rule, though the quest that made it so ended as the turn began. */
   odd?: boolean;
   /** Where the Dominion last saw the ark, until its ships have looked there. */
   trail?: Hex | null;
   /** The same, also after they have. */
   spotted?: Hex;
-  /** How many battles there have been. */
-  battles: number;
+  /** How many fights there have been. */
+  fights: number;
   over: 'won' | 'lost' | null;
 }
 
@@ -281,10 +281,10 @@ export interface Outcome {
   noShipFor?: number;
   /** The name of a place whose guards are weaker now. */
   weakened?: string;
-  /** The battle was won, even if nobody of the ark's is left of it: the end of a quest's. */
+  /** The fight was won, even if nobody of the ark's is left of it: the end of a quest's. */
   won?: boolean;
-  /** It was a battle, and not won. */
-  lostBattle?: boolean;
+  /** It was a fight, and not won. */
+  lostFight?: boolean;
   /** Crew that the ark's sick bay has saved. */
   saved?: number;
   /** There is a mod to pick for the ark. */
@@ -324,7 +324,7 @@ export interface Outcome {
   told?: { name: string; marked: number; gone: boolean };
   /** It had to stop short of something unexplored: its name. */
   blocked?: string;
-  /** Ships of the Dominion are where it went, and there is more to tell than that: a battle is on. With their name, if they aren't the Dominion's. */
+  /** Ships of the Dominion are where it went, and there is more to tell than that: a fight is on. With their name, if they aren't the Dominion's. */
   met?: boolean | string;
   /** It has come out of a black hole, or of a gate. */
   through?: 'hole' | 'gate' | 'jump';
@@ -349,9 +349,9 @@ const REDRAWS = { most: 80, least: 5 };
 const REDRAW_WORK = 260_000;
 export const redrawsOf = (hexes: number, places: number): number =>
   clamp(Math.floor(REDRAW_WORK / (hexes * Math.max(1, places))), REDRAWS.least, REDRAWS.most);
-/** How far apart the seeds of a campaign's battles are. */
+/** How far apart the seeds of a campaign's fights are. */
 export const SEED_STEP = 7919;
-/** Sets the draws of blueprints apart from those of the map and the battles. */
+/** Sets the draws of blueprints apart from those of the map and the fights. */
 const BLUEPRINT_SEED = 0xb1e;
 /** The same for improvements. */
 const IMPROVEMENT_SEED = 0x1f3;
@@ -389,7 +389,7 @@ export class Campaign {
   get difficulty(): CampaignDifficulty {
     return difficultyOf(this.rules, this.state.difficulty);
   }
-  /** How many players fly the battles to come: each has a ship in it from the start, whatever launch bays there are. */
+  /** How many players fly the fights to come: each has a ship in it from the start, whatever launch bays there are. */
   get pilots(): number {
     return this.state.pilots ?? 1;
   }
@@ -466,8 +466,8 @@ export class Campaign {
         places,
         flagship,
         escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng),
-        battle: null,
-        battles: 0,
+        fight: null,
+        fights: 0,
         over: null,
         terrain: drawTerrain(rules, places, ark, flagship, seed),
         ...(wreck ? { lastArk: structuredClone(last) } : {}),
@@ -542,7 +542,7 @@ export class Campaign {
   get launches(): number {
     return clamp(Math.max(this.ark.wing, this.pilots), 1, MOST_LAUNCHES);
   }
-  /** How many ships the enemies have in a battle at this hex at a time. */
+  /** How many ships the enemies have in a fight at this hex at a time. */
   enemyLaunches(at: Hex): number {
     const fewer = this.state.probed?.includes(this.indexOf(at))
       ? workingOf(this).reduce((n, m) => n + (m.fewerProbed ?? 0), 0)
@@ -640,7 +640,7 @@ export class Campaign {
   }
   /** May the player do anything on the map now? */
   private get free(): boolean {
-    return !this.state.over && !this.state.battle;
+    return !this.state.over && !this.state.fight;
   }
 
   /** The ark can still move once it has done something. */
@@ -666,7 +666,7 @@ export class Campaign {
       : null;
   }
 
-  /** Ships of the Dominion that are at this hex now: some that go about, or the flagship. The ark doesn't get past them without a battle. */
+  /** Ships of the Dominion that are at this hex now: some that go about, or the flagship. The ark doesn't get past them without a fight. */
   foesAt(at: Hex): Place | 'flagship' | undefined {
     return sameHex(at, this.state.flagship) ? 'flagship' : this.patrols.find((p) => sameHex(p, at));
   }
@@ -723,7 +723,7 @@ export class Campaign {
 
   /**
    * Move the ark, as far as nothing unexplored is in its way. Returns whether it could, or what came of it: the end of a
-   * quest, or what the terrain does with it. Where ships of the Dominion are, a battle begins (`battle`).
+   * quest, or what the terrain does with it. Where ships of the Dominion are, a fight begins (`fight`).
    */
   move(to: Hex): boolean | Outcome {
     const way = this.reach.get(this.indexOf(to)),
@@ -752,10 +752,10 @@ export class Campaign {
     return { steps: end < 0 ? way.length : end + 1 };
   }
 
-  /** The battle with whoever is where the ark has just come, if anyone is. `known`: the player knew. Returns what came of the way there, or true if there is only the battle to go on with. */
+  /** The fight with whoever is where the ark has just come, if anyone is. `known`: the player knew. Returns what came of the way there, or true if there is only the fight to go on with. */
   private runInto(known: boolean, came: Outcome | null): true | Outcome | null {
     if (!this.meet()) return came;
-    // (The battle takes the rest of the turn, so there is no swinging round a star.)
+    // (The fight takes the rest of the turn, so there is no swinging round a star.)
     if (came?.swung) {
       delete this.state.swung;
       delete came.swung;
@@ -764,13 +764,13 @@ export class Campaign {
     return !known || came?.quests ? { ...(came ?? nothing()), met: foeName(this) } : true;
   }
 
-  /** Begin the battle with the ships of the Dominion that are where the ark has come to. Returns whether there are any. */
+  /** Begin the fight with the ships of the Dominion that are where the ark has come to. Returns whether there are any. */
   private meet(): boolean {
     const { state } = this,
       foes = this.foesAt(state.ark);
     if (!foes || !state.fleet.length) return false;
     state.acted = false; // (an ark that can still move after it has done something fights whoever it runs into)
-    return foes === 'flagship' ? this.attackFlagship() : this.act(fightOf(foes)) === 'battle';
+    return foes === 'flagship' ? this.attackFlagship() : this.act(fightOf(foes)) === 'fight';
   }
 
   /** The ark comes to a hex. Returns what came of that. */
@@ -819,7 +819,7 @@ export class Campaign {
       !this.keepsOff(to)
     );
   }
-  /** Jump there. Where ships of the Dominion are, a battle begins. Returns whether it could, or what came of it, as `move` does. */
+  /** Jump there. Where ships of the Dominion are, a fight begins. Returns whether it could, or what came of it, as `move` does. */
   jump(to: Hex): boolean | Outcome {
     const { state } = this,
       known = this.knows(to);
@@ -953,10 +953,10 @@ export class Campaign {
   }
 
   /**
-   * Do one of the options. If someone is there to stop it, a battle begins (`battle`), and `settle` ends it.
-   * Otherwise it is done at once. Returns what came of it, 'battle', or null if it can't be done.
+   * Do one of the options. If someone is there to stop it, a fight begins (`fight`), and `settle` ends it.
+   * Otherwise it is done at once. Returns what came of it, 'fight', or null if it can't be done.
    */
-  act(option: number): Outcome | 'battle' | null {
+  act(option: number): Outcome | 'fight' | null {
     if (!this.options[option] || this.needsShips(option)) return null;
     if (this.options[option].market || this.options[option].trades) return null; // (src/campaign/market.ts, src/campaign/rival.ts)
     if (nothingLeft(this, this.here!, option)) return null;
@@ -964,7 +964,7 @@ export class Campaign {
     if (this.here!.guards[option].length) {
       this.state.acted = true;
       this.begin({ option });
-      return 'battle';
+      return 'fight';
     }
     this.state.acted = true;
     return this.gain(this.here!, option, []);
@@ -986,11 +986,11 @@ export class Campaign {
     return this.free;
   }
 
-  /** Begin the battle of a quest where the ark is. If nobody is there to beat, that is done at once. Returns whether it could, or what came of it. */
+  /** Begin the fight of a quest where the ark is. If nobody is there to beat, that is done at once. Returns whether it could, or what came of it. */
   fightFor(q: QuestState): boolean | Outcome {
     if (!mayFight(this, q)) return false;
     this.state.acted = true;
-    // (The ship that is in it flies again: it is the first of the fleet for as long as the battle lasts.)
+    // (The ship that is in it flies again: it is the first of the fleet for as long as the fight lasts.)
     if (q.entered) this.state.fleet.unshift(q.entered);
     delete q.entered;
     if (!hasFoes(this, q)) return winQuest(this, q) ?? true;
@@ -1009,7 +1009,7 @@ export class Campaign {
     );
   }
 
-  /** Begin the last battle. Returns whether there is a ship to fly it. */
+  /** Begin the final fight. Returns whether there is a ship to fly it. */
   attackFlagship(): boolean {
     if (!this.canAttackFlagship || !this.state.fleet.length) return false;
     this.state.acted = true;
@@ -1017,11 +1017,11 @@ export class Campaign {
     return true;
   }
 
-  /** A battle is on, until `settle` ends it. (Whether it uses up the ark's turn is `acted`, which is for the caller to set.) */
+  /** A fight is on, until `settle` ends it. (Whether it uses up the ark's turn is `acted`, which is for the caller to set.) */
   begin(cause: Cause): void {
     delete this.state.before;
-    this.state.battle = cause;
-    this.state.battles++;
+    this.state.fight = cause;
+    this.state.fights++;
     this.state.busy = true;
   }
 
@@ -1203,15 +1203,15 @@ export class Campaign {
     this.state.trail = this.state.spotted = this.state.ark;
   }
 
-  // -------------------------------------------------------------- the flagship, and the battle that is on (src/campaign/campaign-battle.ts)
+  // -------------------------------------------------------------- the flagship, and the fight that is on (src/campaign/campaign-fight.ts)
 
   /** Is this a kind of place that makes a difference to the flagship while the player holds it? */
   weakens(place: Place): boolean {
     return weakensFlagship(this.kindOf(place));
   }
-  /** What the places held change in the battle against it. */
-  get changes(): NonNullable<CampaignPlace['lastBattle']>[] {
-    return this.state.places.flatMap((p) => (p.held ? (this.kindOf(p).lastBattle ?? []) : []));
+  /** What the places held change in the fight against it. */
+  get changes(): NonNullable<CampaignPlace['finalFight']>[] {
+    return this.state.places.flatMap((p) => (p.held ? (this.kindOf(p).finalFight ?? []) : []));
   }
 
   /** Who flies with the flagship now (ids): without those that the places held keep away. */
@@ -1260,21 +1260,21 @@ export class Campaign {
     return isTrial(this.kindOf(place), option) && this.isDuel(place, option);
   }
 
-  /** The battle that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
-  get battle(): CampaignBattle | null {
-    return battleOf(this);
+  /** The fight that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
+  get fight(): CampaignFight | null {
+    return planFight(this);
   }
 
-  /** What the terrain around the ark does to a battle there. What it is in counts before what is beside it. */
-  get setting(): NonNullable<CampaignTerrain['battle']> {
+  /** What the terrain around the ark does to a fight there. What it is in counts before what is beside it. */
+  get setting(): NonNullable<CampaignTerrain['fight']> {
     const { ark } = this.state,
       beside = this.near(ark)
         .flatMap((h) => this.terrainAt(h))
         .filter((t) => isSolid(t));
-    return Object.assign({}, ...[...beside, ...this.terrainAt(ark)].map((t) => t.battle ?? {}));
+    return Object.assign({}, ...[...beside, ...this.terrainAt(ark)].map((t) => t.fight ?? {}));
   }
 
-  /** The battle is over, with this much crew left in each ship of both sides (`crewLeft`), after this many of ours came in (`flewIn`). `held`: ours lasted, or the convoy is through, whoever of theirs is left. `stopped`: how many of its transports ours have stopped. `rebels`: those who are left (ids). `taken`: the others have towed the wreck away. Returns what came of it. */
+  /** The fight is over, with this much crew left in each ship of both sides (`crewLeft`), after this many of ours came in (`flewIn`). `held`: ours lasted, or the convoy is through, whoever of theirs is left. `stopped`: how many of its transports ours have stopped. `rebels`: those who are left (ids). `taken`: the others have towed the wreck away. Returns what came of it. */
   settle(
     crew: readonly (readonly number[])[],
     flew = this.launches,
@@ -1286,26 +1286,26 @@ export class Campaign {
     const { state } = this,
       before = this.takeBackWait === null ? structuredClone(state) : undefined;
     const came = both(settled(this, crew, flew, held, stopped, rebels, taken), this.board())!; // (once all that came of it is in the fleet)
-    if (came.lostBattle && before) state.before = before;
+    if (came.lostFight && before) state.before = before;
     this.allSettleIn();
     return came;
   }
-  /** Why the ark couldn't take back a battle that is lost now: null if it could, how many turns it takes until it can again, or false if it has nothing for that. */
+  /** Why the ark couldn't take back a fight that is lost now: null if it could, how many turns it takes until it can again, or false if it has nothing for that. */
   get takeBackWait(): number | false | null {
     return this.waitFor('takesBack', this.state.tookBack);
   }
-  /** Is there a battle to take back? The one that was just lost, also if the campaign was lost with it, while the ark still has what it takes. */
+  /** Is there a fight to take back? The one that was just lost, also if the campaign was lost with it, while the ark still has what it takes. */
   get canTakeBack(): boolean {
-    return !!this.state.before && !this.state.battle && this.takeBackWait === null;
+    return !!this.state.before && !this.state.fight && this.takeBackWait === null;
   }
-  /** Take it back: everything but who flies is as it was in that battle, which is on again, and goes another way. Returns whether it could. */
+  /** Take it back: everything but who flies is as it was in that fight, which is on again, and goes another way. Returns whether it could. */
   takeBack(): boolean {
     const { state, pilots } = this,
       { before } = state;
     if (!this.canTakeBack) return false;
     for (const k of Object.keys(state)) delete (state as Partial<CampaignState>)[k as keyof CampaignState];
-    // (One battle more, or the computers would fly this one just as before.)
-    Object.assign(state, before, { battles: before!.battles + 1, tookBack: before!.turn });
+    // (One fight more, or the computers would fly this one just as before.)
+    Object.assign(state, before, { fights: before!.fights + 1, tookBack: before!.turn });
     this.pilots = pilots;
     return true;
   }
@@ -1338,7 +1338,7 @@ export class Campaign {
     return [...this.state.fleet, ...questsOf(this).flatMap((q) => q.lent ?? q.entered ?? [])];
   }
 
-  /** How many battles a ship has to win to be an ace. */
+  /** How many fights a ship has to win to be an ace. */
   get winsForAce(): number {
     return Math.max(
       1,
@@ -1379,7 +1379,7 @@ export class Campaign {
     return shuffled(open ?? [], rng)[0];
   }
   private aceRng(ship: FleetShip): Rng {
-    return this.rngFor(ACE_SEED + this.state.battles * 7 + this.allShips.indexOf(ship));
+    return this.rngFor(ACE_SEED + this.state.fights * 7 + this.allShips.indexOf(ship));
   }
   /** A few perks that this ace hasn't, to choose one of. Returns whether there are any. */
   private offerPerks(ship: FleetShip, rng: Rng = this.aceRng(ship)): boolean {
@@ -1504,7 +1504,7 @@ export class Campaign {
     return ids.flatMap((id) => this.shipOf(id) ?? []);
   }
 
-  /** The ships that start in the next battle. */
+  /** The ships that start in the next fight. */
   get wing(): ShipConfig[] {
     return this.state.fleet.slice(0, this.launches).map((s) => this.builtAs(s));
   }
@@ -1771,7 +1771,7 @@ export class Campaign {
     };
   }
 
-  /** End the turn: income comes in and the Dominion moves. False if it can't end: in a battle, or once it is all over. */
+  /** End the turn: income comes in and the Dominion moves. False if it can't end: in a fight, or once it is all over. */
   endTurn(): DominionNews | false {
     if (!this.free) return false;
     const { state, calms } = this; // (it lies low for as long as it has done nothing, which the new turn forgets)
@@ -1785,7 +1785,7 @@ export class Campaign {
     openStalls(this);
     const news = dominionMoves(this),
       all = both(both(came, news.came ?? null), this.board());
-    if (state.battle && odd) state.odd = true; // (as the player was told)
+    if (state.fight && odd) state.odd = true; // (as the player was told)
     return { ...news, ...(all ? { came: all } : {}) };
   }
 
@@ -1835,7 +1835,7 @@ const sum = (a: ConvoyGift, b: ConvoyGift): ConvoyGift =>
 /** Which option of a place its ships guard, or -1 if there are none left. */
 export const fightOf = (place: Place): number => place.guards.findIndex((g) => g.length > 0);
 
-const weakensFlagship = (kind: CampaignPlace): boolean => !!kind.weakens || !!kind.lastBattle;
+const weakensFlagship = (kind: CampaignPlace): boolean => !!kind.weakens || !!kind.finalFight;
 
 const cheapest = (ships: readonly ShipConfig[]): ShipConfig => ships.reduce((a, b) => (b.score < a.score ? b : a));
 
@@ -2024,7 +2024,7 @@ export function parseCampaign(
   const s = readState(text, rules, ships, upgrades);
   if (!s) return null;
   visitHere(s);
-  keepBattleToTakeBack(s, rules, ships, upgrades);
+  keepFightToTakeBack(s, rules, ships, upgrades);
   const campaign = new Campaign(rules, ships, s, upgrades);
   if (!s.sized) growCrews(campaign, ships, upgrades);
   turnPartsIntoMods(campaign);
@@ -2042,11 +2042,18 @@ function readState(
   upgrades: readonly GauntletUpgrade[],
 ): CampaignState | null {
   try {
-    const s: CampaignState = JSON.parse(text ?? 'null');
+    const s = withFights(JSON.parse(text ?? 'null'));
     return fits(s, rules, ships, upgrades) ? s : null;
   } catch {
     return null;
   } // (it is no JSON, or something is missing in it)
+}
+
+/** A campaign kept by a release that called its fights battles has them under the names of now. */
+function withFights(kept: CampaignState & { battle?: Cause | null; battles?: number }): CampaignState {
+  if (!kept || !('battle' in kept)) return kept;
+  const { battle = null, battles = 0, ...others } = kept;
+  return { ...others, fight: battle, fights: battles };
 }
 
 /** In a campaign kept by a release that didn't keep track of where the ark has been, it has at least been where it is. */
@@ -2056,7 +2063,7 @@ function visitHere(s: CampaignState): void {
 }
 
 /** What there is to go back to is a campaign as well: it is read like one, and let go if it makes no sense. */
-function keepBattleToTakeBack(
+function keepFightToTakeBack(
   s: CampaignState,
   rules: CampaignRules,
   ships: readonly ShipConfig[],
@@ -2064,7 +2071,7 @@ function keepBattleToTakeBack(
 ): void {
   const before =
     s.before && parseCampaign(JSON.stringify({ ...s.before, before: undefined }), rules, ships, upgrades)?.state;
-  if (before?.battle) s.before = before;
+  if (before?.fight) s.before = before;
   else delete s.before;
 }
 
@@ -2139,7 +2146,7 @@ function fits(
     factionsFit(s.factions ?? [], rules, is) &&
     terrainFits(s.terrain ?? [], rules.terrain) &&
     probesFit(s.probes, is) &&
-    (s.battle === null || battleFits(s, s.battle, rules)) // (last, as it takes the places and quests to make sense)
+    (s.fight === null || fightFits(s, s.fight, rules)) // (last, as it takes the places and quests to make sense)
   );
 }
 
@@ -2156,7 +2163,7 @@ function checksFor({ map: { width, height } }: CampaignConfig, ships: readonly S
 
 /** What is counted, and what the ark has so much of. */
 const countsFit = (s: CampaignState, { count, amount }: Checks): boolean =>
-  [s.seed, s.turn, s.moved, s.battles].every(count) &&
+  [s.seed, s.turn, s.moved, s.fights].every(count) &&
   count(s.shipsLost ?? 0) &&
   [s.questsDone, s.swung, s.tookBack, s.jumped].every((n) => n === undefined || count(n)) &&
   [s.metal, s.crew, s.alarm].every(amount) &&
@@ -2265,11 +2272,11 @@ function placeFits(p: Place, quests: readonly QuestState[], rules: CampaignConfi
   );
 }
 
-/** Is there somebody to fight in the battle that is on, and a ship to fly it? */
-function battleFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boolean {
+/** Is there an enemy in the fight that is on, and a ship to fly it? */
+function fightFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boolean {
   const fleet = s.fleet.length > 0;
   if (cause === 'flagship') return fleet;
-  if ('quest' in cause) return questBattleFits(s, cause.quest, rules);
+  if ('quest' in cause) return questFightFits(s, cause.quest, rules);
   const kind = (p: Place) => rules.places.find((k) => k.id === p.kind)!;
   if ('caughtBy' in cause)
     return fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p).moves && fightOf(p) >= 0);
@@ -2278,8 +2285,8 @@ function battleFits(s: CampaignState, cause: Cause, rules: CampaignConfig): bool
   if (!here || here.held || !guards.length) return false;
   return fleet || (guards.length === 1 && isTrial(kind(here), cause.option));
 }
-/** The same for the battle of this quest (id). */
-function questBattleFits({ quests = [], fleet }: CampaignState, id: string, rules: CampaignConfig): boolean {
+/** The same for the fight of this quest (id). */
+function questFightFits({ quests = [], fleet }: CampaignState, id: string, rules: CampaignConfig): boolean {
   const q = quests.find((one) => one.id === id),
     fight = q && rules.quests.list.find((one) => one.id === id)!.steps[q.step].fight;
   if (!fight) return false;

@@ -96,7 +96,7 @@ export const near = (a: number, b: number, off: number, what?: string) =>
 let held: { make: () => Promise<unknown>; made: Promise<unknown> } | undefined;
 /**
  * Sets a slow situation up once, for tests next to each other that look at it: building the hulls for a first frame takes
- * about 100 ms, and those of a campaign's battle half a second.
+ * about 100 ms, and those of a campaign's fight half a second.
  */
 export function shared<T>(make: () => Promise<T>): () => Promise<T> {
   return () => {
@@ -105,7 +105,7 @@ export function shared<T>(make: () => Promise<T>): () => Promise<T> {
   };
 }
 
-/** The battle of the flagship, in a new campaign with a well-equipped fleet, flown by the player or by the crew. `escorts`: how many come along. */
+/** The fight of the flagship, in a new campaign with a well-equipped fleet, flown by the player or by the crew. `escorts`: how many come along. */
 export function attackFlagship(k: Game, crewFlies = false, escorts?: number): void {
   k.setMode('campaign');
   setOut(k);

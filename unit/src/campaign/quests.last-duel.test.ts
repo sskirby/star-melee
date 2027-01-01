@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, stepOf } from '../../../src/campaign/quests.ts';
 import { equip } from './equipped.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { crews, endFight } from './fight-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { go, lastDuel } from './quests.set-up.ts';
 
@@ -19,7 +19,7 @@ function duelling() {
 function winDuel(at: ReturnType<typeof lastDuel>): Outcome {
   go(at);
   assert.ok(at.c.fightFor(at.q));
-  return endBattle(at.c, { ours: [3], theirs: [0] });
+  return endFight(at.c, { ours: [3], theirs: [0] });
 }
 /** The duel was won with 3 crew left. `before`: the fleet's crew until then. */
 function duelWon() {
@@ -62,7 +62,7 @@ test("the last duel can't be fought after other work in the same turn", () => {
 
 test('the last duel is the first ship alone against the captain', () => {
   assert.deepEqual(
-    duelling().c.battle!.teamFleets.map((f) => f.map((s) => s.id)),
+    duelling().c.fight!.teamFleets.map((f) => f.map((s) => s.id)),
     [['iron_swarm'], ['kharr_raptor']],
   );
 });
@@ -120,11 +120,11 @@ test('the words of the last duel say that a blueprint you have by the end is ano
   assert.ok(text.includes('or another ship if you can build it already'), text);
 });
 
-test("a battle that is lost ends the quest, and the ships that weren't in it are fine", () => {
+test("a fight that is lost ends the quest, and the ships that weren't in it are fine", () => {
   const { c } = duelling(),
     before = crews(c),
     { from } = c.state;
-  const came = endBattle(c, { ours: [0], theirs: [4] });
+  const came = endFight(c, { ours: [0], theirs: [4] });
   assert.deepEqual(
     [came.lost, came.quests, came.scanned],
     [['iron_swarm'], [{ id: 'last-duel', how: 'failed', ship: 'kharr_raptor' }], undefined],

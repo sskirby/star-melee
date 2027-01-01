@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
 import { openGame, words, type BareGame, paused } from '../support/bare-game.ts';
-import { campaign, inPlanetBattle } from '../support/campaign-game.ts';
+import { campaign, inPlanetFight } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy } from '../../unit/src/sim/arena.ts';
 import type { Point } from '../../src/sim/space/motion.ts';
@@ -1034,7 +1034,7 @@ const LEAVING: [string, () => Promise<{ p: BareGame }>, boolean][] = [
   ['in a fight that is paused', async () => ({ p: await paused() }), true],
   ['between two fights of the gauntlet', between, true],
   ["on the campaign's map, which is saved", campaign, false],
-  ['in a battle of the campaign', inPlanetBattle, true],
+  ['in a fight of the campaign', inPlanetFight, true],
   [
     'in an online room, picking ships',
     async () => {

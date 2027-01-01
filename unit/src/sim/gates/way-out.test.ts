@@ -1,4 +1,4 @@
-// Leaving a battle of the campaign (src/sim/gates/way-out.ts): a key held for a moment opens a gate some way off, and the ships that fly into it get away.
+// Leaving a fight of the campaign (src/sim/gates/way-out.ts): a key held for a moment opens a gate some way off, and the ships that fly into it get away.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
@@ -11,7 +11,7 @@ import type { ShipConfig } from '../../../../src/config/types.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import { byId, calm, destroy, eventsOf, run, playOut } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
-import { battle, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
+import { fight, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -23,7 +23,7 @@ const A = byId('iron_swarm'),
 const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 /** The way out has just been called, round a planet with a belt of mines. `far`: how far from the gate something is. */
 function called(seed: number) {
-  const w = battle({ seed, mines: { count: 16, spec: campaign.mines } }, calm);
+  const w = fight({ seed, mines: { count: 16, spec: campaign.mines } }, calm);
   assert.ok(callWayOut(w, 0));
   const gate = wayOutOf(w, 0)!;
   return { w, gate, far: (at: { x: number; y: number }) => w.arena.distance(gate, at) };
@@ -86,7 +86,7 @@ test('a ship that was on its way in does not come once the way out is called', (
 /** Two against two, the way out open, and our first ship gone through it. */
 function firstGone(): Fight {
   const w = openWayOut(
-    battle({
+    fight({
       teamFleets: [
         [A, B],
         [B, B],
@@ -120,7 +120,7 @@ const MIXED: ShipConfig[][] = [
 ];
 
 test('nothing is won over a convoy that got no harm, by beating the others after getting away', () => {
-  const w = openWayOut(battle({ convoy: { side: 1, count: 3, spec: campaign.convoys }, teamFleets: MIXED }));
+  const w = openWayOut(fight({ convoy: { side: 1, count: 3, spec: campaign.convoys }, teamFleets: MIXED }));
   into(w, ...w.ships.slice(0, 2));
   run(w, 0.05);
   destroy(w, ...w.ships.slice(2));
@@ -128,8 +128,8 @@ test('nothing is won over a convoy that got no harm, by beating the others after
   assert.deepEqual([w.over, w.winner], [true, -1]);
 });
 
-test('nobody leaves any more once the battle is decided', () => {
-  const w = openWayOut(battle({ teamFleets: MIXED })),
+test('nobody leaves any more once the fight is decided', () => {
+  const w = openWayOut(fight({ teamFleets: MIXED })),
     [a, , ...foes] = w.ships;
   destroy(w, ...foes);
   run(w, 0.05);
@@ -140,7 +140,7 @@ test('nobody leaves any more once the battle is decided', () => {
 
 /** The way out called with the enemy on every other side: only the way past the central body would be further from them. */
 function calledAway(seed: number) {
-  const w = battle({ seed }, game),
+  const w = fight({ seed }, game),
     [a] = w.ships;
   w.ships.slice(2).forEach((s, i) => {
     const at = w.arena.pointFrom(a, w.arena.bearing(w.centralBody, a), 500 + i * 60);
@@ -174,7 +174,7 @@ test('the gate keeps clear of the ship in a small arena', () => {
   const rules = structuredClone(calm);
   Object.assign(rules.arena, { width: 2400, height: 1200 });
   for (const seed of FORTY_SEEDS) {
-    const w = battle({ seed }, rules);
+    const w = fight({ seed }, rules);
     callWayOut(w, 0);
     assert.ok(w.arena.distance(wayOutOf(w, 0)!, w.ships[0]) > 600, `seed ${seed}`);
   }
@@ -187,7 +187,7 @@ const round = (w: Fight, i: number, far: number): Point =>
 // (A ship by the belt of mines, with an enemy behind it, would have it come out in there.)
 test('the gate keeps out of the belt of mines, though the enemy is behind a ship that is by it', () => {
   for (let i = 0; i < 24; i++) {
-    const w = battle({ mines: { count: 16, spec: campaign.mines } }, calm),
+    const w = fight({ mines: { count: 16, spec: campaign.mines } }, calm),
       at = round(w, i, 1300),
       back = round(w, i, 1700);
     w.arena.place(w.ships[0], at.x, at.y);
@@ -200,7 +200,7 @@ test('the gate keeps out of the belt of mines, though the enemy is behind a ship
 
 /** The first ship, which was winding up a shot and had hold of an enemy, has flown into the open gate. */
 function gone() {
-  const w = openWayOut(battle()),
+  const w = openWayOut(fight()),
     [a] = w.ships;
   a.spool = {} as Ship['spool'];
   a.tractorTarget = w.ships[2] as Ship['tractorTarget'];
@@ -235,7 +235,7 @@ function sendOutCrew(w: Fight): void {
 }
 
 test('people out in drones go home with the ship that leaves', () => {
-  const w = battle({
+  const w = fight({
       teamFleets: [
         [CARRIER, B],
         [B, A],
@@ -252,25 +252,25 @@ test('people out in drones go home with the ship that leaves', () => {
   assert.deepEqual([a.flewOff, a.crew], [true, CARRIER.crew]);
 });
 
-test('a battle that is decided can not be left any more', () => {
-  const w = battle();
+test('a fight that is decided can not be left any more', () => {
+  const w = fight();
   w.endTimer = 1;
   assert.ok(!callWayOut(w, 0));
 });
 
 test('a side without a ship there can not leave', () => {
-  const w = battle();
+  const w = fight();
   for (const s of w.ships.slice(0, 2)) s.alive = false;
   assert.ok(!callWayOut(w, 0));
 });
 
-test('a battle with no way out can not be left', () => {
-  assert.ok(!callWayOut(battle({ wayOut: undefined }), 0));
+test('a fight with no way out can not be left', () => {
+  assert.ok(!callWayOut(fight({ wayOut: undefined }), 0));
 });
 
-/** A battle to hold out in, our first ship gone through the way out, and the second too unless it is to `stay`: held and winner. */
+/** A fight to hold out in, our first ship gone through the way out, and the second too unless it is to `stay`: held and winner. */
 function holdingOut(stay: boolean) {
-  const w = openWayOut(battle({ holdOut: { side: 0, seconds: openSeconds + 1 } })),
+  const w = openWayOut(fight({ holdOut: { side: 0, seconds: openSeconds + 1 } })),
     [a, b] = w.ships;
   into(w, a);
   if (!stay) into(w, b);
@@ -288,8 +288,8 @@ test('somebody who stays holds out, also for those who are away', () => {
 });
 
 // (Nobody else is there: only lasting wins.)
-test('getting away from a battle that goes on to the end wins nothing', () => {
-  const w = battle({ holdOut: { side: 0, seconds: 60, toTheEnd: true }, teamFleets: MIXED });
+test('getting away from a fight that goes on to the end wins nothing', () => {
+  const w = fight({ holdOut: { side: 0, seconds: 60, toTheEnd: true }, teamFleets: MIXED });
   for (const s of w.ships.slice(2)) s.alive = false;
   openWayOut(w);
   into(w, ...w.ships.slice(0, 2));
@@ -298,7 +298,7 @@ test('getting away from a battle that goes on to the end wins nothing', () => {
 });
 
 test('whoever leaves a convoy has not stopped it, and has lost', () => {
-  const w = openWayOut(battle({ convoy: { side: 1, count: 3, spec: campaign.convoys } }));
+  const w = openWayOut(fight({ convoy: { side: 1, count: 3, spec: campaign.convoys } }));
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
   assert.deepEqual([w.over, w.held, w.winner, w.convoys[0].caught], [true, false, 1, 0]);

@@ -94,7 +94,7 @@ test('the end of a quest is heard, in place of the move that led to it', async (
   assert.deepEqual(cues, ['moved', 'questDone']);
 });
 
-/** The Mire Leech has been saved in the battle that was all of its quest, and the result is up. */
+/** The Mire Leech has been saved in the fight that was all of its quest, and the result is up. */
 async function leechSaved() {
   const { p, c } = await campaign();
   arkAt(p, c, 'call').quest = { id: 'borrowed-wings', ship: 'mire_leech' };
@@ -107,14 +107,14 @@ async function leechSaved() {
   return p;
 }
 
-test('a quest that a battle finished is heard once the map is back', async () => {
+test('a quest that a fight finished is heard once the map is back', async () => {
   const p = await leechSaved(),
     cues = sounds(p);
   pressWhenReady(p);
   assert.deepEqual(cues, ['questDone']);
 });
 
-test('a battle without a quest brings no sound to the map', async () => {
+test('a fight without a quest brings no sound to the map', async () => {
   const { p } = await planetWon(),
     cues = sounds(p);
   pressWhenReady(p);
@@ -129,7 +129,7 @@ test('a quest of the last campaign is not heard on the map of a new one', async 
   assert.deepEqual(cues, []);
 });
 
-test('a quest is not heard when the battle that finished it is taken back', async () => {
+test('a quest is not heard when the fight that finished it is taken back', async () => {
   const p = await leechSaved(),
     c = p.game.campaign.run!,
     cues = sounds(p);

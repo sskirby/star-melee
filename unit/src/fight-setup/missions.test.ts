@@ -15,7 +15,7 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Skill } from '../../../src/config/types.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 const loaded = loadConfig(readJson),
   {
     campaign,
@@ -29,7 +29,7 @@ const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } 
   missionFight(mine, ships, { id, level }, ours, players, seed);
 /** The world in which this fight is flown. */
 const worldOf = ({ seats, setting, ...options }: ReturnType<typeof fight>) =>
-  new Fight(rules, seats, { ...options, seed: 3, theme: battleTheme(rules, 'normal', 3, setting) });
+  new Fight(rules, seats, { ...options, seed: 3, theme: fightTheme(rules, 'normal', 3, setting) });
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
 const crewOf = (id: string, players: number, level: Skill = 'normal') =>
   fight(id, { players, level }).teamFleets[THEIRS][0].crew;

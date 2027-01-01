@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
-import { foeName } from '../../../src/campaign/campaign-battle.ts';
+import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { giveFor, stepOf, walkAway, type QuestState } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { crews, endFight } from './fight-end.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';
 import {
   ALL_MODS,
@@ -114,7 +114,7 @@ function secondDuel() {
 function tournamentWon() {
   const all = secondDuel(),
     { c, q, foes } = all;
-  endBattle(c, { ours: [4], theirs: [0], flew: 1 });
+  endFight(c, { ours: [4], theirs: [0], flew: 1 });
   foes.push(q.guards![0]);
   return { ...all, came: round(all, 1) };
 }
@@ -139,9 +139,9 @@ test('tournament: a campaign can be kept between two duels', () => {
 
 test('tournament: the next duel is in the same turn, for the same ship with the crew it has left', () => {
   const { c, first, foes } = secondDuel();
-  assert.ok(reload(c), 'also during a battle');
+  assert.ok(reload(c), 'also during a fight');
   assert.deepEqual(
-    c.battle!.teamFleets.map((f) => f.map((s) => [s.id, s.aboard])),
+    c.fight!.teamFleets.map((f) => f.map((s) => [s.id, s.aboard])),
     [[[first.id, 6]], [[foes[1], undefined]]],
   );
 });
@@ -149,7 +149,7 @@ test('tournament: the next duel is in the same turn, for the same ship with the 
 test('tournament: the second duel is against an easy challenger, with no help from the ark', () => {
   const { c } = secondDuel();
   assert.deepEqual(
-    [c.battle!.seats.map((s) => s.skill), c.battle!.help, foeName(c)],
+    [c.fight!.seats.map((s) => s.skill), c.fight!.help, foeName(c)],
     [['normal', 'easy'], undefined, 'Challenger'],
   );
 });
@@ -392,7 +392,7 @@ function twoRounds() {
 
 /** The first round is won with 5 crew left. */
 const winRound = ({ c, q }: ReturnType<typeof twoRounds>) =>
-  endBattle(c, { ours: [5], theirs: q.guards!.map(() => 0), flew: 1 });
+  endFight(c, { ours: [5], theirs: q.guards!.map(() => 0), flew: 1 });
 /** The first round was won, and the second has begun. */
 function secondRound() {
   const all = twoRounds();
@@ -403,7 +403,7 @@ function secondRound() {
 
 test('a duel is against the Dominion unless the card says who', () => {
   const { c, q } = twoRounds();
-  assert.deepEqual([c.battle!.seats[1].skill, foeName(c)], ['easy', true]);
+  assert.deepEqual([c.fight!.seats[1].skill, foeName(c)], ['easy', true]);
   stepOf(c, q).fight!.foe = '';
   assert.equal(foeName(c), true);
 });
@@ -411,7 +411,7 @@ test('a duel is against the Dominion unless the card says who', () => {
 test('each round of a duel has a skill of its own, and draws its foe anew', () => {
   const { c, q, before } = secondRound();
   assert.notEqual(q.guards![0], before);
-  assert.equal(c.battle!.seats[1].skill, 'hard');
+  assert.equal(c.fight!.seats[1].skill, 'hard');
 });
 
 test('a step can follow the last round of a duel', () => {

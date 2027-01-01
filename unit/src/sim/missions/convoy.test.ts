@@ -28,7 +28,7 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
 import { radians } from '../../../../src/maths/angles.ts';
-import { battle, firstIn, stop } from './convoy.set-up.ts';
+import { fight, firstIn, stop } from './convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -45,7 +45,7 @@ const transportsFor = (w: Fight, s: Ship) => w.hostileTargets(s).filter((t) => t
 
 /** A convoy of three that nobody stops, flown until the first one is away: when each came in, and where the first one was. */
 function crossing(seed: number) {
-  const w = battle(3, { seed, spec: { ...spec, aside: seed === 1 ? 9999 : spec.aside } }),
+  const w = fight(3, { seed, spec: { ...spec, aside: seed === 1 ? 9999 : spec.aside } }),
     [c] = w.convoys,
     came: number[] = [],
     track: Point[] = [];
@@ -108,7 +108,7 @@ test('a transport that is stopped leaves through a gate of those who did it', ()
 });
 
 test('one that is stopped in the step in which it would get away is only stopped', () => {
-  const w = battle(2),
+  const w = fight(2),
     [c] = w.convoys;
   until(w, () => w.transports.length === 2, 10);
   w.transports[0].travelled = c.length;
@@ -129,7 +129,7 @@ test('the last one stopped with nobody left to have it ends nothing by itself', 
 
 /** A transport has just come in, and what was heard as it did has been heard. */
 function justIn(): Fight {
-  const w = battle(2, { spec: { ...spec, first: 0 } });
+  const w = fight(2, { spec: { ...spec, first: 0 } });
   w.drainEvents();
   run(w, w.dt);
   return w;
@@ -200,7 +200,7 @@ function hashWith(w: Fight, thing: object, field: string): number | string {
 }
 
 test("a transport that comes in changes the world's fingerprint", () => {
-  const w = battle(1),
+  const w = fight(1),
     was = hashWorld(w);
   until(w, () => w.transports.length > 0);
   assert.notEqual(was, hashWorld(w));
@@ -247,7 +247,7 @@ test("homing shots go for the nearest of the enemy's ships and transports", () =
 
 /** The escort of a convoy was beaten after a second, and there has been time for the fight to end. */
 function unescorted(): Fight {
-  const w = battle();
+  const w = fight();
   run(w, 1);
   lose(w, 2);
   playOut(w);

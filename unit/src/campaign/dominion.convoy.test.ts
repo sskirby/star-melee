@@ -40,7 +40,7 @@ function wayCleared() {
 }
 
 test('a convoy never runs into the ark, nor tells where it is', () => {
-  inItsWay((c) => assert.deepEqual([c.battle, c.state.trail ?? null], [null, null]));
+  inItsWay((c) => assert.deepEqual([c.fight, c.state.trail ?? null], [null, null]));
 });
 
 test('a convoy never comes for the ark', () => {

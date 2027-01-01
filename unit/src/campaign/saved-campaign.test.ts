@@ -11,11 +11,11 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Campaign, parseCampaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { type CampaignBattle, howItWent } from '../../../src/campaign/campaign-battle.ts';
+import { type CampaignFight, howItWent } from '../../../src/campaign/campaign-fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { endBattle, noneLeft } from './battle-end.set-up.ts';
+import { endFight, noneLeft } from './fight-end.set-up.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -27,12 +27,12 @@ const loaded = loadConfig(readJson),
   } = loaded,
   rules = campaignRules(loaded);
 
-/** What is worth having an example of: everything that is saved, and each kind of battle. */
+/** What is worth having an example of: everything that is saved, and each kind of fight. */
 const traits = (s: CampaignState): string[] => [
   ...Object.entries(s)
     .filter(([, value]) => value && (!Array.isArray(value) || value.length))
     .map(([key]) => key),
-  ...(s.battle ? [`battle: ${typeof s.battle === 'string' ? s.battle : Object.keys(s.battle)[0]}`] : []),
+  ...(s.fight ? [`fight: ${typeof s.fight === 'string' ? s.fight : Object.keys(s.fight)[0]}`] : []),
 ];
 /** Those of these campaigns that have something which none before them has. */
 function withSomethingNew(all: readonly CampaignState[], known = new Set<string>()): CampaignState[] {
@@ -43,7 +43,7 @@ function withSomethingNew(all: readonly CampaignState[], known = new Set<string>
   });
 }
 
-/** Has a computer play three campaigns, and returns how they stood at every turn and battle. It wins all battles, some with the loss of a ship. (And one more: withRareMods.) */
+/** Has a computer play three campaigns, and returns how they stood at every turn and fight. It wins all fights, some with the loss of a ship. (And one more: withRareMods.) */
 function playSome(): CampaignState[] {
   const all: CampaignState[] = [],
     [first] = rules.starts,
@@ -64,9 +64,9 @@ function playSome(): CampaignState[] {
       keep();
       playTurn(
         c,
-        (battle) => {
+        (fight) => {
           keep();
-          return wonAtOnce(battle, c.state.battles % 3 === 0);
+          return wonAtOnce(fight, c.state.fights % 3 === 0);
         },
         bold,
       );
@@ -88,17 +88,17 @@ function withRareMods(): CampaignState[] {
   ];
   c.state.seen.push(flagship.row * rules.map.width + flagship.col);
   c.jump(flagship);
-  endBattle(c, { ours: noneLeft(c), theirs: c.battle!.teamFleets[1].map((s) => s.crew) });
+  endFight(c, { ours: noneLeft(c), theirs: c.fight!.teamFleets[1].map((s) => s.crew) });
   keep();
   c.takeBack();
   keep();
   return all;
 }
-/** A battle that is broken off as soon as it begins, which takes no time. */
-const brokenOff = (battle: CampaignBattle) => howItWent(worldOf(game, battle));
-/** Such a battle as if it had been won. `costly`: with the loss of the first ship, if there is more than one. */
-function wonAtOnce(battle: CampaignBattle, costly: boolean): ReturnType<typeof brokenOff> {
-  const [[ours, theirs], ...rest] = brokenOff(battle),
+/** A fight that is broken off as soon as it begins, which takes no time. */
+const brokenOff = (fight: CampaignFight) => howItWent(worldOf(game, fight));
+/** Such a fight as if it had been won. `costly`: with the loss of the first ship, if there is more than one. */
+function wonAtOnce(fight: CampaignFight, costly: boolean): ReturnType<typeof brokenOff> {
+  const [[ours, theirs], ...rest] = brokenOff(fight),
     left = ours.map((crew, i) => (i === 0 && ours.length > 1 && costly ? 0 : crew));
   return [[left, theirs.map(() => 0)], ...rest];
 }
@@ -130,9 +130,14 @@ function load(state: CampaignState): Campaign {
   return c;
 }
 
+/** What a release that called fights battles has saved. */
+type WithBattles = { battle?: CampaignState['fight']; battles?: number };
+/** The fight that a saved campaign is in, whatever that release called it. */
+const fightIn = (saved: CampaignState & WithBattles) => saved.fight ?? saved.battle;
+
 for (const [release, states] of saves) {
   for (const [nth, saved] of states.entries()) {
-    const name = `campaign ${nth + 1} of release ${release} (turn ${saved.turn}${saved.battle ? ', in a battle' : ''})`;
+    const name = `campaign ${nth + 1} of release ${release} (turn ${saved.turn}${fightIn(saved) ? ', in a fight' : ''})`;
 
     test(`${name} loads with everything that was saved`, () => {
       assert.deepEqual(lostOf(saved), []);
@@ -140,17 +145,17 @@ for (const [release, states] of saves) {
 
     test(`${name} can be played on`, () => {
       const c = load(saved);
-      if (c.battle) c.settle(...brokenOff(c.battle));
+      if (c.fight) c.settle(...brokenOff(c.fight));
       if (c.state.over === null) playTurn(c, brokenOff);
       assert.ok(c.state.over !== null || c.state.turn === saved.turn + 1);
     });
 
-    if (saved.battle) test(`${name} is still in it`, () => assert.ok(load(saved).battle));
+    if (fightIn(saved)) test(`${name} is still in it`, () => assert.ok(load(saved).fight));
 
     test(`${name} is the same when this release saves it and loads it again`, () => {
       const c = load(saved),
         again = load(c.state);
-      assert.deepEqual([again.state, again.battle], [c.state, c.battle]);
+      assert.deepEqual([again.state, again.fight], [c.state, c.fight]);
     });
   }
 }
@@ -200,7 +205,7 @@ const EVERYTHING: Optional = {
   tookBack: 3,
   jumped: 4,
   get before() {
-    return { ...PLAIN, battle: 'flagship' as const };
+    return { ...PLAIN, fight: 'flagship' as const };
   },
 };
 const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
@@ -227,6 +232,7 @@ function lostOf(saved: CampaignState): string[] {
   allowOtherCrews(was, now, c);
   allowScansUsed(was, now);
   asMods(was);
+  asFights(was);
   return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
 }
 
@@ -264,6 +270,15 @@ function asMods(was: CampaignState): void {
   delete (was as { plans?: string[] }).plans;
 }
 
+/** Fights were called battles, also in what there is to take back. */
+function asFights(was: CampaignState & WithBattles): void {
+  if (was.before) asFights(was.before);
+  if (!('battle' in was)) return;
+  Object.assign(was, { fight: was.battle, fights: was.battles });
+  delete was.battle;
+  delete was.battles;
+}
+
 /** Is all of `saved` still in `now`? There may be more. */
 function holds(now: unknown, saved: unknown): boolean {
   if (typeof saved !== 'object' || saved === null) return now === saved;
@@ -285,3 +300,20 @@ for (const damaged of ['waiting', 'acesLost'])
     c.board();
     assert.ok(c.honourAll()[0].name);
   });
+
+/** A campaign in its third fight, as it was saved when fights were called battles. */
+function savedInABattle(): string {
+  const { fight, fights, ...others } = { ...PLAIN, fight: 'flagship', fights: 3 };
+  return JSON.stringify({ ...others, battle: fight, battles: fights });
+}
+test('a campaign that was saved in a battle goes on in that fight', () =>
+  assert.equal(parseCampaign(savedInABattle(), rules, ships, upgrades)!.state.fight, 'flagship'));
+test('the battles that a campaign had are counted as fights', () =>
+  assert.equal(parseCampaign(savedInABattle(), rules, ships, upgrades)!.state.fights, 3));
+test('a campaign that was saved with battles is saved with fights from then on', () => {
+  const { state } = parseCampaign(savedInABattle(), rules, ships, upgrades)!;
+  assert.deepEqual(
+    [...Object.keys(state)].filter((key) => key.startsWith('battle')),
+    [],
+  );
+});

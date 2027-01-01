@@ -26,7 +26,7 @@ export interface Left {
   mods?: ArkMod[];
 }
 
-/** What the battle for it calls those who have found it. */
+/** What the fight for it calls those who have found it. */
 export const SCAVENGERS = 'Scavengers';
 
 /** The better of two aces: the one with more wins. */

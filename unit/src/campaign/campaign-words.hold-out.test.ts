@@ -1,8 +1,8 @@
-// What the player reads of a battle that is won by lasting (src/campaign/campaign-words.ts).
+// What the player reads of a fight that is won by lasting (src/campaign/campaign-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, optionText } from '../../../src/campaign/campaign-words.ts';
+import { fightResult, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
@@ -36,6 +36,6 @@ test('where the fight goes to the end, the choice says only that the ships are t
 
 test('the result says whether you held out or beat them all', () => {
   const { c } = heldStation();
-  assert.equal(battleResult(c, 'won', true).title, 'You held out');
-  assert.equal(battleResult(c, 'won').title, 'Battle won');
+  assert.equal(fightResult(c, 'won', true).title, 'You held out');
+  assert.equal(fightResult(c, 'won').title, 'Fight won');
 });

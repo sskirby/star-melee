@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { both, nothing } from '../../../src/campaign/quests.ts';
-import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { endFight, foesWith } from './fight-end.set-up.ts';
 import { answerCall, entered, go, round, shipped, start } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';
 
@@ -44,7 +44,7 @@ test('an ace who waits gets the ship that a quest gives', () => {
   c.state.waiting = waiting();
   go({ c, q });
   assert.ok(c.fightFor(q));
-  const came = endBattle(c, { ours: [5], theirs: foesWith(c, 0), flew: 1 });
+  const came = endFight(c, { ours: [5], theirs: foesWith(c, 0), flew: 1 });
   assert.deepEqual(
     [came.boarded, c.state.fleet.map((s) => s.name), c.state.waiting],
     [[{ id: 'iron_swarm', name: 'Plan B' }], ['Last Word', 'Plan B'], undefined],

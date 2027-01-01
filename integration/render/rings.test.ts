@@ -1,5 +1,5 @@
 // What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the rings and numbers
-// that show the player's own ship, at the start and in a battle of the campaign.
+// that show the player's own ship, at the start and in a fight of the campaign.
 // Nothing is drawn (integration/support/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -147,7 +147,7 @@ function frameByFrame<T>(k: Game, frames: number, read: () => T): T[] {
     return read();
   });
 }
-/** Which ships of the flagship's battle have a start ring to be seen. */
+/** Which ships of the flagship's fight have a start ring to be seen. */
 function pointedOut(k: Game, crewFlies: boolean): boolean[] {
   attackFlagship(k, crewFlies);
   k.setRendering(true);
@@ -155,7 +155,7 @@ function pointedOut(k: Game, crewFlies: boolean): boolean[] {
   return k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight?.mesh.visible);
 }
 
-test('in a battle of a campaign only the ship that the player flies has a start ring, with a new renderer too', async () => {
+test('in a fight of a campaign only the ship that the player flies has a start ring, with a new renderer too', async () => {
   const { game: k } = await openGame(),
     first = [true, false, false, false, false, false];
   assert.deepEqual(pointedOut(k, false), first);
@@ -167,7 +167,7 @@ test('in a battle of a campaign only the ship that the player flies has a start 
   );
 });
 
-/** A battle that the crew flies, just begun, in which only the player's own strike can destroy a ship. */
+/** A fight that the crew flies, just begun, in which only the player's own strike can destroy a ship. */
 async function watching() {
   const p = await openGame({ countdown: true }),
     { game: k } = p;
@@ -181,19 +181,19 @@ async function watching() {
   return { p, k, view };
 }
 /**
- * The player has lost their ship in that battle and taken over another from the crew (`mine`), and its countdown has
+ * The player has lost their ship in that fight and taken over another from the crew (`mine`), and its countdown has
  * begun. `before`: what the crew's ships had to point them out until then.
  */
 const takenOver = shared(async () => {
-  const battle = await watching(),
-    { p, k, view } = battle;
+  const fight = await watching(),
+    { p, k, view } = fight;
   const before = [1, 2].flatMap((i) => [view(i).highlight, view(i).ownRing, view(i).arrow]);
   p.strike(0);
   playUntil(k, () => k.startsIn > 0, 'its countdown begins', 600);
   play(k, 6);
   const [mine] = k.playersHere();
   assert.ok(mine > 0 && k.world!.ships[mine].side === 0);
-  return { ...battle, mine, before };
+  return { ...fight, mine, before };
 });
 
 test("the crew's ships have no rings", async () => {
@@ -207,7 +207,7 @@ test('a ship that the player takes over from the crew gets their rings, its arro
   assert.ok(!view(3 - mine).ownRing, "and the other of the crew's has none");
 });
 
-// (The last of the two: it winds the battle back.)
+// (The last of the two: it winds the fight back.)
 test("in a replay, a ship that was taken over has the player's ring only from when it was", async () => {
   const { k, view, mine } = await takenOver();
   k.showHands(0);
@@ -224,7 +224,7 @@ test("in a replay, a ship that was taken over has the player's ring only from wh
 /** Whether a number of the countdown, on the screen, is a 3 as it comes out of a ship. */
 const launches3 = (html: string) => / launched [^"]*">3</.test(html);
 
-/** A battle of a campaign, 48 frames into its countdown. `pulses`: how bright the player's bright ring was in each. */
+/** A fight of a campaign, 48 frames into its countdown. `pulses`: how bright the player's bright ring was in each. */
 async function countingDown() {
   const p = await openGame({ countdown: true }),
     { game: k } = p;
@@ -239,18 +239,18 @@ async function countingDown() {
   const pulses = frameByFrame(k, 48, pulse);
   return { p, k, ring, pulse, pulses };
 }
-const battleCountingDown = shared(countingDown);
+const fightCountingDown = shared(countingDown);
 
-test("while a battle of a campaign counts down, the bright ring pulses and the numbers come out of the player's ship", async () => {
-  const { p, k, pulses } = await battleCountingDown();
+test("while a fight of a campaign counts down, the bright ring pulses and the numbers come out of the player's ship", async () => {
+  const { p, k, pulses } = await fightCountingDown();
   assert.ok(Math.max(...pulses) - Math.min(...pulses) > 0.2, 'the bright ring pulses meanwhile');
   assert.deepEqual(k.launchSpot(0), k.renderer.shipSpots(k.world!)[0]);
   assert.ok(launches3(p.html('id="countdown"')));
 });
 
 // (The last to look at this countdown: it goes on to the fight.)
-test('the start ring closes in as a battle counts down, waits in a pause, starts again after it, and is gone before the battle', async () => {
-  const { k, ring } = await battleCountingDown();
+test('the start ring closes in as a fight counts down, waits in a pause, starts again after it, and is gone before the fight', async () => {
+  const { k, ring } = await fightCountingDown();
   assert.ok(ring().shown);
   near(ring().through, 0.5, 0.02);
   k.togglePause();
@@ -265,7 +265,7 @@ test('the start ring closes in as a battle counts down, waits in a pause, starts
   assert.ok(k.world!.time > 0 && !ring().shown, 'and it does not come again');
 });
 
-/** Play until the battle is over, and fail if the bright ring jumps from one frame to the next, up to `most` frames. */
+/** Play until the fight is over, and fail if the bright ring jumps from one frame to the next, up to `most` frames. */
 function assertPulseSteadyUntilOver(k: Game, pulse: () => number, most: number): void {
   let last = pulse();
   playUntil(
@@ -275,7 +275,7 @@ function assertPulseSteadyUntilOver(k: Game, pulse: () => number, most: number):
       last = pulse();
       return k.state === 'over';
     },
-    'the battle is over',
+    'the fight is over',
     most,
   );
 }
@@ -295,8 +295,8 @@ function replaysTheEndSlowly(t: TestContext, k: Game): () => void {
   };
 }
 
-// (Fighting a battle to its end takes a second, so what is seen there is looked at in one go.)
-test('after a battle the bright ring does not jump as the result comes up, and the start ring shows in the replay and in a duel', async (t) => {
+// (Flying a fight to its end takes a second, so what is seen there is looked at in one go.)
+test('after a fight the bright ring does not jump as the result comes up, and the start ring shows in the replay and in a duel', async (t) => {
   const { p, k, ring, pulse } = await countingDown();
   play(k, 190);
   p.strike(3, 4, 5);
@@ -460,8 +460,8 @@ test('with player 1 on the orange team, which starts on the right, their number 
   }
 });
 
-/** A battle of a campaign, a frame after its countdown, flown by the player or by the crew. */
-function battle(k: Game, crewFlies = false): void {
+/** A fight of a campaign, a frame after its countdown, flown by the player or by the crew. */
+function fight(k: Game, crewFlies = false): void {
   attackFlagship(k, crewFlies);
   k.startsIn = 0; // (past the countdown)
   k.setRendering(true);
@@ -477,10 +477,10 @@ const lookOfRings = (k: Game) =>
   }));
 const PLAIN = { bright: false, ring: 0.55, gauges: 1 },
   DIM = { bright: false, ring: 0.22, gauges: 0.4 };
-/** The player's battle of a campaign, in which their ship and an enemy's have a power-up. */
-async function inBattle() {
+/** The player's fight of a campaign, in which their ship and an enemy's have a power-up. */
+async function inFight() {
   const { game: k } = await openGame();
-  battle(k);
+  fight(k);
   const [own, , , enemy] = viewsOf(k),
     [me, , , foe] = k.world!.ships;
   me.boost = { t: 9, duration: 10, what: k.config.game.powerUps.kinds[1] };
@@ -490,16 +490,16 @@ async function inBattle() {
   const strength = () => own.ownRing!.mesh.material.uniforms.opacity.value as number;
   return { k, own, enemy, me, foe, strength };
 }
-const atStartOfBattle = shared(inBattle);
+const atStartOfFight = shared(inFight);
 const radii = (mesh: { geometry: unknown }) => (mesh.geometry as RingGeometry).parameters;
 
-test("in a battle of a campaign only the player's ship has a bright ring, and the others' rings and gauges are dim", async () => {
-  const { k } = await atStartOfBattle();
+test("in a fight of a campaign only the player's ship has a bright ring, and the others' rings and gauges are dim", async () => {
+  const { k } = await atStartOfFight();
   assert.deepEqual(lookOfRings(k), [{ ...PLAIN, bright: true }, DIM, DIM, DIM, DIM, DIM]);
 });
 
 test("the bright ring is drawn in the player's colour, outside the gauges and a power-up's ring", async () => {
-  const { k, own } = await atStartOfBattle(),
+  const { k, own } = await atStartOfFight(),
     glow = own.ownRing!.mesh;
   assert.ok(radii(glow).innerRadius > radii(own.boost.mesh).outerRadius, "outside the gauges and a power-up's ring");
   assert.ok(glow.parent === own.obj && glow.visible, 'it is drawn');
@@ -507,25 +507,25 @@ test("the bright ring is drawn in the player's colour, outside the gauges and a 
 });
 
 test("the player's ship reaches as far as its bright ring, so that a pause leaves all of it clear", async () => {
-  const { own } = await atStartOfBattle();
+  const { own } = await atStartOfFight();
   near(own.reach, radii(own.ownRing!.mesh).outerRadius * own.obj.scale.x, 1e-6);
 });
 
 test('the power-ups of the others are dim too', async () => {
-  const { own, enemy } = await atStartOfBattle(),
+  const { own, enemy } = await atStartOfFight(),
     boosted = (view: typeof own) => view.boost.mesh.material.uniforms.opacity.value as number;
   assert.deepEqual([boosted(own), boosted(enemy)], [1, 0.4]);
 });
 
-// (From here on they play the same battle on, each in a way that the next can use.)
+// (From here on they play the same fight on, each in a way that the next can use.)
 test('the bright ring pulses, and never goes', async () => {
-  const { k, strength } = await atStartOfBattle(),
+  const { k, strength } = await atStartOfFight(),
     seen = frameByFrame(k, 90, strength);
   assert.ok(Math.min(...seen) > 0.65 && Math.max(...seen) - Math.min(...seen) > 0.2);
 });
 
 test("a cloak only makes rings and gauges fainter: the player's bright ring, and an enemy's, which flicker as ever", async () => {
-  const { k, enemy, me, foe, strength } = await atStartOfBattle();
+  const { k, enemy, me, foe, strength } = await atStartOfFight();
   me.cloak = foe.cloak = 5;
   const faintest = { ring: 1, gauges: 1 };
   for (let i = 0; i < 40; i++) {
@@ -542,23 +542,23 @@ test("a cloak only makes rings and gauges fainter: the player's bright ring, and
 });
 
 test('nobody is dim once the player has no ship to find', async () => {
-  const { k, me, foe } = await atStartOfBattle();
+  const { k, me, foe } = await atStartOfFight();
   me.cloak = foe.cloak = 0;
   me.alive = false;
   play(k, 1);
   assert.deepEqual(lookOfRings(k).slice(1), Array(5).fill(PLAIN));
 });
 
-/** A battle that the crew flies, a few frames in. */
-async function crewsBattle() {
+/** A fight that the crew flies, a few frames in. */
+async function crewsFight() {
   const { game: k } = await openGame();
-  battle(k, true);
+  fight(k, true);
   play(k, 5);
   return k;
 }
-const crewFlying = shared(crewsBattle);
+const crewFlying = shared(crewsFight);
 
-test('a battle that the crew flies points out no ship: no start ring, no bright ring, nothing dim', async () => {
+test('a fight that the crew flies points out no ship: no start ring, no bright ring, nothing dim', async () => {
   const k = await crewFlying();
   assert.deepEqual(
     viewsOf(k).map((v) => !!v.highlight?.mesh.visible),
@@ -568,8 +568,8 @@ test('a battle that the crew flies points out no ship: no start ring, no bright 
   assert.deepEqual(lookOfRings(k), Array(6).fill(PLAIN));
 });
 
-// (The last to look at that battle: it leaves it.)
-test('a duel after a battle that the crew flew points out its ships as any duel does', async () => {
+// (The last to look at that fight: it leaves it.)
+test('a duel after a fight that the crew flew points out its ships as any duel does', async () => {
   const k = await crewFlying();
   k.quitMatch();
   assert.deepEqual(shown(startRings(k, 0.1, undefined, [true, false])), [true, null]);
@@ -577,9 +577,9 @@ test('a duel after a battle that the crew flew points out its ships as any duel 
   assert.deepEqual(shown(startRings(k, 0.1)), [true, true], 'a duel of two people has both start rings');
 });
 
-test('without player rings no ship in a battle has a ring, and none has dim gauges', async () => {
+test('without player rings no ship in a fight has a ring, and none has dim gauges', async () => {
   const { game: k } = await openGame();
   k.config.game.render.showPlayerRings = false;
-  battle(k);
+  fight(k);
   assert.deepEqual(lookOfRings(k), Array(6).fill({ ...PLAIN, ring: undefined }));
 });

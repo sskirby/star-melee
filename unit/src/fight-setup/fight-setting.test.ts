@@ -1,4 +1,4 @@
-// Arenas with rocks of their own (src/fight-setup/battle-setting.ts): belts, meteor showers and storms.
+// Arenas with rocks of their own (src/fight-setup/fight-setting.ts): belts, meteor showers and storms.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
@@ -12,7 +12,7 @@ import { config, ships, game, byId, hold, run } from '../sim/arena.ts';
 import type { Asteroid } from '../../../src/sim/world/world.ts';
 import { normAngle, type Radians } from '../../../src/maths/angles.ts';
 import { playerCameras } from '../sim/world/cameras.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { field, watched, stepWatched, belted, showered, unseen } from '../sim/asteroid/supply.set-up.ts';
 import { near } from '../../support/helpers.ts';
 
@@ -270,7 +270,7 @@ function stormy(
   };
   const w = new Fight(base, [ships[0], ships[1]], {
     seed,
-    theme: battleTheme(base, 'normal', seed, storm ? { storm } : { shower: true }),
+    theme: fightTheme(base, 'normal', seed, storm ? { storm } : { shower: true }),
   });
   /** The rocks that fly in within so many seconds, as they came. */
   const came = (seconds: number) => {
@@ -353,7 +353,7 @@ test('without a storm a shower gets no faster and has no boulders', () => {
 
 /** The rocks of a storm at its worst, in times the usual ones, with so much else that brings more of them. */
 function rocksAtWorst(hazards: HazardLevel, asteroids: number) {
-  const t = battleTheme(game, hazards, 3, { asteroids, storm: STORM })!;
+  const t = fightTheme(game, hazards, 3, { asteroids, storm: STORM })!;
   return t.asteroidCount * t.storm!.asteroids;
 }
 
@@ -368,7 +368,7 @@ test('a storm has as many rocks at its worst whatever else brings more of them',
 });
 
 test('a storm never has fewer rocks at its worst than it began with', () => {
-  assert.equal(battleTheme(game, 'high', 3, { asteroids: 5, storm: STORM })!.storm!.asteroids, 1);
+  assert.equal(fightTheme(game, 'high', 3, { asteroids: 5, storm: STORM })!.storm!.asteroids, 1);
 });
 
 test('a storm never has more rocks than the game takes', () => {

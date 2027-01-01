@@ -162,14 +162,19 @@ test('the modes tab says how a campaign is won and lost', async () => {
     'Winning',
     'Destroy the Dominion',
     'alarm',
-    'Battles',
+    'Fights',
     'the campaign goes on',
     'only if the flagship, once it hunts you, beats your last ship or finds you with none',
   );
 });
 
-test('the modes tab says what lasts from one battle of a campaign to the next', async () => {
-  (await modes()).assertSays('how-to-play', 'Your fleet', 'Crew lost in battle stays lost', 'A destroyed ship is lost');
+test('the modes tab says what lasts from one fight of a campaign to the next', async () => {
+  (await modes()).assertSays(
+    'how-to-play',
+    'Your fleet',
+    'Crew lost in a fight stays lost',
+    'A destroyed ship is lost',
+  );
 });
 
 test('the modes tab names the team that attacks, after they are swapped', async () => {

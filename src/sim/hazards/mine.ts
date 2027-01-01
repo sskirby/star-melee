@@ -1,4 +1,4 @@
-// Minefields: a belt of mines that nobody owns circles the central body in some of the campaign's battles
+// Minefields: a belt of mines that nobody owns circles the central body in some of the campaign's fights
 // (WorldOptions.mines), and some planets in other fights (game.json centralBody.minefield). One that a ship of any side
 // comes close to is set off, and blows up a moment later: it hurts every ship and drone near it, and sets off the mines
 // there. Shooting it does the same at once, and so does an asteroid that hits it, which the blast hurts too. Drones that touch one

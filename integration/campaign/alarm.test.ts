@@ -54,7 +54,7 @@ test('sending crew to a ship leaves the news of the alarm on the map', async () 
   p.assertSays('map-news', 'The alarm rises by 1.');
 });
 
-test('the result of a battle says by how much the alarm rose', async () => {
+test('the result of a fight says by how much the alarm rose', async () => {
   const { p, c } = await campaign(),
     { state } = c;
   arkAt(p, c, 'mine');
@@ -62,7 +62,7 @@ test('the result of a battle says by how much the alarm rose', async () => {
   p.press('Space');
   lose(p, ...theirSeats(p));
   assert.equal(state.alarm, 3);
-  p.assertSays('battle-news', 'The alarm rises by 1.');
+  p.assertSays('fight-news', 'The alarm rises by 1.');
 });
 
 test("the end of a turn doesn't mention its little bit of alarm", async () => {

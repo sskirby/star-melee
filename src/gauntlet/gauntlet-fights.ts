@@ -18,7 +18,7 @@ import type {
   HazardLevel,
   Skill,
 } from '../config/types.ts';
-import { battleTheme, hazardsWith, type BattleSetting } from '../fight-setup/battle-setting.ts';
+import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
 import { RAID, TUG } from '../config/reserved-ids.ts';
 
 export type StopRules = Pick<Config, 'ships' | 'gauntlet' | 'campaign' | 'missions'>;
@@ -28,7 +28,7 @@ export interface StopFight extends Pick<WorldOptions, 'teamFleets' | 'holdOut' |
   seats: Seat[];
   seed: number;
   hazards: HazardLevel;
-  setting?: BattleSetting;
+  setting?: FightSetting;
 }
 
 /** Who fights there: the players, each with the crew they have left, and the ships that come for them. */
@@ -138,6 +138,6 @@ export function stopWorld(game: Config['game'], { seats, seed, hazards, setting,
     ...rules,
     seed,
     hazardLevel: hazardsWith(hazards, setting),
-    theme: battleTheme(game, hazardsWith(hazards, setting), seed, setting),
+    theme: fightTheme(game, hazardsWith(hazards, setting), seed, setting),
   });
 }

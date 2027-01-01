@@ -1,4 +1,4 @@
-// The Dominion's flagship (src/sim/turn/flagship.ts): its parts and what each does, the three phases of its battle, and what hurts it.
+// The Dominion's flagship (src/sim/turn/flagship.ts): its parts and what each does, the three phases of its fight, and what hurts it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { degrees, normAngle, radians, fromDegrees } from '../../../../src/maths/angles.ts';
@@ -251,7 +251,7 @@ test("the batteries can't hit what is right behind it", () => {
   assert.equal(crewLost(s), 0);
 });
 
-/** The flagship is in this phase of its battle, and launches no fighters. */
+/** The flagship is in this phase of its fight, and launches no fighters. */
 function inPhase(b: Ship, phase: 2 | 3) {
   b.flagship!.phase = phase;
   b.flagship!.launch = 1000;

@@ -16,7 +16,7 @@ import {
   alarmSteps,
   alarmText,
   atOnceText,
-  battleResult,
+  fightResult,
   END_TURN,
   enteredText,
   goodsText,
@@ -339,14 +339,14 @@ function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
   );
 }
 
-/** The way back into the battle that was just lost, for an ark that can take it back. */
+/** The way back into the fight that was just lost, for an ark that can take it back. */
 const TakeBack = ({ g, className }: GameProps & { className?: string }) => (
   <Button id="btn-take-back" className={className} onClick={() => g.campaign.takeBack()}>
     {TAKE_BACK.label}
   </Button>
 );
 
-/** In place of the players' columns: the campaign to go on with, or what a new one is like, and the way back into one that was lost with its last battle. */
+/** In place of the players' columns: the campaign to go on with, or what a new one is like, and the way back into one that was lost with its final fight. */
 function CampaignPanel({ g }: GameProps) {
   const c = g.campaign.kept,
     on = c && !c.state.over;
@@ -514,7 +514,7 @@ const OPENERS: Record<List, string> = {
  * a button that opens or closes a list of the panel goes as it does so, and so does one that picks something from it. If it had
  * the focus, that goes to the list's first button, which closes it, or back to the button that opened it. (A mouse gives no
  * button the focus: see leaveButtonsToKeyboard.) Where that one has gone too, and for a button that goes as it is pressed, such as "Move here",
- * "Build ships" is as good: from nowhere, Enter would end the turn, and the next button in line may start a battle.
+ * "Build ships" is as good: from nowhere, Enter would end the turn, and the next button in line may start a fight.
  * (A probe's panel only gives it back, to who keeps the probe by key: Space is to send it, and a second Enter is not. Not once
  * it is sent, as Space may still be down.)
  */
@@ -762,7 +762,7 @@ const ActionButton = ({ g, a, first }: GameProps & { a: MapAction; first: boolea
   </Button>
 );
 
-/** Under the map's panel, where it stays however long that is, also while there is no turn to end: a battle waits, or a list is open. */
+/** Under the map's panel, where it stays however long that is, also while there is no turn to end: a fight waits, or a list is open. */
 function EndTurn({ g, c }: MapProps) {
   const { list, improving, probing, cursor } = g.campaign,
     off = !mayEndTurn(c) || !!list || improving !== null || probing;
@@ -880,7 +880,7 @@ const HexFacts = ({ facts }: Pick<HexInfo, 'facts'>) => (
 /** What waits for the player to choose something, each behind a golden button. */
 function PendingChoices({ g, c }: MapProps) {
   const pick = shipPick(c),
-    { battle } = c.state;
+    { fight } = c.state;
   return (
     <>
       {c.newAce && (
@@ -893,12 +893,12 @@ function PendingChoices({ g, c }: MapProps) {
           Choose a ship from {inSentence(pick.faction.name)}
         </Button>
       )}
-      {modChoices(c).length > 0 && !battle && (
+      {modChoices(c).length > 0 && !fight && (
         <Button id="map-mod" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ark')}>
           Pick a mod for the ark
         </Button>
       )}
-      {c.choices.length > 0 && !battle && (
+      {c.choices.length > 0 && !fight && (
         <Button
           id="map-improve"
           className="self-start border-gold! text-gold"
@@ -913,7 +913,7 @@ function PendingChoices({ g, c }: MapProps) {
 
 /** What can be done at the hex, and what the ark can do anywhere. */
 function MapActions({ g, c }: MapProps) {
-  const { battle } = c.state;
+  const { fight } = c.state;
   return (
     <div className="flex flex-wrap gap-2 phone:gap-1.5">
       {actionsAt(c, g.campaign.cursor).map((a, i) => (
@@ -928,12 +928,12 @@ function MapActions({ g, c }: MapProps) {
           Send a probe <small>({c.probes.left} left)</small>
         </Button>
       )}
-      {!battle && (
+      {!fight && (
         <Button id="map-build" onClick={() => g.campaign.showList('ships')}>
           Build ships
         </Button>
       )}
-      {!battle && c.rules.arkMods.list.length > 0 && (
+      {!fight && c.rules.arkMods.list.length > 0 && (
         <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>
           Improve the ark
         </Button>
@@ -942,9 +942,9 @@ function MapActions({ g, c }: MapProps) {
   );
 }
 
-/** Who flies the battles to come: one player, two at this keyboard, or the ark's crew. */
+/** Who flies the fights to come: one player, two at this keyboard, or the ark's crew. */
 const WhoFlies = ({ g }: GameProps) => (
-  <SwitchRow id="who-flies" label="Battles">
+  <SwitchRow id="who-flies" label="Fights">
     {/* (Two need a keyboard.) */}
     <SwitchButton
       className="px-2 phone:px-1"
@@ -1126,7 +1126,7 @@ function FleetList({ g, c }: MapProps) {
             : `${fleet.length} of ${c.ark.docks} docks`}
         </ListHeading>
         {/* (No taller than the line it is on, so that the ships below stay where they are when it comes and goes.) */}
-        {!c.state.battle && (
+        {!c.state.fight && (
           <CrewButton
             id="map-crew-all"
             label="Crew all"
@@ -1190,7 +1190,7 @@ function FleetCard({
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">
           {f.name && (
-            <span className="text-gold" title={`An ace. Kind of ship: ${kind}. Battles won: ${f.wins ?? 0}`}>
+            <span className="text-gold" title={`An ace. Kind of ship: ${kind}. Fights won: ${f.wins ?? 0}`}>
               ★ <span className="sr-only">Ace, {kind}: </span>
             </span>
           )}
@@ -1217,13 +1217,13 @@ function FleetCard({
         )}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
-        {!c.state.battle && <FleetButtons g={g} c={c} f={f} at={at} />}
+        {!c.state.fight && <FleetButtons g={g} c={c} f={f} at={at} />}
       </span>
     </Card>
   );
 }
 
-/** The colours of two players who fly along, as in the battle. */
+/** The colours of two players who fly along, as in the fight. */
 const pilotColors = (g: Game) => g.config.game.render.teamColors.blue;
 
 /** Over the picture of a ship of the fleet: how many wins it has of those it takes to be an ace, or an ace to get another perk. */
@@ -1253,7 +1253,7 @@ const WinStars = ({ wins, of }: { wins: number; of: number }) => (
   </>
 );
 
-/** What can be done with a ship of the fleet between battles: fill it up, and say who flies it. */
+/** What can be done with a ship of the fleet between fights: fill it up, and say who flies it. */
 function FleetButtons({ g, c, f, at }: MapProps & { f: FleetShip; at: number }) {
   const { twoFly } = g.campaign,
     { crew, fleet } = c.state,
@@ -1965,12 +1965,12 @@ function aceLossText(c: Campaign): string {
 
 const aceText = (c: Campaign, ship: FleetShip) => {
   const why = ship.perk
-    ? `${ship.name} has won ${ship.wins} battles. Pick another perk for it.`
+    ? `${ship.name} has won ${ship.wins} fights. Pick another perk for it.`
     : `${ship.name} is an ace. Pick a perk that is all its own.`;
   return `${why} ${aceLossText(c)}`;
 };
 
-/** A ship has won enough battles: which perk does it get? */
+/** A ship has won enough fights: which perk does it get? */
 function AcePanel({ g, c }: MapProps) {
   const { ship, perks } = c.newAce!;
   return (
@@ -2292,7 +2292,7 @@ function campaignResult(g: Game): Result | null {
     good = (c.state.over ?? went) === 'won';
   const gotAway = went !== 'won' && !c.state.over && ownShipsGotAway(g.world);
   return {
-    ...battleResult(
+    ...fightResult(
       c,
       went,
       !!g.world?.held,
@@ -2306,7 +2306,7 @@ function campaignResult(g: Game): Result | null {
   };
 }
 
-/** The whole campaign once it is over, in place of who fought in its last battle: what it came to, beside the map as it was at the end. */
+/** The whole campaign once it is over, in place of who fought in its final fight: what it came to, beside the map as it was at the end. */
 function Recap({ g }: GameProps) {
   const c = g.campaign.run;
   if (!c?.state.over) return <Fleets g={g} />;
@@ -2365,21 +2365,21 @@ function FinalMap({ g, c }: MapProps) {
   );
 }
 
-/** What the battle brought and cost, and the way back into it for an ark that can take it back. */
+/** What the fight brought and cost, and the way back into it for an ark that can take it back. */
 const CampaignOver = ({ g }: GameProps) => (
   <>
-    <p id="battle-news" className="m-0 max-w-[calc(90*var(--vw))] text-center text-gold empty:hidden">
+    <p id="fight-news" className="m-0 max-w-[calc(90*var(--vw))] text-center text-gold empty:hidden">
       {news(g)}
     </p>
     {g.campaign.run?.canTakeBack && <TakeBack g={g} />}
   </>
 );
 
-// ---------------------------------------------------------------- in a battle
+// ---------------------------------------------------------------- in a fight
 
 /**
- * Calls the ark for help in a battle that the player flies, if it has the parts for any: then what it can do, to pick from while the fight goes on.
- * And, held for a moment, opens a gate to leave the battle through.
+ * Calls the ark for help in a fight that the player flies, if it has the parts for any: then what it can do, to pick from while the fight goes on.
+ * And, held for a moment, opens a gate to leave the fight through.
  */
 export function ArkBar({ g }: GameProps) {
   const { world, campaign } = g,
@@ -2497,7 +2497,7 @@ function ReserveInShort({ world }: { world: World }) {
   );
 }
 
-/** How long there still is to last, in a battle that is won by that, or how many transports there are to stop. (`HudUpdates`, src/ui/hud.ts, keeps it up to date.) */
+/** How long there still is to last, in a fight that is won by that, or how many transports there are to stop. (`HudUpdates`, src/ui/hud.ts, keeps it up to date.) */
 export function HoldClock({ g }: GameProps) {
   const text = g.clockText;
   return (
@@ -2531,7 +2531,7 @@ export const CAMPAIGN_SCREENS: ModeScreens = {
   menuNews: (g) => ({ kept: keptCampaignNews(g) }),
   go: (g) => (goesOn(g) ? 'Continue' : 'Set off'),
   notYet: (g) => g.campaign.unfit,
-  quit: 'Leave the battle',
+  quit: 'Leave the fight',
   Between: CampaignScreen,
   betweenNews: campaignNews,
   result: campaignResult,

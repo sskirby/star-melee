@@ -305,8 +305,8 @@ test('a hold ends no turn once the ark has gone on to a place with work of its o
   p.up('Enter');
 });
 
-/** A battle at a planet that was begun and left, so that it waits. */
-async function battleLeftWaiting() {
+/** A fight at a planet that was begun and left, so that it waits. */
+async function fightLeftWaiting() {
   const { p, c } = await campaign(),
     planet = arkAt(p, c, 'planet');
   p.press('Space');
@@ -329,11 +329,11 @@ function assertNoTurnToEnd(p: BareGame): void {
   assert.ok(p.disabled('id="map-end"'));
 }
 
-test('while a battle waits there is no turn to end, held or not', async () => {
-  const { p, c } = await battleLeftWaiting();
+test('while a fight waits there is no turn to end, held or not', async () => {
+  const { p, c } = await fightLeftWaiting();
   p.press('Enter');
   p.tick(60);
-  assert.ok(p.game.choosing && c.state.battle);
+  assert.ok(p.game.choosing && c.state.fight);
   assertNoTurnToEnd(p);
   assert.equal(p.game.holdButton('endTurn'), false);
 });
@@ -464,7 +464,7 @@ test('where Space pauses, it still takes the ark to the cursor, and Esc leaves t
   assert.equal(p.game.state, 'menu');
 });
 
-test('a Space held since the map fires nothing in the battle', async () => {
+test('a Space held since the map fires nothing in the fight', async () => {
   const [one, two] = await ownKeys(),
     { p, c } = await withControls({ players: [{ ...one, primary: 'Space' }, two] });
   arkAt(p, c, 'planet');
@@ -474,8 +474,8 @@ test('a Space held since the map fires nothing in the battle', async () => {
   assert.equal(p.game.keys.player(0).primary, false);
 });
 
-test('Enter never begins a battle that waits', async () => {
-  const { p, c } = await battleLeftWaiting();
+test('Enter never begins a fight that waits', async () => {
+  const { p, c } = await fightLeftWaiting();
   p.press('Enter');
   assert.equal(p.game.state, 'between');
   p.tick(60);

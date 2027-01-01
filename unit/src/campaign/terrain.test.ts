@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, parseCampaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { caughtBy } from '../../../src/campaign/campaign-battle.ts';
+import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, wayOf, wayShown } from '../../../src/campaign/dominion.ts';
 import { actionsAt, whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -12,12 +12,12 @@ import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { lend, questsOf } from '../../../src/campaign/quests.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { shippedMaps } from './campaign.set-up.ts';
 
@@ -272,7 +272,7 @@ test('in a nebula nobody sees the ark', () => {
   c.state.alarm = shipped.patrols.huntFrom;
   c.endTurn();
   assert.equal(c.state.trail, null);
-  assert.equal(c.state.battle, null);
+  assert.equal(c.state.fight, null);
   c.state.terrain = [];
   Object.assign(c.state.places[0], at(4, 8));
   c.endTurn();
@@ -410,20 +410,20 @@ test('from the gate that it holds, the ark goes through to the other', () => {
   assert.deepEqual([c.state.ark, c.movesLeft, far.visited], [at(4, 10), 1, true]);
 });
 
-/** The battle with a patrol that the ark fights in the middle of the map, with this terrain. */
+/** The fight with a patrol that the ark fights in the middle of the map, with this terrain. */
 const fight = (terrain: Terrain[]) => {
   const c = on(terrain, [{ ...patrol(at(4, 4), at(4, 4)) }]);
   c.act(0);
-  return c.battle!;
+  return c.fight!;
 };
-type Battle = ReturnType<typeof fight>;
-const rocks = (b: Battle) => worldOf(game, b).asteroids.length;
-const regen = (b: Battle) => b.teamFleets.flat().map((s) => s.energy.regenPerSecond);
+type PatrolFight = ReturnType<typeof fight>;
+const rocks = (b: PatrolFight) => worldOf(game, b).asteroids.length;
+const regen = (b: PatrolFight) => b.teamFleets.flat().map((s) => s.energy.regenPerSecond);
 
-test('a battle on open ground is of no special kind', () => {
+test('a fight on open ground is of no special kind', () => {
   const plain = fight([]);
   assert.equal(plain.setting, undefined);
-  assert.equal(battleTheme(game, 'normal', 1), undefined);
+  assert.equal(fightTheme(game, 'normal', 1), undefined);
   assert.deepEqual(
     new Fight(game, plain.seats, { seed: plain.seed, hazardLevel: plain.hazards }).theme,
     worldOf(game, plain).theme,
@@ -431,7 +431,7 @@ test('a battle on open ground is of no special kind', () => {
   );
 });
 
-test('a battle beside a star or a black hole is fought round one', () => {
+test('a fight beside a star or a black hole is fought round one', () => {
   for (let seed = 1; seed < 9; seed++) {
     assert.equal(worldOf(game, { ...fight([lies('star', at(4, 5))]), seed }).theme.centralBody.kind, 'star');
     assert.equal(
@@ -441,15 +441,15 @@ test('a battle beside a star or a black hole is fought round one', () => {
   }
 });
 
-test('a battle beside a star has many hazards', () => {
+test('a fight beside a star has many hazards', () => {
   assert.equal(fight([lies('star', at(4, 5))]).hazards, 'high');
 });
 
-test('a battle in an asteroid belt has twice the rocks', () => {
+test('a fight in an asteroid belt has twice the rocks', () => {
   assert.ok(Math.abs(rocks(fight([lies('belt', at(4, 4))])) - 2 * rocks(fight([]))) <= 1);
 });
 
-test('rocks beside a battle are no matter', () => {
+test('rocks beside a fight are no matter', () => {
   assert.equal(fight([lies('belt', at(4, 5))]).setting, undefined);
 });
 
@@ -460,7 +460,7 @@ test('in an ion storm the ships of both sides get energy half as fast', () => {
   );
 });
 
-test('a battle in terrain without a body of that kind, as in a mod, is fought around another', () => {
+test('a fight in terrain without a body of that kind, as in a mod, is fought around another', () => {
   const planets = {
     ...game,
     variety: {
@@ -468,7 +468,7 @@ test('a battle in terrain without a body of that kind, as in a mod, is fought ar
       centralBodyTypes: game.variety.centralBodyTypes.filter((t) => !t.kind || t.kind === 'planet'),
     },
   };
-  assert.equal(battleTheme(planets, 'normal', 1, { body: 'star' })!.centralBody.kind, 'planet');
+  assert.equal(fightTheme(planets, 'normal', 1, { body: 'star' })!.centralBody.kind, 'planet');
 });
 
 /** A nebula and a place beyond it on one way, and an asteroid belt on another. */
@@ -719,7 +719,7 @@ test('patrols pass a hidden ark by, as they would not in the open', () => {
   assert.equal(endsCaught(c), false);
   assert.deepEqual([ship.row, ship.col], [4, 4]);
   c.endTurn();
-  assert.deepEqual([c.state.battle, ship.col], [null, 3]);
+  assert.deepEqual([c.state.fight, ship.col], [null, 3]);
   const open = on([], [patrol(at(4, 5), at(4, 0))]);
   assert.equal(endsCaught(open), true, 'in the open it is caught');
 });
@@ -735,7 +735,7 @@ test('a hidden ark still has to defend the place it hides at', () => {
   assert.equal(endsCaught(held), true);
 });
 
-test('a storm waits while the ark is caught, so that the battle is fought where it began', () => {
+test('a storm waits while the ark is caught, so that the fight is fought where it began', () => {
   const c = on([{ kind: 'storm', hexes: [at(4, 3)], heading: 1 }], [patrol(at(4, 5), at(4, 4))]);
   c.endTurn();
   assert.ok(caughtBy(c));
@@ -745,12 +745,12 @@ test('a storm waits while the ark is caught, so that the battle is fought where 
 
 const nebula = lies('nebula', at(4, 4)),
   low = shipped.terrain.find((t) => t.id === 'nebula')!.calms!;
-/** A patrol has caught the ark, the battle is over, and the ark is in a nebula. */
+/** A patrol has caught the ark, the fight is over, and the ark is in a nebula. */
 function caughtInNebula(): Campaign {
   const caught = on([], [patrol(at(4, 5), at(4, 0))]);
   caught.endTurn();
   caught.state.terrain = [nebula];
-  endBattle(caught, { theirs: [0] });
+  endFight(caught, { theirs: [0] });
   return caught;
 }
 
@@ -963,8 +963,8 @@ test('the panel says what terrain does at a call for help', () => {
   assert.deepEqual(names(call, at(4, 4)), ['Time', 'Asteroid belt']);
 });
 
-test('a battle in terrain goes by the hazard level like any other', () => {
-  const rocks = (level: 'low' | 'high') => battleTheme(game, level, 3, { asteroids: 2 })!.asteroidCount;
+test('a fight in terrain goes by the hazard level like any other', () => {
+  const rocks = (level: 'low' | 'high') => fightTheme(game, level, 3, { asteroids: 2 })!.asteroidCount;
   assert.ok(rocks('high') > rocks('low'));
 });
 

@@ -1120,6 +1120,16 @@ export const MIGRATIONS: Migration[] = [
       if (!used && sounds.status !== undefined) m.drop(file, 'sounds.status', 'nothing plays it');
     },
   },
+  {
+    note: 'the campaign says fight, not battle: terrain[].fight, places[].finalFight and factions.trust.fight',
+    run: (m) => {
+      const file = 'config/campaign.json';
+      m.rename(file, 'factions.trust.battle', 'factions.trust.fight');
+      m.transform(file, 'terrain', (list) => eachRenamed(list, 'battle', 'fight'));
+      m.transform(file, 'places', (list) => eachRenamed(list, 'lastBattle', 'finalFight'));
+      m.transform(file, 'quests.list', withCargoWords);
+    },
+  },
 ];
 
 const CAMPAIGN = 'config/campaign.json';
@@ -1284,6 +1294,28 @@ export class Migrator {
     this.files[to] = this.files[from];
     delete this.files[from];
   }
+}
+
+/** A tweaked list, in which this field of each entry has another name. */
+const eachRenamed = (list: Json, from: string, to: string): Json =>
+  Array.isArray(list)
+    ? list.map((one) => {
+        if (!isObj(one) || !(from in one)) return one;
+        const { [from]: value, ...others } = one;
+        return { ...others, [to]: value };
+      })
+    : list;
+
+/** What the improbable cargo's first step says, as it came with migration 28 and since. Words of the player's own stay. */
+const CARGO_WORDS = [
+  'Keep the cargo aboard for 3 turns. Every battle has an odd rule until then, and every patrol is after the ark.',
+  'Keep the cargo aboard for 3 turns. Every fight has an odd rule until then, and every patrol is after the ark.',
+];
+function withCargoWords(quests: Json): Json {
+  if (!Array.isArray(quests)) return quests;
+  const [then, now] = CARGO_WORDS,
+    reworded = (step: Json) => (isObj(step) && step.text === then ? { ...step, text: now } : step);
+  return quests.map((q) => (isObj(q) && Array.isArray(q.steps) ? { ...q, steps: q.steps.map(reworded) } : q));
 }
 
 /** A quest of the campaign, as it first came. */

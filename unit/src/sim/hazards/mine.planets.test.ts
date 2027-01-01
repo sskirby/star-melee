@@ -1,5 +1,5 @@
 // The minefields round some planets in fights outside the campaign (src/sim/hazards/mine.ts, game.json centralBody.minefield).
-// What mines do: unit/src/sim/hazards/mine.test.ts. Where the campaign has them: unit/src/campaign/campaign-battle.mines.test.ts.
+// What mines do: unit/src/sim/hazards/mine.test.ts. Where the campaign has them: unit/src/campaign/campaign-fight.mines.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withHazardLevel } from '../../../../src/sim/world/hazard-level.ts';

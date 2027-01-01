@@ -1,4 +1,4 @@
-// What the player reads of the last battle (src/campaign/campaign-words.ts).
+// What the player reads of the final fight (src/campaign/campaign-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';

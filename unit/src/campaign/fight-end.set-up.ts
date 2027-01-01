@@ -1,11 +1,11 @@
-// How battles of the campaign end, in the tests.
+// How fights of the campaign end, in the tests.
 import type { Campaign, Outcome } from '../../../src/campaign/campaign.ts';
 
 /** The crew of each of the ark's ships. */
 export const crews = (c: Campaign): number[] => c.state.fleet.map((s) => s.crew);
 
-/** How a battle ended. What is left out is as it is for `Campaign.settle`. */
-interface BattleEnd {
+/** How a fight ended. What is left out is as it is for `Campaign.settle`. */
+interface FightEnd {
   /** The crew left in each of the ark's ships that flew: all they had, if left out. */
   ours?: readonly number[];
   /** The crew left in each of the other side's. */
@@ -22,13 +22,13 @@ interface BattleEnd {
   taken?: boolean;
 }
 
-/** The battle that is on ends like this. */
-export const endBattle = (
+/** The fight that is on ends like this. */
+export const endFight = (
   c: Campaign,
-  { ours = crews(c), theirs, flew, held, stopped, rebels, taken }: BattleEnd,
+  { ours = crews(c), theirs, flew, held, stopped, rebels, taken }: FightEnd,
 ): Outcome => c.settle([ours, theirs], flew, held, stopped, rebels, taken);
 
-/** The other side of the battle that is on, each ship of it with this much crew. */
-export const foesWith = (c: Campaign, crew: number): number[] => c.battle!.teamFleets[1].map(() => crew);
+/** The other side of the fight that is on, each ship of it with this much crew. */
+export const foesWith = (c: Campaign, crew: number): number[] => c.fight!.teamFleets[1].map(() => crew);
 /** As many of the ark's ships as there are, with nobody left on any. */
 export const noneLeft = (c: Campaign): number[] => c.state.fleet.map(() => 0);

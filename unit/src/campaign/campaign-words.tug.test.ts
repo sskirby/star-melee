@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, hexInfo, optionText } from '../../../src/campaign/campaign-words.ts';
+import { fightResult, hexInfo, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { atWreck, theyTowed, changed } from './tug.set-up.ts';
@@ -15,7 +15,7 @@ const loaded = loadConfig(readJson),
 const tellsOfTug = (c: Parameters<typeof hexInfo>[0], at: Parameters<typeof hexInfo>[1]) =>
   infoAt(c, at).facts.some(([what]) => what === 'Tug of war');
 
-test('a wreck on the map says what the battle is about', () => {
+test('a wreck on the map says what the fight is about', () => {
   const { c, y } = atWreck(),
     [option] = kind.options;
   assert.equal(optionText(c, y, option, 0), '40 metal and 1 blueprint, 2 ships to beat');
@@ -26,7 +26,7 @@ test('the player reads that the Dominion has towed the wreck away', () => {
   const { c, y, came } = theyTowed(),
     says = told(came);
   assert.ok(says.includes(`The Dominion has towed ${y.name} away`), says);
-  assert.equal(battleResult(c, 'lost', true, false, false, false, 1).title, 'They got the wreck');
+  assert.equal(fightResult(c, 'lost', true, false, false, false, 1).title, 'They got the wreck');
 });
 
 test('the panel tells of the wreck only if it is sure that somebody is after it, and nothing else is the twist', () => {

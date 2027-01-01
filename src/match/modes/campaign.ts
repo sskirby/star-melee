@@ -1,4 +1,4 @@
-// The campaign's side of the matches: the map between two battles, with what the player looks at and does there, and the battles
+// The campaign's side of the matches: the map between two fights, with what the player looks at and does there, and the fights
 // themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
 // in src/campaign/campaign.ts, what the map says in src/campaign/campaign-words.ts, and its screens are in src/campaign/ui/campaign-ui.tsx.
 
@@ -15,7 +15,7 @@ import {
   withoutCall,
 } from '../../fight-setup/ark-help.ts';
 import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
-import { type CampaignBattle, foeName, howItWent } from '../../campaign/campaign-battle.ts';
+import { type CampaignFight, foeName, howItWent } from '../../campaign/campaign-fight.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
 import {
   actionsAt,
@@ -91,7 +91,7 @@ export interface TakeOver {
   until: number | null;
 }
 
-/** Who a campaign's battle is with, as the screen says it: "The Dominion", or a captain's own name. */
+/** Who a campaign's fight is with, as the screen says it: "The Dominion", or a captain's own name. */
 function foesTitle(campaign: Campaign): string {
   const name = foeName(campaign),
     { here } = campaign;
@@ -102,17 +102,17 @@ function foesTitle(campaign: Campaign): string {
 /** The list that the map comes up with: of a new ace's perks, or of the ark's mods if there are some to pick. */
 function listToOpen(campaign: Campaign): CampaignMode['list'] {
   if (campaign.newAce) return 'ace';
-  return modChoices(campaign).length && !campaign.state.battle ? 'ark' : null;
+  return modChoices(campaign).length && !campaign.state.fight ? 'ark' : null;
 }
 
 /** What something that was done on the map has brought, if it says. */
 const newsIn = (came: unknown): Outcome | DominionNews | null =>
   came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
 
-/** What each seat of a battle is called on screen: '' for a player's own. */
-function battleNames(
+/** What each seat of a fight is called on screen: '' for a player's own. */
+function seatNames(
   campaign: Campaign,
-  seats: CampaignBattle['seats'],
+  seats: CampaignFight['seats'],
   isHuman: (side: number, i: number) => boolean,
 ): string[] {
   const name = foeName(campaign),
@@ -155,7 +155,7 @@ const THREES = [
 
 export class CampaignMode extends GameMode {
   readonly id = 'campaign';
-  /** The campaign being played: its map is on screen (MatchFlow.choosing), or a battle of it or that one's result. */
+  /** The campaign being played: its map is on screen (MatchFlow.choosing), or a fight of it or that one's result. */
   run: Campaign | null = null;
   /** The campaign to go on with, played or not: the one this browser keeps. */
   kept: Campaign | null = null;
@@ -180,15 +180,15 @@ export class CampaignMode extends GameMode {
   news: Outcome | DominionNews | null = null;
   /** What that did to the alarm, in words. */
   alarmedNow = '';
-  /** The ark's crew flies the battles, and the player only watches. */
+  /** The ark's crew flies the fights, and the player only watches. */
   crewFlies = false;
-  /** A second player at this keyboard flies along in the campaign's battles, unless the crew flies: the fleet's second ship. */
+  /** A second player at this keyboard flies along in the campaign's fights, unless the crew flies: the fleet's second ship. */
   wingman = false;
-  /** Who is taking over a ship of the crew's in this battle, or has just done so. */
+  /** Who is taking over a ship of the crew's in this fight, or has just done so. */
   takeOvers: TakeOver[] = [];
-  /** Who a campaign's battle is with. */
+  /** Who a campaign's fight is with. */
   foes = '';
-  /** The ark's help in the battle that is on: it can be called, the player is choosing what for, or it has been. Null if it isn't there. */
+  /** The ark's help in the fight that is on: it can be called, the player is choosing what for, or it has been. Null if it isn't there. */
   help: 'ready' | 'asked' | 'used' | null = null;
   override readonly keysFirst = true;
 
@@ -262,7 +262,7 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
-  /** The player has picked something that only this page knows: another way to set off next time, or that the ark's crew flies the battles. */
+  /** The player has picked something that only this page knows: another way to set off next time, or that the ark's crew flies the fights. */
   get holdsUnsaved(): boolean {
     const { start = FIRST_START, difficulty = 'normal' } = this.kept?.state ?? {};
     return this.crewFlies || (this.pickedStart ?? start) !== start || this.difficulty !== difficulty;
@@ -272,7 +272,7 @@ export class CampaignMode extends GameMode {
   private keep(campaign: Campaign): void {
     if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
     this.store.save(campaign);
-    // (What the player does after a lost battle may be taken back with it. It counts once it can't be.)
+    // (What the player does after a lost fight may be taken back with it. It counts once it can't be.)
     if (campaign.state.over || !campaign.canTakeBack) this.count(campaign);
   }
 
@@ -363,7 +363,7 @@ export class CampaignMode extends GameMode {
     this.probing = false;
     this.improvedNow = '';
     this.list = listToOpen(campaign);
-    this.improving = campaign.choices.length && !campaign.battle ? '' : null;
+    this.improving = campaign.choices.length && !campaign.fight ? '' : null;
     game.setOverlay('campaign');
   }
 
@@ -374,7 +374,7 @@ export class CampaignMode extends GameMode {
 
   /**
    * The player does something on the map: `what` is any of the campaign's own methods (src/campaign/campaign.ts), such as
-   * `(c) => c.move(hex)`. If a battle comes of it, that comes up at once, and `crewFlies` says who flies it.
+   * `(c) => c.move(hex)`. If a fight comes of it, that comes up at once, and `crewFlies` says who flies it.
    */
   onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this,
@@ -390,11 +390,11 @@ export class CampaignMode extends GameMode {
       said = this.news,
       came = what(campaign);
     this.alarmedNow ||= alarmNews(campaign, before);
-    if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
+    if (campaign.state.ark !== at || campaign.state.fight) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = newsIn(came);
-    this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
+    this.boardedNow = campaign.fight ? null : campaign.board(); // (the ends of a fight and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
-    if (news && news !== said && 'mods' in news && news.mods && !campaign.battle) {
+    if (news && news !== said && 'mods' in news && news.mods && !campaign.fight) {
       this.list = 'ark';
       this.mapCursor = null;
     }
@@ -404,12 +404,12 @@ export class CampaignMode extends GameMode {
       else if (campaign.state.turn !== turn) game.acted('turnEnded');
       else if (campaign.state.ark !== at) game.acted('moved');
     }
-    if (campaign.battle && !this.mustSeeNewsFirst) this.startBattle(crewFlies);
+    if (campaign.fight && !this.mustSeeNewsFirst) this.startFight(crewFlies);
     else if (campaign.state.over) this.overWithout(campaign);
     else game.render();
   }
 
-  /** Has the ark been caught, or run into somebody? The player sees that on the map before the battle comes up. */
+  /** Has the ark been caught, or run into somebody? The player sees that on the map before the fight comes up. */
   private get mustSeeNewsFirst(): boolean {
     return !!this.news && ('caught' in this.news || !!this.news.met);
   }
@@ -550,7 +550,7 @@ export class CampaignMode extends GameMode {
     else this.onMap(a.run);
   }
 
-  /** Go back to the battle that was just lost, from the map or its result, or from the menu if the campaign was lost with it, and fly it again. */
+  /** Go back to the fight that was just lost, from the map or its result, or from the menu if the campaign was lost with it, and fly it again. */
   takeBack(): void {
     const { run } = this;
     if (!run) this.read(); // (another may have begun in another tab)
@@ -563,7 +563,7 @@ export class CampaignMode extends GameMode {
     this.questWon = false;
     this.keep(campaign);
     this.showMap(campaign);
-    this.startBattle();
+    this.startFight();
   }
 
   /** Do the first thing there is to do at the cursor. */
@@ -659,9 +659,9 @@ export class CampaignMode extends GameMode {
     else if (action === 'endTurn') this.onMap(END_TURN.run);
   }
 
-  // ---------------------------------------------------------------- a battle
+  // ---------------------------------------------------------------- a fight
 
-  /** Who flies the battles to come: one player, two at this keyboard, or the ark's crew. */
+  /** Who flies the fights to come: one player, two at this keyboard, or the ark's crew. */
   setWhoFlies(who: 'one' | 'two' | 'crew'): void {
     this.crewFlies = who === 'crew';
     this.wingman = who === 'two';
@@ -670,27 +670,27 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
-  /** Two fly the campaign's battles. (Not by touch alone, as in the other modes.) */
+  /** Two fly the campaign's fights. (Not by touch alone, as in the other modes.) */
   get twoFly(): boolean {
     return this.wingman && !this.crewFlies && !this.game.touchOnly;
   }
 
-  /** Two players have a ship each in the battles to come, with one launch bay too. */
+  /** Two players have a ship each in the fights to come, with one launch bay too. */
   private seatPilots(): void {
     if (this.run) this.run.pilots = this.twoFly ? 2 : 1;
   }
 
-  /** Fly the battle that is on, or watch the crew fly it. One that was left half way begins again. */
-  startBattle(crewFlies = this.crewFlies): void {
+  /** Start the fight that is on, or watch the crew fly it. One that was left half way begins again. */
+  startFight(crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this;
-    if (!campaign?.state.battle || !game.choosing) return;
+    if (!campaign?.state.fight || !game.choosing) return;
     this.crewFlies = crewFlies;
     this.seatPilots();
-    const { seats, seed, ...start } = campaign.battle!;
+    const { seats, seed, ...start } = campaign.fight!;
     const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
     this.news = null;
     this.foes = foesTitle(campaign);
-    const names = battleNames(campaign, seats, isHuman);
+    const names = seatNames(campaign, seats, isHuman);
     this.readyArkHelp(start.help);
     this.takeOvers = [];
     game.newWorld(
@@ -699,21 +699,21 @@ export class CampaignMode extends GameMode {
       { ...start, defenses: false },
     ); // (its worlds have platforms of a side of their own)
     game.trackMatch(); // (which counts who flies in it)
-    game.fightCrowd = this.battleCrowd(seats, start.teamFleets, isHuman);
+    game.fightCrowd = this.columnsOf(seats, start.teamFleets, isHuman);
     game.beginPlaying();
   }
 
-  /** The ark's help for a battle that begins, if it has any: none of it has been used. */
+  /** The ark's help for a fight that begins, if it has any: none of it has been used. */
   private readyArkHelp(help: ArkHelp | undefined): void {
     this.help = help ? 'ready' : null;
     this.left = help ?? null;
     this.avenged = 0;
   }
 
-  /** The columns of a battle's seats, as if they had been picked on the menu. */
-  private battleCrowd(
-    seats: CampaignBattle['seats'],
-    teamFleets: CampaignBattle['teamFleets'],
+  /** The columns of a fight's seats, as if they had been picked on the menu. */
+  private columnsOf(
+    seats: CampaignFight['seats'],
+    teamFleets: CampaignFight['teamFleets'],
     isHuman: (side: number, i: number) => boolean,
   ) {
     return seats.map(({ side, skill }, i) => ({
@@ -726,7 +726,7 @@ export class CampaignMode extends GameMode {
     }));
   }
 
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could do is to send a ship of the reserve, or have an enemy come over, and there is none. */
+  /** Is the ark there to be called, by a player who flies and still has a ship in the fight or to come? Not if all it could do is to send a ship of the reserve, or have an enemy come over, and there is none. */
   get mayAskArk(): boolean {
     return (
       this.game.state === 'playing' &&
@@ -738,14 +738,14 @@ export class CampaignMode extends GameMode {
     );
   }
 
-  /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */
+  /** Call the ark in a fight that the player flies: show what it can do, or put that away again. The fight goes on. */
   askArk(): void {
     if (!this.mayAskArk) return;
     this.help = this.help === 'asked' ? 'ready' : 'asked';
     this.game.render();
   }
 
-  /** The ark does this for the ships that are fighting, as often in a battle as it can be called. */
+  /** The ark does this for the ships that are out there, as often in a fight as it can be called. */
   callArk(kind: HelpKind): void {
     if (this.game.state !== 'playing' || this.game.startsIn > 0 || !this.left || !hasHelp(this.left, kind)) return;
     if (!this.game.recording?.call(kind, this.callingShip())) return;
@@ -764,7 +764,7 @@ export class CampaignMode extends GameMode {
     );
   }
 
-  /** Can the player's ships still leave the battle that is on? Also while the crew flies them. */
+  /** Can the player's ships still leave the fight that is on? Also while the crew flies them. */
   get mayRetreat(): boolean {
     return (
       !!this.run &&
@@ -775,7 +775,7 @@ export class CampaignMode extends GameMode {
     );
   }
 
-  /** Call for a way out of the battle: a gate opens some way off, and the player's ships that reach it get away. */
+  /** Call for a way out of the fight: a gate opens some way off, and the player's ships that reach it get away. */
   retreat(): void {
     if (!this.mayRetreat || !this.game.recording?.callWayOut()) return;
     countEvent('campaign/retreat');
@@ -783,7 +783,7 @@ export class CampaignMode extends GameMode {
   }
 
   /**
-   * In a battle of the campaign that people fly: a player who lost their ship, with none in reserve for them, takes over one that the crew flies, the
+   * In a fight of the campaign that people fly: a player who lost their ship, with none in reserve for them, takes over one that the crew flies, the
    * one with the most people left. The screen says so at once, but the crew flies on until the ship is out of danger. Then the fight
    * stands still for a countdown, as after a pause, for the player to find the ship.
    */
@@ -901,7 +901,7 @@ export class CampaignMode extends GameMode {
     this.game.showResult();
   }
 
-  /** It ended without a battle: the flagship caught the ark, and there was no ship left to meet it. */
+  /** It ended without a fight: the flagship caught the ark, and there was no ship left to meet it. */
   private overWithout({ state }: Campaign): void {
     const { game } = this;
     countEvent(`campaign/${state.over}`);
@@ -927,14 +927,14 @@ export class CampaignMode extends GameMode {
     return this.shipsToStart();
   }
 
-  // ---------------------------------------------------------------- the keys of a battle
+  // ---------------------------------------------------------------- the keys of a fight
 
-  /** The key that calls the ark in a battle of the campaign: none if a player flies with it, or it does something else. */
+  /** The key that calls the ark in a fight of the campaign: none if a player flies with it, or it does something else. */
   get arkKey(): string | undefined {
     const { ark, pause, mute, mode } = this.game.config.controls;
     return [pause, mute, mode].includes(ark) ? undefined : this.game.unlessFlown(ark);
   }
-  /** The key that is held to call for a way out of a battle of the campaign: none if a player flies with it, or it does something else. */
+  /** The key that is held to call for a way out of a fight of the campaign: none if a player flies with it, or it does something else. */
   get retreatKey(): string | undefined {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
@@ -982,9 +982,9 @@ export class CampaignMode extends GameMode {
     ];
   }
 
-  /** The last battle finished a quest, which the map has yet to sound. */
+  /** The last fight finished a quest, which the map has yet to sound. */
   private questWon = false;
-  /** What the ark can still do in this battle when it is called. */
+  /** What the ark can still do in this fight when it is called. */
   left: ArkHelp | null = null;
   /** How many volleys it has fired by itself for ships that were lost. */
   private avenged = 0;

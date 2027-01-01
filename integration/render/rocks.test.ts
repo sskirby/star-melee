@@ -261,7 +261,7 @@ test('a limpet stays put until it turns out to have landed elsewhere', async () 
   assert.ok(placeOf(where()).distanceTo(seat) > t.r / 2);
 });
 
-/** The last battle has begun, and is drawn. */
+/** The final fight has begun, and is drawn. */
 async function flagshipFight() {
   const { game: k } = await openGame();
   attackFlagship(k, true);

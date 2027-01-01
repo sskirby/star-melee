@@ -38,14 +38,14 @@ const shipped = load({});
   says(
     'an ambush on top of another twist',
     { places: [twist('station'), twist('convoy'), raiders] },
-    'places[0].options[0].guards.ambush does nothing with holdOut: a battle has one twist at a time',
-    'places[1].options[0].guards.ambush does nothing with a convoy: a battle has one twist at a time',
+    'places[0].options[0].guards.ambush does nothing with holdOut: a fight has one twist at a time',
+    'places[1].options[0].guards.ambush does nothing with a convoy: a fight has one twist at a time',
   );
   says(
     'a tug on top of another twist',
     { places: [twist('tug'), guardedPlace(entry(campaign.places, 'convoy'), { tug: { falls: false } }), raiders] },
-    'places[0].options[0].guards.ambush does nothing with tug: a battle has one twist at a time',
-    'places[1].options[0].guards.tug does nothing with a convoy: a battle has one twist at a time',
+    'places[0].options[0].guards.ambush does nothing with tug: a fight has one twist at a time',
+    'places[1].options[0].guards.tug does nothing with a convoy: a fight has one twist at a time',
   );
   const { ambush: _, ...tugs } = twist('tug').options[0].guards!;
   /** The tug's place with one way to deal with it: to fight these guards. */
@@ -74,8 +74,8 @@ const shipped = load({});
   says(
     "twists on top of another in a quest's fight",
     { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, ...late })) } },
-    `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a battle has one twist at a time`,
-    `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a battle has one twist at a time`,
+    `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a fight has one twist at a time`,
+    `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a fight has one twist at a time`,
   );
   const cold = list.findIndex((q) => q.id === 'cold-start');
   const short = withGuards(list, 'cold-start', ({ ward: _, ...rest }) => ({
@@ -100,16 +100,16 @@ const shipped = load({});
     `ambushes.warning (9) must not be more than ambushes.after (${campaign.ambushes.after})`,
   );
   const { places } = shipped.campaign,
-    world = places.findIndex((p) => p.lastBattle?.rebels);
+    world = places.findIndex((p) => p.finalFight?.rebels);
   /** The rebels' world, with these scores for its rebels. */
   const scoring = (p: CampaignPlace, score: [number, number]): CampaignPlace => ({
     ...p,
-    lastBattle: { rebels: { ...p.lastBattle!.rebels!, score } },
+    finalFight: { rebels: { ...p.finalFight!.rebels!, score } },
   });
   says(
     "rebels' scores the wrong way round",
     { places: places.map((p, i) => (i === world ? scoring(p, [20, 14]) : p)) },
-    `places[${world}].lastBattle.rebels.score[0] (20) must not be more than places[${world}].lastBattle.rebels.score[1] (14)`,
+    `places[${world}].finalFight.rebels.score[0] (20) must not be more than places[${world}].finalFight.rebels.score[1] (14)`,
   );
   const [, wing] = shipped.campaign.starts;
   says(

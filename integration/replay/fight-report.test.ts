@@ -4,7 +4,7 @@ import { clearReports, errors, options } from '../../unit/src/telemetry/fakes/re
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
-import { inPlanetBattle } from '../support/campaign-game.ts';
+import { inPlanetFight } from '../support/campaign-game.ts';
 import { duelUnderway } from '../../unit/src/online/online-room.ts';
 import { room } from '../../unit/src/online/room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
@@ -93,13 +93,13 @@ const FIGHTS: Record<string, () => Promise<BareGame>> = {
     p.tick(400);
     return p;
   },
-  'a battle of the campaign': async () => {
-    const { p } = await inPlanetBattle();
+  'a fight of the campaign': async () => {
+    const { p } = await inPlanetFight();
     p.tick(400);
     return p;
   },
-  'a battle of the campaign that a way out was called for in': async () => {
-    const { p } = await inPlanetBattle();
+  'a fight of the campaign that a way out was called for in': async () => {
+    const { p } = await inPlanetFight();
     p.tick(200);
     p.game.campaign.retreat();
     assert.equal(p.game.recording!.calls.length, 1);
@@ -192,7 +192,7 @@ test("the name of a campaign's ace stays out too, as a player may have made it u
 });
 
 test('a call that a computer pilot fails over is made again before it thinks', async () => {
-  const { p } = await inPlanetBattle();
+  const { p } = await inPlanetFight();
   p.tick(200);
   p.game.campaign.retreat(); // (and no step after it)
   const { recording } = readFight(sent().fight!, p.game.config),

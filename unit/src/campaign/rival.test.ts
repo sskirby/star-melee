@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-battle.ts';
+import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { actionsAt, factOf, hasWorkLeft } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
@@ -11,7 +11,7 @@ import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/camp
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';
@@ -113,7 +113,7 @@ test('from beside the captain the crew is told with the duel, not by itself', ()
 /** Talk with the captain. */
 function talk(c: Campaign): Outcome {
   const came = c.act(TALK);
-  assert.ok(came && came !== 'battle');
+  assert.ok(came && came !== 'fight');
   return came;
 }
 
@@ -256,7 +256,7 @@ test('after its work of the turn the ark can not trade, and has to wait', () => 
 function duelled(ours: number, theirs: number): Campaign {
   const c = equip(met(), { time: 1 });
   c.act(DUEL);
-  endBattle(c, { ours: [ours], theirs: [theirs], flew: 1 });
+  endFight(c, { ours: [ours], theirs: [theirs], flew: 1 });
   return c;
 }
 
@@ -273,11 +273,11 @@ test("one that was won can't", () => {
 test("the duel is the first ship against theirs, without the ark's help", () => {
   const c = met(),
     captain = captainOf(c, rival(c))!;
-  assert.equal(c.act(DUEL), 'battle');
+  assert.equal(c.act(DUEL), 'fight');
   const {
     teamFleets: [ours, theirs],
     help,
-  } = c.battle!;
+  } = c.fight!;
   assert.equal(ours.length, 1);
   assert.deepEqual(
     theirs.map((s) => s.name),
@@ -290,7 +290,7 @@ test("the duel is the first ship against theirs, without the ark's help", () => 
 test('nobody can leave the duel, as the loser goes over to the winner', () => {
   const c = met();
   c.act(DUEL);
-  assert.equal(c.battle!.wayOut, undefined);
+  assert.equal(c.fight!.wayOut, undefined);
 });
 
 test('the captain fights with their perk and three quarters of a crew, but nothing that the ark has improved', () => {
@@ -299,7 +299,7 @@ test('the captain fights with their perk and three quarters of a crew, but nothi
     asJoined = c.builtAs(captain);
   (c.state.improved ??= {})[captain.id] = ['reactor'];
   c.act(DUEL);
-  const [, [theirs]] = c.battle!.teamFleets;
+  const [, [theirs]] = c.fight!.teamFleets;
   assert.equal(theirs.crew, Math.round(asJoined.crew * 0.75));
   assert.deepEqual([theirs.energy, theirs.thrust], [asJoined.energy, asJoined.thrust]);
 });
@@ -312,7 +312,7 @@ function duel(ours: number, theirs: number, fleet = 3) {
     [first] = c.state.fleet;
   c.state.fleet.length = fleet;
   c.act(DUEL);
-  const came = endBattle(c, { ours: [ours], theirs: [theirs], flew: 1 });
+  const came = endFight(c, { ours: [ours], theirs: [theirs], flew: 1 });
   return { c, said: told(came), captain, name, first, there: c.state.ark.row === row && c.state.ark.col === col };
 }
 
@@ -373,7 +373,7 @@ const WAYS: Record<string, (c: Campaign) => void> = {
   },
   'a duel': (c) => {
     c.act(DUEL);
-    endBattle(c, { ours: [4], theirs: [0], flew: 1 });
+    endFight(c, { ours: [4], theirs: [0], flew: 1 });
   },
 };
 for (const [way, act] of Object.entries(WAYS)) {
@@ -401,14 +401,14 @@ function metWith(change: (kind: CampaignPlace) => void): Campaign {
 const GUARDS = { score: [10, 20], skill: 'normal', hazards: 'low' };
 const CORVETTE = 'torch_corvette';
 
-test('a place whose duel is to hold out has no captain, but a battle like any other', () => {
+test('a place whose duel is to hold out has no captain, but a fight like any other', () => {
   const c = metWith((k) => {
     k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
   });
   assert.equal(captainOf(c, rival(c)), null);
-  assert.equal(c.act(DUEL), 'battle');
+  assert.equal(c.act(DUEL), 'fight');
   assert.equal(foeName(c), true, 'against the Dominion');
-  assert.equal(endBattle(c, { ours: [9], theirs: [5], flew: 1, held: true }).rival, undefined);
+  assert.equal(endFight(c, { ours: [9], theirs: [5], flew: 1, held: true }).rival, undefined);
 });
 
 test('two ships in the duel are no captain', () => {
@@ -424,9 +424,9 @@ test('another option with `joins` is fought against its own guards', () => {
     three = [CORVETTE, CORVETTE, CORVETTE];
   rival(c).guards.push(three);
   assert.ok(factsAt(c).Raid.startsWith('3 ships to beat'));
-  assert.equal(c.act(3), 'battle');
+  assert.equal(c.act(3), 'fight');
   assert.deepEqual(
-    c.battle!.teamFleets[1].map((s) => s.id),
+    c.fight!.teamFleets[1].map((s) => s.id),
     three,
   );
   assert.equal(foeName(c), true, "they are the Dominion's");
@@ -467,7 +467,7 @@ test('of a convoy that got away nobody tells anything', () => {
   rival(c).guards[TALK] = [CORVETTE];
   c.act(TALK);
   const seen = c.state.seen.length,
-    came = endBattle(c, { ours: [9, 9, 9], theirs: [5], flew: 3, held: true, stopped: 0 });
+    came = endFight(c, { ours: [9, 9, 9], theirs: [5], flew: 3, held: true, stopped: 0 });
   assert.equal(came.told, undefined);
   assert.equal(c.state.seen.length, seen);
 });

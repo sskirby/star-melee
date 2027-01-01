@@ -142,7 +142,7 @@ test('a click on the map closes the list of improvements', async () => {
   assert.equal(p.game.campaign.improving, null);
 });
 
-test('a battle that waits comes before an improvement', async () => {
+test('a fight that waits comes before an improvement', async () => {
   const { p, planet } = await massOffered();
   p.game.campaign.pointAt({ row: 0, col: 0 });
   p.game.campaign.pointAt(planet);
@@ -151,7 +151,7 @@ test('a battle that waits comes before an improvement', async () => {
   p.game.quitMatch();
   p.game.setMode('campaign');
   p.press('Enter');
-  p.assertSays('campaign', 'Fly the battle');
+  p.assertSays('campaign', 'Start the fight');
   assert.ok(!onScreen(p, 'map-improve'));
 });
 

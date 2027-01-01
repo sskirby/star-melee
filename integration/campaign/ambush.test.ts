@@ -52,7 +52,7 @@ test('its gate takes its own time to open in the picture, too', async () => {
   assert.ok(wide[0] < 0.1 && wide[1] > 0.5, `${wide}`);
 });
 
-/** A derelict with two ships in it, near where the ark starts, has just been boarded: the battle is on. */
+/** A derelict with two ships in it, near where the ark starts, has just been boarded: the fight is on. */
 async function boarded() {
   const { p, c } = await onNewMap(),
     y = placeOf(c, 'derelict'),

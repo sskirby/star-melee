@@ -1,4 +1,4 @@
-// A ship to protect from rocks (src/sim/missions/ward.ts): the rocks that are sent at it and the forecast of them, what they do to it, and how the battle
+// A ship to protect from rocks (src/sim/missions/ward.ts): the rocks that are sent at it and the forecast of them, what they do to it, and how the fight
 // ends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import type { Fight } from '../../../../src/sim/fight.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { config, destroy, put, until, sendWorld, stillRock, steps } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
-import { shower, battle, rockAt } from './ward.set-up.ts';
+import { shower, fight, rockAt } from './ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -27,7 +27,7 @@ const hoverOver = (w: Fight, e: Ward) => put(w.ships[0], e.x, e.y, { invuln: 9 }
 type Came = { t: number; away: number; hidden: boolean };
 /** 59 seconds of rocks at a ship that can't be destroyed, with nobody stopping them. */
 function shelled(seed: number) {
-  const w = battle({ seed, change: { hp: 1e6 } }),
+  const w = fight({ seed, change: { hp: 1e6 } }),
     [e] = w.wards,
     at = { x: e.x, y: e.y },
     came: Came[] = [],
@@ -89,7 +89,7 @@ test('with nobody there to stop them, the rocks hit', () => {
 
 /** A rock near by and one farther off fly at the ship, and one hangs where it hits nothing. */
 function threeRocks() {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     [e] = w.wards;
   const close = rockAt(w, 500),
     far = rockAt(w, 1100, 180, 24);
@@ -132,7 +132,7 @@ const OFF_COURSE: Record<string, (a: Asteroid) => void> = {
 
 for (const [how, take] of Object.entries(OFF_COURSE))
   test(`a rock that is ${how} is not forecast to hit`, () => {
-    const w = battle({ change: NO_ROCKS }),
+    const w = fight({ change: NO_ROCKS }),
       a = rockAt(w, 600);
     assert.equal(incoming(w).length, 1);
     take(a);
@@ -140,7 +140,7 @@ for (const [how, take] of Object.entries(OFF_COURSE))
   });
 
 test('a rock that the central body stops on its way is not forecast to hit', () => {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     [e] = w.wards,
     // From the far side, straight through the middle.
     out = w.arena.bearing(e, w.centralBody),
@@ -151,7 +151,7 @@ test('a rock that the central body stops on its way is not forecast to hit', () 
 
 /** A rock of size 40 has hit the ship. `before`: how many rocks there were as it flew. */
 function rockHit() {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     [e] = w.wards,
     a = rockAt(w, 200, 200, 40),
     before = w.asteroids.length;
@@ -195,13 +195,13 @@ test('flying into the ship to protect does it no damage and costs no crew', () =
 });
 
 test('with all of our ships lost it is lost too', () => {
-  const w = battle({ change: NO_ROCKS });
+  const w = fight({ change: NO_ROCKS });
   destroy(w, w.ships[0]);
   until(w, () => w.over);
   assert.deepEqual([w.winner, w.held], [-1, false]);
 });
 
-const heavyShower = () => battle({ theme: shower(config, 'high', 4, 3) });
+const heavyShower = () => fight({ theme: shower(config, 'high', 4, 3) });
 
 test('the camera keeps the ship to protect in view', () => {
   const w = heavyShower(),
@@ -218,13 +218,13 @@ test('no rock starts beside the ship to protect', () => {
 test('a saved world has the ship to protect', () => {
   const w = heavyShower();
   steps(w, 200);
-  const v = battle();
+  const v = fight();
   sendWorld(w, v);
   assert.deepEqual(v.wards, w.wards);
 });
 
 test("a rock that is on its way there is not taken out of the shower as it crosses the arena's edge", () => {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     [e] = w.wards,
     edge = w.arena.width / 2;
   // It comes over the edge out of sight, as everyone is at the ship. So does one that goes nowhere near.
@@ -250,7 +250,7 @@ test("a rock that is on its way there is not taken out of the shower as it cross
 });
 
 test('a rock that would arrive only once the ship has jumped is not marked', () => {
-  const w = battle({ change: NO_ROCKS });
+  const w = fight({ change: NO_ROCKS });
   rockAt(w, 800);
   const [{ seconds }] = incoming(w);
   w.time = 60 - seconds + 0.5;
@@ -260,7 +260,7 @@ test('a rock that would arrive only once the ship has jumped is not marked', () 
 });
 
 test('a rock that is on its way out is not marked', () => {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     a = rockAt(w, 800);
   assert.equal(incoming(w).length, 1);
   a.leaving = true;
@@ -268,7 +268,7 @@ test('a rock that is on its way out is not marked', () => {
 });
 
 test('destroyed in the very step that the time is up, it is lost', () => {
-  const w = battle({ change: { ...NO_ROCKS, hp: 10 } });
+  const w = fight({ change: { ...NO_ROCKS, hp: 10 } });
   rockAt(w, spec.radius + 25);
   w.time = 60 - w.dt / 2;
   w.step();
@@ -277,7 +277,7 @@ test('destroyed in the very step that the time is up, it is lost', () => {
 
 /** Eight steps in which a rock has been sent at the ship at each. */
 function sending() {
-  const w = battle({
+  const w = fight({
     change: { hp: 1e9, rocks: { ...spec.rocks, first: 0, every: [0.001, 0.001] } },
     theme: shower(config, 'low', 4),
   });
@@ -325,7 +325,7 @@ test("the pieces of a rock that was sent don't count as the arena's own", () => 
 });
 
 test('no rock is sent once it is over', () => {
-  const w = battle({ change: { rocks: { ...spec.rocks, first: 0.5 } } });
+  const w = fight({ change: { rocks: { ...spec.rocks, first: 0.5 } } });
   destroy(w, w.ships[0]);
   until(w, () => w.over);
   assert.ok(!w.asteroids.some((a) => a.sent));
@@ -333,7 +333,7 @@ test('no rock is sent once it is over', () => {
 
 /** A rock on its way to the ship, and the forecast of it. */
 function forecast() {
-  const w = battle({ change: NO_ROCKS });
+  const w = fight({ change: NO_ROCKS });
   rockAt(w, 800);
   const [one] = incoming(w);
   return { w, one };
@@ -361,7 +361,7 @@ test('an old forecast brought up to date agrees with a new one', () => {
 
 /** The ship to protect was destroyed by a rock, and had this id and this place. */
 function wreckedShip() {
-  const w = battle({ change: { ...NO_ROCKS, hp: 10 } }),
+  const w = fight({ change: { ...NO_ROCKS, hp: 10 } }),
     [{ id, x, y }] = w.wards;
   rockAt(w, 200);
   until(w, () => !w.wards.length);
@@ -377,7 +377,7 @@ test('the camera stays on the place where it was destroyed', () => {
 
 test('a saved world has the place where it was destroyed', () => {
   const { w } = wreckedShip(),
-    v = battle();
+    v = fight();
   sendWorld(w, v);
   assert.deepEqual(v.wardGone, w.wardGone);
 });
@@ -388,9 +388,9 @@ test('once the result is there, the camera leaves the place where it was destroy
   assert.equal(there(), undefined);
 });
 
-test('two copies of a battle differ if the ship to protect does', () => {
-  const a = battle(),
-    b = battle();
+test('two copies of a fight differ if the ship to protect does', () => {
+  const a = fight(),
+    b = fight();
   assert.equal(hashWorld(a), hashWorld(b));
   b.wards[0].hp--;
   assert.notEqual(hashWorld(a), hashWorld(b));

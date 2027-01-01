@@ -143,7 +143,7 @@ function fromNineteen(station: object, quests: CampaignQuest[]) {
   };
   return {
     ...now,
-    places: now.places.filter((p) => !LATER_PLACES.includes(p.id) && !p.rare && !p.lastBattle),
+    places: now.places.filter((p) => !LATER_PLACES.includes(p.id) && !p.rare && !p.finalFight),
     quests: { list: now.quests.list.filter((q) => !LATER_QUESTS.includes(q.id)) },
   };
 }
@@ -289,7 +289,7 @@ test('migration 44: tweaked places that have relay stations are left as they are
 
 /** The rebels' world of the campaign, and what migration 45 makes of it with this description. */
 function rebelWorld() {
-  const world = shippedCampaign().places.find((p) => p.lastBattle?.rebels)!;
+  const world = shippedCampaign().places.find((p) => p.finalFight?.rebels)!;
   const migrated = (description: string) => migrateCampaign({ places: [{ ...world, description }] }, 44).files;
   return { world, migrated };
 }

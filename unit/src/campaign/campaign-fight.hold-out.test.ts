@@ -1,18 +1,18 @@
-// What the campaign makes of a battle that is won by lasting (src/campaign/campaign-battle.ts): what the player reads, and what it brings.
+// What the campaign makes of a fight that is won by lasting (src/campaign/campaign-fight.ts): what the player reads, and what it brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, run, lose, playOut } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, heldOut } from '../sim/missions/hold-out.set-up.ts';
-import { crews, endBattle, noneLeft } from './battle-end.set-up.ts';
+import { fight, heldOut } from '../sim/missions/hold-out.set-up.ts';
+import { crews, endFight, noneLeft } from './fight-end.set-up.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -33,8 +33,8 @@ test("enemies who flew off don't come back, and don't count as beaten", () => {
   );
 });
 
-test('a battle that is decided just before the time is up is not one that was held', () => {
-  const w = battle({ arrivals: [0, 0, 0, 0] });
+test('a fight that is decided just before the time is up is not one that was held', () => {
+  const w = fight({ arrivals: [0, 0, 0, 0] });
   run(w, 9.5);
   lose(w, 2, 3);
   run(w, 0.1);
@@ -43,7 +43,7 @@ test('a battle that is decided just before the time is up is not one that was he
   assert.deepEqual([w.over, w.held, w.winner], [true, false, 0]);
 });
 
-test('a battle that nobody has to last ends as ever, whoever comes in late', () => {
+test('a fight that nobody has to last ends as ever, whoever comes in late', () => {
   const teamFleets = [
       [A, B],
       [B, C],
@@ -57,11 +57,11 @@ test('a battle that nobody has to last ends as ever, whoever comes in late', () 
 const station = campaign.places.find((p) => p.id === 'station')!,
   { holdOut } = station.options[0].guards!;
 
-/** The battle at a station that three ships are after has begun. */
+/** The fight at a station that three ships are after has begun. */
 function stationAttacked() {
   const c = there([A.id, B.id, C.id]);
   c.act(0);
-  return c.battle!;
+  return c.fight!;
 }
 
 test('at a station the ships come one after the other', () => {
@@ -92,13 +92,13 @@ test('holding out wins what the station has, and empties it', () => {
   assert.equal(c.state.places.length, 0);
 });
 
-test('a battle that was held counts towards an ace for those who flew', () => {
+test('a fight that was held counts towards an ace for those who flew', () => {
   const { c } = heldStation();
   assert.ok(c.state.fleet.every((s, i) => (s.wins ?? 0) === (i < 2 ? 1 : 0)));
 });
 
 test("the ship of the ark's that flew keeps the crew it has at the end", () => {
-  const w = battle();
+  const w = fight();
   run(w, 1);
   w.ships[0].crew = 3;
   run(w, 12);
@@ -117,7 +117,7 @@ function showerSeason() {
 }
 
 test('Shower season is held to the end, in a storm that is at its worst before the time is up', () => {
-  const { setting, holdOut: rule } = showerSeason().battle!;
+  const { setting, holdOut: rule } = showerSeason().fight!;
   assert.deepEqual([setting?.shower, rule?.toTheEnd, !!setting?.storm], [true, true, true]);
   assert.ok(setting!.storm!.seconds < rule!.seconds, 'at its worst before the time is up');
 });
@@ -130,7 +130,7 @@ for (const [held, left, what] of [
   test(`Shower season ${what}`, () => {
     const c = showerSeason(),
       { crew } = c.state,
-      came = endBattle(c, { ours: held ? crews(c) : noneLeft(c), theirs: [left], held });
+      came = endFight(c, { ours: held ? crews(c) : noneLeft(c), theirs: [left], held });
     assert.deepEqual([came.won ?? false, c.state.crew - crew >= shower.gives!.crew!], [held, held]);
     assert.equal(c.state.quests!.length, 0);
   });

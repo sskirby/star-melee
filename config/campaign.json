@@ -3,9 +3,9 @@
   "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
   "start": { "name": "Refugees", "description": "Three small ships that got away. Nobody expects much of you.", "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
   "starts": [
-    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that go into battle side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "mods": ["bays"], "unlock": { "by": "bays", "count": 3, "text": "Have three launch bays" } },
+    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that fly into every fight side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "mods": ["bays"], "unlock": { "by": "bays", "count": 3, "text": "Have three launch bays" } },
     { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "mods": ["drive", "sensors"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
-    { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five battles with one ship" } },
+    { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five fights with one ship" } },
     { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a yard that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_krusha"], "mods": ["salvage"], "unlock": { "by": "mods", "count": 8, "text": "Reach eight levels of mods in one campaign" } },
     { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "mods": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
     { "id": "deserters", "name": "Deserters", "description": "Good ships that used to be the Dominion's. It wants them back, and is on the alert already.", "metal": 30, "crew": 60, "ships": ["dominion_wedge", "veiled_crescent", "iron_swarm"], "alarm": 4, "unlock": { "by": "worlds", "count": 2, "text": "Free two Dominion worlds in one campaign" } },
@@ -31,28 +31,28 @@
   "terrain": [
     {
       "id": "star", "look": "star", "name": "Star", "count": 2, "hexes": 1, "where": [0.1, 0.9],
-      "description": "Too hot to enter. Stop beside it and the ark swings round: 2 more hexes this turn. Battles beside it have solar flares.",
-      "blocks": true, "swing": 2, "battle": { "body": "star", "hazards": "high" }
+      "description": "Too hot to enter. Stop beside it and the ark swings round: 2 more hexes this turn. Fights beside it have solar flares.",
+      "blocks": true, "swing": 2, "fight": { "body": "star", "hazards": "high" }
     },
     {
       "id": "black-hole", "look": "blackHole", "name": "Black hole", "count": 1, "hexes": 2, "where": [0.1, 0.9],
-      "description": "Whatever goes in comes out of another one, somewhere. Battles beside it have ion jets.",
-      "leads": true, "battle": { "body": "blackHole", "hazards": "high" }
+      "description": "Whatever goes in comes out of another one, somewhere. Fights beside it have ion jets.",
+      "leads": true, "fight": { "body": "blackHole", "hazards": "high" }
     },
     {
       "id": "nebula", "look": "nebula", "name": "Nebula", "count": 2, "hexes": 6, "where": [0.15, 0.95],
       "description": "Nobody sees the ark in here, and it sees only 1 hex itself. Lie low for a whole turn and the alarm falls by 1, but nothing comes in. Ships can lie in wait in it, too.",
-      "hides": true, "sight": 1, "calms": 1, "battle": { "ambush": true }
+      "hides": true, "sight": 1, "calms": 1, "fight": { "ambush": true }
     },
     {
       "id": "belt", "look": "belt", "name": "Asteroid belt", "count": 2, "hexes": 5, "where": [0.1, 0.95],
-      "description": "The ark has to feel its way: once in here it goes no further this turn. Battles are thick with rocks.",
-      "stops": true, "battle": { "asteroids": 2 }
+      "description": "The ark has to feel its way: once in here it goes no further this turn. Fights are thick with rocks.",
+      "stops": true, "fight": { "asteroids": 2 }
     },
     {
       "id": "storm", "look": "storm", "name": "Ion storm", "count": 1, "hexes": 7, "where": [0.2, 0.8],
-      "description": "It drifts on by 1 hex every turn. Patrols go around it, and nobody sees the ark in it, which sees only 1 hex itself. Energy comes back at half speed in battle.",
-      "hides": true, "sight": 1, "keepsOut": true, "drifts": 1, "battle": { "regen": 0.5 }
+      "description": "It drifts on by 1 hex every turn. Patrols go around it, and nobody sees the ark in it, which sees only 1 hex itself. Energy comes back at half speed in a fight there.",
+      "hides": true, "sight": 1, "keepsOut": true, "drifts": 1, "fight": { "regen": 0.5 }
     }
   ],
   "blueprints": { "scans": 2, "room": 3, "choices": 3, "signatures": 1, "grafts": { "chance": 0.4, "room": 2, "does": {
@@ -117,19 +117,19 @@
         { "description": "Room for four more, and ships cost a quarter less metal", "metal": 25, "adds": { "docks": 4 }, "shipMetal": 0.75 }
       ] },
       { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "levels": [
-        { "description": "Call the ark once in a battle, and it fires a volley right across the arena", "help": { "kind": "volley", "calls": 1 } },
-        { "description": "Two volleys in a battle, and they hit half again as hard", "metal": 45, "help": { "kind": "volley", "calls": 2, "damage": 1.5 } },
-        { "description": "Two volleys in a battle that hit half again as hard, and one more by itself for each ship that you lose", "metal": 55, "help": { "kind": "volley", "calls": 2, "damage": 1.5, "forLosses": true } }
+        { "description": "Call the ark once in a fight, and it fires a volley right across the arena", "help": { "kind": "volley", "calls": 1 } },
+        { "description": "Two volleys in a fight, and they hit half again as hard", "metal": 45, "help": { "kind": "volley", "calls": 2, "damage": 1.5 } },
+        { "description": "Two volleys in a fight that hit half again as hard, and one more by itself for each ship that you lose", "metal": 55, "help": { "kind": "volley", "calls": 2, "damage": 1.5, "forLosses": true } }
       ] },
       { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "levels": [
-        { "description": "Call the ark once in a battle, and it sends a crate that brings back half a crew", "help": { "kind": "crate", "calls": 1 } },
-        { "description": "Two crates in a battle", "metal": 45, "help": { "kind": "crate", "calls": 2 } },
-        { "description": "Two crates in a battle, and each also fills the energy of all your ships", "metal": 55, "help": { "kind": "crate", "calls": 2, "energy": true } }
+        { "description": "Call the ark once in a fight, and it sends a crate that brings back half a crew", "help": { "kind": "crate", "calls": 1 } },
+        { "description": "Two crates in a fight", "metal": 45, "help": { "kind": "crate", "calls": 2 } },
+        { "description": "Two crates in a fight, and each also fills the energy of all your ships", "metal": 55, "help": { "kind": "crate", "calls": 2, "energy": true } }
       ] },
       { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "levels": [
-        { "description": "Call the ark once in a battle, and the next ship of the reserve comes in early", "help": { "kind": "reserve", "calls": 1 } },
-        { "description": "Two ships of the reserve in a battle", "metal": 45, "help": { "kind": "reserve", "calls": 2 } },
-        { "description": "Two ships of the reserve in a battle, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 55, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
+        { "description": "Call the ark once in a fight, and the next ship of the reserve comes in early", "help": { "kind": "reserve", "calls": 1 } },
+        { "description": "Two ships of the reserve in a fight", "metal": 45, "help": { "kind": "reserve", "calls": 2 } },
+        { "description": "Two ships of the reserve in a fight, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 55, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
       ] },
       { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "levels": [
         { "description": "The ark goes one hex further each turn", "adds": { "moves": 1 } },
@@ -152,9 +152,9 @@
         { "description": "A ship needs one win less to be an ace, and an ace whose ship is lost always gets home", "metal": 35, "soonerAces": 1, "pods": 1 }
       ] },
       { "id": "sickbay", "name": "Sick bay", "icon": "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z", "levels": [
-        { "description": "Half of the crew lost in a battle is saved, and comes back to the ark", "saves": 0.5 },
-        { "description": "Three quarters of the crew lost in a battle comes back to the ark", "metal": 25, "saves": 0.75 },
-        { "description": "Three quarters of the crew lost in a battle comes back to the ark, and a fifth of the crew of every ship you beat joins you", "metal": 30, "saves": 0.75, "recruits": 0.2 }
+        { "description": "Half of the crew lost in a fight is saved, and comes back to the ark", "saves": 0.5 },
+        { "description": "Three quarters of the crew lost in a fight comes back to the ark", "metal": 25, "saves": 0.75 },
+        { "description": "Three quarters of the crew lost in a fight comes back to the ark, and a fifth of the crew of every ship you beat joins you", "metal": 30, "saves": 0.75, "recruits": 0.2 }
       ] },
       { "id": "salvage", "name": "Salvage yard", "icon": "M5 2h14l-2 9H7zM10 11h4v4h-4zM3 15h18v2.500H3zM5 19h14v3H5z", "levels": [
         { "description": "Three more metal every turn", "adds": { "metal": 3 } },
@@ -162,16 +162,16 @@
         { "description": "Three more metal every turn, half the metal of every ship you lose comes back, and one win in four brings home a ship that you beat, if a dock is free", "metal": 35, "adds": { "metal": 3 }, "scrap": 0.5, "tows": 0.25 }
       ] },
       { "id": "phoenix", "name": "Phoenix core", "rare": true, "icon": "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM4 21h16v1.500H4z", "levels": [
-        { "description": "The first ship that you lose in a battle comes back with half its crew", "phoenix": 0.5 }
+        { "description": "The first ship that you lose in a fight comes back with half its crew", "phoenix": 0.5 }
       ] },
       { "id": "codes", "name": "Turncoat codes", "rare": true, "icon": "M3 7h12V3l7 6-7 6v-4H3zM21 17H9v-3l-7 5 7 5v-3h12z", "levels": [
-        { "description": "Call the ark once in a battle, and the nearest enemy ship fights for you until it is lost. The flagship doesn't listen", "help": { "kind": "turncoat", "calls": 1 } }
+        { "description": "Call the ark once in a fight, and the nearest enemy ship fights for you until it is lost. The flagship doesn't listen", "help": { "kind": "turncoat", "calls": 1 } }
       ] },
       { "id": "hive", "name": "Hive mind", "rare": true, "icon": "M12 1l5 3v5l-5 3-5-3V4zM6 12l5 3v5l-5 3-5-3v-5zM18 12l5 3v5l-5 3-5-3v-5z", "levels": [
         { "description": "The first perk of your best ace, the one with the most wins, counts for the whole fleet", "sharesPerk": true }
       ] },
       { "id": "time", "name": "Time core", "rare": true, "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM11 6h2v5.500l4 2.500-1 1.700-5-3.200z", "levels": [
-        { "description": "Take back a battle that you lost, before the turn ends, and fly it again. It works once every 10 turns", "takesBack": 10 }
+        { "description": "Take back a fight that you lost, before the turn ends, and fly it again. It works once every 10 turns", "takesBack": 10 }
       ] },
       { "id": "wormhole", "name": "Wormhole drive", "rare": true, "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 9.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z", "levels": [
         { "description": "The ark jumps to any hex that you have uncovered, once every 5 turns", "jumps": 5 }
@@ -191,7 +191,7 @@
       { "needs": { "stealth": 3, "guns": 1 }, "text": "ships caught with half a crew rarely survive a volley" },
       { "needs": { "guns": 1, "scramble": 1 }, "text": "a fresh ship comes in behind a volley" },
       { "needs": { "sickbay": 1, "salvage": 2 }, "text": "crew and metal come back from every ship you lose" },
-      { "needs": { "phoenix": 1, "cradle": 1 }, "text": "your one great ship may fall once in every battle" },
+      { "needs": { "phoenix": 1, "cradle": 1 }, "text": "your one great ship may fall once in every fight" },
       { "needs": { "codes": 1, "cradle": 1 }, "text": "your one great ship gets someone beside it, and stays as strong" },
       { "needs": { "hive": 1, "school": 1 }, "text": "you have an ace sooner, and so a perk for all" },
       { "needs": { "hive": 1, "bays": 1 }, "text": "every ship of the wing flies with the perk" },
@@ -314,7 +314,7 @@
         "id": "improbable-cargo", "name": "Improbable cargo", "ship": "golden_improbability", "turns": 3, "hunted": true, "odd": true,
         "text": "\"It's the heart of a {ship}, and it's leaking. Keep it aboard until it settles down. Odd things may happen. The Dominion will come for it, too.\"",
         "steps": [
-          { "text": "Keep the cargo aboard for 3 turns. Every battle has an odd rule until then, and every patrol is after the ark.", "hold": 3 }
+          { "text": "Keep the cargo aboard for 3 turns. Every fight has an odd rule until then, and every patrol is after the ark.", "hold": 3 }
         ],
         "gives": { "blueprint": true, "metal": 45 },
         "failed": "The cargo has turned into a bowl of flowers."
@@ -374,7 +374,7 @@
   "factions": {
     "reach": 3, "apart": 5,
     "steps": { "small": 1, "middle": 4, "great": 7 },
-    "trust": { "battle": 1, "quest": 2, "home": 3, "homeLost": 1 },
+    "trust": { "fight": 1, "quest": 2, "home": 3, "homeLost": 1 },
     "wary": 2,
     "list": [
       {
@@ -454,21 +454,21 @@
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "A shipyard world of the Dominion. Free it, and two of the flagship's escorts never leave their docks.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
-      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "fewerEscorts": 2 }
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "finalFight": { "fewerEscorts": 2 }
     },
     {
       "id": "shield-world", "look": "planet", "planet": "ice", "names": ["Aegis", "Glasswall", "Palisade"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "The flagship's shield is made here. Free this world, and once the shield is down it stays down.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
-      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "noShield": true }
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "finalFight": { "noShield": true }
     },
     {
       "id": "rebel-world", "look": "planet", "planet": "water", "names": ["Ember", "Defiance", "Last Stand"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
-      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "finalFight": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
     },
     {
       "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "homeworld": true, "count": 3, "where": [0.2, 0.7],
@@ -496,8 +496,8 @@
     },
     {
       "id": "wrecks", "look": "wrecks", "names": ["The Boneyard", "Broken Fleet", "Shattered Line"], "count": 1, "where": [0, 0.9],
-      "fromAfar": "What is left of an old battle. Who knows what is still out there.",
-      "description": "What is left of an old battle. Searching it takes a while, and somebody may notice.",
+      "fromAfar": "What is left of an old fight. Who knows what is still out there.",
+      "description": "What is left of an old fight. Searching it takes a while, and somebody may notice.",
       "options": [{ "name": "Search the wrecks", "gives": { "metal": 15, "crew": 10 } }],
       "alarm": 1
     },

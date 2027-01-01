@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { flyBattle, playTurn } from './campaign-player.ts';
+import { flyFight, playTurn } from './campaign-player.ts';
 import { game, readUpgraded, shipped, ships, upgrades } from './campaign.set-up.ts';
 
 /** Does this quest (id) of the shipped campaign give a ship, however it ends? */
@@ -15,7 +15,7 @@ const givesShip = (quest: string) =>
 /** The computer plays a turn. Returns how many of the quests that ended in it give a ship, which needs no dock. */
 function playTurnCountingGifts(c: Campaign): number {
   const jobs = c.state.quests?.map((q) => q.id) ?? [];
-  playTurn(c, (battle) => flyBattle(game, battle));
+  playTurn(c, (fight) => flyFight(game, fight));
   return jobs.filter((id) => givesShip(id) && !c.state.quests?.some((q) => q.id === id)).length;
 }
 /** Is everything on a hex of its own? */
@@ -34,5 +34,5 @@ test('computers can play the shipped campaign to its end', () => {
     assert.ok(allApart(c), `turn ${c.state.turn}: everything on a hex of its own`);
   }
   assert.ok(c.state.over, 'it ends');
-  assert.ok(c.state.battles >= 4, `${c.state.battles} battles`);
+  assert.ok(c.state.fights >= 4, `${c.state.fights} fights`);
 });

@@ -1,17 +1,17 @@
-// What the campaign makes of a tug of war (src/campaign/campaign-battle.ts): how the battle ends, and what it brings.
+// What the campaign makes of a tug of war (src/campaign/campaign-fight.ts): how the fight ends, and what it brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, holdText } from '../../../src/campaign/campaign-words.ts';
+import { fightResult, holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
 import { run, playOut, lose } from '../sim/arena.ts';
-import { endBattle } from './battle-end.set-up.ts';
-import { flyBattle, worldOf } from './campaign-player.ts';
+import { endFight } from './fight-end.set-up.ts';
+import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beside, atGate } from '../sim/missions/tug.set-up.ts';
+import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -19,7 +19,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   spec = campaign.tugs;
 test('losing the ship that tows it lets it go for others to grab', () => {
-  const w = battle(),
+  const w = fight(),
     [a, , c] = w.ships;
   beside(w, a);
   run(w, 0.1);
@@ -34,7 +34,7 @@ test('losing the ship that tows it lets it go for others to grab', () => {
 });
 
 test('beating the others wins too, and once it is decided the wreck changes nothing', () => {
-  const w = battle();
+  const w = fight();
   lose(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '');
@@ -49,14 +49,14 @@ function wonTug() {
   c.act(0);
   const metal = c.state.metal,
     count = c.state.fleet.length,
-    came = endBattle(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, held: true });
+    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, held: true });
   return { c, y, metal, count, came };
 }
 
 test('going for a wreck on the map begins a tug of war', () => {
   const { c } = atWreck();
   assert.ok(c.act(0));
-  assert.deepEqual(c.battle!.tug, { side: 0, spec });
+  assert.deepEqual(c.fight!.tug, { side: 0, spec });
 });
 
 test('whoever tows a wreck away has what it holds', () => {
@@ -69,7 +69,7 @@ test('whoever tows a wreck away has what it holds', () => {
 test('a wreck that was towed away is gone from the map, and the result says so', () => {
   const { c, y } = wonTug();
   assert.ok(!c.state.places.includes(y));
-  assert.equal(battleResult(c, 'won', true, false, false, false, 0).title, 'Towed away');
+  assert.equal(fightResult(c, 'won', true, false, false, false, 0).title, 'Towed away');
 });
 
 test('a wreck that the others tow away brings nothing', () => {
@@ -79,7 +79,7 @@ test('a wreck that the others tow away brings nothing', () => {
 
 test('after the others have towed a wreck away, our ships are home and the ark stays', () => {
   const { c, ark } = theyTowed();
-  assert.deepEqual([c.state.fleet.length, c.state.ark, c.state.battle], [3, ark, null]);
+  assert.deepEqual([c.state.fleet.length, c.state.ark, c.state.fight], [3, ark, null]);
 });
 
 test('a wreck that the others tow away is gone from the map', () => {
@@ -90,18 +90,18 @@ test('a wreck that the others tow away is gone from the map', () => {
 test('if they tow it away as our last ship is lost, the ark falls back', () => {
   const { c, y } = atWreck();
   c.act(0);
-  endBattle(c, { ours: [0, 0, 0], theirs: [9, 9], flew: 3, taken: true });
+  endFight(c, { ours: [0, 0, 0], theirs: [9, 9], flew: 3, taken: true });
   assert.ok(hexDistance(c.state.ark, y) > 0);
   assert.equal(c.state.fleet.length, 0);
 });
 
-/** The battle at a place whose guards are said to have a wreck that falls, with terrain under the ark that hides an ambush. */
+/** The fight at a place whose guards are said to have a wreck that falls, with terrain under the ark that hides an ambush. */
 function wreckInAmbushTerrain() {
   const { c } = atWreck(changed({ tug: { falls: true } })),
-    waits = campaign.terrain.find((t) => t.battle?.ambush)!;
+    waits = campaign.terrain.find((t) => t.fight?.ambush)!;
   c.state.terrain = [{ kind: waits.id, hexes: [{ ...c.state.ark }] }];
   c.act(0);
-  return c.battle!;
+  return c.fight!;
 }
 
 test('at a place no wreck falls', () => {
@@ -119,9 +119,9 @@ test('a tow job with a time to last, as a mod may have it, is about that, and is
   c.state.factions = []; // (so that no trust brings blueprints of its own)
   c.state.quests = [TOW_JOB(c)];
   c.fightFor(questsOf(c)[0]);
-  assert.equal(c.battle!.tug, undefined);
+  assert.equal(c.fight!.tug, undefined);
   assert.deepEqual(
-    endBattle(c, { ours: [8, 8, 8], theirs: [0], flew: 3 }).quests?.map((q) => q.how),
+    endFight(c, { ours: [8, 8, 8], theirs: [0], flew: 3 }).quests?.map((q) => q.how),
     ['done'],
   );
 });
@@ -140,7 +140,7 @@ test('the fight of the tow job is a tug of war over a wreck that falls', () => {
   const { c, q } = atTowJob();
   assert.ok(stepOf(c, q).fight!.guards.tug!.falls);
   assert.ok(c.fightFor(q));
-  assert.deepEqual(c.battle!.tug, { side: 0, spec, falls: true });
+  assert.deepEqual(c.fight!.tug, { side: 0, spec, falls: true });
 });
 
 for (const [saved, what] of [
@@ -151,7 +151,7 @@ for (const [saved, what] of [
     const { c, q } = atTowJob();
     c.fightFor(q);
     const n = c.state.fleet.length,
-      came = endBattle(c, { ours: [8, 8, 8], theirs: saved ? [9] : [0], flew: 3, held: saved });
+      came = endFight(c, { ours: [8, 8, 8], theirs: saved ? [9] : [0], flew: 3, held: saved });
     assert.equal(c.state.fleet.length, n + (saved ? 1 : 0));
     assert.deepEqual(
       came.quests?.map((one) => one.how),
@@ -160,10 +160,10 @@ for (const [saved, what] of [
   });
 }
 
-test("computers fly the campaign's own battle for it to its end", () => {
+test("computers fly the campaign's own fight for it to its end", () => {
   const { c } = atWreck();
   c.act(0);
-  assert.ok(worldOf(game, c.battle!).wrecks.length);
-  const [[ours, theirs]] = flyBattle(game, c.battle!);
+  assert.ok(worldOf(game, c.fight!).wrecks.length);
+  const [[ours, theirs]] = flyFight(game, c.fight!);
   assert.ok(ours.length && theirs.length);
 });

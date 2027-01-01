@@ -1,4 +1,4 @@
-// The ark's help in a battle of the campaign, when it is called: a repair crate, a volley across the arena, a ship of the
+// The ark's help in a fight of the campaign, when it is called: a repair crate, a volley across the arena, a ship of the
 // reserve that comes in early, or codes that turn an enemy ship. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay/replay.ts).
 
 import { HALF_TURN, normAngle, QUARTER_TURN, turned, type Radians } from '../maths/angles.ts';
@@ -17,7 +17,7 @@ import type { CampaignHelp, ShipConfig } from '../config/types.ts';
 export const HELP_KINDS = ['crate', 'volley', 'reserve', 'turncoat'] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
 
-/** What the help in a battle is like. */
+/** What the help in a fight is like. */
 export interface ArkHelp extends CampaignHelp {
   /** How often the ark can do each thing: not at all what is left out here, or each once if there is no list. */
   calls?: Partial<Record<HelpKind, number>>;
@@ -26,7 +26,7 @@ export interface ArkHelp extends CampaignHelp {
   /** A crate comes with energy for all of the ark's ships. */
   energy?: boolean;
 }
-/** How often the ark can do this in a battle. */
+/** How often the ark can do this in a fight. */
 export const callsOf = ({ calls }: ArkHelp, kind: HelpKind): number => (calls ? (calls[kind] ?? 0) : 1);
 /** Does the ark have what it takes for this? */
 export const hasHelp = (help: ArkHelp, kind: HelpKind): boolean => callsOf(help, kind) > 0;
@@ -46,7 +46,7 @@ const CRATE_ROOM = 60;
 /** It mustn't reach the central body by its own flight for this many seconds. */
 const CRATE_FALL = 5;
 
-/** The ship that help is for: the player's (`seat`, the first at the start of a battle), or while that is lost the next one of its side. */
+/** The ship that help is for: the player's (`seat`, the first at the start of a fight), or while that is lost the next one of its side. */
 const helped = (world: World, seat = 0): Ship | undefined =>
   [world.ships[seat], ...world.ships].find((s) => s.side === ARKS && s.alive);
 /** The seat that a ship called early takes, while nobody has it. */
@@ -71,7 +71,7 @@ function turnable(world: World, s: Ship): Ship | undefined {
     .sort((a, b) => far(a) - far(b))[0];
 }
 
-/** Is there an enemy ship that the codes could work on, now or later in the battle? */
+/** Is there an enemy ship that the codes could work on, now or later in the fight? */
 export const hasTurnable = (world: World): boolean =>
   turncoatSeat(world, ARKS) >= 0 &&
   world.ships.some((s) => s.side !== ARKS && ((s.alive && !s.flagship) || shipsToCome(world, s) > 0));
@@ -82,7 +82,7 @@ export function nextInReserve(world: World): ShipConfig | undefined {
   return seat && shipAfter(world, seat);
 }
 
-/** Can the ark do this now? Not once the battle is decided, nor without anyone there to help. */
+/** Can the ark do this now? Not once the fight is decided, nor without anyone there to help. */
 export function canHelp(world: World, kind: HelpKind, seat?: number): boolean {
   const ship = helped(world, seat);
   if (world.endTimer !== null || !ship) return false;
@@ -122,7 +122,7 @@ function callReserve(world: World): void {
   seat.onCall = 'called';
 }
 
-/** How many of the ark's own ships have been lost in this battle so far. */
+/** How many of the ark's own ships have been lost in this fight so far. */
 export function shipsDown(world: World): number {
   const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
   const notLost = own.filter((s) => !s.onCall && (s.alive || s.flewOff)).length,

@@ -7,7 +7,7 @@ export function equip(c: Campaign, mods: Record<string, number>): Campaign {
   return c;
 }
 
-/** A campaign whose ark has every launch bay and can be called for anything, against enemies who have three ships in battle wherever it is. */
+/** A campaign whose ark has every launch bay and can be called for anything, against enemies who have three ships in a fight wherever it is. */
 export function wellEquipped(c: Campaign): Campaign {
   equip(c, { bays: 2, crates: 1, guns: 1, scramble: 1 });
   return Object.assign(c, { rules: { ...c.rules, enemyWing: { two: 0, three: 0 } } });
