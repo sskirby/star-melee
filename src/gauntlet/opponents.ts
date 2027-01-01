@@ -1,4 +1,4 @@
-// Which ships come in a gauntlet. The game draws them for a run of its own, and the leaderboard's service for the run
+// Which ships come in a gauntlet. The game rolls them for a run of its own, and the leaderboard's service for the run
 // that everyone flies on a day (services/leaderboard/cloudflare/worker.ts), so this needs no DOM.
 
 import type { Rng } from '../maths/util.ts';

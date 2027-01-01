@@ -266,7 +266,7 @@ test('online: a team from the other player must be known ship ids', () => {
   }
 });
 
-test('online: every team rollTeam draws fits its budget', () => {
+test('online: every team that is rolled fits its budget', () => {
   const rng = makeRng(11);
   for (const budget of [rules.minBudget, 1, 40, 100, 250, rules.maxBudget]) {
     for (let k = 0; k < 20; k++) {

@@ -45,7 +45,7 @@ const SEED_STEP = 7919;
 /** Sets the draws of what a win offers apart from those of the fight before it. */
 const OFFER_SEED = 0x5eed;
 
-/** Draws a number from 0 to 1 for the thing of this name: always the same one. */
+/** Rolls a number from 0 to 1 for the thing of this name: always the same one. */
 type Draw = (what: string) => number;
 
 /** One fight of a run: its rules, who comes, and where. */
@@ -89,7 +89,7 @@ export class GauntletRun {
   /** The ship is gone. */
   lost = false;
 
-  /** `opponents`: the ships that come, if they are not to be drawn (the daily run). `shared`: the map of a run for two, and the aces for this one of them. */
+  /** `opponents`: the ships that come, if they are not to be rolled (the daily run). `shared`: the map of a run for two, and the aces for this one of them. */
   constructor(
     ship: ShipConfig,
     config: RunConfig,
@@ -312,7 +312,7 @@ export class GauntletRun {
     return isOffered ? this.signature : null;
   }
 
-  /** The special of the ship just beaten, if it is of use and drawn. */
+  /** The special of the ship just beaten, if it is of use and rolled. */
   private offeredGraft(draw: Draw): Fitting | null {
     const { beaten } = this;
     return beaten && draw('graft:') < this.rules.graft ? this.graftOf(beaten) : null;

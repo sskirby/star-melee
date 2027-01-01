@@ -214,7 +214,7 @@ export class MeleeMode extends GameMode {
     ).flatMap((id) => (id ? [game.ship(id)] : []));
   }
 
-  /** (A computer's team is drawn with the mouse.) */
+  /** (A computer's team is rolled with the mouse.) */
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
     if (!pick.human) return false;

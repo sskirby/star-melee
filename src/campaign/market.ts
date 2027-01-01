@@ -1,7 +1,7 @@
 // The smugglers' market on the campaign's map (places[].options[].market in config/campaign.json): it stays where it is,
 // and trading takes none of the ark's time. There are three ways to trade there. Swaps are always the same: metal for
 // crew, crew for metal, and a blueprint of the ark's for one on the table. The shop has a few goods, one of each, and
-// new ones every few turns. And there is one deal a turn, better or worse. What it has is drawn while the ark is there,
+// new ones every few turns. And there is one deal a turn, better or worse. What it has is rolled while the ark is there,
 // and is kept in the campaign's state (`Place.market`); the words are in src/campaign/campaign-words.ts.
 
 import { hasModsToOffer } from './ark-mods.ts';

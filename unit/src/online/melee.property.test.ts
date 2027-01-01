@@ -228,7 +228,7 @@ class Party {
         if (pick && g.state === 'menu' && g.seating.inTeams) g.seating.toggleKeepIn(pick.side!, frames % 2);
         break;
       case 'new ships for the team':
-        if (pick && g.state === 'menu' && g.seating.inTeams) g.seating.redrawSide(pick.side!);
+        if (pick && g.state === 'menu' && g.seating.inTeams) g.seating.rerollSide(pick.side!);
         break;
       case 'hazards':
         if (host.state === 'menu') host.setArena({ hazards: who % 2 ? 'high' : 'low' });

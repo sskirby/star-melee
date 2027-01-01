@@ -73,6 +73,6 @@ export function homingTargetOf(world: World, owner: Ship, from: Point, shipsOnly
 
 /** What homingTargetOf finds, unless that is cloaked. */
 export function visibleHomingTarget(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
-  const quarry = homingTargetOf(world, owner, from, shipsOnly);
-  return quarry && !isCloaked(quarry) ? quarry : null;
+  const target = homingTargetOf(world, owner, from, shipsOnly);
+  return target && !isCloaked(target) ? target : null;
 }

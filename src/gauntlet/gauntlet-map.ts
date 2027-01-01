@@ -51,7 +51,7 @@ export function rollMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
   return map;
 }
 
-/** Draws one mission after the other. Each comes once before any comes again. */
+/** Rolls one mission after the other. Each comes once before any comes again. */
 function missionsInTurn(missions: readonly GauntletMission[], rng: Rng): () => GauntletMission | undefined {
   let left: GauntletMission[] = [];
   return () => {
@@ -91,7 +91,7 @@ export function reachable(map: GauntletMap, since: number, from: number, at: num
 
 /**
  * The ships of the aces, `each` of them for every column: with the scores of what comes there, but none that comes in
- * another fight or is a player's own, while there are others. Drawn ship by ship, so that a new one in the game changes few of them.
+ * another fight or is a player's own, while there are others. Rolled ship by ship, so that a new one in the game changes few of them.
  */
 export function rollAces(
   ships: readonly ShipConfig[],

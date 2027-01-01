@@ -483,10 +483,10 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
         fleet={g.seating.fleets[side]}
         rows={byKeys.map((i) => g.seating.teamRow(g.seating.crowd[i]))}
         budgets={g.seating.mayBudget}
-        draws={g.seating.mayDraw(side)}
+        draws={g.seating.mayRoll(side)}
         keeps={g.seating.mayKeepIn(side)}
         onStep={(dir) => g.seating.stepSideBudget(side, dir)}
-        onDraw={() => g.seating.redrawSide(side)}
+        onDraw={() => g.seating.rerollSide(side)}
         onKeep={(at) => g.seating.toggleKeepIn(side, at)}
         label={(at) =>
           here[at] === undefined ? (

@@ -64,11 +64,11 @@ test('a map can be finished: its last stop is no dock', () =>
 
 const mapOf = (seed: number, rules: Partial<GauntletConfig> = {}) => rollMap({ ...gauntlet, ...rules }, seed);
 
-test('the same seed draws the same map', () => {
+test('the same seed rolls the same map', () => {
   assert.deepEqual(mapOf(5), mapOf(5));
 });
 
-test('another seed draws another map', () => {
+test('another seed rolls another map', () => {
   assert.notDeepEqual(mapOf(5), mapOf(6));
 });
 

@@ -1,7 +1,7 @@
 // Who sits down for a melee on the menu, at this keyboard or online: the players and computers, who is on which side, what the sides fight
 // about, and the ships that each player or team brings, for what they may cost. MatchFlow has it as `seating`; the other modes' picks are its `pair`.
 // Online the host's word goes on all that is shared: a guest's page asks for a change to it (OnlineSession.askMode, askFleet) and shows what it is told.
-// How the fight starts from it: src/match/modes/melee.ts, and online src/online/online.ts (maybeStart, beginMatch). The menu's columns: src/melee/ui/melee-ui.tsx. How fleets are drawn and priced: src/melee/fleets.ts.
+// How the fight starts from it: src/match/modes/melee.ts, and online src/online/online.ts (maybeStart, beginMatch). The menu's columns: src/melee/ui/melee-ui.tsx. How fleets are rolled and priced: src/melee/fleets.ts.
 
 import {
   rollFleet,
@@ -283,7 +283,7 @@ export class MeleeSeating {
 
   // ---------------------------------------------------------------- what this browser may change
 
-  /** Whether it is this browser's to say which of player i's ships stay when they draw a new team (as MatchFlow.mayPick): that is only for a player, not for the computers of a melee. */
+  /** Whether it is this browser's to say which of player i's ships stay when they roll a new team (as MatchFlow.mayPick): that is only for a player, not for the computers of a melee. */
   mayKeep(i: number): boolean {
     return this.game.online ? i === this.game.online.me : this.game.picks[i].human;
   }
@@ -293,15 +293,15 @@ export class MeleeSeating {
     return !this.hostToAsk;
   }
 
-  /** Whether this side's ships are this browser's to draw: online its own side's, and the host's also those of a team of computers... */
-  mayDraw(side: number): boolean {
+  /** Whether this side's ships are this browser's to roll: online its own side's, and the host's also those of a team of computers... */
+  mayRoll(side: number): boolean {
     const o = this.game.online;
     return !o || (!o.watching && (this.crowd[o.me]?.side === side || (o.me === 0 && !this.hasPeople(side))));
   }
 
   /** ...or to keep: only for people, as with a computer's in a melee without teams. */
   mayKeepIn(side: number): boolean {
-    return this.mayDraw(side) && this.hasPeople(side);
+    return this.mayRoll(side) && this.hasPeople(side);
   }
 
   private hasPeople(side: number): boolean {
@@ -326,7 +326,7 @@ export class MeleeSeating {
     if (b === pick.budget) return false;
     pick.budget = b;
     pick.chosen = b === this.usualBudget ? undefined : b;
-    this.rollTeam(pick);
+    this.rerollPick(pick);
     return true;
   }
 
@@ -362,8 +362,8 @@ export class MeleeSeating {
   // ---------------------------------------------------------------- a team's ships
 
   /** Roll new ships for a team, around those that are kept. Online its players ask the host for it. */
-  redrawSide(side: number): void {
-    if (!this.inTeams || !this.mayDraw(side)) return;
+  rerollSide(side: number): void {
+    if (!this.inTeams || !this.mayRoll(side)) return;
     if (this.hostToAsk) {
       this.hostToAsk.askFleet('draw');
       return;
@@ -433,7 +433,7 @@ export class MeleeSeating {
   }
   private settledFor = '';
 
-  /** The fleet that each side has, or for one without any an empty one, to be drawn: with the handicap that is remembered of this keyboard's teams. */
+  /** The fleet that each side has, or for one without any an empty one, to be rolled: with the handicap that is remembered of this keyboard's teams. */
   private fleetsToFit(): SideFleet[] {
     const extras = (!this.game.online && this.sides === 'teams' && this.game.localChoices.extras) || [],
       had = TEAMS.map((_, side) => this.fleets[side] ?? { extra: extras[side] ?? 0, budget: NaN, team: [] });
@@ -468,16 +468,16 @@ export class MeleeSeating {
 
   reroll(i: number): void {
     if (!this.game.mayPick(i)) return;
-    this.rollTeam(this.game.picks[i]);
+    this.rerollPick(this.game.picks[i]);
     this.game.pickChanged(this.game.picks[i]);
   }
 
   /** Roll a new random team that fits this player's budget, around the ships they keep. */
-  rollTeam(pick: PlayerPick): void {
+  rerollPick(pick: PlayerPick): void {
     rollFleet(pick, this.game.config.ships, this.game.config.teams);
   }
 
-  /** Teams are drawn from these ships under these budget rules: draw this one again if it no longer fits. */
+  /** Teams are rolled from these ships under these budget rules: roll this one again if it no longer fits. */
   private refit(pick: PlayerPick, chosen = pick.budget): void {
     const {
         config: { ships, teams },
@@ -485,7 +485,7 @@ export class MeleeSeating {
       budget = this.withinBudgets(chosen);
     if (budget === pick.budget && pick.team && teamFits(pick.team, budget, ships, teams)) return;
     pick.budget = budget;
-    this.rollTeam(pick);
+    this.rerollPick(pick);
   }
 
   /** The places in this team of the ships that are kept, lowest first. */
@@ -520,7 +520,7 @@ export class MeleeSeating {
       team: [],
       filter: '',
     };
-    this.rollTeam(pick);
+    this.rerollPick(pick);
     return pick;
   }
 
@@ -587,11 +587,11 @@ export class MeleeSeating {
     return this.mayBudget ? 0 : 1;
   }
 
-  /** Melee picker keys: thrust / down move over the budget and the ships, left / right change the budget or draw a new team, and fire keeps a ship. */
+  /** Melee picker keys: thrust / down move over the budget and the ships, left / right change the budget or roll a new team, and fire keeps a ship. */
   teamPickKeys(pick: PlayerPick, k: PlayerKeys): boolean {
     this.moveRowByKeys(pick, k);
     const row = this.teamRow(pick),
-      changed = row === 0 ? this.budgetByKeys(pick, k) : this.redrawByKeys(pick, k);
+      changed = row === 0 ? this.budgetByKeys(pick, k) : this.rerollByKeys(pick, k);
     if (this.game.keys.consume(k.primary) && row > 0) this.keepByKey(pick, row - 1);
     return changed;
   }
@@ -635,14 +635,14 @@ export class MeleeSeating {
     return true;
   }
 
-  private redrawByKeys(pick: PlayerPick, k: PlayerKeys): boolean {
+  private rerollByKeys(pick: PlayerPick, k: PlayerKeys): boolean {
     const { keys } = this.game;
     if (!keys.consume(k.left) && !keys.consume(k.right)) return false;
     if (this.inTeams) {
-      this.redrawSide(pick.side!);
+      this.rerollSide(pick.side!);
       return false;
     }
-    this.rollTeam(pick);
+    this.rerollPick(pick);
     pick.ready = false;
     return true;
   }

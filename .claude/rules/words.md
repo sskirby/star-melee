@@ -19,7 +19,7 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | Write | For | Not |
 |---|---|---|
 | fight | From the first step to the result | battle |
-| roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen |
+| roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
 
 ## The simulation (`src/sim/`)
 

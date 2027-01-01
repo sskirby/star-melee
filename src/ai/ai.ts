@@ -387,7 +387,7 @@ export class AIPilot {
       rock = ward ? this.rockToStop() : null;
     const enemy = this.wreckThief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy();
     const sit = new Situation(enemy);
-    this.keepClearOf(sit, w.centralBody);
+    this.noteBodyToAvoid(sit, w.centralBody);
     const steer: Steering = { heading: null, thrust: false };
 
     const wayOut = s.side === w.leaving ? wayOutOf(w, s.side) : undefined,
@@ -706,8 +706,8 @@ export class AIPilot {
     );
   }
 
-  /** This is the body to keep clear of. */
-  keepClearOf(sit: Situation, body: SolidBody): void {
+  /** This is the body to keep clear of: note where it is from here. */
+  noteBodyToAvoid(sit: Situation, body: SolidBody): void {
     const { arena } = this.world;
     sit.body = body;
     sit.bodyDx = arena.dx(this.ship, body);
@@ -732,7 +732,7 @@ export class AIPilot {
     if (!this.world.wells.length) return;
     const hole = this.fallsInto();
     if (hole?.kind !== 'well') return;
-    this.keepClearOf(sit, hole);
+    this.noteBodyToAvoid(sit, hole);
     this.leave(sit, steer);
   }
 

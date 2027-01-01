@@ -2285,7 +2285,7 @@ export class OnlineSession {
     if (budget !== mine.budget) {
       mine.budget = budget;
       mine.ready = false;
-      g.seating.rollTeam(mine);
+      g.seating.rerollPick(mine);
       return true;
     }
     // Nothing of ours is on its way, so the host may have taken "ready" back, or drawn another team, for something that has passed again.

@@ -16,7 +16,7 @@ import { releaseWhirled, whirledAsteroids } from '../claw/cargo.ts';
 import { pulse } from './area.ts';
 import { startBeam } from './beam.ts';
 import { blink } from './blink.ts';
-import { commitToAttack, startBuff } from './buff.ts';
+import { spendForStrength, startBuff } from './buff.ts';
 import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
 import { improbable } from './improbability.ts';
@@ -122,7 +122,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   }
   if (!tryPay(world, s, slot, ab, pressed)) return false;
 
-  const mult = commitToAttack(world, s, ab);
+  const mult = spendForStrength(world, s, ab);
 
   // What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.)
   const use = () => {

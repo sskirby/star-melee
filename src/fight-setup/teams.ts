@@ -7,7 +7,7 @@ import type { Ship, World } from '../sim/world/world.ts';
 import type { TeamsConfig } from '../config/types.ts';
 import { chance } from '../maths/chance.ts';
 
-/** What team drawing needs to know about a ship. */
+/** What rolling a team needs to know about a ship. */
 export interface Scored {
   id: string;
   score: number;
@@ -20,9 +20,9 @@ const MAX_DRAW_ATTEMPTS = 1000;
 
 /**
  * A random team whose scores add up to at most `budget`.
- * Ships are drawn one at a time, at random from those that still fit, until
+ * Ships are rolled one at a time, at random from those that still fit, until
  * none fits or there are MAX_TEAM_SHIPS (with `allowDuplicates`, a repeat must be more than `duplicateGap`
- * places after the last copy of that ship). `rules.drawAttempts` teams are drawn and the
+ * places after the last copy of that ship). `rules.drawAttempts` teams are rolled and the
  * first one within `rules.drawSlack` points of the fullest is kept, so a budget is rarely left half spent,
  * and one that few teams fill exactly still gives different ships each time.
  * The order of the result is the order the ships fight in.
@@ -37,7 +37,7 @@ export function rollTeam(
   return rerollTeam(ships, budget, rules, { team: [], kept: [] }, rng).team;
 }
 
-/** A team, and the places in it, lowest first, of the ships that its player keeps when they draw a new one. */
+/** A team, and the places in it, lowest first, of the ships that its player keeps when they roll a new one. */
 export interface KeptTeam {
   team: string[];
   kept: number[];
@@ -215,7 +215,7 @@ export function checkTeam(team: unknown, isShip: (id: string) => boolean, maxShi
 }
 
 /**
- * Could `rollTeam` have drawn this team for this budget under these rules?
+ * Could `rollTeam` have come up with this team for this budget under these rules?
  * Online, the other player's team must pass this, so a modified client can't
  * field a team worth more than its budget: scores add up to at most `budget`
  * (or a lone cheapest ship, when the budget is below every ship), and repeats

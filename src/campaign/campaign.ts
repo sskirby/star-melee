@@ -1693,7 +1693,7 @@ export class Campaign {
   shuffle<T>(list: readonly T[], draw: number): T[] {
     return shuffled(list, this.rngFor(draw));
   }
-  /** Draw ships to fight, more of them the fuller the alarm is. */
+  /** Roll ships to fight, more of them the fuller the alarm is. */
   rollGuards(guards: CampaignGuards, draw: number): string[] {
     return rollGuards(guards, this.state.alarm / this.rules.alarm.max, this.rules, this.ships, this.rngFor(draw));
   }
@@ -1856,7 +1856,7 @@ function rollGuards(
     pool = theirs.length ? theirs : ships;
   const least = Math.min(...pool.map((s) => offScore(s, score))),
     fit = pool.filter((s) => offScore(s, score) === least);
-  // (Drawn even if they don't come, so that a chance that is changed moves nothing else on the map.)
+  // (Rolled even if they don't come, so that a chance that is changed moves nothing else on the map.)
   const drawn = Array.from({ length: count }, () => fit[Math.floor(rng() * fit.length)].id);
   return come ? drawn : [];
 }
@@ -1918,7 +1918,7 @@ function rollMap(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, 
   return places;
 }
 
-/** A hex of a map that is being drawn: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
+/** A hex of a map that is being rolled: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
 type Spot = Hex & { along: number; room: number };
 
 /** Put the config's places on the map. `packed`: each where it leaves the most room for those to come. */
@@ -1967,7 +1967,7 @@ function spotsOf({ map }: CampaignConfig, ark: Hex, flagship: Hex): Spot[] {
 
 /**
  * The kinds of places that a map has, in the order that they are put on it: homeworlds come first, as they need the most room. The rare ones,
- * of which it has a few, come last: where there is little room left, the others have found theirs. They are only drawn then, so that the draws of the others stay as they are.
+ * of which it has a few, come last: where there is little room left, the others have found theirs. They are only rolled then, so that the draws of the others stay as they are.
  */
 function* kindsToPlace(rules: CampaignConfig, rng: Rng): Generator<CampaignPlace> {
   // (Of those that weaken the flagship too, which ones there are differs. The wreck of the last ark comes later: src/campaign/last-ark.ts.)
@@ -1987,7 +1987,7 @@ function* kindsToPlace(rules: CampaignConfig, rng: Rng): Generator<CampaignPlace
 const isHomeworld = ({ factions }: Pick<CampaignConfig, 'factions'>, kind: CampaignPlace): boolean =>
   !!kind.homeworld && factions.list.length > 0;
 
-/** Where a place of this kind goes, of the hexes that are `open`, in the order they were drawn. With no room as far apart as they should be, or at the right distance, anywhere will do. Undefined if there is none. */
+/** Where a place of this kind goes, of the hexes that are `open`, in the order they were rolled. With no room as far apart as they should be, or at the right distance, anywhere will do. Undefined if there is none. */
 function spotFor(
   { map: { spacing }, factions }: CampaignConfig,
   kind: CampaignPlace,
