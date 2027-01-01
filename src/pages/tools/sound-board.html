@@ -24,7 +24,8 @@
       <a href="../" class="board-button ml-auto">←<span class="max-[800px]:[display:none]"> Back to the game</span><span class="min-[800px]:[display:none]"> Game</span></a>
     </header>
     <h2 class="mt-2.5 font-bold text-board-gold shrunk:[display:none]">Music</h2>
-    <div id="music" class="mt-2 grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-2.5"></div>
+    <!-- Three pieces fit. With a player's own there are more, and the edge of the fourth shows that the row goes on. -->
+    <div id="music" class="mt-2 grid auto-cols-[calc((100%-1.25rem)/3)] has-[>:nth-child(4)]:auto-cols-[30%] grid-flow-col gap-2.5 overflow-x-auto"></div>
   </div>
   <main id="sounds">
     <h2 class="px-4 pt-3 font-bold text-board-gold">Sounds</h2>

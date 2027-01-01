@@ -47,7 +47,7 @@ test('a player goes from the settings to the sound board, plays its music under 
     sound = page.locator('.card[data-name="shellThump"]'),
     playing = page.locator('.card.playing');
   await music.getByRole('button', { name: 'Play' }).click();
-  await expect(music.locator('.stats')).toHaveText(/^0:\d\d \/ 0:51$/);
+  await expect(music.locator('.stats')).toHaveText(/^0:(?!00)\d\d \/ 0:51$/);
   await sound.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(playing).toHaveCount(2);
   await music.getByRole('button', { name: 'Stop' }).click();
@@ -188,12 +188,34 @@ test('Play all on the sound board plays only what the search found', async ({ pa
   await expect(page.locator('.card.playing')).toHaveAttribute('data-name', 'shellThump');
 });
 
-test('on the narrowest phone the sounds stay clear of the bar while searching', async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 311 });
+test('the sounds of the sound board make way when its status takes more lines', async ({ page }) => {
   await page.goto('tools/sound-board.html');
-  await page.fill('#search', 'a');
-  await expect(page.locator('#status')).toContainText(' of ');
+  await page.evaluate(() => (document.querySelector('#status')!.textContent = 'much to say '.repeat(50)));
   await expect.poll(() => clearOfBar(page)).toBeGreaterThanOrEqual(0);
+});
+
+test("with a piece of the player's own, every piece still has its wave in the small bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await soundBoard(page, { music: { menu: 'http://localhost/own.mp3' } });
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect(page.locator('#bar')).toHaveAttribute('data-shrunk');
+  const waves = page.locator('#music canvas');
+  await expect(waves).toHaveCount(4);
+  for (const wave of await waves.all()) expect((await wave.boundingBox())!.width).toBeGreaterThan(40);
+});
+
+test('a piece of music that comes at the second try has its wave, and no longer says that it failed', async ({
+  page,
+}) => {
+  await page.route(/voyage.*\.mp3/, (route) => route.fulfill({ status: 404 }));
+  await page.goto('tools/sound-board.html');
+  const voyage = page.locator('#music .card[data-name="voyage"]');
+  await expect(voyage).toContainText("It can't be played");
+  await page.unroute(/voyage.*\.mp3/);
+  await voyage.getByRole('button').click();
+  await expect.poll(() => waveOn(voyage.locator('canvas'))).toBeGreaterThan(0.1);
+  await voyage.getByRole('button').click();
+  await expect(voyage.locator('.stats')).toHaveText('0:51');
 });
 
 test('what the sound board says of broken tweaks is there again after a search', async ({ page }) => {

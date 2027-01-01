@@ -19,15 +19,16 @@ export async function showMusic(row: HTMLElement, cfg: SoundSettings, audio: () 
     cfg,
     onChange: () => cards.forEach((card) => card.update()),
   });
-  const cards = musicPieces(cfg.music).map((piece) => new MusicCard(piece, player));
+  const cards = musicPieces(cfg.music).map((piece) => new MusicCard(piece, player, downloads));
   row.replaceChildren(...cards.map((card) => card.element));
-  await Promise.all(cards.map((card) => card.load(downloads)));
+  await Promise.all(cards.map((card) => card.load()));
 }
 
 class MusicCard {
   readonly element: HTMLElement;
   private readonly name: string;
   private readonly player: MusicPlayer;
+  private readonly downloads: Downloads;
   private readonly button = movable('button', 'board-button shrunk:py-0', 'Play');
   private readonly time = movable(
     'span',
@@ -39,7 +40,8 @@ class MusicCard {
   private failed = false;
   private nextFrame = 0;
 
-  constructor({ name, title, when }: PieceOnBoard, player: MusicPlayer) {
+  constructor({ name, title, when }: PieceOnBoard, player: MusicPlayer, downloads: Downloads) {
+    this.downloads = downloads;
     this.name = name;
     this.player = player;
     this.seconds = PIECES[name]?.loop;
@@ -49,14 +51,14 @@ class MusicCard {
     );
     this.element.dataset.name = name;
     this.element.dataset.morphs = 'height';
-    this.button.addEventListener('click', () => void player.press(name));
+    this.button.addEventListener('click', () => void this.press());
     this.element.append(
       movable(
         'div',
-        'shrink-0 truncate font-semibold text-board-name shrunk:shrink shrunk:order-1 shrunk:max-[560px]:order-none shrunk:max-[560px]:basis-full shrunk:max-[560px]:text-xs',
+        'shrink-0 truncate font-semibold text-board-name shrunk:shrink shrunk:order-1 shrunk:max-w-1/2 shrunk:max-[560px]:max-w-full shrunk:max-[560px]:order-none shrunk:max-[560px]:basis-full shrunk:max-[560px]:text-xs',
         title,
       ),
-      element('div', 'when mt-0.5 mb-auto pb-1.5 text-xs shrunk:[display:none]', when),
+      element('div', 'when mt-0.5 mb-auto shrink-0 pb-1.5 text-xs shrunk:[display:none]', when),
       this.waveFrame(),
       this.buttons(),
     );
@@ -64,27 +66,32 @@ class MusicCard {
   }
 
   private waveFrame(): HTMLElement {
-    const frame = element('div', 'relative h-9 shrunk:order-2 shrunk:h-5 shrunk:min-w-0 shrunk:flex-1');
+    const frame = element('div', 'relative h-9 shrink-0 shrunk:order-2 shrunk:h-5 shrunk:min-w-0 shrunk:flex-1');
     frame.dataset.morphs = 'size';
     frame.append(element('canvas', 'size-full rounded-[3px] bg-board-wave'), this.rest);
     return frame;
   }
 
   private buttons(): HTMLElement {
-    const row = element('div', 'mt-1.5 flex flex-wrap items-center gap-1.5 shrunk:contents');
+    const row = element('div', 'mt-1.5 flex shrink-0 flex-wrap items-center gap-1.5 shrunk:contents');
     row.append(this.button, this.time);
     return row;
   }
 
   /** Gets the piece, and shows its wave and how long it is, or that it can't be played. */
-  async load(downloads: Downloads): Promise<void> {
-    const buffer = await downloads.unpacked(new OfflineAudioContext(1, 1, WAVE_SAMPLE_RATE), this.name);
+  async load(): Promise<void> {
+    const buffer = await this.downloads.unpacked(new OfflineAudioContext(1, 1, WAVE_SAMPLE_RATE), this.name);
     this.failed = !buffer;
     if (buffer) {
       this.seconds ??= buffer.duration;
       showWave(this.element.querySelector('canvas')!, buffer);
     }
     this.update();
+  }
+
+  private async press(): Promise<void> {
+    await this.player.press(this.name);
+    if (this.failed && this.player.name === this.name) await this.load(); // (this time it did come)
   }
 
   /** Show whether it is heard and, for as long as it is, how far it has got. */
