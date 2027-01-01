@@ -3,10 +3,10 @@
 // the colour of that player running along it.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { lerp, wave } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
+import { addJoined, bothSides, box } from '../joined.ts';
 import { kit } from '../models/models.ts';
 import { towerOf } from '../../sim/missions/tug.ts';
 import { makeRng } from '../../maths/util.ts';
@@ -20,9 +20,6 @@ const BITS = 14;
 /** Where the cable is hooked on: this many radii ahead of its middle. And on the ship: this many behind its own. */
 const EYE = 1.42,
   STERN = 0.8;
-
-const box = (length: number, width: number, height: number, x = 0, y = 0, z = 0) =>
-  new THREE.BoxGeometry(length, width, height).translate(x, y, z);
 
 export class HulkView implements EntityView<Hulk> {
   obj = new THREE.Group();
@@ -43,15 +40,8 @@ export class HulkView implements EntityView<Hulk> {
     const { hull, dark, lathe } = kit,
       body = this.hull,
       rng = makeRng(e.id);
-    const add = (to: THREE.Object3D, material: THREE.Material, parts: THREE.BufferGeometry[]) => {
-      const mesh = new THREE.Mesh(mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p))), material);
-      for (const p of parts) p.dispose();
-      to.add(mesh);
-      return mesh;
-    };
-    const both = (make: (side: number) => THREE.BufferGeometry[]) => [-1, 1].flatMap(make);
     // The bow and the stern are whole. Between them only the keel, the ribs and scraps of plating are left.
-    add(body, hull('#6f7683'), [
+    addJoined(body, hull('#6f7683'), [
       lathe(
         [
           [0.42, 0.4],
@@ -73,22 +63,22 @@ export class HulkView implements EntityView<Hulk> {
         ],
         10,
       ).scale(1, 1, 0.75),
-      box(0.3, 0.3, 0.2, -0.9, 0, 0.36),
-      box(0.34, 0.1, 0.03, 0.12, 0.38, 0.1).rotateZ(0.12),
-      box(0.26, 0.14, 0.03, -0.16, -0.36, 0.05).rotateZ(-0.2),
+      box([0.3, 0.3, 0.2], [-0.9, 0, 0.36]),
+      box([0.34, 0.1, 0.03], [0.12, 0.38, 0.1]).rotateZ(0.12),
+      box([0.26, 0.14, 0.03], [-0.16, -0.36, 0.05]).rotateZ(-0.2),
     ]);
-    add(body, dark({ color: '#4b515d' }), [
-      box(1.1, 0.12, 0.1, 0, 0, -0.16),
-      box(0.9, 0.04, 0.05, 0.02, 0.3, 0.02),
-      box(0.5, 0.04, 0.05, 0.2, -0.3, 0.02),
+    addJoined(body, dark({ color: '#4b515d' }), [
+      box([1.1, 0.12, 0.1], [0, 0, -0.16]),
+      box([0.9, 0.04, 0.05], [0.02, 0.3, 0.02]),
+      box([0.5, 0.04, 0.05], [0.2, -0.3, 0.02]),
       ...[-0.34, -0.16, 0.02, 0.2, 0.36].map((x, i) =>
         new THREE.TorusGeometry(0.36, 0.028, 5, 14, Math.PI * (i === 2 ? 1.1 : 1.55))
           .rotateX(i * 0.7)
           .rotateY(Math.PI / 2)
           .translate(x, 0, 0),
       ),
-      ...both((y) => [
-        box(0.5, 0.1, 0.12, -1, y * 0.5),
+      ...bothSides((y) => [
+        box([0.5, 0.1, 0.12], [-1, y * 0.5]),
         lathe(
           [
             [-1.62, 0.13],
@@ -98,42 +88,42 @@ export class HulkView implements EntityView<Hulk> {
           10,
         ).translate(0, y * 0.24, 0),
       ]),
-      box(0.12, 0.7, 0.05, -1.05, 0, 0.2),
+      box([0.12, 0.7, 0.05], [-1.05, 0, 0.2]),
     ]);
-    add(body, hull('#7a4a35'), [
-      box(0.3, 0.2, 0.03, 0.72, 0.16, 0.31),
-      box(0.2, 0.26, 0.03, -0.72, -0.12, 0.35),
-      box(0.16, 0.12, 0.03, 0.98, -0.1, 0.24),
+    addJoined(body, hull('#7a4a35'), [
+      box([0.3, 0.2, 0.03], [0.72, 0.16, 0.31]),
+      box([0.2, 0.26, 0.03], [-0.72, -0.12, 0.35]),
+      box([0.16, 0.12, 0.03], [0.98, -0.1, 0.24]),
     ]);
     // (Two sets of lights, which flicker apart.)
     this.lamps = [0, 1].map((k) => {
       const m = new THREE.MeshBasicMaterial({ color: hot(e.spec.color, 1.6), transparent: true });
-      add(
+      addJoined(
         body,
         m,
         k
           ? [
-              box(0.05, 0.05, 0.04, 0.6, 0.3, 0.2),
-              box(0.05, 0.05, 0.04, 0.72, -0.28, 0.2),
-              box(0.05, 0.05, 0.04, -0.62, 0.32, 0.2),
+              box([0.05, 0.05, 0.04], [0.6, 0.3, 0.2]),
+              box([0.05, 0.05, 0.04], [0.72, -0.28, 0.2]),
+              box([0.05, 0.05, 0.04], [-0.62, 0.32, 0.2]),
             ]
           : [
-              box(0.05, 0.05, 0.04, -0.82, 0.3, 0.24),
-              box(0.05, 0.05, 0.04, -1.0, 0.27, 0.24),
-              box(0.05, 0.05, 0.04, -0.9, -0.3, 0.24),
-              box(0.16, 0.05, 0.04, -0.78, 0, 0.44),
+              box([0.05, 0.05, 0.04], [-0.82, 0.3, 0.24]),
+              box([0.05, 0.05, 0.04], [-1.0, 0.27, 0.24]),
+              box([0.05, 0.05, 0.04], [-0.9, -0.3, 0.24]),
+              box([0.16, 0.05, 0.04], [-0.78, 0, 0.44]),
             ],
       );
       return m;
     });
-    add(
+    addJoined(
       this.bits,
       dark({ color: '#5a606c' }),
       Array.from({ length: BITS }, () => {
         const way = rng.range(0, FULL_TURN),
           out = rng.range(0.55, 1.15),
           size = rng.range(0.03, 0.09);
-        return box(size * rng.range(1, 2.4), size, size * 0.5)
+        return box([size * rng.range(1, 2.4), size, size * 0.5])
           .rotateZ(rng.range(0, 3))
           .translate(Math.cos(way) * out * 0.8, Math.sin(way) * out, rng.range(-0.1, 0.3));
       }),

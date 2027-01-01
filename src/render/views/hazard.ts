@@ -142,6 +142,16 @@ const JETS = /* glsl */ `
   }
 `;
 
+/** How far through its phase it is, from 0 to 1. A flare that erupts: how far its front has got from the body, `r` big, to its `reach`. */
+const howFar = (e: Hazard, r: number, reach: number): number =>
+  e.phase === 'firing' && e.type === 'flare'
+    ? clamp01((e.front - r) / (reach - r))
+    : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
+
+/** Where a warning's pulse is, as an angle. */
+const beat = ({ t, duration }: Hazard): number =>
+  quickening(duration - t, Math.max(duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end);
+
 export class HazardView implements EntityView<Hazard> {
   obj: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   u: Record<string, THREE.IUniform>;
@@ -187,14 +197,8 @@ export class HazardView implements EntityView<Hazard> {
     const u = this.u;
     u.time.value = world.time;
     u.phase.value = PHASE[e.phase];
-    u.k.value =
-      e.phase === 'firing' && e.type === 'flare'
-        ? clamp01((e.front - world.centralBody.r) / (this.reach - world.centralBody.r))
-        : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
-    u.beat.value =
-      e.phase === 'warning'
-        ? quickening(e.duration - e.t, Math.max(e.duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end)
-        : 0;
+    u.k.value = howFar(e, world.centralBody.r, this.reach);
+    u.beat.value = e.phase === 'warning' ? beat(e) : 0;
     u.front.value = e.front / this.reach;
     // The body's own size comes from the match (the theme the view was built with may be the menu's).
     u.inner.value = world.centralBody.r / this.reach;

@@ -22,7 +22,7 @@ export interface Moment {
   looks: readonly unknown[];
 }
 
-const same = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+const alike = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
 
 export class DrawPace {
@@ -40,20 +40,13 @@ export class DrawPace {
   due({ real, passed, most, arriving, on, looks }: Moment): { real: number; passed: number } | null {
     this.#real += real;
     this.#passed += passed;
-    if (this.#on && same(on, this.#on)) {
+    if (this.#on && alike(on, this.#on)) {
       if (this.#real < (1 - EARLY) / most) return null;
-      if (
-        this.still &&
-        !passed &&
-        !arriving &&
-        !this.#arriving &&
-        same(looks, this.#looks) &&
-        this.#real < STILL_SECONDS
-      )
-        return null;
+      const same = !passed && !arriving && !this.#arriving && alike(looks, this.#looks);
+      if (this.still && same && this.#real < STILL_SECONDS) return null;
     }
     const since = { real: this.#real, passed: this.#passed };
-    this.still = !since.passed && same(looks, this.#looks);
+    this.still = !since.passed && alike(looks, this.#looks);
     this.#real = this.#passed = 0;
     this.#arriving = arriving;
     this.#on = on;

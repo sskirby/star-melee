@@ -190,10 +190,19 @@ export class Miniature extends Renderer {
     if (this.due < (1 - EARLY) / FPS) return;
     const passed = this.lessMotion.matches ? 0 : Math.min(this.due, 0.1);
     this.due = 0;
-    const { top, bottom } = this.picture.getBoundingClientRect();
-    if (bottom < 0 || top > window.innerHeight) return;
-    const { gl, picture } = this;
+    if (!this.isInSight()) return;
     if (this.scenario.play(passed)) this.cut(this.scenario.world, new Map());
+    this.drawInCorner(passed);
+  }
+
+  private isInSight(): boolean {
+    const { top, bottom } = this.picture.getBoundingClientRect();
+    return bottom >= 0 && top <= window.innerHeight;
+  }
+
+  /** Draw the fight in a corner of the big canvas, and copy that to the small one. */
+  private drawInCorner(passed: number): void {
+    const { gl, picture } = this;
     gl.getViewport(this.viewport);
     const ratio = gl.getPixelRatio(),
       w = Math.floor(MINIATURE.width * ratio),

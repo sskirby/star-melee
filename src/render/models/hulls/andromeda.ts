@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { collar, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
+import { collar, dish, hatch, mast, pipe, plate, row, steel, vent, ring } from '../parts.ts';
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
@@ -68,10 +68,7 @@ export const andromeda: HullBuilder = (m, k) => {
     k.mesh(new THREE.TorusGeometry(R * 1.0, 0.007, 6, 96), black, [cx, 0, cz], g);
     k.mesh(new THREE.TorusGeometry(R * 0.86, 0.006, 6, 80), blue, [cx, 0, cz + 0.035], g);
     k.mesh(new THREE.TorusGeometry(R * 0.72, 0.006, 6, 80), metal, [cx, 0, cz + 0.024], g); // a conduit in the trench
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * FULL_TURN,
-        c = Math.cos(a),
-        s = Math.sin(a);
+    const spoke = (c: number, s: number, a: number, i: number) => {
       const at = (geo: THREE.BufferGeometry, mat: THREE.Material, r: number, z: number) => {
         k.mesh(geo, mat, [cx + c * r, s * r, cz + z], g).rotation.z = a;
       };
@@ -80,7 +77,8 @@ export const andromeda: HullBuilder = (m, k) => {
       at(new THREE.BoxGeometry(0.008, 0.014, 0.007), win, R * 0.995, 0.013);
       if (k.rng() < 0.75) at(new THREE.BoxGeometry(0.008, 0.013, 0.006), win, R * 0.6, 0.055);
       if (k.rng() < 0.5) at(new THREE.BoxGeometry(0.008, 0.011, 0.006), win, R * 0.495, 0.071);
-    }
+    };
+    ring(n, 1, spoke, 0.5);
     for (let i = 0; i < 6; i++) {
       // darker sectors on the rim
       const a = ((i + 0.5) / 6) * FULL_TURN,

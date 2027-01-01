@@ -36,41 +36,43 @@ function giveUp(why: unknown, failed?: Error): void {
 function startWorkers(): Worker[] {
   return Array.from({ length: POOL_SIZE }, () => {
     const w = new Worker(new URL('./texture-worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<JobReply>) => {
-      const p = pending.get(e.data.id);
-      if (!p) return;
-      pending.delete(e.data.id);
-      if ('error' in e.data)
-        p.reject(
-          Object.assign(
-            new Error(e.data.error),
-            e.data.name && { name: e.data.name },
-            e.data.stack && { stack: e.data.stack },
-          ),
-        );
-      else p.resolve(e.data.result);
-    };
+    w.onmessage = (e: MessageEvent<JobReply>) => settle(e.data);
     // A worker that fails to load: stop using workers, and do what was sent to them here.
-    w.onerror = (e) => {
-      e.preventDefault();
-      const { message, filename, lineno, colno } = e; // (none of these if the file didn't come)
-      const runs = message && !message.includes('SyntaxError'); // (or else the browser can't read it)
-      giveUp(
-        message || 'the file did not load',
-        runs
-          ? Object.assign(new Error(message), {
-              stack: `Error: ${message}\n    at worker (${filename}:${lineno}:${colno})`,
-            })
-          : undefined,
-      );
-      for (const w of workers ?? []) w.terminate();
-      workers = null;
-      const stuck = [...pending.values()];
-      pending.clear();
-      for (const p of stuck) settleHere(p);
-    };
+    w.onerror = (e) => abandonWorkers(e);
     return w;
   });
+}
+
+/** Ends the job that a worker replies to, with what it made or what went wrong. */
+function settle(reply: JobReply): void {
+  const p = pending.get(reply.id);
+  if (!p) return;
+  pending.delete(reply.id);
+  if ('error' in reply) p.reject(sentError(reply));
+  else p.resolve(reply.result);
+}
+
+/** The error a job threw in a worker, rebuilt from what it sent of it. */
+const sentError = ({ error, name, stack }: Extract<JobReply, { error: string }>): Error =>
+  Object.assign(new Error(error), name && { name }, stack && { stack });
+
+/** What a worker's own code threw as it loaded; undefined if the worker didn't get that far. */
+function crashOf({ message, filename, lineno, colno }: ErrorEvent): Error | undefined {
+  // (There is no message if the file didn't come, and a SyntaxError if the browser can't read it.)
+  if (!message || message.includes('SyntaxError')) return undefined;
+  return Object.assign(new Error(message), {
+    stack: `Error: ${message}\n    at worker (${filename}:${lineno}:${colno})`,
+  });
+}
+
+function abandonWorkers(e: ErrorEvent): void {
+  e.preventDefault();
+  giveUp(e.message || 'the file did not load', crashOf(e));
+  for (const w of workers ?? []) w.terminate();
+  workers = null;
+  const stuck = [...pending.values()];
+  pending.clear();
+  for (const p of stuck) settleHere(p);
 }
 
 function settleHere(p: Pending): void {

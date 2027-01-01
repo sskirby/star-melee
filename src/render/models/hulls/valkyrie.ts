@@ -9,9 +9,8 @@ import { PI, NAV } from './kit.ts';
 import { approach } from '../../../maths/curves.ts';
 
 import type { HullBuilder } from './kit.ts';
-import { canopy as framed, collar, hatch, pipe, plate, row, steel, vent } from '../parts.ts';
+import { canopy as framed, collar, hatch, pipe, plate, row, steel, vent, ring } from '../parts.ts';
 import { wrap } from '../shapes.ts';
-import { FULL_TURN } from '../../../maths/angles.ts';
 
 /** How quickly it changes shape: after 1 / this many seconds, about two thirds of the way there. (12% of the way each 60th of a second.) */
 const TRANSFORM_RATE = 7.67;
@@ -377,40 +376,40 @@ export const valkyrie: HullBuilder = (m, k) => {
   k.mesh(k.rbox(0.05, 0.076, 0.076, 0.015), A, [0.07, 0, 0], arm);
   k.mesh(k.rbox(0.2, 0.055, 0.06, 0.015), grey, [0.2, 0, 0], arm);
   k.mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 20).rotateX(PI / 2), grey, [0.18, 0, -0.035], arm);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * FULL_TURN;
-    k.mesh(
-      new THREE.CylinderGeometry(0.008, 0.008, 0.24, 8).rotateZ(PI / 2),
-      grey,
-      [0.41, Math.sin(a) * 0.013, Math.cos(a) * 0.013],
-      arm,
-    );
-  }
+  ring(3, 0.013, (up, across) => {
+    k.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 8).rotateZ(PI / 2), grey, [0.41, across, up], arm);
+  });
   for (const x of [0.32, 0.42, 0.52]) collar(k, arm, [x, 0, 0], 0.025, 0.02, grey);
   k.navLight(g, [1.14, 0, flat[0]], '#ffffff', 0.3);
   // How far it is into guardian shape: 0 fighter, 1 guardian.
   let f = 0;
   let lastTime: number | undefined;
+  /** Takes the shape on towards `shape`, by the time that has passed, not by the frame, so it looks the same on any display. */
+  const transform = (shape: number, t: number) => {
+    const passed = lastTime === undefined ? Infinity : t - lastTime;
+    lastTime = t;
+    // First seen, or a replay went to another moment: it has long had its shape.
+    // (A frame is drawn up to a step behind the last of a jump's run-in.)
+    if (Math.abs(passed) > LONGEST_FRAME) f = shape;
+    else f = approach(f, shape, TRANSFORM_RATE, Math.max(0, passed));
+  };
+  /** Sets the wings, legs and gun arm as far into guardian shape as it is. */
+  const pose = () => {
+    // Swept back in fighter mode, out wide and a little forward in guardian.
+    for (const { w, side } of wings) w.rotation.z = side * (0.4 - f * 0.65);
+    for (const leg of legs) {
+      leg.rotation.y = f * -1.2;
+      leg.scale.setScalar(0.4 + f * 0.6);
+    }
+    arm.position.set(0.05, -0.16 - f * 0.14, -0.07 + f * 0.01);
+    glass.emissiveIntensity = f;
+  };
   return {
     group: g,
     engines: engines.map(([x, y, z, r], i) => [x, i ? -y : y, z, r]),
     update(t, ship) {
-      // Move by the time that has passed, not by the frame, so it looks the same on any display.
-      const shape = ship?.mode ? 1 : 0,
-        passed = lastTime === undefined ? Infinity : t - lastTime;
-      lastTime = t;
-      // First seen, or a replay went to another moment: it has long had its shape.
-      // (A frame is drawn up to a step behind the last of a jump's run-in.)
-      if (Math.abs(passed) > LONGEST_FRAME) f = shape;
-      else f = approach(f, shape, TRANSFORM_RATE, Math.max(0, passed));
-      // Swept back in fighter mode, out wide and a little forward in guardian.
-      for (const { w, side } of wings) w.rotation.z = side * (0.4 - f * 0.65);
-      for (const leg of legs) {
-        leg.rotation.y = f * -1.2;
-        leg.scale.setScalar(0.4 + f * 0.6);
-      }
-      arm.position.set(0.05, -0.16 - f * 0.14, -0.07 + f * 0.01);
-      glass.emissiveIntensity = f;
+      transform(ship?.mode ? 1 : 0, t);
+      pose();
     },
   };
 };

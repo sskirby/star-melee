@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V3, PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { blocks, pipe, plate, row, steel, vent } from '../parts.ts';
+import { blocks, pipe, plate, row, steel, vent, lineBetween, ring } from '../parts.ts';
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
@@ -124,13 +124,9 @@ export const asgard: HullBuilder = (m, k) => {
       [0.18, 0.585, -0.53, 0.655],
       [-0.56, 0.65, -0.85, 0.435],
     ]) {
-      const l = Math.hypot(x1 - x0, y1 - y0) * 0.86;
-      k.mesh(
-        new THREE.BoxGeometry(l, 0.01, 0.012),
-        seam,
-        [(x0 + x1) / 2, (side * (y0 + y1)) / 2, -0.01],
-        g,
-      ).rotation.z = side * Math.atan2(y1 - y0, x1 - x0);
+      const { length, x, y, turn } = lineBetween([x0, y0], [x1, y1]);
+      const strip = new THREE.BoxGeometry(length * 0.86, 0.01, 0.012);
+      k.mesh(strip, seam, [x, side * y, -0.01], g).rotation.z = side * turn;
     }
     // Runes cut in the shoulders: strokes of dark metal, [x, y, length, lean] each.
     const runes = [
@@ -268,15 +264,8 @@ export const asgard: HullBuilder = (m, k) => {
     g,
   );
   k.mesh(new THREE.TorusGeometry(0.125, 0.009, 10, 40, PI).rotateX(-PI / 2), metal, [0.75, 0, 0.02], g);
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * FULL_TURN;
-    if (i % 6)
-      k.mesh(
-        new THREE.BoxGeometry(0.02, 0.006, 0.012),
-        black,
-        [0.75 + Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.036],
-        g,
-      ).rotation.z = a;
+  ring(24, 0.13, (x, y, a, i) => {
+    if (i % 6) k.mesh(new THREE.BoxGeometry(0.02, 0.006, 0.012), black, [0.75 + x, y, 0.036], g).rotation.z = a;
     else
       k.mesh(
         k.lathe(
@@ -289,10 +278,10 @@ export const asgard: HullBuilder = (m, k) => {
           16,
         ),
         D,
-        [0.75 + Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.02],
+        [0.75 + x, y, 0.02],
         g,
       ).rotation.z = a;
-  }
+  });
   // The yard between the prongs' roots: capacitors and a channel out to the emitter.
   k.mesh(k.rbox(0.24, 0.13, 0.06, 0.015), D, [0.51, 0, 0.0], g);
   row(k, g, [0.46, 0, 0.034], [0.6, 0, 0.034], 5, [0.014, 0.12, 0.022], metal);

@@ -68,6 +68,23 @@ const outline = (t: number): [number, number] => {
   return [-0.04 - 1.06 * Math.cos(a), 0.62 * Math.sin(a) * Math.sin(a / 2) ** 1.7];
 };
 
+/** The glint wanders to and fro over the drop, and a little way round it, lying flat on the surface. */
+function slideGlint(glint: THREE.Object3D, t: number): void {
+  const s = wave(t, 0.6),
+    [x, r] = outline(0.7 + s * 0.13),
+    [x1, r1] = outline(0.71 + s * 0.13);
+  const round = 0.25 * wave(t, 0.37);
+  glint.position.set(x, Math.sin(round) * r, Math.cos(round) * r);
+  glint.rotation.set(-round, -Math.atan2(r1 - r, x1 - x), 0);
+}
+
+/** A ripple of the halo at an `age` from 0, as it leaves the point, to 1, when it is gone. */
+function spreadRipple(ring: THREE.Object3D, light: THREE.Material, age: number): void {
+  ring.position.x = lerp(-0.96, -1.2, age);
+  ring.scale.set(0.12, lerp(0.07, 0.2, age), lerp(0.07, 0.2, age));
+  light.opacity = 0.6 * Math.sin(PI * age);
+}
+
 export const droplet: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const mirror = new THREE.MeshMatcapMaterial({ color: m.color, matcap: skyInABall() });
@@ -111,18 +128,8 @@ export const droplet: HullBuilder = (m, k) => {
     group: g,
     engines,
     update(t) {
-      const s = wave(t, 0.6),
-        [x, r] = outline(0.7 + s * 0.13),
-        [x1, r1] = outline(0.71 + s * 0.13);
-      const round = 0.25 * wave(t, 0.37);
-      glint.position.set(x, Math.sin(round) * r, Math.cos(round) * r);
-      glint.rotation.set(-round, -Math.atan2(r1 - r, x1 - x), 0);
-      for (const { ring, light, start } of ripples) {
-        const age = (t * 0.45 + start) % 1;
-        ring.position.x = lerp(-0.96, -1.2, age);
-        ring.scale.set(0.12, lerp(0.07, 0.2, age), lerp(0.07, 0.2, age));
-        light.opacity = 0.6 * Math.sin(PI * age);
-      }
+      slideGlint(glint, t);
+      for (const { ring, light, start } of ripples) spreadRipple(ring, light, (t * 0.45 + start) % 1);
     },
   };
 };

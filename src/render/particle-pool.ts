@@ -12,6 +12,13 @@ export interface Particle {
   y: number;
 }
 
+/** Send the first `count` of these to the GPU, and nothing of the rest. */
+export function sendFirst(a: THREE.BufferAttribute, count: number): void {
+  a.clearUpdateRanges();
+  a.addUpdateRange(0, count * a.itemSize);
+  a.needsUpdate = true;
+}
+
 export class ParticlePool<P extends Particle> {
   /** Every place in the batch. The first `live` hold the particles alive now. */
   items: P[];
@@ -81,12 +88,7 @@ export class ParticlePool<P extends Particle> {
     batch.visible = this.live > 0;
     if (!this.live) return;
     geo.setDrawRange(0, this.live * vertices);
-    for (const name in geo.attributes) {
-      const a = geo.attributes[name] as THREE.BufferAttribute;
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.live * vertices * a.itemSize);
-      a.needsUpdate = true;
-    }
+    for (const name in geo.attributes) sendFirst(geo.attributes[name] as THREE.BufferAttribute, this.live * vertices);
     this.bound((geo.boundingSphere ??= new THREE.Sphere()), reach);
   }
 

@@ -8,6 +8,7 @@ import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { wave, clamp01 } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
+import { bar, ring } from '../parts.ts';
 
 export const crystal: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -88,10 +89,8 @@ export const crystal: HullBuilder = (m, k) => {
     return c;
   };
   /** A straight strut of the lattice. */
-  const strut = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
-    const s = k.mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6), frame, a.clone().lerp(b, 0.5).toArray(), g);
-    s.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize());
-  };
+  const strut = (a: THREE.Vector3, b: THREE.Vector3, r: number) =>
+    bar(k, g, a.toArray(), b.toArray(), { r, sides: 6, material: frame });
 
   const shards = [
     [0.3, 0, 0, 1.6, 0.17],
@@ -182,18 +181,10 @@ export const crystal: HullBuilder = (m, k) => {
     grow(g, [c.x, c.y, 0.17], V3(c.x, c.y, 0.03), 0.12, 0.022, 2);
   });
   const orbit = k.moving(new THREE.Group());
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * FULL_TURN,
-      big = i % 2 === 0;
-    grow(
-      orbit,
-      [Math.cos(a) * 0.3, Math.sin(a) * 0.3, big ? 0.2 : 0.23],
-      V3(-Math.sin(a), Math.cos(a), 0),
-      big ? 0.17 : 0.09,
-      big ? 0.032 : 0.018,
-      3,
-    );
-  }
+  ring(10, 1, (c, s, _, i) => {
+    const big = i % 2 === 0;
+    grow(orbit, [c * 0.3, s * 0.3, big ? 0.2 : 0.23], V3(-s, c, 0), big ? 0.17 : 0.09, big ? 0.032 : 0.018, 3);
+  });
   g.add(orbit);
   // The drive: a crystal grown backwards from the great one's root, held in a ring, with the flame at its point.
   grow(g, [-0.68, 0, 0], V3(-1, 0, 0), 0.44, 0.085, 5);

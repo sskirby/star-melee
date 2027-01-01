@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { collar, pipe, row, steel } from '../parts.ts';
+import { collar, pipe, row, steel, lineBetween } from '../parts.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
 export const swarm: HullBuilder = (m, k) => {
@@ -146,23 +146,18 @@ export const swarm: HullBuilder = (m, k) => {
       [-0.32, -0.02],
     ];
     k.mesh(k.slab(k.outline(edge), 0.02, 0.004, 1), cells, [0, 0, 0], wing);
-    const bar = (
-      [x0, y0]: [number, number],
-      [x1, y1]: [number, number],
+    const strip = (
+      from: [number, number],
+      to: [number, number],
       width: number,
       height: number,
       material: THREE.Material,
     ) => {
-      const b = k.mesh(
-        k.rbox(Math.hypot(x1 - x0, y1 - y0) + width * 0.6, width, height, 0.008),
-        material,
-        [(x0 + x1) / 2, (y0 + y1) / 2, 0],
-        wing,
-      );
-      b.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+      const { length, x, y, turn } = lineBetween(from, to);
+      k.mesh(k.rbox(length + width * 0.6, width, height, 0.008), material, [x, y, 0], wing).rotation.z = turn;
     };
     edge.forEach((p, i) => {
-      bar(p, edge[(i + 1) % edge.length], i ? 0.036 : 0.05, i ? 0.06 : 0.07, i ? frame : yellow);
+      strip(p, edge[(i + 1) % edge.length], i ? 0.036 : 0.05, i ? 0.06 : 0.07, i ? frame : yellow);
       if (i < 5)
         k.mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.066, 12).rotateX(PI / 2), frame, [p[0], p[1], 0], wing);
     });
@@ -174,12 +169,12 @@ export const swarm: HullBuilder = (m, k) => {
       [-0.05, 0.44],
       [-0.36, 0.1],
     ] as [number, number][])
-      bar(hub, [x, y], 0.024, 0.05, frame);
+      strip(hub, [x, y], 0.024, 0.05, frame);
     for (let i = 1; i < 6; i++) {
       const t = i / 6;
-      bar([0.15 * t, 0.09 + 0.07 * t - 0.06 * t], [0.0 + 0.52 * t, 0.09 + 0.42 * t], 0.007, 0.032, metal);
-      bar([0.52 * t, 0.09 + 0.42 * t], [-0.05 * t, 0.09 + 0.35 * t], 0.007, 0.032, metal);
-      bar([-0.05 * t, 0.09 + 0.35 * t], [-0.36 * t, 0.09 + 0.01 * t], 0.007, 0.032, metal);
+      strip([0.15 * t, 0.09 + 0.07 * t - 0.06 * t], [0.0 + 0.52 * t, 0.09 + 0.42 * t], 0.007, 0.032, metal);
+      strip([0.52 * t, 0.09 + 0.42 * t], [-0.05 * t, 0.09 + 0.35 * t], 0.007, 0.032, metal);
+      strip([-0.05 * t, 0.09 + 0.35 * t], [-0.36 * t, 0.09 + 0.01 * t], 0.007, 0.032, metal);
     }
     k.mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 6).rotateX(PI / 2), frame, [0, 0.07, 0], wing);
     k.mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.1, 20).rotateX(PI / 2), shade, [0, 0.07, 0], wing);

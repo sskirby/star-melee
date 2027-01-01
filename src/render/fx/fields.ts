@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { FBM_ROUND, SQ } from './glsl.ts';
 import { makeRng, type Rng, clamp } from '../../maths/util.ts';
 import { boltGeometry, boltMaterial } from './lightning.ts';
-import { freeMaterial, freeTree } from '../dispose.ts';
+import { freeTree } from '../dispose.ts';
 import type { PulseLook } from '../../config/types.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { rampUp, rampDown, drain, flicker } from '../../maths/curves.ts';
@@ -185,6 +185,19 @@ interface Bolt {
   life: number;
 }
 
+/** Bolts on `from` fade, and are gone once their time is up. */
+function ageBolts(bolts: Bolt[], from: THREE.Object3D, dt: number): void {
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.t += dt;
+    b.mesh.material.opacity = rampDown(b.t, b.life);
+    if (b.t < b.life) continue;
+    from.remove(b.mesh);
+    freeTree(b.mesh);
+    bolts.splice(i, 1);
+  }
+}
+
 export function stormView(color: THREE.ColorRepresentation, radius: number, seed: number): FieldView {
   const rng: Rng = makeRng(seed * 977 + 3);
   const u = {
@@ -236,17 +249,8 @@ export function stormView(color: THREE.ColorRepresentation, radius: number, seed
       if (close > 0.3 && rng() < dt * 18) strike();
       flash = drain(flash, dt * 9);
       u.flash.value = flash * u.fade.value;
-      for (let i = bolts.length - 1; i >= 0; i--) {
-        const b = bolts[i];
-        b.t += dt;
-        b.mesh.material.opacity = rampDown(b.t, b.life) * (0.6 + 0.4 * flicker(t, b.life));
-        if (b.t >= b.life) {
-          g.remove(b.mesh);
-          b.mesh.geometry.dispose();
-          freeMaterial(b.mesh.material);
-          bolts.splice(i, 1);
-        }
-      }
+      ageBolts(bolts, g, dt);
+      for (const { mesh, life } of bolts) mesh.material.opacity *= 0.6 + 0.4 * flicker(t, life);
     },
     dispose: () => freeTree(g),
   };
@@ -458,24 +462,22 @@ export class Pulses {
       // Fast at first, easing out as it spreads.
       p.u.k.value = 1 - Math.pow(1 - k, 2.2);
       p.u.time.value = this.time;
-      if (p.look === 'emp' && k < 0.6) for (let n = p.arcs.due(EMP_ARC_RATE, dt); n > 0; n--) this.arc(p);
-      for (let j = p.bolts.length - 1; j >= 0; j--) {
-        const b = p.bolts[j];
-        b.t += dt;
-        b.mesh.material.opacity = rampDown(b.t, b.life);
-        if (b.t >= b.life) {
-          p.obj.remove(b.mesh);
-          b.mesh.geometry.dispose();
-          freeMaterial(b.mesh.material);
-          p.bolts.splice(j, 1);
-        }
-      }
+      if (p.look === 'emp' && k < 0.6) this.throwArcs(p, dt);
+      ageBolts(p.bolts, p.obj, dt);
       if (k >= 1) {
-        this.root.remove(p.obj);
-        freeTree(p.obj);
+        this.drop(p);
         this.list.splice(i, 1);
       }
     }
+  }
+
+  private throwArcs(p: Pulse, dt: number): void {
+    for (let n = p.arcs.due(EMP_ARC_RATE, dt); n > 0; n--) this.arc(p);
+  }
+
+  private drop(p: Pulse): void {
+    this.root.remove(p.obj);
+    freeTree(p.obj);
   }
 
   /** An EMP arc from near the center out to the wave front. */
@@ -497,10 +499,7 @@ export class Pulses {
   }
 
   clear(): void {
-    for (const p of this.list) {
-      this.root.remove(p.obj);
-      freeTree(p.obj);
-    }
+    for (const p of this.list) this.drop(p);
     this.list = [];
   }
 }

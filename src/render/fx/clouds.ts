@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { NOISE } from './fields.ts';
+import { sendFirst } from '../particle-pool.ts';
 import { rampDown, rampUp } from '../../maths/curves.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { radians } from '../../maths/angles.ts';
@@ -170,12 +171,8 @@ export class CloudBatch {
     const { geometry } = (this.mesh ??= this.make());
     if (geometry.attributes.place.array !== this.numbers.place) this.hold(geometry); // it has grown
     geometry.instanceCount = live;
-    for (const name of ['place', 'moment', 'look']) {
-      const a = geometry.attributes[name] as THREE.InstancedBufferAttribute;
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, live * a.itemSize);
-      a.needsUpdate = true;
-    }
+    for (const name of ['place', 'moment', 'look'])
+      sendFirst(geometry.attributes[name] as THREE.InstancedBufferAttribute, live);
     const { min, max } = this.box,
       sphere = (geometry.boundingSphere ??= new THREE.Sphere());
     sphere.center.set((min.x + max.x) / 2, (min.y + max.y) / 2, 0);

@@ -15,6 +15,7 @@ import { CLAW_EYE, CLAW_SCALE } from './claw-shape.ts';
 import type { Color, DroneType, ModelConfig } from '../../config/types.ts';
 import { wave } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
+import { ring } from './parts.ts';
 
 /** How a moving part of a drone or projectile animates (see animateParts). */
 export type PartAnim =
@@ -268,16 +269,9 @@ const wave3Drones: Record<string, DroneBuilder> = {
       g,
     );
     const spikes = new THREE.Group();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * FULL_TURN;
-      const sp = mesh(
-        new THREE.ConeGeometry(0.07, 0.5, 5),
-        dark(),
-        [0.95, Math.cos(a) * 0.3, Math.sin(a) * 0.3],
-        spikes,
-      );
-      sp.rotation.z = -PI / 2;
-    }
+    ring(6, 0.3, (y, z) => {
+      mesh(new THREE.ConeGeometry(0.07, 0.5, 5), dark(), [0.95, y, z], spikes).rotation.z = -PI / 2;
+    });
     spikes.userData.anim = { type: 'spin', speed: 4 };
     g.add(spikes);
     addFlame(g, [-0.95, 0, 0], 0.22, 0.9, ownerLight(owner));
@@ -310,10 +304,7 @@ const wave3Drones: Record<string, DroneBuilder> = {
     );
     const feet = markMoving(new THREE.Group());
     feet.userData.anim = { type: 'twitch', amp: 0.12, speed: 7, phase: 0, axis: 'z', sign: 1 };
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * FULL_TURN,
-        x = Math.cos(a),
-        y = Math.sin(a);
+    ring(9, 1, (x, y, a) => {
       mesh(
         taperTube(
           [V3(x * 0.98, y * 0.98, -0.12), V3(x * 0.72, y * 0.72, 0.22), V3(x * 0.24, y * 0.24, 0.68)],
@@ -332,7 +323,7 @@ const wave3Drones: Record<string, DroneBuilder> = {
         [x * 0.85, y * 0.85, -0.2],
         feet,
       ).rotation.z = a;
-    }
+    });
     g.add(feet);
     mergeHull(g); // (they stay on a hull all fight, so they have to be cheap to draw)
     mesh(new THREE.SphereGeometry(0.24, 12, 8), ownerLight(owner), [0, 0, 0.72], g);
@@ -548,12 +539,11 @@ const projectiles: Record<string, ProjectileBuilder> = {
     spin.userData.anim = { type: 'spin', speed: 2.5 };
     g.add(spin);
     const orbit = new THREE.Group();
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * FULL_TURN;
-      const sh = mesh(new THREE.OctahedronGeometry(0.22, 0), shell, [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.2], orbit);
+    ring(4, 1.1, (x, y, a) => {
+      const sh = mesh(new THREE.OctahedronGeometry(0.22, 0), shell, [x, y, 0.2], orbit);
       sh.scale.set(1.8, 0.7, 0.7);
       sh.rotation.z = a;
-    }
+    });
     orbit.userData.anim = { type: 'orbit', speed: 3 };
     g.add(orbit);
     return g;
@@ -833,13 +823,9 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     );
     mesh(new THREE.TorusGeometry(0.95, 0.09, 6, 40), glow(color, 2.6), [0, 0, 0], spin);
     mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), glow(color, 1.8), [0, 0, 0.1], spin);
-    for (let i = 0; i < 4; i++)
-      mesh(
-        new THREE.BoxGeometry(0.5, 0.08, 0.04),
-        glow(color, 1.6),
-        [Math.cos((i * PI) / 2) * 0.7, Math.sin((i * PI) / 2) * 0.7, 0.1],
-        spin,
-      ).rotation.z = (i * PI) / 2;
+    ring(4, 0.7, (x, y, a) => {
+      mesh(new THREE.BoxGeometry(0.5, 0.08, 0.04), glow(color, 1.6), [x, y, 0.1], spin).rotation.z = a;
+    });
     spin.userData.anim = { type: 'orbit', speed: 18 };
     g.add(spin);
     return g;

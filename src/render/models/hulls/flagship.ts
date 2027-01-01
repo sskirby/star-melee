@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import { NAV, PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
-import { wave } from '../../../maths/curves.ts';
 import { HULL_REACH } from '../../../sim/ship/flagship-hull.ts';
 import { PART_NAMES, type PartName } from '../../../sim/world/parts.ts';
 import { STERN as HULL_STERN } from '../../../sim/turn/flagship.ts';
+import { wave, lerp } from '../../../maths/curves.ts';
 
 type Line = [number, number][];
 
@@ -100,8 +100,8 @@ export const flagship: HullBuilder = (m, k) => {
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n,
         reach = 0.03 + k.rng() * 0.09,
-        x = ax + (bx - ax) * t,
-        y = ay + (by - ay) * t,
+        x = lerp(ax, bx, t),
+        y = lerp(ay, by, t),
         z = (k.rng() - 0.5) * 0.08;
       k.mesh(
         new THREE.BoxGeometry(reach, 0.012 + k.rng() * 0.02, 0.012 + k.rng() * 0.03),

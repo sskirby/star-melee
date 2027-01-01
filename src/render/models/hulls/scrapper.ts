@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { collar, mast, pipe, row, steel, vent } from '../parts.ts';
+import { collar, mast, pipe, row, steel, vent, bar, ring } from '../parts.ts';
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
@@ -285,27 +285,17 @@ export const scrapper: HullBuilder = (m, k) => {
   boom.position.set(0, 0, 0.19);
   boom.rotation.y = -0.12;
   crane.add(boom);
-  const bar = (a: XYZ, b: XYZ, radius: number, mat: THREE.Material) => {
-    const from = V3(...a),
-      to = V3(...b),
-      rod = k.mesh(
-        new THREE.CylinderGeometry(radius, radius, from.distanceTo(to), 6),
-        mat,
-        from.clone().lerp(to, 0.5).toArray(),
-        boom,
-      );
-    rod.quaternion.setFromUnitVectors(V3(0, 1, 0), to.sub(from).normalize());
-  };
+  const strut = (a: XYZ, b: XYZ, r: number, mat: THREE.Material) => bar(k, boom, a, b, { r, sides: 6, material: mat });
   const half = (x: number) => lerp(0.045, 0.026, x / 0.62);
   for (const y of [1, -1])
-    for (const z of [1, -1]) bar([-0.1, y * 0.045, z * 0.03], [0.62, y * 0.026, z * 0.02], 0.01, ochre);
+    for (const z of [1, -1]) strut([-0.1, y * 0.045, z * 0.03], [0.62, y * 0.026, z * 0.02], 0.01, ochre);
   for (let i = 0; i < 9; i++) {
     const x0 = i * 0.069,
       x1 = x0 + 0.069,
       flip = i % 2 ? 1 : -1;
-    bar([x0, flip * half(x0), 0.026], [x1, -flip * half(x1), 0.024], 0.0055, metal);
-    bar([x0, 0.04, flip * 0.026], [x1, 0.036, -flip * 0.024], 0.0055, metal);
-    bar([x0, -0.04, -flip * 0.026], [x1, -0.036, flip * 0.024], 0.0055, metal);
+    strut([x0, flip * half(x0), 0.026], [x1, -flip * half(x1), 0.024], 0.0055, metal);
+    strut([x0, 0.04, flip * 0.026], [x1, 0.036, -flip * 0.024], 0.0055, metal);
+    strut([x0, -0.04, -flip * 0.026], [x1, -0.036, flip * 0.024], 0.0055, metal);
   }
   k.mesh(k.rbox(0.12, 0.15, 0.1, 0.02), red, [-0.13, 0, 0], boom);
   k.mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 16), black, [0.02, 0, 0.06], boom);
@@ -490,8 +480,9 @@ export const scrapper: HullBuilder = (m, k) => {
     [-0.02, -0.1, 0.06, 0.1],
   ].map(([y, z, w, l], i) => {
     collar(k, g, [-0.765, y, z], w * 0.86, 0.05, [red, rust, grey][i]);
-    for (let j = 0; j < 8; j++)
-      k.mesh(bolt, metal, [-0.765, y + Math.cos((j * PI) / 4) * w * 0.9, z + Math.sin((j * PI) / 4) * w * 0.9], g);
+    ring(8, w, (across, up) => {
+      k.mesh(bolt, metal, [-0.765, y + across * 0.9, z + up * 0.9], g);
+    });
     return k.nozzle(g, -0.76, y, z, w, l);
   });
   return {

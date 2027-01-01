@@ -12,8 +12,8 @@ import { Color } from 'three';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp, rampDown } from '../../maths/curves.ts';
 import { from, strew, type Mark } from './rockgen.ts';
-import { smooth } from './texgen.ts';
 import type { Theme } from '../../sim/world/theme.ts';
+import { smooth, slopeNormal } from './texgen.ts';
 import { lookUp, makeRng, type Rng } from '../../maths/util.ts';
 
 /** What to make: see `variety.centralBodyTypes` (src/config/config-fields/game.ts) for what each field does. */
@@ -507,6 +507,22 @@ function magma(p: Palette, seed: number): World {
   };
 }
 
+/** Turns a place on the ball about an axis through its middle, by `angle` (Rodrigues' formula). */
+function turnAbout(place: Vec, axis: { x: number; y: number; z: number }, angle: number): void {
+  const px = place[0],
+    py = place[1],
+    pz = place[2],
+    cs = Math.cos(angle),
+    sn = Math.sin(angle);
+  const dot = (px * axis.x + py * axis.y + pz * axis.z) * (1 - cs),
+    cx = axis.y * pz - axis.z * py,
+    cy = axis.z * px - axis.x * pz,
+    cz = axis.x * py - axis.y * px;
+  place[0] = px * cs + cx * sn + axis.x * dot;
+  place[1] = py * cs + cy * sn + axis.y * dot;
+  place[2] = pz * cs + cz * sn + axis.z * dot;
+}
+
 /** A gas giant: belts and zones sheared into streamers where they slide past each other, stirred by storms of every size and one great one. */
 function gas(p: Palette, seed: number): World {
   const n1 = gradientNoise(seed + 1),
@@ -537,16 +553,19 @@ function gas(p: Palette, seed: number): World {
   // Some belts have a colour of their own: above 0 a warm one, below 0 a cool one.
   const hue = (y: number) => n2(5.1, y * belts * 3.1, 1.9) * 1.3 + n2(2.7, y * belts * 7.3, 8.4) * 0.6;
   const curlOf = (x: number, y: number, z: number) => n1(x * 9, y * 22, z * 9) * 0.35;
-  return (x, y, z, out) => {
-    // Wind the spot back round each storm it is in: whatever lay there comes out as a spiral.
-    let px = x,
-      py = y,
-      pz = z,
-      eye = 0,
-      middle = 0,
-      collar = 0,
-      white = 0;
+  // Both are written over for every spot: where what is at a spot lay before the storms wound it up, and what of them shows there.
+  const unwound: Vec = [0, 0, 0],
+    marks = { eye: 0, middle: 0, collar: 0, white: 0 };
+  // Wind the spot back round each storm it is in: whatever lay there comes out as a spiral.
+  const unwind = (x: number, y: number, z: number): void => {
+    unwound[0] = x;
+    unwound[1] = y;
+    unwound[2] = z;
+    marks.eye = marks.middle = marks.collar = marks.white = 0;
     for (const s of storms) {
+      const px = unwound[0],
+        py = unwound[1],
+        pz = unwound[2];
       // (Storms are ovals, stretched along the belts.)
       const dy = py - s.y,
         squash = 1 + 0.75 * (s === great ? 1 : 0.4);
@@ -554,24 +573,22 @@ function gas(p: Palette, seed: number): World {
       if (c <= s.near) continue;
       const d = Math.sqrt(Math.max(0, 2 - 2 * c) + dy * dy * (squash * squash - 1)) / s.size;
       if (d >= 2.4) continue;
-      const wind = s.spin * (s === great ? 5 : 3.6) * (1 - d / 2.4) ** 2,
-        cs = Math.cos(wind),
-        sn = Math.sin(wind);
       // Turn about the storm's own middle.
-      const dot = (px * s.x + py * s.y + pz * s.z) * (1 - cs),
-        cx = s.y * pz - s.z * py,
-        cy = s.z * px - s.x * pz,
-        cz = s.x * py - s.y * px;
-      px = px * cs + cx * sn + s.x * dot;
-      py = py * cs + cy * sn + s.y * dot;
-      pz = pz * cs + cz * sn + s.z * dot;
+      turnAbout(unwound, s, s.spin * (s === great ? 5 : 3.6) * (1 - d / 2.4) ** 2);
       if (s === great) {
-        const rough = d + curlOf(px, py, pz) * 0.22;
-        eye = smooth(1.04, 0.8, rough);
-        middle = smooth(0.95, 0.15, rough);
-        collar = smooth(1.5, 1.15, d) * smooth(0.8, 1.0, d);
-      } else if (s.tone > 0.55) white = Math.max(white, smooth(1.1, 0.3, d));
+        const rough = d + curlOf(unwound[0], unwound[1], unwound[2]) * 0.22;
+        marks.eye = smooth(1.04, 0.8, rough);
+        marks.middle = smooth(0.95, 0.15, rough);
+        marks.collar = smooth(1.5, 1.15, d) * smooth(0.8, 1.0, d);
+      } else if (s.tone > 0.55) marks.white = Math.max(marks.white, smooth(1.1, 0.3, d));
     }
+  };
+  return (x, y, z, out) => {
+    unwind(x, y, z);
+    const px = unwound[0],
+      py = unwound[1],
+      pz = unwound[2];
+    const { eye, middle, collar, white } = marks;
     // Streamers: noise drawn out along the belts and folded over itself.
     const wx = fbm(n2, px * 2.6, py * 9, pz * 2.6, 4),
       wy = fbm(n2, px * 2.6 + 31, py * 9, pz * 2.6, 4);
@@ -683,29 +700,53 @@ const BYTES = Uint8Array.from({ length: 2048 }, (_, i) => {
 });
 const toByte = (linear: number): number => BYTES[Math.round(Math.sqrt(clamp01(linear)) * 2047)];
 
+/** A planet's colours, from its spec's: those that it leaves out are as the others. */
+function paletteOf(colors: PlanetSpec['colors']): Palette {
+  const [low, mid = low, high = mid, accent = '#ffffff', storm = '#c23a1c', warm = high, cool = low] = colors ?? [
+    '#3366aa',
+    '#448855',
+    '#ccbb88',
+    '#ffffff',
+  ];
+  const color = (c: string) => new Color(c);
+  return {
+    low: color(low),
+    mid: color(mid),
+    high: color(high),
+    accent: color(accent),
+    storm: color(storm),
+    warm: color(warm),
+    cool: color(cool),
+  };
+}
+
+/**
+ * Writes which way the ground faces at each pixel of a face `size` pixels square, from where it and its neighbours
+ * stand: `place` has x y z for each pixel and for one more past each edge.
+ */
+function writeNormals(relief: Uint8ClampedArray, place: Float32Array, size: number): void {
+  const N = size + 2,
+    normal: Vec = [0, 0, 0];
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const at = ((j + 1) * N + i + 1) * 3,
+        px = (j * size + i) * 4;
+      // (Down first: a cube face's rows run the other way round from a rock's.)
+      slopeNormal(place, at, N * 3, 3, normal);
+      const nx = normal[0],
+        ny = normal[1],
+        nz = normal[2],
+        l = 127.5 / Math.hypot(nx, ny, nz);
+      relief[px] = nx * l + 127.5;
+      relief[px + 1] = ny * l + 127.5;
+      relief[px + 2] = nz * l + 127.5;
+    }
+}
+
 /** Make one cube face (0 to 5) of a planet's pictures, `size` pixels square. An unknown look is drawn as terran. */
 export function planetPixels(spec: PlanetSpec, seed: number, face: number, size: number): PlanetPixels {
-  const look = spec.look && lookUp(worlds, spec.look) ? spec.look : 'terran',
-    [low, mid = low, high = mid, accent = '#ffffff', storm = '#c23a1c', warm = high, cool = low] = spec.colors ?? [
-      '#3366aa',
-      '#448855',
-      '#ccbb88',
-      '#ffffff',
-    ];
-  const color = (c: string) => new Color(c);
-  const world = worlds[look](
-    {
-      low: color(low),
-      mid: color(mid),
-      high: color(high),
-      accent: color(accent),
-      storm: color(storm),
-      warm: color(warm),
-      cool: color(cool),
-    },
-    seed,
-    spec,
-  );
+  const look = spec.look && lookUp(worlds, spec.look) ? spec.look : 'terran';
+  const world = worlds[look](paletteOf(spec.colors), seed, spec);
   const amount = spec.clouds ?? 0.75,
     cloud = amount > 0 ? weather(seed, Math.min(1, amount), look) : null;
   const surface = new Uint8ClampedArray(size * size * 4),
@@ -734,28 +775,6 @@ export function planetPixels(spec: PlanetSpec, seed: number, face: number, size:
       relief[px + 3] = clamp01(spot.glow) * 255;
       if (clouds) clouds[px / 4] = cloud!(x, y, z) * 255;
     }
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      // The ground faces square to its slope across and its slope down.
-      const at = ((j + 1) * N + i + 1) * 3,
-        px = (j * size + i) * 4,
-        right = at + 3,
-        left = at - 3,
-        down = at + N * 3,
-        up = at - N * 3;
-      const ux = place[right] - place[left],
-        uy = place[right + 1] - place[left + 1],
-        uz = place[right + 2] - place[left + 2];
-      const vx = place[down] - place[up],
-        vy = place[down + 1] - place[up + 1],
-        vz = place[down + 2] - place[up + 2];
-      const nx = vy * uz - vz * uy,
-        ny = vz * ux - vx * uz,
-        nz = vx * uy - vy * ux,
-        l = 127.5 / Math.hypot(nx, ny, nz);
-      relief[px] = nx * l + 127.5;
-      relief[px + 1] = ny * l + 127.5;
-      relief[px + 2] = nz * l + 127.5;
-    }
+  writeNormals(relief, place, size);
   return { surface, relief, clouds };
 }

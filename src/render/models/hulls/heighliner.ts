@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { PI, NAV, V3 } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { hatch, jets, pipe, row, steel } from '../parts.ts';
+import { hatch, jets, pipe, row, steel, ring } from '../parts.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
 /** How round the hull is: its height over its width. */
@@ -177,15 +177,10 @@ export const heighliner: HullBuilder = (m, k) => {
       k.mesh(new THREE.CircleGeometry(0.056, 32), black, [0, 0, 0.006], port);
       k.mesh(new THREE.RingGeometry(0.04, 0.048, 32), k.glow('#ffb45a', 0.9, 0.8), [0, 0, 0.0085], port);
       row(k, port, [0.025, 0, 0.009], [-0.025, 0, 0.009], 3, [0.008, 0.07, 0.004], metal);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * FULL_TURN + PI / 8;
-        k.mesh(
-          new THREE.BoxGeometry(0.024, 0.014, 0.018),
-          dusk,
-          [Math.cos(a) * 0.073, Math.sin(a) * 0.073, 0.008],
-          port,
-        ).rotation.z = a;
-      }
+      const boltClamp = (x: number, y: number, a: number) => {
+        k.mesh(new THREE.BoxGeometry(0.024, 0.014, 0.018), dusk, [x, y, 0.008], port).rotation.z = a;
+      };
+      ring(8, 0.073, boltClamp, 0, PI / 8);
       // Small hatches and a row of lit decks beside it.
       for (const dx of [0.105, -0.105]) hatch(k, on(x0 + dx, side * 0.72, 0.25), [0, 0, 0], 0.014, H);
       for (let i = 0; i < 9; i++)
@@ -232,19 +227,22 @@ export const heighliner: HullBuilder = (m, k) => {
   );
   tank.scale.set(1, 1, 0.8);
   k.mesh(new THREE.TorusGeometry(0.174, 0.009, 8, 48), bronze, [0.84, 0, 0], g);
-  for (let i = 0; i < 6; i++) {
-    const a = ((i + 0.5) / 6) * FULL_TURN,
-      c = Math.cos(a),
-      s = Math.sin(a) * 0.8;
-    const claw = [
-      [0.67, 0.15],
-      [0.74, 0.158],
-      [0.84, 0.182],
-      [0.93, 0.16],
-      [0.985, 0.105],
-    ].map(([x, r]) => V3(x, c * r, s * r));
-    k.mesh(k.taperTube(claw, 0.016, 0.004, 20, 8), bronze, [0, 0, 0], g);
-  }
+  ring(
+    6,
+    1,
+    (c, up) => {
+      const s = up * 0.8;
+      const claw = [
+        [0.67, 0.15],
+        [0.74, 0.158],
+        [0.84, 0.182],
+        [0.93, 0.16],
+        [0.985, 0.105],
+      ].map(([x, r]) => V3(x, c * r, s * r));
+      k.mesh(k.taperTube(claw, 0.016, 0.004, 20, 8), bronze, [0, 0, 0], g);
+    },
+    0.5,
+  );
   // The navigator, a long dark shape adrift in the gas.
   k.mesh(
     new THREE.CapsuleGeometry(0.018, 0.09, 6, 12).rotateZ(PI / 2),

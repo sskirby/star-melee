@@ -71,17 +71,29 @@ export class AsteroidView implements EntityView<Asteroid> {
   }
 
   update(e: Asteroid, world: World, frameDt: number): void {
+    this.tumble(e, world, frameDt);
+    this.noticeHits(e);
+    this.glow = drain(this.glow, frameDt);
+    this.showWear(e);
+  }
+
+  /** It tumbles, but not in the jaws of a claw: there it turns only as the claw does. */
+  private tumble(e: Asteroid, world: World, frameDt: number): void {
     const claw = e.held && world.projectiles.find((p) => p.id === e.held!.by);
-    // It tumbles, but not in the jaws of a claw: there it turns only as the claw does.
     if (!claw) this.obj.rotateOnAxis(this.spin, this.spinRate * frameDt);
     else if (this.clawAngle !== undefined) this.obj.rotateOnWorldAxis(UP, normAngle(claw.angle - this.clawAngle));
     this.clawAngle = claw?.angle;
+  }
+
+  private noticeHits(e: Asteroid): void {
     if (this.lastHp !== undefined && e.hp < this.lastHp) {
       this.glow = HIT_GLOW_TIME;
       this.host.spawnParticles(e.x, e.y, 6 + 3 * (this.lastHp - e.hp), '#b8a890', 70, 0.5);
     }
     this.lastHp = e.hp;
-    this.glow = drain(this.glow, frameDt);
+  }
+
+  private showWear(e: Asteroid): void {
     const health = Math.max(0, e.hp / (e.maxHp ?? e.hp)),
       hit = this.glow / HIT_GLOW_TIME;
     const mat = this.obj.material;

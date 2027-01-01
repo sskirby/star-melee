@@ -69,6 +69,7 @@ import { towerOf } from '../sim/missions/tug.ts';
 import type { Ship, SimEvent, World } from '../sim/world/world.ts';
 import type { BeamLine, HitBy } from '../sim/world/entities.ts';
 import type { Point } from '../sim/space/motion.ts';
+import type { BodyChange } from '../sim/world/plans.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from '../config/types.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';
 import { GpuWatch, openGpu } from '../telemetry/gpu-reports.ts';
@@ -124,6 +125,53 @@ function deviceQuality(game: GameConfig): QualityConfig & { lowPower: boolean } 
 
 /** The longest thing drawn out from a ship (a beam), so a copy of the arena just out of view still shows it. */
 const WRAP_MARGIN = 1300;
+
+type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
+
+/** What an arrow at the edge of the screen points to: one of these. */
+interface Pointed {
+  player?: number;
+  what?: PowerUpKind;
+  transport?: Color;
+  wayOut?: number;
+  wreck?: Color;
+  ward?: Color;
+  goal?: number;
+}
+/** Something that there is an arrow to while it is out of view. */
+type Pointable = Pointed & { thing: Point & { r: number } };
+
+/** The colour of the sparks of a shot that ship `id` turned aside: its shield's while that is up. */
+function deflectColor(world: World, id: number): Color {
+  const s = world.ships.find((sh) => sh.id === id),
+    by = s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary);
+  return by?.color ?? '#88bbff';
+}
+
+/** The colour of the sparks as something deeply unlikely happens. */
+function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
+  if (kind === 'petunias') return '#ff7ad8';
+  return kind === 'tea' ? '#c89060' : color;
+}
+
+/** The shapes that whatever is too simple to need its own is drawn with. */
+const simpleShapes = () => ({
+  bolt: markShared(new THREE.SphereGeometry(1, 8, 6)),
+  beam: markShared(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0)),
+  flash: markShared(new THREE.SphereGeometry(1, 16, 10)),
+  ring: markShared(new THREE.RingGeometry(0.92, 1, 64)),
+});
+
+/** The gates to which this side is to tow a wreck. */
+function pointToGoals(pointed: Pointable[], world: World, side: number): void {
+  for (const g of world.gates) if (g.goal && world.sides[g.player] === side) pointed.push({ goal: g.player, thing: g });
+}
+
+/** How far the central body is on its way to being another, from 0 to 1. */
+function howFarChanged({ since, started }: BodyChange, seconds: number): number {
+  if (seconds > 0) return clamp01(since / seconds);
+  return started ? 1 : 0;
+}
 
 /** What one renderer hands the next: see Renderer.handOver. */
 export interface Gpu {
@@ -191,9 +239,9 @@ export class Renderer {
   /** What sparks and wreckage bounce off: the central body. */
   ground: Ground;
   explosions: Explosions;
-  bendRing!: BendRing;
+  bendRing: BendRing;
   /** Ability looks on and around ships (src/render/fx/auras.ts). */
-  abilityFx!: AbilityFx;
+  abilityFx: AbilityFx;
   pulses: Pulses;
   rockChunks: RockChunks;
   /** Flak bursts and burning exhaust. */
@@ -242,7 +290,7 @@ export class Renderer {
   pCol!: Float32Array;
   particles!: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   pool!: ParticlePool<Spark>;
-  rng!: Rng;
+  rng: Rng = makeRng(99);
 
   /** `gpu`: a GPU context and environment map handed over by an earlier renderer (see handOver). */
   constructor(canvas: HTMLCanvasElement, game: GameConfig, gpu?: Gpu) {
@@ -283,30 +331,24 @@ export class Renderer {
 
     const { bloom } = game.render;
     this.lowPower = quality.lowPower;
-    this.composer = new EffectComposer(this.gl, frameBuffer(quality.multisample));
-    this.composer.addPass(new ScenesPass((buffer) => this.drawScenes(buffer)));
     this.glowPass = new GlowPass(bloom.strength, bloom.radius, bloom.threshold);
-    const glows = quality.bloom && bloom.strength > 0;
-    if (glows) this.composer.addPass(this.glowPass);
-    this.composer.addPass(new FinishPass(glows ? this.glowPass.glow : undefined));
+    this.composer = this.newComposer(quality);
 
     // No theme yet: the first match (or the menu's demo) rolls its own, and the
     // first drawn frame builds it (buildTheme), falling back to the look seed 0
     // rolls if nothing set one.
     this.ground = new Ground(this.arena, game.centralBody);
     this.buildParticles();
+    this.bendRing = new BendRing();
+    this.root.add(this.bendRing.obj);
+    this.abilityFx = new AbilityFx(this.root, this.spawnParticles.bind(this), this.arena);
     this.explosions = new Explosions(this.root, game, (...args) => this.spawnParticles(...args), this.ground);
     this.pulses = new Pulses(this.root);
     this.rockChunks = new RockChunks(this.root, this.ground);
     this.clouds = new Clouds(this.root);
     this.shaders = new ShaderGate(this.gl);
 
-    this.geo = {
-      bolt: markShared(new THREE.SphereGeometry(1, 8, 6)),
-      beam: markShared(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0)),
-      flash: markShared(new THREE.SphereGeometry(1, 16, 10)),
-      ring: markShared(new THREE.RingGeometry(0.92, 1, 64)),
-    };
+    this.geo = simpleShapes();
     this.onResize = () => this.resize();
     this.resize();
     window.addEventListener('resize', this.onResize);
@@ -347,6 +389,16 @@ export class Renderer {
   }
 
   // ---------------------------------------------------------------- setup
+
+  /** What draws a frame: the scenes, their glow if this device shows it, and both onto the screen. */
+  private newComposer(quality: QualityConfig): EffectComposer {
+    const composer = new EffectComposer(this.gl, frameBuffer(quality.multisample)),
+      glows = quality.bloom && this.game.render.bloom.strength > 0;
+    composer.addPass(new ScenesPass((buffer) => this.drawScenes(buffer)));
+    if (glows) composer.addPass(this.glowPass);
+    composer.addPass(new FinishPass(glows ? this.glowPass.glow : undefined));
+    return composer;
+  }
 
   resize(): void {
     this.sized++;
@@ -449,51 +501,46 @@ export class Renderer {
   }
 
   /** What is out of view and pointed to from the edge of the screen, and which way it is: a power-up, one that was sent before others, the transport that is furthest on its way (unless another is in view), and each ship (`player`), unless it is cloaked, or lost. */
-  outOfView(world: World): {
-    player?: number;
-    what?: PowerUpKind;
-    transport?: Color;
-    wayOut?: number;
-    wreck?: Color;
-    ward?: Color;
-    goal?: number;
-    way: Point;
-  }[] {
-    const pointed: {
-      player?: number;
-      what?: PowerUpKind;
-      transport?: Color;
-      wayOut?: number;
-      wreck?: Color;
-      ward?: Color;
-      goal?: number;
-      thing: Point & { r: number };
-    }[] = world.powerUps
+  outOfView(world: World): (Pointed & { way: Point })[] {
+    const pointed: Pointable[] = world.powerUps
       .toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent))
       .map((thing) => ({ what: thing.what, thing }));
-    for (const s of world.ships)
-      if (s.alive && (s.cloak <= 0 || this.revealCloaked.has(s.id))) pointed.push({ player: s.player, thing: s });
-    const out = (thing: Point & { r: number }) =>
-      wayOut(this.arena, this.view, window.innerWidth, window.innerHeight, thing);
-    const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
-    if (lead && world.transports.every(out)) pointed.push({ transport: lead.spec.color, thing: lead });
-    for (const h of world.endTimer === null ? world.hulks : []) {
-      const tower = towerOf(world, h),
-        ours = tower && !this.ownSeats.has(tower.player) ? undefined : tower;
-      if (!ours) pointed.push({ wreck: h.spec.color, thing: h });
-      // (Whoever tows it is shown the way to go, unless that is out.)
-      else if (world.leaving !== ours.side)
-        for (const g of world.gates)
-          if (g.goal && world.sides[g.player] === ours.side) pointed.push({ goal: g.player, thing: g });
-    }
+    this.pointToShips(pointed, world);
+    this.pointToTransport(pointed, world);
+    if (world.endTimer === null) this.pointToWrecks(pointed, world);
     for (const w of world.wards) pointed.push({ ward: w.spec.color, thing: w });
-    for (const g of world.gates) if (g.exit && world.endTimer === null) pointed.push({ wayOut: g.player, thing: g });
+    if (world.endTimer === null) for (const g of world.gates) if (g.exit) pointed.push({ wayOut: g.player, thing: g });
     return pointed
       .flatMap(({ thing, ...of }) => {
-        const way = out(thing);
+        const way = this.wayTo(thing);
         return way ? [{ ...of, way }] : [];
       })
       .filter(({ what }, i, all) => !what || i === all.findIndex((p) => p.what)); // (there is one arrow for them)
+  }
+
+  /** Which way something is from the middle of the screen, or null if it is in view. */
+  private wayTo(thing: Point & { r: number }): Point | null {
+    return wayOut(this.arena, this.view, window.innerWidth, window.innerHeight, thing);
+  }
+
+  private pointToShips(pointed: Pointable[], world: World): void {
+    for (const s of world.ships)
+      if (s.alive && (s.cloak <= 0 || this.revealCloaked.has(s.id))) pointed.push({ player: s.player, thing: s });
+  }
+
+  /** The transport that is furthest on its way, unless any is in view. */
+  private pointToTransport(pointed: Pointable[], world: World): void {
+    const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
+    if (lead && world.transports.every((t) => this.wayTo(t))) pointed.push({ transport: lead.spec.color, thing: lead });
+  }
+
+  /** Every wreck. Whoever tows it from this screen is shown the way to go instead, unless their side leaves without it. */
+  private pointToWrecks(pointed: Pointable[], world: World): void {
+    for (const h of world.hulks) {
+      const tower = towerOf(world, h);
+      if (!tower || !this.ownSeats.has(tower.player)) pointed.push({ wreck: h.spec.color, thing: h });
+      else if (world.leaving !== tower.side) pointToGoals(pointed, world, tower.side);
+    }
   }
 
   /** The rocks that will hit a ship to protect: how many seconds each still takes, and where to write that (src/render/rock-marks.ts), clear of what is `taken`. */
@@ -584,21 +631,25 @@ export class Renderer {
   private showBody(world: World | null): void {
     const c = world?.bodyChange,
       at = this.theme.centralBody,
-      r = world?.centralBody.r ?? at.radius,
-      { seconds } = this.game.centralBody.change;
+      r = world?.centralBody.r ?? at.radius;
     const old = c && this.bodyView(c.from),
       next = this.bodyView(c ? c.to : at),
-      k = c ? (seconds > 0 ? clamp01(c.since / seconds) : +c.started) : 1;
+      k = c ? howFarChanged(c, this.game.centralBody.change.seconds) : 1;
     this.centralBody = old && !c.started ? old : next;
+    this.keepBodies(old, next);
+    old?.show(r, 'from', k);
+    next.show(r, c ? 'to' : 'only', k);
+    this.ground.r = r;
+    this.bendRing.update(world);
+  }
+
+  /** Free all the central bodies but these two. */
+  private keepBodies(old: CentralBodyView | null | undefined, next: CentralBodyView): void {
     for (const v of this.bodies.filter((v) => v !== old && v !== next)) {
       this.root.remove(v.obj);
       v.dispose();
     }
     this.bodies = this.bodies.filter((v) => v === old || v === next);
-    old?.show(r, 'from', k);
-    next.show(r, c ? 'to' : 'only', k);
-    this.ground.r = r;
-    this.bendRing.update(world);
   }
 
   buildParticles(): void {
@@ -633,10 +684,6 @@ export class Renderer {
       g: 0,
       b: 0,
     }));
-    this.rng = makeRng(99);
-    this.bendRing = new BendRing();
-    this.root.add(this.bendRing.obj);
-    this.abilityFx = new AbilityFx(this.root, this.spawnParticles.bind(this), this.arena);
   }
 
   // ---------------------------------------------------------------- effects
@@ -701,7 +748,7 @@ export class Renderer {
   }
 
   /** Something blew up: a ship, a bomb, a mine or a rock. */
-  explode(e: Extract<SimEvent, { type: 'explosion' }>, world: World): void {
+  explode(e: EventOf<'explosion'>, world: World): void {
     if (!e.debris) {
       // A ship breaks apart inside a fireball (see explosions.ts).
       const ship = world?.ships.find((x) => x.id === e.id);
@@ -727,26 +774,31 @@ export class Renderer {
       this.explosions.small(e.x, e.y, e.size);
       this.spawnParticles(e.x, e.y, 24, e.color, 110, 0.5);
     } else if (e.what === 'asteroid') {
-      // Chunks of it tumble away through its dust, and its pieces look like it. (One that broke before it was ever
-      // drawn has no view, but may be a piece itself.)
-      const look =
-        e.id === undefined
-          ? undefined
-          : ((this.views.get(e.id) as AsteroidView | undefined) ?? this.rockPieces.get(e.id));
-      const { vx = 0, vy = 0 } = e,
-        color = look?.color ?? new THREE.Color(e.color);
-      if (look) for (const id of e.pieces ?? []) this.rockPieces.set(id, { kind: look.kind, color });
-      this.rockChunks.burst(e.x, e.y, e.size, color, vx, vy);
-      this.explosions.dust(e.x, e.y, e.size, color, vx, vy);
-      this.spawnParticles(e.x, e.y, 24, '#ffb070', 120, 0.5, vx, vy);
-      this.explosions.fireball(e.x, e.y, e.size * 0.16, 4, vx, vy, 0);
-      this.shakeAtLeast(3);
+      this.breakRock(e);
     } else {
       // Something small, such as a drone.
       this.spawnParticles(e.x, e.y, 50, '#bba98f', 90, 0.9);
       this.flash(e.x, e.y, e.size, '#c8b8a0', 0.3);
       this.shakeAtLeast(3);
     }
+  }
+
+  /** A rock breaks up: chunks of it tumble away through its dust, and its pieces look like it. */
+  private breakRock(e: EventOf<'explosion'>): void {
+    const look = e.id === undefined ? undefined : this.lookOfRock(e.id),
+      color = look?.color ?? new THREE.Color(e.color),
+      { vx = 0, vy = 0 } = e;
+    if (look) for (const id of e.pieces ?? []) this.rockPieces.set(id, { kind: look.kind, color });
+    this.rockChunks.burst(e.x, e.y, e.size, color, vx, vy);
+    this.explosions.dust(e.x, e.y, e.size, color, vx, vy);
+    this.spawnParticles(e.x, e.y, 24, '#ffb070', 120, 0.5, vx, vy);
+    this.explosions.fireball(e.x, e.y, e.size * 0.16, 4, vx, vy, 0);
+    this.shakeAtLeast(3);
+  }
+
+  /** (One that broke before it was ever drawn has no view, but may be a piece itself.) */
+  private lookOfRock(id: number): RockLook | undefined {
+    return (this.views.get(id) as AsteroidView | undefined) ?? this.rockPieces.get(id);
   }
 
   /** The view of ship `id`, once it has one. */
@@ -783,15 +835,7 @@ export class Renderer {
           break;
         case 'deflect': {
           const { x, y } = this.struckAt(e);
-          const s = world.ships.find((sh) => sh.id === e.id);
-          this.spawnParticles(
-            x,
-            y,
-            14,
-            (s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary)?.color) ?? '#88bbff',
-            140,
-            0.4,
-          );
+          this.spawnParticles(x, y, 14, deflectColor(world, e.id), 140, 0.4);
           break;
         }
         case 'impact': {
@@ -847,16 +891,8 @@ export class Renderer {
           this.spawnParticles(e.x, e.y, 24, STATUS_COLORS[e.kind] ?? e.color, 110, 0.5);
           break;
         case 'improbable':
-          // Something deeply unlikely just happened over there.
           this.flash(e.x, e.y, 90, '#ff9ae0', 0.35);
-          this.spawnParticles(
-            e.x,
-            e.y,
-            60,
-            e.kind === 'petunias' ? '#ff7ad8' : e.kind === 'tea' ? '#c89060' : e.color,
-            200,
-            0.8,
-          );
+          this.spawnParticles(e.x, e.y, 60, improbableColor(e), 200, 0.8);
           break;
         case 'zone':
           this.explosions.wave(e.x, e.y, e.radius, e.color, 0.4);
@@ -903,23 +939,27 @@ export class Renderer {
           if (s) this.spawnParticles(s.x, s.y, 20, e.color, 100, 0.4);
           break;
         }
-        case 'beam': {
-          const length = this.beamLength(e);
-          const fx = instantBeam(this.fxHost, { ...e, length });
-          const follow = e.arc ? null : this.beamAnchor(e, world);
-          this.effects.push({
-            ...fx,
-            t: 0,
-            update: (k) => {
-              fx.update(k);
-              follow?.(fx.obj);
-            },
-          });
-          this.spawnParticles(e.x + Math.cos(e.angle) * length, e.y + Math.sin(e.angle) * length, 6, e.color, 80, 0.3);
+        case 'beam':
+          this.showBeam(e, world);
           break;
-        }
       }
     }
+  }
+
+  /** A beam was fired: it fades on the spot of the hull that it left, with sparks where it hit. */
+  private showBeam(e: EventOf<'beam'>, world: World): void {
+    const length = this.beamLength(e),
+      fx = instantBeam(this.fxHost, { ...e, length }),
+      follow = e.arc ? null : this.beamAnchor(e, world);
+    this.effects.push({
+      ...fx,
+      t: 0,
+      update: (k) => {
+        fx.update(k);
+        follow?.(fx.obj);
+      },
+    });
+    this.spawnParticles(e.x + Math.cos(e.angle) * length, e.y + Math.sin(e.angle) * length, 6, e.color, 80, 0.3);
   }
 
   /** Views are about to be made for this world. */
@@ -1114,6 +1154,11 @@ export class Renderer {
     this.abilityFx.update(dt);
     this.pulses.update(dt);
     this.rockChunks.update(dt);
+    this.playEffects(dt);
+  }
+
+  /** Beams and flashes, each until its time is up. */
+  private playEffects(dt: number): void {
     this.effects = this.effects.filter((fx) => {
       fx.t += dt;
       const k = rampUp(fx.t, fx.duration);
@@ -1224,20 +1269,24 @@ export class Renderer {
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
       this.betweenSteps.withWorldAt(share, () => this.moveOn(world, frameDt, realDt), drift);
     } else this.moveOn(null, frameDt, realDt);
+    this.aimCameras(frameDt);
+    this.composer.render(frameDt);
+  }
+
+  /** Point the cameras at what the view shows: the arena's, shaking, and the sky's, which drifts slowly after it for a hint of parallax. */
+  private aimCameras(frameDt: number): void {
+    const { camera, bgCamera, view, arena } = this;
     this.shake *= Math.pow(0.02, frameDt);
     const sx = (this.rng() - 0.5) * this.shake,
       sy = (this.rng() - 0.5) * this.shake;
-    const height = this.view.h / 2 / Math.tan(fromDegrees(this.fov) / 2);
-    this.camera.position.set(this.view.x + sx, this.view.y + sy, height);
-    this.camera.lookAt(this.view.x + sx, this.view.y + sy, 0);
-    // Stars drift slowly with the camera for a hint of parallax.
-    const bx = skyDrift(this.view.x, this.arena.width),
-      by = skyDrift(this.view.y, this.arena.height);
-    this.bgCamera.position.set(bx, by, 1000);
-    this.bgCamera.lookAt(bx, by, 0);
-    this.sky?.fit(this.bgCamera);
-
-    this.composer.render(frameDt);
+    const height = view.h / 2 / Math.tan(fromDegrees(this.fov) / 2);
+    camera.position.set(view.x + sx, view.y + sy, height);
+    camera.lookAt(view.x + sx, view.y + sy, 0);
+    const bx = skyDrift(view.x, arena.width),
+      by = skyDrift(view.y, arena.height);
+    bgCamera.position.set(bx, by, 1000);
+    bgCamera.lookAt(bx, by, 0);
+    this.sky?.fit(bgCamera);
   }
 
   /** Bring everything drawn to where it is in this frame, and the camera after it. */
@@ -1263,25 +1312,31 @@ export class Renderer {
       // Work out where everything is once, not once per copy (see the constructor).
       this.scene.updateMatrixWorld();
       const at = this.cameraAt.copy(this.camera.position);
-      const hh = this.view.h / 2 + Math.abs(this.shake),
-        hw = hh * this.aspect;
       const toDraw = [() => this.gl.render(this.bgScene, this.bgCamera)];
-      for (const ox of [-this.arena.width, 0, this.arena.width]) {
-        if (Math.abs(ox - this.view.x) > this.arena.width / 2 + hw + WRAP_MARGIN) continue;
-        for (const oy of [-this.arena.height, 0, this.arena.height]) {
-          if (Math.abs(oy - this.view.y) > this.arena.height / 2 + hh + WRAP_MARGIN) continue;
-          // Moving the camera the other way shows the same picture as moving the
-          // world, and leaves everything in the world where it was.
-          toDraw.push(() => {
-            this.camera.position.set(at.x - ox, at.y - oy, at.z);
-            this.gl.render(this.scene, this.camera);
-          });
-        }
-      }
+      this.addCopiesInView(toDraw, at);
       drawTogether(buffer, toDraw);
       this.camera.position.copy(at);
     } finally {
       this.shaders.release();
+    }
+  }
+
+  /** What draws each copy of the arena that reaches into view, seen from a camera that is `at` there for the middle one. */
+  private addCopiesInView(toDraw: (() => void)[], at: THREE.Vector3): void {
+    const { width, height } = this.arena,
+      hh = this.view.h / 2 + Math.abs(this.shake),
+      hw = hh * this.aspect;
+    for (const ox of [-width, 0, width]) {
+      if (Math.abs(ox - this.view.x) > width / 2 + hw + WRAP_MARGIN) continue;
+      for (const oy of [-height, 0, height]) {
+        if (Math.abs(oy - this.view.y) > height / 2 + hh + WRAP_MARGIN) continue;
+        // Moving the camera the other way shows the same picture as moving the
+        // world, and leaves everything in the world where it was.
+        toDraw.push(() => {
+          this.camera.position.set(at.x - ox, at.y - oy, at.z);
+          this.gl.render(this.scene, this.camera);
+        });
+      }
     }
   }
 }

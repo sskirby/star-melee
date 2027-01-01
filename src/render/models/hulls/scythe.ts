@@ -8,7 +8,7 @@ import { V2, V3, PI, line } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { limb, blade, paint } from '../shapes.ts';
 import { clamp01, lerp, wave, rampUp } from '../../../maths/curves.ts';
-import { FULL_TURN } from '../../../maths/angles.ts';
+import { ring } from '../parts.ts';
 
 export const scythe: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -268,28 +268,22 @@ export const scythe: HullBuilder = (m, k) => {
     [hub[0], 0, 0],
   );
   k.mesh(new THREE.TorusGeometry(0.083, 0.005, 5, 8), lit, [hub[0], 0, 0.2], g).rotation.z = PI / 8;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * FULL_TURN + PI / 4,
-      c = Math.cos(a),
-      s = Math.sin(a);
+  const pylon = (c: number, s: number) => {
+    const lean = [
+      V3(hub[0] + c * 0.12, s * 0.12, 0.13),
+      V3(hub[0] + c * 0.17, s * 0.17, 0.24),
+      V3(hub[0] + c * 0.16, s * 0.16, 0.36),
+      V3(hub[0] + c * 0.115, s * 0.115, 0.44),
+    ];
+    const taper = (u: number) => lerp(0.026, 0.004, u);
     k.mesh(
-      limb(
-        [
-          V3(hub[0] + c * 0.12, s * 0.12, 0.13),
-          V3(hub[0] + c * 0.17, s * 0.17, 0.24),
-          V3(hub[0] + c * 0.16, s * 0.16, 0.36),
-          V3(hub[0] + c * 0.115, s * 0.115, 0.44),
-        ],
-        (u) => lerp(0.026, 0.004, u),
-        (u) => plain.clone().lerp(ground, u),
-        16,
-        6,
-      ),
+      limb(lean, taper, (u) => plain.clone().lerp(ground, u), 16, 6),
       metal,
       [0, 0, 0],
       g,
     );
-  }
+  };
+  ring(4, 1, pylon, 0, PI / 4);
   const core = k.moving(new THREE.Group());
   core.position.set(...hub);
   g.add(core);

@@ -60,6 +60,18 @@ const SPIKED = 12;
 const FULL_SIZE_HEIGHT = 720;
 const STAR_COLORS = ['#9bb0ff', '#cad7ff', '#f8f7ff', '#fff4ea', '#ffd2a1', '#ffcc6f'];
 
+/** Where a galaxy is: how far from the background camera, from -0.5 to 0.5 each way across, and its size for each unit of distance. */
+interface GalaxyPlace {
+  distance: number;
+  x: number;
+  y: number;
+  share: number;
+}
+/** How a galaxy is pictured: how many pixels square its picture is, and how bright it is drawn. */
+const BIG = { pixels: 256, opacity: 0.9 },
+  DISTANT = { pixels: 64, opacity: 0.6 };
+const GALAXY_TINTS = ['#bcd4ff', '#ffd2b0', '#d8c4ff', '#b8fff0', '#ffe9c4', '#c4dcff'];
+
 export class SkyView {
   /** The top of the sky's meshes, to be drawn with a camera of its own, behind the arena. */
   obj = new THREE.Group();
@@ -81,134 +93,105 @@ export class SkyView {
   /** `pixelRatio`, `windowHeight`: see setWindow. */
   constructor(game: GameConfig, bg: Theme['background'], pixelRatio: number, windowHeight: number) {
     this.arena = game.arena;
-    const r = game.render;
-    const rng = makeRng(bg.seed);
+    const r = game.render,
+      rng = makeRng(bg.seed);
     this.starMaterial = starMaterial();
     this.clusterMaterial = starMaterial();
     this.setWindow(pixelRatio, windowHeight);
     this.clusterMaterial.uniforms.light.value = 0;
 
-    const palettes = skyPalettes(r.nebulaPalettes, bg.palettes, rng);
+    this.picture = pictureOfNebulas();
+    this.obj.add(this.picture);
+    this.paintNebulas(skyPalettes(r.nebulaPalettes, bg.palettes, rng), rng);
+    this.addGalaxies(Math.min(MAX_GALAXIES, r.galaxyCount), Math.min(MAX_GALAXIES, r.distantGalaxyCount), rng);
+    this.stars = this.scatterStars(Math.min(MAX_STARS, r.starCount), rng);
+    this.obj.add(...this.stars);
+  }
+
+  private paintNebulas(palettes: string[][], rng: Rng): void {
     const spec: SkySpec = {
       kind: NEBULA_KINDS[Math.floor(rng() * NEBULA_KINDS.length)],
       palettes,
       seed: Math.floor(rng() * 1e6),
     };
-    this.picture = new THREE.Mesh(
-      new THREE.PlaneGeometry(SKY_W / SKY_H, 1),
-      new THREE.MeshBasicMaterial({
-        // Its light is added as it stands to what it lets through of the things behind it.
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-      }),
-    );
-    this.picture.position.z = CAMERA_Z - NEBULA_DISTANCE;
-    this.picture.renderOrder = NEBULAS;
-    this.obj.add(this.picture);
     if (palettes.length) {
       this.show(this.picture, skyTexture(spec), 1);
-      // The hot young stars that light it: they belong to the picture, so they stay with it.
-      const light = skyLight(spec);
-      const cluster = this.starField(
-        Array.from({ length: 26 }, (_, i) => ({
-          x: light.x + spread(rng) * 0.09,
-          y: light.y + spread(rng) * 0.09,
-          z: 0,
-          color: new THREE.Color(STAR_COLORS[Math.floor(rng() * 2)]),
-          size: i < 3 ? rng.range(18, 30) : rng.range(1.5, 5),
-        })),
-        rng,
-        this.clusterMaterial,
-      );
-      cluster.renderOrder = IN_FRONT;
-      this.picture.add(cluster);
+      this.picture.add(this.clusterAt(skyLight(spec), rng));
     } else this.picture.visible = false;
+  }
 
-    // Distant galaxies: every type at least once, then random picks, each with its own tint, size,
-    // tilt and spin. A sprinkle of tiny far-off smudges among them.
-    const tints = ['#bcd4ff', '#ffd2b0', '#d8c4ff', '#b8fff0', '#ffe9c4', '#c4dcff'];
-    const count = Math.min(MAX_GALAXIES, r.galaxyCount),
-      placed: { x: number; y: number; share: number }[] = [];
-    for (let i = 0; i < count + Math.min(MAX_GALAXIES, r.distantGalaxyCount); i++) {
-      const far = i >= count,
-        distance = rng.range(...FAR_LAYER);
-      const share = far ? rng.range(0.008, 0.022) : rng.range(0.045, 0.14); // its size, for each unit of distance
-      let x = 0,
-        y = 0;
-      for (let tries = 0; tries < 20; tries++) {
-        x = rng() - 0.5;
-        y = rng() - 0.5;
-        if (far || !placed.some((g) => Math.hypot((g.x - x) * USUAL_SHAPE, g.y - y) < g.share + share)) break; // clear of the other big ones
-      }
-      if (!far) placed.push({ x, y, share });
-      const type =
-        !far && i < GALAXY_TYPES.length ? GALAXY_TYPES[i] : GALAXY_TYPES[Math.floor(rng() * GALAXY_TYPES.length)];
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      m.rotation.z = rng() * FULL_TURN;
-      m.position.z = CAMERA_Z - distance;
-      this.galaxyPlaces.push({ x: x * distance, y: y * distance, size: distance * share });
-      m.renderOrder = BEHIND;
-      this.galaxies.push(m);
-      this.obj.add(m);
-      this.show(
-        m,
-        galaxyTexture({
-          type,
-          tint: tints[Math.floor(rng() * tints.length)],
-          seed: Math.floor(rng() * 1e6),
-          size: far ? 64 : 256,
-        }),
-        far ? 0.6 : 0.9,
-      );
+  /** The hot young stars that light the nebulas: they belong to the picture, so they stay with it. */
+  private clusterAt(light: { x: number; y: number }, rng: Rng): THREE.Points {
+    const cluster = this.starField(
+      Array.from({ length: 26 }, (_, i) => ({
+        x: light.x + spread(rng) * 0.09,
+        y: light.y + spread(rng) * 0.09,
+        z: 0,
+        color: new THREE.Color(STAR_COLORS[Math.floor(rng() * 2)]),
+        size: i < 3 ? rng.range(18, 30) : rng.range(1.5, 5),
+      })),
+      rng,
+      this.clusterMaterial,
+    );
+    cluster.renderOrder = IN_FRONT;
+    return cluster;
+  }
+
+  /** Big galaxies, every type at least once and then random picks, and after them a sprinkle of tiny far-off smudges. */
+  private addGalaxies(big: number, distant: number, rng: Rng): void {
+    const placed: GalaxyPlace[] = [];
+    for (let i = 0; i < big; i++) {
+      const place = clearPlace(rng.range(...FAR_LAYER), rng.range(0.045, 0.14), placed, rng);
+      placed.push(place);
+      this.addGalaxy(place, GALAXY_TYPES[i] ?? anyType(rng), BIG, rng);
     }
+    for (let i = 0; i < distant; i++) {
+      const place = anyPlace(rng.range(...FAR_LAYER), rng.range(0.008, 0.022), rng);
+      this.addGalaxy(place, anyType(rng), DISTANT, rng);
+    }
+  }
 
-    // Stars: a few bright and very many faint, thicker along a band across the sky, gently twinkling.
-    const n = Math.min(MAX_STARS, r.starCount),
-      tilt = rng() * FULL_TURN,
-      across = { x: -Math.sin(tilt), y: Math.cos(tilt) };
-    const scatter = (count: number, [near, far]: readonly [number, number]) =>
-      this.starField(
-        Array.from({ length: count }, () => {
-          const distance = rng.range(near, far);
-          let x = rng() - 0.5,
-            y = rng() - 0.5;
-          if (rng() < 0.4) {
-            // squeezed towards the band
-            const off = (x * across.x + y * across.y) * 0.75;
-            x -= off * across.x;
-            y -= off * across.y;
-          }
-          const roll = rng();
-          return {
-            x: x * distance,
-            y: y * distance,
-            z: CAMERA_Z - distance,
-            color: new THREE.Color(STAR_COLORS[Math.floor(rng() * STAR_COLORS.length)]).multiplyScalar(
-              rng.range(0.45, 1.1),
-            ),
-            size: roll < 0.008 ? rng.range(15, 26) : roll < 0.04 ? rng.range(4, 7) : 1.1 + rng() ** 3 * 2.8,
-          };
-        }),
+  /** Add a galaxy with its own tint, tilt and spin. */
+  private addGalaxy(
+    { distance, x, y, share }: GalaxyPlace,
+    type: (typeof GALAXY_TYPES)[number],
+    { pixels, opacity }: typeof BIG,
+    rng: Rng,
+  ): void {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    m.rotation.z = rng() * FULL_TURN;
+    m.position.z = CAMERA_Z - distance;
+    m.renderOrder = BEHIND;
+    this.galaxyPlaces.push({ x: x * distance, y: y * distance, size: distance * share });
+    this.galaxies.push(m);
+    this.obj.add(m);
+    const tint = GALAXY_TINTS[Math.floor(rng() * GALAXY_TINTS.length)],
+      seed = Math.floor(rng() * 1e6);
+    this.show(m, galaxyTexture({ type, tint, seed, size: pixels }), opacity);
+  }
+
+  /** So many stars, thicker along a band across the sky: those behind the nebulas, and those in front. */
+  private scatterStars(n: number, rng: Rng): THREE.Points[] {
+    const tilt = rng() * FULL_TURN,
+      across = { x: -Math.sin(tilt), y: Math.cos(tilt) },
+      behind = Math.round(n * STARS_BEHIND);
+    const scatter = (count: number, layer: readonly [number, number], order: number) => {
+      const stars = this.starField(
+        Array.from({ length: count }, () => anyStar(layer, across, rng)),
         rng,
       );
-    const behind = Math.round(n * STARS_BEHIND);
-    const stars = [scatter(behind, FAR_LAYER), scatter(n - behind, NEAR_LAYER)];
-    stars[0].renderOrder = BEHIND;
-    stars[1].renderOrder = IN_FRONT;
-    this.obj.add(...stars);
-    this.stars = stars;
+      stars.renderOrder = order;
+      return stars;
+    };
+    return [scatter(behind, FAR_LAYER, BEHIND), scatter(n - behind, NEAR_LAYER, IN_FRONT)];
   }
 
   /** Put a texture on a mesh once it has been made in a worker, fading it in to `opacity`. Out of sight until then. */
@@ -335,6 +318,71 @@ export class SkyView {
 export function skyPalettes(all: string[][], picked: number[] | null, rng: Rng): string[][] {
   const first = Math.floor(rng() * all.length);
   return (picked ? picked.map((i) => all[i]) : [...all.slice(first), ...all.slice(0, first)]).filter((p) => p.length);
+}
+
+/** The painting's mesh, with nothing on it yet. Its light is added as it stands to what it lets through of the things behind it. */
+function pictureOfNebulas(): SkyView['picture'] {
+  const picture = new THREE.Mesh(
+    new THREE.PlaneGeometry(SKY_W / SKY_H, 1),
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+    }),
+  );
+  picture.position.z = CAMERA_Z - NEBULA_DISTANCE;
+  picture.renderOrder = NEBULAS;
+  return picture;
+}
+
+const anyType = (rng: Rng) => GALAXY_TYPES[Math.floor(rng() * GALAXY_TYPES.length)];
+
+const anyPlace = (distance: number, share: number, rng: Rng): GalaxyPlace => ({
+  distance,
+  share,
+  x: rng() - 0.5,
+  y: rng() - 0.5,
+});
+
+/** A place for a galaxy of this size that is clear of those `placed`, if a few tries find one. */
+function clearPlace(distance: number, share: number, placed: readonly GalaxyPlace[], rng: Rng): GalaxyPlace {
+  let place = anyPlace(distance, share, rng);
+  for (let tries = 1; tries < 20 && placed.some((g) => touching(g, place)); tries++)
+    place = anyPlace(distance, share, rng);
+  return place;
+}
+
+const touching = (a: GalaxyPlace, b: GalaxyPlace): boolean =>
+  Math.hypot((a.x - b.x) * USUAL_SHAPE, a.y - b.y) < a.share + b.share;
+
+/** A star somewhere in this layer, perhaps squeezed towards the band that runs at right angles to `across`. */
+function anyStar([near, far]: readonly [number, number], across: { x: number; y: number }, rng: Rng): Star {
+  const distance = rng.range(near, far);
+  let x = rng() - 0.5,
+    y = rng() - 0.5;
+  if (rng() < 0.4) {
+    const off = (x * across.x + y * across.y) * 0.75;
+    x -= off * across.x;
+    y -= off * across.y;
+  }
+  const roll = rng();
+  return {
+    x: x * distance,
+    y: y * distance,
+    z: CAMERA_Z - distance,
+    color: new THREE.Color(STAR_COLORS[Math.floor(rng() * STAR_COLORS.length)]).multiplyScalar(rng.range(0.45, 1.1)),
+    size: starSize(roll, rng),
+  };
+}
+
+/** A few are bright, and very many faint. */
+function starSize(roll: number, rng: Rng): number {
+  if (roll < 0.008) return rng.range(15, 26);
+  if (roll < 0.04) return rng.range(4, 7);
+  return 1.1 + rng() ** 3 * 2.8;
 }
 
 /** A number around 0, mostly near it and seldom past 1 either way. */

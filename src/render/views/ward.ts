@@ -11,6 +11,7 @@ import { buildShipModel, type ShipModel } from '../models/models.ts';
 import { markHue, nearness } from '../rock-marks.ts';
 import { fromNow, type Incoming } from '../../sim/asteroid/forecast.ts';
 import { incoming } from '../../sim/missions/ward.ts';
+import { healthBar } from './health-bar.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
 import type { Point } from '../../sim/space/motion.ts';
 import type { Ward, World } from '../../sim/world/world.ts';
@@ -20,8 +21,7 @@ const BAR = { width: 1.9, height: 0.13, below: 1.75 };
 /** The ring: how far out it is and how thick, in radii of the ship, and of how many pieces it is made. */
 const RING = { out: 1.5, width: 0.05, pieces: 120 };
 /** It shows over the ships that pass, and the marks do over everything there. */
-const ON_TOP = { depthTest: false },
-  IN_FRONT = 10,
+const IN_FRONT = 10,
   MARKS_IN_FRONT = 9;
 /** How long a forecast is used, in seconds. */
 const FRESH = 0.1;
@@ -97,7 +97,7 @@ class Lanes {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        ...ON_TOP,
+        depthTest: false,
       }),
     );
     this.mesh.renderOrder = MARKS_IN_FRONT;
@@ -181,6 +181,13 @@ class Lanes {
   }
 }
 
+/** A ring round a ship with radius `r`, drawn clockwise from the top. */
+const ringRound = (r: number, look: THREE.MeshBasicMaterialParameters) =>
+  new THREE.Mesh(
+    new THREE.RingGeometry(r * RING.out, r * (RING.out + RING.width), RING.pieces, 1, QUARTER_TURN, -FULL_TURN),
+    new THREE.MeshBasicMaterial({ ...look, transparent: true, depthWrite: false, side: THREE.BackSide }),
+  );
+
 export class WardView implements EntityView<Ward> {
   obj = new THREE.Group();
   hull = new THREE.Group();
@@ -196,39 +203,13 @@ export class WardView implements EntityView<Ward> {
     this.model = buildShipModel({ ...e.look, radius: e.r, secondary: undefined });
     this.hull.add(this.model.root);
     for (const f of this.model.flames) f.visible = false; // (it doesn't go anywhere)
-    const { width, height, below } = BAR,
-      { color } = e.spec,
-      bar = (material: THREE.Material) =>
-        new THREE.Mesh(
-          new THREE.PlaneGeometry(width * e.r, height * e.r).translate((width * e.r) / 2, 0, BEAM_HEIGHT),
-          material,
-        );
-    const back = bar(new THREE.MeshBasicMaterial({ color: '#141c2d', transparent: true, opacity: 0.8, ...ON_TOP }));
-    this.left = bar(new THREE.MeshBasicMaterial({ color, transparent: true, ...ON_TOP }));
-    [back, this.left].forEach((m, i) => {
-      m.renderOrder = IN_FRONT + i;
-      m.position.set((-width / 2) * e.r, -below * e.r, 0);
-    });
-    const { out, width: thick, pieces } = RING,
-      ring = (material: THREE.Material) =>
-        new THREE.Mesh(
-          new THREE.RingGeometry(e.r * out, e.r * (out + thick), pieces, 1, QUARTER_TURN, -FULL_TURN),
-          material,
-        );
-    const track = ring(
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.BackSide }),
-    );
-    this.ring = ring(
-      new THREE.MeshBasicMaterial({
-        color: hot(color, 1.6),
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-        side: THREE.BackSide,
-      }),
-    );
+    const { color } = e.spec,
+      { back, left } = healthBar(BAR, e.r, color, IN_FRONT),
+      track = ringRound(e.r, { color, opacity: 0.15 });
+    this.left = left;
+    this.ring = ringRound(e.r, { color: hot(color, 1.6), opacity: 0.9 });
     this.lanes = new Lanes(e.r);
-    this.obj.add(this.hull, track, this.ring, back, this.left, this.lanes.mesh);
+    this.obj.add(this.hull, track, this.ring, back, left, this.lanes.mesh);
     host.root.add(this.obj);
   }
 
@@ -241,14 +222,25 @@ export class WardView implements EntityView<Ward> {
     this.hull.rotation.z = e.angle;
     this.model.update(world.time);
     this.left.scale.x = clamp01(e.hp / e.maxHp) || 0.001;
-    const done = world.held || !world.holdOut ? 1 : clamp01(world.time / world.holdOut.seconds);
-    this.ring.geometry.setDrawRange(0, Math.round(RING.pieces * done) * 6);
-    if (world.time < this.seen || world.time - this.seen >= FRESH || world.endTimer !== null) {
-      this.seen = world.time;
-      this.rocks = incoming(world).slice(0, MOST);
-    }
+    this.closeRing(world);
+    if (this.isStale(world)) this.forecast(world);
     this.lanes.show(this.marked(world), e, world);
     this.lanes.tick(world.time);
+  }
+
+  /** The ring closes as the jump drive powers up. */
+  private closeRing(world: World): void {
+    const done = world.held || !world.holdOut ? 1 : clamp01(world.time / world.holdOut.seconds);
+    this.ring.geometry.setDrawRange(0, Math.round(RING.pieces * done) * 6);
+  }
+
+  private isStale({ time, endTimer }: World): boolean {
+    return time < this.seen || time - this.seen >= FRESH || endTimer !== null;
+  }
+
+  private forecast(world: World): void {
+    this.seen = world.time;
+    this.rocks = incoming(world).slice(0, MOST);
   }
 
   /** What will hit it, from where each rock is now. */

@@ -2,7 +2,7 @@
 // until it fires. For orbital defense platforms and the nose gun of the flagship.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { joined } from '../joined.ts';
 import { hot } from './shaders.ts';
 import { BEAM_HEIGHT } from './beams.ts';
 
@@ -14,6 +14,14 @@ const DASH = 16,
 const MOST_DASHES = 400;
 /** The line is as high as the beam (any higher, and the camera would show it beside the beam), but shows over the ships that pass. */
 const IN_FRONT = 10;
+
+/** As many dashes as reach this far. */
+const dashes = (range: number) =>
+  joined(
+    Array.from({ length: Math.min(MOST_DASHES, Math.ceil(range / (DASH + GAP))) }, (_, i) =>
+      new THREE.PlaneGeometry(DASH, LINE_WIDTH).translate(i * (DASH + GAP) + DASH / 2, 0, BEAM_HEIGHT),
+    ),
+  );
 
 export class AimingLine {
   readonly obj = new THREE.Group();
@@ -31,12 +39,7 @@ export class AimingLine {
         depthTest: false,
         blending: THREE.AdditiveBlending,
       });
-    const planes = Array.from({ length: Math.min(MOST_DASHES, Math.ceil(range / (DASH + GAP))) }, (_, i) =>
-        new THREE.PlaneGeometry(DASH, LINE_WIDTH).translate(i * (DASH + GAP) + DASH / 2, 0, BEAM_HEIGHT),
-      ),
-      dashes = mergeGeometries(planes);
-    for (const p of planes) p.dispose();
-    this.line = new THREE.Mesh(dashes, flat(0.6, 2));
+    this.line = new THREE.Mesh(dashes(range), flat(0.6, 2));
     this.fill = new THREE.Mesh(new THREE.PlaneGeometry(1, LINE_WIDTH).translate(0.5, 0, BEAM_HEIGHT), flat(1, 3)); // (as long as its scale)
     [this.line, this.fill].forEach((m, i) => {
       m.renderOrder = IN_FRONT + i;

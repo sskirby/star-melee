@@ -7,10 +7,9 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { collar, dish, hatch, jets, mast, pipe, plate, row, steel, vent } from '../parts.ts';
+import { collar, dish, hatch, jets, mast, pipe, plate, row, steel, vent, ring } from '../parts.ts';
 import { loft } from '../shapes.ts';
 import { wave } from '../../../maths/curves.ts';
-import { FULL_TURN } from '../../../maths/angles.ts';
 
 /** A cross-section with cut corners, `w` by `h` in half sizes. */
 const chamfered = (w: number, h: number): [number, number][] => [
@@ -270,19 +269,18 @@ export const corvette: HullBuilder = (m, k) => {
     g,
   );
   collar(k, g, [-0.67, 0, 0], 0.112, 0.022, A);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * FULL_TURN;
+  ring(8, 1, (c, s) => {
     pipe(
       k,
       g,
       [
-        [-0.6, Math.sin(a) * 0.09, Math.cos(a) * 0.09],
-        [-0.7, Math.sin(a) * 0.128, Math.cos(a) * 0.128],
-        [-0.76, Math.sin(a) * 0.128, Math.cos(a) * 0.128],
+        [-0.6, s * 0.09, c * 0.09],
+        [-0.7, s * 0.128, c * 0.128],
+        [-0.76, s * 0.128, c * 0.128],
       ],
       0.006,
     );
-  }
+  });
   engines.push(k.nozzle(g, -0.66, 0, 0, 0.15, 0.24));
   return {
     group: g,

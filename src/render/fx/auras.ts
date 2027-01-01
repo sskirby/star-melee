@@ -27,7 +27,7 @@ import type { World, SimEvent, Ship } from '../../sim/world/world.ts';
 import type { BuffAbility, Color, StatusKind, TeleportAbility } from '../../config/types.ts';
 import type { Arena } from '../../sim/space/arena.ts';
 import { abilityOfType } from '../../config/abilities/index.ts';
-import { angleOf, degrees, FULL_TURN, toRadians } from '../../maths/angles.ts';
+import { angleOf, degrees, FULL_TURN, toRadians, type Radians } from '../../maths/angles.ts';
 import { clamp01, rampUp, wave, approach, drain } from '../../maths/curves.ts';
 import { speedOf } from '../../sim/space/motion.ts';
 import { Emission } from '../emission.ts';
@@ -43,7 +43,8 @@ type SpawnParticles = (
   baseVx?: number,
   baseVy?: number,
 ) => void;
-type BlinkEvent = Extract<SimEvent, { type: 'blink' }>;
+type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
+type BlinkEvent = EventOf<'blink'>;
 
 /** A ship model as the renderer keeps it: the halo ring is the fallback look. */
 export type AuraModel = ShipModel & { halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> };
@@ -230,6 +231,14 @@ interface Layer {
   level: number;
 }
 
+/** Where a ship was, and which way it pointed, at a moment of the fight. */
+interface Been {
+  t: number;
+  x: number;
+  y: number;
+  a: number;
+}
+
 interface Aura {
   model: AuraModel;
   seen: number;
@@ -237,7 +246,7 @@ interface Aura {
   /** Glowing copies of the hull, one child per hull mesh, so they follow its animation. */
   shell?: { meshes: THREE.Mesh[]; mat: FxMaterial; look: HullLook; t: number; dur: number };
   /** Where the ship has been, for drawing a rewind. */
-  history: { t: number; x: number; y: number; a: number }[];
+  history: Been[];
   lastTime: number;
   /** Which jump of a scramble's glitch is shown. */
   glitch: number;
@@ -268,8 +277,109 @@ const GLITCH_RATE = 11;
 const GLITCH_REACH = 0.75;
 /** The two copies a scrambled ship is torn into. */
 const GLITCH_COLORS: Color[] = ['#ff3040', '#30ffe0'];
+/** Where each copy of a ship behind a Holo-field drifts about, in its radii ahead of it and to its side: one on either side, and one ahead or behind. */
+const HOLO_PLACES = [
+  { ahead: 0.3, side: -1.7 },
+  { ahead: 0.3, side: 1.7 },
+  { ahead: 1.2, side: 0 },
+];
+/** What gathers on a ship about to jump, by `spoolLook`. */
+const SPOOLS = [
+  ['jump', JUMP_SPOOL],
+  ['fold', FOLD],
+] as const;
 /** A status flickers for its last seconds, so that the pilot sees it ending. */
 const ENDING = 0.5;
+
+const shipOf = (world: World, id: number | undefined): Ship | undefined => world.ships.find((s) => s.id === id);
+
+/** Its buff's colour; white once that is over, as its look fades. */
+const buffColor = (e: Ship): Color => e.buff?.ab.color ?? '#ffffff';
+
+/** Hide every look of a ship at once. */
+function endFades({ layers, shell, blackout }: Aura): void {
+  for (const l of layers.values()) {
+    l.level = 0;
+    l.obj.visible = false;
+  }
+  if (shell) {
+    shell.t = shell.dur;
+    for (const m of shell.meshes) m.visible = false;
+  }
+  for (const m of blackout ?? []) m.visible = false;
+}
+
+/** Show a one-off effect `k` of the way through (0 to 1). */
+function playOn(mat: FxMaterial, k: number, dt: number): void {
+  mat.uniforms.uK.value = k;
+  mat.uniforms.uTime.value += dt;
+}
+
+/** Forget where the ship has been in the last `seconds`, and return that. */
+function takeBack(aura: Aura, seconds: number): Been[] {
+  const now = aura.lastTime,
+    path = aura.history.filter((h) => h.t >= now - seconds - 0.05);
+  aura.history = aura.history.filter((h) => h.t < now - seconds - 0.05);
+  return path;
+}
+
+/** Note where the ship is, 30 times a second, and forget where it was over six seconds ago. */
+function recordPath({ history: h }: Aura, e: Ship, t: number): void {
+  if (!h.length || t - h[h.length - 1].t >= 1 / 30) h.push({ t, x: e.x, y: e.y, a: e.angle });
+  while (h.length && h[0].t < t - 6) h.shift();
+}
+
+/** A flat look that lies on the ship, `size` of its radii across its own and this high above it. */
+function layOver(model: AuraModel, body: string, color: Color, height: number, size: number): Omit<Layer, 'level'> {
+  const m = plane(body, color);
+  m.position.z = height;
+  m.scale.setScalar(size);
+  model.root.add(m);
+  return { obj: m, mats: [m.material] };
+}
+
+/** Shock diamonds in each of the hull's flames. */
+function addDiamonds(model: AuraModel, color: Color): Omit<Layer, 'level'> {
+  const g = new THREE.Group();
+  const mats: FxMaterial[] = [];
+  for (const f of model.flames) {
+    const m = plane(DIAMONDS, color);
+    const r = (f.geometry as THREE.ConeGeometry).parameters?.radius ?? 0.1;
+    m.position.set(f.position.x - 1.3, f.position.y, f.position.z + 0.05);
+    m.scale.set(1.3, Math.max(0.16, r * 3.6), 1);
+    m.userData.fxSkip = true; // a flame, not hull: copies of the hull leave it out
+    mats.push(m.material);
+    g.add(m);
+  }
+  model.body.add(g);
+  return { obj: g, mats };
+}
+
+/** Make the flames that the renderer has just set longer and a little wider, `level` (0 to 1) of the way to an afterburner's. */
+function stretchFlames({ flames }: AuraModel, level: number): void {
+  for (const f of flames) {
+    f.scale.y *= 1 + 1.6 * level;
+    f.scale.x *= 1 + 0.4 * level;
+    f.scale.z *= 1 + 0.4 * level;
+  }
+}
+
+/** The parts of a shield's bubble that cover `arc` on each side of a ship. */
+function addSideShields(model: AuraModel, color: Color, arc: Radians): Omit<Layer, 'level'> {
+  const mat = shieldMaterial(color),
+    shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc),
+    g = new THREE.Group();
+  for (const way of [1, -1]) {
+    const m = new THREE.Mesh(shape, mat),
+      turn = new THREE.Group();
+    m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
+    turn.add(m);
+    turn.rotation.z = (way * Math.PI) / 2 + Math.PI - arc / 2;
+    g.add(turn);
+  }
+  model.root.add(g);
+  return { obj: g, mats: [mat] };
+}
 
 export class AbilityFx {
   root: THREE.Object3D;
@@ -304,13 +414,17 @@ export class AbilityFx {
     return wrap;
   }
 
+  /** A copy of the hull as it is now, left behind in the arena at (x, y). Whoever asks for it adds it. */
+  private afterimage(aura: Aura, mat: FxMaterial, x: number, y: number, angle: number): THREE.Object3D {
+    const g = this.hullCopy(aura.model, mat, true);
+    g.position.set(x, y, 2);
+    g.rotation.z = angle;
+    return g;
+  }
+
   /** Light up the real hull for `dur` seconds in a glowing look. */
   flashHull(aura: Aura, look: HullLook, color: Color, dur: number): void {
-    if (aura.shell && aura.shell.look !== look) {
-      for (const m of aura.shell.meshes) m.parent?.remove(m);
-      freeMaterial(aura.shell.mat);
-      aura.shell = undefined;
-    }
+    if (aura.shell && aura.shell.look !== look) this.stripShell(aura, aura.shell);
     if (!aura.shell) {
       const mat = hullMaterial(look, color);
       aura.shell = { meshes: coverHull(aura.model, mat), mat, look, t: 0, dur };
@@ -318,6 +432,12 @@ export class AbilityFx {
     aura.shell.mat.uniforms.uColor.value.copy(hot(color, 1));
     aura.shell.t = 0;
     aura.shell.dur = dur;
+  }
+
+  private stripShell(aura: Aura, shell: NonNullable<Aura['shell']>): void {
+    for (const m of shell.meshes) m.parent?.remove(m);
+    freeMaterial(shell.mat);
+    aura.shell = undefined;
   }
 
   // ---------------------------------------------------------------- one-offs
@@ -343,165 +463,164 @@ export class AbilityFx {
     m.position.set(x, y, 7);
     m.rotation.z = angle;
     m.scale.setScalar(size);
-    this.add(this.root, m, [m.material], dur, (k, dt) => {
-      m.material.uniforms.uK.value = k;
-      m.material.uniforms.uTime.value += dt;
-    });
+    this.add(this.root, m, [m.material], dur, (k, dt) => playOn(m.material, k, dt));
     return m;
+  }
+
+  /** Play a flat effect once, lying on the ship itself, `size` of its radii across its own. */
+  private playOver(aura: Aura, m: FxMesh, size: number, dur: number): void {
+    m.position.z = 1;
+    m.scale.setScalar(size);
+    this.add(aura.model.root, m, [m.material], dur, (k) => {
+      m.material.uniforms.uK.value = k;
+    });
   }
 
   // ---------------------------------------------------------------- events
 
   handleEvents(events: SimEvent[], world: World): void {
     for (const e of events) {
-      if (e.type === 'improbable') {
-        const s = world.ships.find((x) => x.id === e.id);
-        this.planeAt(KALEIDO, e.color, e.x, e.y, 150, 1.0);
-        const aura = this.auras.get(e.id);
-        if (aura) this.flashHull(aura, 'rainbow', e.color, 0.8);
-        if (s) this.spawn(s.x, s.y, 24, e.color, 120, 0.6);
-        continue;
-      }
-      if (e.type === 'ability') {
-        const s = world.ships.find((x) => x.id === e.id);
-        const ab = s?.cfg[e.slot];
-        const aura = this.auras.get(e.id);
-        if (!s || !ab || !aura) continue;
-        if (ab.type === 'maneuver') {
-          const turn = toRadians(ab.rotate ?? degrees(180));
-          if (ab.velocity === 'reverse' && !turn) this.retroBurst(s, aura, ab.color);
-          else this.pivot(s, aura, turn, ab.color);
-        }
-        if (ab.type === 'transform') {
-          this.flashHull(aura, 'shell', ab.color, 0.5);
-          const m = plane(BRACKETS, ab.color);
-          m.position.z = 1;
-          m.scale.setScalar(1.6);
-          this.add(aura.model.root, m, [m.material], 0.5, (k) => {
-            m.material.uniforms.uK.value = k;
-          });
-        }
-        continue;
-      }
-      if (e.type === 'cloak' || e.type === 'decloak') {
-        const aura = this.auras.get(e.id);
-        const s = world.ships.find((x) => x.id === e.id);
-        if (!aura || !s) continue;
-        const color = (abilityOfType(s.cfg, 'cloak') ?? s.cfg.secondary)?.color ?? '#88ffcc';
-        // Cloaking: the hull burns away into shimmer. Decloaking: the shimmer burns off the hull.
-        const mat = hullMaterial('dissolve', color);
-        const ghost = this.hullCopy(aura.model, mat, false);
-        ghost.scale.setScalar(1.02);
-        const dur = e.type === 'cloak' ? 0.7 : 0.55;
-        this.add(aura.model.root, ghost, [mat], dur, (k, dt) => {
-          mat.uniforms.uK.value = k;
-          mat.uniforms.uTime.value += dt;
-        });
-        if (e.type === 'decloak') this.flashHull(aura, 'shell', color, 0.4);
-        continue;
-      }
-      if (e.type === 'deflect') {
-        const layers = this.auras.get(e.id)?.layers,
-          plate = layers?.get('sideShield');
-        if (plate?.obj.visible) plate.mats[0].uniforms.uHit.value = 1;
-        const layer = layers?.get('shield');
-        if (layer?.obj.visible)
-          layer.mats[0].uniforms.uHit.value = world.ships.some((s) => s.id === e.id && s.flagship)
-            ? HUGE_SHIELD_FLARE
-            : 1;
-      }
+      if (e.type === 'improbable') this.bloomImprobability(e, world);
+      else if (e.type === 'ability') this.showCast(e, world);
+      else if (e.type === 'cloak' || e.type === 'decloak') this.shimmer(e.id, e.type === 'cloak', world);
+      else if (e.type === 'deflect') this.flareShields(e, world);
     }
+  }
+
+  private bloomImprobability(e: EventOf<'improbable'>, world: World): void {
+    const s = shipOf(world, e.id),
+      aura = this.auras.get(e.id);
+    this.planeAt(KALEIDO, e.color, e.x, e.y, 150, 1.0);
+    if (aura) this.flashHull(aura, 'rainbow', e.color, 0.8);
+    if (s) this.spawn(s.x, s.y, 24, e.color, 120, 0.6);
+  }
+
+  /** What an ability that turns, stops or changes its ship looks like as it is used. */
+  private showCast(e: EventOf<'ability'>, world: World): void {
+    const s = shipOf(world, e.id),
+      ab = s?.cfg[e.slot],
+      aura = this.auras.get(e.id);
+    if (!s || !ab || !aura) return;
+    if (ab.type === 'maneuver') {
+      const turn = toRadians(ab.rotate ?? degrees(180));
+      if (ab.velocity === 'reverse' && !turn) this.retroBurst(s, aura, ab.color);
+      else this.pivot(s, aura, turn, ab.color);
+    }
+    if (ab.type === 'transform') {
+      this.flashHull(aura, 'shell', ab.color, 0.5);
+      this.playOver(aura, plane(BRACKETS, ab.color), 1.6, 0.5);
+    }
+  }
+
+  /** As it `cloaks`, the hull burns away into shimmer. As it decloaks, the shimmer burns off the hull. */
+  private shimmer(id: number, cloaks: boolean, world: World): void {
+    const s = shipOf(world, id),
+      aura = this.auras.get(id);
+    if (!aura || !s) return;
+    const color = (abilityOfType(s.cfg, 'cloak') ?? s.cfg.secondary)?.color ?? '#88ffcc';
+    const mat = hullMaterial('dissolve', color),
+      ghost = this.hullCopy(aura.model, mat, false);
+    ghost.scale.setScalar(1.02);
+    this.add(aura.model.root, ghost, [mat], cloaks ? 0.7 : 0.55, (k, dt) => playOn(mat, k, dt));
+    if (!cloaks) this.flashHull(aura, 'shell', color, 0.4);
+  }
+
+  /** Whatever shields show round the ship flare up where a shot was stopped. */
+  private flareShields(e: EventOf<'deflect'>, world: World): void {
+    const layers = this.auras.get(e.id)?.layers,
+      plate = layers?.get('sideShield'),
+      bubble = layers?.get('shield');
+    if (plate?.obj.visible) plate.mats[0].uniforms.uHit.value = 1;
+    if (bubble?.obj.visible) bubble.mats[0].uniforms.uHit.value = shipOf(world, e.id)?.flagship ? HUGE_SHIELD_FLARE : 1;
   }
 
   /** Draw a blink in the look of what caused it. Returns false for blinks this module leaves to the renderer. */
   blink(e: BlinkEvent, world: World): boolean {
-    const s = world.ships.find((x) => x.id === e.id);
+    const s = shipOf(world, e.id);
     const aura = this.auras.get(e.id);
     if (!s || !aura) return false;
     const cause = e.by;
     if (cause.type === 'projectile') return false; // a shot beamed over: the ship itself stayed where it was
     const size = aura.model.root.scale.x;
-    const color = e.color;
-    const dx = this.arena.shortX(e.x - e.fromX),
-      dy = this.arena.shortY(e.y - e.fromY);
     if (cause.type !== 'rewind') aura.history.length = 0;
 
     switch (cause.type) {
       case 'improbability':
-        this.planeAt(KALEIDO, color, e.fromX, e.fromY, size * 3, 0.7);
-        this.planeAt(KALEIDO, color, e.x, e.y, size * 3, 0.8);
+        this.planeAt(KALEIDO, e.color, e.fromX, e.fromY, size * 3, 0.7);
+        this.planeAt(KALEIDO, e.color, e.x, e.y, size * 3, 0.8);
         return true;
       case 'teleport':
-        if (spoolLook(cause) === 'fold') {
-          // Space folds shut behind the ship and unfolds where it comes out.
-          const a = this.planeAt(FOLD, color, e.fromX, e.fromY, size * 4, 0.5);
-          a.material.uniforms.uK.value = 1;
-          this.retick(a, (k) => {
-            a.material.uniforms.uK.value = 1;
-            a.scale.setScalar(size * 4 * (1 - k * 0.9));
-            a.material.uniforms.uAlpha.value = 1 - k * k;
-          });
-          const b = this.planeAt(FOLD, color, e.x, e.y, size * 4, 0.6);
-          this.retick(b, (k) => {
-            b.material.uniforms.uK.value = 1 - k;
-            b.scale.setScalar(size * (0.5 + 3.5 * k));
-            b.material.uniforms.uAlpha.value = 1 - k;
-          });
-        } else {
-          this.planeAt(BURST, color, e.fromX, e.fromY, size * 3, 0.3, { uDir: { value: -1 } });
-          this.planeAt(BURST, color, e.x, e.y, size * 4, 0.45, { uDir: { value: 1 } });
-          this.flashHull(aura, 'shell', color, 0.35);
-        }
+        if (spoolLook(cause) === 'fold') this.foldSpace(e, size);
+        else this.burstBubbles(aura, e, size);
         return true;
       case 'rewind':
-        this.rewind(aura, s, e, cause.seconds, color);
+        this.rewind(aura, s, e, cause.seconds, e.color);
         return true;
-      case 'blink': {
-        if (cause.pathDamage) {
-          // Strong-interaction dive: a white-hot streak with teardrop afterimages along it.
-          const len = Math.hypot(dx, dy),
-            ang = Math.atan2(dy, dx);
-          const streak = plane(STREAK, color);
-          streak.position.set(e.fromX + dx / 2, e.fromY + dy / 2, 6);
-          streak.rotation.z = ang;
-          streak.scale.set(len / 2, size * 0.9, 1);
-          this.add(this.root, streak, [streak.material], 0.5, (k, dt) => {
-            streak.material.uniforms.uK.value = k;
-            streak.material.uniforms.uTime.value += dt;
-          });
-          for (let i = 1; i <= 5; i++) {
-            const f = i / 6;
-            const mat = hullMaterial('shell', color);
-            const g = this.hullCopy(aura.model, mat, true);
-            g.position.set(e.fromX + dx * f, e.fromY + dy * f, 2);
-            g.rotation.z = s.angle;
-            this.add(this.root, g, [mat], 0.25 + f * 0.3, (k) => {
-              mat.uniforms.uAlpha.value = (1 - k) * (0.15 + 0.35 * f);
-            });
-          }
-          this.planeAt(BURST, color, e.x, e.y, size * 3, 0.35, {
-            uDir: { value: 1 },
-          }).material.uniforms.uAlpha.value = 0.6;
-        } else {
-          // Phase shift: the ship slips into a tear in space and out of another.
-          const across = s.angle + Math.PI / 2;
-          const mat = hullMaterial('dissolve', color);
-          const g = this.hullCopy(aura.model, mat, true);
-          g.position.set(e.fromX, e.fromY, 2);
-          g.rotation.z = s.angle;
-          this.add(this.root, g, [mat], 0.45, (k, dt) => {
-            mat.uniforms.uK.value = k;
-            mat.uniforms.uTime.value += dt;
-            g.scale.setScalar(size * (1 - 0.4 * k));
-          });
-          this.planeAt(RIFT, color, e.fromX, e.fromY, size * 2.4, 0.5, {}, across + Math.PI / 2);
-          this.planeAt(RIFT, color, e.x, e.y, size * 2.4, 0.55, {}, across + Math.PI / 2);
-          this.flashHull(aura, 'dissolve', color, 0.45);
-          this.spawn(e.fromX, e.fromY, 24, color, 60, 0.7);
-        }
+      case 'blink':
+        if (cause.pathDamage) this.diveStreak(aura, s, e, size);
+        else this.phaseShift(aura, s, e, size);
         return true;
-      }
     }
+  }
+
+  /** Space folds shut behind the ship and unfolds where it comes out. */
+  private foldSpace(e: BlinkEvent, size: number): void {
+    const a = this.planeAt(FOLD, e.color, e.fromX, e.fromY, size * 4, 0.5);
+    a.material.uniforms.uK.value = 1;
+    this.retick(a, (k) => {
+      a.material.uniforms.uK.value = 1;
+      a.scale.setScalar(size * 4 * (1 - k * 0.9));
+      a.material.uniforms.uAlpha.value = 1 - k * k;
+    });
+    const b = this.planeAt(FOLD, e.color, e.x, e.y, size * 4, 0.6);
+    this.retick(b, (k) => {
+      b.material.uniforms.uK.value = 1 - k;
+      b.scale.setScalar(size * (0.5 + 3.5 * k));
+      b.material.uniforms.uAlpha.value = 1 - k;
+    });
+  }
+
+  /** A jump: one bubble collapses where the ship was, and another bursts open where it is. */
+  private burstBubbles(aura: Aura, e: BlinkEvent, size: number): void {
+    this.planeAt(BURST, e.color, e.fromX, e.fromY, size * 3, 0.3, { uDir: { value: -1 } });
+    this.planeAt(BURST, e.color, e.x, e.y, size * 4, 0.45, { uDir: { value: 1 } });
+    this.flashHull(aura, 'shell', e.color, 0.35);
+  }
+
+  /** Strong-interaction dive: a white-hot streak with teardrop afterimages along it. */
+  private diveStreak(aura: Aura, s: Ship, e: BlinkEvent, size: number): void {
+    const dx = this.arena.shortX(e.x - e.fromX),
+      dy = this.arena.shortY(e.y - e.fromY);
+    const streak = plane(STREAK, e.color);
+    streak.position.set(e.fromX + dx / 2, e.fromY + dy / 2, 6);
+    streak.rotation.z = Math.atan2(dy, dx);
+    streak.scale.set(Math.hypot(dx, dy) / 2, size * 0.9, 1);
+    this.add(this.root, streak, [streak.material], 0.5, (k, dt) => playOn(streak.material, k, dt));
+    for (let i = 1; i <= 5; i++) {
+      const f = i / 6;
+      const mat = hullMaterial('shell', e.color),
+        g = this.afterimage(aura, mat, e.fromX + dx * f, e.fromY + dy * f, s.angle);
+      this.add(this.root, g, [mat], 0.25 + f * 0.3, (k) => {
+        mat.uniforms.uAlpha.value = (1 - k) * (0.15 + 0.35 * f);
+      });
+    }
+    const arrival = this.planeAt(BURST, e.color, e.x, e.y, size * 3, 0.35, { uDir: { value: 1 } });
+    arrival.material.uniforms.uAlpha.value = 0.6;
+  }
+
+  /** Phase shift: the ship slips into a tear in space and out of another. */
+  private phaseShift(aura: Aura, s: Ship, e: BlinkEvent, size: number): void {
+    const mat = hullMaterial('dissolve', e.color),
+      g = this.afterimage(aura, mat, e.fromX, e.fromY, s.angle);
+    this.add(this.root, g, [mat], 0.45, (k, dt) => {
+      playOn(mat, k, dt);
+      g.scale.setScalar(size * (1 - 0.4 * k));
+    });
+    const across = s.angle + Math.PI / 2;
+    this.planeAt(RIFT, e.color, e.fromX, e.fromY, size * 2.4, 0.5, {}, across + Math.PI / 2);
+    this.planeAt(RIFT, e.color, e.x, e.y, size * 2.4, 0.55, {}, across + Math.PI / 2);
+    this.flashHull(aura, 'dissolve', e.color, 0.45);
+    this.spawn(e.fromX, e.fromY, 24, e.color, 60, 0.7);
   }
 
   /** Swap a transient's per-frame update for another. */
@@ -518,70 +637,64 @@ export class AbilityFx {
 
   /** Rewind: afterimages along the path the ship took, vanishing back toward where it lands, and a clock winding back. */
   rewind(aura: Aura, s: Ship, e: BlinkEvent, seconds: number, color: Color): void {
-    const size = aura.model.root.scale.x;
-    const now = aura.lastTime;
-    const path = aura.history.filter((h) => h.t >= now - seconds - 0.05);
-    aura.history = aura.history.filter((h) => h.t < now - seconds - 0.05);
-    path.unshift({ t: now - seconds, x: e.x, y: e.y, a: s.angle });
+    const size = aura.model.root.scale.x,
+      path = takeBack(aura, seconds);
+    path.unshift({ t: aura.lastTime - seconds, x: e.x, y: e.y, a: s.angle });
     const n = Math.min(7, path.length - 1);
-    for (let i = 1; i <= n; i++) {
-      // i = n is the present, i = 1 is nearest the landing spot.
-      const h = path[Math.round((i / n) * (path.length - 1))];
-      const mat = hullMaterial('holo', color);
-      const g = this.hullCopy(aura.model, mat, true);
-      g.position.set(h.x, h.y, 2);
-      g.rotation.z = h.a;
-      const gone = 0.15 + (i / n) * 0.0 + ((n - i) / n) * 0.45; // the present fades first
-      this.add(this.root, g, [mat], 0.6, (k, dt) => {
-        mat.uniforms.uTime.value += dt;
-        const local = rampUp(k, 1 - gone + 0.01);
-        mat.uniforms.uAlpha.value = (1 - local) * (0.35 + 0.65 * (1 - i / n));
-      });
-    }
+    // i = n is the present, i = 1 is nearest the landing spot.
+    for (let i = 1; i <= n; i++) this.fadeBack(aura, path[Math.round((i / n) * (path.length - 1))], i, n, color);
     // A trail of sparks along the whole path.
     for (let i = 0; i < path.length; i += 2) this.spawn(path[i].x, path[i].y, 2, color, 20, 0.6);
     this.planeAt(DIAL, color, e.x, e.y, size * 2.2, 0.7);
     this.planeAt(BURST, color, e.fromX, e.fromY, size * 2.2, 0.3, { uDir: { value: -1 } });
   }
 
+  /** Afterimage `i` of the `n` of a rewind, where the ship was `at`: the present fades first. */
+  private fadeBack(aura: Aura, at: Been, i: number, n: number, color: Color): void {
+    const mat = hullMaterial('holo', color),
+      gone = 0.15 + ((n - i) / n) * 0.45;
+    this.add(this.root, this.afterimage(aura, mat, at.x, at.y, at.a), [mat], 0.6, (k, dt) => {
+      mat.uniforms.uTime.value += dt;
+      const local = rampUp(k, 1 - gone + 0.01);
+      mat.uniforms.uAlpha.value = (1 - local) * (0.35 + 0.65 * (1 - i / n));
+    });
+  }
+
   /** Vector pivot: a swoosh round the hull and attitude jets firing at nose and tail. */
   pivot(s: Ship, aura: Aura, turn: number, color: Color): void {
-    const m = plane(SWOOSH, color, { uTurn: { value: turn } });
-    m.position.z = 1;
-    m.scale.setScalar(1.5);
-    this.add(aura.model.root, m, [m.material], 0.35, (k) => {
-      m.material.uniforms.uK.value = k;
-    });
-    const r = aura.model.root.scale.x,
-      c = Math.cos(s.angle),
+    this.playOver(aura, plane(SWOOSH, color, { uTurn: { value: turn } }), 1.5, 0.35);
+    const size = aura.model.root.scale.x,
+      side = turn > 0 ? 1 : -1;
+    this.fireAttitudeJet(s, size, 0.9, side);
+    this.fireAttitudeJet(s, size, -0.9, -side);
+  }
+
+  /** A jet on the hull, `along` of its radii ahead of its middle, blows to the left (`way` 1) or to the right (-1) of the ship. */
+  private fireAttitudeJet(s: Ship, size: number, along: number, way: number): void {
+    const c = Math.cos(s.angle),
       sn = Math.sin(s.angle);
-    const side = turn > 0 ? 1 : -1;
-    for (const [along, dir] of [
-      [0.9, 1],
-      [-0.9, -1],
-    ] as const) {
-      const x = s.x + c * along * r,
-        y = s.y + sn * along * r;
-      const vx = -sn * dir * side * 160,
-        vy = c * dir * side * 160;
-      this.spawn(x, y, 10, '#e8f0ff', 30, 0.3, s.vx + vx, s.vy + vy);
-    }
+    const x = s.x + c * along * size,
+      y = s.y + sn * along * size;
+    this.spawn(x, y, 10, '#e8f0ff', 30, 0.3, s.vx + -sn * way * 160, s.vy + c * way * 160);
   }
 
   /** Course reversal without turning: a shock front off the old course, and thrusters blasting back along it. */
   retroBurst(s: Ship, aura: Aura, color: Color): void {
-    const r = aura.model.root.scale.x,
-      speed = speedOf(s);
+    const size = aura.model.root.scale.x,
+      moves = speedOf(s) > 0;
     // The ship already flies its new course, so the old one points the other way.
-    this.planeAt(BRAKE, color, s.x, s.y, r * 2.4, 0.35, {}, speed ? angleOf(-s.vx, -s.vy) : s.angle);
-    if (!speed) return;
-    const ux = -s.vx / speed,
+    this.planeAt(BRAKE, color, s.x, s.y, size * 2.4, 0.35, {}, moves ? angleOf(-s.vx, -s.vy) : s.angle);
+    if (moves) for (const side of [-1, 1]) this.fireRetro(s, size, side);
+  }
+
+  /** The thruster on one side of a ship that has just reversed its course blasts back along the old one. */
+  private fireRetro(s: Ship, size: number, side: number): void {
+    const speed = speedOf(s),
+      ux = -s.vx / speed,
       uy = -s.vy / speed;
-    for (const side of [-1, 1]) {
-      const x = s.x + uy * side * r * 0.7,
-        y = s.y - ux * side * r * 0.7;
-      this.spawn(x, y, 10, '#e8f0ff', 40, 0.35, s.vx + ux * 240, s.vy + uy * 240);
-    }
+    const x = s.x + uy * side * size * 0.7,
+      y = s.y - ux * side * size * 0.7;
+    this.spawn(x, y, 10, '#e8f0ff', 40, 0.35, s.vx + ux * 240, s.vy + uy * 240);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -648,86 +761,98 @@ export class AbilityFx {
   }
 
   /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
-  private statuses(aura: Aura, model: AuraModel, e: Ship, t: number, dt: number, hidden: boolean): void {
-    /** Copies of the hull, one in each colour. */
-    const copies = (look: HullLook, colors: Color[]) => () => {
-      const g = new THREE.Group();
-      const mats = colors.map((color) => {
-        const mat = hullMaterial(look, color);
-        const copy = this.hullCopy(model, mat, false);
-        copy.traverse((o) => void (o.renderOrder += OVER_PAINT)); // (a ship may be shut down too)
-        copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
-        g.add(copy);
-        return mat;
-      });
-      model.root.add(g);
-      return { obj: g, mats };
-    };
+  private showStatuses(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+    this.showReversed(aura, e, t, dt, hidden);
+    this.showScrambled(aura, e, t, dt, hidden);
+    this.showFrozen(aura, e, t, dt, hidden);
+    this.showShutDown(aura, e, t, dt, hidden);
+  }
 
-    // Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored.
+  /** Copies of the hull on top of it, one in each colour. */
+  private layCopies(model: AuraModel, look: HullLook, colors: Color[]): Omit<Layer, 'level'> {
+    const g = new THREE.Group();
+    const mats = colors.map((color) => {
+      const mat = hullMaterial(look, color);
+      const copy = this.hullCopy(model, mat, false);
+      copy.traverse((o) => void (o.renderOrder += OVER_PAINT)); // (a ship may be shut down too)
+      copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
+      g.add(copy);
+      return mat;
+    });
+    model.root.add(g);
+    return { obj: g, mats };
+  }
+
+  /** Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored. */
+  private showReversed(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
     const flip = this.status(aura, e, 'invert', t, dt, 14, hidden, () => {
-      const made = copies('shell', [STATUS_COLORS.invert])();
+      const made = this.layCopies(aura.model, 'shell', [STATUS_COLORS.invert]);
       made.mats[0].uniforms.uColor.value.multiplyScalar(GHOST_GLOW);
       return made;
     });
     if (flip)
       for (const ghost of flip.obj.children)
         ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
+  }
 
-    // Scrambled: the picture tears, and two copies of the hull jump about.
-    const torn = this.status(aura, e, 'scramble', t, dt, 14, hidden, copies('shell', GLITCH_COLORS));
-    if (torn && aura.glitch !== Math.floor(t * GLITCH_RATE)) {
-      aura.glitch = Math.floor(t * GLITCH_RATE);
-      for (const copy of torn.obj.children)
-        copy.position.set((Math.random() - 0.5) * GLITCH_REACH, (Math.random() - 0.5) * GLITCH_REACH, 0.05);
+  /** Scrambled: the picture tears, and two copies of the hull jump about. */
+  private showScrambled(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+    const torn = this.status(aura, e, 'scramble', t, dt, 14, hidden, () =>
+      this.layCopies(aura.model, 'shell', GLITCH_COLORS),
+    );
+    const glitch = Math.floor(t * GLITCH_RATE);
+    if (!torn || aura.glitch === glitch) return;
+    aura.glitch = glitch;
+    for (const copy of torn.obj.children)
+      copy.position.set((Math.random() - 0.5) * GLITCH_REACH, (Math.random() - 0.5) * GLITCH_REACH, 0.05);
+  }
+
+  /** Frozen: frost creeps over the hull, and icicles bristle out round it. */
+  private showFrozen(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+    const ice = this.status(aura, e, 'freeze', t, dt, 7, hidden, () => this.iceOver(aura.model));
+    if (!ice) return;
+    ice.mats[1].uniforms.uK.value = ice.level; // the frost grows in as the layer fades in, and shrinks as it fades out
+    const spikes = ice.obj.children[0];
+    spikes.scale.setScalar(2.5 * (0.6 + 0.4 * ice.level));
+    spikes.rotation.z = -e.angle; // level on screen, however the ship came to be facing
+    if (e.status.freeze > 0) this.shedIceDust(aura, e, dt);
+  }
+
+  private iceOver(model: AuraModel): Omit<Layer, 'level'> {
+    const g = new THREE.Group();
+    const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, true);
+    spikes.scale.setScalar(2.5);
+    const frost = hullMaterial('frost', STATUS_COLORS.freeze);
+    const hull = this.hullCopy(model, frost, false);
+    hull.visible = true;
+    hull.scale.setScalar(1.05);
+    g.add(spikes, hull);
+    model.root.add(g);
+    return { obj: g, mats: [spikes.material, frost] };
+  }
+
+  /** A little ice dust drifts off the hull into space. */
+  private shedIceDust(aura: Aura, e: Ship, dt: number): void {
+    const r = aura.model.root.scale.x;
+    for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
+      const a = Math.random() * FULL_TURN,
+        x = e.x + Math.cos(a) * r * 0.8,
+        y = e.y + Math.sin(a) * r * 0.8;
+      this.spawn(x, y, 1, STATUS_COLORS.freeze, 25, 0.5, e.vx, e.vy);
     }
+  }
 
-    // Frozen: frost creeps over the hull, and icicles bristle out round it.
-    const ice = this.status(aura, e, 'freeze', t, dt, 7, hidden, () => {
-      const g = new THREE.Group();
-      const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, true);
-      spikes.scale.setScalar(2.5);
-      const frost = hullMaterial('frost', STATUS_COLORS.freeze);
-      const hull = this.hullCopy(model, frost, false);
-      hull.visible = true;
-      hull.scale.setScalar(1.05);
-      g.add(spikes, hull);
-      model.root.add(g);
-      return { obj: g, mats: [spikes.material, frost] };
-    });
-    if (ice) {
-      ice.mats[1].uniforms.uK.value = ice.level; // the frost grows in as the layer fades in, and shrinks as it fades out
-      const spikes = ice.obj.children[0];
-      spikes.scale.setScalar(2.5 * (0.6 + 0.4 * ice.level));
-      spikes.rotation.z = -e.angle; // level on screen, however the ship came to be facing
-      if (e.status.freeze > 0)
-        for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
-          // A little ice dust shed into space.
-          const r = model.root.scale.x,
-            a = Math.random() * FULL_TURN;
-          this.spawn(
-            e.x + Math.cos(a) * r * 0.8,
-            e.y + Math.sin(a) * r * 0.8,
-            1,
-            STATUS_COLORS.freeze,
-            25,
-            0.5,
-            e.vx,
-            e.vy,
-          );
-        }
-    }
-
-    // Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks).
+  /** Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks). */
+  private showShutDown(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
     const dark = this.status(aura, e, 'shutdown', t, dt, 18, hidden, () => {
       const paint = hullMaterial('dead', '#0a0a10');
-      aura.blackout = coverHull(model, paint);
+      aura.blackout = coverHull(aura.model, paint);
       // In step with each mesh it covers, some of which are drawn late, and under the flash of a hit.
       for (const m of aura.blackout) m.renderOrder = m.parent!.renderOrder;
       const arcs = plane(ARCS, STATUS_COLORS.shutdown);
       arcs.position.z = 1.2;
       arcs.renderOrder = OVER_PAINT;
-      model.root.add(arcs);
+      aura.model.root.add(arcs);
       return { obj: arcs, mats: [arcs.material, paint] };
     });
     for (const m of aura.blackout ?? []) m.visible = !!dark;
@@ -740,6 +865,26 @@ export class AbilityFx {
    * controls, freeze, shutdown) are always drawn here, never with the halo.
    */
   ship(model: AuraModel, e: Ship, world: World, dt: number, revealed = false): boolean {
+    const aura = this.auraOf(model, e, world),
+      t = world.time;
+    recordPath(aura, e, t);
+    const look = e.alive && e.buff ? buffLook(e.buff.ab) : null,
+      hidden = e.cloak > 0 && !revealed;
+    this.showRam(aura, e, look === 'ram', t, dt);
+    this.showBurn(aura, e, look === 'burn', t, dt);
+    this.showHolo(aura, e, look === 'holo', t, dt);
+    this.showHalt(aura, e, look === 'halt', t, dt);
+    this.showStatuses(aura, e, t, dt, hidden);
+    this.showSpool(aura, e, t, dt);
+    this.showShield(aura, e, t, dt, hidden);
+    this.showSideShields(aura, e, t, dt);
+    this.showCloakHaze(aura, e, t, dt, revealed);
+    this.fadeHullFlash(aura, t, dt);
+    return look !== null;
+  }
+
+  /** What is kept for this ship, started afresh if its model is another than before. */
+  private auraOf(model: AuraModel, e: Ship, world: World): Aura {
     let aura = this.auras.get(e.id);
     if (!aura || aura.model !== model) {
       aura = {
@@ -755,248 +900,192 @@ export class AbilityFx {
     }
     aura.seen = this.frame;
     aura.lastTime = world.time;
-    const t = world.time;
-    const h = aura.history;
-    if (!h.length || t - h[h.length - 1].t >= 1 / 30) h.push({ t, x: e.x, y: e.y, a: e.angle });
-    while (h.length && h[0].t < t - 6) h.shift();
+    return aura;
+  }
 
-    const alive = e.alive;
-    const look = alive && e.buff ? buffLook(e.buff.ab) : null;
-    const color = e.buff?.ab.color ?? '#ffffff';
-    const speed = speedOf(e);
-
-    // Ramming prow.
-    const ram = this.lit(aura, 'ram', look === 'ram', dt, 14, () => {
+  /** Ramming prow. */
+  private showRam(aura: Aura, e: Ship, on: boolean, t: number, dt: number): void {
+    const color = buffColor(e);
+    const ram = this.lit(aura, 'ram', on, dt, 14, () => {
       const m = plane(RAM, color);
       m.position.set(1.05, 0, 0.6);
       m.scale.set(1.0, 1.35, 1);
-      model.root.add(m);
+      aura.model.root.add(m);
       return { obj: m, mats: [m.material] };
     });
-    if (ram) {
-      const mat = ram.mats[0];
+    if (!ram) return;
+    const { uTime, uColor, uAlpha } = ram.mats[0].uniforms;
+    uTime.value = t;
+    uColor.value.copy(hot(color, 1.2));
+    uAlpha.value = ram.level * (0.7 + 0.3 * rampUp(speedOf(e), 300));
+    if (on) for (let n = aura.specks.ram.due(RAM_RATE, dt); n > 0; n--) this.throwRamSpark(aura, e, color);
+  }
+
+  /** A spark flies off one side of the prow, and back along the ship. */
+  private throwRamSpark(aura: Aura, e: Ship, color: Color): void {
+    const r = aura.model.root.scale.x,
+      c = Math.cos(e.angle),
+      sn = Math.sin(e.angle),
+      side = Math.random() < 0.5 ? 1 : -1;
+    const x = e.x + (c * 1.0 - sn * 0.8 * side) * r,
+      y = e.y + (sn * 1.0 + c * 0.8 * side) * r;
+    this.spawn(x, y, 1, color, 40, 0.35, e.vx - c * 120 - sn * side * 60, e.vy - sn * 120 + c * side * 60);
+  }
+
+  /** Afterburner: longer flames with shock diamonds in them. */
+  private showBurn(aura: Aura, e: Ship, on: boolean, t: number, dt: number): void {
+    const color = buffColor(e),
+      burn = this.lit(aura, 'burn', on, dt, 12, () => addDiamonds(aura.model, color));
+    if (!burn) return;
+    for (const mat of burn.mats) {
       mat.uniforms.uTime.value = t;
       mat.uniforms.uColor.value.copy(hot(color, 1.2));
-      mat.uniforms.uAlpha.value = ram.level * (0.7 + 0.3 * rampUp(speed, 300));
-      if (look === 'ram')
-        for (let n = aura.specks.ram.due(RAM_RATE, dt); n > 0; n--) {
-          const r = model.root.scale.x,
-            c = Math.cos(e.angle),
-            sn = Math.sin(e.angle),
-            side = Math.random() < 0.5 ? 1 : -1;
-          this.spawn(
-            e.x + (c * 1.0 - sn * 0.8 * side) * r,
-            e.y + (sn * 1.0 + c * 0.8 * side) * r,
-            1,
-            color,
-            40,
-            0.35,
-            e.vx - c * 120 - sn * side * 60,
-            e.vy - sn * 120 + c * side * 60,
-          );
-        }
+      mat.uniforms.uAlpha.value = burn.level;
     }
+    stretchFlames(aura.model, burn.level);
+  }
 
-    // Afterburner: longer flames with shock diamonds in them.
-    const burn = this.lit(aura, 'burn', look === 'burn', dt, 12, () => {
-      const g = new THREE.Group();
-      const mats: FxMaterial[] = [];
-      for (const f of model.flames) {
-        const m = plane(DIAMONDS, color);
-        const r = (f.geometry as THREE.ConeGeometry).parameters?.radius ?? 0.1;
-        m.position.set(f.position.x - 1.3, f.position.y, f.position.z + 0.05);
-        m.scale.set(1.3, Math.max(0.16, r * 3.6), 1);
-        m.userData.fxSkip = true; // a flame, not hull: copies of the hull leave it out
-        mats.push(m.material);
-        g.add(m);
-      }
-      model.body.add(g);
-      return { obj: g, mats };
+  /** Holo-field: flickering holographic copies drifting about the real ship. */
+  private showHolo(aura: Aura, e: Ship, on: boolean, t: number, dt: number): void {
+    const color = buffColor(e),
+      holo = this.lit(aura, 'holo', on, dt, 12, () => this.addHolograms(aura.model, color));
+    if (!holo) return;
+    holo.obj.children.forEach((copy, i) => {
+      const ph = i * 2.1 + e.id,
+        { ahead, side } = HOLO_PLACES[i];
+      copy.position.set(ahead * wave(t, 2.3, ph), side + 0.35 * wave(t, 1.7, ph * 1.3), 0.1);
+      const { uTime, uColor, uAlpha } = holo.mats[i].uniforms;
+      uTime.value = t;
+      uColor.value.copy(hot(color, 1.5));
+      // Each copy blinks out now and then, so it is never clear which one is real.
+      uAlpha.value = holo.level * (wave(t, 7, ph * 3) > -0.7 ? 0.8 : 0.1);
     });
-    if (burn) {
-      const burnLevel = burn.level;
-      for (const mat of burn.mats) {
-        mat.uniforms.uTime.value = t;
-        mat.uniforms.uColor.value.copy(hot(color, 1.2));
-        mat.uniforms.uAlpha.value = burnLevel;
-      }
-      for (const f of model.flames) {
-        f.scale.y *= 1 + 1.6 * burnLevel;
-        f.scale.x *= 1 + 0.4 * burnLevel;
-        f.scale.z *= 1 + 0.4 * burnLevel;
-      }
-    }
+  }
 
-    // Holo-field: flickering holographic copies drifting about the real ship.
-    const holo = this.lit(aura, 'holo', look === 'holo', dt, 12, () => {
-      const g = new THREE.Group();
-      const mats: FxMaterial[] = [];
-      for (let i = 0; i < 3; i++) {
-        const mat = hullMaterial('holo', color);
-        g.add(this.hullCopy(model, mat, false));
-        mats.push(mat);
-      }
-      model.root.add(g);
-      return { obj: g, mats };
+  private addHolograms(model: AuraModel, color: Color): Omit<Layer, 'level'> {
+    const g = new THREE.Group();
+    const mats = HOLO_PLACES.map(() => {
+      const mat = hullMaterial('holo', color);
+      g.add(this.hullCopy(model, mat, false));
+      return mat;
     });
-    if (holo) {
-      const holoLevel = holo.level;
-      holo.obj.children.forEach((g, i) => {
-        const ph = i * 2.1 + e.id;
-        // Two copies either side, one ahead or behind, all wandering.
-        const side = i === 0 ? -1.7 : i === 1 ? 1.7 : 0;
-        g.position.set((i === 2 ? 1.2 : 0.3) * wave(t, 2.3, ph), side + 0.35 * wave(t, 1.7, ph * 1.3), 0.1);
-        const mat = holo.mats[i];
-        mat.uniforms.uTime.value = t;
-        mat.uniforms.uColor.value.copy(hot(color, 1.5));
-        // Each copy blinks out now and then, so it is never clear which one is real.
-        mat.uniforms.uAlpha.value = holoLevel * (wave(t, 7, ph * 3) > -0.7 ? 0.8 : 0.1);
-      });
-    }
+    model.root.add(g);
+    return { obj: g, mats };
+  }
 
-    // Gravitic halt: a bubble with clamps, ripples falling inward.
-    const halt = this.lit(aura, 'halt', look === 'halt', dt, 12, () => {
-      const m = plane(HALT, color);
-      m.position.z = 1;
-      m.scale.setScalar(1.75);
-      model.root.add(m);
-      return { obj: m, mats: [m.material] };
-    });
-    if (halt) {
-      const haltLevel = halt.level;
-      const mat = halt.mats[0];
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uColor.value.copy(hot(color, 1.2));
-      mat.uniforms.uAlpha.value = haltLevel;
-      halt.obj.scale.setScalar(1.75 * (0.85 + 0.15 * haltLevel));
-      halt.obj.rotation.z = -e.angle; // keep the clamps still while the ship turns inside
-    }
+  /** Gravitic halt: a bubble with clamps, ripples falling inward. */
+  private showHalt(aura: Aura, e: Ship, on: boolean, t: number, dt: number): void {
+    const color = buffColor(e),
+      halt = this.lit(aura, 'halt', on, dt, 12, () => layOver(aura.model, HALT, color, 1, 1.75));
+    if (!halt) return;
+    const { uTime, uColor, uAlpha } = halt.mats[0].uniforms;
+    uTime.value = t;
+    uColor.value.copy(hot(color, 1.2));
+    uAlpha.value = halt.level;
+    halt.obj.scale.setScalar(1.75 * (0.85 + 0.15 * halt.level));
+    halt.obj.rotation.z = -e.angle; // keep the clamps still while the ship turns inside
+  }
 
-    this.statuses(aura, model, e, t, dt, e.cloak > 0 && !revealed);
-
-    // Jump drive and fold space spool-ups.
-    const spool = alive && e.spool ? e.spool : null;
-    const kind = spool ? spoolLook(spool.ab) : null;
-    const progress = spool ? 1 - spool.t / Math.max(0.01, spool.ab.spoolTime) : 0;
-    for (const [key, body] of [
-      ['jump', JUMP_SPOOL],
-      ['fold', FOLD],
-    ] as const) {
-      const l = this.lit(aura, key, kind === key, dt, 20, () => {
-        const m = plane(body, '#ffffff');
-        m.position.z = 1.2;
-        m.scale.setScalar(2.4);
-        model.root.add(m);
-        return { obj: m, mats: [m.material] };
-      });
-      if (l) {
-        const level = l.level;
-        const mat = l.mats[0];
-        mat.uniforms.uTime.value = t;
-        if (spool) {
-          mat.uniforms.uK.value = progress;
-          mat.uniforms.uColor.value.copy(hot(spool.ab.color, 1.2));
-        }
-        mat.uniforms.uAlpha.value = level;
-        l.obj.rotation.z = -e.angle;
+  /** Jump drive and fold space spool-ups. */
+  private showSpool(aura: Aura, e: Ship, t: number, dt: number): void {
+    const spool = e.alive && e.spool ? e.spool : null,
+      look = spool && spoolLook(spool.ab),
+      progress = spool ? 1 - spool.t / Math.max(0.01, spool.ab.spoolTime) : 0;
+    for (const [kind, body] of SPOOLS) {
+      const l = this.lit(aura, kind, look === kind, dt, 20, () => layOver(aura.model, body, '#ffffff', 1.2, 2.4));
+      if (!l) continue;
+      const { uTime, uK, uColor, uAlpha } = l.mats[0].uniforms;
+      uTime.value = t;
+      if (spool) {
+        uK.value = progress;
+        uColor.value.copy(hot(spool.ab.color, 1.2));
       }
+      uAlpha.value = l.level;
+      l.obj.rotation.z = -e.angle;
     }
-    if (spool)
-      for (let n = aura.specks.spool.due(SPOOL_RATE * clamp01(SPOOL_START + progress), dt); n > 0; n--) {
-        // Light drawn in toward the ship.
-        const a = Math.random() * FULL_TURN,
-          d = model.root.scale.x * (2 + Math.random());
-        const v = d / 0.35;
-        this.spawn(
-          e.x + Math.cos(a) * d,
-          e.y + Math.sin(a) * d,
-          1,
-          spool.ab.color,
-          5,
-          0.3,
-          e.vx - Math.cos(a) * v,
-          e.vy - Math.sin(a) * v,
-        );
-      }
+    if (spool) this.drawInLight(aura, e, spool.ab.color, progress, dt);
+  }
 
-    // Shield: a hex-lattice bubble that pops up, flickers as it runs out, and flares when hit.
-    const shieldColor = abilityOfType(e.cfg, 'shield')?.color ?? e.cfg.secondary?.color ?? '#88bbff';
-    const up = alive && e.shield > 0;
+  /** Specks of light fall in toward a ship that is `progress` of the way to its jump. */
+  private drawInLight(aura: Aura, e: Ship, color: Color, progress: number, dt: number): void {
+    for (let n = aura.specks.spool.due(SPOOL_RATE * clamp01(SPOOL_START + progress), dt); n > 0; n--) {
+      const a = Math.random() * FULL_TURN,
+        d = aura.model.root.scale.x * (2 + Math.random()),
+        v = d / 0.35;
+      const x = e.x + Math.cos(a) * d,
+        y = e.y + Math.sin(a) * d;
+      this.spawn(x, y, 1, color, 5, 0.3, e.vx - Math.cos(a) * v, e.vy - Math.sin(a) * v);
+    }
+  }
+
+  /** Shield: a hex-lattice bubble that pops up, flickers as it runs out, and flares when hit. */
+  private showShield(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+    const { model } = aura,
+      up = e.alive && e.shield > 0;
     model.shield.visible = false;
     const shield = this.lit(aura, 'shield', up, dt, up ? 18 : 8, () => {
-      const mat = shieldMaterial(shieldColor);
+      const mat = shieldMaterial(abilityOfType(e.cfg, 'shield')?.color ?? e.cfg.secondary?.color ?? '#88bbff');
       const m = new THREE.Mesh(new THREE.SphereGeometry(1.4, 40, 24), mat);
       model.root.add(m);
       return { obj: m, mats: [mat] };
     });
-    if (shield) {
-      const shieldLevel = shield.level;
-      const mat = shield.mats[0];
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uHit.value = drain(mat.uniforms.uHit.value, dt * 5);
-      const dying = up && e.shield < 0.4 && wave(t, 50) < 0;
-      // Round a cloaked ship it is only a hint, or it would give the ship away.
-      mat.uniforms.uAlpha.value = shieldLevel * (dying ? 0.35 : 1) * (e.cloak > 0 && !revealed ? CLOAKED_SHIELD : 1);
-      shield.obj.scale.setScalar(0.7 + 0.3 * shieldLevel + 0.05 * mat.uniforms.uHit.value);
-      shield.obj.rotation.z = -e.angle;
-    }
+    if (!shield) return;
+    const { uTime, uHit, uAlpha } = shield.mats[0].uniforms,
+      dying = up && e.shield < 0.4 && wave(t, 50) < 0;
+    uTime.value = t;
+    uHit.value = drain(uHit.value, dt * 5);
+    // Round a cloaked ship it is only a hint, or it would give the ship away.
+    uAlpha.value = shield.level * (dying ? 0.35 : 1) * (hidden ? CLOAKED_SHIELD : 1);
+    shield.obj.scale.setScalar(0.7 + 0.3 * shield.level + 0.05 * uHit.value);
+    shield.obj.rotation.z = -e.angle;
+  }
 
-    // A shield on each side: those parts of the same bubble, fainter as they are used up.
+  /** A shield on each side: those parts of the same bubble, fainter as they are used up. */
+  private showSideShields(aura: Aura, e: Ship, t: number, dt: number): void {
     const side = e.mode ? e.modeAb?.sideShield : undefined,
       holds = side && e.sideShield ? e.sideShield / Math.max(1, side.soaks) : 0;
-    const plate = this.lit(aura, 'sideShield', alive && holds > 0, dt, holds > 0 ? 18 : 8, () => {
-      const mat = shieldMaterial(e.modeAb!.color),
-        arc = toRadians(side!.arc);
-      const shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc),
-        g = new THREE.Group();
-      for (const way of [1, -1]) {
-        const m = new THREE.Mesh(shape, mat),
-          turn = new THREE.Group();
-        m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
-        turn.add(m);
-        turn.rotation.z = (way * Math.PI) / 2 + Math.PI - arc / 2;
-        g.add(turn);
-      }
-      model.root.add(g);
-      return { obj: g, mats: [mat] };
-    });
-    if (plate) {
-      const { uTime, uHit, uAlpha, uK } = plate.mats[0].uniforms;
-      uTime.value = t;
-      uHit.value = drain(uHit.value, dt * 5);
-      if (holds > 0) uK.value = 0.7 + 1.5 * holds; // (as strong as it was, while it fades away)
-      uAlpha.value = plate.level * uK.value;
-    }
+    const plate = this.lit(aura, 'sideShield', e.alive && holds > 0, dt, holds > 0 ? 18 : 8, () =>
+      addSideShields(aura.model, e.modeAb!.color, toRadians(side!.arc)),
+    );
+    if (!plate) return;
+    const { uTime, uHit, uAlpha, uK } = plate.mats[0].uniforms;
+    uTime.value = t;
+    uHit.value = drain(uHit.value, dt * 5);
+    if (holds > 0) uK.value = 0.7 + 1.5 * holds; // (as strong as it was, while it fades away)
+    uAlpha.value = plate.level * uK.value;
+  }
 
-    // Cloaked: only a faint heat-haze of the hull shows, stronger when moving.
-    const cloakColor = abilityOfType(e.cfg, 'cloak')?.color ?? '#88ffcc';
-    const haze = this.lit(aura, 'cloak', alive && e.cloak > 0, dt, 6, () => {
-      const mat = hullMaterial('holo', cloakColor);
-      const g = this.hullCopy(model, mat, false);
-      model.root.add(g);
+  /** Cloaked: only a faint heat-haze of the hull shows, stronger when moving. */
+  private showCloakHaze(aura: Aura, e: Ship, t: number, dt: number, revealed: boolean): void {
+    const haze = this.lit(aura, 'cloak', e.alive && e.cloak > 0, dt, 6, () => {
+      const mat = hullMaterial('holo', abilityOfType(e.cfg, 'cloak')?.color ?? '#88ffcc');
+      const g = this.hullCopy(aura.model, mat, false);
+      aura.model.root.add(g);
       return { obj: g, mats: [mat] };
     });
+    if (!haze) return;
     // A cloaked ship drawn in full while paused (see Renderer.revealCloaked) shows no haze over its hull.
-    if (haze && revealed) haze.obj.visible = false;
-    else if (haze) {
-      const hazeLevel = haze.level;
-      const mat = haze.mats[0];
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uAlpha.value = hazeLevel * (0.05 + 0.1 * rampUp(speed, 400)) * (0.7 + 0.3 * wave(t, 9, e.id));
-      haze.obj.scale.setScalar(1 + 0.03 * wave(t, 13));
+    if (revealed) {
+      haze.obj.visible = false;
+      return;
     }
+    const { uTime, uAlpha } = haze.mats[0].uniforms;
+    uTime.value = t;
+    uAlpha.value = haze.level * (0.05 + 0.1 * rampUp(speedOf(e), 400)) * (0.7 + 0.3 * wave(t, 9, e.id));
+    haze.obj.scale.setScalar(1 + 0.03 * wave(t, 13));
+  }
 
-    // A hull flash (transform, decloak, jump arrival) fading out.
-    if (aura.shell) {
-      aura.shell.t += dt;
-      const k = rampUp(aura.shell.t, aura.shell.dur);
-      const mat = aura.shell.mat;
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uK.value = aura.shell.look === 'dissolve' ? k : 0;
-      mat.uniforms.uAlpha.value = aura.shell.look === 'dissolve' ? 1 : 1 - k;
-      for (const m of aura.shell.meshes) m.visible = k < 1;
-    }
-    return look !== null;
+  /** A hull flash (transform, decloak, jump arrival) fading out. */
+  private fadeHullFlash({ shell }: Aura, t: number, dt: number): void {
+    if (!shell) return;
+    shell.t += dt;
+    const k = rampUp(shell.t, shell.dur),
+      dissolves = shell.look === 'dissolve',
+      { uTime, uK, uAlpha } = shell.mat.uniforms;
+    uTime.value = t;
+    uK.value = dissolves ? k : 0;
+    uAlpha.value = dissolves ? 1 : 1 - k;
+    for (const m of shell.meshes) m.visible = k < 1;
   }
 
   update(dt: number): void {
@@ -1006,27 +1095,23 @@ export class AbilityFx {
       const k = rampUp(tr.t, tr.dur);
       tr.tick(k, dt);
       if (k < 1) return true;
-      tr.parent.remove(tr.obj);
-      for (const m of tr.mats) freeMaterial(m);
+      this.endTransient(tr);
       return false;
     });
     // Forget ships that are gone.
     for (const [id, a] of this.auras) if (this.frame - a.seen > 2) this.auras.delete(id);
   }
 
+  private endTransient(tr: Transient): void {
+    tr.parent.remove(tr.obj);
+    for (const m of tr.mats) freeMaterial(m);
+  }
+
   /** The same ships, at another moment: every fade is over, and nobody has been anywhere yet. */
   cut(): void {
     this.clearTransients();
     for (const a of this.auras.values()) {
-      for (const l of a.layers.values()) {
-        l.level = 0;
-        l.obj.visible = false;
-      }
-      if (a.shell) {
-        a.shell.t = a.shell.dur;
-        for (const m of a.shell.meshes) m.visible = false;
-      }
-      for (const m of a.blackout ?? []) m.visible = false;
+      endFades(a);
       a.history = [];
     }
   }
@@ -1038,10 +1123,7 @@ export class AbilityFx {
   }
 
   private clearTransients(): void {
-    for (const tr of this.transients) {
-      tr.parent.remove(tr.obj);
-      for (const m of tr.mats) freeMaterial(m);
-    }
+    for (const tr of this.transients) this.endTransient(tr);
     this.transients = [];
   }
 }

@@ -157,33 +157,31 @@ export function prepareSurfaces(): void {
 export function layPlating(group: THREE.Object3D, density: number): void {
   group.updateMatrixWorld(true);
   const laid = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
-  const s = new THREE.Vector3(),
-    at = new THREE.Vector3(),
-    turn = new THREE.Quaternion();
   group.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !o.material.userData?.boxUV) return;
     let geo = laid.get(o.geometry);
-    if (!geo) {
-      o.matrixWorld.decompose(at, turn, s);
-      const central = Math.abs(at.y) < 1e-4 && Math.abs(turn.x) + Math.abs(turn.z) < 1e-4;
-      const place = Math.abs(
-        Math.round(at.x * 100) * 73 +
-          Math.round(Math.abs(at.y) * 100) * 151 +
-          Math.round(at.z * 100) * 37 +
-          o.geometry.attributes.position.count * 7,
-      );
-      geo = plateUV(
-        o.geometry,
-        s.set(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)),
-        density,
-        (place % 97) / 97,
-        (place % 89) / 89,
-        central,
-      );
-      laid.set(o.geometry, geo);
-    }
+    if (!geo) laid.set(o.geometry, (geo = platedShape(o, density)));
     o.geometry = geo;
   });
+}
+
+/** The shape of a plated part, with UVs that suit its size and where it is (its `matrixWorld`). */
+function platedShape(part: THREE.Mesh, density: number): THREE.BufferGeometry {
+  const at = new THREE.Vector3(),
+    turn = new THREE.Quaternion(),
+    s = new THREE.Vector3();
+  part.matrixWorld.decompose(at, turn, s);
+  const central = Math.abs(at.y) < 1e-4 && Math.abs(turn.x) + Math.abs(turn.z) < 1e-4;
+  const [du, dv] = tileStart(at, part.geometry.attributes.position.count);
+  return plateUV(part.geometry, s.set(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)), density, du, dv, central);
+}
+
+/** Where in the plating's tile a part of so many corners begins: its own place, but the same for its starboard twin. */
+function tileStart(at: THREE.Vector3, corners: number): [number, number] {
+  const place = Math.abs(
+    Math.round(at.x * 100) * 73 + Math.round(Math.abs(at.y) * 100) * 151 + Math.round(at.z * 100) * 37 + corners * 7,
+  );
+  return [(place % 97) / 97, (place % 89) / 89];
 }
 
 /** `from` with its own corners for every face and box-projected UVs, `du`, `dv` into the tile; cut and mirrored along y = 0 if `central`. */
@@ -676,6 +674,39 @@ export function copyShipModel(model: ShipModel, look: (material: THREE.Material)
   };
 }
 
+/** An engine's flame: a cone that stretches while it thrusts. */
+function engineFlame([x, y, z, r = 0.12]: Engine, color: string): THREE.Mesh {
+  const f = new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, 1, 8), glow(color));
+  f.geometry.translate(0, 0.5, 0); // base at the engine, tip along +Y
+  f.rotation.z = PI / 2; // ...which now points backwards (-X)
+  f.position.set(x, y, z);
+  return f;
+}
+
+/** The bubble round a ship, not seen until it is shielded. */
+function shieldBubble(color: string): ShipModel['shield'] {
+  const material = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.35,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(1.35, 32, 16), material);
+  shield.visible = false;
+  return shield;
+}
+
+/** Marks all under `group` as the model's own (effects add things of theirs later, which copies leave out), and gives what of it moves. */
+function claimParts(group: THREE.Object3D): THREE.Object3D[] {
+  const moving: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    ownParts.add(o);
+    if (o.userData.moving) moving.push(o);
+  });
+  return moving;
+}
+
 /** What a ship's model depends on. */
 export type ModelledShip = Pick<ShipConfig, 'model' | 'radius' | 'id' | 'secondary'>;
 
@@ -693,36 +724,10 @@ export function buildShipModel(cfg: ModelledShip): ShipModel {
   inner.add(group);
   inner.scale.setScalar(size);
 
-  // Engine flames: cones that stretch while thrusting.
-  const flames = engines.map(([x, y, z, r = 0.12]: Engine) => {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, 1, 8), glow(m.engine));
-    f.geometry.translate(0, 0.5, 0); // base at the engine, tip along +Y
-    f.rotation.z = PI / 2; // ...which now points backwards (-X)
-    f.position.set(x, y, z);
-    group.add(f);
-    return f;
-  });
-
-  // Shield bubble.
-  const shield = new THREE.Mesh(
-    new THREE.SphereGeometry(1.35, 32, 16),
-    new THREE.MeshBasicMaterial({
-      color: cfg.secondary?.color ?? '#88bbff',
-      transparent: true,
-      opacity: 0.35,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  shield.visible = false;
-  group.add(shield);
-
-  // Everything the model is made of: effects add their own things to it later, which copies leave out.
-  const moving: THREE.Object3D[] = [];
-  group.traverse((o) => {
-    ownParts.add(o);
-    if (o.userData.moving) moving.push(o);
-  });
+  const flames = engines.map((e) => engineFlame(e, m.engine));
+  const shield = shieldBubble(cfg.secondary?.color ?? '#88bbff');
+  group.add(...flames, shield);
+  const moving = claimParts(group);
 
   return {
     root: inner,
