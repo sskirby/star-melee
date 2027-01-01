@@ -1,11 +1,11 @@
-// Draws a world between its last two simulation steps. The simulation moves in
+// Shows a world between its last two simulation steps. The simulation moves in
 // fixed steps, and a frame rarely falls on one: drawn as of the last step, a
 // fast ship would move two steps in one frame and one in the next, and stutter
 // on any screen that isn't in time with them (75, 90 or 144 Hz). So the picture
 // runs up to one step behind the simulation, evenly.
 //
-// It puts everything where it should be drawn, has the frame made, and puts it
-// all back exactly, so the simulation never sees it.
+// It puts everything where it should be drawn, has the picture moved on to there, and
+// puts it all back exactly, so the simulation never sees it.
 
 import { normAngle, times, turned, type Radians } from '../maths/angles.ts';
 import { lerp } from '../maths/curves.ts';
@@ -116,14 +116,14 @@ export class BetweenSteps {
   }
 
   /**
-   * Call `draw` with the world as it was a `share` (0 to 1) of the way from the step before the last to the last, and
+   * Call `moveOn` with the world as it was a `share` (0 to 1) of the way from the step before the last to the last, and
    * each ship in `drift` that far from its place.
    */
-  draw(share: number, draw: () => void, drift?: ReadonlyMap<number, Drift>): void {
-    this.drawBetween(share, drift?.size ? () => this.drawAside(draw, drift) : draw);
+  withWorldAt(share: number, moveOn: () => void, drift?: ReadonlyMap<number, Drift>): void {
+    this.withWorldBetween(share, drift?.size ? () => this.withShipsAside(moveOn, drift) : moveOn);
   }
 
-  private drawAside(draw: () => void, drift: ReadonlyMap<number, Drift>): void {
+  private withShipsAside(moveOn: () => void, drift: ReadonlyMap<number, Drift>): void {
     const { ships, arena } = this.world,
       now = ships.map((s) => ({ x: s.x, y: s.y, angle: s.angle }));
     for (const s of ships) {
@@ -133,7 +133,7 @@ export class BetweenSteps {
       s.angle = turned(s.angle, d.angle);
     }
     try {
-      draw();
+      moveOn();
     } finally {
       ships.forEach((s, i) => {
         ({ x: s.x, y: s.y, angle: s.angle } = now[i]);
@@ -141,10 +141,10 @@ export class BetweenSteps {
     }
   }
 
-  private drawBetween(share: number, draw: () => void): void {
+  private withWorldBetween(share: number, moveOn: () => void): void {
     const { world, moves } = this;
     if (share >= 1 || !this.count || this.loads !== world.loads) {
-      draw();
+      moveOn();
       return;
     }
     const known = this.count,
@@ -164,7 +164,7 @@ export class BetweenSteps {
     }
     world.time = time - (1 - share) * dt;
     try {
-      draw();
+      moveOn();
     } finally {
       world.time = time;
       for (let i = 0; i < count; i++) restore(moves[i].thing, moves[i].now);

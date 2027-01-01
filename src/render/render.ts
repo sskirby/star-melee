@@ -115,7 +115,7 @@ const PARTICLE_REACH = 9;
  * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is), unless the player's
  * settings say which (src/settings/settings.ts).
  */
-function drawSettings(game: GameConfig): QualityConfig & { lowPower: boolean } {
+function deviceQuality(game: GameConfig): QualityConfig & { lowPower: boolean } {
   const lowPower = lowDetail();
   const { low, high } = game.render.quality;
   return { lowPower, ...(lowPower ? (low ?? high) : (high ?? low))! };
@@ -254,7 +254,7 @@ export class Renderer {
     // arena's edges are smoothed in the composer's buffer: quality.multisample).
     this.gl = gpu?.gl ?? openGpu({ canvas, antialias: false, preserveDrawingBuffer: false });
     keepShadersOf(this.gl);
-    const quality = drawSettings(game);
+    const quality = deviceQuality(game);
     this.maxPixelRatio = quality.maxPixelRatio;
     this.gl.autoClear = false;
     this.bgScene.background = new THREE.Color(EMPTY_SPACE);
@@ -1221,7 +1221,7 @@ export class Renderer {
       this.meet(world);
       this.handleEvents(world.drainEvents(), world);
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
-      this.betweenSteps.draw(share, () => this.moveOn(world, frameDt, realDt), drift);
+      this.betweenSteps.withWorldAt(share, () => this.moveOn(world, frameDt, realDt), drift);
     } else this.moveOn(null, frameDt, realDt);
     this.shake *= Math.pow(0.02, frameDt);
     const sx = (this.rng() - 0.5) * this.shake,

@@ -3,24 +3,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { HazardScene as Scene } from '../../../src/render/miniature.ts';
+import type { HazardScenario as Scenario } from '../../../src/render/miniature.ts';
 import type { Config } from '../../../src/config/types.ts';
 import { readJson } from '../../support/helpers.ts';
 import { degrees } from '../../../src/maths/angles.ts';
 
-const { HazardScene, hasHazard } = await import('../../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
+const { HazardScenario, hasHazard } = await import('../../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
 const config = loadConfig(readJson);
 const DT = 1 / 60;
 /** Plays until the hazard has let go this many seconds ago. */
-function playTo(s: Scene, since: number): void {
+function playTo(s: Scenario, since: number): void {
   while (s.since < since) assert.equal(s.play(DT), false);
 }
 
 for (const hazard of ['flare', 'jets'] as const) {
   /** The picture of this hazard, played until it has let go this many seconds ago (below 0: that long before it does). */
-  const scene = (since?: number) => {
-    const s = new HazardScene(config, hazard),
+  const scenario = (since?: number) => {
+    const s = new HazardScenario(config, hazard),
       first = s.world,
       [ship] = first.ships,
       {
@@ -32,20 +32,20 @@ for (const hazard of ['flare', 'jets'] as const) {
   };
 
   test(`the picture of the ${hazard} starts with the hazard's warning, and a ship below it`, () => {
-    const { ship, h, body } = scene();
+    const { ship, h, body } = scenario();
     assert.deepEqual([h.type, h.phase], [hazard, 'warning']);
     assert.ok(ship.y < body.y - 100, 'it starts below');
   });
 
   test(`a ship flies into the middle of the marked path of the ${hazard} while it is still warned of`, () => {
-    const { ship, h, body } = scene(-0.1);
+    const { ship, h, body } = scenario(-0.1);
     assert.equal(h.phase, 'warning');
     assert.ok(ship.thrusting);
     assert.ok(Math.abs(ship.y - body.y) < 20, 'and is in the middle of it in time');
   });
 
   test(`a ship that the ${hazard} catches ${hazard === 'flare' ? 'loses its engine' : 'is flung away'}, and lives`, () => {
-    const { s, ship } = scene(-0.1),
+    const { s, ship } = scenario(-0.1),
       { x } = ship;
     playTo(s, 0.6);
     if (hazard === 'flare') {
@@ -56,7 +56,7 @@ for (const hazard of ['flare', 'jets'] as const) {
   });
 
   test(`after the ship is caught by the ${hazard}, it all starts again`, () => {
-    const { s, first } = scene(0.6);
+    const { s, first } = scenario(0.6);
     let again = false;
     for (let t = 0; t < 3 && !again; t += DT) again = s.play(DT);
     assert.ok(again);
@@ -66,7 +66,7 @@ for (const hazard of ['flare', 'jets'] as const) {
 }
 
 test('standing still, it shows the ship as it is caught', () => {
-  const s = new HazardScene(config, 'flare');
+  const s = new HazardScenario(config, 'flare');
   s.toStill();
   assert.equal(s.world.hazards[0].phase, 'firing');
   assert.ok(s.world.ships[0].status.shutdown > 0);
@@ -77,7 +77,7 @@ test('the jets meet the ship however fast they turn', () => {
   for (const speed of [-20, 0, 40]) {
     const c = structuredClone(config);
     c.game.centralBody.ionJets!.precessionDegreesPerSecond = degrees(speed);
-    const s = new HazardScene(c, 'jets'),
+    const s = new HazardScenario(c, 'jets'),
       [ship] = s.world.ships,
       { x } = ship;
     playTo(s, 0.6);

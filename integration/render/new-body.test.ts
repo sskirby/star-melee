@@ -133,7 +133,7 @@ test('it grows and its line moves between two steps too', async () => {
     before = [w.centralBody.r, w.bodyChange!.since];
   w.step();
   const after = [w.centralBody.r, w.bodyChange!.since];
-  between.draw(0.5, () =>
+  between.withWorldAt(0.5, () =>
     [w.centralBody.r, w.bodyChange!.since].forEach((x, i) =>
       assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9),
     ),

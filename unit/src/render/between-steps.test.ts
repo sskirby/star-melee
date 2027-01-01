@@ -17,7 +17,7 @@ const {
 /** What `read` says of the world as it is drawn a `share` of the way through its last step. */
 function drawn<T>(between: BetweenSteps, share: number, read: () => T): T {
   let seen: T | undefined;
-  between.draw(share, () => {
+  between.withWorldAt(share, () => {
     seen = read();
   });
   return seen!;
@@ -188,10 +188,10 @@ test('drawing between steps leaves the world exactly as it was, even when it fai
   run(w, 0.5, [{ thrust: true, left: true, primary: true }, { right: true }]);
   const before = state(w),
     hash = hashWorld(w);
-  between.draw(0.3, () => assert.notEqual(state(w), before));
+  between.withWorldAt(0.3, () => assert.notEqual(state(w), before));
   assert.throws(
     () =>
-      between.draw(0.3, () => {
+      between.withWorldAt(0.3, () => {
         throw new Error('lost the GPU');
       }),
     /lost the GPU/,
@@ -245,7 +245,7 @@ test('a ship that is to be drawn aside from its place is, and nothing of that st
   for (const share of [0, 0.5, 1]) {
     const plain = drawn(between, share, () => [s.x, s.y, s.angle, t.x]);
     let seen: number[] = [];
-    between.draw(
+    between.withWorldAt(
       share,
       () => {
         seen = [s.x, s.y, s.angle, t.x];

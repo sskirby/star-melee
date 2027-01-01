@@ -774,7 +774,7 @@
       }
      },
      "additionalProperties": false,
-     "description": "How to draw on desktops (high) and on phones and tablets (low), or either for both; see Renderer drawSettings.",
+     "description": "How to draw on desktops (high) and on phones and tablets (low), or either for both; see Renderer deviceQuality.",
      "minProperties": 1,
      "patternProperties": {
       "^_": {}
