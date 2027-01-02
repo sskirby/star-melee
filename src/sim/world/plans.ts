@@ -1,5 +1,5 @@
 // What a fight can be set up with besides its ships (WorldOptions): platforms, mines, a convoy, a wreck to tow, a ship to protect... Each is carried
-// out by the file named after it, in gates/, hazards/ or tasks/.
+// out by a file in gates/, hazards/ or tasks/: the TugPlan by tug-of-war.ts or tow-job.ts.
 
 import type {
   AmbushConfig,

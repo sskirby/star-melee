@@ -1,5 +1,5 @@
 // What a melee between two teams can be about besides the last team flying: a tug of war for a wreck (src/sim/tasks/tug-of-war.ts), a
-// convoy that one team brings through and the other attacks (src/sim/tasks/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up. Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
+// convoy that one team brings through and the other attacks (src/sim/tasks/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up (src/sim/tasks/tow-job.ts). Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
 // it. The numbers are in config/missions.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
 
 import { counted } from '../maths/util.ts';
@@ -177,14 +177,14 @@ function convoyToDo(c: World['convoys'][number], own: Side | null): string {
   return own === c.side ? `Get ${counted(toGetAway(c), 'transport')} away` : `Stop ${counted(c.wins!, 'transport')}`;
 }
 
-const wrecksOf = (world: World, side: Side): string => counted(towedIn(world, side), 'wreck');
+const countedWrecks = (world: World, side: Side): string => counted(towedIn(world, side), 'wreck');
 
 const tugResult = (world: World, winner: Side): string =>
-  `${wrecksOf(world, winner)} towed in, against ${towedIn(world, otherSide(winner))}`;
+  `${countedWrecks(world, winner)} towed in, against ${towedIn(world, otherSide(winner))}`;
 
 function towJobResult(world: World, winner: Side): string {
   const lost = towedIn(world, otherSide(winner));
   return winner === world.tug!.side
-    ? `${wrecksOf(world, winner)} saved, ${lost} burned up`
-    : `${wrecksOf(world, winner)} burned up, ${lost} saved`;
+    ? `${countedWrecks(world, winner)} saved, ${lost} burned up`
+    : `${countedWrecks(world, winner)} burned up, ${lost} saved`;
 }

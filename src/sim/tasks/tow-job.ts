@@ -9,15 +9,15 @@ import { NO_SIDE, type Side } from '../world/sides.ts';
 import type { World } from '../world/world.ts';
 import { sendOthersOff, type Task } from './task.ts';
 import {
-  bounceOffBodies,
-  bringThroughGate,
+  bounceOffSolidBodies,
+  bringInIfThroughGate,
   letGo,
   moveWreck,
-  placeTug,
-  removeLostWrecks,
-  scoreWreck,
+  placeWreckAndGates,
+  removeGoneWrecks,
   snapOrHook,
   towerOf,
+  winOrPlaceNext,
 } from './wreck.ts';
 
 export const towJobTask: Task = {
@@ -30,7 +30,7 @@ export const towJobTask: Task = {
   },
 };
 
-export const placeTowJob = (world: World, plan: TugPlan): void => placeTug(world, plan, [plan.side]);
+export const placeTowJob = (world: World, plan: TugPlan): void => placeWreckAndGates(world, plan, [plan.side]);
 
 /** One step of the wreck: who has it on a line, how it falls, and whether it has burned up or is through the gate. */
 export function advanceTowJob(world: World): void {
@@ -39,10 +39,10 @@ export function advanceTowJob(world: World): void {
     if (!towerOf(world, h)) loseSpeed(world, h);
     moveWreck(world, h);
     if (world.arena.touching(h, world.centralBody)) burnUp(world, h);
-    else bounceOffBodies(world, h);
-    bringThroughGate(world, h);
+    else bounceOffSolidBodies(world, h);
+    bringInIfThroughGate(world, h);
   }
-  removeLostWrecks(world);
+  removeGoneWrecks(world);
 }
 
 /** What is left of the air up there slows it down, and so brings it down, unless somebody pulls. */
@@ -56,9 +56,13 @@ function burnUp(world: World, h: Wreck): void {
   if (world.endTimer !== null) return;
   const { burns } = world.tug!,
     others = opposingSide(world);
-  if (burns) return scoreWreck(world, others, burns);
-  world.towedBy = NO_SIDE;
-  sendOthersOff(world, others);
+  if (burns) {
+    world.towed.push(others);
+    winOrPlaceNext(world, others, burns);
+  } else {
+    world.towedBy = NO_SIDE;
+    sendOthersOff(world, others);
+  }
 }
 
 /** The side up against the one that is to save the wreck. */

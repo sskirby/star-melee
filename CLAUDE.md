@@ -150,7 +150,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
 - **New kind of thing in the world:** its type in `src/sim/world/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/world/things.ts`: what online play
   has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
   (`src/sim/world/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
-- **Task** (a type of mission by its rules: what a fight is about besides beating the others): a file of its own in `src/sim/tasks/`, with its `Task` and a line in `TASKS` (`tasks.ts` there), its plan in `WorldOptions`, and its set-up
+- **Task** (what a fight is about besides beating the others): a file of its own in `src/sim/tasks/`, with its `Task` and a line in `TASKS` (`tasks.ts` there), its plan in `WorldOptions`, and its set-up
   and its turn in `Fight`. What is told over the fight: `TOLD` (`src/melee/goals.ts`) for a goal of a melee, and `TO_DO` (`src/campaign/fight-words.ts`) nearly anywhere else. Then where it is met: a goal of a melee in
   `GOALS` (`src/melee/goals.ts`), one of the gauntlet's own missions in `OWN_RULES` (`src/gauntlet/gauntlet-fights.ts`), a fight of the campaign (set up in `specialRules`, `src/campaign/campaign-fight.ts`; how it went: `TASK_RESULTS` in `src/campaign/fight-result.ts`), or a mission in `config/missions.json`, whose `MissionKind` says how it is set up (two kinds may have the same task, or none).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.

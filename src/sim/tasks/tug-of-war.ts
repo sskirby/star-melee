@@ -4,7 +4,14 @@
 import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import type { Task } from './task.ts';
-import { bounceOffBodies, bringThroughGate, moveWreck, placeTug, removeLostWrecks, snapOrHook } from './wreck.ts';
+import {
+  bounceOffSolidBodies,
+  bringInIfThroughGate,
+  moveWreck,
+  placeWreckAndGates,
+  removeGoneWrecks,
+  snapOrHook,
+} from './wreck.ts';
 
 export const tugOfWarTask: Task = {
   isIn: ({ tug }) => !!tug && !tug.falls,
@@ -13,15 +20,16 @@ export const tugOfWarTask: Task = {
   wonBy: ({ towedBy }) => towedBy ?? undefined,
 };
 
-export const placeTugOfWar = (world: World, plan: TugPlan): void => placeTug(world, plan, new Set(world.sides));
+export const placeTugOfWar = (world: World, plan: TugPlan): void =>
+  placeWreckAndGates(world, plan, new Set(world.sides));
 
 /** One step of the wreck: who has it on a line, how it drifts, and whether it is through a gate. */
 export function advanceTugOfWar(world: World): void {
   for (const h of world.wrecks) {
     snapOrHook(world, h);
     moveWreck(world, h);
-    bounceOffBodies(world, h);
-    bringThroughGate(world, h);
+    bounceOffSolidBodies(world, h);
+    bringInIfThroughGate(world, h);
   }
-  removeLostWrecks(world);
+  removeGoneWrecks(world);
 }

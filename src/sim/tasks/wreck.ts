@@ -26,7 +26,7 @@ const TUMBLE = degrees(12),
 const BOUNCE = 0.5;
 
 /** The wreck, and the gates of the sides that are after it. */
-export function placeTug(world: World, plan: TugPlan, sides: Iterable<Side>): void {
+export function placeWreckAndGates(world: World, plan: TugPlan, sides: Iterable<Side>): void {
   placeWreck(world, plan);
   for (const side of sides) placeGoal(world, side, plan.spec.gate);
 }
@@ -136,30 +136,32 @@ export function letGo(world: World, h: Wreck): void {
 }
 
 /** It bounces off the central body and the singularities. */
-export function bounceOffBodies(world: World, h: Wreck): void {
+export function bounceOffSolidBodies(world: World, h: Wreck): void {
   for (const solid of world.solidBodies()) bounce(world, h, solid, BOUNCE);
 }
 
 /** If it is in a gate to tow to, whose that is has it. */
-export function bringThroughGate(world: World, h: Wreck): void {
+export function bringInIfThroughGate(world: World, h: Wreck): void {
   const gate = world.gates.find((g) => g.goal && world.arena.distance(g, h) < g.r);
   if (!gate || !h.alive || world.endTimer !== null) return;
   const tower = towerOf(world, h);
   if (tower) tower.towing = undefined;
   h.alive = false;
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
-  scoreWreck(world, world.sides[gate.player], world.tug!.wins);
+  const side = world.sides[gate.player];
+  world.towed.push(side);
+  winOrPlaceNext(world, side, world.tug!.wins);
 }
 
-/** One more wreck counts for this side. If it takes more of them to win (`needed`), the next one is there. */
-export function scoreWreck(world: World, side: Side, needed = 1): void {
-  world.towed.push(side);
+/** This side has one more wreck, and wins if that is as many as it takes (`needed`). Otherwise the next one is there. */
+export function winOrPlaceNext(world: World, side: Side, needed = 1): void {
   if (!world.sidesLeft().includes(side)) return; // (its last ship was lost just now, and with that the fight)
   if (towedIn(world, side) < needed) return placeWreck(world, world.tug!);
   world.towedBy = side;
   decideFor(world, side);
 }
 
-export function removeLostWrecks(world: World): void {
+/** Those that burned up or were brought in. */
+export function removeGoneWrecks(world: World): void {
   world.wrecks = world.wrecks.filter((h) => h.alive);
 }

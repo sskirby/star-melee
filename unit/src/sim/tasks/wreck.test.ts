@@ -7,6 +7,7 @@ import { hashWorld, loadWorld, saveWorld } from '../../../../src/sim/netstate.ts
 import { Fight } from '../../../../src/sim/fight.ts';
 import { countThings } from '../../../../src/sim/world/things.ts';
 import { goalOf, shareOfPush, towerOf } from '../../../../src/sim/tasks/wreck.ts';
+import { taskedSide } from '../../../../src/sim/tasks/tasks.ts';
 import { callWayOut, wayOutOf } from '../../../../src/sim/gates/way-out.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
@@ -209,6 +210,20 @@ for (const side of [OURS, THEIRS]) {
     assert.deepEqual([w.winner, mine.map((i) => w.ships[i].alive)], [side, [true, true]]);
   });
 }
+
+test('a wreck that goes through a gate once the fight is decided is no news', () => {
+  const w = fight();
+  lose(w, 2, 3);
+  run(w, 0.1);
+  assert.notEqual(w.endTimer, null);
+  atGate(w, OURS);
+  run(w, 0.1);
+  assert.deepEqual([w.wrecks.length, w.towedBy], [1, null]);
+});
+
+test('a tug of war is not the task of one side', () => {
+  assert.equal(taskedSide(fight()), undefined);
+});
 
 /** One of the others is gone, and the gate that the next one comes through is about to let them in. */
 function aboutToComeIn() {

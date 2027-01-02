@@ -8,13 +8,14 @@ import { goalOf } from '../../../../src/sim/tasks/wreck.ts';
 import { callWayOut } from '../../../../src/sim/gates/way-out.ts';
 import type { Wreck, Well } from '../../../../src/sim/world/entities.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
-import { calm, lose, playOut, put, run } from '../arena.ts';
+import { calm, eventsOf, lose, playOut, put, run } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 import { atGate, beside, fight } from './wreck.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
 import { NO_SIDE, OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
-const campaign = campaignRules(loadConfig(readJson));
+const campaign = campaignRules(loadConfig(readJson)),
+  spec = campaign.tugs;
 
 const SIX_SEEDS = [1, 2, 3, 4, 5, 6];
 /** A wreck that falls, left alone until it is gone, with every ship kept far out of its way. */
@@ -150,4 +151,27 @@ test('a wreck that falls bounces off a singularity too', () => {
   hurlAt(w, singularityAt(w, { x: 900, y: 600 }));
   run(w, 0.5);
   assert.ok(w.wreck.alive && w.wreck.vx > 0, `${w.wreck.vx}`);
+});
+
+/** One of ours has just hooked a wreck that falls, and it comes down. Two have to burn up, so the fight goes on. */
+function burnsOnTheLine() {
+  const w = fight({ tug: { side: OURS, spec, falls: true, wins: 2, burns: 2 } }),
+    [a] = w.ships,
+    { centralBody: body } = w;
+  beside(w, a);
+  run(w, 0.05);
+  assert.equal(w.wreck.by, a.id);
+  w.drainEvents();
+  w.arena.place(w.wreck, body.x + body.r, body.y);
+  w.arena.place(a, body.x + body.r + spec.line, body.y); // (near enough that the line doesn't snap)
+  w.step();
+  return { w, a };
+}
+
+test('a ship turns freely again once the wreck on its line has burned up', () => {
+  assert.equal(burnsOnTheLine().a.towing, undefined);
+});
+
+test('a wreck that burns up explodes', () => {
+  assert.equal(eventsOf(burnsOnTheLine().w, 'explosion').length, 1);
 });
