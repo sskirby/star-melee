@@ -28,6 +28,7 @@ function commitOn(day: string): void {
 gitIn(repo, 'init', '-q', '-b', 'main');
 write('src/hulls/scrapper.ts', 'function scrapper() { plate(); wing(); engine(); cockpit(); antenna(); }\n');
 write('src/page.js', 'function go(all) { for (const a of all) if (a) a(); }\n');
+write('biome.json', '{ "root": true }\n');
 commitOn('2026-12-20');
 gitIn(repo, 'tag', 'early');
 write('src/fight.ts', 'fight();\n');
@@ -49,6 +50,15 @@ test('a model that has moved since counts among the 3D models in the earlier com
 
 test('so it does in the later one, if that is not the newest either', () => {
   assert.equal(modelLines(compared(repo, 'middle', 3).now), 7);
+});
+
+test('and in the earlier one of two that are both from before the move', () => {
+  assert.equal(modelLines(compared(repo, 'middle', 3).before), 7);
+});
+
+test("the repository's own settings for Biome count as tooling", () => {
+  const { files } = compared(repo, 'HEAD', 3).now;
+  assert.equal(files.find((f) => f.path === 'biome.json')?.purpose, 'tooling');
 });
 
 test('JavaScript has its complexity counted too', () => {

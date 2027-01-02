@@ -39,3 +39,7 @@ for (const [how, source] of Object.entries(ESCAPES))
 test('`as const` gets around no check', () => {
   assert.equal(of(file('src/a.ts', '[1] as const;')).escapes['`as` (taken to be)'], 0);
 });
+
+test('a check got around in the 3D models does not count', () => {
+  assert.equal(of(file('src/render/models/a.ts', 'a!.b();')).escapes['`!` (surely there)'], 0);
+});

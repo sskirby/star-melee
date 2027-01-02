@@ -101,3 +101,9 @@ test('a file that nobody changed is no hot spot', () => {
   const spots = report({ now, before: then, changes: quiet }).split('## Hot spots')[1];
   assert.ok(!spots.includes('src/ui/menu.ts | 20'), spots);
 });
+
+test('the share of hard functions is of all functions, also those without a name', () => {
+  const list = file('src/ui/list.ts', 'function list() {\n  each(() => 1);\n}');
+  const snapshot = { commit: 'ccc', day: '2027-01-02', ...snapshotOf([list], [{ file: list, line: 1, points: 40 }]) };
+  assertSays(report({ now: snapshot, before: snapshot, changes }), 'points of complexity | 1 (50.0%)');
+});
