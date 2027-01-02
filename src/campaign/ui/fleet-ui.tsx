@@ -20,7 +20,7 @@ import type { Game } from '../../app/main.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { SMALL, type MapProps, ShipPicture, Improvements, dockName, ScanMark } from './campaign-parts.tsx';
 import { buildText } from './campaign-news.ts';
-import { nextRank, perksOfAce, winsForAce } from '../aces.ts';
+import { nextRank, winsForAce } from '../aces.ts';
 import { improvementsOn } from '../blueprints.ts';
 import {
   assignTo,
@@ -33,6 +33,7 @@ import {
   fillCrew,
   putFirst,
   shortOf,
+  perksOfAce,
 } from '../fleet.ts';
 
 /**

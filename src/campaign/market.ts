@@ -7,8 +7,7 @@
 import { hasModsToOffer } from './ark-mods.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignGoods, CampaignMarket, MarketLot } from '../config/campaign-types.ts';
-import { learnBlueprint } from './blueprints.ts';
-import { shipsToLearn } from './fleet.ts';
+import { learnBlueprint, shipsToLearn } from './blueprints.ts';
 import { probesAboard } from './probes.ts';
 import { nothing } from './outcome.ts';
 

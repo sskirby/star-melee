@@ -24,7 +24,8 @@ import type { GameConfig } from '../../../src/config/types.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { choosePerk, newAce } from '../../../src/campaign/aces.ts';
 import { canJump, canMove, jumpTo, moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
-import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { canImprove, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { buildShip, canBuild, costOf, fillAllCrews } from '../../../src/campaign/fleet.ts';
 import { questsOf } from '../../../src/campaign/quest-state.ts';
 

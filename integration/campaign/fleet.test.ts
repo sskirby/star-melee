@@ -21,7 +21,7 @@ import { ODD_SHIP } from '../support/odd-ship.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
 import { honourAll, newAce } from '../../src/campaign/aces.ts';
-import { improveBlueprint } from '../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../src/campaign/refits.ts';
 import { buildShip, builtAs, builtOf, putFirst } from '../../src/campaign/fleet.ts';
 
 /** Whether a button of the fleet, or of what has the id `within`, is called this, for a screen reader. */

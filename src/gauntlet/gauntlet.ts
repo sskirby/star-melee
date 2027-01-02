@@ -22,6 +22,7 @@ import {
   signatureOf,
   type Fitting,
 } from '../fight-setup/improvements.ts';
+import { crewAfterRefit } from '../fight-setup/crew.ts';
 import { suits } from '../fight-setup/upgrades.ts';
 import type {
   Config,
@@ -379,8 +380,8 @@ export class GauntletRun {
     this.upgrades.push(upgrade);
     const before = this.ship.crew;
     this.ship = improved(this.base, this.fitted);
-    const { crew, crewMax = crew } = this.ship;
-    this.crew = Math.max(1, Math.min(crewMax, this.crew + Math.max(0, crew - before)));
+    const { crew: bunks, crewMax: most } = this.ship;
+    this.crew = crewAfterRefit(this.crew, { bunks, before, most });
   }
 }
 

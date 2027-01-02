@@ -19,9 +19,9 @@ import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
 import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
-import { boardWaitingAces, choosePerk, newAce, nextRank, perksOfAce } from '../../../src/campaign/aces.ts';
-import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
-import { buildShip, builtAs, builtOf, shipsOfWing, shortOf } from '../../../src/campaign/fleet.ts';
+import { boardWaitingAces, choosePerk, newAce, nextRank } from '../../../src/campaign/aces.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
+import { buildShip, builtAs, builtOf, shipsOfWing, shortOf, perksOfAce } from '../../../src/campaign/fleet.ts';
 import { actionsAt } from '../../../src/campaign/map-actions.ts';
 import { questsOf } from '../../../src/campaign/quest-state.ts';
 

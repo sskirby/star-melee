@@ -17,10 +17,11 @@ import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told } from './words.set-up.ts';
 import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
 import { OURS } from '../../../src/sim/world/sides.ts';
-import { boardWaitingAces, choosePerk, sharedPerk } from '../../../src/campaign/aces.ts';
+import { boardWaitingAces, choosePerk } from '../../../src/campaign/aces.ts';
 import { canJump, jumpTo, jumpWait, movesLeft } from '../../../src/campaign/ark-moves.ts';
-import { canImprove, improveBlueprint, improvementsOn, roomLeft } from '../../../src/campaign/blueprints.ts';
-import { builtAs, builtOf } from '../../../src/campaign/fleet.ts';
+import { canImprove, improvementsOn, roomLeft } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
+import { builtAs, builtOf, sharedPerk } from '../../../src/campaign/fleet.ts';
 import { actionsAt, whyNot } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),

@@ -36,7 +36,8 @@ import {
   moveArk,
   waysInReach,
 } from '../../../src/campaign/ark-moves.ts';
-import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { canImprove, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { assignTo, buildShip, fillAllCrews, fillCrew, putFirst, shortOf } from '../../../src/campaign/fleet.ts';
 import { canProbe, sendProbe } from '../../../src/campaign/probes.ts';
 import { questsOf } from '../../../src/campaign/quest-state.ts';

@@ -23,7 +23,7 @@ import {
   written,
 } from './quests.set-up.ts';
 import { choosePerk, newAce, winsForAce } from '../../../src/campaign/aces.ts';
-import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { builtAs } from '../../../src/campaign/fleet.ts';
 import { foeName } from '../../../src/campaign/fight-cause.ts';
 import type { QuestState } from '../../../src/campaign/quest-state.ts';

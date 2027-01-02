@@ -1,9 +1,9 @@
-// The ark's ships: what each is like, with what its blueprint, its ace and the ark add, what one costs, building it, and its crew.
+// The ark's ships: what each is like, with what its blueprint, its ace and the ark add, what one costs, building it, and filling up its crew.
+// What happens to them when one of those changes: src/campaign/refits.ts.
 // Also how many were lost, and the most of a side that fight at the same time, which goes for the Dominion's too.
 
-import { perksOfAce, sharedPerk } from './aces.ts';
-import { improvementsOn } from './blueprints.ts';
-import type { Campaign, CampaignState, FleetShip } from './campaign.ts';
+import { improvementsOn, shipOf } from './blueprints.ts';
+import type { Campaign, CampaignState, FleetShip, Pilot } from './campaign.ts';
 import type { CampaignGoods } from '../config/campaign-types.ts';
 import type { FittedShip, GauntletUpgrade, ShipConfig } from '../config/types.ts';
 import { improved } from '../fight-setup/improvements.ts';
@@ -43,17 +43,8 @@ export function assignTo(c: Campaign, ship: FleetShip, player: 0 | 1): void {
   c.state.fleet = fleet;
 }
 
-export function shipOf(c: Campaign, id: string): ShipConfig | undefined {
-  return c.ships.find((s) => s.id === id);
-}
-
 export function shipsOf(c: Campaign, ids: readonly string[]): ShipConfig[] {
   return ids.flatMap((id) => shipOf(c, id) ?? []);
-}
-
-/** The ships that the ark can't build yet, with a balance score in this range. */
-export function shipsToLearn(c: Campaign, [min, max]: readonly number[] = [0, Infinity]): ShipConfig[] {
-  return c.ships.filter((s) => s.score >= min && s.score <= max && !c.state.blueprints.includes(s.id));
 }
 
 /** A ship as the ark builds it, with what its blueprint has. */
@@ -79,6 +70,25 @@ function perkFromFleet(c: Campaign, ship: FleetShip, built: FittedShip): Gauntle
   const shared = sharedPerk(c);
   return shared && !perksOfAce(c, ship).includes(shared) && suits(built, shared) ? [shared] : [];
 }
+
+/** The perks of this ace, in the order it got them. */
+export function perksOfAce(c: Campaign, { perk, more = [] }: FleetShip): GauntletUpgrade[] {
+  return [perk, ...more].flatMap((id) => c.perks.find((p) => p.id === id) ?? []);
+}
+
+/** The perk that the ark's mods make count for the whole fleet: the first one of the best ace who has one. */
+export function sharedPerk(c: Campaign): GauntletUpgrade | undefined {
+  if (!c.powers.sharesPerk) return undefined;
+  const best = bestOf(allShips(c).filter((s) => perksOfAce(c, s).length));
+  return best && perksOfAce(c, best)[0];
+}
+
+/** The best of these aces: the one with the most wins, and of several the one with the most perks, or whose name comes first. (So it is the same one in whatever order they are.) */
+const bestOf = <T extends Pilot>(aces: readonly T[]): T | undefined =>
+  aces.toSorted(
+    (a, b) =>
+      (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1),
+  )[0];
 
 /** What building a ship takes: metal for its balance score and its size, and a full crew, or as much of it as there is (`crewFor`). */
 export function costOf(c: Campaign, id: string): Required<CampaignGoods> {
@@ -151,29 +161,4 @@ export function takeFromArk(c: Campaign, wanted: number): number {
   const sent = clamp(wanted, 0, c.state.crew);
   c.state.crew -= sent;
   return sent;
-}
-
-/** Change what these ships are like. Crew for new bunks come with it, but for a ship between two rounds of a quest's, which nobody mends, and those that have no bunk any more go to the ark. */
-export function changeShips(c: Campaign, ships: readonly FleetShip[], change: () => void): void {
-  const had = ships.map((s) => builtAs(c, s).crew);
-  change();
-  for (const [i, ship] of ships.entries()) {
-    const full = builtAs(c, ship).crew,
-      entered = questsOf(c).some((q) => q.entered === ship),
-      crew = clamp(ship.crew + (entered ? 0 : Math.max(0, full - had[i])), 1, full);
-    c.state.crew += Math.max(0, ship.crew - crew);
-    ship.crew = crew;
-  }
-}
-
-/** The same for every ship: with another best ace, some may have fewer bunks (`sharedPerk`). */
-export function allSettleIn(c: Campaign): void {
-  for (const ship of allShips(c)) settleIn(c, ship);
-}
-
-/** Those of a ship's crew who have no bunk go to the ark. */
-export function settleIn(c: Campaign, ship: FleetShip): void {
-  const over = Math.max(0, ship.crew - builtAs(c, ship).crew);
-  ship.crew -= over;
-  c.state.crew += over;
 }

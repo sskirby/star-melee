@@ -10,8 +10,9 @@ import { makeRng, shuffled } from '../maths/util.ts';
 import type { Campaign, FleetShip, Outcome, Place } from './campaign.ts';
 import type { FittedShip } from '../config/types.ts';
 import { captainsOption } from '../config/campaign-rules.ts';
-import { perksOfAce, winsForAce } from './aces.ts';
-import { allSettleIn, builtAs } from './fleet.ts';
+import { winsForAce } from './aces.ts';
+import { builtAs, perksOfAce } from './fleet.ts';
+import { allSettleIn } from './refits.ts';
 import { both, nothing } from './outcome.ts';
 
 /** Sets the draw of their perk apart from the campaign's other draws. */
