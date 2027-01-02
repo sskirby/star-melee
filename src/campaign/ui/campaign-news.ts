@@ -16,7 +16,6 @@ import {
   whyNot,
   marketNews,
 } from '../campaign-words.ts';
-import { workingOf } from '../ark-mods.ts';
 import { SKILL_NAMES } from '../../config/skill.ts';
 import { marketOf } from '../market.ts';
 import { shipTrade } from '../rival.ts';
@@ -147,7 +146,7 @@ export const aceText = (c: Campaign, ship: FleetShip) => {
 
 /** What becomes of an ace if the ship is lost. */
 function aceLossText(c: Campaign): string {
-  const pods = Math.max(0, ...workingOf(c).map((m) => m.pods ?? 0));
+  const { pods } = c.powers;
   if (pods >= 1) return 'If the ship is lost, it gets home in its pod.';
   return pods ? 'If the ship is lost, it may get home in its pod.' : 'It is lost with the ship, so bring it home.';
 }

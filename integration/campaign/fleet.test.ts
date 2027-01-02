@@ -501,6 +501,17 @@ test('an ace with enough fights picks another perk', async () => {
   p.assertSays('map-panel', 'Plan B has won 10 fights. Pick another perk for it.');
 });
 
+test("the chances of two mods with pods add up on the ace's card", async () => {
+  const { p, c } = await secondPerk(),
+    { arkMods } = c.rules,
+    [school, sickbay] = ['school', 'sickbay'].map((id) => arkMods.list.find((m) => m.id === id)!);
+  const withPods = { ...sickbay, levels: [{ ...sickbay.levels[0], pods: school.levels[1].pods }] };
+  Object.assign(c, { rules: { ...c.rules, arkMods: { ...arkMods, list: [school, withPods] } } });
+  equip(c, { school: 2, sickbay: 1 });
+  p.game.render();
+  p.assertSays('map-panel', 'If the ship is lost, it gets home in its pod.');
+});
+
 test('without a flight school nothing is said of pods', async () => {
   const { p } = await secondPerk();
   p.assertNeverSays('map-panel', 'home in its pod');

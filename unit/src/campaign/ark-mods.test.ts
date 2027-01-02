@@ -871,6 +871,16 @@ test('the best salvage yard tows home a beaten ship after about one win in four'
   assert.deepEqual(got[0], ['iron_swarm']);
 });
 
+test('any of the beaten ships may be the one that is towed home', () => {
+  const ships = ['iron_swarm', 'chrome_raider', 'kharr_raptor'];
+  const got = SEEDS.flatMap((seed) => {
+    const c = salvaging(seed, { docks: 1 });
+    Object.assign(c.state.places[0], { guards: [ships] });
+    return fought(c, [5], [0, 0, 0]).joined ?? [];
+  });
+  assert.deepEqual(new Set(got), new Set(ships));
+});
+
 test('a ship that is towed home has half a crew', () => {
   const c = towedHome({ docks: 1 });
   assert.equal(c.state.fleet.at(-1)!.crew, Math.ceil(c.builtOf('iron_swarm').crew / 2));
