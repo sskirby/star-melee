@@ -64,13 +64,13 @@ If the PR changes `src/`, start this in a checkout of your own like theirs, in t
 tests about them don't notice, so that nobody has to look for those by hand:
 
 ```sh
-mise exec -- node tools/untested.ts > /tmp/untested-<number>.txt 2>&1   # plain node where mise is missing
+mise exec -- node tools/testing/untested.ts > /tmp/untested-<number>.txt 2>&1   # plain node where mise is missing
 ```
 
 A small change takes a few minutes, a large one up to about 20, so start the reviewers without it: name the file in the briefing, for that reviewer to read
 last. It is done when its last line starts "For the record:". If it isn't by the time the reviewer ends, go through the list
 yourself once it is, before step 3. The files that no test is about and the tests it left out matter as much as the list. If it ends without a list,
-its last line says what to do, such as naming the files that matter most (`node tools/untested.ts src/sim/claw/claw.ts`) or the tests to run
+its last line says what to do, such as naming the files that matter most (`node tools/testing/untested.ts src/sim/claw/claw.ts`) or the tests to run
 (`--tests unit/src/sim/claw/claw.test.ts`). Send that run to the same file: it then has the run that gave a list, for the record in step 4.
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent
@@ -91,7 +91,7 @@ A full review has these two, neither shown the other's findings:
    If you don't have that skill, give a fresh agent the PR number and ask it for bugs and broken
    `CLAUDE.md` or `.claude/rules/` rules in the diff and the code it touches, with no briefing.
 2. **Opus, a fresh agent with your briefing**, told to break the change: run it, try the cases in the
-   briefing and others it thinks of, and go through the list of `tools/untested.ts`: which of these breaks would a player or contributor notice, and
+   briefing and others it thinks of, and go through the list of `tools/testing/untested.ts`: which of these breaks would a player or contributor notice, and
    does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code, marked "from the list". The rest is dropped without a word. By hand it undoes
    what the tool never tries: numbers, words, plain assignments and calls, lines that were only taken out, an expression of which only a part changed,
    config, what the browser tests cover, and files that no test is about.
@@ -155,10 +155,10 @@ gh api 'repos/{owner}/{repo}/pulls/<number>/reviews' --input /tmp/review-<number
 - **Never post a security hole that `main` already has**, in a review or an issue: the repository is public and
   `main` is the live site. Tell the owner privately and skip step 5 for it, since a pushed test or fix gives it
   away too: the owner decides how it gets fixed. Post it once the fix is live.
-- **Record how the list did**, if `tools/untested.ts` was run, for the owner to see how much it helps:
+- **Record how the list did**, if `tools/testing/untested.ts` was run, for the owner to see how much it helps:
 
   ```sh
-  mise exec -- node tools/untested-record.ts add <number> /tmp/untested-<number>.txt --findings 3 --valid 2 --missed 1
+  mise exec -- node tools/testing/untested-record.ts add <number> /tmp/untested-<number>.txt --findings 3 --valid 2 --missed 1
   ```
 
   `--findings`: those marked "from the list". `--valid`: how many of these stood. `--missed`: valid findings of code in `src/` that no test notices,
@@ -192,12 +192,12 @@ again only if that took more than a few lines.
 
 ## 6. Finish
 
-Push the fixes and wait for CI with `mise exec -- node tools/pr.ts ci <number>`, which shows what failed. When the fixes have been checked too and no finding is left without a
+Push the fixes and wait for CI with `mise exec -- node tools/pull-requests/pr.ts ci <number>`, which shows what failed. When the fixes have been checked too and no finding is left without a
 fix or a reply, stamp the PR's last commit as reviewed. This writes a "Reviewed" line in the PR's
 description (plain `node` where mise is missing):
 
 ```sh
-mise exec -- node tools/stamp.ts review <number> "7 findings, 4 stood, all fixed"
+mise exec -- node tools/pull-requests/stamp.ts review <number> "7 findings, 4 stood, all fixed"
 ```
 
 Then run `/verify` last, so its pictures show the code that will be merged.

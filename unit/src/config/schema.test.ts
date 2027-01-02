@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { checkFile, checkValue, describeProblems, kindOf, type Schema } from '../../../src/config/schema.ts';
-import { configSchemas } from '../../../tools/config-schemas.ts';
 import { cpuTime } from '../../support/helpers.ts';
 import { assertRefused, fsRead, harmless, TALON } from './schema.set-up.ts';
 import { assertSays } from '../../support/says.ts';
@@ -13,10 +12,10 @@ test('the shipped config passes its own checks', () => {
   assert.equal(harmless({}), '');
 });
 
-test('schemas/ is up to date with the config types (mise run docs)', () => {
-  for (const [file, text] of Object.entries(configSchemas()))
-    assert.equal(readFileSync(new URL(`../../../schemas/${file}`, import.meta.url), 'utf8'), text, file);
-});
+/** What the game checks its files by. That they are as the types have it: unit/tools/config-schemas.test.ts. */
+const SCHEMAS = new URL('../../../schemas/', import.meta.url);
+const schemas = (): [string, Schema][] =>
+  readdirSync(SCHEMAS).map((file) => [file, JSON.parse(readFileSync(new URL(file, SCHEMAS), 'utf8'))]);
 
 /** This schema and every one inside it, each with where it is. */
 function* allSchemas(s: Schema, at: string): Generator<[Schema, string]> {
@@ -56,8 +55,8 @@ test('the checker knows every keyword the schemas use', () => {
     exclusiveMaximum: true,
     pattern: true,
   };
-  for (const [file, text] of Object.entries(configSchemas()))
-    for (const [s, at] of allSchemas(JSON.parse(text), file))
+  for (const [file, schema] of schemas())
+    for (const [s, at] of allSchemas(schema, file))
       for (const key of Object.keys(s)) assert.ok(Object.hasOwn(known, key), `${at}: ${key}`);
 });
 
@@ -83,8 +82,7 @@ function unnamedPairs(): string[] {
       pairs.push(at);
     for (const [key, part] of Object.entries(s)) visit(part, `${at}.${key}`, root);
   };
-  for (const [file, text] of Object.entries(configSchemas()))
-    if (file !== 'sound.json') visit(JSON.parse(text), file, JSON.parse(text));
+  for (const [file, schema] of schemas()) if (file !== 'sound.json') visit(schema, file, schema);
   return pairs;
 }
 

@@ -1,4 +1,4 @@
-// The pilot arena's results, for its page (arena.html) and for whoever flies its fights (tools/arena-fights.ts): who took part,
+// The pilot arena's results, for its page (arena.html) and for whoever flies its fights (pilots/arena-fights.ts): who took part,
 // and the ratings as pilots/run.ts saved them.
 
 import authored from '../../pilots/arena/pilots.json' with { type: 'json' };
@@ -27,7 +27,7 @@ export interface ArenaPilot {
 export interface SavedRatings {
   /** The day it was run. */
   date: string;
-  /** The balance version of the game it was run on (tools/balance.ts). */
+  /** The balance version of the game it was run on (src/leaderboard/balance-version.ts). */
   balance: number | null;
   seed: number;
   fights: number;

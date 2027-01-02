@@ -27,12 +27,12 @@ the same menu on a phone, the effect while paused).
 
 ## 2. Write the check
 
-Put a throwaway script in `.verify/` (git-ignored). `tools/verify-kit.ts` builds and serves this
+Put a throwaway script in `.verify/` (git-ignored). `tools/pictures/verify-kit.ts` builds and serves this
 checkout, opens it in a headless browser, and does the timing and pictures:
 
 ```ts
 // .verify/flak.ts
-import { openKit } from '../tools/verify-kit.ts';
+import { openKit } from '../tools/pictures/verify-kit.ts';
 
 const v = await openKit();
 await v.startMatch({ ships: ['bastion_carrier', 'talon_interceptor'], humans: [true, true], seed: 5 });
@@ -48,7 +48,7 @@ await v.close();              // fails if the page reported an error
 ```
 
 Run it with `mise exec -- node .verify/flak.ts` (plain `node` where mise is missing). It prints
-each file it writes to `.verify/out/`. The options are described in `tools/verify-kit.ts`; beyond them:
+each file it writes to `.verify/out/`. The options are described in `tools/pictures/verify-kit.ts`; beyond them:
 
 - `openKit` first plays the game once as a player does, in a page of its own on the game's own clock with sound, and fails if that
   goes wrong. The rest steps the clock by hand, which hides what goes wrong only as the game starts by itself. So a check
@@ -76,7 +76,7 @@ each file it writes to `.verify/out/`. The options are described in `tools/verif
 now, and joins the pictures of the same name side by side, before on the left:
 
 ```sh
-mise exec -- node tools/before-after.ts .verify/flak.ts   # prints the files it made, in .verify/flak/
+mise exec -- node tools/pictures/before-after.ts .verify/flak.ts   # prints the files it made, in .verify/flak/
 ```
 
 It also makes a sheet of twelve frames spread over each clip (`flak-frames.jpg`), which does for step 3 unless you are after
@@ -108,5 +108,5 @@ belongs in one, at the lowest level that covers it (`CLAUDE.md`, Tests).
 - Never commit them, and don't put them in the PR; `.verify/` stays out of git.
 - Then stamp the PR's last commit as verified, saying in words what was played and seen. This writes a "Verified"
   line in the PR's description:
-  `mise exec -- node tools/stamp.ts verify <number> "Fired the flak gun on two ships; the shells burst where they should"` (plain `node` where mise is missing)
+  `mise exec -- node tools/pull-requests/stamp.ts verify <number> "Fired the flak gun on two ships; the shells burst where they should"` (plain `node` where mise is missing)
 - The next push needs a new stamp. If you change the code the page runs after this (review fixes included), run the script again before saying it's ready.

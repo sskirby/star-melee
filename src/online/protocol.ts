@@ -20,7 +20,7 @@ import type { TakeoverNews } from './takeover-news.ts';
 
 /**
  * Bumped whenever the messages below or the rules of a fight change, so old and new builds refuse to play each other.
- * Say what the new version is for on a line of its own at the end of the list, whose form tools/bring-in-main.ts needs.
+ * Say what the new version is for on a line of its own at the end of the list, whose form tools/pull-requests/bring-in-main.ts needs.
  */
 // 2: team battles
 // 3: random ship

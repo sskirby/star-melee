@@ -82,7 +82,7 @@ checks that (`tools/library-age.ts`), so that a hijacked one is likely to be fou
 
 `mise run test` and `mise run simulate` match `npm test` and `npm run simulate`.
 `mise run untested` breaks what a branch changed in `src/` in many small ways, one at a time, and
-lists what the tests about those files don't notice (`tools/untested.ts`, with [StrykerJS](https://stryker-mutator.io)).
+lists what the tests about those files don't notice (`tools/testing/untested.ts`, with [StrykerJS](https://stryker-mutator.io)).
 `mise run e2e` builds the game and runs the browser UI tests on that build with
 Playwright (run `npx playwright install chromium` once first). `mise run
 typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run lint` finds
@@ -589,9 +589,9 @@ fitted through the whole roster), how the ship dies, how it does round planets, 
 and how often it never uses its special.
 
 ```sh
-node tools/simulate.ts                                     # every pair of ships, 20 fights each
-node tools/simulate.ts 40 stasis_warden                    # one ship against all the others, 40 fights each
-node tools/simulate.ts talon_interceptor bastion_carrier   # these ships against each other
+node tools/fights/simulate.ts                                     # every pair of ships, 20 fights each
+node tools/fights/simulate.ts 40 stasis_warden                    # one ship against all the others, 40 fights each
+node tools/fights/simulate.ts talon_interceptor bastion_carrier   # these ships against each other
 ```
 
 `--against-all` flies several ships each against the whole roster, `--pairings` lists every pairing when
@@ -599,7 +599,7 @@ the whole roster flies, `--seed 5000` plays other fights, and `--threads 2` leav
 `--` before them: `npm run simulate -- --seed 5000`.) The same seed always plays the same fights, so to see what a change
 to a ship does, run the same command before and after it.
 
-`node tools/record-reel.ts reel.mp4` records real AI-vs-AI matches from the game
+`node tools/pictures/record-reel.ts reel.mp4` records real AI-vs-AI matches from the game
 page into a video (needs Playwright and ffmpeg).
 
 ## Code layout

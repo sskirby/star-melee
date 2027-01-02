@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { build, defineConfig, type Plugin, type UserConfig } from 'vite';
-import { balanceOf } from './tools/balance.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 /** Vite's own root: a page here (tools/usage.html) has the same address on the site (/tools/usage.html). */
@@ -21,6 +20,15 @@ async function releaseRules(): Promise<string> {
   const { loadConfig } = await load<typeof import('./src/config/config.ts')>('config/config.ts');
   const { rulesHash } = await load<typeof import('./src/gauntlet/gauntlet.ts')>('gauntlet/gauntlet.ts');
   return rulesHash(loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))));
+}
+
+/** The balance version of a release, for the leaderboard. (No other copy counts it: that takes seconds of git, which every start of a server would wait for.) */
+async function releaseBalance(): Promise<number | null> {
+  if (!process.env.GITHUB_SHA) return null;
+  const { balanceOf } = await load<typeof import('./src/leaderboard/balance-version.ts')>(
+    'leaderboard/balance-version.ts',
+  );
+  return balanceOf(root);
 }
 
 /** Puts src/pages/shared/page-start.js into each page, before anything that the page loads can fail. */
@@ -140,7 +148,7 @@ export default defineConfig({
   base: './',
   // A missing file is a 404, as on GitHub Pages, not index.html.
   appType: 'mpa',
-  publicDir: path.join(root, 'public'), // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
+  publicDir: path.join(root, 'public'), // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (pilots/arena-fights.ts)
   build: {
     sourcemap: true,
     chunkSizeWarningLimit: 2000, // the game is ~1000 kB minified, three.js ~600
@@ -173,12 +181,11 @@ export default defineConfig({
     fs: { allow: [root] }, // most of what the pages load is outside src/pages/
   },
   // The commit this build is made from, and when: which release a page runs (src/browser/release.ts).
-  // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: {
     __RELEASE__: JSON.stringify(RELEASE.id),
     __BUILT__: String(RELEASE.at),
     __RULES__: JSON.stringify(await releaseRules()),
-    __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
+    __BALANCE__: JSON.stringify(await releaseBalance()),
   },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css and tools.css import it).
   plugins: [

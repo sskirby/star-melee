@@ -1,5 +1,5 @@
 // The fight that goes along with an error: its recording (src/replay/replay.ts) as a text that Sentry keeps, and playing it again from
-// there to see it fail (tools/replay-fight.ts). Only of fights by the game's own rules, as tweaks aren't sent. No names of players.
+// there to see it fail (tools/fights/replay-fight.ts). Only of fights by the game's own rules, as tweaks aren't sent. No names of players.
 // Whoever changes how it is written has nothing to migrate: a report is read by the release that sent it.
 
 import { hashWorld } from '../sim/netstate.ts';

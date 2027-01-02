@@ -1,4 +1,4 @@
-// How ships' scores go with how often they win. The scores are set by hand (config/ships/), by what the computer's fights say (tools/simulate.ts).
+// How ships' scores go with how often they win. The scores are set by hand (config/ships/), by what the computer's fights say (tools/fights/simulate.ts).
 
 import { clamp01 } from '../../maths/curves.ts';
 
@@ -7,7 +7,7 @@ export interface ScoreLine {
   perWin: number;
 }
 
-/** How scores went with win rates over the whole roster the last time the scores were set. `tools/simulate.ts` prints a new one when it flies the whole roster. */
+/** How scores went with win rates over the whole roster the last time the scores were set. `tools/fights/simulate.ts` prints a new one when it flies the whole roster. */
 export const ROSTER_LINE: ScoreLine = { base: 12.8, perWin: 19.6 };
 
 /** The score that goes with this win rate (0 to 1). */

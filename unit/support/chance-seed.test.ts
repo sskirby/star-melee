@@ -10,7 +10,7 @@ import { makeRng } from '../../src/maths/util.ts';
 import { chance, newSeed } from '../../src/maths/chance.ts';
 import { chanceSeed } from './chance-seed.ts';
 import { filesWith, reached, ROOT } from './imports.ts';
-import { TEST_FILES } from '../../tools/unit-part.ts';
+import { TEST_FILES } from './test-files.ts';
 
 describe('each test starts from the same place, whatever ran before it', () => {
   // (two tests, so that something did)
@@ -71,7 +71,12 @@ test("nothing in src/ draws a seed or a ship with Math.random, which the browser
 });
 
 test('every test file with code that draws by chance has unit/support/chance.ts', () => {
-  const draws = new Set(filesWith(globSync(['src/**/*.{ts,tsx}', 'tools/*.ts'], { cwd: ROOT }), /\bMath\.random\b/));
+  const draws = new Set(
+    filesWith(
+      globSync(['src/**/*.{ts,tsx}', 'tools/*.ts', 'tools/!(node_modules)/*.ts'], { cwd: ROOT }),
+      /\bMath\.random\b/,
+    ),
+  );
   const without = globSync(TEST_FILES, { cwd: ROOT }).filter((f) => {
     const all = reached(f);
     return !all.has('unit/support/chance.ts') && [...all].some((x) => draws.has(x));

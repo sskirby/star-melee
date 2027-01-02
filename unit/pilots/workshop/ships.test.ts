@@ -1,7 +1,8 @@
 // Which ships are for practice, for checks and held back (pilots/workshop/ships.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRoster } from '../../../tools/fights.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { readJson } from '../../support/read-json.ts';
 import { brief } from '../../../pilots/workshop/brief.ts';
 import { CHECK_SHIPS, HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../../../pilots/workshop/ships.ts';
 import '../../support/chance.ts';
@@ -16,7 +17,7 @@ test('no ship is both for practice, for checks or held back', () => {
 });
 
 test('every kind of ability of the ships held back and those for checks can be practised, and so can keys that have to be let go', async () => {
-  const { ships } = loadRoster(),
+  const { ships } = loadConfig(readJson),
     kinds = (ids: readonly string[]) =>
       new Set(
         ids.flatMap((id) => {

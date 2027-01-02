@@ -5,7 +5,7 @@
 //     recorded ones in unit/golden/replays.json (see there).
 // Each worker also flies the AI-vs-AI matchups it is given, so the AI's decisions
 // are covered by the recording too, and whole gauntlet runs, whose pilots have other skills and whose crew and
-// points carry over (the leaderboard's balance version goes up with them: tools/balance.ts). The test spreads every matchup over one worker
+// points carry over (the leaderboard's balance version goes up with them: src/leaderboard/balance-version.ts). The test spreads every matchup over one worker
 // per core. Matchups take turns at each hazard level (low, normal, high), so all
 // three are recorded. Not a test file itself (`node --test` runs *.test.ts).
 import { parentPort, workerData } from 'node:worker_threads';

@@ -57,7 +57,7 @@ export interface ShownRun {
   at: number;
   /** The first characters (MARK_LENGTH) of the hash (hashOf) of the secret it was sent with, by which the browser that sent it knows it again. */
   mark?: string | null;
-  /** The balance version it was flown on (tools/balance.ts), if that is known. */
+  /** The balance version it was flown on (src/leaderboard/balance-version.ts), if that is known. */
   balance: number | null;
   /** Claude found the name rude that it was sent under, so `name` is a stand-in until its player chooses another. */
   standIn?: true;

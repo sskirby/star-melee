@@ -1,7 +1,7 @@
 // Plays the game as a player does: the page is opened and left alone, on its own clock and drawing, with sound.
 // Every other browser test stops that clock before the first frame (openGame in e2e/support/fixtures.ts), so what goes wrong
 // only as the game starts by itself shows here alone. CI does this on each PR (e2e/pages/as-a-player.spec.ts),
-// the check of the live site after each deploy (live/site.spec.ts), and /verify on each change (tools/verify-kit.ts).
+// the check of the live site after each deploy (live/site.spec.ts), and /verify on each change (tools/pictures/verify-kit.ts).
 import type { Page } from '@playwright/test';
 
 /** Seconds of the fight to play. (Drawing is slow without a GPU.) */

@@ -20,7 +20,8 @@ import {
 } from '../../pilots/bouts.ts';
 import { flyAll, ThinkingTime } from '../../pilots/pool.ts';
 import { rate } from '../../pilots/ratings.ts';
-import { loadRoster } from '../../tools/fights.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { readJson } from '../support/read-json.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import { SLOTS } from '../../src/config/abilities/index.ts';
 import type { GameConfig } from '../../src/config/types.ts';
@@ -253,7 +254,7 @@ test("fights that go the same way in the same arena make a rating less sure than
 });
 
 test('the same fight between guests goes the same way each time', async () => {
-  const roster = loadRoster(),
+  const roster = loadConfig(readJson),
     random: Entrant = {
       name: 'random',
       code: 'function think() { log(Math.random()); log(1); return { turn: Math.random() - 0.5, thrust: Math.random() < 0.3, primary: true }; }',
@@ -273,7 +274,7 @@ const withNothingToDieOf = <G extends GameConfig>(game: G): G => ({
 });
 
 test('a fight that nobody has won in time is a draw', async () => {
-  const roster = loadRoster(),
+  const roster = loadConfig(readJson),
     rules = { ...roster, game: withNothingToDieOf(roster.game) };
   const { points, seconds } = await flyBout(rules, [idle, idle], {
     seats: [0, 1],

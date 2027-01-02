@@ -1,7 +1,7 @@
 // Makes the JSON schemas in schemas/ from the config types in src/, so the types are the
 // only place that says what a config file may hold. The game checks every file it loads
 // against them (src/config/schema.ts), and editors use them for autocomplete (.vscode/settings.json).
-// tools/write-docs.ts writes them; unit/src/config/schema.test.ts fails while they are out of date.
+// tools/write-docs.ts writes them; unit/tools/config-schemas.test.ts fails while they are out of date.
 import { fileURLToPath } from 'node:url';
 import { createGenerator } from 'ts-json-schema-generator';
 import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from '../src/config/config-defaults.ts';

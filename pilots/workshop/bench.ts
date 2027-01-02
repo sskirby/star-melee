@@ -9,8 +9,9 @@ import { realpathSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Slot } from '../../src/config/types.ts';
-import { loadRoster } from '../../tools/fights.ts';
+import type { Config, Slot } from '../../src/config/types.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { readShipped } from '../../src/config/shipped-config.ts';
 import { COMPUTERS, type Bout, type Entrant, type Result } from '../bouts.ts';
 import { flyAll, type Limits } from '../pool.ts';
 import { deathsIn, KILLERS, table } from '../authors/brief.ts';
@@ -104,7 +105,7 @@ export class Workbench {
   /** What flies the fights. */
   private readonly flyBouts: typeof flyAll;
   readonly rivals: Record<string, string>;
-  private readonly roster: Awaited<ReturnType<typeof loadRoster>>;
+  private readonly roster: Config;
   /** The fight looked into last, as most are looked into more than once. */
   private last: { fight: number; flight: Flight } | null = null;
 
@@ -125,7 +126,7 @@ export class Workbench {
       );
     return new Workbench(folder, name, limits, flyBouts, state, {
       rivals: Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))),
-      roster: loadRoster(),
+      roster: loadConfig(readShipped),
     });
   }
 

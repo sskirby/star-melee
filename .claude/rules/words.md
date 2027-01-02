@@ -9,7 +9,7 @@ paths:
 Within an area a word means one thing, and a thing has one word, in names and in comments. It is the same word in the code, on the screen and in saved data.
 Never tell two concepts apart by two words that mean the same (a "battle" beside a "fight"): nobody can remember which is which. Say what differs ("final fight"). Another area may use the word for something else, where the context leaves no doubt
 (to draw is to put on the screen in `src/render/`). A new word for something that has one is a fault, and so is an old word with a second meaning. When you settle on one, add it here.
-`mise run lint` finds the words that were given up, if they hardly ever mean something else: add such a word to `RETIRED` in `tools/retired-words.ts` too.
+`mise run lint` finds the words that were given up, if they hardly ever mean something else: add such a word to `RETIRED` in `tools/lint/retired-words.ts` too.
 
 Words that stay as they are, also where the lists say otherwise: fields of `config/`, as players' tweaks name them (`everyShot`, `piercesRocks`), what copies such a field, the kinds of
 events that the config is looked up by (`explosion.shot`), and what pilots written by others see (`pilots/PILOTS.md`).

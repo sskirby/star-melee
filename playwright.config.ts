@@ -3,7 +3,7 @@
 // never touch the servers you test by hand. To run them in two checkouts at once, give each
 // its own E2E_PORT: on the same port, one would test the other's build.
 import { defineConfig, devices } from '@playwright/test';
-import { FONTS_ENV } from './tools/fonts.ts';
+import { FONTS_ENV } from './e2e/support/fonts.ts';
 
 const PORT = Number(process.env.E2E_PORT || 8790);
 

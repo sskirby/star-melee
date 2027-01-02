@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The folders with a lockfile and an .npmrc of their own. */
-export const FOLDERS = ['', 'services/', 'tools/stryker/'];
+export const FOLDERS = ['', 'services/', 'tools/testing/stryker/'];
 const REGISTRY = 'https://registry.npmjs.org/';
 const DAY = 24 * 60 * 60 * 1000;
 

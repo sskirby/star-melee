@@ -6,7 +6,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
-what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
+what a task runs in `mise.toml` (`node tools/testing/test.ts` for `mise run test`). Tasks: `serve`, `build`,
 `preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `rude-names-evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
@@ -97,6 +97,22 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`). Whose doing it was, if that is only for the record, comes last.
 Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, { from })`); and whoever makes it, for
 what makes something new, which lives with what it makes (`spawnProjectile(world, owner, ...)`, in `projectile/`), or with what leaves it behind (`projectile/payloads.ts`, `abilities/gear.ts`).
+
+### The directories of `tools/`
+
+`tools/` is the outermost layer: what we run from a command line, for the game or for the project. It may use anything, and nothing else uses it: `mise run lint` refuses that
+(but for tests about the tools and CI). When `src/`, `pilots/`, `services/`, a config file or any other test needs something from a tool, move that to where it belongs.
+A test may be run by a tool, and a config file may start one.
+
+| Directory | Holds |
+|---|---|
+| `fights/` | Fights without graphics: the balance simulator, the timing of a step, playing a reported fight again |
+| `lint/` | The linter, and its larger rules |
+| `pictures/` | Stills and clips of the game: the `/verify` kit, before and after, the demo reel, the icons |
+| `pull-requests/` | Stamps, waiting for CI, the merge queue, and what comes after a merge |
+| `testing/` | Running the tests, sharing them out on CI, finding what they miss, the TLA+ models |
+
+The dev server, the docs and the check of new libraries are in `tools/` itself. Their tests are at the same paths in `unit/tools/`.
 
 ### Where new code goes
 
@@ -219,15 +235,15 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
-  Also words that have given way to another (`tools/retired-words.ts`), functions above the only one that uses them (`tools/callers-first.ts`; not in tests), a bare `true`, `false` or `null` among arguments (`tools/bare-flags.ts`; not in tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
+- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/` or from `tools/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint/lint.ts`).
+  Also words that have given way to another (`tools/lint/retired-words.ts`), functions above the only one that uses them (`tools/lint/callers-first.ts`; not in tests), a bare `true`, `false` or `null` among arguments (`tools/lint/bare-flags.ts`; not in tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
   more than six parameters (but in models and textures) and a function of more than 60 lines (but in tests, models and textures).
 - `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
   It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.
   To blame a line on whoever wrote it, not on the commit that first formatted it: `git blame --ignore-revs-file .git-blame-ignore-revs <file>`.
 - `mise run test`: unit and integration tests, or those in the files and folders it is given (`mise run test unit/src/sim`). `mise run unit` and `mise run integration` run one kind. The browser tests are `mise run e2e`.
-- `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
-  records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
+- `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/testing/untested.ts`). The review runs it too, and
+  records on the PR how much it found: `mise exec -- node tools/testing/untested-record.ts sum` adds that up.
 - `mise run e2e`: browser tests (`e2e/<area>/*.spec.ts`, Playwright) on a build of
   their own. Run `npx playwright install chromium` once first. A server already on
   their port is tested instead, whatever it built, so set `E2E_PORT` to run them
@@ -238,8 +254,8 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
   the models or what checks them change (the `changes` job in `.github/workflows/test.yml`).
 
 The owner wants the whole wait on CI under two minutes; it was about three in December 2026, so add nothing slow. Its browser tests are shared out by how long the slow ones take: when the `ui` jobs
-end far apart, note the times again with `mise exec -- node tools/e2e-part.ts times <ids of three green runs>`.
-For the `unit` jobs it is `mise exec -- node tools/unit-part.ts times`, on an otherwise idle Linux machine. To wait for a PR's CI, run `mise run pr ci <number>` instead of polling GitHub or
+end far apart, note the times again with `mise exec -- node tools/testing/e2e-part.ts times <ids of three green runs>`.
+For the `unit` jobs it is `mise exec -- node tools/testing/unit-part.ts times`, on an otherwise idle Linux machine. To wait for a PR's CI, run `mise run pr ci <number>` instead of polling GitHub or
 reading logs: it ends when CI does, and shows each failed test with its error, and whether it is flaky.
 
 Whatever a command prints stays in an agent's context, so ours print little when all is well: the tests, only
@@ -249,7 +265,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 | Directory | Holds |
 |---|---|
-| `unit/` | Tests of one file, at its path: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts`, `unit/tools/pr.test.ts` for `tools/pr.ts`. More of them for one file have a subject after a dot: `online.leaving.test.ts`. (`unit/ci.test.ts` is about `.github/workflows/`.) |
+| `unit/` | Tests of one file, at its path: `unit/src/sim/claw/claw.test.ts` for `src/sim/claw/claw.ts`, `unit/tools/pull-requests/pr.test.ts` for `tools/pull-requests/pr.ts`. More of them for one file have a subject after a dot: `online.leaving.test.ts`. (`unit/ci.test.ts` is about `.github/workflows/`.) |
 | `integration/` | Tests that play the real `Game` without a browser (`openGame`), in areas named like the directories of `src/`, each file after what the player does |
 | `e2e/` | Browser tests, in the same areas |
 
@@ -293,7 +309,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   `mise run record-replays` and commit `unit/golden/replays.json`. If you
   meant to change no fight, the replay test failing means a bug, unless you added
   a ship or changed `hashWorld`.
-- **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/simulate.ts 40 <ship>`, here and
+- **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/fights/simulate.ts 40 <ship>`, here and
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
@@ -308,7 +324,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **The gauntlet's balance or points** change so much that new runs can't be compared with old ones: raise `SEASON`
   (`src/leaderboard/sent-run.ts`), which starts a new shared leaderboard. A run on that list is played again by GitHub on the release it was
   played on, so whatever a gauntlet fight starts with has to come from `GauntletRun.start` (`services/leaderboard/README.md`).
-  Smaller changes need nothing: the balance version on each run is counted from git (`tools/balance.ts`).
+  Smaller changes need nothing: the balance version on each run is counted from git (`src/leaderboard/balance-version.ts`).
 
 ### Random-case tests
 
@@ -333,7 +349,7 @@ Then run `/verify`, on the code as fixed.
 
 Run the `/verify` skill (`.claude/skills/verify/SKILL.md`) on every PR before
 reporting it ready: play the change in a real browser, look at it, and attach
-stills or a short clip to the report. It runs on `tools/verify-kit.ts`, with
+stills or a short clip to the report. It runs on `tools/pictures/verify-kit.ts`, with
 throwaway scripts and pictures in `.verify/` (git-ignored; never commit them).
 A PR that changes nothing the page loads (docs, tests, CI) needs no playing: its stamp says so.
 
@@ -353,7 +369,7 @@ move the balance. (Those go in the report of a PR that waits for the owner, too.
 CI fails on a merge commit in a PR. Rebase only your own branch, and before its last review, as a rebase with a conflict needs new stamps.
 There is no need to rebase just to keep up with `main`: the merge queue does that when a PR's turn comes.
 
-Never stamp a commit (`tools/stamp.ts`) for work that wasn't done on it. Merge with the `/merge` skill (`.claude/skills/merge/SKILL.md`), never by hand: it says
+Never stamp a commit (`tools/pull-requests/stamp.ts`) for work that wasn't done on it. Merge with the `/merge` skill (`.claude/skills/merge/SKILL.md`), never by hand: it says
 when a PR is ready, and what to do after the merge, when the live site fails its check or players meet new errors.
 
 ## Trying the game in a browser

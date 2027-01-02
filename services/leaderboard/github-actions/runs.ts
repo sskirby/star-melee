@@ -22,7 +22,7 @@ import { isSkill } from '../../../src/config/skill.ts';
 import type { PlayedRun } from '../../../src/leaderboard/gauntlet-replay.ts';
 import type { DayRun } from '../../../src/leaderboard/day.ts';
 import { ERASE } from '../cloudflare/erase.ts';
-import { balanceOf } from '../../../tools/balance.ts';
+import { balanceOf } from '../../../src/leaderboard/balance-version.ts';
 import { connectTo, type Query } from '../../shared/cloudflare.ts';
 import { report } from '../../shared/report.ts';
 import type { Verdict } from './replay-run.ts';

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- The tab icon: the home-screen icon (tools/icon.html) cut down to shapes
+  <!-- The tab icon: the home-screen icon (tools/pictures/icon.html) cut down to shapes
        that still read at 16px: the Talon Interceptor climbing to the upper
        left, its two engines firing, and the orange ringed planet. -->
   <rect width="512" height="512" rx="96" fill="#060c1c"/>

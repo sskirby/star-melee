@@ -23,24 +23,24 @@ depends = ["install"]
 run = "node tools/serve.ts --built"
 
 [tasks.test]
-description = "Run the unit and integration tests, or some of them, and print the failures (tools/test.ts); the browser tests are `e2e`"
+description = "Run the unit and integration tests, or some of them, and print the failures (tools/testing/test.ts); the browser tests are `e2e`"
 depends = ["install"]
-run = "node tools/test.ts"
+run = "node tools/testing/test.ts"
 
 [tasks.unit]
 description = "Run only the unit tests: each about one file, at the same path in unit/"
 depends = ["install"]
-run = "node tools/test.ts unit"
+run = "node tools/testing/test.ts unit"
 
 [tasks.integration]
 description = "Run only the integration tests: they play the whole game, without a browser"
 depends = ["install"]
-run = "node tools/test.ts integration"
+run = "node tools/testing/test.ts integration"
 
 [tasks.untested]
-description = "Break what this branch changed in src/ in small ways, and list what the tests about it don't notice (tools/untested.ts)"
+description = "Break what this branch changed in src/ in small ways, and list what the tests about it don't notice (tools/testing/untested.ts)"
 depends = ["install"]
-run = "node tools/untested.ts"
+run = "node tools/testing/untested.ts"
 
 [tasks.explore]
 description = "Try the random-case tests (unit/support/property.ts) on new cases, 50 times as many as `test` does"
@@ -53,9 +53,9 @@ depends = ["install"]
 run = "npx tsc -p ."
 
 [tasks.lint]
-description = "Find maths and colours written out by hand that have a name in the code, tests that wait for time to pass, files of src/ that import from a layer above theirs, files that are too long, and what Biome's linter finds; --fix rewrites the simple ones (tools/lint.ts)"
+description = "Find maths and colours written out by hand that have a name in the code, tests that wait for time to pass, files of src/ that import from a layer above theirs, anything that imports from tools/, files that are too long, and what Biome's linter finds; --fix rewrites the simple ones (tools/lint/lint.ts)"
 depends = ["install"]
-run = "node tools/lint.ts"
+run = "node tools/lint/lint.ts"
 
 [tasks.format]
 description = "Lay out the code with Biome, by the settings in biome.json; only these files or folders, if any are named"
@@ -64,7 +64,7 @@ run = "npx biome format --write"
 
 [tasks.simulate]
 description = "Run headless AI-vs-AI balance matches"
-run = "node tools/simulate.ts"
+run = "node tools/fights/simulate.ts"
 
 [tasks.pilots]
 description = "Rate pilots written by others against each other and the computer pilots (pilots/README.md)"
@@ -74,15 +74,15 @@ run = "node pilots/run.ts"
 [tasks.arena-fights]
 description = "Fly the fights that the pilot arena's page shows anew, or `check` how many still go as they did (pilots/README.md)"
 depends = ["install"]
-run = "node tools/arena-fights.ts"
+run = "node pilots/arena-fights.ts"
 
 [tasks.replay-fight]
-description = "Play the fight that came with an error in Sentry again, to see it fail (tools/replay-fight.ts)"
-run = "node tools/replay-fight.ts"
+description = "Play the fight that came with an error in Sentry again, to see it fail (tools/fights/replay-fight.ts)"
+run = "node tools/fights/replay-fight.ts"
 
 [tasks.bench]
 description = "Time the simulation step over headless AI-vs-AI fights (and print a hash of how they ended)"
-run = "node tools/bench.ts"
+run = "node tools/fights/bench.ts"
 
 [tasks.e2e]
 description = "Build, then run the browser UI tests on the build (needs `npx playwright install chromium` once)"
@@ -95,22 +95,22 @@ depends = ["install"]
 run = "npx playwright test --config playwright.live.config.ts"
 
 [tasks.stamp]
-description = "Mark a pull request's last commit as reviewed or verified, or check that it is (tools/stamp.ts)"
-run = "node tools/stamp.ts"
+description = "Mark a pull request's last commit as reviewed or verified, or check that it is (tools/pull-requests/stamp.ts)"
+run = "node tools/pull-requests/stamp.ts"
 
 [tasks.pr]
-description = "Wait for a pull request's CI, merge it when its turn comes, wait for the live site, or clean up after it (tools/pr.ts)"
-run = "node tools/pr.ts"
+description = "Wait for a pull request's CI, merge it when its turn comes, wait for the live site, or clean up after it (tools/pull-requests/pr.ts)"
+run = "node tools/pull-requests/pr.ts"
 
 [tasks.before-after]
 description = "Run a check from .verify/ on the game before and after this branch, and join their pictures side by side"
 depends = ["install"]
-run = "node tools/before-after.ts"
+run = "node tools/pictures/before-after.ts"
 
 [tasks.tla]
 description = "Model-check online play (tla/*.tla) with TLC, the TLA+ model checker"
 tools = { java = "temurin-21" } # only this task needs Java
-run = "node tools/tla.ts"
+run = "node tools/testing/tla.ts"
 
 [tasks.record-replays]
 description = "Re-record unit/golden/replays.json after a change that is meant to change how fights play out"

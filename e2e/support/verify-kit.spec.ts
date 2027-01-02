@@ -1,11 +1,11 @@
-// The kit that /verify checks are written with (tools/verify-kit.ts): it plays with real keys and takes pictures.
+// The kit that /verify checks are written with (tools/pictures/verify-kit.ts): it plays with real keys and takes pictures.
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gameState, noReflections } from './fixtures.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { openKit } from '../../tools/verify-kit.ts';
+import { openKit } from '../../tools/pictures/verify-kit.ts';
 import { plainPictures } from './fakes/painter.ts';
 
 // Small: software GL pays per pixel.
