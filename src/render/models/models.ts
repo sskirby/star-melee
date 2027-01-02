@@ -17,6 +17,7 @@ import { PLATING_SIZE, PLATING_KINDS, type PlatingKind } from '../textures/plati
 import { markLive, markMoving, mergeHull } from './hull-merge.ts';
 import { runJob } from '../textures/texture-jobs.ts';
 import { HULLS } from './hulls/index.ts';
+import { bothHalves } from './shapes.ts';
 import { FALLBACK_HULL, isHullType } from '../../config/hull-names.ts';
 import type { Color, ModelConfig, ShipConfig } from '../../config/types.ts';
 import type { Ship } from '../../sim/world/world.ts';
@@ -372,12 +373,7 @@ function outline(points: [number, number][]): THREE.Shape {
 }
 /** Outline mirrored across the X axis: give the +Y half from nose to tail. */
 function mirrored(half: [number, number][]): THREE.Shape {
-  const back = half
-    .slice()
-    .reverse()
-    .map(([x, y]): [number, number] => [x, -y])
-    .filter(([, y], i) => !(i === 0 && y === 0));
-  return outline([...half, ...back]);
+  return outline(bothHalves(half));
 }
 /** Extrude a shape into a slab of `depth`, centred on z = 0, with rounded edges. */
 function slab(shape: THREE.Shape, depth: number, bevel = depth * 0.35, bevelSegments = 2): THREE.ExtrudeGeometry {

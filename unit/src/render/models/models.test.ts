@@ -366,6 +366,20 @@ function volumeHeld(m: THREE.Mesh): number | null {
   return [...edges.values()].some((n) => n !== 0) ? null : volume;
 }
 
+/** How far the nearest corner of a hull is from where a flame starts, in radii of the flame. */
+function fromItsEngine(hull: THREE.Object3D, [x, y, z = 0, r = 0.1]: number[]): number {
+  hull.updateMatrixWorld(true);
+  const flame = new THREE.Vector3(x, y, z),
+    v = new THREE.Vector3();
+  let nearest = Infinity;
+  for (const m of meshesIn(hull)) {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++)
+      nearest = Math.min(nearest, flame.distanceTo(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)));
+  }
+  return nearest / r;
+}
+
 const whereIs = (o: THREE.Object3D) =>
   o
     .getWorldPosition(new THREE.Vector3())
@@ -405,6 +419,12 @@ for (const cfg of ships) {
       const volume = volumeHeld(m);
       if (volume !== null) assert.ok(volume > -1e-7, `a part at ${whereIs(m)} is inside out`);
     }
+  });
+
+  test(`${cfg.name}: its flames come out of its engines`, () => {
+    const { group, engines } = hullAlone();
+    assert.ok(engines.length > 0);
+    for (const engine of engines) assert.ok(fromItsEngine(group, engine) < 0.75, `a flame at ${engine} has no engine`);
   });
 
   test(`${cfg.name}: everything its animation changes is marked as moving or live`, () => {

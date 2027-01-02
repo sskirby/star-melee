@@ -25,12 +25,21 @@ const SMALLER = SQUARE.map(([x, y]): [number, number] => [x / 2, y / 2]);
 /** What a block from one of these to the other holds: a pyramid without its tip. */
 const HOLDS = (4 + 1 + 2) / 3;
 
-test('a sloped block is closed, and its faces point outwards', () => {
-  assert.ok(Math.abs(volume(slopedBlock(SQUARE, SMALLER, 0, 1)) - HOLDS) < 1e-6);
+// (Neither end is at height 0, where a face adds nothing to the volume: it could be missing.)
+test('every face of a sloped block is there and points outwards', () => {
+  assert.ok(Math.abs(volume(slopedBlock(SQUARE, SMALLER, 1, 2)) - HOLDS) < 1e-6);
+});
+
+test('every face of a sloped block is lit from the side that it faces', () => {
+  const { position, normal } = slopedBlock(SQUARE, SMALLER, -0.5, 0.5).attributes;
+  for (let i = 0; i < position.count; i++) {
+    const fromMiddle = new THREE.Vector3().fromBufferAttribute(position, i);
+    assert.ok(fromMiddle.dot(new THREE.Vector3().fromBufferAttribute(normal, i)) > 0.1);
+  }
 });
 
 test('a sloped block faces outwards as well if its outlines go round the other way', () => {
-  const block = slopedBlock([...SQUARE].reverse(), [...SMALLER].reverse(), 0, 1);
+  const block = slopedBlock([...SQUARE].reverse(), [...SMALLER].reverse(), 1, 2);
   assert.ok(Math.abs(volume(block) - HOLDS) < 1e-6);
 });
 

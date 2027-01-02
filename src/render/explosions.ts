@@ -386,20 +386,19 @@ export class Explosions {
     const rootInv = this.root.matrixWorld.clone().invert(),
       parts = solidParts(body).slice(0, this.cfg.maxPieces);
     for (const { geometry, material, matrix, own } of parts) {
-      const piece = new THREE.Mesh(geometry, wreckOf(material, geometry));
-      new THREE.Matrix4().multiplyMatrices(rootInv, matrix).decompose(piece.position, piece.quaternion, piece.scale);
-      this.addDebris(piece, at, size, drift, own);
+      const piece = new THREE.Mesh(geometry, wreckOf(material, geometry)),
+        isReshaped = placeAt(piece, new THREE.Matrix4().multiplyMatrices(rootInv, matrix));
+      this.addDebris(piece, at, size, drift, own || isReshaped);
     }
-    if (parts.length)
-      for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, at, size, drift);
+    if (parts.length) for (const shard of this.shardsOf(body, parts[0], size)) this.addDebris(shard, at, size, drift);
   }
 
   /** Extra jagged fragments from all over a hull, so that even simple ones shatter convincingly. One at a time: each is thrown by the same chance (`rng`) that shapes the next. */
-  private *shardsOf(body: THREE.Object3D, hull: THREE.MeshStandardMaterial, size: number): Generator<Debris['obj']> {
+  private *shardsOf(body: THREE.Object3D, hull: HullPiece, size: number): Generator<Debris['obj']> {
     const rng = this.rng,
       { min, max } = new THREE.Box3().setFromObject(body);
     for (let i = 0; i < this.cfg.extraShards; i++) {
-      const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, wreckOf(hull, SHARD));
+      const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, shardPaint(hull));
       const k = size * (0.03 + rng() * 0.05);
       piece.scale.set(k * (0.6 + rng()), k * (0.4 + rng() * 0.5), k * (0.2 + rng() * 0.3));
       piece.position.set(lerp(min.x, max.x, rng()), lerp(min.y, max.y, rng()), 0);
@@ -700,6 +699,23 @@ function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeo
   const wreck = material.clone();
   wreck.vertexColors &&= !!geometry.attributes.color;
   return wreck;
+}
+
+/** A material of its own for a shard of this part of a hull. Shards have no corner colours, so one of a painted part is as its first corner. */
+function shardPaint({ geometry, material }: HullPiece): THREE.MeshStandardMaterial {
+  const wreck = wreckOf(material, SHARD),
+    paint = geometry.attributes.color;
+  if (material.vertexColors && paint) wreck.color.multiply(new THREE.Color().fromBufferAttribute(paint, 0));
+  return wreck;
+}
+
+/** Puts a piece where `matrix` says. What no position, turn and scale can say (a shear) goes into a shape of its own: true if it needed one. */
+function placeAt(piece: THREE.Mesh, matrix: THREE.Matrix4): boolean {
+  matrix.decompose(piece.position, piece.quaternion, piece.scale);
+  piece.updateMatrix();
+  const isThere = piece.matrix.elements.every((n, i) => Math.abs(n - matrix.elements[i]) < 1e-3);
+  if (!isThere) piece.geometry = piece.geometry.clone().applyMatrix4(piece.matrix.invert().multiply(matrix));
+  return !isThere;
 }
 
 const range = (rng: Rng, [a, b]: Range) => a + rng() * (b - a);

@@ -3,7 +3,7 @@
 // goes round over it all. Three graduated time rings turn about the box like a gimbal.
 //
 // What moves costs a draw call each, so the front wheels of the sides that show turn, most of them on top, which is
-// what a fight shows. The layers behind stand still. All the metal is one material, its tones painted on.
+// what a fight shows. The layers behind stand still. The metal is one colour throughout, its tones painted on.
 
 import * as THREE from 'three';
 import { PI } from './kit.ts';
@@ -127,7 +127,7 @@ function train(
   return wheels;
 }
 /** A wheel of this many teeth that touches another, in this direction from it. */
-function meshedWith(next: Wheel, teeth: number, towards: number): Wheel {
+export function meshedWith(next: Wheel, teeth: number, towards: number): Wheel {
   const apart = radiusOf(next.teeth) + radiusOf(teeth),
     tooth = ((towards - next.turned) * next.teeth) / FULL_TURN;
   return {
