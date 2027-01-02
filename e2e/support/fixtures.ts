@@ -190,6 +190,7 @@ export const savedBeforeLoad = (page: Page, files: object, configVersion?: numbe
  * does all its work (shapes and shaders sent, draw calls made and counted), but the draw calls stop there.
  * The software GPU works through them later, on the time of whichever test runs next. Clearing and copying
  * the frame's buffers stop too: left in, they held the next page up for 25 seconds on CI.
+ * Its canvas keeps the size it has on the GPU, whatever the window's: for a new one the whole page stands still until the GPU's process answers.
  * (Give it the context if the test opens the page that draws by a link.)
  */
 export async function noPixels(page: Page | BrowserContext): Promise<void> {
@@ -205,6 +206,17 @@ export async function noPixels(page: Page | BrowserContext): Promise<void> {
     ] as const) {
       WebGL2RenderingContext.prototype[call] = () => {};
     }
+    const getContext = HTMLCanvasElement.prototype.getContext as (kind: string, ...more: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+      const context = getContext.call(this, kind, ...more);
+      // (As plain values they still say what size the game gave it.)
+      if (kind === 'webgl2' && !Object.hasOwn(this, 'width'))
+        Object.defineProperties(this, {
+          width: { value: this.width, writable: true },
+          height: { value: this.height, writable: true },
+        });
+      return context;
+    } as typeof HTMLCanvasElement.prototype.getContext;
   });
 }
 
