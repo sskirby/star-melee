@@ -117,7 +117,10 @@ test("the guest's input delay follows the lag, and the host's stays short", asyn
   r.ready();
   // 10 + 30 ms is under net.minInputDelayMs: 50 ms, 6 ticks (12 = net.inputDelayMs, before anything is measured).
   const delays = () => [r.host, r.guest].map((g) => g.online!.hostTicks!.delayTicks);
-  assert.deepEqual([r.host.online!.start!.delayTicks, r.guest.online!.start!.delayTicks, ...delays()], [6, 6, 6, 6]);
+  assert.deepEqual(
+    [r.host.online!.match!.start.delayTicks, r.guest.online!.match!.start.delayTicks, ...delays()],
+    [6, 6, 6, 6],
+  );
   const between = (least: number, most: number, why: string) => {
     const [host, guest] = delays();
     assert.equal(host, 6);

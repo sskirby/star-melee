@@ -594,7 +594,7 @@ test('the computer flies for a player who leaves too', async () => {
 
 test('a player who is back after losing the connection has the same seat', async () => {
   const { r, back } = await thirdBack();
-  assert.deepEqual([back.online!.me, back.state, back.online!.flies], [2, 'playing', 2]);
+  assert.deepEqual([back.online!.me, back.state, back.online!.match!.flies], [2, 'playing', 2]);
   assert.ok(!r.host.seating.crowd[2].covered);
 });
 
@@ -657,7 +657,7 @@ test('a player who is still gone when the melee ends has lost their seat, and th
   finish(r);
   assert.equal(names(r.host), 'ABD');
   assert.equal(r.watchers[0].online!.me, 2);
-  assert.equal(r.watchers[0].online!.flies, 3);
+  assert.equal(r.watchers[0].online!.match!.flies, 3);
   assert.deepEqual(
     r.all((g) => g.world!.winner),
     Array(3).fill(ownSide(shipNumber(0))),
@@ -930,7 +930,7 @@ test("guests know that the host looks elsewhere: they wait for it longer, and ca
   r.settle();
   r.run(10);
   for (const g of [r.guest, third]) {
-    assert.deepEqual([g.online!.theirAway, g.online!.wentAway[0], g.online!.patience], [true, true, 60_000]);
+    assert.deepEqual([g.online!.theirAway, g.online!.match!.wentAway[0], g.online!.patience], [true, true, 60_000]);
     g.togglePause();
   }
   r.settle();

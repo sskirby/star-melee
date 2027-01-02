@@ -47,7 +47,7 @@ for (const who of ['host', 'guest'] as const)
     const r = await countingDown();
     skip(r[who]);
     r.run(60);
-    assert.ok(r[who].readyInCountdown(shipNumber(r[who].online!.flies)));
+    assert.ok(r[who].readyInCountdown(shipNumber(r[who].online!.match!.flies)));
     assert.equal(Math.max(...times(r)), 0);
   });
 

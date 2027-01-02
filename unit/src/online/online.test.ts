@@ -283,7 +283,7 @@ async function atOwnIntervals(): Promise<Room> {
 /** Which of these the guest would take for `field` of a start from the host. */
 function taken(r: Room, field: 'hashEvery' | 'countdown', values: unknown[]): unknown[] {
   const o = r.guest.online!;
-  return values.filter((value) => checkStart(o.game, { ...o.start!, type: 'start', [field]: value }));
+  return values.filter((value) => checkStart(o.game, { ...o.match!.start, type: 'start', [field]: value }));
 }
 
 test("every screen compares fingerprints as often as the host's settings say, whatever its own", async () => {
@@ -613,7 +613,10 @@ test('a "ready" the guest sent before the match began does not start the rematch
 test("the result of a gauntlet's fight means nothing in a duel, numbered or not", async () => {
   const r = await duelUnderway();
   for (const k of [0, undefined]) r.guest.online!.receive({ type: 'duel', k, crew: [3, 0] });
-  assert.deepEqual([r.guest.state, r.guest.online!.hostTicks !== null, r.guest.online!.results], ['playing', true, []]);
+  assert.deepEqual(
+    [r.guest.state, r.guest.online!.hostTicks !== null, r.guest.online!.match!.results],
+    ['playing', true, []],
+  );
 });
 
 test('someone who comes to watch once a duel is over sees how it ended', async () => {

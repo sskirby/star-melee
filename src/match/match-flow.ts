@@ -384,7 +384,7 @@ export abstract class MatchFlow {
   playersHere(): ShipNumber[] {
     return this.controllers
       .flatMap((c, i) =>
-        'human' in c && (!this.online || (!this.spectating && i === this.online.flies)) ? [shipNumber(i)] : [],
+        'human' in c && (!this.online || (!this.spectating && i === this.online.match?.flies)) ? [shipNumber(i)] : [],
       )
       .sort((a, b) => this.playerAt(a) - this.playerAt(b));
   }
@@ -398,7 +398,7 @@ export abstract class MatchFlow {
   /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is lost from an online gauntlet counts, though the computer flies on for them (OnlineGauntlet.wingman). */
   people(): ShipNumber[] {
     // (Online the computers' ships take their keys as people's do, from the host.)
-    const pilots = this.online?.start?.pilots;
+    const pilots = this.online?.match?.start.pilots;
     return this.controllers.flatMap((c, i) =>
       'human' in c &&
       !((this.coop.run && i > 1) /* (online its computers' keys come from the host) */) &&
@@ -1116,7 +1116,7 @@ export abstract class MatchFlow {
 
   /** How many seconds are counted down before the fight on screen begins, or goes on after a pause, or with a player in another ship (CampaignMode): for whoever flies here to get ready and find their ship. Online it is the host's, for everyone. */
   private get countdownSeconds(): number {
-    if (this.online) return this.online.start!.countdown * this.world!.dt;
+    if (this.online) return this.online.match!.start.countdown * this.world!.dt;
     return this.playersHere().length ? this.config.campaign.countdown : 0;
   }
 

@@ -103,8 +103,8 @@ test('a guest back from a page of its own gets the match where it stood', async 
       back.state,
       back.online!.matches,
       back.tracked,
-      back.online!.resumed,
-      host.resumed,
+      back.online!.match!.resumed,
+      host.match!.resumed,
       r.watchers[0].online!.guestLost,
     ],
     ['playing', 1, 0, true, true, false],
@@ -122,7 +122,7 @@ test('a match that a guest came back to is paused on every screen', async () => 
 test('a guest who came back resumes the fight, which goes on in step', async () => {
   const { r, time } = await goingOn();
   assert.ok(r.host.world!.time > time + 3);
-  assert.equal(r.host.online!.resumed, false);
+  assert.equal(r.host.online!.match!.resumed, false);
   inStep(r);
 });
 
@@ -695,7 +695,7 @@ test('spectators hear that the guest is lost, also those who come during the wai
 test('spectators hear that the guest is back to a paused match, also those who come only then', async () => {
   const r = await watchedOnceBack();
   assert.deepEqual(
-    r.watchers.map((w) => [w.online!.guestLost, w.online!.resumed, w.online!.hostTicks!.paused]),
+    r.watchers.map((w) => [w.online!.guestLost, w.online!.match!.resumed, w.online!.hostTicks!.paused]),
     Array(3).fill([false, true, true]),
   );
 });
@@ -705,7 +705,7 @@ test('spectators hear that the match a guest came back to has been resumed', asy
   resume(r.host);
   r.run(30);
   assert.deepEqual(
-    r.watchers.map((w) => w.online!.resumed),
+    r.watchers.map((w) => w.online!.match!.resumed),
     [false, false, false],
   );
 });
@@ -713,14 +713,14 @@ test('spectators hear that the match a guest came back to has been resumed', asy
 test('a guest who comes back once the connection has slowed down starts with an input delay for that', async () => {
   const r = await withToken();
   const host = r.host.online!,
-    first = host.start!.delayTicks;
+    first = host.match!.start.delayTicks;
   r.hostLink.drop();
   const back = await browser();
   r.rejoin(back);
   for (let i = 0; i < 2; i++) host.measured(165); // (as the pings that came before the guest had our config)
   r.settleTo(() => !!back.online!.hostTicks, 'the guest is back in the match');
   assert.equal(first, 12);
-  assert.equal(back.online!.start!.delayTicks, 24, '165 + 30 ms');
+  assert.equal(back.online!.match!.start.delayTicks, 24, '165 + 30 ms');
   resume(back);
   r.run(120);
   assert.ok(host.hostTicks!.tick > 48);

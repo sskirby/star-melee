@@ -35,7 +35,6 @@ interface FightTicks {
 export interface OnlineRoom extends SeatingRoom {
   readonly link: Link;
   readonly code: string;
-  readonly flies: PlayerNumber;
   readonly melee: (SeatingRoom['melee'] & { readonly seatIds: string[] }) | null;
   readonly gauntlet: {
     readonly alone: boolean;
@@ -48,7 +47,10 @@ export interface OnlineRoom extends SeatingRoom {
   };
   readonly work: { run<T>(part: () => T): T; check(): void };
   readonly pace: { readonly waitShown: number };
-  readonly start?: { readonly countdown: number; readonly pilots?: readonly { readonly human: boolean }[] };
+  readonly match: {
+    readonly flies: PlayerNumber;
+    readonly start: { readonly countdown: number; readonly pilots?: readonly { readonly human: boolean }[] };
+  } | null;
   readonly sharedMatchId: string | null;
   readonly sameAgain: boolean;
   readonly paused: boolean;

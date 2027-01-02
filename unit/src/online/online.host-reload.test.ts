@@ -452,7 +452,7 @@ test("a melee goes on after the host's reload, the same on every screen", async 
 
 test("the running score of a melee outlasts the host's reload", async () => {
   const r = await melee();
-  r.host.online!.tallyBefore = { ...r.host.online!.tallyBefore, wins: [1, 2, 0] };
+  r.host.online!.match!.tallyBefore = { ...r.host.online!.match!.tallyBefore, wins: [1, 2, 0] };
   await reloaded(r);
   const here = await meleeBack(r);
   assert.deepEqual(

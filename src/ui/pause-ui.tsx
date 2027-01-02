@@ -93,14 +93,14 @@ export function pauseNote(g: Game): string {
   const o = g.online,
     by = o?.pausedBy;
   if (!o?.hostTicks || by === undefined) return '';
-  const what = o.wentAway[by] ? 'switched away, so the game is paused.' : 'paused the game.';
+  const what = o.match!.wentAway[by] ? 'switched away, so the game is paused.' : 'paused the game.';
   if (o.watching)
-    return o.resumed
+    return o.match!.resumed
       ? `${o.nameOf(PLAYER_2)} is back. The game goes on once a player resumes it.`
       : `${o.nameOf(playerNumber(by))} ${what}`;
   if (o.theirAway) return `${o.opponent} switched away. You can go on once they are back.`;
   if (o.inMelee) return `${by === o.me ? 'You' : o.nameOf(playerNumber(by))} ${what} Any player can resume.`;
-  if (o.resumed)
+  if (o.match!.resumed)
     return `${o.isHost ? `${o.opponent} is back.` : 'You are back in the fight.'} Either of you can resume.`;
   return `${by === o.me ? 'You' : o.opponent} ${what} Either of you can resume.`;
 }

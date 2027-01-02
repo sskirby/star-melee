@@ -144,12 +144,12 @@ test('nothing out of turn is said in a whole run online', async () => {
 
 test('ready after a run begins a new one', async () => {
   const r = await runLost(),
-    { seed } = r.host.online!.start!;
+    { seed } = r.host.online!.match!.start;
   r.ready();
   r.run(30);
   inStep(r);
   assert.deepEqual(
-    [r.host.coop.run!.won, r.guest.online!.gauntlet.taken, r.host.online!.start!.seed],
+    [r.host.coop.run!.won, r.guest.online!.gauntlet.taken, r.host.online!.match!.start.seed],
     [0, [], seed],
     '(the tests draw one seed)',
   );

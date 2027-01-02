@@ -137,7 +137,7 @@ export class OnlineGauntlet {
       r = resultOf(world);
     const duel: NetMessage = {
       type: 'duel',
-      k: session.results.length,
+      k: session.match!.results.length,
       crew: r.crew,
       ...(r.failed && { failed: true }),
     };
@@ -200,7 +200,7 @@ export class OnlineGauntlet {
     session.ahead = session.seat = null;
     session.away = [false, false];
     session.pace.goOn();
-    session.resumed = g.waitMenu = false;
+    session.match!.resumed = g.waitMenu = false;
     g.stranded = null;
   }
 
@@ -257,7 +257,7 @@ export class OnlineGauntlet {
   /** Alone: what each ship does in the next step. */
   inputsAlone(): Input[] {
     return this.game.world!.ships.map((_, i) =>
-      i === this.session.flies ? this.session.localInput() : this.pilots[i].update(),
+      i === this.session.match!.flies ? this.session.localInput() : this.pilots[i].update(),
     );
   }
 
@@ -377,7 +377,13 @@ export class OnlineGauntlet {
   /** The host's word on how each fight ended, so both screens agree. */
   private duelEnded(msg: Came<'duel'>): void {
     const { session, game: g } = this;
-    if (session.isHost || g.state !== 'playing' || !g.world || !session.inParts || msg.k !== session.results.length) {
+    if (
+      session.isHost ||
+      g.state !== 'playing' ||
+      !g.world ||
+      !session.inParts ||
+      msg.k !== session.match!.results.length
+    ) {
       session.outOfTurn(msg);
       return;
     }

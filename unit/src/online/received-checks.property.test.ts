@@ -398,7 +398,8 @@ const ackedBy = (hostTicks: HostTicks) => (hostTicks.guests[0] ?? hostTicks).ack
 
 /** What the session keeps of what it was told is what it can use. */
 function keepsOnlySense({ online: session, world, coop }: FakeGame) {
-  const { hostTicks, start, watchers, rtts, final, results, me } = session!;
+  const { hostTicks, match, watchers, rtts, me } = session!,
+    { start, final = null, results = [] } = match ?? {};
   assert.ok(whole(watchers, 0), `${watchers} watching`);
   assert.ok(
     rtts.every((ms) => ms >= 0 && ms < Infinity),
@@ -451,7 +452,7 @@ function asItWas(g: FakeGame) {
     picked: g.coop.run?.picked.slice(),
     won: g.coop.run?.won,
     taken: session.gauntlet.taken.length,
-    fought: session.results.length,
+    fought: session.match?.results.length ?? 0,
     keys: hostTicks && [...hostTicks.inputs, hostTicks.own].map((k) => [...k]),
     acked: hostTicks ? ackedBy(hostTicks) : 0,
     watching: session.watcherCount,
@@ -488,7 +489,7 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
     assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
   if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
   if (m.type === 'match' && g.coop.run)
-    assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
+    assert.equal(session.match!.results.length, (m.duels as unknown[]).length, 'fights left out');
   if (m.type === 'start') assert.equal(m.config, session.fingerprint, 'a match under another config');
   if (m.type === 'pick')
     assert.deepEqual([!!m.ready, session.otherHasOurRules], [true, true], 'the guest is not ready for this game');

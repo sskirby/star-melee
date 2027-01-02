@@ -20,7 +20,7 @@ Only the owner decides to rename one all the same, as with what is now a telepor
 | Write | For | Not |
 |---|---|---|
 | fight | From the first step to the result | battle, or match, which can be several fights |
-| match | What players start and get the result of (`MatchFlow`, `MatchUsage`): a whole run of the gauntlet, with all its fights, or in any other mode one fight. A campaign isn't one: each of its fights is | fight, which is what goes on in the arena |
+| match | What players start and get the result of (`MatchFlow`, `MatchUsage`, and what a browser knows of one online: `OnlineMatch`): a whole run of the gauntlet, with all its fights, or in any other mode one fight. A campaign isn't one: each of its fights is | fight, which is what goes on in the arena |
 | side | Who fights together (`Side`, `src/sim/world/sides.ts`). Against what the game sends they are `OURS` and `THEIRS`, in a melee the `BLUE_TEAM` and the `ORANGE_TEAM`, and nobody's is `NO_SIDE` | a bare 0, 1 or -1 |
 | roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
 | gamble | The ability that does one of several things by chance (the Chance Engine), its event and its sound | improbability, but in the campaign's "Improbable cargo" and in what pilots written by others see |

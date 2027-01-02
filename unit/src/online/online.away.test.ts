@@ -145,7 +145,7 @@ test('a pause by a player who looked away before the match, or in the last one, 
   r.run(30);
   pause(r.guest);
   r.run(30);
-  assert.deepEqual([r.host.online!.hostTicks!.pausedBy, r.host.online!.wentAway], [1, [false, false]]);
+  assert.deepEqual([r.host.online!.hostTicks!.pausedBy, r.host.online!.match!.wentAway], [1, [false, false]]);
 });
 
 /** The host looks elsewhere, and the guest is ready in the picker. */
@@ -356,7 +356,7 @@ for (const who of ['host', 'guest'] as const) {
     const { r, gone, stays, me, at } = await backInSight();
     assert.ok(allPaused(r));
     assert.deepEqual(
-      [stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]],
+      [stays.online!.theirAway, stays.online!.match!.wentAway[me], gone.online!.match!.wentAway[me]],
       [false, true, true],
     );
     assert.equal(gone.world!.time, at);
@@ -366,7 +366,7 @@ for (const who of ['host', 'guest'] as const) {
     const { r, stays, me, at } = await backInSight();
     resume(stays);
     r.run(60);
-    assert.ok(r.all((g) => g).every((g) => !g.online!.hostTicks!.paused && !g.online!.wentAway[me]));
+    assert.ok(r.all((g) => g).every((g) => !g.online!.hostTicks!.paused && !g.online!.match!.wentAway[me]));
     assert.ok(stays.world!.time > at);
     inStep(r);
   });
