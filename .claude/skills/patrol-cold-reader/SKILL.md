@@ -29,7 +29,7 @@ If an earlier pull request of this patrol is still open, finish that one instead
 - Start one agent of type Explore on model sonnet. That type isn't given `CLAUDE.md`, which would spoil the test. Its whole prompt: "Your instructions are in /tmp/cold-reading/reader.md. Read that
   file and follow it exactly." Add nothing about the code, our words or earlier findings.
 - If its answer says under COLD that it was told something about the program's code or names, note that in the log: its score doesn't count.
-- Once it has answered in full, run `node tools/patrols/cold-reader.ts done /mnt/project-files/cold-reader/read.json /tmp/cold-reading`. If it failed or stopped halfway, don't: then the same code
+- Once it has answered in full, run `node tools/patrols/cold-reader.ts done /mnt/project-files/cold-reader/read.json /tmp/cold-reading`. If it failed, stopped halfway or says under READ that it skipped some, don't: then the same code
   comes up again the next night.
 
 Check every finding you want to use in the code yourself. Drop what isn't so, what is only taste, and what `.claude/rules/words.md` or the notes say was decided: a cold reader can't know that. Compare
