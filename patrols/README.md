@@ -39,7 +39,7 @@ A patrol works by `CLAUDE.md` and its skills for reviewing, verifying and mergin
 - Use `gh api` (REST) for GitHub: the cloud refuses the rest of `gh`.
 - Put your patrol's label on each pull request and issue that you open or finish: `gh api repos/sskirby/star-melee/issues/<number>/labels -f 'labels[]=patrol: bug hunter'`.
 - Leave out what an open pull request or a thread at work (`list_threads`) is already changing.
-- A bug that you find on the way: fix it in a pull request of its own if it is small and clear. If not, open a GitHub issue labelled `backlog`, where the backlog fixer looks, unless there is one.
+- A bug that you find and don't fix becomes a GitHub issue labelled `backlog`, where the backlog fixer looks, unless there is one. Of those you find on the way, fix only the small and clear ones, in a pull request of their own. If the fix changes how the game looks, sounds, feels or is balanced, it waits for the owner.
 - What `CLAUDE.md` says to ask the owner first, ask with a decision card, and leave the pull request open. The rules of the linter (`tools/lint/`, `biome.json`), `tools/library-age.ts` and `tools/testing/untested.ts` are checks too. If auto mode blocks a merge that it allows, ask the coordinator for the owner's own messages (`patrol.md` names them) and try once more.
 - Tell the owner about a security hole in the project, never on GitHub.
 - Write the log line that your skill asks for, newest first.

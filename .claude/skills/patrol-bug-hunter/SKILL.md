@@ -27,7 +27,7 @@ Every night, whatever tonight's part is, with `mise run explore` ("Random-case t
 
 For about an hour at most: read the code of that part, and play it, with throwaway scripts on the real game in Node (`integration/support/bare-game.ts`, `unit/src/sim/arena.ts`,
 `unit/src/online/room.ts`) and in a headless browser (`tools/pictures/verify-kit.ts`). Try what players do and tests don't: odd orders of events, pauses, rematches, slow or lost connections, small
-screens, extreme ships and tweaks. A bug counts only once you have made it happen. Leave out matters of taste.
+screens, extreme ships and tweaks. A bug counts only once you have made it happen. Leave out matters of taste, and what is already among the `backlog` issues.
 
 ## On an iPhone too
 

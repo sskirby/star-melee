@@ -43,13 +43,13 @@ Never mix these kinds:
 If a library breaks something and the mend isn't small, leave it out and say so. If the saved fights change, leave it out too. For three.js, React, Vite, Tailwind or CodeMirror compare the game's
 pictures before and after (`mise run before-after`).
 
-Take out of each `.npmrc` any `min-release-age-exclude[]` line whose version is a week old by now.
+Take out the exemptions in each `.npmrc` that are no longer needed.
 
 ## Merging
 
-You may merge the small pull request yourself, also when one of its updates closes a security hole (which `CLAUDE.md` would have you ask about), if that version has been out for a week like the rest.
-Leave open for the owner: the major and the CI pull request, a security fix that skipped the wait, and any where something was odd or surprising: a warning sign, a visible change in the game, or a
-change of our code beyond a line or two.
+You may merge the small pull request yourself, by the rules in `CLAUDE.md`, also when one of its updates closes a security hole (which `CLAUDE.md` would have you ask about), if that version has been
+out for a week like the rest. Leave open for the owner: the major and the CI pull request, a security fix that skipped the wait, and any where something was odd or surprising: a warning sign, a
+visible change in the game, or a change of our code beyond a line or two.
 
 ## Afterwards
 

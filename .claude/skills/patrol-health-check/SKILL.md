@@ -62,11 +62,11 @@ Notes to read: `health-log.md`, `flaky-tests.md` and `sentry-queries.md`.
   the daily ones and the size; for 10: how many warnings, and the most common one; for 11: online games of the last 7 days that went well, played on and went wrong, with the troubles), and what
   differed in 12.
 - For each flaky test that `flaky-tests.md` doesn't show as already fixed or under way, message the coordinator with the test's name and the link, and ask for a thread to fix it.
-- For each new live error that is a bug in the game, open an issue saying what goes wrong, the likely cause and Sentry's short id; the backlog fixer runs an hour after you and can take it. Leave out
-  anything about the player. If it stops people from playing, message the coordinator and ask for a thread at once. Treat a rise in warnings that turns out to be our fault the same way, and online
-  games that go wrong through our fault too.
+- For each new live error that is a bug in the game, open a `backlog` issue saying what goes wrong, the likely cause and Sentry's short id; the backlog fixer runs an hour after you and can take it.
+  Leave out anything about the player. If it stops people from playing, message the coordinator and ask for a thread at once. Treat a rise in warnings that turns out to be our fault the same way, and
+  online games that go wrong through our fault too.
 - If something is wrong with the leaderboard, treat it the same way: an issue for a bug that can wait, and a thread at once, asked of the coordinator, if runs are stuck, can't be sent, or are no
-  longer deleted. Don't start the check or change the database yourself.
+  longer deleted. A way to cheat is a security hole. Don't start the check or change the database yourself.
 - Resolve Sentry issues that are dealt with, as an open one can hide a new failure from the owner, who is mailed about new ones (how: `sentry-queries.md`). Only two kinds: a false alarm that you have
   shown to be one, such as an agent's own test, and an error whose fix is merged and live and that hasn't happened since on that release or a later one. Leave every other issue open, and leave the
   live-site check's own error (STAR-MELEE-6) open, as it comes back with each deploy. Name each one that you resolved, and why, in the health log.

@@ -11,7 +11,7 @@ First read `patrols/README.md`: its rules for every patrol go for you too. Your 
 Tonight, find the one thing that would speed up the test suite most, and do it without losing any coverage.
 
 Many agents work in parallel and all share CI, so its machines are the bottleneck. Review agents also run the unit tests over and over in their own containers. So three numbers count: how long a pull
-request waits for CI (goal: under two minutes), the machine time one CI run uses in all, and how long `mise run test` takes.
+request waits for CI, the machine time one CI run uses in all, and how long `mise run test` takes.
 
 Notes to read: `test-speeder-log.md`, and what was tried and didn't help: `ci-speed.md`, `unit-test-speed.md`, `browser-tests-to-unit.md`, `e2e-cost.md` and `flaky-tests.md`.
 

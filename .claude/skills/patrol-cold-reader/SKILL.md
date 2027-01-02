@@ -33,22 +33,21 @@ If an earlier pull request of this patrol is still open, finish that one instead
   night.
 
 Check every finding you want to use in the code yourself. Drop what isn't so, what is only taste, and what `.claude/rules/words.md` or the notes say was decided: a cold reader can't know that. Compare
-its WORDS with that list, and with what earlier nights found in the same area, as an area is often read over several nights. A word may have two meanings where the context leaves no doubt. Write the
-real ones in `findings.md` under tonight's date, worst first.
+its WORDS with that list, and with what earlier nights found in the same area, as an area is often read over several nights. Write the real ones in `findings.md` under tonight's date, worst first.
 
 ## Mend
 
 - One pull request a night, about 20 names or words at most, the worst first, those that waited before tonight's included. Only names, comments and, where a name hides two jobs, a plain split of the
   function. Rename by type, not by search and replace: `/mnt/project-files/readability/one-word/rename-symbols.cjs`. Read every comment you change. Leave out names that an open pull request is using a
   lot.
-- When you settle a word for an area, use it everywhere in that area at once. If the same word keeps coming back, propose a lint rule to the owner.
+- When you settle a word for an area, use it everywhere in that area at once. Don't change what the linter checks, `RETIRED` included: if the same word keeps coming back, propose that to the owner.
 - Never rename by yourself what players read, fields of `config/`, saved data, messages between players, names under which events are counted, keys in the browser's storage, or what pilots written by
   others see. If one of those is the worst inconsistency, ask the owner with a decision card, one at most waiting at a time.
-- Names and comments alone get one Sonnet reviewer, who is told that any change in behaviour is a finding.
+- No `PROTOCOL_VERSION` goes up: leave out a name that would need it. Names and comments alone get one Sonnet reviewer, who is told that any change in behaviour is a finding.
 - Don't fix a bug you find on the way, however small: open an issue.
 - Take out of `findings.md` what is mended or wasn't so.
 
-You may merge this work yourself.
+You may merge this work yourself, by the rules in `CLAUDE.md`.
 
 ## Afterwards
 

@@ -41,8 +41,8 @@ If an earlier pull request of this patrol is still open, finish that one instead
 - Note in the log, with last week's numbers beside them: functions in `src/` over 60 lines and over 100 lines (without `src/render/models/`, `src/render/textures/` and migrations), functions with more
   than six parameters, the lines of the five largest files of `src/`, and how many lint rules are switched off by a comment (biome-ignore, lint-ok). A number that got worse needs its cause in a few
   words.
-- The cold reader is a patrol of its own (`cold-reader.md`): don't start one. What it found and hasn't mended is in `/mnt/project-files/cold-reader/findings.md`. Leave those names to it, but look
-  there for functions that do two jobs or concepts without a name, which may be worth the week's refactor. If its pull request is open, leave out the files it changes.
+- What the cold reader, a patrol of its own, found and hasn't mended is in `/mnt/project-files/cold-reader/findings.md`. Leave those names to it, but look there for functions that do two jobs or
+  concepts without a name, which may be worth the week's refactor.
 
 ## Pick one
 
@@ -58,12 +58,13 @@ than one proposal waiting.
 
 ## Do it
 
-- `mise run bench` must print the same hash before and after, and not be slower beyond the noise. If a TLA+ model covers the code, its names in `tla/README.md` must still be right.
+- `mise run bench` must print the same hash before and after, and not be slower beyond the noise. Raise no `PROTOCOL_VERSION`. If a TLA+ model covers the code, its names in `tla/README.md` must still
+  be right.
 - Cover the behaviour with tests before you move it, where it isn't yet.
 - Add no dependency. Update `CLAUDE.md` where it says where code goes.
 - Tell the reviewers that any change in behaviour is a finding.
 
-You may merge these refactors yourself.
+You may merge these refactors yourself, by the rules in `CLAUDE.md`.
 
 If nothing is worth doing this week, or everything worth doing is being changed by others, change nothing and say so in the log. That is a fine outcome.
 

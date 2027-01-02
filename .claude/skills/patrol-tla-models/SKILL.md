@@ -8,8 +8,7 @@ disable-model-invocation: true
 
 First read `patrols/README.md`: its rules for every patrol go for you too. Your label is `patrol: tla models`.
 
-The TLA+ models in `tla/` describe online play. Whoever changes online play has to change them too, but that is easily missed. Each week, find where online play and the models have drifted apart, and
-put it right.
+The TLA+ models in `tla/` describe online play. Each week, find where online play and the models have drifted apart, and put it right.
 
 Notes to read: `tla-patrol.md` (the last commit checked, traps, the log) and `online-play.md`. Read `tla/README.md` too.
 
@@ -30,16 +29,15 @@ If an earlier pull request of this patrol is still open, finish that one instead
 
 ## Put it right
 
-- Change the models, their cfg files and `tla/README.md` in one pull request. The README describes the models only, never bugs found. Keep the models small: a new behaviour that makes one much slower
-  goes in a cfg of its own.
+- Change the models, their cfg files and `tla/README.md` in one pull request. Keep the models small: a new behaviour that makes one much slower goes in a cfg of its own.
 - Run every model you changed (`node tools/testing/tla.ts <Module.name>`). For each new behaviour, break a copy of the model on purpose and see that a property fails. A new cfg also goes in the list
   in `.github/workflows/test.yml`.
 - If a model, once right, shows a real bug in the game: make it happen in a test on the real code first.
 
 ## Afterwards
 
-In `tla-patrol.md`, write the last commit checked, and add a line to the log (keep 12): date, which changes you compared, what had drifted, what you left out, bugs found, the pull request, how long it
-took.
+In `tla-patrol.md`, write the last commit checked (or the one before the first change that you left out because others are at work on it), and add a line to the log (keep 12): date, which changes you
+compared, what had drifted, what you left out, bugs found, the pull request, how long it took.
 
 Tell the owner, in a message that opens with "Weekly TLA patrol", what had drifted and is put right, and whether it hid a bug in the game. If there was no drift, send no message. If the log shows six
 weeks in a row without drift, say so once and suggest running this less often.
