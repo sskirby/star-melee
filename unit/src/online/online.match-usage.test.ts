@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Input } from '../../../src/config/types.ts';
+import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { destroy } from '../sim/arena.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { goesOnAlone, watchedRoom } from './online-room.ts';
@@ -124,6 +125,22 @@ test('a player whose tab was away for a while tells the seconds of the match onc
   for (const g of [host, guest]) g.showMenu();
   const [played, theirs] = [host, guest].map((g) => g.usages[0].seconds_played);
   assert.ok(theirs > 0 && theirs <= played, `${theirs} of ${played}`);
+});
+
+/** The host's world came, and the first ship that this player saw was never in it: an asteroid has its id. */
+function firstShipWasNever(g: FakeGame): void {
+  const sent = JSON.parse(JSON.stringify(saveWorld(g.world!))),
+    [ship] = sent.ships;
+  sent.asteroids = [{ kind: 'asteroid', id: ship.id }];
+  ship.id = 100_000;
+  loadWorld(g.world!, sent);
+}
+
+test("a guest can leave a match in which the host's world has no ship that was here", async () => {
+  const { guest } = await online();
+  firstShipWasNever(guest);
+  guest.showMenu();
+  assert.deepEqual([guest.state, guest.usages.length], ['menu', 1]);
 });
 
 test('whoever comes to watch late tells only what they saw', async () => {

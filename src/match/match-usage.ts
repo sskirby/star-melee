@@ -37,6 +37,8 @@ const NONE = 'not-applicable';
 /** One ship that flew in a fight. */
 interface Flown {
   ship: Ship;
+  /** What it is. (Online, `ship` itself may be emptied by a world that the host sent, `loadWorld`.) */
+  cfg: Ship['cfg'];
   seat: number;
   /** How many its seat had before it. */
   number: number;
@@ -102,6 +104,7 @@ class FightUsage {
       if (!this.isThere(ship)) return;
       this.flown.set(ship.id, {
         ship,
+        cfg: ship.cfg,
         seat,
         number: this.countIn(seat),
         byPeople: flies.has(seat) ? 1 : -1,
@@ -187,7 +190,7 @@ class FightUsage {
     if (crashedInto) return crashedInto.what === 'centralBody' ? this.world.theme.centralBody.kind : crashedInto.what;
     const killer = this.log.killerOf(id),
       flown = killer && this.flown.get(killer.id);
-    return flown ? shipIdOf(flown.ship) : 'other';
+    return flown ? shipIdOf(flown.cfg) : 'other';
   }
 
   /** What it came to, once it is over or left. (The menu may be back by then, with no mode on.) */
@@ -208,18 +211,18 @@ class FightUsage {
 
   /** What is sent of one ship, which ended with this crew. */
   private shipRow(flown: Flown, crewLeft: number): FightShipRow {
-    const { ship, seat, side, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses } = flown,
-      ship_id = shipIdOf(ship);
+    const { cfg, seat, side, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses } = flown,
+      ship_id = shipIdOf(cfg);
     return {
       seat_number: seat,
       ship_number_in_seat: number,
       team_number: side,
       ship_id,
-      ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
+      ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(cfg.score),
       pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`,
       fight_result: resultFor(this.world, side),
-      crew_percent_at_start: percent(crewAtStart, ship.cfg.crew),
-      crew_percent_at_end: lostTo ? 0 : percent(crewLeft, ship.cfg.crew),
+      crew_percent_at_start: percent(crewAtStart, cfg.crew),
+      crew_percent_at_end: lostTo ? 0 : percent(crewLeft, cfg.crew),
       seconds_alive: Math.round(until - since),
       destroyed_by: lostTo ?? 'nothing',
       primary_ability_uses: uses.primary,
@@ -236,7 +239,7 @@ class FightUsage {
   }
 }
 
-const shipIdOf = ({ cfg }: Ship): string => (cfg.flagship ? 'flagship' : reportedShip(cfg.id));
+const shipIdOf = (cfg: Ship['cfg']): string => (cfg.flagship ? 'flagship' : reportedShip(cfg.id));
 
 /** How the fight went for this side. */
 function resultFor(world: World, side: number): FightShipRow['fight_result'] {
