@@ -95,3 +95,7 @@ test('a player can do without a key to go down with', () => {
   const { down: _, ...noDown } = one;
   load({ 'config/controls.json': { players: [noDown, two] } });
 });
+
+test("the key of the settings can be the ark's too, as the two never meet", () => {
+  assert.equal(harmless({ [CONTROLS]: { settings: 'KeyE' } }), '');
+});

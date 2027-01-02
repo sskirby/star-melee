@@ -1,7 +1,7 @@
 // Which use of a key wins when two share one. A player may pick any keys, so the key that fires may also be the one for the replay. What a
 // player flies with comes first, and then the uses in the order of PLACES. One that gives way has no key, and its button says so.
-// Only the keys that pause, mute and switch the mode work whatever comes before them, but for a mode's key that a player flies with. (What
-// the keys with a fixed place do on a screen, such as Enter: src/app/screen-keys.ts.)
+// The keys that pause, mute and switch the mode don't ask here, but for what a player flies with: which of them comes first on a screen,
+// and what the keys with a fixed place do there, such as Enter, is for src/app/screen-keys.ts.
 
 import { boundKeys, GAME_KEYS, PLAYER_KEYS, type GameKey } from './key-names.ts';
 import type { ControlsConfig, KeyCode } from './types.ts';
