@@ -18,7 +18,7 @@ Everything you need is in the folder FOLDER. Read only what is in there: nothing
 Answer with these parts, and nothing else:
 - COLD: yes, or what you had been told.
 - SCORE: guesses right, guesses made.
-- READ: how many of the functions in files.txt you read line by line, and how many comments you held against the code.
+- READ: how many functions you read line by line, of how many that files.txt names, and how many comments you held against the code.
 - WRONG GUESSES: for each, the function with file and line, what you guessed, what it does, and a better name if you have one.
 - WORDS: for each, the words, what they mean, and file and line of an example of each use (two at least).
 - NAMES AND COMMENTS: for each, file and line, what is misleading, and a better name or wording.
