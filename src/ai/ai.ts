@@ -377,42 +377,32 @@ export class AIPilot {
     );
   }
 
+  /** Look around, choose where to fly, and press the keys for it. */
   think(): Input {
-    const w = this.world,
-      s = this.ship;
     const out: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
-    if (!s.alive) return out;
-
-    const ward = w.wards.find((one) => one.side === s.side),
-      rock = ward ? this.rockToStop() : null;
-    const enemy = this.wreckThief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy();
-    const sit = new Situation(enemy);
-    this.noteBodyToAvoid(sit, w.centralBody);
-    const steer: Steering = { heading: null, thrust: false };
-
-    const wayOut = s.side === w.leaving ? wayOutOf(w, s.side) : undefined,
-      goal = wayOut ?? this.placeToGo(sit);
-    const atRock = this.avoidDangers(sit, steer);
-    if (isBehindEscorts(s)) {
-      if (!sit.danger) this.cruise(sit, steer);
-    } // (it leaves the fight to them)
-    else if (enemy) this.fight(sit, steer, enemy);
-    else if (!sit.danger) this.cruise(sit, steer);
-    if (goal && !sit.danger && !beamNeedsNose(s)) {
-      this.fetch(goal, steer);
-      this.gunFirst = false;
-    } else if (!goal && !sit.danger && ward) this.standBy(ward, rock, sit, steer);
-
-    this.pressAbilityKeys(out, sit, atRock);
-    if (wayOut && !sit.danger) dontTeleportToEnemy(s, out);
-    preferStrongerBurn(s, out);
-    if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
-    if (sit.thrustOverride) steer.thrust = true;
-    if (sit.ramHeading !== null && !wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
-    this.lineUpForTeleport(out, sit, steer);
+    if (!this.ship.alive) return out;
+    const sit = this.lookAround();
+    const steer = this.aimAndChooseCourse(sit);
+    this.pressAbilityKeys(out, sit);
+    this.changeCourse(out, sit, steer);
     this.pressSteeringKeys(out, sit, steer);
     this.inDanger = sit.danger;
     return out;
+  }
+
+  /** Who to fight, what to protect and where to go, if anywhere. */
+  private lookAround(): Situation {
+    const w = this.world,
+      { side } = this.ship;
+    const ward = w.wards.find((one) => one.side === side) ?? null,
+      rock = ward ? this.rockToStop() : null;
+    const sit = new Situation(this.wreckThief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy());
+    sit.ward = ward;
+    sit.rockAtWard = rock;
+    this.noteBodyToAvoid(sit, w.centralBody);
+    sit.wayOut = (side === w.leaving && wayOutOf(w, side)) || null;
+    sit.destination = sit.wayOut ?? this.placeToGo(sit);
+    return sit;
   }
 
   /** Where it has to go, if anywhere, while its side isn't leaving: home with the wreck it tows, or to fetch something (`sit.fetch`). */
@@ -422,23 +412,56 @@ export class AIPilot {
     return haul ?? (sit.fetch = wreck ?? this.powerUpToFetch() ?? this.rockToEat());
   }
 
-  /** Steer clear of whatever we are about to hit, or that is about to hit us, the worst first. Returns whether to fire the main weapon at it. */
-  private avoidDangers(sit: Situation, steer: Steering): boolean {
+  /** Take aim at the enemy, and choose where to head: out of danger before anything else, then to where it has to go or the ship that it protects, or else at the enemy. */
+  private aimAndChooseCourse(sit: Situation): Steering {
+    const steer: Steering = { heading: null, thrust: false };
+    this.avoidDangers(sit, steer);
+    // (Also in danger: it takes aim as it gets clear. Behind its escorts it leaves the fight to them.)
+    if (sit.enemy && !isBehindEscorts(this.ship)) this.fight(sit, steer, sit.enemy);
+    else if (!sit.danger) this.cruise(sit, steer);
+    if (sit.danger) return steer;
+
+    if (sit.destination) this.flyThere(sit.destination, steer);
+    else if (sit.ward) this.standBy(sit.ward, sit.rockAtWard, sit, steer);
+    return steer;
+  }
+
+  /** Steer clear of whatever we are about to hit, or that is about to hit us, the worst first. */
+  private avoidDangers(sit: Situation, steer: Steering): void {
     this.avoidCentralBody(sit, steer);
     if (!sit.danger) this.avoidSingularities(sit, steer);
     if (!sit.danger) this.avoidHazards(sit, steer);
     if (!sit.danger) this.avoidPlatformBeams(sit, steer);
-    return !sit.danger && !this.ship.flagship /* (too big to mind them) */ && this.avoidAsteroids(sit, steer);
+    if (!sit.danger && !this.ship.flagship /* (too big to mind them) */)
+      sit.shootObstacle = this.avoidAsteroids(sit, steer);
   }
 
-  /** Press the keys of the abilities that it wants to use, or that of its main weapon at a rock. */
-  private pressAbilityKeys(out: Input, sit: Situation, atRock: boolean): void {
+  /** Go where it has to, once a beam that needs its nose on the enemy is done. */
+  private flyThere(destination: Point, steer: Steering): void {
+    if (beamNeedsNose(this.ship)) return;
+    this.fetch(destination, steer);
+    this.gunFirst = false;
+  }
+
+  /** Press the keys of the abilities that it wants to use, or that of its main weapon at what is in the way, unless one would spoil the way out or a stronger burn. */
+  private pressAbilityKeys(out: Input, sit: Situation): void {
     const { charging } = this.ship;
-    // (A beam that fires on release is let go at a rock once it is charged.)
-    out.primary = atRock
+    // (A beam that fires on release is let go at it once it is charged.)
+    out.primary = sit.shootObstacle
       ? !(charging?.slot === 'primary' && isHeldReady(charging))
       : this.mayUse('primary', sit) && this.want('primary', sit);
     out.secondary = this.mayUse('secondary', sit) && this.want('secondary', sit);
+    if (sit.wayOut && !sit.danger) dontTeleportToEnemy(this.ship, out);
+    preferStrongerBurn(this.ship, out);
+  }
+
+  /** Change the course it chose for what goes before that course: the last charge of the flagship, or an ability that wants the engine on, a ram or a teleport to line up for. */
+  private changeCourse(out: Input, sit: Situation, steer: Steering): void {
+    const { flagship } = this.ship;
+    if (flagship && sit.enemy) this.flyFlagship(flagship, sit, steer, sit.enemy);
+    if (sit.thrustOverride) steer.thrust = true;
+    if (sit.ramHeading !== null && !sit.wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
+    this.lineUpForTeleport(out, sit, steer);
   }
 
   /** A teleport keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way. */

@@ -75,63 +75,40 @@ export function tryPay(world: World, s: Ship, slot: Slot, ab: Ability, pressed =
   return true;
 }
 
-/** `pressed` is true on the step the key went down (for transformations, and for telling the player there isn't the energy). */
+/**
+ * Use this ability, if it can be used now. True if it was, or if a new press was for its other use (`doOtherUse`).
+ * `pressed` is true on the step the key went down, and false while it is held.
+ */
 export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): boolean {
   const ab = s.cfg[slot];
-  if (!ab) return false;
-  if (isBusy(s)) return false;
-  if (s.charging && (s.charging.slot === slot || ab.type === 'beam')) return false; // one beam at a time
+  if (!ab || isTooBusyFor(s, slot, ab)) return false;
+  forgetRunningDry(s, slot, ab, pressed);
+  if (hasRunDry(s, slot, ab) || isStillRunning(s, slot, ab)) return false;
 
-  // One that ran the battery dry waits for a new press, or for the energy to charge all the way.
-  if (paysWhileCharging(ab)) {
-    if (pressed || s.energy >= ab.energyCost) s.ranDry[slot] = false;
-    if (s.ranDry[slot]) return false;
-  }
-
-  // Abilities that last a while can't be renewed early: a held key fires
-  // again only once the current one has run out.
-  if (isStillRunning(s, slot, ab)) return false;
-  if (ab.type === 'projectile' && ab.tether) {
-    if (pressed && releaseWhirled(world, s, ab)) return true;
-    if (s.tether) return false;
-  }
-  if (ab.type === 'teleport') {
-    const back = wayBackOf(world, s, ab);
-    if (back) {
-      if (pressed && s.cd[slot] <= 0) spoolBack(world, s, back, slot, ab);
-      return pressed;
-    }
-    // One that can go back takes a new press each time: a key still down as it lands neither teleports on nor undoes the way back.
-    if (ab.wayBack > 0 && !pressed) return false;
-  }
-  if (ab.type === 'summon' && canRecall(world, s, ab)) {
-    if (pressed) recall(world, s, ab);
-    return pressed;
-  }
-  if ((ab.type === 'projectile' || ab.type === 'summon') && hasMaxActive(world, s, ab)) return false;
-  // Crewed drones take their crew from the ship, and a ship won't launch its last hands.
-  if (ab.type === 'summon' && shortOfHands(world, s, ab)) return false;
-  // A transformation flips once per press; holding the key doesn't flicker it.
-  if (ab.type === 'transform' && !pressed) return false;
-  // What needs a target (projectiles beamed in beside the enemy, auto-aimed lasers) wastes no energy without one.
+  const other = doOtherUse(world, s, slot, ab, pressed);
+  if (other) return other === 'used';
+  if (needsNewPress(ab) && !pressed) return false;
+  if (canLaunchNoMore(world, s, ab)) return false;
   if (ab.type === 'projectile' && !hasTarget(world, s, ab)) return pressed && flakAtHome(world, s, slot, ab);
-  let aims: Body[] = [];
-  if (ab.type === 'beam' && ab.autoAim) {
-    aims = autoTargets(world, s, ab);
-    if (!aims.length) return false;
-  }
+  const aims = ab.type === 'beam' && ab.autoAim ? autoTargets(world, s, ab) : null;
+  if (aims?.length === 0) return false; // (it wastes no energy without a target)
+
   if (!tryPay(world, s, slot, ab, pressed)) return false;
-
-  const mult = spendForStrength(world, s, ab);
-
-  // What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.)
-  const use = () => {
-    doAbility(world, s, aims, slot, ab, mult);
-  };
-  if (changesShip(ab) && ab.type !== 'improbability') onceAllHaveActed(world, use);
-  else use();
+  takeEffect(world, s, aims ?? [], slot, ab, spendForStrength(world, s, ab));
   return true;
 }
+
+/** Is the ship in the middle of something that leaves no room for this ability: a teleport spooling up, or a beam that charges? */
+const isTooBusyFor = (s: Ship, slot: Slot, ab: Ability): boolean =>
+  isBusy(s) || (!!s.charging && (s.charging.slot === slot || ab.type === 'beam')); // (one beam at a time)
+
+/** That a beam ran the battery dry as it charged no longer counts on a new press, or once there is the energy to charge all the way. */
+function forgetRunningDry(s: Ship, slot: Slot, ab: Ability, pressed: boolean): void {
+  if (paysWhileCharging(ab) && (pressed || s.energy >= ab.energyCost)) s.ranDry[slot] = false;
+}
+
+/** Did this beam run the battery dry as it charged, and does that still keep it from starting again? */
+const hasRunDry = (s: Ship, slot: Slot, ab: Ability): boolean => paysWhileCharging(ab) && !!s.ranDry[slot];
 
 /** Is what this ability did last still going on: a cloak, a shield, a buff, a sweeping beam or a salvo? */
 function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
@@ -141,6 +118,44 @@ function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
   if (ab.type === 'buff') return !!s.buff;
   if (ab.type === 'beam') return !!s.sweep;
   return ab.type === 'projectile' && !!s.salvo[slot];
+}
+
+/**
+ * What the key does instead of using the ability again, which costs nothing: let asteroids on a claw fly, teleport back, or call fighters back.
+ * 'used' for a new press that does one of these (to teleport back, also one that came too soon after the last). 'waits' if the key can do nothing
+ * for now: a claw has a ship on its chain, or it takes a new press to teleport back or call fighters. Null if the ability is used as usual.
+ */
+function doOtherUse(world: World, s: Ship, slot: Slot, ab: Ability, pressed: boolean): 'used' | 'waits' | null {
+  if (ab.type === 'projectile' && ab.tether) {
+    if (pressed && releaseWhirled(world, s, ab)) return 'used';
+    return s.tether ? 'waits' : null;
+  }
+  if (ab.type === 'teleport') {
+    const back = wayBackOf(world, s, ab);
+    if (!back) return null;
+    if (pressed && s.cd[slot] <= 0) spoolBack(world, s, back, slot, ab);
+    return pressed ? 'used' : 'waits';
+  }
+  if (ab.type === 'summon' && canRecall(world, s, ab)) {
+    if (pressed) recall(world, s, ab);
+    return pressed ? 'used' : 'waits';
+  }
+  return null;
+}
+
+/** Is this one use for each press, however long the key is held? A transformation would flicker, and a ship that can teleport back would teleport on once that way has closed. */
+const needsNewPress = (ab: Ability): boolean => ab.type === 'transform' || (ab.type === 'teleport' && ab.wayBack > 0);
+
+/** Are as many of its projectiles or drones out as may be, or are too few hands left aboard to crew more? */
+const canLaunchNoMore = (world: World, s: Ship, ab: Ability): boolean =>
+  ((ab.type === 'projectile' || ab.type === 'summon') && hasMaxActive(world, s, ab)) ||
+  (ab.type === 'summon' && shortOfHands(world, s, ab));
+
+/** Do what an ability that is paid for does. What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.) */
+function takeEffect(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {
+  const act = () => doAbility(world, s, aims, slot, ab, mult);
+  if (changesShip(ab) && ab.type !== 'improbability') onceAllHaveActed(world, act);
+  else act();
 }
 
 /** Does this type of ability change the ship itself, or where it is? */

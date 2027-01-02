@@ -3,7 +3,7 @@
 import { angularRadius, fromDegrees, HALF_TURN, radians, within, type Radians } from '../maths/angles.ts';
 import type { Ship, Target } from '../sim/world/world.ts';
 import type { Point } from '../sim/space/motion.ts';
-import type { SolidBody } from '../sim/world/entities.ts';
+import type { SolidBody, Ward } from '../sim/world/entities.ts';
 
 /** Fighting distance for a ship whose config doesn't give one. */
 export const DEFAULT_PREFERRED_RANGE = 250;
@@ -56,6 +56,15 @@ export class Situation {
   preferredRange = DEFAULT_PREFERRED_RANGE;
   /** Where the power-up we are going for will be when we get there. */
   fetch: Point | null = null;
+  /** The way out, if our side is leaving. */
+  wayOut: Point | null = null;
+  /** Where we have to go, if anywhere: that way out, home with a wreck, or to what we fetch. */
+  destination: Point | null = null;
+  /** The ship that we protect, and the rock on its way there that we have to stop. */
+  ward: Ward | null = null;
+  rockAtWard: Ship | null = null;
+  /** Fire the main weapon at what is in our way: an asteroid, a mine, or a platform or transport that isn't ours. */
+  shootObstacle = false;
   /** An ability wants the engine on whatever else is going on. */
   thrustOverride = false;
   /** Which way a ram wants our prow pointed; null while we aren't ramming. */
