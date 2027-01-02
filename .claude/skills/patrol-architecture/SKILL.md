@@ -65,7 +65,7 @@ with a decision card. Once the owner has said yes to one, which `architecture-pa
 - A bug you find on the way: leave the refactor as it is, and open an issue, or fix it in a pull request of its own if it is small and clear.
 - Tell the reviewers that any change in behaviour is a finding.
 
-You may merge these refactors yourself, by the rules for every patrol. A change that a player could notice is a surprise: bring it to the owner.
+You may merge these refactors yourself, by the rules in `CLAUDE.md`. A change that a player could notice is a surprise: bring it to the owner.
 
 If nothing is worth doing this week, or everything worth doing is being changed by others, change nothing and say so in the log. That is a fine outcome.
 

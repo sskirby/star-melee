@@ -46,7 +46,7 @@ tonight's date, worst first.
 - A bug you find on the way becomes an issue: don't fix it here.
 - Take out of `findings.md` what is mended or wasn't so.
 
-You may merge this work yourself, by the rules for every patrol. A change that a player could notice is a surprise: bring it to the owner.
+You may merge this work yourself, by the rules in `CLAUDE.md`. A change that a player could notice is a surprise: bring it to the owner.
 
 ## Afterwards
 
