@@ -24,7 +24,7 @@ import {
   launched,
   besieged,
   boarded,
-  folded,
+  teleported,
   knives,
 } from '../sim/abilities/signatures.set-up.ts';
 
@@ -463,39 +463,39 @@ test('the computer sets off a Flak charge for a shot or drone near it, not for o
   assert.equal(sets(signed('ragnarok_ark'), 400), false);
 });
 
-/** Whether the computer in a Fold Navigator that has folded in, with energy to shoot, presses to fold back. */
-function foldsBack(set: (at: ReturnType<typeof folded>) => void = () => {}) {
-  const at = folded();
+/** Whether the computer in a Fold Navigator that has teleported in, with energy to shoot, presses to teleport back. */
+function teleportsBack(set: (at: ReturnType<typeof teleported>) => void = () => {}) {
+  const at = teleported();
   at.s.energy = 30;
   set(at);
   return !!new AIPilot(at.w, at.s).update().secondary;
 }
 
-const outOfEnergy = ({ s }: ReturnType<typeof folded>) => {
+const outOfEnergy = ({ s }: ReturnType<typeof teleported>) => {
   s.energy = 1;
 };
 
-test('the computer folds back once it has no energy left to shoot', () => {
-  assert.deepEqual([foldsBack(), foldsBack(outOfEnergy)], [false, true]);
+test('the computer teleports back once it has no energy left to shoot', () => {
+  assert.deepEqual([teleportsBack(), teleportsBack(outOfEnergy)], [false, true]);
 });
 
-test('the computer never folds back by holding the key', () => {
-  const holdingIt = (at: ReturnType<typeof folded>) => {
+test('the computer never teleports back by holding the key', () => {
+  const holdingIt = (at: ReturnType<typeof teleported>) => {
     outOfEnergy(at);
     at.s.prev = { secondary: true };
   };
-  assert.equal(foldsBack(holdingIt), false);
+  assert.equal(teleportsBack(holdingIt), false);
 });
 
-test('the computer does not fold back from a shot: the drive is too slow for that', () => {
-  const shotComing = ({ w, s, t }: ReturnType<typeof folded>) => {
+test('the computer does not teleport back from a shot: the drive is too slow for that', () => {
+  const shotComing = ({ w, s, t }: ReturnType<typeof teleported>) => {
     shot(w, t, 'primary', { x: s.x + 60, y: s.y, vx: s.vx - 400, vy: s.vy });
   };
-  assert.equal(foldsBack(shotComing), false);
+  assert.equal(teleportsBack(shotComing), false);
 });
 
-test('the computer stays where it folded to while it can shoot, with the energy and the room for another jump', () => {
-  const { w, s, t } = folded();
+test('the computer stays where it teleported to while it can shoot, with the energy and the room for another teleport', () => {
+  const { w, s, t } = teleported();
   run(w, 1.5);
   Object.assign(t, { x: s.x + 800, y: s.y });
   Object.assign(s, { angle: t.angle, energy: s.cfg.energy.max });
@@ -632,7 +632,7 @@ test('the computer fires no Seeker pods for a mine ahead of it', () => {
 });
 
 test('the computer on Easy takes the way back too while it saves its energy', () => {
-  const at = folded(),
+  const at = teleported(),
     pilot = new AIPilot(at.w, at.s, 'easy');
   Object.assign(at.s, { energy: 1, angle: 0 });
   pilot.holdingFire = true;
@@ -640,9 +640,9 @@ test('the computer on Easy takes the way back too while it saves its energy', ()
   assert.equal(pilot.update().secondary, true);
 });
 
-/** Which way the pilot turns while the drive spools up, for a fold, or for the way back to `back`. The enemy faces left. */
+/** Which way the pilot turns while the drive spools up, for a teleport, or for the way back to `back`. The enemy faces left. */
 function turnsWhileSpooling(back?: Point) {
-  const { w, s, t } = folded();
+  const { w, s, t } = teleported();
   put(s, 0, 900, { energy: 1, angle: radians(Math.PI / 2) });
   put(t, 300, 1100, { angle: radians(Math.PI) });
   w.zones.length = 0;
@@ -651,7 +651,7 @@ function turnsWhileSpooling(back?: Point) {
   return [left, right];
 }
 
-test('on its way back the computer turns at the enemy, not the way the enemy faces as it does to fold in', () => {
+test('on its way back the computer turns at the enemy, not the way the enemy faces as it does to teleport in', () => {
   assert.deepEqual(
     [turnsWhileSpooling(), turnsWhileSpooling({ x: 0, y: 0 })],
     [
@@ -714,14 +714,14 @@ test('the computer in a Rock eater goes for no rock close to the planet', () => 
   assert.equal(new AIPilot(w, s).rockToEat(), null);
 });
 
-test('the computer lets go of the key before each fold that leaves a way back', () => {
+test('the computer lets go of the key before each teleport that leaves a way back', () => {
   const { w, s, t } = duel('fold_navigator', 'dominion_wedge', { aCfg: signed('fold_navigator'), rules: weightless }),
     ab = ability(s.cfg, 'secondary', 'teleport');
   const wants = (secondary: boolean) => {
     s.prev = { secondary };
     return !!new AIPilot(w, s).update().secondary;
   };
-  t.x = s.x + 800; // worth a fold, once the match has been on for a while
+  t.x = s.x + 800; // worth a teleport, once the match has been on for a while
   w.time = 5;
   assert.ok(ab.wayBack);
   assert.deepEqual([wants(false), wants(true)], [true, false]);

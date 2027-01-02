@@ -1,4 +1,4 @@
-// Zones: areas that linger for a while. Psionic storms, flak clouds and fire hurt or shred what is in them, a tear slows it down, and a fold marks a way back.
+// Zones: areas that linger for a while. Psionic storms, flak clouds and fire hurt or shred what is in them, a tear slows it down, and a way back is where a ship can teleport to again.
 
 import { hullId } from '../world/bodies.ts';
 import type { HitBy, Zone } from '../world/entities.ts';
@@ -9,7 +9,7 @@ import { flakHits, targetsIn } from '../projectile/payloads.ts';
 export function advanceZones(world: World): void {
   for (const z of world.zones) {
     z.t -= world.dt;
-    if (z.t <= 0 || (z.look === 'fold' && !z.owner.alive)) {
+    if (z.t <= 0 || (z.look === 'wayBack' && !z.owner.alive)) {
       z.alive = false;
       continue;
     }

@@ -12,7 +12,7 @@ import { BEAM_ROWS } from './beams.set-up.ts';
 import { CHANNEL_ROWS } from './channels.set-up.ts';
 import { SHIELD_ROWS } from './shields.set-up.ts';
 import { ESCAPE_ROWS } from './escapes.set-up.ts';
-import { FOLD_ROWS } from './fold.set-up.ts';
+import { BEHIND_ROWS } from './teleport-behind.set-up.ts';
 import { LAUNCH_ROWS } from './launches.set-up.ts';
 import { BOOST_ROWS } from './boosts.set-up.ts';
 import { AREA_ROWS } from './areas.set-up.ts';
@@ -28,7 +28,7 @@ const ROWS = [
   ...CHANNEL_ROWS,
   ...SHIELD_ROWS,
   ...ESCAPE_ROWS,
-  ...FOLD_ROWS,
+  ...BEHIND_ROWS,
   ...LAUNCH_ROWS,
   ...BOOST_ROWS,
   ...AREA_ROWS,

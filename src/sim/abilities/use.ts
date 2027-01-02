@@ -27,12 +27,12 @@ import { hasMaxActive, canRecall, recall, shortOfHands, summon } from './summon.
 import { spoolBack, spoolUp } from './teleport.ts';
 import { transform } from './transform.ts';
 
-/** Spooling up a jump, or charging a beam that goes off by itself: a ship can use nothing else until that is done. One that its pilot holds leaves the other ability free. */
+/** Spooling up a teleport, or charging a beam that goes off by itself: a ship can use nothing else until that is done. One that its pilot holds leaves the other ability free. */
 export const isBusy = (s: Ship): boolean => !!s.spool || (!!s.charging && !s.charging.ab.firesOnRelease);
 
 /**
  * Whether an ability answers its key as far as energy goes: it is running (which may take the battery down to
- * nothing), a held projectile is out there to burst or open on release, a claw has asteroids to let fly, fighters can be called back, there is a way to jump back, or there is the energy to use it. One cut out for want of
+ * nothing), a held projectile is out there to burst or open on release, a claw has asteroids to let fly, fighters can be called back, there is a way to teleport back, or there is the energy to use it. One cut out for want of
  * energy doesn't, for as long as its key is still held. A beam that pays as it charges answers with less, but counts only with the energy to fire.
  */
 export function isPowered(world: World, s: Ship, slot: Slot): boolean {
@@ -46,7 +46,7 @@ export function isPowered(world: World, s: Ship, slot: Slot): boolean {
 const isUnderWay = (s: Ship, slot: Slot, ab: Ability): boolean =>
   s.channel === ab || s.holdCharge?.slot === slot || (s.charging?.slot === slot && s.charging.ab.firesOnRelease);
 
-/** Is there something out there that the key acts on without more energy: a held projectile, asteroids on a claw, fighters to call back or a way to jump back? */
+/** Is there something out there that the key acts on without more energy: a held projectile, asteroids on a claw, fighters to call back or a way to teleport back? */
 function hasMoreToDo(world: World, s: Ship, slot: Slot, ab: Ability): boolean {
   if (ab.type === 'projectile' && ab.burstOnRelease && s.heldProjectile[slot] && countActive(world, s, ab)) return true;
   if (ab.type === 'projectile' && ab.tether && whirledAsteroids(world, s, ab).length) return true;
@@ -101,7 +101,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
       if (pressed && s.cd[slot] <= 0) spoolBack(world, s, back, slot, ab);
       return pressed;
     }
-    // One that can go back takes a new press each time: a key still down as it lands neither folds on nor undoes the way back.
+    // One that can go back takes a new press each time: a key still down as it lands neither teleports on nor undoes the way back.
     if (ab.wayBack > 0 && !pressed) return false;
   }
   if (ab.type === 'summon' && canRecall(world, s, ab)) {
@@ -166,7 +166,7 @@ export const changesShip = (ab: Ability): boolean => CHANGES_SHIP[ab.type];
 
 /** What an ability does, once it is paid for. `aims`: what an auto-aimed beam locked on to. */
 function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {
-  if (slot === 'secondary') layMine(world, s); // (first, as a jump leaves it where the ship was)
+  if (slot === 'secondary') layMine(world, s); // (first, as a teleport leaves it where the ship was)
   switch (ab.type) {
     case 'projectile':
       fireGun(world, s, ab, slot, { mult });

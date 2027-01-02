@@ -704,7 +704,7 @@ export class Sound {
 
 const shipOf = (world: World, id: number): Ship | undefined => world.ships.find((s) => s.id === id);
 
-/** Shots that charge, jumps that spool up, flares and jets that give warning, jets that fire, and gates that open. */
+/** Shots that charge, teleports that spool up, flares and jets that give warning, jets that fire, and gates that open. */
 function* whatLasts(world: World): Generator<Lasting> {
   for (const { alive, id, x, charging, holdCharge, spool } of world.ships) {
     if (!alive) continue;

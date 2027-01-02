@@ -36,8 +36,35 @@ export interface Migration {
 /** The oldest format that can still be brought up to date. Tweaks from before it are removed. */
 export const FIRST_VERSION = 57;
 
+/** Where a ship's file has an ability, or a change to one. */
+const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary', 'signature.change.secondary'];
+
+/** The effects of an improbability drive, of which "jump" has become "teleport". */
+const withTeleports = (effects: Json): Json =>
+  Array.isArray(effects) ? effects.map((e) => (e?.kind === 'jump' ? { ...e, kind: 'teleport' } : e)) : effects;
+
+/** What each event plays, where the sound "blink" has become "teleport". */
+const playingTeleport = (events: Json): Json =>
+  isObj(events)
+    ? Object.fromEntries(
+        Object.entries(events).map(([event, sound]) => [event, sound === 'blink' ? 'teleport' : sound]),
+      )
+    : events;
+
 export const MIGRATIONS: Migration[] = [
   // FIRST_VERSION is the format of 1 January 2027, after 56 changes. Add migrations below this line.
+  {
+    note: 'a jump or blink of a ship is now a teleport: jumpDistance is teleportDistance, and so are the effect "jump" and the event and sound "blink"',
+    run: (m) => {
+      for (const ability of ABILITIES_OF_A_SHIP) {
+        m.rename('config/ships/*.json', `${ability}.jumpDistance`, `${ability}.teleportDistance`);
+        m.transform('config/ships/*.json', `${ability}.effects`, withTeleports);
+      }
+      m.rename('config/sound.json', 'events.blink', 'events.teleport');
+      m.rename('config/sound.json', 'sounds.blink', 'sounds.teleport');
+      m.transform('config/sound.json', 'events', playingTeleport);
+    },
+  },
 ];
 
 export const CONFIG_VERSION = FIRST_VERSION + MIGRATIONS.length;

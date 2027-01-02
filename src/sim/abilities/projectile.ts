@@ -52,7 +52,7 @@ function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, c
   }
   const k = hc.maxTime > 0 ? charged / hc.maxTime : 1;
   const m = 1 + ((hc.maxMultiplier ?? 1) - 1) * k;
-  // (Let go of in the middle of a jump or a charging beam, only its first volley comes out.)
+  // (Let go of in the middle of a teleport or a charging beam, only its first volley comes out.)
   fireGun(world, s, ab, slot, {
     mult: m * endCloak(world, s) * statMultiplier(s, 'damageMultiplier'),
     size: Math.sqrt(m),

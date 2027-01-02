@@ -1,4 +1,4 @@
-// The tears a jump leaves, and the way back through one.
+// The tears a teleport leaves, and the way back through one.
 
 import type { TearConfig } from '../../config/abilities/maneuver.ts';
 import type { TeleportAbility } from '../../config/abilities/teleport.ts';
@@ -39,13 +39,13 @@ export function tearOpen(world: World, s: Ship, tear: TearConfig): void {
 /** How much wider than the ship the mark of its way back is. */
 const WAY_BACK_SIZE = 1.5;
 
-/** The place that this ship may still jump back to with this ability (wayBack), if there is one. */
+/** The place that this ship may still teleport back to with this ability (wayBack), if there is one. */
 export const wayBackOf = (world: World, s: Ship, ab: TeleportAbility): Zone | undefined =>
-  ab.wayBack > 0 ? world.zones.find((z) => z.alive && z.look === 'fold' && z.owner === s) : undefined;
+  ab.wayBack > 0 ? world.zones.find((z) => z.alive && z.look === 'wayBack' && z.owner === s) : undefined;
 
 /** Leave a way back open here for a while, in place of any other. */
 export function openWayBack(world: World, s: Ship, at: Point, ab: TeleportAbility): void {
-  for (const z of world.zones) if (z.look === 'fold' && z.owner === s) z.alive = false;
+  for (const z of world.zones) if (z.look === 'wayBack' && z.owner === s) z.alive = false;
   world.add(world.zones, {
     id: world.nextId++,
     kind: 'zone',
@@ -54,7 +54,7 @@ export function openWayBack(world: World, s: Ship, at: Point, ab: TeleportAbilit
     y: at.y,
     vx: 0,
     vy: 0,
-    look: 'fold',
+    look: 'wayBack',
     radius: s.r * WAY_BACK_SIZE,
     dps: 0,
     damage: 0,

@@ -2,7 +2,7 @@
 
 import type { Thing } from '../../sim/world/things.ts';
 import { AsteroidView } from './asteroid.ts';
-import { FireView, FlakView, FoldView, StormView, TearView, WallView, WellView } from './fields.ts';
+import { FireView, FlakView, WayBackView, StormView, TearView, WallView, WellView } from './fields.ts';
 import { GateView } from './gate.ts';
 import { HazardView } from './hazard.ts';
 import { WreckView } from './wreck.ts';
@@ -32,7 +32,7 @@ interface Drawn<T> {
   from: (e: T) => unknown[];
 }
 
-const ZONES = { flak: FlakView, fire: FireView, storm: StormView, tear: TearView, fold: FoldView };
+const ZONES = { flak: FlakView, fire: FireView, storm: StormView, tear: TearView, wayBack: WayBackView };
 
 const VIEWS: { [K in Thing['kind']]: Drawn<Extract<Thing, { kind: K }>> } = {
   ship: { view: (host, e) => new ShipView(host, e), from: (e) => [e.player, e.nth] },

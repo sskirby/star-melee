@@ -178,7 +178,8 @@ import type { TakeoverNews } from './takeover-news.ts';
 // 155: the countdown ends early once everyone has pressed a key with each hand: the host says with the keys of a tick who is ready, and when all are
 // 156: a saved world says which side nothing can hurt any more once its task is over with (World.safeSide)
 // 157: the host of a melee says what everyone is to read when the computer takes over a ship, or its player is back ('away')
-export const PROTOCOL_VERSION = 157;
+// 158: the way back from a teleport is a zone that looks like 'wayBack', not 'fold'
+export const PROTOCOL_VERSION = 158;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;

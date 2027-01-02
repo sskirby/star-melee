@@ -11,7 +11,7 @@ import { afterTurns, withAttacks } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { spawnAsteroid } from '../asteroid/supply.ts';
 import { enemyToSeek } from '../ship/targets.ts';
-import { jump, jumpTo } from './teleport.ts';
+import { teleport, teleportTo } from './teleport.ts';
 
 type Improbability = ImprobabilityAbility['effects'][number]['kind'];
 
@@ -20,17 +20,17 @@ type Improbability = ImprobabilityAbility['effects'][number]['kind'];
  * swap (trade places with the enemy), petunias (every enemy projectile in flight
  * turns into nothing), whale (a big asteroid appears in the enemy's path),
  * tea (the battery refills), spin (the enemy is turned around, course and all)
- * or jump (a random jump away). With no enemy to be found (gone, or cloaked),
+ * or teleport (to a random place away from the enemy). With no enemy to be found (gone, or cloaked),
  * the ones that need an enemy come out as tea.
  */
 export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): void {
-  const effects: ImprobabilityAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'jump', weight: 1 }];
+  const effects: ImprobabilityAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'teleport', weight: 1 }];
   const { kind } = rollByWeight(world.rng, effects, (e) => e.weight ?? 1)!;
-  // Its own ship jumps or gets its energy as others switch theirs on; what it does to others comes once all attacks have landed.
+  // Its own ship teleports or gets its energy as others switch theirs on; what it does to others comes once all attacks have landed.
   // (Swaps go before the rest, so that two in one step come out the same whichever ship is first.)
   const { turns } = world,
     soon = !turns?.strikes; // it waited for the attacks already
-  if (!turns || (!soon && (kind === 'jump' || kind === 'tea'))) happen(world, s, ab, kind);
+  if (!turns || (!soon && (kind === 'teleport' || kind === 'tea'))) happen(world, s, ab, kind);
   else
     withAttacks(world, () =>
       afterTurns(
@@ -45,7 +45,7 @@ export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): voi
 
 function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improbability): void {
   const t = enemyToSeek(world, s);
-  let kind = t || rolled === 'jump' ? rolled : 'tea';
+  let kind = t || rolled === 'teleport' ? rolled : 'tea';
   switch (kind) {
     case 'swap':
       swapPlaces(world, s, t!, ab);
@@ -61,14 +61,19 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improba
     case 'spin':
       spinRound(t!);
       break;
-    case 'jump':
-      jump(world, s, { destination: 'random', minDistanceFromEnemy: ab.jumpDistance ?? 600, color: ab.color }, ab);
+    case 'teleport':
+      teleport(
+        world,
+        s,
+        { destination: 'random', minDistanceFromEnemy: ab.teleportDistance ?? 600, color: ab.color },
+        ab,
+      );
       break;
     default: // tea
       kind = 'tea';
       s.energy = s.cfg.energy.max;
   }
-  // (A jump has landed by then: it is shown where the ship is now.)
+  // (A teleport has landed by then: it is shown where the ship is now.)
   afterTurns(world, () =>
     world.emit({ type: 'improbable', id: s.id, kind, x: (t ?? s).x, y: (t ?? s).y, color: ab.color }),
   );
@@ -77,11 +82,11 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improba
 /** The two ships trade places and velocities. */
 function swapPlaces(world: World, s: Ship, t: Ship, ab: ImprobabilityAbility): void {
   const from = { x: s.x, y: s.y };
-  jumpTo(s, t);
-  jumpTo(t, from);
+  teleportTo(s, t);
+  teleportTo(t, from);
   [s.vx, s.vy, t.vx, t.vy] = [t.vx, t.vy, s.vx, s.vy];
-  world.emit({ type: 'blink', id: s.id, fromX: from.x, fromY: from.y, x: s.x, y: s.y, color: ab.color, by: ab });
-  world.emit({ type: 'blink', id: t.id, fromX: s.x, fromY: s.y, x: t.x, y: t.y, color: ab.color, by: ab });
+  world.emit({ type: 'teleport', id: s.id, fromX: from.x, fromY: from.y, x: s.x, y: s.y, color: ab.color, by: ab });
+  world.emit({ type: 'teleport', id: t.id, fromX: s.x, fromY: s.y, x: t.x, y: t.y, color: ab.color, by: ab });
 }
 
 /** Every enemy projectile in flight turns into nothing. */

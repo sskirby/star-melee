@@ -20,12 +20,12 @@ test('the computer brawler reverses course when rushing into a close enemy, not 
   assert.equal(pilot.think().secondary, false);
 });
 
-/** Does the pilot of this ship dive or blink with the middle of the central body this much further ahead than it jumps? */
-function jumpsWithBodyBeyond(id: string, room: number) {
+/** Does the pilot of this ship dive or blink with the middle of the central body this much further ahead than it teleports? */
+function teleportsWithBodyBeyond(id: string, room: number) {
   const { w, s, t } = duel(id, 'dominion_wedge'),
-    jump = ability(s.cfg, 'secondary', 'blink').distance;
+    teleport = ability(s.cfg, 'secondary', 'blink').distance;
   s.y = t.y = 0;
-  s.x = -(jump + room);
+  s.x = -(teleport + room);
   t.x = s.x + 200;
   // The Weaver blinks to dodge: give it something to dodge.
   w.useAbility(t, 'primary');
@@ -38,15 +38,15 @@ for (const [id, what] of [
   ['umbral_weaver', 'blink'],
 ]) {
   test(`the computer pilot does not ${what} to inside the central body, to come out beside it`, () => {
-    assert.equal(jumpsWithBodyBeyond(id, 40), false);
+    assert.equal(teleportsWithBodyBeyond(id, 40), false);
   });
 
   test(`the computer pilot does not ${what} to close in front of the central body`, () => {
-    assert.equal(jumpsWithBodyBeyond(id, 180), false);
+    assert.equal(teleportsWithBodyBeyond(id, 180), false);
   });
 
   test(`the computer pilot does ${what} towards the central body with room to land`, () => {
-    assert.equal(jumpsWithBodyBeyond(id, 800), true);
+    assert.equal(teleportsWithBodyBeyond(id, 800), true);
   });
 }
 

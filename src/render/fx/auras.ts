@@ -1,5 +1,5 @@
 // Ability looks that sit on or around a ship: buff auras (ramming prow,
-// afterburner, holo-field, gravitic halt), jump spool-ups, the shield bubble,
+// afterburner, holo-field, gravitic halt), teleport spool-ups, the shield bubble,
 // the cloak shimmer, status effects (a ghost rolling over, a torn picture, icicles, a dark hull with arcs),
 // and the one-off moments of blinks, rewinds, flips,
 // transformations and improbability. The renderer calls handleEvents() with the
@@ -41,7 +41,7 @@ interface Showing {
   hidden: boolean;
 }
 type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
-type BlinkEvent = EventOf<'blink'>;
+type TeleportEvent = EventOf<'teleport'>;
 
 /** A ship model as the renderer keeps it: the halo ring is the fallback look. */
 export type AuraModel = ShipModel & { halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> };
@@ -53,7 +53,8 @@ export function buffLook(ab: BuffAbility): BuffLook | null {
   if (ab.zeroVelocity) return 'halt';
   return (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1 ? 'burn' : null;
 }
-export const spoolLook = (ab: TeleportAbility): 'fold' | 'jump' => (ab.destination === 'behindEnemy' ? 'fold' : 'jump');
+export const spoolLook = (ab: TeleportAbility): 'spiral' | 'streaks' =>
+  ab.destination === 'behindEnemy' ? 'spiral' : 'streaks';
 
 /** How far out a shield on one side of a hull is, where the ship's radius is 1. */
 const SIDE_SHIELD_OUT = 1.35;
@@ -117,7 +118,7 @@ const HALT = `
   float clamps = pow(abs(cos((a + uTime * 0.4) * 3.0)), 30.0) * smoothstep(0.74, 0.86, r) * smoothstep(0.98, 0.88, r);
   c = vec4(mix(uColor, vec3(1.3), clamps * 0.5), rim + ripple * 0.8 + clamps * 0.35);`;
 
-const JUMP_SPOOL = `
+const STREAKS = `
   // FTL spool: light streaks drawn in, a ring closing, a hot core building.
   float s = pow(noise(vec2(a * 14.0, r * 3.0 + uTime * 7.0)), 4.0);
   float streak = s * smoothstep(1.0, 0.35, r) * smoothstep(0.05, 0.25, r) * (0.4 + uK) * 2.5;
@@ -126,8 +127,8 @@ const JUMP_SPOOL = `
   float core = exp(-r * r * 50.0) * uK * uK * 3.0;
   c = vec4(mix(uColor, vec3(1.8), core * 0.5 + ring * 0.3), streak + ring + core);`;
 
-const FOLD = `
-  // Folded space: spiral arms winding tighter (uK), fading at the edge.
+const SPIRAL = `
+  // Spiral arms winding tighter (uK), fading at the edge.
   float tw = 5.0 + uK * 10.0;
   float arms = pow(0.5 + 0.5 * cos(3.0 * a + log(r + 0.02) * tw - uTime * (5.0 + 8.0 * uK)), 6.0);
   float haze = fbmRound(a, 2.0, vec2(0.0, r * 4.0 - uTime));
@@ -136,7 +137,7 @@ const FOLD = `
   c = vec4(mix(uColor, vec3(1.4, 1.6, 2.0), core), (arms * (0.6 + 0.8 * haze) * mask + core) * (0.5 + uK));`;
 
 const BURST = `
-  // A jump bubble: uDir 1 bursts open (arrival), -1 collapses to a point (departure).
+  // A teleport bubble: uDir 1 bursts open (arrival), -1 collapses to a point (departure).
   float k = uDir > 0.0 ? uK : 1.0 - uK;
   float ring = exp(-sq((r - k * 0.9) * 18.0));
   float rays = pow(noise(vec2(a * 18.0, 0.0)), 6.0) * exp(-abs(r - k * 0.9) * 5.0) * smoothstep(1.0, 0.1, r);
@@ -210,7 +211,7 @@ const KALEIDO = `
 
 // ---------------------------------------------------------------- per-ship state
 
-/** How many specks an aura gives off per second: sparks off a ramming prow, ice dust off a frozen hull, light drawn in by a jump spool-up. */
+/** How many specks an aura gives off per second: sparks off a ramming prow, ice dust off a frozen hull, light drawn in by a teleport spool-up. */
 const RAM_RATE = 36;
 const FROST_RATE = 15;
 const SPOOL_RATE = 60;
@@ -276,10 +277,10 @@ const HOLO_PLACES = [
   { ahead: 0.3, side: 1.7 },
   { ahead: 1.2, side: 0 },
 ];
-/** What gathers on a ship about to jump, by `spoolLook`. */
+/** What gathers on a ship about to teleport, by `spoolLook`. */
 const SPOOLS = [
-  ['jump', JUMP_SPOOL],
-  ['fold', FOLD],
+  ['streaks', STREAKS],
+  ['spiral', SPIRAL],
 ] as const;
 /** A status flickers for its last seconds, so that the pilot sees it ending. */
 const ENDING = 0.5;
@@ -434,8 +435,8 @@ export class AbilityFx {
     if (bubble?.obj.visible) bubble.mats[0].uniforms.uHit.value = shipOf(world, e.id)?.flagship ? HUGE_SHIELD_FLARE : 1;
   }
 
-  /** Draw a blink in the look of what caused it. Returns false for blinks this module leaves to the renderer. */
-  blink(e: BlinkEvent, world: World): boolean {
+  /** Draw a teleport in the look of what caused it. Returns false for those this module leaves to the renderer. */
+  teleport(e: TeleportEvent, world: World): boolean {
     const s = shipOf(world, e.id);
     const aura = this.auras.get(e.id);
     if (!s || !aura) return false;
@@ -450,7 +451,7 @@ export class AbilityFx {
         this.planeAt(KALEIDO, e.color, e, size * 3, 0.8);
         return true;
       case 'teleport':
-        if (spoolLook(cause) === 'fold') this.foldSpace(e, size);
+        if (spoolLook(cause) === 'spiral') this.windShut(e, size);
         else this.burstBubbles(aura, e, size);
         return true;
       case 'rewind':
@@ -463,16 +464,16 @@ export class AbilityFx {
     }
   }
 
-  /** Space folds shut behind the ship and unfolds where it comes out. */
-  private foldSpace(e: BlinkEvent, size: number): void {
-    const a = this.planeAt(FOLD, e.color, { x: e.fromX, y: e.fromY }, size * 4, 0.5);
+  /** A teleport to behind the enemy: a spiral winds shut behind the ship, and another unwinds where it comes out. */
+  private windShut(e: TeleportEvent, size: number): void {
+    const a = this.planeAt(SPIRAL, e.color, { x: e.fromX, y: e.fromY }, size * 4, 0.5);
     a.material.uniforms.uK.value = 1;
     this.retick(a, (k) => {
       a.material.uniforms.uK.value = 1;
       a.scale.setScalar(size * 4 * (1 - k * 0.9));
       a.material.uniforms.uAlpha.value = 1 - k * k;
     });
-    const b = this.planeAt(FOLD, e.color, e, size * 4, 0.6);
+    const b = this.planeAt(SPIRAL, e.color, e, size * 4, 0.6);
     this.retick(b, (k) => {
       b.material.uniforms.uK.value = 1 - k;
       b.scale.setScalar(size * (0.5 + 3.5 * k));
@@ -480,15 +481,15 @@ export class AbilityFx {
     });
   }
 
-  /** A jump: one bubble collapses where the ship was, and another bursts open where it is. */
-  private burstBubbles(aura: Aura, e: BlinkEvent, size: number): void {
+  /** Any other teleport: one bubble collapses where the ship was, and another bursts open where it is. */
+  private burstBubbles(aura: Aura, e: TeleportEvent, size: number): void {
     this.planeAt(BURST, e.color, { x: e.fromX, y: e.fromY }, size * 3, 0.3, { uDir: { value: -1 } });
     this.planeAt(BURST, e.color, e, size * 4, 0.45, { uDir: { value: 1 } });
     this.flashHull(aura, 'shell', e.color, 0.35);
   }
 
   /** Strong-interaction dive: a white-hot streak with teardrop afterimages along it. */
-  private diveStreak(aura: Aura, s: Ship, e: BlinkEvent, size: number): void {
+  private diveStreak(aura: Aura, s: Ship, e: TeleportEvent, size: number): void {
     const dx = this.arena.shortX(e.x - e.fromX),
       dy = this.arena.shortY(e.y - e.fromY);
     const streak = plane(STREAK, e.color);
@@ -509,7 +510,7 @@ export class AbilityFx {
   }
 
   /** Phase shift: the ship slips into a tear in space and out of another. */
-  private phaseShift(aura: Aura, s: Ship, e: BlinkEvent, size: number): void {
+  private phaseShift(aura: Aura, s: Ship, e: TeleportEvent, size: number): void {
     const mat = hullMaterial('dissolve', e.color),
       g = this.afterimage(aura, mat, e.fromX, e.fromY, s.angle);
     this.add(this.root, g, [mat], 0.45, (k, dt) => {
@@ -536,7 +537,7 @@ export class AbilityFx {
   }
 
   /** Rewind: afterimages along the path the ship took, vanishing back toward where it lands, and a clock winding back. */
-  rewind(aura: Aura, s: Ship, e: BlinkEvent, seconds: number, color: Color): void {
+  rewind(aura: Aura, s: Ship, e: TeleportEvent, seconds: number, color: Color): void {
     const size = aura.model.root.scale.x,
       path = takeBack(aura, seconds);
     path.unshift({ t: aura.lastTime - seconds, x: e.x, y: e.y, a: s.angle });
@@ -892,7 +893,7 @@ export class AbilityFx {
     halt.obj.rotation.z = -e.angle; // keep the clamps still while the ship turns inside
   }
 
-  /** Jump drive and fold space spool-ups. */
+  /** A teleport drive that spools up. */
   private showSpool(aura: Aura, e: Ship, t: number, dt: number): void {
     const spool = e.alive && e.spool ? e.spool : null,
       look = spool && spoolLook(spool.ab),
@@ -912,7 +913,7 @@ export class AbilityFx {
     if (spool) this.drawInLight(aura, e, spool.ab.color, progress, dt);
   }
 
-  /** Specks of light fall in toward a ship that is `progress` of the way to its jump. */
+  /** Specks of light fall in toward a ship that is `progress` of the way to its teleport. */
   private drawInLight(aura: Aura, e: Ship, color: Color, progress: number, dt: number): void {
     for (let n = aura.specks.spool.due(SPOOL_RATE * clamp01(SPOOL_START + progress), dt); n > 0; n--) {
       const a = Math.random() * FULL_TURN,
@@ -981,7 +982,7 @@ export class AbilityFx {
     haze.obj.scale.setScalar(1 + 0.03 * wave(t, 13));
   }
 
-  /** A hull flash (transform, decloak, jump arrival) fading out. */
+  /** A hull flash (transform, decloak, teleport arrival) fading out. */
   private fadeHullFlash({ shell }: Aura, t: number, dt: number): void {
     if (!shell) return;
     shell.t += dt;

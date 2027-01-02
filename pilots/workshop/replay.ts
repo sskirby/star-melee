@@ -143,7 +143,7 @@ function inWords(e: SimEvent, name: (id: number) => string | null): string | nul
     case 'charge':
     case 'spool':
       return `${who} charges`;
-    case 'blink':
+    case 'teleport':
       return `${who} jumped`;
     case 'transform':
       return `${who} changed to mode ${e.mode}`;

@@ -168,7 +168,7 @@ export abstract class World {
   asteroids: Asteroid[] = [];
   /** Temporary gravity wells (singularity charges). */
   wells: Well[] = [];
-  /** Areas that linger: psionic storms, flak clouds, fire, and what a jump leaves (tears, ways back). */
+  /** Areas that linger: psionic storms, flak clouds, fire, and what a teleport leaves (tears, ways back). */
   zones: Zone[] = [];
   /** Light-wall segments laid behind a ship. */
   walls: Wall[] = [];

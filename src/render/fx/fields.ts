@@ -7,7 +7,7 @@
 //    rim, lit from inside by lightning that strikes somewhere new every moment.
 //  - tearView:  a tear in spacetime. A jagged slit of starlit dark with a bright rim,
 //    in a ripple of bent space that shows how far it slows things.
-//  - foldView:  the way back from a fold (Fold Navigator's signature). A dent in space, inside a
+//  - wayBackView:  the way back from a teleport (Fold Navigator's signature). A dent in space, inside a
 //    ring of light that runs out as the way closes.
 //  - Pulses:    expanding area blasts (Deflector Pulse, Shutdown Field, Effector),
 //    each with its own look: a hexagonal shield ripple, an EMP that throws arcs
@@ -311,7 +311,7 @@ export function tearView(color: THREE.ColorRepresentation, radius: number, seed:
 
 // ------------------------------------------------------------------ way back
 
-const FOLD = /* glsl */ `
+const WAY_BACK = /* glsl */ `
   uniform vec3 color; uniform float time, left;
   varying vec2 vUv;
   ${SQ}
@@ -330,9 +330,9 @@ const FOLD = /* glsl */ `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-export function foldView(color: THREE.ColorRepresentation, radius: number): FieldView {
+export function wayBackView(color: THREE.ColorRepresentation, radius: number): FieldView {
   const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, left: { value: 1 } };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(FOLD, u));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(WAY_BACK, u));
   mesh.position.z = 1;
   return {
     obj: mesh,

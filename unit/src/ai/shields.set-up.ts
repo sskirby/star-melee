@@ -89,7 +89,7 @@ const betweenNovaAndShot = (degreesOff: number): Setup =>
     ourShotRoundEnemy(180 + degreesOff, 290, STILL),
   );
 
-function enemyAboutToJump({ t }: Scene): void {
+function enemyAboutToTeleport({ t }: Scene): void {
   t.spool = { ab: ability(byId('fold_navigator'), 'secondary', 'teleport'), t: 0.5 };
 }
 
@@ -291,9 +291,9 @@ export const SHIELD_ROWS: Row[] = [
     ship: byId('tomb_scythe'),
     slot: 'secondary',
     type: 'shield',
-    decision: 'does not shield against a beam of a ship about to jump, which cannot fire it',
+    decision: 'does not shield against a beam of a ship about to teleport, which cannot fire it',
     press: beamBears(180),
-    leave: both(beamBears(180), enemyAboutToJump),
+    leave: both(beamBears(180), enemyAboutToTeleport),
   },
   {
     ship: byId('tomb_scythe'),

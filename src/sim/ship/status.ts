@@ -14,7 +14,7 @@ export function endCloak(world: World, s: Ship): number {
   return abilityOfType(s.cfg, 'cloak')?.firstShotMultiplier ?? 1;
 }
 
-/** Stop firing: on a cloak, a jump or a charging beam, and when it shuts down or dies. */
+/** Stop firing: on a cloak, a teleport or a charging beam, and when it shuts down or dies. */
 export function endSalvos(s: Ship): void {
   s.salvo.primary = s.salvo.secondary = null;
 }

@@ -34,14 +34,14 @@ export const EVENT_WORDS: Record<string, Words> = {
       (ab.type === 'beam' && (ab.chargeTime > 0 || !!ab.firesOnRelease)) ||
       (ab.type === 'projectile' && !!ab.holdCharge),
   },
-  blink: {
-    say: 'A ship jumps, or beams a bomb over',
+  teleport: {
+    say: 'A ship teleports, or beams a bomb over',
     of: (ab) =>
       ab.type === 'blink' ||
       ab.type === 'teleport' ||
       ab.type === 'rewind' ||
       (ab.type === 'projectile' && ab.spawnAt === 'enemy') ||
-      (ab.type === 'improbability' && ab.effects.some(({ kind }) => kind === 'jump' || kind === 'swap')),
+      (ab.type === 'improbability' && ab.effects.some(({ kind }) => kind === 'teleport' || kind === 'swap')),
   },
   moved: "The ark moves on a campaign's map.",
   turnEnded: 'A turn of a campaign ends.',
@@ -55,7 +55,7 @@ export const EVENT_WORDS: Record<string, Words> = {
     of: (ab) => ab.type === 'area' || (ab.type === 'projectile' && !!ab.flakAtHome),
     also: 'The Dominion flagship gets more dangerous.',
   },
-  spool: { say: 'While a jump gets ready', of: (ab) => ab.type === 'teleport' },
+  spool: { say: 'While a teleport drive spools up', of: (ab) => ab.type === 'teleport' },
   heal: { say: 'A beam brings back stolen crew', of: (ab) => ab.type === 'beam' && ab.crewStolen > 0 },
   dock: 'A drone docks with its ship. A ship with Rock eater eats an asteroid.',
   hit: 'A ship loses crew to an energy shot, a storm, a crash, a dive, a mine, a drone, acid, burning exhaust or a light wall.',

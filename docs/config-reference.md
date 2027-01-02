@@ -74,7 +74,7 @@ Fires shots that fly on their own. Shots are energy bolts unless they have mass 
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
 | `damage` | `1` | Crew each shot kills on a hit. A shot with `explode` does only its blast's damage, unless a mine's `triggerRadius` sets it off. |
 | `count` |  | Shots per use, fanned out over `spread` or side by side `spacing` apart. |
-| `salvo` |  | Fires a burst: { count, interval (s), turn (°) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. With `turn`, the guns swivel that far to the left after each volley (to the right if negative), which draws a spiral, and start again from the front with the next use. All of them do the damage the first did, and last as long, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a jump, a beam that charges up or a shutdown ends it early. |
+| `salvo` |  | Fires a burst: { count, interval (s), turn (°) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. With `turn`, the guns swivel that far to the left after each volley (to the right if negative), which draws a spiral, and start again from the front with the next use. All of them do the damage the first did, and last as long, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a teleport, a beam that charges up or a shutdown ends it early. |
 | `speed` | `500` | Launch speed, added to the ship's own velocity when inheritVelocity is on. |
 | `lifetime` | `1` | Seconds a shot lasts before it fizzles (or bursts, explodes, opens its well or zone, or turns into flak). 0 = it lasts until something destroys it. |
 | `homing` |  | Steers toward the enemy (or a decoy): { turnRate (°/s), acceleration, maxSpeed }. |
@@ -185,7 +185,7 @@ A bubble that stops all damage for a while. Holding the key raises it again once
 
 ### `blink`
 
-Jumps the ship straight ahead in an instant.
+Teleports the ship straight ahead in an instant.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -193,13 +193,13 @@ Jumps the ship straight ahead in an instant.
 | `energyCost` | `6` | Energy each use takes. A use that would leave less than zero does nothing. |
 | `color` | `"#ffffff"` | Main colour of its shots, beams and effects (#hex). |
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
-| `distance` | `300` | How far it jumps. |
+| `distance` | `300` | How far it teleports. |
 | `invulnerableTime` | `0` | Seconds the ship can't be hurt after it lands. |
 | `pathDamage` | `0` | Makes it a dive: everything the ship passes through on the way takes this much, and enemy shots in the way are destroyed. |
 
 ### `teleport`
 
-Spools up a jump drive, then jumps.
+Spools up a teleport drive, then teleports.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -207,10 +207,10 @@ Spools up a jump drive, then jumps.
 | `energyCost` | `10` | Energy each use takes. A use that would leave less than zero does nothing. |
 | `color` | `"#ffffff"` | Main colour of its shots, beams and effects (#hex). |
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
-| `spoolTime` | `0.5` | Seconds between the key press and the jump. The ship can't use abilities meanwhile. |
+| `spoolTime` | `0.5` | Seconds between the key press and the teleport. The ship can't use abilities meanwhile. |
 | `destination` | `"random"` | "random" (somewhere at least minDistanceFromEnemy from the enemy) or "behindEnemy". Either way the ship keeps its own velocity and facing. "behindEnemy" lands as "random" does if the spot is too near the central body. While the enemy is cloaked, both land anywhere. |
 | `minDistanceFromEnemy` | `500` | How far from the enemy a random landing is at least, unless the enemy is cloaked. |
-| `wayBack` | `0` | For this long after a jump, pressing the key again spools the drive up once more and jumps back to where the ship came from, for no energy. 0: it can't. |
+| `wayBack` | `0` | For this long after a teleport, pressing the key again spools the drive up once more and teleports back to where the ship came from, for no energy. 0: it can't. |
 | `behindDistance` | `220` | With destination "behindEnemy": how far behind the enemy it lands. |
 
 ### `rewind`
@@ -351,10 +351,10 @@ One random effect per use, picked by weight.
 | `energyCost` | `10` | Energy each use takes. A use that would leave less than zero does nothing. |
 | `color` | `"#ffffff"` | Main colour of its shots, beams and effects (#hex). |
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
-| `effects` | `[{"kind":"swap","weight":1},{"kind":"tea","weight":1}]` | The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "petunias" turns every enemy shot into flowers (gone), "whale" drops a whale (an asteroid) in the enemy's path, "tea" refills energy, "spin" turns the enemy round and reverses its course, "jump" jumps away. The ones that need an enemy become "tea" while it is cloaked. |
+| `effects` | `[{"kind":"swap","weight":1},{"kind":"tea","weight":1}]` | The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "petunias" turns every enemy shot into flowers (gone), "whale" drops a whale (an asteroid) in the enemy's path, "tea" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "tea" while it is cloaked. |
 | `whaleRadius` | `40` | "whale": how big the whale is. |
 | `whaleDistance` | `260` | "whale": how far ahead of the enemy it appears. |
-| `jumpDistance` | `600` | "jump": the least distance from the enemy it lands, unless the enemy is cloaked. |
+| `teleportDistance` | `600` | "teleport": the least distance from the enemy it lands, unless the enemy is cloaked. |
 
 ## `config/game.json`
 
@@ -698,7 +698,7 @@ Sound effects, synthesized live with Web Audio (only the music is recorded). Pre
 | `vary.pitch` | How far the pitch may vary, as a fraction. |
 | `vary.filter` | How far the filter cutoffs may vary, as a fraction. |
 | `vary.volume` | How far the volume may vary, as a fraction. |
-| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, jump drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, blink, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each fight won in a gauntlet but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, gate.opening (a gate starts to open for a player's next ship), gate.arrived (the ship shoots out of it), built (the ark has built a ship, in a campaign), moved (the ark has moved on the map), turnEnded (a turn of the campaign), bought (at a market), questDone (a quest is finished) and upgraded (an improvement, a part of the ark or a gauntlet's upgrade is taken), and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
+| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, teleport drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, teleport, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each fight won in a gauntlet but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, gate.opening (a gate starts to open for a player's next ship), gate.arrived (the ship shoots out of it), built (the ark has built a ship, in a campaign), moved (the ark has moved on the map), turnEnded (a turn of the campaign), bought (at a market), questDone (a quest is finished) and upgraded (an improvement, a part of the ark or a gauntlet's upgrade is taken), and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
 | `events.*` | The sound (a name from sounds, or false for silence) for this event. See events for how the names work. |
 | `sounds` | The recipes, by name: layers of oscillators or noise with filters, envelopes and effects. Every field is in the README's Sound section. |
 

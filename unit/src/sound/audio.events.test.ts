@@ -74,7 +74,7 @@ test('each kind of event plays its sound', () => {
     ...at,
   });
   const explosion = (what: 'ship' | 'asteroid' | 'drone') => ({ type: 'explosion' as const, what, size: 10, ...at });
-  const blink = byId('umbral_weaver').secondary as Extract<SimEvent, { type: 'blink' }>['by'];
+  const blink = byId('umbral_weaver').secondary as Extract<SimEvent, { type: 'teleport' }>['by'];
 
   // A new kind of event fails to type-check until it is listed here.
   const cases: { [T in SimEvent['type']]: [event: SimEvent & { type: T }, plays: string[]][] } = {
@@ -119,7 +119,7 @@ test('each kind of event plays its sound', () => {
     transform: [[{ type: 'transform', mode: 1, ...ship }, []]], // heard through the ability that did it
     spool: [[{ type: 'spool', time: 1, ...ship }, []]],
     improbable: [[{ type: 'improbable', kind: 'tea', ...ship }, ['improbable']]],
-    blink: [[{ type: 'blink', fromX: 0, fromY: 0, by: blink, ...ship }, ['blink']]],
+    teleport: [[{ type: 'teleport', fromX: 0, fromY: 0, by: blink, ...ship }, ['teleport']]],
     impact: [
       [{ type: 'impact', ...at }, ['impact']],
       [{ type: 'impact', ...at, by: by('slug', true) }, ['impactKinetic']],

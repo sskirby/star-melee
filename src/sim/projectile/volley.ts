@@ -247,7 +247,7 @@ export function beamIn(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
     lifetime,
     noFriendly: true,
   });
-  world.emit({ type: 'blink', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
+  world.emit({ type: 'teleport', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
 }
 
 /** How long a projectile of this ability lasts if the ship fires it now (0 = until something destroys it): a transformed mode can change that. */

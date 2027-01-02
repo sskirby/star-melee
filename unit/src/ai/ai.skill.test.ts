@@ -223,7 +223,7 @@ test('a pilot that holds its fire does not shoot', () => {
   assert.deepEqual([free.primary, held.primary], [true, false]);
 });
 
-test('a pilot that holds its fire still jumps away from the central body', () => {
+test('a pilot that holds its fire still teleports away from the central body', () => {
   const away = holding('chrome_raider', (w) =>
     Object.assign(w.ships[0], { y: w.centralBody.r + w.ships[0].r + 30, vy: -100, angle: radians(Math.PI / 2) }),
   );

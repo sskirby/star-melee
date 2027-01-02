@@ -29,7 +29,7 @@
     "ability.maneuver": "flip",
     "beam": "laser",
     "charge": "charge",
-    "blink": "blink",
+    "teleport": "teleport",
     "cloak": "cloak",
     "decloak": "decloak",
     "pulse": "pulse",
@@ -237,7 +237,7 @@
       ],
       "reverb": 0.12
     },
-    "blink": {
+    "teleport": {
       "layers": [
         {"wave": "sine", "freq": [100, 1800], "duration": 0.15, "attack": 0.12, "volume": 0.0194, "unison": 3, "spread": 40, "width": 0.8},
         {"wave": "noise", "duration": 0.15, "attack": 0.12, "volume": 0.00644, "filter": {"type": "highpass", "freq": [1500, 7000]}},

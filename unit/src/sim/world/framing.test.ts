@@ -275,10 +275,10 @@ function windowsOn(arena: Arena, pair: ReturnType<typeof shipAt>[], cam: typeof 
 }
 
 /**
- * Ships thrown about the arena, one of them jumping after half a second, and a window of every shape that draws every
+ * Ships thrown about the arena, one of them teleporting after half a second, and a window of every shape that draws every
  * `every`th step of 120 a second: checks that the middle of no edge of it is where something of radius `r` is out of sight.
  */
-function jumpAbout(every: number, r: number) {
+function teleportAbout(every: number, r: number) {
   const { width, height } = config.arena,
     arena = gameArena(),
     cam = config.render.camera,
@@ -300,18 +300,18 @@ function jumpAbout(every: number, r: number) {
       if (i % every) continue;
       for (const { aspect, view } of views) {
         follow(view, arena, pair, cam, aspect, every / 120);
-        const when = `jump ${n}, step ${i}, a ${aspect.toFixed(2)} window drawn every ${every}`;
+        const when = `teleport ${n}, step ${i}, a ${aspect.toFixed(2)} window drawn every ${every}`;
         for (const edge of edgeMiddles(view, aspect)) assert.ok(!outOfSight(arena, sight, { ...edge, r }), when);
       }
     }
   }
 }
 
-test("whatever a ship jumps to, no window sees past the simulation's two", () => jumpAbout(1, -249));
+test("whatever a ship teleports to, no window sees past the simulation's two", () => teleportAbout(1, -249));
 
 // (A slow screen has the slack of 250.)
-test("whatever a ship jumps to, a window drawn at 30 frames a second hardly sees past the simulation's two", () =>
-  jumpAbout(4, 0));
+test("whatever a ship teleports to, a window drawn at 30 frames a second hardly sees past the simulation's two", () =>
+  teleportAbout(4, 0));
 
 test('when one of four is lost, the camera keeps all of the others in view', () => {
   const w = fight([
@@ -587,20 +587,20 @@ const ringed = () =>
     { x: 700, y: 900 },
   ]);
 
-/** The player's ship has jumped, and their view has had two seconds to go after it, moving at most `most` in a frame. */
-function jumped() {
+/** The player's ship has teleported, and their view has had two seconds to go after it, moving at most `most` in a frame. */
+function teleported() {
   const player = ringed();
   player.w.ships[0].x = 1600;
   return { ...player, most: followFrames(player, 2) };
 }
 
-test("a player's view in a crowd goes smoothly after a ship that jumps", () => {
-  const { most } = jumped();
-  assert.ok(most < 60, `${most} in a step after a jump`);
+test("a player's view in a crowd goes smoothly after a ship that teleports", () => {
+  const { most } = teleported();
+  assert.ok(most < 60, `${most} in a step after a teleport`);
 });
 
 test("a player's view in a crowd goes smoothly after a ship that flies round behind the middle of the others", () => {
-  const player = jumped(),
+  const player = teleported(),
     { w, out } = player,
     [s] = w.ships;
   // Round the arena, both ways at once.
@@ -792,7 +792,7 @@ test('a window that had no size when the fight began, or that changes shape in i
   assert.ok((Math.max(all.h, own.h) * 32) / 9 <= arena.width + 1e-6, `${all.h}, ${own.h}`);
 });
 
-test("a player's view does not lurch when their ship jumps a short way, nor when it turns to their next ship", () => {
+test("a player's view does not lurch when their ship teleports a short way, nor when it turns to their next ship", () => {
   const { w, own, look, watch } = crowd([
     { x: 0, y: 0 },
     { x: 900, y: 0 },
@@ -838,7 +838,7 @@ function duelViews(pair: ReturnType<typeof shipAt>[], mine: number, aspect: numb
   return { arena, all, own, play };
 }
 
-test("after a long jump in a duel a player's own ship is soon back in view", () => {
+test("after a long teleport in a duel a player's own ship is soon back in view", () => {
   for (const [aspect, to] of [
     [4 / 3, { x: -2000, y: 0 }],
     [16 / 9, { x: -2000, y: 900 }],
@@ -852,7 +852,7 @@ test("after a long jump in a duel a player's own ship is soon back in view", () 
   }
 });
 
-test('a short jump in a duel, within the view, does not have the view chase it', () => {
+test('a short teleport in a duel, within the view, does not have the view chase it', () => {
   const me = shipAt(0, -700, 0, 35),
     { own, play } = duelViews([me, shipAt(1, 700, 0, 35)], 0, 16 / 9),
     seen: number[] = [];
@@ -868,7 +868,7 @@ test('a short jump in a duel, within the view, does not have the view chase it',
   assert.ok(Math.max(...steps.map(Math.abs)) < 25, 'nor does it lurch');
 });
 
-test("after a long jump a player's own ship is soon back in view", () => {
+test("after a long teleport a player's own ship is soon back in view", () => {
   const player = crowd([
       { x: -200, y: -850 },
       { x: 100, y: 850 },

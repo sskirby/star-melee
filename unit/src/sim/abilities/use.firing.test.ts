@@ -437,9 +437,9 @@ const BUSY = [
     'charging',
   ],
   ['charging a beam cannot charge a shot', beside(LANCE, 'primary', CHARGED_GUN), 'primary', 'charging'],
-  ['spooling up a jump cannot fire a gun', beside(byId('chrome_raider'), 'secondary', GUN), 'secondary', 'spool'],
+  ['spooling up a teleport cannot fire a gun', beside(byId('chrome_raider'), 'secondary', GUN), 'secondary', 'spool'],
   [
-    'spooling up a jump cannot charge a shot',
+    'spooling up a teleport cannot charge a shot',
     beside(byId('chrome_raider'), 'secondary', CHARGED_GUN),
     'secondary',
     'spool',

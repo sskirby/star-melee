@@ -126,7 +126,7 @@ const start = fc.record({
     'whale',
     'tea',
     'spin',
-    'jump',
+    'teleport',
   ),
   crew: fc.constantFrom(1, 3, 100),
   energy: fc.constantFrom(3, 8, 100),

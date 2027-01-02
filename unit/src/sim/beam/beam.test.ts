@@ -895,17 +895,17 @@ test('a ship that is swapped while laying a light wall starts a new one where it
   assert.ok(wall < 30, `swapped: ${wall}`);
 });
 
-const fold = byId('fold_navigator').secondary as object;
-/** Ways to jump for a modded Lightjet: to blink, fold in behind the enemy, jump away at random or go back in time. */
-const JUMPS: Record<string, object> = {
+const teleport = byId('fold_navigator').secondary as object;
+/** Ways to teleport for a modded Lightjet: to blink, teleport in behind the enemy, teleport away at random or go back in time. */
+const WAYS_TO_TELEPORT: Record<string, object> = {
   blink: byId('umbral_weaver').secondary!,
-  fold: { ...fold, spoolTime: 0 },
-  'random jump': { ...fold, spoolTime: 0, destination: 'random' },
+  teleport: { ...teleport, spoolTime: 0 },
+  'random teleport': { ...teleport, spoolTime: 0, destination: 'random' },
   rewind: { ...byId('paradox_box').secondary!, seconds: 0.4 },
 };
 
 /** A Lightjet with this as its primary, flying right at a height of 900, the enemy far behind it. */
-function jumpingLightjet(primary: object) {
+function teleportingLightjet(primary: object) {
   const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', {
     aCfg: { ...byId('grid_lightjet'), primary: primary as Ability },
   });
@@ -917,11 +917,11 @@ function jumpingLightjet(primary: object) {
   return w;
 }
 
-for (const [name, jump] of Object.entries(JUMPS))
-  test(`a ship that jumps by ${name} while laying a light wall starts a new one where it lands`, () => {
-    const w = jumpingLightjet(jump);
+for (const [name, teleport] of Object.entries(WAYS_TO_TELEPORT))
+  test(`a ship that teleports by ${name} while laying a light wall starts a new one where it lands`, () => {
+    const w = teleportingLightjet(teleport);
     const wall = longestWall(w, (i) => [{ primary: i === 60, secondary: true }]);
-    assert.equal(eventsOf(w, 'blink').length, 1, name);
+    assert.equal(eventsOf(w, 'teleport').length, 1, name);
     assert.ok(wall < 30, `${name}: ${wall}`);
   });
 

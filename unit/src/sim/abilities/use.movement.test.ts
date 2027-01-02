@@ -1,4 +1,4 @@
-// Ways of moving and hiding: cloaks, flips, folds and blinks, rewind, holo-fields,
+// Ways of moving and hiding: cloaks, flips, teleports and blinks, rewind, holo-fields,
 // transforming, dives and the improbability drive.
 
 import { test } from 'node:test';
@@ -24,7 +24,7 @@ import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig, Slot } from '../../../../src/config/types.ts';
 import { degrees, normAngle, radians, toRadians, fromDegrees } from '../../../../src/maths/angles.ts';
 import { speedOf } from '../../../../src/sim/space/motion.ts';
-import { jump } from '../../../../src/sim/abilities/teleport.ts';
+import { teleport } from '../../../../src/sim/abilities/teleport.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
 
 test('cloak hides the ship and attacking reveals it', () => {
@@ -115,45 +115,45 @@ test('a holo-field lets some shots pass through', () => {
   assert.ok(hits > 0);
 });
 
-test("folding space lands behind the enemy and keeps the ship's own velocity and facing", () => {
+test("teleporting lands behind the enemy and keeps the ship's own velocity and facing", () => {
   const { w, s, t } = duel('fold_navigator', 'iron_swarm', { rules: weightless });
-  const fold = ability(s.cfg, 'secondary', 'teleport');
+  const teleport = ability(s.cfg, 'secondary', 'teleport');
   put(t, 1200, -600, { angle: toRadians(degrees(90)), vx: 100 });
   Object.assign(s, { angle: toRadians(degrees(200)), vx: -50, vy: 80 });
   w.step([{ secondary: true }]);
-  until(w, () => eventsOf(w, 'blink').length > 0, fold.spoolTime + 2 * w.dt);
-  const behind = w.arena.pointFrom(t, t.angle, -fold.behindDistance);
+  until(w, () => eventsOf(w, 'teleport').length > 0, teleport.spoolTime + 2 * w.dt);
+  const behind = w.arena.pointFrom(t, t.angle, -teleport.behindDistance);
   assert.ok(w.arena.distance(s, behind) < 5, `${w.arena.distance(s, behind)} from just behind the enemy`);
   near(normAngle(s.angle - toRadians(degrees(200))), 0, 0.001, 'its own facing');
   assert.deepEqual([s.vx, s.vy].map(Math.round), [-50, 80], 'its own velocity');
 });
 
-/** A Navigator that has folded while its enemy was cloaked, its chance drawn from this seed. */
-function blindFold(seed: number) {
+/** A Navigator that has teleported while its enemy was cloaked, its chance drawn from this seed. */
+function teleportedBlind(seed: number) {
   const { w, s, t } = duel('fold_navigator', 'kharr_raptor');
   w.rng = makeRng(seed);
   put(t, 1200, -600);
   w.step([{ secondary: true }, { secondary: true }]);
-  assert.ok(t.cloak > 0, 'cloaked while the jump spools up');
-  const fold = ability(s.cfg, 'secondary', 'teleport');
-  run(w, fold.spoolTime + 2 * w.dt);
-  return { w, s, t, fold };
+  assert.ok(t.cloak > 0, 'cloaked while the teleport spools up');
+  const teleport = ability(s.cfg, 'secondary', 'teleport');
+  run(w, teleport.spoolTime + 2 * w.dt);
+  return { w, s, t, teleport };
 }
 
 for (const seed of [1, 2, 3]) {
-  test(`folding space with a cloaked enemy still jumps (seed ${seed})`, () => {
-    const { w, s } = blindFold(seed);
+  test(`teleporting with a cloaked enemy still teleports (seed ${seed})`, () => {
+    const { w, s } = teleportedBlind(seed);
     assert.ok(w.arena.distance(s, { x: 0, y: 400 }) > 50);
   });
 
-  test(`folding space does not find a cloaked enemy to land behind (seed ${seed})`, () => {
-    const { w, s, t, fold } = blindFold(seed);
-    assert.ok(Math.abs(w.arena.distance(s, t) - fold.behindDistance) > 30);
+  test(`teleporting does not find a cloaked enemy to land behind (seed ${seed})`, () => {
+    const { w, s, t, teleport } = teleportedBlind(seed);
+    assert.ok(Math.abs(w.arena.distance(s, t) - teleport.behindDistance) > 30);
   });
 }
 
-test('folding space with a cloaked enemy does not go to the same place each time', () => {
-  const landings = [1, 2, 3].map((seed) => blindFold(seed).s.x);
+test('teleporting with a cloaked enemy does not go to the same place each time', () => {
+  const landings = [1, 2, 3].map((seed) => teleportedBlind(seed).s.x);
   assert.equal(new Set(landings).size, 3);
 });
 
@@ -283,7 +283,7 @@ for (const [from, to, mode, rounds] of [
     );
   });
 
-type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'jump';
+type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
 
 /** An Improbability whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
 function improbably(kind: Effect, enemy: string) {
@@ -317,8 +317,8 @@ const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
     assert.ok(t.vx < 0);
     near(Math.abs(t.angle - before.angle), Math.PI, 1e-9, 'how far the enemy is turned');
   },
-  jump: ({ w, s, t, cfg }) =>
-    assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'improbability').jumpDistance),
+  teleport: ({ w, s, t, cfg }) =>
+    assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'improbability').teleportDistance),
 };
 
 for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOMES)[Effect]][])
@@ -331,8 +331,8 @@ for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOME
     check(after);
   });
 
-for (const kind of ['swap', 'petunias', 'whale', 'spin', 'jump'] as const) {
-  const outcome = kind === 'jump' ? 'jump' : 'tea';
+for (const kind of ['swap', 'petunias', 'whale', 'spin', 'teleport'] as const) {
+  const outcome = kind === 'teleport' ? 'teleport' : 'tea';
   test(`the improbability drive does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
     const { w, s, t } = improbably(kind, 'kharr_raptor');
     w.step([{}, { secondary: true }]);
@@ -386,7 +386,7 @@ for (const [name, ahead, crew] of [
   });
 
 /** Who blinked, and by what, as a ship uses this ability and then has these keys down for a second. */
-function blinks(id: string, slot: Slot, patch: object = {}, input: object = {}): string[] {
+function teleportsOf(id: string, slot: Slot, patch: object = {}, input: object = {}): string[] {
   const { w, s, t } = duel(id, 'iron_swarm', { aCfg: withAbility(id, slot, patch) });
   run(w, 1); // (somewhere to rewind to)
   useAgain(w, s, slot);
@@ -395,24 +395,28 @@ function blinks(id: string, slot: Slot, patch: object = {}, input: object = {}):
     [s.id, 'self'],
     [t.id, 'enemy'],
   ]);
-  return eventsOf(w, 'blink').map((e) => `${names.get(e.id) ?? '?'}: ${e.by.type}`);
+  return eventsOf(w, 'teleport').map((e) => `${names.get(e.id) ?? '?'}: ${e.by.type}`);
 }
 
 /** An Improbability whose drive can only come out as this. */
 const onlyEffect = (kind: Effect) => ({ effects: [{ kind, weight: 1 }] });
 
 const BLINKS: [string, () => string[], string[]][] = [
-  ['a jump as the gun fires', () => blinks('chrome_raider', 'secondary', {}, { primary: true }), ['self: teleport']],
-  ['a fold', () => blinks('fold_navigator', 'secondary'), ['self: teleport']],
-  ['a dive', () => blinks('teardrop_probe', 'secondary'), ['self: blink']],
+  [
+    'a teleport as the gun fires',
+    () => teleportsOf('chrome_raider', 'secondary', {}, { primary: true }),
+    ['self: teleport'],
+  ],
+  ['a teleport', () => teleportsOf('fold_navigator', 'secondary'), ['self: teleport']],
+  ['a dive', () => teleportsOf('teardrop_probe', 'secondary'), ['self: blink']],
   [
     'an improbable swap',
-    () => blinks('golden_improbability', 'secondary', onlyEffect('swap')),
+    () => teleportsOf('golden_improbability', 'secondary', onlyEffect('swap')),
     ['self: improbability', 'enemy: improbability'],
   ],
   [
-    'an improbable jump',
-    () => blinks('golden_improbability', 'secondary', onlyEffect('jump')),
+    'an improbable teleport',
+    () => teleportsOf('golden_improbability', 'secondary', onlyEffect('teleport')),
     ['self: improbability'],
   ],
 ];
@@ -564,27 +568,27 @@ function blinkFrom(w: Fight, s: Ship, x: number, y: number, angle = radians(0)) 
   assert.ok(useAgain(w, s, 'secondary', 99));
 }
 
-/** Blinks toward the central body from all sorts of distances, and a bit to either side: how far from its surface each landed, and how far it jumped. */
+/** Blinks toward the central body from all sorts of distances, and a bit to either side: how far from its surface each landed, and how far it teleported. */
 function blinksAtTheCentralBody() {
   const { w, s } = duel('umbral_weaver', 'dominion_wedge');
-  const jumps: { from: number; off: number; gap: number; jumped: number }[] = [];
+  const teleports: { from: number; off: number; gap: number; teleported: number }[] = [];
   for (let from = 130; from <= 560; from += 10) {
     for (let off = -30; off <= 30; off += 5) {
       blinkFrom(w, s, -from, 0, toRadians(degrees(off)));
       const gap = w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
-      jumps.push({ from, off, gap, jumped: Math.hypot(s.x + from, s.y) });
+      teleports.push({ from, off, gap, teleported: Math.hypot(s.x + from, s.y) });
     }
   }
-  return { jumps, distance: ability(s.cfg, 'secondary', 'blink').distance };
+  return { teleports, distance: ability(s.cfg, 'secondary', 'blink').distance };
 }
 
 test('a blink always lands clear of the central body', () => {
-  const { jumps, distance } = blinksAtTheCentralBody();
+  const { teleports, distance } = blinksAtTheCentralBody();
   assert.deepEqual(
-    jumps.filter((j) => !(j.gap > 0 && j.jumped > distance - 1e-6)),
+    teleports.filter((j) => !(j.gap > 0 && j.teleported > distance - 1e-6)),
     [],
   );
-  const carried = jumps.filter((j) => j.jumped > distance + 1).length;
+  const carried = teleports.filter((j) => j.teleported > distance + 1).length;
   assert.ok(carried > 50, `${carried} would have landed in it`);
 });
 
@@ -610,47 +614,47 @@ for (const [id, type] of [
     assert.equal(crewLost(s), 5, 'once it wears off');
   });
 
-/** Jumps a Raider 3000 times, its enemy somewhere else before each: how far from the central body's surface and from the enemy each landed. */
+/** Teleports a Raider 3000 times, its enemy somewhere else before each: how far from the central body's surface and from the enemy each landed. */
 function randomJumps() {
   const { w, s, t } = duel('chrome_raider', 'dominion_wedge');
   const random = ability(s.cfg, 'secondary', 'teleport');
-  const jumps = Array.from({ length: 3000 }, (_, i) => {
+  const teleports = Array.from({ length: 3000 }, (_, i) => {
     Object.assign(t, { x: w.rng.range(-2400, 2400), y: w.rng.range(-1350, 1350) });
-    jump(w, s, random, random);
+    teleport(w, s, random, random);
     return { i, gap: gapToCentralBody(w, s), fromEnemy: w.arena.distance(s, t) };
   });
-  return { jumps, random };
+  return { teleports, random };
 }
 
 /** How far the ship's hull is from the surface of the central body. */
 const gapToCentralBody = (w: Fight, s: Ship) => w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
 
-test('a random jump lands well clear of the central body', () => {
+test('a random teleport lands well clear of the central body', () => {
   assert.deepEqual(
-    randomJumps().jumps.filter((j) => !(j.gap > 100)),
+    randomJumps().teleports.filter((j) => !(j.gap > 100)),
     [],
   );
 });
 
-test('a random jump lands away from the enemy', () => {
-  const { jumps, random } = randomJumps();
+test('a random teleport lands away from the enemy', () => {
+  const { teleports, random } = randomJumps();
   assert.deepEqual(
-    jumps.filter((j) => !(j.fromEnemy >= random.minDistanceFromEnemy)),
+    teleports.filter((j) => !(j.fromEnemy >= random.minDistanceFromEnemy)),
     [],
   );
 });
 
-// Behind an enemy flying away from the planet is inside the planet: the jump goes somewhere else instead.
-test('a fold to behind an enemy lands clear of the central body, wherever round it the enemy is', () => {
+// Behind an enemy flying away from the planet is inside the planet: the teleport goes somewhere else instead.
+test('a teleport to behind an enemy lands clear of the central body, wherever round it the enemy is', () => {
   const { w, s, t } = duel('chrome_raider', 'dominion_wedge');
-  const fold = ability(byId('fold_navigator'), 'secondary', 'teleport');
+  const drive = ability(byId('fold_navigator'), 'secondary', 'teleport');
   for (let deg = 0; deg < 360; deg += 10) {
     const out = toRadians(degrees(deg));
     for (const from of [150, 220, 300]) {
       Object.assign(t, { ...w.arena.pointFrom(w.centralBody, out, from), angle: out });
-      jump(w, s, fold, fold);
+      teleport(w, s, drive, drive);
       assert.ok(gapToCentralBody(w, s) > 0, `enemy ${from} out at ${deg} degrees: ${gapToCentralBody(w, s)}`);
-      assert.ok(w.arena.distance(s, t) >= fold.minDistanceFromEnemy);
+      assert.ok(w.arena.distance(s, t) >= drive.minDistanceFromEnemy);
     }
   }
 });

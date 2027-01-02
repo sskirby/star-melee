@@ -25,7 +25,7 @@ test('every event that can play a sound is put in words', () => {
 /** What is said to cause each event that is told by its abilities, with the shipped ships. A new ship that does one of these goes in here. */
 const CAUSED_BY: Record<string, string> = {
   charge: "the Veiled Crescent's Neutron Lance, the Red Marlin's Plasma Cannon, the Dawnstar Battleship's Wave Cannon",
-  blink:
+  teleport:
     'Jump Drive, Strong-Interaction Dive, Rewind, Improbability Drive, Fold Space, Phase Shift, Transporter Charge',
   cloak: "the Kharr Raptor's Cloak",
   pulse: 'Deflector Pulse, Shutdown Field, Effector, Transporter Charge with Flak charge',

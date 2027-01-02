@@ -14,7 +14,7 @@ import type { Game } from '../../src/app/main.ts';
 import { withUpgrade } from '../../src/fight-setup/upgrades.ts';
 import type { PropView } from '../../src/render/views/props.ts';
 import { TEAR_CLOSES } from '../../src/sim/field/tear.ts';
-import { FireView, FoldView, TearView } from '../../src/render/views/fields.ts';
+import { FireView, WayBackView, TearView } from '../../src/render/views/fields.ts';
 import { STATUS_COLORS } from '../../src/render/views/view.ts';
 import type { PowerUp } from '../../src/sim/world/entities.ts';
 import type { PowerUpKind, TweakFiles } from '../../src/config/types.ts';
@@ -39,8 +39,8 @@ const LOOKS: Record<string, string> = {
   Afterburner: 'burn',
   'Holo-field': 'holo',
   'Gravitic Halt': 'halt',
-  'Jump Drive': 'jump',
-  'Fold Space': 'fold',
+  'Jump Drive': 'streaks',
+  'Fold Space': 'spiral',
   'Quantum Shielding': 'shield',
   Cloak: 'cloak and an effect',
   Rewind: 'an effect',
@@ -169,7 +169,7 @@ test('the ghost of a reversed ship rolls over', async () => {
   assert.notEqual(roll(), roll());
 });
 
-test('the torn copies of a scrambled ship jump about', async () => {
+test('the torn copies of a scrambled ship teleport about', async () => {
   const { k, r, s } = await ailing();
   s.status.scramble = 2;
   const place = () => {
@@ -199,14 +199,14 @@ test('a status that starts while the hull is out of sight still has its copy of 
   assert.equal(copy.visible, true);
 });
 
-/** Notes whether each blink was drawn in its own look (not the plain flash), and how many effects it left. */
-function watchBlinks(k: Game) {
+/** Notes whether each teleport was drawn in its own look (not the plain flash), and how many effects it left. */
+function watchTeleports(k: Game) {
   const fx = k.renderer.abilityFx,
-    blink = fx.blink.bind(fx),
+    draw = fx.teleport.bind(fx),
     seen: { drawn: boolean; by: string; effects: number }[] = [];
-  fx.blink = (e, world) => {
+  fx.teleport = (e, world) => {
     const before = fx.transients.length,
-      drawn = blink(e, world);
+      drawn = draw(e, world);
     seen.push({ drawn, by: e.by.type, effects: fx.transients.length - before });
     return drawn;
   };
@@ -222,20 +222,20 @@ function countShots(w: NonNullable<Game['world']>, s: Ship): () => number {
   return () => shots;
 }
 
-test('a jump draws its burst even when the ship is firing as it lands', async () => {
+test('a teleport draws its burst even when the ship is firing as it lands', async () => {
   const { k, w, r } = await fighting(['chrome_raider', 'bastion_carrier']),
     [s] = w.ships,
-    blinks = watchBlinks(k);
+    blinks = watchTeleports(k);
   player1Holds(k, { primary: true });
   k.tick(1 / 60);
   useAgain(w, s, 'secondary');
-  s.cd.primary = s.spool!.t; // (the held trigger's next shot falls on the step the jump lands)
+  s.cd.primary = s.spool!.t; // (the held trigger's next shot falls on the step the teleport lands)
   k.setRendering(false);
   // Frames up to the landing, which is the one drawn.
   playUntil(k, () => !s.spool || s.spool.t <= 1.5 / 60, 'a frame before it lands');
   k.setRendering(true);
   const shots = countShots(w, s);
-  playUntil(k, () => !s.spool, 'the jump lands', 3);
+  playUntil(k, () => !s.spool, 'the teleport lands', 3);
   assert.equal(shots(), 1, 'it fired in the frame it landed');
   assert.equal(r.abilityFx.auras.get(s.id)?.shell?.look, 'shell', 'and its hull flashed');
   assert.deepEqual(blinks, [{ drawn: true, by: 'teleport', effects: 2 }]);
@@ -245,7 +245,7 @@ test('an improbable swap draws a rainbow burst where each ship was and is', asyn
   const { game: k } = await openGame();
   Object.assign(k.ship('golden_improbability').secondary!, { effects: [{ kind: 'swap', weight: 1 }] });
   const w = fight(k, ['golden_improbability', 'bastion_carrier']),
-    blinks = watchBlinks(k);
+    blinks = watchTeleports(k);
   k.tick(1 / 60);
   use(w, w.ships[0], 'secondary');
   k.tick(1 / 60);
@@ -393,7 +393,7 @@ test('there is no arrow while the ship is cloaked, or once it is out of the well
   assert.equal(later()[0], null);
 });
 
-test('the arrow goes at once when the picture jumps, and comes again', async () => {
+test('the arrow goes at once when the picture teleports, and comes again', async () => {
   const { k, s, now, later } = await sinking();
   assert.ok(later()[0]);
   k.renderer.views.get(s.id)!.cut!();
@@ -738,28 +738,28 @@ test('a tear in spacetime closes, and goes', async () => {
   assert.ok(!k.renderer.views.has(z.id));
 });
 
-/** A ship has folded space, which leaves the way back. `left`: how much of its ring is left, as drawn. */
-async function folded() {
+/** A ship has teleported, which leaves the way back. `left`: how much of its ring is left, as drawn. */
+async function teleported() {
   const { k, w } = await signatureFight('fold_navigator'),
     [s] = w.ships;
   w.useAbility(s, 'secondary');
-  playUntil(k, () => !s.spool, 'it has folded');
+  playUntil(k, () => !s.spool, 'it has teleported');
   const [z] = w.zones,
     view = k.renderer.views.get(z.id)!;
-  assert.ok(view instanceof FoldView);
+  assert.ok(view instanceof WayBackView);
   const { left } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms;
   return { k, w, s, z, left };
 }
 
-test('the way back from a fold is drawn where the ship was, and its ring runs out', async () => {
-  const { k, left } = await folded(),
+test('the way back from a teleport is drawn where the ship was, and its ring runs out', async () => {
+  const { k, left } = await teleported(),
     first = left.value;
   play(k, 60);
   assert.ok(first > 0.95 && Math.abs(first - left.value - 1 / 3) < 0.03, `${first}, ${left.value}`);
 });
 
-test('the way back from a fold goes once it is used', async () => {
-  const { k, w, s, z } = await folded();
+test('the way back from a teleport goes once it is used', async () => {
+  const { k, w, s, z } = await teleported();
   play(k, 60);
   s.prev = {};
   w.useAbility(s, 'secondary');

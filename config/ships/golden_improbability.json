@@ -65,7 +65,7 @@
         "weight": 2
       },
       {
-        "kind": "jump",
+        "kind": "teleport",
         "weight": 1
       }
     ]

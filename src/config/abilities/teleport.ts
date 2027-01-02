@@ -1,4 +1,4 @@
-// Jump drives that spool up, then jump.
+// Teleport drives that spool up, then teleport.
 
 import { defineAbility } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';
@@ -14,7 +14,7 @@ export interface TeleportAbility extends AbilityBase {
 
 export const teleport = defineAbility<TeleportAbility>({
   type: 'teleport',
-  doc: 'Spools up a jump drive, then jumps.',
+  doc: 'Spools up a teleport drive, then teleports.',
   defaults: {
     energyCost: 10,
     spoolTime: 0.5,
@@ -26,7 +26,7 @@ export const teleport = defineAbility<TeleportAbility>({
   },
   fields: {
     spoolTime: {
-      doc: "Seconds between the key press and the jump. The ship can't use abilities meanwhile.",
+      doc: "Seconds between the key press and the teleport. The ship can't use abilities meanwhile.",
       label: 'Spool-up',
       unit: 's',
     },
@@ -36,7 +36,7 @@ export const teleport = defineAbility<TeleportAbility>({
     },
     minDistanceFromEnemy: { doc: 'How far from the enemy a random landing is at least, unless the enemy is cloaked.' },
     wayBack: {
-      doc: "For this long after a jump, pressing the key again spools the drive up once more and jumps back to where the ship came from, for no energy. 0: it can't.",
+      doc: "For this long after a teleport, pressing the key again spools the drive up once more and teleports back to where the ship came from, for no energy. 0: it can't.",
       label: 'Way back stays open',
       unit: 's',
     },
