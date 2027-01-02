@@ -45,14 +45,3 @@ test('a part that is sheared and turned flies off from where it was, in its own 
   const before = cornersOf(wing);
   assert.deepEqual(cornersOf(wreckageOf(swept)[0]), before);
 });
-
-test('shards of a hull whose corners are painted have its paint', () => {
-  const geometry = new THREE.BoxGeometry(),
-    gold = new THREE.Color('#e0b260');
-  const paint = Array.from({ length: geometry.attributes.position.count }, () => gold.toArray()).flat();
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3));
-  const [, shard] = wreckageOf(
-    new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 'white', vertexColors: true })),
-  );
-  assert.equal(shard.material.color.getHexString(), gold.getHexString());
-});

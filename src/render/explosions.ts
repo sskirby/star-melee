@@ -390,15 +390,16 @@ export class Explosions {
         isReshaped = placeAt(piece, new THREE.Matrix4().multiplyMatrices(rootInv, matrix));
       this.addDebris(piece, at, size, drift, own || isReshaped);
     }
-    if (parts.length) for (const shard of this.shardsOf(body, parts[0], size)) this.addDebris(shard, at, size, drift);
+    if (parts.length)
+      for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, at, size, drift);
   }
 
   /** Extra jagged fragments from all over a hull, so that even simple ones shatter convincingly. One at a time: each is thrown by the same chance (`rng`) that shapes the next. */
-  private *shardsOf(body: THREE.Object3D, hull: HullPiece, size: number): Generator<Debris['obj']> {
+  private *shardsOf(body: THREE.Object3D, hull: THREE.MeshStandardMaterial, size: number): Generator<Debris['obj']> {
     const rng = this.rng,
       { min, max } = new THREE.Box3().setFromObject(body);
     for (let i = 0; i < this.cfg.extraShards; i++) {
-      const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, shardPaint(hull));
+      const piece = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(SHARD, wreckOf(hull, SHARD));
       const k = size * (0.03 + rng() * 0.05);
       piece.scale.set(k * (0.6 + rng()), k * (0.4 + rng() * 0.5), k * (0.2 + rng() * 0.3));
       piece.position.set(lerp(min.x, max.x, rng()), lerp(min.y, max.y, rng()), 0);
@@ -698,14 +699,6 @@ function solidParts(body: THREE.Object3D): HullPiece[] {
 function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry): THREE.MeshStandardMaterial {
   const wreck = material.clone();
   wreck.vertexColors &&= !!geometry.attributes.color;
-  return wreck;
-}
-
-/** A material of its own for a shard of this part of a hull. Shards have no corner colours, so one of a painted part is as its first corner. */
-function shardPaint({ geometry, material }: HullPiece): THREE.MeshStandardMaterial {
-  const wreck = wreckOf(material, SHARD),
-    paint = geometry.attributes.color;
-  if (material.vertexColors && paint) wreck.color.multiply(new THREE.Color().fromBufferAttribute(paint, 0));
   return wreck;
 }
 

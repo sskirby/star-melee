@@ -42,9 +42,13 @@ export const paradox: HullBuilder = (m, k) => {
   const plain = (by = 1) => color.clone().multiplyScalar(by),
     pale = (by = 1) => color.clone().lerp(new THREE.Color('#ffffff'), 0.5).multiplyScalar(by),
     warm = (by = 1) => color.clone().multiply(new THREE.Color('#dcc4b0')).multiplyScalar(by);
-  const metal = k.plain('#ffffff', { metalness: 1, roughness: 0.2, vertexColors: true }),
-    satin = k.plain('#ffffff', { metalness: 0.9, roughness: 0.4, vertexColors: true });
-  const cast: Cast = (geo, tone, at, to) => k.mesh(paint(geo, tone), metal, at, to);
+  // (The tones are painted over the colour and not over white, as shards of the box have only what is under the paint. A
+  // colour without any red, say, gets a trace of it, or no paint could add some.)
+  const under = new THREE.Color(Math.max(color.r, 0.02), Math.max(color.g, 0.02), Math.max(color.b, 0.02)),
+    over = ({ r, g, b }: THREE.Color) => new THREE.Color(r / under.r, g / under.g, b / under.b);
+  const metal = k.plain(under, { metalness: 1, roughness: 0.2, vertexColors: true }),
+    satin = k.plain(under, { metalness: 0.9, roughness: 0.4, vertexColors: true });
+  const cast: Cast = (geo, tone, at, to) => k.mesh(paint(geo, over(tone)), metal, at, to);
 
   // Behind the works: a dark heart that no light comes through, and the slim frame round them.
   cast(new THREE.BoxGeometry(0.584, 0.584, 0.584), warm(0.2), [0, 0, 0], g);
@@ -76,7 +80,7 @@ export const paradox: HullBuilder = (m, k) => {
     movers.push(tourbillon(k, cast, side, { plain: plain(), pale: pale(), warm: warm() }, way, i === 0));
     if (hands) movers.push(clockHands(k, side, light, warm(0.1), i));
   });
-  movers.push(timeRings(k, g, satin, [plain(), warm(0.9), warm(0.9)], light));
+  movers.push(timeRings(k, g, satin, [plain(), warm(0.9), warm(0.9)].map(over), light));
 
   return {
     group: g,

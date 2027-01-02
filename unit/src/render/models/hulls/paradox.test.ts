@@ -64,3 +64,13 @@ test('where two wheels meet, a tooth of one is in a gap of the other', () => {
   const apart = phase(wheel, 0.8) + phase(next, 0.8 + Math.PI);
   assert.ok(Math.abs(apart - Math.floor(apart) - 0.5) < 1e-6, `${apart}`);
 });
+
+test('under its painted tones the metal of the Paradox Box is gold, as its shards are not painted', () => {
+  const box = byId('paradox_box'),
+    metals = new Set<string>();
+  buildShipModel(box).body.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.vertexColors)
+      metals.add(`#${o.material.color.getHexString()}`);
+  });
+  assert.deepEqual([...metals], [box.model.color]);
+});
