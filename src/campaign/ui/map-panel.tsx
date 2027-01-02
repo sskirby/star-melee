@@ -5,7 +5,6 @@ import { clickOf, isAgain, type Click } from '../../browser/double-clicks.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
 import {
-  actionsAt,
   alarmSteps,
   alarmText,
   atOnceText,
@@ -20,7 +19,6 @@ import {
   PROBE_TEXT,
   turnsText,
   whyNot,
-  type MapAction,
   placesWithFact,
   type HexInfo,
 } from '../campaign-words.ts';
@@ -48,6 +46,11 @@ import { type MapProps, ShipPicture, ScanMark } from './campaign-parts.tsx';
 import { news } from './campaign-news.ts';
 import { TrustList } from './trade-ui.tsx';
 import { FleetList } from './fleet-ui.tsx';
+import { newAce } from '../aces.ts';
+import { canMove, moveArk } from '../ark-moves.ts';
+import { improvementChoices } from '../blueprints.ts';
+import { canProbe, probesAboard } from '../probes.ts';
+import { type MapAction, actionsAt } from '../map-actions.ts';
 
 type GameProps = { g: Game };
 
@@ -171,7 +174,8 @@ export function GalaxyMap({ g, c }: MapProps) {
           if (h) g.campaign.pointAt(h);
         }}
         onDoubleClick={() => {
-          if (!g.campaign.probing && c.canMove(g.campaign.cursor)) g.campaign.onMap((x) => x.move(g.campaign.cursor));
+          if (!g.campaign.probing && canMove(c, g.campaign.cursor))
+            g.campaign.onMap((x) => moveArk(x, g.campaign.cursor));
         }}
       />
     </div>
@@ -331,12 +335,13 @@ const HexFacts = ({ facts }: Pick<HexInfo, 'facts'>) => (
 /** What waits for the player to choose something, each behind a golden button. */
 function PendingChoices({ g, c }: MapProps) {
   const pick = shipPick(c),
-    { fight } = c.state;
+    { fight } = c.state,
+    ace = newAce(c);
   return (
     <>
-      {c.newAce && (
+      {ace && (
         <Button id="map-ace" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ace')}>
-          Choose a perk for {c.newAce.ship.name}
+          Choose a perk for {ace.ship.name}
         </Button>
       )}
       {pick && (
@@ -349,7 +354,7 @@ function PendingChoices({ g, c }: MapProps) {
           Pick a mod for the ark
         </Button>
       )}
-      {c.choices.length > 0 && !fight && (
+      {improvementChoices(c).length > 0 && !fight && (
         <Button
           id="map-improve"
           className="self-start border-gold! text-gold"
@@ -370,13 +375,13 @@ function MapActions({ g, c }: MapProps) {
       {actionsAt(c, g.campaign.cursor).map((a, i) => (
         <ActionButton key={a.id} g={g} a={a} first={!i} />
       ))}
-      {c.canProbe && (
+      {canProbe(c) && (
         <Button
           id="map-aim"
           title="A probe flies straight and uncovers every hex it crosses"
           onClick={() => g.campaign.aimProbe(true)}
         >
-          Send a probe <small>({c.probes.left} left)</small>
+          Send a probe <small>({probesAboard(c).left} left)</small>
         </Button>
       )}
       {!fight && (
@@ -426,13 +431,9 @@ const WhoFlies = ({ g }: GameProps) => (
 
 /** The player picks a way for a probe on the map. */
 export function ProbePanel({ g, c }: MapProps) {
-  const {
-    probes: { left, extra = 0 },
-    ark: { probes: carried },
-    rules: {
-      probes: { every },
-    },
-  } = c;
+  const { left, extra = 0 } = probesAboard(c),
+    carried = c.ark.probes,
+    { every } = c.rules.probes;
   return (
     <>
       <div id="hex-info">

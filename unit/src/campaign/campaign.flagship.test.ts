@@ -7,10 +7,11 @@ import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { attacksFlagship, guards, place, rules, shipped, ships, there } from './campaign.set-up.ts';
+import { builtOf, canBuild } from '../../../src/campaign/fleet.ts';
 
 test('each place that weakens the flagship does so while it is held', () => {
   const c = there({ places: [place({ options: [{ name: 'Free', holds: true }], weakens: { crew: 0.5 } })] }),
-    wedge = c.builtOf(shipped.flagship.ship);
+    wedge = builtOf(c, shipped.flagship.ship);
   const strong = c.flagship;
   assert.equal(strong.crew, Math.round(wedge.crew * shipped.flagship.multiply.crew!));
   c.act(0);
@@ -61,5 +62,5 @@ test('beating the flagship and all its escorts wins', () => {
 
 test('nothing can be done in a campaign that is won', () => {
   const c = flagshipBeaten();
-  assert.deepEqual([c.endTurn(), c.canAttackFlagship, c.canBuild('iron_swarm')], [false, false, false]);
+  assert.deepEqual([c.endTurn(), c.canAttackFlagship, canBuild(c, 'iron_swarm')], [false, false, false]);
 });

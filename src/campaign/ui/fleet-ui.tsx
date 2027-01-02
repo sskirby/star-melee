@@ -20,6 +20,20 @@ import type { Game } from '../../app/main.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { SMALL, type MapProps, ShipPicture, Improvements, dockName, ScanMark } from './campaign-parts.tsx';
 import { buildText } from './campaign-news.ts';
+import { nextRank, perksOfAce, winsForAce } from '../aces.ts';
+import { improvementsOn } from '../blueprints.ts';
+import {
+  assignTo,
+  builtAs,
+  builtOf,
+  canBuild,
+  costOf,
+  crewFor,
+  fillAllCrews,
+  fillCrew,
+  putFirst,
+  shortOf,
+} from '../fleet.ts';
 
 /**
  * Sends people from the ark: `need` of them, if it has that many. It goes once nobody is needed (or `offered` says so), but not
@@ -69,7 +83,7 @@ function CrewButton({
 export function FleetList({ g, c }: MapProps) {
   const { fleet, crew } = c.state,
     wing = c.launches,
-    short = fleet.map((f) => c.shortOf(f)).filter((n) => n > 0),
+    short = fleet.map((f) => shortOf(c, f)).filter((n) => n > 0),
     all = short.reduce((sum, n) => sum + n, 0);
   return (
     <section id="fleet" className="flex flex-col gap-1.5">
@@ -90,7 +104,7 @@ export function FleetList({ g, c }: MapProps) {
             offered={short.length > 1}
             has={crew}
             title={`Send up to ${all} people from the ark, to the first ships of your fleet first`}
-            onClick={() => g.campaign.onFleet((x) => x.fillAll())}
+            onClick={() => g.campaign.onFleet((x) => fillAllCrews(x))}
           />
         )}
       </div>
@@ -131,8 +145,8 @@ function FleetCard({
   /** Its place in the fleet. */
   at: number;
 }) {
-  const s = c.builtAs(f),
-    perks = c.perksOf(f),
+  const s = builtAs(c, f),
+    perks = perksOfAce(c, f),
     kind = g.shipById(f.id)!.name,
     pilotColor = g.campaign.twoFly && at < 2 ? pilotColors(g)[at] : undefined;
   return (
@@ -164,7 +178,7 @@ function FleetCard({
             {role}
           </span>
         </div>
-        {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && (
+        {(perks.length > 0 || improvementsOn(c, s.id).length > 0) && (
           <div className="mt-0.5 leading-none">
             <Improvements c={c} id={s.id} own={perks} />
           </div>
@@ -183,7 +197,7 @@ const pilotColors = (g: Game) => g.config.game.render.teamColors.blue;
 /** Over the picture of a ship of the fleet: how many wins it has of those it takes to be an ace, or an ace to get another perk. */
 function WinMark({ c, f }: { c: Campaign; f: FleetShip }) {
   const { wins = 0, name } = f,
-    needed = name ? c.nextRank(f) : c.winsForAce;
+    needed = name ? nextRank(c, f) : winsForAce(c);
   if (!needed || !(name || wins)) return null;
   return (
     <span
@@ -211,7 +225,7 @@ const WinStars = ({ wins, of }: { wins: number; of: number }) => (
 function FleetButtons({ g, c, f, at }: MapProps & { f: FleetShip; at: number }) {
   const { twoFly } = g.campaign,
     { crew, fleet } = c.state,
-    short = c.shortOf(f),
+    short = shortOf(c, f),
     called = dockName(c, f);
   return (
     <>
@@ -220,7 +234,7 @@ function FleetButtons({ g, c, f, at }: MapProps & { f: FleetShip; at: number }) 
         has={crew}
         title={`Send up to ${short} people from the ark`}
         aria-label={short ? `Crew +${Math.min(short, crew)}, ${called}` : `Full, ${called}`}
-        onClick={() => g.campaign.onFleet((x) => x.fill(f))}
+        onClick={() => g.campaign.onFleet((x) => fillCrew(x, f))}
       />
       {twoFly &&
         fleet.length > 1 &&
@@ -230,7 +244,7 @@ function FleetButtons({ g, c, f, at }: MapProps & { f: FleetShip; at: number }) 
           className={SMALL}
           title="Put this ship first: the one you fly"
           aria-label={`Lead with the ${called}`}
-          onClick={() => g.campaign.onFleet((x) => x.lead(f))}
+          onClick={() => g.campaign.onFleet((x) => putFirst(x, f))}
         >
           Lead
         </Button>
@@ -250,7 +264,7 @@ const PilotButton = ({ g, c, f, at, p }: MapProps & { f: FleetShip; at: number; 
     aria-pressed={at === p}
     aria-label={`Player ${p + 1} flies the ${dockName(c, f)}`}
     title={`Player ${p + 1} flies this one`}
-    onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}
+    onClick={() => g.campaign.onFleet((x) => assignTo(x, f, p))}
   >
     P{p + 1}
   </Button>
@@ -265,7 +279,7 @@ const MOST_IN_SIGHT = 12;
 export function BuildList({ g, c }: MapProps) {
   const ships = c.state.blueprints
     .flatMap((id) => g.shipById(id) ?? [])
-    .sort((a, b) => c.costOf(a.id).metal - c.costOf(b.id).metal || a.score - b.score);
+    .sort((a, b) => costOf(c, a.id).metal - costOf(c, b.id).metal || a.score - b.score);
   const scans = Object.keys(c.state.scans ?? {}).flatMap((id) => g.shipById(id) ?? []);
   return (
     <>
@@ -389,9 +403,9 @@ function flashDock(dock: Element, delay: number): void {
 /** One of them, with what it takes of what the ark has. */
 function ShipToBuild({ g, c, s }: MapProps & { s: ShipConfig }) {
   const { metal, crew } = c.state,
-    need = c.costOf(s.id),
-    { aboard } = c.crewFor(s.id),
-    all = c.builtOf(s.id).crew,
+    need = costOf(c, s.id),
+    { aboard } = crewFor(c, s.id),
+    all = builtOf(c, s.id).crew,
     isShort = aboard > 0 && aboard < all;
   return (
     <Card data-builds={s.id} data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
@@ -425,7 +439,7 @@ function ShipToBuild({ g, c, s }: MapProps & { s: ShipConfig }) {
         <HoldButton
           g={g}
           action={`build ${s.id}`}
-          aria-disabled={!c.canBuild(s.id)}
+          aria-disabled={!canBuild(c, s.id)}
           steady
           className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45"
           aria-label={`Build the ${s.name} (hold)`}

@@ -5,6 +5,7 @@ import { check } from '../../support/property.ts';
 import type { Campaign } from '../../../src/campaign/campaign.ts';
 import { reload } from './state.set-up.ts';
 import { anyCampaign, begin, doOne } from './random-player.ts';
+import { allShips, builtAs } from '../../../src/campaign/fleet.ts';
 
 const RUNS = 12;
 
@@ -38,8 +39,8 @@ test('whatever the player does, the ark never owes anything, and no ship has mor
         const done = doOne(c, pick),
           { metal, crew } = c.state;
         assert.ok(metal >= 0 && crew >= 0, `${metal} metal and ${crew} crew after: ${done}`);
-        for (const ship of c.allShips)
-          assert.ok(ship.crew > 0 && ship.crew <= c.builtAs(ship).crew, `${ship.crew} on ${ship.id} after: ${done}`);
+        for (const ship of allShips(c))
+          assert.ok(ship.crew > 0 && ship.crew <= builtAs(c, ship).crew, `${ship.crew} on ${ship.id} after: ${done}`);
       }
     },
     { runs: RUNS },

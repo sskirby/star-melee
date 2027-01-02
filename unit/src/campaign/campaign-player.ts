@@ -23,6 +23,10 @@ import { pickShip, shipPick } from '../../../src/campaign/factions.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
+import { choosePerk, newAce } from '../../../src/campaign/aces.ts';
+import { canJump, canMove, jumpTo, moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
+import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { buildShip, canBuild, costOf, fillAllCrews } from '../../../src/campaign/fleet.ts';
 
 /** A fight nobody has won by now is stopped as it stands. */
 const MAX_SECONDS = 300;
@@ -113,16 +117,18 @@ const LIKES = [
 function spend(c: Campaign): void {
   const { state } = c;
   // The first improvement that is any good to a ship: one it has in the fleet if there is one.
-  while (c.choices.length) {
+  while (improvementChoices(c).length) {
     const ids = [...state.fleet.map((s) => s.id), ...state.blueprints],
-      pick = c.choices.flatMap(({ id }) => ids.flatMap((ship) => (c.canImprove(ship, id) ? [{ ship, id }] : [])))[0];
-    if (!pick || !c.improve(pick.ship, pick.id)) break;
+      pick = improvementChoices(c).flatMap(({ id }) =>
+        ids.flatMap((ship) => (canImprove(c, ship, id) ? [{ ship, id }] : [])),
+      )[0];
+    if (!pick || !improveBlueprint(c, pick.ship, pick.id)) break;
   }
-  while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
+  for (let ace = newAce(c); ace; ace = newAce(c)) choosePerk(c, ace.perks[0].id);
   // The strongest ship that a faction shares.
   for (let pick = shipPick(c); pick; pick = shipPick(c))
     pickShip(c, pick.ships.reduce((a, b) => (b.score > a.score ? b : a)).id);
-  c.fillAll();
+  fillAllCrews(c);
   takeMods(c);
   buildShips(c);
 }
@@ -145,10 +151,10 @@ function takeMods(c: Campaign): void {
 function buildShips(c: Campaign): void {
   for (;;) {
     const best = c.state.blueprints
-      .filter((id) => c.canBuild(id) && c.state.crew >= c.costOf(id).crew)
-      .sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
+      .filter((id) => canBuild(c, id) && c.state.crew >= costOf(c, id).crew)
+      .sort((a, b) => costOf(c, b).metal - costOf(c, a).metal)[0];
     if (!best) return;
-    c.build(best);
+    buildShip(c, best);
   }
 }
 
@@ -203,17 +209,17 @@ function furtherEast(c: Campaign): Hex {
 /** Goes as far toward it as the turn's moves take the ark, jumping if that is too far and it can. */
 function goToward(c: Campaign, goal: Hex, fly: Fly): void {
   const { state } = c;
-  if (hexDistance(state.ark, goal) > c.movesLeft && c.canJump(goal)) {
-    c.jump(goal);
+  if (hexDistance(state.ark, goal) > movesLeft(c) && canJump(c, goal)) {
+    jumpTo(c, goal);
     fightOn(c, fly);
   }
   for (let far = wayFrom(c, goal), i = 0; i < 2; i++) {
     // (a second time, past a star)
     const step = hexesOf(c.rules.map)
-      .filter((h) => c.canMove(h))
+      .filter((h) => canMove(c, h))
       .sort((a, b) => far(a) - far(b))[0];
     if (step && far(step) < far(state.ark)) {
-      c.move(step);
+      moveArk(c, step);
       fightOn(c, fly);
     } // (if it goes for ships of the Dominion, or runs into them)
   }

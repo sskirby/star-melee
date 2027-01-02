@@ -6,10 +6,18 @@ import assert from 'node:assert/strict';
 import { outcomeText } from '../../src/campaign/campaign-words.ts';
 import { fightHeadline } from '../../src/campaign/fight-words.ts';
 import { hexDistance, sameHex } from '../../src/maths/hex.ts';
-import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../../src/campaign/quests.ts';
+import {
+  takeOn,
+  couldBe,
+  lookAt,
+  nothing,
+  oddityOf,
+  stepOf,
+  walkAway,
+  type QuestState,
+} from '../../src/campaign/quests.ts';
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
 import { keptCampaignNews } from '../../src/campaign/ui/campaign-news.ts';
-import type { QuestState } from '../../src/campaign/quests.ts';
 import { patrolThatCaught } from '../../src/campaign/campaign-fight.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
@@ -17,6 +25,7 @@ import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
 import { endFight, WON, LOST, DRAWN } from '../../unit/src/campaign/fight-result.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
+import { canMove, moveArk } from '../../src/campaign/ark-moves.ts';
 
 /** At a call for this quest, which the ark has not answered. `emptyAround`: with no terrain, which would be told too. */
 async function atCall(
@@ -152,13 +161,13 @@ test('the panel says where the Kraken is headed', async () => {
 
 test('the ark can go for a Kraken that it sees, and that needs no words', async () => {
   const { c, at } = await krakenBeside();
-  assert.equal(c.move(at), true);
+  assert.equal(moveArk(c, at), true);
 });
 
 test('a Kraken that the ark runs into unseen has its name in the news', async () => {
   const { p, c, kraken, at } = await krakenBeside();
   c.state.seen = [];
-  const words = outcomeText(c.move(at) as Outcome, (id) => p.game.shipById(id), c.rules.quests.list);
+  const words = outcomeText(moveArk(c, at) as Outcome, (id) => p.game.shipById(id), c.rules.quests.list);
   assert.ok(words.includes(`The ${kraken.name} is in the ark's way!`), words);
 });
 
@@ -264,7 +273,7 @@ async function ranIntoAPatrol() {
     ark: { row, col },
     places: [{ ...patrol, row, col: col + 1 }],
   });
-  p.game.campaign.onMap((x) => x.move({ row, col: col + 1 }));
+  p.game.campaign.onMap((x) => moveArk(x, { row, col: col + 1 }));
   return s;
 }
 
@@ -456,9 +465,9 @@ async function movedForAnother() {
   const leaves = (h: Hex) => couldBe(c, q).filter((one) => hexDistance(one, h) === hexDistance(q.signal!, h)).length; // (more than one)
   q.signal = couldBe(c, q)[2];
   const to = c.hexes.find(
-    (h) => c.canMove(h) && tells(c, h) && leaves(h) > 1 && !couldBe(c, q).some((one) => sameHex(one, h)),
+    (h) => canMove(c, h) && tells(c, h) && leaves(h) > 1 && !couldBe(c, q).some((one) => sameHex(one, h)),
   )!;
-  p.game.campaign.onMap((x) => x.move(to));
+  p.game.campaign.onMap((x) => moveArk(x, to));
   p.game.render(); // (the panel follows the ark)
   return s;
 }
@@ -566,7 +575,7 @@ async function twoSignals(t: TestContext) {
 /** A hex that the ark can move to, where a reading of each signal would tell more. */
 const tellsOfBoth = (c: Campaign) =>
   c.hexes.find(
-    (h) => c.canMove(h) && c.state.quests!.every((q) => !couldBe(c, q).some((a) => sameHex(a, h)) && tells(c, h, q)),
+    (h) => canMove(c, h) && c.state.quests!.every((q) => !couldBe(c, q).some((a) => sameHex(a, h)) && tells(c, h, q)),
   )!;
 
 test('the panel tells the readings of two signals apart', async (t) => {
@@ -580,7 +589,7 @@ test('the panel tells the readings of two signals apart', async (t) => {
 test('each of two signals has a button to take its reading', async (t) => {
   const { p, c } = await twoSignals(t),
     to = tellsOfBoth(c);
-  p.game.campaign.onMap((x) => x.move(to));
+  p.game.campaign.onMap((x) => moveArk(x, to));
   p.game.render();
   assert.deepEqual(p.buttons('map-panel').slice(0, 2), [
     'Take a reading: Ghost signal (Space)',

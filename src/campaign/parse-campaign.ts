@@ -17,6 +17,8 @@ import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { Campaign, type CampaignState, type Place, type Pilot, type Cause } from './campaign.ts';
 import { fightOf } from './guards.ts';
+import { learnFromScansAndTidy } from './blueprints.ts';
+import { allShips, builtAs, builtOf } from './fleet.ts';
 
 /** A campaign that was kept as text, to go on with, or null if it makes no sense, or no longer does under these rules. */
 export function parseCampaign(
@@ -33,8 +35,8 @@ export function parseCampaign(
   if (!s.sized) growCrews(campaign, ships, upgrades);
   turnPartsIntoMods(campaign);
   // (A ship may have room for fewer than it had, after a tweak or in a newer release.)
-  for (const ship of campaign.allShips) ship.crew = Math.min(ship.crew, campaign.builtAs(ship).crew);
-  campaign.tidy(); // (as a tweak may ask for fewer scans, or leave less room)
+  for (const ship of allShips(campaign)) ship.crew = Math.min(ship.crew, builtAs(campaign, ship).crew);
+  learnFromScansAndTidy(campaign); // (as a tweak may ask for fewer scans, or leave less room)
   return campaign;
 }
 
@@ -111,9 +113,9 @@ function growCrews(c: Campaign, ships: readonly ShipConfig[], upgrades: readonly
     as = new Campaign({ ...rules, sizes }, ships, state, upgrades);
   const now = (crew: number, had: number, full: number) =>
     crew >= had ? full : Math.round((crew * full) / had) || crew;
-  for (const ship of c.allShips) ship.crew = now(ship.crew, as.builtAs(ship).crew, c.builtAs(ship).crew);
+  for (const ship of allShips(c)) ship.crew = now(ship.crew, builtAs(as, ship).crew, builtAs(c, ship).crew);
   for (const q of questsOf(c))
-    if (q.ship && q.crew !== undefined) q.crew = now(q.crew, as.builtOf(q.ship).crew, c.builtOf(q.ship).crew);
+    if (q.ship && q.crew !== undefined) q.crew = now(q.crew, builtOf(as, q.ship).crew, builtOf(c, q.ship).crew);
   state.sized = true;
 }
 

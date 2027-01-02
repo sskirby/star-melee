@@ -9,6 +9,8 @@ import { hexDistance } from '../../src/maths/hex.ts';
 import { buy, marketOf, onTheTable, swapGoods, swapPlans } from '../../src/campaign/market.ts';
 import { hasWorkLeft, marketNews } from '../../src/campaign/campaign-words.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { moveArk } from '../../src/campaign/ark-moves.ts';
+import { learnBlueprint } from '../../src/campaign/blueprints.ts';
 
 // ---------------------------------------------------------------- on the map
 
@@ -20,7 +22,7 @@ async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   arkAt(c, c.freeHexes.find((h) => hexDistance(h, place) === 1)!);
   c.state.terrain = [];
   c.state.metal = 40;
-  p.game.campaign.onMap((x) => x.move({ row: place.row, col: place.col }));
+  p.game.campaign.onMap((x) => moveArk(x, { row: place.row, col: place.col }));
   return { p, c };
 }
 
@@ -187,7 +189,7 @@ test('the next trade closes the question of which blueprint to give', async () =
 test('a blueprint that the ark has got since is read out as one you have', async () => {
   const { p, c, label, wanted, other } = await readingWanted();
   p.game.campaign.onMap((x) => swapGoods(x, 1));
-  c.learnFrom(wanted);
+  learnBlueprint(c, wanted);
   p.game.render();
   assert.equal(label(`plans-${wanted}`), `${other}: You have it`);
 });

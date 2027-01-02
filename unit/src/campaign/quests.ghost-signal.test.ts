@@ -19,6 +19,8 @@ import {
 import { arkAt } from './ark.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { answerCall, arkStays, draw, onCard, shipped, start, step } from './quests.set-up.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import { improvementChoices } from '../../../src/campaign/blueprints.ts';
 
 /** A campaign that is after the ghost signal, on a map with nothing else on it. */
 function tracking(seed = 1) {
@@ -144,10 +146,11 @@ test('the ghost signal is found by going there, whether the player knew or not, 
   assert.deepEqual([hasSpot(q), questsHere(c), sameHex(q.at, to)], [false, [], false], 'no mark on the map');
   assert.ok(has(couldBe(c, q), lookAt(c, q)));
   at(side);
-  const came = c.move(to) as Outcome;
+  const came = moveArk(c, to) as Outcome;
   assert.deepEqual([came.quests, came.offer, c.state.quests], [[{ id: 'ghost-signal', how: 'done' }], true, []]);
   assert.ok(
-    c.choices.length && c.choices.every((one) => one.signature || c.rules.blueprints.rare.includes(one.id)),
+    improvementChoices(c).length &&
+      improvementChoices(c).every((one) => one.signature || c.rules.blueprints.rare.includes(one.id)),
     "a ship's signature is as rare",
   );
 });

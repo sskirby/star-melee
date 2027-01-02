@@ -1,4 +1,4 @@
-// The map of a campaign (src/campaign/campaign.ts, src/campaign/new-campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
+// The map of a new campaign (src/campaign/campaign.ts, src/campaign/new-campaign.ts): what is dealt out on it, and where. How the ark moves on it: ark-moves.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
@@ -175,77 +175,4 @@ test('of the worlds that weaken the flagship each map has a few, not always the 
   for (const kinds of drawn) assert.deepEqual([kinds[0], new Set(kinds.slice(1)).size, kinds.length], ['spot', 2, 3]);
   assert.equal(new Set(drawn.flat()).size, 5);
   assert.equal(some(9, 5).length, 5);
-});
-
-// ---------------------------------------------------------------- moving
-
-/** A new campaign with its one place six hexes to the right of the ark, not yet noticed. `at` is so many hexes to the right of where the ark began. */
-function sixOff() {
-  const c = Campaign.start(rules(), ships, 1),
-    { ark } = c.state,
-    at = (cols: number) => ({ row: ark.row, col: ark.col + cols });
-  const [spot] = c.state.places;
-  Object.assign(spot, at(6));
-  c.state.noticed = [];
-  return { c, at, spot };
-}
-/** The ark has moved one hex toward it. */
-function oneHexOn() {
-  const s = sixOff();
-  assert.ok(s.c.move(s.at(1)));
-  return s;
-}
-/** And another. */
-function twoHexesOn() {
-  const s = oneHexOn();
-  assert.ok(s.c.move(s.at(2)));
-  return s;
-}
-
-test('the ark sees two hexes around it, and no further', () => {
-  const { c, at } = sixOff();
-  assert.ok(c.isSeen(at(2)) && !c.isSeen(at(3)));
-});
-
-for (const [where, cols] of [
-  ['to where it is', 0],
-  ['three hexes at once', 3],
-] as const) {
-  test(`the ark can't move ${where}, and loses no move over it`, () => {
-    const { c, at } = sixOff();
-    assert.deepEqual([c.move(at(cols)), c.movesLeft], [false, 2]);
-  });
-}
-
-test("the ark can't move off the map, and loses no move over it", () => {
-  const { c } = sixOff();
-  assert.deepEqual([c.move({ row: c.state.ark.row, col: -1 }), c.movesLeft], [false, 2]);
-});
-
-test('a move uncovers what is near where it goes', () => {
-  const { c, at } = oneHexOn();
-  assert.ok(c.isSeen(at(3)));
-});
-
-test('a move notices what is further, without showing what it is', () => {
-  const { c, spot } = oneHexOn();
-  assert.ok(c.isNoticed(spot) && !c.isSeen(spot), 'something is there');
-});
-
-test('after one hex the ark can go one more this turn, not two', () => {
-  const { c, at } = oneHexOn();
-  assert.equal(c.movesLeft, 1);
-  assert.equal(c.move(at(3)), false);
-  assert.ok(c.move(at(2)));
-});
-
-test('after two hexes the ark has no move left', () => {
-  const { c } = twoHexesOn();
-  assert.equal(c.movesLeft, 0);
-});
-
-test('a new turn gives the ark its two moves again', () => {
-  const { c } = twoHexesOn();
-  assert.ok(c.endTurn());
-  assert.equal(c.movesLeft, 2);
 });

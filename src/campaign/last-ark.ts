@@ -9,6 +9,8 @@ import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.
 import type { CampaignConfig, ArkMod, CampaignPlace } from '../config/campaign-types.ts';
 import type { ShipConfig } from '../config/types.ts';
 import { wreckOf } from '../config/campaign-rules.ts';
+import { winsForAce } from './aces.ts';
+import { learnBlueprint } from './blueprints.ts';
 
 /** What was aboard an ark that was lost. */
 export interface LastArk {
@@ -122,15 +124,15 @@ export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
     return { ...nothing(), mods: true };
   }
   if (ship) {
-    c.learnFrom(ship.id);
+    learnBlueprint(c, ship.id);
     return { ...nothing(), blueprints: [ship.id] };
   }
   saveAce(c, ace!);
   return { ...nothing(), found: ace!.name };
 }
-/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`Campaign.boardWaitingAces`). */
+/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`boardWaitingAces`, src/campaign/aces.ts). */
 function saveAce(c: Campaign, ace: Pilot): void {
-  const wins = c.winsForAce,
+  const wins = winsForAce(c),
     [any] = c.perks,
     perk = c.perks.find((p) => p.id === ace.perk)?.id;
   // (One who never got to choose a perk, or whose perk is no more, does so now: `boardWaitingAces` rolls them anew.)

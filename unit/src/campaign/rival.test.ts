@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-fight.ts';
-import { actionsAt, factOf, hasWorkLeft } from '../../../src/campaign/campaign-words.ts';
+import { factOf, hasWorkLeft } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/campaign/rival.ts';
@@ -15,6 +15,10 @@ import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';
+import { perksOfAce, winsForAce } from '../../../src/campaign/aces.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import { builtAs } from '../../../src/campaign/fleet.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -46,7 +50,7 @@ const rival = (c: Campaign) => placeOf(c, 'rival');
 function met(seed = 1): Campaign {
   const c = beside(seed),
     { row, col } = rival(c);
-  assert.ok(c.move({ row, col }));
+  assert.ok(moveArk(c, { row, col }));
   return c;
 }
 const actionIds = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.id);
@@ -61,9 +65,9 @@ test('a captain is an ace with a perk, in the ship that guards the place', () =>
     captain = captainOf(c, rival(c))!;
   assert.equal(captain.name, rival(c).name);
   assert.equal(captain.id, rival(c).guards[DUEL][0]);
-  assert.ok(c.winsForAce);
-  assert.equal(captain.wins, c.winsForAce);
-  assert.equal(c.perksOf(captain).length, 1);
+  assert.ok(winsForAce(c));
+  assert.equal(captain.wins, winsForAce(c));
+  assert.equal(perksOfAce(c, captain).length, 1);
 });
 
 test('a captain is the same however often one looks', () => {
@@ -174,8 +178,8 @@ test('any ship of the fleet goes for theirs, which takes its place with a full c
     [first, second, third] = c.state.fleet;
   assert.ok(tradeShip(c, second));
   assert.deepEqual(c.state.fleet, [first, captain, third]);
-  assert.equal(captain.crew, c.builtAs(captain).crew);
-  assert.equal(c.builtAs(captain).name, name);
+  assert.equal(captain.crew, builtAs(c, captain).crew);
+  assert.equal(builtAs(c, captain).name, name);
 });
 
 test('a trade is told of with both ships', () => {
@@ -209,7 +213,7 @@ function hiveWithAce() {
   const c = equip(met(2), { hive: 1 }),
     [ace, other] = c.state.fleet;
   Object.assign(ace, { name: 'Ann', perk: 'bunks', wins: 50 });
-  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  for (const s of c.state.fleet) s.crew = builtAs(c, s).crew;
   return { c, ace, other };
 }
 
@@ -220,7 +224,7 @@ test('with a hive mind, nobody is lost when the ace whose bunks the fleet had is
   assert.notEqual(captainOf(c, rival(c))!.perk, 'bunks');
   tradeShip(c, ace);
   assert.ok(other.crew < crew);
-  assert.equal(other.crew, c.builtAs(other).crew);
+  assert.equal(other.crew, builtAs(c, other).crew);
   assert.ok(c.state.crew >= before + crew - other.crew);
 });
 
@@ -296,7 +300,7 @@ test('nobody can leave the duel, as the loser goes over to the winner', () => {
 test('the captain fights with their perk and three quarters of a crew, but nothing that the ark has improved', () => {
   const c = met(),
     captain = captainOf(c, rival(c))!,
-    asJoined = c.builtAs(captain);
+    asJoined = builtAs(c, captain);
   (c.state.improved ??= {})[captain.id] = ['reactor'];
   c.act(DUEL);
   const [, [theirs]] = c.fight!.teamFleets;

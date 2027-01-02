@@ -11,6 +11,9 @@ import { arkAt, arkBeside } from './ark.set-up.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';
 import { callOf, places, shipped, ships, upgrades } from './quests.set-up.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import { scansOf } from '../../../src/campaign/blueprints.ts';
+import { builtOf } from '../../../src/campaign/fleet.ts';
 
 const EGG = shipped.quests.list.find((q) => q.id === 'egg')!,
   HOLES = [
@@ -74,11 +77,11 @@ for (const at of HOLES[0].hexes) {
     arkBeside(d, at);
     // (With nothing in the way of the ark, wherever a Kraken is.)
     d.state.places = d.state.places.map((p) => ({ ...p, row: 0, col: 0 }));
-    const came = d.move(at) as Outcome;
+    const came = moveArk(d, at) as Outcome;
     assert.deepEqual([came.through, came.joined, came.quests], ['hole', ['hive_kraken'], [{ id: 'egg', how: 'done' }]]);
     assert.deepEqual(
       [d.state.places, d.state.quests, d.state.fleet.at(-1)],
-      [[], [], { id: 'hive_kraken', crew: d.builtOf('hive_kraken').crew }],
+      [[], [], { id: 'hive_kraken', crew: builtOf(d, 'hive_kraken').crew }],
     );
   });
 }
@@ -158,7 +161,7 @@ test('a Kraken goes for where the ark is, not where it was', () => {
   const { c, krakens } = withEgg(),
     [k] = krakens();
   Object.assign(k, { row: 0, col: 2 });
-  assert.equal(c.move({ row: 6, col: 2 }), true);
+  assert.equal(moveArk(c, { row: 6, col: 2 }), true);
   assert.deepEqual(k.goal, c.state.ark);
 });
 
@@ -174,7 +177,7 @@ function krakenFight() {
 test('a Kraken that is beaten is gone, and the quest goes on', () => {
   const won = krakenFight();
   endFight(won.c, { theirs: [0] });
-  assert.deepEqual([won.krakens().length, won.c.state.quests!.length, won.c.scansOf('hive_kraken')!.has], [0, 1, 1]);
+  assert.deepEqual([won.krakens().length, won.c.state.quests!.length, scansOf(won.c, 'hive_kraken')!.has], [0, 1, 1]);
 });
 
 test('a Kraken that wins takes the egg', () => {
@@ -228,7 +231,7 @@ function eggCall(col: number, { kind = 'black-hole', other = 12, card = EGG } = 
   });
   arkAt(c, { row: 4, col: 1 });
   Object.assign(call, { row: 4, col: 2 });
-  c.move(call);
+  moveArk(c, call);
   return call.quest?.id;
 }
 

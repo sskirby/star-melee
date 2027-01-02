@@ -1,9 +1,9 @@
 // The trial of a vault in the real game: its panel, the duel and the result.
+import { actionsAt } from '../../src/campaign/map-actions.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arkAtMadeInto, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
-import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
 /** In the real game, at a vault, with the cursor on it. */
 async function atVault() {

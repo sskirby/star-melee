@@ -1,11 +1,11 @@
-// How many ships fight at a time in the campaign, and the aces of its fleet: names and perks for ships that win. (The ark's mods: ark-mods.test.ts.)
+// The aces of a campaign (src/campaign/aces.ts): names and perks for ships that win. Also how many ships fight at a time. (The ark's mods: ark-mods.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type FleetShip, type Outcome, type Place } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { pickMod } from '../../../src/campaign/ark-mods.ts';
 import { flewIn } from '../../../src/campaign/fight-result.ts';
-import { actionsAt, atOnceText, optionText } from '../../../src/campaign/campaign-words.ts';
+import { atOnceText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { lend, nextTurn, questsOf } from '../../../src/campaign/quests.ts';
 import { destroy, run } from '../sim/arena.ts';
@@ -19,6 +19,10 @@ import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
 import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
+import { boardWaitingAces, choosePerk, newAce, nextRank, perksOfAce } from '../../../src/campaign/aces.ts';
+import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
+import { buildShip, builtAs, builtOf, shipsOfWing, shortOf } from '../../../src/campaign/fleet.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -75,7 +79,7 @@ for (const [level, ours] of [
     if (level) equip(c, { bays: level });
     c.act(0);
     assert.deepEqual(
-      [c.launches, c.wing.length, sides(c).filter((s) => s === OURS).length, c.fight!.teamFleets[0].length],
+      [c.launches, shipsOfWing(c).length, sides(c).filter((s) => s === OURS).length, c.fight!.teamFleets[0].length],
       [ours, ours, ours, 4],
     );
   });
@@ -358,21 +362,21 @@ function attackAgain(c: Campaign): void {
 function twelveWins() {
   const c = begun(),
     [lead] = c.state.fleet,
-    plain = c.builtAs(lead);
+    plain = builtAs(c, lead);
   const ranks: { wins: number; aces: unknown; said: string; offered: number; fresh: number }[] = [];
   for (let wins = 1; wins <= 12; wins++) {
     attackAgain(c);
     const came = endFight(c, { ours: [c.state.fleet[0].crew], theirs: [0] });
     if (!came.aces) continue;
-    const { perks } = c.newAce!;
+    const { perks } = newAce(c)!;
     ranks.push({
       wins,
       aces: came.aces,
       said: told(came),
       offered: perks.length,
-      fresh: perks.filter((p) => !c.perksOf(lead).includes(p)).length,
+      fresh: perks.filter((p) => !perksOfAce(c, lead).includes(p)).length,
     });
-    c.choosePerk(perks[0].id);
+    choosePerk(c, perks[0].id);
   }
   return { c, lead, plain, ranks };
 }
@@ -384,7 +388,7 @@ test('a ship becomes an ace at three wins, and gets another perk at six and at t
     [3, 6, 10],
   );
   assert.deepEqual(
-    [c.perksOf(lead).length, new Set([lead.perk, ...lead.more!]).size, c.nextRank(lead)],
+    [perksOfAce(c, lead).length, new Set([lead.perk, ...lead.more!]).size, nextRank(c, lead)],
     [3, 3, undefined],
   );
 });
@@ -420,7 +424,7 @@ test("at each rank an ace is offered three perks that it doesn't have", () => {
 
 test("an ace's perks change how its ship is built", () => {
   const { c, lead, plain } = twelveWins();
-  assert.notDeepEqual({ ...c.builtAs(lead), name: '' }, { ...plain, name: '' });
+  assert.notDeepEqual({ ...builtAs(c, lead), name: '' }, { ...plain, name: '' });
 });
 
 test('all the perks of an ace are kept with the campaign', () => {
@@ -527,12 +531,12 @@ for (const [what, waiting] of [
 }
 
 test('an ace who waits boards nothing while there is no ship', () => {
-  assert.equal(reload(noShipLeft().c)!.boardWaitingAces(), null);
+  assert.equal(boardWaitingAces(reload(noShipLeft().c)!), null);
 });
 
 test('an ace who waits boards the next ship that is built', () => {
   const kept = reload(noShipLeft().c)!;
-  assert.ok(kept.build(kept.state.blueprints[0]));
+  assert.ok(buildShip(kept, kept.state.blueprints[0]));
   assert.match(told(cameOfTurn(kept)), /^Plan B flies the .* now\.$/);
   assert.deepEqual(
     [kept.state.fleet[0].name, kept.state.fleet[0].more, kept.state.waiting],
@@ -595,7 +599,7 @@ function boarded(): Campaign {
   const c = begun(1, 1, { aces: { ...shipped.aces, perks: ['bunks', 'swing', 'engine'] } });
   c.state.fleet = [{ id: concord.id, crew: 5 }];
   c.state.waiting = [{ name: 'Plan B', wins: 6, perk: 'bunks', perks: ['swing'] }];
-  c.boardWaitingAces();
+  boardWaitingAces(c);
   return c;
 }
 const thin = upgrades.find((u) => u.id === 'stripped')!;
@@ -606,14 +610,14 @@ function thinned() {
   c.state.fleet = [c.state.fleet[0]];
   const had = c.state.fleet[0].crew;
   c.state.waiting = [{ name: 'Plan B', wins: 6, perk: thin.id, perks: [thin.id] }];
-  c.boardWaitingAces();
+  boardWaitingAces(c);
   return { c, before, had };
 }
 
 test('an ace brings no crew out of nowhere', () => {
   const c = boarded();
   assert.equal(c.state.fleet[0].crew, 5);
-  assert.ok(c.builtAs(c.state.fleet[0]).crew > concord.crew);
+  assert.ok(builtAs(c, c.state.fleet[0]).crew > concord.crew);
 });
 
 test('an ace who boards picks only perks that the new ship can use', () => {
@@ -626,7 +630,7 @@ test("crew who have no bunk after an ace's perk go to the ark", () => {
   assert.ok(now.crew < had);
   assert.deepEqual(
     [now.crew, now.crew + c.state.crew, now.perks],
-    [c.builtAs(now).crew, had + before, undefined],
+    [builtAs(c, now).crew, had + before, undefined],
     'and there is nothing left to pick',
   );
 });
@@ -635,29 +639,29 @@ test('nobody boards once the campaign is over', () => {
   const { c } = thinned();
   c.state.fleet.push({ id: concord.id, crew: 5 });
   Object.assign(c.state, { over: 'won', waiting: [{ name: 'Late', wins: 3 }] });
-  assert.equal(c.boardWaitingAces(), null);
+  assert.equal(boardWaitingAces(c), null);
 });
 
 test('a perk that the ship has no use for changes nothing about its gun', () => {
   const c = boarded();
   delete c.state.fleet[0].perks;
   c.state.fleet[0].more = ['swing'];
-  assert.deepEqual(c.builtAs(c.state.fleet[0]).primary, c.builtOf(concord.id).primary);
+  assert.deepEqual(builtAs(c, c.state.fleet[0]).primary, builtOf(c, concord.id).primary);
 });
 
 test('an ace that has won enough for two more perks picks both, one after the other', () => {
   const c = flying([{ name: 'Plan B', wins: 9, perk: shipped.aces.perks[0] }]);
   endFight(c, { ours: [1], theirs: [0] });
   for (const n of [2, 3]) {
-    assert.ok(c.choosePerk(c.newAce!.perks[0].id));
-    assert.equal(c.perksOf(c.state.fleet[0]).length, n);
+    assert.ok(choosePerk(c, newAce(c)!.perks[0].id));
+    assert.equal(perksOfAce(c, c.state.fleet[0]).length, n);
   }
-  assert.equal(c.newAce, null);
+  assert.equal(newAce(c), null);
 });
 
 test('the ranks that the config has for aces may be in any order', () => {
   const c = at([quiet()], { aces: { ...shipped.aces, ranks: [10, 6] } });
-  assert.equal(c.nextRank({ id: 'iron_swarm', crew: 1, name: 'A', wins: 4 }), 6);
+  assert.equal(nextRank(c, { id: 'iron_swarm', crew: 1, name: 'A', wins: 4 }), 6);
 });
 
 const WINS = shipped.aces.wins;
@@ -678,7 +682,7 @@ function aces() {
 /** And the first ace has chosen a perk. */
 function chosen() {
   const all = aces();
-  assert.ok(all.c.choosePerk(all.perks![0]));
+  assert.ok(choosePerk(all.c, all.perks![0]));
   return all;
 }
 
@@ -704,7 +708,7 @@ test('the player reads the name of a new ace', () => {
 test('a new ace is offered one of three perks', () => {
   const { c, ship, perks } = aces();
   assert.equal(perks!.length, 3);
-  assert.equal(c.newAce!.ship, ship);
+  assert.equal(newAce(c)!.ship, ship);
 });
 
 test('the perks on offer are kept with the campaign', () => {
@@ -713,18 +717,18 @@ test('the perks on offer are kept with the campaign', () => {
 });
 
 test('only a perk on offer can be chosen', () => {
-  assert.equal(aces().c.choosePerk('nothing'), false);
+  assert.equal(choosePerk(aces().c, 'nothing'), false);
 });
 
 test('the chosen perk makes the ace better, under its name', () => {
   const { c, ship, name, perks } = chosen();
-  assert.deepEqual([ship.perk, ship.perks, c.builtAs(ship).name], [perks![0], undefined, name]);
-  assert.notDeepEqual(c.builtAs(ship), { ...c.builtOf(ship.id), name });
+  assert.deepEqual([ship.perk, ship.perks, builtAs(c, ship).name], [perks![0], undefined, name]);
+  assert.notDeepEqual(builtAs(c, ship), { ...builtOf(c, ship.id), name });
 });
 
 test("once an ace has chosen, it is the next one's turn", () => {
   const { c, ship } = chosen();
-  assert.notEqual(c.newAce!.ship, ship);
+  assert.notEqual(newAce(c)!.ship, ship);
 });
 
 test('a ship becomes an ace only once', () => {
@@ -760,10 +764,10 @@ test('a fight that is not won is no win', () => {
 function bunked() {
   const c = guarded(),
     [ship] = c.state.fleet,
-    full = c.builtOf(ship.id).crew;
+    full = builtOf(c, ship.id).crew;
   Object.assign(ship, { wins: 3, name: 'Lucky Penny', perks: ['bunks'], crew: full - 1 });
-  c.choosePerk('bunks');
-  return { c, ship, full, more: c.builtAs(ship).crew };
+  choosePerk(c, 'bunks');
+  return { c, ship, full, more: builtAs(c, ship).crew };
 }
 /** The same ace in a fight. */
 function bunkedInFight() {
@@ -777,7 +781,7 @@ function bunkedInFight() {
 test('more bunks for an ace are full at once', () => {
   const { c, ship, full, more } = bunked();
   assert.ok(more > full);
-  assert.deepEqual([ship.crew, c.shortOf(ship)], [more - 1, 1]);
+  assert.deepEqual([ship.crew, shortOf(c, ship)], [more - 1, 1]);
 });
 
 test("an ace's crew in its new bunks is still there after a reload", () => {
@@ -805,11 +809,11 @@ test('an improved blueprint is good for the aces of its kind too', () => {
   const c = guarded(),
     [ship] = c.state.fleet;
   Object.assign(ship, { name: 'Plan B', perk: 'bunks' });
-  ship.crew = c.builtAs(ship).crew;
+  ship.crew = builtAs(c, ship).crew;
   c.state.offers = [['bunks']];
-  c.improve(ship.id, 'bunks');
-  assert.equal(ship.crew, c.builtAs(ship).crew);
-  assert.ok(ship.crew > c.builtOf(ship.id).crew);
+  improveBlueprint(c, ship.id, 'bunks');
+  assert.equal(ship.crew, builtAs(c, ship).crew);
+  assert.ok(ship.crew > builtOf(c, ship.id).crew);
 });
 
 /** A quest of the shipped campaign that asks for a ship, and which of its steps does. */
@@ -975,7 +979,7 @@ test('an ace with more bunks keeps its crew after a fight, and people it took ab
   const c = guarded(),
     [ship] = c.state.fleet;
   Object.assign(ship, { name: 'Plan B', perk: 'bunks' });
-  const full = c.builtAs(ship).crew,
+  const full = builtAs(c, ship).crew,
     { crew } = c.state;
   win(c, [full + 2, 5, 5]);
   assert.deepEqual([ship.crew, c.state.crew], [full, crew + 2]);
@@ -987,8 +991,8 @@ test('a perk with fewer bunks sends the rest of the crew to the ark', () => {
     { crew } = c.state;
   Object.assign(ship, { name: 'Plan B', perks: ['stripped'] });
   const had = ship.crew;
-  assert.ok(c.choosePerk('stripped'));
-  assert.equal(ship.crew, c.builtAs(ship).crew);
+  assert.ok(choosePerk(c, 'stripped'));
+  assert.equal(ship.crew, builtAs(c, ship).crew);
   assert.equal(ship.crew + c.state.crew, had + crew);
   const { state } = reload(c)!;
   assert.deepEqual([state.fleet, state.crew], [c.state.fleet, c.state.crew]);
@@ -1006,18 +1010,18 @@ function gyrosToChoose() {
 
 test("an ace's perk comes on top of its blueprint", () => {
   const { c, ship } = gyrosToChoose(),
-    { turnRate } = c.builtAs(ship);
-  assert.ok(c.choosePerk('gyros'));
-  assert.ok(c.builtAs(ship).turnRate > turnRate);
+    { turnRate } = builtAs(c, ship);
+  assert.ok(choosePerk(c, 'gyros'));
+  assert.ok(builtAs(c, ship).turnRate > turnRate);
 });
 
 test("an ace's perk waits for the fight to be over", () => {
   const { c } = gyrosToChoose();
   c.state.fight = { option: 0 };
-  assert.equal(c.newAce, null);
-  assert.equal(c.choosePerk('gyros'), false);
+  assert.equal(newAce(c), null);
+  assert.equal(choosePerk(c, 'gyros'), false);
   c.state.fight = null;
-  assert.ok(c.choosePerk('gyros'));
+  assert.ok(choosePerk(c, 'gyros'));
 });
 
 test('a perk is offered only to a ship that it does something for', () => {

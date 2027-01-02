@@ -8,6 +8,8 @@ import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
 import { crews, endFight, foesWith, noneLeft } from './fight-result.set-up.ts';
 import { answerCall, callOf, go, on, places, shipped, ships, start, step, upgrades } from './quests.set-up.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import { costOf } from '../../../src/campaign/fleet.ts';
 
 for (const alive of [true, false]) {
   test(`borrowed wings: the ship that is lent ${alive ? 'stays with the crew it has left' : 'is gone if it is lost'}`, () => {
@@ -121,7 +123,7 @@ function cheapestOf({ ship, score: [least, most] = [0, Infinity] }: CampaignQues
       ship === 'new' ? s.score >= least && s.score <= most : ship === 'lost' || s.id === ship,
     ),
     campaign = Campaign.start(shipped, ships, 1);
-  return Math.min(...about.map((s) => inMetal(campaign.costOf(s.id))));
+  return Math.min(...about.map((s) => inMetal(costOf(campaign, s.id))));
 }
 
 /** What a quest gives, in metal. */
@@ -166,7 +168,13 @@ function aMoveFromArriving() {
 
 test('a quest that ends with going somewhere gives what it has on arrival', () => {
   const { c, card, at } = aMoveFromArriving();
-  assert.deepEqual(c.move(at), { metal: 9, crew: 0, blueprints: [], lost: [], quests: [{ id: card.id, how: 'done' }] });
+  assert.deepEqual(moveArk(c, at), {
+    metal: 9,
+    crew: 0,
+    blueprints: [],
+    lost: [],
+    quests: [{ id: card.id, how: 'done' }],
+  });
 });
 
 /** A patrol has caught the ark, and every ship is lost: what came of it, and where the ark is then. */

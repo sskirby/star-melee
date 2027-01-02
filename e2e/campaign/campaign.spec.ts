@@ -15,9 +15,10 @@ import {
 } from '../support/fixtures.ts';
 import { lookAway, showConvoy, showTransport, showWayOut, showWreck } from '../support/missions.ts';
 import type { Page } from '@playwright/test';
-import { arkHex, changeGame, endTurnSpots, spot, turnOf } from './campaign.set-up.ts';
+import { arkHex, changeGame, copyOfCampaign, endTurnSpots, spot, turnOf } from './campaign.set-up.ts';
 import type { PlayerNumber } from '../../src/config/players.ts';
 import type { ShipNumber } from '../../src/sim/world/seats.ts';
+import { shortOf } from '../../src/campaign/fleet.ts';
 
 const fleetSize = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.fleet.length);
 
@@ -260,12 +261,8 @@ async function leadAndCrew(page: Page): Promise<void> {
     before = await top();
   await page.getByRole('button', { name: 'Crew all +4' }).click();
   expect(await top(), 'the news above stays').toBe(before);
-  expect(
-    await page.evaluate(() => {
-      const c = window.starMelee.campaign.run!;
-      return c.state.fleet.map((f) => c.shortOf(f));
-    }),
-  ).toEqual([0, 0, 0, 0]);
+  const c = await copyOfCampaign(page);
+  expect(c.state.fleet.map((f) => shortOf(c, f))).toEqual([0, 0, 0, 0]);
 }
 
 /** The ark is at a planet that is not yet taken, and nobody comes by. */

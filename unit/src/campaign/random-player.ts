@@ -27,6 +27,19 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { type Hex, WAY_COUNT } from '../../../src/maths/hex.ts';
 import { shipped, shippedShips, upgrades } from './campaign.set-up.ts';
 import { convoyLeft, convoyOver, endFight, foesWith } from './fight-result.set-up.ts';
+import { boardWaitingAces, choosePerk, newAce } from '../../../src/campaign/aces.ts';
+import {
+  canJump,
+  exitHere,
+  goThrough,
+  jumpTo,
+  jumpWait,
+  moveArk,
+  waysInReach,
+} from '../../../src/campaign/ark-moves.ts';
+import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { assignTo, buildShip, fillAllCrews, fillCrew, putFirst, shortOf } from '../../../src/campaign/fleet.ts';
+import { canProbe, sendProbe } from '../../../src/campaign/probes.ts';
 
 /** One thing that the player can do now. */
 type Deed = () => unknown;
@@ -65,7 +78,7 @@ export function doOne(c: Campaign, [kind, one]: Choice): string | undefined {
   if (!kinds.length) return undefined;
   const [name, all] = kinds[kind % kinds.length];
   all[one % all.length]();
-  if (!c.fight) c.boardWaitingAces(); // (as the game does after each)
+  if (!c.fight) boardWaitingAces(c); // (as the game does after each)
   return name;
 }
 
@@ -93,7 +106,7 @@ const onTheMap = (c: Campaign): Record<string, Deed[]> => ({
 function travels(c: Campaign): Record<string, Deed[]> {
   const { state } = c;
   return {
-    move: [...c.reach.keys()].map((i) => () => c.move(c.hexes[i])),
+    move: [...waysInReach(c).keys()].map((i) => () => moveArk(c, c.hexes[i])),
     // (A player would take turns to get there. This one has just come near, or it would hardly see a quest to its end.)
     'come to a place': state.places.map((p) => () => comeTo(c, p)),
     'answer a call': handsFull(c) ? [] : state.places.filter((p) => asksForHelp(c, p)).map((p) => () => answer(c, p)),
@@ -103,9 +116,9 @@ function travels(c: Campaign): Record<string, Deed[]> {
     'look into a signal': questsOf(c)
       .filter((q) => q.signal)
       .map((q) => () => comeTo(c, lookAt(c, q))),
-    jump: c.jumpWait === null ? c.hexes.filter((h) => c.canJump(h)).map((h) => () => c.jump(h)) : [],
-    'go through': c.exit ? [() => c.goThrough()] : [],
-    probe: c.canProbe ? Array.from({ length: WAY_COUNT }, (_, way) => () => c.sendProbe(way)) : [],
+    jump: jumpWait(c) === null ? c.hexes.filter((h) => canJump(c, h)).map((h) => () => jumpTo(c, h)) : [],
+    'go through': exitHere(c) ? [() => goThrough(c)] : [],
+    probe: canProbe(c) ? Array.from({ length: WAY_COUNT }, (_, way) => () => sendProbe(c, way)) : [],
     'end the turn': [() => c.endTurn()],
   };
 }
@@ -115,7 +128,7 @@ function comeTo(c: Campaign, to: Hex): void {
   const [beside] = c.near(to).filter((h) => !c.isTaken(h) && !c.terrainAt(h).length);
   if (!beside) return;
   Object.assign(c.state, { ark: beside, moved: 0, acted: false });
-  c.move(to);
+  moveArk(c, to);
 }
 
 const asksForHelp = (c: Campaign, place: Place): boolean => c.kindOf(place).options.some((o) => o.quest);
@@ -160,20 +173,20 @@ function purchases(c: Campaign): Record<string, Deed[]> {
 function fleetOrders(c: Campaign): Record<string, Deed[]> {
   const { fleet, blueprints } = c.state;
   return {
-    build: blueprints.map((id) => () => c.build(id)),
-    'fill the ships': fleet.some((ship) => c.shortOf(ship))
-      ? [() => c.fillAll(), ...fleet.map((ship) => () => c.fill(ship))]
+    build: blueprints.map((id) => () => buildShip(c, id)),
+    'fill the ships': fleet.some((ship) => shortOf(c, ship))
+      ? [() => fillAllCrews(c), ...fleet.map((ship) => () => fillCrew(c, ship))]
       : [],
     'change who flies': [
       () => changePilots(c),
       ...fleet.flatMap((ship) =>
-        c.pilots === 2 ? ([0, 1] as const).map((player) => () => c.assign(ship, player)) : [() => c.lead(ship)],
+        c.pilots === 2 ? ([0, 1] as const).map((player) => () => assignTo(c, ship, player)) : [() => putFirst(c, ship)],
       ),
     ],
-    improve: c.choices.flatMap(({ id }) =>
-      blueprints.filter((ship) => c.canImprove(ship, id)).map((ship) => () => c.improve(ship, id)),
+    improve: improvementChoices(c).flatMap(({ id }) =>
+      blueprints.filter((ship) => canImprove(c, ship, id)).map((ship) => () => improveBlueprint(c, ship, id)),
     ),
-    'choose a perk': (c.newAce?.perks ?? []).map((perk) => () => c.choosePerk(perk.id)),
+    'choose a perk': (newAce(c)?.perks ?? []).map((perk) => () => choosePerk(c, perk.id)),
     'pick a shared ship': (shipPick(c)?.ships ?? []).map((ship) => () => pickShip(c, ship.id)),
   };
 }

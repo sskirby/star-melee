@@ -21,6 +21,7 @@ import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
 import { begin, startBy, winning } from './starts.set-up.ts';
+import { choosePerk, newAce } from '../../../src/campaign/aces.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -145,8 +146,8 @@ test('the ace of a start has a name, and a perk that the player chooses', () => 
   const c = begin('flight-academy'),
     [first] = c.state.fleet;
   assert.ok(first.name);
-  assert.equal(c.newAce?.ship, first);
-  assert.ok(c.choosePerk(c.newAce.perks[0].id));
+  assert.equal(newAce(c)?.ship, first);
+  assert.ok(choosePerk(c, newAce(c)!.perks[0].id));
 });
 
 test('only the first ship of a start with an ace is one', () => {

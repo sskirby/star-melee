@@ -7,6 +7,7 @@ import { equip } from './equipped.ts';
 import { crews, endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { go, lastDuel } from './quests.set-up.ts';
+import { shortOf } from '../../../src/campaign/fleet.ts';
 
 /** The ark is where the last duel is, and it has begun. */
 function duelling() {
@@ -42,7 +43,7 @@ test('a captain who joins an ark with a cradle has crew for the larger bunks', (
   winDuel(at);
   const theirShip = stepOf(c, q).choose!.findIndex((e) => e.gives.ship);
   choose(c, q, theirShip);
-  assert.deepEqual([c.state.fleet.at(-1)!.id, c.shortOf(c.state.fleet.at(-1)!)], ['kharr_raptor', 0]);
+  assert.deepEqual([c.state.fleet.at(-1)!.id, shortOf(c, c.state.fleet.at(-1)!)], ['kharr_raptor', 0]);
 });
 
 test("the last duel can't be fought from afar", () => {

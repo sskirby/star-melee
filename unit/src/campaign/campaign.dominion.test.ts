@@ -24,6 +24,7 @@ import {
   turnNews,
 } from './campaign.set-up.ts';
 import { hexIndex } from './state.set-up.ts';
+import { canMove, moveArk, movesLeft, waysInReach } from '../../../src/campaign/ark-moves.ts';
 
 // ---------------------------------------------------------------- patrols
 
@@ -209,7 +210,7 @@ test('a patrol that runs into the ark begins a fight', () => {
   assert.equal(turnNews(c).caught, false);
   assert.equal(turnNews(c).caught, true);
   assert.deepEqual(
-    [patrolThatCaught(c), c.fight!.teamFleets[1].map((s) => s.id), c.movesLeft, c.endTurn()],
+    [patrolThatCaught(c), c.fight!.teamFleets[1].map((s) => s.id), movesLeft(c), c.endTurn()],
     [c.state.places[0], ['iron_swarm'], 0, false],
   );
 });
@@ -223,7 +224,7 @@ test('a fight with a patrol is still on after the campaign is kept and read agai
 test('winning against a patrol that ran into the ark costs the ark nothing of its turn', () => {
   const c = ranInto();
   assert.equal(endFight(c, { theirs: [0] }).metal, 20);
-  assert.deepEqual([c.state.places, c.movesLeft, spot(c.state.ark)], [[], 2, [4, 2]]);
+  assert.deepEqual([c.state.places, movesLeft(c), spot(c.state.ark)], [[], 2, [4, 2]]);
 });
 
 test('an ark that loses to a patrol gets away beside it, and one without ships is left alone', () => {
@@ -311,14 +312,14 @@ const patrolAhead = () => galaxy([{ ...BESIDE, goal: { row: 4, col: 8 } }]);
 /** The ark has moved onto it. */
 function attacking() {
   const c = patrolAhead();
-  assert.equal(c.move(BESIDE), true);
+  assert.equal(moveArk(c, BESIDE), true);
   return c;
 }
 
 test('nothing gets past ships of the Dominion without an attack, unless the ark can go around', () => {
   const c = patrolAhead();
-  assert.ok(!c.reach.has(hexIndex(c, BEHIND)), 'the hex behind them is too far to go around them');
-  assert.ok(c.canMove({ row: 3, col: 3 }));
+  assert.ok(!waysInReach(c).has(hexIndex(c, BEHIND)), 'the hex behind them is too far to go around them');
+  assert.ok(canMove(c, { row: 3, col: 3 }));
 });
 
 test('moving onto ships of the Dominion is an attack on them', () => {
@@ -337,7 +338,7 @@ test('an attack on ships of the Dominion is still on after the campaign is kept 
 test('an ark that wins its attack is where the ships were, and has moved for this turn', () => {
   const c = attacking();
   assert.equal(endFight(c, { theirs: [0] }).metal, 20);
-  assert.deepEqual([c.state.places, spot(c.state.ark), c.movesLeft], [[], [4, 3], 0]);
+  assert.deepEqual([c.state.places, spot(c.state.ark), movesLeft(c)], [[], [4, 3], 0]);
 });
 
 test('an ark that loses its attack falls back to where it came from', () => {
@@ -349,19 +350,19 @@ test('an ark that loses its attack falls back to where it came from', () => {
 test('where nobody is left of the ships, the ark goes past without a fight', () => {
   const c = patrolAhead();
   c.state.places[0].guards = [[]];
-  assert.deepEqual([c.move(BEHIND), c.state.fight], [true, null]);
+  assert.deepEqual([moveArk(c, BEHIND), c.state.fight], [true, null]);
 });
 
 /** The patrol goes to the first hex of the ark's way to `to`, which is returned. */
 function lurkOnTheWay(c: Campaign, to: Hex): Hex {
-  const [first] = c.reach.get(hexIndex(c, to))!;
+  const [first] = waysInReach(c).get(hexIndex(c, to))!;
   Object.assign(c.state.places[0], { row: first.row, col: first.col });
   return first;
 }
 
 test('an ark that runs into ships of the Dominion in the dark has to fight them there', () => {
   const c = galaxy([BESIDE], { seen: [] });
-  assert.ok(c.canMove(BEHIND), 'which gives nothing away');
+  assert.ok(canMove(c, BEHIND), 'which gives nothing away');
   const met = lurkOnTheWay(c, BEHIND);
   assert.equal(cameOfMove(c, BEHIND).met, true);
   assert.deepEqual([spot(c.state.ark), c.state.moved, c.state.fight], [spot(met), 1, { option: 0 }]);
@@ -381,23 +382,26 @@ const noShipsInTheDark = () => galaxy([BEHIND], { fleet: [], seen: [] });
 
 test("an ark without ships can't go onto ships of the Dominion or past them", () => {
   const c = noShips();
-  assert.deepEqual([c.canMove(BESIDE), c.move(BESIDE), c.canMove(BEHIND), c.state.moved], [false, false, false, 0]);
+  assert.deepEqual(
+    [canMove(c, BESIDE), moveArk(c, BESIDE), canMove(c, BEHIND), c.state.moved],
+    [false, false, false, 0],
+  );
 });
 
 test('an ark without ships can still go to a place with guards', () => {
   const c = noShips();
-  assert.ok(c.canMove({ row: 3, col: 2 }));
+  assert.ok(canMove(c, { row: 3, col: 2 }));
 });
 
 test('an ark without ships can leave ships of the Dominion that it is with', () => {
   const c = noShips();
   arkAt(c, BESIDE);
-  assert.equal(c.move(BEHIND), true);
+  assert.equal(moveArk(c, BEHIND), true);
 });
 
 test('ships of the Dominion that nobody has seen are not given away by where the ark can go', () => {
   const c = noShipsInTheDark();
-  assert.ok(c.canMove(BEHIND));
+  assert.ok(canMove(c, BEHIND));
 });
 
 test('an ark without ships stops short of ships of the Dominion that it did not see', () => {
@@ -411,7 +415,7 @@ test('an ark without ships stops short of ships of the Dominion that it did not 
 
 test('an attack beside a star begins at once, and leaves no swing round it', () => {
   const c = galaxy([BESIDE], { terrain: [{ kind: 'star', hexes: [{ ...BEHIND }] }] }, { terrain: shipped.terrain });
-  assert.equal(c.move(BESIDE), true);
+  assert.equal(moveArk(c, BESIDE), true);
   assert.deepEqual([c.state.fight, c.state.swung], [{ option: 0 }, undefined]);
 });
 
@@ -419,9 +423,9 @@ test("ships in the way of a quest don't keep the ark from its own fight after th
   const c = galaxy([BESIDE], {
     quests: [{ id: 'last-duel', ship: 'kharr_raptor', step: 0, at: { ...BESIDE }, until: 1 }],
   });
-  assert.equal(c.move(BESIDE), true);
+  assert.equal(moveArk(c, BESIDE), true);
   endFight(c, { theirs: [0] });
-  assert.equal(c.movesLeft, 0, 'it goes no further');
+  assert.equal(movesLeft(c), 0, 'it goes no further');
   assert.equal(c.fightFor(c.state.quests![0]), true);
 });
 
@@ -432,7 +436,7 @@ test('ships that catch the ark where a quest goes on cost it nothing of the turn
     });
   assert.equal(turnNews(c).caught, true);
   endFight(c, { theirs: [0] });
-  assert.equal(c.movesLeft, 2);
+  assert.equal(movesLeft(c), 2);
 });
 
 test('what came of a quest is told before the fight with the ships that are there', () => {
@@ -453,8 +457,8 @@ test('what came of a quest is told before the fight with the ships that are ther
 test("the ark goes onto the flagship's hex only to attack it, and never past it", () => {
   const c = galaxy([], { flagship: { ...BESIDE }, seen: [] }),
     bare = galaxy([], { flagship: { ...BESIDE }, seen: [], fleet: [] });
-  assert.deepEqual([bare.canMove(BESIDE), bare.canMove(BEHIND), c.canMove(BEHIND)], [false, false, false]);
-  assert.deepEqual([c.move(BESIDE), c.state.fight], [true, 'flagship']);
+  assert.deepEqual([canMove(bare, BESIDE), canMove(bare, BEHIND), canMove(c, BEHIND)], [false, false, false]);
+  assert.deepEqual([moveArk(c, BESIDE), c.state.fight], [true, 'flagship']);
   endFight(c, { ours: [0, 0], theirs: c.fight!.teamFleets[1].map(() => 5) });
   assert.deepEqual([spot(c.state.ark), c.state.over], [[4, 2], null]);
 });
@@ -487,7 +491,7 @@ for (const [what, ours] of [
 
 test('of two ways as short the ark takes the one without a signal on it', () => {
   const c = galaxy([{ row: 2, col: 1 }], { seen: [] }, { ark: { ...shipped.ark, moves: 3 } });
-  assert.equal(c.move({ row: 1, col: 1 }), true);
+  assert.equal(moveArk(c, { row: 1, col: 1 }), true);
   assert.deepEqual([spot(c.state.ark), c.state.fight], [[1, 1], null]);
 });
 

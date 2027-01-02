@@ -6,7 +6,7 @@ import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, wayOf, wayShown } from '../../../src/campaign/dominion.ts';
-import { actionsAt, whyNot } from '../../../src/campaign/campaign-words.ts';
+import { whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../../../src/maths/hex.ts';
 import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
@@ -21,6 +21,17 @@ import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { shippedMaps } from './campaign.set-up.ts';
+import {
+  canMove,
+  exitHere,
+  goThrough,
+  isCharted,
+  moveArk,
+  movesLeft,
+  waysInReach,
+} from '../../../src/campaign/ark-moves.ts';
+import { canProbe, probeWay, probesAboard, sendProbe } from '../../../src/campaign/probes.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   { game, ships } = loaded,
@@ -155,56 +166,56 @@ function starAhead(): Campaign {
 /** The ark has moved up to it, and swung round. */
 function swung(): Campaign {
   const c = starAhead();
-  c.move(at(4, 5));
+  moveArk(c, at(4, 5));
   return c;
 }
 
 test('a star is in the way of the ark', () => {
   const c = starAhead();
-  assert.equal(c.canMove(at(4, 6)), false);
+  assert.equal(canMove(c, at(4, 6)), false);
   assert.equal(infoAt(c, at(4, 6)).title, 'Star');
   assert.equal(whyNot(c, at(4, 6)), '');
 });
 
 test('beside a star the ark swings round it, with 2 more hexes this turn', () => {
   const c = starAhead();
-  assert.equal(told(c.move(at(4, 5))), 'The ark swings round the star: 2 more hexes this turn.');
-  assert.equal(c.movesLeft, 3);
+  assert.equal(told(moveArk(c, at(4, 5))), 'The ark swings round the star: 2 more hexes this turn.');
+  assert.equal(movesLeft(c), 3);
 });
 
 test('with the extra hexes of a star the ark gets round it', () => {
-  assert.equal(swung().canMove(at(4, 7)), true, 'round it, in three steps');
+  assert.equal(canMove(swung(), at(4, 7)), true, 'round it, in three steps');
 });
 
 test('a star swings the ark on only once a turn', () => {
   const c = swung();
-  assert.equal(c.move(at(3, 5)), true, 'beside it still');
-  assert.equal(c.movesLeft, 2);
+  assert.equal(moveArk(c, at(3, 5)), true, 'beside it still');
+  assert.equal(movesLeft(c), 2);
 });
 
 test('a star swings the ark on again in another turn', () => {
   const c = swung();
-  c.move(at(3, 5));
+  moveArk(c, at(3, 5));
   c.endTurn();
-  assert.equal(c.movesLeft, 2);
-  assert.match(told(c.move(at(4, 5))), /swings/);
+  assert.equal(movesLeft(c), 2);
+  assert.match(told(moveArk(c, at(4, 5))), /swings/);
 });
 
 test('the way around a star can be too long for a turn', () => {
   const c = on([lies('star', at(4, 5)), lies('star', at(3, 4)), lies('star', at(5, 4))]);
   c.uncover(at(4, 6));
-  assert.equal(c.canMove(at(4, 6)), false);
+  assert.equal(canMove(c, at(4, 6)), false);
   assert.match(whyNot(c, at(4, 6)), /no way there/);
 });
 
 test('asteroid belts stop the ark, but not for good', () => {
   const c = on([lies('belt', at(4, 5), at(3, 4), at(5, 4), at(3, 5), at(5, 5))]);
-  assert.equal(c.canMove(at(4, 6)), false, 'not through them');
-  assert.equal(c.move(at(4, 5)), true);
-  assert.equal(c.movesLeft, 0);
+  assert.equal(canMove(c, at(4, 6)), false, 'not through them');
+  assert.equal(moveArk(c, at(4, 5)), true);
+  assert.equal(movesLeft(c), 0);
   assert.match(whyNot(c, at(4, 6)), /among the rocks/);
   c.endTurn();
-  assert.equal(c.move(at(4, 7)), true);
+  assert.equal(moveArk(c, at(4, 7)), true);
 });
 
 const HOLE = at(4, 5),
@@ -218,26 +229,26 @@ function holeAhead(): Campaign {
 /** The ark has been through it. */
 function beenThrough(): Campaign {
   const c = holeAhead();
-  c.move(HOLE);
+  moveArk(c, HOLE);
   return c;
 }
 
 test('where a black hole leads is not known before the ark has been through', () => {
   const c = holeAhead();
-  assert.equal(c.isCharted(HOLE), false);
+  assert.equal(isCharted(c, HOLE), false);
   assert.doesNotMatch(JSON.stringify(infoAt(c, HOLE).facts), /Leads/);
 });
 
 test('a black hole takes the ark to the other one', () => {
   const c = holeAhead(),
-    says = told(c.move(HOLE));
+    says = told(moveArk(c, HOLE));
   assert.ok(says.includes('came out of another black hole'), says);
-  assert.deepEqual([c.state.ark, c.state.from, c.movesLeft], [OTHER_HOLE, at(4, 4), 1]);
+  assert.deepEqual([c.state.ark, c.state.from, movesLeft(c)], [OTHER_HOLE, at(4, 4), 1]);
 });
 
 test('after a trip through a black hole, both are charted', () => {
   const c = beenThrough();
-  assert.ok(c.isSeen(at(1, 11)) && c.isCharted(HOLE) && c.isCharted(OTHER_HOLE));
+  assert.ok(c.isSeen(at(1, 11)) && isCharted(c, HOLE) && isCharted(c, OTHER_HOLE));
   assert.equal(infoAt(c, HOLE).facts[0][0], 'Leads to');
 });
 
@@ -246,19 +257,19 @@ test('the ark can go back through a black hole', () => {
     [back] = actionsAt(c, c.state.ark);
   assert.equal(back.label, 'Go back through');
   assert.match(told(back.run(c)), /came out/);
-  assert.deepEqual([c.state.ark, c.movesLeft, c.exit], [HOLE, 0, null]);
-  assert.equal(c.goThrough(), null);
+  assert.deepEqual([c.state.ark, movesLeft(c), exitHere(c)], [HOLE, 0, null]);
+  assert.equal(goThrough(c), null);
 });
 
 test('a black hole ends a way: nothing goes on behind it', () => {
   const c = on([lies('black-hole', at(4, 5), at(1, 10)), lies('star', at(3, 4)), lies('star', at(5, 4))]);
-  assert.equal(c.canMove(at(4, 6)), false);
+  assert.equal(canMove(c, at(4, 6)), false);
 });
 
 /** The ark has moved into a nebula, with a patrol further on. */
 function inNebula(): Campaign {
   const c = on([lies('nebula', at(4, 5), at(4, 6))], [patrol(at(4, 8), at(4, 12))]);
-  c.move(at(4, 6));
+  moveArk(c, at(4, 6));
   return c;
 }
 
@@ -303,7 +314,7 @@ test('lying low in a nebula brings nothing in', () => {
 test('a turn in which the ark moves within a nebula is no turn of lying low', () => {
   const c = lyingLow();
   c.endTurn();
-  c.move(at(4, 5));
+  moveArk(c, at(4, 5));
   assert.equal(c.income.metal, shipped.ark.eachTurn.metal);
   c.endTurn();
   assert.equal(c.state.alarm, 4 + shipped.alarm.eachTurn, 'not in a turn in which it moves');
@@ -398,7 +409,7 @@ test("the ark can't go through from the gate that it doesn't hold", () => {
   const { c, near } = gated();
   near.ours = true;
   c.state.ark = at(4, 10);
-  assert.equal(c.exit, null);
+  assert.equal(exitHere(c), null);
 });
 
 test('from the gate that it holds, the ark goes through to the other', () => {
@@ -408,7 +419,7 @@ test('from the gate that it holds, the ark goes through to the other', () => {
   const [through] = actionsAt(c, c.state.ark);
   assert.equal(through.label, 'Go through the gate');
   assert.match(told(through.run(c)), /other gate/);
-  assert.deepEqual([c.state.ark, c.movesLeft, far.visited], [at(4, 10), 1, true]);
+  assert.deepEqual([c.state.ark, movesLeft(c), far.visited], [at(4, 10), 1, true]);
 });
 
 /** The fight with a patrol that the ark fights in the middle of the map, with this terrain. */
@@ -480,18 +491,18 @@ function probing() {
 /** A probe has been sent towards the place. */
 function probed() {
   const all = probing();
-  all.c.sendProbe(all.way);
+  sendProbe(all.c, all.way);
   return all;
 }
 
 test('a probe may go all the way while nothing is known to be there', () => {
   const { c, way } = probing();
-  assert.deepEqual(c.probeWay(way).length, 8);
+  assert.deepEqual(probeWay(c, way).length, 8);
 });
 
 test('a probe uncovers a straight line up to what it runs into', () => {
   const { c, way } = probing();
-  assert.equal(told(c.sendProbe(way)), 'The probe hit something: Rime.');
+  assert.equal(told(sendProbe(c, way)), 'The probe hit something: Rime.');
   assert.deepEqual(
     [5, 6, 7, 8, 9, 10].map((col) => c.isSeen(at(4, col))),
     [true, true, true, true, true, false],
@@ -505,19 +516,19 @@ test('a probe does not say what there is to find', () => {
 
 test('once a probe has run into something, the way ends there', () => {
   const { c, way } = probed();
-  assert.equal(c.probeWay(way).length, 5);
+  assert.equal(probeWay(c, way).length, 5);
 });
 
 test("a probe takes none of the ark's time", () => {
   const { c } = probed();
-  assert.deepEqual([c.movesLeft, c.probes.left], [2, 1]);
+  assert.deepEqual([movesLeft(c), probesAboard(c).left], [2, 1]);
 });
 
 test("once the ark's probes are gone, none can be sent", () => {
   const { c, way } = probed();
-  assert.equal(told(c.sendProbe(wayTo(c.state.ark, at(6, 3)))), 'The probe hit something: Asteroid belt.');
-  assert.equal(c.canProbe, false);
-  assert.equal(c.sendProbe(way), null);
+  assert.equal(told(sendProbe(c, wayTo(c.state.ark, at(6, 3)))), 'The probe hit something: Asteroid belt.');
+  assert.equal(canProbe(c), false);
+  assert.equal(sendProbe(c, way), null);
   assert.deepEqual(actionsAt(c, at(4, 5), { probing: true }), []);
 });
 
@@ -530,24 +541,24 @@ function atLeftEdge() {
 
 test('from the edge of the map a probe goes nowhere beyond it, and none is used up', () => {
   const c = atLeftEdge();
-  assert.equal(c.sendProbe(3), null);
-  assert.equal(c.probes.left, 2);
+  assert.equal(sendProbe(c, 3), null);
+  assert.equal(probesAboard(c).left, 2);
 });
 
 test('a probe that nothing stops flies off the map', () => {
-  assert.equal(told(atLeftEdge().sendProbe(0)), 'The probe flew off the map, with nothing in its way.');
+  assert.equal(told(sendProbe(atLeftEdge(), 0)), 'The probe flew off the map, with nothing in its way.');
 });
 
 test('the ark builds a new probe every few turns, up to what it carries', () => {
   const c = on([]),
     { every } = shipped.probes,
     left: number[] = [];
-  c.sendProbe(0);
+  sendProbe(c, 0);
   c.endTurn();
-  c.sendProbe(1);
+  sendProbe(c, 1);
   for (let i = 0; i < 3 * every; i++) {
     c.endTurn();
-    left.push(c.probes.left);
+    left.push(probesAboard(c).left);
   }
   assert.deepEqual(left.indexOf(1), every - 2, 'the first, counted from the turn when one was sent');
   assert.deepEqual(left.indexOf(2), 2 * every - 2);
@@ -557,7 +568,7 @@ test('the ark builds a new probe every few turns, up to what it carries', () => 
 /** A shipped campaign that has sent a probe. */
 function probeSent(): Campaign {
   const c = Campaign.start(shipped, ships, 7);
-  c.sendProbe(0);
+  sendProbe(c, 0);
   return c;
 }
 
@@ -588,7 +599,7 @@ test('a campaign from before there was terrain goes on without it', () => {
   const c = probeSent(),
     { terrain, probes, ...old } = c.state as CampaignState,
     kept = parseCampaign(JSON.stringify(old), shipped, ships)!;
-  assert.deepEqual([kept.terrain, kept.probes.left, kept.hidden], [[], shipped.probes.carried, false]);
+  assert.deepEqual([kept.terrain, probesAboard(kept).left, kept.hidden], [[], shipped.probes.carried, false]);
   assert.ok(kept.endTurn());
   assert.ok(hexesOf(shipped.map).every((h) => !kept.terrainAt(h).length));
 });
@@ -615,16 +626,16 @@ test('terrain that is not uncovered is not given away: the ark stops short of it
     ]),
     near = (h: Hex) => hexDistance(h, at(4, 4)) <= 1;
   uncoverOnly(c, (h) => near(h) && h.row === 4);
-  assert.equal(c.canMove(at(4, 6)), true);
+  assert.equal(canMove(c, at(4, 6)), true);
   assert.equal(whyNot(c, at(4, 6)), '');
   assert.equal(
-    c.reach.size,
+    waysInReach(c).size,
     hexesOf(c.rules.map).filter((h) => hexDistance(h, at(4, 4)) <= 2).length - 1,
     'every hex in reach looks alike',
   );
-  const says = told(c.move(at(4, 6)));
+  const says = told(moveArk(c, at(4, 6)));
   assert.ok(says.startsWith("Something was in the ark's way: Star. The ark swings"), says);
-  assert.deepEqual([c.state.ark, c.state.moved, c.isSeen(at(4, 6)), c.canMove(at(4, 6))], [at(4, 5), 1, true, false]);
+  assert.deepEqual([c.state.ark, c.state.moved, c.isSeen(at(4, 6)), canMove(c, at(4, 6))], [at(4, 5), 1, true, false]);
 });
 
 /** Nothing is uncovered: a star is right beside the ark, and an asteroid belt lies across its way to the other side. */
@@ -636,15 +647,15 @@ function unexplored() {
 
 test('an unexplored star right beside the ark costs it nothing', () => {
   const c = unexplored();
-  assert.equal(told(c.move(at(4, 5))), "Something was in the ark's way: Star.");
+  assert.equal(told(moveArk(c, at(4, 5))), "Something was in the ark's way: Star.");
   assert.deepEqual([c.state.ark, c.state.moved], [at(4, 4), 0]);
 });
 
 test("unexplored rocks on the ark's way stop it", () => {
   const c = unexplored();
-  assert.equal(c.canMove(at(4, 2)), true);
-  c.move(at(4, 2));
-  assert.deepEqual([hexDistance(c.state.ark, at(4, 4)), c.movesLeft, c.isSeen(at(4, 3))], [1, 0, true]);
+  assert.equal(canMove(c, at(4, 2)), true);
+  moveArk(c, at(4, 2));
+  assert.deepEqual([hexDistance(c.state.ark, at(4, 4)), movesLeft(c), c.isSeen(at(4, 3))], [1, 0, true]);
 });
 
 test('of two ways as short, the ark takes the explored one', () => {
@@ -656,7 +667,7 @@ test('of two ways as short, the ark takes the explored one', () => {
   ]) {
     const c = on([lies('black-hole', hole, at(0, 12))]);
     coverUp(c, hole);
-    c.move(h);
+    moveArk(c, h);
     assert.deepEqual(c.state.ark, h);
   }
 });
@@ -875,10 +886,10 @@ test('a hex beside the map is never uncovered', () => {
 
 test('at the edge of the map a probe goes on the nearest way that there is', () => {
   const c = atLeftEdge();
-  assert.equal(c.probeWay(4).length, 0);
+  assert.equal(probeWay(c, 4).length, 0);
   const [send] = actionsAt(c, at(0, 0), { probing: true });
   assert.match(told(send.run(c)), /flew off the map/);
-  assert.equal(c.probes.left, 1);
+  assert.equal(probesAboard(c).left, 1);
   assert.ok(c.isSeen(at(0, 2)), 'up and to the right');
 });
 
@@ -891,19 +902,19 @@ function probeTargets() {
 
 test('a probe is stopped by the flagship, which is always on the map', () => {
   const c = probeTargets();
-  assert.equal(c.probeWay(0).length, 5, 'the flagship is always on the map');
-  assert.equal(told(c.sendProbe(0)), 'The probe hit something: the flagship.');
+  assert.equal(probeWay(c, 0).length, 5, 'the flagship is always on the map');
+  assert.equal(told(sendProbe(c, 0)), 'The probe hit something: the flagship.');
 });
 
 test('a probe is stopped by a star', () => {
-  assert.equal(told(probeTargets().sendProbe(3)), 'The probe hit something: Star.');
+  assert.equal(told(sendProbe(probeTargets(), 3)), 'The probe hit something: Star.');
 });
 
 test('the way that is shown for a probe ends at a place that shows on the map as a "?"', () => {
   const c = probeTargets();
-  assert.equal(c.probeWay(2).length, 4);
+  assert.equal(probeWay(c, 2).length, 4);
   c.state.noticed = [0];
-  assert.deepEqual(c.probeWay(2).at(-1), at(7, 2), 'a ? is on it too');
+  assert.deepEqual(probeWay(c, 2).at(-1), at(7, 2), 'a ? is on it too');
 });
 
 test('the way of a patrol through a gate is shown only once both gates are found', () => {
@@ -972,6 +983,6 @@ test('a fight in terrain goes by the hazard level like any other', () => {
 test('a black hole that was unexplored is uncovered by going in', () => {
   const c = on([lies('black-hole', at(4, 6), at(1, 10))]);
   c.state.seen = [];
-  c.move(at(4, 6));
-  assert.ok(c.isSeen(at(4, 6)) && c.isCharted(at(4, 6)));
+  moveArk(c, at(4, 6));
+  assert.ok(c.isSeen(at(4, 6)) && isCharted(c, at(4, 6)));
 });

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../../../src/campaign/ark-mods.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { actionsAt, modHints, modNow, modsNews, whyNot } from '../../../src/campaign/campaign-words.ts';
+import { modHints, modNow, modsNews, whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -17,6 +17,11 @@ import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told } from './words.set-up.ts';
 import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
 import { OURS } from '../../../src/sim/world/sides.ts';
+import { boardWaitingAces, choosePerk, sharedPerk } from '../../../src/campaign/aces.ts';
+import { canJump, jumpTo, jumpWait, movesLeft } from '../../../src/campaign/ark-moves.ts';
+import { canImprove, improveBlueprint, improvementsOn, roomLeft } from '../../../src/campaign/blueprints.ts';
+import { builtAs, builtOf } from '../../../src/campaign/fleet.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -253,7 +258,7 @@ function hive(mods: Record<string, number> = { hive: 1 }): Campaign {
   Object.assign(second, { name: 'Bob', perk: 'reactor', wins: 3 });
   return c;
 }
-const turning = (c: Campaign, i: number) => c.builtAs(c.state.fleet[i]).turnRate;
+const turning = (c: Campaign, i: number) => builtAs(c, c.state.fleet[i]).turnRate;
 
 test('with a hive mind the first perk of the best ace counts for the whole fleet', () => {
   const plain = hive({}),
@@ -266,30 +271,30 @@ test('the best ace gets no more of its own perk', () => {
 });
 
 test('the perk of another ace is not shared', () => {
-  const energy = (c: Campaign) => c.builtAs(c.state.fleet[2]).energy;
+  const energy = (c: Campaign) => builtAs(c, c.state.fleet[2]).energy;
   assert.deepEqual(energy(hive()), energy(hive({})));
 });
 
 test("the order of the fleet doesn't change whose perk is shared, also between aces with as many wins", () => {
   const c = hive();
   c.state.fleet[1].wins = 5;
-  const before = c.sharedPerk;
+  const before = sharedPerk(c);
   c.state.fleet.reverse();
-  assert.deepEqual([before?.id, c.sharedPerk?.id], ['gyros', 'gyros']);
+  assert.deepEqual([before?.id, sharedPerk(c)?.id], ['gyros', 'gyros']);
 });
 
 test('of aces with as many wins, the one with the most perks shares its first', () => {
   const c = hive(),
     [, second] = c.state.fleet;
   Object.assign(second, { wins: 5, more: ['gyros'] });
-  assert.equal(c.sharedPerk!.id, 'reactor');
+  assert.equal(sharedPerk(c)!.id, 'reactor');
 });
 
 test("an ace who has yet to choose a perk doesn't keep another's from the fleet", () => {
   const c = hive(),
     [ace] = c.state.fleet;
   Object.assign(ace, { perk: undefined, perks: ['bunks'] });
-  assert.equal(c.sharedPerk!.id, 'reactor');
+  assert.equal(sharedPerk(c)!.id, 'reactor');
 });
 
 test('when the best ace gets more bunks, those of the whole fleet are filled', () => {
@@ -298,9 +303,9 @@ test('when the best ace gets more bunks, those of the whole fleet are filled', (
     before = other.crew;
   fullCrews(c);
   Object.assign(ace, { name: 'Ann', wins: 5, perks: ['bunks'] });
-  assert.ok(c.choosePerk('bunks'));
+  assert.ok(choosePerk(c, 'bunks'));
   assert.ok(other.crew > before);
-  assert.equal(other.crew, c.builtAs(other).crew);
+  assert.equal(other.crew, builtAs(c, other).crew);
 });
 
 test('nobody is lost when an ace who waited takes over a ship, and is the best one now', () => {
@@ -311,9 +316,9 @@ test('nobody is lost when an ace who waited takes over a ship, and is the best o
   fullCrews(c);
   const before = peopleOf(c);
   c.state.waiting = [{ name: 'Zed', perk: 'reactor', wins: 20 }];
-  c.boardWaitingAces();
-  assert.equal(c.sharedPerk!.id, 'reactor');
-  assert.ok(c.state.fleet.every((s) => s.crew <= c.builtAs(s).crew));
+  boardWaitingAces(c);
+  assert.equal(sharedPerk(c)!.id, 'reactor');
+  assert.ok(c.state.fleet.every((s) => s.crew <= builtAs(c, s).crew));
   assert.equal(peopleOf(c), before);
 });
 
@@ -340,7 +345,7 @@ test('nobody is lost when the ace whose bunks the fleet had is lost', () => {
     before = c.state.crew;
   c.act(0);
   endFight(c, { ours: [0, ...crews], theirs: [0], flew: 1 });
-  const room = c.builtOf(c.state.fleet[0].id).crew;
+  const room = builtOf(c, c.state.fleet[0].id).crew;
   assert.ok(crews[0] > room, 'there were more bunks');
   assert.deepEqual(
     c.state.fleet.map((s) => s.crew),
@@ -481,7 +486,7 @@ const away = (c: Campaign, far: number): Hex =>
 test('with a wormhole drive the ark jumps to a hex far away', () => {
   const c = at({ wormhole: 1 }),
     to = away(c, 6);
-  const came = c.jump(to);
+  const came = jumpTo(c, to);
   assert.ok(came);
   assert.ok(sameHex(c.state.ark, to));
   assert.equal(told(came), 'The ark has jumped.');
@@ -489,56 +494,56 @@ test('with a wormhole drive the ark jumps to a hex far away', () => {
 
 test("a jump takes none of the ark's moves", () => {
   const c = at({ wormhole: 1 }),
-    before = c.movesLeft;
-  c.jump(away(c, 6));
-  assert.equal(c.movesLeft, before);
+    before = movesLeft(c);
+  jumpTo(c, away(c, 6));
+  assert.equal(movesLeft(c), before);
 });
 
 test('without the drive there is no jump', () => {
   const c = at();
-  assert.equal(c.jump(away(c, 6)), false);
+  assert.equal(jumpTo(c, away(c, 6)), false);
 });
 
 test('the ark jumps only to hexes that are uncovered', () => {
   const c = at({ wormhole: 1 }),
     to = away(c, 6);
   coverUp(c, to);
-  assert.equal(c.jump(to), false);
+  assert.equal(jumpTo(c, to), false);
 });
 
 test('the drive works once every five turns', () => {
   const c = at({ wormhole: 1 });
-  c.jump(away(c, 6));
-  assert.equal(c.jump(away(c, 6)), false);
+  jumpTo(c, away(c, 6));
+  assert.equal(jumpTo(c, away(c, 6)), false);
   assert.equal(modNow(c, modOf('wormhole')), 'Ready again in 5 turns.');
   c.state.turn += 5;
-  assert.ok(c.jump(away(c, 6)));
+  assert.ok(jumpTo(c, away(c, 6)));
 });
 
 test('an ark that has done its work for the turn jumps no more', () => {
   const c = at({ wormhole: 1 });
   c.state.acted = true;
-  assert.equal(c.jump(away(c, 6)), false);
+  assert.equal(jumpTo(c, away(c, 6)), false);
 });
 
 test('an ark that jumps to the flagship meets it in a fight', () => {
   const c = at({ wormhole: 1 });
-  assert.equal(c.jump(c.state.flagship), true);
+  assert.equal(jumpTo(c, c.state.flagship), true);
   assert.equal(c.state.fight, 'flagship');
 });
 
 test('an ark that jumps is not lying low', () => {
   const c = at({ wormhole: 1 });
-  c.jump(away(c, 6));
+  jumpTo(c, away(c, 6));
   assert.ok(c.state.busy);
 });
 
 test('a jump gets the ark out of what holds it', () => {
   const c = at({ wormhole: 1 });
   c.state.stuck = true;
-  assert.equal(c.movesLeft, 0);
-  c.jump(away(c, 6));
-  assert.ok(c.movesLeft > 0);
+  assert.equal(movesLeft(c), 0);
+  jumpTo(c, away(c, 6));
+  assert.ok(movesLeft(c) > 0);
 });
 
 /** The ark could jump, but for this terrain (`has` it) on the hex six away or beside that. */
@@ -552,26 +557,26 @@ function withTerrain(has: 'leads' | 'swing', beside = false): { c: Campaign; to:
 
 test("the ark doesn't jump into a black hole", () => {
   const { c, to } = withTerrain('leads');
-  assert.ok(!c.canJump(to));
+  assert.ok(!canJump(c, to));
 });
 
 test('an ark that jumps to beside a star swings round it', () => {
   const { c, to } = withTerrain('swing', true);
-  c.jump(to);
+  jumpTo(c, to);
   assert.ok(c.state.swung);
 });
 
 test('but not if it has a fight there', () => {
   const { c, to } = withTerrain('swing', true);
   Object.assign(c.state, { flagship: to, escorts: [] });
-  c.jump(to);
+  jumpTo(c, to);
   assert.deepEqual([c.state.fight, c.state.swung], ['flagship', undefined]);
 });
 
 test('an ark that can still move after its work can jump too', () => {
   const c = at({ wormhole: 1, drive: 3 });
   c.state.acted = true;
-  assert.ok(c.canJump(away(c, 6)));
+  assert.ok(canJump(c, away(c, 6)));
 });
 
 test('the map says so if a jump would be onto the flagship', () => {
@@ -600,7 +605,7 @@ test('the map says that a jump to the flagship leads to a fight', () => {
 
 test('the map says of a far hex when the ark can jump again', () => {
   const c = at({ wormhole: 1 });
-  c.jump(away(c, 6));
+  jumpTo(c, away(c, 6));
   assert.ok(whyNot(c, away(c, 6)).endsWith('It can jump again in 5 turns.'), whyNot(c, away(c, 6)));
 });
 
@@ -612,9 +617,9 @@ test('a campaign that says anything but yes to whether its rare mod was offered 
 
 test('when the ark last jumped and took a fight back is kept', () => {
   const c = at({ wormhole: 1, time: 1 });
-  c.jump(away(c, 6));
+  jumpTo(c, away(c, 6));
   c.state.tookBack = 12;
-  assert.deepEqual([reload(c)!.jumpWait, reload(c)!.takeBackWait], [5, 2]);
+  assert.deepEqual([jumpWait(reload(c)!), reload(c)!.takeBackWait], [5, 2]);
 });
 
 for (const when of ['jumped', 'tookBack'] as const) {
@@ -627,21 +632,21 @@ for (const when of ['jumped', 'tookBack'] as const) {
 
 test('with a graft lab every blueprint has room for one improvement more', () => {
   const id = at().state.blueprints[0];
-  assert.equal(at({ lab: 1 }).roomLeft(id), at().roomLeft(id) + 1);
+  assert.equal(roomLeft(at({ lab: 1 }), id), roomLeft(at(), id) + 1);
 });
 
 test('a blueprint keeps its fourth improvement when the lab goes, but has no room', () => {
   const c = at({ lab: 1 }),
     id = c.state.blueprints[0];
-  while (c.roomLeft(id)) {
+  while (roomLeft(c, id)) {
     const one = c.improvements.find((i) => {
       c.state.offers = [[i.id]];
-      return i.room === 1 && c.canImprove(id, i.id);
+      return i.room === 1 && canImprove(c, id, i.id);
     })!;
-    c.improve(id, one.id);
+    improveBlueprint(c, id, one.id);
   }
-  const { length } = c.improvementsOf(id);
+  const { length } = improvementsOn(c, id);
   takeOutMod(c, 'lab');
   assert.equal(levelOf(c, 'lab'), 0);
-  assert.deepEqual([c.improvementsOf(id).length, c.roomLeft(id)], [length, 0]);
+  assert.deepEqual([improvementsOn(c, id).length, roomLeft(c, id)], [length, 0]);
 });

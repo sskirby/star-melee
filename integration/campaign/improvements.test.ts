@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, leechBeaten, onNewMap, onScreen } from '../support/campaign-game.ts';
+import { improvementsOn } from '../../src/campaign/blueprints.ts';
+import { builtOf } from '../../src/campaign/fleet.ts';
 
 test('an improvement to choose opens with the map', async () => {
   const { p } = await leechBeaten();
@@ -112,7 +114,7 @@ test('the card of a ship shows its improvements', async () => {
 
 test('improvements are kept with the campaign', async () => {
   const { p, ship } = await bothGiven();
-  assert.equal(p.game.campaign.kept!.improvementsOf(ship.id).length, 2);
+  assert.equal(improvementsOn(p.game.campaign.kept!, ship.id).length, 2);
 });
 
 /** The list of who could get mass production, which takes the room of two, at a planet. Two of the ships have room for one. */
@@ -325,5 +327,5 @@ test('the card of a ship shows its graft, and where that is from', async () => {
 
 test("a ship with a graft is described as flying with the other's special", async () => {
   const { c } = await raiderGraftGiven();
-  assert.ok(c.builtOf('iron_swarm').description!.includes('special of the Chrome Raider'));
+  assert.ok(builtOf(c, 'iron_swarm').description!.includes('special of the Chrome Raider'));
 });

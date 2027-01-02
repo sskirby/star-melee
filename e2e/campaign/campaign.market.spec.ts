@@ -31,7 +31,8 @@ const arriveAtAMarket = (page: Page) =>
       from: { row, col },
       terrain: [],
     });
-    g.campaign.onMap((x) => x.move({ row, col }));
+    g.campaign.pointAt({ row, col });
+    g.campaign.doFirst.run();
     Object.assign(place.market!, {
       deal: { takes: { metal: 5 }, gives: { crew: 7 } },
       shop: [

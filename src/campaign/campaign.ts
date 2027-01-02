@@ -6,14 +6,15 @@
 // `settle` takes how it ended. Everything that changes is in `state`, plain JSON that a browser can keep (`parseCampaign`, src/campaign/parse-campaign.ts).
 //
 // What is about one subject has a file of its own, with functions that take the campaign first: the map and fleet of a new one (src/campaign/new-campaign.ts), fights
-// (src/campaign/campaign-fight.ts), the Dominion's ships and where they go (src/campaign/dominion.ts), quests, factions, markets, rivals...
+// (src/campaign/campaign-fight.ts), how the ark moves (src/campaign/ark-moves.ts) and sends probes, its ships (src/campaign/fleet.ts), their aces and blueprints,
+// the Dominion's ships and where they go (src/campaign/dominion.ts), quests, factions, markets, rivals...
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import { improved, improvementsOf, isGraft, perksOf, takes, type Improvement } from '../fight-setup/improvements.ts';
-import { suits, upgraded, withUpgrade } from '../fight-setup/upgrades.ts';
-import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from '../maths/hex.ts';
-import { clamp, lookUp, makeRng, shuffled, type Rng } from '../maths/util.ts';
+import { improvementsOf, perksOf, type Improvement } from '../fight-setup/improvements.ts';
+import { upgraded } from '../fight-setup/upgrades.ts';
+import { hexDistance, hexesOf, sameHex, type Hex } from '../maths/hex.ts';
+import { clamp, makeRng, shuffled, type Rng } from '../maths/util.ts';
 import {
   arrive,
   both,
@@ -26,20 +27,19 @@ import {
   nextTurn,
   nothing,
   type QuestNews,
-  questsOf,
   type QuestState,
   sendChasers,
   stillCalled,
   takeOn,
   winQuest,
 } from './quests.ts';
-import { type FactionState, freedHome, localShips, patronOf, sized, sizeOf, type TrustNews } from './factions.ts';
-import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
+import { type FactionState, freedHome, patronOf, sized, type TrustNews } from './factions.ts';
+import { planFight, type CampaignFight, settled, shareGuards } from './campaign-fight.ts';
 import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
-import { bestOf, type LastArk, leftInLastArk, lastArkRulesOut, save } from './last-ark.ts';
+import { type LastArk, leftInLastArk, lastArkRulesOut, save } from './last-ark.ts';
 import { type FittedMod, offerMods, powersOf } from './ark-mods.ts';
 import type { ArkAdds, ArkPowers } from './ark-powers.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
@@ -60,6 +60,10 @@ import type { FittedShip, GauntletUpgrade, ShipConfig, Skill } from '../config/t
 import { type CampaignRules, isSolid, isTrial, weakensFlagship } from '../config/campaign-rules.ts';
 import { blankState, rollMap, outfit } from './new-campaign.ts';
 import { fightOf, surelyGuarded, offScore, cheapest, rollGuards } from './guards.ts';
+import { boardWaitingAces, honour, honourAll, winsForAce } from './aces.ts';
+import { type Scanned, rollBlueprints, offerImprovements, learnFromScansAndTidy } from './blueprints.ts';
+import { allSettleIn, allShips, builtAs, changeShips, settleIn, shipOf, shortOf, takeFromArk } from './fleet.ts';
+import { probesAboard } from './probes.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -220,13 +224,6 @@ export interface CampaignState {
   over: 'won' | 'lost' | null;
 }
 
-/** A ship (id) that can't be built yet, how many scans of it there are and how many it needs. */
-export interface Scanned {
-  id: string;
-  has: number;
-  needs: number;
-}
-
 /** What came of the last thing that was done, for the player to read. */
 export interface Outcome {
   metal: number;
@@ -312,14 +309,8 @@ export interface Ace {
 }
 /** How far apart the seeds of a campaign's fights are. */
 export const SEED_STEP = 7919;
-/** Sets the draws of blueprints apart from those of the map and the fights. */
-const BLUEPRINT_SEED = 0xb1e;
-/** The same for improvements. */
-const IMPROVEMENT_SEED = 0x1f3;
-/** The same for where a storm comes in again. */
+/** Sets the draw of where a storm comes in again apart from those of the map and the fights. */
 const STORM_SEED = 0x51d;
-/** The same for the names and perks of aces. */
-const ACE_SEED = 0x3ace;
 /** The same for the rebels. */
 const REBEL_SEED = 0x7eb;
 /** How many rebels there are at first. */
@@ -361,12 +352,12 @@ export class Campaign {
     return this.state.pilots ?? 1;
   }
   set pilots(n: number) {
-    const full = this.allShips.filter((ship) => !this.shortOf(ship));
+    const full = allShips(this).filter((ship) => !shortOf(this, ship));
     if (n === 2) this.state.pilots = 2;
     else delete this.state.pilots;
     // (Some of the ark's mods make ships larger for one player only. Who has no bunk any more goes to the ark, and who is needed to fill a ship that was full comes from there.)
-    for (const ship of full) ship.crew += this.fromArk(this.shortOf(ship));
-    for (const ship of this.allShips) this.settleIn(ship);
+    for (const ship of full) ship.crew += takeFromArk(this, shortOf(this, ship));
+    for (const ship of allShips(this)) settleIn(this, ship);
   }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
@@ -411,10 +402,10 @@ export class Campaign {
   /** What is done once the campaign is put together, before its first turn: the ships are manned, one may get an ace, the patron's homeworld and what is near the ark are seen, there are mods to pick from, and the patrols know where to head. */
   private setOff({ ace }: CampaignStart): void {
     const { fleet, seen } = this.state;
-    for (const ship of fleet) ship.crew = this.builtAs(ship).crew; // (which its size may have made more)
+    for (const ship of fleet) ship.crew = builtAs(this, ship).crew; // (which its size may have made more)
     if (ace) {
-      fleet[0].wins = fleet[0].winsElsewhere = this.winsForAce;
-      this.honour(fleet[0]);
+      fleet[0].wins = fleet[0].winsElsewhere = winsForAce(this);
+      honour(this, fleet[0]);
     }
     const patron = patronOf(this);
     if (patron) seen.push(this.indexOf(patron.home));
@@ -545,14 +536,14 @@ export class Campaign {
   }
 
   /** What somebody calls for where the ark is: a quest that can still be done, or another if the player has done without it. */
-  private hear(): void {
+  hear(): void {
     const here = this.placeAt(this.state.ark);
     if (!here || !this.kindOf(here).options.some((o) => o.quest)) return;
     if (here.quest && !stillCalled(this, here.quest)) delete here.quest;
     here.quest ??= rollQuest(this);
   }
 
-  private indexOf(at: Hex): number {
+  indexOf(at: Hex): number {
     return at.row * this.rules.map.width + at.col;
   }
   /** Uncover one hex, wherever it is. */
@@ -560,7 +551,7 @@ export class Campaign {
     if (!this.isSeen(at)) this.state.seen.push(this.indexOf(at));
   }
   /** The same with all that is there. */
-  private explore(at: Hex): void {
+  explore(at: Hex): void {
     const { state } = this,
       place = state.places.findIndex((p) => sameHex(p, at));
     this.uncover(at);
@@ -572,27 +563,8 @@ export class Campaign {
     return !!this.state.hunt || this.state.alarm >= this.rules.alarm.max;
   }
   /** May the player do anything on the map now? */
-  private get free(): boolean {
+  get free(): boolean {
     return !this.state.over && !this.state.fight;
-  }
-
-  /** How many hexes the ark can still go this turn. */
-  get movesLeft(): number {
-    return !this.free || (this.state.acted && !this.powers.movesOn) || this.state.stuck ? 0 : this.movesUnused;
-  }
-  /** The same, whatever else may keep it where it is. */
-  get movesUnused(): number {
-    return Math.max(
-      0,
-      Math.min(this.ark.moves, this.slowed?.moves ?? Infinity) + (this.state.swung ?? 0) - this.state.moved,
-    );
-  }
-  /** What slows the ark down now, and for how many turns it still does, this one too. */
-  get slowed(): { moves: number; turns: number } | null {
-    const { slowed, turn } = this.state;
-    return slowed && turn <= slowed.until && slowed.moves < this.ark.moves
-      ? { moves: slowed.moves, turns: slowed.until - turn + 1 }
-      : null;
   }
 
   /** Ships of the Dominion that are at this hex now: some that go about, or the flagship. The ark doesn't get past them without a fight. */
@@ -604,255 +576,14 @@ export class Campaign {
     return this.knows(at) ? this.foesAt(at) : undefined;
   }
   /** Does the player know what is at this hex? Where the flagship is, they always do. */
-  private knows(at: Hex): boolean {
+  knows(at: Hex): boolean {
     return this.isSeen(at) || sameHex(at, this.state.flagship);
   }
-  /** The name of what keeps the ark off a hex, known to the player or not: also ships of the Dominion, while it has none to fight them with. */
-  private keepsOff(at: Hex): string | undefined {
-    const terrain = this.terrainAt(at).find((t) => t.blocks)?.name,
-      foes = this.state.fleet.length ? undefined : this.foesAt(at);
-    return terrain ?? (foes === 'flagship' ? 'the flagship' : foes?.name);
-  }
-  /** Does the ark go no further than this hex, once it is on it? Rocks stop it, a black hole takes it elsewhere, and ships of the Dominion have to be fought. */
-  private endsMove(at: Hex): boolean {
-    return this.terrainAt(at).some((t) => t.stops || t.leads) || !!this.foesAt(at);
-  }
-
-  /** The hexes that the ark can go to this turn, by their number on the map, each with the shortest way there around what the player knows to be in the way: of two as short, the one with less unexplored on it, and fewer signals. */
-  get reach(): Map<number, Hex[]> {
-    const { ark } = this.state,
-      ways = new Map<number, Hex[]>([[this.indexOf(ark), []]]);
-    for (let n = 1, edge = [ark]; n <= this.movesLeft && edge.length; n++) {
-      const from = n === 1 ? edge : edge.filter((h) => !this.knows(h) || !this.endsMove(h));
-      const next = new Map<Hex, Hex[]>();
-      for (const h of from)
-        for (const o of this.near(h)) {
-          if (ways.has(this.indexOf(o)) || (this.knows(o) && this.keepsOff(o))) continue;
-          const way = [...ways.get(this.indexOf(h))!, o],
-            other = next.get(o);
-          if (!other || this.darknessOf(way) < this.darknessOf(other)) next.set(o, way);
-        }
-      for (const [h, way] of next) ways.set(this.indexOf(h), way);
-      edge = [...next.keys()];
-    }
-    ways.delete(this.indexOf(ark));
-    return ways;
-  }
-  /** How much of a way is unexplored: each such hex counts, and one with a signal a little more. */
-  private darknessOf(way: readonly Hex[]): number {
-    const hasSignal = (h: Hex) => {
-      const place = this.placeAt(h);
-      return !!place && this.isNoticed(place);
-    };
-    return way.filter((h) => !this.isSeen(h)).reduce((n, h) => n + (hasSignal(h) ? 1.1 : 1), 0);
-  }
-  canMove(to: Hex): boolean {
-    return this.reach.has(this.indexOf(to));
-  }
-
-  /**
-   * Move the ark, as far as nothing unexplored is in its way. Returns whether it could, or what came of it: the end of a
-   * quest, or what the terrain does with it. Where ships of the Dominion are, a fight begins (`fight`).
-   */
-  move(to: Hex): boolean | Outcome {
-    const way = this.reach.get(this.indexOf(to)),
-      { state } = this,
-      from = state.ark;
-    if (!way) return false;
-    const { steps, wall } = this.stopOn(way),
-      at = way[steps - 1] ?? from,
-      out = steps ? this.otherHole(at) : undefined;
-    let blocked: Outcome | null = null;
-    if (wall) {
-      this.uncover(wall);
-      blocked = { ...nothing(), blocked: this.keepsOff(wall)! };
-    }
-    state.moved += steps;
-    if (!steps) return blocked!;
-    const known = this.knows(at);
-    return this.runInto(known, both(blocked, out ? this.comeOut(out, 'hole', at) : this.come(at, from))) ?? true;
-  }
-
-  /** How many hexes of a way the ark gets, and the `wall`: the hex it finds that it can't go on to, if it stops short of one. */
-  private stopOn(way: readonly Hex[]): { steps: number; wall?: Hex } {
-    const wall = way.findIndex((h) => this.keepsOff(h)),
-      end = way.findIndex((h) => this.endsMove(h));
-    if (wall >= 0 && (end < 0 || wall <= end)) return { steps: wall, wall: way[wall] };
-    return { steps: end < 0 ? way.length : end + 1 };
-  }
-
-  /** The fight with whoever is where the ark has just come, if anyone is. `known`: the player knew. Returns what came of the way there, or true if there is only the fight to go on with. */
-  private runInto(known: boolean, came: Outcome | null): true | Outcome | null {
-    if (!this.meet()) return came;
-    // (The fight takes the rest of the turn, so there is no swinging round a star.)
-    if (came?.swung) {
-      delete this.state.swung;
-      delete came.swung;
-    }
-    // (The player sees first who they have run into, and what came of a quest.)
-    return !known || came?.quests ? { ...(came ?? nothing()), met: foeName(this) } : true;
-  }
-
-  /** Begin the fight with the ships of the Dominion that are where the ark has come to. Returns whether there are any. */
-  private meet(): boolean {
-    const { state } = this,
-      foes = this.foesAt(state.ark);
-    if (!foes || !state.fleet.length) return false;
-    state.acted = false; // (an ark that can still move after it has done something fights whoever it runs into)
-    return foes === 'flagship' ? this.attackFlagship() : this.act(fightOf(foes)) === 'fight';
-  }
-
-  /** The ark comes to a hex. Returns what came of that. */
-  private come({ row, col }: Hex, from: Hex): Outcome | null {
-    const { state } = this;
-    state.from = from;
-    state.ark = { row, col };
-    if (this.terrainAt(state.ark).some((t) => t.stops)) state.stuck = true;
-    const swing = state.swung || state.stuck ? 0 : this.swingHere;
-    if (swing) state.swung = swing;
-    return both(swing ? { ...nothing(), swung: swing } : null, this.look());
-  }
-  /** How many more hexes the ark can go for swinging past a star where it is. */
-  private get swingHere(): number {
-    const { ark } = this.state,
-      around = [ark, ...this.near(ark)].flatMap((h) => this.terrainAt(h));
-    return Math.max(0, ...around.map((t) => t.swing ?? 0));
-  }
-
-  /** The black hole that the one at this hex leads to. */
-  private otherHole(at: Hex): Hex | undefined {
-    const pair = this.terrain.find((t) => this.terrainOf(t).leads && t.hexes.some((h) => sameHex(h, at)));
-    return pair?.hexes.find((h) => !sameHex(h, at));
-  }
-
-  /** Why the ark can't jump: null if it can, how many turns it takes until it can again, or false if it has nothing for that. */
-  get jumpWait(): number | false | null {
-    return this.waitFor(this.powers.jumpsEvery, this.state.jumped);
-  }
   /** How many turns it takes until the ark can do something again that it can do once in so many turns, and last did in this one: null if it can now, or false if it never can. */
-  private waitFor(every: number, last = -Infinity): number | false | null {
+  waitFor(every: number, last = -Infinity): number | false | null {
     const wait = last + every - this.state.turn;
     if (every === Infinity) return false;
     return wait > 0 ? wait : null;
-  }
-  /** Can the ark jump to this hex now? Only where the map is uncovered, and not into a star or a black hole. It takes none of its moves, but it can't once its work for the turn is done. */
-  canJump(to: Hex): boolean {
-    return (
-      this.free &&
-      this.jumpWait === null &&
-      (!this.state.acted || this.powers.movesOn) &&
-      this.isSeen(to) &&
-      !sameHex(to, this.state.ark) &&
-      !this.terrainAt(to).some(isSolid) &&
-      !this.keepsOff(to)
-    );
-  }
-  /** Jump there. Where ships of the Dominion are, a fight begins. Returns whether it could, or what came of it, as `move` does. */
-  jump(to: Hex): boolean | Outcome {
-    const { state } = this,
-      known = this.knows(to);
-    if (!this.canJump(to)) return false;
-    state.jumped = state.turn;
-    state.busy = true; // (it isn't lying low)
-    delete state.stuck;
-    return this.runInto(known, this.comeOut(to, 'jump', state.ark))!;
-  }
-
-  private comeOut(out: Hex, through: 'hole' | 'gate' | 'jump', entered: Hex): Outcome {
-    const { state } = this;
-    this.uncover(entered);
-    if (through === 'hole')
-      state.charted = [...new Set([...(state.charted ?? []), this.indexOf(entered), this.indexOf(out)])];
-    return both({ ...nothing(), through }, this.come(out, state.ark))!;
-  }
-
-  /** Where the black hole or the gate that the ark is on leads: null if nowhere. A gate works for the ark once it holds it. */
-  get exit(): { to: Hex; through: 'hole' | 'gate' } | null {
-    if (!this.movesLeft) return null;
-    const { ark, places } = this.state,
-      hole = this.otherHole(ark),
-      here = this.placeAt(ark);
-    if (hole) return { to: hole, through: 'hole' };
-    const gate =
-      here?.ours && this.kindOf(here).gate ? places.find((p) => p !== here && this.kindOf(p).gate) : undefined;
-    return gate ? { to: gate, through: 'gate' } : null;
-  }
-
-  /** Go through to where it leads. That takes one hex of the turn's. */
-  goThrough(): Outcome | null {
-    const { exit, state } = this;
-    if (!exit) return null;
-    state.moved++;
-    const came = this.comeOut(exit.to, exit.through, state.ark);
-    // (An ark that has done something can't attack who is there, but can still move, so they fight now.)
-    return state.acted && this.meet() ? { ...(came ?? nothing()), met: foeName(this) } : came;
-  }
-
-  /** Is it known where the black hole at this hex leads? */
-  isCharted(hole: Hex): boolean {
-    return !!this.state.charted?.includes(this.indexOf(hole));
-  }
-
-  // -------------------------------------------------------------- probes
-
-  get probes(): { left: number; next: number; extra?: number } {
-    return this.state.probes ?? { left: this.ark.probes, next: this.state.turn };
-  }
-  get canProbe(): boolean {
-    return this.free && this.probes.left > 0;
-  }
-
-  /** The hexes that a probe crosses on one of the six ways, as far as the player can know: up to something that is on the map already, or to the edge of the map. */
-  probeWay(way: number): Hex[] {
-    return this.flight(
-      way,
-      (h) =>
-        this.isSeen(h) ||
-        sameHex(h, this.state.flagship) ||
-        this.state.places.some((p) => sameHex(p, h) && this.isNoticed(p)),
-    );
-  }
-  /** Which way goes closest to a hex, of those that a probe can take: at the edge of the map not all do. */
-  probeWayToward(at: Hex): number {
-    return wayTo(this.state.ark, at, (way) => this.probeWay(way).length > 0);
-  }
-
-  /** The hexes on a way up to the first that is known to stop a probe. */
-  private flight(way: number, knows: (h: Hex) => boolean): Hex[] {
-    const line: Hex[] = [];
-    for (let n = 1; ; n++) {
-      const at = this.hexes.find((h) => sameHex(h, hexToward(this.state.ark, way, n)));
-      if (at) line.push(at);
-      if (!at || (this.inTheWay(at) !== null && knows(at))) return line;
-    }
-  }
-
-  /** The name of what a probe runs into at this hex. Null if it flies through. */
-  private inTheWay(at: Hex): string | null {
-    return sameHex(at, this.state.flagship)
-      ? 'the flagship'
-      : (this.placeAt(at)?.name ?? this.terrainAt(at).find((t) => isSolid(t) || t.stops)?.name ?? null);
-  }
-
-  /** Send a probe on one of the six ways. It uncovers every hex it crosses, until it runs into something. That takes none of the ark's time. */
-  sendProbe(way: number): Outcome | null {
-    if (!this.canProbe) return null;
-    const { state } = this,
-      line = this.flight(way, () => true);
-    if (!line.length) return null;
-    this.spendProbe();
-    for (const h of line) this.explore(h);
-    state.probed = [...new Set([...(state.probed ?? []), ...line.map((h) => this.indexOf(h))])];
-    return { ...nothing(), probe: this.inTheWay(line.at(-1)!) };
-  }
-  /** One probe less. The extra ones go first. */
-  private spendProbe(): void {
-    const { left, next, extra = 0 } = this.probes,
-      { turn } = this.state,
-      isUnderWay = left < this.ark.probes; // (the next one, if one was out before)
-    this.state.probes = extra
-      ? { left: left - 1, next, extra: extra - 1 }
-      : { left: left - 1, next: isUnderWay ? next : turn + this.rules.probes.every };
   }
 
   // -------------------------------------------------------------- what to do there
@@ -999,18 +730,18 @@ export class Campaign {
   ): Outcome {
     this.changeAlarm(alarm);
     const { state } = this,
-      blueprints = this.learn(count + more, ships);
+      blueprints = rollBlueprints(this, count + more, ships);
     state.metal += metal;
     state.crew += crew;
     state.blueprints.push(...blueprints);
-    this.tidy();
-    this.offer(improvements);
-    this.offer(rareImprovements, { rare: true });
+    learnFromScansAndTidy(this);
+    offerImprovements(this, improvements);
+    offerImprovements(this, rareImprovements, { rare: true });
     // (A pilot takes over the first ship that has no ace yet.)
     const aces = state.fleet
       .filter((s) => !s.name)
       .slice(0, pilots)
-      .map((s) => this.honour(s));
+      .map((s) => honour(this, s));
     return {
       metal,
       crew,
@@ -1044,75 +775,6 @@ export class Campaign {
     state.places.splice(gone, 1);
     if (this.kindOf(place).insteadOf !== undefined) delete state.lastArk;
     state.noticed = state.noticed.filter((i) => i !== gone).map((i) => (i > gone ? i - 1 : i));
-  }
-
-  /** Blueprints that are new to the ark: of these ships first, then of those of whoever's space it is in, then of any. */
-  private learn(count: number, beaten: string[]): string[] {
-    const { blueprints } = this.state,
-      rng = this.rngFor(BLUEPRINT_SEED);
-    const fresh = (ids: string[]) =>
-      shuffled(
-        [...new Set(ids)].filter((id) => !blueprints.includes(id)),
-        rng,
-      );
-    return [
-      ...new Set([...fresh(beaten), ...fresh(localShips(this, this.state.ark)), ...fresh(this.ships.map((s) => s.id))]),
-    ].slice(0, count);
-  }
-
-  /** The ark has the blueprint of this ship (id) from now on. */
-  learnFrom(id: string): void {
-    this.state.blueprints.push(id);
-    this.tidy();
-  }
-
-  /** A scan of each of these ships that can't be built yet. Returns the blueprints that come of it. */
-  scan(beaten: readonly string[]): string[] {
-    const scans = (this.state.scans ??= {});
-    for (const id of beaten) if (!this.state.blueprints.includes(id)) scans[id] = (lookUp(scans, id) ?? 0) + 1;
-    return this.tidy();
-  }
-
-  /** The scans there are of these ships that still can't be built. */
-  scanned(beaten: readonly string[]): { scanned?: Scanned[] } {
-    const scanned = [...new Set(beaten)].flatMap((id) => this.scansOf(id) ?? []);
-    return scanned.length ? { scanned } : {};
-  }
-
-  /** Make blueprints of the scans that are enough for one, and let go of scans and choices that are of no use any more. Returns those blueprints. */
-  tidy(): string[] {
-    const {
-        state,
-        rules: {
-          blueprints: { scans: enough },
-        },
-      } = this,
-      { scans = {} } = state;
-    const learnt = Object.keys(scans).filter((id) => scans[id] >= enough && !state.blueprints.includes(id));
-    state.blueprints.push(...learnt);
-    for (const id of state.blueprints) delete scans[id];
-    this.hear();
-    this.dropUselessOffers();
-    return learnt;
-  }
-  /** Let go of choices that no blueprint can take. (A signature that its ship can't take now never can. One that a tweak has taken away stays, as the player may undo that.) */
-  private dropUselessOffers(): void {
-    const { state } = this,
-      may = (id: string) => {
-        const one = this.improvement(id);
-        return !!one && this.anyTakes(one);
-      };
-    if (state.offers)
-      state.offers = state.offers
-        .map((ids) => ids.filter((id) => may(id) || !this.improvement(id)?.signature))
-        .filter((ids) => ids.some(may));
-  }
-
-  /** How many scans the ark has of a ship, out of how many it needs. Null if it can build it. */
-  scansOf(id: string): Scanned | null {
-    return this.state.blueprints.includes(id)
-      ? null
-      : { id, has: lookUp(this.state.scans ?? {}, id) ?? 0, needs: this.rules.blueprints.scans };
   }
 
   /** The alarm rises by this much, or falls if it is less than 0. */
@@ -1158,7 +820,7 @@ export class Campaign {
   /** The flagship as it is now, weaker for every place of ours that kept it strong. */
   get flagship(): FittedShip {
     const { name, ship, fit, multiply } = this.rules.flagship,
-      of = this.shipOf(ship) ?? cheapest(this.ships);
+      of = shipOf(this, ship) ?? cheapest(this.ships);
     const weaker = this.state.places.flatMap((p) => (p.ours ? (this.kindOf(p).weakens ?? []) : []));
     const huge = {
       ...of,
@@ -1199,9 +861,9 @@ export class Campaign {
   settle(result: FightResult): Outcome {
     const { state } = this,
       before = this.takeBackWait === null ? structuredClone(state) : undefined;
-    const came = both(settled(this, result), this.boardWaitingAces())!; // (once all that came of it is in the fleet)
+    const came = both(settled(this, result), boardWaitingAces(this))!; // (once all that came of it is in the fleet)
     if (came.lostFight && before) state.before = before;
-    this.allSettleIn();
+    allSettleIn(this);
     return came;
   }
   /** Why the ark couldn't take back a fight that is lost now: null if it could, how many turns it takes until it can again, or false if it has nothing for that. */
@@ -1223,378 +885,18 @@ export class Campaign {
     this.pilots = pilots;
     return true;
   }
-  /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
-  boardWaitingAces(): Outcome | null {
-    const { state } = this,
-      free = state.over ? [] : this.shipsToBoard;
-    for (const ship of free) {
-      delete ship.wins;
-      Object.assign(ship, state.waiting!.shift());
-      // (Those that were still to choose from were for another ship.)
-      if (ship.perks) this.offerPerks(ship);
-    }
-    if (free.length) this.allSettleIn();
-    if (!state.waiting?.length) delete state.waiting;
-    return free.length ? { ...nothing(), boarded: free.map(({ id, name }) => ({ id, name: name! })) } : null;
-  }
-
-  /** A ship for each ace who waits for one, as far as there are any without an ace. */
-  private get shipsToBoard(): FleetShip[] {
-    const { fleet, waiting } = this.state;
-    return fleet
-      .filter((s) => !s.name)
-      .sort((a, b) => (a.wins ?? 0) - (b.wins ?? 0))
-      .slice(0, waiting?.length ?? 0);
-  }
-
-  /** Every ship there is of the ark's: the fleet, and those that are away for a quest. */
-  get allShips(): FleetShip[] {
-    return [...this.state.fleet, ...questsOf(this).flatMap((q) => q.lent ?? q.entered ?? [])];
-  }
-
-  /** How many fights a ship has to win to be an ace. */
-  get winsForAce(): number {
-    return Math.max(1, this.rules.aces.wins - this.powers.soonerAces);
-  }
-  /** Also those that are lent, or have had enough wins since a tweak or a part asks for fewer. */
-  honourAll(): Ace[] {
-    return this.allShips.flatMap((s) => {
-      if (!s.name) return (s.wins ?? 0) >= this.winsForAce ? [this.honour(s)] : [];
-      return this.hasRankToFill(s) && this.offerPerks(s) ? [{ id: s.id, name: s.name, wins: s.wins }] : [];
-    });
-  }
-  /** Has an ace wins for more perks than it got, and none to choose from yet? */
-  private hasRankToFill(s: FleetShip): boolean {
-    const reached = this.rules.aces.ranks.filter((n) => (s.wins ?? 0) >= n).length;
-    return !s.perks && this.perksOf(s).length <= reached;
-  }
-  /** At how many wins this ship gets its next perk, if it does. */
-  nextRank({ name, wins = 0 }: FleetShip): number | undefined {
-    return name ? this.rules.aces.ranks.toSorted((a, b) => a - b).find((n) => n > wins) : this.winsForAce;
-  }
-
-  /** Make a ship an ace: it gets a name, and perks to choose one of. */
-  private honour(ship: FleetShip): Ace {
-    const rng = this.aceRng(ship);
-    ship.name = this.rollAceName(rng) ?? this.shipOf(ship.id)!.name;
-    this.offerPerks(ship, rng);
-    return { id: ship.id, name: ship.name };
-  }
-  /** A name that no other ace has, nor had, if there is one. */
-  private rollAceName(rng: Rng): string | undefined {
-    const { waiting, lastArk, acesLost } = this.state,
-      taken = [...this.allShips, ...(waiting ?? []), ...(lastArk?.ace ? [lastArk.ace] : [])].map((s) => s.name);
-    const good = this.rules.aces.names.filter(Boolean),
-      notIn = (those: (string | undefined)[]) => good.filter((n) => !those.includes(n));
-    const open = [notIn([...taken, ...(acesLost ?? [])]), notIn(taken), good].find((some) => some.length > 0);
-    return shuffled(open ?? [], rng)[0];
-  }
-  private aceRng(ship: FleetShip): Rng {
-    return this.rngFor(ACE_SEED + this.state.fights * 7 + this.allShips.indexOf(ship));
-  }
-  /** A few perks that this ace hasn't, to choose one of. Returns whether there are any. */
-  private offerPerks(ship: FleetShip, rng: Rng = this.aceRng(ship)): boolean {
-    const built = this.builtOf(ship.id),
-      has = this.perksOf(ship);
-    // (Whatever its blueprint has of the same: a perk comes on top.)
-    const perks = shuffled(
-      this.perks.filter((p) => suits(built, p) && !has.includes(p)),
-      rng,
-    ).slice(0, this.rules.aces.choices);
-    if (perks.length) ship.perks = perks.map((p) => p.id);
-    else delete ship.perks;
-    return !!perks.length;
-  }
-
-  /** The first ace that has a perk to choose, and what there is. */
-  get newAce(): { ship: FleetShip; perks: GauntletUpgrade[] } | null {
-    const ship = this.free
-      ? [...this.state.fleet, ...questsOf(this).flatMap((q) => q.entered ?? [])].find((s) => s.perks)
-      : undefined; // (one that is lent can wait)
-    return ship ? { ship, perks: ship.perks!.flatMap((id) => this.perks.find((p) => p.id === id) ?? []) } : null;
-  }
-
-  /** Give that ace one of its perks. Crew for new bunks come with it. */
-  choosePerk(id: string): boolean {
-    const { ship } = this.newAce ?? {};
-    if (!ship?.perks!.includes(id)) return false;
-    this.rebuild(this.allShips /* (which may share it) */, () => {
-      if (ship.perk) (ship.more ??= []).push(id);
-      else ship.perk = id;
-      delete ship.perks;
-    });
-    this.honourAll(); // (it may have won enough for two)
-    return true;
-  }
   /** Change the ark's mods. Its ships, probes, aces and what it sees go by the new ones from then on. */
   changeMods(change: () => void): Outcome | null {
     const { state } = this,
       had = this.ark.probes;
-    this.rebuild(this.allShips, change);
+    changeShips(this, allShips(this), change);
     if (state.probes)
       state.probes = {
         ...state.probes,
         left: Math.max(state.probes.extra ?? 0, state.probes.left + this.ark.probes - had),
       };
-    const aces = this.honourAll();
+    const aces = honourAll(this);
     return both(aces.length ? { ...nothing(), aces } : null, this.look());
-  }
-  /** Change what these ships are like. Crew for new bunks come with it, but for a ship between two rounds of a quest's, which nobody mends, and those that have no bunk any more go to the ark. */
-  private rebuild(ships: readonly FleetShip[], change: () => void): void {
-    const had = ships.map((s) => this.builtAs(s).crew);
-    change();
-    for (const [i, ship] of ships.entries()) {
-      const full = this.builtAs(ship).crew,
-        entered = questsOf(this).some((q) => q.entered === ship),
-        crew = clamp(ship.crew + (entered ? 0 : Math.max(0, full - had[i])), 1, full);
-      this.state.crew += Math.max(0, ship.crew - crew);
-      ship.crew = crew;
-    }
-  }
-  /** The same for every ship: with another best ace, some may have fewer bunks (`sharedPerk`). */
-  allSettleIn(): void {
-    for (const ship of this.allShips) this.settleIn(ship);
-  }
-  /** Those of a ship's crew who have no bunk go to the ark. */
-  private settleIn(ship: FleetShip): void {
-    const over = Math.max(0, ship.crew - this.builtAs(ship).crew);
-    ship.crew -= over;
-    this.state.crew += over;
-  }
-  /** The perks of this ace, in the order it got them. */
-  perksOf({ perk, more = [] }: FleetShip): GauntletUpgrade[] {
-    return [perk, ...more].flatMap((id) => this.perks.find((p) => p.id === id) ?? []);
-  }
-
-  /** The perk that the ark's mods make count for the whole fleet: the first one of the best ace who has one. */
-  get sharedPerk(): GauntletUpgrade | undefined {
-    if (!this.powers.sharesPerk) return undefined;
-    const best = bestOf(this.allShips.filter((s) => this.perksOf(s).length));
-    return best && this.perksOf(best)[0];
-  }
-
-  // -------------------------------------------------------------- the fleet
-
-  private shipOf(id: string): ShipConfig | undefined {
-    return this.ships.find((s) => s.id === id);
-  }
-  /** What the blueprint of this ship has been improved with (ids), also what a tweak has taken away for now. */
-  improvementIdsOf(id: string): readonly string[] {
-    return lookUp(this.state.improved ?? {}, id) ?? [];
-  }
-  /** The improvements that the blueprint of this ship has. */
-  improvementsOf(id: string): Improvement[] {
-    return this.improvementIdsOf(id).flatMap((has) => this.improvement(has) ?? []);
-  }
-  private improvement(id: string): Improvement | undefined {
-    return this.improvements.find((i) => i.id === id);
-  }
-  /** A ship as the ark builds it, with what its blueprint has. */
-  builtOf(id: string): FittedShip {
-    return improved(this.shipOf(id)!, this.improvementsOf(id));
-  }
-  /** A ship of the fleet as it is: an ace has its own name and perk. */
-  builtAs(ship: FleetShip): FittedShip {
-    const built = this.builtOf(ship.id),
-      perks = this.perksOf(ship).filter((p) => suits(built, p)) /* (one from another ship may be nothing for this) */,
-      { loneShips, perksTwice } = this.powers;
-    const withPerks = [...perks, ...(perksTwice ? perks : []), ...this.perkFromFleet(ship, built)].reduce(
-      withUpgrade,
-      built,
-    );
-    const as = loneShips.reduce(upgraded, withPerks);
-    return ship.name ? { ...as, name: ship.name } : as;
-  }
-  /** The perk that the whole fleet shares, if this ship hasn't got it anyway. */
-  private perkFromFleet(ship: FleetShip, built: FittedShip): GauntletUpgrade[] {
-    const { sharedPerk } = this;
-    return sharedPerk && !this.perksOf(ship).includes(sharedPerk) && suits(built, sharedPerk) ? [sharedPerk] : [];
-  }
-  /** The ships that the ark can't build yet, with a balance score in this range. */
-  newShips([min, max]: readonly number[] = [0, Infinity]): ShipConfig[] {
-    return this.ships.filter((s) => s.score >= min && s.score <= max && !this.state.blueprints.includes(s.id));
-  }
-  shipsOf(ids: readonly string[]): ShipConfig[] {
-    return ids.flatMap((id) => this.shipOf(id) ?? []);
-  }
-
-  /** The ships that start in the next fight. */
-  get wing(): ShipConfig[] {
-    return this.state.fleet.slice(0, this.launches).map((s) => this.builtAs(s));
-  }
-
-  /** What building a ship takes: metal for its balance score and its size, and a full crew, or as much of it as there is (`crewFor`). */
-  costOf(id: string): Required<CampaignGoods> {
-    const { score, crew } = this.builtOf(id),
-      size = sizeOf(this.rules, id),
-      bare = size === 'small' ? score : score * this.rules.sizes[size].metal,
-      takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []);
-    const metal = takes.reduce((n, by) => n * by.metal, bare) * this.powers.shipMetal;
-    return {
-      metal: Math.ceil(+metal.toFixed(6)) /* (50 * 1.1 is a little over 55) */,
-      crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew,
-    };
-  }
-
-  canBuild(id: string): boolean {
-    const { fleet, blueprints, metal } = this.state;
-    if (!this.free || fleet.length >= this.ark.docks || !blueprints.includes(id)) return false;
-    return metal >= this.costOf(id).metal && this.crewFor(id).aboard > 0;
-  }
-
-  /**
-   * How many people go into building a ship now, and how many it then flies with. Where the ark has too few for a full crew, all
-   * of them go. If the blueprint takes fewer than fly with it, they count for as many more, and if it takes more, those come first.
-   */
-  crewFor(id: string): { sent: number; aboard: number } {
-    const needs = this.costOf(id).crew,
-      all = this.bunksOf(id),
-      has = this.state.crew;
-    if (has >= needs) return { sent: needs, aboard: all };
-    const flying = Math.max(0, has - Math.max(0, needs - all));
-    return { sent: has, aboard: Math.max(flying, Math.floor((all * flying) / Math.min(needs, all))) };
-  }
-
-  /** How many people fly in a new ship: there may be more in the ark's fleet than its blueprint says. */
-  bunksOf(id: string): number {
-    return this.builtAs({ id, crew: 0 }).crew;
-  }
-
-  build(id: string): boolean {
-    if (!this.canBuild(id)) return false;
-    const { state } = this,
-      { sent, aboard } = this.crewFor(id);
-    state.metal -= this.costOf(id).metal;
-    state.crew -= sent;
-    state.fleet.push({ id, crew: aboard });
-    return true;
-  }
-
-  /** How many people a ship of the fleet has lost. */
-  shortOf(ship: FleetShip): number {
-    return Math.max(0, this.builtAs(ship).crew - ship.crew);
-  }
-
-  /** Take so many people from the ark's own, or as many as there are. Returns how many. */
-  private fromArk(wanted: number): number {
-    const sent = clamp(wanted, 0, this.state.crew);
-    this.state.crew -= sent;
-    return sent;
-  }
-
-  /** Send people from the ark to a ship that has lost some, as many as it needs or there are. Returns how many went. */
-  fill(ship: FleetShip): number {
-    const { state } = this;
-    if (!this.free || !state.fleet.includes(ship)) return 0;
-    const sent = this.fromArk(this.shortOf(ship));
-    ship.crew += sent;
-    return sent;
-  }
-
-  /** The same for the whole fleet, in its order: where there are too few people, those that fly first come first. */
-  fillAll(): number {
-    return this.state.fleet.reduce((sent, ship) => sent + this.fill(ship), 0);
-  }
-
-  /**
-   * Lists of improvements to choose from, of those that any of the blueprints can take. So many of each list are signatures, as far as there are any that no list has yet, and now and then one is a graft.
-   * `rare`: as many signatures as there are, and then the rare ones. The others only if there are none of either.
-   */
-  private offer(count: number, { rare = false }: { rare?: boolean } = {}): void {
-    const { state } = this,
-      rng = this.rngFor(IMPROVEMENT_SEED);
-    for (let i = 0; i < count; i++) {
-      const drawn = this.rollOffer(rng, rare);
-      if (drawn.length) (state.offers ??= []).push(drawn.map((one) => one.id));
-    }
-  }
-  /** One of those lists. */
-  private rollOffer(rng: Rng, rare: boolean): Improvement[] {
-    const { blueprints } = this.rules,
-      all = shuffled(
-        this.improvements.filter((one) => this.anyTakes(one)),
-        rng,
-      );
-    const isOffered = ({ id }: Improvement) => !!this.state.offers?.some((ids) => ids.includes(id)),
-      signatures = all
-        .filter((one) => one.signature && !isOffered(one))
-        .slice(0, rare ? blueprints.choices : blueprints.signatures),
-      others = all.filter((one) => !one.signature && !one.graft);
-    const grafts = !rare && rng() < blueprints.grafts.chance ? all.filter((one) => one.graft).slice(0, 1) : [],
-      scarce = [...signatures, ...others.filter((one) => blueprints.rare.includes(one.id))];
-    return (rare && scarce.length ? scarce : [...signatures, ...grafts, ...others]).slice(0, blueprints.choices);
-  }
-
-  /** Has any blueprint room for another improvement? */
-  get hasRoomToImprove(): boolean {
-    return this.improvements.some((one) => this.anyTakes(one));
-  }
-  private anyTakes(one: Improvement): boolean {
-    return (
-      (!one.graft || this.state.blueprints.includes(one.graft.from.id)) &&
-      this.state.blueprints.some((id) => this.takes(id, one))
-    );
-  }
-  private takes(id: string, one: Improvement): boolean {
-    return (
-      !((one.graft || one.signature?.change.secondary) && this.isGrafted(id)) &&
-      takes(this.shipOf(id)!, this.improvementsOf(id), one, this.ark.room - this.keptRoom(id))
-    );
-  }
-  /** Has a blueprint a graft? One that a tweak has taken away for now counts too. */
-  isGrafted(id: string): boolean {
-    return this.improvementIdsOf(id).some(isGraft);
-  }
-  /** The room of a blueprint that is kept for what a tweak has taken away for now. */
-  private keptRoom(id: string): number {
-    const gone = this.improvementIdsOf(id).filter((has) => !this.improvement(has));
-    return gone.reduce((sum, has) => sum + (isGraft(has) ? this.rules.blueprints.grafts.room : 1), 0);
-  }
-  /** How much room a blueprint has left for improvements. */
-  roomLeft(id: string): number {
-    return Math.max(
-      0,
-      this.ark.room - this.keptRoom(id) - this.improvementsOf(id).reduce((sum, one) => sum + one.room, 0),
-    );
-  }
-
-  /** The improvements that the player may choose one of now. None if there is no such choice. */
-  get choices(): Improvement[] {
-    return (this.state.offers?.[0] ?? []).flatMap((id) => this.improvement(id) ?? []);
-  }
-
-  canImprove(id: string, improvement: string): boolean {
-    const one = this.choices.find((i) => i.id === improvement);
-    return this.free && !!one && this.state.blueprints.includes(id) && this.takes(id, one);
-  }
-
-  /** Give a blueprint one of the improvements on offer. The ships of that kind in the fleet get it at once, and crew for new bunks with it. */
-  improve(id: string, improvement: string): boolean {
-    if (!this.canImprove(id, improvement)) return false;
-    const { state } = this,
-      those = this.allShips.filter((s) => s.id === id);
-    this.rebuild(those, () => {
-      state.improved = { ...state.improved, [id]: [...this.improvementIdsOf(id), improvement] };
-    });
-    // On to the next, if a blueprint can still take one of those.
-    state.offers = state.offers!.slice(1);
-    this.tidy();
-    return true;
-  }
-
-  /** Put a ship first in the fleet: the one the player flies. */
-  lead(ship: FleetShip): void {
-    const { state } = this;
-    if (this.free && state.fleet.includes(ship)) state.fleet = [ship, ...state.fleet.filter((s) => s !== ship)];
-  }
-
-  /** With two players: who flies this ship from now on. The first of the fleet is player 0's and the second player 1's, and it changes places with that one, so that the other player keeps theirs. */
-  assign(ship: FleetShip, player: 0 | 1): void {
-    const fleet = [...this.state.fleet],
-      from = fleet.indexOf(ship);
-    if (!this.free || from < 0 || player >= fleet.length) return;
-    [fleet[player], fleet[from]] = [ship, fleet[player]];
-    this.state.fleet = fleet;
   }
 
   // -------------------------------------------------------------- what is on the map, also for the Dominion's ships (src/campaign/dominion.ts) and the quests
@@ -1693,7 +995,7 @@ export class Campaign {
     const came = nextTurn(this);
     openStalls(this);
     const news = dominionMoves(this),
-      all = both(both(came, news.came ?? null), this.boardWaitingAces());
+      all = both(both(came, news.came ?? null), boardWaitingAces(this));
     if (state.fight && odd) state.odd = true; // (as the player was told)
     return { ...news, ...(all ? { came: all } : {}) };
   }
@@ -1701,7 +1003,7 @@ export class Campaign {
   /** One of the ark's own probes is ready again, if this is the turn for that. */
   private readyProbe(): void {
     const { state } = this,
-      { left, next, extra = 0 } = this.probes;
+      { left, next, extra = 0 } = probesAboard(this);
     if (state.probes && left - extra < this.ark.probes && state.turn >= next)
       state.probes = { ...state.probes, left: left + 1, next: state.turn + this.rules.probes.every };
   }

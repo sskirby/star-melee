@@ -5,7 +5,7 @@ import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-fight.ts';
-import { actionsAt, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { type LastArk, leftBy } from '../../../src/campaign/last-ark.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
@@ -17,6 +17,9 @@ import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { begin, wreckOf } from './last-ark.set-up.ts';
 import { factsAt } from './words.set-up.ts';
+import { boardWaitingAces, newAce } from '../../../src/campaign/aces.ts';
+import { learnBlueprint } from '../../../src/campaign/blueprints.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -188,7 +191,7 @@ const labels = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.label);
 function saved(c: Campaign, option: number): string {
   const came = c.act(option);
   assert.ok(came && came !== 'fight');
-  const boarded = c.boardWaitingAces();
+  const boarded = boardWaitingAces(c);
   return outcomeText({ ...came, ...(boarded ? { boarded: boarded.boarded } : {}) }, shipById, rules.quests.list);
 }
 
@@ -305,8 +308,8 @@ test('an ace from the wreck waits if there is no ship for them', () => {
 test('an ace from the wreck who never chose a perk does so now', () => {
   const c = atWreck({ ...RICH, ace: { name: 'Plan B' } });
   saved(c, ACE);
-  assert.equal(c.newAce!.ship.name, 'Plan B');
-  assert.equal(c.newAce!.perks.length, rules.aces.choices);
+  assert.equal(newAce(c)!.ship.name, 'Plan B');
+  assert.equal(newAce(c)!.perks.length, rules.aces.choices);
 });
 
 test("the wins of an ace from the wreck don't count as won in this campaign", () => {
@@ -327,7 +330,7 @@ test('no new ace gets the name of the one in the wreck', () => {
 
 test("the plans are of the best ship that the ark can't build yet", () => {
   const c = atWreck();
-  c.learnFrom('dawnstar_battleship');
+  learnBlueprint(c, 'dawnstar_battleship');
   assert.equal(saved(c, PLANS), 'You can now build the Concord Explorer.');
   assert.ok(c.state.blueprints.includes('concord_explorer'));
 });
@@ -374,7 +377,7 @@ for (const [what, option] of [
 test('an ace whose perk is no more chooses another', () => {
   const c = atWreck({ ...RICH, ace: { name: 'Plan B', perk: 'gone' } });
   saved(c, ACE);
-  assert.equal(c.newAce!.ship.name, 'Plan B');
+  assert.equal(newAce(c)!.ship.name, 'Plan B');
 });
 
 test('the best ship that is left is one that there still is', () => {

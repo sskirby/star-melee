@@ -24,6 +24,8 @@ import type { Terrain } from '../terrain.ts';
 import type { CampaignTerrain } from '../../config/campaign-types.ts';
 import type { Color, GameConfig, ShipConfig } from '../../config/types.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';
+import { isCharted, waysInReach } from '../ark-moves.ts';
+import { probeWay, probeWayToward } from '../probes.ts';
 
 /** What the map shows. */
 export interface MapView {
@@ -380,7 +382,7 @@ export class MapPainter {
   /** The lines between the hexes, and the light in those the ark can reach and in the flagship's. */
   private paintGrid(g: CanvasRenderingContext2D, hexes: readonly Hex[]): void {
     const { campaign: c } = this.view!,
-      inReach = c.reach;
+      inReach = waysInReach(c);
     hexes.forEach((h, i) => {
       const reach = inReach.has(i),
         boss = sameHex(h, c.state.flagship);
@@ -548,7 +550,7 @@ export class MapPainter {
       if (kind.look === 'star' || kind.look === 'blackHole') {
         this.paintBody(g, spot, kind.look, own);
         const [one, two] = t.hexes;
-        if (kind.leads && c.isCharted(h) && sameHex(h, one)) this.dotted(g, one, two);
+        if (kind.leads && isCharted(c, h) && sameHex(h, one)) this.dotted(g, one, two);
       } else if (kind.look === 'belt') this.paintRocks(g, spot, own, rng);
       else if (rng() < STRUCK) this.paintLightning(g, spot, rng);
     }
@@ -640,9 +642,9 @@ export class MapPainter {
   /** The six ways a probe can go, and the one that is picked. */
   private paintWays(g: CanvasRenderingContext2D): void {
     const { campaign: c, cursor } = this.view!,
-      picked = c.probeWayToward(cursor);
+      picked = probeWayToward(c, cursor);
     for (let way = 0; way < WAY_COUNT; way++) {
-      for (const h of c.probeWay(way)) {
+      for (const h of probeWay(c, way)) {
         outline(g, h, this.size, 0.8);
         g.fillStyle = way === picked ? 'rgba(255,210,122,0.4)' : 'rgba(255,210,122,0.1)';
         g.fill();

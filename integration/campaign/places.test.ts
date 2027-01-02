@@ -22,6 +22,9 @@ import {
 } from '../support/campaign-game.ts';
 import { arkAt as arkOn } from '../../unit/src/campaign/ark.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { moveArk } from '../../src/campaign/ark-moves.ts';
+import { builtOf } from '../../src/campaign/fleet.ts';
+import { probesAboard } from '../../src/campaign/probes.ts';
 
 /** The panel asks which way the probe goes. */
 async function aiming() {
@@ -61,7 +64,10 @@ test('Enter sends no probe, and Esc keeps it', async () => {
     { turn } = c.state;
   p.press('Enter');
   p.press('Escape');
-  assert.deepEqual([p.game.campaign.probing, p.game.state, c.state.turn, c.probes.left], [false, 'between', turn, 2]);
+  assert.deepEqual(
+    [p.game.campaign.probing, p.game.state, c.state.turn, probesAboard(c).left],
+    [false, 'between', turn, 2],
+  );
 });
 
 test('Space sends the probe, and the ark stays where it is', async () => {
@@ -70,7 +76,7 @@ test('Space sends the probe, and the ark stays where it is', async () => {
   p.game.campaign.aimProbe(true);
   p.press('KeyS');
   p.press('Space');
-  assert.deepEqual([p.game.campaign.probing, c.probes.left, c.state.ark], [false, 1, ark]);
+  assert.deepEqual([p.game.campaign.probing, probesAboard(c).left, c.state.ark], [false, 1, ark]);
 });
 
 test('the news tells what became of a probe, to a screen reader too', async () => {
@@ -160,8 +166,8 @@ async function beenToTheWrecks() {
   const wreck = c.state.places.find((x) => c.kindOf(x).look === 'wrecks')!,
     before = { row: wreck.row, col: wreck.col ? wreck.col - 1 : 1 };
   arkOn(c, before);
-  p.game.campaign.onMap((x) => x.move(wreck));
-  p.game.campaign.onMap((x) => x.move(before));
+  p.game.campaign.onMap((x) => moveArk(x, wreck));
+  p.game.campaign.onMap((x) => moveArk(x, before));
   return { p, c, wreck };
 }
 
@@ -523,7 +529,7 @@ test('at a nest there are two things to fight the beast for', async () => {
 
 test('the beast of a nest has a fifth more crew in a fight than one that the ark builds', async () => {
   const { p, c, beast } = await fightingForAnEgg();
-  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * c.builtOf('hive_kraken').crew));
+  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * builtOf(c, 'hive_kraken').crew));
 });
 
 test('taking an egg from the nest gives the blueprint, and the nest is gone', async () => {

@@ -6,6 +6,8 @@ import { turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { endTurns, galaxy, neighboursOf, readBack, shipped, spot, turnNews } from './campaign.set-up.ts';
+import { moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
+import { canProbe } from '../../../src/campaign/probes.ts';
 
 const FULL = shipped.alarm.max;
 
@@ -50,7 +52,7 @@ test('once the alarm is full the flagship and every patrol go where the ark was 
 
 test('a hunted ark can go on', () => {
   const { c } = alarmFull();
-  assert.deepEqual([c.movesLeft, c.canProbe, c.canAttackFlagship, c.canDoQuests], [2, true, false, true]);
+  assert.deepEqual([movesLeft(c), canProbe(c), c.canAttackFlagship, c.canDoQuests], [2, true, false, true]);
 });
 
 test('that the flagship has set out is news only once', () => {
@@ -115,7 +117,7 @@ test('a fleet can get away from the final fight, away from the flagship', () => 
   const { c } = caughtByFlagship(),
     { ark } = c.state;
   endFight(c, { ours: [3, 0], theirs: [50, 0, 0] });
-  assert.deepEqual([c.state.over, c.state.fight, c.movesLeft], [null, null, 2]);
+  assert.deepEqual([c.state.over, c.state.fight, movesLeft(c)], [null, null, 2]);
   assert.ok(!sameHex(c.state.ark, ark) && hexDistance(c.state.ark, c.state.flagship) === 2, 'away from it');
 });
 
@@ -160,11 +162,11 @@ for (const [where, flagship] of [
 ] as const) {
   test(`a fleet that comes home from an attack on the flagship ${where} has a turn to get away`, () => {
     const c = galaxy([], { ...headedFor(2), flagship: { ...flagship } });
-    assert.ok(c.move(flagship));
+    assert.ok(moveArk(c, flagship));
     endFight(c, { ours: [3, 0], theirs: [50, 0, 0] });
     assert.ok(hexDistance(c.state.ark, c.state.flagship) >= 2);
     assert.equal(turnNews(c).caught, false);
-    assert.equal(c.movesLeft, 2);
+    assert.equal(movesLeft(c), 2);
   });
 }
 

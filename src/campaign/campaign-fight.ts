@@ -6,13 +6,17 @@ import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { OURS, placesInTeam, type Side, THEIRS } from '../sim/world/sides.ts';
-import type { AmbushPlan } from '../sim/world/plans.ts';
-import type { ConvoyPlan } from '../sim/world/plans.ts';
-import type { TugPlan } from '../sim/world/plans.ts';
+import type {
+  AmbushPlan,
+  ConvoyPlan,
+  TugPlan,
+  WardPlan,
+  HoldOut,
+  PhoenixPlan,
+  Minefield,
+  PlatformGuard,
+} from '../sim/world/plans.ts';
 import { lookOf } from '../sim/tasks/ward.ts';
-import { type WardPlan } from '../sim/world/plans.ts';
-import type { HoldOut } from '../sim/world/plans.ts';
-import type { PhoenixPlan } from '../sim/world/plans.ts';
 import {
   borrowed,
   both,
@@ -45,14 +49,16 @@ import {
   type Pilot,
   type Place,
 } from './campaign.ts';
-import type { Minefield } from '../sim/world/plans.ts';
-import type { PlatformGuard } from '../sim/world/plans.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type { CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
 import type { FittedShip, HazardLevel, ShipConfig, Skill } from '../config/types.ts';
 import type { WayOutConfig } from '../config/mission-types.ts';
 import type { FightSetting } from '../fight-setup/fight-setting.ts';
+import { honourAll } from './aces.ts';
+import { movesUnused } from './ark-moves.ts';
+import { addScans, scansMade } from './blueprints.ts';
+import { allShips, builtAs, builtOf, bunksOf, costOf, shipsOf } from './fleet.ts';
 
 /** Sets the draw of who gets out of a ship that was lost apart from the campaign's others. */
 const POD_SEED = 0x90d5;
@@ -173,7 +179,7 @@ export function planFight(c: Campaign): CampaignFight | null {
     { regen = 1, hazards = subject.guards.hazards, ambush: inWait = false, ...setting } = settingOf(c, subject);
   const changed = changedBy(c, regen),
     teamFleets = [ourShips(c, subject), theirShips(c, subject)].map((ships) => ships.map(changed)),
-    rebels = fight === 'flagship' ? c.shipsOf(c.rebels).map(changed) : [];
+    rebels = fight === 'flagship' ? shipsOf(c, c.rebels).map(changed) : [];
   const ambushed = liesInWait(subject, inWait),
     help = subject.alone ? undefined : helpOf(c, teamFleets[1]);
   return {
@@ -239,21 +245,21 @@ function changedBy(c: Campaign, regen: number): (ship: FittedShip) => FittedShip
 
 /** The ships that ours have in a fight: the fleet, its first ship alone, or one that is borrowed. */
 function ourShips(c: Campaign, { at, quest, alone }: Subject): FittedShip[] {
-  if (at && c.isTrial(at.place, at.option)) return c.shipsOf(at.place.guards[at.option]);
+  if (at && c.isTrial(at.place, at.option)) return shipsOf(c, at.place.guards[at.option]);
   if (quest && stepOf(c, quest).fight!.fly === 'ship') return [borrowed(c, quest)];
-  const fleet = c.state.fleet.map((s) => ({ ...c.builtAs(s), aboard: s.crew }));
+  const fleet = c.state.fleet.map((s) => ({ ...builtAs(c, s), aboard: s.crew }));
   return alone ? fleet.slice(0, 1) : fleet;
 }
 
 /** The ships that ours are up against. */
 function theirShips(c: Campaign, { at, quest, guards: { multiply } }: Subject): FittedShip[] {
   if (quest) {
-    const own = stepOf(c, quest).fight!.ship ? [c.builtOf(quest.ship!)] : [];
-    return [...own, ...c.shipsOf(quest.guards!)];
+    const own = stepOf(c, quest).fight!.ship ? [builtOf(c, quest.ship!)] : [];
+    return [...own, ...shipsOf(c, quest.guards!)];
   }
-  if (!at) return [c.flagship, ...c.shipsOf(c.escorts)];
+  if (!at) return [c.flagship, ...shipsOf(c, c.escorts)];
   const captain = captainFought(c, at);
-  return (captain ? [captain] : c.shipsOf(at.place.guards[at.option]))
+  return (captain ? [captain] : shipsOf(c, at.place.guards[at.option]))
     .map((s): FittedShip => (multiply ? upgraded(s, multiply) : s))
     .map((s, i) => withCrew(s, crewShare(c, at, i)));
 }
@@ -414,7 +420,15 @@ const mayTakeSpoils = (c: Campaign, at: FoughtAt | null, theirs: readonly number
 /** The fight itself wins nothing but scans of the ships that were beaten, what the mods got out of those (`spoils`), and what the fleet brought home. */
 function nothingWon(c: Campaign, { home: { lost, rescued, ...home }, beaten, spoils }: Aftermath): Outcome {
   return both(
-    { metal: 0, crew: rescued, blueprints: c.scan(beaten), lost, lostFight: true, ...home, ...c.scanned(beaten) },
+    {
+      metal: 0,
+      crew: rescued,
+      blueprints: addScans(c, beaten),
+      lost,
+      lostFight: true,
+      ...home,
+      ...scansMade(c, beaten),
+    },
     spoils,
   )!;
 }
@@ -422,9 +436,9 @@ function nothingWon(c: Campaign, { home: { lost, rescued, ...home }, beaten, spo
 /** The trial of a vault is over. Nothing of the ark's was in it. */
 function settleVault(c: Campaign, { place, option }: FoughtAt, passed: boolean, theirsIsLeft: boolean): Outcome {
   const beaten = theirsIsLeft ? [] : place.guards[option],
-    learnt = c.scan(beaten);
+    learnt = addScans(c, beaten);
   return both(
-    { ...nothing(), blueprints: learnt, ...c.scanned(beaten), ...(passed ? {} : { lostFight: true }) },
+    { ...nothing(), blueprints: learnt, ...scansMade(c, beaten), ...(passed ? {} : { lostFight: true }) },
     settleTrial(c, place, passed, () => c.applyOption(place, option, beaten)),
   )!;
 }
@@ -439,7 +453,7 @@ function settleFlagship(
   const { state } = c;
   // (It wins the campaign even if nobody lives to see it, or an escort does.)
   if (!(flagship > 0)) state.over = 'won';
-  else if (c.hunted && !c.allShips.length) state.over = 'lost';
+  else if (c.hunted && !allShips(c).length) state.over = 'lost';
   else loseEscorts(c, escorts);
   if (rebels.length < c.rebels.length) state.rebels = rebels;
   if (!state.over) return both(nothingWon(c, after), shakeOff(c))!;
@@ -526,7 +540,7 @@ function winPlace(
     convoy = task.kind === 'convoy' ? task : undefined,
     gotAway = convoy?.stopped === 0; // (which is nothing won)
   // (The scans first: what the place gives may be for a ship that they make a blueprint of, or another than that.)
-  const learnt = c.scan(beaten),
+  const learnt = addScans(c, beaten),
     gained = c.applyOption(place, option, guards, convoy?.stopped),
     retreat = convoy && !convoy.over ? withdraw(c, at) : null; // (what they stopped is won, though nobody came home)
   letArkActOnQuest(c, place);
@@ -540,7 +554,7 @@ function winPlace(
       lost,
       ...home,
       ...(gotAway ? { lostFight: true } : {}),
-      ...c.scanned(beaten),
+      ...scansMade(c, beaten),
     },
     both(both(both(gained, trust), retreat), spoils),
   )!;
@@ -550,7 +564,7 @@ function winPlace(
 function letArkActOnQuest(c: Campaign, beaten: Place): void {
   const { state } = c;
   if (!state.acted || !c.kindOf(beaten).moves || !questsHere(c).some((q) => stepOf(c, q).fight)) return;
-  state.moved += c.movesUnused;
+  state.moved += movesUnused(c);
   state.acted = false;
 }
 
@@ -577,7 +591,7 @@ function updateFleetAfterFight(
   }
   if (won) for (const s of flown.slice(0, flew)) if (!sunk.includes(s)) s.wins = (s.wins ?? 0) + 1;
   const { gone, gotOut } = loseAces(c, flown, sunk),
-    aces = c.honourAll(); // (whose names are not those of the ones just lost)
+    aces = honourAll(c); // (whose names are not those of the ones just lost)
   return {
     lost,
     rescued,
@@ -595,7 +609,7 @@ function bringCrewHome(
   flown: readonly FleetShip[],
   crew: readonly number[],
 ): { rescued: number; saved: number } {
-  const full = flown.map((s) => c.builtAs(s).crew),
+  const full = flown.map((s) => builtAs(c, s).crew),
     rescued = full.reduce((sum, most, i) => sum + Math.max(0, crew[i] - most), 0);
   const dead = flown.reduce((sum, s, i) => sum + Math.max(0, s.crew - crew[i]), 0),
     saved = Math.floor(dead * c.powers.saves);
@@ -608,7 +622,7 @@ function bringCrewHome(
 
 /** The ark gets a part of what these ships cost out of their wrecks, if it has the mods for that. Returns how much metal. */
 function salvage(c: Campaign, sunk: readonly FleetShip[]): number {
-  const cost = sunk.reduce((sum, s) => sum + c.costOf(s.id).metal, 0),
+  const cost = sunk.reduce((sum, s) => sum + costOf(c, s.id).metal, 0),
     scrap = Math.floor(cost * c.powers.scrap);
   c.state.metal += scrap;
   return scrap;
@@ -636,10 +650,10 @@ function loseAces(
 function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outcome | null {
   const { state } = c,
     joining = c.powers.recruits,
-    recruits = beaten.reduce((sum, id) => sum + Math.floor(c.builtOf(id).crew * joining), 0),
+    recruits = beaten.reduce((sum, id) => sum + Math.floor(builtOf(c, id).crew * joining), 0),
     towed = won && beaten.length && state.fleet.length < c.ark.docks ? rollTowed(c, beaten) : undefined;
   state.crew += recruits;
-  if (towed) state.fleet.push({ id: towed, crew: Math.ceil(c.bunksOf(towed) / 2) });
+  if (towed) state.fleet.push({ id: towed, crew: Math.ceil(bunksOf(c, towed) / 2) });
   return recruits || towed
     ? { ...nothing(), ...(recruits ? { recruits } : {}), ...(towed ? { joined: [towed] } : {}) }
     : null;
@@ -658,8 +672,8 @@ function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew,
     beaten = [...(ship ? [q.ship!] : []), ...q.guards!].filter((_, i) => !(theirs[i] > 0)),
     won = isQuestWon(c, q, ours[0] > 0, beaten.length === theirs.length, task);
   c.state.fight = null;
-  if (isBorrowed && ours[0] > 0) q.crew = Math.min(c.builtOf(q.ship!).crew, ours[0]);
-  const learnt = c.scan(beaten),
+  if (isBorrowed && ours[0] > 0) q.crew = Math.min(builtOf(c, q.ship!).crew, ours[0]);
+  const learnt = addScans(c, beaten),
     { lost, rescued, ...home } = isBorrowed ? { lost: [], rescued: 0 } : updateFleetAfterFight(c, ours, flew, won);
   const spoils = isBorrowed ? null : takeSpoils(c, beaten, won),
     came = won ? winQuest(c, q) : both({ ...nothing(), quests: [fail(c, q)] }, fallBack(c));
@@ -671,7 +685,7 @@ function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew,
       lost,
       ...home,
       ...(won ? { won } : { lostFight: true }),
-      ...c.scanned(beaten),
+      ...scansMade(c, beaten),
     },
     both(came, spoils),
   )!;

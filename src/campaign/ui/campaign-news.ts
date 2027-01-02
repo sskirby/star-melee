@@ -25,6 +25,9 @@ import { sameHex } from '../../maths/hex.ts';
 import type { Improvement } from '../../fight-setup/improvements.ts';
 import type { Campaign, FleetShip } from '../campaign.ts';
 import type { Game } from '../../app/main.ts';
+import { newAce } from '../aces.ts';
+import { improvementChoices } from '../blueprints.ts';
+import { builtAs } from '../fleet.ts';
 
 export const UNFIT =
   "There is a campaign under way that doesn't fit the ships and rules in use now. It stays kept: if your tweaks have changed since, put them back as they were to go on with it. If not, the game itself has changed.";
@@ -44,14 +47,14 @@ export function keptCampaignNews(g: Game): string {
 export function campaignNews(g: Game): string {
   const c = g.campaign.run;
   if (!c) return '';
-  if (g.campaign.list === 'ace' && c.newAce) return aceNews(g, c);
+  if (g.campaign.list === 'ace' && newAce(c)) return aceNews(g, c);
   const pick = g.campaign.list === 'pick' && shipPick(c);
   if (pick) return pickNews(g, pick);
   if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
   if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), modsNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'rival' && shipTrade(c))
-    return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
+    return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => builtAs(c, f).name))}.`;
   if (g.campaign.improving !== null) return improveNews(g, c);
   if (g.campaign.probing) return probeNews(g, c);
   return hexNews(g, c);
@@ -59,7 +62,7 @@ export function campaignNews(g: Game): string {
 
 /** What a screen reader hears of a new ace, and of the perks to pick from. */
 function aceNews(g: Game, c: Campaign): string {
-  const { ship, perks } = c.newAce!;
+  const { ship, perks } = newAce(c)!;
   return [g.campaign.improvedNow, news(g), aceText(c, ship), ...perks.map((one) => `${one.name}: ${one.description}.`)]
     .filter(Boolean)
     .join(' ');
@@ -72,7 +75,12 @@ const pickNews = (g: Game, pick: ShipPick): string =>
     .join(' ');
 
 const improveNews = (g: Game, c: Campaign): string =>
-  [g.campaign.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => improvementNews(g, one))]
+  [
+    g.campaign.improvedNow,
+    news(g),
+    'Improve a blueprint.',
+    ...improvementChoices(c).map((one) => improvementNews(g, one)),
+  ]
     .filter(Boolean)
     .join(' ');
 

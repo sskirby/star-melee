@@ -6,6 +6,7 @@ import type { Campaign } from '../../src/campaign/campaign.ts';
 import { levelOf, modsAboard, raisingCost, refundOf } from '../../src/campaign/ark-mods.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { arkAt, campaign, storeCampaign } from '../support/campaign-game.ts';
+import { fillAllCrews } from '../../src/campaign/fleet.ts';
 
 /** The ark's list is open, with these mods aboard, 100 metal, and these mods to pick from. */
 async function arkList(mods: Record<string, number>, offer?: string[]) {
@@ -175,7 +176,7 @@ test("a place that gives a mod opens the ark's list", async () => {
 test('a pick that is put off stays put off while the player sees to the fleet', async () => {
   const { p } = await atTheYard();
   p.press('Escape');
-  p.game.campaign.onFleet((c) => c.fillAll());
+  p.game.campaign.onFleet((c) => fillAllCrews(c));
   assert.equal(p.game.campaign.list, null);
 });
 

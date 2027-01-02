@@ -12,6 +12,7 @@ import { readJson } from '../../support/helpers.ts';
 import { arkBeside } from './ark.set-up.ts';
 import { endFight, foesWith } from './fight-result.set-up.ts';
 import { placeOf } from './state.set-up.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
 
 const loaded = loadConfig(readJson);
 export const {
@@ -50,7 +51,7 @@ export function arkStays(c: Campaign, { row, col }: Hex): void {
 /** The ark moves there from the hex next to it. */
 export function moveOnto(c: Campaign, { row, col }: Hex) {
   arkBeside(c, { row, col });
-  return c.move({ row, col });
+  return moveArk(c, { row, col });
 }
 /** The ark has moved to a call, with only these cards to draw from. `change` comes before it moves. */
 export function draw(list?: CampaignQuest[], change: (c: Campaign) => void = () => {}, seed = 1) {
@@ -91,7 +92,7 @@ export function go({ c, q }: ReturnType<typeof on>) {
   const { row, col } = q.at;
   c.state.moved = 0;
   arkStays(c, { row, col: col ? col - 1 : col + 1 });
-  assert.equal(c.move(q.at), true);
+  assert.equal(moveArk(c, q.at), true);
 }
 
 /** A step of a card, which `more` is added to. */

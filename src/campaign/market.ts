@@ -8,6 +8,9 @@ import { hasModsToOffer } from './ark-mods.ts';
 import { nothing } from './quests.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignGoods, CampaignMarket, MarketLot } from '../config/campaign-types.ts';
+import { learnBlueprint } from './blueprints.ts';
+import { shipsToLearn } from './fleet.ts';
+import { probesAboard } from './probes.ts';
 
 /** Something to buy: `blueprint` is which ship (id) comes with it, and `mods` how often the player may pick a mod for the ark. */
 export interface Lot {
@@ -80,7 +83,7 @@ function rollDeal(c: Campaign, { deals }: CampaignMarket, { table, shop }: Stall
 
 const newShips = (c: Campaign, draw: number): string[] =>
   c.shuffle(
-    c.newShips().map((s) => s.id),
+    shipsToLearn(c).map((s) => s.id),
     draw,
   );
 
@@ -128,8 +131,13 @@ export function buy(c: Campaign, lot: Lot): Outcome | null {
   pay(c, lot.takes);
   lot.sold = true;
   const came = c.give(goods, []);
-  if (blueprint) c.learnFrom(blueprint);
-  if (probes) c.state.probes = { ...c.probes, left: c.probes.left + probes, extra: (c.probes.extra ?? 0) + probes };
+  if (blueprint) learnBlueprint(c, blueprint);
+  if (probes)
+    c.state.probes = {
+      ...probesAboard(c),
+      left: probesAboard(c).left + probes,
+      extra: (probesAboard(c).extra ?? 0) + probes,
+    };
   return { ...came, ...(blueprint ? { blueprints: [blueprint] } : {}), ...(probes ? { probes } : {}) };
 }
 
@@ -149,7 +157,7 @@ export function swapPlans(c: Campaign, wanted: string, mine: string): Outcome | 
     { state } = c;
   stalls.table.find((t) => t.ship === wanted)!.swapped = true;
   state.blueprints = state.blueprints.filter((id) => id !== mine);
-  c.learnFrom(wanted);
+  learnBlueprint(c, wanted);
   return { ...nothing(), blueprints: [wanted], swapped: mine };
 }
 

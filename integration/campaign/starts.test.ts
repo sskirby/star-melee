@@ -19,6 +19,7 @@ import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { FIRST_START, campaignRules } from '../../src/config/campaign-rules.ts';
 import { begin, startBy } from '../../unit/src/campaign/starts.set-up.ts';
+import { assignTo } from '../../src/campaign/fleet.ts';
 
 const loaded = loadConfig(readJson),
   rules = campaignRules(loaded);
@@ -190,7 +191,7 @@ test('the news of a start goes with the next thing the player does', async () =>
 test('the news stays while the player sees to the fleet', async () => {
   const p = await onMap();
   raiseBays(p);
-  p.game.campaign.onFleet((c) => c.assign(c.state.fleet[1], 0));
+  p.game.campaign.onFleet((c) => assignTo(c, c.state.fleet[1], 0));
   p.assertSays('campaign', TOLD);
 });
 

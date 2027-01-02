@@ -6,6 +6,7 @@ import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { guarded, raider, readBack, ships, swarm, there } from './campaign.set-up.ts';
+import { buildShip } from '../../../src/campaign/fleet.ts';
 
 test('a campaign that was kept goes on as it was, even in the middle of a fight', () => {
   const c = there({ places: [guarded()] });
@@ -75,7 +76,7 @@ test('a ship tweaked to have half a crew member can be built, and the campaign g
   const c = there(),
     tweaked = parseCampaign(JSON.stringify(c.state), c.rules, withSwarmCrew(7.5))!;
   tweaked.state.crew = tweaked.state.metal = 100;
-  assert.ok(tweaked.build(swarm.id));
+  assert.ok(buildShip(tweaked, swarm.id));
   assert.equal(tweaked.state.crew, 92.5);
   assert.ok(parseCampaign(JSON.stringify(tweaked.state), c.rules, ships));
 });

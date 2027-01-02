@@ -16,6 +16,8 @@ import {
   pressWhenReady,
   theirSeats,
 } from '../support/campaign-game.ts';
+import { honourAll, newAce } from '../../src/campaign/aces.ts';
+import { moveArk } from '../../src/campaign/ark-moves.ts';
 
 /** The sounds of what is done from now on. */
 function sounds(p: BareGame): ActionCue[] {
@@ -47,7 +49,7 @@ async function atMarket(metal: number) {
     { row, col } = c.state.places.find((x) => x.kind === 'market')!;
   arkBeside(c, { row, col });
   c.state.metal = metal;
-  p.game.campaign.onMap((x) => x.move({ row, col }));
+  p.game.campaign.onMap((x) => moveArk(x, { row, col }));
   return { p, cues: sounds(p), ware: marketOf(c)!.stalls.shop[0] };
 }
 
@@ -173,7 +175,7 @@ test('a mod that is taken out of the ark makes no sound of an improvement', asyn
 test('the perk of an ace is heard', async () => {
   const { p, c, cues } = await onMap();
   c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks);
-  c.honourAll();
-  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
+  honourAll(c);
+  p.game.campaign.choosePerk(newAce(c)!.perks[0].id);
   assert.deepEqual(cues, ['upgraded']);
 });

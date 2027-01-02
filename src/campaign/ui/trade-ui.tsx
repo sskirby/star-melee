@@ -12,6 +12,8 @@ import type { Campaign } from '../campaign.ts';
 import type { CampaignMarket } from '../../config/campaign-types.ts';
 import { type MapProps, ShipPicture, SMALL, Improvements, dockName } from './campaign-parts.tsx';
 import { news, tradeText, aceText } from './campaign-news.ts';
+import { newAce, perksOfAce } from '../aces.ts';
+import { builtAs, costOf } from '../fleet.ts';
 
 /** On the button of something that the ark has found elsewhere since. */
 const HAVE_IT = 'You have it';
@@ -220,8 +222,8 @@ export function TradePanel({ g, c }: MapProps) {
       <p className="m-0">{tradeText(c)}</p>
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {c.state.fleet.map((f, i) => {
-          const s = c.builtAs(f),
-            perks = c.perksOf(f);
+          const s = builtAs(c, f),
+            perks = perksOfAce(c, f);
           return (
             <Card key={i} data-tip-ship={f.id} data-tip-own={i} className="flex items-center gap-2 px-2! py-1!">
               <ShipPicture g={g} s={g.shipById(f.id)!} className="size-11 flex-none phone:size-8" />
@@ -258,7 +260,7 @@ export function TradePanel({ g, c }: MapProps) {
 
 /** A ship has won enough fights: which perk does it get? */
 export function AcePanel({ g, c }: MapProps) {
-  const { ship, perks } = c.newAce!;
+  const { ship, perks } = newAce(c)!;
   return (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -328,7 +330,7 @@ export function PickPanel({ g, c }: MapProps) {
                 <b className="block">{s.name}</b>
                 <Detail>
                   {listed([s.primary, s.secondary].flatMap((ab) => ab?.name ?? []))}. Building one takes{' '}
-                  {c.costOf(s.id).metal} metal and {c.costOf(s.id).crew} crew.
+                  {costOf(c, s.id).metal} metal and {costOf(c, s.id).crew} crew.
                 </Detail>
               </span>
             </Button>

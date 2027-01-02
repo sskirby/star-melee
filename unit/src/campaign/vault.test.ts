@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-fight.ts';
-import { actionsAt, factOf, goodsText } from '../../../src/campaign/campaign-words.ts';
+import { factOf, goodsText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { sized } from '../../../src/campaign/factions.ts';
@@ -15,6 +15,9 @@ import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -43,7 +46,7 @@ function besideVault(change: Change = () => {}, from = ships): Campaign {
 function atVault(change?: Change, from = ships): Campaign {
   const c = besideVault(change, from),
     { row, col } = vault(c);
-  assert.ok(c.move({ row, col }));
+  assert.ok(moveArk(c, { row, col }));
   return c;
 }
 const vault = (c: Campaign) => placeOf(c, 'vault');
@@ -119,7 +122,10 @@ test("a trial that was passed can't be taken back", () => {
 
 test('whoever passes picks one of three rare improvements', () => {
   const { c } = passed();
-  assert.deepEqual([c.choices.length, c.choices.every((one) => one.signature || rare.includes(one.id))], [3, true]);
+  assert.deepEqual(
+    [improvementChoices(c).length, improvementChoices(c).every((one) => one.signature || rare.includes(one.id))],
+    [3, true],
+  );
 });
 
 test('passing a trial leaves the ark as it was, and the vault is gone', () => {
@@ -144,9 +150,9 @@ test('whoever passes gets a scan of the ship that was beaten', () => {
 
 test('an improvement that was won at a vault can be taken, and is kept', () => {
   const { c } = passed(),
-    [one] = c.choices,
-    ship = c.state.blueprints.find((s) => c.canImprove(s, one.id))!;
-  assert.ok(c.improve(ship, one.id));
+    [one] = improvementChoices(c),
+    ship = c.state.blueprints.find((s) => canImprove(c, s, one.id))!;
+  assert.ok(improveBlueprint(c, ship, one.id));
   assert.ok(reload(c));
 });
 
@@ -157,7 +163,9 @@ function offeredFor(blueprints: string[]) {
   c.act(0);
   endTrial(c, 1, 1);
   c.give({ rareImprovements: 1 }, []);
-  return c.choices.map((one) => one.signature?.ship ?? (rare.includes(one.id) ? 'rare' : one.id)).sort();
+  return improvementChoices(c)
+    .map((one) => one.signature?.ship ?? (rare.includes(one.id) ? 'rare' : one.id))
+    .sort();
 }
 
 test('a vault offers signatures of ships that the ark can build', () => {
@@ -179,7 +187,7 @@ for (const [who, ours, theirs] of [
   test(`${who} has lost nothing but the vault`, () => {
     const { c, before } = tried(ours, theirs);
     assert.deepEqual(
-      [c.state.fleet, c.state.crew, c.state.wrecked, vault(c), c.choices, c.state.ark],
+      [c.state.fleet, c.state.crew, c.state.wrecked, vault(c), improvementChoices(c), c.state.ark],
       [before.fleet, before.crew, undefined, undefined, [], before.ark],
     );
   });
@@ -237,7 +245,7 @@ test('once no blueprint can take a rare one, another improvement is offered', ()
   for (const id of c.state.blueprints) (c.state.improved ??= {})[id] = ['ram'];
   c.act(0);
   endTrial(c, 3, 0);
-  assert.ok(c.choices.length && c.choices.every((one) => one.id !== 'ram'));
+  assert.ok(improvementChoices(c).length && improvementChoices(c).every((one) => one.id !== 'ram'));
 });
 
 test('an upgrade that somebody took out of the campaign does not come back at a vault', () => {
@@ -250,7 +258,7 @@ test('an upgrade that somebody took out of the campaign does not come back at a 
     unsigned(ships),
   );
   assert.deepEqual(
-    c.choices.map((one) => one.id),
+    improvementChoices(c).map((one) => one.id),
     ['ram'],
   );
 });

@@ -7,6 +7,7 @@ import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, lose, pressWhenReady, setOut, storeCampaign, theirSeats } from '../support/campaign-game.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { fillAllCrews } from '../../src/campaign/fleet.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */
 function alarmAt(c: Campaign, kind: string, visited: boolean): string | undefined {
@@ -50,7 +51,7 @@ test('the map says by how much the alarm rose for what was done', async () => {
 test('sending crew to a ship leaves the news of the alarm on the map', async () => {
   const { p, c } = await wrecksSearched(2);
   c.state.fleet[0].crew = 1;
-  p.game.campaign.onFleet((x) => x.fillAll());
+  p.game.campaign.onFleet((x) => fillAllCrews(x));
   p.assertSays('map-news', 'The alarm rises by 1.');
 });
 

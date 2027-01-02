@@ -1,4 +1,4 @@
-// The signatures of the ships, as improvements of their blueprints in a campaign (src/campaign/campaign.ts).
+// The signatures of the ships, as improvements of their blueprints in a campaign (src/campaign/blueprints.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
@@ -20,6 +20,14 @@ import {
   signatureOf,
   upgrades,
 } from './campaign.set-up.ts';
+import {
+  canImprove,
+  improveBlueprint,
+  improvementChoices,
+  improvementsOn,
+  roomLeft,
+} from '../../../src/campaign/blueprints.ts';
+import { builtOf } from '../../../src/campaign/fleet.ts';
 
 const withoutAbilities = (ship: ShipConfig) => ({ ...ship, primary: 0, secondary: 0 });
 
@@ -49,14 +57,19 @@ function learnt(over: Partial<CampaignRules['blueprints']> = {}, turn = 1, state
   const c = atStation({ improvements: 1 }, { blueprints: { ...shipped.blueprints, ...over } });
   Object.assign(c.state, { turn }, state);
   c.act(0);
-  return { c, own: c.choices.filter((i) => i.signature).map((i) => i.signature!.ship) };
+  return {
+    c,
+    own: improvementChoices(c)
+      .filter((i) => i.signature)
+      .map((i) => i.signature!.ship),
+  };
 }
 
 test('one of the improvements to choose from is a signature, of any ship that the ark can build', () => {
   const seen = new Set<string>();
   for (let turn = 1; turn < 30; turn++) {
     const { c, own } = learnt({}, turn);
-    assert.deepEqual([c.choices.length, own.length], [3, 1]);
+    assert.deepEqual([improvementChoices(c).length, own.length], [3, 1]);
     seen.add(own[0]);
   }
   assert.deepEqual([...seen].sort(), ['chrome_raider', 'iron_swarm'], 'now one, now the other');
@@ -71,14 +84,14 @@ test('only as many signatures are offered as there are', () => {
 });
 
 test('a choice of one is one, however many signatures the config asks for', () => {
-  assert.equal(learnt({ signatures: 3, choices: 1 }).c.choices.length, 1);
+  assert.equal(improvementChoices(learnt({ signatures: 3, choices: 1 }).c).length, 1);
 });
 
 test('a signature that a blueprint has already is not offered again', () => {
   const { own, c } = learnt({}, 1, {
     improved: { iron_swarm: ['signature:iron_swarm'], chrome_raider: ['signature:chrome_raider'] },
   });
-  assert.deepEqual([own.length, c.choices.length], [0, 3]);
+  assert.deepEqual([own.length, improvementChoices(c).length], [0, 3]);
 });
 
 test('a signature that waits in another choice is not offered again', () => {
@@ -104,34 +117,34 @@ function goldenOffered() {
 /** It has the upgrade, and then its signature. */
 function goldenSigned() {
   const c = goldenOffered();
-  c.improve(GOLDEN.id, 'focus');
+  improveBlueprint(c, GOLDEN.id, 'focus');
   c.state.offers = [[TEA]];
-  assert.ok(c.improve(GOLDEN.id, TEA));
+  assert.ok(improveBlueprint(c, GOLDEN.id, TEA));
   return c;
 }
 
 test('a signature is for its own ship only', () => {
   const c = goldenOffered();
   assert.deepEqual(
-    ['iron_swarm', GOLDEN.id].map((id) => c.canImprove(id, TEA)),
+    ['iron_swarm', GOLDEN.id].map((id) => canImprove(c, id, TEA)),
     [false, true],
   );
 });
 
 test('what a blueprint had already makes its signature better', () => {
   const c = goldenSigned();
-  assert.equal(c.builtOf(GOLDEN.id).secondary!.energyCost, 5 * 0.85);
+  assert.equal(builtOf(c, GOLDEN.id).secondary!.energyCost, 5 * 0.85);
 });
 
 test('a blueprint takes its signature only once', () => {
   const c = goldenSigned();
   c.state.offers = [[TEA]];
-  assert.ok(!c.canImprove(GOLDEN.id, TEA));
+  assert.ok(!canImprove(c, GOLDEN.id, TEA));
 });
 
 test('a signature is still there after a reload', () => {
   const kept = readUpgraded(goldenSigned())!;
-  assert.equal(kept.builtOf(GOLDEN.id).secondary!.energyCost, 5 * 0.85);
+  assert.equal(builtOf(kept, GOLDEN.id).secondary!.energyCost, 5 * 0.85);
 });
 
 test('a signature changes nothing of the ship that others fly', () => {
@@ -144,7 +157,7 @@ test('a signature that its ship has no room for any more drops out of the lists 
   c.state.improved = { iron_swarm: ['armor', 'gyros'], chrome_raider: ['engine', 'gyros', 'armor'] };
   c.state.offers!.push(['signature:iron_swarm', 'armor', 'bunks'], ['signature:iron_swarm']);
   c.state.blueprints.push(LEECH);
-  assert.ok(c.improve('iron_swarm', 'engine'));
+  assert.ok(improveBlueprint(c, 'iron_swarm', 'engine'));
   assert.deepEqual(c.state.offers, [['armor', 'bunks']]);
 });
 
@@ -161,7 +174,7 @@ function signaturesTweakedAway() {
 /** An engine and gyros have since gone to the ship that lost its signature, and the campaign is read without the tweak. */
 function tweakUndone() {
   const { tweaked } = signaturesTweakedAway();
-  tweaked.improve('chrome_raider', 'engine');
+  improveBlueprint(tweaked, 'chrome_raider', 'engine');
   tweaked.state.improved!.chrome_raider.push('gyros');
   return parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!;
 }
@@ -169,32 +182,30 @@ function tweakUndone() {
 test('a campaign goes on without the signature of a ship that a tweak has left without one', () => {
   const { tweaked } = signaturesTweakedAway();
   assert.deepEqual(
-    [tweaked.choices.map((i) => i.id), tweaked.builtOf('chrome_raider')],
+    [improvementChoices(tweaked).map((i) => i.id), builtOf(tweaked, 'chrome_raider')],
     [['engine'], improved(unsigned([raider])[0], [])],
   );
 });
 
 test('the room of a signature that a tweak has taken away is kept', () => {
   const { tweaked } = signaturesTweakedAway();
-  assert.equal(tweaked.roomLeft('chrome_raider'), 2);
-  assert.ok(tweaked.improve('chrome_raider', 'engine'));
+  assert.equal(roomLeft(tweaked, 'chrome_raider'), 2);
+  assert.ok(improveBlueprint(tweaked, 'chrome_raider', 'engine'));
   tweaked.state.improved!.chrome_raider.push('gyros');
-  assert.ok(!tweaked.canImprove('chrome_raider', 'gyros'));
-  assert.equal(tweaked.roomLeft('chrome_raider'), 0);
+  assert.ok(!canImprove(tweaked, 'chrome_raider', 'gyros'));
+  assert.equal(roomLeft(tweaked, 'chrome_raider'), 0);
 });
 
 test('a ship has its signature again once the tweak is gone', () => {
   assert.deepEqual(
-    tweakUndone()
-      .improvementsOf('chrome_raider')
-      .map((i) => i.id),
+    improvementsOn(tweakUndone(), 'chrome_raider').map((i) => i.id),
     ['signature:chrome_raider', 'engine', 'gyros'],
   );
 });
 
 test('a signature is on offer again once the tweak is gone', () => {
   assert.deepEqual(
-    tweakUndone().choices.map((i) => i.id),
+    improvementChoices(tweakUndone()).map((i) => i.id),
     ['signature:iron_swarm', 'gyros'],
   );
 });

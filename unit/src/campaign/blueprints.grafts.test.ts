@@ -1,4 +1,4 @@
-// Grafts: the special of one ship in place of another's, as an improvement of a blueprint in a campaign (src/campaign/campaign.ts).
+// Grafts: the special of one ship in place of another's, as an improvement of a blueprint in a campaign (src/campaign/blueprints.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -22,6 +22,14 @@ import {
   swarm,
   upgrades,
 } from './campaign.set-up.ts';
+import {
+  canImprove,
+  improveBlueprint,
+  improvementChoices,
+  improvementsOn,
+  roomLeft,
+} from '../../../src/campaign/blueprints.ts';
+import { builtOf } from '../../../src/campaign/fleet.ts';
 
 const nova = shipById(ships, 'nova_ascendant'),
   CLAW = 'graft:scrap_crusher';
@@ -37,14 +45,14 @@ function clawOffered() {
 /** The Chrome Raider got it. */
 function raiderGrafted() {
   const c = clawOffered();
-  assert.ok(c.improve('chrome_raider', CLAW));
+  assert.ok(improveBlueprint(c, 'chrome_raider', CLAW));
   return c;
 }
 
 test("a graft can't go to the ship that it comes from", () => {
   const c = clawOffered();
   assert.deepEqual(
-    ['chrome_raider', 'scrap_crusher'].map((id) => c.canImprove(id, CLAW)),
+    ['chrome_raider', 'scrap_crusher'].map((id) => canImprove(c, id, CLAW)),
     [true, false],
   );
 });
@@ -57,19 +65,19 @@ test('a graft gives a blueprint the special of another in place of its own, and 
       description: 'Flies with the special of the Scrap Crusher, in place of its own.',
     };
   assert.deepEqual(
-    [c.builtOf('chrome_raider'), c.roomLeft('chrome_raider')],
+    [builtOf(c, 'chrome_raider'), roomLeft(c, 'chrome_raider')],
     [improved(clawed, [improvementOf(c, 'focus')]), 0],
   );
 });
 
 test('what else a blueprint has makes its grafted special better', () => {
   const c = raiderGrafted();
-  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, clawSpecial().energyCost! * 0.85);
+  assert.equal(builtOf(c, 'chrome_raider').secondary!.energyCost, clawSpecial().energyCost! * 0.85);
 });
 
 test('a graft is still there after a reload', () => {
   const kept = readUpgraded(raiderGrafted())!;
-  assert.equal(kept.builtOf('chrome_raider').secondary!.name, clawSpecial().name);
+  assert.equal(builtOf(kept, 'chrome_raider').secondary!.name, clawSpecial().name);
 });
 
 test('a graft changes nothing of the ship that others fly', () => {
@@ -100,7 +108,7 @@ function anyGraft() {
   const may = (ship: string, graft: string, improvements: string[] = []) => {
     c.state.blueprints = ships.map((s) => s.id);
     Object.assign(c.state, { offers: [[graft]], improved: { [ship]: improvements } });
-    return c.canImprove(ship, graft);
+    return canImprove(c, ship, graft);
   };
   return { c, may };
 }
@@ -207,7 +215,9 @@ function graftsOffered(
     c = atStation(gives, { ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts } }, from);
   c.state.turn = turn;
   c.act(0);
-  return c.choices.filter((i) => i.graft).map((i) => i.graft!.from.id);
+  return improvementChoices(c)
+    .filter((i) => i.graft)
+    .map((i) => i.graft!.from.id);
 }
 /** The same for each of 40 turns. */
 const over40Turns = (chance: number, gives?: CampaignGift) =>
@@ -252,7 +262,7 @@ function graftWaiting() {
   const c = offered('engine');
   c.state.improved = { iron_swarm: ['armor'], chrome_raider: ['engine', 'gyros'] };
   c.state.offers!.push(['graft:chrome_raider', 'armor']);
-  assert.ok(c.improve('iron_swarm', 'engine'));
+  assert.ok(improveBlueprint(c, 'iron_swarm', 'engine'));
   return c;
 }
 /** The Iron Swarm has that graft since. */
@@ -296,17 +306,17 @@ test('a graft that no blueprint can take stays on offer', () => {
 test('a graft that waited can go to a blueprint that can take it', () => {
   const c = graftWaiting();
   c.state.blueprints.push('starwing_brawler');
-  assert.ok(c.canImprove('starwing_brawler', 'graft:chrome_raider'));
+  assert.ok(canImprove(c, 'starwing_brawler', 'graft:chrome_raider'));
 });
 
 test('a ship whose graft has lost its special flies with its own', () => {
   const bare = readBare(swarmGrafted());
-  assert.equal(bare.builtOf('iron_swarm').secondary!.name, swarm.secondary!.name);
+  assert.equal(builtOf(bare, 'iron_swarm').secondary!.name, swarm.secondary!.name);
 });
 
 test('a graft is back once its special is', () => {
   const bare = readBare(swarmGrafted());
-  assert.equal(readUpgraded(bare)!.builtOf('iron_swarm').secondary!.name, 'Jump Drive');
+  assert.equal(builtOf(readUpgraded(bare)!, 'iron_swarm').secondary!.name, 'Jump Drive');
 });
 
 // (Or there would be two grafts once the ship is back.)
@@ -314,10 +324,10 @@ test('a graft whose ship is gone is kept in the save, and still takes its room',
   const c = raiderTakenAway();
   assert.deepEqual(
     [
-      c.improvementsOf('iron_swarm'),
-      c.roomLeft('iron_swarm'),
-      c.canImprove('iron_swarm', 'graft:talon_interceptor'),
-      c.canImprove('iron_swarm', 'armor'),
+      improvementsOn(c, 'iron_swarm'),
+      roomLeft(c, 'iron_swarm'),
+      canImprove(c, 'iron_swarm', 'graft:talon_interceptor'),
+      canImprove(c, 'iron_swarm', 'armor'),
     ],
     [[], 3, false, true],
   );
@@ -335,5 +345,5 @@ function racerWithGoneGraft() {
 }
 
 test('a signature does not change the special of a graft that is gone', () => {
-  assert.ok(!racerWithGoneGraft().canImprove('grid_racer', 'signature:grid_racer'));
+  assert.ok(!canImprove(racerWithGoneGraft(), 'grid_racer', 'signature:grid_racer'));
 });

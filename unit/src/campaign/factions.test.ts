@@ -33,6 +33,8 @@ import { upgraded } from '../../../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { placeOf } from './state.set-up.ts';
+import { learnBlueprint } from '../../../src/campaign/blueprints.ts';
+import { builtOf, costOf, shortOf } from '../../../src/campaign/fleet.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -172,7 +174,7 @@ test('the ship that is chosen first joins the fleet with a full crew, and more c
     n = c.state.fleet.length,
     got = pickShip(c, 'kharr_raptor')!;
   assert.deepEqual([got.blueprints, got.joined, f.step], [['kharr_raptor'], ['kharr_raptor'], 1]);
-  assert.deepEqual(c.state.fleet.slice(n), [{ id: 'kharr_raptor', crew: c.builtOf('kharr_raptor').crew }]);
+  assert.deepEqual(c.state.fleet.slice(n), [{ id: 'kharr_raptor', crew: builtOf(c, 'kharr_raptor').crew }]);
   assert.ok(known(c, 'kharr_raptor') && !known(c, 'variable_kestrel'));
   assert.equal(shipPick(c), null);
 });
@@ -181,7 +183,7 @@ test('the ship that joins an ark with a cradle has crew for its larger bunks', (
   const { c } = choosing();
   equip(c, { cradle: 2 });
   pickShip(c, 'kharr_raptor');
-  assert.equal(c.shortOf(c.state.fleet.at(-1)!), 0);
+  assert.equal(shortOf(c, c.state.fleet.at(-1)!), 0);
 });
 
 test('a fight lost earns nothing', () => {
@@ -280,8 +282,8 @@ test('several steps at once are gone through one by one', () => {
 function smallKnown() {
   const c = galaxy(),
     [captains] = factionsOf(c);
-  c.learnFrom('variable_kestrel');
-  c.learnFrom('kharr_raptor');
+  learnBlueprint(c, 'variable_kestrel');
+  learnBlueprint(c, 'kharr_raptor');
   captains.trust = steps.small;
   return { c, captains };
 }
@@ -305,13 +307,13 @@ test('if the ark can build all the ships that they share, one joins the fleet', 
 
 test('ships that the ark can build already are left out', () => {
   const { c } = middleNext();
-  c.learnFrom('ravager_hulk');
+  learnBlueprint(c, 'ravager_hulk');
   assert.deepEqual(offeredShips(c), ['scrap_crusher', 'red_marlin']);
 });
 
 test('at a later step too, one joins the fleet if the ark can build them all', () => {
   const { c } = middleNext();
-  for (const id of ['ravager_hulk', 'scrap_crusher', 'red_marlin']) c.learnFrom(id);
+  for (const id of ['ravager_hulk', 'scrap_crusher', 'red_marlin']) learnBlueprint(c, id);
   assert.deepEqual(
     [shipPick(c)!.ships.length, pickShip(c, 'red_marlin')!.joined],
     [3, ['red_marlin']],
@@ -564,12 +566,12 @@ for (const [size, id] of [
   test(`a ${size} ship is stronger in the campaign`, () => {
     const c = galaxy(),
       plain = shipById(ships, id);
-    assert.deepEqual(c.builtOf(id), upgraded(plain, shipped.sizes[size].multiply));
-    assert.ok(c.builtOf(id).crew > plain.crew);
+    assert.deepEqual(builtOf(c, id), upgraded(plain, shipped.sizes[size].multiply));
+    assert.ok(builtOf(c, id).crew > plain.crew);
   });
 
   test(`a ${size} ship takes more metal to build than its balance score`, () => {
-    assert.equal(galaxy().costOf(id).metal, Math.ceil(shipById(ships, id).score * shipped.sizes[size].metal));
+    assert.equal(costOf(galaxy(), id).metal, Math.ceil(shipById(ships, id).score * shipped.sizes[size].metal));
   });
 }
 
@@ -580,13 +582,13 @@ test("the ships that the Dominion flies are as strong for their size as the play
   attack(c, at);
   assert.deepEqual(
     c.fight!.teamFleets[1].map((s) => s.crew),
-    [c.builtOf('basilica_dreadnought').crew],
+    [builtOf(c, 'basilica_dreadnought').crew],
   );
 });
 
 test('a campaign that sets off with a great ship has the whole of its larger crew aboard', () => {
   const c = Campaign.start(shipped, ships, 3, [], { from: { ...shipped.starts[0], ships: ['dawnstar_battleship'] } });
-  assert.equal(c.state.fleet[0].crew, c.builtOf('dawnstar_battleship').crew);
+  assert.equal(c.state.fleet[0].crew, builtOf(c, 'dawnstar_battleship').crew);
 });
 
 test('great ships of the Dominion can fly beside the flagship', () => {
@@ -600,7 +602,7 @@ test('great ships of the Dominion can fly beside the flagship', () => {
 
 test("a price that comes out even isn't rounded up", () => {
   const dear = ships.map((s) => (s.id === 'concord_explorer' ? { ...s, score: 50 } : s));
-  assert.equal(Campaign.start(shipped, dear, 3).costOf('concord_explorer').metal, 55);
+  assert.equal(costOf(Campaign.start(shipped, dear, 3), 'concord_explorer').metal, 55);
 });
 
 /** A campaign as it was kept before the larger ships were stronger: every middle and great ship in its fleet, with this share of the crew it had then. */
@@ -614,14 +616,14 @@ function before(share: number): Campaign {
 test('the larger ships of a campaign from before they were stronger still have a full crew', () => {
   const c = before(1);
   assert.deepEqual(
-    c.state.fleet.filter((s) => c.shortOf(s)),
+    c.state.fleet.filter((s) => shortOf(c, s)),
     [],
   );
 });
 
 test('a damaged ship in such a campaign is still damaged, about as much as it was', () => {
   const c = before(0.5);
-  for (const s of c.state.fleet) assert.ok(Math.abs(s.crew - c.builtOf(s.id).crew / 2) <= 2, `${s.id}: ${s.crew}`);
+  for (const s of c.state.fleet) assert.ok(Math.abs(s.crew - builtOf(c, s.id).crew / 2) <= 2, `${s.id}: ${s.crew}`);
 });
 
 /** A campaign as it was kept before the larger ships were stronger, in the quest that lends it this ship. */
@@ -639,7 +641,7 @@ function borrowing(c: Campaign, id: string): Campaign {
 test('a borrowed ship of a quest in such a campaign still has a full crew', () => {
   const c = galaxy(),
     again = borrowing(c, 'hive_kraken');
-  assert.equal(questsOf(again)[0].crew, c.builtOf('hive_kraken').crew);
+  assert.equal(questsOf(again)[0].crew, builtOf(c, 'hive_kraken').crew);
 });
 
 test('crews are made larger only once', () => {
@@ -654,14 +656,14 @@ function improvedBefore(): Campaign {
   const { sized: _, ...old } = Campaign.start(shipped, ships, 3, upgrades).state,
     improvedAll = { ...old, improved: Object.fromEntries(large.map((s) => [s.id, ['armor', 'bunks', 'bunks']])) };
   const then = new Campaign({ ...shipped, sizes }, ships, improvedAll, upgrades),
-    fleet = large.map((s) => ({ id: s.id, crew: then.builtOf(s.id).crew }));
+    fleet = large.map((s) => ({ id: s.id, crew: builtOf(then, s.id).crew }));
   return parseCampaign(JSON.stringify({ ...improvedAll, fleet }), shipped, ships, upgrades)!;
 }
 
 test('larger ships whose blueprints were improved for more crew still have a full one too', () => {
   const c = improvedBefore();
   assert.deepEqual(
-    c.state.fleet.filter((s) => c.shortOf(s)),
+    c.state.fleet.filter((s) => shortOf(c, s)),
     [],
   );
 });

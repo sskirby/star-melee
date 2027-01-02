@@ -4,7 +4,7 @@
 //
 // A step is of one kind: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
-// (src/config/campaign-types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/campaign-words.ts), and what begins and ends it here.
+// (src/config/campaign-types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/map-actions.ts), and what begins and ends it here.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { hasModsToOffer } from './ark-mods.ts';
@@ -21,6 +21,8 @@ import type {
 } from '../config/campaign-types.ts';
 import type { FittedShip } from '../config/types.ts';
 import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
+import { hasRoomToImprove } from './blueprints.ts';
+import { builtOf, bunksOf, shipsToLearn } from './fleet.ts';
 
 /** A quest that somebody calls for. */
 export interface Call {
@@ -140,8 +142,8 @@ const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
   const given = gifts(card);
   return (
     (!given.some((g) => g.mods) || hasModsToOffer(c)) &&
-    (!given.some((g) => g.blueprints) || c.newShips().length > 0) &&
-    (!given.some((g) => g.rareImprovements) || c.hasRoomToImprove)
+    (!given.some((g) => g.blueprints) || shipsToLearn(c).length > 0) &&
+    (!given.some((g) => g.rareImprovements) || hasRoomToImprove(c))
   );
 };
 
@@ -194,13 +196,13 @@ const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean =>
 function hasShip(c: Campaign, { ship, score }: CampaignQuest): boolean {
   if (ship === undefined) return true;
   if (ship === 'lost') return !!c.state.wrecked?.length;
-  return ship === 'new' ? c.newShips(score).length > 0 : c.newShips().some((s) => s.id === ship);
+  return ship === 'new' ? shipsToLearn(c, score).length > 0 : shipsToLearn(c).some((s) => s.id === ship);
 }
 
 /** That ship (id). */
 function rollShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
   if (ship === 'lost') return c.state.wrecked!.at(-1);
-  return ship === 'new' ? c.shuffle(c.newShips(score), QUEST_SEED)[0].id : ship;
+  return ship === 'new' ? c.shuffle(shipsToLearn(c, score), QUEST_SEED)[0].id : ship;
 }
 
 /** Is what somebody calls for still to be had, or has the player done without it meanwhile? */
@@ -332,7 +334,7 @@ export function walkAway(c: Campaign, q: QuestState): Outcome | null {
 
 /** The ship that a quest is about, with the crew it has left. */
 export function borrowed(c: Campaign, { ship, crew = Infinity }: QuestState): FittedShip {
-  const built = c.builtOf(ship!);
+  const built = builtOf(c, ship!);
   return { ...built, aboard: Math.min(built.crew, crew) };
 }
 
@@ -365,7 +367,7 @@ function bringPrize(c: Campaign, q: QuestState, gift: CampaignGift): Outcome {
     weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
   if (gift.ship && q.ship)
-    c.state.fleet.push({ id: q.ship, crew: q.crew === undefined ? c.bunksOf(q.ship) : borrowed(c, q).aboard! });
+    c.state.fleet.push({ id: q.ship, crew: q.crew === undefined ? bunksOf(c, q.ship) : borrowed(c, q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
   return {
     ...came,
