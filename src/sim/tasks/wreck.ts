@@ -153,7 +153,7 @@ export function bringInIfThroughGate(world: World, h: Wreck): void {
   winOrPlaceNext(world, side, world.tug!.wins);
 }
 
-/** This side has one more wreck, and wins if that is as many as it takes (`needed`). Otherwise the next one is there, unless it has no ships left. */
+/** This side has one more wreck, and wins if that is as many as it takes (`needed`). Otherwise the next one is placed. Neither happens for a side with no ships left. */
 export function winOrPlaceNext(world: World, side: Side, needed = 1): void {
   if (!world.sidesLeft().includes(side)) return; // (its last ship was lost just now, and with that the fight)
   if (towedIn(world, side) < needed) return placeWreck(world, world.tug!);
