@@ -16,7 +16,7 @@ import {
   type Record,
 } from '../../../tools/testing/untested-record.ts';
 
-const RUN = { tried: 196, unnoticed: 85, places: 34, unfinished: 80, leftAlone: 0, minutes: 20 };
+const RUN = { tried: 196, unnoticed: 85, unfinished: 80, leftAlone: 0, minutes: 20 };
 /** What a review made of a run that didn't get around to everything. */
 const RECORD: Record = { run: RUN, findings: 3, valid: 2, missed: 1 };
 const FINISHED: Record = {
@@ -27,10 +27,14 @@ const FINISHED: Record = {
 };
 const SKIPPED: Record = { ...RECORD, run: { ...RUN, leftAlone: 3 } };
 const ONE_OF_EACH: Record = {
-  run: { tried: 1, unnoticed: 1, places: 1, unfinished: 1, leftAlone: 1, minutes: 1 },
+  run: { tried: 1, unnoticed: 1, unfinished: 1, leftAlone: 1, minutes: 1 },
   findings: 1,
   valid: 1,
   missed: 1,
+};
+const ONE_PLACE: Record = {
+  ...FINISHED,
+  run: { tried: 9, unnoticed: 1, places: 1, unfinished: 0, leftAlone: 0, minutes: 2 },
 };
 const NO_LIST: Record = { run: 'No test to run: name some with --tests', findings: 0, valid: 0, missed: 2 };
 
@@ -43,8 +47,12 @@ test('the lines on a pull request say what was tried and what came of it', () =>
   );
 });
 
-test('they say how many missed breaks some tests did not get to', () => {
-  assertSays(textOf(RECORD), "- **Not fully checked:** 80 of the 85 missed breaks, which slower tests didn't get to\n");
+test('breaks that some tests did not get to are counted apart from the others', () => {
+  assertSays(
+    textOf(RECORD),
+    '- **Breaks:** 116 tried, 111 caught, 5 missed\n',
+    '- **Not fully checked:** 80 more breaks, missed by the fast tests but not tried by all the slower ones\n',
+  );
 });
 
 test('they say how many changed files were skipped', () => {
@@ -59,6 +67,7 @@ for (const [what, record] of Object.entries({
   'a run that got around to everything': FINISHED,
   'a run that ran out of time': RECORD,
   'a run that skipped files': SKIPPED,
+  'a run with one place': ONE_PLACE,
   'a run with one of each': ONE_OF_EACH,
   'a run without a list': NO_LIST,
 })) {
@@ -74,7 +83,7 @@ const OLD =
     '**Mutation testing**: no list (No test to run: name some with --tests); findings from it: 0, valid: 0, valid ones it missed: 2';
 
 test('a record in the old words is still read', () => {
-  assert.deepEqual(recordOf(`${OLD}\r\n\r\nFixes the flak gun.`), RECORD);
+  assert.deepEqual(recordOf(`${OLD}\r\n\r\nFixes the flak gun.`), { ...RECORD, run: { ...RUN, places: 34 } });
 });
 
 test('one without a list in the old words is still read', () => {
@@ -103,7 +112,8 @@ test('the record goes below the stamps', () => {
 });
 
 test('the totals of a run are found at the end of what it printed', () => {
-  assert.deepEqual(runIn(`Breaking src/ai/ai.ts\n${recordLine(RUN)}\n`), RUN);
+  const totals = { ...RUN, places: 34 };
+  assert.deepEqual(runIn(`Breaking src/ai/ai.ts\n${recordLine(totals)}\n`), totals);
 });
 
 test('a run without a list is recorded with the reason it gave', () => {
@@ -129,7 +139,7 @@ test('the sum says how many of the valid findings the lists had, also where ther
 test('the sum adds up what the runs did', () => {
   assert.equal(
     said(RECORD, RECORD, NO_LIST)[0],
-    '3 pull requests, 2 with a list: 392 breaks tried, 170 unnoticed at 68 places, 40 minutes',
+    '3 pull requests, 2 with a list: 392 breaks tried, 170 unnoticed, 40 minutes',
   );
 });
 

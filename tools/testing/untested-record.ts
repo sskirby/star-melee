@@ -18,9 +18,12 @@ import { parseArgs } from 'node:util';
 import { byUs, GH_FROM, REPO } from '../pull-requests/stamp.ts';
 import { recordIn, type Totals } from './untested.ts';
 
+/** What a run did. Its `places` are of all unnoticed breaks together, so they are only recorded if each of those was tried by every test. */
+type Run = Omit<Totals, 'places'> & { places?: number };
+
 /** What is recorded of a run: what it did, or why it came to no list, and what the review made of it. */
 export interface Record {
-  run: Totals | string;
+  run: Run | string;
   findings: number;
   valid: number;
   missed: number;
@@ -38,12 +41,15 @@ export function textOf({ run, findings, valid, missed }: Record): string {
   ).join('\n');
 }
 
-/** What a run did, and what it didn't get around to, if anything. */
-function runLines({ tried, unnoticed, places, unfinished, leftAlone }: Totals): string[] {
+/** What a run did, and what it didn't get around to, if anything. Each break is counted on one line only. */
+function runLines({ tried, unnoticed, places, unfinished, leftAlone }: Run): string[] {
+  const where = unfinished || places === undefined ? '' : ` (in ${places} ${places === 1 ? 'place' : 'places'})`;
   return [
-    `- **Breaks:** ${tried} tried, ${tried - unnoticed} caught, ${unnoticed} missed (in ${places} ${places === 1 ? 'place' : 'places'})`,
+    `- **Breaks:** ${tried - unfinished} tried, ${tried - unnoticed} caught, ${unnoticed - unfinished} missed${where}`,
     ...(unfinished
-      ? [`- **Not fully checked:** ${unfinished} of the ${unnoticed} missed breaks, which slower tests didn't get to`]
+      ? [
+          `- **Not fully checked:** ${unfinished} more ${unfinished === 1 ? 'break' : 'breaks'}, missed by the fast tests but not tried by all the slower ones`,
+        ]
       : []),
     ...(leftAlone
       ? [
@@ -71,16 +77,16 @@ export function recordOf(body: string): Record | undefined {
 }
 
 /** What `runLines` wrote, with the minutes above it. */
-function totalsOf(text: string): Totals | undefined {
+function totalsOf(text: string): Run | undefined {
   const minutes = /, (\d+) min$/m.exec(text),
-    breaks = /^- \*\*Breaks:\*\* (\d+) tried, \d+ caught, (\d+) missed \(in (\d+) places?\)$/m.exec(text);
+    breaks = /^- \*\*Breaks:\*\* (\d+) tried, \d+ caught, (\d+) missed(?: \(in (\d+) places?\))?$/m.exec(text);
   if (!minutes || !breaks) return undefined;
-  const [tried, unnoticed, places] = breaks.slice(1).map(Number);
+  const unfinished = Number(/^- \*\*Not fully checked:\*\* (\d+) /m.exec(text)?.[1] ?? 0);
   return {
-    tried,
-    unnoticed,
-    places,
-    unfinished: Number(/^- \*\*Not fully checked:\*\* (\d+) /m.exec(text)?.[1] ?? 0),
+    tried: Number(breaks[1]) + unfinished,
+    unnoticed: Number(breaks[2]) + unfinished,
+    ...(breaks[3] && { places: Number(breaks[3]) }),
+    unfinished,
     leftAlone: Number(/^- \*\*Files skipped:\*\* (\d+) /m.exec(text)?.[1] ?? 0),
     minutes: Number(minutes[1]),
   };
@@ -130,14 +136,14 @@ function placeIn(lines: string[]): { from: number; to: number } {
 export function sumOf(records: { number: number; record: Record }[]): string {
   if (!records.length) return 'No pull request with a record.';
   const runs = records.flatMap(({ number, record: { run } }) => (typeof run === 'string' ? [] : [{ number, ...run }])),
-    of = (what: keyof Totals) => total(runs.map((r) => r[what]));
+    of = (what: 'tried' | 'unnoticed' | 'minutes') => total(runs.map((r) => r[what]));
   const findings = total(records.map((r) => r.record.findings)),
     valid = total(records.map((r) => r.record.valid)),
     missed = total(records.map((r) => r.record.missed));
   const unfinished = runs.filter((r) => r.unfinished || r.leftAlone),
     without = records.filter((r) => typeof r.record.run === 'string');
   return [
-    `${records.length} pull requests, ${runs.length} with a list: ${of('tried')} breaks tried, ${of('unnoticed')} unnoticed at ${of('places')} places, ${of('minutes')} minutes`,
+    `${records.length} pull requests, ${runs.length} with a list: ${of('tried')} breaks tried, ${of('unnoticed')} unnoticed, ${of('minutes')} minutes`,
     `Of ${findings} findings from the lists, ${valid} were valid${share(valid, findings)}`,
     `Of ${valid + missed} valid findings about untested code, the lists had ${valid}${share(valid, valid + missed)}`,
     `Not finished: ${unfinished.map((r) => `#${r.number} (${[r.unfinished && `${r.unfinished} breaks`, r.leftAlone && `${r.leftAlone} files`].filter(Boolean).join(', ')})`).join(', ') || 'none'}`,
