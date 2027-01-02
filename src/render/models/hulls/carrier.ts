@@ -1,414 +1,294 @@
-// Long armoured carrier: a blunt faceted head, a neck of bare machinery under
-// curved armour ribs, twin flight pods open at the bow with lit landing decks
-// inside and launch tubes down their outer flanks, flak turrets everywhere,
-// and an engine block of armoured drums.
+// Carrier: a flat-topped hull with two parallel runways. Each starts at the lit door of a low hangar of its own at the
+// stern, and the stepped bridge stands between the two. A launch port opens in either flank, and flak guns line the edges.
 
 import * as THREE from 'three';
 import { NAV, PI } from './kit.ts';
-import type { HullBuilder } from './kit.ts';
-import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
+import type { Engine, HullBuilder, Toolkit } from './kit.ts';
+import { dish, hatch, mast, plate, row, steel, vent } from '../parts.ts';
+import { bothHalves, drawnIn, slopedBlock } from '../shapes.ts';
+
+type Line = [number, number][];
+
+/** Heights: the bottom of the hull, the underside of the flight deck, and the deck itself. */
+const KEEL = -0.2,
+  UNDERSIDE = 0.03,
+  DECK = 0.11;
+/** How far out the hull's flanks are, which the launch ports open in. */
+const FLANK = 0.3;
+/** The runways: how far out their middle is, how wide they are, and where they start and end. */
+const RUNWAY_Y = 0.245,
+  RUNWAY_WIDTH = 0.19,
+  DOOR_X = -0.3,
+  RUNWAY_END = 0.96;
+/** Where the bridge's bow is, and how high it is at its two steps. */
+const BRIDGE_X = 0.14,
+  LOWER_DECKS = DECK + 0.11,
+  ROOF = DECK + 0.21;
+/** How high the hangars are. */
+const HANGAR_ROOF = DECK + 0.14;
+
+type Paints = Record<'hull' | 'pale' | 'worn' | 'orange' | 'metal' | 'black' | 'lit', THREE.Material>;
 
 export const carrier: HullBuilder = (m, k) => {
   const g = new THREE.Group();
-  const shade = (f: number) => k.hull(new THREE.Color(m.color).multiplyScalar(f));
-  const H = k.hull(m.color),
-    pale = shade(1.12),
-    worn = shade(0.68),
-    A = k.hull(m.accent);
-  const metal = steel(k),
-    black = k.dark({ color: '#15181c' });
-
-  // The head: an upper and a lower jaw with a lit band of decks between, stepping up to a ridge.
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [1.06, 0],
-        [1.04, 0.13],
-        [0.95, 0.215],
-        [0.64, 0.27],
-        [0.47, 0.19],
-        [0.45, 0],
-      ]),
-      0.05,
-      0.03,
-    ),
-    worn,
-    [0, 0, -0.08],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [1.04, 0],
-        [1.02, 0.13],
-        [0.94, 0.21],
-        [0.64, 0.265],
-        [0.44, 0.17],
-        [0.44, 0],
-      ]),
-      0.1,
-      0.01,
-    ),
-    black,
-    [0, 0, 0],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [1.07, 0],
-        [1.05, 0.13],
-        [0.95, 0.22],
-        [0.64, 0.275],
-        [0.47, 0.2],
-        [0.45, 0],
-      ]),
-      0.05,
-      0.03,
-    ),
-    H,
-    [0, 0, 0.07],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.98, 0],
-        [0.965, 0.1],
-        [0.88, 0.165],
-        [0.64, 0.2],
-        [0.5, 0.14],
-        [0.48, 0],
-      ]),
-      0.03,
-      0.015,
-    ),
-    pale,
-    [0, 0, 0.14],
-    g,
-  );
-  // Painted armour in four plates either side of the ridge, with bare seams between.
-  plate(
-    k,
-    g,
-    [
-      [0.94, 0.03],
-      [0.93, 0.085],
-      [0.87, 0.135],
-      [0.8, 0.145],
-      [0.8, 0.03],
-    ],
-    0.165,
-    0.014,
-    A,
-  );
-  plate(
-    k,
-    g,
-    [
-      [0.78, 0.03],
-      [0.78, 0.148],
-      [0.65, 0.17],
-      [0.58, 0.135],
-      [0.58, 0.03],
-    ],
-    0.165,
-    0.014,
-    A,
-  );
-  k.mesh(k.rbox(0.44, 0.036, 0.04, 0.01), H, [0.75, 0, 0.175], g);
-  row(k, g, [0.93, 0, 0.196], [0.58, 0, 0.196], 9, [0.014, 0.05, 0.01], metal);
-
-  // The neck: a dark core, curved ribs of armour over it, a trunk of cable along the top.
-  k.mesh(
-    k.lathe(
-      [
-        [-0.66, 0],
-        [-0.66, 0.165],
-        [0.5, 0.165],
-        [0.5, 0],
-      ],
-      24,
-    ),
-    black,
-    [0, 0, 0],
-    g,
-  ).scale.z = 0.72;
-  const rib = k.lathe(
-    [
-      [-0.031, 0.16],
-      [-0.031, 0.2],
-      [-0.02, 0.215],
-      [0.02, 0.215],
-      [0.031, 0.2],
-      [0.031, 0.16],
-    ],
-    32,
-  );
-  for (let i = 0; i < 12; i++) {
-    const x = 0.4 - i * 0.084;
-    if (i === 5 || i === 6) continue; // the tower's saddle
-    k.mesh(rib, i % 4 === 3 ? worn : H, [x, 0, 0], g).scale.z = 0.74;
-    for (const side of [1, -1])
-      k.mesh(new THREE.BoxGeometry(0.03, 0.022, 0.03), metal, [x - 0.042, side * 0.165, 0.05], g);
-  }
-  k.mesh(k.rbox(1.02, 0.07, 0.035, 0.01), worn, [-0.09, 0, 0.158], g);
-  for (const y of [0.022, -0.022])
-    pipe(
-      k,
-      g,
-      [
-        [0.44, y, 0.176],
-        [0.12, y, 0.18],
-      ],
-      0.007,
-    );
-  row(k, g, [0.38, 0, 0.18], [0.18, 0, 0.18], 5, [0.016, 0.075, 0.016], A);
-
-  // Command tower on its saddle: stepped decks, a lit bridge under a brow, aerials.
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.045, 0],
-        [0.04, 0.13],
-        [0, 0.17],
-        [-0.12, 0.17],
-        [-0.15, 0.13],
-        [-0.15, 0],
-      ]),
-      0.03,
-      0.012,
-    ),
-    worn,
-    [0, 0, 0.14],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.01, 0],
-        [0, 0.08],
-        [-0.03, 0.105],
-        [-0.13, 0.105],
-        [-0.145, 0.07],
-        [-0.145, 0],
-      ]),
-      0.05,
-      0.012,
-    ),
-    H,
-    [0, 0, 0.19],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [-0.01, 0],
-        [-0.02, 0.06],
-        [-0.05, 0.075],
-        [-0.12, 0.075],
-        [-0.12, 0],
-      ]),
-      0.03,
-      0.012,
-    ),
-    pale,
-    [0, 0, 0.245],
-    g,
-  );
-  k.windows(g, [0.022, -0.065, 0.2], [0.022, 0.065, 0.2], 8, 0.01);
-  mast(k, g, [-0.1, 0, 0.265], 0.1, 3);
-  dish(k, g, [-0.05, 0.045, 0.265], 0.024, 0.6);
-
-  // Engine block: a wide armoured box, four drums bulging through it, and machinery between them.
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [-0.6, 0],
-        [-0.62, 0.17],
-        [-0.7, 0.235],
-        [-0.9, 0.235],
-        [-0.95, 0.2],
-        [-0.95, 0],
-      ]),
-      0.13,
-      0.02,
-    ),
-    worn,
-    [0, 0, 0],
-    g,
-  );
-  k.mesh(k.rbox(0.06, 0.4, 0.17, 0.02), black, [-0.96, 0, 0], g);
-  for (const y of [0.115, -0.115]) {
-    for (const z of [0.05, -0.055]) {
-      k.mesh(
-        k.lathe(
-          [
-            [-1.0, 0.07],
-            [-1.0, 0.088],
-            [-0.96, 0.094],
-            [-0.72, 0.094],
-            [-0.66, 0.075],
-            [-0.64, 0],
-          ],
-          28,
-        ),
-        H,
-        [0, y, z],
-        g,
-      );
-      if (z > 0)
-        for (const x of [-0.75, -0.94])
-          k.mesh(
-            k.lathe(
-              [
-                [-0.012, 0.09],
-                [-0.012, 0.1],
-                [0.012, 0.1],
-                [0.012, 0.09],
-              ],
-              28,
-            ),
-            x < -0.9 ? A : metal,
-            [x, y, z],
-            g,
-          );
-    }
-    for (let i = 0; i < 7; i++) {
-      // cooling fins over each drum
-      const a = (i - 3) * 0.28;
-      k.mesh(
-        new THREE.BoxGeometry(0.12, 0.007, 0.018),
-        metal,
-        [-0.85, y + Math.sin(a) * 0.098, 0.05 + Math.cos(a) * 0.098],
-        g,
-      ).rotation.x = -a;
-    }
-  }
-  k.mesh(k.rbox(0.28, 0.05, 0.05, 0.012), worn, [-0.8, 0, 0.1], g);
-  row(k, g, [-0.7, 0, 0.13], [-0.9, 0, 0.13], 6, [0.018, 0.04, 0.02], metal);
-  vent(k, g, [-0.63, 0.1, 0.16], 0.05, 0.08, 4);
-  vent(k, g, [-0.63, -0.1, 0.16], 0.05, 0.08, 4);
-
-  const engines = [];
+  const shade = (by: number) => k.hull(new THREE.Color(m.color).multiplyScalar(by));
+  const paints: Paints = {
+    hull: shade(1),
+    pale: shade(1.15),
+    worn: shade(0.6),
+    orange: k.hull(m.accent),
+    metal: steel(k),
+    black: k.dark({ color: '#15181c' }),
+    lit: k.glow(m.engine, 1, 0.85),
+  };
+  addHullAndDeck(k, g, paints);
+  addBridge(k, g, paints);
+  addForedeck(k, g, paints);
   for (const side of [1, -1]) {
-    k.windows(g, [1.0, side * 0.175, 0.01], [0.66, side * 0.268, 0.01], 14, 0.011);
-    k.windows(g, [1.0, side * 0.175, -0.018], [0.66, side * 0.268, -0.018], 12, 0.009);
-    k.turret(g, [0.72, side * 0.225, 0.125], 0.026, side * 0.5);
-    k.turret(g, [0.9, side * 0.185, 0.125], 0.022, side * 0.4);
-    hatch(k, g, [1.02, side * 0.06, 0.124], 0.02);
-    vent(k, g, [0.58, side * 0.2, 0.126], 0.09, 0.04, 6, side * 0.5);
-    k.turret(g, [-0.65, side * 0.195, 0.085], 0.024, side * 0.9);
-    pipe(
-      k,
-      g,
-      [
-        [-0.64, side * 0.05, 0.155],
-        [-0.7, side * 0.035, 0.12],
-        [-0.92, side * 0.035, 0.11],
-      ],
-      0.008,
-    );
-
-    // Two pylons carry the pod: a plated box, a strut in front and a cable behind.
-    for (const x of [0.25, -0.36]) {
-      k.mesh(k.rbox(0.13, 0.24, 0.07, 0.015), H, [x, side * 0.28, 0], g);
-      k.mesh(new THREE.BoxGeometry(0.05, 0.22, 0.02), A, [x, side * 0.28, 0.036], g);
-      row(k, g, [x, side * 0.2, 0.046], [x, side * 0.36, 0.046], 6, [0.09, 0.01, 0.012], metal);
-      for (const [dx, bend] of [
-        [0.075, 0.09],
-        [-0.075, -0.09],
-      ])
-        pipe(
-          k,
-          g,
-          [
-            [x + dx, side * 0.17, 0.02],
-            [x + bend, side * 0.28, 0.02],
-            [x + dx, side * 0.39, 0.02],
-          ],
-          0.01,
-        );
-    }
-
-    // The flight pod: roof and keel with an open deck between them, lit from inside.
-    const y = side * 0.5;
-    const pod: [number, number][] = [
-      [0.8, 0.075],
-      [0.75, 0.12],
-      [-0.52, 0.12],
-      [-0.6, 0.085],
-    ];
-    k.mesh(k.slab(k.mirrored(pod), 0.035, 0.018), H, [0, y, 0.06], g);
-    k.mesh(k.slab(k.mirrored(pod), 0.035, 0.018), worn, [0, y, -0.06], g);
-    k.mesh(new THREE.BoxGeometry(1.16, 0.205, 0.09), black, [0.03, y, 0], g);
-    for (const s of [1, -1]) k.mesh(k.rbox(0.16, 0.024, 0.1, 0.006), H, [0.68, y + s * 0.112, 0], g);
-    k.mesh(new THREE.BoxGeometry(0.012, 0.17, 0.05), k.glow(m.engine, 1, 0.8), [0.618, y, 0], g);
-    k.windows(g, [0.78, y - 0.05, -0.024], [0.64, y - 0.05, -0.024], 4, 0.009, m.engine);
-    k.windows(g, [0.78, y + 0.05, -0.024], [0.64, y + 0.05, -0.024], 4, 0.009, m.engine);
-    // Launch tubes along the outer flank: framed ports with a lamp over every other one.
-    row(k, g, [0.54, y + side * 0.106, 0], [-0.5, y + side * 0.106, 0], 22, [0.014, 0.032, 0.09], H);
-    k.windows(g, [0.515, y + side * 0.108, 0.014], [-0.475, y + side * 0.108, 0.014], 21, 0.01, m.engine);
-    row(k, g, [0.14, y - side * 0.106, 0], [-0.2, y - side * 0.106, 0], 9, [0.014, 0.032, 0.09], metal);
-    // On the roof: a raised spine with the painted stripe, long plates, frames across.
-    k.mesh(k.rbox(1.06, 0.1, 0.024, 0.008), worn, [0.06, y, 0.1], g);
-    for (const x of [0.36, 0.04, -0.28]) {
-      k.mesh(k.rbox(0.2, 0.05, 0.016, 0.005), A, [x, y, 0.114], g);
-      k.mesh(k.rbox(0.028, 0.23, 0.03, 0.008), metal, [x + 0.16, y, 0.102], g);
-    }
-    for (const x0 of [0.55, 0.23, -0.09, -0.41])
-      for (const s of [1, -1])
-        k.mesh(
-          k.rbox(x0 < 0 ? 0.13 : 0.25, 0.045, 0.014, 0.004),
-          pale,
-          [x0 + (x0 < 0 ? -0.02 : 0.02) - 0.02, y + s * 0.09, 0.102],
-          g,
-        );
-    for (const x of [0.68, 0.2, -0.12, -0.5])
-      k.turret(
-        g,
-        [x, y, x > 0.6 || x < -0.4 ? 0.096 : 0.108],
-        x > 0.6 || x < -0.4 ? 0.034 : 0.026,
-        x < -0.4 ? PI : side * 0.25,
-      );
-    vent(k, g, [-0.52, y - side * 0.08, 0.098], 0.08, 0.035, 5);
-    hatch(k, g, [0.7, y + side * 0.085, 0.096], 0.018);
-    k.mesh(
-      k.lathe(
-        [
-          [-0.61, 0.06],
-          [-0.61, 0.082],
-          [-0.58, 0.085],
-          [-0.55, 0.07],
-        ],
-        24,
-      ),
-      metal,
-      [0, y, 0],
-      g,
-    );
-    engines.push(k.nozzle(g, -0.6, y, 0, 0.06, 0.07));
-    k.navLight(g, [0.79, y + side * 0.09, 0.075], NAV(side), side > 0 ? 0 : 0.5);
+    addRunway(k, g, side, paints);
+    addHangar(k, g, side, paints);
+    addLaunchPort(k, g, side, paints);
+    addFlank(k, g, side, paints);
   }
-  blocks(
-    k,
-    g,
-    [
-      [-0.68, 0.205],
-      [-0.9, 0.205],
-      [-0.9, 0.24],
-      [-0.68, 0.24],
-    ],
-    0.08,
-    { cell: 0.03, height: 0.04, material: H },
-  );
-  for (const [y, z] of [
-    [0, 0],
-    [0.115, 0.05],
-    [-0.115, 0.05],
-    [0.115, -0.055],
-    [-0.115, -0.055],
-  ])
-    engines.push(k.nozzle(g, -0.99, y, z, y ? 0.066 : 0.045, 0.08));
+  const engines: Engine[] = [
+    [0.24, 0.082],
+    [0.08, 0.066],
+    [-0.08, 0.066],
+    [-0.24, 0.082],
+  ].map(([y, r]) => k.nozzle(g, -0.84, y, -0.06, r, 0.1));
   return { group: g, engines };
 };
+
+/** A block from one outline to another: how every part of the ship with sloping sides is made. */
+function addBlock(
+  k: Toolkit,
+  g: THREE.Group,
+  [foot, top]: [Line, Line],
+  [z0, z1]: [number, number],
+  material: THREE.Material,
+): void {
+  k.mesh(slopedBlock(foot, top, z0, z1), material, [0, 0, 0], g);
+}
+
+/** An outline with all its sides moved in by as much. */
+const inset = (outline: Line, by: number): Line =>
+  drawnIn(
+    outline,
+    outline.map(() => by),
+  );
+
+function addHullAndDeck(k: Toolkit, g: THREE.Group, { hull, worn }: Paints): void {
+  const waist = bothHalves([
+    [0.84, 0],
+    [0.76, 0.16],
+    [0.45, FLANK],
+    [-0.84, FLANK],
+    [-0.84, 0],
+  ]);
+  addBlock(k, g, [inset(waist, 0.06), waist], [KEEL, -0.07], worn);
+  addBlock(k, g, [waist, waist], [-0.07, UNDERSIDE + 0.02], worn);
+  // The flight deck, wider than the hull, with a notch in the bow between the runways.
+  const deck = bothHalves([
+    [0.84, 0],
+    [0.84, 0.08],
+    [0.98, 0.12],
+    [0.98, 0.34],
+    [0.88, 0.4],
+    [-0.6, 0.44],
+    [-0.9, 0.36],
+    [-0.9, 0],
+  ]);
+  addBlock(k, g, [inset(deck, 0.045), deck], [UNDERSIDE, UNDERSIDE + 0.045], hull);
+  addBlock(k, g, [deck, deck], [UNDERSIDE + 0.045, DECK], hull);
+}
+
+/** The bridge: a long lower deckhouse, a wheelhouse on it with lit windows, and its aerials and guns. */
+function addBridge(k: Toolkit, g: THREE.Group, { hull, pale, orange }: Paints): void {
+  const x = BRIDGE_X;
+  const house = bothHalves([
+    [x, 0],
+    [x - 0.06, 0.06],
+    [x - 0.26, 0.1],
+    [x - 0.96, 0.1],
+    [x - 1.02, 0.05],
+    [x - 1.02, 0],
+  ]);
+  addBlock(k, g, [house, inset(house, 0.012)], [DECK - 0.002, LOWER_DECKS], pale);
+  const wheelhouse = bothHalves([
+    [x - 0.2, 0],
+    [x - 0.23, 0.05],
+    [x - 0.34, 0.08],
+    [x - 0.62, 0.08],
+    [x - 0.62, 0],
+  ]);
+  addBlock(k, g, [wheelhouse, inset(wheelhouse, 0.014)], [LOWER_DECKS, ROOF], hull);
+  plate(
+    k,
+    g,
+    bothHalves([
+      [x - 0.28, 0],
+      [x - 0.3, 0.04],
+      [x - 0.56, 0.05],
+      [x - 0.56, 0],
+    ]),
+    ROOF + 0.005,
+    0.014,
+    orange,
+    { mirror: false },
+  );
+  k.windows(g, [x - 0.212, -0.03, DECK + 0.17], [x - 0.212, 0.03, DECK + 0.17], 5, 0.012);
+  for (const side of [1, -1]) {
+    k.windows(g, [x - 0.36, side * 0.074, DECK + 0.17], [x - 0.6, side * 0.074, DECK + 0.17], 11, 0.011);
+    k.windows(g, [x - 0.3, side * 0.095, DECK + 0.055], [x - 0.94, side * 0.095, DECK + 0.055], 21, 0.01);
+  }
+  mast(k, g, [x - 0.46, 0, ROOF + 0.01], 0.16, 3);
+  dish(k, g, [x - 0.7, 0, LOWER_DECKS], 0.05, 0.5);
+  k.turret(g, [x - 0.12, 0, LOWER_DECKS], 0.032, 0);
+  k.turret(g, [x - 0.9, 0, LOWER_DECKS], 0.036, PI);
+}
+
+/** The painted strip between the runways ahead of the bridge, with a gun and a hatch on it. */
+function addForedeck(k: Toolkit, g: THREE.Group, { orange }: Paints): void {
+  const strip = bothHalves([
+    [0.74, 0],
+    [0.7, 0.05],
+    [0.3, 0.07],
+    [0.3, 0],
+  ]);
+  plate(k, g, strip, DECK + 0.003, 0.014, orange, { mirror: false });
+  k.turret(g, [0.58, 0, DECK + 0.01], 0.036, 0);
+  hatch(k, g, [0.4, 0, DECK + 0.012], 0.04);
+}
+
+/** A runway from its hangar's door to the bow: dark, with a painted and lit edge, a dashed line down it, and two fighters on it. */
+function addRunway(k: Toolkit, g: THREE.Group, side: number, { pale, orange, black }: Paints): void {
+  const start = DOOR_X + 0.02,
+    long = RUNWAY_END - start,
+    middle = (start + RUNWAY_END) / 2,
+    y = side * RUNWAY_Y;
+  k.mesh(new THREE.BoxGeometry(long, RUNWAY_WIDTH, 0.012), black, [middle, y, DECK + 0.006], g);
+  for (const edge of [1, -1]) {
+    k.mesh(new THREE.BoxGeometry(long, 0.014, 0.02), orange, [middle, y + (edge * RUNWAY_WIDTH) / 2, DECK + 0.01], g);
+    const lamps = y + edge * (RUNWAY_WIDTH / 2 - 0.016);
+    k.windows(g, [start + 0.03, lamps, DECK + 0.013], [RUNWAY_END - 0.03, lamps, DECK + 0.013], 13, 0.009, '#ffb060');
+  }
+  row(k, g, [start + 0.05, y, DECK + 0.007], [RUNWAY_END - 0.13, y, DECK + 0.007], 11, [0.05, 0.014, 0.014], pale);
+  const bars = RUNWAY_WIDTH * 0.32;
+  row(
+    k,
+    g,
+    [RUNWAY_END - 0.045, y - bars, DECK + 0.007],
+    [RUNWAY_END - 0.045, y + bars, DECK + 0.007],
+    5,
+    [0.05, 0.017, 0.014],
+    pale,
+  );
+  for (const x of [-0.17, 0.5]) addParkedFighter(k, g, x, y, { body: pale, wings: orange });
+}
+
+function addParkedFighter(
+  k: Toolkit,
+  g: THREE.Group,
+  x: number,
+  y: number,
+  { body, wings }: { body: THREE.Material; wings: THREE.Material },
+): void {
+  const f = new THREE.Group();
+  f.position.set(x, y, DECK + 0.016);
+  f.scale.setScalar(0.058);
+  g.add(f);
+  const fuselage = bothHalves([
+      [1, 0],
+      [0.5, 0.16],
+      [-0.8, 0.22],
+      [-0.8, 0],
+    ]),
+    back = bothHalves([
+      [0.7, 0],
+      [0.4, 0.08],
+      [-0.7, 0.12],
+      [-0.7, 0],
+    ]);
+  addBlock(k, f, [fuselage, back], [0, 0.3], body);
+  const wing = k.mirrored([
+    [0.2, 0.1],
+    [-0.5, 0.8],
+    [-0.8, 0.8],
+    [-0.7, 0.1],
+  ]);
+  k.mesh(k.slab(wing, 0.06, 0.01, 1), wings, [0, 0, 0.1], f);
+}
+
+/** The low hangar that a runway starts from: sloping walls, a lit door facing ahead under a painted lintel, ribs and a gun on the roof. */
+function addHangar(k: Toolkit, g: THREE.Group, side: number, paints: Paints): void {
+  const { hull, pale, worn, orange, black, lit } = paints;
+  const y = side * RUNWAY_Y;
+  const walls = onSide(side, [
+    [DOOR_X, 0.125],
+    [DOOR_X, 0.365],
+    [-0.82, 0.365],
+    [-0.88, 0.32],
+    [-0.88, 0.16],
+    [-0.82, 0.125],
+  ]);
+  addBlock(k, g, [walls, drawnIn(walls, [0.001, 0.045, 0.045, 0.045, 0.045, 0.045])], [DECK, HANGAR_ROOF], hull);
+
+  const wide = 0.2,
+    high = 0.1;
+  k.mesh(new THREE.BoxGeometry(0.02, wide, high), black, [DOOR_X + 0.002, y, DECK + high / 2], g);
+  k.mesh(new THREE.BoxGeometry(0.008, wide * 0.9, high * 0.8), lit, [DOOR_X + 0.016, y, DECK + high / 2], g);
+  for (const post of [1, -1])
+    k.mesh(
+      k.rbox(0.07, 0.028, high + 0.03, 0.006),
+      pale,
+      [DOOR_X + 0.02, y + post * (wide / 2 + 0.012), DECK + high / 2 + 0.012],
+      g,
+    );
+  k.mesh(k.rbox(0.08, wide + 0.08, 0.032, 0.008), orange, [DOOR_X + 0.022, y, DECK + high + 0.012], g);
+  const lamps = [DOOR_X + 0.064, DECK + high + 0.014];
+  k.windows(g, [lamps[0], y - wide / 2, lamps[1]], [lamps[0], y + wide / 2, lamps[1]], 6, 0.009);
+
+  for (const x of [-0.42, -0.54, -0.66])
+    k.mesh(k.rbox(0.035, 0.14, 0.03, 0.008), x === -0.54 ? orange : worn, [x, y, HANGAR_ROOF + 0.004], g);
+  k.turret(g, [-0.76, y, HANGAR_ROOF], 0.034, side * 2.4);
+  vent(k, g, [-0.48, y, HANGAR_ROOF + 0.004], 0.07, 0.1, 4);
+}
+
+/** An outline laid out to port, on either side. */
+const onSide = (side: number, line: Line): Line => line.map(([x, y]) => [x, side * y]);
+
+/** The port in the flank that its fighters leave by: a lit opening with a ramp. */
+function addLaunchPort(k: Toolkit, g: THREE.Group, side: number, paints: Paints): void {
+  const { pale, worn, orange, black, lit } = paints;
+  const wide = 0.24,
+    ramp = 0.15,
+    at = (out: number) => side * (FLANK + out);
+  k.mesh(k.rbox(wide + 0.08, 0.06, 0.16, 0.014), pale, [0, at(0), 0], g);
+  k.mesh(new THREE.BoxGeometry(wide, 0.03, 0.09), black, [0, at(0.022), 0.004], g);
+  k.mesh(new THREE.BoxGeometry(wide * 0.94, 0.006, 0.06), lit, [0, at(0.04), 0.004], g);
+  k.mesh(k.rbox(wide, ramp, 0.022, 0.006), worn, [0, at(0.03 + ramp / 2), -0.05], g);
+  for (const end of [1, -1])
+    k.mesh(
+      new THREE.BoxGeometry(0.014, ramp * 0.9, 0.008),
+      orange,
+      [end * (wide / 2 - 0.02), at(0.03 + ramp / 2), -0.037],
+      g,
+    );
+  const lip = at(0.03 + ramp * 0.95);
+  k.windows(g, [0.03 - wide / 2, lip, -0.036], [wide / 2 - 0.03, lip, -0.036], 5, 0.01, '#ffb060');
+}
+
+/** What is along the edge: flak guns on platforms, rows of windows and a light. */
+function addFlank(k: Toolkit, g: THREE.Group, side: number, { worn }: Paints): void {
+  for (const [x, turn] of [
+    [0.66, 0.8],
+    [-0.45, 2.2],
+  ]) {
+    k.mesh(k.rbox(0.13, 0.12, 0.06, 0.015), worn, [x, side * 0.44, 0.03], g);
+    k.turret(g, [x, side * 0.46, 0.06], 0.036, side * turn);
+  }
+  const y = side * (FLANK + 0.003);
+  k.windows(g, [0.43, y, -0.03], [0.2, y, -0.03], 9, 0.011);
+  k.windows(g, [-0.2, y, -0.03], [-0.8, y, -0.03], 16, 0.011);
+  k.navLight(g, [-0.84, side * 0.4, 0.1], NAV(side), side > 0 ? 0 : 0.5);
+}
