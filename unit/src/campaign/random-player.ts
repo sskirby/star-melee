@@ -52,7 +52,10 @@ export const anyCampaign = fc.record({
 export function begin({ seed, from, difficulty, rare }: CampaignToPlay): Campaign {
   const c = Campaign.start(shipped, shippedShips, seed, upgrades, { from, difficulty });
   Object.assign(c.state, { metal: 300, crew: 150 });
-  if (rare) c.remake(() => c.state.mods!.push({ id: rare, level: 1 }));
+  if (rare) {
+    c.remake(() => c.state.mods!.push({ id: rare, level: 1 }));
+    c.state.rareOffered = true; // (a campaign has one at most)
+  }
   return c;
 }
 
@@ -205,14 +208,15 @@ function waysToEnd(c: Campaign): Deed[] {
   const { teamFleets, wayOut } = c.fight!,
     all = teamFleets[0].map((ship) => ship.aboard ?? ship.crew),
     few = all.map((crew, i) => (i % 2 ? 0 : Math.min(crew, 2))),
+    someOfOurs = [...few.slice(0, c.launches), ...all.slice(c.launches)], // (the rest wait until these are lost)
     none = all.map(() => 0);
   const theirsGone = foesWith(c, 0),
     oneOfTheirs = theirsGone.map((_, i) => (i ? 0 : 1)),
     isFinal = c.state.fight === 'flagship';
   return [
-    ...(isFinal ? [] : [all, few].map((ours) => () => endFight(c, { ours, theirs: theirsGone }))),
-    ...tasksDone(c).map((task) => () => endFight(c, { ours: few, theirs: oneOfTheirs, task })),
-    ...(wayOut ? [() => endFight(c, { ours: few, theirs: oneOfTheirs })] : []),
+    ...(isFinal ? [] : [all, someOfOurs].map((ours) => () => endFight(c, { ours, theirs: theirsGone }))),
+    ...tasksDone(c).map((task) => () => endFight(c, { ours: someOfOurs, theirs: oneOfTheirs, task })),
+    ...(wayOut ? [() => endFight(c, { ours: someOfOurs, theirs: oneOfTheirs })] : []),
     () => endFight(c, { ours: none, theirs: oneOfTheirs }),
   ];
 }
