@@ -17,7 +17,8 @@ onEachDevice(({ device, look, soundOn }) => {
       g.goingOnline.connect(window.silentLink(), me as PlayerNumber, 'ABCDEF');
       for (const who of [0, 1])
         if (who !== me) g.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received);
-      Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)
+      g.online!.inTouch.rtt = 238; // (with so many watching, the longest that the status line gets)
+      g.online!.watchers = 8;
       g.render();
     }, me);
   const startOnline = (page: Page, mode: 'duel' | 'gauntlet') =>
@@ -35,7 +36,7 @@ onEachDevice(({ device, look, soundOn }) => {
         hashEvery: 60,
         countdown: 0,
       } as StartInfo);
-      g.online!.hostTicks!.resyncs = 3;
+      g.online!.fight.hostTicks!.resyncs = 3;
       g.tick(1 / 60);
     }, mode);
   /** Both are ready for a duel, and the other has switched away. */
@@ -87,7 +88,7 @@ onEachDevice(({ device, look, soundOn }) => {
     page.evaluate(() => {
       const g = window.starMelee;
       g.config.net.connectTimeoutSeconds = 20;
-      g.online!.pace.stalled = g.online!.pace.waitShown = 5;
+      g.online!.fight.pace.stalled = g.online!.fight.pace.waitShown = 5;
       g.online!.other.heard = performance.now() - 5000;
       g.render();
     });
@@ -105,7 +106,7 @@ onEachDevice(({ device, look, soundOn }) => {
   const pauseByOther = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      Object.assign(g.online!.hostTicks!, { paused: true, pausedBy: 1 });
+      Object.assign(g.online!.fight.hostTicks!, { paused: true, pausedBy: 1 });
       g.setOverlay('pause');
     });
   const loseTheOther = (page: Page) =>
@@ -129,13 +130,13 @@ onEachDevice(({ device, look, soundOn }) => {
   const keysComeAgain = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      g.online!.pace.stalled = g.online!.pace.waitShown = 0;
+      g.online!.fight.pace.stalled = g.online!.fight.pace.waitShown = 0;
       g.render();
     });
   const playOn = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      g.online!.hostTicks!.paused = false;
+      g.online!.fight.hostTicks!.paused = false;
       g.setOverlay(null);
     });
   /** The pause while the other has switched away, is back, and plays on time again. The fight goes on afterwards. */

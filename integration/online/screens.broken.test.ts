@@ -37,8 +37,8 @@ const hollow = (p: BareGame, projectiles: unknown[] = []) => ({
 /** The guest's page has asked the host for its world, and this arrives. */
 function receiveSnapshot(p: BareGame, world: object): void {
   const o = p.game.online!;
-  o.hostTicks!.awaitingSnapshot = true;
-  o.receive({ type: 'snap', n: o.hostTicks!.tick, s: world, p: false });
+  o.fight.hostTicks!.awaitingSnapshot = true;
+  o.receive({ type: 'snap', n: o.fight.hostTicks!.tick, s: world, p: false });
 }
 
 for (const [what, world] of [
@@ -61,7 +61,7 @@ test('an ending that cannot be shown leaves the page usable', async (t) => {
   t.mock.method(game, 'showResult', () => {
     throw new Error('no such ship');
   });
-  o.match!.final = { n: o.hostTicks!.tick, s: saveWorld(game.world!) };
+  o.match!.final = { n: o.fight.hostTicks!.tick, s: saveWorld(game.world!) };
   game.tick(0.001); // reached from a step, not from a message
   leftUsable(p);
 });
@@ -69,7 +69,7 @@ test('an ending that cannot be shown leaves the page usable', async (t) => {
 test('a match whose every step takes a second ends after a few', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { p } = await dueling(joined),
-    hostTicks = p.game.online!.hostTicks!;
+    hostTicks = p.game.online!.fight.hostTicks!;
   const { mock: steps } = t.mock.method(hostTicks, 'advance', () => {
     wait(1000); // (as long as the step took)
     return true;
@@ -119,7 +119,7 @@ async function floodedBySpectator() {
 
 test('a spectator who sends messages without end is hung up on, and the players play on', async () => {
   const { p, watcher } = await floodedBySpectator();
-  assert.equal(p.game.online!.spectators.length, 0);
+  assert.equal(p.game.online!.spectators.list.length, 0);
   assert.ok(watcher.goingOnline.stranded!.reason.includes('The host left'), watcher.goingOnline.stranded!.reason);
   assert.equal(p.game.state, 'playing');
 });
@@ -158,7 +158,7 @@ test('a spectator sent the picker many times at once draws it twice: the first, 
   r.watch(game);
   r.settle();
   wait(200);
-  const show = t.mock.method(game.online!, 'showView'),
+  const show = t.mock.method(game.online!.hostsPicker, 'show'),
     ships = game.config.ships.slice(0, 7).map((s) => s.id);
   for (let i = 0; i < 100; i++) receivePicker(game, ships[i % 7]);
   wait(200);

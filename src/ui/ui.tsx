@@ -535,12 +535,12 @@ function Announcer({ g }: GameProps) {
 function waitNews(g: Game): { wait: string; end: string; box: string } {
   const o = g.online,
     lost = whoIsLost(g);
-  const waiting = g.netWaiting() && !!o && (o.longStalled || !!lost);
+  const waiting = g.netWaiting() && !!o && (o.fight.longStalled || !!lost);
   const said = g.onlinePaused && !lost && pauseNote(g).startsWith(waitReason(g)); // by the pause's own words
   return {
     wait: waiting && !said ? waitReason(g) : '',
     end:
-      waiting && o.givesUpIn != null
+      waiting && o.inTouch.givesUpIn != null
         ? (g.spectating ? 'You leave the game' : 'The match ends') + ' if this takes too long.'
         : '',
     box: g.waitMenu ? 'Keep waiting, or leave the online game?' : '',

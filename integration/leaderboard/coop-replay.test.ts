@@ -66,7 +66,7 @@ type Room = Awaited<ReturnType<typeof openOnline>>['r'];
 
 /** What the host does while an online run is flown: pauses in the first fight, and goes on a second later. */
 const pauseInTheFirstFight = (r: Room) => (fight: number, frame: number) => {
-  const { hostTicks } = r.host.online!;
+  const { hostTicks } = r.host.online!.fight;
   if (fight === 1 && frame === 90) hostTicks!.request = 'pause';
   if (fight === 1 && frame === 150) hostTicks!.request = 'resume';
 };

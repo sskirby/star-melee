@@ -163,7 +163,7 @@ async function aSpectatorJoins(page: Page): Promise<void> {
   await says(page, 1, {
     type: 'hello',
     v: PROTOCOL_VERSION,
-    config: await page.evaluate(() => window.starMelee.online!.fingerprint),
+    config: await page.evaluate(() => window.starMelee.online!.sameGame.fingerprint),
     n: 0,
   });
   await says(page, 1, { type: 'watch' });
@@ -190,7 +190,7 @@ async function hostBetweenFightsAsTheGuestLeaves(page: Page): Promise<void> {
       countdown: 0,
       tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
     });
-    o.duelOver({ winner: 0, crew: [5, 0, 0, 0] } as Parameters<typeof o.duelOver>[0]);
+    o.fight.duelOver({ winner: 0, crew: [5, 0, 0, 0] } as Parameters<typeof o.fight.duelOver>[0]);
     window.__link.deliver({ type: 'bye', closing: true });
   });
   await frames(page, 70); // (a press counts only once the screen has been up for a moment)

@@ -221,7 +221,7 @@ for (const [width, height, touch] of [
     const status = (page: Page, at: { rtt: number | null; watchers: number }) =>
       page.evaluate((at) => {
         const g = window.starMelee;
-        g.online!.rtt = at.rtt;
+        g.online!.inTouch.rtt = at.rtt;
         Object.defineProperty(g.online!, 'watcherCount', { value: at.watchers, configurable: true });
         g.render();
         const box = document.querySelector('#net-info')!,

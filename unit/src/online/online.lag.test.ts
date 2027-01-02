@@ -52,12 +52,12 @@ test('a big message still arriving counts as hearing from the other side, howeve
   const o = r.host.online!,
     limit = r.host.config.net.connectTimeoutSeconds / 2;
   const spec = muteChannel(); // a spectator's end, saying nothing
-  o.addSpectator(spec);
+  o.spectators.add(spec);
   r.guestLink.silence();
   partsArrive(r, 2 * limit, r.hostLink, spec);
-  assert.deepEqual([r.host.online, o.spectators.length], [o, 1]);
+  assert.deepEqual([r.host.online, o.spectators.list.length], [o, 1]);
   partsArrive(r, limit + 1, r.hostLink);
-  assert.deepEqual([r.host.online, o.spectators.length], [o, 0], 'the spectator has gone quiet');
+  assert.deepEqual([r.host.online, o.spectators.list.length], [o, 0], 'the spectator has gone quiet');
   r.pass(limit + 1);
   waitsForGuest(r.host, 'Lost the connection to your opponent.');
 });
@@ -73,12 +73,12 @@ function unevenFrames(r: Room, rate: number, lag: Lag): { frames: number; uneven
   let frames = 0;
   r.play(16, rate, lag, () => {
     const games = [r.host, r.guest];
-    if (!games.every((g) => g.online!.hostTicks)) return;
-    const settled = r.host.online!.hostTicks!.tick > 13 / shipped.game.physics.timestep;
+    if (!games.every((g) => g.online!.fight.hostTicks)) return;
+    const settled = r.host.online!.fight.hostTicks!.tick > 13 / shipped.game.physics.timestep;
     if (settled) frames++;
     games.forEach((g, i) => {
       // The moment a frame shows, in steps: between the last two, by what is left over (Game.stepShare).
-      const at = g.online!.hostTicks!.tick + rampUp(g.acc, g.world!.dt);
+      const at = g.online!.fight.hostTicks!.tick + rampUp(g.acc, g.world!.dt);
       if (settled && Math.abs(at - drawn[i] - perFrame) > 0.1) uneven[i]++;
       drawn[i] = at;
     });
@@ -112,11 +112,11 @@ for (const rate of [60, 90, 144])
 
 test("the guest's input delay follows the lag, and the host's stays short", async () => {
   const r = await room();
-  r.host.online!.rtts = [];
-  r.host.online!.measured(10);
+  r.host.online!.inTouch.rtts = [];
+  r.host.online!.inTouch.measured(10);
   r.ready();
   // 10 + 30 ms is under net.minInputDelayMs: 50 ms, 6 ticks (12 = net.inputDelayMs, before anything is measured).
-  const delays = () => [r.host, r.guest].map((g) => g.online!.hostTicks!.delayTicks);
+  const delays = () => [r.host, r.guest].map((g) => g.online!.fight.hostTicks!.delayTicks);
   assert.deepEqual(
     [r.host.online!.match!.start.delayTicks, r.guest.online!.match!.start.delayTicks, ...delays()],
     [6, 6, 6, 6],
@@ -134,12 +134,12 @@ test("the guest's input delay follows the lag, and the host's stays short", asyn
   between(6, 10, 'after a hiccup');
   r.play(14, 60, 0.075);
   between(18, 28, '150 ms there and back, and the frames between');
-  const { lateTicks } = r.host.online!.hostTicks!;
+  const { lateTicks } = r.host.online!.fight.hostTicks!;
   r.play(5, 60, 0.075);
-  assert.equal(r.host.online!.hostTicks!.lateTicks, lateTicks, 'enough for every key to be in time');
+  assert.equal(r.host.online!.fight.hostTicks!.lateTicks, lateTicks, 'enough for every key to be in time');
   r.play(30, 60, 0.005);
   between(6, 10, 'a quick link again');
-  assert.ok(r.guest.online!.hostTicks!.backlog <= 4, 'and it shows the fight as soon as it may');
+  assert.ok(r.guest.online!.fight.hostTicks!.backlog <= 4, 'and it shows the fight as soon as it may');
   r.run(2);
   inStep(r);
 });
@@ -151,10 +151,10 @@ for (const [who, whose] of [
   for (const long of [0.3, 0.8]) {
     test(`soon after ${whose} page stood still for ${long} s, the guest's delay is as before and its keys in time`, async () => {
       const r = await playingWithLag(0.02);
-      const hostTicks = r.guest.online!.hostTicks!,
+      const hostTicks = r.guest.online!.fight.hostTicks!,
         before = hostTicks.delayTicks;
       playStalled(r, long + 1.5, 0.02, stalledFor(who, long));
-      const host = r.host.online!.hostTicks!,
+      const host = r.host.online!.fight.hostTicks!,
         { lateTicks } = host;
       r.play(4, 60, 0.02, () =>
         assert.ok(hostTicks.delayTicks <= before + 3, `${before} ticks before, then ${hostTicks.delayTicks}`),
@@ -171,7 +171,7 @@ for (const [quiet, way] of [
 ] as const) {
   test(`after no word has come for ${quiet} s, the guest is soon as close behind the host as before`, async () => {
     const r = await playingWithLag(way);
-    const hostTicks = r.guest.online!.hostTicks!,
+    const hostTicks = r.guest.online!.fight.hostTicks!,
       before = hostTicks.delayTicks;
     let frames = 0;
     // (In one go: whatever is on its way when a play() ends comes at once.)
@@ -205,7 +205,7 @@ function manyShortGaps(): Lag {
 
 test('on a network with many short gaps, the guest keeps the ticks in hand that carry it over them', async () => {
   const r = await playingWithLag(0.03, 10);
-  const hostTicks = r.guest.online!.hostTicks!;
+  const hostTicks = r.guest.online!.fight.hostTicks!;
   let frames = 0,
     still = 0,
     last = hostTicks.tick;
@@ -218,14 +218,14 @@ test('on a network with many short gaps, the guest keeps the ticks in hand that 
 
 test("a host whose page stands still again and again costs the guest's keys no more time", async () => {
   const r = await playingWithLag(0.015, 10);
-  const before = r.guest.online!.hostTicks!.delayTicks;
+  const before = r.guest.online!.fight.hostTicks!.delayTicks;
   let longest = 0;
   r.play(
     25,
     60,
     0.015,
     () => {
-      longest = Math.max(longest, r.guest.online!.hostTicks!.delayTicks);
+      longest = Math.max(longest, r.guest.online!.fight.hostTicks!.delayTicks);
     },
     { stands: stallsAgainAndAgain(0) },
   );
@@ -238,14 +238,14 @@ for (const lag of [0.03, 0.05, 0.1]) {
     r.play(3, 60, lag); // (a few pings)
     bothPressReady(r);
     r.play(10, 60, lag);
-    const { lateTicks } = r.host.online!.hostTicks!;
+    const { lateTicks } = r.host.online!.fight.hostTicks!;
     assert.ok(lateTicks < 60, `${lateTicks} ticks without them`);
   });
 }
 
 test('a guest who looked away is soon as close behind the host as before', async () => {
   const r = await playingWithLag(0.015);
-  const hostTicks = r.guest.online!.hostTicks!,
+  const hostTicks = r.guest.online!.fight.hostTicks!,
     before = hostTicks.delayTicks;
   r.guest.hide();
   playStalled(r, 5, 0.015, stalledFor(1, 4));
@@ -265,7 +265,7 @@ test("with adaptiveDelay off, both players' delays are the one in the settings, 
   bothPressReady(r);
   r.play(6, 60, 0.02);
   assert.deepEqual(
-    [r.host, r.guest].map((g) => g.online!.hostTicks!.delayTicks),
+    [r.host, r.guest].map((g) => g.online!.fight.hostTicks!.delayTicks),
     [18, 18],
   );
 });
@@ -277,8 +277,8 @@ async function settledOnScreens(rate: number, guestFrames: number, hostFrames: n
   const play = (seconds: number, seen?: () => void, stands?: Stands) =>
     r.play(seconds, rate, 0.04, seen, { guestFrames, hostFrames, stands });
   play(12);
-  const host = r.host.online!.hostTicks!,
-    guest = r.guest.online!.hostTicks!,
+  const host = r.host.online!.fight.hostTicks!,
+    guest = r.guest.online!.fight.hostTicks!,
     { lateTicks } = host,
     before = guest.delayTicks;
   play(10);
@@ -327,21 +327,22 @@ for (const [how, slow, stands] of [
       60,
       0.015,
       () => {
-        if (r.guest.online!.hostTicks) behind.push(r.host.online!.hostTicks!.tick - r.guest.online!.hostTicks.tick);
+        if (r.guest.online!.fight.hostTicks)
+          behind.push(r.host.online!.fight.hostTicks!.tick - r.guest.online!.fight.hostTicks.tick);
       },
       { guestFrames: slow, stands },
     );
     const usual = usualLately(behind);
     assert.ok(usual <= 20 + slowed / 2, `usually ${usual} ticks behind the host`);
     assert.ok(
-      r.guest.online!.hostTicks!.delayTicks <= 16 + slowed,
-      `a delay of ${r.guest.online!.hostTicks!.delayTicks} ticks`,
+      r.guest.online!.fight.hostTicks!.delayTicks <= 16 + slowed,
+      `a delay of ${r.guest.online!.fight.hostTicks!.delayTicks} ticks`,
     );
-    const { lateTicks } = r.host.online!.hostTicks!;
+    const { lateTicks } = r.host.online!.fight.hostTicks!;
     r.play(10, 60, 0.015, () => {}, { guestFrames: slow });
     assert.ok(
-      r.host.online!.hostTicks!.lateTicks - lateTicks < 24,
-      `${r.host.online!.hostTicks!.lateTicks - lateTicks} of 1200 ticks without its keys`,
+      r.host.online!.fight.hostTicks!.lateTicks - lateTicks < 24,
+      `${r.host.online!.fight.hostTicks!.lateTicks - lateTicks} of 1200 ticks without its keys`,
     );
   });
 }
@@ -362,7 +363,7 @@ function tapAndCount(
   r.hostLink.loses = (m) => m.type === 'ticks' && at >= start && at < start + quiet;
   r.play(3.5, 60, lag, () => {
     at = start + (at < start ? 0 : at - start + 1 / 60);
-    const { hostTicks } = r.host.online!;
+    const { hostTicks } = r.host.online!.fight;
     if (hostTicks && !counting) {
       counting = true;
       const was = hostTicks.onTick;
@@ -373,7 +374,7 @@ function tapAndCount(
         held = fire;
       };
     }
-    if (r.guest.online!.hostTicks && began < 0) began = at;
+    if (r.guest.online!.fight.hostTicks && began < 0) began = at;
     r.guest.held = { ...r.guest.held, primary: began >= 0 && at >= began + tap && at < began + tap + 0.08 };
   });
   return presses;
@@ -421,8 +422,8 @@ for (const [what, slow, lag, slowHost] of [
       60,
       lag,
       () => {
-        ticks.push(r.host.online!.hostTicks?.tick ?? 0);
-        guestTicks.push(r.guest.online!.hostTicks?.tick ?? 0);
+        ticks.push(r.host.online!.fight.hostTicks?.tick ?? 0);
+        guestTicks.push(r.guest.online!.fight.hostTicks?.tick ?? 0);
       },
       { guestFrames: slow, hostFrames: slowHost },
     );
@@ -445,7 +446,7 @@ test('an opponent whose page runs only once a second is one long wait, which end
       r.host.tick(1 / 60);
       if (!slow || i === 0) r.guest.tick(slow ? 1 : 1 / 60);
       r.settle();
-      shown.push(s.pace.waitShown > 0);
+      shown.push(s.fight.pace.waitShown > 0);
     }
   };
   second(false);
@@ -464,11 +465,11 @@ test('only an answer to a ping of ours counts as a round trip, and only once', a
   const r = await room();
   r.pass(1);
   const session = r.guest.online!;
-  session.rtts = [];
+  session.inTouch.rtts = [];
   r.hostLink.loses = (m) => m.type === 'pong'; // this test answers
   wait(1000);
-  const [ts] = session.pings;
+  const [ts] = session.inTouch.pings;
   wait(50);
   for (const t of [ts + 1e6, -5, 0, ts, ts]) session.receive({ type: 'pong', ts: t });
-  assert.deepEqual(session.rtts, [50]);
+  assert.deepEqual(session.inTouch.rtts, [50]);
 });

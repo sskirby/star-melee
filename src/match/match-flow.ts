@@ -282,7 +282,7 @@ export abstract class MatchFlow {
   abstract rulesChanged(): void;
   /** The world to draw and hear: online, a guest's screen is ahead of what the host has told it (src/online/foresight.ts). */
   get shown(): World | null {
-    const ahead = this.online?.ahead;
+    const ahead = this.online?.fight.ahead;
     return ahead && ahead.truth === this.world ? ahead.world : this.world;
   }
   /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a fight of the campaign. */
@@ -410,7 +410,7 @@ export abstract class MatchFlow {
 
   /** An online match paused by either player. */
   get onlinePaused(): boolean {
-    return !!this.online?.paused && this.state === 'playing';
+    return !!this.online?.fight.paused && this.state === 'playing';
   }
 
   /** A fight, or how it ended, is on screen: it stays there should the other player leave. */
@@ -420,7 +420,7 @@ export abstract class MatchFlow {
 
   /** Online, the other browser has gone quiet for a while mid-match. */
   netWaiting() {
-    return !!this.online && this.state === 'playing' && this.online.pace.waitShown > 0;
+    return !!this.online && this.state === 'playing' && this.online.fight.pace.waitShown > 0;
   }
 
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */
@@ -854,7 +854,7 @@ export abstract class MatchFlow {
     this.picks.forEach((p, i) => {
       if (!this.online || i === this.online.me) p.ready = false;
     });
-    if (this.online) this.online.hostTicks = this.online.ahead = null;
+    if (this.online) this.online.fight.hostTicks = this.online.fight.ahead = null;
     this.setOverlay('menu');
     this.startDemo();
     this.online?.sendPick(); // last: it tells spectators which screen the host is on
@@ -997,7 +997,7 @@ export abstract class MatchFlow {
   private tellOf(ev: SimEvent, world: World): void {
     if (ev.type === 'over' && this.state !== 'playing') return; // the menu's demo counts for nothing
     this.usage?.happened(ev, world);
-    const ahead = this.online?.ahead;
+    const ahead = this.online?.fight.ahead;
     if (ahead?.truth === world) ahead.confirmed(ev);
     else if (!this.skipping) this.happened(ev, world);
   }
@@ -1230,12 +1230,12 @@ export abstract class MatchFlow {
 
   /** `dt` seconds go by: play the match on, or whatever else is on screen. */
   advance(dt: number): void {
-    const hostTicks = this.online?.hostTicks;
+    const hostTicks = this.online?.fight.hostTicks;
     // The match is over here, but the guest may have lost our word on the last ticks and still be
     // playing towards the end: keep sending it until it says it has it.
     if (hostTicks && this.state === 'over') hostTicks.flush();
     this.noteReadyKeys();
-    if (hostTicks && this.state === 'playing') this.online!.step(hostTicks, dt);
+    if (hostTicks && this.state === 'playing') this.online!.fight.step(hostTicks, dt);
     else this.playWorld(dt);
   }
 
@@ -1276,12 +1276,12 @@ export abstract class MatchFlow {
   /** Whether the player here who flies this ship is ready, while the countdown still goes on. */
   readyInCountdown(ship: ShipNumber): boolean {
     if (this.startsIn <= 0) return false;
-    return this.online?.hostTicks?.ready.has(ship) ?? this.readyKeys.isReady(ship);
+    return this.online?.fight.hostTicks?.ready.has(ship) ?? this.readyKeys.isReady(ship);
   }
 
   /** What a player here, who flies this ship, asks of it now. */
   private inputHere(ship: ShipNumber): Input {
-    return this.online ? this.online.localInput() : this.humanInput(this.playerAt(ship), undefined, ship);
+    return this.online ? this.online.fight.localInput() : this.humanInput(this.playerAt(ship), undefined, ship);
   }
 
   /** Work the fight out for as long as a frame may take: nobody watches. */
@@ -1312,8 +1312,8 @@ export abstract class MatchFlow {
 
   /** Online, a guest's screen was ahead of the fight as it ended: what it shows drifts on from there. */
   private coastAhead(world: Fight, dt: number): void {
-    if (!this.online?.ahead) return;
-    this.online.ahead.coast(dt, () => this.online?.work.check());
+    if (!this.online?.fight.ahead) return;
+    this.online.fight.ahead.coast(dt, () => this.online?.work.check());
     world.drainEvents(); // (what it shows is what happens now)
   }
 
@@ -1367,7 +1367,7 @@ export abstract class MatchFlow {
   }
 
   /** Both players stop on the same tick, or go on: the request goes out with this player's input (see HostTicks). */
-  private askToPause({ watching, awaited, theirAway, hostTicks }: OnlineRoom): void {
+  private askToPause({ watching, awaited, theirAway, fight: { hostTicks } }: OnlineRoom): void {
     if (watching) return; // spectators can't pause
     if (awaited || (this.onlinePaused && theirAway)) return; // not until they are back
     if (hostTicks && this.state === 'playing') hostTicks.request = this.onlinePaused ? 'resume' : 'pause';

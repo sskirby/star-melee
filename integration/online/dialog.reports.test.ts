@@ -328,7 +328,7 @@ test('an error on a connection in use is reported, once for each kind, with who 
   const p = await openGame(),
     { link } = connected(p, HOST),
     [watcher] = connection();
-  p.game.online!.addSpectator(watcher);
+  p.game.online!.spectators.add(watcher);
   for (let i = 0; i < 3; i++) linkError(link, 'message-too-big');
   linkError(watcher, 'message-too-big');
   linkError(link, 'connection-closed');
@@ -372,7 +372,7 @@ test('a connection that closes with no goodbye is counted', async () => {
 test('two releases that meet once the two have played are counted as outdated, not as a failed join', async () => {
   const p = await openGame(),
     { says } = connected(p, PLAYER_2);
-  p.game.online!.mixed = { id: 'other', at: 0 }; // as after coming back to a match with another release
+  p.game.online!.sameGame.mixed = { id: 'other', at: 0 }; // as after coming back to a match with another release
   says({ type: 'bye', outdated: true });
   await settle();
   assert.deepEqual(counted, ['online/outdated/join']);

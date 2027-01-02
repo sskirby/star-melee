@@ -24,7 +24,7 @@ export interface FightSetup {
   help?: ArkHelp;
 }
 
-/** The host plays at most a frame's steps past the end of a fight before it says how it ended (OnlineSession.step). */
+/** The host plays at most a frame's steps past the end of a fight before it says how it ended (OnlineFight.step). */
 const STEPS_PAST_END = 30;
 
 /** What a recording took down of a fight: each ship's packed keys, step after step, what was called for, and which ships a person took over, before which step. */

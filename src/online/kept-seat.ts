@@ -1,5 +1,5 @@
-// Host: what is known of a guest who was lost in the middle of a match (OnlineSession.seat), and whether and for how long their seat is kept. Made as they go
-// (OnlineSession.waitForReturn); gone once they have the match again, when the host plays on without a room, or with the session as the host gives up on them. The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
+// Host: what is known of a guest who was lost in the middle of a match (GuestSeat.kept), and whether and for how long their seat is kept. Made as they go
+// (GuestSeat.waitForReturn); gone once they have the match again, when the host plays on without a room, or with the session as the host gives up on them. The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
 
 /** How long a seat is kept, and what for. */
 interface Kept {

@@ -17,7 +17,7 @@ joining (the joiner's `ask` and the host's answer, `welcome` or `full`) is left 
 
 ## `HostTicks.tla`: playing a match
 
-`HostTicks` in `src/online/host-ticks.ts`, and the host's spectator feed in `src/online/online.ts`.
+`HostTicks` in `src/online/host-ticks.ts`, and the host's spectator feed in `src/online/spectators.ts`.
 Three browsers (host, guest, one spectator), covering:
 
 - a hidden tab that stops playing but keeps receiving,
@@ -53,7 +53,7 @@ Three browsers (host, guest, one spectator), covering:
 
 ## `Match.tla`: how a match ends, and the next begins
 
-`OnlineSession` in `src/online/online.ts`, its `OnlineGauntlet` (`src/online/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match/match-flow.ts`, with `src/match/going-online.ts`), host and guest: readying in the picker and
+`OnlineSession` in `src/online/online.ts` with what it has in files of their own (`match-start.ts`, `online-fight.ts`, `match-under-way.ts`, `same-game.ts`, `guest-seat.ts`, `room-reload.ts` and `hosts-picker.ts` in `src/online/`), its `OnlineGauntlet` (`src/online/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match/match-flow.ts`, with `src/match/going-online.ts`), host and guest: readying in the picker and
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
 the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the

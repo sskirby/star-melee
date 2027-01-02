@@ -238,7 +238,7 @@ async function nextJoined() {
   const next = await browser();
   r.join(next);
   r.settleTo(
-    () => next.online?.settled === true && r.host.online!.otherHasOurRules,
+    () => next.online?.sameGame.settled === true && r.host.online!.sameGame.otherHasOurRules,
     "the next guest has the host's config",
   );
   return { ...waiting, next };
@@ -267,7 +267,7 @@ test('a host whose guest leaves mid-match keeps its room open', async () => {
 test('spectators watch on from the picker when the guest leaves mid-match, and are told', async () => {
   const { r, watcher } = await guestLeft();
   assert.deepEqual(
-    [watcher.state, watcher.online!.waiting, watcher.online!.hostTicks, r.host.online!.watcherCount],
+    [watcher.state, watcher.online!.waiting, watcher.online!.fight.hostTicks, r.host.online!.watcherCount],
     ['menu', true, null, 1],
   );
   assertSays(watcher.toastText, 'The other player left');
@@ -505,7 +505,7 @@ async function guestSilent() {
   const r = await duelUnderway();
   const s = r.host.online!;
   r.pass(3);
-  s.pace.stalled = 0;
+  s.fight.pace.stalled = 0;
   r.guestLink.silence();
   return { r, s };
 }
@@ -524,7 +524,7 @@ async function stoodStill() {
 test('a host counts down nothing for a guest that it still hears from', async () => {
   const r = await duelUnderway();
   r.pass(3);
-  assert.equal(r.host.online!.givesUpIn, null);
+  assert.equal(r.host.online!.inTouch.givesUpIn, null);
 });
 
 test('a host cannot stop waiting while the match still runs', async () => {
@@ -536,16 +536,16 @@ test('a host cannot stop waiting while the match still runs', async () => {
 test('a host whose guest has gone silent mid-match sees how long is left', async () => {
   const { r, s } = await guestSilent();
   r.pass(3);
-  const left = s.givesUpIn!;
-  assert.ok(left > 0 && left < s.patience / 1000, `${left}`);
+  const left = s.inTouch.givesUpIn!;
+  assert.ok(left > 0 && left < s.inTouch.patience / 1000, `${left}`);
   r.pass(1);
-  assert.equal(s.givesUpIn, left - 1);
+  assert.equal(s.inTouch.givesUpIn, left - 1);
 });
 
 test('only the host may stop waiting, as only it has a room to go back to', async () => {
   const { r, s } = await stoodStill();
   assert.ok(s.mayStopWaiting);
-  r.guest.online!.pace.stalled = s.pace.stalled;
+  r.guest.online!.fight.pace.stalled = s.fight.pace.stalled;
   assert.equal(r.guest.online!.mayStopWaiting, false);
 });
 
@@ -590,7 +590,7 @@ async function joinedAtResult() {
     { r } = left;
   const next = await browser();
   r.join(next);
-  r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is in');
+  r.settleTo(() => r.host.online!.sameGame.otherHasOurRules, 'the next guest is in');
   return { ...left, next };
 }
 /** ...and they played a duel, whose result was up when the host left. `host`: its session. */
@@ -757,7 +757,7 @@ async function watchingToLeave() {
 test('a guest that has to leave as the picker comes up with new tweaks takes them no further', async () => {
   const r = await room();
   leavesAtPicker(r.guest);
-  r.guest.online!.playWith(rulesetOf(shipped, width(3000), 'host'), { changed: true });
+  r.guest.online!.sameGame.playWith(rulesetOf(shipped, width(3000), 'host'), { changed: true });
   assert.equal(r.guest.online, null);
   assert.notEqual(r.guest.toastText, 'The host changed the config tweaks.');
 });
@@ -771,19 +771,19 @@ const viewOf = (mode: Mode, hazards: ArenaChoice['hazards'], picks: object[] = [
 
 test('a view of the picker without both picks does nothing', async () => {
   const { watcher } = await watchingToLeave();
-  watcher.online!.showView(viewOf('gauntlet', 'high', []));
+  watcher.online!.hostsPicker.show(viewOf('gauntlet', 'high', []));
   assert.ok(watcher.online);
 });
 
 test('a spectator that has to leave as a view brings up the picker takes nothing more of the view', async () => {
   const { watcher } = await watchingToLeave();
-  watcher.online!.showView(viewOf('gauntlet', 'high'));
+  watcher.online!.hostsPicker.show(viewOf('gauntlet', 'high'));
   assert.deepEqual([watcher.online, watcher.mode, watcher.arena.hazards], [null, 'duel', 'normal']);
 });
 
 test('a spectator that has to leave as a waiting picker is drawn is told why, not that the players left', async () => {
   const { watcher, session } = await watchingToLeave();
-  session.newestView = viewOf('duel', 'normal');
+  session.hostsPicker.newest = viewOf('duel', 'normal');
   session.take({ type: 'bye' });
   assert.equal(watcher.online, null);
   assert.equal(watcher.left!.reason, 'too much');

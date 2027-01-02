@@ -155,7 +155,7 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     r.run(20);
     hostWins(r);
     p.assertSays('over', seat === 'host' ? 'You win!' : 'You lose');
-    assert.equal(p.game.online!.hostTicks!.resyncs, 0);
+    assert.equal(p.game.online!.fight.hostTicks!.resyncs, 0);
   });
 }
 
@@ -177,7 +177,7 @@ test('nobody can resume while the other player is away', async () => {
   assert.ok(p.disabled('id="btn-resume"'));
   alone(p, 3);
   for (const key of ['Enter', 'Escape']) p.press(key);
-  assert.equal(p.game.online!.hostTicks!.request, null);
+  assert.equal(p.game.online!.fight.hostTicks!.request, null);
 });
 
 // The waiting notice takes the place of the pause's own words.
@@ -200,7 +200,8 @@ test('once they are back, either player can resume', async () => {
 
 /** The other player is lost too: their seat is held for them, and no more is known of where they look. */
 function loseThemToo(p: BareGame): void {
-  Object.assign(p.game.online!, { seat: seatKept('lost'), away: [false, false] });
+  p.game.online!.guestSeat.kept = seatKept('lost');
+  p.game.online!.away = [false, false];
   p.game.render();
 }
 
@@ -238,7 +239,7 @@ function shipsJustJumped(k: Game): void {
 
 /** The host has asked for a pause, which takes effect this many ticks from now. */
 function pauseDueIn(k: Game, ticks: number): void {
-  const hostTicks = k.online!.hostTicks!;
+  const hostTicks = k.online!.fight.hostTicks!;
   k.acc = 0;
   hostTicks.request = 'pause';
   hostTicks.guests[0].pauseFrom = hostTicks.tick + ticks;
@@ -257,7 +258,7 @@ const assertLeftClear = (p: BareGame, spot: { x: number; y: number }) =>
 test('an online pause that lands in the middle of a frame leaves the ships clear and still', async () => {
   const { p } = await dueling(hosting),
     k = p.game,
-    hostTicks = k.online!.hostTicks!,
+    hostTicks = k.online!.fight.hostTicks!,
     w = k.world!;
   k.setRendering(true);
   shipsJustJumped(k);

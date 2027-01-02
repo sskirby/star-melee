@@ -1,5 +1,6 @@
 // The game that an online session is played in: the rules of the menu and of matches (MatchFlow), with the session itself, its dialog and what is told of it.
 
+import { isOnlineMode, type MatchMode } from '../config/modes.ts';
 import type { MatchFlow } from '../match/match-flow.ts';
 import type { Lobby } from '../match/online-room.ts';
 import type { OnlineLobby } from './online-lobby.ts';
@@ -13,3 +14,6 @@ export interface OnlineGame extends MatchFlow {
   /** What this browser tells of its online games. */
   readonly onlineLog: OnlineLog;
 }
+
+/** The mode to tell the other side. (GoingOnline.connect sees to it that it is one to play online.) */
+export const matchMode = ({ mode }: Pick<OnlineGame, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');

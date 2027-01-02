@@ -40,7 +40,7 @@ export function VolumeSlider({ g }: GameProps) {
   );
 }
 
-/** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
+/** A guest plays with these files of their own, whatever the host has (SameGame.playWith). */
 const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
 
 /** Online only the host has the editor, as the host's tweaks are everyone's. */

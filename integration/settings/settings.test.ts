@@ -548,7 +548,7 @@ const PLAIN = ['Settings', false, false],
 function asGuest(p: BareGame, files: TweakFiles) {
   const { game } = p;
   p.goOnline(PLAYER_2);
-  game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
+  game.online!.sameGame.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
   game.render();
 }
 

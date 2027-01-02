@@ -46,35 +46,39 @@ export interface OnlineRoom extends SeatingRoom {
     fightOver(run: CoopRun): void;
   };
   readonly work: { run<T>(part: () => T): T; check(): void };
-  readonly pace: { readonly waitShown: number };
+  readonly fight: {
+    readonly pace: { readonly waitShown: number };
+    readonly paused: boolean;
+    hostTicks: FightTicks | null;
+    ahead: {
+      readonly truth: Fight;
+      readonly world: Fight;
+      coast(dt: number, check: () => void): void;
+      confirmed(ev: SimEvent): void;
+    } | null;
+    localInput(): Input;
+    step(hostTicks: FightTicks, dt: number): void;
+  };
+  readonly reload: {
+    readonly restoring: boolean;
+    meleeNext: boolean;
+    restore(game: unknown, token?: string): boolean;
+    waitAgain(game: unknown, picked: string, token?: string): void;
+  };
   readonly flies: PlayerNumber;
   readonly match: {
     readonly start: { readonly countdown: number; readonly pilots?: readonly { readonly human: boolean }[] };
   } | null;
   readonly sharedMatchId: string | null;
   readonly sameAgain: boolean;
-  readonly paused: boolean;
   readonly theirAway: boolean;
   readonly awaited: 'lost' | 'back' | null;
-  readonly restoring: boolean;
   readonly waiting: boolean;
   readonly isOver: boolean;
   readonly closed: boolean;
-  hostTicks: FightTicks | null;
-  ahead: {
-    readonly truth: Fight;
-    readonly world: Fight;
-    coast(dt: number, check: () => void): void;
-    confirmed(ev: SimEvent): void;
-  } | null;
-  meleeNext: boolean;
   begin(): void;
-  localInput(): Input;
   close(): void;
-  step(hostTicks: FightTicks, dt: number): void;
   playable(part: () => void): boolean;
-  restore(game: unknown, token?: string): boolean;
-  waitAgain(game: unknown, picked: string, token?: string): void;
   note(step: 'left'): void;
   sendPick(): void;
   unready(): void;

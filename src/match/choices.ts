@@ -273,7 +273,7 @@ export interface RoomToReopen {
   token?: string;
   /** What the reports call it (OnlineLog.room). */
   id?: string;
-  /** What was played in it (OnlineSession.savedGame), if anything: unchecked. */
+  /** What was played in it (RoomReload.savedGame), if anything: unchecked. */
   game?: unknown;
 }
 

@@ -178,9 +178,9 @@ test("someone who arrives in the middle of it gets the host's latest tweaks too,
     late.world!.ships.map((s) => s.cfg.crew),
     [30, 30],
   );
-  assert.ok(late.online!.hostTicks!.tick > game.online!.hostTicks!.tick - 30);
+  assert.ok(late.online!.fight.hostTicks!.tick > game.online!.fight.hostTicks!.tick - 30);
   assert.deepEqual(
-    [r.guest, watcher, late].map((g) => g.online!.hostTicks!.resyncs),
+    [r.guest, watcher, late].map((g) => g.online!.fight.hostTicks!.resyncs),
     [0, 0, 0],
   );
   p.assertSays('net-info', '2 watching');
@@ -339,7 +339,7 @@ const pricedOut = (game: Game, ids: string[]): TweakFiles => {
 };
 /** The guest has the tweaks that the host has just applied. */
 function guestGetsTweaks(r: Hosted): void {
-  r.settleTo(() => r.guest.online!.fingerprint === r.host.online!.fingerprint, 'the guest has them');
+  r.settleTo(() => r.guest.online!.sameGame.fingerprint === r.host.online!.sameGame.fingerprint, 'the guest has them');
   r.settle();
 }
 
@@ -438,14 +438,17 @@ test('tweaks that the game refuses are not saved or sent, and the editor says wh
   const { p, r } = await hosting(),
     { game } = p,
     { edits } = game.editor!,
-    { fingerprint } = game.online!;
+    { fingerprint } = game.online!.sameGame;
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30, model: { ...talon.model, color: '#not-a-color' } }));
   edits.save();
   r.settle();
   assert.ok(edits.said.text.includes('model.color must be a color'), edits.said.text);
   assert.deepEqual(saved(p), {});
-  assert.deepEqual([game.online!.fingerprint, r.guest.online!.fingerprint], [fingerprint, fingerprint]);
+  assert.deepEqual(
+    [game.online!.sameGame.fingerprint, r.guest.online!.sameGame.fingerprint],
+    [fingerprint, fingerprint],
+  );
 });
 
 test('a save that changes nothing for the game leaves the guest ready', async () => {

@@ -439,7 +439,7 @@ const IN_ORDER: [string, (r: Room) => void][] = [
   [
     'two versions of the game are in the room',
     (r) => {
-      r.host.online!.mixed = { id: 'b'.repeat(40), at: 2 };
+      r.host.online!.sameGame.mixed = { id: 'b'.repeat(40), at: 2 };
     },
   ],
 ];
@@ -454,7 +454,12 @@ for (const [what, so] of IN_ORDER)
 test("a guest whose config is not the host's after all is told as a connection that failed", async () => {
   const r = await joined();
   r.guest.steps = [];
-  r.guest.online!.useHostTweaks({ type: 'tweaks', files: {}, configVersion: CONFIG_VERSION, config: 'not-this-one' });
+  r.guest.online!.sameGame.useHostTweaks({
+    type: 'tweaks',
+    files: {},
+    configVersion: CONFIG_VERSION,
+    config: 'not-this-one',
+  });
   assert.deepEqual(steps(r.guest), ['connecting-failed (hello-config)']);
 });
 

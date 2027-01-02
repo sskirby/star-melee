@@ -38,6 +38,7 @@ import { assertStarts } from '../../support/says.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
 import { HOST, PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
+import { matchMessage } from '../../../src/online/match-under-way.ts';
 
 test("a spectator who heard the host's hello before its own session began still gets the view (as when its welcome was lost and came again)", async () => {
   const r = await room();
@@ -52,10 +53,10 @@ test('a room takes no more spectators than its settings allow', async () => {
   const r = await room({ host: { 'config/net.json': { maxSpectators: 1 } } });
   r.watch(await browser());
   const another = muteChannel();
-  assert.equal(r.host.online!.addSpectator(another), false);
+  assert.equal(r.host.online!.spectators.add(another), false);
   r.watchers[0].goingOnline.leave();
   r.settle();
-  assert.equal(r.host.online!.addSpectator(another), true, 'once one leaves there is room');
+  assert.equal(r.host.online!.spectators.add(another), true, 'once one leaves there is room');
 });
 
 // ---------------------------------------------------------------- the picker
@@ -289,7 +290,7 @@ function taken(r: Room, field: 'hashEvery' | 'countdown', values: unknown[]): un
 test("every screen compares fingerprints as often as the host's settings say, whatever its own", async () => {
   const r = await atOwnIntervals();
   assert.deepEqual(
-    r.all((g) => g.online!.hostTicks!.hashEvery),
+    r.all((g) => g.online!.fight.hostTicks!.hashEvery),
     [60, 60, 60],
   );
 });
@@ -327,9 +328,9 @@ test('a start that comes during a match is ignored, and the match goes on', asyn
   r.ready();
   r.run(30);
   const session = r.guest.online!,
-    { hostTicks } = session;
+    { hostTicks } = session.fight;
   session.receive({ ...start(), seed: 7 } as Received);
-  assert.deepEqual([session.hostTicks, [...session.odd]], [hostTicks, ['start']]);
+  assert.deepEqual([session.fight.hostTicks, [...session.odd]], [hostTicks, ['start']]);
   r.run(150);
   inStep(r);
 });
@@ -372,14 +373,14 @@ test('a match sent to a spectator without the world it has reached is not begun'
   const r = await duelUnderway();
   r.watch(await browser());
   const late = r.watchers[0].online!;
-  const { s, ...match } = r.host.online!.matchMessage({ withWorld: true }) as Extract<NetMessage, { type: 'match' }>;
+  const { s, ...match } = matchMessage(r.host.online!, { withWorld: true }) as Extract<NetMessage, { type: 'match' }>;
   assert.ok(s && match.n > 0);
   late.receive(match);
-  assert.deepEqual([late.hostTicks, r.watchers[0].state], [null, 'menu']);
+  assert.deepEqual([late.fight.hostTicks, r.watchers[0].state], [null, 'menu']);
   r.settle(); // the host's own
   r.run(60);
   assert.equal(r.watchers[0].state, 'playing');
-  assert.ok(late.hostTicks!.tick > match.n);
+  assert.ok(late.fight.hostTicks!.tick > match.n);
 });
 
 /** A spectator who came once the guest had paused the match. */
@@ -395,13 +396,13 @@ async function watchingPaused(): Promise<Room> {
 
 test('someone who arrives while the match is paused is told who paused it', async () => {
   const r = await watchingPaused();
-  const hostTicks = r.watchers[0].online!.hostTicks!;
+  const hostTicks = r.watchers[0].online!.fight.hostTicks!;
   assert.deepEqual([hostTicks.paused, hostTicks.pausedBy], [true, 1]);
 });
 
 test('the world sent to a spectator whose copy drifted says who paused the match', async () => {
   const r = await watchingPaused();
-  const hostTicks = r.watchers[0].online!.hostTicks!;
+  const hostTicks = r.watchers[0].online!.fight.hostTicks!;
   hostTicks.pausedBy = HOST;
   hostTicks.askForSnapshot();
   r.settle();
@@ -443,7 +444,7 @@ async function foughtToTheEnd(mishap: 'none' | 'drift' | 'drift at the end'): Pr
   r.host.pick({ ship: 'talon_interceptor' });
   r.guest.pick({ ship: 'bastion_carrier' });
   r.watch(await browser());
-  r.settleTo(() => r.watchers[0].online!.settled, "the spectator has the host's config");
+  r.settleTo(() => r.watchers[0].online!.sameGame.settled, "the spectator has the host's config");
   r.ready();
   r.host.held = { ...r.host.held, thrust: true, left: true };
   r.run(60);
@@ -614,7 +615,7 @@ test("the result of a gauntlet's fight means nothing in a duel, numbered or not"
   const r = await duelUnderway();
   for (const k of [0, undefined]) r.guest.online!.receive({ type: 'duel', k, crew: [3, 0] });
   assert.deepEqual(
-    [r.guest.state, r.guest.online!.hostTicks !== null, r.guest.online!.match!.results],
+    [r.guest.state, r.guest.online!.fight.hostTicks !== null, r.guest.online!.match!.results],
     ['playing', true, []],
   );
 });
@@ -737,7 +738,7 @@ test('a fight with hazards picked one by one and a special rule does not drift a
   const r = await oddArenaFight();
   r.run(300);
   assert.deepEqual(
-    r.all((g) => g.online!.hostTicks!.resyncs),
+    r.all((g) => g.online!.fight.hostTicks!.resyncs),
     [0, 0],
     'the two fights drifted apart',
   ); // (they are compared every second)

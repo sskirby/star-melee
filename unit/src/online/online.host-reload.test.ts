@@ -1,5 +1,5 @@
 // The host's page reloads in an online room: the next one opens the room again, with the match that was on in it, and the others
-// join it again (OnlineSession.savedGame, restore and hostLost in src/online/online.ts). Rooms as in unit/src/online/online.test.ts. What the
+// join it again (RoomReload.savedGame and restore, and OnlineSession.hostLost). Rooms as in unit/src/online/online.test.ts. What the
 // pages keep, and how they try to get back in, is in integration/online/dialog.reload.test.ts.
 import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,7 +75,7 @@ function goesOn(r: Room): void {
   r.run(10);
   assert.equal(new Set(r.all((g) => hashWorld(g.world!))).size, 1);
   assert.deepEqual(
-    r.all((g) => g.online!.hostTicks!.resyncs),
+    r.all((g) => g.online!.fight.hostTicks!.resyncs),
     r.all(() => 0),
   );
 }
@@ -98,7 +98,7 @@ test("a host back from a reload keeps the guest's seat, and waits for them by na
   const { r } = await reloaded(await playing()),
     o = r.host.online!;
   assert.deepEqual(
-    [o.lostGuest, r.hostLink.token, r.hostLink.kept, o.opponent, o.givesUpIn],
+    [o.lostGuest, r.hostLink.token, r.hostLink.kept, o.opponent, o.inTouch.givesUpIn],
     ['lost', 'secret', true, 'Sam', 30],
   );
 });
@@ -178,7 +178,7 @@ test('under other rules than the fight began with, a reloaded host only has the 
 /** A fight, what the host's page has kept of it, and a new page that has yet to open the room again. */
 async function keptFight() {
   const r = await playing(),
-    kept = r.host.online!.roomToReopen!,
+    kept = r.host.online!.reload.roomToReopen!,
     host = await browser();
   return { r, kept, game: kept.game as { match: object }, host };
 }
@@ -337,10 +337,10 @@ test('a host still reads that their partner left, not that the connection was lo
   const r = await playing('gauntlet');
   r.guest.goingOnline.leave();
   r.settle();
-  const said = r.host.online!.noWayBack;
+  const said = r.host.online!.guestSeat.noWayBack;
   await reloaded(r);
   assert.equal(said, 'Sam left the game.');
-  assert.equal(r.host.online!.noWayBack, said);
+  assert.equal(r.host.online!.guestSeat.noWayBack, said);
 });
 
 test('a gauntlet whose host reloads in the picker is a gauntlet again', async () => {
@@ -416,7 +416,7 @@ test('a host whose page reloads in a melee has it as it stood, paused, with the 
   const { r, back, before } = await reloaded(await melee());
   assert.equal(back, true);
   assert.equal(worldOf(r.host), before);
-  assert.deepEqual([r.host.online!.paused, r.host.online!.pausedBy], [true, 0]);
+  assert.deepEqual([r.host.online!.fight.paused, r.host.online!.fight.pausedBy], [true, 0]);
   assert.deepEqual(covered(r.host), [false, true, true]);
 });
 
@@ -568,7 +568,7 @@ for (const [what, spoil] of [
   ["with somebody else in the host's seat", (seats: object[]) => seats.toReversed()],
 ] as const) {
   test(`a melee kept ${what} leaves the host with the room`, async () => {
-    const kept = (await melee()).host.online!.roomToReopen!,
+    const kept = (await melee()).host.online!.reload.roomToReopen!,
       game = kept.game as { seats: object[] };
     const { hostLink } = await room(),
       host = await browser();

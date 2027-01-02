@@ -1,8 +1,8 @@
 ------------------------------ MODULE HostTicks ------------------------------
 (***************************************************************************)
 (* The ticks of an online match, in src/online/host-ticks.ts, with the     *)
-(* host's spectator feed from src/online/online.ts, as a TLA+ model for the*)
-(* TLC model checker. Run it with `mise run tla`.                          *)
+(* host's spectator feed from src/online/spectators.ts, as a TLA+ model for*)
+(* the TLC model checker. Run it with `mise run tla`.                      *)
 (*                                                                         *)
 (* Three browsers: the host H (player 1, the authority, who sets the       *)
 (* pace), the guest G (player 2) and one spectator S. They talk over       *)
@@ -428,7 +428,7 @@ RecvFeed(m) ==
        THEN Deliver("HS", m, [s EXCEPT !.awaiting = TRUE], << <<"SH", [type |-> "resync"]>> >>, specReady)
      ELSE Deliver("HS", m, IF old \/ far THEN s ELSE s2, <<>>, specReady)
 
-(* 'match' at the spectator (OnlineSession.watchMatch, then startAt). *)
+(* 'match' at the spectator (watchMatch, then startAt). *)
 RecvMatch(m) ==
   Deliver("HS", m,
           [node[S] EXCEPT !.tick = m.n, !.fed = m.n, !.paused = m.p, !.goes = m.goes, !.started = TRUE,
@@ -449,7 +449,7 @@ Drop ==
   /\ own' = Empty /\ sent' = 0 /\ earlier' = NothingEarlier /\ moot' = {}
   /\ UNCHANGED <<specReady, joined, hostVars, presses, drifts>>
 
-(* The host notices (OnlineSession.waitForReturn). *)
+(* The host notices (GuestSeat.waitForReturn). *)
 Hold ==
   /\ link = "down" /\ node[H].tick < MaxTick
   /\ link' = "held"
@@ -494,7 +494,7 @@ LookAside ==
   /\ UNCHANGED <<chan, specReady, joined, keyVars, theirsTo, heard, begun, asked, drifts, drops>>
 
 (* The guest is back in its seat: the host pauses for it, starts its ticks afresh (HostTicks.pauseFor, startAt), and
-   sends the match as it stands (OnlineSession.sendGame; MeleeRoom.giveBack among others, also to one who only looked elsewhere).
+   sends the match as it stands (GuestSeat.sendGame; MeleeRoom.giveBack among others, also to one who only looked elsewhere).
    What else was still on its way between the two, but for the keys, changes nothing then, and is left out. *)
 Return ==
   LET s == node[H]
@@ -514,7 +514,7 @@ Return ==
      /\ own' = Empty /\ sent' = n
      /\ UNCHANGED <<specReady, joined, presses, drifts, drops>>
 
-(* 'match' at the returning guest (OnlineSession.watchMatch, then HostTicks.startAt). *)
+(* 'match' at the returning guest (watchMatch, then HostTicks.startAt). *)
 RecvBack(m) ==
   Deliver("HG", m, [InitNode(G) EXCEPT !.tick = m.n, !.fed = m.n, !.paused = m.p, !.goes = m.goes], <<>>, specReady)
 
@@ -526,7 +526,7 @@ Receive(c) ==
          [] c \in {"HG", "HS"} /\ m.type = "snap" -> RecvSnap(c, IF c = "HG" THEN G ELSE S, m)
          [] c = "GH" /\ m.type = "resync" ->
               Deliver(c, m, node[H], << <<"HG", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
-         \* OnlineSession.fromSpectator: 'resync' gets the world as it is now (sendWorld); 'watch' gets the running match (showGameTo).
+         \* Spectators.receive: 'resync' gets the world as it is now (sendWorld); 'watch' gets the running match (showGameTo).
          [] c = "SH" /\ m.type = "resync" ->
               Deliver(c, m, node[H], << <<"HS", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
          [] c = "SH" /\ m.type = "watch" ->

@@ -51,7 +51,7 @@ test("the computers of a run online fly, by the host's keys", async () => {
     before = enemies(r.host);
   r.run(240);
   assert.notDeepEqual(enemies(r.guest), before);
-  assert.ok(r.host.online!.hostTicks!.inputs.slice(2).some(anyPressed));
+  assert.ok(r.host.online!.fight.hostTicks!.inputs.slice(2).some(anyPressed));
 });
 
 test('a fight won online takes every screen to the choices', async () => {
@@ -313,19 +313,19 @@ for (const [what, drifted] of [
 
 /** The fight is won, both pick their first offer and the next one begins, all with messages under way this long. */
 function onToNextFight(r: Room, lag: number): void {
-  const was = r.guest.online!.hostTicks;
+  const was = r.guest.online!.fight.hostTicks;
   finish(r.host, 9, 9);
   r.play(2, 60, lag);
   assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
   for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(playerNumber(i), 0);
   r.play(0.5, 60, lag);
-  assert.notEqual(r.guest.online!.hostTicks, was);
+  assert.notEqual(r.guest.online!.fight.hostTicks, was);
 }
 /** Plays on, and returns the longest input delay that the guest had meanwhile, in ticks. */
 function longestDelay(r: Room, seconds: number, lag: number): number {
   let longest = 0;
   r.play(seconds, 60, lag, () => {
-    longest = Math.max(longest, r.guest.online!.hostTicks!.delayTicks);
+    longest = Math.max(longest, r.guest.online!.fight.hostTicks!.delayTicks);
   });
   return longest;
 }
@@ -334,7 +334,7 @@ test('the next fight of a run starts with the input delay the last one needed', 
   const r = await run(),
     lag = 0.05;
   r.play(16, 60, lag);
-  const settled = r.guest.online!.hostTicks!.delayTicks;
+  const settled = r.guest.online!.fight.hostTicks!.delayTicks;
   for (let fight = 1; fight < 3; fight++) {
     onToNextFight(r, lag);
     const longest = longestDelay(r, 2, lag);

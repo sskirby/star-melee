@@ -970,7 +970,7 @@ test('teams or sides from the host that make no sense change nothing', async () 
       r.hostLink.send(m as NetMessage);
       r.settle();
     };
-  const view = r.host.online!.view(r.hostLink) as Extract<NetMessage, { type: 'view' }>;
+  const view = r.host.online!.spectators.view(r.hostLink) as Extract<NetMessage, { type: 'view' }>;
   for (const fleets of [
     null,
     3,

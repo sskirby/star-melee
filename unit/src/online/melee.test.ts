@@ -50,13 +50,16 @@ const teams = (g: FakeGame) => g.seating.crowd.map((p) => p.team.join());
 /** Everyone in the match has the same world at the same tick, give or take what is on its way. */
 function together(r: Room, who: FakeGame[] = all(r)) {
   r.settle();
-  const at = Math.min(...who.map((g) => g.online!.hostTicks!.tick));
-  assert.ok(at > r.host.online!.hostTicks!.tick - 40, `${at} of ${r.host.online!.hostTicks!.tick}`);
+  const at = Math.min(...who.map((g) => g.online!.fight.hostTicks!.tick));
+  assert.ok(at > r.host.online!.fight.hostTicks!.tick - 40, `${at} of ${r.host.online!.fight.hostTicks!.tick}`);
   for (const g of who) {
     assert.equal(g.state, 'playing');
-    assert.equal(g.online!.hostTicks!.resyncs, 0);
+    assert.equal(g.online!.fight.hostTicks!.resyncs, 0);
   }
-  assert.equal(new Set(who.filter((g) => g.online!.hostTicks!.tick === at).map((g) => hashWorld(g.world!))).size, 1);
+  assert.equal(
+    new Set(who.filter((g) => g.online!.fight.hostTicks!.tick === at).map((g) => hashWorld(g.world!))).size,
+    1,
+  );
 }
 
 test('in a melee the first four have a seat, and the fifth watches', async () => {
@@ -171,16 +174,16 @@ test('a changing centre is the same for everyone in an online melee', async () =
   ready(r);
   r.run(30);
   // (The third player's ship is lost on the same step in everyone's copy of the fight.)
-  for (const g of all(r)) atStep(g.online!.hostTicks!.world, 100, (w) => w.damageShip(w.ships[2], 9999));
+  for (const g of all(r)) atStep(g.online!.fight.hostTicks!.world, 100, (w) => w.damageShip(w.ships[2], 9999));
   r.run(90);
   assert.deepEqual(
-    r.all((g) => !!g.online!.hostTicks!.world.bodyChange),
+    r.all((g) => !!g.online!.fight.hostTicks!.world.bodyChange),
     [true, true, true],
   );
   r.run(150);
   together(r);
-  assert.equal(new Set(r.all((g) => g.online!.hostTicks!.world.theme.centralBody.name)).size, 1);
-  assert.equal(r.host.online!.hostTicks!.world.bodiesSoFar, 2);
+  assert.equal(new Set(r.all((g) => g.online!.fight.hostTicks!.world.theme.centralBody.name)).size, 1);
+  assert.equal(r.host.online!.fight.hostTicks!.world.bodiesSoFar, 2);
 });
 
 const modes = (r: Room) => r.all((g) => g.mode);
@@ -547,7 +550,7 @@ test('taking away the last computer that kept others waiting starts nothing by i
   r.host.online!.setReady();
   assert.equal(r.host.state, 'playing'); // alone with a computer, in an open room
   r.host.tick(0.5);
-  assert.ok(r.host.online!.hostTicks!.tick > 10);
+  assert.ok(r.host.online!.fight.hostTicks!.tick > 10);
 });
 
 /** A match of four a second in, where the third has just lost the connection. */
@@ -724,9 +727,9 @@ test('a melee does not wait for ever for a player who never says a word', async 
   ready(r, [r.host, r.guest]);
   const goOn = standStill(third);
   r.run(300);
-  assert.equal(r.host.online!.hostTicks!.tick, 0);
+  assert.equal(r.host.online!.fight.hostTicks!.tick, 0);
   r.run(400);
-  assert.ok(r.host.online!.hostTicks!.tick > 0);
+  assert.ok(r.host.online!.fight.hostTicks!.tick > 0);
   // ...and has them back once they do.
   goOn();
   wait(3000);
@@ -774,7 +777,7 @@ function widenHostsArena({ host }: Room, width: number): void {
   const { game } = host.config,
     files = { 'config/game.json': { arena: { width } } };
   host.useRuleset(rulesetOf({ ...host.config, game: { ...game, arena: { ...game.arena, width } } }, files));
-  host.online!.rulesetChanged();
+  host.online!.sameGame.rulesetChanged();
 }
 
 test("the host's new tweaks reach every player of a melee, who are asked again whether they are ready", async () => {
@@ -822,7 +825,7 @@ const hostSends = (r: Room, message: object) => r.hostLink.send(message as NetMe
 
 test("a host's picker in a mode that does not exist changes nothing", async () => {
   const r = await melee(2);
-  hostSends(r, { ...r.host.online!.view(), mode: 'chess' });
+  hostSends(r, { ...r.host.online!.spectators.view(), mode: 'chess' });
   hostSends(r, {
     type: 'view',
     mode: 'chess',
@@ -940,12 +943,15 @@ test("guests know that the host looks elsewhere: they wait for it longer, and ca
     third = r.watchers[0];
   ready(r);
   r.run(60);
-  const usual = third.online!.patience;
+  const usual = third.online!.inTouch.patience;
   r.host.hide();
   r.settle();
   r.run(10);
   for (const g of [r.guest, third]) {
-    assert.deepEqual([g.online!.theirAway, g.online!.match!.wentAway[0], g.online!.patience], [true, true, 60_000]);
+    assert.deepEqual(
+      [g.online!.theirAway, g.online!.match!.wentAway[0], g.online!.inTouch.patience],
+      [true, true, 60_000],
+    );
     g.togglePause();
   }
   r.settle();
@@ -968,7 +974,7 @@ test('the host resumes a pause though whoever joined first looks elsewhere, whos
   r.run(60);
   r.guest.hide();
   r.settle();
-  assert.equal(r.host.online!.patience, 60_000);
+  assert.equal(r.host.online!.inTouch.patience, 60_000);
   r.watchers[0].togglePause();
   r.run(20);
   assert.ok(r.host.onlinePaused);
@@ -986,7 +992,7 @@ async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof mele
   o.other.helloCame({ type: 'hello', config: 'not ours yet', n: 0 });
   r.host.setMode('melee');
   r.settle();
-  o.other.helloCame({ type: 'hello', config: o.fingerprint, n: 0 });
+  o.other.helloCame({ type: 'hello', config: o.sameGame.fingerprint, n: 0 });
   o.melee!.arrived(r.hostLink);
   r.settle();
   return r;
@@ -1039,14 +1045,14 @@ for (const [people, seat] of [
 /** This page's fight goes another way than the host's, and it asks for the world as the host has it. */
 function driftAndAskForTheWorld(g: FakeGame): void {
   g.world!.ships[0].x += 5;
-  g.online!.hostTicks!.askForSnapshot();
+  g.online!.fight.hostTicks!.askForSnapshot();
 }
 /** Plays this many frames: the fingerprint of the host's world at each tick it was at. */
 function hostsHashes(r: Room, frames: number): Map<number, number> {
   const hashes = new Map<number, number>();
   for (let i = 0; i < frames; i++) {
     r.run(1);
-    hashes.set(r.host.online!.hostTicks!.tick, hashWorld(r.host.world!));
+    hashes.set(r.host.online!.fight.hostTicks!.tick, hashWorld(r.host.world!));
   }
   return hashes;
 }
@@ -1064,8 +1070,8 @@ test('whoever joined first watches a melee with no seat left like anyone else, a
   const { world } = r.guest;
   driftAndAskForTheWorld(r.guest);
   const was = hostsHashes(r, 60);
-  assert.equal(r.guest.online!.hostTicks!.resyncs, 1);
-  assert.equal(hashWorld(world!), was.get(r.guest.online!.hostTicks!.tick));
+  assert.equal(r.guest.online!.fight.hostTicks!.resyncs, 1);
+  assert.equal(hashWorld(world!), was.get(r.guest.online!.fight.hostTicks!.tick));
 });
 
 test('everyone is told how many watch when a melee is picked, when it ends, and back in a duel', async () => {
@@ -1091,10 +1097,10 @@ test('a melee goes on without the only guest whose page still answers but plays 
   r.run(60);
   const goOn = standStill(r.guest);
   r.run(600);
-  const stood = r.host.online!.hostTicks!.tick;
+  const stood = r.host.online!.fight.hostTicks!.tick;
   r.run(600);
   assert.ok(r.host.seating.crowd[1].covered);
-  assert.ok(r.host.online!.hostTicks!.tick > stood + 100, 'the computer flies for them');
+  assert.ok(r.host.online!.fight.hostTicks!.tick > stood + 100, 'the computer flies for them');
   goOn();
   wait(3000);
   r.run(60);
@@ -1108,13 +1114,13 @@ test('a guest whose melee stands still for want of the host is told so, and can 
   r.run(60);
   const goOn = standStill(r.host);
   r.run(300);
-  assert.ok(r.guest.online!.longStalled);
+  assert.ok(r.guest.online!.fight.longStalled);
   assert.ok(!r.host.online!.mayStopWaiting);
   goOn();
   // The host itself has nobody to give up on: its melee goes on.
   r.guestLink.drop();
   wait(3000);
-  assert.equal(r.host.online!.givesUpIn, null);
+  assert.equal(r.host.online!.inTouch.givesUpIn, null);
 });
 
 /** Once all has arrived, everyone sees who is ready, with what budget and team, as the host does. */
@@ -1436,13 +1442,13 @@ test('the host drops the ping of the first who joined once their seat is taken f
   giveFirstJoinerAToken(r);
   ready(r);
   r.run(60);
-  r.host.online!.measured(300);
+  r.host.online!.inTouch.measured(300);
   r.guestLink.loses = () => true; // gone, though nobody has noticed yet
   sleepThrough(3000);
   const back = await browser();
   r.watch(back, { token: 'token-1' });
   r.settle();
-  assert.equal(r.host.online!.rtt, null);
+  assert.equal(r.host.online!.inTouch.rtt, null);
 });
 
 test("online the fight knows which ships the host's computer flies", async () => {

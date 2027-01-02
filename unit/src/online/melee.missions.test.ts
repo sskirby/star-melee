@@ -23,7 +23,7 @@ const loaded = loadConfig(readJson),
 function hashesOf(r: Room): (g: MatchFlow, tick: number) => string | number {
   const seen = new Map(all(r).map((g) => [g as MatchFlow, new Map<number, string | number>()]));
   for (const g of all(r)) {
-    const hostTicks = g.online!.hostTicks!,
+    const hostTicks = g.online!.fight.hostTicks!,
       was = hostTicks.onTick;
     hostTicks.onTick = (t, a, b) => {
       was?.(t, a, b);
@@ -55,7 +55,7 @@ function keysHeard(r: Room, seat: number, frames: number): Set<number> {
   const heard = new Set<number>();
   for (let i = 0; i < frames; i++) {
     r.run(1);
-    for (const bits of r.guest.online!.hostTicks!.inputs[seat].values()) heard.add(bits);
+    for (const bits of r.guest.online!.fight.hostTicks!.inputs[seat].values()) heard.add(bits);
   }
   return heard;
 }
@@ -163,8 +163,8 @@ for (const { id } of shipped.missions.list) {
     for (const g of all(r)) {
       assert.equal(g.state, 'playing');
       assert.equal(g.world!.sides.join(), r.host.world!.sides.join());
-      assert.equal(g.online!.hostTicks!.resyncs, 0);
-      assert.ok(g.online!.hostTicks!.tick > 100);
+      assert.equal(g.online!.fight.hostTicks!.resyncs, 0);
+      assert.ok(g.online!.fight.hostTicks!.tick > 100);
     }
     assert.equal(hashAt(r.guest, 100), hashAt(r.host, 100));
   });
@@ -205,7 +205,7 @@ for (const [what, file, tweak] of [
 ] as const) {
   test(`online a guest is told of the host\'s tweaks if they are only to the ${what}`, async () => {
     const r = await room({ host: { [file]: tweak } });
-    r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
+    r.settleTo(() => r.guest.online!.sameGame.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.seating.setSides('pve');
     r.settle();
@@ -225,7 +225,7 @@ test('online a guest with the same tweaks to the missions as the host plays a tw
 
 test("online a guest's own tweaks to the missions are not in use", async () => {
   const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
-  r.settleTo(() => r.guest.online!.settled, "the guest has the host's config");
+  r.settleTo(() => r.guest.online!.sameGame.settled, "the guest has the host's config");
   r.host.setMode('melee');
   r.host.seating.setSides('pve');
   r.settle();

@@ -254,7 +254,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   /** Each run and mission counts once: online on the host's page, or that of a guest who plays on alone. None counts while a run is brought back. */
   private get countsHere(): boolean {
     const { online } = this.game;
-    return !online || ((online.isHost || online.gauntlet.alone) && !online.restoring);
+    return !online || ((online.isHost || online.gauntlet.alone) && !online.reload.restoring);
   }
 
   /** Count how the `mission` went that was just flown, if it was one, and the run if that was its end. */

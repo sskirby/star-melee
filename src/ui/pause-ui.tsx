@@ -91,8 +91,8 @@ function useRedrawOnResize(): void {
 /** Online: who paused the match, and why if they only looked away. */
 export function pauseNote(g: Game): string {
   const o = g.online,
-    by = o?.pausedBy;
-  if (!o?.hostTicks || by === undefined) return '';
+    by = o?.fight.pausedBy;
+  if (!o?.fight.hostTicks || by === undefined) return '';
   const what = o.match!.wentAway[by] ? 'switched away, so the game is paused.' : 'paused the game.';
   if (o.watching)
     return o.match!.resumed

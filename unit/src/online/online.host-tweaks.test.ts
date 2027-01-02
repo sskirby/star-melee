@@ -25,7 +25,7 @@ import { assertSays, assertStarts } from '../../support/says.ts';
 async function underHostTweaks(): Promise<Room> {
   const r = await room({ host: width(3000), guest: { [TALON]: { crew: 1 } } });
   r.watch(await browser());
-  r.settleTo(() => r.watchers[0].online!.settled, "the spectator has the host's config");
+  r.settleTo(() => r.watchers[0].online!.sameGame.settled, "the spectator has the host's config");
   return r;
 }
 /** ...who have played, and then the guest and the spectator have left. */
@@ -89,7 +89,7 @@ test("a guest who joins again plays by the host's tweaks again, and the old conn
   r.settle();
   assert.ok(r.host.online!.waiting);
   r.join(guest);
-  r.settleTo(() => guest.online!.settled, "the guest has the host's config again");
+  r.settleTo(() => guest.online!.sameGame.settled, "the guest has the host's config again");
   r.pass(1);
   assert.equal(guest.config.game.arena.width, 3000);
   r.ready();
@@ -109,7 +109,7 @@ test('the host sends its tweaks once for each config, however often it is told o
   };
   // A spectator's end of a connection, talking for itself.
   const spec: Channel = { ...muteChannel(), send: (m) => count('spectator', m) };
-  o.addSpectator(spec);
+  o.spectators.add(spec);
   for (let i = 0; i < 20; i++) {
     const hello: Received = { type: 'hello', v: PROTOCOL_VERSION, config: `other ${i}` };
     o.receive(hello);
@@ -122,7 +122,7 @@ test('the host sends its tweaks once for each config, however often it is told o
 async function leftOver(watching: boolean, files: unknown, configVersion: unknown = CONFIG_VERSION) {
   const r = watching ? await watchedRoom() : await room();
   const g = watching ? r.watchers[0] : r.guest;
-  g.online!.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
+  g.online!.sameGame.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
   assert.equal(g.online, null);
   return g.left!;
 }
@@ -160,7 +160,7 @@ for (const [who, watching, whom] of [
 test("a guest loading the host's tweaks keeps its own sound and connection settings, whatever the host's are", async (t) => {
   t.mock.method(console, 'error', () => {});
   const g = (await room()).guest;
-  g.online!.useHostTweaks({
+  g.online!.sameGame.useHostTweaks({
     type: 'tweaks',
     files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } },
     configVersion: CONFIG_VERSION,
@@ -242,7 +242,10 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   toWatcher.stuck = true;
   await hostSaves(r, width(3000));
   fromWatcher.stuck = false;
-  r.settleTo(() => r.guest.config.game.arena.width === 3000 && r.host.online!.otherHasOurRules, 'the guest has them');
+  r.settleTo(
+    () => r.guest.config.game.arena.width === 3000 && r.host.online!.sameGame.otherHasOurRules,
+    'the guest has them',
+  );
   r.ready();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   toWatcher.stuck = false;
@@ -265,10 +268,10 @@ test('a guest who hears late that the host changed its tweaks and put them back 
   for (const w of [3200, 3000]) await hostSaves(r, width(w));
   fromGuest.stuck = false;
   r.settle();
-  assert.equal(r.host.online!.otherHasOurRules, false);
+  assert.equal(r.host.online!.sameGame.otherHasOurRules, false);
   fromHost.stuck = false;
   r.settle();
-  assert.equal(r.host.online!.otherHasOurRules, true);
+  assert.equal(r.host.online!.sameGame.otherHasOurRules, true);
 });
 
 test('a spectator with tweaks on their way as a player comes back is told once it has them', async () => {
@@ -276,7 +279,7 @@ test('a spectator with tweaks on their way as a player comes back is told once i
   r.guest.hide();
   r.settle();
   const [watcher] = r.watchers,
-    sp = r.host.online!.spectators[0];
+    sp = r.host.online!.spectators.list[0];
   assert.deepEqual(watcher.online!.away, [false, true]);
   sp.ready = false; // as when the host saves its tweaks
   r.guest.hide(false);
@@ -306,7 +309,7 @@ test('tweaks the host saves while it waits for another player reach the spectato
   assert.equal(r.watchers[0].config.game.arena.width, 3000);
   const next = await browser();
   r.join(next);
-  r.settleTo(() => next.config.game.arena.width === 3000 && next.online!.settled, 'the next guest has them');
+  r.settleTo(() => next.config.game.arena.width === 3000 && next.online!.sameGame.settled, 'the next guest has them');
 });
 
 test('a spectator who comes to a host with tweaks just as the guest leaves gets to watch', async () => {
@@ -320,7 +323,12 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
 /** What a host sends as it saves these tweaks. */
 async function tweaksMessage(files: TweakFiles): Promise<Received> {
   const { host } = await room({ host: files });
-  return { type: 'tweaks', files, configVersion: CONFIG_VERSION, config: host.online!.fingerprint } as Received;
+  return {
+    type: 'tweaks',
+    files,
+    configVersion: CONFIG_VERSION,
+    config: host.online!.sameGame.fingerprint,
+  } as Received;
 }
 
 test('tweaks that come during a match are left alone', async () => {
@@ -329,12 +337,12 @@ test('tweaks that come during a match are left alone', async () => {
     session = r.guest.online!,
     applied = mock.method(r.guest, 'useRuleset');
   r.ready();
-  const { hostTicks } = session;
+  const { hostTicks } = session.fight;
   assert.ok(hostTicks);
   session.receive(other);
   r.run(150);
   assert.deepEqual(
-    [session.hostTicks === hostTicks, applied.mock.callCount(), [...session.odd]],
+    [session.fight.hostTicks === hostTicks, applied.mock.callCount(), [...session.odd]],
     [true, 0, ['tweaks']],
   );
   inStep(r);

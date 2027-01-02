@@ -24,7 +24,7 @@ async function countingDown(): Promise<Room> {
   return r;
 }
 const times = (r: Room) => r.all((g) => g.shown!.time);
-const goesAt = (r: Room) => r.all((g) => g.online!.hostTicks!.goesAt);
+const goesAt = (r: Room) => r.all((g) => g.online!.fight.hostTicks!.goesAt);
 const skip = (g: FakeGame) => {
   g.held = ONE_OF_EACH;
 };
@@ -37,7 +37,7 @@ test('an online fight starts early once both players have skipped their countdow
   assert.ok(Math.min(...times(r)) > 0, `${times(r)}`);
   assert.equal(new Set(goesAt(r)).size, 1);
   assert.deepEqual(
-    r.all((g) => g.online!.hostTicks!.resyncs),
+    r.all((g) => g.online!.fight.hostTicks!.resyncs),
     r.all(() => 0),
   );
 });
@@ -81,7 +81,7 @@ test('what the guest pressed before a pause does not count after it', async () =
 
 test('a guest cannot say who is ready, or that everyone is', async () => {
   const r = await countingDown(),
-    { hostTicks } = r.host.online!;
+    { hostTicks } = r.host.online!.fight;
   hostTicks!.receive({
     type: 'in',
     w: hostTicks!.seed,
@@ -162,11 +162,11 @@ test('a guest who pressed a key with each hand while their screen still showed t
   r.run(20);
   resume(r.host);
   r.play(0.5, 60, 0.15, () => {
-    const { tick, goesAt } = r.host.online!.hostTicks!,
+    const { tick, goesAt } = r.host.online!.fight.hostTicks!,
       since = goesAt && tick - (goesAt - 360);
     r.guest.held = since > 5 && since < 16 ? ONE_OF_EACH : NONE;
   });
-  assert.ok(r.host.online!.hostTicks!.ready.has(1));
+  assert.ok(r.host.online!.fight.hostTicks!.ready.has(1));
   assert.ok(r.guest.readyInCountdown(shipNumber(1)));
 });
 
@@ -205,7 +205,10 @@ test('a guest who pauses and goes on at once is shown as ready only if the host 
   resume(r.guest);
   r.play(1, 60, 0.1);
   assert.ok(r.host.startsIn > 0);
-  assert.deepEqual([r.guest.readyInCountdown(shipNumber(1)), r.host.online!.hostTicks!.ready.has(1)], [false, false]);
+  assert.deepEqual(
+    [r.guest.readyInCountdown(shipNumber(1)), r.host.online!.fight.hostTicks!.ready.has(1)],
+    [false, false],
+  );
 });
 
 test('nobody is ready once the match is paused', () => {
@@ -218,7 +221,7 @@ test('nobody is ready once the match is paused', () => {
 
 test('a guest makes its guess afresh once as a player gets ready, not in every tick after that', async () => {
   const r = await countingDown();
-  const ahead = r.guest.online!.ahead!,
+  const ahead = r.guest.online!.fight.ahead!,
     { revisions } = ahead;
   skip(r.guest);
   r.run(60);

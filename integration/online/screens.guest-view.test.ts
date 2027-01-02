@@ -27,7 +27,7 @@ function driftWithRocks(k: Game): number[] {
 function shootUntilResync(r: Duel, them: FakeGame, k: Game): void {
   const { held } = them;
   them.held = { ...held, primary: true };
-  r.runUntil(() => k.online!.hostTicks!.resyncs > 0, 'the two are out of step');
+  r.runUntil(() => k.online!.fight.hostTicks!.resyncs > 0, 'the two are out of step');
   them.held = held;
 }
 
@@ -75,7 +75,7 @@ test('a guest whose page stood still for a moment plays what it missed at once',
     r,
   } = await dueling(joined);
   r.run(30);
-  const hostTicks = game.online!.hostTicks!;
+  const hostTicks = game.online!.fight.hostTicks!;
   runByItsOwnLoop(t, game);
   // (The host plays on, and its word waits for our page.)
   goesOnAlone(r.host as FakeGame, 30);
@@ -90,7 +90,7 @@ test('a guest whose page stood still for a moment plays what it missed at once',
 async function hostThrusting(seen: (k: Game) => void = () => {}) {
   const { p, r, them } = await dueling(joined),
     k = p.game,
-    { ahead, hostTicks } = k.online!;
+    { ahead, hostTicks } = k.online!.fight;
   k.setRendering(true);
   them.held = { ...them.held, thrust: true };
   r.play(0.5, 60, 0.05, () => seen(k));
@@ -105,7 +105,7 @@ function drawnSpots(k: Game): { x: number; y: number }[] {
     drawn.push(...w.ships.map((s) => ({ x: s.x, y: s.y })));
     sync.call(this, w, dt);
   };
-  k.renderer.render(k.shown, 0, 0, 1, k.online!.ahead!.drift);
+  k.renderer.render(k.shown, 0, 0, 1, k.online!.fight.ahead!.drift);
   k.renderer.sync = sync;
   return drawn;
 }
@@ -113,7 +113,7 @@ function drawnSpots(k: Game): { x: number; y: number }[] {
 test("the guest's ship is drawn where its own keys have it, not where the host last said, and gliding there after a wrong guess", async () => {
   let glided = 0;
   await hostThrusting((k) => {
-    const { ahead, hostTicks } = k.online!;
+    const { ahead, hostTicks } = k.online!.fight;
     k.renderer.sync(ahead!.world, 0); // (as at a whole step)
     const drawn = drawnSpots(k);
     ahead!.world.ships.forEach((s, i) => {
@@ -160,7 +160,7 @@ function worldsDrawn(k: Game): Set<unknown> {
 async function guestsOwnPause() {
   const { p, r } = await dueling(joined),
     k = p.game,
-    { ahead, hostTicks } = k.online!,
+    { ahead, hostTicks } = k.online!.fight,
     spots = worldsSearchedForShips(k),
     drawn = worldsDrawn(k);
   const frames = (seconds: number) => r.play(seconds, 60, 0.1);
@@ -199,7 +199,7 @@ test('a guest who goes on before the host has heard of the pause sees the ships 
 test("the guest's low-crew alarm goes by the host's word, like its crew bar", async (t) => {
   const { p } = await dueling(joined),
     k = p.game,
-    { ahead } = k.online!,
+    { ahead } = k.online!.fight,
     { mock: sounds } = t.mock.method(k.sound, 'update', () => {});
   ahead!.world.ships[1].crew = 1;
   k.tick(1 / 60);
@@ -214,7 +214,7 @@ test("the guest's low-crew alarm goes by the host's word, like its crew bar", as
 test('a guest steers by touch from where it sees its ship', async () => {
   const { p } = await dueling(joined),
     k = p.game,
-    mine = k.online!.ahead!.world.ships[1];
+    mine = k.online!.fight.ahead!.world.ships[1];
   k.keys.touch[0] = { aim: radians(0.3), thrust: false };
   const off = () => k.touchAim(PLAYER_1, shipNumber(1))?.off;
   const was = off();

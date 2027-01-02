@@ -1,7 +1,8 @@
 ------------------------------- MODULE Match -------------------------------
 (***************************************************************************)
 (* How an online match ends, and how the next one starts: the session      *)
-(* around its ticks, in src/online/online.ts and                           *)
+(* around its ticks, in src/online/online.ts (whose header says which file *)
+(* has each part of it) and                                                *)
 (* src/online/online-gauntlet.ts. Run it with `mise run tla`.              *)
 (*                                                                         *)
 (* Host H and guest G talk over two FIFO queues. Each browser runs its own *)
@@ -256,7 +257,7 @@ OpenEditor ==
   /\ UNCHANGED <<m, k, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
                  hcfg, gcfg, acked, told, tweaks, mixed>>
 
-(* Save & apply (Game.applyTweaks, OnlineSession.rulesetChanged): nobody is ready any more, only a
+(* Save & apply (Game.applyTweaks, SameGame.rulesetChanged): nobody is ready any more, only a
    hello sent after these tweaks counts, and the guest gets them. (A save that the game refuses, or that
    changes nothing for it, does nothing here.) *)
 SaveTweaks ==
@@ -353,7 +354,7 @@ Drop ==
   /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, told, tweaks, mixed, editing, opens, levels, undone>>
 
 (* The host's page reloads in the middle of a match, whether the guest is there or not. It keeps the match as it stands, with what the
-   host had settled on, and forgets the rest: all it knew of the guest, whose seat it keeps (OnlineSession.restore). The guest is on its way back, as after Drop. *)
+   host had settled on, and forgets the rest: all it knew of the guest, whose seat it keeps (RoomReload.restore). The guest is on its way back, as after Drop. *)
 Reload ==
   /\ drops < MaxDrops /\ st[H] \in {"playing", "between"}
   /\ link' = "kept" /\ drops' = drops + 1
@@ -367,7 +368,7 @@ Reload ==
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
   /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, opens, levels, undone>>
 
-(* The host notices, and keeps the seat for the guest (OnlineSession.waitForReturn). *)
+(* The host notices, and keeps the seat for the guest (GuestSeat.waitForReturn). *)
 Hold ==
   /\ link = "down" /\ st[H] \in {"playing", "between"}
   /\ link' = "kept"
@@ -375,7 +376,7 @@ Hold ==
   /\ grace' = [grace EXCEPT ![H] = FALSE]
   /\ UNCHANGED <<st, m, k, ready, seen, wover, drift, drifts, fate, result, toggles, chan, stale, cfgVars, lvlVars, held, drops>>
 
-(* The guest has its seat back (OnlineSession.guestBack), and says hello, and what it has picked. *)
+(* The guest has its seat back (GuestSeat.guestBack), and says hello, and what it has picked. *)
 Return ==
   /\ link = "kept" /\ link' = "back"
   /\ acked' = NoCfg /\ told' = 0 /\ nth' = [nth EXCEPT ![H] = 0]
@@ -384,7 +385,7 @@ Return ==
   /\ UNCHANGED <<st, m, k, ready, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
                  hcfg, gcfg, tweaks, mixed, editing, opens, lvl, levels, undone, held, drops, runVars>>
 
-(* Host: the match as it stands, for a guest that is back and has our config (OnlineSession.sendGame): between two
+(* Host: the match as it stands, for a guest that is back and has our config (GuestSeat.sendGame): between two
    fights with the last one's result, and what both have taken since and we have settled on, if anything. *)
 Game(c) ==
   LET since == tk[H][Round(H)]

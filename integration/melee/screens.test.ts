@@ -435,7 +435,7 @@ test('a fight that stands still says whom the host waits for', async () => {
   r.run(20);
   r.guestLink.drop();
   freeze(r.watchers[0] as FakeGame);
-  r.runUntil(() => p.game.online!.longStalled, 'the wait is long');
+  r.runUntil(() => p.game.online!.fight.longStalled, 'the wait is long');
   assert.equal(p.text('net-wait'), 'Waiting for Cy...');
 });
 
@@ -492,7 +492,7 @@ for (const [how, goes] of [
 ] as const) {
   test(`the host's status line drops the ping of a player who ${how}`, async () => {
     const { p, r, everyone } = await melee(3, 0);
-    p.game.online!.measured(300);
+    p.game.online!.inTouch.measured(300);
     p.game.render();
     p.assertSays('net-info', '300 ms ping');
     goes(everyone[1] as FakeGame);

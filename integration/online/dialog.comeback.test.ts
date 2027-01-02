@@ -177,8 +177,8 @@ async function guestFighting() {
     { game } = p,
     token = await letIn(p),
     match = start(game);
-  game.online!.settled = true;
-  conn().emit('data', { type: 'start', ...match, config: game.online!.fingerprint });
+  game.online!.sameGame.settled = true;
+  conn().emit('data', { type: 'start', ...match, config: game.online!.sameGame.fingerprint });
   assert.deepEqual([game.state, game.overlay], ['playing', null]);
   play(p, 0.2);
   return { p, game, token: token!, match };
@@ -214,7 +214,7 @@ async function gotBack() {
   await peerError('peer-unavailable');
   await later(2000);
   const again = await letIn(m.p, true);
-  m.game.online!.settled = true;
+  m.game.online!.sameGame.settled = true;
   conn().emit('data', pausedMatch(m.match));
   return { ...m, again };
 }

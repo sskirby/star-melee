@@ -142,8 +142,8 @@ class Party {
         }
       if (!moved)
         for (const g of this.here)
-          if (g.online!.newestView) {
-            g.online!.showPendingView();
+          if (g.online!.hostsPicker.newest) {
+            g.online!.hostsPicker.showPending();
             moved = true;
           }
     }
@@ -331,13 +331,13 @@ function idle(p: Party): void {
 /** Everyone who is here is in the fight, which is one and the same, and none is far behind the host. */
 function assertOneFight({ here, room: { host } }: Party): void {
   for (const g of here) assert.equal(g.state, 'playing', `${g.myName}`);
-  const at = Math.min(...here.map((g) => g.online!.hostTicks!.tick)),
-    alike = here.filter((g) => g.online!.hostTicks!.tick === at);
+  const at = Math.min(...here.map((g) => g.online!.fight.hostTicks!.tick)),
+    alike = here.filter((g) => g.online!.fight.hostTicks!.tick === at);
   assert.equal(new Set(alike.map((g) => hashWorld(g.world!))).size, 1, 'one fight');
   for (const g of here.slice(1))
     assert.ok(
-      g.online!.hostTicks!.tick > host.online!.hostTicks!.tick - 60,
-      `${g.myName} at ${g.online!.hostTicks!.tick} of ${host.online!.hostTicks!.tick}`,
+      g.online!.fight.hostTicks!.tick > host.online!.fight.hostTicks!.tick - 60,
+      `${g.myName} at ${g.online!.fight.hostTicks!.tick} of ${host.online!.fight.hostTicks!.tick}`,
     );
 }
 

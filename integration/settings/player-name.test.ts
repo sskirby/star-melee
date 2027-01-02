@@ -139,8 +139,8 @@ function pauseBy(
   { o, game }: { o: ReturnType<typeof goOnline>['o']; game: BareGame['game'] },
   who: PlayerNumber,
 ): void {
-  o.hostTicks!.paused = true;
-  o.hostTicks!.pausedBy = who;
+  o.fight.hostTicks!.paused = true;
+  o.fight.hostTicks!.pausedBy = who;
   game.render();
 }
 /** Sean has won the first fight. */
@@ -151,7 +151,7 @@ async function seanWon() {
 }
 /** Sean asks for another match, as their page does: it says hello again, then that they are ready. */
 function seanIsReady({ game, hears, o }: Awaited<ReturnType<typeof hosting>>): void {
-  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.fingerprint, n: 0 });
+  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.sameGame.fingerprint, n: 0 });
   hears({
     type: 'pick',
     ship: game.picks[1].ship,
@@ -274,7 +274,7 @@ test('a spectator sees both names over the fight', async () => {
 /** The fight holds, as player 2 has lost connection. */
 function loseTheOther({ p, hears, o }: Awaited<ReturnType<typeof watchingBothNamed>>): void {
   hears({ type: 'lost', lost: true });
-  o.pace.waitShown = 1;
+  o.fight.pace.waitShown = 1;
   p.game.render();
 }
 
@@ -354,13 +354,13 @@ test('a name changed in the picker is told once the box is left, and only if it 
 type Here = Awaited<ReturnType<typeof fighting>>;
 /** The fight holds for Sean, as `change` makes it. */
 function waiting({ o, game }: Here, change: () => void = () => {}): void {
-  o.pace.waitShown = 1;
+  o.fight.pace.waitShown = 1;
   change();
   game.render();
 }
 /** The fight is paused while Sean is switched away. */
 function pausedAway({ o, game, hears }: Here): void {
-  o.hostTicks!.paused = true;
+  o.fight.hostTicks!.paused = true;
   hears({ type: 'away', who: 1, away: true });
   game.render();
 }
@@ -377,7 +377,7 @@ for (const [when, happens, id, message] of [
     'while they come back',
     (h) =>
       waiting(h, () => {
-        h.o.seat = seatKept('back');
+        h.o.guestSeat.kept = seatKept('back');
       }),
     'net-wait',
     'Sean is coming back...',
@@ -464,8 +464,8 @@ test('a spectator is told that the game goes on once a player is back', async ()
 
 test('a spectator is told by name who switched away', async () => {
   const { p, game, hears, o } = await watchingPause();
-  o.hostTicks!.paused = false;
-  o.pace.waitShown = 1;
+  o.fight.hostTicks!.paused = false;
+  o.fight.pace.waitShown = 1;
   game.render(); // (the wait shows: from here on only the message draws the page)
   hears({ type: 'away', who: 0, away: true });
   p.assertStarts('net-wait', 'Ann switched away');

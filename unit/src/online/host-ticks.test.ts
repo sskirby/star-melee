@@ -97,7 +97,7 @@ function pair({
   };
   const sides = [mk(PLAYER_1), mk(PLAYER_2)];
   const inputs = [randomInputs(5), randomInputs(6)];
-  /** Each side's input delay to retune toward every frame, as OnlineSession.step does for the guest (null: leave it). */
+  /** Each side's input delay to retune toward every frame, as OnlineFight.step does for the guest (null: leave it). */
   const targets: (number | null)[] = [null, null];
   /** Frames in which each side had to wait before playing all its ticks: the guest for the host's word, the host for a guest gone silent. */
   const stalls = [0, 0];
@@ -1231,7 +1231,7 @@ test('a spectator whose tab was hidden for a long time jumps back to the match',
   const { h, spectator, go, land } = spectated(50);
   go(50, 30);
   go(2600, 0); // hidden for 5,200 ticks: more than the feed it keeps ahead (4 x 1,200)
-  go(200, 30); // back, playing up to 30 ticks a frame like OnlineSession.step
+  go(200, 30); // back, playing up to 30 ticks a frame like OnlineFight.step
   assert.equal(spectator.resyncs, 1, "took the host's world instead of waiting forever for dropped inputs");
   assert.ok(spectator.tick > h.tick - 30, 'keeps up with the host again');
   land();

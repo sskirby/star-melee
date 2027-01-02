@@ -23,20 +23,23 @@ test('the pause of a page that went out of sight gets through though its first k
   r.settle();
   // The word that they are away comes on the channel that loses nothing, and pauses the match by itself.
   r.host.tick(1 / 60);
-  assert.deepEqual([r.host.online!.hostTicks!.paused, r.host.online!.hostTicks!.pausedBy], [true, 1]);
+  assert.deepEqual([r.host.online!.fight.hostTicks!.paused, r.host.online!.fight.hostTicks!.pausedBy], [true, 1]);
   r.guestLink.loses = () => false;
   r.pass(1);
   r.run(30);
-  assert.equal(r.host.online!.hostTicks!.paused, true);
+  assert.equal(r.host.online!.fight.hostTicks!.paused, true);
   r.guest.hide(false);
   r.run(10);
   resume(r.host);
   r.run(30);
-  assert.ok(!r.host.online!.hostTicks!.paused && !r.guest.online!.hostTicks!.paused, 'and is no reason to pause again');
+  assert.ok(
+    !r.host.online!.fight.hostTicks!.paused && !r.guest.online!.fight.hostTicks!.paused,
+    'and is no reason to pause again',
+  );
   inStep(r);
 });
 
-const bothPaused = (r: Room) => [r.host, r.guest].map((g) => g.online!.hostTicks!.paused);
+const bothPaused = (r: Room) => [r.host, r.guest].map((g) => g.online!.fight.hostTicks!.paused);
 
 /** A duel that the guest has played a second ahead of hearing from the host. */
 async function guestAhead(): Promise<Room> {
@@ -82,7 +85,7 @@ async function hostWentOnUnseen(): Promise<Room> {
 
 test('looking away again and again takes a player no further ahead of the other', async () => {
   const r = await guestAhead();
-  const hostTicks = r.guest.online!.hostTicks!,
+  const hostTicks = r.guest.online!.fight.hostTicks!,
     sent = hostTicks.scheduledTo;
   looksAwayAndBack(r.guest, 5);
   assert.equal(hostTicks.scheduledTo, sent + 1);
@@ -100,7 +103,7 @@ test('looking away as the other player goes on still ends in a pause', async () 
 
 test("a guest who looks away before it has played the host's going on still pauses the match", async () => {
   const r = await hostWentOnUnseen();
-  assert.equal(r.guest.online!.hostTicks!.paused, true);
+  assert.equal(r.guest.online!.fight.hostTicks!.paused, true);
   r.guest.hide(false);
   const at = r.guest.world!.time;
   r.run(120);
@@ -145,7 +148,7 @@ test('a pause by a player who looked away before the match, or in the last one, 
   r.run(30);
   pause(r.guest);
   r.run(30);
-  assert.deepEqual([r.host.online!.hostTicks!.pausedBy, r.host.online!.match!.wentAway], [1, [false, false]]);
+  assert.deepEqual([r.host.online!.fight.hostTicks!.pausedBy, r.host.online!.match!.wentAway], [1, [false, false]]);
 });
 
 /** The host looks elsewhere, and the guest is ready in the picker. */
@@ -164,7 +167,7 @@ async function cameUnseen() {
   q.settle();
   const next = await browser();
   q.join(next);
-  q.settleTo(() => q.host.online!.otherHasOurRules, 'the next guest is in');
+  q.settleTo(() => q.host.online!.sameGame.otherHasOurRules, 'the next guest is in');
   return { q, next };
 }
 /** The guest is ready, which the host's tab says, and then changes this. */
@@ -235,8 +238,8 @@ test('a tab looked at since a guest came says nothing once they are ready no mor
 /** The page wakes after `seconds` asleep: its clock has jumped, and its timer runs before it reads what came meanwhile. */
 function wakesAfter(g: FakeGame, seconds: number): void {
   const online = g.online!;
-  for (const from of [online.other, ...online.spectators]) from.heard -= seconds * 1000;
-  online.lastBeat -= seconds * 1000;
+  for (const from of [online.other, ...online.spectators.list]) from.heard -= seconds * 1000;
+  online.inTouch.lastBeat -= seconds * 1000;
   wait(1000);
 }
 
@@ -251,15 +254,15 @@ async function waitingForGuest(): Promise<Room> {
 test('a host whose page slept while it waited for a player who is away drops no spectator', async () => {
   const r = await waitingForGuest();
   wakesAfter(r.host, r.host.config.net.awaySeconds * 2); // longer than any silence is put up with
-  assert.deepEqual([r.host.online!.spectators.length, r.host.state], [1, 'playing']);
+  assert.deepEqual([r.host.online!.spectators.list.length, r.host.state], [1, 'playing']);
 });
 
 test('a host waiting for a player who is away gives a silent spectator no longer than usual', async () => {
   const r = await waitingForGuest();
   const host = r.host.online!;
-  clearInterval(r.watchers[0].online!.pingTimer); // says nothing more, and doesn't hang up either
+  clearInterval(r.watchers[0].online!.inTouch.pingTimer); // says nothing more, and doesn't hang up either
   r.pass(r.host.config.net.connectTimeoutSeconds);
-  assert.deepEqual([host.spectators.length, r.host.state], [0, 'playing']);
+  assert.deepEqual([host.spectators.list.length, r.host.state], [0, 'playing']);
 });
 
 /** ...and that guest and the host are ready, so the match begins. */
@@ -282,7 +285,7 @@ test('the tab of a host who looks elsewhere says that an opponent came, and then
 test('a match that begins while a player looks elsewhere is paused from the start', async () => {
   const { q, next } = await begunUnseen();
   q.run(60);
-  assert.deepEqual([next.state, next.online!.hostTicks!.paused], ['playing', true]);
+  assert.deepEqual([next.state, next.online!.fight.hostTicks!.paused], ['playing', true]);
   assert.ok(next.world!.time < 0.5);
 });
 
@@ -300,7 +303,10 @@ test('a sleeping phone is waited for longer than a silent player', async () => {
   const { awaySeconds, connectTimeoutSeconds } = r.host.config.net;
   r.pass(connectTimeoutSeconds);
   assert.ok(!r.host.goingOnline.stranded);
-  assert.ok(r.host.online!.givesUpIn! > awaySeconds - connectTimeoutSeconds - 2, `${r.host.online!.givesUpIn}`);
+  assert.ok(
+    r.host.online!.inTouch.givesUpIn! > awaySeconds - connectTimeoutSeconds - 2,
+    `${r.host.online!.inTouch.givesUpIn}`,
+  );
 });
 
 test('a phone that wakes does not take the others for gone, and is then given the usual time again', async () => {
@@ -313,7 +319,7 @@ test('a phone that wakes does not take the others for gone, and is then given th
   r.guest.hide(false);
   r.pass(2);
   assert.deepEqual(states(r), ['playing', 'playing']);
-  assert.equal(r.host.online!.patience, connectTimeoutSeconds * 500, 'back to the usual');
+  assert.equal(r.host.online!.inTouch.patience, connectTimeoutSeconds * 500, 'back to the usual');
 });
 
 test('a sleeping phone is not waited for for ever', async () => {
@@ -353,7 +359,7 @@ for (const who of ['host', 'guest'] as const) {
   test(`a ${who} whose page goes out of sight pauses the match, and everyone knows who`, async () => {
     const { r, stays, me } = await outOfSight();
     assert.deepEqual(
-      [stays.online!.hostTicks!.paused, stays.online!.hostTicks!.pausedBy, stays.online!.theirAway],
+      [stays.online!.fight.hostTicks!.paused, stays.online!.fight.hostTicks!.pausedBy, stays.online!.theirAway],
       [true, me, true],
     );
     assert.equal(r.watchers[0].online!.away[me], true);
@@ -380,7 +386,7 @@ for (const who of ['host', 'guest'] as const) {
     const { r, stays, me, at } = await backInSight();
     resume(stays);
     r.run(60);
-    assert.ok(r.all((g) => g).every((g) => !g.online!.hostTicks!.paused && !g.online!.match!.wentAway[me]));
+    assert.ok(r.all((g) => g).every((g) => !g.online!.fight.hostTicks!.paused && !g.online!.match!.wentAway[me]));
     assert.ok(stays.world!.time > at);
     inStep(r);
   });
