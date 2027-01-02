@@ -1,8 +1,7 @@
 // Transforming fighter: a slim white jet with a dark radome, a framed canopy
-// and swing wings, two boxy engine legs slung either side of a backpack of
+// and swing wings, two boxy engines slung either side of a backpack of
 // thrusters, and leaning tail fins. In guardian mode (ship.mode 1) the wings
-// swing out wide, the jointed legs drop under the tail and the gunpod arm
-// swings out to the side.
+// swing out wide and the gunpod arm swings out to the side.
 
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
@@ -119,7 +118,7 @@ export const swingwing: HullBuilder = (m, k) => {
     const half = new THREE.Group();
     half.scale.y = side;
     g.add(half);
-    // Engine leg: a boxy intake trunk with a ramp and a dark mouth, a blue knee band, panels, and the nozzle.
+    // Engine: a boxy intake trunk with a ramp and a dark mouth, a blue band, panels, and the nozzle.
     k.mesh(k.rbox(0.58, 0.13, 0.13, 0.025), H, [-0.33, 0.175, 0.0], half);
     k.mesh(k.rbox(0.05, 0.145, 0.145, 0.02), grey, [-0.05, 0.175, 0.0], half);
     k.mesh(new THREE.BoxGeometry(0.02, 0.105, 0.105), black, [-0.031, 0.175, 0.0], half);
@@ -352,20 +351,6 @@ export const swingwing: HullBuilder = (m, k) => {
     return { w, side };
   });
 
-  // Legs (tucked up small in fighter mode): thigh, knee, a shin with its vent, and a foot of two toes round the exhaust.
-  const legs = [1, -1].map((side) => {
-    const leg = k.moving(new THREE.Group());
-    leg.position.set(-0.5, side * 0.17, -0.08);
-    g.add(leg);
-    k.mesh(k.rbox(0.14, 0.08, 0.08, 0.02), grey, [-0.05, 0, 0], leg);
-    k.mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 20), grey, [-0.12, 0, 0], leg);
-    k.mesh(k.rbox(0.24, 0.115, 0.115, 0.025), H, [-0.23, 0, 0], leg);
-    k.mesh(k.rbox(0.1, 0.07, 0.02, 0.006), A, [-0.2, 0, 0.058], leg);
-    row(k, leg, [-0.27, 0, 0.058], [-0.33, 0, 0.058], 4, [0.008, 0.08, 0.012], black);
-    k.mesh(k.rbox(0.03, 0.1, 0.1, 0.01), grey, [-0.355, 0, 0], leg);
-    for (const z of [0.045, -0.045]) k.mesh(k.rbox(0.12, 0.13, 0.04, 0.012), A, [-0.41, 0, z], leg);
-    return leg;
-  });
   // The gunpod arm, slung along the lower right flank in fighter mode; moves
   // out to the side, still pointing forward, in guardian mode: a fist and
   // forearm round a long three-barrelled cannon with a drum magazine.
@@ -393,14 +378,10 @@ export const swingwing: HullBuilder = (m, k) => {
     if (Math.abs(passed) > LONGEST_FRAME) f = shape;
     else f = approach(f, shape, TRANSFORM_RATE, Math.max(0, passed));
   };
-  /** Sets the wings, legs and gun arm as far into guardian shape as it is. */
+  /** Sets the wings and gun arm as far into guardian shape as it is. */
   const pose = () => {
     // Swept back in fighter mode, out wide and a little forward in guardian.
     for (const { w, side } of wings) w.rotation.z = side * (0.4 - f * 0.65);
-    for (const leg of legs) {
-      leg.rotation.y = f * -1.2;
-      leg.scale.setScalar(0.4 + f * 0.6);
-    }
     arm.position.set(0.05, -0.16 - f * 0.14, -0.07 + f * 0.01);
     glass.emissiveIntensity = f;
   };

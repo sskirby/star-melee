@@ -12,7 +12,7 @@ import type { Ability } from '../../src/config/types.ts';
 /** How far round each part of a hull is turned. */
 function turnsOf(hull: Object3D): number[] {
   const out: number[] = [];
-  hull.traverse((o) => out.push(o.rotation.y));
+  hull.traverse((o) => out.push(o.rotation.z));
   return out;
 }
 
@@ -29,10 +29,10 @@ function turningAndTransforming(k: Game, fps: number) {
   s.mode = 1; // guardian shape, so the hull starts changing
   const view = k.renderer.shipView(s.id)!;
   // A tenth of a second in, the hull is part-way through changing shape, which is where
-  // a difference in speed shows. Its legs fold out: find how far any part has turned since.
+  // a difference in speed shows. Its wings swing out: find how far any part has turned since.
   const before = turnsOf(view.model.body);
   play(k, fps / 10, fps);
-  const swing = Math.max(...turnsOf(view.model.body).map((y, i) => Math.abs(y - before[i])));
+  const swing = Math.max(...turnsOf(view.model.body).map((z, i) => Math.abs(z - before[i])));
   // After half a second of steady turning the roll has settled.
   play(k, (fps * 4) / 10 - 1, fps);
   return { bank: view.bank, swing };
@@ -50,8 +50,8 @@ test('a transforming hull changes shape as far in the same time at 60 or 120 fra
   const { game: k } = await openGame();
   const at60 = turningAndTransforming(k, 60),
     at120 = turningAndTransforming(k, 120);
-  assert.ok(at60.swing > 0.3, 'the hull has started changing shape');
-  assert.ok(at60.swing < 1, 'and has not finished');
+  assert.ok(at60.swing > 0.2, 'the hull has started changing shape');
+  assert.ok(at60.swing < 0.6, 'and has not finished');
   near(at120.swing / at60.swing, 1, 0.05, 'shape change');
 });
 
