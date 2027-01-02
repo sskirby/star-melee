@@ -19,7 +19,7 @@ import type { Moving } from '../sim/space/motion.ts';
 import { abilityOfType } from '../config/abilities/index.ts';
 import { goesAllRound, proximityOf } from '../config/abilities/projectile.ts';
 import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
-import { isExposed, isLoose, isOwn } from '../sim/world/bodies.ts';
+import { canBeHitBy, isOwn } from '../sim/world/bodies.ts';
 import { inRange } from '../sim/beam/targets.ts';
 import { letGoShare, whirledAsteroids } from '../sim/claw/cargo.ts';
 import { wallDist } from '../sim/field/wall.ts';
@@ -294,8 +294,7 @@ const canBeShot = (ab: ProjectileAbility): boolean => !!(ab.shootable || ab.stop
 const shotsThatStop = ({ world, ship }: AIPilot, ab: ProjectileAbility): Projectile[] =>
   world.projectiles.filter(
     (p) =>
-      isLoose(p) &&
-      p.owner.side !== ship.side &&
+      canBeHitBy(p, ship.side) &&
       (canBeShot(ab) || p.destroysProjectiles || (!ab.fuse && (p.shootable || p.stoppedByShots))),
   );
 
@@ -408,8 +407,8 @@ function wantFlak(pilot: AIPilot, within: number): boolean {
     s = pilot.ship,
     near = (e: Point) => w.arena.distance(s, e) < within;
   return (
-    w.projectiles.some((p) => isLoose(p) && !p.tether && p.owner.side !== s.side && near(p)) ||
-    w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && near(d))
+    w.projectiles.some((p) => canBeHitBy(p, s.side) && !p.tether && near(p)) ||
+    w.drones.some((d) => canBeHitBy(d, s.side) && near(d))
   );
 }
 

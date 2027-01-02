@@ -1,5 +1,6 @@
 // When the computer pilot sets off a field around its ship.
 
+import { circlesItsShip } from '../sim/world/bodies.ts';
 import type { Projectile, Ship } from '../sim/world/world.ts';
 import type { AreaAbility, StatusConfig } from '../config/types.ts';
 import { isGuarded } from '../sim/ship/hull.ts';
@@ -61,7 +62,7 @@ const pushesAway = (pilot: AIPilot, ab: AreaAbility, enemy: Ship, { distance }: 
 
 /** The knives that circle our ship. */
 const circlingKnives = ({ world, ship }: AIPilot): Projectile[] =>
-  world.projectiles.filter((p) => p.alive && p.owner === ship && p.orbit && !p.launched);
+  world.projectiles.filter((p) => p.alive && p.owner === ship && circlesItsShip(p));
 
 /** Is there the energy to make new knives, are enough of them circling us, and is the enemy near enough for them to get to but not for them to go by themselves, to throw them all at once? */
 function wantKnives(pilot: AIPilot, enemy: Ship): boolean {

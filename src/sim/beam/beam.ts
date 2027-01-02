@@ -1,5 +1,6 @@
 // Hit-scan beams: what a beam hits along its line, where it bounces on to, and what it does there.
 
+import { goesOff } from '../projectile/bomb.ts';
 import { abilitiesOfType } from '../../config/abilities/index.ts';
 import type { BeamAbility } from '../../config/types.ts';
 import type { Radians } from '../../maths/angles.ts';
@@ -7,7 +8,7 @@ import { cos, sin } from '../../maths/trig.ts';
 import { beamHalfWidth } from '../space/beam-shape.ts';
 import type { Point } from '../space/motion.ts';
 import { Ray } from '../space/ray.ts';
-import { hullId, isExposed, isLoose, isSolidBody } from '../world/bodies.ts';
+import { canBeHitBy, hullId, isExposed, isLoose, isSolidBody } from '../world/bodies.ts';
 import type {
   Asteroid,
   BeamLine,
@@ -72,7 +73,7 @@ interface Traced {
 
 /** The enemy projectiles a beam can hit. */
 export const hostileProjectiles = (world: World, s: { side: Side }): Projectile[] =>
-  world.projectiles.filter((p) => !isNew(world, p) && isLoose(p) && p.owner.side !== s.side);
+  world.projectiles.filter((p) => !isNew(world, p) && canBeHitBy(p, s.side));
 
 /**
  * Hit-scan along `angle`; returns how far the beam reached.
@@ -420,7 +421,7 @@ function payToDestroy(world: World, s: Ship): (Projectile | Drone)[] {
  * isn't stopped: it goes off there. A projectile that takes several hits (hitPoints) costs this for each.
  */
 const priceToStop = (e: Projectile | Drone, glowCost: number): number =>
-  e.kind === 'projectile' && (e.explode || e.flak) ? 0 : glowCost * crewSaved(e);
+  e.kind === 'projectile' && goesOff(e) ? 0 : glowCost * crewSaved(e);
 
 /** The crew that stopping this projectile or drone saves the ship: what its hit would have cost, a drone's own crew unless it is a swarmer, and at least 1. */
 function crewSaved(e: Projectile | Drone): number {

@@ -5,7 +5,7 @@ import { degrees, toRadians } from '../maths/angles.ts';
 import type { Projectile, Ship, Target } from '../sim/world/world.ts';
 import type { BeamAbility } from '../config/types.ts';
 import { beamHalfWidth } from '../sim/space/beam-shape.ts';
-import { isExposed, isLoose } from '../sim/world/bodies.ts';
+import { canBeHitBy } from '../sim/world/bodies.ts';
 import { arcGap } from '../sim/beam/arcs.ts';
 import { arcsOnTo, behindSolidBody, stopsOnSolidBody } from '../sim/beam/targets.ts';
 import { lightPasses } from '../sim/beam/beam.ts';
@@ -76,7 +76,7 @@ function shotsCantWait(pilot: AIPilot, ab: BeamAbility, shots: readonly Projecti
   return (
     incoming(pilot, EVERY_SHOT_WARNING, shots) ||
     shots.some((p) => p.triggerRadius > 0) ||
-    w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range)
+    w.drones.some((d) => canBeHitBy(d, s.side) && w.arena.distance(s, d) - d.r <= ab.range)
   );
 }
 
@@ -126,7 +126,5 @@ function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Targe
 function arcsOnFrom(pilot: AIPilot, enemy: Ship, range: number): boolean {
   const w = pilot.world,
     s = pilot.ship;
-  return [...w.drones.filter(isExposed), ...w.projectiles.filter(isLoose)].some(
-    (e) => e.owner.side !== s.side && arcGap(w, enemy, e) < range,
-  );
+  return [...w.drones, ...w.projectiles].some((e) => canBeHitBy(e, s.side) && arcGap(w, enemy, e) < range);
 }

@@ -7,12 +7,12 @@ import { cos, sin } from '../../maths/trig.ts';
 import { clamp } from '../../maths/util.ts';
 import { pointAheadAndLeft, speedOf } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
-import { isExposed, isLoose, isOwn, orbitVelocity } from '../world/bodies.ts';
+import { canBeHitBy, isOwn, orbitVelocity } from '../world/bodies.ts';
 import type { Asteroid, PowerUp, Projectile, Ship } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
-import { hitByProjectile } from '../projectile/hits.ts';
+import { sparkOf, hitByProjectile } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { take } from '../hazards/power-up.ts';
 
@@ -86,17 +86,16 @@ export function smash(world: World, p: Projectile): void {
   const { arena } = world,
     { side } = p.owner;
   for (const q of world.projectiles) {
-    if (!isLoose(q) || q.tether || q.owner.side === side || !arena.touching(p, q)) continue;
+    if (!canBeHitBy(q, side) || q.tether || !arena.touching(p, q)) continue;
     q.alive = false;
     world.turns?.destroyed.add(q);
     world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: hitByProjectile(p) });
   }
-  for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) destroyDrone(world, d);
+  for (const d of world.drones) if (canBeHitBy(d, side) && arena.touching(p, d)) destroyDrone(world, d);
 }
 
 export function hangOn(world: World, p: Projectile, c: Cargo): void {
-  if (c.kind === 'asteroid') world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+  if (c.kind === 'asteroid') sparkOf(world, p);
   const dx = world.arena.dx(p, c),
     dy = world.arena.dy(p, c),
     ahead = cos(p.angle),

@@ -11,7 +11,7 @@ import type { Point } from '../space/motion.ts';
 import { huntersOf } from '../world/bodies.ts';
 import type { Convoy, Transport } from '../world/entities.ts';
 import type { ConvoyPlan } from '../world/plans.ts';
-import { convoyWonBy } from '../world/task.ts';
+import { isSettled, convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
 import { decideFor, type Task } from './task.ts';
@@ -140,7 +140,7 @@ function wonByConvoy(world: World, c: Convoy): Side | undefined {
 /** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. Between two teams, whoever has lost does. */
 function endConvoy(world: World): void {
   const [c] = world.convoys;
-  if (world.decided || world.endTimer !== null) return;
+  if (isSettled(world)) return;
   const stays = whoStays(world, c);
   if (stays !== undefined && world.sidesLeft().includes(stays)) decideFor(world, stays);
 }

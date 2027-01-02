@@ -2,7 +2,7 @@
 
 import type { BlinkAbility } from '../../config/types.ts';
 import { Ray } from '../space/ray.ts';
-import { hullId, isLoose } from '../world/bodies.ts';
+import { canBeHitBy, hullId } from '../world/bodies.ts';
 import type { Asteroid, Projectile, Ship, Target } from '../world/entities.ts';
 import { onceAllHaveActed, withAttacks } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
@@ -69,7 +69,7 @@ function metOnDive(world: World, s: Ship, path: Ray, distance: number): Met[] {
   const pool: DiveTarget[] = [
     ...world.hostileTargets(s),
     ...world.solidAsteroids(),
-    ...world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side),
+    ...world.projectiles.filter((p) => canBeHitBy(p, s.side)),
   ];
   return pool.flatMap((t) => {
     const entry = t.alive ? path.entry(t, t.r + s.r * 0.7, distance) : null;

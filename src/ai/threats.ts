@@ -7,7 +7,7 @@ import type { BeamAbility, ChannelAbility, Slot } from '../config/types.ts';
 import { beamHalfWidth } from '../sim/space/beam-shape.ts';
 import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
 import { isPowered } from '../sim/abilities/use.ts';
-import { isExposed, isLoose } from '../sim/world/bodies.ts';
+import { canBeHitBy } from '../sim/world/bodies.ts';
 import { arcsOnTo, behindSolidBody, trackedTarget } from '../sim/beam/targets.ts';
 import { lightPasses } from '../sim/beam/beam.ts';
 import { chasesDecoys } from '../sim/drone/drone.ts';
@@ -41,8 +41,8 @@ export function hostileWithin(pilot: AIPilot, range: number): boolean {
   const w = pilot.world,
     s = pilot.ship;
   return (
-    w.projectiles.some((p) => isLoose(p) && p.owner.side !== s.side && w.arena.distance(s, p) < range) ||
-    w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) < range)
+    w.projectiles.some((p) => canBeHitBy(p, s.side) && w.arena.distance(s, p) < range) ||
+    w.drones.some((d) => canBeHitBy(d, s.side) && w.arena.distance(s, d) < range)
   );
 }
 
@@ -52,15 +52,9 @@ export function threatsWithin(pilot: AIPilot, radius: number, toTurn = false): n
     s = pilot.ship;
   let threats = 0;
   for (const p of w.projectiles)
-    if (
-      isLoose(p) &&
-      p.owner.side !== s.side &&
-      w.arena.distance(s, p) < radius &&
-      (toTurn ? !p.tether : !shieldStops(pilot, p))
-    )
+    if (canBeHitBy(p, s.side) && w.arena.distance(s, p) < radius && (toTurn ? !p.tether : !shieldStops(pilot, p)))
       threats++;
-  for (const d of w.drones)
-    if (isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) < radius) threats += DRONE_THREAT;
+  for (const d of w.drones) if (canBeHitBy(d, s.side) && w.arena.distance(s, d) < radius) threats += DRONE_THREAT;
   return threats;
 }
 
@@ -70,11 +64,7 @@ export function beingSought(pilot: AIPilot): boolean {
     s = pilot.ship;
   return (
     w.projectiles.some(
-      (p) =>
-        isLoose(p) &&
-        p.owner.side !== s.side &&
-        (p.homing || p.orbit || p.drift) &&
-        w.arena.distance(s, p) < DECOY_SHOT_DISTANCE,
+      (p) => canBeHitBy(p, s.side) && (p.homing || p.orbit || p.drift) && w.arena.distance(s, p) < DECOY_SHOT_DISTANCE,
     ) ||
     w.drones.some(
       (d) =>
@@ -207,7 +197,7 @@ export function incoming(pilot: AIPilot, t: number, toShoot: readonly Projectile
   const w = pilot.world,
     s = pilot.ship;
   for (const p of toShoot ?? w.projectiles) {
-    if (!isLoose(p) || p.owner.side === s.side) continue;
+    if (!canBeHitBy(p, s.side)) continue;
     if (p.fuse && p.lifetime && !toShoot) {
       const left = untilBlast(pilot, p);
       if (left < t && !shieldStops(pilot, p) && harmsUsAfter(pilot, p, left)) return true;

@@ -1,7 +1,7 @@
 // Firing guns: projectiles, salvos, and projectiles that are charged first.
 
 import type { ProjectileAbility, Slot } from '../../config/types.ts';
-import { isExposed, isLoose } from '../world/bodies.ts';
+import { circlesItsShip, canBeHitBy } from '../world/bodies.ts';
 import type { Ship } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
@@ -136,18 +136,17 @@ export function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbil
 /** Destroy the enemy projectiles (but a claw, which is on its ship's chain) and drones within `radius` of the ship. */
 function shredNear(world: World, s: Ship, radius: number): void {
   for (const p of world.projectiles)
-    if (isLoose(p) && !p.tether && p.owner.side !== s.side && isWithin(world, s, p, radius)) {
+    if (canBeHitBy(p, s.side) && !p.tether && isWithin(world, s, p, radius)) {
       p.alive = false;
       world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
     }
-  for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== s.side && isWithin(world, s, d, radius)) destroyDrone(world, d);
+  for (const d of world.drones) if (canBeHitBy(d, s.side) && isWithin(world, s, d, radius)) destroyDrone(world, d);
 }
 
 /** Everything that circles this ship breaks off at the enemy nearest to it, or a decoy, however far away that is. It stays if there is none to see. */
 export function throwKnives(world: World, s: Ship): void {
   for (const p of world.projectiles) {
-    if (!p.alive || p.owner !== s || !p.orbit || p.launched) continue;
+    if (!p.alive || p.owner !== s || !circlesItsShip(p)) continue;
     const t = visibleHomingTarget(world, s, p);
     if (t) strikeAt(world, p, t);
   }

@@ -5,7 +5,7 @@ import { normAngle } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { rollByWeight } from '../../maths/util.ts';
 import { courseOf, speedOf } from '../space/motion.ts';
-import { isLoose } from '../world/bodies.ts';
+import { canBeHitBy } from '../world/bodies.ts';
 import type { Ship } from '../world/entities.ts';
 import { onceAllHaveActed, withAttacks } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
@@ -90,7 +90,7 @@ function swapPlaces(world: World, s: Ship, t: Ship, ab: GambleAbility): void {
 /** Every enemy projectile in flight turns into nothing. */
 function turnProjectilesToPetunias(world: World, s: Ship): void {
   for (const p of world.projectiles) {
-    if (isLoose(p) && p.owner.side !== s.side) {
+    if (canBeHitBy(p, s.side)) {
       p.alive = false;
       world.emit({ type: 'fizzle', x: p.x, y: p.y, color: '#ff7ad8' });
     }

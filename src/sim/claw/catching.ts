@@ -5,7 +5,7 @@ import type { Projectile, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, evades } from '../ship/hull.ts';
 import { attachTether } from '../ship/tether.ts';
-import { afflict, push, hitByProjectile } from '../projectile/hits.ts';
+import { sparkOf, hitOf, afflict, push } from '../projectile/hits.ts';
 import { cargoOf, everyCargo, hangOn, smash } from './cargo.ts';
 
 /** Everything the claws touch, before any projectile hits anything: projectiles and drones they destroy, ships they hold, and all the asteroids and power-ups in their way (the nearest claw's, if two touch it). */
@@ -26,7 +26,7 @@ function turnBackAtSolidBodies(world: World, claws: Projectile[]): void {
   for (const p of claws) {
     if (p.returning || world.clearOfSolidBodies(p, p.r)) continue;
     p.returning = true;
-    world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+    sparkOf(world, p);
   }
 }
 
@@ -38,7 +38,7 @@ function turnBackAtStructures(world: World, claws: Projectile[]): void {
       : structures(world).find((d) => d.alive && d.side !== p.owner.side && world.arena.touching(p, d));
     if (!at) continue;
     p.returning = true;
-    world.damage(at, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
+    world.damage(at, p.damage, hitOf(p));
   }
 }
 
@@ -62,7 +62,7 @@ function catchShip(world: World, p: Projectile, ships: Ship[]): void {
     p.hits!.add(s.id); // once it has let go of a ship (or missed it), it doesn't catch that one again
     if (evades(world, s, p.x, p.y)) continue;
     push(p, s);
-    damageShip(world, s, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
+    damageShip(world, s, p.damage, hitOf(p));
     afflict(world, p, s);
     p.returning = true;
     if (s.crew > 0 && p.owner.alive && !p.owner.tether) {
