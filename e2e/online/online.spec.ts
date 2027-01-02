@@ -694,7 +694,7 @@ test("the online status bar covers nothing on the match's screens", async ({ bro
   // Its longest line, on a small phone with the sound muted: it stays off the gear and the sound button (Leave is at that end).
   await guest.page.setViewportSize({ width: 667, height: 375 });
   const [barRight, soundLeft] = await longestStatus(guest);
-  await expect(guest.page.locator('#net-info')).toContainText('8 watching · resynced 3×');
+  await expect(guest.page.locator('#net-info')).toContainText('238 ms ping · 8 watching · resynced 3×');
   await expect(guest.page.locator('#sound-toggle')).toContainText('Muted');
   expect(barRight).toBeLessThanOrEqual(soundLeft);
   await close(host, guest);
