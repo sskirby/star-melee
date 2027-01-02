@@ -1880,7 +1880,7 @@ for (const device of ['computer', 'touch'] as const)
       });
     const openFile = (page: Page, file: string) => page.locator(`#tweaks .files button[title^="${file}"]`).click();
     /** Import a file that describes all the ships otherwise than the player's own tweaks do. */
-    const importWithManyClashes = async (page: Page) => {
+    const importWithManyConflicts = async (page: Page) => {
       const described = (letter: string) =>
         Object.fromEntries(
           readJson(SHIP_LIST).ships.map((id: string) => [
@@ -1915,9 +1915,11 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'the config editor');
       await openFile(page, 'config/ships/golden_improbability.json');
       await look(page, 'the config editor, with a ship of the longest name and its link');
-      await importWithManyClashes(page);
-      await expect(page.getByRole('button', { name: 'Take theirs' })).toBeVisible();
-      await look(page, 'the config editor, with an import that clashes');
+      await importWithManyConflicts(page);
+      await expect(page.getByRole('button', { name: 'All theirs' })).toBeVisible();
+      await page.getByText('Show what differs').first().click();
+      await look(page, 'the config editor, with the conflicts of an import');
+      await page.getByRole('button', { name: 'Cancel import' }).click();
       await openFile(page, 'config/game.json');
       await saveWithEveryKeyWrong(page);
       await expect(page.locator('#tweaks .btn-anyway')).toBeVisible();

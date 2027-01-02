@@ -283,21 +283,60 @@ test('a ship exported alone joins the ships of whoever imports it', async ({ pag
   await other.context().close();
 });
 
-for (const [button, crew] of [
-  ['Keep mine', 30],
-  ['Take theirs', 31],
-] as const)
-  test(`an import that clashes asks whose tweaks count: ${button}`, async ({ page }) => {
-    await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
-    await openEditor(page);
-    await importFile(page, tweaksFile({ [TALON]: { crew: 31, mass: 9 } }));
-    await expect(page.locator('#tweaks .status')).toHaveText(/Talon Interceptor, crew: yours 30, theirs 31/);
-    await page.getByRole('button', { name: button }).focus();
-    await page.keyboard.press('ControlOrMeta+s');
-    await expect(page.getByRole('button', { name: button }), 'the question is still there').toBeFocused();
-    await reloadBy(page, () => page.keyboard.press('Enter'));
-    expect(await savedTweaks(page)).toEqual({ [TALON]: { crew, mass: 9 } });
-  });
+/** The player has a Talon of their own, and the dialog asks about a friend's. */
+async function importConflicting(page: Page) {
+  await openGame(page, { tweaks: { [TALON]: { crew: 30, mass: 8 } } });
+  await openEditor(page);
+  await importFile(page, tweaksFile({ [TALON]: { crew: 31, mass: 9, radius: 15 } }));
+  const dialog = page.getByRole('dialog', { name: '2 conflicts in this import' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('each conflict of an import is settled by itself in a dialog', async ({ page }) => {
+  const dialog = await importConflicting(page),
+    finish = dialog.getByRole('button', { name: 'Import & reload' });
+  await dialog.getByRole('button', { name: 'All mine' }).click();
+  await dialog
+    .getByRole('group', { name: 'Talon Interceptor, crew' })
+    .getByRole('button', { name: 'Theirs 31' })
+    .click();
+  await expect(dialog.getByRole('button', { pressed: true })).toHaveText(['Theirs 31', 'Yours 8']);
+  await reloadBy(page, () => finish.click());
+  expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 31, mass: 8, radius: 15 } });
+});
+
+test('an import cannot be made before a side is picked in each conflict', async ({ page }) => {
+  const dialog = await importConflicting(page),
+    finish = dialog.getByRole('button', { name: 'Import & reload' });
+  await dialog.getByRole('button', { name: 'Theirs 31' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('1 of 2 picked');
+  await expect(finish).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Yours 8' }).click();
+  await expect(finish).toBeEnabled();
+});
+
+test('Esc cancels an import with conflicts and leaves the editor open, also if it is held', async ({ page }) => {
+  const dialog = await importConflicting(page);
+  await page.keyboard.down('Escape');
+  await page.keyboard.down('Escape'); // (again without letting go: as the keyboard repeats it)
+  await page.keyboard.up('Escape');
+  await expect(dialog).toBeHidden();
+  await tick(page, 3);
+  await expect(page.locator('#tweaks .status')).toHaveText(
+    'The import was cancelled. Nothing from the file was added.',
+  );
+  await expect(page.locator('#tweaks .cm-content')).toBeVisible();
+  expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 30, mass: 8 } });
+});
+
+test('a conflict over more than a few words lists what differs', async ({ page }) => {
+  await openGame(page, { tweaks: { [TALON]: { model: { type: 'dart', scale: 2 } } } });
+  await openEditor(page);
+  await importFile(page, tweaksFile({ [TALON]: { model: { type: 'saucer' } } }));
+  await page.getByText('Show what differs').click();
+  await expect(page.locator('#tweaks .differences p')).toHaveText([/type.*"dart".*"saucer"/, /scale.*2.*1/]);
+});
 
 test('a tweak that breaks startup offers a way out', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { primary: { type: 'bogus' } } }, wait: false });
