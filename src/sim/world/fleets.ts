@@ -44,8 +44,8 @@ export const isDue = (world: World, s: Ship): boolean =>
 export const lastFlown = (ships: readonly Pick<Ship, 'nth' | 'onCall'>[]): number =>
   Math.max(-1, ...ships.filter((s) => !s.onCall).map((s) => s.nth));
 
-/** Which of the ships that this player has, alone or with partners, are gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
-export function shipsLost(world: World, i: ShipNumber): boolean[] {
+/** Of each ship that this player has, alone or with partners, whether it is gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
+export function areLost(world: World, i: ShipNumber): boolean[] {
   const partners = partnersOf(world, world.ships[i]),
     flown = lastFlown(partners);
   return world.fleets[i].map(

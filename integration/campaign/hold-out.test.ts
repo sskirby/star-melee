@@ -104,7 +104,7 @@ async function shipsLostBeforeTheWard() {
   return { p, world: p.game.world! };
 }
 
-test('a fight lost before the ship to protect was stays so when rocks destroy it behind the result', async () => {
+test('a lost fight keeps its headline if the ship to protect is destroyed behind the result', async () => {
   const { p, world } = await shipsLostBeforeTheWard(),
     before = p.text('over');
   assert.equal(p.title('over'), 'Fight lost');

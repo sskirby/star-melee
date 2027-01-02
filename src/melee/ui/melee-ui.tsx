@@ -23,7 +23,7 @@ import type { ShipConfig } from '../../config/types.ts';
 import type { World } from '../../sim/world/world.ts';
 import type { PlayerPick } from '../player-pick.ts';
 import type { Game } from '../../app/main.ts';
-import type { FightEnd } from '../../match/fight-end.ts';
+import type { ResultFacts } from '../../match/result-facts.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
@@ -270,18 +270,18 @@ function partnersAtStart({ teamed, sides, late }: World, i: number): number {
 // ---------------------------------------------------------------- the result
 
 function meleeResult(g: Game): Result | null {
-  const { world, fightEnd: end } = g;
-  if (!world || world.winner === null || !end) return null;
-  if (g.melee.mission) return missionResult(g, world, end);
+  const { world, resultFacts: facts } = g;
+  if (!world || world.winner === null || !facts) return null;
+  if (g.melee.mission) return missionResult(g, world, facts);
   const [w] = world.winners();
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
-  return world.teamed ? teamWon(g, world, end, w) : playerWon(g, world, end, w);
+  return world.teamed ? teamWon(g, world, facts, w) : playerWon(g, world, facts, w);
 }
 
 /** How a mission ended, and why. */
-function missionResult(g: Game, world: World, end: FightEnd): Result {
+function missionResult(g: Game, world: World, facts: ResultFacts): Result {
   const { kind, name } = missionOf(g.config.missions, g.melee.mission),
-    left = `${counted(shipsKept(end, shipOf(PLAYER_1)), 'ship')} left.`;
+    left = `${counted(shipsKept(facts, shipOf(PLAYER_1)), 'ship')} left.`;
   const watching = !g.playersHere().length,
     who = watching ? 'They' : 'You';
   if (isDone(world)) {
@@ -297,27 +297,27 @@ function missionResult(g: Game, world: World, end: FightEnd): Result {
   return {
     title: 'Mission failed',
     color: g.config.game.render.teamColors.orange[0],
-    sub: end.wardLost ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.`,
+    sub: facts.wardLost ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.`,
   };
 }
 
 /** How many ships player p, or their team, has left. */
-const shipsKept = (end: FightEnd, p: ShipNumber): number => end.shipsLost[p].filter((lost) => !lost).length;
+const shipsKept = (facts: ResultFacts, p: ShipNumber): number => facts.isLost[p].filter((lost) => !lost).length;
 
 /** The team of player w won. */
-function teamWon(g: Game, world: World, end: FightEnd, w: ShipNumber): Result {
+function teamWon(g: Game, world: World, facts: ResultFacts, w: ShipNumber): Result {
   const side = world.sides[w];
   return {
     title: g.you !== null && world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`,
     color: g.colors[w],
-    sub: (g.melee.goal && end.goalResult) ?? `${counted(shipsKept(end, w), 'ship')} left`,
+    sub: (g.melee.goal && facts.goalResult) ?? `${counted(shipsKept(facts, w), 'ship')} left`,
   };
 }
 
 /** Player w won, alone. (Their last ship may have been lost in the same moment, with more to come.) */
-function playerWon(g: Game, world: World, end: FightEnd, w: ShipNumber): Result {
-  const crew = end.crewLeft[w],
-    left = shipsKept(end, w),
+function playerWon(g: Game, world: World, facts: ResultFacts, w: ShipNumber): Result {
+  const crew = facts.crewLeft[w],
+    left = shipsKept(facts, w),
     more = left > 1 ? ` and ${counted(left - 1, 'more ship')}` : '';
   return {
     title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`,
@@ -333,8 +333,8 @@ interface HomeNotes {
 
 /** Everyone's ships at the end of a melee, or both teams', the lost ones struck out. */
 export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
-  const { world, fightEnd: end } = g;
-  if (!g.fightCrowd || !world || !end) return null;
+  const { world, resultFacts: facts } = g;
+  if (!g.fightCrowd || !world || !facts) return null;
   return (
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
       {world.fleets.map(
@@ -344,7 +344,7 @@ export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
               key={p}
               g={g}
               world={world}
-              end={end}
+              facts={facts}
               p={shipNumber(p)}
               homeNotes={world.sides[p] === OURS ? homeNotes : undefined}
             />
@@ -361,10 +361,10 @@ const fighterName = (g: Game, p: number): string => (p === g.you ? 'You' : g.fig
 function FleetPanel({
   g,
   world,
-  end,
+  facts,
   p,
   homeNotes,
-}: GameProps & HomeNotes & { world: World; end: FightEnd; p: ShipNumber }) {
+}: GameProps & HomeNotes & { world: World; facts: ResultFacts; p: ShipNumber }) {
   const side = world.sides[p];
   return (
     <Panel color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
@@ -384,7 +384,7 @@ function FleetPanel({
         {world.fleets[p].map(
           (ship, k) =>
             couldCome(g, world, p, k) && (
-              <FleetShip key={k} ship={ship} lost={end.shipsLost[p][k]} note={homeNotes?.[k]} />
+              <FleetShip key={k} ship={ship} lost={facts.isLost[p][k]} note={homeNotes?.[k]} />
             ),
         )}
         {world.ships.flatMap((s, i) =>
@@ -392,7 +392,7 @@ function FleetPanel({
             ? world.fleets[i]
                 .slice(0, flown(g, shipNumber(i)) + 1)
                 .map((ship, k) => (
-                  <FleetShip key={`joined ${i} ${k}`} ship={ship} lost={end.shipsLost[i][k]} by={fighterName(g, i)} />
+                  <FleetShip key={`joined ${i} ${k}`} ship={ship} lost={facts.isLost[i][k]} by={fighterName(g, i)} />
                 ))
             : [],
         )}

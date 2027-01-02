@@ -117,7 +117,7 @@ export class CampaignMode extends GameMode {
   freshStarts: string[] = [];
   /** What came of the last thing the player did in it, until they do something else. */
   news: Outcome | DominionNews | null = null;
-  /** How the last fight ended. (Its world goes on behind the result.) */
+  /** What the last fight was settled by, for the headline of its result. */
   fightResult: FightResult | null = null;
   /** What the last fight cost each ship that the ark sent into it, in crew. (The ships drift on behind the result, and may lose more.) */
   crewLosses: readonly (CrewLoss | null)[] = [];

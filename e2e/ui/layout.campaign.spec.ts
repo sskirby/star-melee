@@ -3,6 +3,7 @@
 //
 // A test here is a walk through many screens, as opening the page is what takes the time. A failure names the screen and the size.
 import { expect, test, WELL_EQUIPPED } from '../support/fixtures.ts';
+import { countAsLost } from '../support/campaign-result.ts';
 import type { Page } from '@playwright/test';
 import { showConvoy } from '../support/missions.ts';
 import { onEachDevice, open } from './layout.set-up.ts';
@@ -242,17 +243,20 @@ onEachDevice(({ device, look, soundOn }) => {
       g.render();
     });
   /** A fight is over, and every ship came home with fewer people. */
-  const comeHomeShortOfCrew = (page: Page) =>
-    page.evaluate(() => {
+  const comeHomeShortOfCrew = async (page: Page) => {
+    await countAsLost(page);
+    await page.evaluate(() => {
       const g = window.starMelee;
       g.campaign.run!.state.fight = null;
       g.showResult();
       g.campaign.crewLosses = g.world!.fleets[0].map(() => ({ before: 100, after: 88 }));
       g.render();
     });
+  };
   /** The whole fleet is lost in a fight, and there is a fight to take back. */
-  const loseFleet = (page: Page) =>
-    page.evaluate(() => {
+  const loseFleet = async (page: Page) => {
+    await countAsLost(page);
+    await page.evaluate(() => {
       const g = window.starMelee,
         { state } = g.campaign.run!;
       Object.assign(state, {
@@ -263,6 +267,7 @@ onEachDevice(({ device, look, soundOn }) => {
       });
       g.showResult();
     });
+  };
   /** The campaign is won, with as much as there can be to tell of it. */
   const winWithMostToTell = (page: Page) =>
     page.evaluate(() => {
