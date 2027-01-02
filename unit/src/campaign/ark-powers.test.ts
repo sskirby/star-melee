@@ -75,3 +75,11 @@ test('where no ship would listen to codes, the ark still has its other help', ()
   const both = powers({ help: { kind: 'turncoat', calls: 1 } }, { help: { kind: 'volley', calls: 2 } });
   assert.deepEqual(both.help(help, { turncoats: false })?.calls, { volley: 2 });
 });
+
+test('of several kinds of help, one is enough to make up for losses or to fill the energy', () => {
+  const both = powers(
+    { help: { kind: 'volley', calls: 1, forLosses: true } },
+    { help: { kind: 'crate', calls: 1, energy: true } },
+  ).help(help, { turncoats: true })!;
+  assert.deepEqual([both.avenges, both.energy], [true, true]);
+});
