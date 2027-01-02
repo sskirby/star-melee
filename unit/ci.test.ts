@@ -394,7 +394,7 @@ const MAY_SET_STATUSES = /^permissions:\n(  .*\n)*  statuses: write\s/m;
 
 test('the job that looks for the stamps shows what it finds as their check, and may do so', () => {
   assert.match(code('stamps.yml'), MAY_SET_STATUSES);
-  assert.match(code('stamps.yml'), /run: node .*\btools\/pull-requests\/stamp\.ts .*\bcheck .* --report\s/);
+  assert.match(code('stamps.yml'), /run: node tools\/pull-requests\/stamp\.ts check .* --report\s/);
 });
 
 test("the job that looks for the stamps has the name that tools/pull-requests/pr.ts knows, which is not their check's", () => {

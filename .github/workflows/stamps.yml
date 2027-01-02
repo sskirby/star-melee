@@ -36,7 +36,6 @@ jobs:
           ref: main # (unit/ci.test.ts checks)
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      # (The older place is for the pull request that moved it, as main doesn't have the new one until that is merged.)
-      - run: node "$(ls tools/pull-requests/stamp.ts tools/stamp.ts 2>/dev/null | head -1)" check ${{ github.event.pull_request.number }} --report
+      - run: node tools/pull-requests/stamp.ts check ${{ github.event.pull_request.number }} --report
         env:
           GH_TOKEN: ${{ github.token }}
