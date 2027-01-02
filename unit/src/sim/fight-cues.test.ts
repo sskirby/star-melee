@@ -55,7 +55,7 @@ test('a charged shot is refused too', () => {
   assert.deepEqual(refused(), ['primary']);
 });
 
-for (const id of ['zealot_lantern', 'stasis_warden', 'grid_lightjet', 'dominion_wedge'])
+for (const id of ['zealot_lantern', 'stasis_warden', 'grid_racer', 'dominion_wedge'])
   test(`${id}: a held ability pressed again just after it ran the battery dry is refused, once a press`, () => {
     const { s, refused, play } = refusals(id);
     s.energy = 5;
@@ -195,7 +195,7 @@ function holder(id: string) {
   return { ...d, drain: ab.drainPerSecond, powered: () => isPowered(d.w, d.s, 'secondary') };
 }
 
-for (const id of ['zealot_lantern', 'grid_lightjet']) {
+for (const id of ['zealot_lantern', 'grid_racer']) {
   test(`${id}: a held ability is powered with the energy for it, not with a flicker's worth`, () => {
     const { s, drain, powered } = holder(id);
     s.energy = drain / 10;

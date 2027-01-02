@@ -7,6 +7,7 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import { flyRun, openReleased } from '../support/gauntlet-player.ts';
 import { loadDayRuns, parseDayRuns, parseLocalChoices, saveDayRun } from '../../src/match/choices.ts';
 import { DAYS_KEPT, dayName, type DayRun } from '../../src/leaderboard/day.ts';
+import { RENAMED_SHIPS } from '../../src/config/old-ship-ids.ts';
 import { readDay } from '../../src/leaderboard/daily.ts';
 import { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
@@ -24,7 +25,7 @@ const RUN: DayRun = {
   opponents: [
     'iron_swarm',
     'chrome_raider',
-    'grid_lightjet',
+    'grid_racer',
     'mire_leech',
     'kharr_raptor',
     'variable_kestrel',
@@ -224,6 +225,9 @@ test('a run of another seed has opponents too', async () => {
   assert.notDeepEqual(run.opponents, []);
 });
 
+/** What a ship had for an id before it was renamed, if it was. */
+const oldIdOf = (id: string): string => Object.entries(RENAMED_SHIPS).find(([, is]) => is === id)?.[0] ?? id;
+
 test('each try is sent with its day and a number of its own, and comes to the same when it is played again', async () => {
   // (one story: the run takes seconds to fly, and again each time that it is played)
   const p = await openToday(Infinity),
@@ -236,6 +240,8 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   assert.deepEqual(asSentRun(lastSent()), sent, 'by itself');
   const { points, won } = playRun(game.config, { ...sent, of: RUN });
   assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);
+  const drawnEarlier = { ...RUN, opponents: RUN.opponents.map(oldIdOf) };
+  assert.equal(playRun(game.config, { ...sent, of: drawnEarlier }).points, points, 'drawn before ships were renamed');
   assert.throws(() => playRun(game.config, sent), /that day/);
   assert.throws(() => playRun(game.config, { ...sent, of: { ...RUN, day: DAY - 1 } }), /that day/);
   await arrived(p);
@@ -888,4 +894,10 @@ test("once the day has ended, its place is no longer called today's", async () =
   p.game.gauntlet.daily.ends = Date.now() - 1;
   p.game.render();
   p.assertSays('over', 'That would be 1st that day.');
+});
+
+test("a day's run that was drawn before its ships were renamed is flown with those ships", () => {
+  const drawn = { ...RUN, ship: 'scrap_krusha', opponents: ['grid_lightjet', 'hex_bloom'] };
+  const { ship, opponents } = readDay({ ...GOOD_DAY, run: drawn }).run!;
+  assert.deepEqual([ship, opponents], ['scrap_crusher', ['grid_racer', 'hex_bloom']]);
 });

@@ -8,6 +8,7 @@ import { toRadians, times, type Radians } from '../src/maths/angles.ts';
 import { CLOAK_SPOTTING_RANGE } from '../src/ai/ai.ts';
 import { statMultiplier } from '../src/sim/ship/engine.ts';
 import { reachIn } from '../src/sim/world/jets.ts';
+import type { Ability } from '../src/config/types.ts';
 import type { World } from '../src/sim/world/world.ts';
 import type { Moving, Point } from '../src/sim/space/motion.ts';
 import type { Hazard, PowerUp, Projectile, Ship } from '../src/sim/world/entities.ts';
@@ -19,7 +20,11 @@ const thousandth = (n: number) => Math.round(n * 1000) / 1000;
 /** What a pilot is told before the match starts. */
 export function matchInfo(world: World, seat: number, rules: { stepsPerDecision: number; seconds: number }) {
   const { game } = world,
-    about = ({ cfg: { model: _model, ai: _ai, signature: _signature, ...ship } }: Ship) => ship;
+    about = ({ cfg: { model: _model, ai: _ai, signature: _signature, ...ship } }: Ship) => ({
+      ...ship,
+      primary: inPilotsWords(ship.primary),
+      secondary: inPilotsWords(ship.secondary),
+    });
   const { slingshot, solarFlares, ionJets, defensePlatforms: guns, minefield: field } = game.centralBody;
   const hazard = <T extends { reach: number; interval: unknown; color: unknown }>({
     interval: _interval,
@@ -54,6 +59,10 @@ export function matchInfo(world: World, seat: number, rules: { stepsPerDecision:
       : null,
   };
 }
+
+/** An ability by the type that pilots know it by: those that were written before one was renamed look for its old name. */
+const inPilotsWords = <T extends Ability | undefined>(ability: T) =>
+  ability?.type === 'gamble' ? { ...ability, type: 'improbability' as const } : ability;
 
 /** What a pilot sees now, from its seat (its place in World.ships). */
 export function pilotView(world: World, seat: number) {

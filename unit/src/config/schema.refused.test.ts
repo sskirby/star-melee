@@ -90,7 +90,7 @@ for (const [what, files, says] of [
   ['a negative mass', { [TALON]: { mass: -6 } }, 'mass must be more than 0, not -6'],
   [
     'a claw that would whirl for ever',
-    { 'config/ships/scrap_krusha.json': { secondary: { tether: { spin: { degPerSecond: -300 } } } } },
+    { 'config/ships/scrap_crusher.json': { secondary: { tether: { spin: { degPerSecond: -300 } } } } },
     'degPerSecond must be more than 0, not -300',
   ],
 ] as [string, TweakFiles, string][]) {

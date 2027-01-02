@@ -5,7 +5,7 @@ import { incoming } from '../../../src/ai/threats.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { test } from 'node:test';
 
-const OURS = 'formic_breaker';
+const OURS = 'chain_breaker';
 
 /**
  * One enemy shot `ahead` to our right, flying left at 400 a second (from 200, half a second away), passing `clear` beyond our hull:

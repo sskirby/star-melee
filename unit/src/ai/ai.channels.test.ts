@@ -33,7 +33,7 @@ test('with a web as the primary and a burning beam as the secondary, the compute
 });
 
 test('a ship with a held burn and a storm aims the burn at an enemy in its reach', () => {
-  const at = scene({ ...byId('zealot_lantern'), primary: byId('psion_arbiter').secondary });
+  const at = scene({ ...byId('zealot_lantern'), primary: byId('storm_herald').secondary });
   both(enemyAt(300), enemyRising(200), facing(12))(at);
   assert.equal(think(at).right, true);
 });

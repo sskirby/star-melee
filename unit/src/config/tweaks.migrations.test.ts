@@ -75,9 +75,9 @@ for (const [what, version] of [
   });
 }
 
-test('tweaks saved since our own names for hulls, looks and sounds came, the first version, still count', () => {
+test('tweaks saved since all ships have ids of our own, the first version, still count', () => {
   const files = { 'config/game.json': { arena: { width: 3000 } } };
-  assert.deepEqual(migrateTweaks(files, 60).files, files);
+  assert.deepEqual(migrateTweaks(files, 61).files, files);
 });
 
 /** What these changes, as of one migration, make of tweaks. */

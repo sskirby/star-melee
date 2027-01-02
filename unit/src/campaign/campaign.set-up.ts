@@ -27,10 +27,10 @@ const PLAIN: Record<string, ShipSignature> = {
     description: 'Its lasers hit harder',
     change: { primary: { type: 'projectile', damage: 2 } },
   },
-  golden_improbability: {
+  golden_longshot: {
     name: 'Infinite tea',
     description: 'The Chance Engine takes half the energy',
-    change: { secondary: { type: 'improbability', energyCost: 5 } },
+    change: { secondary: { type: 'gamble', energyCost: 5 } },
   },
 };
 export const ships = shippedShips.map((s) => (PLAIN[s.id] ? { ...s, signature: PLAIN[s.id] } : s));

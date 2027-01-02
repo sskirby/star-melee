@@ -93,8 +93,8 @@ test('a signature that waits in another choice is not offered again', () => {
 
 // ---------------------------------------------------------------- taken
 
-const GOLDEN = shipById(ships, 'golden_improbability'),
-  TEA = 'signature:golden_improbability';
+const GOLDEN = shipById(ships, 'golden_longshot'),
+  TEA = 'signature:golden_longshot';
 /** The Golden Longshot's blueprint is the ark's, and its signature and an upgrade that saves energy are on offer. */
 function goldenOffered() {
   const c = offered(TEA, 'focus');

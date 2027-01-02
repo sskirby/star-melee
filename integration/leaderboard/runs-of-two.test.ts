@@ -28,7 +28,7 @@ const ALONE: DayRun = {
   opponents: [
     'iron_swarm',
     'chrome_raider',
-    'grid_lightjet',
+    'grid_racer',
     'mire_leech',
     'kharr_raptor',
     'variable_kestrel',
@@ -40,7 +40,7 @@ const ALONE: DayRun = {
 const FACED = [
   'iron_swarm',
   'chrome_raider',
-  'grid_lightjet',
+  'grid_racer',
   'mire_leech',
   'kharr_raptor',
   'variable_kestrel',

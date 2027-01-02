@@ -1,5 +1,7 @@
 // The days of the daily gauntlet, as the game, the leaderboard's service and the job that checks its runs count them.
-// It needs no DOM and imports nothing.
+// It needs no DOM and imports only the old ids of ships.
+
+import { shipIdOfNow } from '../config/old-ship-ids.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** When a day begins, everywhere at the same moment: midnight in Toronto, or an hour later while its clocks are on summer time. */
@@ -29,3 +31,11 @@ export interface DayRun {
   /** In the day's run of two, which is another one: player 2's ship. Two opponents then come to each fight. */
   partner?: string;
 }
+
+/** The run of a day with the ships' ids of now: it may have been drawn before a ship was renamed. */
+export const withShipsOfNow = (run: DayRun): DayRun => ({
+  ...run,
+  ship: shipIdOfNow(run.ship),
+  opponents: run.opponents.map(shipIdOfNow),
+  ...(run.partner && { partner: shipIdOfNow(run.partner) }),
+});

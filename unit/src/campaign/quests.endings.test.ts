@@ -232,7 +232,7 @@ for (const [what, laterSteps, metal, otherPaid, left] of [
 
 test('on the map, a quest is where it goes on, also while a ship is away for it, and what is aboard is with the ark', () => {
   const { c, q } = on('trojan-freighter'),
-    { c: d, q: cargo } = on('improbable-cargo', { ship: 'golden_improbability' });
+    { c: d, q: cargo } = on('improbable-cargo', { ship: 'golden_longshot' });
   assert.ok(lend(c, q, 'chrome_raider'));
   arkAt(c, { row: 0, col: 0 });
   arkAt(d, { row: 0, col: 0 });

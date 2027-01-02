@@ -33,7 +33,7 @@ function aimErrors(times: number): number[] {
 
 /** Where the pilot of a Storm Herald turns, its nose between an enemy that crosses, which is to its right, and where that one is going. */
 function heraldTurns(...setup: Setup[]) {
-  const { left, right } = decide(both(enemyRising(200), facing(12), ...setup), byId('psion_arbiter'));
+  const { left, right } = decide(both(enemyRising(200), facing(12), ...setup), byId('storm_herald'));
   return { left, right };
 }
 const AHEAD = { left: true, right: false },

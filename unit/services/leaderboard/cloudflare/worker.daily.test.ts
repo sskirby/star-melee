@@ -517,3 +517,20 @@ test('the check gets what everyone flew with each daily run, and nothing more wi
     ],
   );
 });
+
+/** Today's run was drawn with this ship. */
+async function drawnWith(t: TestContext, ship: string) {
+  const s = service(t);
+  await s.day();
+  await s.query('UPDATE days SET ship = ?', ship);
+  return { ...s, today: await s.day() };
+}
+
+for (const [drawn, flown] of [
+  ['scrap_krusha', 'scrap_crusher'],
+  ['scrap_crusher', 'scrap_krusha'],
+])
+  test(`a run with ${flown} is one of a day that was drawn with ${drawn}`, async (t) => {
+    const s = await drawnWith(t, drawn);
+    assert.equal((await s.fly('Ann', 100, s.today, { ship: flown })).status, 202);
+  });

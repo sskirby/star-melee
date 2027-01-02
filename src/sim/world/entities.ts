@@ -12,8 +12,8 @@ import type {
   Color,
   DroneType,
   FittedShip,
-  ImprobabilityAbility,
-  ImprobableEffect,
+  GambleAbility,
+  GambleEffect,
   Input,
   LimpetConfig,
   PowerUpKind,
@@ -470,7 +470,7 @@ export interface Projectile extends Body {
  */
 export interface Turns {
   after: (() => void)[];
-  /** What was switched on that hits others, to do with the attacks: a dive's damage, an improbable swap. Null once they attack. */
+  /** What was switched on that hits others, to do with the attacks: a dive's damage, a gambled swap. Null once they attack. */
   strikes: (() => void)[] | null;
   /** The ships out of crew, and how each blows up, once every hit of this part has landed. */
   dying: Map<Ship, () => void>;
@@ -674,13 +674,13 @@ export type SimEvent =
   | ({ type: 'dock'; crew: number } & ShipAt)
   | ({ type: 'transform'; mode: number } & ShipAt)
   | ({ type: 'spool'; time: number } & ShipAt)
-  | ({ type: 'improbable'; kind: ImprobableEffect } & ShipAt)
+  | ({ type: 'gamble'; kind: GambleEffect } & ShipAt)
   /** A ship teleported from one place to another, or beamed a projectile over; `by` is the ability that did it. */
   | ({
       type: 'teleport';
       fromX: number;
       fromY: number;
-      by: BlinkAbility | TeleportAbility | RewindAbility | ImprobabilityAbility | ProjectileAbility;
+      by: BlinkAbility | TeleportAbility | RewindAbility | GambleAbility | ProjectileAbility;
     } & ShipAt)
   | ({ type: 'impact'; id?: number; by?: HitBy } & At)
   | ({ type: 'subvert' | 'collapse' } & At)

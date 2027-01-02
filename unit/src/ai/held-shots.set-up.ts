@@ -65,7 +65,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), crystalShortOfEnemyBy(80)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'holds its storm in flight, and opens it over the enemy',
@@ -73,7 +73,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), stormShortOfEnemyBy(110)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'flies its storm at the decoy it fired at, though the enemy is behind it',
@@ -81,7 +81,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(-500), stormBefore(400, 60)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lets its storm fly on when the enemy cloaks',
@@ -89,7 +89,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), stormShortOfEnemyBy(110)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'opens a storm that has missed once it is past the enemy',
@@ -97,7 +97,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(400), stormBeside(50)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws its storm ahead of an enemy flying across',
@@ -105,7 +105,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyRising(200), facing(-5)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'judges its storm by its own aim while its nose is on the enemy for its beam',
@@ -113,7 +113,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(340), enemyRising(300)),
   },
   {
-    ship: withAbility('psion_arbiter', 'secondary', { homing: { turnRate: 200, acceleration: 100, maxSpeed: 400 } }),
+    ship: withAbility('storm_herald', 'secondary', { homing: { turnRate: 200, acceleration: 100, maxSpeed: 400 } }),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws a homing storm while the enemy is roughly ahead',
@@ -121,7 +121,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: enemyAt(500, 60),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'counts how far its storm reaches when it judges its aim',
@@ -129,7 +129,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: enemyAt(500, 25),
   },
   {
-    ship: byId('scrap_krusha'),
+    ship: byId('scrap_crusher'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws its claw, but not while it has the enemy hooked',
@@ -137,7 +137,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(300), hooked),
   },
   {
-    ship: byId('scrap_krusha'),
+    ship: byId('scrap_crusher'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lets a rock on its claw fly when it would hit the enemy',
@@ -145,7 +145,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(400), whirlingRock(90)),
   },
   {
-    ship: byId('scrap_krusha'),
+    ship: byId('scrap_crusher'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not let a rock fly at a cloaked enemy',

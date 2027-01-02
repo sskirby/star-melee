@@ -14,6 +14,7 @@ import type { CampaignConfig } from '../config/campaign-types.ts';
 import type { GauntletUpgrade, ShipConfig } from '../config/types.ts';
 import { type CampaignRules, isTrial } from '../config/campaign-rules.ts';
 import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
+import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { Campaign, type CampaignState, type Place, type Pilot, type Cause } from './campaign.ts';
 import { fightOf } from './guards.ts';
 
@@ -45,7 +46,7 @@ function readState(
   upgrades: readonly GauntletUpgrade[],
 ): CampaignState | null {
   try {
-    const s = withOurs(withFights(JSON.parse(text ?? 'null')));
+    const s = withOurs(withFights(JSON.parse(withShipIdsOfNow(text ?? 'null'))));
     return fits(s, rules, ships, upgrades) ? s : null;
   } catch {
     return null;

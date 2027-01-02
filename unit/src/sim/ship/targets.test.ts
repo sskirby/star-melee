@@ -229,7 +229,7 @@ const SEEKERS: Record<string, (cloak: number) => boolean> = {
     return t.vy < 99;
   },
   'chain arc': (cloak) => {
-    const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
+    const { w, s, t } = duel('storm_herald', 'dominion_wedge');
     // off the beam's line
     t.y = 520;
     t.cloak = cloak;

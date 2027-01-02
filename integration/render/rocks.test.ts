@@ -212,7 +212,7 @@ test('a limpet costs little to draw', async () => {
 });
 
 test('a limpet on the nose of a ship sits near its tip', async () => {
-  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5),
+  const { w, r } = await fighting(['mire_leech', 'golden_longshot'], 5),
     [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r * 0.8, 0)];
   r.render(w, 0);
@@ -460,7 +460,7 @@ test('a leech that has let go leaves nothing on the hull', async () => {
   assert.equal(count(), held - 1);
 });
 
-for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability'])
+for (const id of ['shard_lattice', 'paradox_box', 'golden_longshot'])
   test(`a limpet stays put on a ${id}, whose crystals or rings circle it`, async () => {
     const { w, r } = await fighting(['mire_leech', id], 5),
       [, t] = w.ships;
@@ -665,7 +665,7 @@ test('only rocks burst into rock: a drone does not', async () => {
 
 /** A claw ship facing right in a fight without rocks, with the other ship far away. */
 async function clawAlone() {
-  const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']);
+  const { k, w, r } = await fighting(['scrap_crusher', 'zealot_lantern']);
   const [s, t] = w.ships;
   w.asteroids.length = 0;
   put(s, 300, 900, { angle: radians(0) });
@@ -762,7 +762,7 @@ test("a whirled rock's splinters stay at the ship, and at the end the claw is ba
 });
 
 test('a rock that is let go and caught again, by a claw that has turned meanwhile, does not snap round to it', async () => {
-  const { k, w, r } = await fighting(['scrap_krusha', 'mire_leech']);
+  const { k, w, r } = await fighting(['scrap_crusher', 'mire_leech']);
   use(w, w.ships[0], 'secondary');
   const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number },
     rock = w.asteroids[0],

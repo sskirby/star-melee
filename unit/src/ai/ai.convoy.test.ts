@@ -120,7 +120,7 @@ const USELESS: [string, ShipConfig][] = [
   ['its leech drone', byId('shard_lattice')],
   ['its decoy', byId('red_marlin')],
   ['its boarding harpoons', byId('ravager_hulk')],
-  ['its claw', byId('scrap_krusha')],
+  ['its claw', byId('scrap_crusher')],
   ['its tractor beam', byId('dominion_wedge')],
   ['its shutdown field', byId('hex_bloom')],
   ['its stasis web', byId('stasis_warden')],
@@ -200,7 +200,7 @@ const OF_USE: [string, ShipConfig, number, Beside | undefined, [boolean, boolean
   ],
   ['sees no use in getting behind a transport', byId('fold_navigator'), 700, undefined, [false, true]],
   ['sees no use in a bomb beside a transport', byId('ragnarok_ark'), 250, undefined, [false, true]],
-  ['lays a light wall against a transport, which that stops', byId('grid_lightjet'), -300, undefined, [true, true]],
+  ['lays a light wall against a transport, which that stops', byId('grid_racer'), -300, undefined, [true, true]],
   ['finds one shot of the escort worth turning round', byId('polite_disagreement'), 400, shotBeside, [true, true]],
 ];
 
@@ -211,7 +211,7 @@ for (const [what, ship, away, more, uses] of OF_USE) {
 }
 
 test('a computer pilot foresees that its lightning arcs on to a transport', () => {
-  const { w, me, pilot } = besideTransport(byId('psion_arbiter')),
+  const { w, me, pilot } = besideTransport(byId('storm_herald')),
     beam = ability(me.cfg, 'primary', 'beam'),
     [t] = w.transports;
   w.arena.place(me, t.x - 300, t.y - 80);

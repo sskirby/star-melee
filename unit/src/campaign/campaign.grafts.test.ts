@@ -23,13 +23,13 @@ import {
 } from './campaign.set-up.ts';
 
 const nova = shipById(ships, 'nova_ascendant'),
-  CLAW = 'graft:scrap_krusha';
+  CLAW = 'graft:scrap_crusher';
 
-const clawSpecial = () => shipById(ships, 'scrap_krusha').secondary!;
+const clawSpecial = () => shipById(ships, 'scrap_crusher').secondary!;
 /** The Claw is on offer, and the Chrome Raider saves energy already. */
 function clawOffered() {
   const c = offered(CLAW);
-  c.state.blueprints.push('scrap_krusha');
+  c.state.blueprints.push('scrap_crusher');
   c.state.improved = { chrome_raider: ['focus'] };
   return c;
 }
@@ -43,7 +43,7 @@ function raiderGrafted() {
 test("a graft can't go to the ship that it comes from", () => {
   const c = clawOffered();
   assert.deepEqual(
-    ['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, CLAW)),
+    ['chrome_raider', 'scrap_crusher'].map((id) => c.canImprove(id, CLAW)),
     [true, false],
   );
 });
@@ -321,13 +321,13 @@ test('a graft whose ship is gone is kept in the save, and still takes its room',
 function racerWithGoneGraft() {
   const jet = {
     ...raiderTakenAway().state,
-    blueprints: ['grid_lightjet'],
-    improved: { grid_lightjet: ['graft:chrome_raider'] },
-    offers: [['signature:grid_lightjet']],
+    blueprints: ['grid_racer'],
+    improved: { grid_racer: ['graft:chrome_raider'] },
+    offers: [['signature:grid_racer']],
   };
   return parseCampaign(JSON.stringify(jet), rules(), NO_RAIDER, upgrades)!;
 }
 
 test('a signature does not change the special of a graft that is gone', () => {
-  assert.ok(!racerWithGoneGraft().canImprove('grid_lightjet', 'signature:grid_lightjet'));
+  assert.ok(!racerWithGoneGraft().canImprove('grid_racer', 'signature:grid_racer'));
 });

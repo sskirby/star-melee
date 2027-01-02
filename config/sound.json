@@ -83,8 +83,8 @@
     "ability.projectile.disruptor": "singularityLaunch",
     "ability.projectile.flame": "flameRoar",
     "ability.transform": "transform",
-    "ability.improbability": false,
-    "improbable": "improbable",
+    "ability.gamble": false,
+    "gamble": "gamble",
     "status.invert": "statusReversed",
     "status.scramble": "statusScrambled",
     "status.freeze": "statusFrozen",
@@ -730,7 +730,7 @@
       ],
       "reverb": 0.25
     },
-    "improbable": {
+    "gamble": {
       "reverb": 0.5,
       "layers": [
         {"wave": "sine", "freq": [300, 1500], "duration": 0.7, "volume": 0.13, "vibrato": {"rate": 7, "depth": 300}, "fm": {"ratio": 1.5, "depth": [0, 600]}},

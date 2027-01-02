@@ -46,7 +46,7 @@ function besideEnemy(gap: number): Setup {
 
 export const LIGHTNING_ROWS: Row[] = [
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not count on its lightning arcing from a shielded enemy to a leech on its hull',
@@ -54,7 +54,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(180), leechOnUs, enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shielded enemy when it would arc on to a drone',
@@ -62,7 +62,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'knows how far lightning arcs on from a shielded enemy, from hull to hull',
@@ -70,7 +70,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(300), besideEnemy(181), enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at an asteroid that it would arc on to the enemy from',
@@ -78,7 +78,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: enemyAt(330, 40),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire its lightning at an asteroid when it would only arc on to a shield',
@@ -86,7 +86,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision:
@@ -95,7 +95,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), besideEnemy(110), enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire its lightning by way of an asteroid at a shield while it is after a decoy',
@@ -103,7 +103,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: both(enemyAt(330, 40), rockAt(250), decoyAside, enemyShield(3)),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shot that it would arc on to the enemy from',
@@ -111,7 +111,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: enemyAt(330, 40),
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at the central body when it would arc on to the enemy from there',
@@ -119,7 +119,7 @@ export const LIGHTNING_ROWS: Row[] = [
     leave: behindTheBody,
   },
   {
-    ship: byId('psion_arbiter'),
+    ship: byId('storm_herald'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires its lightning at a shielded enemy with a shot near it that it would arc on to',

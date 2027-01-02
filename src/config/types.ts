@@ -22,7 +22,7 @@ import type { AreaAbility } from './abilities/area.ts';
 import type { CloakAbility } from './abilities/cloak.ts';
 import type { ManeuverAbility } from './abilities/maneuver.ts';
 import type { TransformAbility } from './abilities/transform.ts';
-import type { ImprobabilityAbility } from './abilities/improbability.ts';
+import type { GambleAbility } from './abilities/gamble.ts';
 import type { SoundSettings } from './sound-recipe.ts';
 import type { PlatformConfig, MineConfig, FlagshipFit, PerPlayer, MissionsConfig } from './mission-types.ts';
 import type { CampaignConfig } from './campaign-types.ts';
@@ -154,7 +154,7 @@ export type { AreaAbility, PulseLook } from './abilities/area.ts';
 export type { CloakAbility } from './abilities/cloak.ts';
 export type { ManeuverAbility } from './abilities/maneuver.ts';
 export type { TransformAbility } from './abilities/transform.ts';
-export type { ImprobabilityAbility, ImprobableEffect } from './abilities/improbability.ts';
+export type { GambleAbility, GambleEffect } from './abilities/gamble.ts';
 
 export type Ability =
   | ProjectileAbility
@@ -170,7 +170,7 @@ export type Ability =
   | CloakAbility
   | ManeuverAbility
   | TransformAbility
-  | ImprobabilityAbility;
+  | GambleAbility;
 export type AbilityType = Ability['type'];
 export type Slot = 'primary' | 'secondary';
 

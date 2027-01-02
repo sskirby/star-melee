@@ -101,7 +101,7 @@ const comingOutAt = (share: number) => ({
 
 for (const share of [0.5, 1.2, 0])
   test(`each ship comes out of its gate at ${share} of its own top speed, if a mod sets that`, () => {
-    const [slow, fast] = ['stasis_warden', 'grid_lightjet'].map(byId);
+    const [slow, fast] = ['stasis_warden', 'grid_racer'].map(byId);
     assert.notEqual(slow.maxSpeed, fast.maxSpeed);
     const w = four([[slow], [fast], [MARLIN], [MARLIN]], comingOutAt(share));
     lose(w, 0);

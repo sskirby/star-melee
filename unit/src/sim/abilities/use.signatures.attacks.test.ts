@@ -99,7 +99,7 @@ function fliesAfterTwo(aCfg: ReturnType<typeof signed>, enemy: string, hit: Hit)
 
 for (const [by, enemy, hit] of [
   ['shots', 'talon_interceptor', bolt],
-  ['beams', 'golden_improbability', beam],
+  ['beams', 'golden_longshot', beam],
 ] as const)
   test(`Thick plasma: a torpedo takes two hits by ${by} to shoot down`, () => {
     assert.deepEqual(
@@ -127,7 +127,7 @@ function flyPast(w: Fight, t: Ship) {
   run(w, 0.3);
 }
 
-for (const enemy of ['grid_lightjet', 'torch_corvette', 'bastion_carrier'])
+for (const enemy of ['grid_racer', 'torch_corvette', 'bastion_carrier'])
   test(`Thick plasma: a shot of ${enemy} that is not used up hits a torpedo only once, however long they touch`, () => {
     const { w, s, t } = duel('zealot_lantern', enemy, { aCfg: signed('zealot_lantern'), rules: weightless });
     s.y = 900;
@@ -141,7 +141,7 @@ for (const enemy of ['grid_lightjet', 'torch_corvette', 'bastion_carrier'])
 
 /** A Longshot's gun hits a Talon, which then turns left with its gun's key down, and fires again once that wears off. */
 function crossedWires(aCfg: ReturnType<typeof signed>) {
-  const { w, s, t } = duel('golden_improbability', 'talon_interceptor', { aCfg, rules: weightless });
+  const { w, s, t } = duel('golden_longshot', 'talon_interceptor', { aCfg, rules: weightless });
   t.angle = radians(Math.PI / 2);
   w.step([{ primary: true }, {}]);
   const angle = t.angle;
@@ -155,23 +155,23 @@ function crossedWires(aCfg: ReturnType<typeof signed>) {
 }
 
 test('Crossed wires: the gun swaps left and right, as it does without the signature', () => {
-  const [plain, crossed] = both('golden_improbability', crossedWires);
+  const [plain, crossed] = both('golden_longshot', crossedWires);
   assert.deepEqual([plain.turned, crossed.turned], [-1, -1]);
 });
 
 test('Crossed wires: the gun swaps the two abilities as well', () => {
-  const [plain, crossed] = both('golden_improbability', crossedWires);
+  const [plain, crossed] = both('golden_longshot', crossedWires);
   assert.deepEqual([plain.looks, crossed.looks], [['bolt'], ['missile']]);
 });
 
 test('Crossed wires: the keys are back to normal once it wears off', () => {
-  const [plain, crossed] = both('golden_improbability', crossedWires);
+  const [plain, crossed] = both('golden_longshot', crossedWires);
   assert.deepEqual([plain.after, crossed.after], [['bolt'], ['bolt']]);
 });
 
 /** A Herald whose keys are scrambled while it holds its storm in flight, the key still down. */
 function scrambledMidFlight() {
-  const { w, s, t } = duel('psion_arbiter', 'golden_improbability', { rules: weightless });
+  const { w, s, t } = duel('storm_herald', 'golden_longshot', { rules: weightless });
   t.x = 900;
   run(w, 0.2, [{ secondary: true }]);
   assert.equal(w.projectiles.length, 1);
@@ -192,7 +192,7 @@ test('the other key, down when it now means a held shot, fires one, not one afte
 });
 
 test('a key held from before a shutdown is not a new press after it, for one whose keys are swapped', () => {
-  const { w, s } = duel('scrap_krusha', 'dominion_wedge', { rules: weightless });
+  const { w, s } = duel('scrap_crusher', 'dominion_wedge', { rules: weightless });
   s.status.scramble = 9;
   w.step([{ primary: true }]);
   s.status.shutdown = 0.1;
@@ -209,7 +209,7 @@ function beamAtACloakedRaptor(bCfg: ReturnType<typeof signed>, enemy: string, sl
 }
 
 for (const [what, enemy, slot] of [
-  ['beams', 'golden_improbability', 'primary'],
+  ['beams', 'golden_longshot', 'primary'],
   ['held beams', 'zealot_lantern', 'secondary'],
 ] as const)
   test(`Deep cloak: ${what} go through the cloaked ship`, () => {
@@ -231,7 +231,7 @@ test('Deep cloak: shots hit the cloaked ship, and end its cloak', () => {
 });
 
 test('Deep cloak: beams hit the ship while it can be seen', () => {
-  const { w, t } = duel('golden_improbability', 'kharr_raptor', { bCfg: signed('kharr_raptor'), rules: weightless });
+  const { w, t } = duel('golden_longshot', 'kharr_raptor', { bCfg: signed('kharr_raptor'), rules: weightless });
   run(w, 0.1, [{ primary: true }]);
   assert.ok(crewLost(t) > 0);
 });

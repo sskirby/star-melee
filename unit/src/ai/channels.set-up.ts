@@ -20,7 +20,7 @@ function burning({ s }: Scene): void {
 
 export const CHANNEL_ROWS: Row[] = [
   {
-    ship: byId('grid_lightjet'),
+    ship: byId('grid_racer'),
     slot: 'secondary',
     type: 'channel',
     decision: 'lays a light wall in front of a pursuer',

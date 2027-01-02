@@ -396,13 +396,13 @@ test('the scavengers have to be beaten first', () => {
 });
 
 test("if the guards' scans already gave what the player fought for, the rest is still there", () => {
-  const c = atWreck({ ...RICH, blueprints: ['scrap_krusha'] }, { guarded: true }),
+  const c = atWreck({ ...RICH, blueprints: ['scrap_crusher'] }, { guarded: true }),
     wreck = wreckOf(c);
-  wreck.guards = wreck.guards.map(() => ['scrap_krusha']);
-  c.state.scans = { scrap_krusha: rules.blueprints.scans - 1 };
+  wreck.guards = wreck.guards.map(() => ['scrap_crusher']);
+  c.state.scans = { scrap_crusher: rules.blueprints.scans - 1 };
   c.act(PLANS);
   endFight(c, { ours: [5], theirs: [0], flew: 1 });
-  assert.ok(c.state.blueprints.includes('scrap_krusha'));
+  assert.ok(c.state.blueprints.includes('scrap_crusher'));
   c.endTurn();
   assert.deepEqual(labels(c), ['Wake the ace', 'Take out one of its mods']);
   assert.ok(wreckOf(c).guards.every((g) => !g.length));

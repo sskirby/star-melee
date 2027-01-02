@@ -4,26 +4,26 @@
 import gauntlet from '../../../config/gauntlet.json' with { type: 'json' };
 import ironSwarm from '../../../config/ships/iron_swarm.json' with { type: 'json' };
 import chromeRaider from '../../../config/ships/chrome_raider.json' with { type: 'json' };
-import gridLightjet from '../../../config/ships/grid_lightjet.json' with { type: 'json' };
+import gridRacer from '../../../config/ships/grid_racer.json' with { type: 'json' };
 import mireLeech from '../../../config/ships/mire_leech.json' with { type: 'json' };
 import veiledCrescent from '../../../config/ships/veiled_crescent.json' with { type: 'json' };
 import kharrRaptor from '../../../config/ships/kharr_raptor.json' with { type: 'json' };
 import variableKestrel from '../../../config/ships/variable_kestrel.json' with { type: 'json' };
 import concordExplorer from '../../../config/ships/concord_explorer.json' with { type: 'json' };
 import starwingBrawler from '../../../config/ships/starwing_brawler.json' with { type: 'json' };
-import psionArbiter from '../../../config/ships/psion_arbiter.json' with { type: 'json' };
-import formicBreaker from '../../../config/ships/formic_breaker.json' with { type: 'json' };
+import stormHerald from '../../../config/ships/storm_herald.json' with { type: 'json' };
+import chainBreaker from '../../../config/ships/chain_breaker.json' with { type: 'json' };
 import talonInterceptor from '../../../config/ships/talon_interceptor.json' with { type: 'json' };
 import teardropProbe from '../../../config/ships/teardrop_probe.json' with { type: 'json' };
 import shardLattice from '../../../config/ships/shard_lattice.json' with { type: 'json' };
 import paradoxBox from '../../../config/ships/paradox_box.json' with { type: 'json' };
-import goldenImprobability from '../../../config/ships/golden_improbability.json' with { type: 'json' };
+import goldenLongshot from '../../../config/ships/golden_longshot.json' with { type: 'json' };
 import redMarlin from '../../../config/ships/red_marlin.json' with { type: 'json' };
 import torchCorvette from '../../../config/ships/torch_corvette.json' with { type: 'json' };
 import foldNavigator from '../../../config/ships/fold_navigator.json' with { type: 'json' };
 import singularityFrigate from '../../../config/ships/singularity_frigate.json' with { type: 'json' };
 import ravagerHulk from '../../../config/ships/ravager_hulk.json' with { type: 'json' };
-import scrapKrusha from '../../../config/ships/scrap_krusha.json' with { type: 'json' };
+import scrapCrusher from '../../../config/ships/scrap_crusher.json' with { type: 'json' };
 import dawnstarBattleship from '../../../config/ships/dawnstar_battleship.json' with { type: 'json' };
 import dominionWedge from '../../../config/ships/dominion_wedge.json' with { type: 'json' };
 import umbralWeaver from '../../../config/ships/umbral_weaver.json' with { type: 'json' };
@@ -44,26 +44,26 @@ export const FIGHTS = gauntlet.fights as unknown as readonly Pick<GauntletFight,
 export const SHIPS: readonly Pick<ShipConfig, 'id' | 'score'>[] = [
   ironSwarm,
   chromeRaider,
-  gridLightjet,
+  gridRacer,
   mireLeech,
   veiledCrescent,
   kharrRaptor,
   variableKestrel,
   concordExplorer,
   starwingBrawler,
-  psionArbiter,
-  formicBreaker,
+  stormHerald,
+  chainBreaker,
   talonInterceptor,
   teardropProbe,
   shardLattice,
   paradoxBox,
-  goldenImprobability,
+  goldenLongshot,
   redMarlin,
   torchCorvette,
   foldNavigator,
   singularityFrigate,
   ravagerHulk,
-  scrapKrusha,
+  scrapCrusher,
   dawnstarBattleship,
   dominionWedge,
   umbralWeaver,

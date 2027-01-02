@@ -15,16 +15,16 @@ const OTHERS = [
   'concord_explorer',
   'dawnstar_battleship',
   'dominion_wedge',
-  'formic_breaker',
-  'golden_improbability',
-  'grid_lightjet',
+  'chain_breaker',
+  'golden_longshot',
+  'grid_racer',
   'iron_swarm',
   'kharr_raptor',
   'mire_leech',
   'paradox_box',
   'ragnarok_ark',
   'red_marlin',
-  'scrap_krusha',
+  'scrap_crusher',
   'shard_lattice',
   'singularity_frigate',
   'starwing_brawler',
@@ -35,12 +35,12 @@ const OTHERS = [
 ] as const;
 
 export const CHECK_SHIPS = [
-  'grid_lightjet',
+  'grid_racer',
   'iron_swarm',
   'mire_leech',
   'ragnarok_ark',
   'red_marlin',
-  'scrap_krusha',
+  'scrap_crusher',
 ] as const;
 export const PRACTICE_SHIPS: readonly string[] = OTHERS.filter((s) => !(CHECK_SHIPS as readonly string[]).includes(s));
 
@@ -50,7 +50,7 @@ export const HELD_BACK_SHIPS = [
   'hive_kraken',
   'teardrop_probe',
   'polite_disagreement',
-  'psion_arbiter',
+  'storm_herald',
   'fold_navigator',
   'hex_bloom',
   'nova_ascendant',

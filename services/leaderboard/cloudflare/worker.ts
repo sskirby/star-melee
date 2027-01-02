@@ -27,6 +27,7 @@ import {
   type SentRun,
   type ShownRun,
 } from '../../../src/leaderboard/sent-run.ts';
+import { shipIdOfNow } from '../../../src/config/old-ship-ids.ts';
 import { dayAt, endOf, firstKept, type DayRun } from '../../../src/leaderboard/day.ts';
 import { rollOpponents, rollPairs } from '../../../src/gauntlet/opponents.ts';
 import { isRude, nameToShow } from '../../../src/leaderboard/rude-names.ts';
@@ -392,7 +393,7 @@ async function flownLately(env: Env, today: number, two: boolean): Promise<(stri
   )
     .bind(firstKept(today))
     .all<{ ship: string; partner?: string }>();
-  return results.flatMap((r) => [r.ship, r.partner]);
+  return results.flatMap((r) => [r.ship, r.partner]).map((id) => id && shipIdOfNow(id));
 }
 
 /** Each name's best run of a day, best first. */
@@ -447,10 +448,13 @@ async function refusalOfDayRun(env: Env, run: SentRun, day: number): Promise<Res
   const today = dayAt(Date.now()),
     of = day >= firstKept(today) && day <= today ? await dayRun(env, day, !!run.partner) : null;
   if (!of) return refuse(410, 'day-over');
-  if (of.ship !== run.ship || of.partner !== run.partner?.ship) return refuse(400, 'not-a-run');
+  // (The day may have been drawn, or the run flown, before a ship was renamed.)
+  if (!isSameShip(of.ship, run.ship) || !isSameShip(of.partner, run.partner?.ship)) return refuse(400, 'not-a-run');
   if (!isKeyLog(run.keys) || (run.partner && !isKeyLog(run.partner.keys))) return refuse(400, 'not-a-run');
   return null;
 }
+
+const isSameShip = (a = '', b = ''): boolean => shipIdOfNow(a) === shipIdOfNow(b);
 
 /** A run that was sent, as the database has it. */
 const asEntry = async (run: SentRun, name: string, secret: unknown) => ({

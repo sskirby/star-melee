@@ -229,3 +229,6 @@ test("it is no first visit if the browser can't remember it, as then every visit
   full(t);
   assert.equal(firstVisit(), false);
 });
+
+test('a ship that was picked before it was renamed is still picked', () =>
+  assert.equal(parseLocalChoices('{"players":[{"ship":"scrap_krusha"}]}').players[0].ship, 'scrap_crusher'));

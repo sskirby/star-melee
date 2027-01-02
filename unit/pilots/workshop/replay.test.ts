@@ -15,7 +15,7 @@ test('a fight that is played again goes as it went', async () => {
     results: [result],
   } = await flyAll(
     seats,
-    [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }],
+    [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_longshot', seed: 5, arena: 0, record: true }],
     { threads: 1 },
   );
   const world = replay(loadConfig(readJson), { result, seats }, () => {});

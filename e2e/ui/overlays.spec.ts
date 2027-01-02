@@ -510,7 +510,7 @@ test("the HUD names each player's abilities, with keys and energy costs, and dim
 const startOutOfEnergyForTheHeldOne = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee,
-      jet = k.ship('grid_lightjet');
+      jet = k.ship('grid_racer');
     const held = jet.primary?.type === 'channel' ? 'primary' : 'secondary',
       other = held === 'primary' ? 'secondary' : 'primary';
     jet[other]!.name = '';

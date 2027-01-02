@@ -21,7 +21,7 @@ const REVEALS: Readonly<Record<AbilityType, boolean>> = {
   cloak: false,
   maneuver: false,
   transform: false,
-  improbability: false,
+  gamble: false,
 };
 
 /** Spend what makes the ability just paid for hit harder, and return how many times as hard it hits. An attack takes the cloak off, and a beam that scales with energy takes the rest of the battery. */

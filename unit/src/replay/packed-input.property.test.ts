@@ -10,7 +10,7 @@ import { countActive, isOwn } from '../../../src/sim/world/bodies.ts';
 import { takeTurns } from '../../../src/sim/turn/turn.ts';
 import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import type { Ability, ImprobabilityAbility, ShipConfig, Slot } from '../../../src/config/types.ts';
+import type { Ability, GambleAbility, ShipConfig, Slot } from '../../../src/config/types.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const SLOTS: Slot[] = ['primary', 'secondary'];
@@ -23,7 +23,7 @@ const ship = fc
   .oneof(
     { weight: 2, arbitrary: fc.constantFrom(...ships) },
     { weight: 1, arbitrary: having((ab) => ab.type === 'summon') },
-    { weight: 1, arbitrary: having((ab) => ab.type === 'improbability' || (ab.type === 'channel' && ab.trail)) },
+    { weight: 1, arbitrary: having((ab) => ab.type === 'gamble' || (ab.type === 'channel' && ab.trail)) },
     { weight: 1, arbitrary: having((ab) => ab.type === 'projectile' && ab.tether) },
   )
   .map((s) => s.id);
@@ -118,10 +118,10 @@ test('fights: whatever the ships and keys, the rules hold on every step', () =>
     { runs: 120 },
   ));
 
-/** How a ship begins, and which of the improbable things happens to the other if it is its luck that tries. */
+/** How a ship begins, and which of the gambled things happens to the other if it is its luck that tries. */
 const start = fc.record({
   ship,
-  effect: fc.constantFrom<ImprobabilityAbility['effects'][number]['kind']>(
+  effect: fc.constantFrom<GambleAbility['effects'][number]['kind']>(
     'swap',
     'petunias',
     'whale',
@@ -146,10 +146,10 @@ const turns = fc.record({
 type Start = typeof start extends fc.Arbitrary<infer T> ? T : never;
 type Turns = typeof turns extends fc.Arbitrary<infer T> ? T : never;
 
-/** The ship of this start, with an improbability that always does the same, so that the two can differ. */
+/** The ship of this start, with a gamble that always does the same, so that the two can differ. */
 function withItsLuck({ ship, effect }: Start): ShipConfig {
   const cfg = byId(ship);
-  return cfg.secondary?.type === 'improbability'
+  return cfg.secondary?.type === 'gamble'
     ? { ...cfg, secondary: { ...cfg.secondary, effects: [{ kind: effect, weight: 1 }] } }
     : cfg;
 }

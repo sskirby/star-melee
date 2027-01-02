@@ -102,7 +102,7 @@ is open keeps the words of its own release until it is loaded again. So the serv
 - **A renamed word** is stored by its new name, whichever arrives: the PR that renames it also has `services/usage/cloudflare/worker.ts` change the old one before it is kept. The rows from before keep the old one,
   as rows are never changed, so what counts them takes both.
 
-What comes from `config/` (`ship_id`, `special_rule`, `mission_id`...) is any `word`, so that a new ship needs no new service. A renamed one has rows by both names, too.
+What comes from `config/` (`ship_id`, `special_rule`, `mission_id`...) is any `word`, so that a new ship needs no new service. A renamed one has rows by both names, too: the page adds up those of a ship (`src/config/old-ship-ids.ts`).
 
 A page whose words are refused reports it to Sentry: "The usage service did not take what we sent".
 

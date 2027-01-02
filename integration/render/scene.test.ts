@@ -242,17 +242,17 @@ test('a teleport draws its burst even when the ship is firing as it lands', asyn
   assert.deepEqual(blinks, [{ drawn: true, by: 'teleport', effects: 2 }]);
 });
 
-test('an improbable swap draws a rainbow burst where each ship was and is', async () => {
+test('a gambled swap draws a rainbow burst where each ship was and is', async () => {
   const { game: k } = await openGame();
-  Object.assign(k.ship('golden_improbability').secondary!, { effects: [{ kind: 'swap', weight: 1 }] });
-  const w = fight(k, ['golden_improbability', 'bastion_carrier']),
+  Object.assign(k.ship('golden_longshot').secondary!, { effects: [{ kind: 'swap', weight: 1 }] });
+  const w = fight(k, ['golden_longshot', 'bastion_carrier']),
     blinks = watchTeleports(k);
   k.tick(1 / 60);
   use(w, w.ships[0], 'secondary');
   k.tick(1 / 60);
   assert.deepEqual(
     blinks,
-    [1, 2].map(() => ({ drawn: true, by: 'improbability', effects: 2 })),
+    [1, 2].map(() => ({ drawn: true, by: 'gamble', effects: 2 })),
   );
 });
 
@@ -272,7 +272,7 @@ test('a drone named like something every object has is drawn as a fighter', asyn
 });
 
 test('the light wall that a ship lays as it flies is drawn', async () => {
-  const { k, w, r } = await fighting(['grid_lightjet', 'formic_breaker'], 1);
+  const { k, w, r } = await fighting(['grid_racer', 'chain_breaker'], 1);
   player1Holds(k, { secondary: true, thrust: true });
   play(k, 41);
   assert.ok(w.walls.length > 0 && w.walls.every((wall) => r.views.has(wall.id)), 'the light wall');

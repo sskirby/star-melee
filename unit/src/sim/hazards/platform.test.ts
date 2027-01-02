@@ -225,7 +225,7 @@ for (const [what, id] of [
     assert.equal(w.over, false);
   });
 
-for (const id of ['iron_swarm', 'chrome_raider', 'bastion_carrier', 'grid_lightjet', 'nova_ascendant'])
+for (const id of ['iron_swarm', 'chrome_raider', 'bastion_carrier', 'grid_racer', 'nova_ascendant'])
   test(`${id} cannot hurt a platform of its own side by firing beside it`, () => {
     const { w, t, p } = guarded({ b: byId(id), spec: { damage: 0 } });
     faceFrom(t, p, 150);
@@ -243,7 +243,7 @@ test('a blast of its own side right on a platform does not hurt it', () => {
 });
 
 test('a claw of its own side does not hurt a platform', () => {
-  const { w, t, p } = guarded({ b: byId('scrap_krusha') });
+  const { w, t, p } = guarded({ b: byId('scrap_crusher') });
   w.useAbility(t, clawSlot(t));
   Object.assign(w.projectiles[0], { x: p.x, y: p.y });
   w.step([{}]);
@@ -251,7 +251,7 @@ test('a claw of its own side does not hurt a platform', () => {
 });
 
 test('a light wall of its own side does not hurt a platform', () => {
-  const { w, t, p } = guarded({ b: byId('grid_lightjet') });
+  const { w, t, p } = guarded({ b: byId('grid_racer') });
   wallAt(w, t, { x: p.x - 20, y: p.y }, { dx: 40, damage: 3, t: 5, duration: 5 });
   w.step([{}]);
   assert.equal(p.hp, p.maxHp);
@@ -290,7 +290,7 @@ test('every ship has a weapon that wears a platform down, and no use of an abili
 
 for (const [what, id] of [
   ['an explosion', 'chrome_raider'],
-  ['a disc that comes back', 'grid_lightjet'],
+  ['a disc that comes back', 'grid_racer'],
 ])
   test(`${what} hurts a platform once`, () => {
     const { w, s, p } = guarded({ a: byId(id), spec: { damage: 0 } }),
@@ -327,7 +327,7 @@ test('a nova bomb flies on past a platform of its own side', () => {
 });
 
 test('a disc that touches a ship and a platform at once hurts each of them once', () => {
-  const { w, s, t, p } = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
+  const { w, s, t, p } = guarded({ a: byId('grid_racer'), spec: { damage: 0 } });
   Object.assign(t, { x: p.x, y: p.y + p.r + t.r + 1 });
   Object.assign(s, { x: p.x + 200, y: p.y + p.r, angle: radians(Math.PI) });
   w.useAbility(s, 'primary');
@@ -339,7 +339,7 @@ test('a disc that touches a ship and a platform at once hurts each of them once'
 /** The crew that a ship on the far side of a platform with `hp` loses to a bomb that goes off on the near side. */
 function lostBeyond(hp: number): number {
   const { w, s, t, p } = guarded({
-    a: byId('formic_breaker'),
+    a: byId('chain_breaker'),
     b: byId('basilica_dreadnought'),
     spec: { damage: 0, hp },
   });
@@ -378,7 +378,7 @@ function followShot(w: Fight, shot: Projectile, p: Platform): number {
 }
 
 test('a claw hits a platform and comes back', () => {
-  const { w, s, p } = guarded({ a: byId('scrap_krusha'), spec: { damage: 0 } });
+  const { w, s, p } = guarded({ a: byId('scrap_crusher'), spec: { damage: 0 } });
   faceFrom(s, p, 150);
   w.useAbility(s, clawSlot(s));
   const least = followShot(w, w.projectiles[0], p);
@@ -399,7 +399,7 @@ function layWallPast(w: Fight, s: Ship, p: Platform): void {
 }
 
 test('a light wall hurts a platform', () => {
-  const { w, s, p } = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
+  const { w, s, p } = guarded({ a: byId('grid_racer'), spec: { damage: 0 } });
   layWallPast(w, s, p);
   assert.ok(p.hp < p.maxHp);
 });

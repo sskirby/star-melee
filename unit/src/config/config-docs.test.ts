@@ -261,7 +261,7 @@ test('the stat card says how wide a cloud, a blast, a storm and a gravity well a
   for (const [said, across] of [
     widths('bastion_carrier', 'primary', 'flak'),
     widths('nova_ascendant', 'secondary', 'explode'),
-    widths('psion_arbiter', 'secondary', 'zone'),
+    widths('storm_herald', 'secondary', 'zone'),
     widths('singularity_frigate', 'secondary', 'well'),
   ])
     assert.equal(said, across);

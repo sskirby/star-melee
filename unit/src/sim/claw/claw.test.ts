@@ -316,7 +316,7 @@ for (const leg of legs) {
 
   test(`two claws pass each other, one of them ${LEGS[leg]}`, () => {
     const { w, t, claw, shot } = touches(leg);
-    const theirClaw = shot(t, 'scrap_krusha', 'secondary');
+    const theirClaw = shot(t, 'scrap_crusher', 'secondary');
     w.collide();
     assert.deepEqual([claw.alive, theirClaw.alive], [true, true]);
   });
@@ -326,7 +326,7 @@ for (const leg of legs) {
 function claimedSides() {
   const w = new Fight(
       weightless,
-      seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [OURS, THEIRS, OURS] }),
+      seated(['scrap_crusher', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [OURS, THEIRS, OURS] }),
       { seed: 2 },
     ),
     [s, t, partner] = w.ships;
@@ -541,7 +541,7 @@ test('a claw that a light wall destroys lets go of its asteroid', () => {
 });
 
 test('a claw turns back at the central body', () => {
-  const { w, s } = duel('scrap_krusha', 'red_marlin', { rules: weightless });
+  const { w, s } = duel('scrap_crusher', 'red_marlin', { rules: weightless });
   Object.assign(s, { x: -(w.centralBody.r + 200), y: 0 });
   w.step([{ secondary: true }]);
   const [claw] = w.projectiles;
@@ -703,7 +703,7 @@ test('a claw that catches a ship from behind slides round its hull, without a ju
 
 test('of two claws that touch an asteroid at once, the nearer has it, whoever threw first', () => {
   for (const first of [0, 1]) {
-    const { w, s, t } = duel('scrap_krusha', 'scrap_krusha', { rules: weightless });
+    const { w, s, t } = duel('scrap_crusher', 'scrap_crusher', { rules: weightless });
     for (const o of first ? [t, s] : [s, t]) assert.ok(w.useAbility(o, 'secondary'));
     const of = (o: Ship) => w.projectiles.find((p) => p.owner === o)!;
     const asteroid = asteroidAhead(w, s, 120);
@@ -732,9 +732,9 @@ test('a claw leaves alone what is still arriving', () => {
 
 test('without a returnSpeed a claw comes back as fast as it went out', () => {
   const tether = { duration: 1 };
-  const d = duel('scrap_krusha', 'red_marlin', {
+  const d = duel('scrap_crusher', 'red_marlin', {
     rules: weightless,
-    aCfg: withAbility('scrap_krusha', 'secondary', { tether }),
+    aCfg: withAbility('scrap_crusher', 'secondary', { tether }),
   });
   d.t.y = -900;
   d.w.step([{ secondary: true }]);
@@ -861,7 +861,7 @@ test("an asteroid let go across the arena's edge from the ship flies as fast as 
 
 test('a claw that touches two ships at once takes the nearer', () => {
   for (const nearer of [1, 2]) {
-    const w = new Fight(weightless, ['scrap_krusha', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }),
+    const w = new Fight(weightless, ['scrap_crusher', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }),
       [s] = w.ships;
     put(s, 0, 900);
     assert.ok(w.useAbility(s, 'secondary'));

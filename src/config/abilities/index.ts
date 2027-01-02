@@ -17,7 +17,7 @@ import { area } from './area.ts';
 import { cloak } from './cloak.ts';
 import { maneuver } from './maneuver.ts';
 import { transform } from './transform.ts';
-import { improbability } from './improbability.ts';
+import { gamble } from './gamble.ts';
 import { short } from '../../maths/util.ts';
 import type { AbilityKind, CardRow, FieldInfo } from './kind.ts';
 import type { Ability, AbilityType, ShipConfig, Slot } from '../types.ts';
@@ -38,7 +38,7 @@ export const ABILITIES: { [T in AbilityType]: AbilityKind<Extract<Ability, { typ
   cloak,
   maneuver,
   transform,
-  improbability,
+  gamble,
 };
 
 export const ABILITY_TYPES = Object.keys(ABILITIES) as AbilityType[];

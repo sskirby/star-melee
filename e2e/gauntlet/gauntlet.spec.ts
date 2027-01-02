@@ -216,13 +216,13 @@ for (const [where, viewport, hasTouch, open] of [
 const answerDaily = async (page: Page, more: object = {}) => {
   const DAY = 20811,
     opponents = [
-      'formic_breaker',
+      'chain_breaker',
       'torch_corvette',
       'variable_kestrel',
-      'grid_lightjet',
+      'grid_racer',
       'red_marlin',
       'teardrop_probe',
-      'golden_improbability',
+      'golden_longshot',
       'zealot_lantern',
     ];
   await page.route(/\/runs\/daily/, (route) => {
@@ -299,7 +299,7 @@ test("today's run by mouse: see who comes and the list of the day and of the day
   await tick(page);
   expect(await page.evaluate(() => window.starMelee.world!.ships.map((s) => s.cfg.id))).toEqual([
     'chrome_raider',
-    'formic_breaker',
+    'chain_breaker',
   ]);
   await loseFight(page);
   await page.locator('#btn-menu').click();

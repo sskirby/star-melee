@@ -1,6 +1,6 @@
 // The chance engine, which does one of several things, by chance.
 
-import type { ImprobabilityAbility } from '../../config/types.ts';
+import type { GambleAbility, GambleEffect } from '../../config/types.ts';
 import { normAngle } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { rollByWeight } from '../../maths/util.ts';
@@ -13,18 +13,16 @@ import { spawnAsteroid } from '../asteroid/supply.ts';
 import { enemyToSeek } from '../ship/targets.ts';
 import { teleport, teleportTo } from './teleport.ts';
 
-type Improbability = ImprobabilityAbility['effects'][number]['kind'];
-
 /**
- * Improbability: one effect from `effects` [{kind, weight}], picked at random:
+ * Gamble: one effect from `effects` [{kind, weight}], picked at random:
  * swap (trade places with the enemy), petunias (every enemy projectile in flight
  * turns into nothing), whale (a big asteroid appears in the enemy's path),
  * tea (the battery refills), spin (the enemy is turned around, course and all)
  * or teleport (to a random place away from the enemy). With no enemy to be found (gone, or cloaked),
  * the ones that need an enemy come out as tea.
  */
-export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): void {
-  const effects: ImprobabilityAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'teleport', weight: 1 }];
+export function gamble(world: World, s: Ship, ab: GambleAbility): void {
+  const effects: GambleAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'teleport', weight: 1 }];
   const { kind } = rollByWeight(world.rng, effects, (e) => e.weight ?? 1)!;
   // Its own ship teleports or gets its energy as others switch theirs on; what it does to others comes once all attacks have landed.
   // (Swaps go before the rest, so that two in one step come out the same whichever ship is first.)
@@ -43,7 +41,7 @@ export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): voi
     );
 }
 
-function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improbability): void {
+function happen(world: World, s: Ship, ab: GambleAbility, rolled: GambleEffect): void {
   const t = enemyToSeek(world, s);
   let kind = t || rolled === 'teleport' ? rolled : 'tea';
   switch (kind) {
@@ -75,12 +73,12 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improba
   }
   // (A teleport has landed by then: it is shown where the ship is now.)
   onceAllHaveActed(world, () =>
-    world.emit({ type: 'improbable', id: s.id, kind, x: (t ?? s).x, y: (t ?? s).y, color: ab.color }),
+    world.emit({ type: 'gamble', id: s.id, kind, x: (t ?? s).x, y: (t ?? s).y, color: ab.color }),
   );
 }
 
 /** The two ships trade places and velocities. */
-function swapPlaces(world: World, s: Ship, t: Ship, ab: ImprobabilityAbility): void {
+function swapPlaces(world: World, s: Ship, t: Ship, ab: GambleAbility): void {
   const from = { x: s.x, y: s.y };
   teleportTo(s, t);
   teleportTo(t, from);
@@ -100,7 +98,7 @@ function turnProjectilesToPetunias(world: World, s: Ship): void {
 }
 
 /** A big asteroid appears in the path of `t`, coming at it. False if there is no room for one there. */
-function dropWhale(world: World, t: Ship, ab: ImprobabilityAbility): boolean {
+function dropWhale(world: World, t: Ship, ab: GambleAbility): boolean {
   const sp = speedOf(t);
   const dir = sp > 30 ? courseOf(t) : t.angle;
   const d = ab.whaleDistance ?? 260,

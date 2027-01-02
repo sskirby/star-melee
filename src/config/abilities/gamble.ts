@@ -3,11 +3,11 @@
 import { defineAbility } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';
 
-export type ImprobableEffect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
+export type GambleEffect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
 
-export interface ImprobabilityAbility extends AbilityBase {
-  type: 'improbability';
-  effects: { kind: ImprobableEffect; weight?: NonNegative }[];
+export interface GambleAbility extends AbilityBase {
+  type: 'gamble';
+  effects: { kind: GambleEffect; weight?: NonNegative }[];
   whaleRadius: NonNegative;
   whaleDistance: NonNegative;
   teleportDistance: NonNegative;
@@ -22,8 +22,8 @@ const WORDS: Record<string, string> = {
   teleport: 'jump away',
 };
 
-export const improbability = defineAbility<ImprobabilityAbility>({
-  type: 'improbability',
+export const gamble = defineAbility<GambleAbility>({
+  type: 'gamble',
   doc: 'One random effect per use, picked by weight.',
   defaults: {
     energyCost: 10,

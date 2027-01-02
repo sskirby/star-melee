@@ -19,7 +19,7 @@ import { blink } from './blink.ts';
 import { spendForStrength, startBuff } from './buff.ts';
 import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
-import { improbable } from './improbability.ts';
+import { gamble } from './gamble.ts';
 import { maneuver } from './maneuver.ts';
 import { fireGun, flakAtHome, hasTarget } from './projectile.ts';
 import { rewind } from './rewind.ts';
@@ -151,10 +151,10 @@ const canLaunchNoMore = (world: World, s: Ship, ab: Ability): boolean =>
   ((ab.type === 'projectile' || ab.type === 'summon') && hasMaxActive(world, s, ab)) ||
   (ab.type === 'summon' && shortOfHands(world, s, ab));
 
-/** Do what an ability that is paid for does. What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.) */
+/** Do what an ability that is paid for does. What changes the ship waits for the others to switch theirs on. (A gamble sees to that itself.) */
 function takeEffect(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {
   const act = () => doAbility(world, s, aims, slot, ab, mult);
-  if (changesShip(ab) && ab.type !== 'improbability') onceAllHaveActed(world, act);
+  if (changesShip(ab) && ab.type !== 'gamble') onceAllHaveActed(world, act);
   else act();
 }
 
@@ -173,7 +173,7 @@ const CHANGES_SHIP: Readonly<Record<AbilityType, boolean>> = {
   cloak: true,
   maneuver: true,
   transform: true,
-  improbability: true,
+  gamble: true,
 };
 
 /** Abilities that change the ship itself, or where it is: they come before every ship's attacks (see takeTurns). */
@@ -216,8 +216,8 @@ function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability,
     case 'transform':
       transform(world, s, ab);
       break;
-    case 'improbability':
-      improbable(world, s, ab);
+    case 'gamble':
+      gamble(world, s, ab);
       break;
     case 'teleport':
       spoolUp(world, s, ab);

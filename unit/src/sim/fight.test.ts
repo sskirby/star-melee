@@ -363,7 +363,7 @@ test('a ship that fires as it teleports fires, and starts its teleport', () => {
 });
 
 test('a ship with energy for its gun or its other ability alone fires the gun', () => {
-  for (const { s, w } of fireAndUse('golden_improbability', (s) => {
+  for (const { s, w } of fireAndUse('golden_longshot', (s) => {
     s.energy = ability(s.cfg, 'primary', 'beam').energyCost + 1;
   })) {
     assert.ok(eventsOf(w, 'beam').length && s.energy < 2);
@@ -497,7 +497,7 @@ function bombStep(id: string, swapped: boolean, place: (w: Fight, shots: Project
 
 test("bombs that hit hulls in the same step, each in the other's blast, all go off, and so do both ships", () => {
   for (const swapped of [false, true]) {
-    const onHulls = bombStep('formic_breaker', swapped, (_, [mine, theirs], s, t) => {
+    const onHulls = bombStep('chain_breaker', swapped, (_, [mine, theirs], s, t) => {
       t.x = s.x + s.r + t.r + 20;
       mine.x = t.x - t.r;
       theirs.x = s.x + s.r;
@@ -519,7 +519,7 @@ test('bombs that hit each other in the same step, too far off to hurt, both go o
 // Its own blast is the one that reaches the ships, which then go off.
 test('an asteroid between two bombs that set asteroids off, their time up in the same step, blows for both', () => {
   for (const swapped of [false, true]) {
-    const came = bombStep('formic_breaker', swapped, (w, [mine, theirs], s, t) => {
+    const came = bombStep('chain_breaker', swapped, (w, [mine, theirs], s, t) => {
       t.x = s.x + 300;
       stillAsteroid(w, s.x + 150, s.y, 40);
       mine.x = s.x + 90;
@@ -532,7 +532,7 @@ test('an asteroid between two bombs that set asteroids off, their time up in the
 
 test('an asteroid that a shot breaks in the step in which a bomb sets it off goes off all the same', () => {
   for (const r of [40, 15]) {
-    const { w, s, t } = duel('formic_breaker', 'red_marlin', { rules: weightless });
+    const { w, s, t } = duel('chain_breaker', 'red_marlin', { rules: weightless });
     w.useAbility(s, 'secondary');
     w.useAbility(t, 'primary');
     const [bomb, bolt] = oneShotEach(w, [s, t]);
@@ -555,7 +555,7 @@ test('an asteroid that a shot breaks in the step in which a bomb sets it off goe
 
 test('flak whose time is up in the same step as a storm or a well beside it leaves it to open, whichever was launched first', () => {
   for (const [enemy, list] of [
-    ['psion_arbiter', 'zones'],
+    ['storm_herald', 'zones'],
     ['singularity_frigate', 'wells'],
   ] as const) {
     for (const swapped of [false, true]) {
@@ -632,7 +632,7 @@ test('stolen crew does not save the thief from a bomb that goes off in the same 
 });
 
 const drive = (kind: 'swap' | 'spin' | 'whale') =>
-  withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
+  withAbility('golden_longshot', 'secondary', { effects: [{ kind, weight: 1 }] });
 const SECOND = { secondary: true };
 
 test('a drive that swaps and one that spins or whales do the same whichever player is first', () => {
@@ -676,7 +676,7 @@ test('a drive whose ship is destroyed in the same step does nothing, whichever p
     drive('swap'),
     byId('mire_leech'),
     [SECOND, FIRE],
-    (s, w) => ({ alive: s.alive, swapped: eventsOf(w, 'improbable').length > 0 }),
+    (s, w) => ({ alive: s.alive, swapped: eventsOf(w, 'gamble').length > 0 }),
     (a) => {
       a.crew = 1;
     },
@@ -708,7 +708,7 @@ test("two subverters turn each other's shots, pushed or not, whichever player is
 });
 
 test('beams and arcs pass by a shot launched in the same step, whichever player is first', () => {
-  for (const enemy of ['mire_leech', 'psion_arbiter']) {
+  for (const enemy of ['mire_leech', 'storm_herald']) {
     const seen = bothWays(
       byId('hex_bloom'),
       byId(enemy),
@@ -747,7 +747,7 @@ test('a teleport behind an enemy that cloaks in the step it finishes still finds
 });
 
 test('a drone is destroyed once, however much hits it at the same time', () => {
-  const { w, s } = duel('formic_breaker', 'dominion_wedge');
+  const { w, s } = duel('chain_breaker', 'dominion_wedge');
   const drone = decoyAt(w, s, { x: 300, y: 600 });
   for (let i = 0; i < 2; i++) damage(w, drone, 1);
   assert.equal(eventsOf(w, 'explosion').length, 1);

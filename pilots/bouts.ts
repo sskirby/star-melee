@@ -45,7 +45,7 @@ export const RATED_SHIPS = [
   'hive_kraken',
   'teardrop_probe',
   'polite_disagreement',
-  'psion_arbiter',
+  'storm_herald',
 ] as const;
 
 /** A fight nobody has won by now is a draw. */

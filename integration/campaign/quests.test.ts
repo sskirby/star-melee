@@ -191,7 +191,7 @@ test('a Kraken that sets out later is told of as the turn begins', async () => {
 
 /** The improbable cargo is aboard, and every fight has an odd rule. */
 async function improbableCargo() {
-  const s = await atCall({ id: 'improbable-cargo', ship: 'golden_improbability' }, { emptyAround: true });
+  const s = await atCall({ id: 'improbable-cargo', ship: 'golden_longshot' }, { emptyAround: true });
   s.p.press('Space');
   const [cargo] = s.c.state.quests!;
   return { ...s, cargo };

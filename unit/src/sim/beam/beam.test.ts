@@ -227,7 +227,7 @@ test('a beam that grazes a missile or a drone takes it down', () => {
 });
 
 test('the grabber claw hooks the enemy and reels it in', () => {
-  const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
+  const { w, s, t } = duel('scrap_crusher', 'zealot_lantern');
   t.x = 300;
   w.step([{ secondary: true }]);
   until(w, () => !!s.tether, 0.33);
@@ -240,7 +240,7 @@ test('the grabber claw hooks the enemy and reels it in', () => {
 });
 
 test('a grapple without a reel speed holds the enemy where it is', () => {
-  const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
+  const { w, s, t } = duel('scrap_crusher', 'zealot_lantern');
   attachTether(w, s, t, { duration: 1 });
   const d0 = w.arena.distance(s, t);
   steps(w, 30);
@@ -407,7 +407,7 @@ test('a held beam that tracks burns an enemy flying across its arc all the while
 /** An enemy's shot of each kind, a Bastion Carrier's fighter and a boarder in a row in front of a ship, `gap` apart, and the enemy behind them all. */
 function rowOfShots(id: string, gap = 25) {
   const { w, s, t } = duel(id, 'bastion_carrier', { rules: weightless });
-  const shots = (['talon_interceptor', 'teardrop_probe', 'singularity_frigate', 'grid_lightjet'] as const).map((from) =>
+  const shots = (['talon_interceptor', 'teardrop_probe', 'singularity_frigate', 'grid_racer'] as const).map((from) =>
     stillShot(w, t, { x: 0, y: 900 }, { ...ability(byId(from), 'primary', 'projectile'), returns: undefined }),
   );
   launch(w, t);
@@ -429,7 +429,7 @@ const alive = (row: readonly { alive: boolean }[]) => row.map((e) => e.alive);
 const goneUpTo = (row: readonly unknown[], last: number) => row.map((_, i) => i > last);
 
 test('a beam destroys the enemy shot or drone it hits, of any kind and however weak the beam is, and ends there', () => {
-  for (const id of ['ragnarok_ark', 'formic_breaker', 'golden_improbability', 'wraithsong_corsair']) {
+  for (const id of ['ragnarok_ark', 'chain_breaker', 'golden_longshot', 'wraithsong_corsair']) {
     const { w, s, t, row } = rowOfShots(id);
     const { crew } = t;
     row.forEach((e, i) => {
@@ -495,7 +495,7 @@ test('a bomb that a beam destroys goes off', () => {
 });
 
 test('a psychic arc leaps from the enemy to nearby targets', () => {
-  const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
+  const { w, s, t } = duel('storm_herald', 'dominion_wedge');
   const asteroids = [stillAsteroid(w, 250, 520, 15), stillAsteroid(w, 320, 600, 15)];
   const hp = asteroids.map((a) => a.hp);
   w.step([{ primary: true }]);
@@ -506,7 +506,7 @@ test('a psychic arc leaps from the enemy to nearby targets', () => {
 
 /** A Storm Herald's beam fired at a line-up: `gaps` apart from hull to hull, going up from an asteroid that it hits first, 200 ahead. Says which asteroids were hit. */
 function lightningUp(gaps: number[], patch: object = {}): boolean[] {
-  const { w, s, t } = duel('psion_arbiter', 'dominion_wedge', { aCfg: withAbility('psion_arbiter', 'primary', patch) });
+  const { w, s, t } = duel('storm_herald', 'dominion_wedge', { aCfg: withAbility('storm_herald', 'primary', patch) });
   t.x = -900;
   const r = 15;
   let y = 400;
@@ -517,7 +517,7 @@ function lightningUp(gaps: number[], patch: object = {}): boolean[] {
 }
 
 test("each arc of the Storm Herald's lightning leaps half as far as the one before, from hull to hull, and the first half as far as the beam", () => {
-  const beam = ability(byId('psion_arbiter'), 'primary', 'beam');
+  const beam = ability(byId('storm_herald'), 'primary', 'beam');
   const reach = [1, 2, 3, 4, 5].map((n) => beam.range / 2 ** n);
   assert.deepEqual(lightningUp(reach.map((d) => d - 1)), [true, true, true, true, true, true]);
   reach.forEach((_, i) => {
@@ -545,7 +545,7 @@ test('lightning without a rangeFactor leaps as far every time', () => {
 });
 
 test('lightning arcs on from a missile that it shoots down', () => {
-  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+  const { w, s, t } = duel('storm_herald', 'talon_interceptor');
   const torp = incomingTorpedo(w, t);
   put(torp, 200, 400);
   Object.assign(t, { x: 200, y: 500 });
@@ -555,7 +555,7 @@ test('lightning arcs on from a missile that it shoots down', () => {
 });
 
 test('arcsOnTo passes over what the beams before it hit', () => {
-  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', { rules: weightless });
+  const { w, s, t } = duel('storm_herald', 'talon_interceptor', { rules: weightless });
   const ab = { ...ability(s.cfg, 'primary', 'beam'), chain: { jumps: 1, range: 100 } };
   const [nearer] = [240, 300].map((x) => stillShot(w, t, { x, y: 400 }, ability(t.cfg, 'primary', 'projectile')));
   Object.assign(t, { x: 300, y: 480 });
@@ -571,7 +571,7 @@ for (const [beams, arc] of [
   ['two arcs reach', true],
 ] as const)
   test(`a drone that ${beams} in one step blows up once`, () => {
-    const { w, s, t } = duel('psion_arbiter', 'bastion_carrier', { rules: weightless });
+    const { w, s, t } = duel('storm_herald', 'bastion_carrier', { rules: weightless });
     launch(w, t);
     const drone = onlyDrone(w);
     Object.assign(t, { x: 900, y: 900 });
@@ -586,7 +586,7 @@ for (const [beams, arc] of [
   });
 
 test('lightning arcs on to any shot, and destroys any drone it arcs to', () => {
-  const { w, s, t } = duel('psion_arbiter', 'bastion_carrier', { rules: weightless });
+  const { w, s, t } = duel('storm_herald', 'bastion_carrier', { rules: weightless });
   const bolt = stillShot(w, t, { x: 0, y: 900 }, ability(byId('talon_interceptor'), 'primary', 'projectile'));
   launch(w, t);
   w.step([{}, {}]); // (a beam passes shots fired in the same step)
@@ -606,7 +606,7 @@ function justOffBody(w: Fight, t: Ship, x: number, y: number) {
 
 test('lightning arcs on from where it strikes the central body, but not through it', () => {
   const struck = (x: number, y: number) => {
-    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+    const { w, s, t } = duel('storm_herald', 'talon_interceptor');
     const { r } = w.centralBody;
     Object.assign(s, { x: -r - 200, y: 0 });
     justOffBody(w, t, x, y);
@@ -622,7 +622,7 @@ test('lightning arcs on from where it strikes the central body, but not through 
 
 test('lightning does not go through the central body from an asteroid either', () => {
   const hit = (degreesRound: number) => {
-    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+    const { w, s, t } = duel('storm_herald', 'talon_interceptor');
     const { r } = w.centralBody,
       asteroid = 10;
     Object.assign(s, { x: -r - 300, y: 0 });
@@ -637,9 +637,9 @@ test('lightning does not go through the central body from an asteroid either', (
 });
 
 test('a piercing beam does not hit a ship again with the arc from what it went through first', () => {
-  const beam = ability(byId('psion_arbiter'), 'primary', 'beam');
-  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', {
-    aCfg: withAbility('psion_arbiter', 'primary', { pierces: true }),
+  const beam = ability(byId('storm_herald'), 'primary', 'beam');
+  const { w, s, t } = duel('storm_herald', 'talon_interceptor', {
+    aCfg: withAbility('storm_herald', 'primary', { pierces: true }),
   });
   stillAsteroid(w, 130, 400, 15);
   fireMain(w, s);
@@ -651,8 +651,8 @@ for (const [where, x, y, arcs] of [
   ['40 above it', 160, 440, true],
 ] as const)
   test(`arcsOnTo foresees that a piercing beam does not arc to what it goes through: a second asteroid ${where}`, () => {
-    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', {
-      aCfg: withAbility('psion_arbiter', 'primary', { pierces: true, chain: { jumps: 5, range: 110 } }),
+    const { w, s, t } = duel('storm_herald', 'talon_interceptor', {
+      aCfg: withAbility('storm_herald', 'primary', { pierces: true, chain: { jumps: 5, range: 110 } }),
       rules: weightless,
     });
     Object.assign(t, { x: 270, y: 470 });
@@ -666,7 +666,7 @@ for (const [where, x, y, arcs] of [
   });
 
 test('lightning reaches a ship that is in front of the central body', () => {
-  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+  const { w, s, t } = duel('storm_herald', 'talon_interceptor');
   const { r } = w.centralBody;
   Object.assign(s, { x: -r - 400, y: 0 });
   stillAsteroid(w, -r - 200, 0, 10).hp = 99;
@@ -686,8 +686,8 @@ function asteroidsByBody(w: Fight): Asteroid[] {
 }
 
 test('a sweeping beam arcs on from the central body once, not at every step', () => {
-  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', {
-    aCfg: withAbility('psion_arbiter', 'primary', { sweepArc: degrees(10), sweepTime: 0.5 }),
+  const { w, s, t } = duel('storm_herald', 'talon_interceptor', {
+    aCfg: withAbility('storm_herald', 'primary', { sweepArc: degrees(10), sweepTime: 0.5 }),
     rules: weightless,
   });
   Object.assign(s, { x: -w.centralBody.r - s.r - 150, y: 0 });
@@ -710,7 +710,7 @@ function layStraightWall(w: Fight, s: Ship) {
 }
 
 test('a light wall burns a ship that flies through it and stops shots', () => {
-  const { w, s, t } = duel('grid_lightjet', 'talon_interceptor');
+  const { w, s, t } = duel('grid_racer', 'talon_interceptor');
   layStraightWall(w, s);
   assert.ok(w.walls.length > 10);
   const crew = t.crew;
@@ -743,7 +743,7 @@ function throughFreshWall({ w, s, t }: Duel): number {
 }
 
 test('a ship that one light wall burnt can be burnt by the next a moment later', () => {
-  const d = duel('grid_lightjet', 'dominion_wedge', { rules: weightless }),
+  const d = duel('grid_racer', 'dominion_wedge', { rules: weightless }),
     { damage } = ability(d.s.cfg, 'secondary', 'channel').trail!;
   const first = throughFreshWall(d);
   run(d.w, 1);
@@ -820,7 +820,7 @@ test('the hit that destroys a ship still steals its crew', () => {
 
 /** A Storm Herald at (0, 600) and a Wraithsong Corsair at (x, y) with its mirage field up. */
 function mirageDuel(seed: number, x: number, y: number) {
-  const w = new Fight(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
+  const w = new Fight(still, [byId('storm_herald'), byId('wraithsong_corsair')], { seed });
   const [s, t] = w.ships;
   put(s, 0, 600, { angle: radians(0) });
   put(t, x, y);
@@ -886,8 +886,8 @@ function longestWall(w: Fight, input: (step: number) => Partial<Input>[]): numbe
 }
 
 test('a ship that is swapped while laying a light wall starts a new one where it lands', () => {
-  const swapper = withAbility('golden_improbability', 'secondary', { effects: [{ kind: 'swap', weight: 1 }] });
-  const { w, s, t } = duel('golden_improbability', 'grid_lightjet', { aCfg: swapper });
+  const swapper = withAbility('golden_longshot', 'secondary', { effects: [{ kind: 'swap', weight: 1 }] });
+  const { w, s, t } = duel('golden_longshot', 'grid_racer', { aCfg: swapper });
   s.x = -600;
   t.x = 600;
   t.vx = 200;
@@ -907,8 +907,8 @@ const WAYS_TO_TELEPORT: Record<string, object> = {
 
 /** A Racer with this as its primary, flying right at a height of 900, the enemy far behind it. */
 function teleportingRacer(primary: object) {
-  const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', {
-    aCfg: { ...byId('grid_lightjet'), primary: primary as Ability },
+  const { w, s, t } = duel('grid_racer', 'dominion_wedge', {
+    aCfg: { ...byId('grid_racer'), primary: primary as Ability },
   });
   s.y = 900;
   s.vx = 300;
@@ -982,7 +982,7 @@ test('a tractor beam reaches as far as its range and tugs its own ship back just
 
 /** Two ships that a claw's line has just joined. */
 const onTheLine = () => {
-  const d = duel('scrap_krusha', 'zealot_lantern', { rules: weightless });
+  const d = duel('scrap_crusher', 'zealot_lantern', { rules: weightless });
   d.t.x = 300;
   d.w.step([{ secondary: true }]);
   until(d.w, () => !!d.s.tether, 1);
@@ -1054,8 +1054,8 @@ function onStretch(drone: Drone, wall: Wall, more: Partial<Drone> = {}) {
 const standing = (w: Fight) => w.walls.filter((wall) => wall.alive).length;
 
 test('a light wall is not used up by a drone that has latched on to a hull', () => {
-  const racer = byId('grid_lightjet'),
-    { w, s, t } = duel('grid_lightjet', 'ravager_hulk', { aCfg: racer });
+  const racer = byId('grid_racer'),
+    { w, s, t } = duel('grid_racer', 'ravager_hulk', { aCfg: racer });
   const { wall, count } = wallLaid(w, s);
   w.useAbility(t, 'secondary');
   const drone = onlyDrone(w);
@@ -1066,8 +1066,8 @@ test('a light wall is not used up by a drone that has latched on to a hull', () 
 
 /** A drone of the ship in `launcher`'s place meets a stretch of the light wall of ship 1. */
 function droneMeetsWall(launcher: 0 | 1) {
-  const racer = { ...byId('grid_lightjet'), primary: byId('bastion_carrier').secondary };
-  const { w, s } = duel('grid_lightjet', 'bastion_carrier', { aCfg: racer });
+  const racer = { ...byId('grid_racer'), primary: byId('bastion_carrier').secondary };
+  const { w, s } = duel('grid_racer', 'bastion_carrier', { aCfg: racer });
   const { wall, count } = wallLaid(w, s);
   w.useAbility(w.ships[launcher], launcher ? 'secondary' : 'primary');
   const drone = w.drones[0];

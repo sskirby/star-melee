@@ -38,10 +38,10 @@ export interface Migration {
 }
 
 /** The oldest format that can still be brought up to date. Tweaks from before it are removed. */
-export const FIRST_VERSION = 60;
+export const FIRST_VERSION = 61;
 
 export const MIGRATIONS: Migration[] = [
-  // FIRST_VERSION is the format of 2 January 2027, the first with our own names for hulls, looks and sounds. Add migrations below this line.
+  // FIRST_VERSION is the format of 2 January 2027, the first with our own ids for all ships. Add migrations below this line.
 ];
 
 export const CONFIG_VERSION = FIRST_VERSION + MIGRATIONS.length;

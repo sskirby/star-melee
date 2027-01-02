@@ -18,6 +18,7 @@ import { parseCoopRuns, withCoopRun, type CoopRecord } from '../gauntlet/coop.ts
 import { parseRuns, withRun, type RunRecord } from '../gauntlet/gauntlet.ts';
 import { mergedRecords, parseShipRecords, withRuns, type ShipRecords } from '../gauntlet/ship-records.ts';
 import { checkGoal } from '../melee/goals.ts';
+import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { isMode, type Mode } from '../config/modes.ts';
 import { cleanName } from '../settings/player-name.ts';
 import { parseList } from '../browser/saved-list.ts';
@@ -195,7 +196,7 @@ export function saveLocalChoices(choices: LocalChoices): void {
 }
 
 export function parseLocalChoices(text: string | null): LocalChoices {
-  const saved = parsed(text),
+  const saved = parsed(withShipIdsOfNow(text ?? 'null')),
     players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),

@@ -1,7 +1,7 @@
 // The daily run, as the game sees it: what everyone flies today, and the lists of the last days. The leaderboard's
 // service draws the runs and says which day it is (services/leaderboard/cloudflare/worker.ts), so a player's clock may be wrong.
 
-import { firstKept, type DayRun } from './day.ts';
+import { firstKept, withShipsOfNow, type DayRun } from './day.ts';
 import {
   areIds,
   askService,
@@ -30,7 +30,7 @@ export function readDay(answer: unknown, two = false): DayList & { today: number
   if (run && !isDayRun(run)) throw new Error('No run of the day');
   // (A service from before there were days for two gives the run of one. That is mended within minutes, as both come with the same release.)
   if (two && run && !run.partner) throw new ServiceTrouble('No run for two');
-  return { today, left, run: run as DayRun | null, runs: shownRuns(answer) };
+  return { today, left, run: run && withShipsOfNow(run as DayRun), runs: shownRuns(answer) };
 }
 
 /** Has it all that a day's run is made of? */

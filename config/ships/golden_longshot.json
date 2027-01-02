@@ -1,5 +1,5 @@
 {
-  "id": "golden_improbability",
+  "id": "golden_longshot",
   "name": "Golden Longshot",
   "role": "Chaos engine",
   "description": "Nobody, least of all its crew, knows what it will do next. Its gun makes you see things its way.",
@@ -39,7 +39,7 @@
   },
   "secondary": {
     "name": "Chance Engine",
-    "type": "improbability",
+    "type": "gamble",
     "energyCost": 10,
     "color": "#ffe08a",
     "effects": [

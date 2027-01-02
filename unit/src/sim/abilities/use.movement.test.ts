@@ -286,9 +286,9 @@ for (const [from, to, mode, rounds] of [
 type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
 
 /** A Longshot whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
-function improbably(kind: Effect, enemy: string) {
-  const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
-  const { w, s, t } = duel('golden_improbability', enemy, { aCfg: cfg });
+function gambling(kind: Effect, enemy: string) {
+  const cfg = withAbility('golden_longshot', 'secondary', { effects: [{ kind, weight: 1 }] });
+  const { w, s, t } = duel('golden_longshot', enemy, { aCfg: cfg });
   t.x = 500;
   t.vx = 80;
   return { w, s, t, cfg };
@@ -296,7 +296,7 @@ function improbably(kind: Effect, enemy: string) {
 
 /** The same with a torpedo of the enemy's in flight (for the petunias), and the drive used: where both were before that. */
 function driven(kind: Effect) {
-  const { w, s, t, cfg } = improbably(kind, 'talon_interceptor');
+  const { w, s, t, cfg } = gambling(kind, 'talon_interceptor');
   w.step([{}, { secondary: true }]);
   assert.equal(w.projectiles.length, 1);
   s.energy = 15;
@@ -318,14 +318,14 @@ const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
     near(Math.abs(t.angle - before.angle), Math.PI, 1e-9, 'how far the enemy is turned');
   },
   teleport: ({ w, s, t, cfg }) =>
-    assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'improbability').teleportDistance),
+    assert.ok(w.arena.distance(s, t) >= ability(cfg, 'secondary', 'gamble').teleportDistance),
 };
 
 for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOMES)[Effect]][])
   test(`the chance engine can ${kind}`, () => {
     const after = driven(kind);
     assert.deepEqual(
-      eventsOf(after.w, 'improbable').map((e) => e.kind),
+      eventsOf(after.w, 'gamble').map((e) => e.kind),
       [kind],
     );
     check(after);
@@ -334,14 +334,14 @@ for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOME
 for (const kind of ['swap', 'petunias', 'whale', 'spin', 'teleport'] as const) {
   const outcome = kind === 'teleport' ? 'teleport' : 'tea';
   test(`the chance engine does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
-    const { w, s, t } = improbably(kind, 'kharr_raptor');
+    const { w, s, t } = gambling(kind, 'kharr_raptor');
     w.step([{}, { secondary: true }]);
     assert.ok(t.cloak > 0);
     s.energy = 15;
     w.drainEvents();
     const vx = t.vx;
     w.step([{ secondary: true }]);
-    const seen = eventsOf(w, 'improbable');
+    const seen = eventsOf(w, 'gamble');
     assert.equal(seen.length, 1);
     assert.equal(seen[0].kind, outcome);
     assert.ok(w.arena.distance(seen[0], s) < 5, 'shown at the ship that used it, not at the hidden one');
@@ -410,15 +410,11 @@ const BLINKS: [string, () => string[], string[]][] = [
   ['a teleport', () => teleportsOf('fold_navigator', 'secondary'), ['self: teleport']],
   ['a dive', () => teleportsOf('teardrop_probe', 'secondary'), ['self: blink']],
   [
-    'an improbable swap',
-    () => teleportsOf('golden_improbability', 'secondary', onlyEffect('swap')),
-    ['self: improbability', 'enemy: improbability'],
+    'a gambled swap',
+    () => teleportsOf('golden_longshot', 'secondary', onlyEffect('swap')),
+    ['self: gamble', 'enemy: gamble'],
   ],
-  [
-    'an improbable teleport',
-    () => teleportsOf('golden_improbability', 'secondary', onlyEffect('teleport')),
-    ['self: improbability'],
-  ],
+  ['a gambled teleport', () => teleportsOf('golden_longshot', 'secondary', onlyEffect('teleport')), ['self: gamble']],
 ];
 for (const [name, seen, causes] of BLINKS)
   test(`every blink of ${name} says which ability caused it`, () => {
@@ -677,7 +673,7 @@ test('rewinding wipes out the stretch of history it undid', () => {
 function effectsOf400Uses(w: Fight, s: Ship): string[] {
   return Array.from({ length: 400 }, () => {
     useAgain(w, s, 'secondary', 99);
-    return w.drainEvents().flatMap((e) => (e.type === 'improbable' ? [e.kind] : []));
+    return w.drainEvents().flatMap((e) => (e.type === 'gamble' ? [e.kind] : []));
   }).flat();
 }
 
@@ -687,8 +683,8 @@ test('the chance engine picks its effects by their weights', () => {
     { kind: 'spin', weight: 3 },
     { kind: 'petunias', weight: 1 },
   ];
-  const { w, s } = duel('golden_improbability', 'dominion_wedge', {
-    aCfg: withAbility('golden_improbability', 'secondary', { effects }),
+  const { w, s } = duel('golden_longshot', 'dominion_wedge', {
+    aCfg: withAbility('golden_longshot', 'secondary', { effects }),
   });
   const seen = effectsOf400Uses(w, s);
   const petunias = seen.filter((kind) => kind === 'petunias').length;

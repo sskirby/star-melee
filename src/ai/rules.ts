@@ -14,7 +14,7 @@ import { area } from './area.ts';
 import { maneuver } from './maneuver.ts';
 import { shield } from './shield.ts';
 import { transform } from './transform.ts';
-import { improbability } from './improbability.ts';
+import { gamble } from './gamble.ts';
 import { rewind } from './rewind.ts';
 import { cloak } from './cloak.ts';
 
@@ -30,7 +30,7 @@ export const RULES: { readonly [T in AbilityType]: AbilityRules<Extract<Ability,
   maneuver,
   shield,
   transform,
-  improbability,
+  gamble,
   rewind,
   cloak,
 };

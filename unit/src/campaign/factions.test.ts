@@ -273,7 +273,7 @@ test('several steps at once are gone through one by one', () => {
   courts.trust = steps.middle;
   assert.deepEqual(offeredShips(c), ['fold_navigator', 'ragnarok_ark']);
   assert.deepEqual(pickShip(c, 'fold_navigator')!.toPick, ['The Elder Courts']);
-  assert.deepEqual(offeredShips(c), ['psion_arbiter', 'shard_lattice']);
+  assert.deepEqual(offeredShips(c), ['storm_herald', 'shard_lattice']);
 });
 
 /** The ark can build both of the Free Captains' small ships, and they trust it enough to share one. */
@@ -306,12 +306,12 @@ test('if the ark can build all the ships that they share, one joins the fleet', 
 test('ships that the ark can build already are left out', () => {
   const { c } = middleNext();
   c.learnFrom('ravager_hulk');
-  assert.deepEqual(offeredShips(c), ['scrap_krusha', 'red_marlin']);
+  assert.deepEqual(offeredShips(c), ['scrap_crusher', 'red_marlin']);
 });
 
 test('at a later step too, one joins the fleet if the ark can build them all', () => {
   const { c } = middleNext();
-  for (const id of ['ravager_hulk', 'scrap_krusha', 'red_marlin']) c.learnFrom(id);
+  for (const id of ['ravager_hulk', 'scrap_crusher', 'red_marlin']) c.learnFrom(id);
   assert.deepEqual(
     [shipPick(c)!.ships.length, pickShip(c, 'red_marlin')!.joined],
     [3, ['red_marlin']],

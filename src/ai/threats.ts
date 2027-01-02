@@ -21,7 +21,7 @@ import type { AIPilot } from './ai.ts';
 const NEAR_MISS_MARGIN = 12;
 /** How many shots an enemy drone near us is worth, to a subverter or any other area that clears the space around us: it keeps coming back. */
 const DRONE_THREAT = 2;
-/** Defend ourselves when a shot is this many seconds from hitting: a shield or a stroke of improbability first... */
+/** Defend ourselves when a shot is this many seconds from hitting: a shield or a gamble first... */
 export const SHIELD_WARNING = 0.3;
 /** ...a teleport out of its way (or back in time) at the last moment, which is all it needs. */
 export const TELEPORT_WARNING = 0.2;

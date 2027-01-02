@@ -99,7 +99,7 @@ const tearEverywhere = (w: Fight, s: Ship, at: Point) => w.zones.push({ ...tornA
 
 /** How far an enemy's claw gets in a moment on its way out, and on its way home. */
 function clawMoves(tear: boolean): number[] {
-  const { w, s, t } = duel('starwing_brawler', 'scrap_krusha', {
+  const { w, s, t } = duel('starwing_brawler', 'scrap_crusher', {
     aCfg: signed('starwing_brawler'),
     rules: weightless,
   });

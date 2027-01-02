@@ -376,3 +376,21 @@ test('online games go by what is picked', () => {
     4,
   );
 });
+
+test('the fights of a ship from before it was renamed count with those since', () => {
+  const ships = ['formic_breaker', 'chain_breaker'].map((ship_id) => ({ ...SHIP, ship_id }));
+  assert.deepEqual(
+    figures({ ships }).ships.map((s) => [s.id, s.fights]),
+    [['chain_breaker', 200]],
+  );
+});
+
+test('the unused specials of a ship from before it was renamed count with those since', () => {
+  const specials = ['formic_breaker', 'chain_breaker'].map((ship_id) => ({
+    ...SLICE,
+    ship_id,
+    fights: 100,
+    unused: 50,
+  }));
+  assert.deepEqual(figures({ specials }).specials, [{ id: 'chain_breaker', fights: 200, unused: 50 }]);
+});

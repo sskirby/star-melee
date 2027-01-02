@@ -6,15 +6,15 @@
     { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that fly into every fight side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "mods": ["bays"], "unlock": { "by": "bays", "count": 3, "text": "Have three launch bays" } },
     { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "mods": ["drive", "sensors"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
     { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five fights with one ship" } },
-    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a yard that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_krusha"], "mods": ["salvage"], "unlock": { "by": "mods", "count": 8, "text": "Reach eight levels of mods in one campaign" } },
+    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a yard that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_crusher"], "mods": ["salvage"], "unlock": { "by": "mods", "count": 8, "text": "Reach eight levels of mods in one campaign" } },
     { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "mods": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
     { "id": "deserters", "name": "Deserters", "description": "Good ships that used to be the Dominion's. It wants them back, and is on the alert already.", "metal": 30, "crew": 60, "ships": ["dominion_wedge", "veiled_crescent", "iron_swarm"], "alarm": 4, "unlock": { "by": "worlds", "count": 2, "text": "Free two Dominion worlds in one campaign" } },
     { "id": "one-small-ship", "name": "One small ship", "description": "No fleet, hardly any metal, and a galaxy to free. For those who think the others are too easy.", "metal": 10, "crew": 30, "ships": ["iron_swarm"], "unlock": { "by": "starts", "count": 3, "text": "Win from three different starts" } },
-    { "id": "with-alliance", "name": "The Old Alliance", "description": "Solid ships with honest guns, an old promise to keep, and few people left to keep it.", "metal": 0, "crew": 30, "ships": ["starwing_brawler", "torch_corvette", "formic_breaker"], "patron": "alliance", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
+    { "id": "with-alliance", "name": "The Old Alliance", "description": "Solid ships with honest guns, an old promise to keep, and few people left to keep it.", "metal": 0, "crew": 30, "ships": ["starwing_brawler", "torch_corvette", "chain_breaker"], "patron": "alliance", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
     { "id": "with-captains", "name": "The Free Captains", "description": "Quick, sly and thin-skinned. They are in it for the salvage, and came with a skeleton crew.", "metal": 0, "crew": 30, "ships": ["variable_kestrel", "kharr_raptor", "red_marlin"], "patron": "captains", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
     { "id": "with-courts", "name": "The Elder Courts", "description": "Fragile, fast and strange. They have decided that you amuse them.", "metal": 0, "crew": 60, "ships": ["wraithsong_corsair", "shard_lattice", "fold_navigator"], "patron": "courts", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
     { "id": "with-brood", "name": "The Brood", "description": "They steal crew, slip away and shut others down. They are ever so fond of you.", "metal": 0, "crew": 60, "ships": ["mire_leech", "umbral_weaver", "hex_bloom"], "patron": "brood", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
-    { "id": "with-unlikely", "name": "The Unlikely", "description": "Three ships that shouldn't exist, on your side. Good luck.", "metal": 0, "crew": 60, "ships": ["nova_ascendant", "grid_lightjet", "paradox_box"], "patron": "unlikely", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } }
+    { "id": "with-unlikely", "name": "The Unlikely", "description": "Three ships that shouldn't exist, on your side. Good luck.", "metal": 0, "crew": 60, "ships": ["nova_ascendant", "grid_racer", "paradox_box"], "patron": "unlikely", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } }
   ],
   "wing": 1,
   "enemyWing": { "two": 0.5, "three": 0.85 },
@@ -59,13 +59,13 @@
       "iron_swarm": "A burst of speed",
       "mire_leech": "Launches limpets that clamp on to an enemy and slow it down",
       "variable_kestrel": "Changes between a fast fighter and a slow, nimble guardian that hits twice as hard but not as far",
-      "psion_arbiter": "A storm that flies until you let go of the key, then lingers and hurts",
+      "storm_herald": "A storm that flies until you let go of the key, then lingers and hurts",
       "teardrop_probe": "A dash straight ahead that hurts what it passes through",
-      "golden_improbability": "Something improbable happens, for better or worse",
-      "grid_lightjet": "Hold it to leave a wall of light behind you",
+      "golden_longshot": "Something improbable happens, for better or worse",
+      "grid_racer": "Hold it to leave a wall of light behind you",
       "chrome_raider": "A jump to a random place, away from the enemy",
       "fold_navigator": "A jump to right behind the enemy",
-      "scrap_krusha": "A claw on a chain that grabs a ship or a rock",
+      "scrap_crusher": "A claw on a chain that grabs a ship or a rock",
       "nova_ascendant": "A bomb that goes off near an enemy, and hurts you too if you are close",
       "hex_bloom": "Shuts down the enemies close by for a moment",
       "talon_interceptor": "A homing torpedo",
@@ -84,7 +84,7 @@
       "umbral_weaver": "A short jump ahead, in which nothing can hurt you",
       "torch_corvette": "A long-range shot that hits hard and kicks you backwards",
       "concord_explorer": "Pushes everything close by away, and wipes out energy shots",
-      "formic_breaker": "A blast that makes the rocks, missiles and drones it destroys blow up too",
+      "chain_breaker": "A blast that makes the rocks, missiles and drones it destroys blow up too",
       "basilica_dreadnought": "A charge that hurts what you ram",
       "paradox_box": "Takes you back to where you were three seconds ago",
       "shard_lattice": "A drone that drains the enemy's energy",
@@ -311,7 +311,7 @@
         "failed": "The egg is lost."
       },
       {
-        "id": "improbable-cargo", "name": "Improbable cargo", "ship": "golden_improbability", "turns": 3, "hunted": true, "odd": true,
+        "id": "improbable-cargo", "name": "Improbable cargo", "ship": "golden_longshot", "turns": 3, "hunted": true, "odd": true,
         "text": "\"It's the heart of a {ship}, and it's leaking. Keep it aboard until it settles down. Odd things may happen. The Dominion will come for it, too.\"",
         "steps": [
           { "text": "Keep the cargo aboard for 3 turns. Every fight has an odd rule until then, and every patrol is after the ark.", "hold": 3 }
@@ -327,7 +327,7 @@
           { "text": "Three duels with one ship, without repairs in between. After each you can walk away with it.", "fight": {
             "name": "Fly the duel", "foe": "Challenger", "fly": "first", "guards": {
               "ships": [1, 1], "score": [18, 19], "skill": "easy", "hazards": "low",
-              "from": ["variable_kestrel", "starwing_brawler", "nova_ascendant", "kharr_raptor", "paradox_box", "torch_corvette", "red_marlin", "scrap_krusha", "polite_disagreement", "teardrop_probe", "singularity_frigate", "wraithsong_corsair"]
+              "from": ["variable_kestrel", "starwing_brawler", "nova_ascendant", "kharr_raptor", "paradox_box", "torch_corvette", "red_marlin", "scrap_crusher", "polite_disagreement", "teardrop_probe", "singularity_frigate", "wraithsong_corsair"]
             },
             "rounds": [{ "score": [21, 22], "skill": "easy" }, { "score": [23, 24], "skill": "easy" }]
           } }
@@ -380,17 +380,17 @@
       {
         "id": "alliance", "name": "The Old Alliance", "color": "#6fb4ff", "homes": ["Concordia", "Port Meridian", "High Anchorage"],
         "description": "They kept the peace here, before the Dominion came. Their shipyards still do honest work.",
-        "ships": { "small": ["starwing_brawler", "torch_corvette", "formic_breaker"], "middle": ["concord_explorer", "singularity_frigate"], "great": ["bastion_carrier", "dawnstar_battleship"] }
+        "ships": { "small": ["starwing_brawler", "torch_corvette", "chain_breaker"], "middle": ["concord_explorer", "singularity_frigate"], "great": ["bastion_carrier", "dawnstar_battleship"] }
       },
       {
         "id": "captains", "name": "The Free Captains", "color": "#ff9d45", "homes": ["Rustport", "Last Tankard", "Tollgate"],
         "description": "Traders, raiders and scrappers. They bow to nobody, and least of all to a toll gate that isn't theirs.",
-        "ships": { "small": ["variable_kestrel", "kharr_raptor"], "middle": ["ravager_hulk", "scrap_krusha", "red_marlin"], "great": ["stasis_warden"] }
+        "ships": { "small": ["variable_kestrel", "kharr_raptor"], "middle": ["ravager_hulk", "scrap_crusher", "red_marlin"], "great": ["stasis_warden"] }
       },
       {
         "id": "courts", "name": "The Elder Courts", "color": "#b98cff", "homes": ["Vael Tirion", "The Ninth Court", "Ysmere"],
         "description": "They were old when the stars here were young, and have not hurried since.",
-        "ships": { "small": ["fold_navigator", "ragnarok_ark"], "middle": ["psion_arbiter", "shard_lattice"], "great": ["wraithsong_corsair"] }
+        "ships": { "small": ["fold_navigator", "ragnarok_ark"], "middle": ["storm_herald", "shard_lattice"], "great": ["wraithsong_corsair"] }
       },
       {
         "id": "brood", "name": "The Brood", "color": "#58d68a", "homes": ["The Warm Dark", "First Nest", "Mother's Hollow"],
@@ -400,7 +400,7 @@
       {
         "id": "unlikely", "name": "The Unlikely", "color": "#ff8fc7", "homes": ["Probably", "Elsewhere", "The Other Side of Tuesday"],
         "description": "By any fair reckoning, none of them should exist. They try not to dwell on it.",
-        "ships": { "small": ["nova_ascendant"], "middle": ["grid_lightjet", "paradox_box"], "great": ["polite_disagreement", "golden_improbability", "teardrop_probe"] }
+        "ships": { "small": ["nova_ascendant"], "middle": ["grid_racer", "paradox_box"], "great": ["polite_disagreement", "golden_longshot", "teardrop_probe"] }
       }
     ]
   },
@@ -506,7 +506,7 @@
       "fromAfar": "The wreck of an ark, with your own markings on it. Somebody else has found it too.",
       "description": "The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.",
       "options": [
-        { "name": "Wake the ace", "guards": { "ships": [1, 2], "score": [15, 22], "from": ["scrap_krusha", "ravager_hulk", "chrome_raider", "torch_corvette"], "skill": "normal", "hazards": "low" }, "left": "ace" },
+        { "name": "Wake the ace", "guards": { "ships": [1, 2], "score": [15, 22], "from": ["scrap_crusher", "ravager_hulk", "chrome_raider", "torch_corvette"], "skill": "normal", "hazards": "low" }, "left": "ace" },
         { "name": "Save the plans", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "blueprint" },
         { "name": "Take out one of its mods", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "mod" },
         { "name": "Strip it for metal", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "scrap", "gives": { "metal": 30 } }
@@ -651,7 +651,7 @@
       "options": [
         { "name": "Talk", "tells": 3 },
         { "name": "Trade ships", "trades": true },
-        { "name": "Duel", "guards": { "ships": [1, 1], "score": [18, 22], "from": ["starwing_brawler", "variable_kestrel", "nova_ascendant", "kharr_raptor", "torch_corvette", "paradox_box", "scrap_krusha"], "multiply": { "crew": 0.75 }, "skill": "normal", "hazards": "low", "duel": true, "joins": true } }
+        { "name": "Duel", "guards": { "ships": [1, 1], "score": [18, 22], "from": ["starwing_brawler", "variable_kestrel", "nova_ascendant", "kharr_raptor", "torch_corvette", "paradox_box", "scrap_crusher"], "multiply": { "crew": 0.75 }, "skill": "normal", "hazards": "low", "duel": true, "joins": true } }
       ],
       "alarm": 0, "rare": true
     },
@@ -660,7 +660,7 @@
       "fromAfar": "A door in a rock as old as the stars, and light behind it. In front of it hangs a ship that nobody has built for a thousand years.",
       "description": "\"Show us that you can fly, and not only what you fly.\" Whoever built this is long gone. The door opens for one trial, and then never again.",
       "options": [
-        { "name": "Take the trial", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["concord_explorer", "golden_improbability", "psion_arbiter", "singularity_frigate", "polite_disagreement", "umbral_weaver", "hex_bloom", "dawnstar_battleship"], "skill": "normal", "hazards": "low", "duel": true, "lends": true }, "gives": { "rareImprovements": 1 } }
+        { "name": "Take the trial", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["concord_explorer", "golden_longshot", "storm_herald", "singularity_frigate", "polite_disagreement", "umbral_weaver", "hex_bloom", "dawnstar_battleship"], "skill": "normal", "hazards": "low", "duel": true, "lends": true }, "gives": { "rareImprovements": 1 } }
       ],
       "alarm": 0, "rare": true
     }

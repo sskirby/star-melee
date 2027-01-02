@@ -120,7 +120,7 @@ for (const [name, allied] of [
 ] as const)
   test(name, () => {
     for (const what of ['other', 'drone', 'shot'] as const) {
-      const all = launched('grid_lightjet', allied),
+      const all = launched('grid_racer', allied),
         { w, s } = all,
         body = all[what];
       put(body, 0, 700);

@@ -493,7 +493,7 @@ const tapBesideARestingFinger = (button: Locator) =>
 async function aQuestWithoutAPlaceShowsTheArk(page: Page, ark: Hex): Promise<void> {
   await changeGame(page, (g) => {
     g.campaign.run!.state.quests = [
-      { id: 'improbable-cargo', ship: 'golden_improbability', step: 0, at: { row: 2, col: 9 }, until: 9, keepUntil: 9 },
+      { id: 'improbable-cargo', ship: 'golden_longshot', step: 0, at: { row: 2, col: 9 }, until: 9, keepUntil: 9 },
     ];
   });
   await tickUntil(page, async () => (await brightness(page, { row: 2, col: 9 })) < 90);
@@ -567,7 +567,7 @@ async function cardsOfShipsToBuildFit(page: Page): Promise<void> {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => {
       const g = window.starMelee;
-      g.campaign.run!.state.blueprints = ['iron_swarm', 'psion_arbiter', 'nova_ascendant'];
+      g.campaign.run!.state.blueprints = ['iron_swarm', 'storm_herald', 'nova_ascendant'];
       g.campaign.showList('ships');
     });
     for (const i of [0, 1, 2]) {

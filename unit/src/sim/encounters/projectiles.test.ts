@@ -142,18 +142,18 @@ test('a gravity charge that shoots a missile down leaves its well there', () => 
 });
 
 test('a storm that shoots a missile down starts there', () => {
-  const { w, shot, missile } = meetsMissile('psion_arbiter', 'secondary');
+  const { w, shot, missile } = meetsMissile('storm_herald', 'secondary');
   assert.deepEqual([shot.alive, missile.alive, w.zones.length], [false, false, 1]);
 });
 
 test('a disruptor that shoots a missile down goes off there', () => {
-  const { w, shot, missile } = meetsMissile('formic_breaker', 'secondary');
+  const { w, shot, missile } = meetsMissile('chain_breaker', 'secondary');
   assert.deepEqual([shot.alive, missile.alive], [false, false]);
   assert.ok(eventsOf(w, 'explosion').some((e) => e.what === 'blast'));
 });
 
 test('a disc that shoots a missile down turns back', () => {
-  const { shot, missile } = meetsMissile('grid_lightjet', 'primary');
+  const { shot, missile } = meetsMissile('grid_racer', 'primary');
   assert.deepEqual([shot.alive, shot.returning, missile.alive], [true, true, false]);
 });
 

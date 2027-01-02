@@ -113,7 +113,7 @@ function lanceFromBehindTheBody({ w, s, t }: Scene): void {
 
 /** The enemy's lightning goes where it likes, not only where its nose points. */
 function lightningAimsItself({ t }: Scene): void {
-  t.cfg = withAbility('psion_arbiter', 'primary', { autoAim: true });
+  t.cfg = withAbility('storm_herald', 'primary', { autoAim: true });
 }
 
 function enemyCharging(left: number): Setup {
@@ -122,7 +122,7 @@ function enemyCharging(left: number): Setup {
 
 /** A Storm Herald 250 to our right, its nose 60 degrees off us, and an asteroid this far ahead of it (at 180, 223 from us), with this many more in a row beside that one, as far from us. */
 function lightningAt(distance: number, more = 0): Setup {
-  return both(beamBears(180 - 60, 'psion_arbiter', 250), ({ w, s, t }) => {
+  return both(beamBears(180 - 60, 'storm_herald', 250), ({ w, s, t }) => {
     const rock = () => stillAsteroid(w, 0, 0, 20),
       first = rock();
     w.arena.placeFrom(first, t, fromDegrees(180 - 60), distance);
@@ -135,7 +135,7 @@ function lightningAt(distance: number, more = 0): Setup {
 function lightningForShots(near: number, far: number): Setup {
   const forEveryShot: Setup = ({ t }) => {
     const chain = { jumps: 1, range: 300 };
-    t.cfg = withAbility('psion_arbiter', 'primary', { autoAim: true, everyShot: true, chain });
+    t.cfg = withAbility('storm_herald', 'primary', { autoAim: true, everyShot: true, chain });
   };
   return both(lightningAt(180), forEveryShot, ourShotRoundEnemy(near, 100, STILL), ourShotRoundEnemy(far, 240, STILL));
 }
@@ -143,8 +143,8 @@ function lightningForShots(near: number, far: number): Setup {
 /** An enemy whose lightning goes for every asteroid, with asteroids this far from it on the line to us. We are 100 beyond the edge of one at 400. */
 function lightningForRocks(...distances: number[]): Setup {
   return ({ w, s, t }) => {
-    beamBears(90, 'psion_arbiter', 520 + s.r)({ w, s, t });
-    t.cfg = withAbility('psion_arbiter', 'primary', {
+    beamBears(90, 'storm_herald', 520 + s.r)({ w, s, t });
+    t.cfg = withAbility('storm_herald', 'primary', {
       autoAim: true,
       everyAsteroid: true,
       range: 400,

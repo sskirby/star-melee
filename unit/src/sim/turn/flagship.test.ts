@@ -486,7 +486,7 @@ for (const [id, slot, most] of [
 
 /** What the flagship has lost to one disc, thrown from behind and to its left at this angle, once it is back. */
 function lostToADisc(deg: number) {
-  const all = facing({ mine: byId('grid_lightjet'), change: TOUGH }),
+  const all = facing({ mine: byId('grid_racer'), change: TOUGH }),
     { w, s, b } = all;
   standStill(w, 0.1);
   quiet(w);
@@ -497,7 +497,7 @@ function lostToADisc(deg: number) {
 }
 
 test('a disc that comes back hits the hull once, whichever of it comes first', () => {
-  const once = ability(byId('grid_lightjet'), 'primary', 'projectile').damage;
+  const once = ability(byId('grid_racer'), 'primary', 'projectile').damage;
   let hits = 0;
   for (let deg = -140; deg <= -60; deg += 4) {
     const lost = lostToADisc(deg);
@@ -564,7 +564,7 @@ test('what corrodes a ship corrodes it through its parts', () => {
 });
 
 test('what freezes a ship freezes it through its parts', () => {
-  assert.ok(onTheNose('formic_breaker', 'primary', (b) => b.status.freeze > 0));
+  assert.ok(onTheNose('chain_breaker', 'primary', (b) => b.status.freeze > 0));
 });
 
 test('what steals crew from a ship steals it through its parts', () => {

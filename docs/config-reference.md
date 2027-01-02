@@ -340,7 +340,7 @@ Flips between two modes on each press. The second mode multiplies thrust, top sp
 | `modes` | `["Fighter","Guardian"]` | The names of the two modes: [first, second]. |
 | `sideShield` |  | A shield on the left and right sides of the ship in the second mode: { soaks, arc }. The two together soak up that much damage from what hits them, with whatever else a hit it soaks up whole would do, and are whole again each time the ship changes to that mode. `arc` is how far round the ship each goes, in degrees: 120 leaves 60 open at the nose and 60 at the tail. Blasts, lightning that leaps on to the ship, fire and crashes get round them. Leave out for none. |
 
-### `improbability`
+### `gamble`
 
 One random effect per use, picked by weight.
 
