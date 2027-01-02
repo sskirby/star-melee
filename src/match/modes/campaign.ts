@@ -19,15 +19,7 @@ import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.
 import { type CampaignFight, foeName } from '../../campaign/campaign-fight.ts';
 import { type CrewLoss, crewLosses, type FightResult, fightResultOf } from '../../campaign/fight-result.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
-import {
-  actionsAt,
-  alarmNews,
-  END_TURN,
-  hasWorkLeft,
-  mayEndTurn,
-  type MapAction,
-  TAKE_BACK,
-} from '../../campaign/campaign-words.ts';
+import { alarmNews, END_TURN, hasWorkLeft, mayEndTurn } from '../../campaign/campaign-words.ts';
 import {
   isOpen,
   NO_RECORD,
@@ -69,6 +61,11 @@ import { GameMode } from './mode.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { campaignRules, FIRST_START, startsOf } from '../../config/campaign-rules.ts';
 import { PLAYER_1, PLAYER_2, type PlayerNumber } from '../../config/players.ts';
+import { boardWaitingAces, choosePerk, newAce } from '../../campaign/aces.ts';
+import { canImprove, idsOfImprovementsOn, improveBlueprint, improvementChoices } from '../../campaign/blueprints.ts';
+import { allShips, assignTo, buildShip, canBuild, shipsOfWing } from '../../campaign/fleet.ts';
+import { probeWay } from '../../campaign/probes.ts';
+import { type MapAction, TAKE_BACK, actionsAt } from '../../campaign/map-actions.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -284,7 +281,7 @@ export class CampaignMode extends GameMode {
     this.probing = false;
     this.improvedNow = '';
     this.list = listToOpen(campaign);
-    this.improving = campaign.choices.length && !campaign.fight ? '' : null;
+    this.improving = improvementChoices(campaign).length && !campaign.fight ? '' : null;
     game.setOverlay('campaign');
   }
 
@@ -294,8 +291,8 @@ export class CampaignMode extends GameMode {
   }
 
   /**
-   * The player does something on the map: `what` is any of the campaign's own methods (src/campaign/campaign.ts), such as
-   * `(c) => c.move(hex)`. If a fight comes of it, that comes up at once, and `crewFlies` says who flies it.
+   * The player does something on the map: `what` is anything that changes the campaign (src/campaign/), such as
+   * `(c) => moveArk(c, hex)`. If a fight comes of it, that comes up at once, and `crewFlies` says who flies it.
    */
   onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this,
@@ -313,7 +310,7 @@ export class CampaignMode extends GameMode {
     this.alarmedNow ||= alarmNews(campaign, before);
     if (campaign.state.ark !== at || campaign.state.fight) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = newsIn(came);
-    this.boardedNow = campaign.fight ? null : campaign.boardWaitingAces(); // (the ends of a fight and a turn do that themselves)
+    this.boardedNow = campaign.fight ? null : boardWaitingAces(campaign); // (the ends of a fight and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
     if (news && news !== said && 'mods' in news && news.mods && !campaign.fight) {
       this.list = 'ark';
@@ -372,7 +369,7 @@ export class CampaignMode extends GameMode {
   aimProbe(on: boolean): void {
     this.probing = on;
     if (on && sameHex(this.cursor, this.run!.state.ark))
-      this.mapCursor = this.run!.probeWay(0)[0] ?? this.run!.probeWay(3)[0]; // (one it can go to)
+      this.mapCursor = probeWay(this.run!, 0)[0] ?? probeWay(this.run!, 3)[0]; // (one it can go to)
     this.game.render();
   }
 
@@ -391,13 +388,13 @@ export class CampaignMode extends GameMode {
   /** Give this ship's blueprint the improvement that is picked, and go on to the next choice if there is one. */
   improve(ship: string): void {
     const { run: campaign, improving } = this;
-    if (!campaign || !improving || !campaign.canImprove(ship, improving)) return;
+    if (!campaign || !improving || !canImprove(campaign, ship, improving)) return;
     const name = (one: { name: string } | undefined) => one?.name ?? '';
-    const news = `The ${name(this.game.shipById(ship))} has ${name(campaign.choices.find((i) => i.id === improving))} now.`;
+    const news = `The ${name(this.game.shipById(ship))} has ${name(improvementChoices(campaign).find((i) => i.id === improving))} now.`;
     this.onMap((c) => {
       this.improvedNow = news;
-      if (c.improve(ship, improving)) this.game.acted('upgraded');
-      this.improving = c.choices.length ? '' : null;
+      if (improveBlueprint(c, ship, improving)) this.game.acted('upgraded');
+      this.improving = improvementChoices(c).length ? '' : null;
     });
   }
 
@@ -427,14 +424,14 @@ export class CampaignMode extends GameMode {
 
   /** Give the new ace this perk (id), and go on to the next ace if there is one. */
   choosePerk(perk: string): void {
-    const { ship, perks } = this.run?.newAce ?? {},
+    const { ship, perks } = (this.run && newAce(this.run)) ?? {},
       one = perks?.find((p) => p.id === perk);
     if (!ship || !one) return;
     this.onMap((c) => {
-      c.choosePerk(perk);
+      choosePerk(c, perk);
       this.game.acted('upgraded');
       this.improvedNow = `${ship.name} has ${one.name} now.`;
-      this.list = c.newAce ? 'ace' : null;
+      this.list = newAce(c) ? 'ace' : null;
     });
   }
 
@@ -546,7 +543,7 @@ export class CampaignMode extends GameMode {
     const { game, run, list } = this;
     const mod = modToTakeOut(action);
     if (mod !== null) return game.choosing && list === 'ark' && !!run?.canDoQuests && levelOf(run, mod) > 0;
-    if (isBuild(action)) return game.choosing && list === 'ships' && !!run?.canBuild(shipToBuild(action));
+    if (isBuild(action)) return game.choosing && list === 'ships' && !!run && canBuild(run, shipToBuild(action));
     switch (action) {
       case 'newCampaign':
         return game.overlay === 'menu';
@@ -574,7 +571,7 @@ export class CampaignMode extends GameMode {
       );
     else if (isBuild(action))
       this.onMap((c) => {
-        if (c.build(shipToBuild(action))) this.game.acted('built');
+        if (buildShip(c, shipToBuild(action))) this.game.acted('built');
       });
     else if (action === 'newCampaign') this.giveUp();
     else if (action === 'retreat') this.retreat();
@@ -813,7 +810,7 @@ export class CampaignMode extends GameMode {
   }
   override upgradesOf(seat: ShipNumber, ship: string): readonly string[] {
     const { sides, seats } = this.game.world!;
-    return sides[seat] === THEIRS || seats[seat].turncoat ? [] : this.run!.improvementIdsOf(ship);
+    return sides[seat] === THEIRS || seats[seat].turncoat ? [] : idsOfImprovementsOn(this.run!, ship);
   }
 
   fightOver(): void {
@@ -863,7 +860,7 @@ export class CampaignMode extends GameMode {
   }
 
   shipsToStart(): ShipConfig[] {
-    return this.kept?.wing ?? [];
+    return this.kept ? shipsOfWing(this.kept) : [];
   }
   shipsToCome(): ShipConfig[] {
     return this.shipsToStart();
@@ -945,7 +942,7 @@ export class CampaignMode extends GameMode {
 
 /** The list that the map comes up with: of a new ace's perks, or of the ark's mods if there are some to pick. */
 function listToOpen(campaign: Campaign): CampaignMode['list'] {
-  if (campaign.newAce) return 'ace';
+  if (newAce(campaign)) return 'ace';
   return modChoices(campaign).length && !campaign.state.fight ? 'ark' : null;
 }
 
@@ -1008,5 +1005,6 @@ const hasNoShip = (world: World, seat: ShipNumber): boolean => {
 
 /** Player 1 lost theirs, `first`: player 2 keeps their own all the same. (One that waits for the next round of a quest isn't lost.) */
 function keepSecondPlayersShip(campaign: Campaign, first: FleetShip, second: FleetShip | undefined): void {
-  if (second && campaign.state.fleet[0] === second && !campaign.allShips.includes(first)) campaign.assign(second, 1);
+  if (second && campaign.state.fleet[0] === second && !allShips(campaign).includes(first))
+    assignTo(campaign, second, 1);
 }

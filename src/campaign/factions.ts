@@ -11,6 +11,8 @@ import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignConfig, CampaignFaction } from '../config/campaign-types.ts';
 import type { ShipConfig } from '../config/types.ts';
+import { learnBlueprint } from './blueprints.ts';
+import { bunksOf } from './fleet.ts';
 
 /** The sizes of ship that a faction shares, one at each step of trust. */
 export const SIZES = ['small', 'middle', 'great'] as const;
@@ -197,8 +199,8 @@ export function shipPick(c: Campaign): ShipPick | null {
 function share(c: Campaign, f: FactionState, ship: ShipConfig, joins: boolean): Outcome {
   const isNew = !c.state.blueprints.includes(ship.id);
   f.step = nextStep(c, f)!.nth + 1;
-  if (isNew) c.learnFrom(ship.id);
-  if (joins) c.state.fleet.push({ id: ship.id, crew: c.bunksOf(ship.id) });
+  if (isNew) learnBlueprint(c, ship.id);
+  if (joins) c.state.fleet.push({ id: ship.id, crew: bunksOf(c, ship.id) });
   return { ...nothing(), blueprints: isNew ? [ship.id] : [], ...(joins ? { joined: [ship.id] } : {}) };
 }
 

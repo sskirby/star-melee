@@ -1,11 +1,14 @@
 // What several of the campaign's screens are made of: a ship's picture, its improvements, and the looks of small marks and buttons.
 
-import { TAKE_BACK, scansText } from '../campaign-words.ts';
+import { scansText } from '../campaign-words.ts';
 import { Icon } from '../../gauntlet/ui/run-parts.tsx';
 import { Button, cx, Picture } from '../../ui/kit/ui-kit.tsx';
 import type { Campaign, FleetShip } from '../campaign.ts';
 import type { Game } from '../../app/main.ts';
 import type { GauntletUpgrade, ShipConfig } from '../../config/types.ts';
+import { improvementsOn, scansOf } from '../blueprints.ts';
+import { builtAs } from '../fleet.ts';
+import { TAKE_BACK } from '../map-actions.ts';
 
 type GameProps = { g: Game };
 
@@ -28,15 +31,15 @@ export const SMALL = 'px-1.5 py-0.5 text-xs whitespace-nowrap phone:text-2xs';
 
 /** What a screen reader calls a ship of the fleet in the names of its buttons: two of a kind are told apart by their docks. */
 export function dockName(c: Campaign, ship: FleetShip): string {
-  const { name } = c.builtAs(ship);
-  return c.state.fleet.filter((other) => c.builtAs(other).name === name).length > 1
+  const { name } = builtAs(c, ship);
+  return c.state.fleet.filter((other) => builtAs(c, other).name === name).length > 1
     ? `${name} in dock ${c.state.fleet.indexOf(ship) + 1}`
     : name;
 }
 
 /** Over a ship's picture: how many scans of it the ark has, as long as it can't build one. */
 export function ScanMark({ c, s }: { c: Campaign; s: ShipConfig }) {
-  const scans = c.scansOf(s.id);
+  const scans = scansOf(c, s.id);
   return (
     scans && (
       <span
@@ -66,7 +69,7 @@ export const Improvements = ({
   <span className="flex-none text-gold">
     {[
       ...(own ?? []),
-      ...c.improvementsOf(id).map((one) =>
+      ...improvementsOn(c, id).map((one) =>
         one.graft
           ? {
               ...one,

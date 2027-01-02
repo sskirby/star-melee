@@ -26,6 +26,7 @@ import { unhurt } from '../../unit/src/sim/arena.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { canJump } from '../../src/campaign/ark-moves.ts';
 
 /** The fight for a planet is on, for an ark with these mods. */
 async function fightWith(mods: Record<string, number>) {
@@ -289,7 +290,7 @@ test('the ark jumps to the hex that the player looks at', async () => {
   equip(c, { wormhole: 1 });
   arkAt(p, c, 'planet');
   haveMoved(p, c);
-  const to = c.state.places.find((x) => !x.ours && !c.knownFoesAt(x) && c.canJump(x)) ?? { row: 0, col: 0 };
+  const to = c.state.places.find((x) => !x.ours && !c.knownFoesAt(x) && canJump(c, x)) ?? { row: 0, col: 0 };
   p.game.campaign.pointAt(to);
   p.press('Space');
   assert.ok(sameHex(c.state.ark, to));
@@ -300,7 +301,7 @@ test('a jump to ships that the player knows of begins the fight at once', async 
   equip(c, { wormhole: 1 });
   arkAt(p, c, 'planet');
   haveMoved(p, c);
-  p.game.campaign.pointAt(c.state.places.find((x) => !x.ours && c.knownFoesAt(x) && c.canJump(x))!);
+  p.game.campaign.pointAt(c.state.places.find((x) => !x.ours && c.knownFoesAt(x) && canJump(c, x))!);
   assert.ok(p.buttons('map-panel')[0].startsWith('Jump in and fight'), p.buttons('map-panel')[0]);
   p.press('Space');
   assert.equal(p.game.state, 'playing');

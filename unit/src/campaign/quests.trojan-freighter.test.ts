@@ -8,6 +8,8 @@ import { arkAt } from './ark.set-up.ts';
 import { crews, endFight, foesWith } from './fight-result.set-up.ts';
 import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
+import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
+import { builtOf } from '../../../src/campaign/fleet.ts';
 
 /** The trojan freighter was taken on, about the guards of the mine. */
 function freighter() {
@@ -138,8 +140,8 @@ for (const [improvement, crew] of [
     c.state.blueprints.push('chrome_raider');
     lend(c, q, 'chrome_raider');
     c.state.offers = [[improvement]];
-    assert.ok(c.improve('chrome_raider', improvement));
-    assert.equal(c.builtOf('chrome_raider').crew, crew);
+    assert.ok(improveBlueprint(c, 'chrome_raider', improvement));
+    assert.equal(builtOf(c, 'chrome_raider').crew, crew);
     assert.equal(q.lent!.crew, crew);
   });
 }

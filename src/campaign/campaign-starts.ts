@@ -12,6 +12,7 @@ import { isSkill, SKILLS } from '../config/skill.ts';
 import type { CampaignConfig, CampaignFeat, CampaignStart } from '../config/campaign-types.ts';
 import type { Skill } from '../config/types.ts';
 import { startsOf } from '../config/campaign-rules.ts';
+import { allShips } from './fleet.ts';
 
 /** The start with this id, or the first one if there is none. */
 export const startOf = (rules: CampaignConfig, id: string | undefined): CampaignStart =>
@@ -46,8 +47,8 @@ const earned = (c: Campaign) => earnedOf(c, startOf(c.rules, c.state.start).mods
 const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => number> = {
   bays: (c) => c.rules.wing + earned(c).wing,
   mods: (c) => earned(c).levels,
-  wins: (c) => Math.max(0, ...c.allShips.map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
-  aces: (c) => c.allShips.filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
+  wins: (c) => Math.max(0, ...allShips(c).map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
+  aces: (c) => allShips(c).filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
   quests: (c) => c.state.questsDone ?? 0,
   worlds: (c) => c.state.places.filter((p) => p.ours && (c.kindOf(p).weakens || c.kindOf(p).finalFight)).length,
 };

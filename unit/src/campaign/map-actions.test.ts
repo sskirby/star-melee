@@ -1,8 +1,8 @@
-// The buttons of the campaign's quests (src/campaign/campaign-words.ts).
+// The buttons of the campaign's quests (src/campaign/map-actions.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionsAt } from '../../../src/campaign/campaign-words.ts';
 import { onCard, step } from './quests.set-up.ts';
+import { actionsAt } from '../../../src/campaign/map-actions.ts';
 
 test('a step that a tweak gave a second kind has the buttons of one kind only', () => {
   const give = { name: 'Send them', metal: 0, crew: 5 },

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arkAtMadeInto, labelOf, onNewMap } from '../support/campaign-game.ts';
-import { actionsAt } from '../../src/campaign/campaign-words.ts';
+import { builtAs } from '../../src/campaign/fleet.ts';
+import { actionsAt } from '../../src/campaign/map-actions.ts';
 
 // ---------------------------------------------------------------- in the real game
 
@@ -48,7 +49,7 @@ test('for a trade, two ships of one kind are told apart by their docks, for a sc
   const { p, c, press } = await atCaptain();
   c.state.fleet.push({ ...c.state.fleet[0] });
   press('trade-ships');
-  const { name } = c.builtAs(c.state.fleet[0]);
+  const { name } = builtAs(c, c.state.fleet[0]);
   assert.equal(labelOf(p, 'trade-ship-0'), `Give the ${name} in dock 1`);
 });
 

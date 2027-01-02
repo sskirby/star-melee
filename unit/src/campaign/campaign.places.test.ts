@@ -7,11 +7,15 @@ import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight, foesWith, convoyOver } from './fight-result.set-up.ts';
 import { cameOfAct, endTurns, guards, place, readBack, rules, shipped, ships, there } from './campaign.set-up.ts';
+import { movesLeft, slowedNow } from '../../../src/campaign/ark-moves.ts';
 
 test('a place that nobody guards gives what it has once, raises the alarm and ends the moves of the turn', () => {
   const c = there();
   assert.deepEqual(c.act(0), { metal: 7, crew: 3, blueprints: [], lost: [] });
-  assert.deepEqual([c.state.metal, c.state.crew, c.state.alarm, c.state.places.length, c.movesLeft], [47, 63, 1, 0, 0]);
+  assert.deepEqual(
+    [c.state.metal, c.state.crew, c.state.alarm, c.state.places.length, movesLeft(c)],
+    [47, 63, 1, 0, 0],
+  );
   assert.equal(c.act(0), null, 'it is gone');
   assert.equal(c.act(3), null);
 });
@@ -143,7 +147,7 @@ test('the ark is slow for some turns after it takes slow ships along, and then a
     places: [place({ options: [{ name: 'Take them in', gives: { crew: 5 }, slows: { moves: 1, turns: 3 } }] })],
   });
   assert.deepEqual(c.act(0), { metal: 0, crew: 5, blueprints: [], lost: [], slowed: { moves: 1, turns: 3 } });
-  const moves = endTurns(c, 4, () => c.movesLeft);
+  const moves = endTurns(c, 4, () => movesLeft(c));
   assert.deepEqual(moves, [1, 1, 1, c.ark.moves]);
 });
 
@@ -156,7 +160,7 @@ function swungWhileSlow() {
 }
 
 test('a star swings a slow ark on all the same', () => {
-  assert.equal(swungWhileSlow().movesLeft, 3);
+  assert.equal(movesLeft(swungWhileSlow()), 3);
 });
 
 test('a slowed ark can be kept, but not with no end to it', () => {
@@ -170,9 +174,9 @@ test('ships that are as fast as the ark do not slow it down', () => {
     places: [place({ options: [{ name: 'Take them in', gives: { crew: 5 }, slows: { moves: 9, turns: 3 } }] })],
   });
   assert.deepEqual(c.act(0), { metal: 0, crew: 5, blueprints: [], lost: [] }, 'nothing is said of it');
-  assert.equal(c.slowed, null);
+  assert.equal(slowedNow(c), null);
   c.endTurn();
-  assert.equal(c.movesLeft, c.ark.moves);
+  assert.equal(movesLeft(c), c.ark.moves);
 });
 
 const farthestFrom = (from: Hex) => hexesOf(shipped.map).sort((a, b) => hexDistance(b, from) - hexDistance(a, from))[0];

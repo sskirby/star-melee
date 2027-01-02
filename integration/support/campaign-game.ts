@@ -13,6 +13,7 @@ import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 import { rulesetOf, type Rules } from '../../src/match/ruleset.ts';
+import { scansOf } from '../../src/campaign/blueprints.ts';
 
 export const KEPT = 'starMelee.campaign';
 
@@ -258,6 +259,6 @@ export const dotsOfShipsLeft = (p: BareGame): number => (p.all('data-left')[0]?.
 export function assertNoScansOfTheFlagship(p: BareGame, c: Campaign): void {
   assert.equal(
     [...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length,
-    c.state.escorts.filter((id) => c.scansOf(id)).length,
+    c.state.escorts.filter((id) => scansOf(c, id)).length,
   );
 }

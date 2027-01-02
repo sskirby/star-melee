@@ -11,6 +11,8 @@ import { makeRng, shuffled } from '../maths/util.ts';
 import type { Campaign, FleetShip, Outcome, Place } from './campaign.ts';
 import type { FittedShip } from '../config/types.ts';
 import { captainsOption } from '../config/campaign-rules.ts';
+import { perksOfAce, winsForAce } from './aces.ts';
+import { allSettleIn, builtAs } from './fleet.ts';
 
 /** Sets the draw of their perk apart from the campaign's other draws. */
 const PERK_SEED = 0x71a1;
@@ -42,11 +44,11 @@ export function captainOf(c: Campaign, place: Place): FleetShip | null {
     id,
     crew: ship.crew,
     name: place.name,
-    wins: c.winsForAce,
-    winsElsewhere: c.winsForAce,
+    wins: winsForAce(c),
+    winsElsewhere: winsForAce(c),
     ...(perk ? { perk: perk.id } : {}),
   };
-  return { ...captain, crew: c.builtAs(captain).crew };
+  return { ...captain, crew: builtAs(c, captain).crew };
 }
 
 /** Their ship as they fly it against the ark: without what the ark's own blueprint of it has. (It keeps the name of its kind: the captain's stands beside it.) */
@@ -54,7 +56,7 @@ export function captainsShip(c: Campaign, place: Place): FittedShip | null {
   const captain = captainOf(c, place),
     ship = c.ships.find((s) => s.id === captain?.id);
   if (!captain || !ship) return null;
-  const [perk] = c.perksOf(captain);
+  const [perk] = perksOfAce(c, captain);
   return perk ? withUpgrade(ship, perk) : ship;
 }
 
@@ -84,7 +86,7 @@ export function tradeShip(c: Campaign, ship: FleetShip): Outcome | null {
   const { place, captain } = trade;
   state.fleet[at] = captain;
   state.acted = true;
-  c.allSettleIn(); // (the best ace may be another now)
+  allSettleIn(c); // (the best ace may be another now)
   return both(
     { ...nothing(), rival: { name: place.name, how: 'joined', gave: ship.id }, joined: [captain.id] },
     c.leave(place),

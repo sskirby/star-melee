@@ -4,6 +4,9 @@ import { countAsLost } from '../support/campaign-result.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Locator, Page } from '@playwright/test';
 import { type Hex, arkHex, changeGame, endTurnSpots, setOut, spot, turnOf } from './campaign.set-up.ts';
+import { canMove } from '../../src/campaign/ark-moves.ts';
+import { builtAs, builtOf } from '../../src/campaign/fleet.ts';
+import { probesAboard } from '../../src/campaign/probes.ts';
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
 
@@ -108,7 +111,7 @@ async function aProbeTakesNoFocus(page: Page): Promise<void> {
   expect(
     await page.evaluate(() => {
       const { probing, run } = window.starMelee.campaign;
-      return [probing, run!.probes.left];
+      return [probing, probesAboard(run!).left];
     }),
   ).toEqual([false, 1]);
 }
@@ -133,7 +136,7 @@ async function aSecondEnterOnMoveEndsNoTurn(page: Page): Promise<void> {
         { row, col: col - 1 },
         { row: row + 1, col },
         { row: row - 1, col },
-      ].find((h) => c.canMove(h) && !c.placeAt(h))!,
+      ].find((h) => canMove(c, h) && !c.placeAt(h))!,
     );
   });
   await page.locator('#map-move').press('Enter');
@@ -172,7 +175,7 @@ async function theMapsKeysDropTheFocus(page: Page): Promise<void> {
       [
         { row, col: col + 1 },
         { row, col: col - 1 },
-      ].find((h) => c.canMove(h))!,
+      ].find((h) => canMove(c, h))!,
     );
   });
   await page.locator('#map-move').focus();
@@ -224,7 +227,7 @@ async function crewingByKeyboardEndsNoTurn(page: Page): Promise<void> {
   await changeGame(page, (g) => {
     const s = g.campaign.run!.state;
     s.crew = 4;
-    for (const f of s.fleet) f.crew = g.campaign.run!.builtAs(f).crew - 2;
+    for (const f of s.fleet) f.crew = builtAs(g.campaign.run!, f).crew - 2;
   });
   await crewAll.press('Enter');
   await expect(crewAll).toHaveText('Crew all +0');
@@ -717,7 +720,7 @@ async function theMenusCardsTellOfTheShips(page: Page): Promise<void> {
       c = (g.campaign.run ?? g.campaign.kept)!;
     Object.assign(c.state.fleet[0], { id: 'hive_kraken', name: undefined, perk: undefined });
     g.render();
-    return c.builtOf('hive_kraken').crew;
+    return builtOf(c, 'hive_kraken').crew;
   });
   await page.mouse.move(1, 1);
   await first.hover();

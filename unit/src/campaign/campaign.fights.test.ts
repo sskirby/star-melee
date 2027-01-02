@@ -22,6 +22,8 @@ import {
   turnNews,
 } from './campaign.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { movesLeft, slowedNow } from '../../../src/campaign/ark-moves.ts';
+import { builtOf, canBuild, fillAllCrews } from '../../../src/campaign/fleet.ts';
 
 /** A fight against two guards, with the second ship of the fleet down to 5 crew. */
 function fighting() {
@@ -59,7 +61,7 @@ test('a fight starts with the crew that each ship of the fleet has', () => {
 test('nothing else can be done until a fight is settled', () => {
   const c = fighting();
   assert.deepEqual(
-    [c.endTurn(), c.canBuild('iron_swarm'), c.fillAll(), c.movesLeft, c.act(0)],
+    [c.endTurn(), canBuild(c, 'iron_swarm'), fillAllCrews(c), movesLeft(c), c.act(0)],
     [false, false, 0, 0, null],
   );
 });
@@ -137,7 +139,7 @@ test('a convoy that got away uncovers nothing and slows nobody', () => {
     seen = c.state.seen.length;
   c.act(0);
   const came = endFight(c, { ours: [8, 12], theirs: [3], flew: 2, task: convoyOver(0) });
-  assert.deepEqual([came.uncovered, came.slowed, c.slowed], [undefined, undefined, null]);
+  assert.deepEqual([came.uncovered, came.slowed, slowedNow(c)], [undefined, undefined, null]);
   assert.equal(c.state.seen.length, seen);
 });
 
@@ -155,7 +157,7 @@ test("guards can be of other ships than the Dominion's, and stronger than they a
   c.state.places[0].weak = 0.5;
   c.act(0);
   const [beast] = c.fight!.teamFleets[1],
-    { crew } = c.builtOf('hive_kraken');
+    { crew } = builtOf(c, 'hive_kraken');
   assert.deepEqual([beast.crew, beast.crewMax, beast.aboard], [crew * 2, crew * 2, crew]);
 });
 

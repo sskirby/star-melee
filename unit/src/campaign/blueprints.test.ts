@@ -1,4 +1,4 @@
-// Scans of the ships that are beaten, the blueprints they make, and the improvements of blueprints in a campaign (src/campaign/campaign.ts).
+// Scans of the ships that are beaten, the blueprints they make, and the improvements of blueprints in a campaign (src/campaign/blueprints.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -27,6 +27,15 @@ import {
   there,
   upgrades,
 } from './campaign.set-up.ts';
+import {
+  canImprove,
+  improveBlueprint,
+  improvementChoices,
+  improvementsOn,
+  scansOf,
+  tidyBlueprints,
+} from '../../../src/campaign/blueprints.ts';
+import { buildShip, builtOf, costOf, fillCrew, shipsOfWing } from '../../../src/campaign/fleet.ts';
 
 // ---------------------------------------------------------------- scans
 
@@ -47,7 +56,7 @@ test('each ship that is beaten gives a scan', () => {
     lost: [],
     scanned: [{ id: LEECH, has: 1, needs: 2 }],
   });
-  assert.deepEqual([c.state.blueprints.includes(LEECH), c.scansOf(LEECH)], [false, { id: LEECH, has: 1, needs: 2 }]);
+  assert.deepEqual([c.state.blueprints.includes(LEECH), scansOf(c, LEECH)], [false, { id: LEECH, has: 1, needs: 2 }]);
 });
 
 // (A ship of the player's own may have the name of something that every object has.)
@@ -64,14 +73,14 @@ function improvingOddShip(): Campaign {
 }
 
 test('the blueprint of a ship called "constructor" has no improvements at first', () => {
-  assert.deepEqual(improvingOddShip().improvementsOf('constructor'), []);
+  assert.deepEqual(improvementsOn(improvingOddShip(), 'constructor'), []);
 });
 
 test('the blueprint of a ship called "constructor" can be improved', () => {
   const c = improvingOddShip();
-  assert.ok(c.improve('constructor', 'battery'));
+  assert.ok(improveBlueprint(c, 'constructor', 'battery'));
   assert.deepEqual(
-    c.improvementsOf('constructor').map((one) => one.id),
+    improvementsOn(c, 'constructor').map((one) => one.id),
     ['battery'],
   );
 });
@@ -93,13 +102,13 @@ test('enough scans of a ship give its blueprint', () => {
     [[LEECH], [{ id: 'tomb_scythe', has: 1, needs: 2 }]],
     'and none of a ship that it can build',
   );
-  assert.deepEqual([c.scansOf(LEECH), c.scansOf('iron_swarm'), c.state.scans], [null, null, { tomb_scythe: 1 }]);
+  assert.deepEqual([scansOf(c, LEECH), scansOf(c, 'iron_swarm'), c.state.scans], [null, null, { tomb_scythe: 1 }]);
 });
 
 test('two of a kind beaten in one fight are two scans, also in a fight that is lost', () => {
   const c = facing([LEECH, 'tomb_scythe', LEECH]);
   assert.deepEqual(endFight(c, { ours: [0, 0], theirs: [0, 5, 0] }).blueprints, [LEECH]);
-  assert.equal(c.scansOf('tomb_scythe')!.has, 0, 'that one got away');
+  assert.equal(scansOf(c, 'tomb_scythe')!.has, 0, 'that one got away');
 });
 
 test("the flagship's escorts give scans, and the flagship itself doesn't", () => {
@@ -150,8 +159,8 @@ test('a blueprint found otherwise makes its scans useless', () => {
   const c = facing([LEECH], { dominion: [LEECH] });
   endFight(c, { theirs: [0] });
   c.state.blueprints.push(LEECH);
-  assert.equal(c.scansOf(LEECH), null);
-  c.tidy();
+  assert.equal(scansOf(c, LEECH), null);
+  tidyBlueprints(c);
   assert.deepEqual(c.state.scans, {});
 });
 
@@ -163,7 +172,7 @@ function atAStation() {
   return { c, came: c.act(0) };
 }
 /** The first ship that the ark has the blueprint of and that can take this. */
-const takerOf = (c: Campaign, id: string) => c.state.blueprints.find((ship) => c.canImprove(ship, id));
+const takerOf = (c: Campaign, id: string) => c.state.blueprints.find((ship) => canImprove(c, ship, id));
 
 test('a research station offers a choice of improvements', () => {
   const { came } = atAStation();
@@ -185,14 +194,14 @@ test('the same campaign is offered the same improvements', () => {
 
 test('each improvement on offer is of use to a blueprint', () => {
   const { c } = atAStation();
-  assert.equal(c.choices.length, 3);
-  for (const { id } of c.choices) assert.ok(takerOf(c, id), id);
+  assert.equal(improvementChoices(c).length, 3);
+  for (const { id } of improvementChoices(c)) assert.ok(takerOf(c, id), id);
 });
 
 test('after one improvement is taken, the next choice is up', () => {
   const { c } = atAStation(),
-    [{ id }] = c.choices;
-  assert.ok(c.improve(takerOf(c, id)!, id));
+    [{ id }] = improvementChoices(c);
+  assert.ok(improveBlueprint(c, takerOf(c, id)!, id));
   assert.equal(c.state.offers!.length, 1);
 });
 
@@ -200,18 +209,18 @@ test('without anything that a blueprint can take there is no choice', () => {
   const c = Campaign.start(rules({ improvements: [], places: [learning({ improvements: 1 })] }), unsigned(ships), 1);
   arkAt(c, c.state.places[0]);
   assert.deepEqual(c.act(0), { metal: 0, crew: 0, blueprints: [], lost: [] });
-  assert.deepEqual(c.choices, []);
+  assert.deepEqual(improvementChoices(c), []);
 });
 
 test('only an improvement that is on offer can be taken, and the offer stays', () => {
   const c = offered('bunks', 'armor');
-  assert.ok(!c.improve('iron_swarm', 'engine'));
-  assert.ok(c.improve('iron_swarm', 'bunks'));
+  assert.ok(!improveBlueprint(c, 'iron_swarm', 'engine'));
+  assert.ok(improveBlueprint(c, 'iron_swarm', 'bunks'));
 });
 
 test('only a ship that the ark has the blueprint of can be improved', () => {
   const c = offered('bunks', 'armor');
-  assert.ok(!c.improve(LEECH, 'bunks'));
+  assert.ok(!improveBlueprint(c, LEECH, 'bunks'));
 });
 
 test('an improvement with the id of an upgrade is offered once', () => {
@@ -247,8 +256,8 @@ function bunksTaken() {
   const c = offered('bunks', 'armor'),
     before = c.state.crew;
   c.state.fleet[0].crew = 2;
-  assert.ok(c.improve('iron_swarm', 'bunks'));
-  return { c, before, more: c.builtOf('iron_swarm').crew - swarm.crew };
+  assert.ok(improveBlueprint(c, 'iron_swarm', 'bunks'));
+  return { c, before, more: builtOf(c, 'iron_swarm').crew - swarm.crew };
 }
 
 test('people come aboard a ship with its new bunks, at no cost to the ark', () => {
@@ -259,8 +268,8 @@ test('people come aboard a ship with its new bunks, at no cost to the ark', () =
 
 test('a ship that is built later has the improvement too', () => {
   const { c, more } = bunksTaken();
-  assert.deepEqual(c.costOf('iron_swarm'), { metal: swarm.score, crew: swarm.crew + more });
-  assert.equal(c.wing[0].crew, swarm.crew + more);
+  assert.deepEqual(costOf(c, 'iron_swarm'), { metal: swarm.score, crew: swarm.crew + more });
+  assert.equal(shipsOfWing(c)[0].crew, swarm.crew + more);
 });
 
 /** The improved ship is in a fight with the flagship. */
@@ -277,7 +286,7 @@ test('an improved ship is improved in a fight', () => {
 
 test('once one improvement of a choice is taken, the others are gone', () => {
   const { c } = bunksTaken();
-  assert.deepEqual([c.choices, c.canImprove('iron_swarm', 'armor')], [[], false]);
+  assert.deepEqual([improvementChoices(c), canImprove(c, 'iron_swarm', 'armor')], [[], false]);
 });
 
 test('a kept campaign may have more crew in a ship than an ordinary one holds', () => {
@@ -289,15 +298,15 @@ test('people without a bunk after an improvement go back to the ark', () => {
   const c = offered('stripped'),
     fewer = improved(raider, [improvementOf(c, 'stripped')]).crew;
   assert.ok(fewer < raider.crew);
-  c.improve('chrome_raider', 'stripped');
+  improveBlueprint(c, 'chrome_raider', 'stripped');
   assert.deepEqual([c.state.fleet[1].crew, c.state.crew], [fewer, 60 + raider.crew - fewer]);
 });
 
 /** The Iron Swarm has extra bunks, and is full. `full` is what it holds now. */
 function bunked() {
   const c = offered('bunks');
-  c.improve('iron_swarm', 'bunks');
-  return { c, full: c.builtOf('iron_swarm').crew };
+  improveBlueprint(c, 'iron_swarm', 'bunks');
+  return { c, full: builtOf(c, 'iron_swarm').crew };
 }
 
 test('an improved ship has its extra crew after a reload', () => {
@@ -310,7 +319,7 @@ test('no improvement can be taken in the middle of a fight', () => {
   const { c } = bunked();
   attacksFlagship(c);
   c.state.offers = [['gyros']];
-  assert.ok(!c.canImprove('iron_swarm', 'gyros'), 'not in the middle of a fight');
+  assert.ok(!canImprove(c, 'iron_swarm', 'gyros'), 'not in the middle of a fight');
 });
 
 /** The same ship is back from a fight with the flagship that was not won. */
@@ -329,7 +338,7 @@ test('an improved ship keeps its extra crew after a fight', () => {
 test('an improved ship is refilled to its extra crew', () => {
   const { c, full } = backFromFight();
   c.state.fleet[0].crew = 1;
-  c.fill(c.state.fleet[0]);
+  fillCrew(c, c.state.fleet[0]);
   assert.equal(c.state.fleet[0].crew, full);
 });
 
@@ -339,16 +348,16 @@ test('a blueprint takes only what is of use to it', () => {
   const c = offered('swing', 'stripped');
   c.state.blueprints = ['polite_disagreement', 'iron_swarm']; // (whose knives fly in circles)
   assert.deepEqual(
-    c.state.blueprints.map((id) => c.canImprove(id, 'swing')),
+    c.state.blueprints.map((id) => canImprove(c, id, 'swing')),
     [false, true],
   );
 });
 
 test('a blueprint takes an improvement no more often than it may', () => {
   const c = offered('stripped');
-  c.improve('iron_swarm', 'stripped');
+  improveBlueprint(c, 'iron_swarm', 'stripped');
   c.state.offers = [['stripped']];
-  assert.ok(!c.canImprove('iron_swarm', 'stripped'), 'once only');
+  assert.ok(!canImprove(c, 'iron_swarm', 'stripped'), 'once only');
 });
 
 test('a choice has nothing that no blueprint can use', () => {
@@ -356,7 +365,7 @@ test('a choice has nothing that no blueprint can use', () => {
     const c = atStation({ improvements: 1 });
     Object.assign(c.state, { turn, blueprints: ['polite_disagreement'] });
     c.act(0);
-    assert.ok(!c.choices.some((i) => i.id === 'swing'));
+    assert.ok(!improvementChoices(c).some((i) => i.id === 'swing'));
   }
 });
 
@@ -386,38 +395,38 @@ test('after a tweak a kept campaign has no choice that nothing can take', () => 
 /** The Chrome Raider takes fewer people to build. */
 function automatedRaider() {
   const c = offered('automation');
-  c.improve('chrome_raider', 'automation');
+  improveBlueprint(c, 'chrome_raider', 'automation');
   return c;
 }
 /** And it is mass-produced too. */
 function massProducedRaider() {
   const c = automatedRaider();
   c.state.offers = [['mass']];
-  assert.ok(c.improve('chrome_raider', 'mass'));
+  assert.ok(improveBlueprint(c, 'chrome_raider', 'mass'));
   return c;
 }
 
 test('a ship that is cheaper to build is as strong', () => {
   const c = automatedRaider();
   assert.deepEqual(
-    [c.costOf('chrome_raider').crew, c.builtOf('chrome_raider').crew],
+    [costOf(c, 'chrome_raider').crew, builtOf(c, 'chrome_raider').crew],
     [Math.ceil(raider.crew * 0.67), raider.crew],
   );
   c.state.metal = 1000;
-  c.build('chrome_raider');
+  buildShip(c, 'chrome_raider');
   assert.equal(c.state.fleet.at(-1)!.crew, raider.crew);
 });
 
 test('a ship that is mass-produced costs less metal', () => {
   const c = massProducedRaider();
-  assert.equal(c.costOf('chrome_raider').metal, Math.ceil(raider.score * 0.75));
+  assert.equal(costOf(c, 'chrome_raider').metal, Math.ceil(raider.score * 0.75));
 });
 
 test('mass production takes the room of two improvements', () => {
   const c = massProducedRaider();
   c.state.offers = [['engine', 'mass']];
   assert.deepEqual(
-    ['engine', 'mass'].map((id) => c.canImprove('chrome_raider', id)),
+    ['engine', 'mass'].map((id) => canImprove(c, 'chrome_raider', id)),
     [false, false],
     'it is full',
   );
@@ -428,7 +437,7 @@ test('a ship with room for one improvement takes no mass production', () => {
   c.state.offers = [['engine', 'mass']];
   c.state.improved!.iron_swarm = ['engine', 'gyros'];
   assert.deepEqual(
-    ['engine', 'mass'].map((id) => c.canImprove('iron_swarm', id)),
+    ['engine', 'mass'].map((id) => canImprove(c, 'iron_swarm', id)),
     [true, false],
   );
 });
@@ -437,7 +446,7 @@ test('a choice that nothing can take any more is dropped', () => {
   const c = offered('mass');
   c.state.improved = { chrome_raider: ['engine', 'gyros'] };
   c.state.offers!.push(['mass'], ['engine']);
-  assert.ok(c.improve('iron_swarm', 'mass'));
+  assert.ok(improveBlueprint(c, 'iron_swarm', 'mass'));
   assert.deepEqual(c.state.offers, [['engine']]);
 });
 

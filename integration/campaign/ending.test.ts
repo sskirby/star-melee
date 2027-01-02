@@ -8,6 +8,7 @@ import { recapFacts } from '../../src/campaign/campaign-words.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { campaign, inPlanetFight, lose, planetWon, theirSeats } from '../support/campaign-game.ts';
 import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
+import { honourAll, winsForAce } from '../../src/campaign/aces.ts';
 
 const say = (c: Campaign, what: string, fewest?: number): string | undefined =>
   recapFacts(c, fewest).find(([is]) => is === what)?.[1];
@@ -132,8 +133,8 @@ test("a new ace doesn't get the name of one who was lost", async () => {
   const { c } = await campaign(),
     [free, ...others] = c.rules.aces.names;
   c.state.acesLost = others;
-  c.state.fleet[0].wins = c.winsForAce;
-  c.honourAll();
+  c.state.fleet[0].wins = winsForAce(c);
+  honourAll(c);
   assert.equal(c.state.fleet[0].name, free);
 });
 
@@ -141,9 +142,9 @@ test('with every name taken, a new ace gets that of one who was lost, and not of
   const { c } = await campaign(),
     [one, ...others] = c.rules.aces.names;
   c.state.fleet = others.map((name) => ({ id: 'iron_swarm', crew: 1, name }));
-  c.state.fleet.push({ id: 'iron_swarm', crew: 1, wins: c.winsForAce });
+  c.state.fleet.push({ id: 'iron_swarm', crew: 1, wins: winsForAce(c) });
   c.state.acesLost = [one];
-  c.honourAll();
+  honourAll(c);
   assert.equal(c.state.fleet.at(-1)!.name, one);
 });
 
@@ -152,7 +153,7 @@ test("a new ace doesn't get the name of one who was lost in the same fight", asy
     [last, free, ...others] = c.rules.aces.names;
   c.state.acesLost = others;
   c.state.fleet[1].name = last;
-  c.state.fleet[0].wins = c.winsForAce;
+  c.state.fleet[0].wins = winsForAce(c);
   winWithoutTheSecond(p);
   assert.equal(c.state.fleet[0].name, free);
 });
@@ -206,7 +207,7 @@ test('what a campaign came to is read out', async () => {
 
 test('the result of the final fight says nothing of what that brought', async () => {
   const { p, c, win } = await finalFight(31);
-  c.state.fleet[0].wins = c.winsForAce - 1; // (so that it is an ace by winning)
+  c.state.fleet[0].wins = winsForAce(c) - 1; // (so that it is an ace by winning)
   win();
   assert.ok(c.state.fleet[0].name);
   p.assertNeverSays('fight-news', c.state.fleet[0].name!);

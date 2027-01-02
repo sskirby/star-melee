@@ -1,6 +1,6 @@
 // Two players who fly the campaign's fights together at one keyboard, and what a player gets when their ship is lost with
 // none in reserve: one that the crew flies (src/match/modes/campaign.ts), in the real game (integration/support/bare-game.ts).
-import { flyerInWords } from '../../src/match/flyers.ts';
+import { flyerInWords, type Controller } from '../../src/match/flyers.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -25,10 +25,10 @@ import { guardsNow, walkAway } from '../../src/campaign/quests.ts';
 import { normAngle, radians, turned } from '../../src/maths/angles.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Fight } from '../../src/sim/fight.ts';
-import type { Controller } from '../../src/match/flyers.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
+import { assignTo, builtOf } from '../../src/campaign/fleet.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
@@ -40,7 +40,7 @@ async function onMap({
 } = {}): Promise<{ p: BareGame; c: Campaign }> {
   const p = await dealtGame({ countdown });
   const c = wellEquipped(p.game.campaign.run!);
-  c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
+  c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: builtOf(c, id).crew }));
   p.game.campaign.setWhoFlies(who);
   return { p, c };
 }
@@ -103,13 +103,13 @@ async function twoFly() {
 /** The fourth ship, of the reserve, has gone to player 1. */
 async function reserveForOne() {
   const s = await twoFly();
-  s.p.game.campaign.onFleet((x) => x.assign(s.ships[3], 0));
+  s.p.game.campaign.onFleet((x) => assignTo(x, s.ships[3], 0));
   return s;
 }
 /** And then to player 2. */
 async function reserveForTwo() {
   const s = await reserveForOne();
-  s.p.game.campaign.onFleet((x) => x.assign(s.ships[3], 1));
+  s.p.game.campaign.onFleet((x) => assignTo(x, s.ships[3], 1));
   return s;
 }
 /** The buttons of the fleet that give a ship to a player. */
@@ -185,7 +185,7 @@ test('a player who is given the ship they have changes nothing', async () => {
     c,
     ships: [brawler, raider, swarm, raptor],
   } = await reserveForTwo();
-  p.game.campaign.onFleet((x) => x.assign(raider, 0));
+  p.game.campaign.onFleet((x) => assignTo(x, raider, 0));
   assert.deepEqual(c.state.fleet, [raider, raptor, swarm, brawler]);
 });
 

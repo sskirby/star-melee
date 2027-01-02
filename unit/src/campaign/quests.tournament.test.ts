@@ -23,6 +23,9 @@ import {
   step,
   written,
 } from './quests.set-up.ts';
+import { choosePerk, newAce, winsForAce } from '../../../src/campaign/aces.ts';
+import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
+import { builtAs } from '../../../src/campaign/fleet.ts';
 
 /** The tournament was taken on. `metal`: what it asks for. */
 function joining() {
@@ -295,27 +298,27 @@ test("a ship that is back because the time is up doesn't take the lead", () => {
 function newAceBetweenDuels() {
   const at = entered(),
     { c, q } = at;
-  Object.assign(c.state.fleet[0], { wins: c.winsForAce - 1 });
+  Object.assign(c.state.fleet[0], { wins: winsForAce(c) - 1 });
   round(at, 3);
-  const [bunks] = c.newAce!.perks,
-    full = c.builtAs(q.entered!).crew;
+  const [bunks] = newAce(c)!.perks,
+    full = builtAs(c, q.entered!).crew;
   return { ...at, bunks, full };
 }
 
 test('an ace in the middle of a tournament can choose its perk', () => {
   const { c, q, bunks } = newAceBetweenDuels();
-  assert.equal(c.newAce!.ship, q.entered);
-  assert.ok(c.choosePerk(bunks.id));
+  assert.equal(newAce(c)!.ship, q.entered);
+  assert.ok(choosePerk(c, bunks.id));
   assert.equal(q.entered!.perk, bunks.id);
 });
 
 test('nobody mends the ship between two duels, whatever it gets', () => {
   const { c, q, bunks, full } = newAceBetweenDuels();
-  c.choosePerk(bunks.id);
+  choosePerk(c, bunks.id);
   c.state.offers = [['bunks', 'armor']];
-  c.improve('iron_swarm', 'bunks');
+  improveBlueprint(c, 'iron_swarm', 'bunks');
   assert.deepEqual([c.state.improved, q.entered!.crew], [{ iron_swarm: ['bunks'] }, 3]);
-  assert.ok(c.builtAs(q.entered!).crew > full);
+  assert.ok(builtAs(c, q.entered!).crew > full);
 });
 
 test('nobody pays to enter without a ship', () => {

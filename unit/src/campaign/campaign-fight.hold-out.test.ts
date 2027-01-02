@@ -15,6 +15,7 @@ import { fight, heldOut } from '../sim/tasks/hold-out.set-up.ts';
 import { crews, endFight, noneLeft } from './fight-result.set-up.ts';
 import { there, ourStation } from './hold-out.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { improvementChoices } from '../../../src/campaign/blueprints.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -89,7 +90,7 @@ test('after holding out, only the enemy ships that were beaten give a scan', () 
 
 test('holding out wins what the station has, and empties it', () => {
   const { c } = ourStation();
-  assert.ok(c.choices.length > 0, 'the scientists are aboard');
+  assert.ok(improvementChoices(c).length > 0, 'the scientists are aboard');
   assert.equal(c.state.places.length, 0);
 });
 

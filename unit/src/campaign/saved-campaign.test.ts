@@ -21,6 +21,9 @@ import { readJson } from '../../support/helpers.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { withShipIdsOfNow } from '../../../src/config/old-ship-ids.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
+import { boardWaitingAces, honourAll } from '../../../src/campaign/aces.ts';
+import { jumpTo } from '../../../src/campaign/ark-moves.ts';
+import { allShips, builtAs } from '../../../src/campaign/fleet.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
 const loaded = loadConfig(readJson),
@@ -95,7 +98,7 @@ function withRareMods(): CampaignState[] {
     { id: 'time', level: 1 },
   ];
   c.state.seen.push(flagship.row * rules.map.width + flagship.col);
-  c.jump(flagship);
+  jumpTo(c, flagship);
   endFight(c, { ours: noneLeft(c), theirs: c.fight!.teamFleets[1].map((s) => s.crew) });
   keep();
   c.takeBack();
@@ -259,7 +262,7 @@ function lostOf(saved: CampaignState): string[] {
 /** A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more. */
 function allowOtherCrews(was: CampaignState, now: CampaignState, c: Campaign): void {
   const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])],
-    full = c.allShips.map((ship) => c.builtAs(ship).crew);
+    full = allShips(c).map((ship) => builtAs(c, ship).crew);
   for (const [i, ship] of shipsOf(was).entries()) {
     const { crew } = shipsOf(now)[i];
     if (was.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
@@ -330,8 +333,8 @@ for (const damaged of ['waiting', 'acesLost'])
     const { state } = Campaign.start(rules, ships, 1, upgrades);
     state.fleet[0].wins = 9;
     const c = parseCampaign(JSON.stringify({ ...state, [damaged]: null }), rules, ships, upgrades)!;
-    c.boardWaitingAces();
-    assert.ok(c.honourAll()[0].name);
+    boardWaitingAces(c);
+    assert.ok(honourAll(c)[0].name);
   });
 
 /** A campaign in its third fight, as it was saved when fights were called battles. */

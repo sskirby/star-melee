@@ -18,6 +18,7 @@ import type { Page } from '@playwright/test';
 import { arkHex, changeGame, endTurnSpots, spot, turnOf } from './campaign.set-up.ts';
 import type { PlayerNumber } from '../../src/config/players.ts';
 import type { ShipNumber } from '../../src/sim/world/seats.ts';
+import { shortOf } from '../../src/campaign/fleet.ts';
 
 const fleetSize = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.fleet.length);
 
@@ -263,7 +264,7 @@ async function leadAndCrew(page: Page): Promise<void> {
   expect(
     await page.evaluate(() => {
       const c = window.starMelee.campaign.run!;
-      return c.state.fleet.map((f) => c.shortOf(f));
+      return c.state.fleet.map((f) => shortOf(c, f));
     }),
   ).toEqual([0, 0, 0, 0]);
 }

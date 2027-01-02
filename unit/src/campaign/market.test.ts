@@ -12,6 +12,10 @@ import { readJson } from '../../support/helpers.ts';
 import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignMarket } from '../../../src/config/campaign-types.ts';
+import { moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
+import { learnBlueprint } from '../../../src/campaign/blueprints.ts';
+import { canBuild } from '../../../src/campaign/fleet.ts';
+import { probesAboard, sendProbe } from '../../../src/campaign/probes.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -38,7 +42,7 @@ function trading(over: Partial<CampaignMarket> = {}, seed = 1): Campaign {
     { row, col } = c.state.places[0],
     beside = c.freeHexes.find((h) => h.row === row && Math.abs(h.col - col) === 1)!;
   c.state.ark = beside;
-  assert.ok(c.move({ row, col }));
+  assert.ok(moveArk(c, { row, col }));
   Object.assign(c.state, { metal: 500, crew: 500 });
   return c;
 }
@@ -151,7 +155,7 @@ test('the ships that were built from a blueprint stay when it is swapped', () =>
 
 test("a ship can't be built from a blueprint that was given away", () => {
   const { c, mine } = swappedOne();
-  assert.equal(c.canBuild(mine), false);
+  assert.equal(canBuild(c, mine), false);
 });
 
 test('a blueprint can be had from the table only once', () => {
@@ -235,9 +239,9 @@ test('whoever buys a mod may pick one of three', () => {
 
 test("a probe that is bought is the ark's", () => {
   const { c, probe } = fullShop(),
-    { left } = c.probes;
+    { left } = probesAboard(c);
   assert.equal(buy(c, probe)!.probes, 1);
-  assert.equal(c.probes.left, left + 1);
+  assert.equal(probesAboard(c).left, left + 1);
 });
 
 test('each thing in the shop is paid for, and bought crew come aboard', () => {
@@ -269,7 +273,7 @@ test("nothing is sold that is not this market's", () => {
 
 test('what the ark has found elsewhere is not sold to it', () => {
   const { c, ship, pick } = shipAndModForSale();
-  c.learnFrom(ship.gives.blueprint!);
+  learnBlueprint(c, ship.gives.blueprint!);
   equip(c, ALL_MODS);
   assert.deepEqual([canBuy(c, ship), canBuy(c, pick), c.state.metal], [false, false, 500]);
 });
@@ -328,7 +332,7 @@ test('with every blueprint and mod there is, the market has other things left', 
 /** The ark has swapped metal for crew, and taken the deal. */
 function hasTraded() {
   const c = trading(),
-    movesBefore = c.movesLeft;
+    movesBefore = movesLeft(c);
   swapGoods(c, 0);
   buy(c, stalls(c).deal!);
   return { c, movesBefore };
@@ -336,7 +340,7 @@ function hasTraded() {
 
 test("trading takes none of the ark's time", () => {
   const { c, movesBefore } = hasTraded();
-  assert.deepEqual([c.movesLeft, c.state.acted, c.state.places.length, c.state.alarm], [movesBefore, false, 1, 0]);
+  assert.deepEqual([movesLeft(c), c.state.acted, c.state.places.length, c.state.alarm], [movesBefore, false, 1, 0]);
 });
 
 test('the market stays open after a trade, also once the work of the turn is done', () => {
@@ -420,7 +424,7 @@ test("an ark that is caught at the market finds the next turn's deal there after
 });
 
 /** Sends a probe one way, or the other if the ark is at that edge of the map. */
-const sendOne = (c: Campaign) => assert.ok(c.sendProbe(0) ?? c.sendProbe(3));
+const sendOne = (c: Campaign) => assert.ok(sendProbe(c, 0) ?? sendProbe(c, 3));
 
 /** The ark has sent one of its own probes, and a turn later bought one. `next` is the turn on which another is ready. */
 function probeBought() {
@@ -428,7 +432,7 @@ function probeBought() {
     { every } = c.rules.probes,
     own = c.ark.probes;
   sendOne(c);
-  const { next } = c.probes;
+  const { next } = probesAboard(c);
   c.endTurn();
   assert.ok(buy(c, lotWith(c, 'probes')));
   return { c, own, next, every };
@@ -442,24 +446,24 @@ function probeReady() {
 
 test("bought probes come on top of the ark's own", () => {
   const { c, own, next } = probeBought();
-  assert.deepEqual(c.probes, { left: own, next, extra: 1 });
+  assert.deepEqual(probesAboard(c), { left: own, next, extra: 1 });
 });
 
 test('a bought probe is sent first, and the one that is under way is as far as it was', () => {
   const { c, own, next } = probeBought();
   sendOne(c);
-  assert.deepEqual(c.probes, { left: own - 1, next, extra: 0 });
+  assert.deepEqual(probesAboard(c), { left: own - 1, next, extra: 0 });
 });
 
 test("a probe of the ark's own is ready in its time, on top of a bought one", () => {
   const { c, own, next, every } = probeReady();
-  assert.deepEqual(c.probes, { left: own + 1, next: next + every, extra: 1 });
+  assert.deepEqual(probesAboard(c), { left: own + 1, next: next + every, extra: 1 });
 });
 
 test('no more probes are ready before the next one is due', () => {
   const { c, own } = probeReady();
   c.endTurn();
-  assert.equal(c.probes.left, own + 1);
+  assert.equal(probesAboard(c).left, own + 1);
 });
 
 test('a campaign with a bought probe is kept', () => {
@@ -490,7 +494,7 @@ test('something that brings more than one thing says so', () => {
 test('something that brings more than one thing is for sale until the ark has it all', () => {
   const { c, deal, blueprint } = bundle();
   delete c.state.modOffers;
-  c.learnFrom(blueprint);
+  learnBlueprint(c, blueprint);
   assert.deepEqual(buy(c, deal)!.blueprints, []);
   assert.deepEqual(
     [c.state.crew, modChoices(c).length, c.state.blueprints.filter((id) => id === blueprint).length],

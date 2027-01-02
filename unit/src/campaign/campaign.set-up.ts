@@ -11,6 +11,7 @@ import type { ShipSignature } from '../../../src/config/types.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { wellEquipped } from './equipped.ts';
+import { moveArk } from '../../../src/campaign/ark-moves.ts';
 
 const loaded = loadConfig(readJson);
 export const {
@@ -109,7 +110,7 @@ export const readUpgraded = (c: Campaign, over: object = {}): Campaign | null =>
 /** What came of doing the first thing at the place. */
 export const cameOfAct = (c: Campaign): Outcome => c.act(0) as Outcome;
 /** What came of the ark's move to this hex. */
-export const cameOfMove = (c: Campaign, to: Hex): Outcome => c.move(to) as Outcome;
+export const cameOfMove = (c: Campaign, to: Hex): Outcome => moveArk(c, to) as Outcome;
 /** Ends the turn, and returns what the Dominion's ships did. */
 export const turnNews = (c: Campaign): DominionNews => c.endTurn() as DominionNews;
 /** Ends so many turns, and returns what `look` sees after each. */

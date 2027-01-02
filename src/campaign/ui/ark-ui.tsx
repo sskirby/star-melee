@@ -35,6 +35,7 @@ import type { ArkMod } from '../../config/campaign-types.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { type MapProps, SMALL, ShipPicture, Improvements } from './campaign-parts.tsx';
 import { news } from './campaign-news.ts';
+import { canImprove, improvementChoices, improvementsOn, isGrafted, roomLeft } from '../blueprints.ts';
 
 type GameProps = { g: Game };
 
@@ -232,7 +233,7 @@ const Pips = ({ level, of }: { level: number; of: number }) => (
 
 /** The improvements there are to choose from, and the blueprints that can get the one that is picked. */
 export function ImproveList({ g, c }: MapProps) {
-  const { choices } = c,
+  const choices = improvementChoices(c),
     picked = choices.find((one) => one.id === g.campaign.improving);
   const ships = c.state.blueprints
     .filter((id) => (!picked?.signature || picked.signature.ship === id) && picked?.graft?.from.id !== id)
@@ -309,13 +310,13 @@ function ImprovementChoice({ g, one, picked }: GameProps & { one: Improvement; p
 
 /** A blueprint that may get the improvement that is picked. */
 function ShipToImprove({ g, c, s, one }: MapProps & { s: ShipConfig; one: Improvement }) {
-  const may = c.canImprove(s.id, one.id),
-    left = c.roomLeft(s.id);
+  const may = canImprove(c, s.id, one.id),
+    left = roomLeft(c, s.id);
   const placeForIt = () =>
     one.graft ? `In place of ${s.secondary?.name || 'its own special'}` : `Room for ${left} more`;
   const note = may
     ? placeForIt()
-    : whyNotImproved(c.ships.find((own) => own.id === s.id)!, one, c.improvementsOf(s.id), left, c.isGrafted(s.id));
+    : whyNotImproved(c.ships.find((own) => own.id === s.id)!, one, improvementsOn(c, s.id), left, isGrafted(c, s.id));
   return (
     <Card data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
       <ShipPicture g={g} s={s} className="size-9 phone:size-7" />

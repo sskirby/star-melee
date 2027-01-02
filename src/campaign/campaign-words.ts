@@ -3,16 +3,11 @@
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
-  canHear,
-  choose,
   cardOf,
   couldBe,
-  giveFor,
   handsFull,
-  hasFoes,
   hasSpot,
   lacksShip,
-  lend,
   mayFight,
   mayGive,
   mayLend,
@@ -22,16 +17,13 @@ import {
   questText,
   roundsOf,
   stepOf,
-  takeReading,
   tellsMore,
-  toLend,
-  walkAway,
   withNames,
   type QuestNews,
   type QuestState,
 } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
-import { captainOf, duelOf, placesToTell, type RivalNews, shipTrade } from './rival.ts';
+import { captainOf, duelOf, placesToTell, type RivalNews } from './rival.ts';
 import {
   factionCard,
   type FactionState,
@@ -49,7 +41,6 @@ import {
 } from './factions.ts';
 import { leftInLastArk, lastArkRulesOut } from './last-ark.ts';
 import { trialOf } from './vault.ts';
-import { kindsOf, type StepKind } from '../config/campaign-rules.ts';
 import { listed, counted } from '../maths/util.ts';
 import {
   difficultyOf,
@@ -59,7 +50,6 @@ import {
   type FleetShip,
   type Outcome,
   type Place,
-  type Scanned,
 } from './campaign.ts';
 import { guardsOwner, surelyGuarded } from './guards.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
@@ -79,6 +69,12 @@ import type {
 } from '../config/campaign-types.ts';
 import type { ShipConfig, Skill } from '../config/types.ts';
 import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
+import { newAce, perksOfAce, sharedPerk } from './aces.ts';
+import { isCharted, jumpWait, movesLeft, slowedNow, waysInReach } from './ark-moves.ts';
+import { type Scanned, improvementsOn } from './blueprints.ts';
+import { allShips, builtAs, builtOf } from './fleet.ts';
+import { probeWayToward } from './probes.ts';
+import { type MapAction, actionsAt } from './map-actions.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -94,8 +90,8 @@ export const picksText = (c: Campaign): string =>
   JSON.stringify([
     c.state.modOffers,
     c.state.offers,
-    c.newAce?.ship.name,
-    c.newAce?.perks.map((p) => p.id),
+    newAce(c)?.ship.name,
+    newAce(c)?.perks.map((p) => p.id),
     shipPick(c)?.ships.map((s) => s.id),
   ]);
 
@@ -132,9 +128,12 @@ export function modText(c: Campaign, { levels }: ArkMod, level: number): string 
 }
 /** How things stand with a mod of the ark's that isn't always ready, or whose use changes with the fleet. '' for any other. */
 export function modNow(c: Campaign, { levels: [{ takesBack, jumps, sharesPerk }] }: ArkMod): string {
-  if (sharesPerk) return c.sharedPerk ? `Now: ${c.sharedPerk.name}.` : 'You have no ace with a perk yet.';
+  if (sharesPerk) {
+    const perk = sharedPerk(c);
+    return perk ? `Now: ${perk.name}.` : 'You have no ace with a perk yet.';
+  }
   if (takesBack) return readyText(c.takeBackWait);
-  return jumps ? readyText(c.jumpWait) : '';
+  return jumps ? readyText(jumpWait(c)) : '';
 }
 /** `wait`: in turns, null if it is ready, or false if it isn't aboard. */
 function readyText(wait: number | null | false): string {
@@ -301,8 +300,10 @@ function leftText(c: Campaign, place: Place, i: number): string {
 }
 
 /** Does this option only tell of places, with none left to tell of? */
-const nothingToTell = (c: Campaign, { tells, guards, gives, uncovers, calms, slows, holds }: CampaignOption): boolean =>
-  !!tells && !guards && !gives && !uncovers && !calms && !slows && !holds && !placesToTell(c, tells).length;
+export const nothingToTell = (
+  c: Campaign,
+  { tells, guards, gives, uncovers, calms, slows, holds }: CampaignOption,
+): boolean => !!tells && !guards && !gives && !uncovers && !calms && !slows && !holds && !placesToTell(c, tells).length;
 
 /** Is this option a duel with a captain who isn't the Dominion's? */
 const guardedByCaptain = (c: Campaign, place: Place, i: number): boolean => duelOf(c, place) === i;
@@ -446,7 +447,7 @@ function headedFacts(c: Campaign, place: Mover): [string, string][] {
 function goingFacts(c: Campaign, at: Hex): [string, string][] {
   const { heading } = c.terrain.find((t) => t.heading && t.hexes.some((h) => sameHex(h, at))) ?? {};
   return [
-    ...(c.isCharted(at) ? [['Leads to', 'the one at the other end of the dotted line'] as [string, string]] : []),
+    ...(isCharted(c, at) ? [['Leads to', 'the one at the other end of the dotted line'] as [string, string]] : []),
     ...(heading ? [['Drifts', heading > 0 ? 'to the right' : 'to the left'] as [string, string]] : []),
   ];
 }
@@ -473,7 +474,7 @@ const workFacts = (c: Campaign, place: Place): [string, string][] => [
 function captainFacts(c: Campaign, place: Place): [string, string][] {
   const captain = captainOf(c, place),
     ship = c.ships.find((s) => s.id === captain?.id),
-    [perk] = captain ? c.perksOf(captain) : [];
+    [perk] = captain ? perksOfAce(c, captain) : [];
   return ship ? [['Flies', `the ${ship.name}${perk ? `: ${lowerFirst(perk.description)}` : ''}`]] : [];
 }
 
@@ -866,120 +867,6 @@ function platformFacts(c: Campaign, place: Place): [string, string][] {
     : mines;
 }
 
-/** A button of the map: `run` is what it does to the campaign (CampaignMode.onMap). */
-export interface MapAction {
-  id: string;
-  label: string;
-  /** Leads to a fight, at once. */
-  fights?: boolean;
-  /** Opens this list, and does nothing to the campaign (CampaignMode.doOnMap). */
-  opens?: 'market' | 'rival';
-  run: (c: Campaign) => unknown;
-}
-
-/** The fight that was just lost is on again (CampaignMode.takeBack). */
-export const TAKE_BACK: MapAction = {
-  id: 'take-back',
-  label: 'Take back the lost fight',
-  fights: true,
-  run: (c) => c.takeBack(),
-};
-
-const ATTACK: MapAction = {
-  id: 'flagship',
-  label: 'Attack the flagship',
-  fights: true,
-  run: (c) => c.attackFlagship(),
-};
-
-/** What can be done about this hex now. The first is what Space does. `probing`: the player is picking a way for a probe. */
-export function actionsAt(c: Campaign, at: Hex, { probing = false }: { probing?: boolean } = {}): MapAction[] {
-  const { state } = c,
-    here = sameHex(at, state.ark);
-  if (state.over) return [];
-  if (state.fight)
-    return [
-      { id: 'fight', label: patrolThatCaught(c) ? 'Fight them off' : 'Start the fight', fights: true, run: () => null },
-    ];
-  if (probing)
-    return here || !c.canProbe
-      ? []
-      : [{ id: 'probe', label: 'Send it this way', run: (x) => x.sendProbe(x.probeWayToward(at)) }];
-  const foes = c.knownFoesAt(at);
-  if (c.canMove(at)) return [moveAction(c, at, foes)];
-  if (c.canJump(at)) return [jumpAction(at, foes)];
-  if (!here) return [];
-  return [
-    ...questsHere(c).flatMap((q) => questActions(c, q)),
-    ...(c.canAttackFlagship && state.fleet.length ? [ATTACK] : []),
-    ...c.options.flatMap((o, i) => optionActions(c, o, i)),
-    ...marketActions(c),
-    ...wayThroughActions(c),
-    ...readingActions(c), // (after the way through, which it would close: it is the ark's work for the turn)
-    ...(c.canTakeBack ? [TAKE_BACK] : []),
-  ];
-}
-
-/** The ark moves to a hex. `foes`: who the player knows it meets there. */
-function moveAction(c: Campaign, at: Hex, foes: Place | 'flagship' | undefined): MapAction {
-  return { id: 'move', label: moveLabel(c, foes), fights: !!foes, run: (x) => x.move(at) };
-}
-function moveLabel(c: Campaign, foes: Place | 'flagship' | undefined): string {
-  if (foes === 'flagship') return ATTACK.label;
-  return foes ? c.kindOf(foes).options.find((_, i) => foes.guards[i].length)!.name : 'Move here';
-}
-
-/** The ark jumps to a hex. */
-function jumpAction(at: Hex, foes: Place | 'flagship' | undefined): MapAction {
-  return { id: 'jump', label: jumpLabel(foes), fights: !!foes, run: (x) => x.jump(at) };
-}
-function jumpLabel(foes: Place | 'flagship' | undefined): string {
-  if (foes === 'flagship') return 'Jump in and attack the flagship';
-  return foes ? 'Jump in and fight' : 'Jump here';
-}
-
-/** The button for an option of the place where the ark is, if there is one to press. */
-function optionActions(c: Campaign, o: CampaignOption, i: number): MapAction[] {
-  if (o.trades) return shipTrade(c) ? [{ id: 'trade-ships', label: o.name, opens: 'rival', run: () => null }] : [];
-  if (isShut(c, o, i)) return [];
-  const fights = surelyGuarded(c.options, i) && c.here!.guards[i].length > 0;
-  return [{ id: `option-${i}`, label: o.name, fights, run: (x) => x.act(i) }];
-}
-
-/** Is an option of the place where the ark is out of the question? (The market has a button of its own.) */
-const isShut = (c: Campaign, o: CampaignOption, i: number) =>
-  c.needsShips(i) ||
-  lastArkRulesOut(c, c.here!, i) ||
-  nothingToTell(c, o) ||
-  o.market ||
-  (o.quest && (!c.here!.quest || handsFull(c)));
-
-/** The button that opens the market where the ark is. */
-function marketActions(c: Campaign): MapAction[] {
-  if (!marketOf(c)) return [];
-  const { name } = c.kindOf(c.here!).options.find((o) => o.market)!;
-  return [{ id: 'trade', label: name, opens: 'market', run: () => null }];
-}
-
-/** The button for the gate or the black hole where the ark is. */
-function wayThroughActions(c: Campaign): MapAction[] {
-  if (!c.exit) return [];
-  const label = c.exit.through === 'gate' ? 'Go through the gate' : 'Go back through';
-  return [{ id: 'through', label, run: (x) => x.goThrough() }];
-}
-
-/** The buttons for the signals that the ark can take a reading of where it is. */
-function readingActions(c: Campaign): MapAction[] {
-  const several = questsOf(c).filter((one) => one.signal).length > 1;
-  return canHear(c).map(
-    (q): MapAction => ({
-      id: `read-${q.id}`,
-      label: several ? `Take a reading: ${cardOf(c, q.id).name}` : 'Take a reading',
-      run: (x) => takeReading(x, q),
-    }),
-  );
-}
-
 /** How far a fight of several rounds is, and how the ship is that flies them. */
 function roundFacts(c: Campaign, q: QuestState): [string, string][] {
   const of = roundsOf(c, q),
@@ -991,75 +878,11 @@ function roundFacts(c: Campaign, q: QuestState): [string, string][] {
   ];
 }
 export const enteredText = (c: Campaign, ship: FleetShip): string =>
-  `${theShip(ship.name, shipName(c, ship.id))}, ${ship.crew} of ${c.builtAs(ship).crew} crew`;
+  `${theShip(ship.name, shipName(c, ship.id))}, ${ship.crew} of ${builtAs(c, ship).crew} crew`;
 
-const shipName = (c: Campaign, id: string): string => c.ships.find((s) => s.id === id)!.name;
+export const shipName = (c: Campaign, id: string): string => c.ships.find((s) => s.id === id)!.name;
 /** A ship within a sentence, with its ace's name if it has one. */
-const theShip = (ace: string | undefined, kind: string): string => `${ace ? `${ace}, the ` : 'the '}${kind}`;
-
-/** What can be done for a quest where the ark is. (A tweak may have given its step a second kind since it was called for: only the first of STEP_ACTIONS counts then.) */
-function questActions(c: Campaign, q: QuestState): MapAction[] {
-  const kinds = kindsOf(stepOf(c, q)),
-    kind = (Object.keys(STEP_ACTIONS) as StepKind[]).find((one) => kinds.includes(one));
-  return kind ? STEP_ACTIONS[kind](c, q) : [];
-}
-
-/** ...in each kind of step. None in those that are done by going somewhere, or by waiting. */
-const STEP_ACTIONS: Readonly<Record<StepKind, (c: Campaign, q: QuestState) => MapAction[]>> = {
-  fight: fightActions,
-  give: giveActions,
-  lend: lendActions,
-  choose: endingActions,
-  go: () => [],
-  track: () => [],
-  hold: () => [],
-};
-
-/** To fight for a quest, and to walk away from its rounds. */
-function fightActions(c: Campaign, q: QuestState): MapAction[] {
-  return [
-    ...(mayFight(c, q)
-      ? [
-          {
-            id: `quest-${q.id}`,
-            label: questText(c, q, stepOf(c, q).fight!.name),
-            fights: hasFoes(c, q),
-            run: (x: Campaign) => x.fightFor(q),
-          },
-        ]
-      : []),
-    ...(q.entered && c.canDoQuests
-      ? [{ id: `leave-${q.id}`, label: 'Walk away with your ship', run: (x: Campaign) => walkAway(x, q) }]
-      : []),
-  ];
-}
-
-/** To hand over what a quest asks for. */
-function giveActions(c: Campaign, q: QuestState): MapAction[] {
-  if (!mayGive(c, q)) return [];
-  const give = stepOf(c, q).give!;
-  const label = `${questText(c, q, give.name)}${goodsText(give) && ` (${goodsText(give)})`}`;
-  return [{ id: `quest-${q.id}`, label, run: (x) => giveFor(x, q) ?? true }];
-}
-
-/** To lend a quest one of the kinds of ship in the fleet. */
-function lendActions(c: Campaign, q: QuestState): MapAction[] {
-  if (!mayLend(c)) return [];
-  return [...new Set(c.state.fleet.map((s) => s.id))].reverse().map((id) => ({
-    id: `lend-${id}`,
-    label: `Lend ${theShip(toLend(c, id)?.name, shipName(c, id))}`,
-    run: (x) => lend(x, q, id),
-  }));
-}
-
-/** To choose how a quest ends. */
-function endingActions(c: Campaign, q: QuestState): MapAction[] {
-  return stepOf(c, q).choose!.map((e, i) => ({
-    id: `quest-${q.id}-${i}`,
-    label: questText(c, q, e.name),
-    run: (x) => choose(x, q, i),
-  }));
-}
+export const theShip = (ace: string | undefined, kind: string): string => `${ace ? `${ace}, the ` : 'the '}${kind}`;
 
 /** What something at the market is called, and what it is. */
 export function lotText(
@@ -1111,7 +934,7 @@ export const END_TURN: MapAction = { id: 'end', label: 'End turn', run: (c) => c
 export const mayEndTurn = (c: Campaign): boolean => !c.state.fight && !c.state.over;
 /** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. (Not for a probe or a jump that is ready: it still is in the next turn.) */
 export const hasWorkLeft = (c: Campaign): boolean =>
-  mayEndTurn(c) && (c.reach.size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
+  mayEndTurn(c) && (waysInReach(c).size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
 
 /** The six ways of a probe, as `Campaign.probeWay` counts them. */
 const WAY_NAMES = [
@@ -1126,7 +949,7 @@ export const PROBE_TEXT =
   'It flies straight and uncovers every hex it crosses, until it runs into something. Pick one of the six ways on the map.';
 /** The way that is picked for a probe, for a screen reader. '' for none yet. */
 export const probeWayText = (c: Campaign, at: Hex): string =>
-  sameHex(at, c.state.ark) ? '' : `It goes ${WAY_NAMES[c.probeWayToward(at)]}.`;
+  sameHex(at, c.state.ark) ? '' : `It goes ${WAY_NAMES[probeWayToward(c, at)]}.`;
 
 /** Why there is no button for a hex, where the player may wonder. */
 export function whyNot(c: Campaign, at: Hex): string {
@@ -1141,12 +964,12 @@ export function whyNot(c: Campaign, at: Hex): string {
   if (c.options.some((o) => o.quest) && c.here!.quest && here && handsFull(c))
     return `You have ${c.rules.quests.carried} quests already, and that is as many as the ark can take on.`;
   if (state.fight || state.over || actionsAt(c, at).length) return '';
-  if (state.acted && !c.movesLeft) return 'The ark has done its work for this turn.';
+  if (state.acted && !movesLeft(c)) return 'The ark has done its work for this turn.';
   if (here) return '';
   if (c.isSeen(at) && c.terrainAt(at).some((t) => t.blocks)) return ''; // (which says so)
   if (!state.fleet.length && c.knownFoesAt(at))
     return "You have no ships to fight them with, and the ark can't get past them.";
-  if (hexDistance(state.ark, at) <= c.movesLeft) return 'There is no way there that short.';
+  if (hexDistance(state.ark, at) <= movesLeft(c)) return 'There is no way there that short.';
   if (state.stuck) return 'The ark is among the rocks, and goes no further this turn.';
   return tooFarText(c, at);
 }
@@ -1159,12 +982,14 @@ const lacksShipsHere = (c: Campaign, quests: readonly QuestState[]): boolean =>
 
 /** Why the ark can't get as far as a hex this turn, and when it could jump there. */
 function tooFarText(c: Campaign, at: Hex): string {
-  const { movesLeft, slowed } = c,
-    far = movesLeft
-      ? `Too far for this turn: the ark can go ${counted(movesLeft, 'more hex', 'more hexes')}.`
+  const left = movesLeft(c),
+    slowed = slowedNow(c),
+    far = left
+      ? `Too far for this turn: the ark can go ${counted(left, 'more hex', 'more hexes')}.`
       : "The ark can't go any further this turn.",
     slow = slowed ? ` It is slowed down for this turn${slowed.turns > 1 ? ` and ${slowed.turns - 1} more` : ''}.` : '',
-    jump = c.jumpWait && c.isSeen(at) ? ` It can jump again in ${turnsText(c.jumpWait)}.` : '';
+    wait = jumpWait(c),
+    jump = wait && c.isSeen(at) ? ` It can jump again in ${turnsText(wait)}.` : '';
   return `${far}${slow}${jump}`;
 }
 
@@ -1415,7 +1240,7 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
       ['Dominion worlds freed', worlds.length && `${worlds.filter((p) => p.ours).length} of ${worlds.length}`],
       ['Trust won', listed(trust)],
       ['Quests finished', state.questsDone && String(state.questsDone)],
-      ['Ships', `${c.allShips.length} left, ${shipsLost(state)} lost`],
+      ['Ships', `${allShips(c).length} left, ${shipsLost(state)} lost`],
       ['Aces', someOf(aces)],
       ['Aces lost', someOf(acesLost)],
     ] as [string, string | 0 | undefined][]
@@ -1424,7 +1249,7 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
 
 /** The aces of the fleet, with their ships, and those who wait for one. */
 const aceNames = (c: Campaign): string[] => [
-  ...c.allShips.flatMap((s) => (s.name ? [`${s.name} (${shipName(c, s.id)})`] : [])),
+  ...allShips(c).flatMap((s) => (s.name ? [`${s.name} (${shipName(c, s.id)})`] : [])),
   ...(c.state.waiting ?? []).map((p) => p.name!),
 ];
 
@@ -1476,14 +1301,14 @@ export function shipCard(
     one = at?.id === id ? at : undefined,
     size = mode === 'campaign' ? sizeText(rules, id) : '';
   if (!ark) return { ship: mode === 'campaign' ? sized(rules, plain) : plain, top: size ? [size] : [] };
-  const ship = one ? ark.builtAs(one) : ark.builtOf(id);
+  const ship = one ? builtAs(ark, one) : builtOf(ark, id);
   return {
     ship,
     top: [
       size,
       one?.name ? plain.name : '',
-      ...(one ? ark.perksOf(one) : []).map((p) => p.name),
-      ...ark.improvementsOf(id).map((i) => i.name),
+      ...(one ? perksOfAce(ark, one) : []).map((p) => p.name),
+      ...improvementsOn(ark, id).map((i) => i.name),
     ].filter(Boolean),
   };
 }

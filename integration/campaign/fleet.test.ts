@@ -20,6 +20,9 @@ import {
 import { ODD_SHIP } from '../support/odd-ship.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import { honourAll, newAce } from '../../src/campaign/aces.ts';
+import { improveBlueprint } from '../../src/campaign/blueprints.ts';
+import { buildShip, builtAs, builtOf, putFirst } from '../../src/campaign/fleet.ts';
 
 /** Whether a button of the fleet, or of what has the id `within`, is called this, for a screen reader. */
 const isCalled = (p: BareGame, name: string, within = 'fleet'): boolean =>
@@ -39,7 +42,7 @@ function holding(p: BareGame, c: Campaign, metal: number, crew: number): void {
 async function docksFull() {
   const { p, c } = await buildList();
   c.state.metal = c.state.crew = 500;
-  for (let i = 0; i < 5; i++) p.game.campaign.onMap((x) => x.build('iron_swarm'));
+  for (let i = 0; i < 5; i++) p.game.campaign.onMap((x) => buildShip(x, 'iron_swarm'));
   return { p, c };
 }
 
@@ -50,7 +53,7 @@ test('the list of ships to build tells the free docks and what each ship takes',
 
 test('a ship that is built joins the fleet', async () => {
   const { p, c } = await buildList();
-  p.game.campaign.onMap((x) => x.build('iron_swarm'));
+  p.game.campaign.onMap((x) => buildShip(x, 'iron_swarm'));
   assert.equal(c.state.fleet.length, 4);
 });
 
@@ -175,7 +178,7 @@ const namesInDocks = (p: BareGame) => [...p.html('id="docks"').matchAll(/title="
 
 test('the ships that are built are seen in the docks', async () => {
   const { p, game } = await readyToBuild();
-  for (let i = 0; i < 3; i++) game.campaign.onMap((x) => x.build('iron_swarm'));
+  for (let i = 0; i < 3; i++) game.campaign.onMap((x) => buildShip(x, 'iron_swarm'));
   game.campaign.showList(null);
   game.campaign.showList('ships');
   assert.deepEqual(namesInDocks(p).slice(3), ['Iron Swarm', 'Iron Swarm', 'Iron Swarm']);
@@ -192,7 +195,7 @@ async function leadChanged() {
     { p } = s;
   const [, brawler] = p.game.campaign.run!.state.fleet,
     came = p.text('map-news'); // (read again from what is kept)
-  p.game.campaign.onFleet((x) => x.lead(brawler));
+  p.game.campaign.onFleet((x) => putFirst(x, brawler));
   return { ...s, came };
 }
 
@@ -213,7 +216,7 @@ async function crewing() {
     all = () => p.buttons('fleet').filter((b) => b.startsWith('Crew all'));
   const lost = (...crew: number[]) => {
     fleet.forEach((f, i) => {
-      f.crew = c.builtOf(f.id).crew - (crew[i] ?? 0);
+      f.crew = builtOf(c, f.id).crew - (crew[i] ?? 0);
     });
     p.game.render();
   };
@@ -326,7 +329,7 @@ async function perkPicked() {
     { p, c } = s;
   p.press('Escape');
   p.game.campaign.showList('ace');
-  const [perk] = c.newAce!.perks;
+  const [perk] = newAce(c)!.perks;
   p.game.campaign.choosePerk(perk.id);
   return { ...s, perk };
 }
@@ -334,8 +337,8 @@ async function perkPicked() {
 async function allPerksPicked() {
   const s = await perkPicked(),
     { p, c } = s;
-  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
-  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
+  p.game.campaign.choosePerk(newAce(c)!.perks[0].id);
+  p.game.campaign.choosePerk(newAce(c)!.perks[0].id);
   return s;
 }
 
@@ -371,7 +374,7 @@ test('the perks are said to be for the next ace once one is picked, so a double 
   const { p, c } = await perkPicked();
   assert.deepEqual(
     saidToBeFor(p),
-    c.newAce!.perks.map(() => c.newAce!.ship.name),
+    newAce(c)!.perks.map(() => newAce(c)!.ship.name),
   );
 });
 
@@ -541,7 +544,7 @@ for (const [school, says] of [
 test('the crew button of a ship says which ship, for a screen reader', async () => {
   const { p, c, lost } = await crewing();
   lost(0, 3);
-  assert.ok(isCalled(p, `Crew +3, ${c.builtAs(c.state.fleet[1]).name}`));
+  assert.ok(isCalled(p, `Crew +3, ${builtAs(c, c.state.fleet[1]).name}`));
 });
 
 /** A second ship of the second one's kind, and the second has lost some crew. */
@@ -549,7 +552,7 @@ async function twoOfAKind() {
   const s = await crewing();
   s.c.state.fleet.push({ ...s.c.state.fleet[1] });
   s.lost(0, 3);
-  return { ...s, kind: s.c.builtAs(s.c.state.fleet[1]).name };
+  return { ...s, kind: builtAs(s.c, s.c.state.fleet[1]).name };
 }
 
 for (const [button, name] of [
@@ -583,14 +586,14 @@ const TWICE: Record<string, [(c: Campaign) => void, (p: BareGame, c: Campaign) =
     (c) => {
       c.state.offers = [['bunks', 'armor', 'mass'], ['engine']];
     },
-    (_p, c) => c.improve(c.state.fleet[0].id, 'armor'),
+    (_p, c) => improveBlueprint(c, c.state.fleet[0].id, 'armor'),
   ],
   'a perk for the same ace': [
     (c) => {
       c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks);
-      c.honourAll();
+      honourAll(c);
     },
-    (p, c) => p.game.campaign.choosePerk(c.newAce!.perks[0].id),
+    (p, c) => p.game.campaign.choosePerk(newAce(c)!.perks[0].id),
   ],
   'a perk for one of two aces that are offered the same': [
     (c) => {

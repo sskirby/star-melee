@@ -17,6 +17,9 @@ import { AcePanel, PickPanel, MarketPanel, TradePanel } from './trade-ui.tsx';
 import { CampaignPanel } from './campaign-menu.tsx';
 import { keptCampaignNews, campaignNews, unlockedText } from './campaign-news.ts';
 import { campaignResult, CampaignOver, Recap } from './campaign-result.tsx';
+import { newAce } from '../aces.ts';
+import { improvementChoices } from '../blueprints.ts';
+import { probesAboard } from '../probes.ts';
 
 type GameProps = { g: Game };
 
@@ -94,11 +97,12 @@ function usePanel(g: Game) {
     shown.current = { showing, ark };
     const gone = !!had && !had.isConnected;
     if (list === 'probe') {
-      if (gone) forProbe.current = c!.probes.left;
+      if (gone) forProbe.current = probesAboard(c!).left;
       return;
     }
     const back =
-      forProbe.current === c?.probes.left &&
+      !!c &&
+      forProbe.current === probesAboard(c).left &&
       document.activeElement === document.body &&
       !document.documentElement.dataset.pointer;
     forProbe.current = null;
@@ -124,11 +128,11 @@ function PanelContent({ g, c }: MapProps) {
   const { list, improving, probing } = g.campaign;
   if (list === 'ships') return <BuildList g={g} c={c} />;
   if (list === 'ark') return <ArkList g={g} c={c} />;
-  if (list === 'ace' && c.newAce) return <AcePanel g={g} c={c} />;
+  if (list === 'ace' && newAce(c)) return <AcePanel g={g} c={c} />;
   if (list === 'pick' && shipPick(c)) return <PickPanel g={g} c={c} />;
   if (list === 'market' && marketOf(c)) return <MarketPanel g={g} c={c} />;
   if (list === 'rival' && shipTrade(c)) return <TradePanel g={g} c={c} />;
-  if (improving !== null && c.choices.length > 0) return <ImproveList g={g} c={c} />;
+  if (improving !== null && improvementChoices(c).length > 0) return <ImproveList g={g} c={c} />;
   return probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />;
 }
 

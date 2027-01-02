@@ -19,6 +19,7 @@ import {
 } from '../support/campaign-game.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import { PLAYER_1 } from '../../src/config/players.ts';
+import { buildShip } from '../../src/campaign/fleet.ts';
 
 /** A campaign that was set off on from the menu, and left for the menu again. */
 async function backOnTheMenu(): Promise<BareGame> {
@@ -83,7 +84,7 @@ test('Continue goes on with the campaign that is under way', async () => {
 
 test('a campaign goes on where it was after the page is closed', async () => {
   const { p, c } = await campaign();
-  p.game.campaign.onMap((x) => x.build('iron_swarm'));
+  p.game.campaign.onMap((x) => buildShip(x, 'iron_swarm'));
   const again = await reopened();
   assert.deepEqual(again.game.campaign.kept!.state, c.state);
 });
