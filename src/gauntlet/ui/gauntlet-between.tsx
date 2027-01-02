@@ -210,7 +210,7 @@ export function useStrayPressGuard(g: Game): Press {
     onClick: (e) => {
       const { nativeEvent: click } = e,
         byTouch = 'pointerType' in click && click.pointerType === 'touch';
-      if (g.goingOnline.dialogGrace <= 0 && (!byTouch || touched.current === e.currentTarget)) act();
+      if (g.dialogGrace <= 0 && (!byTouch || touched.current === e.currentTarget)) act();
     },
   });
 }

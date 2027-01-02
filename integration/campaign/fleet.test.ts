@@ -97,7 +97,7 @@ async function readyToBuild() {
     { game } = p,
     built = () => c.state.fleet.length - 3;
   Object.assign(c.state, { metal: 500, crew: 500 });
-  game.goingOnline.dialogGrace = 0.2; // (left over from another screen)
+  game.dialogGrace = 0.2; // (left over from another screen)
   p.tick(20);
   game.campaign.showList('ships');
   const sound = mock.method(game.sound, 'acted', () => {}).mock,

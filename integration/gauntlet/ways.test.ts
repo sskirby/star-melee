@@ -370,7 +370,7 @@ test('either of two at one keyboard is told where to tow the wreck', async () =>
 
 test('an Enter pressed just as a fight for two ends flies nowhere yet', async () => {
   const p = await onTheWay(['ship', 'ace'], { two: true });
-  p.game.goingOnline.dialogGrace = 0.5; // (as when a fight that leaves nothing to pick has just ended)
+  p.game.dialogGrace = 0.5; // (as when a fight that leaves nothing to pick has just ended)
   p.press('Enter');
   assert.equal(p.game.state, 'between');
 });

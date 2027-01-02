@@ -203,6 +203,11 @@ export abstract class MatchFlow {
   howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
   abstract online: OnlineRoom | null;
+  /**
+   * Seconds for which a screen that came up unasked (showUnasked) still ignores what was meant for the one it replaced (in the online dialog, only Esc):
+   * the offers after a fight, the online dialog, or what is left on screen once the other side is lost. The dialog takes no focus then either.
+   */
+  dialogGrace = 0;
   /** Going online, and what is left on screen once the other side is lost. */
   readonly goingOnline = new GoingOnline(this);
   /** Online, while the match stands still: Esc has opened the box to leave from. */
@@ -870,7 +875,7 @@ export abstract class MatchFlow {
 
   /** This screen comes up unasked, under the thumbs that were flying: nothing on it counts for a moment. */
   showUnasked(name: Overlay): void {
-    this.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.dialogGrace = DIALOG_GRACE_SECONDS;
     this.setOverlay(name);
   }
 
@@ -1392,6 +1397,4 @@ export abstract class MatchFlow {
     this.pauseChoice = 0;
     this.render();
   }
-
-  // ---------------------------------------------------------------- online (see online.ts)
 }

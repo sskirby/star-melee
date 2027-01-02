@@ -150,7 +150,7 @@ export class ScreenKeys {
       ];
     // (Of what is typed in the field for a room's code, only Esc and the function keys get here.)
     if (g.overlay === 'online')
-      return [{ key: 'Escape', act: this.cancelOnline, tooSoon: g.goingOnline.dialogGrace > 0 }, ...this.everywhere];
+      return [{ key: 'Escape', act: this.cancelOnline, tooSoon: g.dialogGrace > 0 }, ...this.everywhere];
     return null;
   }
 
@@ -164,7 +164,7 @@ export class ScreenKeys {
       ...(choosing?.keysFirst ? choosing.choosingUses() : []),
       ...(g.goingOnline.stranded && !rewatch.replay ? this.onceStranded : []), // (in a replay, Esc goes back to the result first)
       ...(g.enterCarriesOn && !g.goingOnline.stranded && !g.waitMenu
-        ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.goingOnline.dialogGrace > 0 }]
+        ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.dialogGrace > 0 }]
         : []),
       ...this.escape,
       ...(g.isPaused || g.waitMenu ? [{ key: 'Enter', act: this.forHighlighted, noButton: true }] : []),
@@ -246,7 +246,7 @@ export class ScreenKeys {
 
   /** The other side is lost: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
   private get onceStranded(): KeyUse[] {
-    const tooSoon = this.g.goingOnline.dialogGrace > 0;
+    const tooSoon = this.g.dialogGrace > 0;
     return [
       { key: 'Enter', act: this.goOnOnceStranded, tooSoon },
       { key: 'Escape', act: this.leaveStranded, tooSoon },

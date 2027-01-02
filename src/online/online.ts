@@ -993,7 +993,7 @@ export class OnlineSession {
       // (else the match goes on: they were on their way back to it)
       this.match!.resumed = false;
       this.gauntlet.takePickBack();
-      if (inRun) this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS; // (carryOn is offered unasked)
+      if (inRun) this.game.dialogGrace = DIALOG_GRACE_SECONDS; // (carryOn is offered unasked)
       this.broadcast({ type: 'lost', lost: true, covered: false });
     }
     this.game.render();
@@ -2970,7 +2970,7 @@ export class OnlineSession {
     const long = this.longStalled;
     this.pace.stood(still, dt);
     this.checkFight(still, dt);
-    if (!long && this.longStalled && this.gauntlet.mayCarryOn) this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS; // (it is offered unasked)
+    if (!long && this.longStalled && this.gauntlet.mayCarryOn) this.game.dialogGrace = DIALOG_GRACE_SECONDS; // (it is offered unasked)
   }
 
   /** A frame of `dt` seconds is over, in which the fight stood `still` or not. Has it for too long, though everyone's page is there and in sight? */

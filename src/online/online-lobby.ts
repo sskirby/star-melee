@@ -282,7 +282,7 @@ export class OnlineLobby {
 
   /** Guest: we were lost from a match in this room. Try to get back into it, for as long as the host keeps our seat. */
   comeBack(code: string, seconds = this.game.config.net.rejoinSeconds): void {
-    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, so an Esc now is meant for the fight
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, so an Esc now is meant for the fight
     this.show(code);
     this.tryToReturn(code, seconds);
   }
@@ -313,14 +313,14 @@ export class OnlineLobby {
 
   /** Guest or spectator: the host has to reload (`reason`), which opens this room again. Join it once it is there. */
   waitForHost(code: string, reason: string): void {
-    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
     this.waitFor(code, `${reason} You will rejoin automatically.`, RELOAD_WAIT_SECONDS);
   }
 
   /** ...or their page has closed (`reason`), and may only be reloading. */
   waitForReload(code: string, reason: string): void {
-    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
     this.waitFor(
       code,
@@ -346,7 +346,7 @@ export class OnlineLobby {
 
   /** Host: this page has to be reloaded (`why`), which opens the room again. */
   askReload(room: RoomToReopen, why: string): void {
-    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show('', room);
     this.setStatus(why, { isError: true });
     this.game.notify('Reload to play');

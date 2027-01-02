@@ -1026,7 +1026,7 @@ export class Game extends MatchFlow {
 
   /** The button that does this is pressed, and may be held from now on. False if it can't be. */
   holdButton(action: HeldAction): boolean {
-    if (this.choosing && this.goingOnline.dialogGrace > 0) return false; // the screen came up under a thumb that was flying
+    if (this.choosing && this.dialogGrace > 0) return false; // the screen came up under a thumb that was flying
     if (!this.mayDo(action)) return false;
     this.hold = { action, by: 'button', seconds: 0 };
     return true;
@@ -1116,7 +1116,7 @@ export class Game extends MatchFlow {
   }
 
   tick(dt: number): void {
-    if (!this.rewatch.replay) this.goingOnline.dialogGrace -= dt; // (what came up behind one is seen only after it)
+    if (!this.rewatch.replay) this.dialogGrace -= dt; // (what came up behind one is seen only after it)
     this.resultGrace -= dt;
     this.closeWaitMenuOnceOver();
     this.acts.press();

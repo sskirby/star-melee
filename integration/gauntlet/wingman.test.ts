@@ -302,7 +302,7 @@ test("player 2's fire key picks too", async () => {
 
 test('a fire key pressed just as the fight ends picks nothing yet', async () => {
   const p = await choosing();
-  p.game.goingOnline.dialogGrace = 0.5; // (as when the fight has just ended)
+  p.game.dialogGrace = 0.5; // (as when the fight has just ended)
   p.press('KeyF');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
 });

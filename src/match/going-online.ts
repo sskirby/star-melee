@@ -30,8 +30,6 @@ export class GoingOnline {
   private readonly game: MatchFlow;
   /** Online, the other side is lost (`reason`) but the fight, or its result, stays on screen until the player moves on. */
   stranded: ({ reason: string } & Leaving) | null = null;
-  /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `stranded`. The dialog takes no focus then either. */
-  dialogGrace = 0;
 
   constructor(game: MatchFlow) {
     this.game = game;
@@ -85,23 +83,24 @@ export class GoingOnline {
    * Host, after a reload: this room is open again. True if we are back in the match that was on in it. Else (there was none, or
    * it can't go on) the room waits for a guest, as when one has left.
    */
-  reopen(link: Link, { code, token, game }: RoomToReopen): boolean {
-    const picked = this.game.mode === 'gauntlet' && !this.gauntletGoesOnline ? 'duel' : this.game.mode;
+  reopen(link: Link, { code, token, game: kept }: RoomToReopen): boolean {
+    const { game } = this;
+    const picked = game.mode === 'gauntlet' && !this.gauntletGoesOnline ? 'duel' : game.mode;
     this.newSession(link, HOST, code);
     try {
-      if (this.game.online!.restore(game, token)) return true;
+      if (game.online!.restore(kept, token)) return true;
     } catch (err) {
       console.error(err);
       reportError(err, { where: 'online', role: 'host', kind: 'load-match' });
     }
-    if (this.game.state !== 'menu') {
+    if (game.state !== 'menu') {
       // it went wrong half-way
-      this.game.world = null;
-      this.game.showMenu();
-      this.game.setOverlay('online');
+      game.world = null;
+      game.showMenu();
+      game.setOverlay('online');
     }
     this.newSession(link, HOST, code);
-    this.game.online!.waitAgain(game, picked, token);
+    game.online!.waitAgain(kept, picked, token);
     return false;
   }
 
@@ -122,7 +121,7 @@ export class GoingOnline {
       return;
     }
     // The dialog comes up unasked: a key meant for the match or the result screen must not press Cancel.
-    this.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.waitForNext();
   }
 
@@ -142,7 +141,7 @@ export class GoingOnline {
     game.notify(null);
     if (!may.keepInvite) game.dropInvite();
     this.stranded = { reason, keepInvite: may.keepInvite, ...may };
-    this.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, as above
+    this.game.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, as above
     game.hold = null;
     game.waitMenu = false;
     if (game.state === 'playing') {
