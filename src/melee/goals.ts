@@ -1,5 +1,6 @@
 // What a melee between two teams can be about besides the last team flying: a tug of war for a wreck (src/sim/tasks/tug-of-war.ts), a
-// convoy that one team brings through and the other attacks (src/sim/tasks/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up (src/sim/tasks/tow-job.ts). Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
+// convoy that one team brings through and the other attacks (src/sim/tasks/convoy.ts), or wrecks that fall, which one team tows
+// out and the other lets burn up (src/sim/tasks/tow-job.ts). Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
 // it. The numbers are in config/missions.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
 
 import { counted } from '../maths/util.ts';
