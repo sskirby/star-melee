@@ -333,6 +333,15 @@ test('a mission has failed when the ship to protect is lost, whoever is left', a
   assert.deepEqual(f.game.current!.winners(), [-1]);
 });
 
+test('a mission that failed for want of ships still says so when the ship to protect goes behind the result', async () => {
+  const f = await flown('jump-ship');
+  lose(f.w, OURS);
+  toTheEnd(f);
+  f.w.wards = [];
+  f.game.render();
+  f.p.assertSays('over', 'Mission failed', 'Your fleet is out of ships.');
+});
+
 for (const [id, says] of [
   ['jump-ship', 'The ship got away safely'],
   ['hold-out', 'You held out'],

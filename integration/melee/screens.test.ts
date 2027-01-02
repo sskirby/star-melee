@@ -284,6 +284,16 @@ test('the result of a melee says who won, and with what left', async () => {
   p.assertStarts('over', 'Ana wins!', 'left');
 });
 
+test('a winner whose ship is destroyed behind the result still has the crew that it says', async () => {
+  const { p } = await anaWon(),
+    before = p.text('over');
+  p.strike(0);
+  p.tick(60);
+  p.game.render();
+  assert.equal(p.game.world!.ships[0].alive, false);
+  assert.equal(p.text('over'), before);
+});
+
 const teamsListed = (p: BareGame) => p.html('id="over"').match(/class="[^"]*\bside\b/g)!.length;
 const shipsStruckOut = (p: BareGame) => [...p.html('id="over"').matchAll(/<li[^>]*\blost\b/g)].length;
 
@@ -353,8 +363,7 @@ function wonAsTheShipWentDown({ game }: BareGame): void {
   const w = game.world!;
   w.ships[0].alive = false;
   w.winner = ownSide(shipNumber(0));
-  game.state = 'over';
-  game.setOverlay('over');
+  game.showResult();
   game.render();
 }
 

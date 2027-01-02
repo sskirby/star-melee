@@ -403,6 +403,17 @@ test('the result of two teams strikes out the ships that were lost, in the order
   assert.deepEqual(struckOut(p), [...names(BLUE_TEAM).map((_, k) => k === 1), true, true]);
 });
 
+test('a ship of the winners that is destroyed behind the result still counts as left', async () => {
+  const { p, game } = await blueWins(),
+    before = p.text('over'),
+    struck = struckOut(p);
+  p.strike(0);
+  p.tick(60);
+  game.render();
+  assert.equal(game.world!.ships[0].alive, false);
+  assert.deepEqual([p.text('over'), struckOut(p)], [before, struck]);
+});
+
 test('after the result of two teams the next match is of two teams again', async () => {
   const { game } = await blueWins();
   game.startMatch();

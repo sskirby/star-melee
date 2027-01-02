@@ -1,6 +1,7 @@
 // Who flies the next ship of a fleet, and how many are still to come. How it gets in: src/sim/gates/gates.ts.
 
 import type { Ship } from './entities.ts';
+import type { ShipNumber } from './seats.ts';
 import type { World } from './world.ts';
 
 /** Those who share their ships with the player of this one, and that one: for one who joined in with ships of their own (Seat.joins), only itself. */
@@ -42,6 +43,15 @@ export const isDue = (world: World, s: Ship): boolean =>
 /** The place in their fleet of the last ship that these have flown: -1 while all of their seats are still empty. */
 export const lastFlown = (ships: readonly Pick<Ship, 'nth' | 'onCall'>[]): number =>
   Math.max(-1, ...ships.filter((s) => !s.onCall).map((s) => s.nth));
+
+/** Which of the ships that this player has, alone or with partners, are gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
+export function shipsLost(world: World, i: ShipNumber): boolean[] {
+  const partners = partnersOf(world, world.ships[i]),
+    flown = lastFlown(partners);
+  return world.fleets[i].map(
+    (_, k) => k <= flown && !partners.some((s) => (s.alive || s.flewOff || s.returns) && s.nth === k),
+  );
+}
 
 /** How many ships its player still has after this one: of a team's, those that no partner is waiting for already. None once they are leaving. */
 export function shipsToCome(world: World, s: Ship): number {

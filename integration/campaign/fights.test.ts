@@ -247,6 +247,14 @@ test('a ship that came home short of crew is not struck out if it is destroyed b
   assert.equal(struckOut(p)[0], 'Chrome Raider', 'the first that is lost is the second of the fleet');
 });
 
+test('a ship that came home unhurt is not struck out if it is destroyed behind the result', async () => {
+  const { p } = await planetWon();
+  p.strike(2);
+  p.tick(60);
+  p.game.render();
+  assert.deepEqual([p.game.world!.ships[2].alive, struckOut(p).includes('Starwing Brawler')], [false, false]);
+});
+
 test('the result of a fight offers the map and the menu', async () => {
   const { p } = await planetWon();
   assert.deepEqual(p.buttons('over').slice(0, 2), ['To the map (Enter)', 'To the menu (Esc)']);

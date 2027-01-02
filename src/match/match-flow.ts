@@ -40,6 +40,7 @@ import { MeleeSeating, type MeleeSides } from '../melee/melee-seating.ts';
 import { holdText } from '../campaign/fight-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
+import { type FightEnd, fightEndOf } from './fight-end.ts';
 import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
 import { ReadyKeys } from './ready-keys.ts';
 import { rulesetOf, campaignIsTweaked, fightsAreTweaked, missionsAreTweaked, type Ruleset } from './ruleset.ts';
@@ -229,8 +230,8 @@ export abstract class MatchFlow {
   waitMenu = false;
   /** The highlighted pause-menu button: 0 Resume, 1 Quit to menu (or Leave online game). */
   pauseChoice = 0;
-  /** Each ship's crew when the result came up, boarders still flying home included. The fight goes on behind that screen, so it isn't worked out again. */
-  crewLeft: number[] = [];
+  /** How the fight ended whose result is up. */
+  fightEnd: FightEnd | null = null;
   /** Who won how many matches since others last played (GameMode.contenders), or the first guest's place was taken online (also by them, if they reload between two matches of a duel). A match someone leaves counts for nobody. */
   tally: Tally = NO_TALLY;
   /** What this browser's player calls themselves ('' if nothing): shown to the others in online play. Two at one keyboard are Player 1 and Player 2. */
@@ -1002,7 +1003,7 @@ export abstract class MatchFlow {
     this.world = world;
     this.setup = setup;
     this.recording = practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
-    this.resultWorld = null;
+    this.resultWorld = this.fightEnd = null;
     this.forgetReplay();
     this.hands = [];
     this.skipping = false;
@@ -1213,7 +1214,7 @@ export abstract class MatchFlow {
     this.resultGrace = 0;
     if (skipped) this.catchUpWith(this.world!);
     this.endTracking('finished');
-    this.crewLeft = this.world ? resultOf(this.world).crew : [];
+    this.fightEnd = this.world && fightEndOf(this.world);
     const mode = this.current!,
       winners = mode.winners();
     this.addToTally(mode, winners);

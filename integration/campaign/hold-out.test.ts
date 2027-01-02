@@ -9,6 +9,7 @@ import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
+import { atIt } from '../../unit/src/campaign/ward.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { THEIRS } from '../../src/sim/world/sides.ts';
 
@@ -88,6 +89,28 @@ test('a ship that never came is not struck out', async () => {
   p.strike(...ourSeats(p));
   p.tickUntil(() => p.shows('over'), 600);
   assert.equal(timesStruck(p), 3);
+});
+
+/** The result of Cold start, whose ship to protect is still there, though the only ship of ours was lost. */
+async function shipsLostBeforeTheWard() {
+  const { p, c } = await onNewMap(2);
+  c.state.fleet.length = 1;
+  c.state.quests = atIt(c.rules).state.quests!.map((q) => ({ ...q, at: { ...c.state.ark } }));
+  p.game.campaign.onMap((x) => x.fightFor(x.state.quests![0]));
+  p.game.startsIn = 0;
+  p.tick(1);
+  p.strike(0);
+  p.tickUntil(() => p.shows('over'), 600);
+  return { p, world: p.game.world! };
+}
+
+test('a fight lost before the ship to protect was stays so when rocks destroy it behind the result', async () => {
+  const { p, world } = await shipsLostBeforeTheWard(),
+    before = p.text('over');
+  assert.equal(p.title('over'), 'Fight lost');
+  world.wards = [];
+  p.game.render();
+  assert.equal(p.text('over'), before);
 });
 
 // (One test, as getting to the replay takes seconds.)
