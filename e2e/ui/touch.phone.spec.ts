@@ -57,6 +57,13 @@ const makeVhLikeSafari = (page: Page) =>
     document.head.append(style);
   });
 
+test("the tweaks editor fits an iPhone's screen, with Safari's bars", async ({ page }) => {
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 7 } } }); // (a phone only shows the way to it with some)
+  await makeVhLikeSafari(page);
+  await toEditor(page);
+  await expect(page.locator('#tweaks .panel')).toBeInViewport({ ratio: 1 });
+});
+
 test("the buttons of an import with many conflicts stay on an iPhone's screen, with Safari's bars", async ({
   page,
 }) => {

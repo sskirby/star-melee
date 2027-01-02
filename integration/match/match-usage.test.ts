@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, fightTheFlagship, planetWon } from '../support/campaign-game.ts';
+import { ODD_SHIP } from '../support/odd-ship.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
@@ -719,6 +720,18 @@ test('the ships of a campaign have their improvements', async () => {
   p.game.quitMatch();
   const { ships } = sent[0].fights[0];
   assert.deepEqual(ships.find((s) => s.team_number === 0 && s.ship_id === first.id)!.upgrade_ids_json, ['reactor']);
+});
+
+// (A ship of the player's own may have the name of something that every object has.)
+test('a ship called "constructor" has no improvements in a campaign that has improved another', async () => {
+  const { p, c } = await campaign({ tweaks: ODD_SHIP }),
+    sent = sentBy(p);
+  c.state.fleet[0].id = 'constructor';
+  c.state.improved = { chrome_raider: ['reactor'] };
+  fightTheFlagship(p, c);
+  p.game.quitMatch();
+  const { ships } = sent[0].fights[0];
+  assert.deepEqual(ships.find((s) => s.ship_id === 'constructor')!.upgrade_ids_json, []);
 });
 
 test("the Dominion's flagship has no score", async () => {
