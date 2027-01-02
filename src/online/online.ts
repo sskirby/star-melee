@@ -127,7 +127,7 @@ import {
   type PlayerNumber,
   SPECTATOR,
 } from '../config/players.ts';
-import { type Leaving } from '../match/going-online.ts';
+import type { Leaving } from '../match/going-online.ts';
 
 /** A match that the host has sent as it stands (`match`), checked: see checkSentMatch. */
 interface SentMatch {
