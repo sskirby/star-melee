@@ -103,6 +103,8 @@ A small one has only the second, on Sonnet.
 If the PR has no code, the reviewer with your briefing *uses* what was written: follows the skill or
 the instructions cold, and checks each command and claim against the repository.
 
+The reviewer with your briefing also says whether the PR's `Risk:` line is right (`CLAUDE.md`, Merging).
+
 Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, and whether
 `main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:
 which rule, and how to split or name it instead. One finding for each test file is enough.
@@ -124,6 +126,12 @@ answer each with one of:
 - **Not shown**: neither. Treat it as dropped.
 
 It also says how much a player or contributor would notice, and whether `main` has the problem.
+
+Challengers are to spend their time on the claim, so tell them:
+
+- **What is known already**: the reviewer's commands and what they printed, and which tests are about the code, marked as the reviewer's. They check what matters of it, and don't look for it again.
+- **Never run a whole suite.** For "no test notices this", break the code and run the tests of that file and the few others likeliest to notice, by name. If these pass, it stands.
+- **About 10 minutes for all their findings.** One who needs more stops and answers with what is done, what is left and why it is worth it. You decide, and let the same agent go on.
 
 If you can't start other agents, do steps 2 and 3 in separate new sessions, and say in the review if
 even that wasn't possible.

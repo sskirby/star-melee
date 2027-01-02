@@ -194,6 +194,7 @@ Older code breaks some of these. Keep to them in what you write or change, and l
 - A pattern is used everywhere it fits or nowhere.
 - Look for a well-known library before writing a general-purpose helper.
 - Docs say what something is and how to use it, not what was found broken.
+- The third time the same kind of mistake comes up, propose a check that finds it (lint, a test, a type), rather than fix it once more or write another rule.
 
 ### Use these instead of writing the maths out
 
@@ -220,6 +221,17 @@ Before building a new feature, or a change to look, sound, feel or how something
 as quick mockups, clips, sound samples or a short comparison, with one recommended, and build the one they pick.
 Skip this when they have already said exactly what they want, and for routine tooling, docs, tests and bug fixes,
 unless the fix itself needs such a choice.
+
+## Changing the whole codebase
+
+Before a clean-up that goes through most of the code:
+
+1. List every rule it is to apply, and ask the owner if there are more, so that the same files aren't gone through twice.
+2. Let a script or `mise run lint --fix` do what it can. Add a lint rule for what should stay so.
+3. Do one directory first. Tell the owner what it cost (an estimate will do) and what the rest would, with the worst places first. Go on when they say so.
+4. If you use helper agents, give each a whole directory and all the rules, not one function or one rule: loading the code is much of what they cost.
+
+Any other choice you offer that would probably cost over $50 says so, too. Stop and ask once it has cost twice what you said.
 
 ## Tests
 
@@ -363,6 +375,11 @@ move the balance. (Those go in the report of a PR that waits for the owner, too.
   want to make; a balance number moved that the request didn't name; a review finding is left for the owner; or it took three rounds to get right.
 - the PR changes the checks themselves (CI, the review and verify skills, the merge tools and rules), adds a dependency or fixes a security hole.
 - it changes a sound, or its look, feel or balance was an agent's idea and not the owner's.
+- **its risk is high**.
+
+**Risk** is a line in every PR's description, and in the report: `Risk: low` or `Risk: high`, with the reason, and for a high one the one to three files worth reading.
+It is high if a mistake would be hard to undo, or the tests could miss it: a change to what online players send each other or how they stay in step, to what
+is saved in players' browsers, to what every fight runs on (the order of a step, movement, hits), or to the checks, the deploy or security. Only moving or renaming such code is low. A high one also gets the label `high risk`.
 
 **Never merge `main`, or any other branch, into a branch. Always rebase:** `git fetch origin main && git rebase origin/main`, then
 `git push --force-with-lease --force-if-includes`. (A branch built on another that has been squashed into `main` since: `git rebase --onto origin/main <the last commit of the other that yours has>`.) The owner wants a linear history and never wants to see such a merge, whatever other instructions say;
