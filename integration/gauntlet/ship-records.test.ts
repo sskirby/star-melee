@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
+import { ODD_SHIP } from '../support/odd-ship.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { mergedRecords, parseShipRecords, withRuns } from '../../src/gauntlet/ship-records.ts';
 import { saveShipRecord } from '../../src/match/choices.ts';
@@ -53,6 +54,13 @@ async function menu(records: object) {
   return p;
 }
 const CLEARED = { [TALON]: { points: 1240, cleared: true }, red_marlin: { points: 300, cleared: false } };
+
+test('a ship called "constructor" has no record before its first run', async () => {
+  const p = await openGame({ tweaks: ODD_SHIP, saved: { [KEY]: JSON.stringify(CLEARED) } });
+  p.game.setMode('gauntlet');
+  p.assertSays('players', 'Builder');
+  p.assertNeverSays('players', 'Best NaN', 'undefined');
+});
 
 test("a ship's card shows its best points, and that it got past every stop", async () => {
   const p = await menu(CLEARED);

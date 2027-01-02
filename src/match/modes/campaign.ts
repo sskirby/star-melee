@@ -812,7 +812,7 @@ export class CampaignMode extends GameMode {
   }
   override upgradesOf(seat: ShipNumber, ship: string): readonly string[] {
     const { sides, seats } = this.game.world!;
-    return sides[seat] === THEIRS || seats[seat].turncoat ? [] : (this.run!.state.improved?.[ship] ?? []);
+    return sides[seat] === THEIRS || seats[seat].turncoat ? [] : this.run!.improvementIdsOf(ship);
   }
 
   fightOver(): void {

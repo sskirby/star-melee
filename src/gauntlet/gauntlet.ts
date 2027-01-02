@@ -9,7 +9,7 @@
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
 import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
-import { makeRng, hashText } from '../maths/util.ts';
+import { lookUp, makeRng, hashText } from '../maths/util.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
 import { rollAces, rollMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { rollOpponents } from './opponents.ts';
@@ -338,7 +338,7 @@ export class GauntletRun {
 
   /** The special of the ship just beaten, in place of the one there is now, a graft too. Null if that is no use to this ship, or its signature needs its own special. */
   private graftOf(beaten: ShipConfig): Fitting | null {
-    const one = graftOf(beaten, this.config.campaign.blueprints.grafts.does[beaten.id]);
+    const one = graftOf(beaten, lookUp(this.config.campaign.blueprints.grafts.does, beaten.id));
     if (!one || !this.hasUseFor(one)) return null;
     return { ...one, description: `${one.description}In place of your ${this.ship.secondary!.name || 'special'}` };
   }

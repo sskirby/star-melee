@@ -17,6 +17,7 @@ import {
   mapAfterTheWin,
   theirSeats,
 } from '../support/campaign-game.ts';
+import { ODD_SHIP } from '../support/odd-ship.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
 
@@ -265,6 +266,14 @@ test('while a fight waits, there is no button to crew the fleet', async () => {
 
 test('the panel tells how many scans the ark has of a ship that guards a place', async () => {
   const { p } = await atTheLeech();
+  p.assertSays('campaign', 'Scans: 0 of 2');
+});
+
+test('the panel tells of no scans of a ship called "constructor" that guards a place', async () => {
+  const { p, c } = await campaign({ tweaks: ODD_SHIP });
+  arkAt(p, c, 'station').guards = [['constructor']];
+  c.state.scans = { mire_leech: 1 };
+  p.game.render();
   p.assertSays('campaign', 'Scans: 0 of 2');
 });
 

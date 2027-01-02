@@ -371,7 +371,7 @@ function picksAreAllowed(g: FakeGame) {
 const STARTS: Record<Way, string[]> = {
   'guest to host': ['pick', 'choose'],
   'host to guest': ['start', 'fight', 'match'],
-  'host to spectator': ['match'],
+  'host to spectator': ['match', 'fight'], // (a real host sends the whole match as a fight begins, but a spectator who hears what both took last can begin it too)
   'spectator to host': [],
 };
 /** ...that may end one (the host's word on it can wait, until they send something from the picker)... */
