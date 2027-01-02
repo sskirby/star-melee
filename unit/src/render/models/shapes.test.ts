@@ -1,4 +1,6 @@
 // Shapes that hulls are made of (src/render/models/shapes.ts).
+import '../../../support/chance.ts';
+import '../../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
