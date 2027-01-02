@@ -4,6 +4,7 @@ import { test, expect, goOnline, noPixels, openGame, toEditor } from '../support
 import { errorsSent, expectSent, goatCounterHits, logsSent, sendNow, sentryBodies } from '../support/sentry-reports.ts';
 import { noWebGl } from '../support/fakes/no-webgl.ts';
 import { readFile } from 'node:fs/promises';
+import { CONFIG_VERSION } from '../../src/config/migrations.ts';
 import type { Page } from '@playwright/test';
 
 /** Start the match that the menu has set up, without drawing it. */
@@ -375,13 +376,14 @@ test.describe('what was typed into a config stays out of the reports', () => {
     bodies.length = 0;
     await page.evaluate(() => window.starMelee.setRendering(false));
     await goOnline(page, 1, 'ABCDEF');
-    await page.evaluate(() => {
+    await page.evaluate((configVersion) => {
       window.starMelee.online!.receive({
         type: 'tweaks',
         files: { 'config/ships/talon_interceptor.json': { crew: 'zq host words' } },
+        configVersion,
         config: 'x',
       });
-    });
+    }, CONFIG_VERSION);
     await expect.poll(reported, { timeout: 15000 }).toContain('(typed text)');
     expect(reported()).not.toContain('zq host words');
   });

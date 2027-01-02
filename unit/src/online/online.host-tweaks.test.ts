@@ -280,7 +280,7 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
 /** What a host sends as it saves these tweaks. */
 async function tweaksMessage(files: TweakFiles): Promise<Received> {
   const { host } = await room({ host: files });
-  return { type: 'tweaks', files, config: host.online!.configHash } as Received;
+  return { type: 'tweaks', files, configVersion: CONFIG_VERSION, config: host.online!.configHash } as Received;
 }
 
 test('tweaks that come during a match are left alone', async () => {
@@ -305,7 +305,7 @@ test('tweaks that reach a spectator during a match are not loaded', async () => 
   r.ready();
   const session = r.watchers[0].online!,
     applied = mock.method(r.watchers[0], 'useGameConfig');
-  session.receive({ type: 'tweaks', files: width(3000), config: 'theirs' });
+  session.receive({ type: 'tweaks', files: width(3000), configVersion: CONFIG_VERSION, config: 'theirs' });
   assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
   r.run(150);
   inStep(r);

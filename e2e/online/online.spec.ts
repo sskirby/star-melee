@@ -17,6 +17,7 @@ import {
   scrollTo,
 } from '../support/fixtures.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
+import { CONFIG_VERSION } from '../../src/config/migrations.ts';
 import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
@@ -486,13 +487,14 @@ test('a host cannot run script on the guest through its tweaks', async ({ browse
   // HTML where the game expects a number or a color is refused outright: the guest leaves.
   // Leaving switches the guest back to its own config before the toast shows, so allow for that.
   await g.evaluate(
-    (xss) =>
+    ([score, configVersion]) =>
       window.starMelee.online!.receive({
         type: 'tweaks',
-        files: { 'config/ships/talon_interceptor.json': { score: xss } },
+        files: { 'config/ships/talon_interceptor.json': { score } },
+        configVersion,
         config: 'x',
       }),
-    XSS,
+    [XSS, CONFIG_VERSION] as const,
   );
   await expect(g.locator('#toast')).toHaveText(/could not be used/, CONFIG_SWITCH);
   expect(await g.evaluate(() => window.starMelee.online)).toBeNull();
