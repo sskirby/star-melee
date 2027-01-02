@@ -106,8 +106,8 @@ export function leftInLastArk(c: Campaign, place: Place, option: number): Left |
   return mods.length ? { mods } : null;
 }
 
-/** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
-export function nothingLeftInLastArk(c: Campaign, place: Place, option: number): boolean {
+/** Is this option not to be had, for what is or isn't left in the last ark? One about something that isn't there, or its scrap while there is anything else in it. */
+export function lastArkRulesOut(c: Campaign, place: Place, option: number): boolean {
   const { options } = c.kindOf(place),
     { left } = options[option];
   return left === 'scrap'

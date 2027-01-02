@@ -39,7 +39,7 @@ import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
-import { bestOf, type LastArk, leftInLastArk, nothingLeftInLastArk, save } from './last-ark.ts';
+import { bestOf, type LastArk, leftInLastArk, lastArkRulesOut, save } from './last-ark.ts';
 import { type FittedMod, offerMods, powersOf } from './ark-mods.ts';
 import type { ArkAdds, ArkPowers } from './ark-powers.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
@@ -880,7 +880,7 @@ export class Campaign {
   act(option: number): Outcome | 'fight' | null {
     if (!this.options[option] || this.needsShips(option)) return null;
     if (this.options[option].market || this.options[option].trades) return null; // (src/campaign/market.ts, src/campaign/rival.ts)
-    if (nothingLeftInLastArk(this, this.here!, option)) return null;
+    if (lastArkRulesOut(this, this.here!, option)) return null;
     if (this.options[option].quest) return this.answer(this.here!);
     if (this.here!.guards[option].length) {
       this.state.acted = true;
@@ -949,7 +949,7 @@ export class Campaign {
   /** What an option brings, once nobody is in the way. `beaten`: the ships that were. `stopped`: how many transports were, if it is a convoy, each of which brings that. */
   applyOption(place: Place, option: number, beaten: string[], stopped?: number): Outcome {
     // (Scans of those who were beaten there may have made it the ark's already. The rest of the wreck is still there.)
-    if (nothingLeftInLastArk(this, place, option)) return nothing();
+    if (lastArkRulesOut(this, place, option)) return nothing();
     const left = leftInLastArk(this, place, option),
       saved = left && save(this, left);
     const { state } = this,

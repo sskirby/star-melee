@@ -114,7 +114,7 @@ export const HELD_LOOK = 'projector';
 
 /**
  * What a held beam that tracks (trackArc) stays on, and how far off the nose that has it point (`aim`): the nearest
- * enemy ship or decoy that it can touch without leaving the arc, else the nearest of whatever else it can damage: a drone, a mine, a platform... Null if there is none.
+ * enemy ship or decoy that it can touch without leaving the arc, else the nearest other drone, platform, transport, mine or part of a flagship. Null if there is none.
  * (Something in between may still stop it.)
  */
 export function trackedTarget(world: World, s: Ship, ab: ChannelAbility): { target: Target; aim: Radians } | null {

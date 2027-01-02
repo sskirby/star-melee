@@ -47,7 +47,7 @@ import {
   sizeText,
   stepsWon,
 } from './factions.ts';
-import { leftInLastArk, nothingLeftInLastArk } from './last-ark.ts';
+import { leftInLastArk, lastArkRulesOut } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { kindsOf, type StepKind } from '../config/campaign-rules.ts';
 import { listed, counted } from '../maths/util.ts';
@@ -465,7 +465,7 @@ const workFacts = (c: Campaign, place: Place): [string, string][] => [
   ...c
     .kindOf(place)
     .options.flatMap((o, i): [string, string][] =>
-      o.quest || o.market || nothingLeftInLastArk(c, place, i) ? [] : [[o.name, optionText(c, place, o, i)]],
+      o.quest || o.market || lastArkRulesOut(c, place, i) ? [] : [[o.name, optionText(c, place, o, i)]],
     ),
 ];
 
@@ -949,7 +949,7 @@ function optionActions(c: Campaign, o: CampaignOption, i: number): MapAction[] {
 /** Is an option of the place where the ark is out of the question? (The market has a button of its own.) */
 const isShut = (c: Campaign, o: CampaignOption, i: number) =>
   c.needsShips(i) ||
-  nothingLeftInLastArk(c, c.here!, i) ||
+  lastArkRulesOut(c, c.here!, i) ||
   nothingToTell(c, o) ||
   o.market ||
   (o.quest && (!c.here!.quest || handsFull(c)));

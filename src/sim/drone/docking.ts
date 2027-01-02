@@ -7,7 +7,7 @@ import type { Drone } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { HOME_SPEED } from './fighting.ts';
-import { turnAwayFromSolidBody, roundSolidBodies } from './flying.ts';
+import { wayClearOfSolidBody, roundSolidBodies } from './flying.ts';
 
 /** Head back to the mothership and dock on contact, returning the crew that came off a ship. */
 export function flyHome(world: World, d: Drone): void {
@@ -30,7 +30,7 @@ export function flyHome(world: World, d: Drone): void {
   const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED);
   // (One that was on guard may have been circling close by a solid body.)
   const heading =
-    (home.recalled ? turnAwayFromSolidBody(world, d, speed) : null) ??
+    (home.recalled ? wayClearOfSolidBody(world, d, speed) : null) ??
     turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turnIn(d.ab.turnRate, dt));
   setCourse(d, heading, speed);
   d.angle = heading;

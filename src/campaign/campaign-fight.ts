@@ -61,7 +61,7 @@ const TOW_SEED = 0x70ed;
 
 /** What a fight starts with: the players are on the side `OURS`, and player 0 flies the first ship. */
 export interface CampaignFight {
-  /** Who sits where: the player's wing, theirs, and then an empty seat for a ship that the ark sends in early, if one is left for it, for those of theirs who may come over, and the rebels. */
+  /** Who sits where: the player's wing and theirs, then empty seats for the ships that the ark can call (of ours in reserve, and of theirs who come over), then the rebels' seat, if there are any. */
   seats: (Seat & { side: Side; skill: Skill })[];
   teamFleets: FittedShip[][];
   hazards: HazardLevel;
@@ -82,9 +82,9 @@ export interface CampaignFight {
   ward?: WardPlan;
   /** The fight is won by lasting this long. */
   holdOut?: HoldOut;
-  /** The first of ours that is lost comes back. Not where one ship of ours fights alone. */
+  /** The first of ours that is lost comes back. Not where one ship of ours flies it by itself (a duel, and some fights of quests). */
   phoenix?: PhoenixPlan;
-  /** The ark can help, if it has any of the mods for that. Not where one ship of ours fights alone. */
+  /** The ark can help, if it has any of the mods for that. Not where one ship of ours flies it by itself, either. */
   help?: ArkHelp;
 }
 
@@ -529,7 +529,7 @@ function winPlace(
   const learnt = c.scan(beaten),
     gained = c.applyOption(place, option, guards, convoy?.stopped),
     retreat = convoy && !convoy.over ? withdraw(c, at) : null; // (what they stopped is won, though nobody came home)
-  freeArkForQuest(c, place);
+  letArkActOnQuest(c, place);
   const hasCounted = place.ours && isHome(c, place),
     trust = hasCounted || gotAway ? null : wonAt(c, place);
   return both(
@@ -546,8 +546,8 @@ function winPlace(
   )!;
 }
 
-/** Ships that were in the way of a quest's own fight don't keep the ark from it: it may act again this turn, but go no further. */
-function freeArkForQuest(c: Campaign, beaten: Place): void {
+/** Ships that were in the way of a quest's own fight don't keep the ark from it: it may act again this turn, but fly no further. (It can still jump.) */
+function letArkActOnQuest(c: Campaign, beaten: Place): void {
   const { state } = c;
   if (!state.acted || !c.kindOf(beaten).moves || !questsHere(c).some((q) => stepOf(c, q).fight)) return;
   state.moved += c.movesUnused;

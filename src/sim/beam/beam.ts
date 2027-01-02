@@ -196,7 +196,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     const t = h.t;
     const id = hullId(t)!;
     if (met.has(id)) {
-      if (ab.pierces || passes.has(id) || isDestroyedByBeams(t)) continue; // (a projectile or drone that it met is gone)
+      if (ab.pierces || passes.has(id) || isDestroyedByBeams(t)) continue; // (it goes on past a projectile or drone that it has met)
       return { end: h, first };
     }
     const { x: hx, y: hy } = ray.pointAt(h.at);
@@ -207,7 +207,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
       continue;
     }
     met.add(id);
-    // (A held beam does no damage between its ticks, but still destroys what it burns up.)
+    // (A held beam does no damage between its ticks, but still hits projectiles and drones.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
     if (isDestroyedByBeams(t) || dmg > 0)
       onceAllHaveActed(world, () => strike(world, s, t, ab, { mult, at: { x: hx, y: hy }, line }));
@@ -393,8 +393,8 @@ export function chargingGlowsDestroy(world: World): void {
   if (!glowing.length) return;
   together(world, () => {
     // (All pay before anything is gone: two whose glows touch the same projectile, allies too, both pay, whichever comes first.)
-    const burnt = glowing.flatMap((s) => payToDestroy(world, s));
-    for (const e of burnt) {
+    const stopped = glowing.flatMap((s) => payToDestroy(world, s));
+    for (const e of stopped) {
       if (e.kind === 'projectile') shootDown(world, e);
       else if (e.alive) destroyDrone(world, e);
     }
