@@ -169,13 +169,15 @@ export const doubleClicks = (page: Page): Promise<unknown> =>
     window.doubleClickRule = true;
   });
 
-/** Hold a button that takes more than a click (HoldButton) with the mouse, for as long as it needs. */
+/** Hold a button that takes more than a click (HoldButton) with the mouse, for as long as it needs. Those frames aren't painted (`window.unpainted`). */
 export async function hold(page: Page, button: Locator): Promise<void> {
   await button.hover();
   await page.mouse.down();
-  await page.evaluate(() => {
-    for (let i = 0; i < 70; i++) window.starMelee.tick(1 / 60);
-  });
+  await page.evaluate(() =>
+    window.unpainted(() => {
+      for (let i = 0; i < 70; i++) window.starMelee.tick(1 / 60);
+    }),
+  );
   await page.mouse.up();
 }
 
