@@ -33,7 +33,15 @@ import type {
   ShipSignature,
 } from './types.ts';
 import type { CampaignConfig, CampaignGuards, CampaignPlace, CampaignStep } from './campaign-types.ts';
-import { missionAtPlace, missionInQuest, PLACE_TASKS, QUEST_TASKS } from './campaign-missions.ts';
+import {
+  canComeUp,
+  countsInCampaign,
+  type GuardedAt,
+  hasTask,
+  missionAtPlace,
+  missionInQuest,
+  TASKS,
+} from './campaign-missions.ts';
 import { changedTasks, pveMissions, TEAM_MISSIONS } from './mission-rules.ts';
 import type { MissionConfig, MissionTasks, TaskChanges, TugConfig } from './mission-types.ts';
 import { SURPRISE } from './reserved-ids.ts';
@@ -384,17 +392,23 @@ function uselessUpgrades({ upgrades }: Config['gauntlet']): Problem[] {
 function unknownMissions({ gauntlet, campaign, missions }: Config): Problem[] {
   const problems: Problem[] = [],
     known = missions.list.map((m) => m.id);
-  const check = (where: string, id: string, file = 'gauntlet') => {
+  const check = (where: string, id: string, file = 'gauntlet', instead = 'a plain fight comes in its place') => {
     if (!known.includes(id))
       problems.push({
         where: `config/${file}.json: ${where}.id`,
-        message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`,
+        message: `("${id.slice(0, 40)}") is not a mission, so ${instead}: one of ${known.join(', ')}`,
         typed: known.join(', '),
         harmless: true,
       });
   };
   const checkGuards = (where: string, guards?: CampaignGuards) => {
-    if (guards?.mission) check(`${where}.guards.mission`, guards.mission.id, 'campaign');
+    if (guards?.mission)
+      check(
+        `${where}.guards.mission`,
+        guards.mission.id,
+        'campaign',
+        'all there is to do is to beat its guards, if it has any',
+      );
   };
   gauntlet.missions.forEach(({ id }, i) => check(`missions[${i}]`, id));
   campaign.places.forEach(({ options }, i) =>
@@ -500,8 +514,9 @@ const uselessTwists = (config: Config): Problem[] =>
       mission = missionAtPlace(campaignRules(config), guards);
     if (givesForAll && !mission?.tasks.convoy) say('givesForAll', 'does nothing without a convoy to stop');
     if (!guards) return;
-    checkGuardsMission(config, guards, PLACE_TASKS, (field, message) => say(`guards.${field}`, message));
-    if (guards.ambush && mission) say('guards.ambush', 'does nothing with mission: a fight has one twist at a time');
+    checkGuardsMission(config, guards, 'place', (field, message) => say(`guards.${field}`, message));
+    if (guards.ambush && hasTask(mission))
+      say('guards.ambush', 'does nothing with mission: a fight has one twist at a time');
     if (guards.same && !options[k - 1]?.guards)
       say('guards.same', 'does nothing, as there is no option with guards before it');
   });
@@ -663,24 +678,29 @@ function checkStep(config: Config, step: CampaignStep, say: Say): void {
 
 function checkQuestFight(config: Config, { rounds, fly, guards }: NonNullable<CampaignStep['fight']>, say: Say): void {
   if (rounds && fly !== 'first') say('.fight.rounds', 'needs fly to be "first", so the quest never comes up');
-  checkGuardsMission(config, guards, QUEST_TASKS, (field, message) => say(`.fight.guards.${field}`, message));
-  if (guards.ambush && missionInQuest(campaignRules(config), guards))
+  checkGuardsMission(config, guards, 'quest', (field, message) => say(`.fight.guards.${field}`, message));
+  if (guards.ambush && hasTask(missionInQuest(campaignRules(config), guards)))
     say('.fight.guards.ambush', 'does nothing with mission: a fight has one twist at a time');
 }
 
-/** The mission that guards name: whether it is for such a fight, with the numbers that it has here. `possible`: the tasks that such a fight can have. */
-function checkGuardsMission(
-  config: Config,
-  { mission: named }: CampaignGuards,
-  possible: readonly (keyof MissionTasks)[],
-  say: Say,
-): void {
+/** The mission that guards name: whether it is for such a fight, with what it has here. */
+function checkGuardsMission(config: Config, { mission: named }: CampaignGuards, at: GuardedAt, say: Say): void {
   const mission = named && config.missions.list.find((m) => m.id === named.id);
   if (!mission) return; // (unknownMissions says so)
-  for (const task of ['tugOfWar', 'towJob', 'convoy', 'ward', 'holdOut'] as const)
-    if (mission.tasks[task] && !possible.includes(task))
-      say('mission.id', `is "${named.id}", whose ${task} a fight like this can't have`);
-  checkChanges(config, mission, named.tasks, (field, message) => say(`mission.${field}`, message));
+  const tasks = TASKS.filter((task) => mission.tasks[task]);
+  for (const task of tasks)
+    if (!canComeUp(task, at)) say('mission.id', `is "${named.id}", whose ${task} a fight like this can't have`);
+  if (!tasks.length) say('mission.id', `is "${named.id}", which has no task, so the fight only has its arena`);
+  for (const field of ['first', 'every'] as const)
+    if (named[field] !== undefined && !mission.tasks.holdOut)
+      say(`mission.${field}`, `does nothing, as "${named.id}" has no time to hold out`);
+  for (const [task, numbers] of Object.entries(named.tasks ?? {}))
+    for (const number of Object.keys(numbers as object))
+      if (!countsInCampaign(`tasks.${task}.${number}`))
+        say(`mission.tasks.${task}.${number}`, 'does nothing in a campaign');
+  checkChanges(config, mission, named.tasks, (field, message) => {
+    if (countsInCampaign(field)) say(`mission.${field}`, message);
+  });
 }
 
 /** Factions that share an id, and steps to their trust in the wrong order. */

@@ -570,7 +570,78 @@
      "$ref": "#/definitions/UpgradeStats"
     },
     "escorts": {
-     "$ref": "#/definitions/CampaignGuards"
+     "type": "object",
+     "properties": {
+      "chance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "ships": {
+       "$ref": "#/definitions/CountEnds",
+       "description": "How many there are: near where the ark starts, and near the flagship."
+      },
+      "score": {
+       "$ref": "#/definitions/NonNegativeRange",
+       "description": "The balance scores they may have."
+      },
+      "from": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       },
+       "description": "The ships they are drawn from, in place of the Dominion's.",
+       "minItems": 1
+      },
+      "skill": {
+       "$ref": "#/definitions/Skill"
+      },
+      "hazards": {
+       "$ref": "#/definitions/HazardLevel"
+      },
+      "platforms": {
+       "$ref": "#/definitions/Count",
+       "maximum": 6
+      },
+      "mines": {
+       "$ref": "#/definitions/Count",
+       "maximum": 60
+      },
+      "ambush": {
+       "type": "boolean"
+      },
+      "setting": {
+       "type": "object",
+       "properties": {
+        "shower": {
+         "type": "boolean"
+        },
+        "asteroids": {
+         "$ref": "#/definitions/Positive"
+        },
+        "powerUps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "storm": {
+         "$ref": "#/definitions/StormConfig"
+        }
+       },
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "ships",
+      "score",
+      "skill",
+      "hazards"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
     }
    },
    "required": [

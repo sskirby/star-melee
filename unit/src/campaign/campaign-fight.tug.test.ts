@@ -59,7 +59,7 @@ function wonTug() {
 test('going for a wreck on the map begins a tug of war', () => {
   const { c } = atWreck();
   assert.ok(c.act(0));
-  assert.deepEqual(c.fight!.tug, { side: OURS, spec, wins: 1 });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec });
 });
 
 test('whoever tows a wreck away has what it holds', () => {
@@ -147,7 +147,7 @@ test('the fight of the tow job is a tug of war over a wreck that falls', () => {
   const { c, q } = atTowJob();
   assert.equal(stepOf(c, q).fight!.guards.mission!.id, 'tow');
   assert.ok(c.fightFor(q));
-  assert.deepEqual(c.fight!.tug, { side: OURS, spec, falls: true, wins: 1 });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec, falls: true });
 });
 
 for (const [saved, task, what] of [

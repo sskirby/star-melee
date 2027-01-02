@@ -1,6 +1,6 @@
 // Campaigns at a station that is attacked, for the tests of fights that are won by lasting.
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { campaignRules } from '../../../src/config/campaign-rules.ts';
+import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { byId } from '../sim/arena.ts';
@@ -17,8 +17,12 @@ const B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
 /** A campaign with the ark at a station that these ships are after. */
-export function there(guards: string[], over: Partial<CampaignGuards> = {}): Campaign {
-  const rules = onlyPlace(campaign, 'station');
+export function there(
+  guards: string[],
+  over: Partial<CampaignGuards> = {},
+  tweaked: Partial<CampaignRules> = {},
+): Campaign {
+  const rules = { ...onlyPlace(campaign, 'station'), ...tweaked };
   Object.assign(rules.places[0].options[0].guards!, over);
   const c = wellEquipped(Campaign.start(rules, ships, 1)),
     [p] = c.state.places;

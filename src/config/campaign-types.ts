@@ -578,7 +578,7 @@ export interface CampaignConfig {
     moves: Count;
     fit: FlagshipFit;
     multiply: UpgradeStats;
-    escorts: CampaignGuards;
+    escorts: Omit<CampaignGuards, 'mission'>;
   };
   /** @minItems 1 */
   places: CampaignPlace[];

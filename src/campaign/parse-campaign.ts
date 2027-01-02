@@ -12,7 +12,6 @@ import { modsFit, partsFit, withMods } from './ark-mods.ts';
 import { terrainFits } from './terrain.ts';
 import type { CampaignConfig } from '../config/campaign-types.ts';
 import type { GauntletUpgrade, ShipConfig } from '../config/types.ts';
-import { missionInQuest } from '../config/campaign-missions.ts';
 import { type CampaignRules, isTrial } from '../config/campaign-rules.ts';
 import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
@@ -322,6 +321,6 @@ function questFightFits({ quests = [], fleet }: CampaignState, id: string, rules
   const q = quests.find((one) => one.id === id),
     fight = q && rules.quests.list.find((one) => one.id === id)!.steps[q.step].fight;
   if (!fight) return false;
-  const hasFoe = !!fight.ship || !!q.guards?.length || !!missionInQuest(rules, fight.guards)?.tasks.ward;
+  const hasFoe = !!fight.ship || !!q.guards?.length || !!fight.guards.mission; // (with nobody left to fight, after a tweak, it is won as it goes on)
   return hasFoe && (fleet.length > 0 || fight.fly === 'ship');
 }

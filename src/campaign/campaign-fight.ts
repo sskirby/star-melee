@@ -3,7 +3,7 @@
 // `Campaign` (src/campaign/campaign.ts) has the state, and says when a fight begins. The rounds of a quest's: src/campaign/quests.ts.
 
 import { missionPlans, rolesAgainstComputer } from '../fight-setup/mission-plans.ts';
-import { type CampaignMission, missionAtPlace, missionInQuest } from '../config/campaign-missions.ts';
+import { type CampaignMission, hasTask, missionAtPlace, missionInQuest } from '../config/campaign-missions.ts';
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
@@ -216,9 +216,6 @@ function liesInWait({ at, guards, mission, alone }: Subject, inWait: boolean): b
   return ambush && !hasTask(mission);
 }
 
-/** Is there anything to do in it besides beating them? */
-const hasTask = (mission: CampaignMission | null): boolean => !!mission && Object.keys(mission.tasks).length > 0;
-
 const theirSkill = (c: Campaign, { guards }: Subject): Skill => skillAbove(guards.skill, c.difficulty.enemySkill);
 
 /** The seats of those who fight from the start, on both sides, and of theirs who come in by themselves a little later. */
@@ -289,12 +286,14 @@ function specialRules(c: Campaign, { at, guards, mission, alone }: Subject, ambu
   };
 }
 
-/** What a mission puts in the fight. In a campaign every transport counts, and every wreck that falls: no number of them wins it for either side. */
+/** What a mission puts in the fight. In a campaign every transport counts, there is one wreck, and the time to hold out ends the fight. */
 function taskPlans(c: Campaign, { tasks }: CampaignMission): Partial<CampaignFight> {
-  const { convoy, tug, ...others } = missionPlans({ tasks }, c.rules, c.ships, rolesAgainstComputer({ tasks }, 1));
+  const plans = missionPlans({ tasks }, c.rules, c.ships, rolesAgainstComputer({ tasks }, 1)),
+    { convoy, tug, ward, holdOut } = plans;
   if (convoy) delete convoy.wins;
-  if (tug) delete tug.burns;
-  return { ...others, ...(convoy && { convoy }), ...(tug && { tug }) };
+  if (tug) for (const count of ['wins', 'burns'] as const) delete tug[count];
+  if (holdOut) delete holdOut.exit;
+  return { ...(convoy && { convoy }), ...(tug && { tug }), ...(ward && { ward }), ...(holdOut && { holdOut }) };
 }
 
 // ---------------------------------------------------------------- what comes of it

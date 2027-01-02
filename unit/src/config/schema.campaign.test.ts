@@ -56,12 +56,27 @@ const shipped = load({});
       { id: 'tug', tasks: { convoy: { transports: 2 } } },
       'tasks.convoy does nothing, as "tug" has no such task',
     ],
+    [
+      'a mission without a task',
+      { id: 'kraken' },
+      'id is "kraken", which has no task, so the fight only has its arena',
+    ],
+    [
+      'when guards come to a fight without a time to hold out',
+      { id: 'tug', first: 5 },
+      'first does nothing, as "tug" has no time to hold out',
+    ],
+    [
+      'a number of wrecks',
+      { id: 'tug', tasks: { tugOfWar: { wrecks: 2 } } },
+      'tasks.tugOfWar.wrecks does nothing in a campaign',
+    ],
   ] as [string, NamedMission, string][])
     says(what, alone({ mission }), `${MISSION}.${problem}`);
   says(
     'a mission that is not there',
     alone({ mission: { id: 'gone' } }),
-    `${MISSION}.id ("gone") is not a mission, so a plain fight comes in its place: one of ${shipped.missions.list.map((m) => m.id).join(', ')}`,
+    `${MISSION}.id ("gone") is not a mission, so all there is to do is to beat its guards, if it has any: one of ${shipped.missions.list.map((m) => m.id).join(', ')}`,
   );
   says(
     'what there is for a whole convoy where there is none',
@@ -90,6 +105,11 @@ const shipped = load({});
     { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, mission: { id: 'convoy' } })) } },
     `quests.list[${job}].steps[1].fight.guards.mission.id is "convoy", whose convoy a fight like this can't have`,
   );
+  says(
+    "a mission that is not there in a quest's fight",
+    { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, mission: { id: 'gone' } })) } },
+    `quests.list[${job}].steps[1].fight.guards.mission.id ("gone") is not a mission, so all there is to do is to beat its guards, if it has any: one of ${shipped.missions.list.map((m) => m.id).join(', ')}`,
+  );
   const cold = list.findIndex((q) => q.id === 'cold-start'),
     beaten = { id: 'jump-ship', tasks: { holdOut: { toTheEnd: false } } };
   says(
@@ -97,6 +117,27 @@ const shipped = load({});
     { quests: { list: withGuards(list, 'cold-start', (guards) => ({ ...guards, mission: beaten })) } },
     `quests.list[${cold}].steps[1].fight.guards.mission.tasks.ward needs holdOut with toTheEnd, or it is never said when the ship is safe`,
   );
+  test('an ambush on top of a mission without a task is no contradiction', () => {
+    const told = harmless({ [CAMPAIGN]: { quests: { list }, ...alone({ mission: { id: 'kraken' }, ambush: true }) } });
+    assert.ok(!told.includes('guards.ambush'), told);
+  });
+  test('a misspelt task of a mission that the campaign has is pointed out', () => {
+    const told = harmless({ 'config/missions.json': { list: { entries: { tug: { tasks: { tugofwar: {} } } } } } });
+    assert.ok(told.includes('tugofwar'), told);
+  });
+  test("a fault in a mission's own numbers is told once, not for each fight of the campaign that has it", () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { tug: { tasks: { tugOfWar: { wreck: { snaps: 1 } } } } } } },
+    });
+    assert.ok(told.includes('missions.json'), told);
+    assert.ok(!told.includes('campaign.json'), told);
+  });
+  test('a campaign is not told off for a number of the convoy that only a melee goes by', () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { convoy: { tasks: { convoy: { transports: 9, stop: 8 } } } } } },
+    });
+    assert.ok(!told.includes('campaign.json'), told);
+  });
   says(
     'an ambush warned of for longer than it takes',
     { ambushes: { warning: 9 } },

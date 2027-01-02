@@ -73,7 +73,8 @@ export const MISSIONS_DOCS: FileDocs = {
     convoys:
       "The transports of a convoy (of a mission, or of the campaign: campaign.json places[].options[].guards.mission): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it.",
     'convoys.radius': 'How big one is.',
-    'convoys.hp': 'How much damage it takes.',
+    'convoys.hp':
+      'How much damage it takes, where a mission leaves out the `hp` of its convoy. (None of those in this file does, nor the campaign.)',
     'convoys.speed': 'How fast it flies.',
     'convoys.first': 'After how many seconds the first one comes in.',
     'convoys.every': 'How many seconds later each of the others comes.',

@@ -79,3 +79,12 @@ test('no ship is protected in a quest whose fight can be won before the time is 
   const own = { id: 'guard', tasks: { holdOut: { toTheEnd: false } } };
   assert.equal(missionInQuest(rules, { mission: own })!.tasks.ward, undefined);
 });
+
+for (const [what, tasks, inQuest] of [
+  ['a tow job', { towJob, holdOut }, ['towJob']],
+  ['a ship to protect', { ward, towJob, holdOut }, ['ward', 'holdOut']],
+] as [string, MissionConfig['tasks'], string[]][])
+  test(`a fight of several tasks is about ${what} before the time to hold out`, () => {
+    const both = { missions: [mission('both', { tasks })] };
+    assert.deepEqual(Object.keys(missionInQuest(both, { mission: { id: 'both' } })!.tasks), inQuest);
+  });

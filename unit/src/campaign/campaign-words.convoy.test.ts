@@ -83,3 +83,12 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
     says = told(came);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });
+
+test('an option without a convoy promises nothing for a whole one', () => {
+  const c = modded({ metal: 3 }, { crew: 7 }),
+    [p] = c.state.places;
+  delete c.rules.places[0].options[0].guards!.mission;
+  const said = optionText(c, p, c.kindOf(p).options[0], 0);
+  assert.ok(said.includes('3 metal'), said);
+  assert.ok(!said.includes('7 crew'), said);
+});

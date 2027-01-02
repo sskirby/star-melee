@@ -347,7 +347,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.guards.mission':
       'What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing.',
     'quests.list[].steps[].fight.guards.mission.id':
-      'Which one (missions.json list[].id): one to hold out in, to protect a ship, to tow a wreck that falls, or a tug of war for one. Only the player is after a wreck that falls.',
+      'Which one (missions.json list[].id): one to hold out in, to protect a ship, to tow a wreck that falls, or a tug of war for one. Only the player is after a wreck that falls. In the campaign there is one wreck, whatever the mission says.',
     'quests.list[].steps[].fight.guards.mission.tasks':
       'The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs.',
     'quests.list[].steps[].fight.guards.mission.tasks.*':
@@ -359,6 +359,9 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.guards.ambush':
       "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`.",
     'quests.list[].steps[].fight.guards.setting': 'What is special about the arena.',
+    'quests.list[].steps[].fight.guards.setting.shower': 'The rocks fly in from outside, all one way.',
+    'quests.list[].steps[].fight.guards.setting.storm':
+      'The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings.',
     'quests.list[].steps[].fight.guards.setting.asteroids': 'How many times as many rocks there are.',
     'quests.list[].steps[].fight.guards.setting.powerUps': 'How many times as often power-ups come.',
     'quests.list[].steps[].fight.ship': 'The ship that the quest is about is one of those to beat.',
@@ -531,7 +534,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.mission':
       'What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing.',
     'places[].options[].guards.mission.id':
-      'Which one (missions.json list[].id): one to hold out in, with a convoy, or a tug of war. Every transport of a convoy that is stopped counts, whatever its `stop` says, and beating the escort does not end it: what the option `gives` is for each of them, also if no ship of the fleet is left at the end.',
+      'Which one (missions.json list[].id): one to hold out in, with a convoy, or a tug of war, which is always for one wreck. Every transport of a convoy that is stopped counts, whatever its `stop` says, and beating the escort does not end it: what the option `gives` is for each of them, also if no ship of the fleet is left at the end.',
     'places[].options[].guards.mission.tasks':
       'The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs.',
     'places[].options[].guards.mission.tasks.*':
@@ -544,6 +547,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
       "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`.",
     'places[].options[].guards.setting': 'What is special about the arena.',
     'places[].options[].guards.setting.shower': 'The rocks fly in from outside, all one way.',
+    'places[].options[].guards.setting.storm':
+      'The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings.',
     'places[].options[].guards.setting.asteroids': 'How many times as many rocks there are.',
     'places[].options[].guards.setting.powerUps': 'How many times as often power-ups come.',
     'places[].options[].gives': 'What it brings, at once.',

@@ -13,7 +13,7 @@ import { readJson } from '../../support/helpers.ts';
 import { fight, asteroidAt } from '../sim/tasks/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
-import { reload } from './state.set-up.ts';
+import { reload, withRules } from './state.set-up.ts';
 import { NO_SIDE, OURS } from '../../../src/sim/world/sides.ts';
 import { questsOf } from '../../../src/campaign/quest-state.ts';
 
@@ -91,6 +91,20 @@ for (const [name, task, how, paid] of [
 
 test('a campaign that is left in the middle of this fight is taken up again', () => {
   assert.ok(reload(coldStart().c)?.fight?.ward);
+});
+
+test('a campaign that is left in the middle of this fight loads also when a tweak has taken its mission away', () => {
+  const { c } = coldStart();
+  withRules(c, { missions: campaign.missions.filter((m) => m.id !== 'jump-ship') });
+  assert.ok(reload(c)?.fight);
+});
+
+test('a tweak to the time of a melee leaves this fight its own', () => {
+  const missions = structuredClone(campaign.missions);
+  Object.assign(missions.find((m) => m.id === 'jump-ship')!.tasks.holdOut!, { seconds: 20, toTheEnd: false });
+  const c = atIt({ ...campaign, missions });
+  c.fightFor(questsOf(c)[0]);
+  assert.deepEqual(c.fight!.holdOut, { side: OURS, seconds: 60, toTheEnd: true });
 });
 
 /** The campaign's rules with the ship to protect in a fight that can be won before the time is up. */

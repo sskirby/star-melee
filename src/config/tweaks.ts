@@ -86,9 +86,18 @@ export function tweaksMissions(files: TweakFiles = {}): boolean {
   return 'config/missions.json' in files || (isObject(campaign) && ('flagship' in campaign || 'retreat' in campaign));
 }
 
-/** Do these change what a campaign goes by (campaignRules)? */
-export const tweaksCampaign = (files: TweakFiles = {}): boolean =>
-  ['config/campaign.json', 'config/missions.json'].some((path) => path in files);
+/** Do these change what a campaign goes by (campaignRules)? Of the missions it has those of these ids. */
+export function tweaksCampaign(files: TweakFiles, missionIds: readonly string[]): boolean {
+  const missions = files['config/missions.json'];
+  if ('config/campaign.json' in files) return true;
+  if (!isObject(missions)) return false;
+  const { list } = missions;
+  return (
+    ['convoys', 'tugs', 'wards'].some((field) => field in missions) ||
+    Array.isArray(list) ||
+    (isObject(list) && isObject(list.entries) && missionIds.some((id) => id in (list.entries as object)))
+  );
+}
 
 /** The tweaks that count for one player alone, whatever the online host's are. */
 export const ownFiles = (files: TweakFiles = {}): TweakFiles =>

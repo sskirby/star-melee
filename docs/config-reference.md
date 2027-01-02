@@ -1096,13 +1096,15 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.skill` | How well computers fly them: "easy", "normal" or "hard". |
 | `quests.list[].steps[].fight.guards.hazards` | How many hazards and rocks the fight has: "low", "normal" or "high". |
 | `quests.list[].steps[].fight.guards.mission` | What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing. |
-| `quests.list[].steps[].fight.guards.mission.id` | Which one (missions.json list[].id): one to hold out in, to protect a ship, to tow a wreck that falls, or a tug of war for one. Only the player is after a wreck that falls. |
+| `quests.list[].steps[].fight.guards.mission.id` | Which one (missions.json list[].id): one to hold out in, to protect a ship, to tow a wreck that falls, or a tug of war for one. Only the player is after a wreck that falls. In the campaign there is one wreck, whatever the mission says. |
 | `quests.list[].steps[].fight.guards.mission.tasks` | The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs. |
 | `quests.list[].steps[].fight.guards.mission.tasks.*` | The numbers of this task, by the same names as there. It has to be one that the mission has. |
 | `quests.list[].steps[].fight.guards.mission.first` | With a time to hold out: after how many seconds the first of them comes, if not as in missions.json. 0: it is there from the start. |
 | `quests.list[].steps[].fight.guards.mission.every` | With a time to hold out: how many seconds later each of the others of the wing comes, if not as in missions.json. The rest take the places of those that are destroyed. |
 | `quests.list[].steps[].fight.guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`. |
 | `quests.list[].steps[].fight.guards.setting` | What is special about the arena. |
+| `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
+| `quests.list[].steps[].fight.guards.setting.storm` | The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
 | `quests.list[].steps[].fight.guards.setting.powerUps` | How many times as often power-ups come. |
 | `quests.list[].steps[].fight.ship` | The ship that the quest is about is one of those to beat. |
@@ -1246,7 +1248,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].guards.platforms` | How many armed platforms circle the planet and fight on their side (`platforms`). None, if left out. |
 | `places[].options[].guards.mines` | How many mines circle the planet (`mines`). None, if left out. |
 | `places[].options[].guards.mission` | What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing. |
-| `places[].options[].guards.mission.id` | Which one (missions.json list[].id): one to hold out in, with a convoy, or a tug of war. Every transport of a convoy that is stopped counts, whatever its `stop` says, and beating the escort does not end it: what the option `gives` is for each of them, also if no ship of the fleet is left at the end. |
+| `places[].options[].guards.mission.id` | Which one (missions.json list[].id): one to hold out in, with a convoy, or a tug of war, which is always for one wreck. Every transport of a convoy that is stopped counts, whatever its `stop` says, and beating the escort does not end it: what the option `gives` is for each of them, also if no ship of the fleet is left at the end. |
 | `places[].options[].guards.mission.tasks` | The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs. |
 | `places[].options[].guards.mission.tasks.*` | The numbers of this task, by the same names as there. It has to be one that the mission has. |
 | `places[].options[].guards.mission.first` | With a time to hold out: after how many seconds the first of them comes, if not as in missions.json. 0: it is there from the start. |
@@ -1254,6 +1256,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`. |
 | `places[].options[].guards.setting` | What is special about the arena. |
 | `places[].options[].guards.setting.shower` | The rocks fly in from outside, all one way. |
+| `places[].options[].guards.setting.storm` | The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings. |
 | `places[].options[].guards.setting.asteroids` | How many times as many rocks there are. |
 | `places[].options[].guards.setting.powerUps` | How many times as often power-ups come. |
 | `places[].options[].gives` | What it brings, at once. |
@@ -1374,7 +1377,7 @@ The missions: what a fight can be about besides the last one flying. Each is her
 | `list[].levels[].*.more` | How much more for each other player. |
 | `convoys` | The transports of a convoy (of a mission, or of the campaign: campaign.json places[].options[].guards.mission): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
 | `convoys.radius` | How big one is. |
-| `convoys.hp` | How much damage it takes. |
+| `convoys.hp` | How much damage it takes, where a mission leaves out the `hp` of its convoy. (None of those in this file does, nor the campaign.) |
 | `convoys.speed` | How fast it flies. |
 | `convoys.first` | After how many seconds the first one comes in. |
 | `convoys.every` | How many seconds later each of the others comes. |

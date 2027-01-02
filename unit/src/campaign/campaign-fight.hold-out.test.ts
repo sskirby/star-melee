@@ -110,11 +110,11 @@ test("the ship of the ark's that flew keeps the crew it has at the end", () => {
 
 const shower = campaign.quests.list.find((q) => q.id === 'shower-season')!;
 
-/** The fight of the quest Shower season has begun. */
-function showerSeason() {
-  const c = Campaign.start({ ...structuredClone(campaign), terrain: [] }, ships, 3),
+/** The fight of the quest Shower season has begun, against these. */
+function showerSeason(guards = [A.id]) {
+  const c = Campaign.start({ ...structuredClone(campaign), terrain: [], enemyWing: { two: 0, three: 0 } }, ships, 3),
     step = shower.steps.findIndex((s) => s.fight);
-  c.state.quests = [{ id: shower.id, step, at: { ...c.state.ark }, until: 99, guards: [A.id] }];
+  c.state.quests = [{ id: shower.id, step, at: { ...c.state.ark }, until: 99, guards }];
   c.fightFor(c.state.quests[0]);
   return c;
 }
@@ -123,6 +123,31 @@ test('Shower season is held to the end, in a storm that is at its worst before t
   const { setting, holdOut: rule } = showerSeason().fight!;
   assert.deepEqual([setting?.shower, rule?.toTheEnd, !!setting?.storm], [true, true, true]);
   assert.ok(setting!.storm!.seconds < rule!.seconds, 'at its worst before the time is up');
+});
+
+test("Shower season has the campaign's own times for its guards to come", () => {
+  const { first = 0, every = 0 } = shower.steps.find((s) => s.fight)!.fight!.guards!.mission!,
+    theirs = showerSeason([A.id, B.id]).fight!.seats.filter((s) => s.side === THEIRS);
+  assert.deepEqual(
+    theirs.map((s) => s.arrives),
+    [first, first + every],
+  );
+});
+
+test('what the campaign says of the arena goes over what the mission says', () => {
+  const missions = structuredClone(campaign.missions);
+  missions.find((m) => m.id === 'hold-out')!.arena = { shower: true, body: 'star' };
+  const c = there([A.id], { setting: { shower: false } }, { missions });
+  c.act(0);
+  assert.deepEqual([c.fight!.setting!.shower, c.fight!.setting!.body], [false, 'star']);
+});
+
+test('the campaign opens no gate at the end of the time, also if the mission of a melee does', () => {
+  const missions = structuredClone(campaign.missions);
+  Object.assign(missions.find((m) => m.id === 'hold-out')!.tasks.holdOut!, { exit: true });
+  const c = there([A.id], {}, { missions });
+  c.act(0);
+  assert.equal(c.fight!.holdOut!.exit, undefined);
 });
 
 for (const [held, left, what] of [

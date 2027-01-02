@@ -236,7 +236,7 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
 /** What an option brings, for each transport of a convoy and for all of them. */
 function gainsText(c: Campaign, place: Place, option: CampaignOption, i: number): string {
   const { transports = 0 } = missionAtPlace(c.rules, option.guards)?.tasks.convoy ?? {},
-    { givesForAll: all = {} } = option,
+    all = (transports && option.givesForAll) || {},
     each = listed([leftText(c, place, i), goodsText(option.gives ?? {})].filter(Boolean)),
     more = moreGains(c, option);
   return transports > 1
