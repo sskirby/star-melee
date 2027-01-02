@@ -878,7 +878,7 @@ test('any of the beaten ships may be the one that is towed home', () => {
     Object.assign(c.state.places[0], { guards: [ships] });
     return fought(c, [5], [0, 0, 0]).joined ?? [];
   });
-  assert.ok(new Set(got).size > 1, got.join());
+  assert.deepEqual(new Set(got), new Set(ships));
 });
 
 test('a ship that is towed home has half a crew', () => {

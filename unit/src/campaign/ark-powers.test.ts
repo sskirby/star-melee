@@ -27,7 +27,7 @@ const TOGETHER: [string, ArkPowers, (p: ArkPowers) => unknown, unknown, unknown]
   ['chances of a tow add up', powers({ tows: 0.25 }, { tows: 0.5 }), (p) => p.tows, 0.75, 0],
   [
     'the one that takes back most often counts',
-    powers({ takesBack: 5 }, { takesBack: 9 }),
+    powers({ takesBack: 9 }, { takesBack: 5 }),
     (p) => p.takesBackEvery,
     5,
     Infinity,
