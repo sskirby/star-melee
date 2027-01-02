@@ -18,8 +18,8 @@ import type {
   CampaignPlace,
   CampaignQuest,
   CampaignStep,
-  FittedShip,
-} from '../config/types.ts';
+} from '../config/campaign-types.ts';
+import type { FittedShip } from '../config/types.ts';
 import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
 
 /** A quest that somebody calls for. */

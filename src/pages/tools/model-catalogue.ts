@@ -1,7 +1,8 @@
 // What the model gallery shows (src/pages/tools/model-gallery.tsx): every model in the game, by kind, how to build each, and which belong together.
 
 import * as THREE from 'three';
-import type { CentralBodyKind, CentralBodyType, Config, DroneType, PlaceLook, ShipConfig } from '../../config/types.ts';
+import type { CentralBodyKind, CentralBodyType, Config, DroneType, ShipConfig } from '../../config/types.ts';
+import type { PlaceLook } from '../../config/campaign-types.ts';
 import { isHullType } from '../../config/hull-names.ts';
 import { times, toRadians } from '../../maths/angles.ts';
 import { wave } from '../../maths/curves.ts';

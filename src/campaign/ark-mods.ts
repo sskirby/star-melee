@@ -6,7 +6,7 @@
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
-import type { ArkMod, ArkModLevel, CampaignConfig } from '../config/types.ts';
+import type { ArkMod, ArkModLevel, CampaignConfig } from '../config/campaign-types.ts';
 import { fromParts } from '../config/old-ark-parts.ts';
 
 /** A mod in one of the ark's slots, as a campaign's state has it: which one (id), and its level from 1 up. */

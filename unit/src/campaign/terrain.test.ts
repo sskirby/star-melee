@@ -16,7 +16,7 @@ import { endFight } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { shippedMaps } from './campaign.set-up.ts';

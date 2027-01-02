@@ -25,7 +25,7 @@ checked against, so the type is the check. Never edit a schema by hand.
 - **Ships:** type in `src/config/types.ts`, description in `src/config/ship-fields.ts`.
 - **Abilities:** all in `src/config/abilities/<type>.ts`, with defaults and stat-card
   wording.
-- **Other files:** type in `src/config/types.ts`, description in
+- **Other files:** type in `src/config/types.ts`, or for the campaign and missions in `campaign-types.ts` and `mission-types.ts` there, description in
   `src/config/config-fields/<file>.ts`. Put an optional field in the shipped JSON too:
   a test compares the descriptions with that file.
 

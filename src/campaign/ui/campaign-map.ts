@@ -21,7 +21,8 @@ import { hasPlaceModel } from '../../render/models/place-models.ts';
 import { CLOUD_REACH, cloudOver, lightning, type CloudLook } from './map-clouds.ts';
 import type { Portraits } from '../../render/models/portraits.ts';
 import type { Terrain } from '../terrain.ts';
-import type { CampaignTerrain, Color, GameConfig, ShipConfig } from '../../config/types.ts';
+import type { CampaignTerrain } from '../../config/campaign-types.ts';
+import type { Color, GameConfig, ShipConfig } from '../../config/types.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';
 
 /** What the map shows. */

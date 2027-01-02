@@ -10,8 +10,8 @@ import type {
   CampaignStart,
   CampaignStep,
   CampaignTerrain,
-  Config,
-} from './types.ts';
+} from './campaign-types.ts';
+import type { Config } from './types.ts';
 
 /** What a campaign goes by: its own config, and what some of its fights are about, which it shares with the melee (config/missions.json). */
 export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;

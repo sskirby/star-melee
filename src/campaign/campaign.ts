@@ -86,11 +86,8 @@ import type {
   CampaignStart,
   CampaignTerrain,
   ConvoyGift,
-  FittedShip,
-  GauntletUpgrade,
-  ShipConfig,
-  Skill,
-} from '../config/types.ts';
+} from '../config/campaign-types.ts';
+import type { FittedShip, GauntletUpgrade, ShipConfig, Skill } from '../config/types.ts';
 import { type CampaignRules, isSolid, isTrial, FIRST_START } from '../config/campaign-rules.ts';
 import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 

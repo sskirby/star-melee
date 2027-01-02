@@ -9,7 +9,7 @@ import { hasPlaceModel, placeModel, standsOnRock } from '../../../../src/render/
 import { buildRock } from '../../../../src/render/models/rocks.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
-import type { PlaceLook } from '../../../../src/config/types.ts';
+import type { PlaceLook } from '../../../../src/config/campaign-types.ts';
 
 fakeCanvas();
 

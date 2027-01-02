@@ -77,9 +77,8 @@ import type {
   CampaignQuest,
   CampaignStart,
   ConvoyGift,
-  ShipConfig,
-  Skill,
-} from '../config/types.ts';
+} from '../config/campaign-types.ts';
+import type { ShipConfig, Skill } from '../config/types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

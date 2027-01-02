@@ -3,7 +3,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { startOf, type StartsRecord, withCampaign } from '../../../src/campaign/campaign-starts.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { CampaignFeat } from '../../../src/config/types.ts';
+import type { CampaignFeat } from '../../../src/config/campaign-types.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),

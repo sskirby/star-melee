@@ -3,7 +3,7 @@
 // gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
-import type { PlatformConfig } from '../../config/types.ts';
+import type { PlatformConfig } from '../../config/mission-types.ts';
 import { FULL_TURN, degrees, fromDegrees, normAngle, radians, turnIn, turned, within } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { drain } from '../../maths/curves.ts';

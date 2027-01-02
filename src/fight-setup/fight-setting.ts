@@ -2,7 +2,8 @@
 
 import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from '../sim/world/hazard-level.ts';
 import { rollTheme, type Theme } from '../sim/world/theme.ts';
-import type { CampaignTerrain, GameConfig, StormConfig } from '../config/types.ts';
+import type { CampaignTerrain } from '../config/campaign-types.ts';
+import type { GameConfig, StormConfig } from '../config/types.ts';
 
 /** What the terrain around a fight makes of its arena. */
 export type FightSetting = Pick<NonNullable<CampaignTerrain['fight']>, 'body' | 'asteroids'> & {

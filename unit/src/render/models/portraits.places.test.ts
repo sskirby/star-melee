@@ -9,7 +9,7 @@ import { jobsInFlight } from '../../../../src/render/textures/texture-jobs.ts';
 import { ROCKS } from '../../../../src/render/textures/rockgen.ts';
 import { buildRock } from '../../../../src/render/models/rocks.ts';
 import type { Renderer } from '../../../../src/render/render.ts';
-import type { PlaceLook } from '../../../../src/config/types.ts';
+import type { PlaceLook } from '../../../../src/config/campaign-types.ts';
 import { near } from '../../../support/helpers.ts';
 
 fakeCanvas();

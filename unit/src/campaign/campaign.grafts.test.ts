@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
 import type { CampaignRules } from '../../../src/config/campaign-rules.ts';
-import type { CampaignGift } from '../../../src/config/types.ts';
+import type { CampaignGift } from '../../../src/config/campaign-types.ts';
 import { improved, takes } from '../../../src/fight-setup/improvements.ts';
 import { shipById, unsigned } from '../../support/helpers.ts';
 import {

@@ -9,7 +9,7 @@ import { toGetAway } from '../sim/world/task.ts';
 import { taskKindOf, type TaskKind } from '../sim/missions/tasks.ts';
 import { towedIn, towerOf } from '../sim/missions/tug.ts';
 import type { World, WorldOptions } from '../sim/world/world.ts';
-import type { MissionsConfig } from '../config/types.ts';
+import type { MissionsConfig } from '../config/mission-types.ts';
 
 export type GoalKind = 'last' | 'tug' | 'convoy' | 'tow';
 

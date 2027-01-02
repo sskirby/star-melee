@@ -7,7 +7,7 @@
 import { hasModsToOffer } from './ark-mods.ts';
 import { nothing } from './quests.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
-import type { CampaignGoods, CampaignMarket, MarketLot } from '../config/types.ts';
+import type { CampaignGoods, CampaignMarket, MarketLot } from '../config/campaign-types.ts';
 
 /** Something to buy: `blueprint` is which ship (id) comes with it, and `mods` how often the player may pick a mod for the ark. */
 export interface Lot {

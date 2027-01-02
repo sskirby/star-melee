@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, rerollsOf, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
+import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { guards, place, rules, shipped, ships, shippedMaps } from './campaign.set-up.ts';
 
 /** Are the two hexes neighbours as they are drawn: are their middles the nearest that there are? */

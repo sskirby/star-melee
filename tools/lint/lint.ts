@@ -60,7 +60,6 @@ const MOST_LINES = 1500;
 export const TOO_LONG = [
   'src/app/main.ts',
   'src/campaign/campaign.ts',
-  'src/config/types.ts',
   'src/match/match-flow.ts',
   'src/online/online.ts',
 ];

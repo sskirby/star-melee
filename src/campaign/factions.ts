@@ -9,7 +9,8 @@ import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
-import type { CampaignConfig, CampaignFaction, ShipConfig } from '../config/types.ts';
+import type { CampaignConfig, CampaignFaction } from '../config/campaign-types.ts';
+import type { ShipConfig } from '../config/types.ts';
 
 /** The sizes of ship that a faction shares, one at each step of trust. */
 export const SIZES = ['small', 'middle', 'great'] as const;

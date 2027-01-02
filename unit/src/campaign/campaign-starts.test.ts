@@ -15,7 +15,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../../../src/campaign/factions.ts';
 import { advance } from '../../../src/campaign/quests.ts';
 import { captainOf } from '../../../src/campaign/rival.ts';
-import type { CampaignFeat, CampaignStart } from '../../../src/config/types.ts';
+import type { CampaignFeat, CampaignStart } from '../../../src/config/campaign-types.ts';
 import { readJson } from '../../support/helpers.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';

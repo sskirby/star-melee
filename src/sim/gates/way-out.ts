@@ -2,7 +2,7 @@
 // the fight goes on. Its ships that reach it are away, with the crew they have. Those that don't may still be lost, or win.
 // Once it is called, none of its others come in. Computer pilots fly to it by themselves (src/ai/ai.ts).
 
-import type { WayOutConfig } from '../../config/types.ts';
+import type { WayOutConfig } from '../../config/mission-types.ts';
 import { FULL_TURN, radians } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';

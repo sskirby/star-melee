@@ -4,7 +4,8 @@
 // Coordinates: x to the right, y up, angles in radians (0 = +x, CCW positive).
 // The arena is a torus: leaving one edge brings you in at the opposite edge.
 
-import type { CameraConfig, GameConfig, ShipConfig, Slot, WayOutConfig } from '../../config/types.ts';
+import type { CameraConfig, GameConfig, ShipConfig, Slot } from '../../config/types.ts';
+import type { WayOutConfig } from '../../config/mission-types.ts';
 import { clamp01 } from '../../maths/curves.ts';
 import { makeRng } from '../../maths/util.ts';
 import type { Rng } from '../../maths/util.ts';

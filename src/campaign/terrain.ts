@@ -5,7 +5,7 @@
 
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from '../maths/hex.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
-import type { CampaignConfig, CampaignTerrain } from '../config/types.ts';
+import type { CampaignConfig, CampaignTerrain } from '../config/campaign-types.ts';
 import { isSolid } from '../config/campaign-rules.ts';
 
 /** One star, one pair of black holes, one nebula... on the map. */

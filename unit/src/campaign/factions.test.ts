@@ -29,7 +29,7 @@ import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endFight, noneLeft, convoyOver } from './fight-result.set-up.ts';
 import { upgraded } from '../../../src/fight-setup/upgrades.ts';
-import type { CampaignFaction } from '../../../src/config/types.ts';
+import type { CampaignFaction } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { placeOf } from './state.set-up.ts';
 

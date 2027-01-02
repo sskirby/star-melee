@@ -9,7 +9,8 @@ import { factionsOf, stepsWon } from './factions.ts';
 import type { Campaign } from './campaign.ts';
 import { keep, readKept } from '../browser/storage.ts';
 import { isSkill, SKILLS } from '../config/skill.ts';
-import type { CampaignConfig, CampaignFeat, CampaignStart, Skill } from '../config/types.ts';
+import type { CampaignConfig, CampaignFeat, CampaignStart } from '../config/campaign-types.ts';
+import type { Skill } from '../config/types.ts';
 import { startsOf } from '../config/campaign-rules.ts';
 
 /** The start with this id, or the first one if there is none. */

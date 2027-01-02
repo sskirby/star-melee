@@ -5,7 +5,7 @@ import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/cam
 import { type Call, giveFor, oddityOf, type QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { CampaignQuest } from '../../../src/config/types.ts';
+import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import type { Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkBeside } from './ark.set-up.ts';

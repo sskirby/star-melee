@@ -6,7 +6,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import type { Migration } from '../../../src/config/migrations.ts';
 import type { Problem } from '../../../src/config/schema.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
-import type { CampaignGuards, CampaignQuest, TweakFiles } from '../../../src/config/types.ts';
+import type { CampaignGuards, CampaignQuest } from '../../../src/config/campaign-types.ts';
+import type { TweakFiles } from '../../../src/config/types.ts';
 import { assertSays } from '../../support/says.ts';
 
 export const fsRead = (path: string) => {

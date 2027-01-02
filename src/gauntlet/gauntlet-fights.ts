@@ -9,15 +9,8 @@ import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
 import { type WorldOptions } from '../sim/world/world.ts';
 import { SKILLS } from '../config/skill.ts';
-import type {
-  Config,
-  FittedShip,
-  GauntletMission,
-  MissionConfig,
-  ShipConfig,
-  HazardLevel,
-  Skill,
-} from '../config/types.ts';
+import type { Config, FittedShip, GauntletMission, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
+import type { MissionConfig } from '../config/mission-types.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
 import { RAID, TUG, type OwnMission } from '../config/reserved-ids.ts';
 

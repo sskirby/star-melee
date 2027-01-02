@@ -31,7 +31,8 @@ import {
   ListHeading,
 } from '../../ui/kit/ui-kit.tsx';
 import type { Game } from '../../app/main.ts';
-import type { ArkMod, ShipConfig } from '../../config/types.ts';
+import type { ArkMod } from '../../config/campaign-types.ts';
+import type { ShipConfig } from '../../config/types.ts';
 import { type MapProps, SMALL, ShipPicture, Improvements } from './campaign-parts.tsx';
 import { news } from './campaign-news.ts';
 

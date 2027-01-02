@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
 import { factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../../src/campaign/campaign-words.ts';
 import { hexesOf, sameHex } from '../../src/maths/hex.ts';
-import type { CampaignOption } from '../../src/config/types.ts';
+import type { CampaignOption } from '../../src/config/campaign-types.ts';
 import type { Campaign, Place } from '../../src/campaign/campaign.ts';
 import { turnsOf } from '../../src/campaign/dominion.ts';
 import {

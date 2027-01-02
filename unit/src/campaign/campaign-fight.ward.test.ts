@@ -7,7 +7,7 @@ import { holdText } from '../../../src/campaign/fight-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { CampaignStep } from '../../../src/config/types.ts';
+import type { CampaignStep } from '../../../src/config/campaign-types.ts';
 import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';

@@ -6,7 +6,8 @@ import { hexDistance, type Hex } from '../maths/hex.ts';
 import { newMods } from './ark-mods.ts';
 import { nothing } from './quests.ts';
 import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.ts';
-import type { CampaignConfig, ArkMod, CampaignPlace, ShipConfig } from '../config/types.ts';
+import type { CampaignConfig, ArkMod, CampaignPlace } from '../config/campaign-types.ts';
+import type { ShipConfig } from '../config/types.ts';
 import { wreckOf } from '../config/campaign-rules.ts';
 
 /** What was aboard an ark that was lost. */

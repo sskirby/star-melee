@@ -21,9 +21,6 @@ import { shotsPerUse } from './abilities/projectile.ts';
 import type {
   Ability,
   BeamAbility,
-  CampaignConfig,
-  CampaignPlace,
-  CampaignStep,
   Config,
   Json,
   PowerUpKind,
@@ -34,6 +31,7 @@ import type {
   FittedShip,
   ShipSignature,
 } from './types.ts';
+import type { CampaignConfig, CampaignPlace, CampaignStep } from './campaign-types.ts';
 import { OWN_MISSIONS, SURPRISE } from './reserved-ids.ts';
 import {
   kindsOf,

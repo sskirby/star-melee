@@ -4,7 +4,7 @@
 // there. Shooting it does the same at once, and so does an asteroid that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
-import type { MineConfig } from '../../config/types.ts';
+import type { MineConfig } from '../../config/mission-types.ts';
 import { FULL_TURN, radians, turnIn, turned } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { drain } from '../../maths/curves.ts';

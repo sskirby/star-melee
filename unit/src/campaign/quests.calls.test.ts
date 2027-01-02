@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { choose, lend, stepOf, type Call, type QuestState } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
-import type { CampaignQuest } from '../../../src/config/types.ts';
+import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt } from './ark.set-up.ts';
 import { answerCall, callOf, draw, moveOnto, on, shipped, ships, start } from './quests.set-up.ts';
 import { placeOf } from './state.set-up.ts';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { sameHex } from '../../../src/maths/hex.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
+import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { attacksFlagship, guards, place, rules, shipped, ships, there } from './campaign.set-up.ts';

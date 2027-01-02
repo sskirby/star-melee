@@ -6,7 +6,7 @@ import { hardestWin, isOpen } from '../campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { Badge, Button, cx, HoldButton, ListHeading, Panel, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import type { Game } from '../../app/main.ts';
-import type { CampaignStart } from '../../config/types.ts';
+import type { CampaignStart } from '../../config/campaign-types.ts';
 import { startsOf } from '../../config/campaign-rules.ts';
 import { keptCampaignNews, UNFIT } from './campaign-news.ts';
 import { ShipPicture, TakeBack } from './campaign-parts.tsx';

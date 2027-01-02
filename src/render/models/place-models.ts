@@ -9,7 +9,8 @@ import { sculpt } from './shapes.ts';
 import { layPlating, toolkit, type Toolkit, type XYZ } from './models.ts';
 import { buildRock } from './rocks.ts';
 import { ROCKS } from '../textures/rockgen.ts';
-import type { Color, PlaceLook } from '../../config/types.ts';
+import type { Color } from '../../config/types.ts';
+import type { PlaceLook } from '../../config/campaign-types.ts';
 
 const SIDES = [1, -1];
 const PALE = '#b4bdca',

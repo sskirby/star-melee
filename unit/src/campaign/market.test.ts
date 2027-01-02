@@ -11,7 +11,7 @@ import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson } from '../../support/helpers.ts';
 import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
-import type { CampaignMarket } from '../../../src/config/types.ts';
+import type { CampaignMarket } from '../../../src/config/campaign-types.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

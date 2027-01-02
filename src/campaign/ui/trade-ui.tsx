@@ -9,7 +9,7 @@ import { listed } from '../../maths/util.ts';
 import { Icon } from '../../gauntlet/ui/run-parts.tsx';
 import { Button, Card, CardList, cx, Detail, KeyButton, ListHeading } from '../../ui/kit/ui-kit.tsx';
 import type { Campaign } from '../campaign.ts';
-import type { CampaignMarket } from '../../config/types.ts';
+import type { CampaignMarket } from '../../config/campaign-types.ts';
 import { type MapProps, ShipPicture, SMALL, Improvements, dockName } from './campaign-parts.tsx';
 import { news, tradeText, aceText } from './campaign-news.ts';
 

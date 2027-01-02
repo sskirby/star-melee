@@ -26,7 +26,7 @@ the one you need before you change such files, or review a change to them:
 | Rule file | About |
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
-| `config.md` | `config/`, `src/config/types.ts`, `src/config/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `config.md` | `config/`, `src/config/types.ts` and the other `-types.ts` there, `src/config/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
 | `design.md` | `src/sim/`, `src/config/abilities/`, `src/ai/`, `src/sound/audio.ts`, `src/sound/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
