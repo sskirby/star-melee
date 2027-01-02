@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { PLAYER_1 } from '../../../src/config/players.ts';
 import { OnlineMatch } from '../../../src/online/online-match.ts';
 import type { StartInfo } from '../../../src/online/protocol.ts';
+import '../../support/chance.ts';
+import '../../support/no-network.ts';
 
 /** A match between two that has just begun. */
 const begun = (): OnlineMatch =>
