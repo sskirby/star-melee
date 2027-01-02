@@ -204,8 +204,8 @@ export abstract class MatchFlow {
   /** The connection to the other browser, while playing online. */
   abstract online: OnlineRoom | null;
   /**
-   * Seconds for which a screen that came up unasked (showUnasked) still ignores what was meant for the one it replaced (in the online dialog, only Esc):
-   * the offers after a fight, the online dialog, or what is left on screen once the other side is lost. The dialog takes no focus then either.
+   * Seconds for which some presses don't count yet, as a screen or a button came up unasked (showUnasked, the online dialog, a match
+   * that was lost or has stalled): a key meant for what was there before does nothing. The online dialog takes no focus then either.
    */
   dialogGrace = 0;
   /** Going online, and what is left on screen once the other side is lost. */
