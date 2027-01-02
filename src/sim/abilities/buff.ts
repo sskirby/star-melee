@@ -6,7 +6,7 @@ import type { World } from '../world/world.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { endCloak } from '../ship/status.ts';
 
-/** Does using this type of ability take the cloak off? */
+/** Does using this type of ability take the cloak off? (A held beam does too, but by itself, as it burns: channel.ts.) */
 const REVEALS: Readonly<Record<AbilityType, boolean>> = {
   projectile: true,
   beam: true,

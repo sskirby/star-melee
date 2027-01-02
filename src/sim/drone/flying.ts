@@ -72,7 +72,7 @@ export function circling(d: Drone, round: Target, tx: number, ty: number): [numb
 }
 
 /** The way to turn, away from the central body or a singularity, if this is the last moment at which that keeps the drone clear of it. Null if there is no hurry yet. */
-export function clearOfSolidBody(world: World, d: Drone, speed: number): Radians | null {
+export function wayClearOfSolidBody(world: World, d: Drone, speed: number): Radians | null {
   const { arena } = world,
     course = courseOf(d),
     circle = speed / Math.max(1e-6, toRadians(d.ab.turnRate));

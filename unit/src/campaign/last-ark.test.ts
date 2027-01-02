@@ -188,7 +188,7 @@ const labels = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.label);
 function saved(c: Campaign, option: number): string {
   const came = c.act(option);
   assert.ok(came && came !== 'fight');
-  const boarded = c.board();
+  const boarded = c.boardWaitingAces();
   return outcomeText({ ...came, ...(boarded ? { boarded: boarded.boarded } : {}) }, shipById, rules.quests.list);
 }
 

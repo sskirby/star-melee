@@ -311,7 +311,7 @@ test('nobody is lost when an ace who waited takes over a ship, and is the best o
   fullCrews(c);
   const before = peopleOf(c);
   c.state.waiting = [{ name: 'Zed', perk: 'reactor', wins: 20 }];
-  c.board();
+  c.boardWaitingAces();
   assert.equal(c.sharedPerk!.id, 'reactor');
   assert.ok(c.state.fleet.every((s) => s.crew <= c.builtAs(s).crew));
   assert.equal(peopleOf(c), before);

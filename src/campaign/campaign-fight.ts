@@ -61,7 +61,7 @@ const TOW_SEED = 0x70ed;
 
 /** What a fight starts with: the players are on the side `OURS`, and player 0 flies the first ship. */
 export interface CampaignFight {
-  /** Who sits where: the player's wing, theirs, and then an empty seat for a ship that the ark sends in early, if one is left for it, and the rebels. */
+  /** Who sits where: the player's wing and theirs, then empty seats for the ships that the ark can call (of ours in reserve, and of theirs who come over), then the rebels' seat, if there are any. */
   seats: (Seat & { side: Side; skill: Skill })[];
   teamFleets: FittedShip[][];
   hazards: HazardLevel;
@@ -82,9 +82,9 @@ export interface CampaignFight {
   ward?: WardPlan;
   /** The fight is won by lasting this long. */
   holdOut?: HoldOut;
-  /** The first of ours that is lost comes back. Not in a duel, either. */
+  /** The first of ours that is lost comes back. Not where one ship of ours flies it by itself (a duel, and some fights of quests). */
   phoenix?: PhoenixPlan;
-  /** The ark can help, if it has any of the parts for that. Not in a duel of a quest's. */
+  /** The ark can help, if it has any of the mods for that. Not where one ship of ours flies it by itself, either. */
   help?: ArkHelp;
 }
 
@@ -121,8 +121,8 @@ export function shareGuards(c: Campaign, place: Place, option: number): void {
 const captainFought = (c: Campaign, { place, option }: FoughtAt): FittedShip | null =>
   duelOf(c, place) === option ? captainsShip(c, place) : null;
 
-/** The ships that have caught the ark and have to be fought now. */
-export function caughtBy(c: Campaign): Place | null {
+/** The patrol that has caught the ark and has to be fought now. Null if there is none, and if it is the flagship. */
+export function patrolThatCaught(c: Campaign): Place | null {
   const { fight } = c.state;
   return fight && typeof fight === 'object' && 'caughtBy' in fight ? foughtAt(c, fight)!.place : null;
 }
@@ -362,7 +362,7 @@ const wardShip = (c: Campaign): ShipConfig => c.ships.find((s) => s.id === c.rul
 /** What is left after a fight, however it ended. */
 interface Aftermath {
   /** Who of the fleet came home, and how. */
-  home: ReturnType<typeof comeHome>;
+  home: ReturnType<typeof updateFleetAfterFight>;
   /** Their ships (ids) that were beaten. */
   beaten: string[];
   /** What the ark's mods got out of those. */
@@ -384,7 +384,7 @@ export function settled(c: Campaign, result: FightResult): Outcome {
   if (at && c.isTrial(at.place, at.option)) return settleVault(c, at, ours[0] > 0, theirs[0] > 0);
   const { fallen } = state,
     won = isWon(result),
-    home = comeHome(c, ours, result.flew, won),
+    home = updateFleetAfterFight(c, ours, result.flew, won),
     beaten = beatenOf(c, at, theirs),
     spoils = mayTakeSpoils(c, at, theirs) ? takeSpoils(c, beaten, won) : null,
     after: Aftermath = { home, beaten, spoils };
@@ -392,7 +392,7 @@ export function settled(c: Campaign, result: FightResult): Outcome {
   if (captainFought(c, at)) return settleCaptain(c, at.place, [ours[0], theirs[0]], fallen, after);
   if (task.kind === 'wreck' && task.to === 'them') return loseWreck(c, at.place, after);
   const guards = at.place.guards[at.option];
-  thinGuards(c, at, result);
+  updateGuardsAfterFight(c, at, result);
   return isPlaceLost(c, at, task) ? losePlace(c, at, task, after) : winPlace(c, at, guards, task, after);
 }
 
@@ -411,7 +411,7 @@ function beatenOf(c: Campaign, at: FoughtAt | null, theirs: readonly number[]): 
 const mayTakeSpoils = (c: Campaign, at: FoughtAt | null, theirs: readonly number[]): boolean =>
   at ? !captainFought(c, at) : theirs[0] > 0;
 
-/** Nothing is won, but for scans of the ships that were beaten. */
+/** The fight itself wins nothing but scans of the ships that were beaten, what the mods got out of those (`spoils`), and what the fleet brought home. */
 function nothingWon(c: Campaign, { home: { lost, rescued, ...home }, beaten, spoils }: Aftermath): Outcome {
   return both(
     { metal: 0, crew: rescued, blueprints: c.scan(beaten), lost, lostFight: true, ...home, ...c.scanned(beaten) },
@@ -489,7 +489,7 @@ function loseWreck(c: Campaign, place: Place, after: Aftermath): Outcome {
 }
 
 /** Only those who have crew left guard the place from now on, or nobody if ours have done what there was to do. (A convoy that is through or lost transports is off, with its escort.) */
-function thinGuards(c: Campaign, { place, option }: FoughtAt, { task, crew }: FightResult): void {
+function updateGuardsAfterFight(c: Campaign, { place, option }: FoughtAt, { task, crew }: FightResult): void {
   const areGone = task.kind === 'convoy' ? task.over || task.stopped > 0 : isTaskDone(task);
   place.guards[option] = areGone ? [] : place.guards[option].filter((_, i) => crew.theirs[i] > 0);
   shareGuards(c, place, option);
@@ -529,7 +529,7 @@ function winPlace(
   const learnt = c.scan(beaten),
     gained = c.applyOption(place, option, guards, convoy?.stopped),
     retreat = convoy && !convoy.over ? withdraw(c, at) : null; // (what they stopped is won, though nobody came home)
-  clearWayToQuest(c, place);
+  letArkActOnQuest(c, place);
   const hasCounted = place.ours && isHome(c, place),
     trust = hasCounted || gotAway ? null : wonAt(c, place);
   return both(
@@ -546,8 +546,8 @@ function winPlace(
   )!;
 }
 
-/** Ships that were in the way of a quest's own fight don't keep the ark from it. It goes no further all the same. */
-function clearWayToQuest(c: Campaign, beaten: Place): void {
+/** Ships that were in the way of a quest's own fight don't keep the ark from it: it may act again this turn, but fly no further. (It can still jump.) */
+function letArkActOnQuest(c: Campaign, beaten: Place): void {
   const { state } = c;
   if (!state.acted || !c.kindOf(beaten).moves || !questsHere(c).some((q) => stepOf(c, q).fight)) return;
   state.moved += c.movesUnused;
@@ -558,7 +558,7 @@ function clearWayToQuest(c: Campaign, beaten: Place): void {
  * The fleet after a fight, with this much crew left in its first ships, of which this many came in. Returns those lost (ids),
  * people who came aboard the ark, and what else there is to tell.
  */
-function comeHome(
+function updateFleetAfterFight(
   c: Campaign,
   crew: readonly number[],
   flew: number,
@@ -660,7 +660,7 @@ function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew,
   c.state.fight = null;
   if (isBorrowed && ours[0] > 0) q.crew = Math.min(c.builtOf(q.ship!).crew, ours[0]);
   const learnt = c.scan(beaten),
-    { lost, rescued, ...home } = isBorrowed ? { lost: [], rescued: 0 } : comeHome(c, ours, flew, won);
+    { lost, rescued, ...home } = isBorrowed ? { lost: [], rescued: 0 } : updateFleetAfterFight(c, ours, flew, won);
   const spoils = isBorrowed ? null : takeSpoils(c, beaten, won),
     came = won ? winQuest(c, q) : both({ ...nothing(), quests: [fail(c, q)] }, fallBack(c));
   return both(

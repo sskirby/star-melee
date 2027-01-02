@@ -9,7 +9,7 @@ import { clearLength, hullId, isCloaked, isExposed, isLoose, isSolidBody, struct
 import type { Asteroid, Projectile, Ship, Target } from '../world/entities.ts';
 import { isNew } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
-import { isShieldedHull } from '../ship/flagship-hull.ts';
+import { isBehindEscortShield } from '../ship/flagship-hull.ts';
 import { arcs } from './arcs.ts';
 import { beamHits, fromNose, sideOf, touches } from './beam.ts';
 import type { BeamHit, BeamTarget } from './beam.ts';
@@ -88,7 +88,7 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
   const inReach = <T extends Projectile | Target | Asteroid>(list: T[]): T[] => {
     const found: { t: T; d: number }[] = [];
     for (const t of list) {
-      if (!t.alive || isNew(world, t) || sideOf(t) === s.side || isCloaked(t) || isShieldedHull(t)) continue;
+      if (!t.alive || isNew(world, t) || sideOf(t) === s.side || isCloaked(t) || isBehindEscortShield(t)) continue;
       const d = world.arena.distance(s, t) - t.r;
       if (d <= ab.range) found.push({ t, d });
     }
@@ -114,7 +114,7 @@ export const HELD_LOOK = 'projector';
 
 /**
  * What a held beam that tracks (trackArc) stays on, and how far off the nose that has it point (`aim`): the nearest
- * enemy ship or decoy that it can touch without leaving the arc, else the nearest other drone. Null if there is none.
+ * enemy ship or decoy that it can touch without leaving the arc, else the nearest other drone, platform, transport, mine or part of a flagship. Null if there is none.
  * (Something in between may still stop it.)
  */
 export function trackedTarget(world: World, s: Ship, ab: ChannelAbility): { target: Target; aim: Radians } | null {
@@ -124,7 +124,7 @@ export function trackedTarget(world: World, s: Ship, ab: ChannelAbility): { targ
     bestShip = false,
     bestD = Infinity;
   for (const t of world.hostileTargets(s)) {
-    if (isCloaked(t) || isShieldedHull(t)) continue;
+    if (isCloaked(t) || isBehindEscortShield(t)) continue;
     const d = world.arena.distance(s, t),
       aim = aimWithin(world, s, t, half);
     if (!heldBeamTouches(world, s, t, ab, aim)) continue;

@@ -5,7 +5,7 @@
 //   node tools/patrols/rename-symbols.ts <list>
 //
 // A line of the list: where the name is declared, the name, and the new one:
-//   src/campaign/last-ark.ts:109 nothingLeft isWreckEmpty
+//   src/campaign/last-ark.ts:93 leftInLastArk savableFromLastArk
 // Lines are those of before, and private names have their #. It changes nothing if one of them can't be done: also if a variable would get the name of
 // another. Comments, strings and other texts stay: look for the old name in those yourself. Then run the type check, for the few uses that TypeScript
 // overlooks: in a module that is imported while the game runs, and of a field that is taken out of something and passed on

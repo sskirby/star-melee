@@ -144,7 +144,7 @@ export const canPickMod = (c: Campaign, id: string): boolean =>
 export function pickMod(c: Campaign, id: string): boolean | Outcome {
   if (!canPickMod(c, id)) return false;
   answered(c);
-  return c.remake(() => setLevel(c, id, levelOf(c, id) + 1)) ?? true;
+  return c.changeMods(() => setLevel(c, id, levelOf(c, id) + 1)) ?? true;
 }
 
 /** Take none of those on offer, but a little metal. */
@@ -175,7 +175,7 @@ export function canRaise(c: Campaign, id: string): boolean {
 export function raiseMod(c: Campaign, id: string): boolean | Outcome {
   if (!canRaise(c, id)) return false;
   c.state.metal -= raisingCost(c, id)!;
-  return c.remake(() => setLevel(c, id, levelOf(c, id) + 1)) ?? true;
+  return c.changeMods(() => setLevel(c, id, levelOf(c, id) + 1)) ?? true;
 }
 
 /** The metal that comes back for a mod that is taken out: a part of what its levels cost, also of those that were a pick. */
@@ -193,7 +193,7 @@ export function takeOutMod(c: Campaign, id: string): boolean | Outcome {
   return (
     both(
       metal ? { ...nothing(), metal } : null,
-      c.remake(() => {
+      c.changeMods(() => {
         c.state.mods = c.state.mods!.filter((m) => m.id !== id);
       }),
     ) ?? true

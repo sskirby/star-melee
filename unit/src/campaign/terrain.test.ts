@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
+import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, wayOf, wayShown } from '../../../src/campaign/dominion.ts';
 import { actionsAt, whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -739,7 +739,7 @@ test('a hidden ark still has to defend the place it hides at', () => {
 test('a storm waits while the ark is caught, so that the fight is fought where it began', () => {
   const c = on([{ kind: 'storm', hexes: [at(4, 3)], heading: 1 }], [patrol(at(4, 5), at(4, 4))]);
   c.endTurn();
-  assert.ok(caughtBy(c));
+  assert.ok(patrolThatCaught(c));
   assert.deepEqual([c.state.terrain![0].hexes, c.setting], [[at(4, 3)], {}]);
   assert.deepEqual(infoAt(c, c.state.ark).facts, []);
 });

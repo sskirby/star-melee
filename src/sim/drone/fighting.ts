@@ -9,7 +9,7 @@ import type { Drone, Projectile, SolidBody, Target } from '../world/entities.ts'
 import type { World } from '../world/world.ts';
 import { homingTargetOf } from '../ship/targets.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
-import { circling, clearOfSolidBody, roundSolidBodies } from './flying.ts';
+import { circling, wayClearOfSolidBody, roundSolidBodies } from './flying.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;
@@ -72,8 +72,8 @@ export function guard(world: World, d: Drone): void {
   const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED),
     turn = turnIn(d.ab.turnRate, world.dt);
   const heading =
-    clearOfSolidBody(world, d, speed) ?? turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turn);
-  const threat = nearestThreat(world, d) ?? homingTargetOf(world, home, d);
+    wayClearOfSolidBody(world, d, speed) ?? turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turn);
+  const threat = nearestShootableThreat(world, d) ?? homingTargetOf(world, home, d);
   if (threat && !isCloaked(threat)) shootAt(world, d, threat, { lead: true });
   setCourse(d, heading, speed);
   d.angle = heading;
@@ -81,7 +81,7 @@ export function guard(world: World, d: Drone): void {
 }
 
 /** The enemy missile or drone nearest to this fighter, of those that it can shoot down and that are up to something. */
-function nearestThreat(world: World, d: Drone): Target | Projectile | null {
+function nearestShootableThreat(world: World, d: Drone): Target | Projectile | null {
   let best: Target | Projectile | null = null,
     bestD = FIGHTER_RANGE;
   const consider = (t: Drone | Projectile) => {

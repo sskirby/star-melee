@@ -312,7 +312,7 @@ export class CampaignMode extends GameMode {
     this.alarmedNow ||= alarmNews(campaign, before);
     if (campaign.state.ark !== at || campaign.state.fight) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = newsIn(came);
-    this.boardedNow = campaign.fight ? null : campaign.board(); // (the ends of a fight and a turn do that themselves)
+    this.boardedNow = campaign.fight ? null : campaign.boardWaitingAces(); // (the ends of a fight and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
     if (news && news !== said && 'mods' in news && news.mods && !campaign.fight) {
       this.list = 'ark';

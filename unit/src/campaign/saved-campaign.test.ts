@@ -330,7 +330,7 @@ for (const damaged of ['waiting', 'acesLost'])
     const { state } = Campaign.start(rules, ships, 1, upgrades);
     state.fleet[0].wins = 9;
     const c = parseCampaign(JSON.stringify({ ...state, [damaged]: null }), rules, ships, upgrades)!;
-    c.board();
+    c.boardWaitingAces();
     assert.ok(c.honourAll()[0].name);
   });
 

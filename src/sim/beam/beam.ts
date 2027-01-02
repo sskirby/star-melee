@@ -196,7 +196,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     const t = h.t;
     const id = hullId(t)!;
     if (met.has(id)) {
-      if (ab.pierces || passes.has(id) || burnsUp(t)) continue; // (a projectile or drone that it met is gone)
+      if (ab.pierces || passes.has(id) || isDestroyedByBeams(t)) continue; // (it goes on past a projectile or drone that it has met)
       return { end: h, first };
     }
     const { x: hx, y: hy } = ray.pointAt(h.at);
@@ -207,9 +207,9 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
       continue;
     }
     met.add(id);
-    // (A held beam does no damage between its ticks, but still destroys what it burns up.)
+    // (A held beam does no damage between its ticks, but still hits projectiles and drones.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
-    if (burnsUp(t) || dmg > 0)
+    if (isDestroyedByBeams(t) || dmg > 0)
       onceAllHaveActed(world, () => strike(world, s, t, ab, { mult, at: { x: hx, y: hy }, line }));
     first ??= t;
     if (!ab.pierces) return { end: h, first };
@@ -217,8 +217,8 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
   return { first };
 }
 
-/** What every beam destroys at a touch, whatever is left of it: enemy projectiles and drones. */
-const burnsUp = (t: BeamTarget): t is Projectile | Drone => t.kind === 'projectile' || t.kind === 'drone';
+/** What a beam destroys even if it does no damage: enemy projectiles and drones. (A projectile with more `hitPoints` only loses one.) */
+const isDestroyedByBeams = (t: BeamTarget): t is Projectile | Drone => t.kind === 'projectile' || t.kind === 'drone';
 
 /** A stretch of beam is drawn, `length` long. `on`: what it ends on, if it doesn't bounce off that. */
 function showBeam(
@@ -300,11 +300,11 @@ function strike(
     of.energy = Math.max(0, of.energy - ab.energyDrain * mult);
     world.emit({ type: 'drain', id: of.id, x, y, color: ab.color });
   }
-  if (ab.crewStolen && s.kind === 'ship') stealCrew(world, s, ab.crewStolen, ab.color);
+  if (ab.crewStolen && s.kind === 'ship') gainStolenCrew(world, s, ab.crewStolen, ab.color);
 }
 
 /** Crew stolen, from a ship it destroys too, comes too late to save the thief from a projectile, beam or bomb in the same step. */
-function stealCrew(world: World, thief: Ship, crew: number, color: string): void {
+function gainStolenCrew(world: World, thief: Ship, crew: number, color: string): void {
   onceAllHaveActed(
     world,
     () => {
@@ -388,13 +388,13 @@ export const glowReach = ({ charging }: Ship): number =>
  * The glow of a charging beam (glowRadius) destroys the enemy projectiles and drones that touch it, for as long as the ship has the energy
  * (glowCost), which a ship behind a shield keeps. Bombs go off.
  */
-export function glowsBurn(world: World): void {
+export function chargingGlowsDestroy(world: World): void {
   const glowing = world.ships.filter((s) => s.alive && glowReach(s) > 0);
   if (!glowing.length) return;
   together(world, () => {
     // (All pay before anything is gone: two whose glows touch the same projectile, allies too, both pay, whichever comes first.)
-    const burnt = glowing.flatMap((s) => payToBurn(world, s));
-    for (const e of burnt) {
+    const stopped = glowing.flatMap((s) => payToDestroy(world, s));
+    for (const e of stopped) {
       if (e.kind === 'projectile') shootDown(world, e);
       else if (e.alive) destroyDrone(world, e);
     }
@@ -402,7 +402,7 @@ export function glowsBurn(world: World): void {
 }
 
 /** The projectiles and drones that the glow of this ship's charging beam stops now, each paid for with its energy. */
-function payToBurn(world: World, s: Ship): (Projectile | Drone)[] {
+function payToDestroy(world: World, s: Ship): (Projectile | Drone)[] {
   const reach = glowReach(s),
     glowCost = isGuarded(s) ? 0 : s.charging!.ab.glowCost,
     at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);

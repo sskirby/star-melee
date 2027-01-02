@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
-import { factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../../src/campaign/campaign-words.ts';
+import { factOf, sureGuardsOf, optionText, outcomeText, placesWithFact } from '../../src/campaign/campaign-words.ts';
 import { hexesOf, sameHex } from '../../src/maths/hex.ts';
 import type { CampaignOption } from '../../src/config/campaign-types.ts';
 import type { Campaign, Place } from '../../src/campaign/campaign.ts';
@@ -170,7 +170,7 @@ test('only a danger is written over a place that the ark has not been to, so tha
   assert.deepEqual(
     placesWithFact(c),
     c.state.places.filter(
-      (x) => guardsOf(c, x).length && !['rival', 'vault'].includes(x.kind) /* which are no danger */,
+      (x) => sureGuardsOf(c, x).length && !['rival', 'vault'].includes(x.kind) /* which are no danger */,
     ),
   );
 });
@@ -196,7 +196,7 @@ test('the panel does show who is in the way at a place', async () => {
   const { p, c } = await allSeen();
   for (const place of c.state.places) {
     p.game.campaign.pointAt(place);
-    assert.equal(shipCardsInPanel(p), guardsOf(c, place).length, place.name);
+    assert.equal(shipCardsInPanel(p), sureGuardsOf(c, place).length, place.name);
   }
 });
 
@@ -504,7 +504,7 @@ async function fightingForAnEgg() {
 
 test('one beast guards a nest, however many things there are to fight it for', async () => {
   const { c, nest } = await nestInSight();
-  assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
+  assert.deepEqual([sureGuardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
 });
 
 test('from afar the panel tells how strong the beast of a nest is, not what it guards', async () => {

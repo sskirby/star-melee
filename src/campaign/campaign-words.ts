@@ -47,7 +47,7 @@ import {
   sizeText,
   stepsWon,
 } from './factions.ts';
-import { leftAt, nothingLeft } from './last-ark.ts';
+import { leftInLastArk, lastArkRulesOut } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { kindsOf, type StepKind } from '../config/campaign-rules.ts';
 import { listed, counted } from '../maths/util.ts';
@@ -63,7 +63,7 @@ import {
 } from './campaign.ts';
 import { guardsOwner, surelyGuarded } from './guards.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
-import { caughtBy, surprise } from './campaign-fight.ts';
+import { patrolThatCaught, surprise } from './campaign-fight.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -293,7 +293,7 @@ function dangerText(c: Campaign, place: Place, { guards, left }: CampaignOption,
 
 /** What an option saves from the wreck of the last ark, if it is about that. */
 function leftText(c: Campaign, place: Place, i: number): string {
-  const { ace, ship, mods } = leftAt(c, place, i) ?? {},
+  const { ace, ship, mods } = leftInLastArk(c, place, i) ?? {},
     perk = ace && c.perks.find((p) => p.id === ace.perk);
   if (ace) return `${ace.name} is alive in there${perk ? `: ${lowerFirst(perk.description)}` : ''}`;
   if (ship) return `the blueprint of the ${ship.name}`;
@@ -330,7 +330,7 @@ const alarmFacts = (c: Campaign, place: Place): [string, string][] => {
 };
 
 /** The ships that are sure to be in the way of something at a place, as the player can see them. */
-export function guardsOf(c: Campaign, place: Place): string[] {
+export function sureGuardsOf(c: Campaign, place: Place): string[] {
   return c
     .kindOf(place)
     .options.flatMap((_, i, all) => (surelyGuarded(all, i) && guardsOwner(all, i) === i ? place.guards[i] : []));
@@ -380,7 +380,7 @@ const firstOf = (goods: string): string => goods.split(/,| and /)[0];
 
 /** How many ships at a place are a danger: a captain and the other side of a trial are none. */
 const dangersAt = (c: Campaign, place: Place): number =>
-  guardsOf(c, place).length -
+  sureGuardsOf(c, place).length -
   (captainOf(c, place) ? 1 : 0) -
   c.kindOf(place).options.filter((_, i) => c.isTrial(place, i)).length;
 
@@ -406,7 +406,7 @@ function atOnce(
 function guardsAtOnce(c: Campaign, place: Place, at: Hex = place): Pick<HexInfo, 'atOnce'> {
   const { options } = c.kindOf(place),
     fights = guardedOptions(c, place).filter((i) => guardsOwner(options, i) === i);
-  return fights.length === 1 ? atOnce(c, at, guardsOf(c, place).length) : {};
+  return fights.length === 1 ? atOnce(c, at, sureGuardsOf(c, place).length) : {};
 }
 
 /** How many of these ships fight at a time, and against how many: "Two of three fight at a time" and "against one of yours". */
@@ -465,7 +465,7 @@ const workFacts = (c: Campaign, place: Place): [string, string][] => [
   ...c
     .kindOf(place)
     .options.flatMap((o, i): [string, string][] =>
-      o.quest || o.market || nothingLeft(c, place, i) ? [] : [[o.name, optionText(c, place, o, i)]],
+      o.quest || o.market || lastArkRulesOut(c, place, i) ? [] : [[o.name, optionText(c, place, o, i)]],
     ),
 ];
 
@@ -591,7 +591,7 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
   const { state } = c,
     place = c.placeAt(at),
     seen = c.isSeen(at);
-  if (caughtBy(c) && sameHex(at, state.ark)) return caughtInfo(c, at);
+  if (patrolThatCaught(c) && sameHex(at, state.ark)) return caughtInfo(c, at);
   const caught = state.fight === 'flagship' && !sameHex(state.ark, state.flagship) && sameHex(at, state.ark);
   if (caught || sameHex(at, state.flagship)) return flagshipInfo(c, at, caught, shipById);
   const quest = questsOf(c).find((q) => hasSpot(q) && sameHex(q.at, at));
@@ -683,7 +683,7 @@ function questInfo(c: Campaign, quest: QuestState, at: Hex, shipById: (id: strin
       ...terrainFacts(c, at),
     ],
     ships: shipsNamed(
-      [...(fight?.ship ? [quest.ship!] : []), ...(quest.guards ?? []), ...(there ? guardsOf(c, there) : [])],
+      [...(fight?.ship ? [quest.ship!] : []), ...(quest.guards ?? []), ...(there ? sureGuardsOf(c, there) : [])],
       shipById,
     ),
     ...questAtOnce(c, quest, at, there),
@@ -694,7 +694,7 @@ function questInfo(c: Campaign, quest: QuestState, at: Hex, shipById: (id: strin
 function questAtOnce(c: Campaign, quest: QuestState, at: Hex, there: Place | null): Pick<HexInfo, 'atOnce'> {
   const { fight } = stepOf(c, quest),
     foes = (fight?.ship ? 1 : 0) + (quest.guards?.length ?? 0),
-    others = there ? guardsOf(c, there).length : 0; // (who are of another fight)
+    others = there ? sureGuardsOf(c, there).length : 0; // (who are of another fight)
   if (!others) return atOnce(c, at, foes, undefined, fight?.fly ? 1 : undefined);
   return foes ? {} : guardsAtOnce(c, there!);
 }
@@ -725,7 +725,7 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
       title: place.name,
       text: kind.fromAfar ?? 'Nobody aboard knows what is there to find.',
       facts: [...headedFacts(c, place), ...fightFacts(c, place), ...terrainFacts(c, place)],
-      ships: shipsNamed(guardsOf(c, place), shipById),
+      ships: shipsNamed(sureGuardsOf(c, place), shipById),
       ...guardsAtOnce(c, place),
     };
   const each = goodsText(kind.eachTurn ?? {});
@@ -740,7 +740,7 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
       ...(each ? [['Then every turn', each] as [string, string]] : []),
       ...terrainFacts(c, place),
     ],
-    ships: shipsNamed(guardsOf(c, place), shipById),
+    ships: shipsNamed(sureGuardsOf(c, place), shipById),
     ...guardsAtOnce(c, place),
   };
 }
@@ -759,7 +759,7 @@ function infoOfOurs(c: Campaign, place: Place, shipById: (id: string) => ShipCon
       ...hearsFacts(c, place),
       ...terrainFacts(c, place),
     ],
-    ships: raider ? shipsNamed(guardsOf(c, raider), shipById) : [],
+    ships: raider ? shipsNamed(sureGuardsOf(c, raider), shipById) : [],
     ...(raider ? guardsAtOnce(c, raider, place) : {}),
   };
 }
@@ -898,11 +898,13 @@ export function actionsAt(c: Campaign, at: Hex, { probing = false }: { probing?:
     here = sameHex(at, state.ark);
   if (state.over) return [];
   if (state.fight)
-    return [{ id: 'fight', label: caughtBy(c) ? 'Fight them off' : 'Start the fight', fights: true, run: () => null }];
+    return [
+      { id: 'fight', label: patrolThatCaught(c) ? 'Fight them off' : 'Start the fight', fights: true, run: () => null },
+    ];
   if (probing)
     return here || !c.canProbe
       ? []
-      : [{ id: 'probe', label: 'Send it this way', run: (x) => x.sendProbe(x.probeTo(at)) }];
+      : [{ id: 'probe', label: 'Send it this way', run: (x) => x.sendProbe(x.probeWayToward(at)) }];
   const foes = c.knownFoesAt(at);
   if (c.canMove(at)) return [moveAction(c, at, foes)];
   if (c.canJump(at)) return [jumpAction(at, foes)];
@@ -947,7 +949,7 @@ function optionActions(c: Campaign, o: CampaignOption, i: number): MapAction[] {
 /** Is an option of the place where the ark is out of the question? (The market has a button of its own.) */
 const isShut = (c: Campaign, o: CampaignOption, i: number) =>
   c.needsShips(i) ||
-  nothingLeft(c, c.here!, i) ||
+  lastArkRulesOut(c, c.here!, i) ||
   nothingToTell(c, o) ||
   o.market ||
   (o.quest && (!c.here!.quest || handsFull(c)));
@@ -1124,7 +1126,7 @@ export const PROBE_TEXT =
   'It flies straight and uncovers every hex it crosses, until it runs into something. Pick one of the six ways on the map.';
 /** The way that is picked for a probe, for a screen reader. '' for none yet. */
 export const probeWayText = (c: Campaign, at: Hex): string =>
-  sameHex(at, c.state.ark) ? '' : `It goes ${WAY_NAMES[c.probeTo(at)]}.`;
+  sameHex(at, c.state.ark) ? '' : `It goes ${WAY_NAMES[c.probeWayToward(at)]}.`;
 
 /** Why there is no button for a hex, where the player may wonder. */
 export function whyNot(c: Campaign, at: Hex): string {

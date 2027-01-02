@@ -119,7 +119,7 @@ const rippleOut = (world: World, s: Ship): void =>
   });
 
 /** Is this the flagship or a part of it, while its escorts keep its shield up? Nothing that aims by itself aims at it then. */
-export const isShieldedHull = (t: { kind: string }): boolean =>
+export const isBehindEscortShield = (t: { kind: string }): boolean =>
   t.kind === 'ship' ? isBehindEscorts(t as Ship) : t.kind === 'part' && isBehindEscorts((t as Part).owner);
 
 /** How fast a ship is pushed out that has got in among the parts. */

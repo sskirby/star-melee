@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
-import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
+import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
@@ -147,7 +147,7 @@ test('a Kraken that reaches the ark catches it', () => {
   const { c, first } = eggTurns();
   Object.assign(first, { row: 4, col: 4 });
   const news = c.endTurn();
-  assert.deepEqual([news && news.caught, caughtBy(c)], [first.name, first]);
+  assert.deepEqual([news && news.caught, patrolThatCaught(c)], [first.name, first]);
   assert.deepEqual(
     c.fight!.teamFleets[1].map((s) => s.id),
     ['hive_kraken'],

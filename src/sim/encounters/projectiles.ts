@@ -19,8 +19,8 @@ import { LATCHING, destroyDrone } from '../drone/drone.ts';
 export const fliesThrough = (d: Drone, a: Asteroid | ReturnType<typeof solidStructures>[number]): boolean =>
   a.kind === 'part' && (a.side === d.owner.side || LATCHING.has(d.type));
 
-/** Leeches, boarders and limpets latch on to enemy ships, swarmers blow themselves up on them; fighters just fly. */
-export function dronesLatchOn(world: World, ships: Ship[]): void {
+/** Leeches and boarders latch on to enemy ships, and limpets too, unless the ship is guarded (as by a shield or invulnerability) or has no room for more; swarmers blow themselves up on them; fighters just fly. */
+export function dronesReachHulls(world: World, ships: Ship[]): void {
   for (const d of world.drones) {
     if (!isExposed(d) || !LATCHING.has(d.type) || d.returning) continue;
     for (const s of ships) {
