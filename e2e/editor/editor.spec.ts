@@ -839,6 +839,7 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
 /** The editor is open on a file with a space typed into it. Returns its text before that, and the Close button. */
 async function unsavedSpace(page: Page) {
   await openGame(page);
+  await stopDrawing(page);
   await openEditor(page, TALON);
   const close = page.locator('#tweaks .btn-close'),
     before = await editorText(page);
