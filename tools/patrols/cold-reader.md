@@ -24,4 +24,4 @@ Answer with these parts, and nothing else:
 - NAMES AND COMMENTS: for each, file and line, what is misleading, and a better name or wording.
 - CHANGE: as above, in two lines.
 
-Put the worst first in each part. Report only what you checked in the code, and only what would mislead somebody: no matters of taste, layout or style. Within that, report all you found, also what is small: an untrue comment always counts. None is a fine answer.
+Write WRONG GUESSES, WORDS and NAMES AND COMMENTS each as one numbered list, the worst first, with a number for each finding and no headings or text between them. Report only what you checked in the code, and only what would mislead somebody: no matters of taste, layout or style. Within that, report all you found, also what is small: an untrue comment always counts. None is a fine answer.

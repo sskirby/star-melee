@@ -59,30 +59,15 @@ export function findingsIn(reading: string, text: string): string[] {
   return lists.flatMap((items) => items ?? []);
 }
 
-/** The items of a part, which may be listed in groups. Null if it isn't laid out as lists, so that nothing gets lost unseen. */
+/** The items of a part's list, with all that belongs to each. Null if it isn't laid out as one, so that nothing gets lost unseen. */
 function itemsOf(part: string): string[] | null {
   if (/^\W*none\W*$/i.test(part)) return [];
-  const lists = part
-    .slice(part.indexOf('\n') + 1)
-    .split(SUBHEADING)
-    .filter((group) => group.trim())
-    .map(itemsOfList);
-  return lists.length && !lists.includes(null) ? lists.flatMap((items) => items ?? []) : null;
-}
-
-/** A line above a group of items, such as "Untrue comments:" or "**Misleading names** (worst first)": two words or more, and no code, or it may be a finding. */
-const SUBHEADING =
-  /^(?!.*(?:`|\.ts|[a-z][A-Z]))(?:#+ )?(?:\*\*[^*\n]+ [^*\n]+\*\*:?(?: \(.*\))?|[A-Za-z][^*\n]* [^*\n]*:)[ \t]*$/m;
-
-/** The items of one list, with all that belongs to each. Null if something else stands there by itself. */
-function itemsOfList(text: string): string[] | null {
-  const list = text.replace(/^(\s*\n)+/, ''),
+  const list = part.slice(part.indexOf('\n') + 1).replace(/^(\s*\n)+/, ''),
     first = /^( *)(?:[-*]|(?:#+ )?\**(\d+)[.)]\**)\s/.exec(list);
   if (!first) return null;
   const [, indent, number] = first,
-    item = indent + (number ? String.raw`(?:#+ )?\**\d+[.)]\**\s` : String.raw`[-*]\s`);
-  if (new RegExp(`\\n\\s*\\n(?!${item})${indent}\\S`).test(list)) return null;
-  return list.split(new RegExp(`^(?=${item})`, 'm')).map((found) => found.replaceAll(/\s+/g, ' ').trim());
+    marker = number ? String.raw`(?:#+ )?\**\d+[.)]\**\s` : String.raw`[-*]\s`;
+  return list.split(new RegExp(`^(?=${indent}${marker})`, 'm')).map((item) => item.replaceAll(/\s+/g, ' ').trim());
 }
 
 /** The report, in Markdown. */
