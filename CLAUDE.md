@@ -89,7 +89,7 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 | `hazards/` | What the arena throws at ships: flares and jets, mines, platforms, power-ups, a central body that changes |
 | `claw/` | The claw on a chain, and what it carries |
 | `gates/` | How ships come into a fight and leave it |
-| `missions/` | What a fight is about besides the others: a convoy, a wreck, a ship to protect, holding out |
+| `tasks/` | What a fight is about besides the others: a convoy, a wreck, a ship to protect, holding out |
 | `abilities/` | What a ship does when its pilot presses a key: `use.ts`, and a file for each ability type that takes more than a line. What it leaves behind by itself: `gear.ts` |
 | `turn/` | The ships' turns in a step, and how the flagship fights |
 | `encounters/` | Everything that meets: bumps, projectiles that hit, and damage to any kind of thing |
@@ -150,7 +150,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
 - **New kind of thing in the world:** its type in `src/sim/world/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/world/things.ts`: what online play
   has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
   (`src/sim/world/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
-- **Task** (a type of mission by its rules: what a fight is about besides beating the others): a file of its own in `src/sim/missions/`, with its `Task` and a line in `TASKS` (`tasks.ts` there), its plan in `WorldOptions`, and its set-up
+- **Task** (what a fight is about besides beating the others): a file of its own in `src/sim/tasks/`, with its `Task` and a line in `TASKS` (`tasks.ts` there), its plan in `WorldOptions`, and its set-up
   and its turn in `Fight`. What is told over the fight: `TOLD` (`src/melee/goals.ts`) for a goal of a melee, and `TO_DO` (`src/campaign/fight-words.ts`) nearly anywhere else. Then where it is met: a goal of a melee in
   `GOALS` (`src/melee/goals.ts`), one of the gauntlet's own missions in `OWN_RULES` (`src/gauntlet/gauntlet-fights.ts`), a fight of the campaign (set up in `specialRules`, `src/campaign/campaign-fight.ts`; how it went: `TASK_RESULTS` in `src/campaign/fight-result.ts`), or a mission in `config/missions.json`, whose `MissionKind` says how it is set up (two kinds may have the same task, or none).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
@@ -286,7 +286,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 | `integration/` | Tests that play the real `Game` without a browser (`openGame`), in areas named like the directories of `src/`, each file after what the player does |
 | `e2e/` | Browser tests, in the same areas |
 
-- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/missions/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
+- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/tasks/wreck.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
   Look there before writing one. Two that do the same job become one in the nearest place both may import from, but two that differ stay apart, rather than share a flag.
 - **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse (but for the unit tests of such a helper, at its path: `unit/e2e/support/`). In `unit/src/` a test only imports what the file it is about may (the layers of `src/`, of which the simulation is one here), and helpers of its own directory or lower ones.
   A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.

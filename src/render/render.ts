@@ -65,7 +65,7 @@ import {
 } from '../sim/world/framing.ts';
 import { FULL_TURN, fromDegrees } from '../maths/angles.ts';
 import { fightColors, type Side } from '../sim/world/sides.ts';
-import { towerOf } from '../sim/missions/tug.ts';
+import { towerOf } from '../sim/tasks/wreck.ts';
 import type { Ship, SimEvent, World } from '../sim/world/world.ts';
 import type { BeamLine, HitBy } from '../sim/world/entities.ts';
 import type { Point } from '../sim/space/motion.ts';

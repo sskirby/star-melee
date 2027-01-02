@@ -8,7 +8,7 @@ import { run, until, lose } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import type { Ship, Transport } from '../../../src/sim/world/entities.ts';
-import { fight } from '../sim/missions/convoy.set-up.ts';
+import { fight } from '../sim/tasks/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);

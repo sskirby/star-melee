@@ -1,4 +1,4 @@
-// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/missions/ward.ts): above the rock (beside it or further off, where there is no room), or
+// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/tasks/ward.ts): above the rock (beside it or further off, where there is no room), or
 // while that is out of view, where its path comes into the window, with an arrow the way it flies. Plain geometry, without a
 // page. The path itself is drawn in the arena (src/render/views/ward.ts).
 

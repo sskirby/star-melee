@@ -1,6 +1,6 @@
 // A ship to protect (WorldOptions.ward): it stays where it is while its jump drive powers up, and asteroids are sent at it from
 // far off, one after another and faster and faster. Whoever is on its side shoots them, or knocks them off their course.
-// Projectiles go past it and ships fly over it: only asteroids hurt it. It jumps away once its side has lasted (src/sim/missions/hold-out.ts),
+// Projectiles go past it and ships fly over it: only asteroids hurt it. It jumps away once its side has lasted (src/sim/tasks/hold-out.ts),
 // and if it is destroyed before that the fight is lost. `incoming` forecasts which asteroids will hit it, and along which path:
 // what the screen marks, and what the computer pilots go for.
 

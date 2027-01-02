@@ -32,7 +32,7 @@ export interface PlatformConfig {
   color: Color;
 }
 
-/** The transports of a convoy, and the way they go (src/sim/missions/convoy.ts). */
+/** The transports of a convoy, and the way they go (src/sim/tasks/convoy.ts). */
 export interface ConvoyConfig {
   radius: Positive;
   hp: Positive;
@@ -43,7 +43,7 @@ export interface ConvoyConfig {
   color: Color;
 }
 
-/** A wreck to tow away, the line and the gates (src/sim/missions/tug.ts). */
+/** A wreck to tow away, the line and the gates (src/sim/tasks/wreck.ts). */
 export interface TugConfig {
   radius: Positive;
   mass: Positive;
@@ -67,7 +67,7 @@ export interface TugConfig {
   color: Color;
 }
 
-/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/missions/ward.ts). */
+/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/tasks/ward.ts). */
 export interface WardConfig {
   ship: ShipId;
   radius: Positive;

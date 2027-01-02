@@ -15,7 +15,7 @@ import { callWayOut, wayOutOf } from '../../src/sim/gates/way-out.ts';
 import { framed } from '../../src/sim/world/framing.ts';
 import type { GateView } from '../../src/render/views/gate.ts';
 import type { WreckView } from '../../src/render/views/wreck.ts';
-import { damageTransport } from '../../src/sim/missions/convoy.ts';
+import { damageTransport } from '../../src/sim/tasks/convoy.ts';
 import { attackFlagship, drawnMatch, near, play, shared } from '../support/scene-game.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 

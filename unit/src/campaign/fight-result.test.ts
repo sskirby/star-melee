@@ -5,10 +5,10 @@ import { crewLosses, fightResultOf, isTaskDone, type TaskResult } from '../../..
 import type { FittedShip } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { byId, decoyAt, duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
-import * as convoy from '../sim/missions/convoy.set-up.ts';
-import * as holdOut from '../sim/missions/hold-out.set-up.ts';
-import * as tug from '../sim/missions/tug.set-up.ts';
-import * as ward from '../sim/missions/ward.set-up.ts';
+import * as convoy from '../sim/tasks/convoy.set-up.ts';
+import * as holdOut from '../sim/tasks/hold-out.set-up.ts';
+import * as tug from '../sim/tasks/wreck.set-up.ts';
+import * as ward from '../sim/tasks/ward.set-up.ts';
 import { fight as withWayOut, fightLeft, oneAway } from '../sim/gates/way-out.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 

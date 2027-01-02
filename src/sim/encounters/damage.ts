@@ -7,7 +7,7 @@ import { damageShip } from '../ship/hull.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { damageMine } from '../hazards/mine.ts';
 import { damagePlatform } from '../hazards/platform.ts';
-import { damageTransport } from '../missions/convoy.ts';
+import { damageTransport } from '../tasks/convoy.ts';
 
 /** Damage a ship, drone, platform, transport, mine or part of a flagship. */
 export function damage(world: World, t: Target, amount: number, hit: Hit = {}): void {

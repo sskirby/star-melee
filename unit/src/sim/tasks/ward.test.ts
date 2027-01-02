@@ -1,4 +1,4 @@
-// A ship to protect from asteroids (src/sim/missions/ward.ts): the asteroids that are sent at it and the forecast of them, what they do to it, and how the fight
+// A ship to protect from asteroids (src/sim/tasks/ward.ts): the asteroids that are sent at it and the forecast of them, what they do to it, and how the fight
 // ends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { framed, unseen } from '../../../../src/sim/world/framing.ts';
 import { MOST_ASTEROIDS } from '../../../../src/sim/world/hazard-level.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import { fromNow, LOOK_AHEAD } from '../../../../src/sim/asteroid/forecast.ts';
-import { incoming, wardLost } from '../../../../src/sim/missions/ward.ts';
+import { incoming, wardLost } from '../../../../src/sim/tasks/ward.ts';
 import { destroyAsteroid } from '../../../../src/sim/asteroid/breaking.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import type { Asteroid, Ward } from '../../../../src/sim/world/entities.ts';

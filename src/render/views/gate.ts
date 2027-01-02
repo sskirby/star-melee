@@ -1,4 +1,4 @@
-// A gate that a player's next ship comes through (src/sim/gates/gates.ts), that their side leaves through (src/sim/gates/way-out.ts), or tows a wreck to (src/sim/missions/tug.ts). What it looks like: src/render/fx/gate.ts.
+// A gate that a player's next ship comes through (src/sim/gates/gates.ts), that their side leaves through (src/sim/gates/way-out.ts), or tows a wreck to (src/sim/tasks/wreck.ts). What it looks like: src/render/fx/gate.ts.
 
 import type * as THREE from 'three';
 import { freeTree } from '../dispose.ts';

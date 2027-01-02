@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { markHue, markSpot, markSpots, type Sides } from '../../../src/render/rock-marks.ts';
-import { incoming } from '../../../src/sim/missions/ward.ts';
+import { incoming } from '../../../src/sim/tasks/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson, near } from '../../support/helpers.ts';
-import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
+import { fight, asteroidAt } from '../sim/tasks/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),

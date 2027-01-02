@@ -11,7 +11,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, run, lose, playOut } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { fight, heldOut } from '../sim/missions/hold-out.set-up.ts';
+import { fight, heldOut } from '../sim/tasks/hold-out.set-up.ts';
 import { crews, endFight, noneLeft } from './fight-result.set-up.ts';
 import { there, ourStation } from './hold-out.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';

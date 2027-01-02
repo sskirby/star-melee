@@ -7,7 +7,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
-import { gotOut } from '../../../src/sim/missions/hold-out.ts';
+import { gotOut } from '../../../src/sim/tasks/hold-out.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, hold, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';

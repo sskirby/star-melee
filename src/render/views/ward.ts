@@ -1,4 +1,4 @@
-// A ship to protect (src/sim/missions/ward.ts): the hull of an ordinary ship, a ring round it that closes as its jump drive powers up,
+// A ship to protect (src/sim/tasks/ward.ts): the hull of an ordinary ship, a ring round it that closes as its jump drive powers up,
 // a small bar of how much it can still take, and the path of every rock that will hit it: a dashed line, in a faint lane as
 // wide as the rock, that ends in a circle where it will hit. How many seconds each takes is text on the page (src/render/rock-marks.ts).
 
@@ -10,7 +10,7 @@ import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { buildShipModel, type ShipModel } from '../models/models.ts';
 import { markHue, nearness } from '../rock-marks.ts';
 import { fromNow, type Incoming } from '../../sim/asteroid/forecast.ts';
-import { incoming } from '../../sim/missions/ward.ts';
+import { incoming } from '../../sim/tasks/ward.ts';
 import { healthBar } from './health-bar.ts';
 import type { EntityView, ViewHost } from './view.ts';
 import type { Arena } from '../../sim/space/arena.ts';

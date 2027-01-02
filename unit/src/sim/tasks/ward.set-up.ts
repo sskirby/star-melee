@@ -4,7 +4,7 @@ import type { WorldOptions } from '../../../../src/sim/world/world.ts';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { rollTheme, type Theme } from '../../../../src/sim/world/theme.ts';
 import { MOST_ASTEROIDS, withHazardLevel } from '../../../../src/sim/world/hazard-level.ts';
-import { lookOf } from '../../../../src/sim/missions/ward.ts';
+import { lookOf } from '../../../../src/sim/tasks/ward.ts';
 import type { Asteroid } from '../../../../src/sim/world/entities.ts';
 import type { GameConfig } from '../../../../src/config/types.ts';
 import { loadConfig } from '../../../../src/config/config.ts';

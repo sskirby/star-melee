@@ -1,14 +1,14 @@
 // What the campaign says of a fight: what stands over it while it is on (also over the missions outside the campaign, and the gauntlet's),
-// and the headline of its result. Each kind of task (src/sim/missions/tasks.ts) has its words in TO_DO and taskHeadline.
+// and the headline of its result. Each kind of task (src/sim/tasks/tasks.ts) has its words in TO_DO and taskHeadline.
 
 import { counted } from '../maths/util.ts';
 import { stillHere, wayOutOf } from '../sim/gates/way-out.ts';
-import { underWay } from '../sim/missions/convoy.ts';
-import { type TaskKind, taskKindOf } from '../sim/missions/tasks.ts';
-import { towerOf } from '../sim/missions/tug.ts';
+import { underWay } from '../sim/tasks/convoy.ts';
+import { type TaskKind, taskKindOf } from '../sim/tasks/tasks.ts';
+import { towerOf } from '../sim/tasks/wreck.ts';
 import { escortsLeft } from '../sim/world/bodies.ts';
 import { secondsToHold } from '../sim/world/task.ts';
-import type { Wreck, World } from '../sim/world/world.ts';
+import type { World } from '../sim/world/world.ts';
 import type { Campaign } from './campaign.ts';
 import { shipsLeft } from './campaign-words.ts';
 import type { CrewLoss, FightResult, TaskResult, Who } from './fight-result.ts';
@@ -38,7 +38,8 @@ const TO_DO: Readonly<Record<TaskKind, (world: World, here: readonly number[]) =
     const left = secondsToHold(world);
     return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   },
-  wreck: (world, here) => (world.wrecks.length && world.endTimer === null ? tugText(world, world.wrecks[0], here) : ''),
+  tugOfWar: (world, here) => wreckText(world, here, 'Fly to the wreck to hook it'),
+  towJob: (world, here) => wreckText(world, here, 'Hook the ship before it falls'),
   convoy: ({ convoys: [convoy], decided, endTimer }) => (decided || endTimer !== null ? '' : convoyText(convoy)),
   holdOut: (world) => {
     const left = secondsToHold(world);
@@ -56,10 +57,12 @@ const convoyText = (convoy: World['convoys'][number]): string =>
     .filter(Boolean)
     .join(', ');
 
-/** Who has the wreck, and what to do about it. (Short, as above.) */
-function tugText(world: World, h: Wreck, here: readonly number[]): string {
-  const tower = towerOf(world, h);
-  if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
+/** Who has the wreck, and what to do about it: `loose` while nobody has. (Short, as above.) */
+function wreckText(world: World, here: readonly number[], loose: string): string {
+  const [wreck] = world.wrecks;
+  if (!wreck || world.endTimer !== null) return '';
+  const tower = towerOf(world, wreck);
+  if (!tower) return loose;
   if (tower.side !== OURS) return 'They have the wreck: stop them';
   return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
 }

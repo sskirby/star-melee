@@ -1,4 +1,4 @@
-// Fights that are won by lasting (src/sim/missions/hold-out.ts): ships that keep coming in through gates, the clock, and who has won.
+// Fights that are won by lasting (src/sim/tasks/hold-out.ts): ships that keep coming in through gates, the clock, and who has won.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_SIDE, OURS, starters, THEIRS } from '../../../../src/sim/world/sides.ts';

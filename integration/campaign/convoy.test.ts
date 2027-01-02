@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Fight } from '../../src/sim/fight.ts';
 import { fightAt, onNewMap, tickUnhurt } from '../support/campaign-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
-import { stop } from '../../unit/src/sim/missions/convoy.set-up.ts';
+import { stop } from '../../unit/src/sim/tasks/convoy.set-up.ts';
 const A = byId('iron_swarm');
 
 // ---------------------------------------------------------------- on the screen

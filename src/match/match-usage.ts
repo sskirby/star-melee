@@ -24,7 +24,7 @@ import {
   type SentUsage,
 } from '../telemetry/usage-rows.ts';
 import { percent } from '../maths/util.ts';
-import { taskedSide, taskFailed } from '../sim/missions/tasks.ts';
+import { taskedSide, taskFailed } from '../sim/tasks/tasks.ts';
 import { NO_SIDE, type Side } from '../sim/world/sides.ts';
 import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 

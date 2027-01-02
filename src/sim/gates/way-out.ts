@@ -80,7 +80,7 @@ function pastTheMines(world: World, away: number, radius: number): number {
   return Math.max(body.r + away / 4, ...belt) + radius;
 }
 
-/** Is there room for a way out here: far enough from the central body, and clear of asteroids, structures and the gates of a tug of war? */
+/** Is there room for a way out here: far enough from the central body, and clear of asteroids, structures and the gates that wrecks are towed to? */
 function hasRoom(world: World, at: Point, radius: number, least: number): boolean {
   const { arena } = world;
   return (

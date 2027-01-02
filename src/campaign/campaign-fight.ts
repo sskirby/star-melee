@@ -9,7 +9,7 @@ import { OURS, placesInTeam, type Side, THEIRS } from '../sim/world/sides.ts';
 import type { AmbushPlan } from '../sim/world/plans.ts';
 import type { ConvoyPlan } from '../sim/world/plans.ts';
 import type { TugPlan } from '../sim/world/plans.ts';
-import { lookOf } from '../sim/missions/ward.ts';
+import { lookOf } from '../sim/tasks/ward.ts';
 import { type WardPlan } from '../sim/world/plans.ts';
 import type { HoldOut } from '../sim/world/plans.ts';
 import type { PhoenixPlan } from '../sim/world/plans.ts';

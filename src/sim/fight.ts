@@ -36,10 +36,11 @@ import { advancePlatforms, placeDefenses, placePlatforms } from './hazards/platf
 import { advancePowerUps, powerUpWait } from './hazards/power-up.ts';
 import { advanceClaw, moveClaws } from './claw/claw.ts';
 import { advanceGates } from './gates/gates.ts';
-import { advanceConvoys, placeConvoy } from './missions/convoy.ts';
-import { advanceTask, isDecided, wonBy } from './missions/tasks.ts';
-import { placeTug, towWrecks } from './missions/tug.ts';
-import { advanceWards, placeWard } from './missions/ward.ts';
+import { advanceConvoys, placeConvoy } from './tasks/convoy.ts';
+import { advanceTask, isDecided, wonBy } from './tasks/tasks.ts';
+import { advanceTowJob, placeTowJob } from './tasks/tow-job.ts';
+import { advanceTugOfWar, placeTugOfWar } from './tasks/tug-of-war.ts';
+import { advanceWards, placeWard } from './tasks/ward.ts';
 import { useAbility } from './abilities/use.ts';
 import { advanceFlagships } from './turn/flagship.ts';
 import { takeTurns } from './turn/turn.ts';
@@ -67,7 +68,8 @@ export class Fight extends World {
     }
     if (opts.mines) placeMines(this, opts.mines);
     if (opts.convoy) placeConvoy(this, opts.convoy);
-    if (opts.tug) placeTug(this, opts.tug);
+    if (opts.tug?.falls) placeTowJob(this, opts.tug);
+    else if (opts.tug) placeTugOfWar(this, opts.tug);
     advanceFlagships(this);
   }
 
@@ -133,7 +135,8 @@ export class Fight extends World {
     moveAsteroids(this);
     advancePowerUps(this);
     for (const s of this.ships) if (s.tether) reelTether(this, s);
-    towWrecks(this);
+    if (this.tug?.falls) advanceTowJob(this);
+    else if (this.tug) advanceTugOfWar(this);
     advanceWards(this);
     moveClaws(this);
 

@@ -1,5 +1,5 @@
 // What a fight can be set up with besides its ships (WorldOptions): platforms, mines, a convoy, a wreck to tow, a ship to protect... Each is carried
-// out by the file named after it, in gates/, hazards/ or missions/.
+// out by a file in gates/, hazards/ or tasks/: the TugPlan by tug-of-war.ts or tow-job.ts.
 
 import type {
   AmbushConfig,
@@ -65,7 +65,7 @@ export interface PlatformGuard {
 }
 
 /**
- * `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two
+ * `falls`: it is a tow job, and not a tug of war. `side`: whose job that is. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two
  * teams, how many have to burn up for the others to win, who also win and lose by who is left.
  */
 export interface TugPlan {

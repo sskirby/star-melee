@@ -1,4 +1,4 @@
-// What each kind of task answers about its fights (src/sim/missions/tasks.ts has them all), and how a fight is decided once one is over with.
+// What each kind of task answers about its fights (src/sim/tasks/tasks.ts has them all), and how a fight is decided once one is over with.
 
 import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
