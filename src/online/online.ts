@@ -224,6 +224,8 @@ export class OnlineSession {
   other: Peer;
   /** HOST (left column, player 1), PLAYER_2 for a guest, or SPECTATOR. In a melee, our seat, which can change between matches. */
   me: PlayerNumber;
+  /** ...and as it was when we joined. */
+  private readonly joinedAs: PlayerNumber;
   /** We joined as a spectator, though a melee may have a seat for us: the host shows us the game once we ask ('watch'). */
   readonly asWatcher: boolean;
   /** Host, in a melee: everyone's seats. */
@@ -327,7 +329,7 @@ export class OnlineSession {
     this.pace = new Pacing(game);
     this.link = link;
     this.other = new Peer(link);
-    this.me = me;
+    this.me = this.joinedAs = me;
     this.asWatcher = me === SPECTATOR;
     this.code = code;
     this.ruleset = game.ruleset;
@@ -380,9 +382,9 @@ export class OnlineSession {
     return this.closed || this.game.online !== this;
   }
 
-  /** Who we are in the match on screen: our seat as it began. Before the first, as we are on a result that a room before this one left: our seat here. */
+  /** Who we are in the match on screen: our seat as it began. Before the first, a result that the last room left may be up, which a seat given to us since has nothing to do with. */
   get flies(): PlayerNumber {
-    return this.match?.flies ?? this.me;
+    return this.match?.flies ?? this.joinedAs;
   }
 
   /** What the usage service calls the match, in every browser. */

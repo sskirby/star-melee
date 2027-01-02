@@ -7,6 +7,8 @@ import { browser, meet, Room } from '../../unit/src/online/room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import { hosting, joined, type Duel, dueling, destroy, hostWins, alone, lostAsGuest } from './screens.set-up.ts';
+import { theseReady } from '../../unit/src/online/melee.set-up.ts';
+import { outOfShips } from '../../unit/src/sim/arena.ts';
 import { addWatcher } from '../../unit/src/online/online-room.ts';
 
 /** Press a key, and give what it did time to reach the other side and take effect. */
@@ -101,6 +103,38 @@ test('a guest who reads the result of a melee goes on doing so when the host is 
   const { p } = await backWhileReading('melee');
   assert.equal(p.game.mode, 'melee');
   p.assertSays('over', 'Ann wins!');
+});
+
+/** A melee that Cy won, in the third seat, and its result on the screen of somebody who only watched it. */
+async function watchedCyWin() {
+  const p = await openGame(),
+    r = await meet<FakeGame, FakeGame, Game | FakeGame>(await browser(), await browser()),
+    cy = await browser();
+  cy.myName = 'Cy';
+  r.watch(cy);
+  r.settle();
+  r.host.setMode('melee');
+  r.settle();
+  theseReady(r, [r.host, r.guest, cy]);
+  r.watch(p.game);
+  r.settle();
+  r.run(10);
+  const { ships } = r.host.world!;
+  outOfShips(r.host.world!, ships[0], ships[1]);
+  r.runUntil(() => p.game.state === 'over', 'the result is up');
+  return { p, r };
+}
+
+test('somebody who gets the seat of a winner, while they still read the result, is not said to have won', async () => {
+  const { p, r } = await watchedCyWin();
+  r.reload(await browser());
+  p.game.lobby.cancel(false);
+  r.join(await browser());
+  r.settle();
+  r.watch(p.game);
+  r.settle();
+  assert.equal(p.game.online!.me, 2);
+  p.assertStarts('over', 'Cy wins!');
 });
 
 test('a page kept for Back during an offline match goes on with it', async () => {
