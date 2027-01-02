@@ -15,6 +15,9 @@ Write down, before running anything, what a player does to meet the change and w
 then see. Include the nearest thing that could have broken (the same ability on another ship,
 the same menu on a phone, the effect while paused).
 
+For something new or moved on a screen, also name the nearest screen that has something like it (the melee's ✕ and the gauntlet's),
+and capture both. It should have the same place, look and words there, and belong with what is beside it: if not, make it so, unless the owner chose otherwise. If what you built differs from the mockup the owner picked, show the owner and wait for their yes before merging.
+
 | The change | What to capture |
 |---|---|
 | A look: ship, effect, HUD, menu | A still of it, and the same still from `main` |

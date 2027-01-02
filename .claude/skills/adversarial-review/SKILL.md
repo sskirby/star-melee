@@ -103,7 +103,9 @@ A small one has only the second, on Sonnet.
 If the PR has no code, the reviewer with your briefing *uses* what was written: follows the skill or
 the instructions cold, and checks each command and claim against the repository.
 
-Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, and whether
+The reviewer with your briefing also says whether the PR's `Risk:` line is right (`CLAUDE.md`, Merging). If they show that the PR changes something named there, the risk is high, whatever you had put: change the line and add the label. Look at the line again after the fixes.
+
+Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, what it ran to show it, with the lines of output that matter and the tests it found about that code, and whether
 `main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:
 which rule, and how to split or name it instead. One finding for each test file is enough.
 So is code outside the tests that the PR adds or changes and that breaks a rule of "Code that reads well" in `CLAUDE.md` or uses a word against `.claude/rules/words.md`: which rule, and what to
@@ -124,6 +126,13 @@ answer each with one of:
 - **Not shown**: neither. Treat it as dropped.
 
 It also says how much a player or contributor would notice, and whether `main` has the problem.
+
+Challengers are to spend their time on the claim, so tell them:
+
+- **What is known already**: what the reviewer ran, what it printed and which tests are about the code, marked as the reviewer's. They check what matters of it, and don't look for it all again.
+- **Never run a whole suite.** For "no test notices this", break the code and run, by name, that file's tests, those that a search of `unit/`, `integration/` and `e2e/` for the names involved finds, and for `src/sim/` the saved fights (`unit/src/gauntlet/gauntlet-fights.replays.test.ts`).
+  If these pass, and the break changes what the game does, it stands. They say which they ran.
+- **About 10 minutes for all their findings.** One who needs more stops and answers with what is done, what is left and why it is worth it. You decide if the same agent goes on. A finding that nobody has tried to disprove isn't dropped: it counts as standing.
 
 If you can't start other agents, do steps 2 and 3 in separate new sessions, and say in the review if
 even that wasn't possible.
