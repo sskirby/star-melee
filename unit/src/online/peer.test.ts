@@ -73,8 +73,11 @@ function cameAgo(t: TestContext, seconds: number): Peer {
   return peer;
 }
 
-test('somebody is silent once nothing has come from them for longer than a hiccup', (t) => {
+test('somebody is not silent for what may be a mere hiccup', (t) => {
   assert.equal(cameAgo(t, SILENT_SECONDS - 0.1).isSilent, false);
+});
+
+test('somebody is silent once nothing has come from them for longer than a hiccup', (t) => {
   assert.equal(cameAgo(t, SILENT_SECONDS).isSilent, true);
 });
 
