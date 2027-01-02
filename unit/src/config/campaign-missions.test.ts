@@ -1,6 +1,7 @@
 // What a fight of the campaign is about (src/config/campaign-missions.ts), by the mission that its guards name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import '../../support/no-network.ts';
 import { missionAtPlace, missionInQuest } from '../../../src/config/campaign-missions.ts';
 import type { MissionConfig } from '../../../src/config/mission-types.ts';
 
