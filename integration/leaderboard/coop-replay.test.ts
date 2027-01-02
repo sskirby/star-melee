@@ -106,3 +106,21 @@ test('a run of two that was not played like that does not count', async () => {
   assert.throws(() => play({ partner: { ...partner, ship: 'death_star' } }), /no such ship/);
   assert.equal(play({ points: 999_999 }).points, sent.points, 'points are what the keys win, whatever is claimed');
 });
+
+test("a day's run of two that was drawn before its ships were renamed is played again in those ships", async () => {
+  const { config } = (await openForTwo(1)).game;
+  const sent = {
+      release: '',
+      season: SEASON,
+      points: 0,
+      day: 5,
+      seed: 1,
+      ship: 'scrap_crusher',
+      picks: [],
+      keys: 'AAAA',
+    },
+    partner = { ship: 'grid_racer', picks: [], keys: 'AAAA' },
+    of = { day: 5, seed: 1, ship: 'scrap_krusha', partner: 'grid_lightjet', opponents: ['psion_arbiter', 'hex_bloom'] };
+  // (It gets as far as the first fight, for which these keys are too few.)
+  assert.throws(() => playRun(config, { ...sent, partner, of }), /the keys end before/);
+});

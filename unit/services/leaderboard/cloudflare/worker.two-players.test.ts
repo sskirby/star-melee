@@ -263,3 +263,9 @@ test('the check is told what everyone flew in twos on that day', async (t) => {
   await s.post(s.sent(1));
   assert.deepEqual((await take(s.query, NOON))[0].of, s.run);
 });
+
+test("a day's run of two counts that was drawn before the second ship was renamed", async (t) => {
+  const s = await dailyForTwo(t);
+  await s.query('UPDATE days_of_two SET partner = ?', 'grid_lightjet');
+  assert.equal((await s.post(s.sent(1, { partner: { ...PARTNER, ship: 'grid_racer' } }))).status, 202);
+});

@@ -47,7 +47,7 @@ function think(view) {
 
 The two ships of a fight can be of the same kind or of two different kinds. Your pilot is tried out with some ships and then rated with **others**, so read
 what your ship does from `match.ship`, and what the enemy's does from `match.enemyShip`. What each field of an ability means is in
-[the config reference](../docs/config-reference.md#abilities). Angles in a ship's config are in **degrees**.
+[the config reference](../docs/config-reference.md#abilities), but for one name: the type that it calls `gamble` is `improbability` to a pilot. Angles in a ship's config are in **degrees**.
 
 ## What `start` is told: `match`
 

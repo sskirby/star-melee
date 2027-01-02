@@ -12,6 +12,7 @@ import { AIPilot } from '../../src/ai/ai.ts';
 import { playAgain, readFight, writeFight, type PlayedAgain } from '../../src/replay/fight-report.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
 import type { Config } from '../../src/config/types.ts';
+import { shipById } from '../../unit/support/helpers.ts';
 import type { Recording } from '../../src/replay/replay.ts';
 import { Fight } from '../../src/sim/fight.ts';
 import { upgraded } from '../../src/fight-setup/upgrades.ts';
@@ -376,3 +377,20 @@ for (const [what, text] of [
     assert.throws(() => readFight(text, game.config));
   });
 }
+
+/** As it is in the text of a fight: two letters from a to p for every byte. */
+const inLetters = (said: string): string =>
+  Buffer.from(said)
+    .toString('hex')
+    .replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+
+test('a fight that was recorded before its ship was renamed is played again in that ship', async () => {
+  const p = await openGame();
+  const [herald, bloom] = ['storm_herald', 'hex_bloom'].map((id) => shipById(p.game.config.ships, id));
+  p.game.newWorld([{ ship: herald }, { ship: bloom }], 3);
+  p.tick(100);
+  const text = sent().fight!,
+    before = text.replaceAll(inLetters('storm_herald'), inLetters('psion_arbiter'));
+  assert.notEqual(before, text);
+  assert.equal(playedAgain(p, before).world.ships[0].cfg.id, 'storm_herald');
+});

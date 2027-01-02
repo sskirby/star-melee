@@ -901,3 +901,6 @@ test("a day's run that was drawn before its ships were renamed is flown with tho
   const { ship, opponents } = readDay({ ...GOOD_DAY, run: drawn }).run!;
   assert.deepEqual([ship, opponents], ['scrap_crusher', ['grid_racer', 'hex_bloom']]);
 });
+
+test("a day's run of two that was drawn before the second ship was renamed is flown with that ship", () =>
+  assert.equal(readDay({ ...GOOD_DAY, run: { ...RUN, partner: 'psion_arbiter' } }, true).run!.partner, 'storm_herald'));

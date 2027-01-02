@@ -677,6 +677,17 @@ function effectsOf400Uses(w: Fight, s: Ship): string[] {
   }).flat();
 }
 
+test('a chance engine without any effects teleports', () => {
+  const { w, s } = duel('golden_longshot', 'dominion_wedge', {
+    aCfg: withAbility('golden_longshot', 'secondary', { effects: [] }),
+  });
+  useAgain(w, s, 'secondary', 99);
+  assert.deepEqual(
+    eventsOf(w, 'gamble').map((e) => e.kind),
+    ['teleport'],
+  );
+});
+
 test('the chance engine picks its effects by their weights', () => {
   const effects = [
     { kind: 'tea', weight: 0 },
