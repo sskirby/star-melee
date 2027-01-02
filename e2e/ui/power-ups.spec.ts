@@ -178,7 +178,7 @@ const startBoostedFight = (page: Page, n: number, practice = false) =>
         5,
         { practice },
       );
-      k.fightCrowd = n > 2 ? Array.from({ length: n }, () => ({ ...k.pair[0] })) : null;
+      k.flyers = { ...k.flyers, crowd: n > 2 ? Array.from({ length: n }, () => ({ ...k.pair[0] })) : null };
       k.beginPlaying();
       for (const s of k.world!.ships) s.boost = { what: k.config.game.powerUps.kinds[1], t: 9, duration: 9 };
       k.tick(1 / 60);

@@ -245,7 +245,7 @@ class Party {
         if (g.state === 'over') g.showMenu();
         break;
       case 'end the match':
-        if (host.state === 'playing' && host.fightCrowd) endMatch(host);
+        if (host.state === 'playing' && host.flyers.crowd) endMatch(host);
         break;
     }
     this.passFrames(frames, arrive);

@@ -81,7 +81,7 @@ for (const [how, what, joining, returns] of [
       flown.length > 100 && flown.some(([theirs]) => theirs) && flown.every(([, own]) => own === ONLY_THRUST),
       "the computer flies the host's ship, and the guest their own",
     );
-    assert.deepEqual([guest.fightNames[0], guest.playersHere()], ['Computer wingman', [1]]);
+    assert.deepEqual([guest.flyers.names[0], guest.playersHere()], ['Computer wingman', [1]]);
   });
 
   test(`a guest whose host ${what} can pause the run that they play alone`, async () => {
@@ -217,7 +217,10 @@ for (const [what, says] of ROBBERS) {
     host.coop.choose(PLAYER_1, 0);
     const { time } = host.world!;
     host.tick(0.1);
-    assert.deepEqual([host.state, host.fightNames[1], host.world!.time > time], ['playing', 'Computer wingman', true]);
+    assert.deepEqual(
+      [host.state, host.flyers.names[1], host.world!.time > time],
+      ['playing', 'Computer wingman', true],
+    );
   });
 }
 

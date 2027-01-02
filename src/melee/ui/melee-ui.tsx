@@ -25,6 +25,7 @@ import type { PlayerPick } from '../player-pick.ts';
 import type { Game } from '../../app/main.ts';
 import type { ResultFacts } from '../../match/result-facts.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
+import { flyerInWords, flyerName } from '../../match/flyers.ts';
 import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import {
@@ -181,7 +182,7 @@ const flown = (g: Game, i: ShipNumber): number =>
 
 /** What is said of the players here who have no ship left. */
 const outText = (g: Game): string[] =>
-  g.melee.out.map((i) => (i === g.you ? "You're out" : `${g.playerName(i)} is out`));
+  g.melee.out.map((i) => (i === g.you ? "You're out" : `${flyerInWords(g, i)} is out`));
 
 /** What is said while the rest of a fight is worked out. */
 const WORKING = 'Working out the rest of the fight…';
@@ -320,7 +321,7 @@ function playerWon(g: Game, world: World, facts: ResultFacts, w: ShipNumber): Re
     left = shipsKept(facts, w),
     more = left > 1 ? ` and ${counted(left - 1, 'more ship')}` : '';
   return {
-    title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`,
+    title: w === g.you ? 'You win!' : `${flyerInWords(g, w)} wins!`,
     color: g.colors[w],
     sub: crew ? `${world.ships[w].cfg.name} with ${crew} crew${more} left` : `${counted(left, 'ship')} left`,
   };
@@ -334,7 +335,7 @@ interface HomeNotes {
 /** Everyone's ships at the end of a melee, or both teams', the lost ones struck out. */
 export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
   const { world, resultFacts: facts } = g;
-  if (!g.fightCrowd || !world || !facts) return null;
+  if (!g.flyers.crowd || !world || !facts) return null;
   return (
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
       {world.fleets.map(
@@ -354,9 +355,6 @@ export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
   );
 }
 
-/** What to call player p once a fight is over. */
-const fighterName = (g: Game, p: number): string => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
-
 /** The ships of player p, or of the team that they are the first of. */
 function FleetPanel({
   g,
@@ -374,7 +372,7 @@ function FleetPanel({
             <TeamMark side={side} /> {namesOfTeams(g)[side]}
           </>
         ) : (
-          fighterName(g, p)
+          flyerName(g, p, 'long')
         )}
       </h3>
       {world.teamed && (
@@ -392,7 +390,12 @@ function FleetPanel({
             ? world.fleets[i]
                 .slice(0, flown(g, shipNumber(i)) + 1)
                 .map((ship, k) => (
-                  <FleetShip key={`joined ${i} ${k}`} ship={ship} lost={facts.isLost[i][k]} by={fighterName(g, i)} />
+                  <FleetShip
+                    key={`joined ${i} ${k}`}
+                    ship={ship}
+                    lost={facts.isLost[i][k]}
+                    by={flyerName(g, shipNumber(i), 'long')}
+                  />
                 ))
             : [],
         )}
@@ -414,7 +417,7 @@ const couldCome = (g: Game, world: World, p: ShipNumber, k: number): boolean =>
 
 /** Who fought on a side from the start, by name. */
 const partnersIn = (g: Game, world: World, side: Side): string[] =>
-  world.sides.flatMap((s, i) => (s === side && !world.ships[i].onCall ? [fighterName(g, i)] : []));
+  world.sides.flatMap((s, i) => (s === side && !world.ships[i].onCall ? [flyerName(g, shipNumber(i), 'long')] : []));
 
 /** `by`: whose it is, if they came to help a team. */
 const FleetShip = ({

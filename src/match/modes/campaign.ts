@@ -277,8 +277,7 @@ export class CampaignMode extends GameMode {
     this.run = campaign;
     this.wingman ||= campaign.pilots === 2; // (as it was when the page was last open)
     this.seatPilots();
-    game.fightNames = NO_NAMES;
-    game.fightCrowd = null;
+    game.flyers = { ...game.flyers, names: NO_NAMES, crowd: null };
     game.state = 'between';
     this.mapCursor = null;
     this.probing = false;
@@ -630,10 +629,9 @@ export class CampaignMode extends GameMode {
     game.newWorld(
       seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: names[i] })),
       seed,
-      { ...start, defenses: false },
+      { ...start, defenses: false, crowd: this.columnsOf(seats, start.teamFleets, isHuman) },
     ); // (its worlds have platforms of a side of their own)
     game.trackMatch(); // (which counts who flies in it)
-    game.fightCrowd = this.columnsOf(seats, start.teamFleets, isHuman);
     game.beginPlaying();
   }
 
@@ -721,7 +719,7 @@ export class CampaignMode extends GameMode {
     const crews = ships.flatMap((s, i) =>
       s.alive &&
       s.side === side &&
-      'ai' in this.game.controllers[i] &&
+      'ai' in this.game.flyers.controllers[i] &&
       !isGuest(seats[i]) &&
       !this.takeOvers.some((t) => t.seat === i)
         ? [shipNumber(i)]
@@ -792,18 +790,19 @@ export class CampaignMode extends GameMode {
   }
 
   private mayHandOver({ seat, since }: TakeOver, time: number): boolean {
-    const c = this.game.controllers[seat];
+    const c = this.game.flyers.controllers[seat];
     return time - since >= MOST_DANGER_SECONDS || !('ai' in c && c.ai.inDanger);
   }
 
   /** The player flies that ship from the next step on. */
   private handOver(t: TakeOver, world: World): TakeOver {
-    const { game } = this;
+    const { game } = this,
+      { controllers, names, crowd } = game.flyers;
     game.recording!.handOver(t.seat);
     game.changeHands({
-      controllers: game.controllers.with(t.from, { target: true }).with(t.seat, { human: t.player }),
-      fightNames: game.fightNames.with(t.from, `Wing ${placesInTeam(world.sides)[t.from] + 1}`).with(t.seat, ''),
-      fightCrowd: game.fightCrowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p)),
+      controllers: controllers.with(t.from, { target: true }).with(t.seat, { human: t.player }),
+      names: names.with(t.from, `Wing ${placesInTeam(world.sides)[t.from] + 1}`).with(t.seat, ''),
+      crowd: crowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p)),
     });
     return { ...t, until: world.time + SAID_SECONDS };
   }
@@ -850,7 +849,7 @@ export class CampaignMode extends GameMode {
     game.state = 'over';
     game.world = game.recording = game.resultWorld = null; // (there is no fight to look at)
     game.clearFight();
-    game.fightNames = NO_NAMES;
+    game.flyers = { ...game.flyers, names: NO_NAMES };
     game.setOverlay('over');
     game.playResult(resultCue([1], [0]));
   }

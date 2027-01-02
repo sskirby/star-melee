@@ -113,7 +113,7 @@ test('whoever opens a new room while they still read a result of another can be 
 });
 
 const names = (r: Room) => r.all((g) => g.online!.names);
-const fightNames = (r: Room) => r.all((g) => g.fightNames);
+const fightNames = (r: Room) => r.all((g) => g.flyers.names);
 
 /** The player at this page takes a name, and all who can hear it have it. */
 function takesName(r: Room, g: FakeGame, name: string): void {
@@ -221,7 +221,7 @@ test("the next guest doesn't get the name of the last, whose result keeps it", a
   r.join(next);
   r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is in');
   assert.deepEqual(
-    [r.host, watcher].map((g) => [g.online!.names[1], g.fightNames[1]]),
+    [r.host, watcher].map((g) => [g.online!.names[1], g.flyers.names[1]]),
     [
       ['Cleo', 'Bob'],
       ['Cleo', 'Bob'],
@@ -235,7 +235,7 @@ test("a guest who comes back to a match knows the host's name again, and brings 
   r.hostLink.drop();
   const back = await backAgain(r, {}, 'Bob');
   assert.deepEqual(
-    [r.host.fightNames, back.fightNames],
+    [r.host.flyers.names, back.flyers.names],
     [
       ['Ann', 'Bob'],
       ['Ann', 'Bob'],

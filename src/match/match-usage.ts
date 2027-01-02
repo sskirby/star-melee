@@ -88,7 +88,9 @@ class FightUsage {
   /** Not while nobody is there yet, nor what is left of a ship that changed sides, nor the target to practise on. */
   private isThere(ship: Ship): boolean {
     return (
-      !ship.onCall && !ship.changedSides && !(this.world.endless && 'target' in this.game.controllers[ship.player])
+      !ship.onCall &&
+      !ship.changedSides &&
+      !(this.world.endless && 'target' in this.game.flyers.controllers[ship.player])
     );
   }
 
@@ -141,9 +143,9 @@ class FightUsage {
 
   /** How well the computer flies there, if it does. */
   private skillAt(seat: ShipNumber): Flown['skill'] {
-    const { controllers, fightCrowd } = this.game,
+    const { controllers, crowd } = this.game.flyers,
       c = controllers[seat];
-    return 'ai' in c ? c.ai.skill : (fightCrowd?.[seat]?.skill ?? 'normal'); // (online the host's computer has no controller of its own)
+    return 'ai' in c ? c.ai.skill : (crowd?.[seat]?.skill ?? 'normal'); // (online the host's computer has no controller of its own)
   }
 
   /** Before each step: note who has come, and count the abilities that are held on, once each time (no event tells of those). */

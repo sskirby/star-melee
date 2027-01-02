@@ -165,7 +165,7 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
     () => host.coop.choose(PLAYER_1, 0),
   );
   assert.deepEqual(
-    [game.state, game.fightNames[1], ringed(game)],
+    [game.state, game.flyers.names[1], ringed(game)],
     ['playing', 'Computer wingman', [true, false, false, false]],
   );
   resume(await backAgain(r));

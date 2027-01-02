@@ -105,7 +105,7 @@ export class Game extends MatchFlow {
   /** Each player's colour: of the fight on screen or its result if it is a melee, else of the menu. */
   get colors(): readonly Color[] {
     const { render } = this.config.game;
-    if (this.fightCrowd && this.world) return fightColors(this.world);
+    if (this.flyers.crowd && this.world) return fightColors(this.world);
     if (this.coop.isPicked) return teamColors(render, COOP_SIDES);
     return this.seating.inTeams && this.seating.fleets.length
       ? teamColors(
@@ -697,19 +697,6 @@ export class Game extends MatchFlow {
     return { off: headingOff(aim, s.angle, step, turnsQueued), step };
   }
 
-  /** The player to speak to as "you": the only one flying from this screen. Null if two do, or nobody. */
-  get you(): ShipNumber | null {
-    const here = this.playersHere();
-    return here.length === 1 ? here[0] : null;
-  }
-
-  playerName(p: ShipNumber): string {
-    if (p === this.you) return 'You';
-    if (this.fightNames[p]) return this.fightNames[p];
-    if (this.you === null || this.fightCrowd) return `Player ${this.playerAt(p) + 1}`;
-    return this.online ? 'Your opponent' : 'The computer';
-  }
-
   togglePause(): void {
     const paused = this.state === 'paused';
     super.togglePause();
@@ -737,7 +724,7 @@ export class Game extends MatchFlow {
       if (!this.rewatch.replay.paused) this.rewatch.pause();
       return;
     } // (online too: it is this player's own)
-    if ((this.online && !this.online.gauntlet.alone) || !this.controllers.some((c) => 'human' in c)) return;
+    if ((this.online && !this.online.gauntlet.alone) || !this.flyers.controllers.some((c) => 'human' in c)) return;
     if (this.state === 'playing') this.togglePause();
     else if (this.state === 'between') {
       this.hold = null;
@@ -867,9 +854,9 @@ export class Game extends MatchFlow {
   }
 
   showHands(step: number): void {
-    const before = this.controllers;
+    const before = this.flyers;
     super.showHands(step);
-    if (this.controllers !== before) this.showOwn();
+    if (this.flyers !== before) this.showOwn();
   }
 
   // ---------------------------------------------------------------- loop

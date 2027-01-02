@@ -39,6 +39,7 @@ import { WINGMAN, type CoopRun } from '../coop.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import type { Game } from '../../app/main.ts';
 import type { PlayerKeys } from '../../config/types.ts';
+import { playerByNumber } from '../../match/flyers.ts';
 import { LeaveRun } from '../../ui/kit/between-ui.tsx';
 import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
@@ -60,7 +61,7 @@ type GameProps = { g: Game };
 
 /** What to call player i: online they may have a name. (Over the fight there is less room for a wingman's.) */
 const nameOf = (g: Game, i: PlayerNumber): string =>
-  i === PLAYER_2 && g.coop.run?.wingman ? WINGMAN : g.fightNames[i] || `Player ${i + 1}`;
+  i === PLAYER_2 && g.coop.run?.wingman ? WINGMAN : g.flyers.names[i] || playerByNumber(i, 'long');
 const lostLine = (g: Game, i: PlayerNumber): string =>
   `${nameOf(g, i)} was lost in this fight and has been towed home.`;
 

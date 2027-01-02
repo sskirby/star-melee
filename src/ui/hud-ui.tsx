@@ -5,15 +5,16 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { keyLabel } from '../settings/key-letters.ts';
 import { MarkIcon } from './kit/ship-mark-ui.tsx';
 import { marksShown } from '../settings/settings.ts';
-import { othersName } from './kit/between-ui.tsx';
 import { RunLine } from '../gauntlet/ui/gauntlet-between.tsx';
 import { energyPrice, SLOTS } from '../config/abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from '../melee/ui/melee-ui.tsx';
 import { isGuest, type ShipNumber, shipNumber, shipOf } from '../sim/world/seats.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
-import { abilityName, practiceName } from './hud.ts';
+import { abilityName } from './hud.ts';
 import { cx, playerColor } from './kit/ui-kit.tsx';
 import type { Game } from '../app/main.ts';
+import { flyerLabel } from '../match/flyers.ts';
+import type { PlayerPick } from '../melee/player-pick.ts';
 import type { Color, PlayerKeys, ShipConfig, Slot } from '../config/types.ts';
 
 type GameProps = { g: Game };
@@ -28,16 +29,16 @@ export function keysFor(g: Game, i: ShipNumber, action: keyof PlayerKeys): strin
 
 /** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
 export function playerTag(g: Game, i: ShipNumber) {
-  const seat = g.fightCrowd?.[i];
+  const seat = g.flyers.crowd?.[i];
   if (seat) return crowdTag(g, seat, i);
-  const c = g.controllers[i];
+  const c = g.flyers.controllers[i];
   if (c && 'ai' in c) return ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})`;
   if (!g.online || g.spectating) return '';
   return i === shipOf(g.online.me) ? ' (you)' : ' (online)';
 }
 
 /** The tag of a player in a melee's crowd. */
-function crowdTag(g: Game, seat: NonNullable<Game['fightCrowd']>[number], i: number): string {
+function crowdTag(g: Game, seat: PlayerPick, i: number): string {
   if (!seat.human) return seat.skill === 'normal' ? '' : ` (${SKILL_NAMES[seat.skill]})`;
   if (seat.covered) return ' (CPU)';
   return i === g.you ? ' (you)' : '';
@@ -54,7 +55,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
   useLayoutEffect(() => g.hud.updateLabels());
   // Only for whoever flies by keyboard here: the touch buttons have the names on them, and in a replay the keys do nothing.
   const labelled = g.touchUi || g.rewatch.replay ? [] : g.playersHere();
-  if (g.fightCrowd && g.world) return <CrowdHud g={g} hidden={hidden} low={low} labelled={labelled} />;
+  if (g.flyers.crowd && g.world) return <CrowdHud g={g} hidden={hidden} low={low} labelled={labelled} />;
   return (
     <div
       id="hud"
@@ -72,9 +73,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
           <HudPanel key={i} g={g} i={i} color={g.colors[i]}>
             <div className="wrap-anywhere phone:text-2xs">
               <MarkIcon player={i} severalFly={g.severalFly} />
-              <span className="font-bold text-(--pc)">
-                {practiceName(g, i) || (ship && othersName(g, i)) || `P${i + 1}`}
-              </span>{' '}
+              <span className="font-bold text-(--pc)">{flyerLabel(g, i, 'short')}</span>{' '}
               <span className="ship">
                 {g.flownBy(i)?.name}
                 <span className="phone:[display:none]">{tag}</span>
@@ -151,7 +150,7 @@ function CrowdPanel({
 }: PlayerProps & { right: boolean; nth: number; small: boolean; labelled: boolean }) {
   const { ships, seats, teamed } = g.world!,
     ship = ships[i],
-    name = othersName(g, i);
+    name = flyerLabel(g, i, 'short');
   return (
     <HudPanel
       g={g}
@@ -166,7 +165,7 @@ function CrowdPanel({
         <span className={cx('min-w-0 flex-1 truncate', right && 'order-2')}>
           <MarkIcon player={i} severalFly={g.severalFly} />
           <span className="font-bold text-(--pc)">
-            {name || `P${g.playerAt(i) + 1}`}
+            {name}
             {small && playerTag(g, i)}
           </span>{' '}
           {name !== ship.cfg.name /* a monster goes by the name of its ship */ && (

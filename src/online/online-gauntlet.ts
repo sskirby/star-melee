@@ -81,7 +81,7 @@ export class OnlineGauntlet {
   }
 
   /** The players of a gauntlet, as this fight has them. */
-  get flyers(): string[] {
+  get flyerNames(): string[] {
     return this.session.names.map((name, i) => (i === this.wingman ? WINGMAN : name));
   }
 
@@ -113,7 +113,7 @@ export class OnlineGauntlet {
     this.takenBefore = this.taken.length;
     const g = this.game,
       run = this.run!;
-    g.coop.newFight(run, this.flyers);
+    g.coop.newFight(run, this.flyerNames);
     if (!this.alone) {
       this.session.beginHostTicks(back);
       return;

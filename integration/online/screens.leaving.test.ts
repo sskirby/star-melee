@@ -2,13 +2,14 @@
 // guest who goes from the host's room, and a host who goes from a guest's result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import { hosting, joined, type Duel, dueling, destroy, hostWins, alone, lostAsGuest } from './screens.set-up.ts';
 import { theseReady } from '../../unit/src/online/melee.set-up.ts';
 import { outOfShips } from '../../unit/src/sim/arena.ts';
+import { playerNumber } from '../../src/config/players.ts';
 import { addWatcher } from '../../unit/src/online/online-room.ts';
 
 /** Press a key, and give what it did time to reach the other side and take effect. */
@@ -103,6 +104,28 @@ test('a guest who reads the result of a melee goes on doing so when the host is 
   const { p } = await backWhileReading('melee');
   assert.equal(p.game.mode, 'melee');
   p.assertSays('over', 'Ann wins!');
+});
+
+test('once a melee is over that somebody left, each ship still says who flew it', async () => {
+  const { p, r, them } = await hosting(),
+    { game } = p,
+    cy = await browser();
+  cy.myName = 'Cy';
+  r.watch(cy);
+  r.settle();
+  game.setMode('melee');
+  game.online!.melee!.addComputer();
+  game.setSkill(playerNumber(3), 'hard');
+  r.settle();
+  theseReady(r, [game, them, cy]);
+  r.run(10);
+  them.leaveOnline();
+  r.settle();
+  outOfShips(game.world!, ...game.world!.ships.slice(1));
+  r.runUntil(() => game.state === 'over', 'the result is up');
+  assert.ok(words(p.hudBox(1)).includes('(CPU)'), p.hudBox(1));
+  assert.ok(!words(p.hudBox(2)).includes('(Hard)'), p.hudBox(2));
+  assert.ok(words(p.hudBox(3)).includes('(Hard)'), p.hudBox(3));
 });
 
 /** A melee that Cy won, in the third seat, and its result on the screen of somebody who only watched it. */

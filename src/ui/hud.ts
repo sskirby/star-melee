@@ -20,6 +20,7 @@ import type { ShipConfig, Slot, StatusKind } from '../config/types.ts';
 import type { Game } from '../app/main.ts';
 import type { Box } from '../browser/element.ts';
 import type { Hud } from '../app/screens.ts';
+import { flyerName } from '../match/flyers.ts';
 import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 type OutOfView = ReturnType<Game['renderer']['outOfView']>;
@@ -30,9 +31,6 @@ interface Pointer {
 }
 /** An element of a ship's box, by its selector. */
 type Part = (selector: string) => HTMLElement;
-
-/** On the practice range, what the two sides are called. */
-export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
 
 /** The seconds stand this far on from their arrow, in CSS pixels. */
 const BY_ARROW = 26;
@@ -248,7 +246,7 @@ export class HudUpdates implements Hud {
 
   /** What to call player i in the little room there is at the edge of the screen. */
   pointerName(i: ShipNumber): string {
-    return practiceName(this.g, i) || (i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`);
+    return flyerName(this.g, i, 'short');
   }
 
   /** Dim the HUD's label of each ability there isn't the energy for (AbilityLabel in hud-ui.tsx). */

@@ -1,9 +1,11 @@
 // Two players who fly the campaign's fights together at one keyboard, and what a player gets when their ship is lost with
 // none in reserve: one that the crew flies (src/match/modes/campaign.ts), in the real game (integration/support/bare-game.ts).
+import { flyerInWords } from '../../src/match/flyers.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dealtGame,
+  fightAt,
   fightTheFlagship,
   gotOut,
   KEPT,
@@ -23,7 +25,7 @@ import { guardsNow, walkAway } from '../../src/campaign/quests.ts';
 import { normAngle, radians, turned } from '../../src/maths/angles.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Fight } from '../../src/sim/fight.ts';
-import type { Controller } from '../../src/match/match-flow.ts';
+import type { Controller } from '../../src/match/flyers.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
@@ -55,7 +57,7 @@ async function fight(options?: Parameters<typeof onMap>[0]) {
     p,
     c,
     world,
-    flown: () => p.game.controllers.slice(0, 3).map(whoFlies),
+    flown: () => p.game.flyers.controllers.slice(0, 3).map(whoFlies),
   };
 }
 function whoFlies(c: Controller): string {
@@ -225,7 +227,7 @@ test('with two flying, the fight shows which ship is whose', async () => {
   const { p } = await fight();
   p.assertSays('hud', 'P1', 'Starwing Brawler', 'P2', 'Chrome Raider', 'Wing 3');
   assert.deepEqual(
-    [0, 1, 2].map((i) => p.game.playerName(shipNumber(i))),
+    [0, 1, 2].map((i) => flyerInWords(p.game, shipNumber(i))),
     ['Player 1', 'Player 2', 'Wing 3'],
   );
 });
@@ -391,8 +393,8 @@ for (const who of ['one', 'two'] as const) {
 
   test(`a ship that was taken over is named after the player, and the lost one as a wing ${flying}`, async (t) => {
     const { p } = await flyingIt(t);
-    assert.equal(p.game.playerName(shipNumber(2)), who === 'two' ? 'Player 2' : 'You');
-    assert.equal(p.game.playerName(lost), `Wing ${lost + 1}`);
+    assert.equal(flyerInWords(p.game, shipNumber(2)), who === 'two' ? 'Player 2' : 'You');
+    assert.equal(flyerInWords(p.game, lost), `Wing ${lost + 1}`);
   });
 }
 
@@ -444,6 +446,20 @@ test('of two players who wait for a ship, the one who lost theirs first comes fi
   const { p, flown } = await bothLost(t);
   assert.deepEqual(flown(), ['P1', '-', 'P2']);
   assert.ok(p.game.world!.endTimer === null);
+});
+
+test('the result of a fight calls a player who took over another ship by their own number', async (t) => {
+  const { p, c } = await onMap();
+  noneInDanger(t);
+  const { world } = fightAt(p, c, 'barracks'),
+    { ships } = world;
+  unhurt(ships);
+  p.strike(0);
+  p.tick(150);
+  for (const foe of ships.filter((s) => s.side !== OURS)) destroy(world, foe);
+  p.tickUntil(() => p.game.state !== 'playing', 60 * 30);
+  p.assertSays('over', 'Your fleet', 'Player 2', 'Player 1');
+  p.assertNeverSays('over', 'Player 3');
 });
 
 test('nobody takes over anything if the crew flies', async (t) => {
@@ -539,7 +555,7 @@ test('a replay of a fight with a take-over goes as the fight did, also after a j
 /** The start of the replay of a fight in which player 1 lost their ship, took over the third, and later won. `names`: what each ship's player is called now. */
 async function replayOfTakeOver() {
   const { p, world } = await fight({ who: 'one' }),
-    names = () => [0, 1, 2].map((i) => p.game.playerName(shipNumber(i)));
+    names = () => [0, 1, 2].map((i) => flyerInWords(p.game, shipNumber(i)));
   loseShipForTheThird(world);
   p.tickUntil(() => p.game.playersHere()[0] === shipNumber(2), 600);
   p.tick(300);
@@ -612,7 +628,7 @@ test('with the players in other seats, each keeps their own name at the pointer,
 test('the crowd of the fight knows which seats have people after a take-over', async (t) => {
   const { game } = await otherSeats(t);
   assert.deepEqual(
-    game.fightCrowd!.slice(0, 3).map((x) => x.human),
+    game.flyers.crowd!.slice(0, 3).map((x) => x.human),
     [false, true, true],
   );
 });

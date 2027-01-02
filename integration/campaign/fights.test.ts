@@ -1,5 +1,6 @@
 // The fights of a campaign, from the map to their results: the countdown, the Dominion's ships, the flagship and the final fight.
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.*.spec.ts.
+import { flyerInWords } from '../../src/match/flyers.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
@@ -191,13 +192,13 @@ test('Space at a guarded planet begins a fight of the whole fleet against its gu
 test('in a fight the player is "You", and the rest of the fleet are wings', async () => {
   const { p } = await inPlanetFight(),
     { game } = p;
-  assert.deepEqual(game.world!.ships.map((_, i) => game.playerName(shipNumber(i))).slice(0, 4), [
+  assert.deepEqual(game.world!.ships.map((_, i) => flyerInWords(game, shipNumber(i))).slice(0, 4), [
     'You',
     'Wing 2',
     'Wing 3',
     'Dominion 1',
   ]);
-  assert.deepEqual(game.fightCrowd!.map((x) => x.human).slice(0, 4), [true, false, false, false]);
+  assert.deepEqual(game.flyers.crowd!.map((x) => x.human).slice(0, 4), [true, false, false, false]);
 });
 
 test('a fight won says how many ships are left, and which was lost', async () => {
@@ -271,7 +272,7 @@ test('a ship that is lost in a fight is gone, and those left keep the crew that 
 test('Enter on the result goes back to the map, where nobody of the fight is left', async () => {
   const { p } = await mapAfterTheWin();
   assert.equal(p.game.overlay, 'campaign');
-  assert.deepEqual(p.game.fightNames, ['', '']);
+  assert.deepEqual(p.game.flyers.names, ['', '']);
 });
 
 test('a planet that is won is held', async () => {
@@ -298,11 +299,11 @@ test("the crew flies in the player's place, if they say so", async () => {
   assert.doesNotMatch(p.text('fleet'), /You\b/);
   arkAt(p, c, 'planet');
   p.press('Space');
-  assert.equal(p.game.playerName(shipNumber(0)), 'Wing 1');
+  assert.equal(flyerInWords(p.game, shipNumber(0)), 'Wing 1');
   const { x, y } = p.game.world!.ships[0];
   p.tick(120);
   assert.notDeepEqual([p.game.world!.ships[0].x, p.game.world!.ships[0].y], [x, y]);
-  assert.ok(!p.game.fightCrowd!.some((s) => s.human));
+  assert.ok(!p.game.flyers.crowd!.some((s) => s.human));
 });
 
 test('a fight that is left half way waits on the map', async () => {

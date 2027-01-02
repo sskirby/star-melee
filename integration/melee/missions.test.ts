@@ -213,10 +213,10 @@ test("the players come first in a mission, and its enemies are the computer's", 
   const { game, w } = await flown('kraken');
   assert.deepEqual(w.sides, [OURS, OURS, OURS, THEIRS]);
   assert.deepEqual(
-    game.controllers.map((c) => 'human' in c),
+    game.flyers.controllers.map((c) => 'human' in c),
     [true, false, false, false],
   );
-  assert.equal(game.fightCrowd!.length, 4);
+  assert.equal(game.flyers.crowd!.length, 4);
 });
 
 test('the box of the Kraken says its name once', async () => {
@@ -377,7 +377,7 @@ test('a melee after a mission has none', async () => {
   f.game.seating.setSides('teams');
   f.game.startMatch();
   assert.equal(f.game.melee.mission, null);
-  assert.equal(f.game.fightCrowd!.length, 3);
+  assert.equal(f.game.flyers.crowd!.length, 3);
 });
 
 test("online a host who is left alone after a mission isn't told that nobody is there to play", async () => {

@@ -122,7 +122,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
       const g = window.starMelee;
       g.togglePause();
       g.startsIn = 0;
-      g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+      g.flyers = { ...g.flyers, names: g.flyers.names.map(() => 'W'.repeat(16)) };
       const w = g.world!;
       for (const i of g.playersHere()) {
         (w.fleets as unknown as unknown[][])[i].length = 1;
@@ -172,7 +172,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
   const showLongScore = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+      g.flyers = { ...g.flyers, names: g.flyers.names.map(() => 'W'.repeat(16)) };
       g.tally = { ...g.tally, wins: g.tally.wins.map(() => 88), draws: 88 };
       g.render();
     });

@@ -71,5 +71,5 @@ test('after a trade the panel says so, and the captain is in the fleet', async (
 test('in the duel the captain goes by their own name, and not as the Dominion', async () => {
   const { game, press } = await atCaptain();
   press('option-2');
-  assert.deepEqual([game.campaign.foes, game.fightNames[1]], ['Magpie', 'Magpie']);
+  assert.deepEqual([game.campaign.foes, game.flyers.names[1]], ['Magpie', 'Magpie']);
 });

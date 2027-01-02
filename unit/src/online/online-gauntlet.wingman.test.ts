@@ -20,7 +20,7 @@ import {
 import { assertSays } from '../../support/says.ts';
 import { PLAYER_1 } from '../../../src/config/players.ts';
 
-const names = (r: Room) => [r.host.fightNames[1], r.watchers[0].fightNames[1]];
+const names = (r: Room) => [r.host.flyers.names[1], r.watchers[0].flyers.names[1]];
 
 /** A run with a spectator, whose guest is lost. */
 async function guestLost(): Promise<Room> {
@@ -83,6 +83,13 @@ test("every screen names the computer wingman in the lost guest's place", async 
   assert.deepEqual([...names(r), r.watchers[0].online!.guestLost], ['Computer wingman', 'Computer wingman', false]);
 });
 
+test('the computers that fly along keep their names when one flies for the lost guest', async () => {
+  const r = await guestLost();
+  r.host.flyers = { ...r.host.flyers, names: ['Ann', 'Bo', 'Computer 1', 'Computer 2'] };
+  r.host.online!.gauntlet.carryOn();
+  assert.deepEqual(r.host.flyers.names.slice(1), ['Computer wingman', 'Computer 1', 'Computer 2']);
+});
+
 test('the computer wingman picks for itself, and spectators see what it picked', async () => {
   const r = await wingmanBetween(),
     { picked } = r.host.coop.run!;
@@ -92,7 +99,7 @@ test('the computer wingman picks for itself, and spectators see what it picked',
 
 test('a run flown with the computer goes into the next fight, the same for a spectator', async () => {
   const r = await wingmanNextFight();
-  assert.deepEqual([r.host.state, r.watchers[0].fightNames[1]], ['playing', 'Computer wingman']);
+  assert.deepEqual([r.host.state, r.watchers[0].flyers.names[1]], ['playing', 'Computer wingman']);
   same(
     [r.host, r.watchers[0]].map((g) => g.coop.run!.runs.map((o) => o.repairs)),
     'run',
@@ -305,7 +312,7 @@ test('someone who comes to watch while the computer flies for the guest sees tha
   r.host.online!.gauntlet.carryOn();
   r.guest = r.host; // (nobody is there)
   const fan = await addWatcher(r);
-  assert.deepEqual([fan.state, fan.online!.guestLost, fan.fightNames[1]], ['playing', false, 'Computer wingman']);
+  assert.deepEqual([fan.state, fan.online!.guestLost, fan.flyers.names[1]], ['playing', false, 'Computer wingman']);
 });
 
 test('the computer wingman picks twice after an ace', async () => {

@@ -670,7 +670,7 @@ const asTheRunSays = (run: GauntletRun) => [
     { id: run.fight.ship.id, skill: run.fight.skill },
   ],
   run.fight.seed,
-  { hazards: run.fight.hazards },
+  { hazards: run.fight.hazards, crowd: null },
 ];
 
 /** The menu is set otherwise than a run is: high hazards, and player 1's seat a computer's, with hard pilots. */
@@ -702,7 +702,7 @@ test('each fight has the crew, pilot, hazards and seed the run says, whatever th
   );
   const [me] = game.world!.ships;
   assert.ok(me.crew < me.cfg.crew, 'hurt');
-  assert.ok('human' in game.controllers[0], 'the player flies, though the computer had the seat in a duel');
+  assert.ok('human' in game.flyers.controllers[0], 'the player flies, though the computer had the seat in a duel');
 });
 
 /** The next fight that the game tries to start fails. */

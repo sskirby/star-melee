@@ -52,6 +52,7 @@
 // plays it to its end, if protocol and config are the same, as a reload of the host's would lose it: the host's
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
+import { playerByNumber } from '../match/flyers.ts';
 import { loadConfig } from '../config/config.ts';
 import { unpackInput } from '../replay/packed-input.ts';
 import { tweakedReadJson, checkTweakFiles } from '../config/tweaks.ts';
@@ -347,7 +348,7 @@ export class OnlineSession {
 
   /** Player `p`, as the others call them. */
   nameOf(p: PlayerNumber): string {
-    return this.names[p] || `Player ${p + 1}`;
+    return this.names[p] || playerByNumber(p, 'long');
   }
 
   /** The player at the other end of our connection: in a melee the host, or, to the host, whoever joined first. */
@@ -661,7 +662,9 @@ export class OnlineSession {
 
   /** What the players of the fight on screen are called. */
   nameFlyers(): void {
-    if (this.match?.samePlayers) this.game.fightNames = [...this.gauntlet.flyers, ...this.game.fightNames.slice(2)]; // (a gauntlet's computers keep theirs)
+    if (!this.match?.samePlayers) return;
+    const { flyers } = this.game;
+    this.game.flyers = { ...flyers, names: [...this.gauntlet.flyerNames, ...flyers.names.slice(2)] }; // (a gauntlet's computers keep theirs)
   }
 
   /** In a melee: the computer flies for this player from now on, or no longer, with what there is to read of it, if anything. */
@@ -2700,9 +2703,8 @@ export class OnlineSession {
     g.melee.newFight(
       teams!,
       this.names.map((name, i) => ({ human: true, computer: !g.seating.crowd[i].human, name })),
-      { sides, goal, mission, seed: start.seed },
+      { sides, goal, mission, crowd: g.seating.crowd, seed: start.seed },
     );
-    g.fightCrowd = [...g.seating.crowd, ...g.melee.enemies];
     if (!mission) g.tally = this.meleeTally(tally, again);
     match.tallyBefore = mission ? NO_TALLY : g.tally; // (a mission has none, and leaves it as it was)
     this.beginHostTicks(again);

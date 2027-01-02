@@ -141,7 +141,7 @@ test('there is no target in the gauntlet: the computer flies against the player'
   p.assertNeverSays('players', 'Target');
   assert.equal(game.practising, false);
   p.press('Enter');
-  assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']]);
+  assert.deepEqual([game.practice.on, game.flyers.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']]);
 });
 
 /** Online, as the host, with a target picked before. */

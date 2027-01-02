@@ -141,8 +141,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   private startFight(run: GauntletRun): void {
     const { start } = run,
       { seats, seed, ...rules } = start;
-    this.game.newWorld(seats, seed, rules);
-    this.game.fightCrowd = this.crowdOf(start);
+    this.game.newWorld(seats, seed, { ...rules, crowd: this.crowdOf(start) });
     this.game.beginPlaying();
   }
 
