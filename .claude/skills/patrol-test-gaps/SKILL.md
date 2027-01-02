@@ -26,7 +26,7 @@ If an earlier pull request of this patrol is still open, finish that one instead
 
 - In a git worktree of its own at the pull request's squash commit on `main` (it must have `tools/testing/untested.ts`, so 11188ca or later), with the packages installed, run
   `node tools/testing/untested.ts --base <that commit>~1 --minutes 120`, output to a file. One command may run for at most 10 minutes in the foreground, so start it in the background with a time limit of over two
-  hours, and wait for it to end without polling in a tight loop. Run one at a time, and nothing heavy beside it: they share the processor. If it ends without a list, its last line says what to do.
+  hours, and wait for it to end without polling in a tight loop. Run one at a time, and nothing heavy beside it: they share the processor. If it ends without a list, its last line says what to do. Remove the worktree afterwards.
 - Go through the list on today's `main`: is the code still there, and does no test notice that break now? Try it: make the break by hand and run the tests about it, browser tests too where they cover it.
   Then ask whether a player or a contributor would notice the break. Only those that pass both are real gaps. Drop the rest without a word.
 
