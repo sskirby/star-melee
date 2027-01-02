@@ -387,7 +387,7 @@ const inLetters = (said: string): string =>
 test('a fight that was recorded before its ship was renamed is played again in that ship', async () => {
   const p = await openGame();
   const [herald, bloom] = ['storm_herald', 'hex_bloom'].map((id) => shipById(p.game.config.ships, id));
-  p.game.newWorld([{ ship: herald }, { ship: bloom }], 3);
+  p.game.newWorld([{ ship: upgraded(herald, { thrust: 1.2 }) }, { ship: bloom }], 3);
   p.tick(100);
   const text = sent().fight!,
     before = text.replaceAll(inLetters('storm_herald'), inLetters('psion_arbiter'));
