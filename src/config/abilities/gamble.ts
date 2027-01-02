@@ -13,9 +13,9 @@ export interface GambleAbility extends AbilityBase {
   teleportDistance: NonNegative;
 }
 
-const WORDS: Record<string, string> = {
+const WORDS: Record<GambleEffect, string> = {
   swap: 'swap places',
-  vanish: 'make shots vanish',
+  vanish: 'make their shots vanish',
   asteroid: 'send an asteroid',
   refill: 'refill energy',
   spin: 'spin them round',
@@ -39,7 +39,7 @@ export const gamble = defineAbility<GambleAbility>({
   fields: {
     effects: {
       doc: 'The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "vanish" makes every enemy shot vanish, "asteroid" sends a big asteroid at the enemy, "refill" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "refill" while it is cloaked.',
-      card: (e) => [['Might', e.map((x) => WORDS[x.kind] ?? x.kind).join(', ')]],
+      card: (e) => [['Might', e.map((x) => WORDS[x.kind]).join(', ')]],
     },
     asteroidRadius: { doc: '"asteroid": its radius.' },
     asteroidDistance: { doc: '"asteroid": how far ahead of the enemy it appears.' },

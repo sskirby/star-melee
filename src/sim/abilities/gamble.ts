@@ -49,7 +49,7 @@ function happen(world: World, s: Ship, ab: GambleAbility, rolled: GambleEffect):
       swapPlaces(world, s, t!, ab);
       break;
     case 'vanish':
-      makeProjectilesVanish(world, s);
+      makeEnemyProjectilesVanish(world, s);
       break;
     case 'asteroid':
       if (sendAsteroid(world, t!, ab)) break;
@@ -88,7 +88,7 @@ function swapPlaces(world: World, s: Ship, t: Ship, ab: GambleAbility): void {
 }
 
 /** Every enemy projectile in flight is gone. */
-function makeProjectilesVanish(world: World, s: Ship): void {
+function makeEnemyProjectilesVanish(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (canBeHitBy(p, s.side)) {
       p.alive = false;

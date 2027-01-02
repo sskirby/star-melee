@@ -1290,7 +1290,7 @@ function decideAbility(slot, ab, otherAb, me, enemy, view, threats, danger, mySh
   if (ab.type === 'gamble') {
     if (!ready || me.energy < ab.cost) return false;
     const w = ab.improbWeights || {};
-    if ((w.swap > 0.15 || w.jump > 0.15) && (danger.imminentBodyT < 0.65 || danger.imminentFlareT < 0.35)) return true;
+    if ((w.swap > 0.15 || w.teleport > 0.15) && (danger.imminentBodyT < 0.65 || danger.imminentFlareT < 0.35)) return true;
     if (w.vanish > 0.15 && (danger.totalEnemyShots >= 4 || danger.imminentHitDmg >= 3)) return true;
     if (w.refill > 0.25 && me.energy < ab.cost + 4 && me.energy < myProf.energyMax * 0.55) return true;
     if (me.energy >= myProf.energyMax * 0.88 && enemy) return true;
