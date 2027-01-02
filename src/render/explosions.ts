@@ -386,9 +386,9 @@ export class Explosions {
     const rootInv = this.root.matrixWorld.clone().invert(),
       parts = solidParts(body).slice(0, this.cfg.maxPieces);
     for (const { geometry, material, matrix, own } of parts) {
-      const piece = new THREE.Mesh(geometry, wreckOf(material, geometry));
-      new THREE.Matrix4().multiplyMatrices(rootInv, matrix).decompose(piece.position, piece.quaternion, piece.scale);
-      this.addDebris(piece, at, size, drift, own);
+      const piece = new THREE.Mesh(geometry, wreckOf(material, geometry)),
+        isReshaped = placeAt(piece, new THREE.Matrix4().multiplyMatrices(rootInv, matrix));
+      this.addDebris(piece, at, size, drift, own || isReshaped);
     }
     if (parts.length)
       for (const shard of this.shardsOf(body, parts[0].material, size)) this.addDebris(shard, at, size, drift);
@@ -700,6 +700,15 @@ function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeo
   const wreck = material.clone();
   wreck.vertexColors &&= !!geometry.attributes.color;
   return wreck;
+}
+
+/** Puts a piece where `matrix` says. What no position, turn and scale can say (a shear) goes into a shape of its own: true if it needed one. */
+function placeAt(piece: THREE.Mesh, matrix: THREE.Matrix4): boolean {
+  matrix.decompose(piece.position, piece.quaternion, piece.scale);
+  piece.updateMatrix();
+  const isThere = piece.matrix.elements.every((n, i) => Math.abs(n - matrix.elements[i]) < 1e-3);
+  if (!isThere) piece.geometry = piece.geometry.clone().applyMatrix4(piece.matrix.invert().multiply(matrix));
+  return !isThere;
 }
 
 const range = (rng: Rng, [a, b]: Range) => a + rng() * (b - a);

@@ -2,7 +2,7 @@
 // Nothing is drawn (integration/support/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Mesh } from 'three';
+import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
 import { setOut } from '../support/campaign-game.ts';
 import { openGame } from '../support/bare-game.ts';
@@ -312,6 +312,19 @@ test('a part of the flagship shows its dashes, what has filled up and the glow i
   play(k, 1);
   assert.equal(aiming - shownMeshes(viewOf(nose.id).obj), 3);
 });
+
+for (const name of ['nose', 'port', 'starboard'])
+  test(`the ${name} gun of the flagship stands on its hull`, async () => {
+    const { k, boss, part, viewOf } = await shieldUp(),
+      view = viewOf(part(name).id).obj,
+      { x, y } = view.getWorldPosition(new Vector3());
+    k.renderer.scene.updateMatrixWorld(true);
+    const [ring] = (view.children[0] as Object3D).children,
+      foot = new Box3().setFromObject(ring).min.z;
+    const down = new Raycaster(new Vector3(x, y, foot + 1), new Vector3(0, 0, -1)),
+      [under] = down.intersectObject(k.renderer.shipView(boss.id)!.hull);
+    assert.ok(foot - under.point.z < 2, `${foot - under.point.z} above it`);
+  });
 
 test("once the flagship's shield is down, the HUD says to shoot it apart, and its parts get their bars", async () => {
   const { p, part, viewOf, guarded } = await shieldDown();
