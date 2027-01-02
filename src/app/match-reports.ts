@@ -65,7 +65,7 @@ export function nowIn(g: Game): GameNow {
   };
 }
 
-/** For a match that starts, here or online. What is measured is how smoothly it draws. */
+/** For a match that starts, here or online. What is measured is how smoothly it draws, and online how the connection does. */
 export function countAndStartMeasuring(g: Game): void {
   const mode = g.current!,
     who = whoPlays(g, mode.people()),
