@@ -16,7 +16,7 @@ type Amount = {
 export class ArkPowers {
   private readonly mods: readonly ArkModLevel[];
 
-  /** `mods`: what those that work do, each at its level. */
+  /** `mods`: what each does, at its level. (Those of a campaign that work now: `powersOf`.) */
   constructor(mods: readonly ArkModLevel[]) {
     this.mods = mods;
   }
