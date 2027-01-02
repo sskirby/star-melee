@@ -8,6 +8,7 @@ Everything you need is in the folder FOLDER. Read only what is in there: nothing
    - **The code first.** Note what it does: what it changes, when it does nothing or refuses, what it gives back, and for whom it holds.
    - **Then its name.** Does it say all of that which matters to somebody who only sees the call? One that sounds like a question or a value promises that nothing changes.
    - **Then every sentence of its comments,** also those inside it. A comment is a claim, not a help: find the line of code that makes it true. Look at every "only", "never", "always", "unless", "first" and "else", every order, number and reason. What you can't find in the code, look for where it is called.
+   Hold the types, constants and fields you meet there, and the comments on them and at the top of each file, to the same.
 4. Look through names.md, and back over what you read, for:
    - one thing or idea that goes by two or more words, in the code or the comments;
    - one word that means two or more things;
