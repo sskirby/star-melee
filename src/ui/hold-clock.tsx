@@ -1,4 +1,4 @@
-// The line over a fight that says how long it still goes on, or how many ships there are still to stop, in any way to play.
+// The line over a fight of any mode that tells how its clock or its goal stands: how long there still is to last, how many transports there are to stop...
 
 import { cx } from './kit/ui-kit.tsx';
 import type { Game } from '../app/main.ts';

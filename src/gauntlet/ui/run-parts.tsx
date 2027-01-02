@@ -1,4 +1,4 @@
-// What several of the gauntlet's screens are made of: icons, points and crew in words, the same upgrades counted together, the color of whoever plays along, and what
+// What several of the gauntlet's screens are made of: icons, points and crew in words, the same upgrades counted together, the color of whoever stands against the players, and what
 // stands in for a list with no runs or a day with no run.
 
 import type { ReactNode, Ref } from 'react';
