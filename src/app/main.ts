@@ -27,7 +27,7 @@ import { lowDetail, savingBattery, setSetting, settings, type Settings } from '.
 import { Miniature, type MiniatureHazard } from '../render/miniature.ts';
 import { BackGesture, HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from '../settings/input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from '../browser/screen.ts';
-import { ARROWS, boundKeys } from '../config/key-names.ts';
+import { ARROWS } from '../config/key-names.ts';
 import { controlsFor, ownKeys, type KeyLayout } from '../settings/key-layouts.ts';
 import { findLetters } from '../settings/key-letters.ts';
 import { rebind, slotName, type KeySlot } from '../settings/rebind.ts';
@@ -43,6 +43,7 @@ import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
 import { describeDevice, leaveTrail, reportError, reportPlayerProblem, tellOfGame } from '../telemetry/telemetry.ts';
 import { drawnAs, reportAndStopMeasuring, nowIn, countAndStartMeasuring, usageFromPage } from './match-reports.ts';
 import { Rewatch } from './rewatch.ts';
+import { isFreeFor, keyOf, keysInUse } from '../config/key-priority.ts';
 import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
 import { rulesetOf } from '../match/ruleset.ts';
@@ -321,19 +322,18 @@ export class Game extends MatchFlow {
 
   /** The key that switches between the modes: none if a player's key does something else here. (Their primary ability's does nothing, but for keeping a ship of their team.) */
   get modeKey(): string | undefined {
-    return this.unlessFlown(this.config.controls.mode, this.mode === 'melee' ? [] : ['primary']);
+    return keyOf(this.config.controls, 'mode', this.mode === 'melee' ? [] : ['primary']);
   }
 
-  /** The key that starts the result screen's replay: none if a player flies with it, as they may still be pressing it when the fight ends, or if tweaks from before it came gave it another use. */
+  /** The key that starts the result screen's replay, if it has one. (Not if a player flies with it, as they may still be pressing it when the fight ends.) */
   get replayKey(): string | undefined {
-    const { replay, pause, mute, mode } = this.config.controls;
-    return [pause, mute, mode].includes(replay) ? undefined : this.unlessFlown(replay);
+    return keyOf(this.config.controls, 'replay');
   }
 
-  /** The key that does what the gear in the corner does: none if a player flies with it, or it does something else, if only on this screen. */
+  /** The key that does what the gear in the corner does, if it has one on this screen. */
   get settingsKey(): string | undefined {
-    const { settings: key, pause, mute, mode, replay, ark } = this.config.controls;
-    return [pause, mute, mode, replay, ark, ...this.keysOfScreen].includes(key) ? undefined : this.unlessFlown(key);
+    const key = keyOf(this.config.controls, 'settings');
+    return key && this.keysOfScreen.includes(key) ? undefined : key;
   }
   /** Keys that do something on the screen that is up only. (See ScreenKeys and CampaignMode.choosingUses.) */
   private get keysOfScreen(): string[] {
@@ -410,18 +410,10 @@ export class Game extends MatchFlow {
 
   /** The keys that move the highlight on a screen that has one: every player's, and those of the arrows that have no other use. */
   get steering(): Partial<PlayerKeys>[] {
-    const { players, pause, mute, mode, replay, ark, retreat, settings: settingsKey } = this.config.controls;
-    const taken = new Set<KeyCode | undefined>([
-      pause,
-      mute,
-      mode,
-      replay,
-      ark,
-      retreat,
-      settingsKey,
-      ...players.flatMap((k) => boundKeys(k).map(([, key]) => key)),
-    ]);
-    return [...players, Object.fromEntries(Object.entries(ARROWS).filter(([, key]) => !taken.has(key)))];
+    const { controls } = this.config,
+      { players } = controls,
+      taken = keysInUse(controls);
+    return [...players, Object.fromEntries(Object.entries(ARROWS).filter(([, key]) => !taken.includes(key)))];
   }
 
   /** The player sets something on the Settings page. It counts at once. */
@@ -819,12 +811,9 @@ export class Game extends MatchFlow {
     return this.overlay === 'replay' || this.overlay === 'highlights';
   }
 
-  /** The key that plays the highlights again from the result screen: H, unless it is used for something else, or a player flies with it. */
+  /** The key that plays the highlights again from the result screen: H, if it is free. */
   get highlightsKey(): string | undefined {
-    const { replay, pause, mute, mode, ark, settings } = this.config.controls;
-    return [replay, pause, mute, mode, ark, settings].includes(HIGHLIGHTS_KEY)
-      ? undefined
-      : this.unlessFlown(HIGHLIGHTS_KEY);
+    return isFreeFor(this.config.controls, 'highlights', HIGHLIGHTS_KEY) ? HIGHLIGHTS_KEY : undefined;
   }
 
   showHighlights(then: () => void, skipped: boolean): boolean {

@@ -16,6 +16,7 @@ import {
 } from './schema.ts';
 import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hull-names.ts';
 import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
+import { GAME_KEYS_IN_ORDER } from './key-priority.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
 import type {
@@ -167,10 +168,12 @@ function sharedIds(files: string[], ships: unknown[]): Problem[] {
 }
 
 /** Keys that do nothing, as no key has that name, or that are given two things to do. */
-function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retreat }: Config['controls']): Problem[] {
+function uselessKeys(controls: Config['controls']): Problem[] {
   const keys = [
-    ...players.flatMap((keys, i) => boundKeys(keys).map(([use, key]) => [`players[${i}].${use}`, key] as const)),
-    ...Object.entries({ pause, mute, mode, replay, ark, settings, retreat }),
+    ...controls.players.flatMap((keys, i) =>
+      boundKeys(keys).map(([use, key]) => [`players[${i}].${use}`, key] as const),
+    ),
+    ...GAME_KEYS_IN_ORDER.map((use) => [use, controls[use]] as const),
   ];
   const usedBy = new Map<string, string>();
   return keys.flatMap(([use, key]) => {

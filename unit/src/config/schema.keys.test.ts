@@ -51,7 +51,7 @@ for (const [what, said, lines] of [
   [
     'that changes the mode and mutes',
     () => harmless({ [CONTROLS]: { mute: 'KeyT' } }),
-    'mode is "KeyT", the same key as mute',
+    'mute is "KeyT", the same key as mode',
   ],
   [
     'that replays and changes the mode',
