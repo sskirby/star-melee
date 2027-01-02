@@ -1,5 +1,6 @@
 // The tables of the code stats (tools/code-stats/report.ts), of a game of a few files.
 import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { assertSays } from '../../support/says.ts';
 import type { Changes } from '../../../tools/code-stats/changes.ts';
 import { codeFile } from '../../../tools/code-stats/files.ts';
@@ -32,7 +33,7 @@ const changes: Changes = {
   ]),
   filesPerCommit: [1, 1, 2],
   sweeps: 0,
-  nameNow: (path) => path,
+  names: new Map(),
 };
 const said = report({ now, before: then, changes });
 const part = (title: string) => said.split('## ').find((s) => s.startsWith(title))!;
@@ -72,4 +73,31 @@ test('a hard function without a name is told by the one around it', () => {
     report({ now: snapshot, before: snapshot, changes }),
     'one without a name in `list`, src/ui/list.ts:2 | 40',
   );
+});
+
+test('a hard function is named though its arguments take several lines', () => {
+  const pick = file('src/ui/pick.ts', 'const pick = (\n  a,\n  b,\n) => {\n  go();\n};');
+  const snapshot = { commit: 'ccc', day: '2027-01-02', ...snapshotOf([pick], [{ file: pick, line: 4, points: 40 }]) };
+  assertSays(report({ now: snapshot, before: snapshot, changes }), '`pick` src/ui/pick.ts:4 | 40');
+});
+
+test('sizes are an average, a median, what 90% have at most and the largest', () => {
+  const lines = (n: number) => `function f${n}() {\n${'  go();\n'.repeat(n - 2)}}`;
+  const sizes = file('src/a.ts', [2, 2, 3, 13].map(lines).join('\n'));
+  const snapshot = { commit: 'ccc', day: '2027-01-02', ...snapshotOf([sizes], []) };
+  assertSays(
+    report({ now: snapshot, before: snapshot, changes }),
+    '| Lines of a function or method with a name | 4 | 5.0 | 2 | 13 | 13 |',
+  );
+});
+
+test('the 3D models are not among the lines of an area, as their complexity is left out', () => {
+  const areas = part('Areas');
+  assert.ok(!areas.includes('render'), areas);
+});
+
+test('a file that nobody changed is no hot spot', () => {
+  const quiet = { ...changes, times: new Map() };
+  const spots = report({ now, before: then, changes: quiet }).split('## Hot spots')[1];
+  assert.ok(!spots.includes('src/ui/menu.ts | 20'), spots);
 });

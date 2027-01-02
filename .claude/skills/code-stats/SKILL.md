@@ -25,11 +25,11 @@ compare. Generated files, saved data and the pilots written by AI models are lef
 | Number | Tells | Look closer when |
 |---|---|---|
 | Functions over 15 points of complexity | How much code is hard to follow: branches and loops, and more for those inside others. The best single number here | The share rises |
-| Functions over 60 lines | Length. The linter's limit doesn't count markup, so what is left is mostly screens | One that isn't a screen is among them |
+| Functions over 60 lines | Length. Biome's limit of 60 leaves out markup and lines with only a closing bracket, so some are longer here: mostly screens, which is fine | It rises, or one that isn't a screen has over 75 |
 | Files over 1,500 lines, largest classes | Too many subjects in one place. `TOO_LONG` in the linter lists the files still to be split | One grows, though it is to be split |
 | Arguments | Values that travel together without a name. The linter allows six | Many functions are at six, or the same ones recur |
 | Imports for each file, circles of imports | How much you have to know, and could break, to change one file | They rise faster than the code |
-| Files changed by a commit | How far a change spreads. A week of renames raises it, so name those | It rises in a week without sweeps |
+| Files changed by a commit | How far a change spreads. A week of renames raises it, so name those. For an earlier week, run it with `--at` a commit of that time | More than in an earlier week without sweeps |
 | Hot spots (complexity and changes) | Where hard code costs the most, because people keep coming back to it | Always: the best places to improve |
 | Copies | Code pasted instead of shared | Over 1% |
 | Checks got around | What the type check and the linter can't vouch for | They rise faster than the code |

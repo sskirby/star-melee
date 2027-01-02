@@ -41,6 +41,7 @@ for (const [name, source] of Object.entries(COMMENTED))
 const PURPOSES = {
   'src/sim/fight.ts': 'implementation',
   'src/render/models/hulls/carrier.ts': '3D models',
+  'src/render/textures/skygen.ts': '3D models',
   'config/game.json': 'implementation',
   'services/usage/cloudflare/worker.ts': 'implementation',
   'services/leaderboard/github-actions/check.ts': 'tooling',
@@ -73,4 +74,8 @@ test('generated files, saved data and the pilots of AI models are left out', () 
     filesIn(folder, (name) => name).map((f) => f.path),
     ['src/a.ts'],
   );
+});
+
+test('a file that does not parse stops it, by name', () => {
+  assert.throws(() => codeFile('src/a.ts', 'src/a.ts', 'const = ;'), { message: /^src\/a\.ts doesn't parse/ });
 });

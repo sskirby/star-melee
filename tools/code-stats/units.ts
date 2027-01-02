@@ -11,6 +11,8 @@ export interface Unit {
   /** Its first line. */
   line: number;
   lastLine: number;
+  /** The line where its body begins. */
+  bodyLine: number;
   lines: number;
   /** How many arguments it takes, if it is a function. What a screen is given in braces is one. */
   args: number;
@@ -27,7 +29,7 @@ export function unitsOf(file: CodeFile): Unit[] {
     const first = lineAt(node.start),
       last = lineAt(node.end);
     const lines = file.lines.filter(({ number }) => number >= first && number <= last).length;
-    units.push({ ...named, file, line: first, lastLine: last, lines });
+    units.push({ ...named, file, line: first, lastLine: last, bodyLine: lineAt(bodyOf(node).start), lines });
   });
   return units;
 }
@@ -50,6 +52,9 @@ function namedUnit(node: Node): Pick<Unit, 'kind' | 'name' | 'args'> | undefined
   }
 }
 
+const bodyOf = (node: Node): Node => node.body ?? (node.value ?? node.init).body ?? node;
+export const isFunctionWithBody = (node: Node): boolean =>
+  isFunction(node) || (node.type === 'FunctionDeclaration' && !!node.body);
 const isFunction = (node: Node): boolean => /^(Arrow)?FunctionExpression$/.test(node?.type);
 
 const functionUnit = (key: Node, { params }: Node): Pick<Unit, 'kind' | 'name' | 'args'> => ({

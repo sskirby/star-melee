@@ -49,7 +49,6 @@ function biome(folder: string, ...args: string[]): { stdout: string; stderr: str
   const settings = mkdtempSync(join(tmpdir(), 'code-stats-biome-'));
   try {
     writeFileSync(join(settings, 'biome.json'), JSON.stringify(settingsNow()));
-    rmSync(join(folder, 'biome.json'), { force: true });
     const ran = spawnSync(process.execPath, [BIOME, ...args, `--config-path=${settings}`], {
       cwd: folder,
       encoding: 'utf8',
@@ -67,7 +66,7 @@ function settingsNow(): object {
   const counted = { level: 'error', options: { maxAllowedComplexity: 1 } };
   return {
     root: true,
-    files: { includes: ['**/*.ts', '**/*.tsx'] },
+    files: { includes: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs'] },
     formatter,
     javascript,
     linter: { rules: { preset: 'none', complexity: { noExcessiveCognitiveComplexity: counted } } },

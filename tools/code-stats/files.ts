@@ -22,7 +22,7 @@ export interface CodeFile {
   comments: string[];
 }
 
-export interface Line {
+interface Line {
   number: number;
   text: string;
 }
@@ -34,6 +34,7 @@ const LANGUAGES: Record<string, string> = {
   '.ts': 'TypeScript',
   '.tsx': 'TypeScript',
   '.js': 'JavaScript',
+  '.mjs': 'JavaScript',
   '.json': 'JSON',
   '.css': 'CSS, HTML, SVG',
   '.html': 'CSS, HTML, SVG',
@@ -72,7 +73,8 @@ export function codeFile(readFrom: string, path: string, source: string): CodeFi
   const about = { readFrom, path, purpose: purposeOf(path), language, source };
   if (!/Script$/.test(language))
     return { ...about, lines: linesOf(withoutPlainComments(source, language)), comments: [] };
-  const { program, comments } = parseSync(readFrom, source);
+  const { program, comments, errors } = parseSync(readFrom, source);
+  if (errors.length) throw new Error(`${readFrom} doesn't parse: ${errors[0].message}`);
   return {
     ...about,
     lines: linesOf(withoutComments(source, comments)),
