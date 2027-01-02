@@ -25,7 +25,7 @@ interface SavedGame {
   last?: DuelResult;
   since?: [number, number][];
   pick?: number | null;
-  /** ...why the guest had quit, if they had (waitForReturn)... */
+  /** ...why the guest had quit, if they had (GuestSeat.waitForReturn)... */
   whyQuit?: string;
   /** ...under which protocol and config it is played... */
   v?: number;

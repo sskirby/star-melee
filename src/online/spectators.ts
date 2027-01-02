@@ -3,8 +3,8 @@
 //
 // They talk only to the host, who sends them the picker as it stands ('view'), each match as it starts, or as it is when they arrive
 // ('match', with a snapshot: match-under-way.ts), and both players' inputs as they are played ('feed'). Their own copy of the match runs
-// from those, checked against the host's fingerprints like the guest's. They never send input, so they can't change the game. What they
-// do with all that: hosts-picker.ts and online-fight.ts.
+// from those, checked against the host's fingerprints like the guest's. Whoever watches never sends input, so they can't change the game.
+// What they do with all that: hosts-picker.ts and online-fight.ts.
 //
 // When the guest has left, a spectator may ask for the seat ('sit'), or is offered it ('seat'): their page then joins again by itself, as
 // a guest.
@@ -132,7 +132,7 @@ export class Spectators {
     if (session.isOver || !this.list.includes(sp)) return;
     sp.heardNow();
     if (!sp.countMessage(msg)) {
-      this.partWithFlood(sp);
+      this.dropFlooder(sp);
       return;
     }
     if (session.melee?.receive(sp.ch, msg)) return;
@@ -165,7 +165,7 @@ export class Spectators {
   }
 
   /** Host: a spectator sends far more than any game would. */
-  private partWithFlood(sp: Spectator): void {
+  private dropFlooder(sp: Spectator): void {
     countEvent('online/flooded/watch');
     sp.ch.send({ type: 'bye' });
     setTimeout(() => sp.ch.close(), GOODBYE_MS);

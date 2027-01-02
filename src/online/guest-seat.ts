@@ -39,12 +39,12 @@ export class GuestSeat {
       } = session,
       seconds = this.keepSeconds;
     if (!seconds || !session.inMatch) return false;
-    const kept = !!link.token && !!link.keepSeat,
-      reached = kept && link.keepSeat!() !== 'gone'; // (the server may be there again later)
+    const mayReturn = !!link.token && !!link.keepSeat,
+      reached = mayReturn && link.keepSeat!() !== 'gone'; // (the server may be there again later)
     if (!reached && !inRun) return false;
-    if (!kept) link.closeSeat?.();
+    if (!mayReturn) link.closeSeat?.();
     countEvent('online/held');
-    this.kept = new KeptSeat({ whyQuit, seconds, shutOut: !reached, mayReturn: kept });
+    this.kept = new KeptSeat({ whyQuit, seconds, shutOut: !reached, mayReturn });
     session.inTouch.rtt = null;
     session.setAway(PLAYER_2, { away: false }); // (nobody knows)
     if (!session.gauntlet.covered) {

@@ -1,5 +1,5 @@
 // Which release of the game this page runs. Two players need the same one, as any update may change how
-// a fight goes: each names its own in its hello (protocol.ts), and OnlineSession compares them.
+// a fight goes: each names its own in its hello (protocol.ts), and SameGame (same-game.ts) compares them.
 // The build stamps both values in (vite.config.ts).
 
 declare const __RELEASE__: string;

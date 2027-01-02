@@ -1105,7 +1105,7 @@ test('worlds that take too long to catch up from are given up on, together as we
 /**
  * A spectator joining a running match: the host's world as it is now, then both
  * players' inputs as the host plays them, and the host's fingerprints, all
- * `latency` frames late. Its resync requests are answered the way OnlineSession does.
+ * `latency` frames late. Its resync requests are answered the way Spectators.receive does.
  */
 function watch(host: HostTicks, at: () => number, latency: number) {
   const inbox: { at: number; m: NetMessage }[] = [];

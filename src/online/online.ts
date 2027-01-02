@@ -114,7 +114,7 @@ export class OnlineSession {
   readonly hostsPicker = new HostsPicker(this);
   /** Whether both sides have the same release, protocol and rules. */
   readonly sameGame = new SameGame(this);
-  /** How long ago we heard from everyone. */
+  /** Whether everyone is still there: pings, and how long a silence may last. */
   readonly inTouch = new InTouch(this);
   /** Host: the seat of a guest who was lost in the middle of a match. */
   readonly guestSeat = new GuestSeat(this);
@@ -615,7 +615,7 @@ export class OnlineSession {
   /** Host: the seats of this melee are no more: the room is for this player and the one at the other end of our connection. */
   private backToTwo(last: MeleeRoom): void {
     const { game } = this,
-      other = this.linkLost ? undefined : game.seating.crowd[last.seatOf(this.link)]; // (without a seat, they are about to say: leaveMelee)
+      other = this.linkLost ? undefined : game.seating.crowd[last.seatOf(this.link)]; // (without a seat, they are about to say: HostsPicker.leaveMelee)
     this.names = [game.myName, other?.name ?? ''];
     this.away = [game.hidden, !!other?.away];
     this.melee = null;
@@ -793,7 +793,7 @@ export class OnlineSession {
   /** Act on a message from the other browser. */
   take(msg: Received): void {
     if (!KEEPS_PICKER_AS_IS.includes(msg.type)) this.hostsPicker.showPending();
-    if (this.isOver) return; // as in playWith
+    if (this.isOver) return; // as in SameGame.playWith
     if (this.melee?.receive(this.link, msg)) return;
     if (!this.melee && this.fight.hostTicks?.receive(msg)) return;
     const them = otherPlayer(this.me); // (acting on it may change our seat)
@@ -921,7 +921,7 @@ export class OnlineSession {
 
   /**
    * Whether the other player saw the match that would come now as they said that they are ready. A "ready" from before the guest had
-   * our latest tweaks (the host knows: otherHasOurRules), or given at another arena or in the other mode, was for another game.
+   * our latest tweaks (the host knows: SameGame.otherHasOurRules), or given at another arena or in the other mode, was for another game.
    */
   private isForThisGame({ arena, mode }: Came<'pick'>): boolean {
     return (
@@ -1280,7 +1280,7 @@ export class OnlineSession {
     return match;
   }
 
-  /** To the other player, if they are there to play with (one who is on their way back gets the whole match: sendGame). */
+  /** To the other player, if they are there to play with (one who is on their way back gets the whole match: GuestSeat.sendGame). */
   tellOther(msg: NetMessage): void {
     if (!this.lostGuest && !this.closed) this.link.send(msg);
   }

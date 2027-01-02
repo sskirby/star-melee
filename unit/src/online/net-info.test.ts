@@ -8,13 +8,13 @@ import type { OnlineSession } from '../../../src/online/online.ts';
 import { SPECTATOR } from '../../../src/config/players.ts';
 
 /** The line for a guest in a room, with nothing else to tell but this. */
-const line = ({ resyncs, ...more }: { resyncs?: number; me?: number } = {}) =>
+const line = (more: object = {}) =>
   netInfoText({
     code: 'ABCDE',
     melee: null,
     me: 1,
     inTouch: { rtt: null },
-    fight: { hostTicks: resyncs ? { resyncs } : null },
+    fight: { hostTicks: null },
     watcherCount: 0,
     ...more,
   } as unknown as OnlineSession);
@@ -23,7 +23,7 @@ test('with nothing measured and nobody watching, the line is only the room', () 
   assert.equal(line(), 'Guest · room ABCDE'));
 
 test("the line says how often the host's world had to be sent", () =>
-  assert.equal(line({ resyncs: 2 }), 'Guest · room ABCDE · resynced 2×'));
+  assert.equal(line({ fight: { hostTicks: { resyncs: 2 } } }), 'Guest · room ABCDE · resynced 2×'));
 
 for (const [role, me] of [
   ['Host', 0],

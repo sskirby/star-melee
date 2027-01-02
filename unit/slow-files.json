@@ -64,5 +64,5 @@
  "unit/src/online/received-checks.property.test.ts": 5,
  "unit/src/render/models/portraits.places.test.ts": 5,
  "integration/gauntlet/coop.test.ts": 5,
- "unit/src/online/online.lost-guest.test.ts": 5
+ "unit/src/online/guest-seat.test.ts": 5
 }

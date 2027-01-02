@@ -158,7 +158,7 @@ export class PeerChannel implements Channel {
 /**
  * The steps of hosting or joining, in order: loading PeerJS, reaching the
  * matchmaking server, opening the direct connection to the host, the host's
- * first answer, and (in OnlineSession) the two games checking they match.
+ * first answer, and (in SameGame) the two games checking they match.
  * Shown while it happens and named in reports.
  */
 export type JoinStage = 'library' | 'server' | 'connect' | 'answer' | 'hello';

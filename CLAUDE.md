@@ -161,7 +161,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
 - **Simulation test:** at the path of the file it is about, in `unit/src/sim/`. It may use all of the simulation. Set up worlds
   with `duel`, `run` and `hold` from `unit/src/sim/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `unit/support/helpers.ts`.
-- **Online play** (`src/online/online.ts`, whose header says which file has each subject): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
+- **Online play** (`src/online/online.ts`, whose header says which file has each subject): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (leaving, lag...), or the file named after the one with that subject (`guest-seat.test.ts` for a lost guest), with a `room` of players from `unit/src/online/room.ts`,
   for the rules. What a player sees and presses, in `integration/online/screens.<subject>.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
   `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts` (with `online-gauntlet.<subject>.test.ts` beside it), and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.<subject>.test.ts`.

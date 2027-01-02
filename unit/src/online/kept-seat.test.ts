@@ -1,4 +1,4 @@
-// The seat kept for a lost guest (src/online/kept-seat.ts) by itself. What becomes of the match: unit/src/online/online.lost-guest.test.ts.
+// The seat kept for a lost guest (src/online/kept-seat.ts) by itself. What becomes of the match: unit/src/online/guest-seat.test.ts.
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KeptSeat } from '../../../src/online/kept-seat.ts';

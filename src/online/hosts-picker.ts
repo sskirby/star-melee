@@ -82,14 +82,14 @@ export class HostsPicker {
     if (!session.watching && g.state === 'over') {
       // our result can't stay: it is of a match we have a seat in
       g.showMenu();
-      if (session.isOver) return; // as in playWith
+      if (session.isOver) return; // as in SameGame.playWith
       g.toast('Another player went back to a mode for two, so you watch.');
     }
     session.me = SPECTATOR; // (we may have had a seat in a melee until now)
     if (session.inMelee) this.meleeOver();
     // The host went back to the picker (after a match; the host is never in it during one).
     if (msg.menu === true && g.state !== 'menu') g.showMenu();
-    if (session.isOver) return; // as in playWith
+    if (session.isOver) return; // as in SameGame.playWith
     this.hostWaits(msg.waiting === true);
     if (!session.betweenMatches) return;
     g.setMode(msg.mode, { fromNet: true });

@@ -99,7 +99,7 @@ export function endedMatch(session: OnlineSession, world: World): Extract<NetMes
   };
 }
 
-/** Spectator, or a guest who was lost and is back, or a host whose page reloaded (restore): a match is running. Build it the way the players did, then go on from where the host is. */
+/** Spectator, or a guest who was lost and is back, or a host whose page reloaded (RoomReload.restore): a match is running. Build it the way the players did, then go on from where the host is. */
 export function watchMatch(session: OnlineSession, msg: Came<'match'>): void {
   const g = session.game,
     sent = checkSentMatch(session, msg);
@@ -169,7 +169,7 @@ function beginSentMatch(
   const melee = start.mode === 'melee',
     ours = session.isHost;
   // (Seats are given between matches: who has one in the middle of this melee has been in it before, perhaps on another page.)
-  if ((!ended || back) && (!ours || melee)) session.noteMatch(start, back || again || n > 0 || results.length > 0); // (a duel's host waits for the guest first: sendGame)
+  if ((!ended || back) && (!ours || melee)) session.noteMatch(start, back || again || n > 0 || results.length > 0); // (a duel's host waits for the guest first: GuestSeat.sendGame)
   session.beginMatch(start, results, {
     ended,
     back: back || again || ours || (melee && !session.watching && n > 0),
