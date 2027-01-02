@@ -51,7 +51,7 @@ You may merge this work yourself, by the rules in `CLAUDE.md`.
 ## Afterwards
 
 Add a line to the log in `cold-reader.md` (keep 20): date, what was read, guesses right of guesses made, how many findings the reader gave, how many were real, how many were mended, how many wait, the
-pull request, how much is still unread (`cold-reader.ts status`), how long it took.
+pull request, how much is still unread (`node tools/patrols/cold-reader.ts status /mnt/project-files/cold-reader/read.json`), how long it took.
 
 **Running less often:** the owner wants this less often once it finds fewer things. Put it to them with a decision card (keep it nightly, twice a week, or weekly, with the numbers, and the one you
 recommend) when either is so, and they haven't answered the same question within the last two weeks (the log says when you asked):

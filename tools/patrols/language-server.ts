@@ -35,6 +35,8 @@ interface Message {
 }
 
 const TSC = fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url));
+/** For all that it is asked: then it is stopped, as nobody may be there to do so. */
+const MOST_MS = 10 * 60_000;
 /** Without this a renamed export is imported under its old name: `import { newName as oldName }`. */
 const SETTINGS = { preferences: { useAliasesForRenames: false } };
 
@@ -77,10 +79,13 @@ export async function startLanguageServer(project: string): Promise<LanguageServ
 /** The server's process, with a way to ask it something and a way to tell it something. */
 function connect(project: string) {
   const server = spawn(process.execPath, [TSC, '--lsp', '--stdio'], {
+      timeout: MOST_MS,
+      killSignal: 'SIGKILL',
       cwd: project,
       stdio: ['pipe', 'pipe', 'ignore'],
     }),
     waiting = new Map<number, PromiseWithResolvers<any>>();
+  const stopped = () => new Error("TypeScript's language server stopped");
   let asked = 0;
   const send = (message: Message) => {
     const text = JSON.stringify({ jsonrpc: '2.0', ...message });
@@ -97,10 +102,11 @@ function connect(project: string) {
   server.stdout.on('data', messagesFrom(receive));
   server.stdin.on('error', () => {}); // (it stopped: below)
   server.on('exit', () => {
-    for (const { reject } of waiting.values()) reject(new Error("TypeScript's language server stopped"));
+    for (const { reject } of waiting.values()) reject(stopped());
   });
   return {
     ask(method: string, params: object): Promise<any> {
+      if (server.exitCode !== null || server.signalCode) return Promise.reject(stopped());
       const answer = Promise.withResolvers<any>();
       waiting.set(++asked, answer);
       send({ id: asked, method, params });

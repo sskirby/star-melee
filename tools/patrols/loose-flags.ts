@@ -14,7 +14,6 @@ import {
   isPropertyDeclaration,
   isPropertySignatureDeclaration,
   isTypeLiteralNode,
-  SyntaxKind,
   type Node,
 } from 'typescript/ast';
 import { API, TypeFlags, type Checker, type Type } from 'typescript/sync';
@@ -25,7 +24,7 @@ interface Flag {
   kind: 'bool' | 'maybe';
 }
 /** A function or a type with many flags. */
-export interface Flagged {
+interface Flagged {
   kind: 'function' | 'type';
   where: string;
   name: string;
@@ -73,37 +72,29 @@ function nodesIn(n: Node): Node[] {
 }
 
 function flaggedAt(n: Node, checker: Checker, where: string): Flagged | undefined {
-  const name = nameOf(n) ?? (n.parent && nameOf(n.parent)) ?? '?';
-  if (isFunctionLike(n) && 'body' in n && n.body) {
-    const flags = flagsOf(n.parameters.map((p) => ({ name: p.name.getText(), type: checker.getTypeAtLocation(p) })));
-    const isMany = countOf(flags, 'bool') >= 2 || flags.length >= 3;
-    return isMany ? { kind: 'function', where, name, flags } : undefined;
+  const name = nameOf(n) ?? (n.parent && nameOf(n.parent)) ?? '?',
+    flagsOf = (named: NamedNode[]) => named.flatMap((m) => flagOf(m, checker) ?? []);
+  if (isFunctionLike(n)) {
+    const flags = 'body' in n && n.body ? flagsOf([...n.parameters]) : [];
+    return countOf(flags, 'bool') >= 2 || flags.length >= 3 ? { kind: 'function', where, name, flags } : undefined;
   }
   if (!isInterfaceDeclaration(n) && !isTypeLiteralNode(n) && !isClassDeclaration(n)) return undefined;
-  const fields = [...n.members].filter((m) => isPropertySignatureDeclaration(m) || isPropertyDeclaration(m));
-  const flags = flagsOf(
-    fields.flatMap((m) =>
-      m.type
-        ? [
-            {
-              name: m.name.getText(),
-              type: checker.getTypeFromTypeNode(m.type),
-              mayBeMissing: m.postfixToken?.kind === SyntaxKind.QuestionToken,
-            },
-          ]
-        : [],
-    ),
-  );
+  const flags = flagsOf([...n.members].filter((m) => isPropertySignatureDeclaration(m) || isPropertyDeclaration(m)));
   return countOf(flags, 'bool') >= 3 || flags.length >= 5 ? { kind: 'type', where, name, flags } : undefined;
 }
 
-const nameOf = (n: Node): string | undefined => (n as Node & { name?: Node }).name?.getText();
+type NamedNode = Node & { name: Node };
 
-const flagsOf = (all: { name: string; type: Type; mayBeMissing?: boolean }[]): Flag[] =>
-  all.flatMap(({ name, type, mayBeMissing }) => {
-    const kind = kindOf(type) ?? (mayBeMissing ? 'maybe' : undefined);
-    return kind ? [{ name, kind }] : [];
-  });
+/** Undefined for a pattern (`{ a, b }`), which has no name of its own. */
+function nameOf(n: Node): string | undefined {
+  const name = (n as Partial<NamedNode>).name?.getText();
+  return name && /^[\w$#'"]/.test(name) ? name : undefined;
+}
+
+function flagOf(n: NamedNode, checker: Checker): Flag | undefined {
+  const kind = kindOf(checker.getTypeAtLocation(n));
+  return kind && { name: nameOf(n) ?? '{...}', kind };
+}
 
 function kindOf(type: Type): Flag['kind'] | undefined {
   const parts = type.isUnionType() ? type.getTypes() : [type];

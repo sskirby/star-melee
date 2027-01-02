@@ -2,68 +2,11 @@
 import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseBatch, namesIn, survey, type Area, type Read } from '../../../tools/patrols/cold-reader.ts';
-
-const FILE = 'src/sim/x.ts';
-const functionsIn = (source: string) => namesIn(FILE, source).functions;
-/** That all of this code was read. */
-const reading = (source: string): Read[] =>
-  functionsIn(source).map((f) => ({ name: `src/sim:${f.name}`, hash: f.hash, shape: f.shape, date: '2027-01-01' }));
-/** What becomes of the one function of `before` once it was read and its file holds `after`. */
-const stateAfter = (before: string, after: string) =>
-  survey([{ file: FILE, source: after }], reading(before))[0].functions[0].state;
-
-const NAMED: Record<string, [source: string, name: string]> = {
-  'a function': ['export function fly() {}', 'fly'],
-  'an arrow function': ['const fly = () => 1;', 'fly'],
-  'a method': ['class Ship { fly() {} }', 'Ship.fly'],
-  'a getter': ['class Ship { get speed() { return 1; } }', 'Ship.speed'],
-  'a field that holds a function': ['class Ship { fly = () => 1; }', 'Ship.fly'],
-  'a method of an object': ['const ship = { fly() {} };', 'fly'],
-};
-for (const [what, [source, name]] of Object.entries(NAMED))
-  test(`${what} is read`, () =>
-    assert.deepEqual(
-      functionsIn(source).map((f) => f.name),
-      [name],
-    ));
-
-test('a function inside another is read with that one', () =>
-  assert.deepEqual(
-    functionsIn('function fly() { const steer = () => 1; return steer(); }').map((f) => f.name),
-    ['fly'],
-  ));
-
-test('the types and constants of a file are named too', () =>
-  assert.deepEqual(namesIn(FILE, 'type A = 1;\ninterface B {}\nexport const C = 1;').others, [
-    'type A',
-    'type B',
-    'const C',
-  ]));
-
-test('the reader sees code without our comments', () =>
-  assert.equal(
-    functionsIn('/** Flies. */\nfunction fly() {\n  // Fast.\n  go();\n}')[0].code,
-    'function fly() {\n  go();\n}',
-  ));
-
-test('a function is listed with what it calls', () =>
-  assert.deepEqual(functionsIn('function fly() { go(); ship.turn(); }')[0].calls, ['go', 'turn']));
-
-const BEFORE = 'function fly(a: number) { return go(a, 1); }';
-const STAYS_READ: Record<string, string> = {
-  'got a comment': 'function fly(a: number) { /* Goes. */ return go(a, 1); }',
-  'was laid out in another way': 'function fly(\n  a: number,\n) {\n  return go(\n    a,\n    1,\n  );\n}',
-  'got another name': 'function soar(a: number) { return go(a, 1); }',
-  'calls something by its new name': 'function fly(a: number) { return depart(a, 1); }',
-};
-for (const [what, after] of Object.entries(STAYS_READ))
-  test(`a function that only ${what} isn't read again`, () => assert.equal(stateAfter(BEFORE, after), 'read'));
-
-test('a function that does something else is read again', () =>
-  assert.equal(stateAfter(BEFORE, 'function fly(a: number) { return go(a, 2); }'), 'changed'));
-
-test('a function that nobody read is new', () => assert.equal(stateAfter('', BEFORE), 'new'));
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { chooseBatch, run, type Area } from '../../../tools/patrols/cold-reader.ts';
+import { gitIn } from '../../support/git.ts';
+import { projectWith } from './project.ts';
 
 /** An area with functions of these sizes. */
 const area = (name: string, state: 'new' | 'changed' | 'read', ...sizes: number[]): Area => ({
@@ -105,3 +48,97 @@ test('an area can be left for another night', () =>
   assert.deepEqual(chosen([area('src/a', 'new', 90), area('src/b', 'new', 20)], ['src/a']), ['src/b 0']));
 
 test('there is nothing to read once all was read', () => assert.deepEqual(chosen([area('src/a', 'read', 90)]), []));
+
+/** A project of which nothing was read yet, with a file of the game, one of the tools and one that holds our words. */
+function unread() {
+  const root = projectWith({
+    'src/sim/fly.ts': 'export function fly() { steer(); go(); [].map(go); }\nfunction steer() {}\nfunction go() {}\n',
+    'src/render/models/hull.ts': 'export function hull() {}\n',
+    'tools/lint/lint.ts': 'export function lint() { return 2; }\n',
+    'tools/lint/retired-words.ts': 'export function retired() {}\n',
+  });
+  gitIn(root, 'init', '-q');
+  gitIn(root, 'add', '.');
+  const readFile = path.join(root, 'read.json');
+  const next = (folder: string, ...more: string[]) => run(root, ['next', readFile, path.join(root, folder), ...more]);
+  return {
+    next,
+    done: (folder: string) => run(root, ['done', readFile, path.join(root, folder)]),
+    status: () => run(root, ['status', readFile]),
+    laidOut: (name: string) => readFileSync(path.join(root, 'night', name), 'utf8'),
+    filesIn: (folder: string) => readdirSync(path.join(root, folder), { recursive: true }).map(String),
+    change: (file: string, text: string) => writeFileSync(path.join(root, file), text),
+  };
+}
+
+test('the reader gets all functions to read, but for models and what holds our words', () => {
+  const p = unread();
+  p.next('night');
+  assert.equal(
+    p.laidOut('files.txt'),
+    'src/sim/fly.ts: fly (line 1), steer (line 2), go (line 3)\ntools/lint/lint.ts: lint (line 1)\n',
+  );
+});
+
+test('the reader guesses what the functions of our own do that another calls', () => {
+  const p = unread();
+  p.next('night');
+  assert.ok(p.laidOut('functions.md').startsWith('## 1. fly\n\nGuess: steer, go\n'));
+});
+
+test('the reader gets the code without what holds our words', () => {
+  const p = unread();
+  p.next('night');
+  assert.deepEqual(
+    p.filesIn('night/code').filter((f) => f.startsWith('tools/lint/')),
+    ['tools/lint/lint.ts'],
+  );
+});
+
+test('the instructions name the folder', () => {
+  const p = unread();
+  p.next('night');
+  assert.ok(p.laidOut('reader.md').includes('/night'));
+});
+
+test('what was read is not read again', () => {
+  const p = unread();
+  p.next('night');
+  p.done('night');
+  assert.equal(p.next('night 2'), 'Nothing to read: all code was read, and none has changed since.');
+});
+
+test('what changed since it was read is read again', () => {
+  const p = unread();
+  p.next('night');
+  p.done('night');
+  p.change('tools/lint/lint.ts', 'export function lint() { return 1; }\n');
+  assert.equal(
+    p.next('night 2').split('.')[0],
+    'tools/lint: 1 functions (0 KB), 1 of them read before and changed since',
+  );
+});
+
+test('what the reader did not finish comes up again', () => {
+  const p = unread();
+  assert.equal(p.next('night'), p.next('night 2'));
+});
+
+test('the status says how much of each area was read', () => {
+  const p = unread();
+  p.next('night', '--skip', 'tools/lint');
+  p.done('night');
+  assert.deepEqual(p.status().match(/\S+(?=% read)/g), ['100', '0', '73']);
+});
+
+test('a folder that is there already is left alone', () => {
+  const p = unread();
+  p.next('night');
+  assert.throws(() => p.next('night'), /already there/);
+});
+
+test('an area to skip that does not exist is refused', () =>
+  assert.throws(() => unread().next('night', '--skip', 'src/smi'), /There is no area src\/smi/));
+
+test('that only skipped areas are unread is said', () =>
+  assert.equal(unread().next('night', '--skip', 'src/sim,tools/lint'), 'Nothing to read outside src/sim, tools/lint.'));

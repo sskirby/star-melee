@@ -22,14 +22,15 @@ const LISTED: Record<string, [source: string, said: string]> = {
     'export type A = { b?: 1; c?: 1; d: 1 | null; e?: 1; f?: 1; g: 1 };',
     'A: b c d e f',
   ],
+  'a class with flags whose types are left out': ['export class A { b = false; c = true; d = false; }', 'A: b c d'],
+  'a function that takes an object apart': ['export function a({ b }: { b: 1 }, c: boolean, d: boolean) {}', 'a: c d'],
 };
 for (const [what, [source, said]] of Object.entries(LISTED))
   test(`${what} is listed`, () => assert.deepEqual(listed(source), [said]));
 
-test('what has fewer flags is not listed', () =>
-  assert.deepEqual(
-    listed(
-      'export function a(b: boolean, c?: number) {}\nexport class A { b = 1; c!: number; d?: boolean; e?: boolean; }',
-    ),
-    [],
-  ));
+const LEFT_OUT: Record<string, string> = {
+  'a function with one flag': 'export function a(b: boolean, c?: number) {}',
+  'a type with two flags': 'export class A { b = 1; c!: number; d?: boolean; e?: boolean; }',
+};
+for (const [what, source] of Object.entries(LEFT_OUT))
+  test(`${what} is not listed`, () => assert.deepEqual(listed(source), []));

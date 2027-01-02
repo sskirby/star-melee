@@ -6,24 +6,23 @@
 //
 // A line of the list: where the name is declared, the name, and the new one:
 //   src/campaign/last-ark.ts:109 nothingLeft isWreckEmpty
-// Lines are those of before. It changes nothing if one of them can't be renamed. Comments, strings and other texts stay: look for the old name in
-// those yourself. Then run the type check: it finds a new name that was taken, and the few uses that TypeScript overlooks, as of a module that is
-// imported while the game runs.
+// Lines are those of before. It changes nothing if one of them can't be done: also if the new name is taken in a file that changes. Comments, strings
+// and other texts stay: look for the old name in those yourself. Then run the type check, for the few uses that TypeScript overlooks: in a module that
+// is imported while the game runs, and of a field that is taken out of something and passed on (`const { speed } = ship; return { speed };`).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'vite';
 import { startLanguageServer, type Edit, type LanguageServer, type Place } from './language-server.ts';
+import { nodesIn, type Node } from './syntax.ts';
 
-/** A node of the syntax tree. */
-type Node = any;
 /** By file. */
 type Edits = Map<string, Edit[]>;
 type TextOf = (file: string) => string;
 
 const root = path.join(import.meta.dirname, '../..');
 
-export interface Renaming {
+interface Renaming {
   file: string;
   line: number;
   name: string;
@@ -43,9 +42,9 @@ export const renamingsIn = (list: string): Renaming[] =>
     .split('\n')
     .filter((line) => line.trim())
     .map((line) => {
-      const [, file, at, name, to] = /^(\S+):(\d+)\s+(\S+)\s+(\S+)\s*$/.exec(line) ?? [];
+      const [, file, at, name, to] = /^(\S+):(\d+)\s+([\w$]+)\s+([a-z_$][\w$]*)\s*$/i.exec(line) ?? [];
       if (!to) throw new Error(`Not "<file>:<line> <name> <new name>": ${line}`);
-      return { file, line: Number(at), name, to };
+      return { file: path.normalize(file), line: Number(at), name, to };
     });
 
 /** What the files that change would hold, by their paths in the project (the folder of a `tsconfig.json`). */
@@ -56,8 +55,8 @@ export async function renamed(project: string, renamings: Renaming[]): Promise<M
   try {
     for (const renaming of renamings) {
       server.show(renaming.file, textOf(renaming.file));
-      const edits = await server.rename(renaming.file, placeOf(renaming, textOf(renaming.file)), renaming.to);
-      if (!edits.size) throw new Error(`TypeScript can't rename ${described(renaming)}`);
+      const edits = await server.rename(renaming.file, await declarationOf(server, renaming, textOf), renaming.to);
+      refuseIfTaken(edits, renaming, textOf);
       for (const [file, its] of await withBothNames(server, edits, renaming, textOf)) {
         changed.set(file, withEdits(textOf(file), its));
         server.show(file, changed.get(file)!);
@@ -69,78 +68,97 @@ export async function renamed(project: string, renamings: Renaming[]): Promise<M
   }
 }
 
-const described = ({ name, file, line }: Renaming): string => `${name} at ${file}:${line}`;
+/**
+ * Where its name is declared on its line. Not `const { speed } = ship`, which names a variable and the field it comes from: TypeScript would rename
+ * both, and the field may be one that has to stay.
+ */
+async function declarationOf(server: LanguageServer, { file, line, name }: Renaming, textOf: TextOf): Promise<Place> {
+  const text = textOf(file),
+    takenOut = offsetsOf(file, text, (n) => (n.type === 'ObjectPattern' ? n.properties.filter(isShared) : []));
+  for (const at of placesOf(name, line - 1, text)) {
+    const isDeclared = (await server.declarations(file, at)).some((d) => d.file === file && isSame(d.at, at));
+    if (isDeclared && !takenOut.has(offsetOf(text, at))) return at;
+  }
+  throw new Error(`${file}:${line} doesn't declare ${name}, or not ${name} alone`);
+}
 
-/** Where its name stands on its line. */
-function placeOf(renaming: Renaming, text: string): Place {
-  const line = renaming.line - 1,
-    found = new RegExp(`(?<![\\w$])${renaming.name.replaceAll('$', '\\$')}(?![\\w$])`).exec(
-      text.split('\n')[line] ?? '',
-    );
-  if (!found) throw new Error(`There is no ${described(renaming)}`);
-  return { line, character: found.index };
+/** Every place on a line where this name stands. */
+const placesOf = (name: string, line: number, text: string): Place[] =>
+  [
+    ...(text.split('\n')[line] ?? '').matchAll(new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}(?![\\w$])`, 'g')),
+  ].map(({ index }) => ({ line, character: index }));
+
+const isSame = (a: Place, b: Place): boolean => a.line === b.line && a.character === b.character;
+
+/** A variable that gets a name that another has would stand for that one in some places, and the type check might find nothing wrong. */
+function refuseIfTaken(edits: Edits, { name, to }: Renaming, textOf: TextOf): void {
+  for (const [file, its] of edits) {
+    const text = textOf(file),
+      variables = nodesIn(parseSync(file, text).program).filter((n) => /^(JSX)?Identifier$/.test(n.type)),
+      fields = fieldNames(file, text);
+    const isVariable = (at: number) => variables.some((n) => n.start === at) && !fields.has(at);
+    if (!its.some((e) => isVariable(offsetOf(text, e.start)))) continue;
+    if (variables.some((n) => n.name === to && !fields.has(n.start)))
+      throw new Error(`${name} can't become ${to}: ${file} has a ${to} already`);
+  }
 }
 
 /**
  * The edits, with both names where the code has one for two things and only one of them is renamed: `{ speed }` gives a field the value of a
  * variable. TypeScript leaves that to the editor.
  */
-async function withBothNames(
-  server: LanguageServer,
-  edits: Edits,
-  { name, to }: Renaming,
-  textOf: TextOf,
-): Promise<Edits> {
-  const isRenamed = ({ file, at }: { file: string; at: Place }) =>
-    !!edits.get(file)?.some(({ start }) => start.line === at.line && start.character === at.character);
-  const inPairs = async (file: string, edit: Edit): Promise<Edit> => {
-    if (!sharedNames(file, textOf(file)).has(offsetOf(textOf(file), edit.start))) return edit;
-    const renamed = (await server.declarations(file, edit.start)).filter(isRenamed),
-      [fields, values] = partition(renamed, (d) =>
-        fieldNames(d.file, textOf(d.file)).has(offsetOf(textOf(d.file), d.at)),
-      );
-    if (fields.length && values.length) return edit;
-    return { ...edit, newText: fields.length ? `${to}: ${name}` : `${name}: ${to}` };
-  };
-  const all = [...edits].map(
-    async ([file, its]) => [file, await Promise.all(its.map((e) => inPairs(file, e)))] as const,
-  );
-  return new Map(await Promise.all(all));
+async function withBothNames(server: LanguageServer, edits: Edits, renaming: Renaming, textOf: TextOf): Promise<Edits> {
+  const result: Edits = new Map();
+  for (const [file, its] of edits) {
+    const text = textOf(file),
+      shared = offsetsOf(file, text, (n) => (n.type === 'ObjectExpression' ? n.properties.filter(isShared) : []));
+    const mended = its.map(async (edit) => {
+      if (!shared.has(offsetOf(text, edit.start))) return edit;
+      const declared = await server.declarations(file, edit.start);
+      return {
+        ...edit,
+        newText: sharedName(
+          declared.filter((d) => isEdited(edits, d)),
+          renaming,
+          textOf,
+        ),
+      };
+    });
+    result.set(file, await Promise.all(mended));
+  }
+  return result;
 }
 
-const partition = <T>(all: T[], isFirst: (x: T) => boolean): [T[], T[]] => [
-  all.filter(isFirst),
-  all.filter((x) => !isFirst(x)),
-];
+type Declared = { file: string; at: Place };
 
-/** Where an object names a field and the variable with its value in one. */
-const sharedNames = (file: string, text: string): Set<number> =>
-  new Set(
-    nodesIn(file, text)
-      .flatMap((n) => (n.type === 'ObjectExpression' ? n.properties : []))
-      .filter((p) => p.shorthand)
-      .map((p) => p.key.start),
-  );
+const isEdited = (edits: Edits, { file, at }: Declared): boolean => !!edits.get(file)?.some((e) => isSame(e.start, at));
 
-/** Where a type, a class or an object names a field or a method of its own. */
+/** What `{ speed }` becomes, by what of it is renamed: the field, the variable or both. */
+function sharedName(renamed: Declared[], { name, to }: Renaming, textOf: TextOf): string {
+  const isField = ({ file, at }: Declared) => fieldNames(file, textOf(file)).has(offsetOf(textOf(file), at)),
+    fields = renamed.filter(isField).length;
+  if (fields && fields < renamed.length) return to;
+  return fields ? `${to}: ${name}` : `${name}: ${to}`;
+}
+
+const isShared = (n: Node): boolean => n.type === 'Property' && n.shorthand;
+
+/** Where a field or a method is named, and not a variable: in a type, a class or an object, or after a dot. */
 const fieldNames = (file: string, text: string): Set<number> =>
-  new Set(
-    nodesIn(file, text)
-      .filter((n) => FIELD.test(n.type) && !n.shorthand)
-      .map((n) => n.key.start),
-  );
+  offsetsOf(file, text, (n) => {
+    if (n.type === 'MemberExpression' && !n.computed) return [{ key: n.property }];
+    return FIELD.test(n.type) && !n.shorthand && !n.computed ? [n] : [];
+  });
 
 const FIELD = /^(Property|TS(Property|Method)Signature|(TSAbstract)?(Property|Method)Definition)$/;
 
-function nodesIn(file: string, text: string): Node[] {
-  const found: Node[] = [];
-  const look = (n: Node): void => {
-    found.push(n);
-    for (const child of Object.values(n).flat() as Node[]) if (typeof child?.type === 'string') look(child);
-  };
-  look(parseSync(file, text).program);
-  return found;
-}
+/** Where the names of these properties start, without the quotes that some have. */
+const offsetsOf = (file: string, text: string, propertiesIn: (n: Node) => Node[]): Set<number> =>
+  new Set(
+    nodesIn(parseSync(file, text).program)
+      .flatMap(propertiesIn)
+      .map(({ key }) => key.start + (key.type === 'Literal' ? 1 : 0)),
+  );
 
 const offsetOf = (text: string, { line, character }: Place): number =>
   text

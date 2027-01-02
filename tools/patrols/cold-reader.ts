@@ -3,39 +3,22 @@
 //
 //   node tools/patrols/cold-reader.ts status <read.json>               # how much of each area has been read
 //   node tools/patrols/cold-reader.ts next <read.json> <new folder>    # lays out there what to read next
-//   --skip src/campaign,src/online                                     # but for these areas
+//   --skip src/campaign,src/online                                     # leaves these areas for another time
 //   node tools/patrols/cold-reader.ts done <read.json> <that folder>   # writes down that it was read: only once the reader has finished
 //
 // The folder gets the reader's instructions (reader.md, from tools/patrols/cold-reader.md), functions.md (functions to guess, each alone), names.md
 // (every name of the area), files.txt (what to read in full), batch.json (for `done`) and code/ (the code without our notes).
 //
-// read.json holds the name of each function that was read, two hashes of its code, and the date. One that only moved or got another name keeps its
-// `hash`. One that only calls what it uses by other names keeps its `shape`, or each renaming would put all its callers on the list again. Neither
-// is read again. Comments and layout count for neither.
+// read.json holds the name of each function that was read, two hashes of its code (tools/patrols/functions.ts), and the date. One that only moved or
+// got another name keeps its `hash`. One that only calls what it uses by other names keeps its `shape`, or each renaming would put all its callers
+// on the list again. Neither is read again.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { parseSync } from 'vite';
+import { namesIn, type FunctionFound, type SourceFile } from './functions.ts';
 
-/** A node of the syntax tree. */
-type Node = any;
-
-/** A function or method as it is in the code now. */
-export interface FunctionFound {
-  /** With its class before it: `World.step`. */
-  name: string;
-  file: string;
-  line: number;
-  hash: string;
-  shape: string;
-  /** Its code without comments. */
-  code: string;
-  /** What it calls, by name. */
-  calls: string[];
-}
 /** What read.json remembers of a function. `name` starts with its area: `src/sim:World.step`. */
 export interface Read {
   name: string;
@@ -53,76 +36,81 @@ export interface Area {
   /** Every name in it, by file. */
   names: string[];
 }
-export interface SourceFile {
-  file: string;
-  source: string;
-}
 
-const root = path.join(import.meta.dirname, '../..');
+const INSTRUCTIONS = path.join(import.meta.dirname, 'cold-reader.md');
 /** Of functions to read in a night, about 30,000 tokens. */
 const BATCH_SIZE = 100_000;
 const MOST_TO_GUESS = 20;
 /** Shapes and pictures, which are numbers more than names, and code that is kept as it was. */
 const LEFT_OUT = /^src\/render\/(models|textures)\/|migrations|\.d\.ts$/;
 
+/** What says which words we settled on, and how the reader is tested: it mustn't know. */
+const OUR_WORDS = /^tools\/(patrols\/|lint\/retired-words)/;
+
 const USAGE = `node tools/patrols/cold-reader.ts status <read.json>
 node tools/patrols/cold-reader.ts next <read.json> <new folder> [--skip <area>,<area>]
 node tools/patrols/cold-reader.ts done <read.json> <that folder>`;
 
-function main(): void {
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { skip: { type: 'string' } } });
+/** Does what the command asks, for the project in this folder, and returns what to print. */
+export function run(root: string, args: string[]): string {
+  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { skip: { type: 'string' } } });
   const [command, readFile, folder] = positionals;
-  if (command === 'status' && readFile) console.log(status(survey(ownCode(), readBefore(readFile))));
-  else if (command === 'next' && folder) next(readFile, folder, values.skip?.split(',') ?? []);
-  else if (command === 'done' && folder) done(readFile, folder);
-  else throw new Error(`Usage:\n${USAGE}`);
+  if (command === 'status' && readFile) return status(survey(ownCode(root), readBefore(readFile)));
+  if (command === 'next' && folder) return next(root, readFile, folder, values.skip?.split(',') ?? []);
+  if (command === 'done' && folder) return done(readFile, folder);
+  throw new Error(`Usage:\n${USAGE}`);
 }
 
-function next(readFile: string, folder: string, skip: string[]): void {
-  if (existsSync(folder)) throw new Error(`${folder} is already there: name a new folder.`);
-  const areas = survey(ownCode(), readBefore(readFile)),
-    batch = chooseBatch(areas, skip);
-  if (!batch.length) return console.log('Nothing to read: all code was read, and none has changed since.');
+function next(root: string, readFile: string, folder: string, skip: string[]): string {
+  if (existsSync(folder)) throw new Error(`${folder} is already there: remove it, or name a new folder.`);
+  const areas = survey(ownCode(root), readBefore(readFile)),
+    unknown = skip.filter((name) => !areas.some((a) => a.name === name));
+  if (unknown.length) throw new Error(`There is no area ${unknown.join(', ')}. \`status\` lists them.`);
+  const batch = chooseBatch(areas, skip);
+  if (!batch.length && skip.length) return `Nothing to read outside ${skip.join(', ')}.`;
+  if (!batch.length) return 'Nothing to read: all code was read, and none has changed since.';
   const guesses = toGuess(areas, batch);
-  layOut(folder, areas, batch, guesses);
+  for (const [name, text] of [...papers(folder, areas, batch, guesses), ...codeWithoutNotes(root)])
+    write(path.join(folder, name), text);
+  return chosen(batch, guesses);
+}
+
+function chosen(batch: ToRead[], guesses: FunctionFound[]): string {
   const changed = batch.filter((f) => f.state === 'changed').length,
     calls = guesses.reduce((n, f) => n + f.calls.length, 0);
-  console.log(
+  return (
     `${areasOf(batch).join(', ')}: ${batch.length} functions (${inKB(batch)}), ${changed} of them read before and changed since. ` +
-      `${guesses.length} to guess, with ${calls} calls.`,
+    `${guesses.length} to guess, with ${calls} calls.`
   );
 }
 
-function layOut(folder: string, areas: Area[], batch: ToRead[], guesses: FunctionFound[]): void {
-  const write = (name: string, text: string) => {
-    mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
-    writeFileSync(path.join(folder, name), text);
-  };
-  write(
-    'reader.md',
-    readFileSync(path.join(import.meta.dirname, 'cold-reader.md'), 'utf8').replaceAll('FOLDER', folder),
-  );
-  write('functions.md', guesses.map(question).join('\n'));
-  write(
-    'names.md',
-    areas
-      .filter((a) => areasOf(batch).includes(a.name))
-      .map(listOfNames)
-      .join('\n'),
-  );
-  write('files.txt', listOfFiles(batch));
-  write(
+function write(file: string, text: string): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+/** What the folder holds besides the code, by name. */
+const papers = (folder: string, areas: Area[], batch: ToRead[], guesses: FunctionFound[]): [string, string][] => [
+  ['reader.md', readFileSync(INSTRUCTIONS, 'utf8').replaceAll('FOLDER', folder)],
+  ['functions.md', guesses.map(question).join('\n')],
+  ['names.md', listsOfNames(areas.filter((a) => areasOf(batch).includes(a.name)))],
+  ['files.txt', listOfFiles(batch)],
+  [
     'batch.json',
     JSON.stringify(batch.map(({ area, name, hash, shape }) => ({ name: `${area}:${name}`, hash, shape }))),
-  );
-  for (const file of tracked('src', 'tools', 'services', 'config'))
-    if (/\.(ts|tsx|json)$/.test(file)) write(path.join('code', file), readFileSync(path.join(root, file), 'utf8'));
-}
+  ],
+];
+
+const codeWithoutNotes = (root: string): [string, string][] =>
+  tracked(root, 'src', 'tools', 'services', 'config')
+    .filter((file) => /\.(ts|tsx|json)$/.test(file) && !OUR_WORDS.test(file))
+    .map((file) => [path.join('code', file), readFileSync(path.join(root, file), 'utf8')]);
 
 const question = (f: FunctionFound, i: number): string =>
   `## ${i + 1}. ${f.name}\n\nGuess: ${f.calls.join(', ')}\n\n\`\`\`ts\n${f.code}\n\`\`\`\n`;
 
-const listOfNames = (a: Area): string => `# Every name of ${a.name}, by file\n${a.names.join('\n')}\n`;
+const listsOfNames = (areas: Area[]): string =>
+  areas.map((a) => `# Every name of ${a.name}, by file\n${a.names.join('\n')}\n`).join('\n');
 
 const listOfFiles = (batch: ToRead[]): string =>
   [...Map.groupBy(batch, (f) => f.file)]
@@ -131,7 +119,7 @@ const listOfFiles = (batch: ToRead[]): string =>
 
 const areasOf = (batch: ToRead[]): string[] => [...new Set(batch.map((f) => f.area))];
 
-function done(readFile: string, folder: string): void {
+function done(readFile: string, folder: string): string {
   const batch: Omit<Read, 'date'>[] = JSON.parse(readFileSync(path.join(folder, 'batch.json'), 'utf8'));
   const date = new Date().toISOString().slice(0, 10),
     all = new Map(readBefore(readFile).map((r) => [`${r.name} ${r.hash}`, r]));
@@ -139,18 +127,18 @@ function done(readFile: string, folder: string): void {
   const lines = [...all.values()].map((r) => JSON.stringify(r));
   writeFileSync(`${readFile}.new`, `[\n${lines.join(',\n')}\n]\n`);
   renameSync(`${readFile}.new`, readFile);
-  console.log(`${batch.length} functions written down, ${all.size} in all.`);
+  return `${batch.length} functions written down, ${all.size} in all.`;
 }
 
 const readBefore = (readFile: string): Read[] =>
   existsSync(readFile) ? JSON.parse(readFileSync(readFile, 'utf8')) : [];
 
-const ownCode = (): SourceFile[] =>
-  tracked('src', 'tools', 'services')
-    .filter((file) => /\.tsx?$/.test(file) && !LEFT_OUT.test(file))
+const ownCode = (root: string): SourceFile[] =>
+  tracked(root, 'src', 'tools', 'services')
+    .filter((file) => /\.tsx?$/.test(file) && !LEFT_OUT.test(file) && !OUR_WORDS.test(file))
     .map((file) => ({ file, source: readFileSync(path.join(root, file), 'utf8') }));
 
-const tracked = (...folders: string[]): string[] =>
+const tracked = (root: string, ...folders: string[]): string[] =>
   execFileSync('git', ['ls-files', ...folders], { cwd: root, encoding: 'utf8' })
     .trim()
     .split('\n');
@@ -165,7 +153,7 @@ export function survey(files: SourceFile[], read: Read[]): Area[] {
     return names.has(name) ? 'changed' : 'new';
   };
   return [...Map.groupBy(files, ({ file }) => areaOf(file))].map(([area, its]) => {
-    const inFiles = its.map(({ file, source }) => ({ file, ...namesIn(file, source) }));
+    const inFiles = its.map(({ file, source }) => ({ file, ...namesIn({ file, source }) }));
     return {
       name: area,
       functions: inFiles.flatMap(({ functions }) =>
@@ -182,105 +170,6 @@ export function survey(files: SourceFile[], read: Read[]): Area[] {
 
 /** A directory of `src/`, `tools/` or `services/`, with all below it. */
 const areaOf = (file: string): string => path.dirname(file).split('/').slice(0, 2).join('/');
-
-/** The functions of a file, but for those inside another, which are read with the one around them. `others`: its types, and its constants that are no function. */
-export function namesIn(file: string, source: string): { functions: FunctionFound[]; others: string[] } {
-  const { program, comments } = parseSync(file, source);
-  const functions: FunctionFound[] = [],
-    others: string[] = [];
-  const visit = (n: Node, { within, isAtTop }: { within: string; isAtTop: boolean }): void => {
-    const found = functionIn(n);
-    if (found) functions.push(describe({ file, source, comments }, found, within));
-    if (found || isFunction(n)) return;
-    if (/^(Class|TSInterface|TSTypeAlias)Declaration$/.test(n.type)) others.push(`type ${n.id?.name}`);
-    if (isAtTop && n.type === 'VariableDeclarator' && n.id.type === 'Identifier') others.push(`const ${n.id.name}`);
-    const inside = n.type === 'ClassDeclaration' ? (n.id?.name ?? '') : within,
-      staysAtTop = isAtTop && /^(Program|Export\w*Declaration|VariableDeclaration)$/.test(n.type);
-    for (const child of childrenOf(n)) visit(child, { within: inside, isAtTop: staysAtTop });
-  };
-  visit(program, { within: '', isAtTop: true });
-  return { functions, others };
-}
-
-/** A function with a name of its own. `whole`: with that name, as it stands in the code. */
-interface Named {
-  name: string;
-  fn: Node;
-  whole: Node;
-}
-
-function functionIn(n: Node): Named | undefined {
-  if (n.type === 'FunctionDeclaration' && n.id && n.body) return { name: n.id.name, fn: n, whole: n };
-  if (n.type === 'VariableDeclarator' && isFunction(n.init)) return { name: n.id.name, fn: n.init, whole: n };
-  const isMember =
-    /^(MethodDefinition|PropertyDefinition)$/.test(n.type) ||
-    (n.type === 'Property' && (n.method || n.kind !== 'init'));
-  if (isMember && n.kind !== 'constructor' && isFunction(n.value) && n.value.body && n.key.name)
-    return { name: n.key.name, fn: n.value, whole: n };
-  return undefined;
-}
-
-const isFunction = (n: Node): boolean => /^(Arrow)?Function(Expression|Declaration)$/.test(n?.type);
-
-interface Place {
-  start: number;
-  end: number;
-}
-interface Text extends SourceFile {
-  comments: Place[];
-}
-
-function describe({ file, source, comments }: Text, { name, fn, whole }: Named, within: string): FunctionFound {
-  const calls = new Set<string>(),
-    names: Place[] = [];
-  walk(fn, (n) => {
-    if (n.type === 'CallExpression') calls.add(n.callee.property?.name ?? n.callee.name);
-    if (/^(JSX)?Identifier$/.test(n.type)) names.push({ start: n.start, end: n.start + n.name.length });
-  });
-  calls.delete(undefined!);
-  // From its parameters on, so that its own name counts for neither hash.
-  const start = Math.min(fn.body.start, ...fn.params.map((p: Node) => p.start)),
-    own = { start, end: fn.end };
-  return {
-    name: within ? `${within}.${name}` : name,
-    file,
-    line: source.slice(0, whole.start).split('\n').length,
-    hash: hashOf(replaced(source, own, comments)),
-    shape: hashOf(replaced(source, own, [...comments, ...names.map((n) => ({ ...n, by: '_' }))])),
-    code: replaced(source, whole, comments).replace(/^\s*\n/gm, ''),
-    calls: [...calls],
-  };
-}
-
-/** A part of the source without these places in it, or with something else for them. */
-function replaced(source: string, { start, end }: Place, places: (Place & { by?: string })[]): string {
-  const inside = places.filter((p) => p.start >= start && p.end <= end).sort((a, b) => a.start - b.start);
-  let text = '',
-    at = start;
-  for (const p of inside) {
-    if (p.start < at) continue; // (`{ a }` names the key and the value in one)
-    text += source.slice(at, p.start) + (p.by ?? '');
-    at = p.end;
-  }
-  return text + source.slice(at, end);
-}
-
-/** Of code whatever its layout. */
-const hashOf = (code: string): string =>
-  createHash('sha256')
-    .update(code.replace(/\s+/g, '').replace(/,(?=[)\]}])/g, ''))
-    .digest('hex')
-    .slice(0, 16);
-
-function walk(n: Node, look: (n: Node) => void): void {
-  look(n);
-  for (const child of childrenOf(n)) walk(child, look);
-}
-
-const childrenOf = (n: Node): Node[] =>
-  Object.values(n)
-    .flat()
-    .filter((v: Node) => typeof v?.type === 'string');
 
 /** One area, and while there is room, others that fit in whole. */
 export function chooseBatch(areas: Area[], skip: string[], room = BATCH_SIZE): ToRead[] {
@@ -353,4 +242,4 @@ function progress(name: string, functions: ToRead[]): string {
 const sizeOf = (functions: FunctionFound[]): number => functions.reduce((n, f) => n + f.code.length, 0);
 const inKB = (functions: FunctionFound[]): string => `${Math.round(sizeOf(functions) / 1000)} KB`;
 
-if (import.meta.main) main();
+if (import.meta.main) console.log(run(path.join(import.meta.dirname, '../..'), process.argv.slice(2)));

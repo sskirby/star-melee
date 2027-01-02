@@ -62,14 +62,56 @@ test('a name is found after another on its line was changed', async () =>
     'a.ts': 'const depart = 1, halt = depart;\n',
   }));
 
-test('a name that is not on its line stops it all', () =>
-  assert.rejects(after({ 'a.ts': 'const going = 1;\n' }, 'a.ts:1 go depart'), /There is no go at a\.ts:1/));
+test('names after letters that take several bytes are found', async () =>
+  assert.deepEqual(await after({ 'a.ts': "const s = '🚀 é', go = 1;\ngo;\n" }, 'a.ts:1 go depart'), {
+    'a.ts': "const s = '🚀 é', depart = 1;\ndepart;\n",
+  }));
 
-test('a word that names nothing stops it all', () =>
-  assert.rejects(
-    after({ 'a.ts': '// Let go.\nconst a = 1;\n' }, 'a.ts:1 go depart'),
-    /can't rename go at a\.ts:1|TypeScript: /,
+test('a name that a comment on its line has too is found', async () =>
+  assert.deepEqual(await after({ 'a.ts': '/* go */ const go = 1;\n' }, 'a.ts:1 go depart'), {
+    'a.ts': '/* go */ const depart = 1;\n',
+  }));
+
+test('a component is renamed in its tags', async () =>
+  assert.deepEqual(
+    await after({ 'a.tsx': 'const Go = () => null;\nexport const a = <Go />;\n' }, 'a.tsx:1 Go Depart'),
+    {
+      'a.tsx': 'const Depart = () => null;\nexport const a = <Depart />;\n',
+    },
   ));
 
+test('a file can be named from the folder on', async () =>
+  assert.deepEqual(await after({ 'a.ts': 'const go = 1, stop = go;\n' }, './a.ts:1 go depart', './a.ts:1 stop halt'), {
+    'a.ts': 'const depart = 1, halt = depart;\n',
+  }));
+
+test('a field may get a name that a variable has', async () =>
+  assert.deepEqual(
+    await after({ 'a.ts': 'interface A { b: number }\nconst f = (a: A, c: number) => a.b + c;\n' }, 'a.ts:1 b c'),
+    {
+      'a.ts': 'interface A { c: number }\nconst f = (a: A, c: number) => a.c + c;\n',
+    },
+  ));
+
+const REFUSED: Record<string, [source: string, line: string]> = {
+  'a name that is not on its line': ['const going = 1;\n', 'a.ts:1 go depart'],
+  'a name that is only in a comment': ['// Let go.\nconst a = 1;\n', 'a.ts:1 go depart'],
+  'a name that is only used there': ['const go = 1;\nconst a = go;\n', 'a.ts:2 go depart'],
+  'a variable that would rename a field along with it': [
+    'interface A { b: number }\nconst f = ({ b }: A) => b;\n',
+    'a.ts:2 b c',
+  ],
+};
+for (const [what, [source, line]] of Object.entries(REFUSED))
+  test(`${what} can't be renamed`, () => assert.rejects(after({ 'a.ts': source }, line), /doesn't declare/));
+
+test('a name that something else has in a file that changes is refused', () =>
+  assert.rejects(
+    after({ 'a.ts': 'const go = 1;\nconst f = (depart: number) => go - depart;\n' }, 'a.ts:1 go depart'),
+    /a\.ts has a depart already/,
+  ));
+
+test('a name that is no name is refused', () => assert.throws(() => renamingsIn('a.ts:1 go de-part'), /^Error: Not "/));
+
 test('a line of the list that says too little is refused', () =>
-  assert.throws(() => renamingsIn('src/a.ts go depart'), /Not "<file>:<line> <name> <new name>"/));
+  assert.throws(() => renamingsIn('src/a.ts go depart'), /^Error: Not "/));
