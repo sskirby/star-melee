@@ -178,11 +178,11 @@ export async function hold(page: Page, button: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-/** From every page load: these tweaks are saved in the browser. */
-export const savedBeforeLoad = (page: Page, files: object) =>
+/** From every page load: these tweaks are saved in the browser, in today's format unless another is given. */
+export const savedBeforeLoad = (page: Page, files: object, configVersion?: number) =>
   page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
     TWEAKS_KEY,
-    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0])),
+    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0], configVersion)),
   ] as const);
 
 /**
