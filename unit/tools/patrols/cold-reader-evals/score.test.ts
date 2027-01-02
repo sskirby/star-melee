@@ -28,6 +28,7 @@ const LAYOUTS: [string, string, string[]][] = [
   ['headings', '## 3. WRONG GUESSES\n### 1. a\none\n### 2. b\ntwo', ['### 1. a one', '### 2. b two']],
   ['a list in a list', '- WRONG GUESSES:\n  - a\n    - one\n  - b', ['- a - one', '- b']],
   ['a list under each number', 'WRONG GUESSES\n1. a\n- one\n2. b\n- two', ['1. a - one', '2. b - two']],
+  ['groups', 'WRONG GUESSES\n**Untrue:**\n- a\n\nVague:\n\n- b', ['- a', '- b']],
   ['more lines', 'WRONG GUESSES\n- a\none\n\n- b\n  two', ['- a one', '- b two']],
 ];
 for (const [layout, part, findings] of LAYOUTS)
@@ -48,7 +49,7 @@ const ODD: [string, string][] = [
   ['no parts', 'I could not open the folder.'],
   ['a part missing', 'WRONG GUESSES\n- a\n**Words**\n- b\nNAMES AND COMMENTS\n- c'],
   ['paragraphs', 'WRONG GUESSES\n\na one\n\nb two\nWORDS: none\nNAMES AND COMMENTS: none'],
-  ['text before a list', 'WRONG GUESSES\n**a**\n- one\nWORDS: none\nNAMES AND COMMENTS: none'],
+  ['a finding before a list', 'WRONG GUESSES\n**`flyHome`**\n- one\nWORDS: none\nNAMES AND COMMENTS: none'],
   ['findings in the heading', 'WRONG GUESSES: a and b\nWORDS: none\nNAMES AND COMMENTS: none'],
 ];
 for (const [what, text] of ODD)

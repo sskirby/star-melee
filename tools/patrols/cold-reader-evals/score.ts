@@ -62,13 +62,19 @@ export function findingsIn(reading: string, text: string): string[] {
 /** The items of a part's list, with all that belongs to each. Null if it isn't laid out as one, so that nothing gets lost unseen. */
 function itemsOf(part: string): string[] | null {
   if (/^\W*none\W*$/i.test(part)) return [];
-  const list = part.slice(part.indexOf('\n') + 1).replace(/^(\s*\n)+/, ''),
+  const list = withoutSubheadings(part.slice(part.indexOf('\n') + 1)).replace(/^(\s*\n)+/, ''),
     first = /^( *)(?:[-*]|(?:#+ )?\**(\d+)[.)]\**)\s/.exec(list);
   if (!first) return null;
   const [, indent, number] = first,
     marker = number ? String.raw`(?:#+ )?\**\d+[.)]\**\s` : String.raw`[-*]\s`;
   return list.split(new RegExp(`^(?=${indent}${marker})`, 'm')).map((item) => item.replaceAll(/\s+/g, ' ').trim());
 }
+
+/** Without lines such as "Untrue comments:" above some of the items. They name no code, or they might be findings. */
+const withoutSubheadings = (list: string): string =>
+  `\n\n${list}`.replaceAll(/(?<=\n\s*\n)(?![-*] |(?:#+ )?\**\d)\S.*/g, (line) =>
+    /`|\.ts|[a-z][A-Z]/.test(line) ? line : '',
+  );
 
 /** The report, in Markdown. */
 export function report(faults: Fault[], answers: Answer[], claims: Claim[]): string {
