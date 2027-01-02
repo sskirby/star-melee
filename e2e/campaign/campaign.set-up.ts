@@ -1,7 +1,13 @@
 // A campaign in the browser tests (campaign.*.spec.ts): where things are on its screens, and ways into it.
 import { noPixels, openGame } from '../support/fixtures.ts';
 import { mapSize, placeOf } from '../../src/campaign/ui/campaign-map.ts';
+import { Campaign } from '../../src/campaign/campaign.ts';
+import { campaignRules } from '../../src/config/campaign-rules.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { readJson } from '../../unit/support/helpers.ts';
 import type { Page } from '@playwright/test';
+
+const shipped = loadConfig(readJson);
 
 export interface Hex {
   row: number;
@@ -23,6 +29,13 @@ export const setOut = (page: Page) =>
 /** Change the game's state as `what` says, and have the page show it. (`what` runs in the page: it can use nothing from outside.) */
 export const changeGame = (page: Page, what: (g: Window['starMelee']) => void) =>
   page.evaluate(`(${what})(window.starMelee); window.starMelee.render()`);
+/** A copy of the page's campaign, to ask what the rules say of it: what runs in the page can't import them. Changing it changes nothing there. */
+export async function copyOfCampaign(page: Page): Promise<Campaign> {
+  const state = await page.evaluate(() => (window.starMelee.campaign.run ?? window.starMelee.campaign.kept)!.state);
+  return new Campaign(campaignRules(shipped), shipped.ships, state, shipped.gauntlet.upgrades);
+}
+/** Choose a hex of the map. */
+export const pointAt = (page: Page, at: Hex) => page.evaluate((h) => window.starMelee.campaign.pointAt(h), at);
 export const turnOf = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.turn);
 export const arkHex = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.ark);
 

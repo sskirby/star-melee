@@ -1,4 +1,5 @@
-// What the ark can do at a hex of the map, as the buttons there: moving, jumping, a place's options, fights, and the steps of quests.
+// What the ark can do at a hex of the map, as the buttons there: moving, jumping, a place's options, fights, and the steps of quests
+// (src/campaign/ui/map-panel.tsx draws them, and Space presses the first of them).
 
 import { canJump, canMove, exitHere, goThrough, jumpTo, moveArk } from './ark-moves.ts';
 import { patrolThatCaught } from './campaign-fight.ts';

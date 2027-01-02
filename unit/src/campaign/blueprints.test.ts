@@ -33,7 +33,7 @@ import {
   improvementChoices,
   improvementsOn,
   scansOf,
-  tidyBlueprints,
+  learnFromScansAndTidy,
 } from '../../../src/campaign/blueprints.ts';
 import { buildShip, builtOf, costOf, fillCrew, shipsOfWing } from '../../../src/campaign/fleet.ts';
 
@@ -160,7 +160,7 @@ test('a blueprint found otherwise makes its scans useless', () => {
   endFight(c, { theirs: [0] });
   c.state.blueprints.push(LEECH);
   assert.equal(scansOf(c, LEECH), null);
-  tidyBlueprints(c);
+  learnFromScansAndTidy(c);
   assert.deepEqual(c.state.scans, {});
 });
 

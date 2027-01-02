@@ -130,7 +130,7 @@ export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
   saveAce(c, ace!);
   return { ...nothing(), found: ace!.name };
 }
-/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`Campaign.boardWaitingAces`). */
+/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`boardWaitingAces`, src/campaign/aces.ts). */
 function saveAce(c: Campaign, ace: Pilot): void {
   const wins = winsForAce(c),
     [any] = c.perks,

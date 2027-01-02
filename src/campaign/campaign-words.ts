@@ -1,5 +1,5 @@
-// What the campaign's map says and offers: the words for a hex and what is there, and the buttons for it
-// (src/campaign/ui/map-panel.tsx draws them, Space presses the first of them, and Enter ends the turn). No page here, so the tests read it as it is.
+// What the campaign's map says: the words for a hex and what is there, for the news of a turn, and for why something can't be done. The buttons
+// for a hex are in src/campaign/map-actions.ts; the one that ends the turn is here. No page here, so the tests read it as it is.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
@@ -936,7 +936,7 @@ export const mayEndTurn = (c: Campaign): boolean => !c.state.fight && !c.state.o
 export const hasWorkLeft = (c: Campaign): boolean =>
   mayEndTurn(c) && (waysInReach(c).size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
 
-/** The six ways of a probe, as `Campaign.probeWay` counts them. */
+/** The six ways of a probe, as `probeWay` (src/campaign/probes.ts) counts them. */
 const WAY_NAMES = [
   'to the right',
   'down and to the right',

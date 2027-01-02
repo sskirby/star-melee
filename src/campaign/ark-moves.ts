@@ -82,7 +82,7 @@ export function moveArk(c: Campaign, to: Hex): boolean | Outcome {
   return runInto(c, known, both(blocked, out ? comeOut(c, out, 'hole', at) : comeTo(c, at, from))) ?? true;
 }
 
-/** Jump there. Where ships of the Dominion are, a fight begins. Returns whether it could, or what came of it, as `move` does. */
+/** Jump there. Where ships of the Dominion are, a fight begins. Returns whether it could, or what came of it, as `moveArk` does. */
 export function jumpTo(c: Campaign, to: Hex): boolean | Outcome {
   const { state } = c,
     known = c.knows(to);

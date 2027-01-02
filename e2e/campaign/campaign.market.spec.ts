@@ -2,7 +2,6 @@
 import { test, expect, noPixels, openGame } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import { setOut } from './campaign.set-up.ts';
-import { moveArk } from '../../src/campaign/ark-moves.ts';
 
 /**
  * The ark is at a market with a deal (5 metal for 7 crew) and three things in its shop, with 40 metal, 60 crew and eight
@@ -32,7 +31,8 @@ const arriveAtAMarket = (page: Page) =>
       from: { row, col },
       terrain: [],
     });
-    g.campaign.onMap((x) => moveArk(x, { row, col }));
+    g.campaign.pointAt({ row, col });
+    g.campaign.doFirst.run();
     Object.assign(place.market!, {
       deal: { takes: { metal: 5 }, gives: { crew: 7 } },
       shop: [

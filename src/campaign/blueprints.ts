@@ -20,7 +20,7 @@ export interface Scanned {
 }
 
 /** Blueprints that are new to the ark: of these ships first, then of those of whoever's space it is in, then of any. */
-export function drawBlueprints(c: Campaign, count: number, beaten: string[]): string[] {
+export function rollBlueprints(c: Campaign, count: number, beaten: string[]): string[] {
   const { blueprints } = c.state,
     rng = c.rngFor(BLUEPRINT_SEED);
   const fresh = (ids: string[]) =>
@@ -36,14 +36,14 @@ export function drawBlueprints(c: Campaign, count: number, beaten: string[]): st
 /** The ark has the blueprint of this ship (id) from now on. */
 export function learnBlueprint(c: Campaign, id: string): void {
   c.state.blueprints.push(id);
-  tidyBlueprints(c);
+  learnFromScansAndTidy(c);
 }
 
 /** A scan of each of these ships that can't be built yet. Returns the blueprints that come of it. */
 export function addScans(c: Campaign, beaten: readonly string[]): string[] {
   const scans = (c.state.scans ??= {});
   for (const id of beaten) if (!c.state.blueprints.includes(id)) scans[id] = (lookUp(scans, id) ?? 0) + 1;
-  return tidyBlueprints(c);
+  return learnFromScansAndTidy(c);
 }
 
 /** The scans there are of these ships that still can't be built. */
@@ -60,7 +60,7 @@ export function scansOf(c: Campaign, id: string): Scanned | null {
 }
 
 /** Make blueprints of the scans that are enough for one, and let go of scans and choices that are of no use any more. Returns those blueprints. */
-export function tidyBlueprints(c: Campaign): string[] {
+export function learnFromScansAndTidy(c: Campaign): string[] {
   const {
       state,
       rules: {
@@ -139,7 +139,7 @@ export function improveBlueprint(c: Campaign, id: string, improvement: string): 
   });
   // On to the next, if a blueprint can still take one of those.
   state.offers = state.offers!.slice(1);
-  tidyBlueprints(c);
+  learnFromScansAndTidy(c);
   return true;
 }
 

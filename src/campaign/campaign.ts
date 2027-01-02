@@ -61,7 +61,7 @@ import { type CampaignRules, isSolid, isTrial, weakensFlagship } from '../config
 import { blankState, rollMap, outfit } from './new-campaign.ts';
 import { fightOf, surelyGuarded, offScore, cheapest, rollGuards } from './guards.ts';
 import { boardWaitingAces, honour, honourAll, winsForAce } from './aces.ts';
-import { type Scanned, drawBlueprints, offerImprovements, tidyBlueprints } from './blueprints.ts';
+import { type Scanned, rollBlueprints, offerImprovements, learnFromScansAndTidy } from './blueprints.ts';
 import { allSettleIn, allShips, builtAs, changeShips, settleIn, shipOf, shortOf, takeFromArk } from './fleet.ts';
 import { probesAboard } from './probes.ts';
 
@@ -730,11 +730,11 @@ export class Campaign {
   ): Outcome {
     this.changeAlarm(alarm);
     const { state } = this,
-      blueprints = drawBlueprints(this, count + more, ships);
+      blueprints = rollBlueprints(this, count + more, ships);
     state.metal += metal;
     state.crew += crew;
     state.blueprints.push(...blueprints);
-    tidyBlueprints(this);
+    learnFromScansAndTidy(this);
     offerImprovements(this, improvements);
     offerImprovements(this, rareImprovements, { rare: true });
     // (A pilot takes over the first ship that has no ace yet.)

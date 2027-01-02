@@ -17,7 +17,7 @@ import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { Campaign, type CampaignState, type Place, type Pilot, type Cause } from './campaign.ts';
 import { fightOf } from './guards.ts';
-import { tidyBlueprints } from './blueprints.ts';
+import { learnFromScansAndTidy } from './blueprints.ts';
 import { allShips, builtAs, builtOf } from './fleet.ts';
 
 /** A campaign that was kept as text, to go on with, or null if it makes no sense, or no longer does under these rules. */
@@ -36,7 +36,7 @@ export function parseCampaign(
   turnPartsIntoMods(campaign);
   // (A ship may have room for fewer than it had, after a tweak or in a newer release.)
   for (const ship of allShips(campaign)) ship.crew = Math.min(ship.crew, builtAs(campaign, ship).crew);
-  tidyBlueprints(campaign); // (as a tweak may ask for fewer scans, or leave less room)
+  learnFromScansAndTidy(campaign); // (as a tweak may ask for fewer scans, or leave less room)
   return campaign;
 }
 

@@ -3,10 +3,19 @@ import { test, expect, frames, noPixels, openGame, spill, tickUntil, drawn, scro
 import { countAsLost } from '../support/campaign-result.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Locator, Page } from '@playwright/test';
-import { type Hex, arkHex, changeGame, endTurnSpots, setOut, spot, turnOf } from './campaign.set-up.ts';
+import {
+  type Hex,
+  arkHex,
+  changeGame,
+  copyOfCampaign,
+  endTurnSpots,
+  pointAt,
+  setOut,
+  spot,
+  turnOf,
+} from './campaign.set-up.ts';
 import { canMove } from '../../src/campaign/ark-moves.ts';
 import { builtAs, builtOf } from '../../src/campaign/fleet.ts';
-import { probesAboard } from '../../src/campaign/probes.ts';
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
 
@@ -111,7 +120,7 @@ async function aProbeTakesNoFocus(page: Page): Promise<void> {
   expect(
     await page.evaluate(() => {
       const { probing, run } = window.starMelee.campaign;
-      return [probing, probesAboard(run!).left];
+      return [probing, run!.state.probes!.left];
     }),
   ).toEqual([false, 1]);
 }
@@ -127,18 +136,20 @@ async function theMouseTakesNoFocus(page: Page): Promise<void> {
 async function aSecondEnterOnMoveEndsNoTurn(page: Page): Promise<void> {
   const before = await turnOf(page);
   await changeGame(page, (g) => {
-    const c = g.campaign.run!,
-      { row, col } = c.state.ark;
+    const c = g.campaign.run!;
     Object.assign(c.state, { moved: c.ark.moves - 1, acted: false });
-    g.campaign.pointAt(
-      [
-        { row, col: col + 1 },
-        { row, col: col - 1 },
-        { row: row + 1, col },
-        { row: row - 1, col },
-      ].find((h) => canMove(c, h) && !c.placeAt(h))!,
-    );
   });
+  const c = await copyOfCampaign(page),
+    { row, col } = c.state.ark;
+  await pointAt(
+    page,
+    [
+      { row, col: col + 1 },
+      { row, col: col - 1 },
+      { row: row + 1, col },
+      { row: row - 1, col },
+    ].find((h) => canMove(c, h) && !c.placeAt(h))!,
+  );
   await page.locator('#map-move').press('Enter');
   await expect(page.locator('#map-build')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -168,16 +179,17 @@ async function aMoveCutShortKeepsTheFocus(page: Page): Promise<void> {
 /** But whoever goes on to another hex by the map's keys goes on with those: Space is for that hex, and not for a button. */
 async function theMapsKeysDropTheFocus(page: Page): Promise<void> {
   await changeGame(page, (g) => {
-    const c = g.campaign.run!,
-      { row, col } = c.state.ark;
-    c.state.moved = 0;
-    g.campaign.pointAt(
-      [
-        { row, col: col + 1 },
-        { row, col: col - 1 },
-      ].find((h) => canMove(c, h))!,
-    );
+    g.campaign.run!.state.moved = 0;
   });
+  const c = await copyOfCampaign(page),
+    { row, col } = c.state.ark;
+  await pointAt(
+    page,
+    [
+      { row, col: col + 1 },
+      { row, col: col - 1 },
+    ].find((h) => canMove(c, h))!,
+  );
   await page.locator('#map-move').focus();
   await changeGame(page, (g) => {
     const { row, col } = g.campaign.run!.state.ark;
@@ -224,11 +236,17 @@ async function crewingByKeyboardEndsNoTurn(page: Page): Promise<void> {
   await expect(small(1)).toHaveText('Crew +0');
   await expect(small(1)).toBeFocused();
   // With one ship left short, "Crew all" doesn't say that all are full.
-  await changeGame(page, (g) => {
-    const s = g.campaign.run!.state;
-    s.crew = 4;
-    for (const f of s.fleet) f.crew = builtAs(g.campaign.run!, f).crew - 2;
-  });
+  const c = await copyOfCampaign(page);
+  await page.evaluate(
+    (crews) => {
+      const g = window.starMelee,
+        s = g.campaign.run!.state;
+      s.crew = 4;
+      for (const [i, f] of s.fleet.entries()) f.crew = crews[i] - 2;
+      g.render();
+    },
+    c.state.fleet.map((f) => builtAs(c, f).crew),
+  );
   await crewAll.press('Enter');
   await expect(crewAll).toHaveText('Crew all +0');
   // By mouse the button goes at once.
@@ -715,13 +733,13 @@ async function theMenusCardsTellOfTheShips(page: Page): Promise<void> {
   await expect(first).toHaveAttribute('title', 'iron_swarm, Iron Swarm');
   await first.hover();
   await expect(page.locator('#ship-tip')).toContainText('Iron Swarm, Gyros');
-  const crew = await page.evaluate(() => {
+  await page.evaluate(() => {
     const g = window.starMelee,
       c = (g.campaign.run ?? g.campaign.kept)!;
     Object.assign(c.state.fleet[0], { id: 'hive_kraken', name: undefined, perk: undefined });
     g.render();
-    return builtOf(c, 'hive_kraken').crew;
   });
+  const { crew } = builtOf(await copyOfCampaign(page), 'hive_kraken');
   await page.mouse.move(1, 1);
   await first.hover();
   await expect(page.locator('#ship-tip')).toContainText('Great ship');
