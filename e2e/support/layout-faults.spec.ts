@@ -1,4 +1,4 @@
-// What the check of the layouts (e2e/support/layout.ts) calls a fault, each on a small page made for it. The screens of the game: e2e/ui/layout.spec.ts.
+// What the check of the layouts (e2e/support/layout.ts) calls a fault, each on a small page made for it. The screens of the game: e2e/ui/layout.*.spec.ts.
 import { expect, test } from './fixtures.ts';
 import { layoutFaults } from './layout.ts';
 import type { Page } from '@playwright/test';

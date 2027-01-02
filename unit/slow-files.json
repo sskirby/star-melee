@@ -16,7 +16,6 @@
  "unit/src/online/melee.property.test.ts": 15,
  "integration/leaderboard/checked-runs.test.ts": 15,
  "integration/leaderboard/coop-replay.test.ts": 13,
- "unit/src/online/online-gauntlet.test.ts": 13,
  "integration/render/rocks.test.ts": 13,
  "integration/render/rings.test.ts": 12,
  "unit/src/ai/ai.sides.test.ts": 12,

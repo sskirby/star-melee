@@ -144,7 +144,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
 - **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
   for the rules. What a player sees and presses, in `integration/online/screens.<subject>.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
-  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`, and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.<subject>.test.ts`.
+  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts` (with `online-gauntlet.<subject>.test.ts` beside it), and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.<subject>.test.ts`.
   How both screens play the same match (`src/online/host-ticks.ts`), in `unit/src/online/host-ticks.test.ts` and `host-ticks.<subject>.test.ts` beside it. What another browser sent is checked in `src/online/received-checks.ts`.
   How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `unit/src/online/pacing.test.ts`.
   The host's config editor, in `integration/online/tweaks.test.ts`. Only what needs the page (layout, sound,
@@ -390,7 +390,7 @@ In browser tests every click counts, unless the test calls `doubleClicks(page)` 
   The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
 - **Tablets, held sideways:** all, as they are larger than those.
 
-Check a layout with its longest texts: a line in `e2e/ui/layout.spec.ts` does it for a whole screen, at all these sizes. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+Check a layout with its longest texts: a line in `e2e/ui/layout.<part of the game>.spec.ts` does it for a whole screen, at all these sizes. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)
 
 ## Usage and error reports

@@ -1,5 +1,5 @@
 // What is painted on the campaign's map (MapPainter in src/campaign/ui/campaign-map.ts), on a canvas that only notes which pictures and lines it is given.
-// Where its hexes are: unit/src/campaign/ui/campaign-map.test.ts. How it looks: e2e/campaign/campaign.spec.ts and /verify.
+// Where its hexes are: unit/src/campaign/ui/campaign-map.test.ts. How it looks: e2e/campaign/campaign.map.spec.ts and /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MapPainter, placeOf, type MapSize } from '../../src/campaign/ui/campaign-map.ts';

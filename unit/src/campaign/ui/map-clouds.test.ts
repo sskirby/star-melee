@@ -1,4 +1,4 @@
-// The clouds and the lightning on the campaign's map (src/campaign/ui/map-clouds.ts). How they look: e2e/campaign/campaign.spec.ts and /verify.
+// The clouds and the lightning on the campaign's map (src/campaign/ui/map-clouds.ts). How they look: e2e/campaign/campaign.map.spec.ts and /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../../support/chance.ts';

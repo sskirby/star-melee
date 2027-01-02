@@ -1,7 +1,10 @@
 // Two players on a gauntlet run online, for the tests of it.
+import type { Received } from '../../../src/online/protocol.ts';
 import { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, shipped, Room } from './room.ts';
+import { pause, resume, addWatcher, bothTakeFirst } from './online-room.ts';
+export { backAgain } from './online-room.ts';
 import { newPage } from '../../support/fakes/page.ts';
 import type { OnlineGame } from '../../../src/online/online-game.ts';
 import { inALine } from '../../support/helpers.ts';
@@ -85,11 +88,84 @@ export function inStep(r: AnyRoom): void {
   resume(r.host);
   r.runUntil(() => !r.all((g) => g.online!.hostTicks!.paused).some(Boolean), 'all go on');
 }
-import { pause, resume } from './online-room.ts';
-export { backAgain } from './online-room.ts';
+export const odd = (r: AnyRoom) => r.all((g) => [...g.online!.odd]);
+
+/** What the other side says to `g`, whatever it is. */
+export const tell = (g: OnlineGame, msg: object) => g.online!.receive(msg as Received);
+/** Whether any of these keys, by the tick they were pressed on, has something held down. */
+export const anyPressed = (keys: Map<number, number>) => [...keys.values()].some(Boolean);
+
+/** A run in its first fight, with someone watching. */
+export async function watchedRun(): Promise<Room> {
+  const r = await run();
+  await addWatcher(r);
+  return r;
+}
+/** ...won by the host's ship, with 9 crew left. The guest's was lost. */
+export async function firstWon(): Promise<Room> {
+  const r = await watchedRun();
+  win(r, 9, 0);
+  return r;
+}
+/** ...and both have picked their second offer or so, which starts the next fight. `taken`: what the host takes down. */
+export async function bothPicked() {
+  const r = await firstWon(),
+    { taken } = r.host.online!.gauntlet;
+  r.host.coop.choose(0, 1);
+  r.guest.coop.choose(1, 2);
+  r.settle();
+  return { r, taken };
+}
+
+/** End the fight on this page, which nobody else plays along with, and play the frame that sees it. */
+export function finishAlone(g: OnlineGame & { tick(dt: number): void }, ...crew: number[]): void {
+  finish(g, ...crew);
+  g.tick(1 / 60);
+}
+
+/** A run, with someone watching, in which the first fight is won. After it comes a ship or an ace, and after that a tug of war. */
+export async function onAMap(): Promise<Room> {
+  const [, second, third] = shipped.gauntlet.fights;
+  second.stops = ['ship', 'ace'];
+  third.stops = ['mission'];
+  shipped.gauntlet.missions = missions.filter((m) => m.id === 'tug');
+  const r = await watchedRun();
+  win(r, 9, 9);
+  return r;
+}
+/** ...and both have picked their upgrade, so that the ways are up. */
+export async function atTheFork(): Promise<Room> {
+  const r = await onAMap();
+  bothTakeFirst(r);
+  return r;
+}
+/** The guest picks this way, and then the host that one. */
+export function pickWays(r: AnyRoom, guest: number, host: number): void {
+  r.guest.coop.choose(1, guest);
+  r.host.coop.choose(0, host);
+  r.settle();
+}
+
+/** The ace is beaten: there are two picks each. */
+export async function aceBeaten(): Promise<Room> {
+  const r = await atTheFork(),
+    way = r.host.coop.run!.map[1].findIndex((s) => s.kind === 'ace');
+  pickWays(r, way, way);
+  r.run(30);
+  win(r, 9, 9);
+  return r;
+}
+
+/** A run under the countdown of two seconds that its host has set, in its first fight. */
+export async function countedDown(): Promise<Room> {
+  const r = inPicker(await room({ host: inLine({ 'config/campaign.json': { countdown: 2 } }) }));
+  r.ready();
+  r.run(180);
+  return r;
+}
 
 // A test may choose which missions there are.
-const { missions } = shipped.gauntlet;
+export const { missions } = shipped.gauntlet;
 afterEach(() => {
   inALine(shipped).gauntlet.missions = missions;
 });

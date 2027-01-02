@@ -1,5 +1,5 @@
 // The gauntlet's map in the real game (integration/support/bare-game.ts): choosing a way after a stop, what the screens say of missions, aces,
-// bosses and the dock, for one player and for two, and today's map on the menu. (The rules: unit/src/gauntlet/gauntlet-map.test.ts. Online: unit/src/online/online-gauntlet.test.ts.)
+// bosses and the dock, for one player and for two, and today's map on the menu. (The rules: unit/src/gauntlet/gauntlet-map.test.ts. Online: unit/src/online/online-gauntlet.ways.test.ts.)
 import { mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';

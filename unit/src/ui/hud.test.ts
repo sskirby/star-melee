@@ -1,4 +1,4 @@
-// What the HUD calls things (src/ui/hud.ts). What it writes into the page: e2e/ui/hud.spec.ts, e2e/ui/overlays.spec.ts, e2e/ui/power-ups.spec.ts, e2e/ui/touch.spec.ts and e2e/render/effects.spec.ts.
+// What the HUD calls things (src/ui/hud.ts). What it writes into the page: e2e/ui/hud.spec.ts, e2e/ui/overlays.spec.ts, e2e/ui/power-ups.spec.ts, e2e/ui/touch.*.spec.ts and e2e/render/effects.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, duel } from '../sim/arena.ts';
