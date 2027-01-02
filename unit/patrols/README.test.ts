@@ -20,7 +20,9 @@ const rows = read('patrols/README.md')
 /** What the links of a patrol's row look for on GitHub. */
 const searchesIn = (patrol: string) => {
   const { line } = rows.find((row) => row.patrol === patrol)!;
-  return [...line.matchAll(/star-melee\/(\w+\?q=[^)]*)\)/g)].map((m) => decodeURIComponent(m[1]).replaceAll('+', ' '));
+  return [...line.matchAll(/\(https:\/\/github\.com\/sskirby\/star-melee\/([^)]*)\)/g)].map((m) =>
+    decodeURIComponent(m[1]).replaceAll('+', ' '),
+  );
 };
 
 /** The files and folders of this repository that a text names between backticks, and the tools in its commands. Not patterns (`*`) or gaps to fill in (`<name>`), nor names without a folder. */
