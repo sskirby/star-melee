@@ -1,117 +1,79 @@
-// Hunting bird: a hooded head with a torpedo tube in its beak, on a long
-// ribbed neck; wide down-swept wings laid with three rows of overlapping
-// feather plates, a blood-red bar across each, ending in a heavy cannon; an
-// armoured back with a crest, and a louvred band of green engine light.
+// Raider with the outline of a stooping eagle: a blunt armoured bow with one lit
+// visor right across it, a thick neck that runs into the body, and swept-back
+// wings of overlapping armour panels, a blood-red bar across each, ending in a
+// heavy cannon; an armoured back, and a louvred band of green engine light.
 
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
-import type { HullBuilder } from './kit.ts';
+import type { HullBuilder, Toolkit } from './kit.ts';
 import { collar, hatch, pipe, plate, row, steel, vent } from '../parts.ts';
-import { radiusAt, wrap } from '../shapes.ts';
+import { bothHalves, loft, slopedBlock, wrap } from '../shapes.ts';
 import { lerp } from '../../../maths/curves.ts';
+import type { Color } from '../../../config/types.ts';
+
+type Line = [number, number][];
+
+/** How far back the wings are swept: this much for each unit outwards. */
+const SWEEP = 0.38;
 
 export const raptor: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const green = new THREE.Color(m.color);
   const H = k.hull(green.clone().multiplyScalar(1.15), { metalness: 0.35 });
   const deep = k.hull(green.clone().multiplyScalar(0.55), { plating: 'sleek' });
-  const feather = k.hull(green.clone().multiplyScalar(0.95), { plating: 'sleek', metalness: 0.35 });
+  const panel = k.hull(green.clone().multiplyScalar(0.95), { plating: 'sleek', metalness: 0.35 });
   const A = k.hull(new THREE.Color(m.accent).multiplyScalar(1.2), { plating: 'sleek', metalness: 0.3 });
   const metal = steel(k, '#6a6d60'),
     black = k.dark({ color: '#14171a' });
 
-  // Head: a bulb under a hood, cheek guards, a bridge dome, and the torpedo tube in the beak.
-  const head: [number, number][] = [
-    [0.44, 0.05],
-    [0.5, 0.11],
-    [0.58, 0.165],
-    [0.7, 0.19],
-    [0.82, 0.185],
-    [0.92, 0.15],
-    [1.0, 0.09],
-    [1.03, 0.055],
+  // Neck: thick, and one with the shoulders, where a web of armour and a cable run into it.
+  const neck: Line = [
+    [-0.4, 0.2],
+    [-0.2, 0.27],
+    [0, 0.245],
+    [0.16, 0.2],
+    [0.3, 0.178],
+    [0.46, 0.17],
   ];
-  const headFlat: [number, number] = [0.02, 0.55];
-  k.mesh(k.lathe(head, 32), H, [0, 0, headFlat[0]], g).scale.z = headFlat[1];
-  wrap(k, g, head, headFlat, [0.5, 0.9], 0, 1.1, deep, 0.012);
-  wrap(k, g, head, headFlat, [0.56, 0.93], 1.05, 0.7, H, 0.01);
-  wrap(k, g, head, headFlat, [0.94, 1.02], 0.75, 0.6, A, 0.008);
-  k.mesh(
-    k.lathe(
-      [
-        [0.98, 0.07],
-        [1.07, 0.06],
-        [1.08, 0.05],
-        [1.03, 0.04],
-        [1.0, 0],
-      ],
-      24,
-    ),
-    black,
-    [0, 0, 0.02],
-    g,
-  ).scale.z = 0.8;
-  k.mesh(new THREE.SphereGeometry(0.032, 14, 10), k.glow('#ff5030', 1.4), [1.03, 0, 0.02], g);
-  k.mesh(
-    k.disc(
-      [
-        [0.07, 0],
-        [0.066, 0.022],
-        [0.045, 0.034],
-        [0, 0.038],
-      ],
-      28,
-    ),
-    A,
-    [0.7, 0, 0.128],
-    g,
-  );
-  k.mesh(k.rbox(0.09, 0.025, 0.02, 0.006), metal, [0.6, 0, 0.128], g);
-  for (const y of [0.045, -0.045]) k.windows(g, [0.88, y * 1.6, 0.098], [0.88, y * 0.5, 0.114], 3, 0.013, m.engine);
+  const neckFlat: [number, number] = [0.01, 0.56];
+  k.mesh(k.lathe(neck, 36), H, [0, 0, neckFlat[0]], g).scale.z = neckFlat[1];
+  for (const x of [0.12, -0.02]) {
+    wrap(k, g, neck, neckFlat, [x - 0.06, x + 0.07], 0, 0.44, x > 0 ? deep : A, 0.02);
+    wrap(k, g, neck, neckFlat, [x - 0.06, x + 0.06], 0.72, 0.62, x > 0 ? H : deep, 0.014);
+  }
   for (const side of [1, -1]) {
-    k.windows(g, [0.64, side * 0.188, 0.025], [0.83, side * 0.19, 0.025], 5, 0.012, m.engine);
-    // Swept fins behind the jaw.
-    plate(
-      k,
-      g,
-      [
-        [0.62, 0.15],
-        [0.5, 0.235],
-        [0.43, 0.235],
-        [0.5, 0.1],
-      ].map(([x, y]) => [x, y * side]),
-      0.01,
-      0.02,
-      deep,
-      { mirror: false },
-    );
-  }
-
-  // Neck: a spine of vertebrae with cables either side and a web where it meets the shoulders.
-  const neck: [number, number][] = [
-    [-0.2, 0.12],
-    [0.1, 0.085],
-    [0.25, 0.068],
-    [0.55, 0.068],
-  ];
-  k.mesh(k.lathe(neck, 20), deep, [0, 0, 0.03], g).scale.z = 0.75;
-  for (let i = 0; i < 8; i++) {
-    const x = 0.1 + i * 0.05;
-    collar(k, g, [x, 0, 0.03], radiusAt(neck, x) + 0.008, 0.026, i % 3 === 1 ? A : H, 0.75);
-  }
-  for (const side of [1, -1])
+    const on = (line: Line): Line => line.map(([x, y]) => [x, side * y]);
+    const web = on([
+      [0.34, 0.1],
+      [0.2, 0.22],
+      [0.08, 0.4],
+      [-0.12, 0.42],
+      [-0.2, 0.1],
+    ]);
+    k.mesh(k.slab(k.outline(web), 0.045, 0.018), deep, [0, 0, -0.03], g).rotation.x = -side * 0.14;
+    const armour = on([
+      [0.27, 0.16],
+      [0.17, 0.25],
+      [0.06, 0.38],
+      [-0.04, 0.34],
+      [0.06, 0.2],
+    ]);
+    plate(k, g, armour, 0, 0.02, H, { mirror: false });
     pipe(
       k,
       g,
       [
-        [-0.02, side * 0.16, 0.06],
-        [0.1, side * 0.108, 0.045],
-        [0.3, side * 0.09, 0.035],
-        [0.5, side * 0.1, 0.035],
+        [0.3, side * 0.17, 0.02],
+        [0.16, side * 0.22, 0.03],
+        [0.02, side * 0.27, 0.02],
+        [-0.1, side * 0.28, 0.02],
       ],
-      0.012,
+      0.011,
       metal,
     );
+  }
+
+  bow(k, g, { H, deep, A, metal, black, light: m.engine });
 
   // Body: a humped back with armour along it, a red crest, and machinery showing at the shoulders.
   const body: [number, number][] = [
@@ -146,7 +108,11 @@ export const raptor: HullBuilder = (m, k) => {
     wing.position.set(0, side * 0.12, 0);
     wing.rotation.x = -side * 0.28;
     wing.scale.y = side;
-    g.add(wing);
+    const swept = new THREE.Group();
+    swept.matrixAutoUpdate = false;
+    swept.matrix.set(1, -side * SWEEP, 0, 0.02, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    swept.add(wing);
+    g.add(swept);
     const front = (y: number) => 0.08 - y * 0.22,
       back = (y: number) => (y < 0.42 ? -0.6 + y * 0.29 : -0.478 + (y - 0.42) * 0.64);
     k.mesh(
@@ -166,7 +132,7 @@ export const raptor: HullBuilder = (m, k) => {
       [0, 0, 0],
       wing,
     );
-    // Feathers: each a long pointed plate with a quill, tipped a little onto its neighbour, in three rows that overlap like slates.
+    // Armour panels, each tipped a little onto its neighbour, in three rows that overlap like slates.
     const lay = (y: number, x: number, length: number, width: number, z: number, material: THREE.Material) => {
       const f = new THREE.Group();
       f.position.set(x, y, z);
@@ -175,11 +141,11 @@ export const raptor: HullBuilder = (m, k) => {
       k.mesh(
         k.slab(
           k.outline([
-            [0, -width / 2],
-            [0, width / 2],
-            [-length * 0.72, width / 2],
-            [-length, 0],
-            [-length * 0.72, -width / 2],
+            [0, -width * 0.47],
+            [0, width * 0.47],
+            [-length * 0.94, width * 0.47],
+            [-length, width * 0.2],
+            [-length, -width * 0.47],
           ]),
           0.008,
           0.004,
@@ -189,12 +155,11 @@ export const raptor: HullBuilder = (m, k) => {
         [0, 0, 0],
         f,
       );
-      k.mesh(new THREE.BoxGeometry(length * 0.8, 0.007, 0.01), metal, [-length * 0.42, 0, 0.007], f);
     };
     for (let i = 0; i < 10; i++) {
       const y = 0.12 + i * 0.078,
         chord = front(y) - back(y);
-      lay(y, front(y) - chord * 0.5, chord * 0.56, 0.082, 0.025, feather);
+      lay(y, front(y) - chord * 0.5, chord * 0.56, 0.082, 0.025, panel);
     }
     for (let i = 0; i < 9; i++) {
       const y = 0.16 + i * 0.078,
@@ -204,7 +169,7 @@ export const raptor: HullBuilder = (m, k) => {
     for (let i = 0; i < 9; i++) {
       const y = 0.13 + i * 0.078,
         chord = front(y) - back(y);
-      lay(y, front(y) - 0.03, chord * 0.3, 0.074, 0.046, feather);
+      lay(y, front(y) - 0.03, chord * 0.3, 0.074, 0.046, panel);
     }
     // Leading edge: a heavy rounded spar with clamps, running out to the cannon.
     const spar = k.mesh(
@@ -239,8 +204,119 @@ export const raptor: HullBuilder = (m, k) => {
     row(k, wing, [0.08, 0.9, 0], [0.18, 0.9, 0], 4, [0.014, 0.058, 0.058], metal);
     for (const y of [0.024, -0.024]) k.mesh(k.rbox(0.1, 0.012, 0.03, 0.004), metal, [0.26, 0.9 + y, 0], wing);
     k.mesh(new THREE.SphereGeometry(0.018, 12, 8), k.glow(m.engine, 1.8), [0.26, 0.9, 0], wing);
-    k.navLight(wing, [-0.27, 0.9, 0.02], NAV(side), side > 0 ? 0 : 0.5);
+    k.navLight(g, [-0.63, side * 0.99, -0.23], NAV(side), side > 0 ? 0 : 0.5); // (not on the swept wing: what moves can't be sheared)
   }
   const engines = [1, -1].map((side) => k.nozzle(g, -0.7, side * 0.12, 0, 0.062, 0.1));
   return { group: g, engines };
 };
+
+/** What the bow is painted with, and the colour of its visor. */
+interface BowPaint {
+  H: THREE.Material;
+  deep: THREE.Material;
+  A: THREE.Material;
+  metal: THREE.Material;
+  black: THREE.Material;
+  light: Color;
+}
+/** The bow: a blunt prow, the visor sloping back from it, a cowl over that, and a torpedo tube slung beneath. */
+function bow(k: Toolkit, g: THREE.Object3D, { H, deep, A, metal, black, light }: BowPaint): void {
+  // The prow: each [x, height of its middle, half its width, how far it goes up, and down].
+  const prow = [
+    [0.3, 0, 0.19, 0.09, 0.09],
+    [0.5, 0, 0.17, 0.075, 0.09],
+    [0.64, -0.005, 0.125, 0.065, 0.075],
+    [0.74, -0.015, 0.078, 0.05, 0.05],
+    [0.775, -0.02, 0.05, 0.03, 0.03],
+  ].map(([x, z, wide, up, down]): [number, Line] => [
+    x,
+    [
+      [wide * 0.25, z - down],
+      [wide * 0.72, z - down * 0.7],
+      [wide, z + up * 0.15],
+      [wide * 0.3, z + up],
+    ],
+  ]);
+  k.mesh(loft(prow), H, [0, 0, 0], g);
+
+  const block = (foot: Line, top: Line, z0: number, z1: number, material: THREE.Material) =>
+    k.mesh(slopedBlock(bothHalves(foot), bothHalves(top), z0, z1), material, [0, 0, 0], g);
+  const chin: Line = [
+    [0.706, 0],
+    [0.646, 0.08],
+    [0.486, 0.155],
+    [0.326, 0.165],
+    [0.226, 0.113],
+    [0.226, 0],
+  ];
+  block(chin, chin, 0, 0.066, deep);
+  const sill: Line = [
+      [0.725, 0],
+      [0.664, 0.088],
+      [0.5, 0.168],
+      [0.38, 0.174],
+      [0.36, 0.1],
+      [0.36, 0],
+    ],
+    lintel: Line = [
+      [0.655, 0],
+      [0.602, 0.07],
+      [0.475, 0.14],
+      [0.35, 0.15],
+      [0.33, 0.1],
+      [0.33, 0],
+    ];
+  block(sill, lintel, 0.064, 0.108, k.glow(light, 0.8, 1));
+  for (const side of [1, -1])
+    for (const [x, y] of [
+      [0.66, 0.038],
+      [0.58, 0.123],
+    ])
+      k.mesh(k.rbox(0.08, 0.008, 0.014, 0.003), deep, [x, side * y, 0.089], g).rotation.set(0, 0.52, side * 0.9);
+  const cowl: Line = [
+      [0.66, 0],
+      [0.606, 0.072],
+      [0.478, 0.144],
+      [0.34, 0.16],
+      [0.24, 0.12],
+      [0.24, 0],
+    ],
+    crown: Line = [
+      [0.63, 0],
+      [0.57, 0.05],
+      [0.46, 0.09],
+      [0.32, 0.1],
+      [0.12, 0.06],
+      [0.12, 0],
+    ];
+  block(cowl, crown, 0.106, 0.168, H);
+  const crest: Line = [
+    [0.6, 0],
+    [0.55, 0.03],
+    [0.3, 0.05],
+    [0.14, 0.03],
+    [0.14, 0],
+  ];
+  k.mesh(k.slab(k.mirrored(crest), 0.012, 0.005, 1), A, [0, 0, 0.17], g);
+  for (const side of [1, -1]) {
+    const cheek: Line = [
+      [0.46, 0.15],
+      [0.34, 0.19],
+      [0.1, 0.2],
+      [0.24, 0.14],
+    ];
+    plate(
+      k,
+      g,
+      cheek.map(([x, y]): [number, number] => [x, side * y]),
+      0.085,
+      0.02,
+      deep,
+      { mirror: false },
+    );
+  }
+
+  k.mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.2, 18).rotateZ(-PI / 2), black, [0.6, 0, -0.09], g);
+  k.mesh(new THREE.TorusGeometry(0.036, 0.01, 8, 24).rotateY(PI / 2), metal, [0.7, 0, -0.09], g);
+  k.mesh(new THREE.SphereGeometry(0.026, 12, 8), k.glow('#ff5030', 1.4), [0.7, 0, -0.09], g);
+}

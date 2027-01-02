@@ -43,6 +43,39 @@ export function loft(sections: [number, [number, number][]][]): THREE.BufferGeom
   return toCreasedNormals(geo, 0.5);
 }
 
+/** A block with sloping sides: from the outline `foot` at height z0 to the outline `top` at z1, which goes round the same way and has as many corners. */
+export function slopedBlock(
+  foot: [number, number][],
+  top: [number, number][],
+  z0: number,
+  z1: number,
+): THREE.BufferGeometry {
+  const flat = (outline: [number, number][]) => outline.map(([x, y]) => new THREE.Vector2(x, y));
+  if (THREE.ShapeUtils.isClockWise(flat(foot))) return slopedBlock(foot.toReversed(), top.toReversed(), z0, z1);
+  const n = foot.length,
+    corners = [...foot.map(([x, y]) => [x, y, z0]), ...top.map(([x, y]) => [x, y, z1])];
+  const sides = foot.flatMap((_, i) => {
+    const next = (i + 1) % n;
+    return [i, next, n + next, i, n + next, n + i];
+  });
+  const lid = THREE.ShapeUtils.triangulateShape(flat(top), []).flat(),
+    floor = THREE.ShapeUtils.triangulateShape(flat(foot), []).flat().reverse();
+  const points = [...sides, ...lid.map((i) => n + i), ...floor].flatMap((i) => corners[i]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** An outline over both halves of a ship, from its port half, which runs from nose to tail. */
+export const bothHalves = (half: [number, number][]): [number, number][] => [
+  ...half,
+  ...half
+    .filter(([, y]) => y !== 0)
+    .map(([x, y]): [number, number] => [x, -y])
+    .reverse(),
+];
+
 /**
  * A raised panel that follows a curved surface, with bevelled edges.
  * `surface` says where the point (u, v), each 0 to 1 across the panel, is when lifted by `lift`.

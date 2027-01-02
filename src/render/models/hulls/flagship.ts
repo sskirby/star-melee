@@ -1,12 +1,14 @@
-// The Dominion's flagship (src/sim/turn/flagship.ts): a wedge like its line ships, but several times as big and put together
-// from parts that can be shot off: the nose with its gun, the hangar behind that, a gun battery on each stern corner and
+// The Dominion's flagship (src/sim/turn/flagship.ts): a split wedge like its line ships, but several times as big and put together
+// from parts that can be shot off: the nose with its gun at the root of the cleft, the hangar behind that, a gun battery on each stern corner and
 // the engines. Each is a group of its own, hidden once it is lost, and under it is what is left: torn decks that still
 // burn. The guns that turn are drawn by the parts' own view (src/render/views/part.ts).
 
 import * as THREE from 'three';
 import { NAV, PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
-import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
+import { dish, hatch, pipe, plate, row, steel, vent } from '../parts.ts';
+import { slopedBlock } from '../shapes.ts';
+import { visorBridge } from './cruiser.ts';
 import { HULL_REACH } from '../../../sim/ship/flagship-hull.ts';
 import { PART_NAMES, type PartName } from '../../../sim/world/parts.ts';
 import { STERN as HULL_STERN } from '../../../sim/turn/flagship.ts';
@@ -14,17 +16,24 @@ import { wave, lerp } from '../../../maths/curves.ts';
 
 type Line = [number, number][];
 
-/** The tip of the nose, the stern, and half the width there. */
-const TIP = HULL_REACH,
+/** The tips of the nose, the stern, and half the width at each. */
+const TIP = HULL_REACH - 0.04,
   STERN = -HULL_STERN,
+  TIP_HALF = 0.15,
   HALF = 0.7;
+/** How far the hull's slopes come in, from its edge up to the deck. */
+const SLOPE = 0.15;
+/** Heights: the keel, the lip that the windows are in, and the deck. */
+const KEEL = -0.085,
+  LIP = -0.03,
+  DECK = 0.115;
 /** Half the width of the hull this far along. */
-const halfAt = (x: number) => (HALF * (TIP - x)) / (TIP - STERN);
+const halfAt = (x: number) => lerp(HALF, TIP_HALF, (x - STERN) / (TIP - STERN));
 /** Along the edge, `inset` from it. */
 const edge = (x: number, inset = 0): [number, number] => [x, Math.max(0, halfAt(x) - inset)];
 
 /** Where the hull comes apart, on its left side: each from the middle line or the inside out. */
-const NOSE: Line = [[TIP, 0], edge(0.6), [0.6, 0]];
+const NOSE: Line = [[TIP, 0.075], edge(TIP), edge(0.6), [0.6, 0], [0.94, 0], [0.96, 0.05]];
 const HANGAR: Line = [[0.58, 0], edge(0.58), edge(0.27), [0.27, 0]];
 const MIDDLE: Line = [[0.25, 0], edge(0.25), edge(-0.14), [-0.2, 0.24], [-0.5, 0.24], [-0.5, 0]];
 const CORNER: Line = [edge(-0.16), edge(STERN), [STERN, 0.3], [-0.52, 0.3], [-0.52, 0.26], [-0.22, 0.26]];
@@ -37,9 +46,10 @@ const ENGINES: Line = [
 
 export const flagship: HullBuilder = (m, k) => {
   const g = new THREE.Group();
-  const H = k.hull(m.color),
-    pale = k.hull(new THREE.Color(m.color).multiplyScalar(1.12)),
-    worn = k.hull(new THREE.Color(m.color).multiplyScalar(0.72)),
+  const shade = (by: number) => k.hull(new THREE.Color(m.color).multiplyScalar(by));
+  const H = shade(0.85),
+    pale = shade(1),
+    worn = shade(0.6),
     A = k.hull(m.accent);
   const metal = steel(k),
     dark = k.dark(),
@@ -56,31 +66,23 @@ export const flagship: HullBuilder = (m, k) => {
     g.add(parts[name], wounds[name]);
   }
 
-  /** The decks of a part of the hull: two of armour, and between them a band of machinery. `isHalf`: its outline is half of it, up to the middle line. */
+  /** The hull of a part: a keel, a lip and a deck, whose sides slope only along the outer edge. `isHalf`: its outline is half of it, up to the middle line. */
   const decks = (to: THREE.Object3D, line: Line, { isHalf, side = 1 }: { isHalf: boolean; side?: number }) => {
-    const shape = (l: Line) =>
-      isHalf ? k.mirrored(l) : k.outline(side > 0 ? l : l.map(([x, y]): [number, number] => [x, -y]));
-    k.mesh(k.slab(shape(drawnIn(line, 0.008)), 0.045, 0.008), H, [0, 0, 0.05], to);
-    k.mesh(k.slab(shape(drawnIn(line, 0.025)), 0.06, 0.008), dark, [0, 0, 0], to);
-    k.mesh(k.slab(shape(drawnIn(line, 0.008)), 0.045, 0.008), worn, [0, 0, -0.05], to);
-    k.mesh(k.slab(shape(drawnIn(line, 0.05)), 0.03, 0.01), pale, [0, 0, 0.09], to);
+    const block = (foot: Line, top: Line, z0: number, z1: number, material: THREE.Material) => {
+      for (const s of isHalf ? [1, -1] : [side]) {
+        const on = (l: Line): Line => l.map(([x, y]) => [x, s * y]);
+        k.mesh(slopedBlock(on(foot), on(top), z0, z1), material, [0, 0, 0], to);
+      }
+    };
+    block(slopedIn(line, SLOPE * 0.7), line, KEEL, LIP, dark);
+    block(line, line, LIP, 0, worn);
+    block(line, slopedIn(line, SLOPE), 0, DECK, H);
   };
-  /** Ribs and lit windows along the outer edge from one place to another. */
+  /** Lit windows in the lip, along the outer edge from one place to another. */
   const rim = (to: THREE.Object3D, from: number, till: number, side: number) => {
-    const n = Math.round((from - till) * 34),
-      slope = Math.atan2(HALF, TIP - STERN);
-    for (let i = 0; i < n; i++) {
-      const [x, y] = edge(from + ((till - from) * (i + 0.5)) / n, 0.012);
-      k.mesh(
-        new THREE.BoxGeometry(0.01 + 0.007 * (i % 3), 0.024, 0.045),
-        i % 4 ? metal : worn,
-        [x, side * y, 0],
-        to,
-      ).rotation.z = -side * slope;
-    }
-    const [ax, ay] = edge(from - 0.03, 0.002),
-      [bx, by] = edge(till + 0.03, 0.002);
-    k.windows(to, [ax, side * ay, 0.014], [bx, side * by, 0.014], Math.round(n * 1.1), 0.007);
+    const [ax, ay] = edge(from - 0.02, -0.001),
+      [bx, by] = edge(till + 0.02, -0.001);
+    k.windows(to, [ax, side * ay, LIP / 2], [bx, side * by, LIP / 2], Math.round((from - till) * 38), 0.007);
   };
   /** What a lost part leaves where it was joined on, along this line: bent beams, scorched plates and fire. */
   const torn = (to: THREE.Object3D, [ax, ay]: [number, number], [bx, by]: [number, number], out: [number, number]) => {
@@ -109,133 +111,70 @@ export const flagship: HullBuilder = (m, k) => {
     }
   };
 
-  // The middle, which its pilot flies: terraces up to the command tower.
+  // The middle, which its pilot flies: the bridge, low and wide like a line ship's, with its visor looking out over the nose.
   decks(g, MIDDLE, { isHalf: true });
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.2, 0],
-        [-0.1, 0.2],
-        [-0.47, 0.2],
-        [-0.47, 0],
-      ]),
-      0.06,
-      0.015,
-    ),
-    A,
-    [0, 0, 0.14],
-    g,
-  );
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.1, 0],
-        [-0.12, 0.13],
-        [-0.46, 0.15],
-        [-0.46, 0],
-      ]),
-      0.06,
-      0.015,
-    ),
-    worn,
-    [0, 0, 0.2],
-    g,
-  );
-  blocks(
-    k,
-    g,
-    [
-      [0.02, 0.02],
-      [-0.14, 0.12],
-      [-0.24, 0.13],
-      [-0.24, 0.02],
-    ],
-    0.23,
-    { cell: 0.03, height: 0.04, material: worn },
-  );
-  blocks(
-    k,
-    g,
-    [
-      [-0.1, 0.24],
-      [0.16, 0.25],
-      [0.1, 0.3],
-      [-0.12, 0.4],
-      [-0.16, 0.3],
-    ],
-    0.11,
-    { cell: 0.03, height: 0.03, material: H, lit: 0.5 },
-  );
-  k.mesh(k.rbox(0.18, 0.26, 0.1, 0.02), H, [-0.34, 0, 0.27], g);
-  k.mesh(k.rbox(0.13, 0.18, 0.07, 0.02), worn, [-0.34, 0, 0.33], g);
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [-0.23, 0],
-        [-0.25, 0.1],
-        [-0.3, 0.22],
-        [-0.38, 0.22],
-        [-0.4, 0.1],
-        [-0.4, 0],
-      ]),
-      0.045,
-      0.01,
-    ),
-    pale,
-    [0, 0, 0.38],
-    g,
-  );
-  k.mesh(new THREE.BoxGeometry(0.012, 0.18, 0.018), k.glow('#ff5a3c', 1.8, 1), [-0.228, 0, 0.385], g);
-  mast(k, g, [-0.36, 0, 0.41], 0.12, 4);
+  const bridge = visorBridge(k, g, DECK, { H, pale, worn, A, metal });
+  bridge.position.x = 0.03;
+  bridge.scale.setScalar(0.64);
   for (const side of [1, -1]) {
     rim(g, 0.24, -0.13, side);
-    k.windows(g, [-0.24, side * 0.11, 0.385], [-0.29, side * 0.205, 0.385], 6, 0.009);
-    k.mesh(new THREE.IcosahedronGeometry(0.034, 1), metal, [-0.36, side * 0.15, 0.44], g);
-    dish(k, g, [-0.18, side * 0.17, 0.18], 0.028, side * 0.8);
+    dish(k, g, [-0.24, side * 0.17, DECK], 0.026, side * 0.8);
     pipe(
       k,
       g,
       [
-        [0.14, side * 0.03, 0.175],
-        [-0.06, side * 0.14, 0.175],
-        [-0.4, side * 0.175, 0.175],
+        [0.2, side * 0.05, DECK + 0.006],
+        [0.12, side * 0.17, DECK + 0.006],
+        [-0.1, side * 0.22, DECK + 0.006],
       ],
       0.006,
     );
-    vent(k, g, [0.06, side * 0.22, 0.115], 0.1, 0.05, 7);
-    for (let i = 0; i < 4; i++)
-      k.turret(g, [0.16 - i * 0.075, side * (halfAt(0.16 - i * 0.075) - 0.05), 0.11], 0.011, side * 0.7);
+    vent(k, g, [0.18, side * 0.1, DECK + 0.002], 0.07, 0.05, 6);
+    for (let i = 0; i < 4; i++) {
+      const x = 0.19 - i * 0.085;
+      k.turret(g, [x, side * (halfAt(x) - SLOPE - 0.03), DECK], 0.014, side * 1.1);
+    }
   }
 
-  // The nose: a spine of armour with the heavy gun's emitters sunk into it.
+  // The nose: two prongs, with the heavy gun standing where they meet and its emitters along the cleft.
   const nose = parts.nose;
   decks(nose, NOSE, { isHalf: true });
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [1.06, 0],
-        [0.62, 0.13],
-        [0.62, 0],
-      ]),
-      0.04,
-      0.01,
-    ),
-    A,
-    [0, 0, 0.12],
-    nose,
-  );
-  row(k, nose, [1.06, 0, 0.145], [0.92, 0, 0.145], 4, [0.016, 0.04, 0.012], metal);
+  k.mesh(new THREE.SphereGeometry(0.04, 18, 10), k.glow('#ff6a3c', 1.2, 0.8), [0.97, 0, 0.02], nose);
   for (const side of [1, -1]) {
-    rim(nose, 1.12, 0.62, side);
-    k.mesh(
-      new THREE.BoxGeometry(0.4, 0.012, 0.012),
-      k.glow('#ff6a3c', 1.3, 0.9),
-      [0.86, side * 0.028, 0.12],
+    rim(nose, TIP - 0.02, 0.62, side);
+    row(k, nose, [TIP - 0.03, side * 0.068, 0.02], [1.0, side * 0.052, 0.02], 6, [0.018, 0.02, 0.07], metal);
+    plate(
+      k,
       nose,
-    ).rotation.z = -side * 0.12;
+      [
+        [TIP - 0.05, side * 0.082],
+        [TIP - 0.07, side * 0.098],
+        [0.9, side * 0.085],
+        [0.94, side * 0.062],
+      ],
+      DECK + 0.002,
+      0.014,
+      A,
+      { mirror: false },
+    );
+    plate(
+      k,
+      nose,
+      [
+        [0.7, side * 0.04],
+        [0.7, side * 0.1],
+        [0.63, side * 0.12],
+        [0.63, side * 0.04],
+      ],
+      DECK + 0.002,
+      0.014,
+      pale,
+      { mirror: false },
+    );
+    k.turret(nose, [0.68, side * 0.13, DECK * 0.95], 0.014, side * 0.9);
     torn(wounds.nose, [0.58, side * 0.01], [0.58, side * (halfAt(0.58) - 0.02)], [1, 0]);
   }
-  k.navLight(nose, [TIP, 0, 0.02], '#ffffff', 0.25);
+  for (const side of [1, -1]) k.navLight(nose, [TIP, side * 0.11, 0.02], '#ffffff', 0.25);
 
   // The hangar: a deck open on both flanks, with the light of its bays coming out.
   const hangar = parts.hangar;
@@ -248,14 +187,14 @@ export const flagship: HullBuilder = (m, k) => {
   }
   for (const side of [1, -1]) {
     rim(hangar, 0.56, 0.29, side);
-    const [x, y] = edge(0.42, 0.012);
+    const [x, y] = edge(0.42, 0.016);
     k.mesh(
-      new THREE.BoxGeometry(0.17, 0.03, 0.05),
+      new THREE.BoxGeometry(0.17, 0.03, 0.045),
       k.glow('#8fc4ff', 1, 0.8),
-      [x, side * y, 0.005],
+      [x, side * y, 0.012],
       hangar,
-    ).rotation.z = -side * Math.atan2(HALF, TIP - STERN);
-    hatch(k, hangar, [0.32, side * 0.23, 0.11], 0.022);
+    ).rotation.z = -side * Math.atan2(HALF - TIP_HALF, TIP - STERN);
+    hatch(k, hangar, [0.34, side * 0.17, DECK], 0.022);
     torn(wounds.hangar, [0.25, side * 0.01], [0.25, side * (halfAt(0.25) - 0.02)], [1, 0]);
   }
 
@@ -285,12 +224,25 @@ export const flagship: HullBuilder = (m, k) => {
       at = (line: Line): Line => line.map(([x, y]) => [x, side * y]);
     decks(corner, CORNER, { isHalf: false, side });
     rim(corner, -0.18, STERN + 0.02, side);
-    plate(k, corner, at([edge(-0.3, 0.05), edge(-0.7, 0.05), [-0.7, 0.42], [-0.34, 0.33]]), 0.12, 0.02, A, {
-      mirror: false,
-    });
+    plate(
+      k,
+      corner,
+      at([edge(-0.68, SLOPE + 0.01), edge(-0.73, SLOPE + 0.01), [-0.73, 0.33], [-0.68, 0.33]]),
+      DECK,
+      0.016,
+      A,
+      {
+        mirror: false,
+      },
+    );
     for (let i = 0; i < 4; i++)
-      k.turret(corner, [-0.3 - i * 0.12, side * (halfAt(-0.3 - i * 0.12) - 0.04), 0.115], 0.013, side * 0.9);
-    vent(k, corner, [-0.66, side * 0.36, 0.115], 0.1, 0.06, 6);
+      k.turret(
+        corner,
+        [-0.3 - i * 0.12, side * (halfAt(-0.3 - i * 0.12) - SLOPE * 0.55), DECK * 0.5],
+        0.015,
+        side * 1.25,
+      );
+    vent(k, corner, [-0.6, side * 0.315, DECK + 0.002], 0.08, 0.03, 6);
     k.navLight(corner, [STERN + 0.03, side * HALF, 0.02], NAV(side), side > 0 ? 0 : 0.5);
     torn(wounds[name], [-0.14, side * (halfAt(-0.14) - 0.02)], [-0.2, side * 0.25], [-0.5, side * 0.85]);
     torn(wounds[name], [-0.2, side * 0.25], [-0.5, side * 0.25], [0, side]);
@@ -327,12 +279,6 @@ export const flagship: HullBuilder = (m, k) => {
   };
 };
 
-/** The same outline drawn in, towards its own middle. */
-const drawnIn = (line: Line, by: number): Line => {
-  const mx = line.reduce((sum, [x]) => sum + x, 0) / line.length,
-    my = line.reduce((sum, [, y]) => sum + y, 0) / line.length;
-  return line.map(([x, y]) => {
-    const d = Math.hypot(x - mx, y - my) || 1;
-    return [x + ((mx - x) / d) * by, y === 0 ? 0 : y + ((my - y) / d) * by];
-  });
-};
+/** The same outline with its corners on the outer edge drawn in, at most halfway to the middle line. */
+const slopedIn = (line: Line, by: number): Line =>
+  line.map(([x, y]) => (Math.abs(y - halfAt(x)) < 1e-6 ? [x, y - Math.min(by, y * 0.42)] : [x, y]));

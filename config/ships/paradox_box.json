@@ -17,8 +17,8 @@
   "turnRate": 170,
   "model": {
     "type": "paradox",
-    "color": "#1f3e8a",
-    "accent": "#e8f0ff",
+    "color": "#e0b260",
+    "accent": "#fff3d6",
     "engine": "#9fd0ff",
     "scale": 1
   },
