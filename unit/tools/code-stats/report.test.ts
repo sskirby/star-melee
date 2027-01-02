@@ -1,4 +1,5 @@
 // The tables of the code stats (tools/code-stats/report.ts), of a game of a few files.
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertSays } from '../../support/says.ts';

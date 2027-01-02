@@ -1,4 +1,5 @@
 // Two commits measured side by side (tools/code-stats/compared.ts), in a repository made for it.
+import '../../support/no-network.ts';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
