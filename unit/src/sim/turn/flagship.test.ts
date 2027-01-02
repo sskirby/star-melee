@@ -214,7 +214,7 @@ test('with its middle beaten all of the flagship goes', () => {
   beat(w, b);
   assert.deepEqual([b.alive, w.parts.length], [false, 0]);
   run(w, 5);
-  assert.deepEqual([w.over, w.winner], [true, 0]);
+  assert.deepEqual([w.over, w.winner], [true, OURS]);
 });
 
 /** The nose gun is ready to fire at the ship ahead, and the batteries hold their fire. */

@@ -28,7 +28,7 @@ import type { GoalKind } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { NetMessage, StartInfo } from '../../src/online/protocol.ts';
-import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 
 // As src/pages/index.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
@@ -125,7 +125,7 @@ async function flownMission(won: boolean) {
   game.seating.setSides('pve');
   game.seating.setMission({ id: 'kraken', level: 'hard' });
   game.startMatch({ seed: 1 });
-  lose(game.world!, won ? THEIRS : OURS); // (side 1 is the Kraken's)
+  lose(game.world!, won ? THEIRS : OURS);
   p.tickUntil(() => game.state === 'over', 600);
 }
 
@@ -184,7 +184,7 @@ function towedHome(w: Fight, side: Side): void {
 }
 /** A wreck is towed into the central body. */
 function towedIntoTheBody(w: Fight): void {
-  w.towed = [OURS];
+  w.towed = [BLUE_TEAM];
   w.arena.place(w.wrecks[0], w.centralBody.x, w.centralBody.y);
 }
 const ENDS: [GoalKind, string, (w: Fight) => void][] = [
@@ -196,10 +196,10 @@ const ENDS: [GoalKind, string, (w: Fight) => void][] = [
       w.convoys[0].away = 3;
     },
   ],
-  ['tow', 'saved', (w) => towedHome(w, THEIRS)],
+  ['tow', 'saved', (w) => towedHome(w, ORANGE_TEAM)],
   ['tow', 'burned', towedIntoTheBody],
-  ['tug', 'towed', (w) => towedHome(w, OURS)],
-  ['tug', 'fleet-lost', (w) => lose(w, THEIRS)],
+  ['tug', 'towed', (w) => towedHome(w, BLUE_TEAM)],
+  ['tug', 'fleet-lost', (w) => lose(w, ORANGE_TEAM)],
 ];
 for (const [kind, how, ends] of ENDS)
   test(`a ${kind} of two teams is counted by what it is about, and once by how it ended: ${how}`, async () => {
@@ -212,7 +212,7 @@ for (const [kind, how, ends] of ENDS)
   });
 
 test('a tug of war that the second team wins is counted like one that the first wins', async () => {
-  await flownGoal('tug', (w) => towedHome(w, THEIRS));
+  await flownGoal('tug', (w) => towedHome(w, ORANGE_TEAM));
   assert.deepEqual(
     counted.filter((x) => x.startsWith('goal/')),
     ['goal/tug/towed'],

@@ -218,7 +218,7 @@ export interface PickView {
   name?: string;
   away?: boolean;
   /** ...and between two teams, which one they are in. */
-  side?: number;
+  side?: Side;
 }
 
 /** Melees between two teams: one's ships, as the host shows them, and the places of those that stay when it draws others. */

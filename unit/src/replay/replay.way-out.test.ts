@@ -52,14 +52,14 @@ test('a replay calls the way out at the same moment', () => {
     replay = new Replay(recording);
   for (let i = 0; i < 600; i++) replay.advance();
   assert.equal(hashWorld(replay.world), hashWorld(world));
-  assert.equal(replay.world.leaving, 0);
+  assert.equal(replay.world.leaving, OURS);
 });
 
 test('a snapshot has the way out', () => {
   const { world } = recorded(),
     other = fight();
   sendWorld(world, other);
-  assert.deepEqual([other.leaving, wayOutOf(other, OURS)], [0, wayOutOf(world, OURS)]);
+  assert.deepEqual([other.leaving, wayOutOf(other, OURS)], [OURS, wayOutOf(world, OURS)]);
 });
 
 test('a snapshot with a side that cannot be leaving is refused', () => {

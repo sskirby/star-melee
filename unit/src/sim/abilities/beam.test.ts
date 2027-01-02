@@ -27,7 +27,7 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Input, ProjectileAbility } from '../../../../src/config/types.ts';
 import { spawnProjectile } from '../../../../src/sim/projectile/projectile.ts';
 import { degrees, radians, toRadians } from '../../../../src/maths/angles.ts';
-import { OURS, sideNumber, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { OURS, ownSide, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 /** A Veiled Crescent, weightless, with an enemy 250 ahead, holding its key down for as long as `holds` says. */
 const lance = (options: Parameters<typeof duel>[2] = {}) => {
@@ -438,7 +438,7 @@ function twoGlows() {
   const w = new Fight(
       weightless,
       seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), {
-        sides: [OURS, THEIRS, sideNumber(2)],
+        sides: [0, 1, 2].map(ownSide),
       }),
       { seed: 2 },
     ),

@@ -77,7 +77,7 @@ test('in a duel the first ship of the fleet fights alone, without help from the 
   const { teamFleets, seats, help } = c.fight!;
   assert.deepEqual(
     [teamFleets.map((f) => f.map((s) => s.id)), seats.map((s) => s.side), help],
-    [[['iron_swarm'], ['iron_swarm']], [0, 1], undefined],
+    [[['iron_swarm'], ['iron_swarm']], [OURS, THEIRS], undefined],
   );
   endFight(c, { ours: [0], theirs: [5] });
   assert.deepEqual(c.state.fleet, [{ id: 'chrome_raider', crew: raider.crew }], 'the others are as they were');
@@ -116,7 +116,7 @@ test('raiders who took back a place that was won in a duel are fought by the who
   );
   arkAt(c, post);
   assert.equal(c.act(1), 'fight');
-  assert.deepEqual([c.fight!.seats.map((s) => s.side), !!c.fight!.help], [[0, 0, 1, 1], true]);
+  assert.deepEqual([c.fight!.seats.map((s) => s.side), !!c.fight!.help], [[OURS, OURS, THEIRS, THEIRS], true]);
 });
 
 test('a convoy that got away uncovers nothing and slows nobody', () => {
@@ -192,7 +192,10 @@ test('at most three of a side fight at once', () => {
     start: { ...shipped.start, metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') },
   });
   c.act(0);
-  assert.deepEqual([c.fight!.seats.map((s) => s.side), c.fight!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
+  assert.deepEqual(
+    [c.fight!.seats.map((s) => s.side), c.fight!.teamFleets[0].length],
+    [[OURS, OURS, OURS, THEIRS, THEIRS, OURS], 5],
+  );
   assert.deepEqual(
     c.fight!.seats.map((s) => !!s.empty),
     [false, false, false, false, false, true],

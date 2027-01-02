@@ -6,7 +6,7 @@ import { emblemOf } from '../../src/render/fx/power-up.ts';
 import { goalIntro, LAST_TEAM } from '../../src/melee/goals.ts';
 import { powerUpEffect } from '../../src/ui/kit/power-up-words.ts';
 import type { PowerUpKind } from '../../src/config/types.ts';
-import { THEIRS } from '../../src/sim/world/sides.ts';
+import { ORANGE_TEAM } from '../../src/sim/world/sides.ts';
 
 /** With ordinary spaces. */
 const plain = (s: string): string => s.replaceAll('\u00a0', ' ');
@@ -181,7 +181,7 @@ test('the modes tab says what lasts from one fight of a campaign to the next', a
 test('the modes tab names the team that attacks, after they are swapped', async () => {
   const p = await modes();
   p.game.seating.setSides('teams');
-  p.game.seating.setGoal({ attackers: THEIRS });
+  p.game.seating.setGoal({ attackers: ORANGE_TEAM });
   p.game.render();
   p.assertSays('how-to-play', 'Blue team brings 5 transports through');
 });

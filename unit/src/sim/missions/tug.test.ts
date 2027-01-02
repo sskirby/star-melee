@@ -16,7 +16,7 @@ import { near, readJson } from '../../../support/helpers.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { fight, beside, atGate, towedByEnemy } from './tug.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
-import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { NO_SIDE, OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -230,7 +230,7 @@ test('nobody comes in for the others any more in the step in which the wreck goe
     g = goalOf(w, OURS)!;
   w.arena.place(w.wreck, g.x, g.y);
   w.step();
-  assert.equal(w.towedBy, 0);
+  assert.equal(w.towedBy, OURS);
   playOut(w);
   assert.ok(!w.ships[2].alive);
 });
@@ -329,14 +329,14 @@ test('only the side that tows it home has a gate for a wreck that falls', () => 
 test('one that falls spirals down in a while and burns up', () => {
   for (const w of SIX_SEEDS.map(fallen)) {
     assert.ok(w.time > 20 && w.time < 60, `down after ${w.time} s`);
-    assert.equal(w.towedBy, -1);
+    assert.equal(w.towedBy, NO_SIDE);
   }
 });
 
 test('once a wreck has burned up, the others have won', () => {
   for (const w of SIX_SEEDS.map(fallen)) {
     playOut(w);
-    assert.deepEqual([w.over, w.winner], [true, 1]);
+    assert.deepEqual([w.over, w.winner], [true, THEIRS]);
   }
 });
 
@@ -376,14 +376,14 @@ test('a wreck that falls is saved by hooking it and towing it home, also with th
   w.arena.place(a, w.wreck.x, w.wreck.y + 60);
   run(w, 0.1);
   playOut(w);
-  assert.deepEqual([w.towedBy, w.winner], [0, 0]);
+  assert.deepEqual([w.towedBy, w.winner], [OURS, OURS]);
 });
 
 test('a wreck that falls is lost with nobody left to save it', () => {
   const w = fight({ falls: true });
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });
 
 test('a wreck that falls is not saved by leaving the fight', () => {
@@ -393,7 +393,7 @@ test('a wreck that falls is not saved by leaving the fight', () => {
   into(w, ...w.ships.slice(0, 2));
   lose(w, 2, 3);
   playOut(w);
-  assert.notEqual(w.winner, 0);
+  assert.notEqual(w.winner, OURS);
 });
 
 test('a gate to tow to is no gate that a ship comes through', () => {

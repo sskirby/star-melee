@@ -253,7 +253,7 @@ test('a rematch is about the same thing', async () => {
   toTheEnd(f);
   f.game.startMatch();
   assert.notEqual(f.game.world, f.w);
-  assert.equal(f.game.world!.convoys[0].side, 0);
+  assert.equal(f.game.world!.convoys[0].side, BLUE_TEAM);
 });
 
 test('a melee of everyone for themselves after a convoy has none', async () => {

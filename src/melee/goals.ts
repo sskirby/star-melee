@@ -83,7 +83,7 @@ export const GOALS: Readonly<Record<GoalKind, Goal>> = {
       },
     }),
     intro: ({ convoy }, attackers) =>
-      `${TEAM_NAMES[1 - attackers]} brings ${counted(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${toStop(convoy)}.`,
+      `${TEAM_NAMES[otherSide(attackers)]} brings ${counted(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${toStop(convoy)}.`,
     ending: { attackersWon: 'stopped', attackersLost: 'got-away' },
   },
   tow: {
@@ -93,7 +93,7 @@ export const GOALS: Readonly<Record<GoalKind, Goal>> = {
       tug: { side: otherSide(attackers), spec: tugs, falls: true, wins: toSave(goals.tow), burns: toBurn(goals.tow) },
     }),
     intro: ({ tow }, attackers) =>
-      `${TEAM_NAMES[1 - attackers]} has to save ${counted(toSave(tow), 'falling wreck')}. ${TEAM_NAMES[attackers]} wins if ${toBurn(tow)} ${toBurn(tow) === 1 ? 'burns' : 'burn'} up.`,
+      `${TEAM_NAMES[otherSide(attackers)]} has to save ${counted(toSave(tow), 'falling wreck')}. ${TEAM_NAMES[attackers]} wins if ${toBurn(tow)} ${toBurn(tow) === 1 ? 'burns' : 'burn'} up.`,
     ending: { attackersWon: 'burned', attackersLost: 'saved' },
   },
 };

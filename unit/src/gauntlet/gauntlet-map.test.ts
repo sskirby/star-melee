@@ -304,13 +304,13 @@ for (const { id } of gauntlet.missions) {
   test(`a fight of ${id} begins with the crew that the ship has left`, () => {
     const run = at('mission', { id }),
       [me] = stopWorld(config.game, run.start).ships;
-    assert.deepEqual([me.crew, me.cfg.id, me.side], [run.crew, talon.id, 0]);
+    assert.deepEqual([me.crew, me.cfg.id, me.side], [run.crew, talon.id, OURS]);
   });
 }
 
 test('in a convoy raid the player is the one who attacks', () => {
   const [convoy] = worldAt('mission', { id: 'convoy' }).convoys;
-  assert.equal(convoy.side, 1);
+  assert.equal(convoy.side, THEIRS);
   assert.deepEqual([convoy.count, convoy.wins], [gauntlet.convoy.transports, gauntlet.convoy.stop]);
 });
 

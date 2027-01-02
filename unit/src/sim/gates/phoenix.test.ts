@@ -7,6 +7,7 @@ import { shipsToCome } from '../../../../src/sim/world/fleets.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, hold } from '../arena.ts';
 import { fight, lose, back, untilNext } from './phoenix.set-up.ts';
+import { THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
@@ -35,7 +36,7 @@ test('it comes back even if there is no other ship left', () => {
 test('it comes back only once', () => {
   const w = back([A]);
   lose(w);
-  assert.deepEqual(w.sidesLeft(), [1]);
+  assert.deepEqual(w.sidesLeft(), [THEIRS]);
 });
 
 test('the rest of the fleet comes after it', () => {

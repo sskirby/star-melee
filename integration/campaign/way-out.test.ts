@@ -71,12 +71,12 @@ test('after a tap, holding the retreat key still calls the way out', async () =>
   const { p, world } = await flown();
   tapRetreat(p);
   p.holdFor('KeyQ', 70);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
 });
 
 test('holding the retreat key calls the way out, and the screen counts down to the gate', async () => {
   const { p, world } = await retreating();
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   assert.match(p.text('hold-clock'), /^Gate opens in \d s$/);
 });
 
@@ -160,7 +160,7 @@ test("the key works with the ark's list open, which goes as it is in the place o
   p.tick(20);
   assert.ok(p.shows('btn-retreat'));
   p.tick(60);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   p.up('KeyQ');
   p.press('KeyE');
   assert.doesNotMatch(p.text('ark-bar'), /No reserve left/);
@@ -207,7 +207,7 @@ test('a crew that flies can be called back, by the button too, and flies there b
   assert.ok(p.shows('btn-retreat') && !p.shows('btn-ark'));
   assert.ok(p.game.holdButton('retreat'));
   p.tick(70);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   p.tick(60 * 40);
   assert.match(p.text('over'), /You got away/);
 });

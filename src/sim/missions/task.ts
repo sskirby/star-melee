@@ -11,7 +11,7 @@ export interface Task {
   side(world: World): Side | undefined;
   /** Does beating the others not win the fight? */
   mustBeDone(world: World): boolean;
-  /** Who has won by it, -1 if it was lost for everyone, or undefined if it didn't decide the fight. */
+  /** Who has won by it, `NO_SIDE` if it was lost for everyone, or undefined if it didn't decide the fight. */
   wonBy(world: World): Side | undefined;
   /** Can it not be done any more, whoever is left? (Without this: that never happens, or ends the fight by itself.) */
   hasFailed?(world: World): boolean;

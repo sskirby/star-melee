@@ -103,7 +103,7 @@ test('a transport that is stopped leaves through a gate of those who did it', ()
   damageTransport(w, w.transports[0], spec.hp - 1);
   w.drainEvents();
   damageTransport(w, w.transports[0], 1);
-  assert.deepEqual([w.sides[w.gates.at(-1)!.player], eventsOf(w, 'gate').length], [0, 1]);
+  assert.deepEqual([w.sides[w.gates.at(-1)!.player], eventsOf(w, 'gate').length], [OURS, 1]);
   run(w, 0.1);
   assert.equal(w.transports.length, 0);
 });
@@ -125,7 +125,7 @@ test('the last one stopped with nobody left to have it ends nothing by itself', 
   run(w, w.dt);
   assert.equal(w.decided, false);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });
 
 /** A transport has just come in, and what was heard as it did has been heard. */
@@ -137,7 +137,7 @@ function justIn(): Fight {
 }
 
 test('a gate is heard when a transport comes in', () => {
-  assert.deepEqual(gatesHeard(justIn()), [1]);
+  assert.deepEqual(gatesHeard(justIn()), [THEIRS]);
 });
 
 test('a gate is heard when a transport gets away', () => {
@@ -145,7 +145,7 @@ test('a gate is heard when a transport gets away', () => {
   w.drainEvents();
   atExit(w);
   run(w, w.dt);
-  assert.deepEqual(gatesHeard(w), [1]);
+  assert.deepEqual(gatesHeard(w), [THEIRS]);
 });
 
 test('claws, light walls, drones and gates know a transport as they do a platform', () => {
@@ -155,7 +155,7 @@ test('claws, light walls, drones and gates know a transport as they do a platfor
   assert.equal(transportsFor(w, w.ships[2]), 0);
 });
 
-/** A transport of side 1 that has come in and all but stands still, and a ship of each side. */
+/** A transport of theirs that has come in and all but stands still, and a ship of each side. */
 function standing(fleet: ShipConfig[], hp: number): Fight {
   return new Fight(weightless, seated(fleet, { sides: [OURS, THEIRS] }), {
     seed: 1,
@@ -163,7 +163,7 @@ function standing(fleet: ShipConfig[], hp: number): Fight {
   });
 }
 
-/** The ship of `side` has sent its swarmers at a transport of side 1 right beside it, and they have had six seconds. */
+/** The ship of `side` has sent its swarmers at a transport of theirs right beside it, and they have had six seconds. */
 function swarmed(side: Side) {
   const hive = byId('hive_kraken'),
     w = standing([hive, hive], 100);
@@ -268,7 +268,7 @@ test('without an escort it is over once no transport is under way', () => {
     run(w, 0.1);
   }
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, true, 0, 3]);
+  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, true, OURS, 3]);
 });
 
 /** Both transports of a convoy have come and gone, the first of them stopped or not. */
@@ -302,7 +302,7 @@ test('once nobody is left to stop them the escort has won, with transports still
   stop(w);
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, false, 1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, THEIRS]);
   assert.equal(w.convoys[0].sent, 1, 'and no more come in');
 });
 

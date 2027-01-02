@@ -16,6 +16,7 @@ import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { config, destroy, put, until, sendWorld, stillAsteroid, steps } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { shower, fight, asteroidAt } from './ward.set-up.ts';
+import { NO_SIDE } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -198,7 +199,7 @@ test('with all of our ships lost it is lost too', () => {
   const w = fight({ change: NO_ASTEROIDS });
   destroy(w, w.ships[0]);
   until(w, () => w.over);
-  assert.deepEqual([w.winner, w.decided], [-1, false]);
+  assert.deepEqual([w.winner, w.decided], [NO_SIDE, false]);
 });
 
 const heavyShower = () => fight({ theme: shower(config, 'high', 4, 3) });

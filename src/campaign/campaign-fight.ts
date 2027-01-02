@@ -60,7 +60,7 @@ const POD_SEED = 0x90d5;
 /** The same for which beaten ship is towed home. */
 const TOW_SEED = 0x70ed;
 
-/** What a fight starts with: the player's side is 0, and player 0 flies the first ship. */
+/** What a fight starts with: the players are on the side `OURS`, and player 0 flies the first ship. */
 export interface CampaignFight {
   /** Who sits where: the player's wing, theirs, and then an empty seat for a ship that the ark sends in early, if one is left for it, and the rebels. */
   seats: (Seat & { side: Side; skill: Skill })[];

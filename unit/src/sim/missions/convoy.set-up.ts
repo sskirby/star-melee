@@ -14,7 +14,7 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 const SIDES = [OURS, OURS, THEIRS];
 
-/** Two ships after a convoy of side 1, with one ship to escort it. Nobody is hurt, unless they are to be. */
+/** Two ships after a convoy of theirs, with one ship to escort it. Nobody is hurt, unless they are to be. */
 export function fight(count = 3, { seed = 2, theirs = [B], ours = [A, B], spec = campaign.convoys } = {}): Fight {
   const teamFleets = [ours, theirs],
     w = new Fight(weightless, teamSeats(teamFleets, SIDES), {

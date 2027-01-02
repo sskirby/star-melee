@@ -7,7 +7,7 @@ import { byId, duel, stillShot } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { together } from '../../../src/online/foresight.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { NO_SIDE } from '../../../src/sim/world/sides.ts';
+import { NO_SIDE, THEIRS } from '../../../src/sim/world/sides.ts';
 import { placePlatforms } from '../../../src/sim/hazards/platform.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import type { SimEvent } from '../../../src/sim/world/entities.ts';
@@ -457,7 +457,7 @@ test('while no word comes the fight goes on for a moment, and then waits', async
 function loseEnemies(r: Room): void {
   for (const g of [r.host, r.guest])
     for (const s of g.world!.ships)
-      if (s.side) {
+      if (s.side === THEIRS) {
         s.invuln = 0;
         g.world!.damageShip(s, 1000);
       }

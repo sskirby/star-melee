@@ -507,5 +507,5 @@ test('the fight is lost with the last ship of the fleet and of the rebels', () =
     destroy(w, w.ships[rebel]);
   }
   run(w, game.match.endDelay + 0.5);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });

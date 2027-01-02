@@ -13,7 +13,7 @@ import { arkAt } from './ark.set-up.ts';
 import { crews, endFight } from './fight-result.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
-import { OURS } from '../../../src/sim/world/sides.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -75,7 +75,7 @@ test('who is shot down on the way out is lost', () => {
   into(w, a);
   destroy(w, b);
   playOut(w);
-  assert.deepEqual([w.over, w.winner, crewLeft(w, OURS).slice(0, 2)], [true, 1, [a.crew, 0]]);
+  assert.deepEqual([w.over, w.winner, crewLeft(w, OURS).slice(0, 2)], [true, THEIRS, [a.crew, 0]]);
 });
 
 test('the ships that never came in stay with the fleet', () => {

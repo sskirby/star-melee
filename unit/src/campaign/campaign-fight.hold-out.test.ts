@@ -41,7 +41,7 @@ test('a fight that is decided just before the time is up is not one that was hel
   run(w, 0.1);
   assert.equal(holdText(w), '', 'and the clock is gone');
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, false, 0]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, OURS]);
 });
 
 test('a fight that nobody has to last ends as ever, whoever comes in late', () => {

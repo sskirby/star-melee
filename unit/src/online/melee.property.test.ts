@@ -15,7 +15,7 @@ import { sideSizes } from '../../../src/melee/fleets.ts';
 import { GOAL_KINDS } from '../../../src/melee/goals.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
-import { BLUE_TEAM, sideNumber } from '../../../src/sim/world/sides.ts';
+import { OURS, sideNumber } from '../../../src/sim/world/sides.ts';
 
 /** (Fewer ships: each case makes new games.) */
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 12) };
@@ -296,7 +296,7 @@ class Party {
  */
 function endMatch({ world, seating }: FakeGame): void {
   const { ships } = world!;
-  outOfShips(world!, ...(seating.inMission ? ships.filter((s) => s.side === BLUE_TEAM) : ships.slice(1)));
+  outOfShips(world!, ...(seating.inMission ? ships.filter((s) => s.side === OURS) : ships.slice(1)));
 }
 
 // ---------------------------------------------------------------- what must hold once all is quiet

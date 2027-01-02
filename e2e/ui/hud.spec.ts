@@ -2,7 +2,7 @@
 // Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.*.spec.ts.
 import { test, expect, noPixels, openGame, safeAreaInsets, sidesOf, startCrowd, tick } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
-import { BLUE_TEAM } from '../../src/sim/world/sides.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 /** A duel that stands still, with no rocks and nothing drawn. */
 async function still(page: Page, humans = [true, true]) {
@@ -46,7 +46,7 @@ const protecting = (page: Page, away: number, inView: boolean) =>
       k.hud.update();
       return out;
     },
-    [away, inView, BLUE_TEAM] as const,
+    [away, inView, OURS] as const,
   );
 
 /** Where the arrow of the pointer points, for a power-up this many degrees round from the middle of the view, each in turn. */

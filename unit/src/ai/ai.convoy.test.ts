@@ -27,7 +27,7 @@ const B = byId('chrome_raider'),
   spec = campaign.convoys;
 
 /**
- * This ship and its like, one from each side, with a transport of side 1: the one of `side` is just below it, nose on it, the
+ * This ship and its like, one from each side, with a transport of theirs: the one of `side` is just below it, nose on it, the
  * other far away.
  */
 function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {

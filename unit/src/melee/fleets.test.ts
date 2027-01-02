@@ -29,37 +29,62 @@ const sided = (together: boolean, ...crowd: { human: boolean; side?: Side }[]) =
 };
 
 test('at one keyboard people start as partners, against the computers', () => {
-  assert.deepEqual(sided(true, person(), person(), computer(), computer()), [0, 0, 1, 1]);
-  assert.deepEqual(sided(true, person(), computer(), computer()), [0, 1, 0]);
-  assert.deepEqual(sided(true, person(), person()), [0, 1], 'but not with nobody to fight');
+  assert.deepEqual(sided(true, person(), person(), computer(), computer()), [
+    BLUE_TEAM,
+    BLUE_TEAM,
+    ORANGE_TEAM,
+    ORANGE_TEAM,
+  ]);
+  assert.deepEqual(sided(true, person(), computer(), computer()), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM]);
+  assert.deepEqual(sided(true, person(), person()), [BLUE_TEAM, ORANGE_TEAM], 'but not with nobody to fight');
   assert.deepEqual(
     sided(true, person(ORANGE_TEAM), person(), computer(BLUE_TEAM)),
-    [1, 1, 0],
+    [ORANGE_TEAM, ORANGE_TEAM, BLUE_TEAM],
     'the second comes to the first, wherever they are',
   );
 });
 
 test('online whoever comes joins the smaller team', () => {
-  assert.deepEqual(sided(false, person(), person(), person(), person()), [0, 1, 0, 1]);
-  assert.deepEqual(sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM), person()), [1, 1, 0]);
+  assert.deepEqual(sided(false, person(), person(), person(), person()), [
+    BLUE_TEAM,
+    ORANGE_TEAM,
+    BLUE_TEAM,
+    ORANGE_TEAM,
+  ]);
+  assert.deepEqual(sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM), person()), [
+    ORANGE_TEAM,
+    ORANGE_TEAM,
+    BLUE_TEAM,
+  ]);
 });
 
 test('sides that people chose stay as they are, however uneven, unless one is empty', () => {
-  assert.deepEqual(
-    sided(false, person(BLUE_TEAM), person(BLUE_TEAM), person(BLUE_TEAM), computer(ORANGE_TEAM)),
-    [0, 0, 0, 1],
-  );
+  assert.deepEqual(sided(false, person(BLUE_TEAM), person(BLUE_TEAM), person(BLUE_TEAM), computer(ORANGE_TEAM)), [
+    BLUE_TEAM,
+    BLUE_TEAM,
+    BLUE_TEAM,
+    ORANGE_TEAM,
+  ]);
   assert.deepEqual(
     sided(true, person(ORANGE_TEAM), computer(ORANGE_TEAM), computer(ORANGE_TEAM)),
-    [1, 1, 0],
+    [ORANGE_TEAM, ORANGE_TEAM, BLUE_TEAM],
     'a computer goes',
   );
-  assert.deepEqual(sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM)), [1, 0], 'or the last to come');
-  assert.deepEqual(sided(false, person(ORANGE_TEAM)), [1], 'nobody goes with nobody else there');
+  assert.deepEqual(
+    sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM)),
+    [ORANGE_TEAM, BLUE_TEAM],
+    'or the last to come',
+  );
+  assert.deepEqual(sided(false, person(ORANGE_TEAM)), [ORANGE_TEAM], 'nobody goes with nobody else there');
 });
 
 test('a computer makes way when a second person at the keyboard leaves its team two short', () => {
-  assert.deepEqual(sided(true, person(BLUE_TEAM), person(), computer(BLUE_TEAM), computer(ORANGE_TEAM)), [0, 0, 1, 1]);
+  assert.deepEqual(sided(true, person(BLUE_TEAM), person(), computer(BLUE_TEAM), computer(ORANGE_TEAM)), [
+    BLUE_TEAM,
+    BLUE_TEAM,
+    ORANGE_TEAM,
+    ORANGE_TEAM,
+  ]);
 });
 
 test('both teams have what the larger one would have without teams', () => {

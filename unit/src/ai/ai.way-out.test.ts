@@ -6,7 +6,7 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, put } from '../sim/arena.ts';
 import { fight } from '../sim/gates/way-out.set-up.ts';
-import { OURS } from '../../../src/sim/world/sides.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
@@ -16,7 +16,7 @@ test('computer pilots of that side fly to it, and those of the other go on fight
   callWayOut(w, OURS);
   for (const s of w.ships) s.invuln = 99;
   while (!w.over && w.time < 40) w.step(pilots.map((p) => p.update()));
-  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.flewOff)], [true, 1, [true, true, false, false]]);
+  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.flewOff)], [true, THEIRS, [true, true, false, false]]);
 });
 
 /**

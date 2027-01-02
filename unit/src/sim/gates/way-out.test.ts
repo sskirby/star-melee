@@ -12,7 +12,7 @@ import type { Fight } from '../../../../src/sim/fight.ts';
 import { byId, calm, destroy, eventsOf, run, playOut } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { fight, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
-import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { NO_SIDE, OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -67,7 +67,7 @@ test('nobody comes in to take the place of a ship that got away', () => {
 
 test('once all ships are away, the others have won', () => {
   const w = fightLeft();
-  assert.deepEqual([w.over, w.winner, w.decided, wayOutOf(w, OURS)], [true, 1, false, undefined]);
+  assert.deepEqual([w.over, w.winner, w.decided, wayOutOf(w, OURS)], [true, THEIRS, false, undefined]);
 });
 
 test('a gate that is opening closes again once the way out is called', () => {
@@ -105,14 +105,14 @@ test('those left behind can still win', () => {
   destroy(w, c, d);
   assert.ok(b.alive);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 0]);
+  assert.deepEqual([w.over, w.winner], [true, OURS]);
 });
 
 test('whoever is away wins when the last ships of both sides that are still there go at once', () => {
   const w = firstGone();
   destroy(w, ...w.ships.slice(1));
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 0], 'one of ours lives');
+  assert.deepEqual([w.over, w.winner], [true, OURS], 'one of ours lives');
 });
 
 const MIXED: ShipConfig[][] = [
@@ -126,7 +126,7 @@ test('nothing is won over a convoy that got no harm, by beating the others after
   run(w, 0.05);
   destroy(w, ...w.ships.slice(2));
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, -1]);
+  assert.deepEqual([w.over, w.winner], [true, NO_SIDE]);
 });
 
 test('nobody leaves any more once the fight is decided', () => {
@@ -136,7 +136,7 @@ test('nobody leaves any more once the fight is decided', () => {
   run(w, 0.05);
   into(w, a);
   playOut(w);
-  assert.deepEqual([a.alive, w.winner], [true, 0]);
+  assert.deepEqual([a.alive, w.winner], [true, OURS]);
 });
 
 /** The way out called with the enemy on every other side: only the way past the central body would be further from them. */
@@ -295,12 +295,12 @@ test('getting away from a fight that goes on to the end wins nothing', () => {
   openWayOut(w);
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, false, -1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, NO_SIDE]);
 });
 
 test('whoever leaves a convoy has not stopped it, and has lost', () => {
   const w = openWayOut(fight({ convoy: { side: THEIRS, count: 3, spec: campaign.convoys } }));
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, false, 1, 0]);
+  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, false, THEIRS, 0]);
 });

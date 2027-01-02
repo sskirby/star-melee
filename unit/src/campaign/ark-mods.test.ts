@@ -46,7 +46,7 @@ import type { FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
-import { OURS } from '../../../src/sim/world/sides.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -557,7 +557,7 @@ test('a seat is kept for each ship that a scramble may send', () => {
 /** How long after the first ship of a fight is lost the next is there, in seconds, and how long nothing hurts it. */
 function comesIn(mods: Record<string, number>): { after: number; safe: number } {
   const w = worldOf(game, helpWith(mods));
-  unhurt(w.ships.filter((s) => s.side));
+  unhurt(w.ships.filter((s) => s.side === THEIRS));
   destroy(w, w.ships[0]);
   w.step();
   const from = w.time;

@@ -8,7 +8,7 @@ import { openGame } from '../support/bare-game.ts';
 import type { Game } from '../../src/app/main.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { attackFlagship, near, play, playUntil, replayShows, shared } from '../support/scene-game.ts';
-import { BLUE_TEAM, ORANGE_TEAM } from '../../src/sim/world/sides.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS } from '../../src/sim/world/sides.ts';
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
 function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
@@ -193,7 +193,7 @@ const takenOver = shared(async () => {
   playUntil(k, () => k.startsIn > 0, 'its countdown begins', 600);
   play(k, 6);
   const [mine] = k.playersHere();
-  assert.ok(mine > 0 && k.world!.ships[mine].side === BLUE_TEAM);
+  assert.ok(mine > 0 && k.world!.ships[mine].side === OURS);
   return { ...fight, mine, before };
 });
 

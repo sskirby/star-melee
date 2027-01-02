@@ -65,14 +65,14 @@ test('ours who were lost before the time was up have not lasted', () => {
   const w = holdOut.fight();
   outOfShips(w, ...w.ships.filter((s) => s.side === OURS));
   playOut(w);
-  assert.deepEqual([w.winner, fightResultOf(w).task], [1, { kind: 'none' }]);
+  assert.deepEqual([w.winner, fightResultOf(w).task], [THEIRS, { kind: 'none' }]);
 });
 
 test('a tug of war that is decided by who is left says nothing of the wreck', () => {
   const w = tug.fight();
   outOfShips(w, ...w.ships.filter((s) => s.side === THEIRS));
   playOut(w);
-  assert.deepEqual([w.winner, fightResultOf(w).task], [0, { kind: 'none' }]);
+  assert.deepEqual([w.winner, fightResultOf(w).task], [OURS, { kind: 'none' }]);
 });
 
 test('a ship to protect that is still there when ours are lost is neither safe nor destroyed', () => {

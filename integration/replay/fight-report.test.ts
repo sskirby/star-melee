@@ -15,6 +15,7 @@ import type { Config } from '../../src/config/types.ts';
 import type { Recording } from '../../src/replay/replay.ts';
 import { Fight } from '../../src/sim/fight.ts';
 import { upgraded } from '../../src/fight-setup/upgrades.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 beforeEach(clearReports);
 
@@ -198,7 +199,7 @@ test('a call that a computer pilot fails over is made again before it thinks', a
   const { recording } = readFight(sent().fight!, p.game.config),
     again = playAgain(recording);
   assert.equal(recording.calls[0].step, recording.steps);
-  assert.deepEqual([again.world.leaving, again.world.gates], [0, p.game.world!.gates]);
+  assert.deepEqual([again.world.leaving, again.world.gates], [OURS, p.game.world!.gates]);
 });
 
 /** What comes out of a report of this recording. */

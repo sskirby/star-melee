@@ -155,7 +155,7 @@ function secondsHome(side: Side, [out, y]: [number, number], speed = 0): number 
   w.arena.place(s, w.wreck.x + way * 90, y);
   for (const one of [w.wreck, s]) Object.assign(one, { vx: way * speed, vy: 0 });
   towAlone(w, pilot, () => w.towedBy !== null || w.time >= 60);
-  assert.equal(w.towedBy, 0);
+  assert.equal(w.towedBy, OURS);
   return w.time;
 }
 

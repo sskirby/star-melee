@@ -74,7 +74,7 @@ test('the first wreck that is towed in decides nothing, and the next one drifts 
   const w = fight(TUG),
     [first] = w.wrecks;
   towIn(w, ORANGE_TEAM);
-  assert.deepEqual([w.decided, w.towed, w.wrecks.length], [false, [1], 1]);
+  assert.deepEqual([w.decided, w.towed, w.wrecks.length], [false, [ORANGE_TEAM], 1]);
   assert.notEqual(w.wrecks[0].id, first.id);
 });
 
@@ -114,7 +114,7 @@ test('the ship that tows a wreck through its gate turns as fast as ever again', 
   w.arena.place(wreck, gate.x, gate.y);
   w.arena.place(a, gate.x - 80, gate.y);
   run(w, 0.02);
-  assert.deepEqual([w.towed, a.towing], [[0], undefined]);
+  assert.deepEqual([w.towed, a.towing], [[BLUE_TEAM], undefined]);
 });
 
 for (const [who, both, winner] of [
@@ -136,7 +136,7 @@ test('a team without ships loses the tug of war, though it is ahead', () => {
   towIn(w, BLUE_TEAM);
   lose(w, BLUE_TEAM);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, ORANGE_TEAM]);
 });
 
 // ---------------------------------------------------------------- a convoy between two teams
@@ -171,7 +171,7 @@ for (const attackers of [BLUE_TEAM, ORANGE_TEAM]) {
       const w = fight({ kind: 'convoy', attackers });
       lose(w, side);
       playOut(w);
-      assert.deepEqual([w.over, w.winner], [true, 1 - side]);
+      assert.deepEqual([w.over, w.winner], [true, otherSide(side)]);
     });
 }
 
@@ -183,7 +183,7 @@ test('attackers whose last ship is lost as they stop the third transport have lo
   damageTransport(w, w.transports[0], 1e6);
   lose(w, BLUE_TEAM);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, ORANGE_TEAM]);
 });
 
 // ---------------------------------------------------------------- a tow job that the other team is there to stop
@@ -214,7 +214,7 @@ for (const attackers of [BLUE_TEAM, ORANGE_TEAM]) {
       const w = fight({ kind: 'tow', attackers });
       lose(w, side);
       playOut(w);
-      assert.deepEqual([w.over, w.winner], [true, 1 - side]);
+      assert.deepEqual([w.over, w.winner], [true, otherSide(side)]);
     });
 }
 
@@ -244,7 +244,7 @@ test('attackers whose last ship is lost as the second wreck burns up have lost',
   lose(w, BLUE_TEAM);
   burn(w);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, ORANGE_TEAM]);
 });
 
 test('only the defenders have a gate to tow a wreck to', () => {
@@ -322,7 +322,7 @@ test('the wrecks towed in so far are part of a saved world', () => {
     copy = fight(TUG);
   towIn(w, ORANGE_TEAM);
   sendWorld(w, copy);
-  assert.deepEqual([copy.towed, hashWorld(copy)], [[1], hashWorld(w)]);
+  assert.deepEqual([copy.towed, hashWorld(copy)], [[ORANGE_TEAM], hashWorld(w)]);
   copy.towed = [BLUE_TEAM];
   assert.notEqual(hashWorld(copy), hashWorld(w));
 });

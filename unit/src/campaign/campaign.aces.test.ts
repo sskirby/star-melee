@@ -18,7 +18,7 @@ import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
-import { OURS } from '../../../src/sim/world/sides.ts';
+import { OURS, type Side } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -62,7 +62,7 @@ function begun(col = 1, guards = 3, over: Partial<CampaignRules> = {}): Campaign
   Object.assign(c.state, { metal: 500, fleet: Array.from({ length: 4 }, () => ({ ...first })) });
   return c;
 }
-const sides = (c: Campaign): number[] => c.fight!.seats.filter((s) => !s.empty).map((s) => s.side);
+const sides = (c: Campaign): Side[] => c.fight!.seats.filter((s) => !s.empty).map((s) => s.side);
 
 for (const [level, ours] of [
   [0, 1],
@@ -75,7 +75,7 @@ for (const [level, ours] of [
     if (level) equip(c, { bays: level });
     c.act(0);
     assert.deepEqual(
-      [c.launches, c.wing.length, sides(c).filter((s) => !s).length, c.fight!.teamFleets[0].length],
+      [c.launches, c.wing.length, sides(c).filter((s) => s === OURS).length, c.fight!.teamFleets[0].length],
       [ours, ours, ours, 4],
     );
   });

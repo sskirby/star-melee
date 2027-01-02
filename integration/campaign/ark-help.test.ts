@@ -160,7 +160,7 @@ test('by touch the buttons of the crate and the reserve go by short names', asyn
 test('once the fleet retreats, the button of the reserve says that it stays home', async () => {
   const { p, world } = await askedByTouch();
   p.game.campaign.retreat();
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   assert.equal(p.text('btn-help-reserve'), 'Reserve stays home');
 });
 

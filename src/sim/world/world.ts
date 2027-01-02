@@ -73,7 +73,7 @@ export interface WorldOptions {
   /** How many hazards the arena has, or exactly which (default normal): scales `game` for this fight (src/sim/world/hazard-level.ts). */
   hazardLevel?: Hazards;
   /**
-   * Teams that share their ships: a list for each of two sides (every `Seat.side` is 0 or 1: src/sim/world/sides.ts), of which its players start with the first, in their order.
+   * Teams that share their ships: a list for each of two sides (src/sim/world/sides.ts), of which its players start with the first, in their order.
    * Whoever loses a ship flies the next that nobody of theirs has flown. Replaces `Seat.reserves`.
    */
   teamFleets?: readonly (readonly ShipConfig[])[];

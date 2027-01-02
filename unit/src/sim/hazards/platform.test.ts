@@ -30,7 +30,7 @@ import { ability, near, readJson } from '../../../support/helpers.ts';
 import type { Platform, Projectile, Ship } from '../../../../src/sim/world/entities.ts';
 import type { BeamAbility, ChannelAbility, Input, ShipConfig, Slot } from '../../../../src/config/types.ts';
 import { guarded } from './platform.set-up.ts';
-import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { OURS, ownSide, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -409,7 +409,7 @@ test('a fight is won while platforms are left, and they stand down', () => {
   standStill(w, 0.1);
   assert.equal(p.aim, 0);
   run(w, 5);
-  assert.deepEqual([w.over, w.winner, w.platforms.length], [true, 0, 1]);
+  assert.deepEqual([w.over, w.winner, w.platforms.length], [true, ownSide(0), 1]);
   assert.equal(crewLost(s), 0);
 });
 

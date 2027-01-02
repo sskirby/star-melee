@@ -16,6 +16,7 @@ import type { Json } from '../config/types.ts';
 import { ENTITY_KINDS, ENTITY_LISTS, LISTS, SAVED, countThings, numbersOf } from './world/things.ts';
 import { WorldFullError } from './world/world.ts';
 import type { World } from './world/world.ts';
+import { NO_SIDE } from './world/sides.ts';
 
 /** A saved world: JSON-safe, sent over the network as is. */
 export type WorldState = Record<string, Json>;
@@ -138,9 +139,9 @@ function checkSaved(world: World, state: WorldState): void {
   if (![null, ...world.sides].includes(state.leaving))
     throw new Error('a saved world that a side leaves which is not in it');
   if (![null, ...world.sides].includes(state.safeSide)) throw new Error('a saved world decided for nobody in it');
-  if (![null, -1, ...world.sides].includes(state.towedBy))
+  if (![null, NO_SIDE, ...world.sides].includes(state.towedBy))
     throw new Error('a saved world with a wreck towed by nobody in it');
-  if (![null, -1, ...world.ships.map((s) => s.side)].includes(state.winner))
+  if (![null, NO_SIDE, ...world.ships.map((s) => s.side)].includes(state.winner))
     throw new Error('a saved world with a winner who was not in it');
 }
 

@@ -58,7 +58,7 @@ async function onTheWay(ways: StopKind[], options?: Parameters<typeof menu>[1]):
 function end(p: BareGame, winner: Side, crew = 5): void {
   const world = p.game.world!;
   for (const s of world.ships)
-    if (s.side) s.alive = false;
+    if (s.side === THEIRS) s.alive = false;
     else Object.assign(s, { crew, invuln: 99 });
   world.endTimer = 0.5 * world.dt;
   const { step } = world;

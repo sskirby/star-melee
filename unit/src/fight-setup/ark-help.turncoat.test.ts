@@ -49,7 +49,7 @@ test("the nearest enemy ship fights for the ark's side from then on", () => {
   Object.assign(near, { x: ours.x + 300, y: ours.y });
   assert.ok(sendHelp(w, 'turncoat', help));
   assert.equal(w.ships[TURNED], near);
-  assert.deepEqual([near.side, near.player, near.alive], [0, TURNED, true]);
+  assert.deepEqual([near.side, near.player, near.alive], [OURS, TURNED, true]);
 });
 
 test('it goes on where it is, with the crew it has left', () => {
@@ -62,7 +62,7 @@ test('it goes on where it is, with the crew it has left', () => {
 
 test("its new friends don't shoot at it, nor it at them", () => {
   const { w, turned: s } = turned();
-  assert.deepEqual([w.enemyOf(s)?.side, w.enemyOf(w.ships[0])?.side], [1, 1]);
+  assert.deepEqual([w.enemyOf(s)?.side, w.enemyOf(w.ships[0])?.side], [THEIRS, THEIRS]);
 });
 
 test("a cloaked ship doesn't hear the codes: the next one does", () => {
@@ -81,7 +81,7 @@ test("the enemy's next ship comes in, as if it had lost the one that came over",
   const { w } = turned(),
     { waitSeconds } = w.game.match.gate;
   run(w, waitSeconds + 1);
-  assert.deepEqual([w.ships[2].alive, w.ships[2].side, w.ships[2].nth], [true, 1, 2]);
+  assert.deepEqual([w.ships[2].alive, w.ships[2].side, w.ships[2].nth], [true, THEIRS, 2]);
 });
 
 test('nobody comes in for it once it is lost', () => {
@@ -95,7 +95,7 @@ test('a fight is won once the last enemy comes over', () => {
   const w = fight([B, C]);
   lost(w.ships[3]);
   turned(w);
-  assert.deepEqual(w.sidesLeft(), [0]);
+  assert.deepEqual(w.sidesLeft(), [OURS]);
 });
 
 test('its seat is no place for a ship of the reserve', () => {
@@ -105,7 +105,7 @@ test('its seat is no place for a ship of the reserve', () => {
 test('a side with nobody but one that came over has lost', () => {
   const { w } = turned();
   lost(...w.ships.slice(0, 2));
-  assert.deepEqual(w.sidesLeft(), [1]);
+  assert.deepEqual(w.sidesLeft(), [THEIRS]);
 });
 
 test("it doesn't get out for a fleet that has to reach its gate", () => {

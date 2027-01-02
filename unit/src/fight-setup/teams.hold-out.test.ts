@@ -8,6 +8,7 @@ import { put, lose, playOut } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { wayOutOpen } from '../sim/missions/hold-out.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -27,7 +28,7 @@ test('whoever reaches the way out has won, with the crew it has', () => {
   flyOut(w, 0);
   lose(w, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.winner, resultOf(w).crew.slice(0, 2)], [true, 0, [crew, 0]]);
+  assert.deepEqual([w.over, w.winner, resultOf(w).crew.slice(0, 2)], [true, OURS, [crew, 0]]);
 });
 
 test('a shower comes from outside, whatever the arena would have had', () => {

@@ -12,7 +12,7 @@ import type { Input } from '../../../../src/config/types.ts';
 import { ability } from '../../../support/helpers.ts';
 import { byId, calm, crewLost, destroy, put, run, ships, wallAt, weightless, seated, sendWorld } from '../arena.ts';
 import { allies, launched } from './sides.set-up.ts';
-import { NO_SIDE, OURS, type Side, sideNumber, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { NO_SIDE, OURS, ownSide, type Side, sideNumber, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const FIRE: Partial<Input> = { primary: true, secondary: true };
 
@@ -50,7 +50,7 @@ test('without sides, every player is a side of their own', () => {
   });
   assert.deepEqual(
     w.ships.map((s) => s.side),
-    [0, 1, 2],
+    [0, 1, 2].map(ownSide),
   );
 });
 
@@ -179,7 +179,7 @@ test('a saved world keeps the sides', () => {
   loadWorld(w, savedAllies());
   assert.deepEqual(
     w.ships.map((s) => s.side),
-    [0, 0, 1],
+    [OURS, OURS, THEIRS],
   );
 });
 

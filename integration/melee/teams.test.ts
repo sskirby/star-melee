@@ -103,19 +103,19 @@ async function apart() {
 
 test('two people start as partners', async () => {
   const { game } = await partners();
-  assert.deepEqual(sides(game), [0, 0, 1, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
 });
 
 test("player 2's special key takes them over to the other team", async () => {
   const { p, game } = await apart();
-  assert.deepEqual(sides(game), [0, 1, 1, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   assertSays(panels(p)[1], 'Player 2', 'other team');
 });
 
 test('the last of a team cannot leave it with their key', async () => {
   const { p, game } = await apart();
   p.press('KeyG');
-  assert.deepEqual(sides(game), [0, 1, 1, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
 });
 
 test('the button that would take the last of a team away is off', async () => {
@@ -126,7 +126,7 @@ test('the button that would take the last of a team away is off', async () => {
 test('a computer goes over to the other team with its button, which leaves two against two', async () => {
   const { game } = await apart();
   game.seating.switchSide(2);
-  assert.deepEqual(sides(game), [0, 1, 0, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
   assert.deepEqual(budgetsOf(game), [120, 120]);
 });
 
@@ -154,6 +154,14 @@ test('three against one have as many points, with those given by hand on top', a
   game.seating.switchSide(1);
   assert.deepEqual(budgetsOf(game), [180, 180 + step]);
   assert.ok(game.seating.fleets[0].team.length >= 3);
+});
+
+/** Whether the mark beside a team's name on the menu is a diamond, as the rings of its ships are. */
+const hasDiamond = (p: BareGame, side: Side) => p.html(`data-side="${side}"`).includes('rotate-45');
+
+test('on the menu only the orange team is marked with a diamond', async () => {
+  const { p } = await teams();
+  assert.deepEqual([hasDiamond(p, BLUE_TEAM), hasDiamond(p, ORANGE_TEAM)], [false, true]);
 });
 
 /** Whether something in this team's panel is pressed in, as a ship that is kept is. */
@@ -343,7 +351,17 @@ test('two people against each other head a side each', async () => {
   game.startMatch();
   p.tick(2);
   assert.deepEqual(p.hudOrder(), [0, 1, 2, 3]);
-  assert.deepEqual(sides(game), [0, 1, 1, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
+});
+
+test('people on the orange team have their boxes on the left', async () => {
+  const { p, game } = await fightOfFour();
+  game.showMenu();
+  for (const i of [0, 2, 1, 3]) game.seating.switchSide(i); // (a team always keeps somebody)
+  game.startMatch();
+  p.tick(2);
+  assert.deepEqual(sides(game), [ORANGE_TEAM, ORANGE_TEAM, BLUE_TEAM, BLUE_TEAM]);
+  assert.deepEqual(p.hudOrder(), [0, 1, 2, 3]);
 });
 
 /** Two teams, of which the blue one has just won, with one of its ships lost. `names`: those of a team's ships. */
@@ -557,7 +575,7 @@ const said = (r: Room) => r.host.seating.crowd.map((p) => !!p.ready);
 
 test('online whoever comes joins the smaller team, and all see the same two', async () => {
   const r = await online(5);
-  assert.deepEqual(sides(r.host), [0, 1, 0, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
   assert.equal(r.watchers[2].online!.me, SPECTATOR);
   alike(r);
 });
@@ -588,7 +606,7 @@ test("a player cannot move another, nor change a budget or the other team's ship
   third.seating.stepSideBudget(BLUE_TEAM, 1);
   third.seating.rerollSide(ORANGE_TEAM);
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 1, 0]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM]);
   assert.deepEqual(budgetsOf(r.host), [120, 120]);
   assert.deepEqual(shipsOf(r.host), before);
 });
@@ -610,7 +628,7 @@ test('any player changes their own side', async () => {
   const { r, third } = await thirdPlayer();
   third.seating.switchSide(2);
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 1, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   alike(r);
 });
 
@@ -643,7 +661,7 @@ test('a ready, or a wish for other ships, that crosses new ones for the team cou
   third.seating.switchSide(2);
   r.settle();
   assert.equal(shipsOf(r.host)[0], drawn);
-  assert.deepEqual([sides(r.host), !!r.host.seating.crowd[2].ready], [[0, 1, 0], false]);
+  assert.deepEqual([sides(r.host), !!r.host.seating.crowd[2].ready], [[BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM], false]);
   alike(r);
 });
 
@@ -692,7 +710,10 @@ test('when a player leaves two teams the others are asked again, and nothing sta
   assert.deepEqual(said(r), [true, false, true, true]);
   r.guest.leaveOnline();
   r.settle();
-  assert.deepEqual([r.host.state, sides(r.host), said(r)], ['menu', [0, 0, 1], [false, false, false]]);
+  assert.deepEqual(
+    [r.host.state, sides(r.host), said(r)],
+    ['menu', [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM], [false, false, false]],
+  );
   for (const g of r.watchers) assert.deepEqual(menu(g), menu(r.host));
 });
 
@@ -720,7 +741,7 @@ test('during a match nobody changes the teams, whatever they ask', async () => {
   r.settle();
   assert.deepEqual(
     [shipsOf(r.host), sides(r.host), r.host.seating.sides, r.host.seating.keptOf(r.host.seating.fleets[1])],
-    [before, [0, 1, 0], 'teams', []],
+    [before, [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM], 'teams', []],
   );
 });
 
@@ -768,7 +789,7 @@ test('whoever watches has the teams of the match that starts, though the menu th
   r.run(10);
   assert.deepEqual(
     [late.state, late.seating.sides, shipsOf(late), late.world!.sides],
-    ['playing', 'teams', shipsOf(r.host), [0, 1, 0, 1]],
+    ['playing', 'teams', shipsOf(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]],
   );
 });
 
@@ -850,7 +871,7 @@ test('all four of two teams fly in the same fight, on every screen', async () =>
   const r = await fourInAFight();
   for (const g of all(r)) {
     assert.equal(g.state, 'playing');
-    assert.deepEqual(g.world!.sides, [0, 1, 0, 1]);
+    assert.deepEqual(g.world!.sides, [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
     assert.equal(g.world!.teamed, true);
   }
 });
@@ -877,7 +898,7 @@ test('a match of two teams can be had again as it was until a team is redrawn', 
   assert.equal(r.host.online!.sameAgain, true);
   r.host.seating.rerollSide(BLUE_TEAM);
   assert.equal(r.host.online!.sameAgain, false, 'the teams have changed');
-  assert.deepEqual(sides(r.host), [0, 1, 0, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
 });
 
 test('whoever comes into a match of two teams watches the same fight', async () => {
@@ -888,7 +909,10 @@ test('whoever comes into a match of two teams watches the same fight', async () 
   r.watch(late);
   r.settle();
   r.run(60);
-  assert.deepEqual([late.state, late.world!.teamed, late.world!.sides], ['playing', true, [0, 1, 0]]);
+  assert.deepEqual(
+    [late.state, late.world!.teamed, late.world!.sides],
+    ['playing', true, [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM]],
+  );
   assert.ok(Math.abs(late.world!.time - r.host.world!.time) < 1);
   pause(r.host);
   r.runUntil(() => allPaused(r), 'all stand still at the same step');
@@ -902,7 +926,7 @@ async function joinedInPlaceOfAComputer() {
   r.host.online!.melee!.addComputer();
   r.host.seating.changeSide(3);
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 1, 0, 0]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, BLUE_TEAM]);
   await addWatcher(r);
   return r;
 }
@@ -912,7 +936,7 @@ test('a person who comes in place of a computer joins its team', async () => {
   assert.deepEqual(
     [sides(r.host), r.host.seating.crowd.map((p) => p.human)],
     [
-      [0, 1, 0, 0],
+      [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, BLUE_TEAM],
       [true, true, false, true],
     ],
   );
@@ -922,7 +946,7 @@ test('when a person goes no team is left empty', async () => {
   const r = await joinedInPlaceOfAComputer();
   r.guest.leaveOnline();
   r.settle();
-  assert.deepEqual(r.host.seating.crowd.map((p) => p.side).toSorted(), [0, 0, 1]);
+  assert.deepEqual(r.host.seating.crowd.map((p) => p.side).toSorted(), [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
 });
 
 /** The teams and sides as this browser has them. */
@@ -1010,10 +1034,10 @@ async function withComputer() {
 
 test('a guest goes over to the other team with their key', async () => {
   const { p, host, r } = await withComputer();
-  assert.deepEqual(sides(p.game), [0, 1, 1]);
+  assert.deepEqual(sides(p.game), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   p.press('KeyG');
   r.settle();
-  assert.deepEqual(sides(host), [0, 0, 1]);
+  assert.deepEqual(sides(host), [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
   assert.equal(pilots(p).length, 3);
 });
 

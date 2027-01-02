@@ -179,7 +179,7 @@ export function teamScore(team: string[], shipById: (id: string) => Scored | und
 /** A sum of scores, as shown: decimal scores add up with rounding noise (20.1 + 21.2 + 19.3 is 60.599999999999994). */
 export const scoreText = (score: number): string => String(Number(score.toPrecision(12)));
 
-/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
+/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players didn't do what their mission was, though they still have a ship. */
 export interface DuelResult {
   crew: number[];
   failed?: true;
