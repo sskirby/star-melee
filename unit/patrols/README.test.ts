@@ -9,17 +9,21 @@ const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const patrols = readdirSync(new URL('.claude/skills/', root)).filter((name) => name.startsWith('patrol-'));
 const skillOf = (patrol: string) => `.claude/skills/${patrol}/SKILL.md`;
 
-/** The rows of the table of patrols, each by the skill that it links to. */
-const rows = new Map(
-  read('patrols/README.md')
-    .split('\n')
-    .flatMap((line) => {
-      const skill = /^\| \[.*?\]\(\.\.\/\.claude\/skills\/(.*?)\/SKILL\.md\)/.exec(line);
-      return skill ? [[skill[1], line] as const] : [];
-    }),
-);
+/** The rows of the table of patrols, and the skill that each links to. */
+const rows = read('patrols/README.md')
+  .split('\n')
+  .flatMap((line) => {
+    const skill = /^\| \[.*?\]\(\.\.\/\.claude\/skills\/(.*?)\/SKILL\.md\)/.exec(line);
+    return skill ? [{ patrol: skill[1], line }] : [];
+  });
 
-/** The files and folders of this repository that a text names between backticks, and the tools in its commands. Not patterns (`*`) or gaps to fill in (`<name>`). */
+/** The labels that the links of a patrol's row look for. */
+const labelsLinked = (patrol: string) => {
+  const { line } = rows.find((row) => row.patrol === patrol)!;
+  return [...decodeURIComponent(line).matchAll(/label:"(.*?)"/g)].map((m) => m[1].replaceAll('+', ' '));
+};
+
+/** The files and folders of this repository that a text names between backticks, and the tools in its commands. Not patterns (`*`) or gaps to fill in (`<name>`), nor names without a folder. */
 const pathsIn = (text: string) => {
   const quoted = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   return [
@@ -28,19 +32,19 @@ const pathsIn = (text: string) => {
   ];
 };
 
-test('every patrol has a row in the table, and every row a patrol', () => {
-  assert.deepEqual([...rows.keys()].sort(), patrols.sort());
+test('every patrol has one row in the table, and every row a patrol', () => {
+  assert.deepEqual(rows.map((row) => row.patrol).sort(), patrols.sort());
 });
 
 for (const patrol of patrols) {
   const label = patrol.replace('patrol-', 'patrol: ').replaceAll('-', ' ');
 
-  test(`${patrol}: its row links to what has the label that its skill puts on its work`, () => {
+  test(`${patrol}: its skill says which label its work gets`, () => {
     assert.ok(read(skillOf(patrol)).includes(`Your label is \`${label}\`.`), label);
-    assert.ok(
-      decodeURIComponent(rows.get(patrol)!).includes(`label:"${label.replaceAll(' ', '+')}"`),
-      rows.get(patrol),
-    );
+  });
+
+  test(`${patrol}: its row links to the pull requests and the issues with its label`, () => {
+    assert.deepEqual(labelsLinked(patrol), [label, label]);
   });
 
   test(`${patrol}: only starts when it is told to`, () => {
@@ -49,7 +53,7 @@ for (const patrol of patrols) {
 }
 
 for (const file of ['patrols/README.md', ...patrols.map(skillOf)])
-  test(`${file} names only files that exist`, () => {
+  test(`${file} names only paths that exist`, () => {
     const missing = pathsIn(read(file)).filter((path) => !existsSync(new URL(path, root)));
     assert.deepEqual(missing, []);
   });

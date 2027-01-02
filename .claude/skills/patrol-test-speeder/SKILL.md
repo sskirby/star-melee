@@ -41,6 +41,7 @@ Check how they are shared between the browser (e2e) tests and the unit and integ
 - Never remove, skip, loosen or shorten a test to save time unless another test covers the same behaviour, and show that it does: undo the code it covers and see the other test fail. Don't add retries or raise time
   limits. Any choice about giving up coverage is the owner's.
 - Measure the same tests before and after, more than once, and on CI too. If the gain is lost in the noise, drop the change, log it as tried, and stop there.
+- You may merge only changes to tests and tooling yourself. Everything else waits for the owner.
 - If the pull request has to wait for the owner, put it to them with the measured gain.
 
 ## Afterwards

@@ -14,6 +14,8 @@ easier to make, not that files are shorter. Be on the lookout for concepts and a
 Notes to read: `architecture-patrol.md` (its list of what to do next, the owner's decisions and the log), `patrol.md`, `architecture-review.md` and `readability.md` (how the owner wants code to read). Read "Code
 that reads well" in `CLAUDE.md` and `.claude/rules/words.md` above all.
 
+If an earlier pull request of this patrol is still open, finish that one instead of starting another.
+
 ## Look
 
 - Fetch the whole git history. Measure what has changed since last week: size, how often a file changes and how many files change with it, how often it causes bugs (types of pull requests in
@@ -26,7 +28,7 @@ that reads well" in `CLAUDE.md` and `.claude/rules/words.md` above all.
   last week. Most of what it lists is fine, as flags that are independent of each other are no fault. The cases known so far are in `architecture-patrol.md`.
 - **Code that repeats what a shared helper or UI piece already does, in other words.** Read what was merged since last week against the shared helpers, wherever they are now: `CLAUDE.md` names them (`src/maths/`,
   `src/sim/space/`, `src/ui/kit/`, the hull parts in `src/render/models/`), and the test helpers are in `unit/support/`, `integration/support/`, `e2e/support/` and beside the tests. `mise run lint`
-  (`tools/lint.ts`) finds the plain cases, so look for what it can't match: the same idea written another way, a class list copied between screens, a small function written again under another name. A few such places
+  (`tools/lint/lint.ts`) finds the plain cases, so look for what it can't match: the same idea written another way, a class list copied between screens, a small function written again under another name. A few such places
   may be put right in one small pull request besides the week's refactor, under the same rules. If one plain form keeps coming back, propose a rule for it to the owner: it changes a check, so its pull request waits.
 - **Concepts that have grown too big:** a class or type that does several jobs. Signs: many fields of which each method uses only a few, many optional fields that only go together in certain cases, section headings
   inside a class, a name that no longer says what it is, special cases for one kind of thing in code for all kinds.

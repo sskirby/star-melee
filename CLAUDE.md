@@ -374,7 +374,7 @@ when a PR is ready, and what to do after the merge, when the live site fails its
 
 ## Patrols
 
-Agents that run every night or week, each by its skill in `.claude/skills/patrol-*/`. `patrols/README.md` lists them, has the rules they share and says how to change one. Move a file that a skill names, and the skill changes too (`unit/patrols/README.test.ts`).
+Agents that run every night or week, each by its skill in `.claude/skills/patrol-*/`. `patrols/README.md` lists them, has the rules they share and says how to change one. A change to what one may do or does waits for the owner, unless they asked for it. Move a file whose path a skill names, and the skill changes too (`unit/patrols/README.test.ts`).
 
 ## Trying the game in a browser
 

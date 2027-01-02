@@ -14,6 +14,8 @@ clear cases. Nothing may change in how the game plays, looks or sounds.
 Notes to read: `cold-reader.md` (how it works, the owner's words, the log), `patrol.md`, `readability.md`, `sim-words.md` and `one-word.md`. Read "Code that reads well" in `CLAUDE.md` and `.claude/rules/words.md`
 above all. Start no agents but the one reader and those of the review.
 
+If an earlier pull request of this patrol is still open, finish that one instead of starting another.
+
 ## What to read
 
 - `/mnt/project-files/cold-reader/pick.mjs` chooses it and remembers what was read, in `read.json`, so that no function is read twice unless its code has changed. Its first lines say how to use it. Check out the
@@ -41,6 +43,7 @@ tonight's date, worst first.
 - Never rename by yourself what players read, fields of `config/`, saved data, messages between players, names under which events are counted, keys in the browser's storage, or what pilots written by others see. If one
   of those is the worst inconsistency, ask the owner with a decision card, one at most waiting at a time.
 - The recorded fights must pass unchanged, and no `PROTOCOL_VERSION` goes up. Names and comments alone get one Sonnet reviewer, who is told that any change in behaviour is a finding.
+- A bug you find on the way becomes an issue: don't fix it here.
 - Take out of `findings.md` what is mended or wasn't so.
 
 You may merge this work yourself, by the rules for every patrol. A change that a player could notice is a surprise: bring it to the owner.

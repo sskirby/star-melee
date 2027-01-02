@@ -21,7 +21,7 @@ Notes to read: `patrol.md`, `health-log.md`, `flaky-tests.md` and `sentry-querie
 5. **Pull requests that are stuck:** open, not drafts, red or in conflict with `main`, untouched for 12 hours and not waiting on the owner. Also tickets left behind on the merge queue's issue (292).
 6. **The nightly and timed workflows** (such as `.github/workflows/leaderboard-check.yml`): did they run and pass?
 7. **Live errors in Sentry,** with the queries in `sentry-queries.md`: production errors first seen in the last day, and known ones that suddenly happen much more. Leave out the expected noise listed there. For a new
-   error, find the likely cause in the code. If the error came with a fight (its "game" context says "recording: sent"), run `node tools/replay-fight.ts <the issue's short id>`, which plays that fight again to the
+   error, find the likely cause in the code. If the error came with a fight (its "game" context says "recording: sent"), run `node tools/fights/replay-fight.ts <the issue's short id>`, which plays that fight again to the
    step that failed.
 8. **Frame rates and page loads in Sentry,** with the same note: compare with its baseline and the health log. Look for a drop across many matches or a whole browser, or after a certain release, not for one slow match
    or for slowness that is already known there. Few matches prove little: say nothing about fewer than ten.

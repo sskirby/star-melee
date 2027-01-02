@@ -13,6 +13,8 @@ the models themselves change. Each week, find where online play and the models h
 
 Notes to read: `tla-patrol.md` (the last commit checked, traps, the log), `patrol.md` and `online-play.md`. Read `tla/README.md` too.
 
+If an earlier pull request of this patrol is still open, finish that one instead of starting another.
+
 ## Is there anything to do?
 
 - Fetch the whole git history. List the commits on `main` since the last commit checked that touch what the models cover: the files that `CLAUDE.md` names under "Online messages" and those
@@ -30,7 +32,7 @@ Notes to read: `tla-patrol.md` (the last commit checked, traps, the log), `patro
 
 - Change the models, their cfg files and `tla/README.md` in one pull request. The README describes the models only, never bugs found. Keep the models small: a new behaviour that makes one much
   slower goes in a cfg of its own. CI's wait should stay under two minutes.
-- Run every model you changed (`node tools/tla.ts <Module.name>`). For each new behaviour, break a copy of the model on purpose and see that a property fails.
+- Run every model you changed (`node tools/testing/tla.ts <Module.name>`). For each new behaviour, break a copy of the model on purpose and see that a property fails.
   Every cfg must be in the list in `.github/workflows/test.yml` (`unit/ci.test.ts` checks this). A change to that list waits for the owner, as all of the workflows do.
 - If a model, once right, shows a real bug in the game: make it happen in a test on the real code first. Fix it with that test in a pull request of its own if it is small and clear, following
   `CLAUDE.md` for online play, or open an issue.

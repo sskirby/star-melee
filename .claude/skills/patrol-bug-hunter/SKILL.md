@@ -28,7 +28,7 @@ as many new ones.
 ## Hunt
 
 For about an hour at most: read the code of that part, and play it, with throwaway scripts on the real game in Node (`integration/support/bare-game.ts`, `unit/src/sim/arena.ts`, `unit/src/online/room.ts`) and in a
-headless browser (`tools/verify-kit.ts`). Try what players do and tests don't: odd orders of events, pauses, rematches, slow or lost connections, small screens, extreme ships and tweaks. A bug counts only once
+headless browser (`tools/pictures/verify-kit.ts`). Try what players do and tests don't: odd orders of events, pauses, rematches, slow or lost connections, small screens, extreme ships and tweaks. A bug counts only once
 you have made it happen. Leave out matters of taste. Skip anything already among the open issues labelled `backlog` or in an open pull request.
 
 ## On an iPhone too
