@@ -193,17 +193,17 @@ onEachDevice(({ device, look, message }) => {
   /** The service has a run for one and one for two today, with nobody on their lists. */
   const runsOfToday = async (page: Page) => {
     const opponents = [
-      'formic_breaker',
+      'chain_breaker',
       'torch_corvette',
       'variable_kestrel',
-      'grid_lightjet',
+      'grid_racer',
       'red_marlin',
       'teardrop_probe',
-      'golden_improbability',
+      'golden_longshot',
       'zealot_lantern',
     ];
     const forOne = { day: 20811, seed: 3, ship: 'chrome_raider', opponents };
-    const forTwo = { ...forOne, partner: 'golden_improbability', opponents: opponents.flatMap((id) => [id, id]) };
+    const forTwo = { ...forOne, partner: 'golden_longshot', opponents: opponents.flatMap((id) => [id, id]) };
     await page.route(/\/runs\/daily/, (route) =>
       route.fulfill({
         json: {

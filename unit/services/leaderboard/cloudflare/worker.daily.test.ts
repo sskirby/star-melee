@@ -5,6 +5,7 @@ import worker from '../../../../services/leaderboard/cloudflare/worker.ts';
 import { FIGHTS, SHIPS } from '../../../../services/leaderboard/cloudflare/roster.ts';
 import { remove, save, take } from '../../../../services/leaderboard/github-actions/runs.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
+import { RENAMED_SHIPS } from '../../../../src/config/old-ship-ids.ts';
 import { dayAt, dayName, DAYS_KEPT, endOf, type DayRun } from '../../../../src/leaderboard/day.ts';
 import { KeyLog } from '../../../../src/replay/run-keys.ts';
 import { SEASON, type SentRun, type ShownRun } from '../../../../src/leaderboard/sent-run.ts';
@@ -515,5 +516,39 @@ test('the check gets what everyone flew with each daily run, and nothing more wi
       [run!.day, run, false],
       [undefined, undefined, false],
     ],
+  );
+});
+
+/** Today's run was drawn with this ship. */
+async function drawnWith(t: TestContext, ship: string) {
+  const s = service(t);
+  await s.day();
+  await s.query('UPDATE days SET ship = ?', ship);
+  return { ...s, today: await s.day() };
+}
+
+for (const [drawn, flown] of [
+  ['scrap_krusha', 'scrap_crusher'],
+  ['scrap_crusher', 'scrap_krusha'],
+])
+  test(`a run with ${flown} is one of a day that was drawn with ${drawn}`, async (t) => {
+    const s = await drawnWith(t, drawn);
+    assert.equal((await s.fly('Ann', 100, s.today, { ship: flown })).status, 202);
+  });
+
+test('a ship that was flown in the last week is not drawn again under the id it has now', async (t) => {
+  const s = service(t),
+    { today } = await s.day();
+  for (const [i, ship] of Object.keys(RENAMED_SHIPS).entries())
+    await s.query('INSERT INTO days (day, seed, ship, opponents) VALUES (?, 1, ?, ?)', today - 1 - i, ship, '[]');
+  const drawn = new Set<string>();
+  for (let i = 0; i < 100; i++) {
+    await s.query('DELETE FROM days WHERE day = ?', today);
+    drawn.add((await s.day()).run!.ship);
+  }
+  assert.ok(drawn.size > 10, `${drawn.size} ships were drawn`);
+  assert.deepEqual(
+    Object.values(RENAMED_SHIPS).filter((id) => drawn.has(id)),
+    [],
   );
 });

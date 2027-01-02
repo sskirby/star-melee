@@ -1,5 +1,6 @@
 // Where one can be in the model gallery (src/pages/tools/model-gallery.tsx), and the address of each place there.
 
+import { shipIdOfNow } from '../../config/old-ship-ids.ts';
 import { findModel, type Model, type ModelKind } from './model-catalogue.ts';
 
 export interface Place {
@@ -14,9 +15,10 @@ export interface Place {
 
 /** The place that an address (from its "?") asks for. Without a kind, or with a kind or a model that isn't there, it is the first one that fits. */
 export function placeAt(kinds: readonly ModelKind[], search: string): Place {
-  const q = new URLSearchParams(search);
+  const q = new URLSearchParams(search),
+    only = q.get('only');
   return {
-    ...(findModel(kinds, q.get('only')) ?? { kind: kinds.find((k) => k.id === q.get('kind')) ?? kinds[0] }),
+    ...(findModel(kinds, only && shipIdOfNow(only)) ?? { kind: kinds.find((k) => k.id === q.get('kind')) ?? kinds[0] }),
     fromAbove: q.get('view') === 'top',
     worn: q.has('worn'),
   };

@@ -149,7 +149,7 @@ test('lightning arcs round it to nobody behind', () => {
 });
 
 test('a claw that touches it goes home', () => {
-  const { w, s } = scene('scrap_krusha');
+  const { w, s } = scene('scrap_crusher');
   fireProjectiles(w, s, ability(s.cfg, 'secondary', 'projectile'));
   const [claw] = w.projectiles;
   Object.assign(claw, { x: 300 - CORE - claw.r - 2, y: 400 });
@@ -221,7 +221,7 @@ test('lightning that strikes it arcs on from there, and the pilot knows', () => 
   const { w, s, t } = scene();
   Object.assign(t, { x: 200, y: 500 }); // (on the side that was struck)
   const beam: BeamAbility = {
-    ...ability(byId('psion_arbiter'), 'primary', 'beam'),
+    ...ability(byId('storm_herald'), 'primary', 'beam'),
     range: 600,
     chain: { jumps: 1, range: 400 },
     damage: 2,

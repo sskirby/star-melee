@@ -40,7 +40,7 @@ const CAUSED_BY: Record<string, string> = {
   snap: "the Scrap Crusher's Grabber Claw",
   ram: "the Basilica Dreadnought's Ramming Prow",
   well: "the Singularity Frigate's Singularity Charge",
-  improbable: "the Golden Longshot's Chance Engine",
+  gamble: "the Golden Longshot's Chance Engine",
   'status.invert': "the Golden Longshot's Perspective Ray",
   'status.scramble': "the Golden Longshot's Perspective Ray with Crossed wires",
   'status.freeze': "the Chain Breaker's Flash Rifle",
@@ -107,7 +107,7 @@ test('an event that abilities cause names them, and then what else causes it', (
 });
 
 test('an event that no ship can cause is left out', () => {
-  const clawless = ships.filter((s) => s.id !== 'scrap_krusha');
+  const clawless = ships.filter((s) => s.id !== 'scrap_crusher');
   assert.equal(said({}, clawless).snap, 'The line to a towed wreck breaks.');
 });
 

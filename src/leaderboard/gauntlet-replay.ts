@@ -8,7 +8,7 @@ import { GauntletRun, type RunConfig } from '../gauntlet/gauntlet.ts';
 import { unpackInput } from '../replay/packed-input.ts';
 import { readKeys } from '../replay/run-keys.ts';
 import { playCoopRun } from './coop-replay.ts';
-import type { DayRun } from './day.ts';
+import { withShipsOfNow, type DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import type { Config, Skill } from '../config/types.ts';
@@ -27,7 +27,8 @@ export interface PlayedRun {
 
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
 export function playRun(config: RunConfig & Pick<Config, 'game'>, sent: SentRun & { of?: DayRun }): PlayedRun {
-  const { ship: id, seed, picks, keys: text, day, of, partner } = sent;
+  const { ship: id, seed, picks, keys: text, day, partner } = sent,
+    of = sent.of && withShipsOfNow(sent.of);
   if (partner) return playCoopRun(config, { ...sent, partner }, of);
   const find = (id: string) => {
     const ship = config.ships.find((s) => s.id === id);

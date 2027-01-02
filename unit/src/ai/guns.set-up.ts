@@ -93,8 +93,8 @@ export const GUN_ROWS: Row[] = [
   },
   {
     ship: {
-      ...byId('psion_arbiter'),
-      primary: withAbility('psion_arbiter', 'secondary', { sides: [90, -90] }).secondary,
+      ...byId('storm_herald'),
+      primary: withAbility('storm_herald', 'secondary', { sides: [90, -90] }).secondary,
     },
     slot: 'primary',
     type: 'projectile',

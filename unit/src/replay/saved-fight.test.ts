@@ -44,7 +44,7 @@ test('a saved fight ends as it did when it was flown, also against a computer pi
   const entrants: Entrant[] = [hunter, hunter, { name: 'hard', skill: 'hard' }];
   for (const [seats, ship] of [
     [[0, 1], 'hive_kraken'],
-    [[2, 0], 'psion_arbiter'],
+    [[2, 0], 'storm_herald'],
     [[1, 2], 'teardrop_probe'],
   ] as const) {
     const { keys, seed, points, seconds, ends } = await flyBout(shipped, entrants, {

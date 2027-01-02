@@ -13,6 +13,7 @@ import {
   type SentRun,
   type ShownRun,
 } from './sent-run.ts';
+import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { BALANCE, RELEASE } from '../browser/release.ts';
 import { firstKept } from './day.ts';
 import { KeptRuns } from './kept-runs.ts';
@@ -101,8 +102,17 @@ export function saidIn({ ok, status }: Response, text: string): unknown {
 export function shownRuns(answer: unknown): ShownRun[] {
   const runs = (answer as { runs?: unknown } | null)?.runs;
   if (!Array.isArray(runs)) throw new Error('No list of runs');
-  return runs.filter(canBeShown).map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
+  return (runs.filter(canBeShown) as ShownRun[]).map((r) => ({
+    ...r,
+    ...flownAsNow(r),
+    ...(r.partner && { partner: { ...r.partner, ...flownAsNow(r.partner) } }),
+    balance: whole(r.balance) ? r.balance : null,
+  }));
 }
+
+/** What was flown and picked, with the ships' ids of now: the leaderboard keeps those of the release that a run was flown on. */
+const flownAsNow = ({ ship, upgrades }: Pick<ShownRun, 'ship' | 'upgrades'>): Pick<ShownRun, 'ship' | 'upgrades'> =>
+  JSON.parse(withShipIdsOfNow(JSON.stringify({ ship, upgrades })));
 
 /** Has it all that a line of the list is made of? */
 const canBeShown = (r: Partial<ShownRun> | null) =>

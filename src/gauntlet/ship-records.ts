@@ -1,6 +1,7 @@
 // What this browser keeps of each ship in the gauntlet: the best points a run with it came to, and whether one got past
 // every stop. The list of best runs (src/gauntlet/gauntlet.ts) holds only ten, over all ships.
 
+import { shipIdOfNow } from '../config/old-ship-ids.ts';
 import { isObject } from '../maths/util.ts';
 
 export interface ShipRecord {
@@ -44,11 +45,12 @@ export function parseShipRecords(text: string | null): ShipRecords {
     saved = null;
   }
   if (!isObject(saved)) return {};
-  return Object.fromEntries(
-    Object.entries(saved as Record<string, Partial<ShipRecord> | null>).flatMap(([ship, r]) =>
+  // (One by one, as a tab still on an older release may have added a ship by its old id beside the new one.)
+  return Object.entries(saved as Record<string, Partial<ShipRecord> | null>).reduce<ShipRecords>(
+    (records, [ship, r]) =>
       r && Number.isSafeInteger(r.points) && r.points! >= 0
-        ? [[ship, { points: r.points!, cleared: r.cleared === true }]]
-        : [],
-    ),
+        ? mergedRecords(records, { [shipIdOfNow(ship)]: { points: r.points!, cleared: r.cleared === true } })
+        : records,
+    {},
   );
 }

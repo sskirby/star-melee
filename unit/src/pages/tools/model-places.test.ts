@@ -32,6 +32,11 @@ test('an address can ask for one model, whose kind it need not say', () => {
   assert.deepEqual([kind, model], [PLANETS, ICE]);
 });
 
+test('an address from before a ship was renamed still asks for that ship', () => {
+  const crusher = model('scrap_crusher');
+  assert.equal(placeAt([{ ...SHIPS, models: [TALON, crusher] }], '?only=scrap_krusha').model, crusher);
+});
+
 test('a model that is gone leaves all of the first kind', () => {
   const { kind, model } = placeAt(KINDS, '?only=gone');
   assert.deepEqual([kind, model], [SHIPS, undefined]);

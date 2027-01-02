@@ -249,7 +249,7 @@ test('a platform that is shot down goes from the scene, and its line is freed', 
 });
 
 test('a mine turns slowly', async () => {
-  const { w, r } = await fighting(['scrap_krusha', 'mire_leech']);
+  const { w, r } = await fighting(['scrap_crusher', 'mire_leech']);
   layMines(w.ships[1]);
   use(w, w.ships[1], 'secondary');
   const [mine] = w.projectiles;

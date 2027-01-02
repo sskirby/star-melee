@@ -216,7 +216,7 @@ test('Guardian shield: boarders who come aboard on its side fight on inside', ()
  * `way` is 1 for a stretch that starts at the nearest point, and -1 for one that ends there.
  */
 function lostToAWallAt(degreesOff: number, way: 1 | -1): number {
-  const { w, s, t } = guardian('grid_lightjet'),
+  const { w, s, t } = guardian('grid_racer'),
     a = fromDegrees(degreesOff),
     x = s.x + Math.cos(a) * (s.r - 1),
     y = s.y + Math.sin(a) * (s.r - 1);
@@ -278,7 +278,7 @@ function acidThrough(shield: number): number {
 
 /** How long a Guardian is frozen by a freezing beam with this much left of its side shield. */
 function freezeThrough(shield: number): number {
-  const { w, s, t } = guardian('formic_breaker');
+  const { w, s, t } = guardian('chain_breaker');
   s.sideShield = shield;
   Object.assign(t, { x: s.x, y: s.y - 100, angle: Math.PI / 2 });
   const freezer = {

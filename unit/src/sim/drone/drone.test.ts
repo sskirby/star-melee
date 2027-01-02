@@ -635,7 +635,7 @@ test('a drone bigger than its ship does not cut the corner round the planet', ()
 });
 
 test('a boarder let go by a ship beside the planet gets home, wherever on the hull it was', () => {
-  for (const enemy of ['dominion_wedge', 'grid_lightjet'])
+  for (const enemy of ['dominion_wedge', 'grid_racer'])
     for (const gap of [1, 15, 40])
       for (const side of [0, 90, 180, 270]) {
         const { w, s, t } = duel('ravager_hulk', enemy, { rules: weightless });

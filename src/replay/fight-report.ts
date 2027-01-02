@@ -9,6 +9,7 @@ import { Recording, Replay, type FightSetup, type Taken } from './replay.ts';
 import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig } from '../config/types.ts';
 import { sameJson } from '../config/merge-patch.ts';
+import { shipIdOfNow } from '../config/old-ship-ids.ts';
 import { isObject } from '../maths/util.ts';
 
 /** The rules that a fight is played by: they aren't in the report. */
@@ -112,9 +113,9 @@ class Reader {
     let ship = this.made.get(n);
     if (!ship) {
       const { id, patch } = this.ships[n],
-        base = this.own.find((s) => s.id === id) as Fields | undefined;
+        base = this.own.find((s) => s.id === shipIdOfNow(id)) as Fields | undefined;
       if (!base) throw new Error('a ship that this game does not have');
-      this.made.set(n, (ship = patch ? { ...patched(base, this.read(patch) as Patch), id } : base));
+      this.made.set(n, (ship = patch ? { ...patched(base, this.read(patch) as Patch), id: base.id } : base));
     }
     return ship;
   }

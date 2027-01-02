@@ -41,7 +41,7 @@ export const EVENT_WORDS: Record<string, Words> = {
       ab.type === 'teleport' ||
       ab.type === 'rewind' ||
       (ab.type === 'projectile' && ab.spawnAt === 'enemy') ||
-      (ab.type === 'improbability' && ab.effects.some(({ kind }) => kind === 'teleport' || kind === 'swap')),
+      (ab.type === 'gamble' && ab.effects.some(({ kind }) => kind === 'teleport' || kind === 'swap')),
   },
   moved: "The ark moves on a campaign's map.",
   turnEnded: 'A turn of a campaign ends.',
@@ -117,7 +117,7 @@ export const EVENT_WORDS: Record<string, Words> = {
   },
   well: { say: 'A singularity opens', of: (ab) => ab.type === 'projectile' && !!ab.well },
   collapse: 'A singularity closes.',
-  improbable: { say: 'Something improbable happens', of: (ab) => ab.type === 'improbability' },
+  gamble: { say: 'Something improbable happens', of: (ab) => ab.type === 'gamble' },
   'status.invert': { say: 'A ship is reversed', of: (ab) => puts(ab, 'invert') },
   'status.scramble': { say: 'A ship is scrambled', of: (ab) => puts(ab, 'scramble') },
   'status.freeze': { say: 'A ship is frozen', of: (ab) => puts(ab, 'freeze') },

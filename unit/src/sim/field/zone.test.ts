@@ -64,7 +64,7 @@ test("a stasis web bleeds off the target's speed", () => {
 });
 
 test("the perspective ray swaps the target's left and right", () => {
-  const { w, s, t } = duel('golden_improbability', 'dominion_wedge');
+  const { w, s, t } = duel('golden_longshot', 'dominion_wedge');
   w.step([{ primary: true }, {}]);
   assert.ok(t.status.invert > 0);
   const a0 = t.angle;
@@ -228,7 +228,7 @@ test('a pulse catches a shot whose edge is inside it, as it does a ship', () => 
 });
 
 test('a psychic storm lingers and burns whoever stays in it', () => {
-  const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
+  const { w, s, t } = duel('storm_herald', 'dominion_wedge');
   const zone = ability(s.cfg, 'secondary', 'projectile').zone!;
   t.x = 300;
   until(w, () => w.zones.length > 0, 1, [{ secondary: true }]); // (until it hits)
@@ -241,7 +241,7 @@ test('a psychic storm lingers and burns whoever stays in it', () => {
 });
 
 test("the flash rifle locks the target's helm", () => {
-  const { w, t } = duel('formic_breaker', 'dominion_wedge');
+  const { w, t } = duel('chain_breaker', 'dominion_wedge');
   w.step([{ primary: true }, {}]);
   assert.ok(t.status.freeze > 0);
   w.step([{}, { left: true, thrust: true }]);

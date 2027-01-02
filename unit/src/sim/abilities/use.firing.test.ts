@@ -64,7 +64,7 @@ function secondaryUses(id: string, heldFor: number): number {
 for (const id of [
   'starwing_brawler',
   'teardrop_probe',
-  'formic_breaker',
+  'chain_breaker',
   'concord_explorer',
   'polite_disagreement',
   'paradox_box',
@@ -178,7 +178,7 @@ test('burst crystal shatters into shards on release', () => {
 
 /** Seconds the storm's key is held, and where the storm opens then: how far it flew (null if it is still flying), how many opened. */
 function stormHeldFor(seconds: number) {
-  const { w, s } = duel('psion_arbiter', 'iron_swarm', { rules: weightless });
+  const { w, s } = duel('storm_herald', 'iron_swarm', { rules: weightless });
   s.angle = radians(Math.PI / 2);
   const from = { x: s.x, y: s.y };
   run(w, seconds, [{ secondary: true }]);
@@ -194,14 +194,14 @@ function stormHeldFor(seconds: number) {
 
 for (const seconds of [0.25, 1, 1.75])
   test(`a psychic storm flies on while its key is held, and opens where it is let go: after ${seconds} s`, () => {
-    const { speed } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
+    const { speed } = ability(byId('storm_herald'), 'secondary', 'projectile');
     const { early, zones, flying, flew } = stormHeldFor(seconds);
     assert.deepEqual([early, zones, flying], [0, 1, 0]);
     near(flew!, speed * seconds, speed * 0.05, 'how far it flew');
   });
 
 test('a psychic storm whose key stays down opens at the end of its range, once', () => {
-  const { speed, lifetime } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
+  const { speed, lifetime } = ability(byId('storm_herald'), 'secondary', 'projectile');
   const { early, zones, flying, flew } = stormHeldFor(lifetime + 0.5); // (long enough for a second one, if holding fired again)
   assert.deepEqual([early, zones, flying], [1, 1, 0]);
   near(flew!, speed * lifetime, speed * 0.05, 'how far it flew');
@@ -220,8 +220,8 @@ test('a gravity well that waits for its key opens on release too', () => {
 
 /** A storm that lasts half a second, changed by `patch`, its key held this long and then let go: the fields and blasts by then, and the shots in flight. */
 function stormLetGo(patch: object, seconds: number) {
-  const { w, s } = duel('psion_arbiter', 'iron_swarm', {
-    aCfg: withAbility('psion_arbiter', 'secondary', { lifetime: 0.5, ...patch }),
+  const { w, s } = duel('storm_herald', 'iron_swarm', {
+    aCfg: withAbility('storm_herald', 'secondary', { lifetime: 0.5, ...patch }),
     rules: weightless,
   });
   s.angle = radians(Math.PI / 2);
@@ -257,7 +257,7 @@ function shutDownMidFlight(id: string, slot: Slot) {
 }
 
 for (const [id, slot] of [
-  ['psion_arbiter', 'secondary'],
+  ['storm_herald', 'secondary'],
   ['shard_lattice', 'primary'],
 ] as const) {
   test(`a shutdown lets go of the shot that ${id} holds in flight`, () => {
@@ -286,8 +286,8 @@ for (const [id, slot] of [
 // A charged shot doesn't end on release, so it charges anew, as others do.
 for (const burstOnRelease of [true, false])
   test(`a charged shot charges anew under a key held through a shutdown (burstOnRelease: ${burstOnRelease})`, () => {
-    const { w, s } = duel('psion_arbiter', 'iron_swarm', {
-      aCfg: withAbility('psion_arbiter', 'secondary', { burstOnRelease, holdCharge: { maxTime: 1, maxMultiplier: 2 } }),
+    const { w, s } = duel('storm_herald', 'iron_swarm', {
+      aCfg: withAbility('storm_herald', 'secondary', { burstOnRelease, holdCharge: { maxTime: 1, maxMultiplier: 2 } }),
       rules: weightless,
     });
     run(w, 0.1, [{ secondary: true }]);
@@ -362,7 +362,7 @@ for (const [id, slot, left] of LASTING)
   });
 
 test('a second claw cannot renew a hold that is still on', () => {
-  const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
+  const { w, s, t } = duel('scrap_crusher', 'zealot_lantern');
   t.x = 300;
   w.step([{ secondary: true }]);
   until(w, () => !!s.tether, 40 * w.dt);
@@ -463,7 +463,7 @@ for (const [name, cfg, slot, what] of BUSY)
   });
 
 /** The ships with a held ability, all in the secondary slot. */
-const HELD = ['zealot_lantern', 'dominion_wedge', 'stasis_warden', 'grid_lightjet'];
+const HELD = ['zealot_lantern', 'dominion_wedge', 'stasis_warden', 'grid_racer'];
 /** A held ability with the enemy in its sights and nothing else going on. `step` says whether the ability worked. */
 const holding = (id: string, energy: number, rules = weightless) => {
   const { w, s, t } = duel(id, 'iron_swarm', { rules });
@@ -478,7 +478,7 @@ const holding = (id: string, energy: number, rules = weightless) => {
 
 const beam = ability(byId('zealot_lantern'), 'secondary', 'channel'),
   web = ability(byId('stasis_warden'), 'secondary', 'channel'),
-  wall = ability(byId('grid_lightjet'), 'secondary', 'channel');
+  wall = ability(byId('grid_racer'), 'secondary', 'channel');
 /** A ship with these two held abilities, and what one step with some keys down ran, and what it cost. */
 function fly(primary: typeof beam, secondary: typeof beam) {
   const base = byId('zealot_lantern');
@@ -717,7 +717,7 @@ for (const [id, what] of [
 }
 
 test('a cut-out light wall lays nothing', () => {
-  const { w, s } = holding('grid_lightjet', 0);
+  const { w, s } = holding('grid_racer', 0);
   s.vy = 200;
   run(w, 0.5, [{ secondary: true }]);
   assert.equal(w.walls.length, 0);
@@ -751,7 +751,7 @@ for (const id of HELD) {
 }
 
 test('a light wall that cut out starts afresh, with no wall across the gap', () => {
-  const { w, s, ab } = holding('grid_lightjet', 2);
+  const { w, s, ab } = holding('grid_racer', 2);
   s.vx = 200;
   run(w, 4, [{ secondary: true }]);
   const spacing = ab.trail!.spacing!;

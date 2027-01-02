@@ -2,7 +2,7 @@
 // afterburner, mirage field, gravitic halt), teleport spool-ups, the shield bubble,
 // the cloak shimmer, status effects (a ghost rolling over, a torn picture, icicles, a dark hull with arcs),
 // and the one-off moments of blinks, rewinds, flips,
-// transformations and improbability. The renderer calls handleEvents() with the
+// transformations and gambles. The renderer calls handleEvents() with the
 // frame's sim events, ship() for each ship each frame and update() once a frame.
 //
 // Which look an ability gets comes from what it does, so modded abilities pick
@@ -381,14 +381,14 @@ export class AbilityFx {
 
   handleEvents(events: SimEvent[], world: World): void {
     for (const e of events) {
-      if (e.type === 'improbable') this.bloomImprobability(e, world);
+      if (e.type === 'gamble') this.bloomGamble(e, world);
       else if (e.type === 'ability') this.showCast(e, world);
       else if (e.type === 'cloak' || e.type === 'decloak') this.shimmer(e.id, e.type === 'cloak', world);
       else if (e.type === 'deflect') this.flareShields(e, world);
     }
   }
 
-  private bloomImprobability(e: EventOf<'improbable'>, world: World): void {
+  private bloomGamble(e: EventOf<'gamble'>, world: World): void {
     const s = shipOf(world, e.id),
       aura = this.auras.get(e.id);
     this.planeAt(KALEIDO, e.color, e, 150, 1.0);
@@ -446,7 +446,7 @@ export class AbilityFx {
     if (cause.type !== 'rewind') aura.history.length = 0;
 
     switch (cause.type) {
-      case 'improbability':
+      case 'gamble':
         this.planeAt(KALEIDO, e.color, { x: e.fromX, y: e.fromY }, size * 3, 0.7);
         this.planeAt(KALEIDO, e.color, e, size * 3, 0.8);
         return true;

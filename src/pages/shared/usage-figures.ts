@@ -10,6 +10,7 @@ import {
   type Slice,
   type Totals,
 } from '../../../services/usage/cloudflare/totals.ts';
+import { shipIdOfNow } from '../../config/old-ship-ids.ts';
 import { ROSTER_LINE, winRateAgainst } from './score-line.ts';
 
 /** What is picked at the top of the page. */
@@ -251,7 +252,17 @@ const hoursByMode = (modes: ModeSums): Figures['modes'] =>
 
 function allShipFigures(totals: Totals, picked: Picked): ShipFigures[] {
   return [
-    ...addUp(totals.ships, picked, (s) => s.ship_id, 'fights', 'won', 'drawn', 'scores', 'opponent_scores', 'visits'),
+    ...addUp(
+      totals.ships,
+      picked,
+      (s) => shipIdOfNow(s.ship_id),
+      'fights',
+      'won',
+      'drawn',
+      'scores',
+      'opponent_scores',
+      'visits',
+    ),
   ].map(([id, sums]) => shipFigures(id, sums));
 }
 
@@ -386,7 +397,7 @@ const stepsOf = ({ visits, started, finished, again }: VisitSums): Figures['step
 ];
 
 function unusedSpecials(totals: Totals, picked: Picked): Figures['specials'] {
-  return [...addUp(totals.specials, picked, (s) => s.ship_id, 'fights', 'unused')]
+  return [...addUp(totals.specials, picked, (s) => shipIdOfNow(s.ship_id), 'fights', 'unused')]
     .filter(([, s]) => s.fights >= ENOUGH_SPECIAL_FIGHTS)
     .map(([id, { fights, unused }]) => ({ id, fights, unused: (100 * unused) / fights }))
     .sort((a, b) => b.unused - a.unused);

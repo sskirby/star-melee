@@ -25,7 +25,7 @@ import {
 import { decoyAt, put } from '../../unit/src/sim/arena.ts';
 
 test('a beam moves with the ship that fired it', async () => {
-  const { k, w, r } = await fighting(['mire_leech', 'formic_breaker'], 1),
+  const { k, w, r } = await fighting(['mire_leech', 'chain_breaker'], 1),
     [s, foe] = w.ships;
   // Park the enemy far away and fly sideways to where we point, fast.
   put(foe, s.x + 1500, s.y + 900);
@@ -110,7 +110,7 @@ test('the bubble goes when the lance is let go', async () => {
 async function fire(ship: string, slot: 'primary' | 'secondary', frames: number) {
   const { game: k } = await openGame(),
     r = k.renderer;
-  const w = fight(k, [ship, 'formic_breaker'], 1),
+  const w = fight(k, [ship, 'chain_breaker'], 1),
     [s, foe] = w.ships;
   Object.assign(foe, { x: s.x + 250, y: s.y });
   s.vx = s.vy = 0;
@@ -136,7 +136,7 @@ async function fire(ship: string, slot: 'primary' | 'secondary', frames: number)
 }
 
 // One ship per kind of path: straight laser, lightning, tendril, sweep.
-for (const ship of ['ragnarok_ark', 'psion_arbiter', 'mire_leech', 'umbral_weaver']) {
+for (const ship of ['ragnarok_ark', 'storm_herald', 'mire_leech', 'umbral_weaver']) {
   test(`a ${ship}'s beam is drawn as it fires, and cleared later`, async () =>
     assert.equal((await fire(ship, 'primary', 3)).effects, true));
 }
@@ -149,8 +149,8 @@ for (const [ship, slot] of [
   test(`a ${ship}'s held beam is drawn while it is held`, async () =>
     assert.equal((await fire(ship, slot, 10)).held, true));
 }
-test("a scrap_krusha's cable is drawn", async () =>
-  assert.equal((await fire('scrap_krusha', 'secondary', 40)).chain, true));
+test("a scrap_crusher's cable is drawn", async () =>
+  assert.equal((await fire('scrap_crusher', 'secondary', 40)).chain, true));
 
 /** A Bastion Carrier's ring of flak shells has just burst. */
 async function flakRingBurst() {

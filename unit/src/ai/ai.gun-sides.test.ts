@@ -174,7 +174,7 @@ test('with a gun that points a little backwards, the computer stops burning when
 });
 
 test('a ship with a gun that points backwards aims its storm, which does not, ahead of an enemy beyond the reach of the gun', () => {
-  const at = scene({ ...byId('psion_arbiter'), primary: byId('ravager_hulk').primary });
+  const at = scene({ ...byId('storm_herald'), primary: byId('ravager_hulk').primary });
   both(enemyAt(600), enemyRising(200), facing(12))(at);
   assert.equal(think(at).left, true);
 });

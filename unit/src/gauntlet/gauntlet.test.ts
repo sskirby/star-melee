@@ -335,7 +335,7 @@ test('cheaper abilities cost less to use and to hold', () => {
 
 test('cheaper abilities count for charging up, and for a disc caught', () => {
   const marlin = cheaper(shipById(ships, 'red_marlin')),
-    disc = cheaper(shipById(ships, 'grid_lightjet'));
+    disc = cheaper(shipById(ships, 'grid_racer'));
   assert.deepEqual(
     [
       ability(marlin, 'primary', 'projectile').holdCharge!.drainPerSecond,
@@ -365,7 +365,7 @@ test("cheaper abilities count for the parts of the Dominion's flagship too", () 
 test('an upgrade leaves the ship it came from alone', () => {
   const before = structuredClone(ships);
   upgraded(wedge, { crew: 2, energy: 2, regen: 2, thrust: 2, maxSpeed: 2, turnRate: 2, abilityCost: 0.5 });
-  for (const id of ['red_marlin', 'grid_lightjet', 'veiled_crescent']) cheaper(shipById(ships, id));
+  for (const id of ['red_marlin', 'grid_racer', 'veiled_crescent']) cheaper(shipById(ships, id));
   upgraded(shipById(ships, 'mire_leech'), { crew: 2 });
   cheaper({ ...wedge, flagship: campaign.flagship.fit } as ShipConfig);
   assert.deepEqual(ships, before);
@@ -731,4 +731,18 @@ test('tweaked grafts make another gauntlet', () => {
 
 test('tweaks to the rest of the campaign make no other gauntlet', () => {
   assert.equal(rulesHash({ ...config, campaign: { ...campaign, places: [] } }), rulesHash(config));
+});
+
+test('a best run saved before its ship was renamed is one of that ship, with what it picked', () => {
+  const run = {
+    at: 1,
+    ship: 'grid_lightjet',
+    points: 5,
+    won: 1,
+    of: 8,
+    upgrades: ['signature:grid_lightjet'],
+    repairs: 0,
+  };
+  const [{ ship, upgrades }] = parseRuns(JSON.stringify([run]));
+  assert.deepEqual([ship, upgrades], ['grid_racer', ['signature:grid_racer']]);
 });

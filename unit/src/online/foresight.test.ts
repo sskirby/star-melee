@@ -369,7 +369,7 @@ test('a ship that a guess leaves without crew flies on, and says so', () => {
 
 /** A chain disruptor's blast destroys a ship beside it, in the truth or (`spares`) in a guess: if it flies on, and the blasts. */
 function disruptorBlasts(spares: boolean) {
-  const { w, s, t } = duel('formic_breaker', 'talon_interceptor');
+  const { w, s, t } = duel('chain_breaker', 'talon_interceptor');
   w.spares = spares;
   const shot = (owner: typeof s, x: number, y: number) =>
     stillShot(w, owner, { x, y }, ability(owner.cfg, 'secondary', 'projectile'));

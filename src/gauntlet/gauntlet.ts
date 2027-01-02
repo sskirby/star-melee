@@ -8,6 +8,7 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
+import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { makeRng, hashText } from '../maths/util.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
 import { rollAces, rollMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
@@ -447,7 +448,7 @@ export function parseRuns(text: string | null): RunRecord[] {
 /** What this JSON says, or null if it is none. */
 function parsed(text: string | null): unknown {
   try {
-    return JSON.parse(text ?? 'null');
+    return JSON.parse(withShipIdsOfNow(text ?? 'null'));
   } catch {
     return null;
   }

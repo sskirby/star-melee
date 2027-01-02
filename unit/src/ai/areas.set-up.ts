@@ -15,7 +15,7 @@ import {
 } from './ai.set-up.ts';
 
 /** What makes a shot a claw on a chain: the Crusher's own, and a plain one. */
-const CLAW: Partial<Projectile> = { tether: ability(byId('scrap_krusha'), 'secondary', 'projectile').tether };
+const CLAW: Partial<Projectile> = { tether: ability(byId('scrap_crusher'), 'secondary', 'projectile').tether };
 
 export const AREA_ROWS: Row[] = [
   {

@@ -11,7 +11,7 @@ import { answerCall, foretell, on, shipped, ships, start, win } from './quests.s
 
 const { oddities } = shipped.quests;
 /** The improbable cargo is aboard. */
-const cargo = () => on('improbable-cargo', { ship: 'golden_improbability' });
+const cargo = () => on('improbable-cargo', { ship: 'golden_longshot' });
 type Oddity = NonNullable<ReturnType<typeof oddityOf>>;
 /** With the cargo, the ark has attacked the mine once for each odd rule. `each` looks at every fight. */
 function oddFights(each: (c: Campaign, next: Oddity) => void = () => {}) {
@@ -86,7 +86,7 @@ test('improbable cargo: held for 3 turns, it pays off, and the odd rules are ove
   assert.deepEqual(cameOfTurn(c), {
     ...nothing(),
     metal: 45,
-    blueprints: ['golden_improbability'],
+    blueprints: ['golden_longshot'],
     quests: [{ id: 'improbable-cargo', how: 'done' }],
   });
   assert.equal(oddityOf(c), null);

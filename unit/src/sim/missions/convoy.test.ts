@@ -215,7 +215,7 @@ for (const field of ['x', 'y', 'hp'])
 
 /** The crew that a ship on the far side of a transport with `hp` loses to a bomb that goes off on the near side. */
 function lostBeyond(hp: number): number {
-  const w = standing([byId('formic_breaker'), byId('basilica_dreadnought')], hp);
+  const w = standing([byId('chain_breaker'), byId('basilica_dreadnought')], hp);
   run(w, 2);
   const [t] = w.transports,
     [me, enemy] = w.ships,

@@ -120,7 +120,7 @@ test('each kind of event plays its sound', () => {
     dock: [[{ type: 'dock', crew: 1, ...ship }, ['heal']]],
     transform: [[{ type: 'transform', mode: 1, ...ship }, []]], // heard through the ability that did it
     spool: [[{ type: 'spool', time: 1, ...ship }, []]],
-    improbable: [[{ type: 'improbable', kind: 'tea', ...ship }, ['improbable']]],
+    gamble: [[{ type: 'gamble', kind: 'tea', ...ship }, ['gamble']]],
     teleport: [[{ type: 'teleport', fromX: 0, fromY: 0, by: blink, ...ship }, ['teleport']]],
     impact: [
       [{ type: 'impact', ...at }, ['impact']],
@@ -260,7 +260,7 @@ test('each kind of weapon and ability plays its sound', () => {
     ['summon', ['launch']],
     ['maneuver', ['flip']],
     ['transform', ['transform']],
-    ['improbability', []], // the "improbable" event says what came of it
+    ['gamble', []], // the "gamble" event says what came of it
   ];
   for (const [key, plays] of uses) {
     const [type, look] = key.split('.');
@@ -498,7 +498,7 @@ test('the engine of each ship that thrusts is heard', () => {
 for (const [id, loop] of [
   ['stasis_warden', 'tractorHum'],
   ['zealot_lantern', 'projectorHum'],
-  ['grid_lightjet', 'lightWallHum'],
+  ['grid_racer', 'lightWallHum'],
 ] as const) {
   test(`the held ability of ${id} is heard while it is held`, () => {
     const { s, heardNow } = watching();

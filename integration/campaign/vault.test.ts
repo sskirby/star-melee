@@ -8,7 +8,7 @@ import { actionsAt } from '../../src/campaign/campaign-words.ts';
 /** In the real game, at a vault, with the cursor on it. */
 async function atVault() {
   const { p, c } = await onNewMap();
-  arkAtMadeInto(p, c, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']] });
+  arkAtMadeInto(p, c, { kind: 'vault', name: 'Quiet Vault', guards: [['storm_herald']] });
   return { p, game: p.game, c };
 }
 /** The trial is on. */
@@ -46,7 +46,7 @@ test('in the real game, both sides of the trial fly the ship of the vault', asyn
   const { game } = await trialOn();
   assert.deepEqual(
     game.world!.ships.map((s) => s.cfg.id),
-    ['psion_arbiter', 'psion_arbiter'],
+    ['storm_herald', 'storm_herald'],
   );
 });
 

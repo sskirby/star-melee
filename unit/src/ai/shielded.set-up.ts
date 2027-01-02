@@ -226,9 +226,9 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(shotAt(50), shield(1)),
   },
   {
-    ship: byId('golden_improbability'),
+    ship: byId('golden_longshot'),
     slot: 'secondary',
-    type: 'improbability',
+    type: 'gamble',
     decision: 'does not try its luck against a shot that its shield will stop',
     press: both(energy(20), shotAt(80)),
     leave: both(energy(20), shotAt(80), shield(1)),
@@ -428,7 +428,7 @@ export const SHIELDED_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyShield(2)),
   },
   {
-    ship: withAbility('grid_lightjet', 'secondary', { damagePerSecond: 1 }),
+    ship: withAbility('grid_racer', 'secondary', { damagePerSecond: 1 }),
     slot: 'secondary',
     type: 'channel',
     decision: 'lays any light wall for a shielded pursuer',
@@ -501,7 +501,7 @@ export const SHIELDED_ROWS: Row[] = [
   },
   ...(
     [
-      ['scrap_krusha', 'projectile', 300],
+      ['scrap_crusher', 'projectile', 300],
       ['singularity_frigate', 'projectile', 300],
       ['shard_lattice', 'summon', 800],
       ['stasis_warden', 'channel', 400],

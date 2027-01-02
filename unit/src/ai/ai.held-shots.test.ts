@@ -25,7 +25,7 @@ function letFly({ w, t }: Scene, seconds: number) {
 
 /** The pilot of this skill whirls the rock until it lets go (or the claw does): did the rock fly? */
 function whirlsUntilItLetsFly(skill: Skill, distance: number, off: number): boolean {
-  const at = scene(byId('scrap_krusha'));
+  const at = scene(byId('scrap_crusher'));
   both(enemyAt(distance, 40), whirlingRock(off))(at);
   const { w, s } = at,
     [rock] = w.asteroids,
@@ -41,7 +41,7 @@ for (const row of HELD_SHOT_ROWS) test(rowName(row), () => checkRow(row));
 
 /** A rock on the claw this far round from our nose, with an enemy flying past at this speed. */
 function enemyFlyingPast(off: number, vy: number) {
-  const at = scene(byId('scrap_krusha'));
+  const at = scene(byId('scrap_crusher'));
   both(enemyAt(500), enemyRising(vy), whirlingRock(off))(at);
   return { at, what: `let go at ${off}, ${vy}` };
 }

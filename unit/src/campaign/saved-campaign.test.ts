@@ -19,6 +19,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
+import { withShipIdsOfNow } from '../../../src/config/old-ship-ids.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
@@ -227,6 +228,16 @@ for (const over of ['won', 'lost'] as const) {
     assert.equal(load({ ...PLAIN, over }).state.over, over));
 }
 
+test('a ship that was renamed since is still in the fleet, and so is what was improved on it', () => {
+  const [ship] = PLAIN.fleet,
+    improved = { scrap_krusha: ['signature:scrap_krusha'] };
+  const { state } = load({ ...PLAIN, fleet: [{ ...ship, id: 'scrap_krusha' }], improved });
+  assert.deepEqual(
+    [state.fleet[0].id, state.improved],
+    ['scrap_crusher', { scrap_crusher: ['signature:scrap_crusher'] }],
+  );
+});
+
 test('a damaged ship is still damaged once the campaign is loaded', () => {
   const [ship] = PLAIN.fleet;
   assert.equal(load({ ...PLAIN, fleet: [{ ...ship, crew: 1 }] }).state.fleet[0].crew, 1);
@@ -236,7 +247,7 @@ test('a damaged ship is still damaged once the campaign is loaded', () => {
 function lostOf(saved: CampaignState): string[] {
   const c = load(saved),
     now = JSON.parse(JSON.stringify(c.state)) as CampaignState,
-    was = structuredClone(saved);
+    was = JSON.parse(withShipIdsOfNow(JSON.stringify(saved))) as CampaignState;
   allowOtherCrews(was, now, c);
   allowScansUsed(was, now);
   asMods(was);

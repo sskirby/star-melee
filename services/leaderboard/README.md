@@ -82,7 +82,7 @@ and a federation rule of its own, whose ids are in the workflow. The workspace's
 `GET /runs/daily` says what everyone flies today, and gives the day's list: the best run of each name. The first to ask on a
 day has the service draw its seed, its ship (none of the last week's) and its opponents, which stay in the table `days`. So a release halfway through the day
 changes nobody's opponents, though a ship whose stats changed flies with its new ones. Each run is checked with the release it
-was played on, as any other.
+was played on, as any other. A ship that was renamed keeps its old id in the tables, as the replay on an older release needs it. Whoever reads them looks it up (`src/config/old-ship-ids.ts`).
 
 A day begins at 05:00 UTC, midnight in Toronto (1 AM in summer). Daily runs are sent, checked and deleted like others, but have a `day`, and are not
 on the list of all runs. As everyone has the same seed, a daily run's `seed` is only a number that tells one try from another, and the same keys are taken once a day, also after that run was erased: their hash stays until the day goes. A release from before there were daily runs can't send one.

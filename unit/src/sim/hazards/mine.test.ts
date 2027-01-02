@@ -113,7 +113,7 @@ function moveBeside(mine: Mine, other: Mine, gap: number): void {
 
 /** Fires a straight beam of 500 from this ship to its right. */
 function fireToTheRight(w: Fight, ship: Ship): void {
-  const beam = { ...ability(byId('psion_arbiter'), 'primary', 'beam'), range: 500, chain: undefined };
+  const beam = { ...ability(byId('storm_herald'), 'primary', 'beam'), range: 500, chain: undefined };
   w.fireBeam(ship, beam, radians(0));
 }
 

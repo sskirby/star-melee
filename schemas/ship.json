@@ -176,7 +176,7 @@
      "$ref": "#/definitions/TransformAbility"
     },
     {
-     "$ref": "#/definitions/ImprobabilityAbility"
+     "$ref": "#/definitions/GambleAbility"
     }
    ]
   },
@@ -1627,7 +1627,7 @@
     "^_": {}
    }
   },
-  "ImprobabilityAbility": {
+  "GambleAbility": {
    "type": "object",
    "properties": {
     "name": {
@@ -1653,7 +1653,7 @@
     },
     "type": {
      "type": "string",
-     "const": "improbability"
+     "const": "gamble"
     },
     "effects": {
      "type": "array",
@@ -1661,7 +1661,7 @@
       "type": "object",
       "properties": {
        "kind": {
-        "$ref": "#/definitions/ImprobableEffect"
+        "$ref": "#/definitions/GambleEffect"
        },
        "weight": {
         "$ref": "#/definitions/NonNegative"
@@ -1694,7 +1694,7 @@
     "^_": {}
    }
   },
-  "ImprobableEffect": {
+  "GambleEffect": {
    "type": "string",
    "enum": [
     "swap",
@@ -1778,7 +1778,7 @@
     "cloak",
     "maneuver",
     "transform",
-    "improbability"
+    "gamble"
    ]
   },
   "Json": {

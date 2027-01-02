@@ -597,9 +597,9 @@ const WEAPONS: [what: string, ship: string, slot: Slot, distance: number][] = [
   ['a held beam', 'concord_explorer', 'primary', 200],
   ['flak', 'bastion_carrier', 'primary', 250],
   ['a blast', 'chrome_raider', 'primary', 200],
-  ['a storm', 'psion_arbiter', 'secondary', 300],
-  ['a claw', 'scrap_krusha', 'secondary', 200],
-  ['a disc', 'grid_lightjet', 'primary', 150],
+  ['a storm', 'storm_herald', 'secondary', 300],
+  ['a claw', 'scrap_crusher', 'secondary', 200],
+  ['a disc', 'grid_racer', 'primary', 150],
   ['fighters', 'bastion_carrier', 'secondary', 300],
   ['swarmers', 'hive_kraken', 'secondary', 300],
   ['boarders', 'ravager_hulk', 'secondary', 300],
@@ -635,7 +635,7 @@ test('a ship lost to a ramming buff is the kill of whose it is', () => {
 });
 
 test('a ship lost to a wall is the kill of whose it is', () => {
-  const { w, s, t } = duel('grid_lightjet', 'iron_swarm'),
+  const { w, s, t } = duel('grid_racer', 'iron_swarm'),
     log = new FightLog(w);
   t.y = s.y + 600;
   run(w, 1, [{ secondary: true, thrust: true }]);

@@ -44,7 +44,7 @@ export function together(world: World, act: () => void): void {
  * Do something at once or, while the ships take their turns, when every ship has done this part of its own. It waits
  * `rounds` rounds, so that nothing hangs on which of two things in the same round comes first. From an attack, they are:
  * 1. hits, pushes and recoil; 2. bombs shot down going off, pulses; 3. subverters subverting projectiles, crew stolen; 4. a ship
- * uses what waited for its own shot; 5. that takes effect; 6. what such a dive meets; 7. an improbable swap; 8. what else an improbability does to others.
+ * uses what waited for its own shot; 5. that takes effect; 6. what such a dive meets; 7. a gambled swap; 8. what else a gamble does to others.
  */
 export function onceAllHaveActed(world: World, act: () => void, rounds = 1): void {
   if (world.turns) world.turns.after.push(rounds > 1 ? () => onceAllHaveActed(world, act, rounds - 1) : act);

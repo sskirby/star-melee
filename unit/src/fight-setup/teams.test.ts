@@ -96,7 +96,7 @@ test('the ships kept stay in their places while the others are drawn anew', () =
 
 test('the last ship stays too if it is kept, though dearer ships drawn before it may leave no room for it', () => {
   // A draw without those counts.
-  const long = ['iron_swarm', 'veiled_crescent', 'paradox_box', 'scrap_krusha', 'tomb_scythe'];
+  const long = ['iron_swarm', 'veiled_crescent', 'paradox_box', 'scrap_crusher', 'tomb_scythe'];
   for (let seed = 0; seed < 300; seed++)
     assert.deepEqual(rerollTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
 });

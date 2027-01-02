@@ -1,6 +1,6 @@
 // Teleports that take a moment to spool up, and the teleport back.
 
-import type { Color, ImprobabilityAbility, Slot, TeleportAbility } from '../../config/types.ts';
+import type { Color, GambleAbility, Slot, TeleportAbility } from '../../config/types.ts';
 import type { Radians } from '../../maths/angles.ts';
 import type { Point } from '../space/motion.ts';
 import type { Ship, Zone } from '../world/entities.ts';
@@ -31,7 +31,7 @@ function land(
   s: Ship,
   to: Point,
   color: Color,
-  by: TeleportAbility | ImprobabilityAbility,
+  by: TeleportAbility | GambleAbility,
   { open = true }: { open?: boolean } = {},
 ): void {
   onceAllHaveActed(world, () => {
@@ -49,7 +49,7 @@ export function spotBehind(world: World, s: Ship, at: Point, angle: Radians, bac
 }
 
 /** Teleport somewhere else, as `ab` says; `by` is the ability that did it. A cloaked enemy is not there to teleport behind, or away from. */
-export function teleport(world: World, s: Ship, ab: TeleportSpec, by: TeleportAbility | ImprobabilityAbility): void {
+export function teleport(world: World, s: Ship, ab: TeleportSpec, by: TeleportAbility | GambleAbility): void {
   const enemy = enemyToSeek(world, s);
   if (ab.destination === 'behindEnemy' && enemy) {
     // To just behind the enemy. The ship keeps its own velocity and facing, so a teleport that isn't set up drifts out of place, or points the wrong way.
@@ -107,5 +107,5 @@ function outOfSolidBodies(world: World, s: Ship, spot: Point): Point {
   return inside ? world.arena.pointFrom(inside, world.arena.bearing(inside, spot), inside.r + s.r + 10) : spot;
 }
 
-/** Where a teleport goes (a teleport drive, or an improbable teleport). */
+/** Where a teleport goes (a teleport drive, or a gambled teleport). */
 type TeleportSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;

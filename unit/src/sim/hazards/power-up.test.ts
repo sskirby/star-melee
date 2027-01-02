@@ -417,7 +417,7 @@ function crewLostToOneShot(ship: string, slot: Slot, what?: PowerUpKind): number
 test('double damage also doubles what a shot does after it: shards, a storm and corrosion', () => {
   const what = kindWith('damageMultiplier');
   for (const [ship, slot] of [
-    ['psion_arbiter', 'secondary'],
+    ['storm_herald', 'secondary'],
     ['shard_lattice', 'primary'],
     ['hex_bloom', 'primary'],
   ] as const) {

@@ -25,7 +25,7 @@ import type { Slot } from '../../../../src/config/types.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 
 test('a chain disruptor sets off a chain reaction through the asteroids', () => {
-  const { w, t } = duel('formic_breaker', 'dominion_wedge');
+  const { w, t } = duel('chain_breaker', 'dominion_wedge');
   t.x = 1800;
   t.y = -600;
   const asteroids = [200, 330, 460, 590].map((x) => stillAsteroid(w, x, 400, 30));
@@ -39,7 +39,7 @@ test('a chain disruptor sets off a chain reaction through the asteroids', () => 
   assert.ok(far.alive);
 });
 
-const disrupting = shotOf('formic_breaker', 'secondary').explode!;
+const disrupting = shotOf('chain_breaker', 'secondary').explode!;
 const blasts = (w: Fight) => eventsOf(w, 'explosion').filter((e) => e.what === 'blast').length;
 
 /** Makes the shot's time run out in the next step. */
@@ -69,7 +69,7 @@ const missileShot = shotAt('talon_interceptor', 'secondary'),
 
 /** Sets a disruptor off at (0, 900), with these 65 apart in a line from there: only a chain of them reaches the ship at the end. */
 function disrupt(...line: Put[]) {
-  const { w, s, t } = duel('formic_breaker', 'dominion_wedge', { rules: weightless });
+  const { w, s, t } = duel('chain_breaker', 'dominion_wedge', { rules: weightless });
   Object.assign(w, { projectiles: [], drones: [], asteroids: [], events: [] });
   const bomb = stillShot(w, s, { x: 0, y: 900 }, ability(s.cfg, 'secondary', 'projectile'));
   fuseRunningOut(w, bomb);
@@ -88,7 +88,7 @@ const GOES_OFF = {
   'a slug': slug,
   'a missile that weighs nothing': shotAt('hex_bloom', 'primary'),
   'a bomb': shotAt('ragnarok_ark', 'secondary'),
-  'a thrown disc': shotAt('grid_lightjet', 'primary'),
+  'a thrown disc': shotAt('grid_racer', 'primary'),
   'a drone': droneWith(1),
   'a small asteroid': pebble,
 };
@@ -117,7 +117,7 @@ for (const [name, thing] of Object.entries(STAYS)) {
 
 /** Three ships, each on its own side, the first two of them Chain Breakers whose disruptors are about to go off at (0, 900). */
 function twoDisruptors(third: string) {
-  const w = new Fight(weightless, ['formic_breaker', 'formic_breaker', third].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['chain_breaker', 'chain_breaker', third].map(byId), { seed: 2 });
   w.ships.forEach((s, i) => put(s, -900 + 300 * i, -900));
   for (const s of w.ships.slice(0, 2)) w.useAbility(s, 'secondary');
   for (const p of w.projectiles) fuseRunningOut(w, put(p, 0, 900));
@@ -159,7 +159,7 @@ for (const caught of ['missile', 'drone']) {
 }
 
 test("a missile that a claw destroys in a chain disruptor's blast goes off in its chain", () => {
-  const w = twoDisruptors('scrap_krusha'),
+  const w = twoDisruptors('scrap_crusher'),
     [, hit, crusher] = w.ships;
   w.projectiles = w.projectiles.slice(0, 1);
   w.projectiles[0].age = 0.1;
@@ -171,7 +171,7 @@ test("a missile that a claw destroys in a chain disruptor's blast goes off in it
 });
 
 test('a missile that a chain disruptor hits head-on goes off as well', () => {
-  const { w, s, t } = duel('formic_breaker', 'talon_interceptor', { rules: weightless });
+  const { w, s, t } = duel('chain_breaker', 'talon_interceptor', { rules: weightless });
   stillShot(w, s, { x: 0, y: 900 }, ability(s.cfg, 'secondary', 'projectile'));
   stillShot(w, t, { x: 8, y: 900 }, ability(t.cfg, 'secondary', 'projectile'));
   w.step([]);
@@ -190,7 +190,7 @@ test('a ship that takes two chain disruptors to destroy goes off in the chain of
 
 /** A disruptor and a flak shell about to go off, and a missile where they meet, from three ships far off. */
 function flakMeetsDisruptor(flakFirst: boolean) {
-  const w = new Fight(weightless, ['formic_breaker', 'bastion_carrier', 'talon_interceptor'].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['chain_breaker', 'bastion_carrier', 'talon_interceptor'].map(byId), { seed: 2 });
   w.ships.forEach((s, i) => put(s, -900 + 300 * i, -900));
   const [breaker, bastion, talon] = w.ships;
   const about = (owner: Ship, slot: Slot, at: Point) =>
@@ -220,7 +220,7 @@ test('two disruptors that a flak cloud shreds both go off', () => {
 });
 
 test('a chain disruptor shot down beside a ship destroys it before the teleport it makes after its own shot', () => {
-  const w = new Fight(weightless, ['formic_breaker', 'nova_ascendant', 'umbral_weaver'].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['chain_breaker', 'nova_ascendant', 'umbral_weaver'].map(byId), { seed: 2 });
   const [breaker, nova, weaver] = w.ships;
   put(breaker, 150, 900);
   put(nova, -20, 1130);
@@ -233,7 +233,7 @@ test('a chain disruptor shot down beside a ship destroys it before the teleport 
 test('a ship at the end of a long chain reaction is gone before the dive it makes after its own shot', () => {
   const w = new Fight(
     weightless,
-    ['formic_breaker', 'nova_ascendant', 'teardrop_probe', 'talon_interceptor'].map(byId),
+    ['chain_breaker', 'nova_ascendant', 'teardrop_probe', 'talon_interceptor'].map(byId),
     { seed: 2 },
   );
   const [breaker, nova, probe, talon] = w.ships;

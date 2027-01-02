@@ -312,7 +312,7 @@ function whirlARock(s: Ship, claw: Projectile, rock: Asteroid): void {
 }
 
 test('a pilot that spares its energy still lets the rocks on its claw fly, as that is free', () => {
-  const w = new Fight(still, [byId('scrap_krusha'), byId('dominion_wedge')], { seed: 2 }),
+  const w = new Fight(still, [byId('scrap_crusher'), byId('dominion_wedge')], { seed: 2 }),
     [s, t] = w.ships;
   put(s, 0, 1100);
   Object.assign(t, { x: 400, y: 1100 });
@@ -392,7 +392,7 @@ const HARD_TO_HIT: [string, Shot][] = [
   [
     'is shot at with a claw, which has no top speed',
     {
-      ship: single('scrap_krusha', 'secondary'),
+      ship: single('scrap_crusher', 'secondary'),
       slot: 'secondary',
       distance: 303,
       target: [-43, 281],
@@ -421,7 +421,7 @@ for (const [what, shot] of HARD_TO_HIT) {
 
 /** Does a Scrap Crusher whose nose is where this gun of its would lead a target crossing 300 away throw its claw? */
 function throwsClaw(skill: Skill, aimedFor: Slot, patch: object = {}) {
-  const { s, t, pilot } = chase(withAbility('scrap_krusha', 'secondary', patch), 300, [0, 300], skill);
+  const { s, t, pilot } = chase(withAbility('scrap_crusher', 'secondary', patch), 300, [0, 300], skill);
   s.angle = pilot.leadFor(s.cfg[aimedFor], t);
   return pilot.think().secondary;
 }
@@ -446,7 +446,7 @@ test('a hard pilot fires a second gun that points sideways by the lead of its ma
  * reaches 400, the disruptor further.
  */
 function aimedSecondGun(skill: Skill, distance: number, energy = 30) {
-  const { s, t, pilot } = chase(byId('formic_breaker'), distance, [0, 200], skill);
+  const { s, t, pilot } = chase(byId('chain_breaker'), distance, [0, 200], skill);
   Object.assign(s, { energy, angle: pilot.leadFor(s.cfg.secondary, t) });
   const { left, right, secondary } = pilot.think();
   return { turns: !!(left || right), secondary };

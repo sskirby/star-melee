@@ -348,7 +348,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
     await toEditor(page);
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();
     await look(page, 'the config editor');
-    await openFile(page, 'config/ships/golden_improbability.json');
+    await openFile(page, 'config/ships/golden_longshot.json');
     await look(page, 'the config editor, with a ship of the longest name and its link');
     await importWithManyConflicts(page);
     await expect(page.getByRole('button', { name: 'All theirs' })).toBeVisible();

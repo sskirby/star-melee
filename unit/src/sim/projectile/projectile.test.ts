@@ -60,8 +60,8 @@ test('a piercing shot goes on through a ship to what is behind it, hitting each 
 });
 
 test('a ricochet disc comes back to be caught and refunds energy', () => {
-  const drained: ShipConfig = { ...byId('grid_lightjet'), energy: { max: 22, regenPerSecond: 0 } };
-  const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', { aCfg: drained });
+  const drained: ShipConfig = { ...byId('grid_racer'), energy: { max: 22, regenPerSecond: 0 } };
+  const { w, s, t } = duel('grid_racer', 'dominion_wedge', { aCfg: drained });
   t.x = 2000;
   const ab = ability(s.cfg, 'primary', 'projectile');
   w.step([{ primary: true }]);
@@ -75,8 +75,8 @@ test('a ricochet disc comes back to be caught and refunds energy', () => {
 
 /** A disc on its way back, right at the ship that threw it, and what the next step tells. */
 function discAtHand(patch: object, prepare: (s: Ship, disc: Projectile) => void = () => {}): string[] {
-  const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', {
-    aCfg: withAbility('grid_lightjet', 'primary', patch),
+  const { w, s, t } = duel('grid_racer', 'dominion_wedge', {
+    aCfg: withAbility('grid_racer', 'primary', patch),
     rules: weightless,
   });
   w.step([{ primary: true }]);
@@ -104,7 +104,7 @@ test('a disc whose ship is gone fizzles out', () =>
   ));
 
 test('a ricochet disc bounces off the planet', () => {
-  const { w, s } = duel('grid_lightjet', 'dominion_wedge');
+  const { w, s } = duel('grid_racer', 'dominion_wedge');
   s.angle = radians(-Math.PI / 2); // straight down at the planet
   w.step([{ primary: true }]);
   const disc = w.projectiles[0];
@@ -304,7 +304,7 @@ test('a mirage field decides once per shot whether it passes', () => {
 });
 
 for (const [what, id, slot] of [
-  ['a claw', 'scrap_krusha', 'secondary'],
+  ['a claw', 'scrap_crusher', 'secondary'],
   ['a corroding shot', 'hex_bloom', 'primary'],
 ] as const) {
   test(`${what} that destroys the ship leaves nothing on the wreck`, () => {

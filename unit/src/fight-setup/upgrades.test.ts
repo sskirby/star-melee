@@ -38,7 +38,7 @@ test('longer main gun range: a shot flies for longer, at the same speed', () => 
 });
 
 test('longer main gun range: a disc turns back later, and has the time to come home', () => {
-  const { primary } = reaching('grid_lightjet', 2);
+  const { primary } = reaching('grid_racer', 2);
   assert.ok(primary!.type === 'projectile');
   assert.equal(primary.returns!.after, 1.2);
   assert.equal(primary.lifetime, 8);
@@ -70,7 +70,7 @@ const gun = byId('talon_interceptor').primary as ProjectileAbility;
 const REACHES_NOWHERE: Record<string, Ability | undefined> = {
   'no main gun': undefined,
   'a ram': byId('basilica_dreadnought').secondary,
-  'a light wall': byId('grid_lightjet').secondary,
+  'a light wall': byId('grid_racer').secondary,
   'a shot that flies for ever': { ...gun, lifetime: 0 },
   'a mine': { ...gun, speed: 0 },
 };
@@ -91,5 +91,5 @@ for (const id of ['kharr_raptor', 'dominion_wedge', 'hive_kraken', 'paradox_box'
   });
 
 test('longer main gun range: the computer in a ship that gains by long shots fires from further', () => {
-  assert.ok(firesUpTo(reaching('scrap_krusha', 1.4)) > firesUpTo(byId('scrap_krusha')));
+  assert.ok(firesUpTo(reaching('scrap_crusher', 1.4)) > firesUpTo(byId('scrap_crusher')));
 });

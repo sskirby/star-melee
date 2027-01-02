@@ -122,7 +122,7 @@ test('the computer uses its Kamikaze where the task is that of the enemy', () =>
 
 /** The beam of a Golden Longshot faces a Kharr Raptor of this kind. */
 const beamAtRaptor = (bCfg: ReturnType<typeof signed>) =>
-  duel('golden_improbability', 'kharr_raptor', { bCfg, rules: weightless });
+  duel('golden_longshot', 'kharr_raptor', { bCfg, rules: weightless });
 
 test('the computer cloaks from a beam with Deep cloak', () => {
   const cloaks = (bCfg: ReturnType<typeof signed>) => {
@@ -179,7 +179,7 @@ test('the computer keeps its charged beam for when Deep cloak is over', () => {
 });
 
 test('the computer keeps its lightning for when Deep cloak is over', () => {
-  assert.deepEqual(atCloaked('psion_arbiter', 'primary'), [true, false]);
+  assert.deepEqual(atCloaked('storm_herald', 'primary'), [true, false]);
 });
 
 test('the computer keeps its held beam for when Deep cloak is over', () => {
@@ -194,18 +194,18 @@ test('the computer still shoots down shots beside a ship in Deep cloak', () => {
 });
 
 test('the computer still lays a light wall beside a ship in Deep cloak', () => {
-  const wall = withAbility('grid_lightjet', 'secondary', { damagePerSecond: 1 });
+  const wall = withAbility('grid_racer', 'secondary', { damagePerSecond: 1 });
   const behindUs = ({ t }: ReturnType<typeof duel>) => {
     t.x = -110;
   };
-  assert.deepEqual(atCloaked('grid_lightjet', 'secondary', behindUs, wall), [true, true]);
+  assert.deepEqual(atCloaked('grid_racer', 'secondary', behindUs, wall), [true, true]);
 });
 
 test('the computer does not count on a friend in Deep cloak to stop a beam', () => {
   const covered = both('kharr_raptor', (cover) => {
     const w = new Fight(
       weightless,
-      seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [OURS, THEIRS, THEIRS] }),
+      seated([byId('golden_longshot'), byId('iron_swarm'), cover], { sides: [OURS, THEIRS, THEIRS] }),
       { seed: 2 },
     );
     const inLine = [0, 200, 100];

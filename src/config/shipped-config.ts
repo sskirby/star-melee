@@ -14,14 +14,14 @@ import teams from '../../config/teams.json' with { type: 'json' };
 import shipList from '../../config/ships/index.json' with { type: 'json' };
 import basilica_dreadnought from '../../config/ships/basilica_dreadnought.json' with { type: 'json' };
 import bastion_carrier from '../../config/ships/bastion_carrier.json' with { type: 'json' };
+import chain_breaker from '../../config/ships/chain_breaker.json' with { type: 'json' };
 import chrome_raider from '../../config/ships/chrome_raider.json' with { type: 'json' };
 import concord_explorer from '../../config/ships/concord_explorer.json' with { type: 'json' };
 import dawnstar_battleship from '../../config/ships/dawnstar_battleship.json' with { type: 'json' };
 import dominion_wedge from '../../config/ships/dominion_wedge.json' with { type: 'json' };
 import fold_navigator from '../../config/ships/fold_navigator.json' with { type: 'json' };
-import formic_breaker from '../../config/ships/formic_breaker.json' with { type: 'json' };
-import golden_improbability from '../../config/ships/golden_improbability.json' with { type: 'json' };
-import grid_lightjet from '../../config/ships/grid_lightjet.json' with { type: 'json' };
+import golden_longshot from '../../config/ships/golden_longshot.json' with { type: 'json' };
+import grid_racer from '../../config/ships/grid_racer.json' with { type: 'json' };
 import hex_bloom from '../../config/ships/hex_bloom.json' with { type: 'json' };
 import hive_kraken from '../../config/ships/hive_kraken.json' with { type: 'json' };
 import iron_swarm from '../../config/ships/iron_swarm.json' with { type: 'json' };
@@ -30,15 +30,15 @@ import mire_leech from '../../config/ships/mire_leech.json' with { type: 'json' 
 import nova_ascendant from '../../config/ships/nova_ascendant.json' with { type: 'json' };
 import paradox_box from '../../config/ships/paradox_box.json' with { type: 'json' };
 import polite_disagreement from '../../config/ships/polite_disagreement.json' with { type: 'json' };
-import psion_arbiter from '../../config/ships/psion_arbiter.json' with { type: 'json' };
 import ragnarok_ark from '../../config/ships/ragnarok_ark.json' with { type: 'json' };
 import ravager_hulk from '../../config/ships/ravager_hulk.json' with { type: 'json' };
 import red_marlin from '../../config/ships/red_marlin.json' with { type: 'json' };
-import scrap_krusha from '../../config/ships/scrap_krusha.json' with { type: 'json' };
+import scrap_crusher from '../../config/ships/scrap_crusher.json' with { type: 'json' };
 import shard_lattice from '../../config/ships/shard_lattice.json' with { type: 'json' };
 import singularity_frigate from '../../config/ships/singularity_frigate.json' with { type: 'json' };
 import starwing_brawler from '../../config/ships/starwing_brawler.json' with { type: 'json' };
 import stasis_warden from '../../config/ships/stasis_warden.json' with { type: 'json' };
+import storm_herald from '../../config/ships/storm_herald.json' with { type: 'json' };
 import talon_interceptor from '../../config/ships/talon_interceptor.json' with { type: 'json' };
 import teardrop_probe from '../../config/ships/teardrop_probe.json' with { type: 'json' };
 import tomb_scythe from '../../config/ships/tomb_scythe.json' with { type: 'json' };
@@ -53,14 +53,14 @@ import type { Json, ReadJson } from './types.ts';
 const SHIPS: Record<string, Json> = {
   basilica_dreadnought,
   bastion_carrier,
+  chain_breaker,
   chrome_raider,
   concord_explorer,
   dawnstar_battleship,
   dominion_wedge,
   fold_navigator,
-  formic_breaker,
-  golden_improbability,
-  grid_lightjet,
+  golden_longshot,
+  grid_racer,
   hex_bloom,
   hive_kraken,
   iron_swarm,
@@ -69,15 +69,15 @@ const SHIPS: Record<string, Json> = {
   nova_ascendant,
   paradox_box,
   polite_disagreement,
-  psion_arbiter,
   ragnarok_ark,
   ravager_hulk,
   red_marlin,
-  scrap_krusha,
+  scrap_crusher,
   shard_lattice,
   singularity_frigate,
   starwing_brawler,
   stasis_warden,
+  storm_herald,
   talon_interceptor,
   teardrop_probe,
   tomb_scythe,

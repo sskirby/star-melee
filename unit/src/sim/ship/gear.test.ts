@@ -294,7 +294,7 @@ test('bank shot: without a damageMultiplier, as in tweaks from before it, a shot
 
 test('bank shot: lightning hurts an enemy that it arcs to from the asteroid as much as one that it bounces to', () => {
   const lost = (y: number) => {
-    const { w, s, t, asteroid } = atAsteroid(byId('psion_arbiter'), ['bank'], 150, y);
+    const { w, s, t, asteroid } = atAsteroid(byId('storm_herald'), ['bank'], 150, y);
     put(s, -200, 600);
     put(asteroid, 200, 600);
     w.step(FIRE);
@@ -355,7 +355,7 @@ test('bank shot: a shot bounces twice, off the central body too, and then no mor
 });
 
 test('bank shot: mines, storms, gravity wells and bombs that appear at the enemy do not bank', () => {
-  for (const id of ['mine_layer', 'psion_arbiter', 'singularity_frigate', 'ragnarok_ark']) {
+  for (const id of ['mine_layer', 'storm_herald', 'singularity_frigate', 'ragnarok_ark']) {
     const { w, s } = pair(byId(id), ['bank']);
     w.useAbility(s, 'secondary');
     assert.equal(w.projectiles[0].banks, undefined, id);
@@ -389,7 +389,7 @@ function laidWhileHeld(w: Fight, s: Ship, seconds: number): number {
 }
 
 test('mine layer: a special that is held lays one every so often', () => {
-  const { w, s, t } = pair(byId('grid_lightjet'), ['mines']);
+  const { w, s, t } = pair(byId('grid_racer'), ['mines']);
   t.y = -900;
   const laid = laidWhileHeld(w, s, 4.5);
   assert.equal(laid, 1 + Math.floor(4.5 / gearOf('mines').mineLayer!.every));
@@ -455,7 +455,7 @@ test('hot exhaust: a shield keeps the fire out', () => {
 });
 
 /** The first ship flies into the second at 300, its nose `off` degrees from the way it goes. Returns the crew each lost. */
-function crash(off: number, ids: string[], cfg = byId('scrap_krusha')): [number, number] {
+function crash(off: number, ids: string[], cfg = byId('scrap_crusher')): [number, number] {
   const { w, s, t } = pair(cfg, ids);
   s.vx = 300;
   s.angle = fromDegrees(off);
@@ -476,7 +476,7 @@ test('battering ram: a side or the tail is hurt as ever', () => {
 
 test('battering ram: asteroids do no harm to the nose, and as much as ever to the rest', () => {
   const lost = (off: number, ...ids: string[]) => {
-    const { w, s, t } = pair(byId('scrap_krusha'), ids);
+    const { w, s, t } = pair(byId('scrap_crusher'), ids);
     t.y = -900;
     const asteroid = stillAsteroid(w, 200, 400, 40);
     s.vx = 400;
@@ -493,7 +493,7 @@ test('battering ram: asteroids do no harm to the nose, and as much as ever to th
 });
 
 test('battering ram: the central body hurts a nose all the same', () => {
-  const { w, s, t } = pair(byId('scrap_krusha'), ['ram']);
+  const { w, s, t } = pair(byId('scrap_crusher'), ['ram']);
   t.x = 2000;
   put(s, -600, 0, { vx: 400 });
   run(w, 1.5);
@@ -565,7 +565,7 @@ test('bank shot: what goes through asteroids still does, and a bomb made to brea
   };
   for (const [ship, slot] of [
     ['teardrop_probe', 'primary'],
-    ['formic_breaker', 'secondary'],
+    ['chain_breaker', 'secondary'],
   ] as const) {
     const plain = lost(ship, slot);
     assert.ok(plain[0] > 0, ship);
@@ -873,7 +873,7 @@ test('hot exhaust: bits of fire come so far apart, and each burns a drone once',
 
 test('hot exhaust: a light wall laid with the fire hurts as much as without it', () => {
   const lost = (...ids: string[]) => {
-    const { w, t } = pair(byId('grid_lightjet'), ids, 'kharr_raptor');
+    const { w, t } = pair(byId('grid_racer'), ids, 'kharr_raptor');
     put(t, 0, -900);
     run(w, 1.5, [{ thrust: true, secondary: true }]);
     const wall = w.walls.at(-4)!;
@@ -929,7 +929,7 @@ test('bank shot: a bomb that has bounced spares its own ship in the blast too', 
 
 test('bank shot: a chain beam hits a ship with its arc or its bounce, not both', () => {
   const lost = (...ids: string[]) => {
-    const { w, t } = atAsteroid(byId('psion_arbiter'), ids, 120, 530);
+    const { w, t } = atAsteroid(byId('storm_herald'), ids, 120, 530);
     w.step(FIRE);
     return crewLost(t);
   };

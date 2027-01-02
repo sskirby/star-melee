@@ -4,6 +4,7 @@
 import { parseCampaign } from './parse-campaign.ts';
 import { type Campaign, type CampaignState } from './campaign.ts';
 import { campaignRules } from '../config/campaign-rules.ts';
+import { withShipIdsOfNow } from '../config/old-ship-ids.ts';
 import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
 import { keep, readKept } from '../browser/storage.ts';
 import type { Config } from '../config/types.ts';
@@ -53,7 +54,7 @@ function remains(
   ships: Config['ships'],
 ): Pick<KeptCampaign, 'leaves' | 'tweaked'> {
   try {
-    const state = JSON.parse(text ?? 'null') as CampaignState | null,
+    const state = JSON.parse(withShipIdsOfNow(text ?? 'null')) as CampaignState | null,
       leaves = state && leftBy(state, rules, ships);
     return { tweaked: !!state?.tweaked, ...(leaves && lastArkFits(leaves) ? { leaves } : {}) };
   } catch {

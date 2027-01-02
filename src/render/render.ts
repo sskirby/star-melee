@@ -859,9 +859,9 @@ export class Renderer {
       case 'status':
         this.spawnParticles(e, 24, STATUS_COLORS[e.kind] ?? e.color, 110, 0.5);
         break;
-      case 'improbable':
+      case 'gamble':
         this.flash(e, 90, '#ff9ae0', 0.35);
-        this.spawnParticles(e, 60, improbableColor(e), 200, 0.8);
+        this.spawnParticles(e, 60, gambleColor(e), 200, 0.8);
         break;
       case 'zone':
         this.explosions.wave(e, e.radius, e.color, 0.4);
@@ -1378,7 +1378,7 @@ function deflectColor(world: World, id: number): Color {
 }
 
 /** The colour of the sparks as something deeply unlikely happens. */
-function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
+function gambleColor({ kind, color }: EventOf<'gamble'>): Color {
   if (kind === 'petunias') return '#ff7ad8';
   return kind === 'tea' ? '#c89060' : color;
 }

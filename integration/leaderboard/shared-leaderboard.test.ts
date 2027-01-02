@@ -943,3 +943,15 @@ test("a list that can't be reached is logged once, as the player can mend it", a
   await listAskedTwice(new Error('offline'));
   assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The leaderboard could not be reached']]);
 });
+
+test('a run flown before its ship was renamed is shown with that ship', () =>
+  assert.equal(shownRuns({ runs: [{ ...RUN, ship: 'grid_lightjet' }] })[0].ship, 'grid_racer'));
+
+test('the ship that a partner flew before it was renamed is shown, and so is what they picked', () => {
+  const partner = { ship: 'psion_arbiter', upgrades: ['graft:scrap_krusha'], repairs: 0 };
+  assert.deepEqual(shownRuns({ runs: [{ ...RUN, partner }] })[0].partner, {
+    ship: 'storm_herald',
+    upgrades: ['graft:scrap_crusher'],
+    repairs: 0,
+  });
+});
