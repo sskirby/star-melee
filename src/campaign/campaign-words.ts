@@ -1,6 +1,7 @@
 // What the campaign's map says: the words for a hex and what is there, and for the news of a turn. The buttons
 // for a hex, and why there is none, are in src/campaign/map-actions.ts. No page here, so the tests read it as it is.
 
+import { missionAtPlace } from '../config/campaign-missions.ts';
 import { sameHex, type Hex } from '../maths/hex.ts';
 import {
   cardOf,
@@ -234,7 +235,8 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
 
 /** What an option brings, for each transport of a convoy and for all of them. */
 function gainsText(c: Campaign, place: Place, option: CampaignOption, i: number): string {
-  const { transports = 0, all = {} } = option.guards?.convoy ?? {},
+  const { transports = 0 } = missionAtPlace(c.rules, option.guards)?.tasks.convoy ?? {},
+    { givesForAll: all = {} } = option,
     each = listed([leftText(c, place, i), goodsText(option.gives ?? {})].filter(Boolean)),
     more = moreGains(c, option);
   return transports > 1
@@ -269,9 +271,9 @@ function dangerText(c: Campaign, place: Place, { guards, left }: CampaignOption,
   if (!surelyGuarded(c.kindOf(place).options, i)) return 'perhaps an ambush';
   const n = place.guards[i].length;
   if (!n) return 'its guards are gone';
-  if (guards.convoy?.transports) return `escorted by ${shipsText(n)}`;
-  const { holdOut } = guards,
-    todo = holdOut ? `hold off for ${holdOut.seconds} seconds${holdOut.toTheEnd ? '' : ', or beat'}` : 'beat';
+  const { convoy, holdOut } = missionAtPlace(c.rules, guards)?.tasks ?? {};
+  if (convoy) return `escorted by ${shipsText(n)}`;
+  const todo = holdOut ? `hold off for ${holdOut.seconds} seconds${holdOut.toTheEnd ? '' : ', or beat'}` : 'beat';
   return `${shipsText(n)} to ${todo}${place.weak ? ', short of crew' : ''}`;
 }
 
@@ -799,7 +801,10 @@ function trialFacts(c: Campaign, place: Place): [string, string][] {
 
 /** The transports of a convoy, as a fact for the panel. */
 function convoyFacts(c: Campaign, place: Place): [string, string][] {
-  const { transports } = c.kindOf(place).options.find((o) => o.guards?.convoy)?.guards!.convoy ?? {};
+  const transports = c
+    .kindOf(place)
+    .options.map((o) => missionAtPlace(c.rules, o.guards)?.tasks.convoy?.transports)
+    .find(Boolean);
   return transports
     ? [
         [
@@ -813,10 +818,7 @@ function convoyFacts(c: Campaign, place: Place): [string, string][] {
 /** How to win a wreck that is fought over, as a fact for the panel. */
 const tugFacts = (c: Campaign, place: Place): [string, string][] => {
   const { options } = c.kindOf(place),
-    towed = guardedOptions(c, place).some((i) => {
-      const { guards } = options[i];
-      return guards?.tug && !guards.holdOut && !guards.convoy;
-    });
+    towed = guardedOptions(c, place).some((i) => missionAtPlace(c.rules, options[i].guards)?.tasks.tugOfWar);
   return towed
     ? [
         [

@@ -6,6 +6,7 @@
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
 // (src/config/campaign-types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/map-actions.ts), and what begins and ends it here.
 
+import { missionInQuest } from '../config/campaign-missions.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { hasModsToOffer } from './ark-mods.ts';
 import { helped, ownerOf } from './factions.ts';
@@ -524,7 +525,7 @@ export function giveFor(c: Campaign, q: QuestState): Outcome | null {
 /** Is there anybody to beat in the fight of a quest? The guards of a card may be there only at times. */
 export const hasFoes = (c: Campaign, q: QuestState): boolean => {
   const { fight } = stepOf(c, q);
-  return !!fight?.ship || !!fight?.guards.ward || !!q.guards?.length;
+  return !!fight?.ship || !!missionInQuest(c.rules, fight?.guards)?.tasks.ward || !!q.guards?.length;
 };
 
 /** Can the fight of a quest begin now? The later rounds of a fight are no more work for the ark than the first. */

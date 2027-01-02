@@ -316,7 +316,7 @@ test('in a convoy raid the player is the one who attacks', () => {
 });
 
 test('the transports of a convoy raid have more crew against two players than against one', () => {
-  const { one, more } = config.missions.list.find((m) => m.id === 'convoy')!.tasks.convoy!.hp,
+  const { one, more } = config.missions.list.find((m) => m.id === 'convoy')!.tasks.convoy!.hp!,
     alone = at('mission', { id: 'convoy' }).start,
     together = atForTwo('mission', { id: 'convoy' }).start;
   assert.deepEqual([alone.convoy?.spec.hp, together.convoy?.spec.hp], [one, one + more]);

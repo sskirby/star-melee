@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
+import type { NamedMission } from '../../../src/config/campaign-types.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -58,7 +59,7 @@ function wonTug() {
 test('going for a wreck on the map begins a tug of war', () => {
   const { c } = atWreck();
   assert.ok(c.act(0));
-  assert.deepEqual(c.fight!.tug, { side: OURS, spec });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec, wins: 1 });
 });
 
 test('whoever tows a wreck away has what it holds', () => {
@@ -97,9 +98,9 @@ test('if they tow it away as our last ship is lost, the ark falls back', () => {
   assert.equal(c.state.fleet.length, 0);
 });
 
-/** The fight at a place whose guards are said to have a wreck that falls, with terrain under the ark that hides an ambush. */
-function wreckInAmbushTerrain() {
-  const { c } = atWreck(changed({ tug: { falls: true } })),
+/** The fight at a place whose guards have this mission, with terrain under the ark that hides an ambush. */
+function wreckInAmbushTerrain(mission: NamedMission) {
+  const { c } = atWreck(changed({ mission })),
     waits = campaign.terrain.find((t) => t.fight?.ambush)!;
   c.state.terrain = [{ kind: waits.id, hexes: [{ ...c.state.ark }] }];
   c.act(0);
@@ -107,16 +108,20 @@ function wreckInAmbushTerrain() {
 }
 
 test('at a place no wreck falls', () => {
-  assert.deepEqual(wreckInAmbushTerrain().tug, { side: OURS, spec });
+  assert.equal(wreckInAmbushTerrain({ id: 'tow' }).tug, undefined);
 });
 
 test('what lies in wait in the terrain leaves a tug of war alone', () => {
-  const b = wreckInAmbushTerrain();
+  const b = wreckInAmbushTerrain({ id: 'tug' });
   assert.deepEqual([b.ambush, b.seats.some((s) => s.arrives)], [undefined, false]);
 });
 
-test('a tow job with a time to last, as a mod may have it, is about that, and is won by beating them too', () => {
-  const c = Campaign.start(changed({}, { holdOut: { seconds: 60, first: 0, every: 10 } }), ships, 3);
+test('a quest in which a mod has you hold out is won by beating them too', () => {
+  const c = Campaign.start(
+    changed({}, { mission: { id: 'hold-out', tasks: { holdOut: { toTheEnd: false } } } }),
+    ships,
+    3,
+  );
   c.state.terrain = [];
   c.state.factions = []; // (so that no trust brings blueprints of its own)
   c.state.quests = [TOW_JOB(c)];
@@ -140,9 +145,9 @@ function atTowJob() {
 
 test('the fight of the tow job is a tug of war over a wreck that falls', () => {
   const { c, q } = atTowJob();
-  assert.ok(stepOf(c, q).fight!.guards.tug!.falls);
+  assert.equal(stepOf(c, q).fight!.guards.mission!.id, 'tow');
   assert.ok(c.fightFor(q));
-  assert.deepEqual(c.fight!.tug, { side: OURS, spec, falls: true });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec, falls: true, wins: 1 });
 });
 
 for (const [saved, task, what] of [

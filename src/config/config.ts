@@ -32,11 +32,13 @@ import type {
   FittedShip,
   ShipSignature,
 } from './types.ts';
-import type { CampaignConfig, CampaignPlace, CampaignStep } from './campaign-types.ts';
+import type { CampaignConfig, CampaignGuards, CampaignPlace, CampaignStep } from './campaign-types.ts';
+import { missionAtPlace, missionInQuest, PLACE_TASKS, QUEST_TASKS } from './campaign-missions.ts';
 import { changedTasks, pveMissions, TEAM_MISSIONS } from './mission-rules.ts';
-import type { MissionConfig, MissionTasks, TugConfig } from './mission-types.ts';
+import type { MissionConfig, MissionTasks, TaskChanges, TugConfig } from './mission-types.ts';
 import { SURPRISE } from './reserved-ids.ts';
 import {
+  campaignRules,
   kindsOf,
   isSolid,
   wreckOf,
@@ -285,7 +287,7 @@ const contradictions = (config: Config): Problem[] => [
   ...repeatedIds('campaign', 'terrain', config.campaign.terrain, 'which is then used for both'),
   ...uselessBesideMarkets(config.campaign),
   ...uselessOptions(config.campaign),
-  ...uselessTwists(config.campaign),
+  ...uselessTwists(config),
   ...oddWrecks(config.campaign),
   ...driftingBodies(config.campaign),
   ...gatesWithoutTwoEnds(config.campaign),
@@ -378,20 +380,29 @@ function uselessUpgrades({ upgrades }: Config['gauntlet']): Problem[] {
   return problems;
 }
 
-/** Missions and bosses of the gauntlet that aren't there. */
-function unknownMissions({ gauntlet, missions }: Config): Problem[] {
+/** Missions and bosses of the gauntlet, and missions of the campaign, that aren't there. */
+function unknownMissions({ gauntlet, campaign, missions }: Config): Problem[] {
   const problems: Problem[] = [],
     known = missions.list.map((m) => m.id);
-  const check = (where: string, id: string) => {
+  const check = (where: string, id: string, file = 'gauntlet') => {
     if (!known.includes(id))
       problems.push({
-        where: `config/gauntlet.json: ${where}.id`,
+        where: `config/${file}.json: ${where}.id`,
         message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`,
         typed: known.join(', '),
         harmless: true,
       });
   };
+  const checkGuards = (where: string, guards?: CampaignGuards) => {
+    if (guards?.mission) check(`${where}.guards.mission`, guards.mission.id, 'campaign');
+  };
   gauntlet.missions.forEach(({ id }, i) => check(`missions[${i}]`, id));
+  campaign.places.forEach(({ options }, i) =>
+    options.forEach(({ guards }, k) => checkGuards(`places[${i}].options[${k}]`, guards)),
+  );
+  campaign.quests.list.forEach(({ steps }, i) =>
+    steps.forEach(({ fight }, k) => checkGuards(`quests.list[${i}].steps[${k}].fight`, fight?.guards)),
+  );
   gauntlet.fights.forEach(({ stops, boss }, i) => {
     const say = sayTo(problems, `config/gauntlet.json: fights[${i}].`);
     if (boss) check(`fights[${i}].boss`, boss.id);
@@ -464,7 +475,7 @@ const uselessOptions = (campaign: CampaignConfig): Problem[] =>
       say(
         'guards.joins',
         duel < 0
-          ? 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing'
+          ? 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same` or `mission`, or it does nothing'
           : 'does nothing, as the place has a captain already',
       );
     if ((trades || duel === k) && (tells || holds || gives || uncovers || calms || slows || quest))
@@ -477,25 +488,20 @@ const uselessOptions = (campaign: CampaignConfig): Problem[] =>
     if (guards?.lends && !isTrial(place, k))
       say(
         'guards.lends',
-        'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing',
+        'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush` or `mission`, or it does nothing',
       );
     if (tells && quest) say('tells', 'does nothing beside a quest');
   });
 
 /** What a fight with guards can be about besides beating them, where that does nothing. */
-const uselessTwists = (campaign: CampaignConfig): Problem[] =>
-  checkOptions(campaign, ({ options }, k, say) => {
-    const { guards } = options[k];
+const uselessTwists = (config: Config): Problem[] =>
+  checkOptions(config.campaign, ({ options }, k, say) => {
+    const { guards, givesForAll } = options[k],
+      mission = missionAtPlace(campaignRules(config), guards);
+    if (givesForAll && !mission?.tasks.convoy) say('givesForAll', 'does nothing without a convoy to stop');
     if (!guards) return;
-    const { convoy, holdOut, tug, ambush } = guards;
-    if (convoy && holdOut) say('guards.holdOut', 'does nothing with a convoy, which is what the fight is about');
-    if (guards.ward) say('guards.ward', 'does nothing at a place, only in a quest');
-    if (tug?.falls) say('guards.tug.falls', 'does nothing at a place, only in a quest');
-    const withoutConvoy = holdOut ? 'holdOut' : undefined,
-      other = convoy ? 'a convoy' : withoutConvoy;
-    if (tug && other) say('guards.tug', `does nothing with ${other}: a fight has one twist at a time`);
-    if (ambush && (other || tug))
-      say('guards.ambush', `does nothing with ${other ?? 'tug'}: a fight has one twist at a time`);
+    checkGuardsMission(config, guards, PLACE_TASKS, (field, message) => say(`guards.${field}`, message));
+    if (guards.ambush && mission) say('guards.ambush', 'does nothing with mission: a fight has one twist at a time');
     if (guards.same && !options[k - 1]?.guards)
       say('guards.same', 'does nothing, as there is no option with guards before it');
   });
@@ -611,8 +617,9 @@ function repeatedImprovements({ campaign, gauntlet }: Config): Problem[] {
   });
 }
 
-function oddQuests({ campaign, ships }: Config): Problem[] {
+function oddQuests(config: Config): Problem[] {
   const problems: Problem[] = [],
+    { campaign, ships } = config,
     { list, oddities } = campaign.quests;
   list.forEach((card, i) => {
     const { id, ship, steps, chased, odd } = card,
@@ -626,7 +633,7 @@ function oddQuests({ campaign, ships }: Config): Problem[] {
     if (odd && !oddities.length) say('odd', 'does nothing without quests.oddities');
     if (chased) checkChasers(campaign, chased.by, say);
     steps.forEach((step, n) => {
-      checkStep(campaign, step, (field, message) => say(`steps[${n}]${field}`, message));
+      checkStep(config, step, (field, message) => say(`steps[${n}]${field}`, message));
       if (step.choose && n < steps.length - 1)
         say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
     });
@@ -643,25 +650,37 @@ function checkChasers({ places }: CampaignConfig, by: string, say: Say): void {
 }
 
 /** One step of a quest: where it leads, what there is to do, and the fight. */
-function checkStep({ terrain: kinds }: CampaignConfig, step: CampaignStep, say: Say): void {
+function checkStep(config: Config, step: CampaignStep, say: Say): void {
   const { terrain } = step.go ?? {},
-    lies = kinds.find((t) => t.id === terrain);
+    lies = config.campaign.terrain.find((t) => t.id === terrain);
   if (terrain !== undefined && !lies)
     say('.go.terrain', `is "${terrain}", which is not in terrain, so the quest never comes up`);
   if (lies?.blocks) say('.go.terrain', `is "${terrain}", which the ark can't enter`);
   if (lies?.drifts) say('.go.terrain', `is "${terrain}", which drifts away from where the map marks it`);
   if (kindsOf(step).length !== 1) say('', `needs one of ${listed(stepKinds)}, so the quest never comes up`);
-  if (step.fight) checkQuestFight(step.fight, say);
+  if (step.fight) checkQuestFight(config, step.fight, say);
 }
 
-function checkQuestFight({ rounds, fly, guards }: NonNullable<CampaignStep['fight']>, say: Say): void {
+function checkQuestFight(config: Config, { rounds, fly, guards }: NonNullable<CampaignStep['fight']>, say: Say): void {
   if (rounds && fly !== 'first') say('.fight.rounds', 'needs fly to be "first", so the quest never comes up');
-  const { holdOut, tug, ambush, ward } = guards;
-  if (ward && !holdOut?.toTheEnd)
-    say('.fight.guards.ward', 'needs holdOut with toTheEnd, or there is no ship to protect');
-  if (tug && holdOut) say('.fight.guards.tug', 'does nothing with holdOut: a fight has one twist at a time');
-  if (ambush && (holdOut || tug))
-    say('.fight.guards.ambush', `does nothing with ${holdOut ? 'holdOut' : 'tug'}: a fight has one twist at a time`);
+  checkGuardsMission(config, guards, QUEST_TASKS, (field, message) => say(`.fight.guards.${field}`, message));
+  if (guards.ambush && missionInQuest(campaignRules(config), guards))
+    say('.fight.guards.ambush', 'does nothing with mission: a fight has one twist at a time');
+}
+
+/** The mission that guards name: whether it is for such a fight, with the numbers that it has here. `possible`: the tasks that such a fight can have. */
+function checkGuardsMission(
+  config: Config,
+  { mission: named }: CampaignGuards,
+  possible: readonly (keyof MissionTasks)[],
+  say: Say,
+): void {
+  const mission = named && config.missions.list.find((m) => m.id === named.id);
+  if (!mission) return; // (unknownMissions says so)
+  for (const task of ['tugOfWar', 'towJob', 'convoy', 'ward', 'holdOut'] as const)
+    if (mission.tasks[task] && !possible.includes(task))
+      say('mission.id', `is "${named.id}", whose ${task} a fight like this can't have`);
+  checkChanges(config, mission, named.tasks, (field, message) => say(`mission.${field}`, message));
 }
 
 /** Factions that share an id, and steps to their trust in the wrong order. */
@@ -727,18 +746,23 @@ function oddGauntletMissions(config: Config): Problem[] {
     const mission = config.missions.list.find((m) => m.id === id);
     if (!mission) return; // (unknownMissions says so)
     const say = sayTo(problems, `config/gauntlet.json: missions[${i}].`);
-    for (const task of Object.keys(tasks ?? {}))
-      if (!task.startsWith('_') && !Object.hasOwn(mission.tasks, task))
-        say(`tasks.${task}`, `does nothing, as "${id}" has no such task`);
     for (const [field, is] of Object.entries({ ships, atOnce, crew, power, rocks }))
       if (is && !mission.levels) say(field, `does nothing, as "${id}" has no \`levels\``);
-    const merged = changedTasks(mission.tasks, tasks);
-    if (mission.levels && ships?.one === 0 && isOverAtOnce({ ...mission, tasks: merged })) say('ships', NOBODY_COMES);
-    const here = problemsOf(config, merged),
-      everywhere = problemsOf(config, mission.tasks).map(({ message }) => message);
-    for (const { field, message } of here) if (!everywhere.includes(message)) say(field, message);
+    if (mission.levels && ships?.one === 0 && isOverAtOnce({ ...mission, tasks: changedTasks(mission.tasks, tasks) }))
+      say('ships', NOBODY_COMES);
+    checkChanges(config, mission, tasks, say);
   });
   return problems;
+}
+
+/** What a mode has in place of the numbers of a mission's tasks, where that does nothing or doesn't go together. (What is wrong with the mission itself is said there.) */
+function checkChanges(config: Config, { id, tasks }: MissionConfig, changes: TaskChanges = {}, say: Say): void {
+  for (const task of Object.keys(changes))
+    if (!task.startsWith('_') && !Object.hasOwn(tasks, task))
+      say(`tasks.${task}`, `does nothing, as "${id}" has no such task`);
+  const here = problemsOf(config, changedTasks(tasks, changes)),
+    everywhere = problemsOf(config, tasks).map(({ message }) => message);
+  for (const { field, message } of here) if (!everywhere.includes(message)) say(field, message);
 }
 
 /** What is wrong with these tasks, whoever has them. */

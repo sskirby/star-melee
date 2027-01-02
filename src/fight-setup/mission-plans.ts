@@ -74,7 +74,7 @@ const convoyPlan = (
 ): ConvoyPlan => ({
   side: defenders,
   count: convoy.transports,
-  spec: { ...convoys, ...convoy.transport, hp: forPlayers(convoy.hp, attacking) },
+  spec: { ...convoys, ...convoy.transport, ...(convoy.hp && { hp: forPlayers(convoy.hp, attacking) }) },
   wins: toStop(convoy),
 });
 

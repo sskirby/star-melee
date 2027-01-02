@@ -407,7 +407,7 @@ const CORVETTE = 'torch_corvette';
 
 test('a place whose duel is to hold out has no captain, but a fight like any other', () => {
   const c = metWith((k) => {
-    k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
+    k.options[DUEL].guards!.mission = { id: 'hold-out', tasks: { holdOut: { seconds: 30 } }, first: 5, every: 5 };
   });
   assert.equal(captainOf(c, rival(c)), null);
   assert.equal(c.act(DUEL), 'fight');
@@ -466,7 +466,7 @@ test('a captain who stays after talking is not said to fly on', () => {
 
 test('of a convoy that got away nobody tells anything', () => {
   const c = metWith((k) => {
-    Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [1, 1], convoy: { transports: 3 } } });
+    Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [1, 1], mission: { id: 'convoy' } } });
   });
   rival(c).guards[TALK] = [CORVETTE];
   c.act(TALK);
@@ -505,8 +505,8 @@ const ODD: [what: string, says: string, options: unknown[], place?: object][] = 
   ["a captain who isn't always there", `[0].${JOINS_NEEDS}`, [duelWith({ chance: 0.5 })]],
   ['perhaps no ship for the captain', `[0].${JOINS_NEEDS}`, [duelWith({ ships: [0, 1] })]],
   ['perhaps two ships for the captain', `[0].${JOINS_NEEDS}`, [duelWith({ ships: [1, 2] })]],
-  ['a captain to hold out against', `[0].${JOINS_NEEDS}`, [duelWith({ holdOut: { seconds: 30, first: 5, every: 5 } })]],
-  ['a captain with a convoy', `[0].${JOINS_NEEDS}`, [duelWith({ convoy: { transports: 2 } })]],
+  ['a captain to hold out against', `[0].${JOINS_NEEDS}`, [duelWith({ mission: { id: 'hold-out' } })]],
+  ['a captain with a convoy', `[0].${JOINS_NEEDS}`, [duelWith({ mission: { id: 'convoy' } })]],
   ['a captain with the guards of another option', `[0].${JOINS_NEEDS}`, [duelWith({ same: true })]],
   ['a captain who moves about', `[2].${JOINS_NEEDS}`, [talks, trades, fights], { moves: 1 }],
   [

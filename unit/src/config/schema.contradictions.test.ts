@@ -2,31 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TweakFiles } from '../../../src/config/types.ts';
-import { assertPointsOut, assertRefused, fsRead, GAME, harmless, load } from './schema.set-up.ts';
+import { assertPointsOut, assertRefused, GAME, harmless, load } from './schema.set-up.ts';
 import { CAMPAIGN, shippedCampaign } from './tweaks.set-up.ts';
 
 /** The game's config as shipped. */
 const shipped = load({});
-
-/** The places of campaign.json, with the convoy's fight one to hold out in too. */
-function convoyToHoldOut() {
-  const { places } = fsRead('config/campaign.json') as { places: { id: string; options: { guards?: object }[] }[] },
-    at = places.findIndex((p) => p.id === 'convoy');
-  const holdOut = places
-    .flatMap((p) => p.options)
-    .map((o) => (o.guards as { holdOut?: object } | undefined)?.holdOut)
-    .find(Boolean);
-  assert.ok(holdOut);
-  Object.assign(places[at].options[0].guards!, { holdOut });
-  return places;
-}
-
-test('a fight of the campaign to hold out in is said not to go with a convoy', () => {
-  assertPointsOut(
-    { 'config/campaign.json': { places: convoyToHoldOut() } },
-    'guards.holdOut does nothing with a convoy',
-  );
-});
 
 test('a ship whose limpets are not said to do anything is reported', () => {
   assertPointsOut(

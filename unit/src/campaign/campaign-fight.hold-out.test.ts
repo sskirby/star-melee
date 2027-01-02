@@ -57,7 +57,8 @@ test('a fight that nobody has to last ends as ever, whoever comes in late', () =
 // ---------------------------------------------------------------- in the campaign
 
 const station = campaign.places.find((p) => p.id === 'station')!,
-  { holdOut } = station.options[0].guards!;
+  { first, every } = station.options[0].guards!.mission!,
+  SECONDS = loaded.missions.list.find((m) => m.id === 'hold-out')!.tasks.holdOut!.seconds;
 
 /** The fight at a station that three ships are after has begun. */
 function stationAttacked() {
@@ -70,15 +71,15 @@ test('at a station the ships come one after the other', () => {
   const { seats } = stationAttacked();
   assert.deepEqual(
     seats.filter((s) => s.side === THEIRS).map((s) => s.arrives),
-    [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every),
+    [0, 1, 2].map((k) => first! + k * every!),
   );
   assert.ok(seats.every((s) => s.side === THEIRS || !s.arrives));
 });
 
 test("at a station the clock is for the ark's side", () => {
   const b = stationAttacked();
-  assert.deepEqual(b.holdOut, { side: OURS, seconds: holdOut!.seconds });
-  assert.equal(holdText(worldOf(game, b)), `Hold out: ${holdOut!.seconds} s`);
+  assert.deepEqual(b.holdOut, { side: OURS, seconds: SECONDS });
+  assert.equal(holdText(worldOf(game, b)), `Hold out: ${SECONDS} s`);
 });
 
 test('after holding out, only the enemy ships that were beaten give a scan', () => {

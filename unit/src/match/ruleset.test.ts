@@ -44,7 +44,7 @@ for (const [what, file, tweaked] of [
     'config/game.json',
     ['fights', 'missions', 'campaign'],
   ],
-  ['the missions is one to nothing else', 'config/missions.json', ['missions']],
+  ['the missions is one to the campaign too, which has some of them', 'config/missions.json', ['missions', 'campaign']],
   ['the campaign is one to nothing else', 'config/campaign.json', ['campaign']],
   ['the sounds is one to no rules', 'config/sound.json', []],
 ] as const)

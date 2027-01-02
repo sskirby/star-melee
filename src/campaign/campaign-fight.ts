@@ -2,6 +2,8 @@
 // comes of it for the ark, its fleet and the place, once it is flown (`settled`). How it ended: src/campaign/fight-result.ts.
 // `Campaign` (src/campaign/campaign.ts) has the state, and says when a fight begins. The rounds of a quest's: src/campaign/quests.ts.
 
+import { missionPlans, rolesAgainstComputer } from '../fight-setup/mission-plans.ts';
+import { type CampaignMission, missionAtPlace, missionInQuest } from '../config/campaign-missions.ts';
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
@@ -16,7 +18,6 @@ import type {
   Minefield,
   PlatformGuard,
 } from '../sim/world/plans.ts';
-import { lookOf } from '../sim/tasks/ward.ts';
 import { borrowed, fail, guardsNow, loseTo, oddityOf, questsHere, stepOf, winQuest } from './quests.ts';
 import { type FightResult, isTaskDone, type TaskResult } from './fight-result.ts';
 import { isHome, wonAt } from './factions.ts';
@@ -28,7 +29,7 @@ import type { Campaign, Cause, FleetShip, Outcome, Pilot, Place } from './campai
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type { CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
-import type { FittedShip, HazardLevel, ShipConfig, Skill } from '../config/types.ts';
+import type { FittedShip, HazardLevel, Skill } from '../config/types.ts';
 import type { WayOutConfig } from '../config/mission-types.ts';
 import type { FightSetting } from '../fight-setup/fight-setting.ts';
 import { captainFought, type FoughtAt, foughtAt, questOf } from './fight-cause.ts';
@@ -100,13 +101,11 @@ interface Subject {
   at: FoughtAt | null;
   quest: QuestState | null;
   /** What the config says of those to beat. */
-  guards: CampaignGuards & Pick<PlaceGuards, 'convoy' | 'multiply'>;
+  guards: CampaignGuards & Pick<PlaceGuards, 'multiply'>;
+  /** What it is about besides beating them. */
+  mission: CampaignMission | null;
   /** One ship of ours flies it by itself: nobody helps it. */
   alone: boolean;
-  /** It is won by lasting so long. */
-  lasts: CampaignGuards['holdOut'] | null;
-  /** Ours have a ship to protect until then. */
-  protects: boolean;
 }
 
 /** The fight that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
@@ -140,15 +139,13 @@ function subjectOf(c: Campaign, cause: Cause): Subject {
     quest = questOf(c, cause),
     guards: Subject['guards'] = at
       ? guardsAt(c, at)
-      : { ...(quest ? guardsNow(c, quest) : c.rules.flagship.escorts), convoy: undefined, multiply: undefined };
-  const lasts = guards.holdOut && !guards.convoy ? guards.holdOut : null;
+      : { ...(quest ? guardsNow(c, quest) : c.rules.flagship.escorts), multiply: undefined };
   return {
     at,
     quest,
     guards,
     alone: quest ? !!stepOf(c, quest).fight!.fly : !!at && c.isDuel(at.place, at.option),
-    lasts,
-    protects: !!guards.ward && !!lasts?.toTheEnd && !!quest,
+    mission: quest ? missionInQuest(c.rules, guards) : missionAtPlace(c.rules, at ? guards : undefined),
   };
 }
 
@@ -163,11 +160,12 @@ function helpOf(c: Campaign, theirs: readonly FittedShip[]): ArkHelp | undefined
 }
 
 /** What the terrain and an odd rule make of the arena, on top of what the fight itself asks for. */
-function settingOf(c: Campaign, { at, guards, protects }: Subject): Campaign['setting'] & FightSetting {
+function settingOf(c: Campaign, { at, guards, mission }: Subject): Campaign['setting'] & FightSetting {
   // (The fight for a planet is round a planet, not whatever is in the middle elsewhere, unless there is a star beside it. So is one to protect a ship: a star's flares would hide what is marked.)
-  const roundPlanet = protects || (at && c.kindOf(at.place).look === 'planet');
+  const roundPlanet = mission?.tasks.ward || (at && c.kindOf(at.place).look === 'planet');
   return {
     ...(roundPlanet ? { body: 'planet' as const } : {}),
+    ...mission?.arena,
     ...guards.setting,
     ...c.setting,
     ...oddityOf(c)?.setting,
@@ -213,10 +211,13 @@ const withCrew = (ship: FittedShip, share: number): FittedShip =>
   share < 1 ? { ...ship, aboard: Math.ceil(ship.crew * share) } : ship;
 
 /** Do their ships lie in wait? One twist at a time: what the place itself has comes before the ambush that the terrain makes of a fight (`inWait`). */
-function liesInWait({ at, guards, alone }: Subject, inWait: boolean): boolean {
+function liesInWait({ at, guards, mission, alone }: Subject, inWait: boolean): boolean {
   const { platforms, mines, ambush = inWait && !!at && !alone && !platforms && !mines } = guards;
-  return ambush && !guards.convoy && !guards.holdOut && !guards.tug;
+  return ambush && !hasTask(mission);
 }
+
+/** Is there anything to do in it besides beating them? */
+const hasTask = (mission: CampaignMission | null): boolean => !!mission && Object.keys(mission.tasks).length > 0;
 
 const theirSkill = (c: Campaign, { guards }: Subject): Skill => skillAbove(guards.skill, c.difficulty.enemySkill);
 
@@ -241,8 +242,8 @@ function startingSeats(
 }
 
 /** When their ship with this place among those of the start comes in. One kind of late arrival at most: the first ships of whoever comes one by one, or of an ambush. */
-function arrivalOf(c: Campaign, { lasts }: Subject, ambushed: boolean, place: number): Pick<Seat, 'arrives'> {
-  if (lasts) return { arrives: lasts.first + lasts.every * place };
+function arrivalOf(c: Campaign, { mission }: Subject, ambushed: boolean, place: number): Pick<Seat, 'arrives'> {
+  if (mission?.tasks.holdOut) return { arrives: mission.first + mission.every * place };
   return ambushed ? { arrives: c.rules.ambushes.after } : {};
 }
 
@@ -272,12 +273,8 @@ function rebelSeats(c: Campaign, rebels: readonly FittedShip[]): CampaignFight['
 }
 
 /** What else there is in a fight than two fleets: platforms, mines, something to stop, tow or protect, and ways out and back in. */
-function specialRules(
-  c: Campaign,
-  { at, quest, guards, alone, lasts, protects }: Subject,
-  ambushed: boolean,
-): Partial<CampaignFight> {
-  const { platforms, mines, convoy, tug } = guards,
+function specialRules(c: Campaign, { at, guards, mission, alone }: Subject, ambushed: boolean): Partial<CampaignFight> {
+  const { platforms, mines } = guards,
     { rules } = c,
     phoenix = alone ? 0 : c.powers.phoenix;
   // (Nobody leaves a duel with a captain, as its loser goes over to the winner, nor a trial, where nothing is at stake.)
@@ -285,21 +282,20 @@ function specialRules(
   return {
     ...(platforms ? { platforms: { side: THEIRS, count: platforms, spec: rules.platforms } } : {}),
     ...(mines ? { mines: { count: mines, spec: rules.mines } } : {}),
-    ...(convoy ? { convoy: { side: THEIRS, count: convoy.transports, spec: rules.convoys } } : {}),
-    ...(lasts
-      ? { holdOut: { side: OURS, seconds: lasts.seconds, ...(lasts.toTheEnd ? { toTheEnd: true } : {}) } }
-      : {}),
-    ...(tug && !convoy && !guards.holdOut
-      ? { tug: { side: OURS, spec: rules.tugs, ...(tug.falls && quest ? { falls: true } : {}) } }
-      : {}),
-    ...(protects ? { ward: { side: OURS, spec: rules.wards, look: lookOf(wardShip(c)) } } : {}),
+    ...(mission && taskPlans(c, mission)),
     ...(ambushed ? { ambush: { side: THEIRS, spec: rules.ambushes } } : {}),
     ...(mayLeave ? { wayOut: rules.retreat } : {}),
     ...(phoenix ? { phoenix: { side: OURS, crewShare: phoenix } } : {}),
   };
 }
-/** The ship that one to protect looks like. */
-const wardShip = (c: Campaign): ShipConfig => c.ships.find((s) => s.id === c.rules.wards.ship) ?? c.ships[0];
+
+/** What a mission puts in the fight. In a campaign every transport counts, and every wreck that falls: no number of them wins it for either side. */
+function taskPlans(c: Campaign, { tasks }: CampaignMission): Partial<CampaignFight> {
+  const { convoy, tug, ...others } = missionPlans({ tasks }, c.rules, c.ships, rolesAgainstComputer({ tasks }, 1));
+  if (convoy) delete convoy.wins;
+  if (tug) delete tug.burns;
+  return { ...others, ...(convoy && { convoy }), ...(tug && { tug }) };
+}
 
 // ---------------------------------------------------------------- what comes of it
 
@@ -632,9 +628,9 @@ function settleQuest(c: Campaign, q: QuestState, { crew: { ours, theirs }, flew,
 /** Is the fight of a quest won? It is once all others are gone, or ours have done what it asks for. A ship that is borrowed for it, or that has more rounds to fly, has to be still there. */
 function isQuestWon(c: Campaign, q: QuestState, firstIsLeft: boolean, allBeaten: boolean, task: TaskResult): boolean {
   const { fly, rounds } = stepOf(c, q).fight!,
-    { holdOut, tug } = guardsNow(c, q);
+    { holdOut, towJob } = missionInQuest(c.rules, guardsNow(c, q))?.tasks ?? {};
   const needsFirst = fly === 'ship' || !!rounds,
-    onlyByLasting = holdOut ? holdOut.toTheEnd : tug?.falls;
+    onlyByLasting = holdOut ? holdOut.toTheEnd : !!towJob;
   return (isTaskDone(task) || (allBeaten && !onlyByLasting)) && (firstIsLeft || !needsFirst);
 }
 

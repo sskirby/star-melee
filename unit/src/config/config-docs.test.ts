@@ -144,6 +144,11 @@ for (const [file, path, says] of [
   ['config/gauntlet.json', ['missions', 0, 'tasks', 'towJob', 'wrecks'], 'wrecks fall'],
   ['config/missions.json', ['list', 2, 'tasks', 'holdOut', 'exit'], 'gate opens'],
   ['config/gauntlet.json', ['missions', 0, 'tasks', 'convoy', 'nonsense'], 'ignores it'],
+  [
+    'config/campaign.json',
+    ['places', 0, 'options', 0, 'guards', 'mission', 'tasks', 'convoy', 'transports'],
+    'How many',
+  ],
 ] as const)
   test(`the editor explains ${path.join('.')} of ${file}: ${says}`, () => assertSays(at(file, [...path]).doc, says));
 

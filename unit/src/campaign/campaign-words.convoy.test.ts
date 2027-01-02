@@ -29,7 +29,7 @@ test("a convoy that is headed for the hex where the ark is, or was, isn't said t
   assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
 
-const { transports } = kind.options[0].guards!.convoy!;
+const { transports } = kind.options[0].guards!.mission!.tasks!.convoy as { transports: number };
 
 /** A convoy that the ark sees from 3 rows away. */
 function fromAfar() {

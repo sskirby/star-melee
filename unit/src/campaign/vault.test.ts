@@ -367,8 +367,8 @@ for (const [what, guards, place = {}, does = {}] of [
   ['that may not happen', { chance: 0.5 }],
   ['whose guards are those of the option before', { same: true }],
   ['whose enemy joins you', { joins: true }],
-  ['with a convoy', { convoy: { transports: 2 } }],
-  ['to hold out in', { holdOut: { seconds: 30, first: 5, every: 5 } }],
+  ['with a convoy', { mission: { id: 'convoy' } }],
+  ['to hold out in', { mission: { id: 'hold-out' } }],
   ['at a place that moves', {}, { moves: 1 }],
   ['that holds the ark', {}, {}, { holds: true }],
 ] as [string, object, object?, object?][]) {
@@ -379,7 +379,7 @@ for (const [what, guards, place = {}, does = {}] of [
 
 test('a trial that makes no sense is a fight like any other', () => {
   const c = atVault((_, k) => {
-    k.options[0].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
+    k.options[0].guards!.mission = { id: 'hold-out', tasks: { holdOut: { seconds: 30 } }, first: 5, every: 5 };
   });
   c.act(0);
   assert.deepEqual(

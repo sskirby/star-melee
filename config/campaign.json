@@ -296,7 +296,7 @@
         "text": "\"We came down in the middle of a meteor shower. We can't get out alone, and nothing that flies wants to come in.\"",
         "steps": [
           { "text": "Find the stranded crew, where the meteors come from.", "go": { "distance": [2, 4] } },
-          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1, "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } } } } } }
+          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "mission": { "id": "storm", "first": 20, "every": 15 }, "ambush": false, "setting": { "asteroids": 2, "powerUps": 1 } } } }
         ],
         "gives": { "crew": 30, "metal": 45 },
         "failed": "Nobody answers from the shower any more."
@@ -349,7 +349,7 @@
         "text": "\"Our engines are dead, and we are coming down. We are all in the lifeboats. Get the {ship} out of there, and you can have it.\"",
         "steps": [
           { "text": "Find the {ship} before it falls.", "go": { "distance": [2, 4] } },
-          { "text": "Fly close to it to hook it on a line, and tow it through your gate before it burns up. Somebody would rather see it fall.", "fight": { "name": "Throw it a line", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": true } } } }
+          { "text": "Fly close to it to hook it on a line, and tow it through your gate before it burns up. Somebody would rather see it fall.", "fight": { "name": "Throw it a line", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "mission": { "id": "tow", "tasks": { "towJob": { "wrecks": 1, "burned": 1 } } } } } }
         ],
         "gives": { "ship": true, "metal": 35 },
         "failed": "The {ship} is gone."
@@ -359,7 +359,7 @@
         "text": "\"Our jump drive takes a minute to power up, and we can't move until it has. Now there are rocks on their way to us. Can you keep them off?\"",
         "steps": [
           { "text": "Find the ship that is stuck.", "go": { "distance": [2, 4] } },
-          { "text": "Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.", "fight": { "name": "Keep the rocks off", "guards": { "ships": [0, 0], "score": [14, 20], "skill": "normal", "hazards": "low", "holdOut": { "seconds": 60, "first": 0, "every": 0, "toTheEnd": true }, "ward": true, "ambush": false, "setting": { "shower": true, "asteroids": 1, "powerUps": 1 } } } }
+          { "text": "Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.", "fight": { "name": "Keep the rocks off", "guards": { "ships": [0, 0], "score": [14, 20], "skill": "normal", "hazards": "low", "mission": { "id": "jump-ship", "first": 0, "every": 0 }, "ambush": false, "setting": { "asteroids": 1, "powerUps": 1 } } } }
         ],
         "gives": { "metal": 60 },
         "failed": "The ship never got to jump."
@@ -517,7 +517,7 @@
       "id": "station", "look": "station", "names": ["Halden Station", "The Lyceum", "Far Meridian", "Station Nine"], "count": 3, "where": [0.15, 0.9],
       "fromAfar": "A research station, with ships of the Dominion all around it. What are they after?",
       "description": "The Dominion wants the scientists of this station. Hold its ships off while they pack, and they will improve one of your blueprints.",
-      "options": [{ "name": "Save the scientists", "guards": { "ships": [3, 3], "score": [14, 20], "skill": "normal", "hazards": "low", "holdOut": { "seconds": 60, "first": 0, "every": 12, "toTheEnd": false }, "setting": { "shower": false, "asteroids": 1, "powerUps": 1 } }, "gives": { "improvements": 1 } }],
+      "options": [{ "name": "Save the scientists", "guards": { "ships": [3, 3], "score": [14, 20], "skill": "normal", "hazards": "low", "mission": { "id": "hold-out", "tasks": { "holdOut": { "toTheEnd": false } }, "first": 0, "every": 12 }, "setting": { "shower": false, "asteroids": 1, "powerUps": 1 } }, "gives": { "improvements": 1 } }],
       "alarm": 1
     },
     {
@@ -555,14 +555,14 @@
       "id": "convoy", "look": "convoy", "names": ["Prison convoy"], "count": 1, "where": [0.2, 0.9],
       "fromAfar": "Fat, slow ships of the Dominion, with an escort. What do they carry?",
       "description": "Transports full of prisoners, on their way to a camp. Shoot out their engines before they reach the far gate, and whoever is aboard is yours.",
-      "options": [{ "name": "Stop the convoy", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "normal", "hazards": "low", "convoy": { "transports": 3, "all": { "aces": 1 } } }, "gives": { "crew": 12 } }],
+      "options": [{ "name": "Stop the convoy", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "normal", "hazards": "low", "mission": { "id": "convoy", "tasks": { "convoy": { "transports": 3, "hp": { "one": 20, "more": 0 } } } } }, "gives": { "crew": 12 }, "givesForAll": { "aces": 1 } }],
       "alarm": 1, "moves": 1, "peaceful": true
     },
     {
       "id": "tug", "look": "derelict", "names": ["The Iron Whale", "Old Leviathan"], "count": 1, "where": [0.15, 0.85],
       "fromAfar": "A dead giant, with ships of the Dominion all around it. Who gets to keep it?",
       "description": "Too big to take apart out here. Hook it on a line and tow it through your gate, before they tow it through theirs.",
-      "options": [{ "name": "Tow it away", "guards": { "ships": [2, 2], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": false } }, "gives": { "metal": 40, "blueprints": 1 } }],
+      "options": [{ "name": "Tow it away", "guards": { "ships": [2, 2], "score": [14, 20], "skill": "normal", "hazards": "low", "mission": { "id": "tug", "tasks": { "tugOfWar": { "wrecks": 1 } } } }, "gives": { "metal": 40, "blueprints": 1 } }],
       "alarm": 1
     },
     {

@@ -584,8 +584,8 @@ test('an option that would tell of places says so if there is nothing left to te
 
 test('an option says what a convoy brings for each transport, what it uncovers and who escorts it', async () => {
   const { says, guards } = await optionsOnAKnownMap(),
-    convoy = { transports: 3 };
-  assert.deepEqual(says({ name: '', guards: { ...guards, convoy }, gives: { crew: 5 }, uncovers: 2 }), [
+    mission = { id: 'convoy', tasks: { convoy: { transports: 3 } } };
+  assert.deepEqual(says({ name: '', guards: { ...guards, mission }, gives: { crew: 5 }, uncovers: 2 }), [
     '5 crew for each of the 3 transports that you stop and a look at everything within 2 hexes, escorted by 1 ship',
   ]);
 });

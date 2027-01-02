@@ -128,7 +128,7 @@ test('a convoy that got away uncovers nothing and slows nobody', () => {
           options: [
             {
               name: 'Stop',
-              guards: { ...guards, convoy: { transports: 2 } },
+              guards: { ...guards, mission: { id: 'convoy', tasks: { convoy: { transports: 2 } } } },
               uncovers: 4,
               slows: { moves: 1, turns: 3 },
             },

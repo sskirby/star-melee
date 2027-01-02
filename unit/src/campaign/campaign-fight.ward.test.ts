@@ -93,24 +93,22 @@ test('a campaign that is left in the middle of this fight is taken up again', ()
   assert.ok(reload(coldStart().c)?.fight?.ward);
 });
 
-/** The campaign's rules with the ship to protect at a place, in a fight that can be won before the time is up. */
-function wardAtAPlace(): CampaignRules {
-  const heldAtAPlace = (plan: NonNullable<CampaignStep['fight']>) => ({
+/** The campaign's rules with the ship to protect in a fight that can be won before the time is up. */
+function wardThatCanBeWon(): CampaignRules {
+  const beatable = (plan: NonNullable<CampaignStep['fight']>) => ({
     ...plan,
     ship: true,
-    guards: { ...plan.guards!, holdOut: { ...plan.guards!.holdOut!, toTheEnd: false } },
+    guards: { ...plan.guards!, mission: { id: 'jump-ship', tasks: { holdOut: { toTheEnd: false } } } },
   });
   const list = campaign.quests.list.map((q) =>
-    q.id === 'cold-start'
-      ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: heldAtAPlace(s.fight) } : s)) }
-      : q,
+    q.id === 'cold-start' ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: beatable(s.fight) } : s)) } : q,
   );
   return { ...campaign, quests: { ...campaign.quests, list } };
 }
 
-test('at a place, or if it can be won before the time is up, `ward` does nothing at all', () => {
-  const c = atIt(wardAtAPlace());
+test('there is no ship to protect in a fight that can be won before the time is up', () => {
+  const c = atIt(wardThatCanBeWon());
   c.state.quests![0].ship = ships[0].id;
   c.fightFor(questsOf(c)[0]);
-  assert.deepEqual([c.fight!.ward, c.fight!.setting?.body], [undefined, undefined]);
+  assert.equal(c.fight!.ward, undefined);
 });
