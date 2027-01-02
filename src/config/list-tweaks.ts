@@ -36,7 +36,7 @@ export const NAMED_LISTS: Record<string, Record<string, string>> = {
 
 /** What a tweak has in place of such a list: what was done to it. */
 interface ListChange {
-  /** By name: a whole entry of the player's own, what changed in one of the game's (a merge patch), or null for one that was taken out. */
+  /** By name, a merge patch: a whole entry of the player's own, what changed in one of the game's, or null for one that was taken out. */
   entries?: Record<string, Json>;
   /** The names of all entries of the list as it was saved, if they were moved about. An entry that isn't in it comes last. */
   order?: string[];
@@ -56,19 +56,13 @@ export const withListsByName = (path: string, shipped: Json): Json =>
     hasUniqueNames(list, nameField) ? { entries: entriesByName(list, nameField) } : list,
   );
 
-/** The same, but only with the lists that the tweak changes by name, and without the entries that it has whole: those are the player's own, though the game now has one of that name too. */
+/** The same, but only with the lists that the tweak changes by name. Anything else that it has in place of a list is to replace the whole list. */
 export const withChangedListsByName = (path: string, shipped: Json, tweak: Json): Json =>
-  replaceLists(path, shipped, (list, nameField, at) => {
-    const change = valueAt(tweak, at);
-    if (!isListChange(change) || !hasUniqueNames(list, nameField)) return list;
-    const own = (entry: Json) => saysItsName(change.entries?.[nameOf(entry, nameField)], nameField);
-    return {
-      entries: entriesByName(
-        list.filter((entry) => !own(entry)),
-        nameField,
-      ),
-    };
-  });
+  replaceLists(path, shipped, (list, nameField, at) =>
+    isListChange(valueAt(tweak, at)) && hasUniqueNames(list, nameField)
+      ? { entries: entriesByName(list, nameField) }
+      : list,
+  );
 
 /** The file as the game ships it and as a player made it, to compare: with the lists by name that are named in both, and the order of those whose entries were moved about. */
 export function bothWithListsByName(path: string, shipped: Json, edited: Json): { shipped: Json; edited: Json } {
@@ -150,9 +144,6 @@ function plainList({ entries = {}, order = [] }: ListChange, nameField: string):
     .map(([, entry]) => entry);
 }
 
-/** What a tweak changed in an entry that the game doesn't have (any more)? */
-const isLeftover = (entry: Json, nameField: string): boolean => isObject(entry) && !saysItsName(entry, nameField);
-
-/** Is it an entry of the player's own? What only changes one of the game's doesn't say its name, as that stayed the same. */
-const saysItsName = (entry: Json, nameField: string): boolean =>
-  nameField ? isObject(entry) && Object.hasOwn(entry, nameField) : typeof entry === 'string';
+/** What a tweak changed in an entry that the game doesn't have (any more)? Only an entry of the player's own says its name, as a change leaves that as it was. */
+const isLeftover = (entry: Json, nameField: string): boolean =>
+  isObject(entry) && !(nameField && Object.hasOwn(entry, nameField));

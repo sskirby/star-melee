@@ -75,12 +75,12 @@ function addListChanges(versions: Versions, shipped: Json, settling: Settling): 
   const { mine, theirs } = versions;
   const of = (what: 'entries' | 'order') => ({ ...versions, mine: mine[what], theirs: theirs[what] });
   const entries = mine.entries && theirs.entries && mix(of('entries'), shipped?.entries ?? {}, settling),
-    order = mine.order && theirs.order && pickOrder(of('order'), settling);
+    order = mine.order && theirs.order && pickOrderAndNoteClash(of('order'), settling);
   return { ...theirs, ...mine, ...(entries && { entries }), ...(order && { order }) };
 }
 
 /** Two orders clash only over the entries that both have: any other comes last. */
-function pickOrder(versions: Versions, settling: Settling): string[] {
+function pickOrderAndNoteClash(versions: Versions, settling: Settling): string[] {
   const { field, mine, theirs } = versions;
   if (sameJson(shared(mine, theirs), shared(theirs, mine))) return mine;
   return pickAndNoteClash({ ...versions, field: `${field} (order)` }, settling);

@@ -102,10 +102,9 @@ test("a quest of the player's own stays when the game drops another", () => {
   assert.deepEqual(applyTweak(CAMPAIGN, campaign(quest('a', 5)), tweak), campaign(quest('a', 5), quest('mine', 1)));
 });
 
-test("a quest of the player's own stays as it is when the game gets another of the same name", () => {
-  const tweak = tweakFor(CAMPAIGN, twoQuests(), campaign(...twoQuests().quests.list, quest('mine', 1))),
-    later = campaign(...twoQuests().quests.list, { id: 'mine', ship: 'talon_interceptor' });
-  assert.deepEqual(applyTweak(CAMPAIGN, later, tweak).quests.list.at(-1), quest('mine', 1));
+test('a change to a quest may repeat its id', () => {
+  const tweak = { quests: { list: { entries: { a: { id: 'a', turns: 9 } } } } };
+  assert.deepEqual(applyTweak(CAMPAIGN, twoQuests(), tweak), campaign(quest('a', 9), quest('b', 6)));
 });
 
 test('a number in place of a quest is left for the checks to refuse', () => {
