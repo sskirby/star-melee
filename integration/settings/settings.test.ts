@@ -206,6 +206,15 @@ test('a player who flies with F10 fires with it while Shift is held', async () =
   assert.ok((await flyingWithF10()).game.keys.player(0).primary);
 });
 
+test('so does one whose tweaks give F10 to the settings too', async () => {
+  const [one, ...others] = (await openGame()).game.config.controls.players,
+    players = [{ ...one, thrust: 'ShiftLeft', primary: 'F10' }, ...others],
+    p = await openGame({ tweaks: { 'config/controls.json': { settings: 'F10', players } } });
+  p.startDuelOfTwo();
+  for (const code of ['ShiftLeft', 'F10']) p.down(code);
+  assert.ok(p.game.keys.player(0).primary);
+});
+
 test('another function key works while Shift thrusts', async () => {
   const p = await flyingWithF10();
   p.press('F9');

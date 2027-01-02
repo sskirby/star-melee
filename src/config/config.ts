@@ -16,6 +16,7 @@ import {
 } from './schema.ts';
 import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hull-names.ts';
 import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
+import { canShareKey, GAME_KEYS_IN_ORDER } from './key-priority.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
 import type {
@@ -167,13 +168,16 @@ function sharedIds(files: string[], ships: unknown[]): Problem[] {
 }
 
 /** Keys that do nothing, as no key has that name, or that are given two things to do. */
-function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retreat }: Config['controls']): Problem[] {
+function uselessKeys(controls: Config['controls']): Problem[] {
   const keys = [
-    ...players.flatMap((keys, i) => boundKeys(keys).map(([use, key]) => [`players[${i}].${use}`, key] as const)),
-    ...Object.entries({ pause, mute, mode, replay, ark, settings, retreat }),
+    ...controls.players.flatMap((keys, i) =>
+      boundKeys(keys).map(([use, key]) => ({ use: `players[${i}].${use}`, key, game: undefined })),
+    ),
+    ...GAME_KEYS_IN_ORDER.map((use) => ({ use, key: controls[use], game: use })),
   ];
-  const usedBy = new Map<string, string>();
-  return keys.flatMap(([use, key]) => {
+  const usedBy = new Map<string, (typeof keys)[number]>();
+  return keys.flatMap((one) => {
+    const { use, key, game } = one;
     if (key === undefined) return [];
     const problem = (message: string, typed?: string) => [
       { where: `config/controls.json: ${use}`, message, harmless: true, ...(typed && { typed }) },
@@ -181,9 +185,10 @@ function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retrea
     if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`, `"${key}"`);
     const other = usedBy.get(key);
     if (other !== undefined && (use === 'ark' || use === 'retreat')) return []; // (it goes without one, and says so in the fight: whoever has given its key to something else may not even know it)
-    if (other !== undefined) return problem(`is "${key}", the same key as ${other}`);
+    if (other?.game && game && canShareKey(other.game, game)) return [];
+    if (other !== undefined) return problem(`is "${key}", the same key as ${other.use}`);
     if (key === 'Escape' && use !== 'pause') return problem('is "Escape", which always pauses too'); // (ScreenKeys)
-    usedBy.set(key, use);
+    usedBy.set(key, one);
     return [];
   });
 }

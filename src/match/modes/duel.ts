@@ -1,6 +1,6 @@
 // A duel, one ship against one, and the practice range, which is a duel against a target that only drifts.
 
-import { boundKeys } from '../../config/key-names.ts';
+import { isFreeFor } from '../../config/key-priority.ts';
 import { stepPick } from '../picks.ts';
 import { playerIds, type ShipNumber, shipOf } from '../../sim/world/seats.ts';
 import type { World } from '../../sim/world/world.ts';
@@ -92,15 +92,9 @@ export class PracticeMode extends DuelMode {
 
   /** The keys for the ship before and the next one: none for one that player 1 flies with, or that does something else. */
   get stepKeys(): { before?: string; next?: string } {
-    const {
-        pause,
-        mute,
-        mode,
-        settings: settingsKey,
-        players: [one],
-      } = this.game.config.controls,
-      taken = [pause, mute, mode, settingsKey, ...boundKeys(one).map(([, key]) => key)];
-    const free = (key: string) => (taken.includes(key) ? undefined : key);
+    const { controls } = this.game.config,
+      alone = { ...controls, players: controls.players.slice(0, 1) };
+    const free = (key: string) => (isFreeFor(alone, 'otherShip', key) ? key : undefined);
     return { before: free('KeyB'), next: free('KeyN') };
   }
 

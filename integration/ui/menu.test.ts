@@ -714,6 +714,15 @@ test("in a melee a screen reader is told each player's budget and team", async (
   p.assertSays('announcer', player1InAMelee(p));
 });
 
+for (const use of ['pause', 'mute'] as const) {
+  test(`a key that is for the mode and for this switches the mode on the menu: ${use}`, async () => {
+    const p = await openGame({ tweaks: { 'config/controls.json': { [use]: 'KeyT' } } }),
+      { mode } = p.game;
+    p.press('KeyT');
+    assert.notEqual(p.game.mode, mode);
+  });
+}
+
 test("a note among a player's keys does not take the mode key", async () => {
   const { game } = await openGame({
     tweaks: {

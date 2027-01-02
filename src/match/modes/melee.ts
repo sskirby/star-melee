@@ -1,6 +1,7 @@
 // A melee: up to four players in one fight, each with their whole team, ship after ship, or two teams with a fleet each, or one
 // that takes on a mission (src/fight-setup/missions.ts). Two teams may have a goal besides (src/melee/goals.ts). Who sits down for one, and what they bring, is picked on the menu (src/melee/melee-seating.ts); online the room says (src/online/online.ts, src/online/melee.ts).
 
+import { isFlownWith } from '../../config/key-priority.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { goalFight, GOALS, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, type MissionChoice } from '../../fight-setup/missions.ts';
@@ -150,7 +151,8 @@ export class MeleeMode extends GameMode {
   readonly seeResult = act(() => this.skip());
 
   override fightUses(): KeyUse[] {
-    return this.maySkip ? [{ key: this.game.unlessFlown('Enter'), act: this.seeResult }] : [];
+    const { controls } = this.game.config;
+    return this.maySkip ? [{ key: isFlownWith(controls, 'Enter') ? undefined : 'Enter', act: this.seeResult }] : [];
   }
 
   /** (Online only the host knows whether they are still the same: it tells the others the score.) */

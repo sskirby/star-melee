@@ -62,7 +62,6 @@ import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { ActionCue } from '../sound/audio.ts';
 import type { Keyboard } from '../settings/input.ts';
-import { boundKeys } from '../config/key-names.ts';
 import { type Controller, type Flyers, NOBODY, playerOf } from './flyers.ts';
 import { cleanName, NO_NAMES } from '../settings/player-name.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
@@ -812,15 +811,6 @@ export abstract class MatchFlow {
     this.online?.sendPick();
     this.rememberChoices();
     this.render();
-  }
-
-  /** The key, unless a player has it for one of their own uses, `except` these. */
-  unlessFlown(key: string | undefined, except: string[] = []): string | undefined {
-    return this.config.controls.players.some((keys) =>
-      boundKeys(keys).some(([use, flown]) => flown === key && !except.includes(use)),
-    )
-      ? undefined
-      : key;
   }
 
   /** Each player drives their own column of the picker with their own flight keys. */

@@ -2,6 +2,7 @@
 // themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
 // in src/campaign/campaign.ts, what the map says in src/campaign/campaign-words.ts, and its screens are in src/campaign/ui/campaign-ui.tsx.
 
+import { isFreeFor, keyOf } from '../../config/key-priority.ts';
 import {
   type ArkHelp,
   avengesNow,
@@ -870,20 +871,17 @@ export class CampaignMode extends GameMode {
 
   // ---------------------------------------------------------------- the keys of a fight
 
-  /** The key that calls the ark in a fight of the campaign: none if a player flies with it, or it does something else. */
+  /** The key that calls the ark in a fight of the campaign, if it has one. */
   get arkKey(): string | undefined {
-    const { ark, pause, mute, mode } = this.game.config.controls;
-    return [pause, mute, mode].includes(ark) ? undefined : this.game.unlessFlown(ark);
+    return keyOf(this.game.config.controls, 'ark');
   }
-  /** The key that is held to call for a way out of a fight of the campaign: none if a player flies with it, or it does something else. */
+  /** The key that is held to call for a way out of a fight of the campaign, if it has one. */
   get retreatKey(): string | undefined {
-    const { ark, retreat, pause, mute, mode } = this.game.config.controls;
-    return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
+    return keyOf(this.game.config.controls, 'retreat');
   }
   /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. The fourth thing has the next free one. */
   helpKey(i: number): string | undefined {
-    const { ark, retreat, pause, mute, mode } = this.game.config.controls;
-    const free = (key: string) => ![ark, retreat, pause, mute, mode].includes(key) && !!this.game.unlessFlown(key);
+    const free = (key: string) => isFreeFor(this.game.config.controls, 'help', key);
     const digits = THREES.flat().filter(free),
       three = THREES.find((one) => one.every(free)) ?? [];
     return [...three, ...digits.filter((key) => !three.includes(key))][i];

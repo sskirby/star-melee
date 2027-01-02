@@ -1,7 +1,8 @@
 // Keyboard state for any number of players sharing one keyboard.
 
 import { goFullScreen } from '../browser/screen.ts';
-import { ARROWS, boundKeys } from '../config/key-names.ts';
+import { ARROWS } from '../config/key-names.ts';
+import { isFlownWith, keysInUse } from '../config/key-priority.ts';
 import type { ControlsConfig, Input } from '../config/types.ts';
 import type { Radians } from '../maths/angles.ts';
 
@@ -134,20 +135,10 @@ export class Keyboard {
   /** Play with these keys from now on. */
   use(controls: ControlsConfig): void {
     this.controls = controls;
-    const { players, pause, mute, mode, replay, ark, retreat, settings } = controls;
-    const keys = [
-      ...players.flatMap((p) => boundKeys(p).map(([, key]) => key)),
-      pause,
-      mute,
-      mode,
-      replay,
-      ark,
-      retreat,
-      settings,
-    ].filter((k) => k !== undefined);
+    const keys = keysInUse(controls),
+      { settings } = controls;
     this.gameKeys = new Set([...keys, ...Object.values(ARROWS)]);
-    const flown = players.some((p) => boundKeys(p).some(([, key]) => key === settings));
-    this.settingsKey = settings && isFunctionKey(settings) && !flown ? settings : undefined;
+    this.settingsKey = settings && isFunctionKey(settings) && !isFlownWith(controls, settings) ? settings : undefined;
     this.enterKeys = keys.includes('NumpadEnter') ? ['Enter'] : ['Enter', 'NumpadEnter'];
     const binds = (key: 'Control' | 'Meta') => keys.includes(`${key}Left`) || keys.includes(`${key}Right`);
     this.ctrlIsShortcut = !binds('Control');

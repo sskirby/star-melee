@@ -1,6 +1,7 @@
 // The gauntlet for two, side by side against pairs of computers: at one keyboard, with a computer as wingman, or online (src/online/online-gauntlet.ts, which says when a
 // fight begins there). How a run goes is in src/gauntlet/coop.ts, and its screens are in src/gauntlet/ui/coop-ui.tsx.
 
+import { isFlownWith } from '../../config/key-priority.ts';
 import {
   loadCoopDayRuns,
   loadCoopRuns,
@@ -349,8 +350,8 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   override choosingUses(): KeyUse[] {
     const { ways, wingman } = this.run!,
       { game } = this,
-      free = (key: string) => game.unlessFlown(key, ['secondary']), // (which does nothing here)
-      enter = { key: free('Enter') ?? free('NumpadEnter'), tooSoon: game.dialogGrace > 0 };
+      isFree = (key: string) => !isFlownWith(game.config.controls, key, ['secondary']), // (which does nothing here)
+      enter = { key: ['Enter', 'NumpadEnter'].find(isFree), tooSoon: game.dialogGrace > 0 };
     if (ways.length) return [{ ...enter, act: this.flyThere, onItsOwn: !!wingman, noButton: game.spectating }];
     return wingman ? [{ ...enter, act: this.take, onItsOwn: true, noButton: true }] : [];
   }
