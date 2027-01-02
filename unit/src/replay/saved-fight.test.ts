@@ -21,13 +21,14 @@ import {
   type SavedFights,
 } from '../../../src/replay/saved-fight.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { arenaBouts, flyArenaFights, goesAsItDid } from '../../../tools/arena-fights.ts';
-import { loadRoster } from '../../../tools/fights.ts';
+import { arenaBouts, flyArenaFights, goesAsItDid } from '../../../pilots/arena-fights.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { readJson } from '../../support/read-json.ts';
 import { playToEnd } from './replay.set-up.ts';
 import { near } from '../../support/helpers.ts';
 
 const arena = new URL('../../../pilots/arena/', import.meta.url);
-const shipped = loadRoster();
+const shipped = loadConfig(readJson);
 
 test('keys are packed and unpacked as they were', () => {
   for (const steps of [[], [0], [3, 3, 3], [0, 0, 5, 0, 0, 0, 1]]) assert.deepEqual(unpackKeys(packKeys(steps)), steps);

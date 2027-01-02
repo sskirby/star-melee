@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { loadRoster } from '../../../tools/fights.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { readJson } from '../../support/read-json.ts';
 import { flyAll, type Limits } from '../../../pilots/pool.ts';
 import { flyBout, type Entrant, type Result } from '../../../pilots/bouts.ts';
 import { apart, contenders, startBench, Workbench } from '../../../pilots/workshop/bench.ts';
@@ -47,7 +48,7 @@ const STRONG = '// strength 2',
 const flyHere =
   (seconds: number): typeof flyAll =>
   async (entrants, bouts, limits) => {
-    const roster = loadRoster(),
+    const roster = loadConfig(readJson),
       results: Result[] = [];
     for (const bout of bouts)
       results.push(await flyBout(roster, entrants, bout, undefined, limits?.seconds ?? seconds));

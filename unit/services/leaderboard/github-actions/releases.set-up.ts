@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gitIn, AS_NOBODY } from '../../../tools/git.ts';
+import { gitIn, AS_NOBODY } from '../../../support/git.ts';
 
 export const DAY = 24 * 60 * 60 * 1000;
 /** When the first of its commits was made. */

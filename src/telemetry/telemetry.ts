@@ -179,7 +179,7 @@ function withGame<T extends TaggedEvent>(event: T): T {
         game: {
           ...details,
           ...(sent && {
-            recording: 'text' in sent ? 'sent: node tools/replay-fight.ts plays it' : `none: ${sent.without}`,
+            recording: 'text' in sent ? 'sent: node tools/fights/replay-fight.ts plays it' : `none: ${sent.without}`,
           }),
         },
       },

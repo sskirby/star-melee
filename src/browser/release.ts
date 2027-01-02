@@ -21,7 +21,7 @@ export interface Release {
 export const RELEASE: Release =
   typeof __RELEASE__ === 'string' ? { id: __RELEASE__, at: __BUILT__, rules: __RULES__ } : { id: 'dev', at: 0 };
 
-/** The balance version of this copy (tools/balance.ts), which the leaderboard compares its runs with. Null if it isn't known. */
+/** The balance version of this copy (src/leaderboard/balance-version.ts), which the leaderboard compares its runs with. Null if it isn't known. */
 export const BALANCE: number | null = typeof __BALANCE__ === 'undefined' ? null : __BALANCE__;
 
 /** Names this release in the page itself, for the tabs that still run an older one (src/app/updates.ts). */

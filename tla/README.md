@@ -81,8 +81,8 @@ is played: `unit/src/online/melee.property.test.ts` tries those in random orders
 ## Models
 
 Each `<Module>.<name>.cfg` is one model of `<Module>.tla` to check: its sizes
-and the properties above. `node tools/tla.ts Match` checks the models of one
-module, `node tools/tla.ts Match.Duel` just one.
+and the properties above. `node tools/testing/tla.ts Match` checks the models of one
+module, `node tools/testing/tla.ts Match.Duel` just one.
 
 - `HostTicks.Players.cfg`: the two players, with keys in time and late, pauses, and a guest that drifts.
 - `HostTicks.Spectator.cfg`: a spectator who joins at any moment, falls behind and drifts.

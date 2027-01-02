@@ -7,11 +7,11 @@
     "start": "node tools/serve.ts",
     "build": "vite build",
     "preview": "node tools/serve.ts --built",
-    "test": "node tools/test.ts",
+    "test": "node tools/testing/test.ts",
     "typecheck": "tsc -p .",
-    "lint": "node tools/lint.ts",
+    "lint": "node tools/lint/lint.ts",
     "format": "biome format --write",
-    "simulate": "node tools/simulate.ts",
+    "simulate": "node tools/fights/simulate.ts",
     "test:e2e": "playwright test"
   },
   "engines": {

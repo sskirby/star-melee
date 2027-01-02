@@ -1,6 +1,6 @@
 node_modules/
 .DS_Store
-tools/stryker/.installing-*/
+tools/testing/stryker/.installing-*/
 .claude/worktrees/
 test-results/
 playwright-report/

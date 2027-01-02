@@ -104,3 +104,9 @@ function destroyShip(world: World, s: Ship, crash: Ship['crashedInto'] = null): 
   });
   shipLost(world);
 }
+
+/** What can destroy a ship: flying into the central body, a singularity or an asteroid, or the fighting (shots, its own included, and ramming). */
+export type Killer = NonNullable<Ship['crashedInto']>['what'] | 'combat';
+
+/** What destroyed this ship, or null if it lives. */
+export const whatDestroyed = (s: Ship): Killer | null => (s.alive ? null : (s.crashedInto?.what ?? 'combat'));

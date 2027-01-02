@@ -18,7 +18,7 @@ import {
 import { rulesHash } from '../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { releaseIn } from '../src/browser/release.ts';
-import { balanceOf } from '../tools/balance.ts';
+import { balanceOf } from '../src/leaderboard/balance-version.ts';
 import { readJson } from './support/helpers.ts';
 import { once } from './support/once.ts';
 

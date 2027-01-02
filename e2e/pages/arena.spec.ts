@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { flyBout, type Entrant } from '../../pilots/bouts.ts';
 import { WATCHED } from '../../src/ai/arena-results.ts';
 import type { SavedFight } from '../../src/replay/saved-fight.ts';
-import { loadRoster } from '../../tools/fights.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { readJson } from '../../unit/support/read-json.ts';
 import type { Page } from '@playwright/test';
 import { expect, noPixels, test } from '../support/fixtures.ts';
 
@@ -14,7 +15,7 @@ const best = WATCHED.filter((p) => p.maker).slice(0, 3),
 // (Not the real ones, whose winners may change with the game. These are all by the same pilot, under the names of the best three.)
 async function fly(...pairs: [string, string][]): Promise<SavedFight[]> {
   const code = await readFile(new URL('../../pilots/examples/hunter.js', import.meta.url), 'utf8'),
-    roster = loadRoster();
+    roster = loadConfig(readJson);
   return Promise.all(
     pairs.map(async (seats, n): Promise<SavedFight> => {
       const entrants = seats.map((id): Entrant => (id === hard.id ? { name: id, skill: 'hard' } : { name: id, code }));

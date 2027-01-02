@@ -1,6 +1,6 @@
 // A fight of the pilot arena as it is kept in a file: its seed, its ships and what was pressed, from which the game plays it
 // again (src/replay/replay.ts). Once the game's rules have changed it may go another way than it did, and the page shows it as it goes now.
-// tools/arena-fights.ts flies them anew, and tells how many still go as they did.
+// pilots/arena-fights.ts flies them anew, and tells how many still go as they did.
 
 import { AIPilot } from '../ai/ai.ts';
 import { unpackInput } from './packed-input.ts';

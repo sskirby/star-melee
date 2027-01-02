@@ -1,5 +1,5 @@
 // The recording of a fight that goes along with an error (src/replay/fight-report.ts): written, read and played again, it goes as it
-// did, up to the step that failed. The command that does so with one from Sentry: unit/tools/replay-fight.test.ts.
+// did, up to the step that failed. The command that does so with one from Sentry: unit/tools/fights/replay-fight.test.ts.
 import { clearReports, errors, options } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

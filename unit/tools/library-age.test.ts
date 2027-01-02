@@ -163,7 +163,7 @@ function run(days: number, versions = 'time') {
 
 /** What the tool says of the lockfiles when nothing is wrong with them. */
 const ALL_ACCEPTED =
-  /^package-lock\.json: \d{3} new versions, 0 refused\nservices\/package-lock\.json: \d+ new versions, 0 refused\ntools\/stryker\/package-lock\.json: \d+ new versions, 0 refused\n$/;
+  /^package-lock\.json: \d{3} new versions, 0 refused\nservices\/package-lock\.json: \d+ new versions, 0 refused\ntools\/testing\/stryker\/package-lock\.json: \d+ new versions, 0 refused\n$/;
 
 test('the tool passes lockfiles whose versions are all old enough, and counts them', () => {
   const { status, stdout, stderr } = run(8);

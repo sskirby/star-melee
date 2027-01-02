@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { filesWith, reached, ROOT } from './imports.ts';
-import { TEST_FILES } from '../../tools/unit-part.ts';
+import { TEST_FILES } from '../../tools/testing/unit-part.ts';
 
 // (".invalid" is no real place, so that a broken guard sends nothing to anybody)
 const ELSEWHERE = 'https://elsewhere.invalid/runs';

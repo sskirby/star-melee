@@ -9,11 +9,8 @@ import { speedOf } from '../../src/sim/space/motion.ts';
 import { pilotView } from '../pilot-view.ts';
 import { unpackKeys } from '../../src/replay/saved-fight.ts';
 import { Fight } from '../../src/sim/fight.ts';
-import type { Input } from '../../src/config/types.ts';
-import type { loadRoster } from '../../tools/fights.ts';
+import type { Config, Input } from '../../src/config/types.ts';
 import { MAX_SECONDS, type Entrant, type Result } from '../bouts.ts';
-
-type Roster = Awaited<ReturnType<typeof loadRoster>>;
 
 /** A fight that was flown with `record`, and who sat in it. */
 export interface Flight {
@@ -23,7 +20,7 @@ export interface Flight {
 
 /** Flies it again. `look` sees each step: the world before it, what is pressed in it, and then what happened in it. It ends the replay by answering true. */
 export function replay(
-  { game, ships }: Roster,
+  { game, ships }: Config,
   { result, seats }: Flight,
   look: (world: Fight, inputs: Input[], after: () => SimEvent[]) => boolean | void,
 ): Fight {
@@ -55,7 +52,7 @@ const whole = (n: number) => String(Math.round(n)),
   tenth = (n: number) => String(Number(n.toFixed(1)));
 
 /** The fight from `from` to `to` as a table, seen from this seat. */
-export function timeline(roster: Roster, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
+export function timeline(roster: Config, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
   if (from >= flight.result.seconds || from >= to)
     return `There is nothing to show from ${from} s to ${to} s: the fight lasted ${tenth(flight.result.seconds)} s.`;
   const end = Math.min(to, flight.result.seconds),
@@ -164,7 +161,7 @@ function inWords(e: SimEvent, name: (id: number) => string | null): string | nul
 }
 
 /** All that the pilot in this seat was told at its last decision up to `time`, and what both ships then pressed. */
-export function moment(roster: Roster, flight: Flight, seat: number, time: number): string {
+export function moment(roster: Config, flight: Flight, seat: number, time: number): string {
   let step = 0,
     view: unknown = null,
     at = 0,

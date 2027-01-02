@@ -21,7 +21,7 @@ import { parseArgs } from 'node:util';
 import { COMPUTERS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant } from './bouts.ts';
 import { flyAll } from './pool.ts';
 import { rate } from './ratings.ts';
-import { balanceOf } from '../tools/balance.ts';
+import { balanceOf } from '../src/leaderboard/balance-version.ts';
 import type { SavedRatings } from '../src/ai/arena-results.ts';
 
 const fail = (message: string): never => {

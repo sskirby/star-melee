@@ -60,7 +60,7 @@ const widthIn = async (page: Page, family: string) => {
   return page.evaluate(() => document.querySelector('span')!.getBoundingClientRect().width);
 };
 
-// Without it, a layout that fits where it was made is cut off on CI. (A Mac's browser takes no fonts from tools/fonts.conf.)
+// Without it, a layout that fits where it was made is cut off on CI. (A Mac's browser takes no fonts from e2e/support/fonts.conf.)
 for (const [family, font, width] of [
   ['system-ui', 'DejaVu Sans', 855.7],
   ['Arial', 'DejaVu Sans', 855.7],

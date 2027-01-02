@@ -7,9 +7,9 @@ import { existsSync, globSync, mkdtempSync, readFileSync, readdirSync, rmSync } 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ROUNDS } from '../pilots/authors/contestants.ts';
-import { checkFound, deal, slowIn } from '../tools/e2e-part.ts';
+import { checkFound, deal, slowIn } from '../tools/testing/e2e-part.ts';
 import { FOLDERS } from '../tools/library-age.ts';
-import { STAMPS } from '../tools/stamp.ts';
+import { STAMPS } from '../tools/pull-requests/stamp.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -21,7 +21,7 @@ const models = tlaFiles
   .map((f) => f.slice(0, -4))
   .sort();
 
-/** The names of models that each machine of the TLA+ job is given. A name is one model or all of a module's, as in tools/tla.ts. */
+/** The names of models that each machine of the TLA+ job is given. A name is one model or all of a module's, as in tools/testing/tla.ts. */
 const namesByMachine = () =>
   /models: \[(.*?)\]/
     .exec(workflow)![1]
@@ -52,12 +52,12 @@ const IMPORTS = /\bfrom\s+['"](.+?)['"]|\bimport\s*\(?\s*['"](.+?)['"]/g;
 test('CI checks the TLA+ models again whenever something they are checked with changes', () => {
   assert.deepEqual(MODELS_CHECKED_WHEN.exec(workflow)![1].split(' '), [
     'tla',
-    'tools/tla.ts',
+    'tools/testing/tla.ts',
     'mise.toml',
     '.github/workflows/test.yml',
   ]);
   // The tool stands alone: a file of ours it imported would have to be on the list too.
-  const imports = [...read('tools/tla.ts').matchAll(IMPORTS)].map((m) => m[1] ?? m[2]);
+  const imports = [...read('tools/testing/tla.ts').matchAll(IMPORTS)].map((m) => m[1] ?? m[2]);
   assert.ok(imports.length > 3);
   assert.deepEqual(
     imports.filter((i) => !i.startsWith('node:')),
@@ -76,7 +76,7 @@ test('CI has one ARM machine for each part of the unit tests', () => {
   assert.ok(runs.length > 1);
   assert.deepEqual(
     runs,
-    runs.map((_, i) => `node tools/unit-part.ts ${i + 1} ${runs.length}`),
+    runs.map((_, i) => `node tools/testing/unit-part.ts ${i + 1} ${runs.length}`),
   );
 });
 
@@ -87,7 +87,7 @@ test('the tests that show whether fights are the same on every processor run on 
 });
 
 test('CI looks for maths and colours written out by hand', () =>
-  assert.ok(workflow.includes('        run: node tools/lint.ts\n')));
+  assert.ok(workflow.includes('        run: node tools/lint/lint.ts\n')));
 
 test('CI looks for code that is not formatted', () =>
   assert.ok(workflow.includes('        run: npx biome format --reporter=summary\n')));
@@ -108,7 +108,8 @@ for (const [file, step] of [
   });
 
 /** The step that runs one machine's part of the browser tests. */
-const RUN_PART = /^        run: node tools\/e2e-part\.ts \$\{\{ matrix\.part \}\} \$\{\{ strategy\.job-total \}\}$/m;
+const RUN_PART =
+  /^        run: node tools\/testing\/e2e-part\.ts \$\{\{ matrix\.part \}\} \$\{\{ strategy\.job-total \}\}$/m;
 
 test('CI has one machine for each part of the browser tests', () => {
   const parts = /^        part: \[(.*?)\]$/m.exec(workflow)![1].split(', ').map(Number);
@@ -267,12 +268,12 @@ test('the list of slow browser tests names real ones', () => {
   const found = slow.filter(isStillThere);
   assert.ok(
     found.length > slow.length / 2,
-    `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/e2e-part.ts times <run ids>\``,
+    `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/testing/e2e-part.ts times <run ids>\``,
   );
 });
 
 test('noting the slow tests without naming a run says how', () => {
-  const { status, stderr } = spawnSync(process.execPath, ['tools/e2e-part.ts', 'times'], {
+  const { status, stderr } = spawnSync(process.execPath, ['tools/testing/e2e-part.ts', 'times'], {
     cwd: root,
     encoding: 'utf8',
   });
@@ -393,12 +394,12 @@ const MAY_SET_STATUSES = /^permissions:\n(  .*\n)*  statuses: write\s/m;
 
 test('the job that looks for the stamps shows what it finds as their check, and may do so', () => {
   assert.match(code('stamps.yml'), MAY_SET_STATUSES);
-  assert.match(code('stamps.yml'), /run: node tools\/stamp\.ts check .* --report\s/);
+  assert.match(code('stamps.yml'), /run: node .*\btools\/pull-requests\/stamp\.ts .*\bcheck .* --report\s/);
 });
 
-test("the job that looks for the stamps has the name that tools/pr.ts knows, which is not their check's", () => {
+test("the job that looks for the stamps has the name that tools/pull-requests/pr.ts knows, which is not their check's", () => {
   const name = /^    name: (.*?)\s*$/m.exec(code('stamps.yml'))![1];
-  assert.equal(name, /STAMPS_JOB = '(.*?)'/.exec(read('tools/pr.ts'))![1]);
+  assert.equal(name, /STAMPS_JOB = '(.*?)'/.exec(read('tools/pull-requests/pr.ts'))![1]);
   assert.notEqual(name, STAMPS); // or the job, which passes without the stamps, would pass for the check
 });
 

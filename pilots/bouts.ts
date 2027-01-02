@@ -3,14 +3,14 @@
 // Each arena is flown twice, with the pilots in each other's places and ships, so that neither a good place to start nor a
 // strong ship is mistaken for a good pilot. The two ships are of the same kind, or of two kinds in mixed fights.
 
-import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai/ai.ts';
 import { Fight } from '../src/sim/fight.ts';
+import { whatDestroyed, type Killer } from '../src/sim/ship/hull.ts';
 import { packInput } from '../src/replay/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/replay/saved-fight.ts';
 import { GuestPilot, type Faults } from './guest-pilot.ts';
 import type { Ship } from '../src/sim/world/entities.ts';
-import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
+import type { CentralBodyKind, Config, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
 export interface Entrant {
@@ -130,10 +130,8 @@ export function schedule(
   return bouts;
 }
 
-type Roster = Awaited<ReturnType<typeof loadRoster>>;
-
 export async function flyBout(
-  { game, ships }: Roster,
+  { game, ships }: Config,
   entrants: readonly Entrant[],
   bout: Bout,
   onThinking?: (seat: number | null) => void,
@@ -223,7 +221,7 @@ function flyToEnd(
 
 const endOf = (s: Ship): End => ({
   crew: Math.max(0, s.crew),
-  killer: s.alive ? null : (s.crashedInto?.what ?? 'combat'),
+  killer: whatDestroyed(s),
 });
 
 /** What the pilot in the first seat gets for a fight that these seats won: half for a draw. */

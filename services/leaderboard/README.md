@@ -19,7 +19,7 @@ pressed, and came to the points it shows.
 | The words that no name may have | `src/leaderboard/rude-names.ts` |
 | Having Claude judge the names | `services/leaderboard/github-actions/rude-names/check.ts`, with the prompt from `services/leaderboard/github-actions/rude-names/judge.ts` |
 | How well it judges them | `services/leaderboard/github-actions/rude-names/evals/` ([how to run them](github-actions/rude-names/evals/README.md)) |
-| Which balance version a release has | `tools/balance.ts` |
+| Which balance version a release has | `src/leaderboard/balance-version.ts` |
 | The jobs: what puts the service on Cloudflare | `.github/workflows/leaderboard-deploy.yml`, with `services/deploy.ts` |
 | What plays the runs again, judges their names and puts them on the list | `.github/workflows/leaderboard-check.yml` |
 | What takes an entry off | `.github/workflows/leaderboard-remove.yml` |

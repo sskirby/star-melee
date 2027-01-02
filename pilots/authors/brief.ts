@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { Fight } from '../../src/sim/fight.ts';
 import { matchInfo, pilotView } from '../pilot-view.ts';
 import { MAX_CODE, STEPS_PER_DECISION } from '../guest-pilot.ts';
-import { loadRoster } from '../../tools/fights.ts';
+import { loadConfig } from '../../src/config/config.ts';
+import { readShipped } from '../../src/config/shipped-config.ts';
 import { MAX_SECONDS, PRACTICE_SHIPS, type End, type Result } from '../bouts.ts';
 import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import { isTooLong, type Round } from './entries.ts';
@@ -14,7 +15,7 @@ const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every t
 
 /** The guide for pilots and all that it refers to: what the fields mean, these ships, and examples of what a pilot is told. */
 export async function documents(shipIds: readonly string[]): Promise<string> {
-  const { game, ships } = loadRoster(),
+  const { game, ships } = loadConfig(readShipped),
     config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new Fight(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
   const {
