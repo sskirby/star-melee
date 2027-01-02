@@ -50,7 +50,7 @@ Take out of each `.npmrc` any `min-release-age-exclude[]` line whose version is 
 
 ## Merging
 
-You may merge the small pull request yourself, also when one of its updates closes a security hole, if that version has been out for a week like the rest. Leave open for the owner: the major and the CI pull request, a security fix that skipped the wait, and any where something was odd or surprising: a warning sign, a
+You may merge the small pull request yourself, also when one of its updates closes a security hole (although that concerns security), if that version has been out for a week like the rest. Leave open for the owner: the major and the CI pull request, a security fix that skipped the wait, and any where something was odd or surprising: a warning sign, a
 visible change in the game, a change of our code beyond a line or two, a review finding left over, or three rounds to get right.
 
 ## Afterwards

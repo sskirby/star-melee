@@ -17,10 +17,10 @@ const rows = read('patrols/README.md')
     return skill ? [{ patrol: skill[1], line }] : [];
   });
 
-/** The labels that the links of a patrol's row look for. */
-const labelsLinked = (patrol: string) => {
+/** What the links of a patrol's row look for on GitHub. */
+const searchesIn = (patrol: string) => {
   const { line } = rows.find((row) => row.patrol === patrol)!;
-  return [...decodeURIComponent(line).matchAll(/label:"(.*?)"/g)].map((m) => m[1].replaceAll('+', ' '));
+  return [...line.matchAll(/star-melee\/(\w+\?q=[^)]*)\)/g)].map((m) => decodeURIComponent(m[1]).replaceAll('+', ' '));
 };
 
 /** The files and folders of this repository that a text names between backticks, and the tools in its commands. Not patterns (`*`) or gaps to fill in (`<name>`), nor names without a folder. */
@@ -44,7 +44,7 @@ for (const patrol of patrols) {
   });
 
   test(`${patrol}: its row links to the pull requests and the issues with its label`, () => {
-    assert.deepEqual(labelsLinked(patrol), [label, label]);
+    assert.deepEqual(searchesIn(patrol), [`pulls?q=is:pr label:"${label}"`, `issues?q=is:issue label:"${label}"`]);
   });
 
   test(`${patrol}: only starts when it is told to`, () => {

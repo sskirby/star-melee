@@ -49,11 +49,11 @@ Each skill says what its patrol does. These rules go for all of them, unless the
 
 **Merging**
 
-- If your skill allows less than this, the skill counts.
+- Where your skill allows less than this, or says that you may merge something more, the skill counts.
 - The owner lets you merge plain bug fixes, tests, docs and tooling yourself, with the `/merge` skill, once CI, the review and the verification have passed on the last commit and nothing surprising came up.
 - Leave the pull request open and put it to the owner, with a decision card, if it
   - changes how the game looks, sounds, feels or is balanced, beyond putting right what was plainly broken;
-  - changes the checks themselves: CI (anything in `.github/workflows/`, and what lint and the other checks there ask for), the review and verify skills, the merge tools and rules;
+  - changes the checks themselves: CI (anything in `.github/workflows/`, the rules of `tools/lint/` and of `tools/library-age.ts`), the review and verify skills, the merge tools and rules;
   - changes the instructions of any patrol, your own included;
   - adds a dependency, or concerns security;
   - leaves a review finding for the owner, or took three rounds to get right.
