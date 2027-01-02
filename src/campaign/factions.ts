@@ -6,24 +6,14 @@
 
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
-import { both, nothing } from './quests.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignConfig, CampaignFaction } from '../config/campaign-types.ts';
 import type { ShipConfig } from '../config/types.ts';
 import { learnBlueprint } from './blueprints.ts';
 import { bunksOf } from './fleet.ts';
-
-/** The sizes of ship that a faction shares, one at each step of trust. */
-export const SIZES = ['small', 'middle', 'great'] as const;
-
-/** How large a ship is, by the lists of the factions and the Dominion. Any other is small, and one on two lists the larger. */
-export function sizeOf({ factions, sizes }: CampaignConfig, id: string): (typeof SIZES)[number] {
-  const is = (size: 'middle' | 'great') =>
-    sizes[size].dominion.includes(id) || factions.list.some((f) => f.ships[size].includes(id));
-  if (is('great')) return 'great';
-  return is('middle') ? 'middle' : 'small';
-}
+import { both, nothing } from './outcome.ts';
+import { SIZES, sizeOf } from '../config/campaign-rules.ts';
 
 /** What the player reads of a ship's size, if it isn't small. */
 export const sizeText = (rules: CampaignConfig, id: string): string =>

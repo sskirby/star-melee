@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
-import { foeName } from '../../../src/campaign/campaign-fight.ts';
-import { giveFor, stepOf, walkAway, type QuestState } from '../../../src/campaign/quests.ts';
+import { giveFor, stepOf, walkAway } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endFight } from './fight-result.set-up.ts';
@@ -26,6 +25,8 @@ import {
 import { choosePerk, newAce, winsForAce } from '../../../src/campaign/aces.ts';
 import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
 import { builtAs } from '../../../src/campaign/fleet.ts';
+import { foeName } from '../../../src/campaign/fight-cause.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 /** The tournament was taken on. `metal`: what it asks for. */
 function joining() {

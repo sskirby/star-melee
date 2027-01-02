@@ -10,8 +10,8 @@ import { FULL_TURN, QUARTER_TURN, angleOf, turned, type Radians } from '../../ma
 import { hexCentre, hexDistance, hexesOf, sameHex, WAY_COUNT, type Hex } from '../../maths/hex.ts';
 import { factOf, sureGuardsOf } from '../campaign-words.ts';
 import { brokenShip, glow, GOODS, picture } from './campaign-pictures.ts';
-import { cardOf, couldBe, hasSpot, questsOf, type QuestState } from '../quests.ts';
-import { factionCard, factionsOf, type FactionState, ownerOf, SIZES } from '../factions.ts';
+import { cardOf, couldBe, hasSpot } from '../quests.ts';
+import { factionCard, factionsOf, type FactionState, ownerOf } from '../factions.ts';
 import { EMPTY_SPACE, NEBULA_KINDS, SKY_H, SKY_W, type SkySpec } from '../../render/textures/skygen.ts';
 import { runBands } from '../../render/textures/texture-jobs.ts';
 import { skyPalettes } from '../../render/views/sky.ts';
@@ -26,6 +26,8 @@ import type { Color, GameConfig, ShipConfig } from '../../config/types.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';
 import { isCharted, waysInReach } from '../ark-moves.ts';
 import { probeWay, probeWayToward } from '../probes.ts';
+import { questsOf, type QuestState } from '../quest-state.ts';
+import { SIZES } from '../../config/campaign-rules.ts';
 
 /** What the map shows. */
 export interface MapView {

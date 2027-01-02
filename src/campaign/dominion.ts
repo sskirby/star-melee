@@ -5,10 +5,12 @@
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { guardsFor } from './guards.ts';
 import { type Campaign, type Outcome, type Place } from './campaign.ts';
-import { foeName } from './campaign-fight.ts';
 import { lostHome } from './factions.ts';
-import { both, cardOf, fail, loseTo, nothing, questsOf, sendChasers } from './quests.ts';
+import { cardOf, fail, loseTo, sendChasers } from './quests.ts';
 import { shuffled } from '../maths/util.ts';
+import { foeName } from './fight-cause.ts';
+import { both, nothing } from './outcome.ts';
+import { questsOf } from './quest-state.ts';
 
 /** The flagship once it has left home, and where it is headed. */
 export type Hunter = Hex & { goal: Hex };

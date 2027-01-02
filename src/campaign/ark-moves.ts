@@ -1,11 +1,11 @@
 // How the ark goes about the map: which hexes it can reach this turn and what stops it on the way, black holes, gates and jumps, and the fight with whoever it runs into.
 
-import { foeName } from './campaign-fight.ts';
 import type { Campaign, Outcome } from './campaign.ts';
 import { fightOf } from './guards.ts';
-import { both, nothing } from './quests.ts';
 import { isSolid } from '../config/campaign-rules.ts';
 import { type Hex, sameHex } from '../maths/hex.ts';
+import { foeName } from './fight-cause.ts';
+import { both, nothing } from './outcome.ts';
 
 /** How many hexes the ark can still go this turn. */
 export function movesLeft(c: Campaign): number {

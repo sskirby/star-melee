@@ -1,7 +1,6 @@
 // A tow job of the campaign in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { questsOf } from '../../src/campaign/quests.ts';
 import { Fight } from '../../src/sim/fight.ts';
 import type { Wreck } from '../../src/sim/world/entities.ts';
 import { fightAt, onNewMap } from '../support/campaign-game.ts';
@@ -9,6 +8,7 @@ import type { BareGame } from '../support/bare-game.ts';
 import { atGate } from '../../unit/src/sim/tasks/wreck.set-up.ts';
 import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
 import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
+import { questsOf } from '../../src/campaign/quest-state.ts';
 
 /** The real game on the map of a campaign that has a tow job. */
 async function withATowJob() {

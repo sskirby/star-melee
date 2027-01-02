@@ -4,11 +4,11 @@
 // (On the screen and here a mod is this. What players change in the game itself are tweaks: src/config/tweaks.ts.)
 
 import { ArkPowers } from './ark-powers.ts';
-import { both, nothing } from './quests.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
 import type { ArkMod, ArkModLevel, CampaignConfig } from '../config/campaign-types.ts';
 import { fromParts } from '../config/old-ark-parts.ts';
+import { both, nothing } from './outcome.ts';
 
 /** A mod in one of the ark's slots, as a campaign's state has it: which one (id), and its level from 1 up. */
 export interface FittedMod {

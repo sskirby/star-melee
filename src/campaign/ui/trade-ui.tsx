@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { goodsText, nextShipText, pickText, trustText, lotText, marketText, newGoodsText } from '../campaign-words.ts';
 
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../market.ts';
-import { factionCard, knownFactions, shipPick, SIZES } from '../factions.ts';
+import { factionCard, knownFactions, shipPick } from '../factions.ts';
 import { listed } from '../../maths/util.ts';
 import { Icon } from '../../gauntlet/ui/run-parts.tsx';
 import { Button, Card, CardList, cx, Detail, KeyButton, ListHeading } from '../../ui/kit/ui-kit.tsx';
@@ -14,6 +14,7 @@ import { type MapProps, ShipPicture, SMALL, Improvements, dockName } from './cam
 import { news, tradeText, aceText } from './campaign-news.ts';
 import { newAce, perksOfAce } from '../aces.ts';
 import { builtAs, costOf } from '../fleet.ts';
+import { SIZES } from '../../config/campaign-rules.ts';
 
 /** On the button of something that the ark has found elsewhere since. */
 const HAVE_IT = 'You have it';

@@ -17,7 +17,6 @@ import {
   mayFight,
   mayLend,
   questsHere,
-  questsOf,
   stepOf,
   takeReading,
   walkAway,
@@ -40,6 +39,7 @@ import {
 import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
 import { assignTo, buildShip, fillAllCrews, fillCrew, putFirst, shortOf } from '../../../src/campaign/fleet.ts';
 import { canProbe, sendProbe } from '../../../src/campaign/probes.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 /** One thing that the player can do now. */
 type Deed = () => unknown;

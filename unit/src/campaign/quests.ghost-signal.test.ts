@@ -12,7 +12,6 @@ import {
   questsHere,
   stepOf,
   takeReading,
-  type QuestState,
   sendChasers,
   takeOn,
 } from '../../../src/campaign/quests.ts';
@@ -21,6 +20,7 @@ import { reload } from './state.set-up.ts';
 import { answerCall, arkStays, draw, onCard, shipped, start, step } from './quests.set-up.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
 import { improvementChoices } from '../../../src/campaign/blueprints.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 /** A campaign that is after the ghost signal, on a map with nothing else on it. */
 function tracking(seed = 1) {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
-import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
+import { campaignRules, type CampaignRules, sizeOf, SIZES } from '../../../src/config/campaign-rules.ts';
 import { nextShipText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import {
@@ -19,12 +19,10 @@ import {
   pickShip,
   shipPick,
   sized,
-  sizeOf,
-  SIZES,
   sizeText,
 } from '../../../src/campaign/factions.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
-import { advance, both, cardOf, fail, questsOf, takeOn } from '../../../src/campaign/quests.ts';
+import { advance, cardOf, fail, takeOn } from '../../../src/campaign/quests.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
@@ -35,6 +33,8 @@ import { told, infoAt } from './words.set-up.ts';
 import { placeOf } from './state.set-up.ts';
 import { learnBlueprint } from '../../../src/campaign/blueprints.ts';
 import { builtOf, costOf, shortOf } from '../../../src/campaign/fleet.ts';
+import { both } from '../../../src/campaign/outcome.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   {

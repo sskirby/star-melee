@@ -17,17 +17,13 @@ import { hexDistance, hexesOf, sameHex, type Hex } from '../maths/hex.ts';
 import { clamp, makeRng, shuffled, type Rng } from '../maths/util.ts';
 import {
   arrive,
-  both,
-  type Call,
   rollQuest,
   handsFull,
   hasFoes,
   hasOdd,
   mayFight,
   nextTurn,
-  nothing,
   type QuestNews,
-  type QuestState,
   sendChasers,
   stillCalled,
   takeOn,
@@ -62,8 +58,20 @@ import { blankState, rollMap, outfit } from './new-campaign.ts';
 import { fightOf, surelyGuarded, offScore, cheapest, rollGuards } from './guards.ts';
 import { boardWaitingAces, honour, honourAll, winsForAce } from './aces.ts';
 import { type Scanned, rollBlueprints, offerImprovements, learnFromScansAndTidy } from './blueprints.ts';
-import { allSettleIn, allShips, builtAs, changeShips, settleIn, shipOf, shortOf, takeFromArk } from './fleet.ts';
+import {
+  allSettleIn,
+  allShips,
+  builtAs,
+  changeShips,
+  MOST_LAUNCHES,
+  settleIn,
+  shipOf,
+  shortOf,
+  takeFromArk,
+} from './fleet.ts';
 import { probesAboard } from './probes.ts';
+import { both, nothing } from './outcome.ts';
+import type { Call, QuestState } from './quest-state.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -82,7 +90,6 @@ export interface FleetShip {
 }
 /** An ace who has no ship: all that is theirs and not the ship's. */
 export type Pilot = Omit<FleetShip, 'id' | 'crew'>;
-export const pilotOf = ({ id: _, crew: __, ...pilot }: FleetShip): Pilot => pilot;
 
 /** A place on the map. */
 export interface Place extends Hex {
@@ -200,7 +207,7 @@ export interface CampaignState {
   difficulty?: Exclude<Skill, 'normal'>;
   /** How many quests were finished. */
   questsDone?: number;
-  /** How many ships of the fleet were lost (`shipsLost` below), and the names of the aces who were lost with theirs: in a campaign from before those were kept, only since then. */
+  /** How many ships of the fleet were lost (`shipsLost` in src/campaign/fleet.ts), and the names of the aces who were lost with theirs: in a campaign from before those were kept, only since then. */
   shipsLost?: number;
   acesLost?: string[];
   /** Parts (ids, from before there were mods) that it was given for being from before they were bought (see `grows`). */
@@ -308,19 +315,13 @@ export interface Ace {
   wins?: number;
 }
 /** How far apart the seeds of a campaign's fights are. */
-export const SEED_STEP = 7919;
+const SEED_STEP = 7919;
 /** Sets the draw of where a storm comes in again apart from those of the map and the fights. */
 const STORM_SEED = 0x51d;
 /** The same for the rebels. */
 const REBEL_SEED = 0x7eb;
 /** How many rebels there are at first. */
 const REBELS = 2;
-/** The most ships of a side that fight at the same time. */
-export const MOST_LAUNCHES = 3;
-
-/** How many ships of the fleet were lost. (In a campaign from before they were counted, the wrecks that it knows of.) */
-export const shipsLost = (state: CampaignState): number => state.shipsLost ?? state.wrecked?.length ?? 0;
-
 const NORMAL: CampaignDifficulty = { enemySkill: 0, alarmMultiplier: 1 };
 /** What a difficulty changes. Normal is the rules as they are. */
 export const difficultyOf = (rules: CampaignConfig, difficulty: Skill = 'normal'): CampaignDifficulty =>
@@ -924,6 +925,10 @@ export class Campaign {
   /** Chance that goes with this turn, wherever the ark is. `draw` sets it apart from other draws. */
   turnRng(draw: number): Rng {
     return makeRng(this.state.seed + this.state.turn * SEED_STEP + draw);
+  }
+  /** The seed of the fight that is on. */
+  get fightSeed(): number {
+    return (this.state.seed + this.state.fights * SEED_STEP) >>> 0;
   }
   /** Is a place on this hex, ships that go about, the flagship, or terrain that is a body or leads away (`isSolid`)? The ark doesn't count. */
   isTaken(at: Hex): boolean {

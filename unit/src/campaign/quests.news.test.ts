@@ -1,10 +1,10 @@
 // The campaign's quests (src/campaign/quests.ts): what the player is told of two things at once, and of aces who wait for a ship that a quest brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { both, nothing } from '../../../src/campaign/quests.ts';
 import { endFight, foesWith } from './fight-result.set-up.ts';
 import { answerCall, entered, go, round, shipped, start } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';
+import { both, nothing } from '../../../src/campaign/outcome.ts';
 
 test('two things that came at once are added up', () => {
   assert.deepEqual(

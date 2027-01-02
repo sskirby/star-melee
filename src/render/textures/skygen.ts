@@ -18,7 +18,7 @@ import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp } from '../../maths/curves.ts';
 import { makeRng, type Rng, clamp } from '../../maths/util.ts';
 import type { Color as ColorString } from '../../config/types.ts';
-import { smooth } from './texgen.ts';
+import { smooth } from './noise.ts';
 
 /** The picture's size in pixels. */
 export const SKY_W = 1920,

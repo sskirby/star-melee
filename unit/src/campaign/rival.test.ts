@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-fight.ts';
-import { factOf, hasWorkLeft } from '../../../src/campaign/campaign-words.ts';
+import { factOf } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/campaign/rival.ts';
@@ -18,7 +17,8 @@ import { told, infoAt, factsAt } from './words.set-up.ts';
 import { perksOfAce, winsForAce } from '../../../src/campaign/aces.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
 import { builtAs } from '../../../src/campaign/fleet.ts';
-import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { actionsAt, hasWorkLeft } from '../../../src/campaign/map-actions.ts';
+import { foeName } from '../../../src/campaign/fight-cause.ts';
 
 const loaded = loadConfig(readJson),
   {

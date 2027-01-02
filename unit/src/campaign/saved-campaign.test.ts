@@ -11,7 +11,6 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
-import type { QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
 import { type FightResult, fightResultOf } from '../../../src/campaign/fight-result.ts';
@@ -24,6 +23,7 @@ import { fromParts } from '../../../src/config/old-ark-parts.ts';
 import { boardWaitingAces, honourAll } from '../../../src/campaign/aces.ts';
 import { jumpTo } from '../../../src/campaign/ark-moves.ts';
 import { allShips, builtAs } from '../../../src/campaign/fleet.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
 const loaded = loadConfig(readJson),

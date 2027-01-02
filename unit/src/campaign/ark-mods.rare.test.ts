@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../../../src/campaign/ark-mods.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { modHints, modNow, modsNews, whyNot } from '../../../src/campaign/campaign-words.ts';
+import { modHints, modNow, modsNews } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -21,7 +21,7 @@ import { boardWaitingAces, choosePerk, sharedPerk } from '../../../src/campaign/
 import { canJump, jumpTo, jumpWait, movesLeft } from '../../../src/campaign/ark-moves.ts';
 import { canImprove, improveBlueprint, improvementsOn, roomLeft } from '../../../src/campaign/blueprints.ts';
 import { builtAs, builtOf } from '../../../src/campaign/fleet.ts';
-import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { actionsAt, whyNot } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {

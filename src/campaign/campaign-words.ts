@@ -1,26 +1,18 @@
-// What the campaign's map says: the words for a hex and what is there, for the news of a turn, and for why something can't be done. The buttons
-// for a hex are in src/campaign/map-actions.ts; the one that ends the turn is here. No page here, so the tests read it as it is.
+// What the campaign's map says: the words for a hex and what is there, and for the news of a turn. The buttons
+// for a hex, and why there is none, are in src/campaign/map-actions.ts. No page here, so the tests read it as it is.
 
-import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
+import { sameHex, type Hex } from '../maths/hex.ts';
 import {
   cardOf,
   couldBe,
-  handsFull,
   hasSpot,
-  lacksShip,
-  mayFight,
-  mayGive,
-  mayLend,
   oddityOf,
-  questsHere,
-  questsOf,
   questText,
   roundsOf,
   stepOf,
   tellsMore,
   withNames,
   type QuestNews,
-  type QuestState,
 } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
 import { captainOf, duelOf, placesToTell, type RivalNews } from './rival.ts';
@@ -35,25 +27,16 @@ import {
   shipPick,
   type ShipPick,
   sized,
-  SIZES,
   sizeText,
   stepsWon,
 } from './factions.ts';
 import { leftInLastArk, lastArkRulesOut } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed, counted } from '../maths/util.ts';
-import {
-  difficultyOf,
-  shipsLost,
-  MOST_LAUNCHES,
-  type Campaign,
-  type FleetShip,
-  type Outcome,
-  type Place,
-} from './campaign.ts';
+import { difficultyOf, type Campaign, type FleetShip, type Outcome, type Place } from './campaign.ts';
 import { guardsOwner, surelyGuarded } from './guards.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
-import { patrolThatCaught, surprise } from './campaign-fight.ts';
+import { surprise } from './campaign-fight.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -70,11 +53,13 @@ import type {
 import type { ShipConfig, Skill } from '../config/types.ts';
 import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
 import { newAce, perksOfAce, sharedPerk } from './aces.ts';
-import { isCharted, jumpWait, movesLeft, slowedNow, waysInReach } from './ark-moves.ts';
+import { isCharted, jumpWait } from './ark-moves.ts';
 import { type Scanned, improvementsOn } from './blueprints.ts';
-import { allShips, builtAs, builtOf } from './fleet.ts';
+import { allShips, builtAs, builtOf, shipsLost, MOST_LAUNCHES } from './fleet.ts';
 import { probeWayToward } from './probes.ts';
-import { type MapAction, actionsAt } from './map-actions.ts';
+import { patrolThatCaught } from './fight-cause.ts';
+import { questsOf, type QuestState } from './quest-state.ts';
+import { SIZES } from '../config/campaign-rules.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -930,12 +915,6 @@ export function marketNews(c: Campaign): string {
     .join(' ');
 }
 
-export const END_TURN: MapAction = { id: 'end', label: 'End turn', run: (c) => c.endTurn() };
-export const mayEndTurn = (c: Campaign): boolean => !c.state.fight && !c.state.over;
-/** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. (Not for a probe or a jump that is ready: it still is in the next turn.) */
-export const hasWorkLeft = (c: Campaign): boolean =>
-  mayEndTurn(c) && (waysInReach(c).size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
-
 /** The six ways of a probe, as `probeWay` (src/campaign/probes.ts) counts them. */
 const WAY_NAMES = [
   'to the right',
@@ -950,48 +929,6 @@ export const PROBE_TEXT =
 /** The way that is picked for a probe, for a screen reader. '' for none yet. */
 export const probeWayText = (c: Campaign, at: Hex): string =>
   sameHex(at, c.state.ark) ? '' : `It goes ${WAY_NAMES[probeWayToward(c, at)]}.`;
-
-/** Why there is no button for a hex, where the player may wonder. */
-export function whyNot(c: Campaign, at: Hex): string {
-  const { state } = c,
-    here = sameHex(at, state.ark);
-  const quests = here && c.canDoQuests ? questsHere(c) : [];
-  if (here && lacksShipsHere(c, quests)) return 'You have no ships to fight with. Build one first.';
-  const poor = quests.find((q) => stepOf(c, q).give && !mayGive(c, q));
-  if (poor) return `You need ${goodsText(stepOf(c, poor).give!)} for this.`;
-  if (quests.some((q) => stepOf(c, q).lend) && !mayLend(c))
-    return "You can't lend your last ship. Build another first.";
-  if (c.options.some((o) => o.quest) && c.here!.quest && here && handsFull(c))
-    return `You have ${c.rules.quests.carried} quests already, and that is as many as the ark can take on.`;
-  if (state.fight || state.over || actionsAt(c, at).length) return '';
-  if (state.acted && !movesLeft(c)) return 'The ark has done its work for this turn.';
-  if (here) return '';
-  if (c.isSeen(at) && c.terrainAt(at).some((t) => t.blocks)) return ''; // (which says so)
-  if (!state.fleet.length && c.knownFoesAt(at))
-    return "You have no ships to fight them with, and the ark can't get past them.";
-  if (hexDistance(state.ark, at) <= movesLeft(c)) return 'There is no way there that short.';
-  if (state.stuck) return 'The ark is among the rocks, and goes no further this turn.';
-  return tooFarText(c, at);
-}
-
-/** Is there something to do where the ark is that takes a ship, which it doesn't have? `quests`: those that it can do something for there. */
-const lacksShipsHere = (c: Campaign, quests: readonly QuestState[]): boolean =>
-  (c.canAttackFlagship && !c.state.fleet.length) ||
-  (c.options.some((_, i) => c.needsShips(i)) && !quests.some((q) => mayFight(c, q))) ||
-  quests.some((q) => lacksShip(c, q));
-
-/** Why the ark can't get as far as a hex this turn, and when it could jump there. */
-function tooFarText(c: Campaign, at: Hex): string {
-  const left = movesLeft(c),
-    slowed = slowedNow(c),
-    far = left
-      ? `Too far for this turn: the ark can go ${counted(left, 'more hex', 'more hexes')}.`
-      : "The ark can't go any further this turn.",
-    slow = slowed ? ` It is slowed down for this turn${slowed.turns > 1 ? ` and ${slowed.turns - 1} more` : ''}.` : '',
-    wait = jumpWait(c),
-    jump = wait && c.isSeen(at) ? ` It can jump again in ${turnsText(wait)}.` : '';
-  return `${far}${slow}${jump}`;
-}
 
 const afterArk = (chasers: readonly string[]): string[] => chasers.map((name) => `The ${name} is after the ark!`);
 

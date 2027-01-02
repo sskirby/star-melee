@@ -7,7 +7,7 @@ import { pickMod } from '../../../src/campaign/ark-mods.ts';
 import { flewIn } from '../../../src/campaign/fight-result.ts';
 import { atOnceText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { lend, nextTurn, questsOf } from '../../../src/campaign/quests.ts';
+import { lend, nextTurn } from '../../../src/campaign/quests.ts';
 import { destroy, run } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight, foesWith } from './fight-result.set-up.ts';
@@ -23,6 +23,7 @@ import { boardWaitingAces, choosePerk, newAce, nextRank, perksOfAce } from '../.
 import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
 import { buildShip, builtAs, builtOf, shipsOfWing, shortOf } from '../../../src/campaign/fleet.ts';
 import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   {

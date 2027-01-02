@@ -17,48 +17,27 @@ import type {
   PlatformGuard,
 } from '../sim/world/plans.ts';
 import { lookOf } from '../sim/tasks/ward.ts';
-import {
-  borrowed,
-  both,
-  fail,
-  guardsNow,
-  loseTo,
-  nothing,
-  oddityOf,
-  questsHere,
-  questsOf,
-  type QuestState,
-  stepOf,
-  winQuest,
-} from './quests.ts';
+import { borrowed, fail, guardsNow, loseTo, oddityOf, questsHere, stepOf, winQuest } from './quests.ts';
 import { type FightResult, isTaskDone, type TaskResult } from './fight-result.ts';
 import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
-import { betterAce, SCAVENGERS } from './last-ark.ts';
-import { captainsShip, duelOf, settleDuel } from './rival.ts';
-import { fightOf, guardsOwner } from './guards.ts';
-import {
-  shipsLost,
-  MOST_LAUNCHES,
-  pilotOf,
-  SEED_STEP,
-  type Campaign,
-  type Cause,
-  type FleetShip,
-  type Outcome,
-  type Pilot,
-  type Place,
-} from './campaign.ts';
+import { betterAce } from './last-ark.ts';
+import { duelOf, settleDuel } from './rival.ts';
+import { guardsOwner } from './guards.ts';
+import type { Campaign, Cause, FleetShip, Outcome, Pilot, Place } from './campaign.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type { CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
 import type { FittedShip, HazardLevel, ShipConfig, Skill } from '../config/types.ts';
 import type { WayOutConfig } from '../config/mission-types.ts';
 import type { FightSetting } from '../fight-setup/fight-setting.ts';
-import { honourAll } from './aces.ts';
+import { captainFought, type FoughtAt, foughtAt, questOf } from './fight-cause.ts';
+import { honourAll, pilotOf } from './aces.ts';
 import { movesUnused } from './ark-moves.ts';
 import { addScans, scansMade } from './blueprints.ts';
-import { allShips, builtAs, builtOf, bunksOf, costOf, shipsOf } from './fleet.ts';
+import { allShips, builtAs, builtOf, bunksOf, costOf, shipsOf, shipsLost, MOST_LAUNCHES } from './fleet.ts';
+import { both, nothing } from './outcome.ts';
+import type { QuestState } from './quest-state.ts';
 
 /** Sets the draw of who gets out of a ship that was lost apart from the campaign's others. */
 const POD_SEED = 0x90d5;
@@ -94,26 +73,6 @@ export interface CampaignFight {
   help?: ArkHelp;
 }
 
-/** The option of a place that a fight is about. `caught`: they came upon the ark, and not the ark upon them. */
-interface FoughtAt {
-  place: Place;
-  option: number;
-  caught: boolean;
-}
-
-/** The place that a fight is about, and which of its options. Null for the flagship and for a quest. */
-function foughtAt(c: Campaign, cause: Cause): FoughtAt | null {
-  if (cause === 'flagship' || 'quest' in cause) return null;
-  if ('option' in cause) return { place: c.placeAt(c.state.ark)!, option: cause.option, caught: false };
-  const place = c.state.places.find((p) => p.goal && sameHex(p, cause.caughtBy))!;
-  return { place, option: fightOf(place), caught: true };
-}
-
-/** The quest that a fight is for, if it is for one. */
-function questOf(c: Campaign, cause: Cause): QuestState | null {
-  return typeof cause === 'object' && 'quest' in cause ? questsOf(c).find((q) => q.id === cause.quest)! : null;
-}
-
 /** Whoever guards an option of a place now guards those with the same guards too. */
 export function shareGuards(c: Campaign, place: Place, option: number): void {
   const { options } = c.kindOf(place),
@@ -121,27 +80,6 @@ export function shareGuards(c: Campaign, place: Place, option: number): void {
   options.forEach((_, i) => {
     if (guardsOwner(options, i) === those) place.guards[i] = place.guards[option];
   });
-}
-
-/** The ship of the rival captain whom a fight is with, if it is with one. */
-const captainFought = (c: Campaign, { place, option }: FoughtAt): FittedShip | null =>
-  duelOf(c, place) === option ? captainsShip(c, place) : null;
-
-/** The patrol that has caught the ark and has to be fought now. Null if there is none, and if it is the flagship. */
-export function patrolThatCaught(c: Campaign): Place | null {
-  const { fight } = c.state;
-  return fight && typeof fight === 'object' && 'caughtBy' in fight ? foughtAt(c, fight)!.place : null;
-}
-
-/** Who the fight that is on is with, if they aren't the Dominion's: the name. True if they are. */
-export function foeName(c: Campaign): string | true {
-  const { fight } = c.state,
-    at = fight && foughtAt(c, fight),
-    quest = fight && questOf(c, fight);
-  if (quest) return stepOf(c, quest).fight!.foe || true;
-  if (!at) return true;
-  if (at.place.after || captainFought(c, at) || c.isTrial(at.place, at.option)) return at.place.name;
-  return c.kindOf(at.place).insteadOf === undefined ? true : SCAVENGERS;
 }
 
 /** The part of their crew that the first ships of a place start with, as the ark comes upon them. Undefined if they know that it is about, or it has nothing for that. */
@@ -173,7 +111,7 @@ interface Subject {
 
 /** The fight that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
 export function planFight(c: Campaign): CampaignFight | null {
-  const { fight, seed, fights } = c.state;
+  const { fight } = c.state;
   if (!fight) return null;
   const subject = subjectOf(c, fight),
     { regen = 1, hazards = subject.guards.hazards, ambush: inWait = false, ...setting } = settingOf(c, subject);
@@ -190,7 +128,7 @@ export function planFight(c: Campaign): CampaignFight | null {
     ],
     teamFleets,
     hazards,
-    seed: (seed + fights * SEED_STEP) >>> 0,
+    seed: c.fightSeed,
     ...(Object.keys(setting).length ? { setting } : {}),
     ...specialRules(c, subject, ambushed),
     ...(help ? { help } : {}),

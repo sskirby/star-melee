@@ -5,12 +5,12 @@
 // and is kept in the campaign's state (`Place.market`); the words are in src/campaign/campaign-words.ts.
 
 import { hasModsToOffer } from './ark-mods.ts';
-import { nothing } from './quests.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 import type { CampaignGoods, CampaignMarket, MarketLot } from '../config/campaign-types.ts';
 import { learnBlueprint } from './blueprints.ts';
 import { shipsToLearn } from './fleet.ts';
 import { probesAboard } from './probes.ts';
+import { nothing } from './outcome.ts';
 
 /** Something to buy: `blueprint` is which ship (id) comes with it, and `mods` how often the player may pick a mod for the ark. */
 export interface Lot {

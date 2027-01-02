@@ -9,7 +9,7 @@ import type { HullBuilder, XYZ } from './kit.ts';
 import { spines, ring } from '../parts.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
-import type { Noise } from '../../textures/texgen.ts';
+import type { Noise } from '../../textures/noise.ts';
 
 export const kraken: HullBuilder = (m, k) => {
   const g = new THREE.Group();

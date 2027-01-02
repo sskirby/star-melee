@@ -1,7 +1,7 @@
 // The puffs of flame and smoke that explosions are drawn with (src/render/explosions.ts).
 // Plain numbers in, RGBA pixels out; the texture workers make them.
 
-import { makeNoise } from './texgen.ts';
+import { makeNoise } from './noise.ts';
 import { clamp01 } from '../../maths/curves.ts';
 
 /** How many different puffs there are, and how many pixels square each is. */

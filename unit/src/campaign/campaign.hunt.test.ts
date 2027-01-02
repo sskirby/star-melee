@@ -1,13 +1,13 @@
 // The flagship of a campaign hunting the ark (src/campaign/campaign.ts and dominion.ts), once the alarm is full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { endTurns, galaxy, neighboursOf, readBack, shipped, spot, turnNews } from './campaign.set-up.ts';
 import { moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
 import { canProbe } from '../../../src/campaign/probes.ts';
+import { patrolThatCaught } from '../../../src/campaign/fight-cause.ts';
 
 const FULL = shipped.alarm.max;
 

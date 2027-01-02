@@ -9,7 +9,7 @@
 // The pictures are laid out as the six faces of a cube blown up into a ball, so
 // nothing is stretched or pinched anywhere on the rock.
 
-import { makeNoise, slopeNormal, smooth, type Noise } from './texgen.ts';
+import { makeNoise, slopeNormal, smooth, type Noise } from './noise.ts';
 import { clamp01, lerp } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { makeRng, type Rng } from '../../maths/util.ts';

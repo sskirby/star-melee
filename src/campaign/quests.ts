@@ -23,50 +23,8 @@ import type { FittedShip } from '../config/types.ts';
 import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
 import { hasRoomToImprove } from './blueprints.ts';
 import { builtOf, bunksOf, shipsToLearn } from './fleet.ts';
-
-/** A quest that somebody calls for. */
-export interface Call {
-  /** Which of the config's quests it is. */
-  id: string;
-  /** The ship (id) that it is about. */
-  ship?: string;
-  /** The place that it is about. */
-  target?: Hex;
-}
-
-/** A quest that the player has taken on. */
-export interface QuestState extends Call {
-  /** Which of its steps is next. */
-  step: number;
-  /** Where that step is done. */
-  at: Hex;
-  /** The faction (id) in whose space it was called for. */
-  from?: string;
-  /** The turn in which it was taken on. (Campaigns kept by older releases don't have it.) */
-  taken?: number;
-  /** The last turn for it. */
-  until: number;
-  /** The crew that this ship has, if it isn't all. */
-  crew?: number;
-  /** The ships (ids) to beat in the step that is next. */
-  guards?: string[];
-  /** The ship that is lent, and the turn in which it comes back. */
-  lent?: FleetShip & { back: number };
-  /** How many rounds of this step's fight have been won, and the ship that is in it: not in the fleet between rounds, so that nobody can mend it. */
-  won?: number;
-  entered?: FleetShip;
-  /** The hex to track down, how far it was from where the ark has taken readings, and where else the ark has been without finding it. */
-  signal?: Hex;
-  readings?: Reading[];
-  tried?: Hex[];
-  /** The turn until which what was found has to be kept. */
-  keepUntil?: number;
-}
-
-/** How many hexes away a signal comes from, as heard from this hex. */
-export interface Reading extends Hex {
-  away: number;
-}
+import { both, nothing } from './outcome.ts';
+import { type Call, type QuestState, questsOf } from './quest-state.ts';
 
 /** What became of a quest, for the player to read. */
 export interface QuestNews {
@@ -93,7 +51,6 @@ const ODD_SEED = 0x0dd;
 export const cardOf = (c: Campaign, id: string): CampaignQuest => c.rules.quests.list.find((q) => q.id === id)!;
 /** The step that is next. */
 export const stepOf = (c: Campaign, q: QuestState): CampaignStep => cardOf(c, q.id).steps[q.step];
-export const questsOf = (c: Campaign): readonly QuestState[] => c.state.quests ?? [];
 /** The player has as many quests as they may. */
 export const handsFull = (c: Campaign): boolean => questsOf(c).length >= c.rules.quests.carried;
 /** The quests that something can be done for where the ark is now. */
@@ -574,23 +531,6 @@ export const hasFoes = (c: Campaign, q: QuestState): boolean => {
 export function mayFight(c: Campaign, q: QuestState): boolean {
   const { fight } = stepOf(c, q);
   return c.canDoQuests && (!c.state.acted || !!q.won) && questsHere(c).includes(q) && !!fight && !lacksShip(c, q);
-}
-
-export const nothing = (): Outcome => ({ metal: 0, crew: 0, blueprints: [], lost: [] });
-
-/** Two things that came of one step, as one. */
-export function both(a: Outcome | null, b: Outcome | null): Outcome | null {
-  if (!a || !b) return a ?? b;
-  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'trust', 'toPick'] as const;
-  return {
-    ...a,
-    ...b,
-    metal: a.metal + b.metal,
-    crew: a.crew + b.crew,
-    blueprints: [...a.blueprints, ...b.blueprints],
-    lost: [...a.lost, ...b.lost],
-    ...Object.fromEntries(lists.flatMap((k) => (a[k] || b[k] ? [[k, [...(a[k] ?? []), ...(b[k] ?? [])]]] : []))),
-  };
 }
 
 /** Is this a call that a campaign with these rules could have? */

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { fightResultOf } from '../../../src/campaign/fight-result.ts';
 import { holdText } from '../../../src/campaign/fight-words.ts';
-import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
+import { hasFoes } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/tasks/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignStep } from '../../../src/config/campaign-types.ts';
@@ -15,6 +15,7 @@ import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { NO_SIDE, OURS } from '../../../src/sim/world/sides.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

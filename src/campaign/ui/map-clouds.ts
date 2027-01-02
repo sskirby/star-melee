@@ -4,7 +4,7 @@
 import { angleOf } from '../../maths/angles.ts';
 import { clamp, type Rng } from '../../maths/util.ts';
 import { clamp01, lerp, rampDown } from '../../maths/curves.ts';
-import { makeNoise, smooth } from '../../render/textures/texgen.ts';
+import { makeNoise, smooth } from '../../render/textures/noise.ts';
 
 export type CloudLook = 'cyclone' | 'nebula' | 'dust';
 /** A spot on the map before it is tilted, in hexes (as `hexCentre` has them). */

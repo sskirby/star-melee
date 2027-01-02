@@ -1,12 +1,12 @@
 // Aces: when a ship becomes one, the name and the perks it gets, choosing among those, and aces who wait for a ship.
 
-import type { Ace, Campaign, FleetShip, Outcome } from './campaign.ts';
+import type { Ace, Campaign, FleetShip, Outcome, Pilot } from './campaign.ts';
 import { allSettleIn, allShips, builtOf, changeShips, shipOf } from './fleet.ts';
-import { bestOf } from './last-ark.ts';
-import { nothing, questsOf } from './quests.ts';
 import type { GauntletUpgrade } from '../config/types.ts';
 import { suits } from '../fight-setup/upgrades.ts';
 import { type Rng, shuffled } from '../maths/util.ts';
+import { nothing } from './outcome.ts';
+import { questsOf } from './quest-state.ts';
 
 /** Sets the draws of the names and perks of aces apart from those of the map and the fights. */
 const ACE_SEED = 0x3ace;
@@ -127,3 +127,13 @@ function shipsToBoard(c: Campaign): FleetShip[] {
     .sort((a, b) => (a.wins ?? 0) - (b.wins ?? 0))
     .slice(0, waiting?.length ?? 0);
 }
+
+/** The best of these aces: the one with the most wins, and of several the one with the most perks, or whose name comes first. (So it is the same one in whatever order they are.) */
+const bestOf = <T extends Pilot>(aces: readonly T[]): T | undefined =>
+  aces.toSorted(
+    (a, b) =>
+      (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1),
+  )[0];
+
+/** What is an ace's own, and not their ship's. */
+export const pilotOf = ({ id: _, crew: __, ...pilot }: FleetShip): Pilot => pilot;

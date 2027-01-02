@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { hasSpot, nothing, oddityOf, questsHere } from '../../../src/campaign/quests.ts';
+import { hasSpot, oddityOf, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt } from './ark.set-up.ts';
 import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, foretell, on, shipped, ships, start, win } from './quests.set-up.ts';
+import { nothing } from '../../../src/campaign/outcome.ts';
 
 const { oddities } = shipped.quests;
 /** The improbable cargo is aboard. */
