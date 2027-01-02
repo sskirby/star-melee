@@ -7,6 +7,7 @@ import type { CampaignRules } from '../../../src/config/campaign-rules.ts';
 import type { CampaignGift } from '../../../src/config/campaign-types.ts';
 import { improved, takes } from '../../../src/fight-setup/improvements.ts';
 import { shipById, unsigned } from '../../support/helpers.ts';
+import { assertStarts } from '../../support/says.ts';
 import {
   atStation,
   improvementOf,
@@ -74,6 +75,11 @@ test('a graft is still there after a reload', () => {
 test('a graft changes nothing of the ship that others fly', () => {
   raiderGrafted();
   assert.equal(raider.secondary!.name, 'Jump Drive');
+});
+
+test('the graft of a ship called "constructor", of which the config says nothing, says only what it costs', () => {
+  const c = Campaign.start(rules(), [...ships, { ...raider, id: 'constructor' }], 1);
+  assertStarts(improvementOf(c, 'graft:constructor').description, "Takes the place of a ship's own special");
 });
 
 test('a graft of a special without a name is called after its ship', () => {

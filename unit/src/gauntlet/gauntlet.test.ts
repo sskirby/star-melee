@@ -14,6 +14,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { ABILITY_DEFAULTS } from '../../../src/config/config-defaults.ts';
 import { byId } from '../sim/arena.ts';
 import { ability, inALine, readJson, shipById, unsigned } from '../../support/helpers.ts';
+import { assertStarts } from '../../support/says.ts';
 import type {
   ChannelAbility,
   FittedShip,
@@ -544,13 +545,18 @@ test('a run offers none of the upgrades that would do nothing for its ship', () 
 
 // ---------------------------------------------------------------- signatures, and the specials of beaten ships
 
-/** A run of one ship after another, with a signature and a graft offered after every win and no other upgrades. The first is won. */
-function beaten(ship: ShipConfig, foes: string[], rules: Partial<GauntletConfig> = {}): GauntletRun {
+/** A run of one ship after another (`first`: some that the game doesn't have, before the others), with a signature and a graft offered after every win and no other upgrades. The first is won. */
+function beaten(
+  ship: ShipConfig,
+  foes: string[],
+  rules: Partial<GauntletConfig> = {},
+  first: ShipConfig[] = [],
+): GauntletRun {
   const run = new GauntletRun(
     ship,
     { ...config, gauntlet: { ...gauntlet, signature: 1, graft: 1, upgrades: [], ...rules } },
     5,
-    foes.map((id) => shipById(ships, id)),
+    [...first, ...foes.map((id) => shipById(ships, id))],
   );
   run.finishFight(ship.crew);
   return run;
@@ -567,6 +573,14 @@ test('a win offers the special of the ship just beaten, beside the usual choices
   const run = beaten(talon, FOES, { signature: 0, upgrades: gauntlet.upgrades });
   assert.equal(run.offers.length, gauntlet.choices + 1);
   assert.equal(names(run).at(-1), 'graft:chrome_raider');
+});
+
+test('the special of a beaten ship called "constructor", of which the config says nothing, says only what it replaces', () => {
+  const odd = { ...shipById(ships, 'chrome_raider'), id: 'constructor' },
+    run = beaten(talon, FOES, {}, [odd]),
+    graft = run.offers.find((o) => 'upgrade' in o && o.upgrade.id === 'graft:constructor');
+  assert.ok(graft && 'upgrade' in graft);
+  assertStarts(graft.upgrade.description, 'In place of your');
 });
 
 test("a graft puts that special in place of the ship's own", () => {

@@ -7,6 +7,7 @@ import { suits, withUpgrade } from './upgrades.ts';
 import type { Ability, FittedShip, GauntletUpgrade, ShipConfig, ShipSignature } from '../config/types.ts';
 import type { CampaignConfig, CampaignImprovement } from '../config/campaign-types.ts';
 import { withChange } from '../config/config.ts';
+import { lookUp } from '../maths/util.ts';
 
 /** An upgrade, or a ship's signature or a graft in the form of one. */
 export type Fitting = GauntletUpgrade & {
@@ -84,7 +85,7 @@ function graftsOf(
 ): Improvement[] {
   const price = `Takes the place of a ship's own special${room > 1 ? `, and the room of ${room} improvements` : ''}`;
   return ships.flatMap((from) => {
-    const graft = graftOf(from, does[from.id]);
+    const graft = graftOf(from, lookUp(does, from.id));
     return graft ? [{ ...graft, room, description: `${graft.description}${price}` }] : [];
   });
 }

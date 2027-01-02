@@ -18,20 +18,25 @@ import {
 } from '../support/fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import { exportTweaks } from '../../src/config/tweaks.ts';
+import type { TweakFiles } from '../../src/config/types.ts';
 import { openLobby, showRoomCode } from './touch.set-up.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-test('a phone held upright is asked to turn sideways over the dialog about an import too', async ({ page }) => {
-  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 7 } } });
+/** Import a file of tweaks that changes what these of the player's own do, to something else. */
+async function importConflicting(page: Page, tweaks: TweakFiles) {
   await toEditor(page);
-  const text = JSON.stringify(exportTweaks({ 'config/teams.json': { budgetStep: 8 } }));
   await page.setInputFiles('#tweaks .import-file', {
     name: 'theirs.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(text),
+    buffer: Buffer.from(JSON.stringify(exportTweaks(tweaks))),
   });
+}
+
+test('a phone held upright is asked to turn sideways over the dialog about an import too', async ({ page }) => {
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 7 } } });
+  await importConflicting(page, { 'config/teams.json': { budgetStep: 8 } });
   const dialog = page.getByRole('dialog', { name: '1 conflict in this import' });
   await expect(dialog).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -39,6 +44,30 @@ test('a phone held upright is asked to turn sideways over the dialog about an im
   await expect(dialog).toBeHidden();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(dialog).toBeVisible();
+});
+
+/** From now on `vh` is what it is in Safari on an iPhone: a hundredth of the page without the browser's bars, which is a fifth more than what shows. */
+const makeVhLikeSafari = (page: Page) =>
+  page.evaluate(() => {
+    const css = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+      .join('\n');
+    const style = document.createElement('style');
+    style.textContent = css.replace(/([\d.]+)vh/g, (_, n) => `${Number(n) * 1.2}vh`);
+    document.head.append(style);
+  });
+
+test("the buttons of an import with many conflicts stay on an iPhone's screen, with Safari's bars", async ({
+  page,
+}) => {
+  const SHIPS = ['talon_interceptor', 'bastion_carrier', 'red_marlin', 'iron_swarm', 'hive_kraken', 'mire_leech'],
+    withCrew = (crew: number) => Object.fromEntries(SHIPS.map((ship) => [`config/ships/${ship}.json`, { crew }]));
+  await openGame(page, { tweaks: withCrew(7) });
+  await makeVhLikeSafari(page);
+  await importConflicting(page, withCrew(8));
+  await expect(page.getByRole('dialog', { name: '6 conflicts in this import' })).toBeVisible();
+  for (const name of ['Import & reload', 'Cancel import'])
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 });
 
 test('a phone held upright is asked to turn sideways', async ({ page }) => {

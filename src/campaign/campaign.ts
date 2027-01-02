@@ -13,7 +13,7 @@
 import { improved, improvementsOf, isGraft, perksOf, takes, type Improvement } from '../fight-setup/improvements.ts';
 import { suits, upgraded, withUpgrade } from '../fight-setup/upgrades.ts';
 import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from '../maths/hex.ts';
-import { clamp, makeRng, shuffled, type Rng } from '../maths/util.ts';
+import { clamp, lookUp, makeRng, shuffled, type Rng } from '../maths/util.ts';
 import {
   arrive,
   both,
@@ -1069,7 +1069,7 @@ export class Campaign {
   /** A scan of each of these ships that can't be built yet. Returns the blueprints that come of it. */
   scan(beaten: readonly string[]): string[] {
     const scans = (this.state.scans ??= {});
-    for (const id of beaten) if (!this.state.blueprints.includes(id)) scans[id] = (scans[id] ?? 0) + 1;
+    for (const id of beaten) if (!this.state.blueprints.includes(id)) scans[id] = (lookUp(scans, id) ?? 0) + 1;
     return this.tidy();
   }
 
@@ -1112,7 +1112,7 @@ export class Campaign {
   scansOf(id: string): Scanned | null {
     return this.state.blueprints.includes(id)
       ? null
-      : { id, has: this.state.scans?.[id] ?? 0, needs: this.rules.blueprints.scans };
+      : { id, has: lookUp(this.state.scans ?? {}, id) ?? 0, needs: this.rules.blueprints.scans };
   }
 
   /** The alarm rises, or falls. */
@@ -1378,9 +1378,13 @@ export class Campaign {
   private shipOf(id: string): ShipConfig | undefined {
     return this.ships.find((s) => s.id === id);
   }
+  /** What the blueprint of this ship has been improved with (ids), also what a tweak has taken away for now. */
+  improvementIdsOf(id: string): readonly string[] {
+    return lookUp(this.state.improved ?? {}, id) ?? [];
+  }
   /** The improvements that the blueprint of this ship has. */
   improvementsOf(id: string): Improvement[] {
-    return (this.state.improved?.[id] ?? []).flatMap((has) => this.improvement(has) ?? []);
+    return this.improvementIdsOf(id).flatMap((has) => this.improvement(has) ?? []);
   }
   private improvement(id: string): Improvement | undefined {
     return this.improvements.find((i) => i.id === id);
@@ -1539,11 +1543,11 @@ export class Campaign {
   }
   /** Has a blueprint a graft? One that a tweak has taken away for now counts too. */
   isGrafted(id: string): boolean {
-    return !!this.state.improved?.[id]?.some(isGraft);
+    return this.improvementIdsOf(id).some(isGraft);
   }
   /** The room of a blueprint that is kept for what a tweak has taken away for now. */
   private keptRoom(id: string): number {
-    const gone = (this.state.improved?.[id] ?? []).filter((has) => !this.improvement(has));
+    const gone = this.improvementIdsOf(id).filter((has) => !this.improvement(has));
     return gone.reduce((sum, has) => sum + (isGraft(has) ? this.rules.blueprints.grafts.room : 1), 0);
   }
   /** How much room a blueprint has left for improvements. */
@@ -1570,7 +1574,7 @@ export class Campaign {
     const { state } = this,
       those = this.allShips.filter((s) => s.id === id);
     this.rebuild(those, () => {
-      ((state.improved ??= {})[id] ??= []).push(improvement);
+      state.improved = { ...state.improved, [id]: [...this.improvementIdsOf(id), improvement] };
     });
     // On to the next, if a blueprint can still take one of those.
     state.offers = state.offers!.slice(1);

@@ -50,6 +50,32 @@ test('each ship that is beaten gives a scan', () => {
   assert.deepEqual([c.state.blueprints.includes(LEECH), c.scansOf(LEECH)], [false, { id: LEECH, has: 1, needs: 2 }]);
 });
 
+// (A ship of the player's own may have the name of something that every object has.)
+test('a ship called "constructor" gives a scan as any other', () => {
+  const c = facing(['constructor']);
+  assert.deepEqual(endFight(c, { theirs: [0] }).scanned, [{ id: 'constructor', has: 1, needs: 2 }]);
+});
+
+/** A choice of an improvement for the blueprint of a ship called "constructor", once another has been improved. */
+function improvingOddShip(): Campaign {
+  const c = Campaign.start(rules(), [...ships, { ...swarm, id: 'constructor' }], 1, upgrades);
+  Object.assign(c.state, { blueprints: ['constructor'], improved: { [swarm.id]: ['battery'] }, offers: [['battery']] });
+  return c;
+}
+
+test('the blueprint of a ship called "constructor" has no improvements at first', () => {
+  assert.deepEqual(improvingOddShip().improvementsOf('constructor'), []);
+});
+
+test('the blueprint of a ship called "constructor" can be improved', () => {
+  const c = improvingOddShip();
+  assert.ok(c.improve('constructor', 'battery'));
+  assert.deepEqual(
+    c.improvementsOf('constructor').map((one) => one.id),
+    ['battery'],
+  );
+});
+
 /** The next turn the ark fights these, where it is. */
 function fightNext(c: Campaign, ids: string[]): void {
   c.state.places = [{ ...there().state.places[0], ...c.state.ark, guards: [ids] }];

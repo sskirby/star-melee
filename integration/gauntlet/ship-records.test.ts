@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
+import { readJson } from '../../unit/support/read-json.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { mergedRecords, parseShipRecords, withRuns } from '../../src/gauntlet/ship-records.ts';
 import { saveShipRecord } from '../../src/match/choices.ts';
@@ -53,6 +54,28 @@ async function menu(records: object) {
   return p;
 }
 const CLEARED = { [TALON]: { points: 1240, cleared: true }, red_marlin: { points: 300, cleared: false } };
+
+/** The gauntlet's menu of a player who has made a ship whose id is the name of something that every object has. */
+async function menuWithOddShip() {
+  const p = await openGame({ tweaks: ODD_SHIP, saved: { [KEY]: JSON.stringify(CLEARED) } });
+  p.game.setMode('gauntlet');
+  return p;
+}
+const ODD_SHIP = {
+  'config/ships/index.json': { ships: [TALON, 'constructor'] },
+  'config/ships/constructor.json': { ...readJson(`config/ships/${TALON}.json`), id: 'constructor', name: 'Builder' },
+};
+
+test('a ship called "constructor" has no record before its first run', async () => {
+  const p = await menuWithOddShip();
+  p.assertSays('players', 'Builder');
+  p.assertNeverSays('players', 'Best NaN', 'undefined');
+});
+
+test('a ship called "constructor" is not counted as cleared', async () => {
+  const p = await menuWithOddShip();
+  p.assertSays('menu', '1 of 2 cleared');
+});
 
 test("a ship's card shows its best points, and that it got past every stop", async () => {
   const p = await menu(CLEARED);
