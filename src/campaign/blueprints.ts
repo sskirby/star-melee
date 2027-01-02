@@ -1,8 +1,8 @@
-// Blueprints: how the ark comes by them, from finds and from scans, and the improvements that the player chooses for them.
+// Blueprints: which ships they are of, how the ark comes by them, from finds and from scans, and the improvements that the player chooses for them.
+// What an improvement does to the ships there are: src/campaign/refits.ts.
 
 import type { Campaign } from './campaign.ts';
-import { localShips } from './factions.ts';
-import { allShips, changeShips, shipOf } from './fleet.ts';
+import type { ShipConfig } from '../config/types.ts';
 import { type Improvement, isGraft, takes } from '../fight-setup/improvements.ts';
 import { type Rng, lookUp, shuffled } from '../maths/util.ts';
 
@@ -19,8 +19,22 @@ export interface Scanned {
   needs: number;
 }
 
-/** Blueprints that are new to the ark: of these ships first, then of those of whoever's space it is in, then of any. */
-export function rollBlueprints(c: Campaign, count: number, beaten: string[]): string[] {
+/** A ship as it is before any improvement. */
+export function shipOf(c: Campaign, id: string): ShipConfig | undefined {
+  return c.ships.find((s) => s.id === id);
+}
+
+/** The ships that the ark can't build yet, with a balance score in this range. */
+export function shipsToLearn(c: Campaign, [min, max]: readonly number[] = [0, Infinity]): ShipConfig[] {
+  return c.ships.filter((s) => s.score >= min && s.score <= max && !c.state.blueprints.includes(s.id));
+}
+
+/** Blueprints that are new to the ark: of the ships that were beaten first, then of the local ones, then of any. */
+export function rollBlueprints(
+  c: Campaign,
+  count: number,
+  { beaten, local }: { beaten: string[]; local: string[] },
+): string[] {
   const { blueprints } = c.state,
     rng = c.rngFor(BLUEPRINT_SEED);
   const fresh = (ids: string[]) =>
@@ -28,9 +42,7 @@ export function rollBlueprints(c: Campaign, count: number, beaten: string[]): st
       [...new Set(ids)].filter((id) => !blueprints.includes(id)),
       rng,
     );
-  return [
-    ...new Set([...fresh(beaten), ...fresh(localShips(c, c.state.ark)), ...fresh(c.ships.map((s) => s.id))]),
-  ].slice(0, count);
+  return [...new Set([...fresh(beaten), ...fresh(local), ...fresh(c.ships.map((s) => s.id))])].slice(0, count);
 }
 
 /** The ark has the blueprint of this ship (id) from now on. */
@@ -129,18 +141,12 @@ export function canImprove(c: Campaign, id: string, improvement: string): boolea
   return c.free && !!one && c.state.blueprints.includes(id) && blueprintTakes(c, id, one);
 }
 
-/** Give a blueprint one of the improvements on offer. The ships of that kind in the fleet get it at once, and crew for new bunks with it. */
-export function improveBlueprint(c: Campaign, id: string, improvement: string): boolean {
-  if (!canImprove(c, id, improvement)) return false;
-  const { state } = c,
-    those = allShips(c).filter((s) => s.id === id);
-  changeShips(c, those, () => {
-    state.improved = { ...state.improved, [id]: [...idsOfImprovementsOn(c, id), improvement] };
-  });
-  // On to the next, if a blueprint can still take one of those.
+/** Write one of the improvements on offer into a blueprint, and go on to the next choice, if a blueprint can still take one of those. The ships there are stay as they are: `improveBlueprint` (src/campaign/refits.ts) does both. */
+export function addImprovement(c: Campaign, id: string, improvement: string): void {
+  const { state } = c;
+  state.improved = { ...state.improved, [id]: [...idsOfImprovementsOn(c, id), improvement] };
   state.offers = state.offers!.slice(1);
   learnFromScansAndTidy(c);
-  return true;
 }
 
 /** What the blueprint of this ship has been improved with (ids), also what a tweak has taken away for now. */

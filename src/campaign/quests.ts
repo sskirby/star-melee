@@ -21,8 +21,8 @@ import type {
 } from '../config/campaign-types.ts';
 import type { FittedShip } from '../config/types.ts';
 import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
-import { hasRoomToImprove } from './blueprints.ts';
-import { builtOf, bunksOf, shipsToLearn } from './fleet.ts';
+import { hasRoomToImprove, shipsToLearn } from './blueprints.ts';
+import { builtOf, bunksOf } from './fleet.ts';
 import { both, nothing } from './outcome.ts';
 import { type Call, type QuestState, questsOf } from './quest-state.ts';
 

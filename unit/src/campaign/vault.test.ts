@@ -15,7 +15,8 @@ import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
-import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { canImprove, improvementChoices } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { actionsAt } from '../../../src/campaign/map-actions.ts';
 import { foeName } from '../../../src/campaign/fight-cause.ts';
 

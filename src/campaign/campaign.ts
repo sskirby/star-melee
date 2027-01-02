@@ -29,7 +29,7 @@ import {
   takeOn,
   winQuest,
 } from './quests.ts';
-import { type FactionState, freedHome, patronOf, sized, type TrustNews } from './factions.ts';
+import { type FactionState, freedHome, localShips, patronOf, sized, type TrustNews } from './factions.ts';
 import { planFight, type CampaignFight, settled, shareGuards } from './campaign-fight.ts';
 import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
@@ -57,18 +57,9 @@ import { type CampaignRules, isSolid, isTrial, weakensFlagship } from '../config
 import { blankState, rollMap, outfit } from './new-campaign.ts';
 import { fightOf, surelyGuarded, offScore, cheapest, rollGuards } from './guards.ts';
 import { boardWaitingAces, honour, honourAll, winsForAce } from './aces.ts';
-import { type Scanned, rollBlueprints, offerImprovements, learnFromScansAndTidy } from './blueprints.ts';
-import {
-  allSettleIn,
-  allShips,
-  builtAs,
-  changeShips,
-  MOST_LAUNCHES,
-  settleIn,
-  shipOf,
-  shortOf,
-  takeFromArk,
-} from './fleet.ts';
+import { type Scanned, rollBlueprints, offerImprovements, learnFromScansAndTidy, shipOf } from './blueprints.ts';
+import { allShips, builtAs, MOST_LAUNCHES, shortOf, takeFromArk } from './fleet.ts';
+import { allSettleIn, refit } from './refits.ts';
 import { probesAboard } from './probes.ts';
 import { both, nothing } from './outcome.ts';
 import type { Call, QuestState } from './quest-state.ts';
@@ -358,7 +349,7 @@ export class Campaign {
     else delete this.state.pilots;
     // (Some of the ark's mods make ships larger for one player only. Who has no bunk any more goes to the ark, and who is needed to fill a ship that was full comes from there.)
     for (const ship of full) ship.crew += takeFromArk(this, shortOf(this, ship));
-    for (const ship of allShips(this)) settleIn(this, ship);
+    allSettleIn(this);
   }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
@@ -731,7 +722,7 @@ export class Campaign {
   ): Outcome {
     this.changeAlarm(alarm);
     const { state } = this,
-      blueprints = rollBlueprints(this, count + more, ships);
+      blueprints = rollBlueprints(this, count + more, { beaten: ships, local: localShips(this, state.ark) });
     state.metal += metal;
     state.crew += crew;
     state.blueprints.push(...blueprints);
@@ -890,7 +881,7 @@ export class Campaign {
   changeMods(change: () => void): Outcome | null {
     const { state } = this,
       had = this.ark.probes;
-    changeShips(this, allShips(this), change);
+    refit(this, allShips(this), change);
     if (state.probes)
       state.probes = {
         ...state.probes,

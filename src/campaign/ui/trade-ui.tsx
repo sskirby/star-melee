@@ -12,8 +12,8 @@ import type { Campaign } from '../campaign.ts';
 import type { CampaignMarket } from '../../config/campaign-types.ts';
 import { type MapProps, ShipPicture, SMALL, Improvements, dockName } from './campaign-parts.tsx';
 import { news, tradeText, aceText } from './campaign-news.ts';
-import { newAce, perksOfAce } from '../aces.ts';
-import { builtAs, costOf } from '../fleet.ts';
+import { newAce } from '../aces.ts';
+import { builtAs, costOf, perksOfAce } from '../fleet.ts';
 import { SIZES } from '../../config/campaign-rules.ts';
 
 /** On the button of something that the ark has found elsewhere since. */

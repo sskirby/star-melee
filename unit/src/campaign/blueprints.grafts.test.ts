@@ -22,13 +22,8 @@ import {
   swarm,
   upgrades,
 } from './campaign.set-up.ts';
-import {
-  canImprove,
-  improveBlueprint,
-  improvementChoices,
-  improvementsOn,
-  roomLeft,
-} from '../../../src/campaign/blueprints.ts';
+import { canImprove, improvementChoices, improvementsOn, roomLeft } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { builtOf } from '../../../src/campaign/fleet.ts';
 
 const nova = shipById(ships, 'nova_ascendant'),

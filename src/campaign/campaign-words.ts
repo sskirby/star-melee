@@ -52,10 +52,10 @@ import type {
 } from '../config/campaign-types.ts';
 import type { ShipConfig, Skill } from '../config/types.ts';
 import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
-import { newAce, perksOfAce, sharedPerk } from './aces.ts';
+import { newAce } from './aces.ts';
 import { isCharted, jumpWait } from './ark-moves.ts';
 import { type Scanned, improvementsOn } from './blueprints.ts';
-import { allShips, builtAs, builtOf, shipsLost, MOST_LAUNCHES } from './fleet.ts';
+import { allShips, builtAs, builtOf, shipsLost, MOST_LAUNCHES, perksOfAce, sharedPerk } from './fleet.ts';
 import { probeWayToward } from './probes.ts';
 import { patrolThatCaught } from './fight-cause.ts';
 import { questsOf, type QuestState } from './quest-state.ts';

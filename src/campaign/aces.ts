@@ -1,7 +1,9 @@
-// Aces: when a ship becomes one, the name and the perks it gets, choosing among those, and aces who wait for a ship.
+// Aces: when a ship becomes one, the name and the perks it gets, choosing among those, and aces who wait for a ship. Which perks a ship has: src/campaign/fleet.ts.
 
 import type { Ace, Campaign, FleetShip, Outcome, Pilot } from './campaign.ts';
-import { allSettleIn, allShips, builtOf, changeShips, shipOf } from './fleet.ts';
+import { shipOf } from './blueprints.ts';
+import { allShips, builtOf, perksOfAce } from './fleet.ts';
+import { allSettleIn, refit } from './refits.ts';
 import type { GauntletUpgrade } from '../config/types.ts';
 import { suits } from '../fight-setup/upgrades.ts';
 import { type Rng, shuffled } from '../maths/util.ts';
@@ -23,7 +25,7 @@ export function newAce(c: Campaign): { ship: FleetShip; perks: GauntletUpgrade[]
 export function choosePerk(c: Campaign, id: string): boolean {
   const { ship } = newAce(c) ?? {};
   if (!ship?.perks!.includes(id)) return false;
-  changeShips(c, allShips(c) /* (which may share it) */, () => {
+  refit(c, allShips(c) /* (which may share it) */, () => {
     if (ship.perk) (ship.more ??= []).push(id);
     else ship.perk = id;
     delete ship.perks;
@@ -92,18 +94,6 @@ function offerPerks(c: Campaign, ship: FleetShip, rng: Rng = aceRng(c, ship)): b
   return !!perks.length;
 }
 
-/** The perks of this ace, in the order it got them. */
-export function perksOfAce(c: Campaign, { perk, more = [] }: FleetShip): GauntletUpgrade[] {
-  return [perk, ...more].flatMap((id) => c.perks.find((p) => p.id === id) ?? []);
-}
-
-/** The perk that the ark's mods make count for the whole fleet: the first one of the best ace who has one. */
-export function sharedPerk(c: Campaign): GauntletUpgrade | undefined {
-  if (!c.powers.sharesPerk) return undefined;
-  const best = bestOf(allShips(c).filter((s) => perksOfAce(c, s).length));
-  return best && perksOfAce(c, best)[0];
-}
-
 /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
 export function boardWaitingAces(c: Campaign): Outcome | null {
   const { state } = c,
@@ -127,13 +117,6 @@ function shipsToBoard(c: Campaign): FleetShip[] {
     .sort((a, b) => (a.wins ?? 0) - (b.wins ?? 0))
     .slice(0, waiting?.length ?? 0);
 }
-
-/** The best of these aces: the one with the most wins, and of several the one with the most perks, or whose name comes first. (So it is the same one in whatever order they are.) */
-const bestOf = <T extends Pilot>(aces: readonly T[]): T | undefined =>
-  aces.toSorted(
-    (a, b) =>
-      (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1),
-  )[0];
 
 /** What is an ace's own, and not their ship's. */
 export const pilotOf = ({ id: _, crew: __, ...pilot }: FleetShip): Pilot => pilot;

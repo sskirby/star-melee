@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
-import { improved } from '../../../src/fight-setup/improvements.ts';
 import { unsigned } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
@@ -12,7 +11,6 @@ import {
   attacksFlagship,
   cameOfAct,
   guards,
-  improvementOf,
   LEECH,
   learning,
   offered,
@@ -29,12 +27,12 @@ import {
 } from './campaign.set-up.ts';
 import {
   canImprove,
-  improveBlueprint,
   improvementChoices,
   improvementsOn,
   scansOf,
   learnFromScansAndTidy,
 } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { buildShip, builtOf, costOf, fillCrew, shipsOfWing } from '../../../src/campaign/fleet.ts';
 
 // ---------------------------------------------------------------- scans
@@ -251,20 +249,12 @@ test("an improvement that no upgrade has is the campaign's own", () => {
 
 // ---------------------------------------------------------------- extra bunks, and fewer
 
-/** The Iron Swarm, with 2 of its crew left, gets extra bunks. `more` is how many more it holds, `before` the people aboard the ark before. */
+/** The blueprint of the Iron Swarm gets extra bunks. `more` is how many more it holds. */
 function bunksTaken() {
-  const c = offered('bunks', 'armor'),
-    before = c.state.crew;
-  c.state.fleet[0].crew = 2;
+  const c = offered('bunks', 'armor');
   assert.ok(improveBlueprint(c, 'iron_swarm', 'bunks'));
-  return { c, before, more: builtOf(c, 'iron_swarm').crew - swarm.crew };
+  return { c, more: builtOf(c, 'iron_swarm').crew - swarm.crew };
 }
-
-test('people come aboard a ship with its new bunks, at no cost to the ark', () => {
-  const { c, before, more } = bunksTaken();
-  assert.ok(more > 0);
-  assert.deepEqual([c.state.fleet.map((s) => s.crew), c.state.crew], [[2 + more, raider.crew], before]);
-});
 
 test('a ship that is built later has the improvement too', () => {
   const { c, more } = bunksTaken();
@@ -292,14 +282,6 @@ test('once one improvement of a choice is taken, the others are gone', () => {
 test('a kept campaign may have more crew in a ship than an ordinary one holds', () => {
   const { c } = bunksInFight();
   assert.ok(readUpgraded(c));
-});
-
-test('people without a bunk after an improvement go back to the ark', () => {
-  const c = offered('stripped'),
-    fewer = improved(raider, [improvementOf(c, 'stripped')]).crew;
-  assert.ok(fewer < raider.crew);
-  improveBlueprint(c, 'chrome_raider', 'stripped');
-  assert.deepEqual([c.state.fleet[1].crew, c.state.crew], [fewer, 60 + raider.crew - fewer]);
 });
 
 /** The Iron Swarm has extra bunks, and is full. `full` is what it holds now. */

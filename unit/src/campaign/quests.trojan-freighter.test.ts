@@ -8,7 +8,7 @@ import { arkAt } from './ark.set-up.ts';
 import { crews, endFight, foesWith } from './fight-result.set-up.ts';
 import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
-import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
+import { improveBlueprint } from '../../../src/campaign/refits.ts';
 import { builtOf } from '../../../src/campaign/fleet.ts';
 import { nothing } from '../../../src/campaign/outcome.ts';
 

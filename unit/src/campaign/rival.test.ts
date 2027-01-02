@@ -14,9 +14,9 @@ import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';
-import { perksOfAce, winsForAce } from '../../../src/campaign/aces.ts';
+import { winsForAce } from '../../../src/campaign/aces.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
-import { builtAs } from '../../../src/campaign/fleet.ts';
+import { builtAs, perksOfAce } from '../../../src/campaign/fleet.ts';
 import { actionsAt, hasWorkLeft } from '../../../src/campaign/map-actions.ts';
 import { foeName } from '../../../src/campaign/fight-cause.ts';
 
