@@ -17,6 +17,7 @@
 //       m.move('config/game.json', 'ai', 'config/ai.json', '');           // a whole section to its own file
 //       m.transform('config/ships/*.json', 'turnRate', (deg) => deg / 2);  // units changed
 //       m.drop('config/ships/*.json', 'energy.overcharge', 'overcharge was removed');
+//       m.remove('config/ships/*.json', 'note');                          // the same, without telling the player
 //       m.renameFile('config/ships/old_id.json', 'config/ships/new_id.json');
 //     },
 //   },

@@ -14,7 +14,7 @@ const SHIP = 'config/ships/concord_explorer.json',
 const now = (files: TweakFiles) => migrateTweaks(files, BEFORE).files;
 
 for (const ability of ['primary', 'secondary'])
-  test(`a ${ability} ability that looked like a "phaser" now looks like a "sheathed"`, () => {
+  test(`a ${ability} ability with the look "phaser" now has the look "sheathed"`, () => {
     const looking = (look: string) => ({
       [SHIP]: { [ability]: { look }, signature: { change: { [ability]: { look } } } },
     });

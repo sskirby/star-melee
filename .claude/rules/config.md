@@ -34,7 +34,7 @@ checked against, so the type is the check. Never edit a schema by hand.
 Players save config tweaks in their browser (the tweaks editor, opened from the settings), stored
 as patches against the files in `config/`. If you rename, move or remove a
 config field or file, add a step to the end of `MIGRATIONS` in
-`src/config/migrations.ts` (helpers: `rename`, `move`, `transform`, `drop`,
+`src/config/migrations.ts` (helpers: `rename`, `move`, `transform`, `drop`, `remove`,
 `renameFile`; see the comment at its top) and a case for it in
 `unit/src/config/tweaks.<subject>.test.ts`. Never edit or reorder a migration that has shipped.
 Adding a new field with a default needs no migration.
