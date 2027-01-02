@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MELEE_SEATS, MELEE_SIDES } from '../melee-seating.ts';
-import { GOAL_KINDS, goalIntro, GOALS } from '../goals.ts';
+import { goalIntro, goalKinds, goalName, hasAttackers } from '../goals.ts';
 import { isDone, missionOf } from '../../fight-setup/missions.ts';
+import { kindOf, type MissionKind, pveMissions } from '../../config/mission-rules.ts';
 import {
   BLUE_TEAM,
   ORANGE_TEAM,
@@ -88,7 +89,7 @@ const SidesSwitch = ({ g }: GameProps) => (
 /** What two teams fight about. */
 const GoalSwitch = ({ g }: GameProps) => (
   <SwitchRow id="goal" label="Goal">
-    {GOAL_KINDS.map((kind) => (
+    {goalKinds(g.config.missions).map((kind) => (
       <SwitchButton
         key={kind}
         data-goal={kind}
@@ -96,7 +97,7 @@ const GoalSwitch = ({ g }: GameProps) => (
         disabled={!g.mayPickMode}
         onClick={() => g.seating.setGoal({ kind })}
       >
-        {GOALS[kind].name}
+        {goalName(g.config.missions, kind)}
       </SwitchButton>
     ))}
   </SwitchRow>
@@ -104,7 +105,7 @@ const GoalSwitch = ({ g }: GameProps) => (
 
 /** What is picked of them, in the few words there is room for on the tab: the sides, and what is out of the ordinary. */
 export const pickedSides = (g: Game): string =>
-  [SIDES_NAMES[g.sides], g.seating.hasGoal && GOALS[g.seating.goal.kind].name, arenaWord(g)]
+  [SIDES_NAMES[g.sides], g.seating.hasGoal && goalName(g.config.missions, g.seating.goal.kind), arenaWord(g)]
     .filter(Boolean)
     .join(' · ');
 
@@ -281,19 +282,23 @@ function meleeResult(g: Game): Result | null {
 
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, facts: ResultFacts): Result {
-  const { kind, name } = missionOf(g.config.missions, g.melee.mission),
+  const mission = missionOf(g.config.missions, g.melee.mission),
     left = `${counted(shipsKept(facts, shipOf(PLAYER_1)), 'ship')} left.`;
   const watching = !g.playersHere().length,
     who = watching ? 'They' : 'You';
   if (isDone(world)) {
-    const done = {
+    const done: Record<MissionKind, string> = {
       flagship: 'The flagship is destroyed',
-      monster: `${name} is dead`,
+      monster: `${mission.name} is dead`,
       protect: 'The ship got away safely',
       holdOut: `${who} held out`,
       storm: `${who} rode out the storm`,
+      convoy: 'The convoy is stopped',
+      tugOfWar: 'The wrecks are towed in',
+      towJob: 'The wrecks are saved',
+      fight: 'The enemies are beaten',
     };
-    return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kind]}, with ${left}` };
+    return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kindOf(mission)]}, with ${left}` };
   }
   return {
     title: 'Mission failed',
@@ -486,7 +491,7 @@ function SideColumn({ g, side }: GameProps & { side: Side }) {
         <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm">
           <TeamMark side={side} />
           <span id={`team-name-${side}`}>{teamName(g, side)}</span>
-          {g.seating.hasGoal && GOALS[g.seating.goal.kind].hasAttackers && <TeamRole g={g} side={side} />}
+          {g.seating.hasGoal && hasAttackers(g.config.missions, g.seating.goal.kind) && <TeamRole g={g} side={side} />}
         </h2>
         <Pilots g={g} side={side} />
         {!g.online &&
@@ -739,7 +744,7 @@ function seatNote({ human, skill, away, ready }: PlayerPick, i: PlayerNumber): s
 
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
-  const { list: missions } = g.config.missions,
+  const missions = pveMissions(g.config.missions),
     picked = missionOf(g.config.missions, g.seating.mission),
     may = g.mayPickMode,
     list = useRef<HTMLDivElement>(null);
@@ -918,9 +923,10 @@ function teamNews(g: Game, side: Side): string {
 
 /** What two teams fight about, in a few words. */
 function goalNews(g: Game): string {
-  const { kind, attackers } = g.seating.goal,
-    who = GOALS[kind].hasAttackers ? ` The ${TEAM_NAMES[attackers].toLowerCase()} attacks.` : '';
-  return `Goal: ${GOALS[kind].name}.${who}`;
+  const { missions } = g.config,
+    { kind, attackers } = g.seating.goal,
+    who = hasAttackers(missions, kind) ? ` The ${TEAM_NAMES[attackers].toLowerCase()} attacks.` : '';
+  return `Goal: ${goalName(missions, kind)}.${who}`;
 }
 
 /** The mission, in a few words. */

@@ -9,87 +9,6 @@
    },
    "minItems": 1
   },
-  "goals": {
-   "type": "object",
-   "properties": {
-    "tug": {
-     "type": "object",
-     "properties": {
-      "wrecks": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 9
-      }
-     },
-     "required": [
-      "wrecks"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "tow": {
-     "type": "object",
-     "properties": {
-      "wrecks": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 9
-      },
-      "burned": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 9
-      }
-     },
-     "required": [
-      "wrecks",
-      "burned"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "convoy": {
-     "type": "object",
-     "properties": {
-      "transports": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 20
-      },
-      "stop": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 20
-      },
-      "hp": {
-       "$ref": "#/definitions/PerPlayer"
-      }
-     },
-     "required": [
-      "transports",
-      "stop",
-      "hp"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    }
-   },
-   "required": [
-    "tug",
-    "tow",
-    "convoy"
-   ],
-   "additionalProperties": false,
-   "patternProperties": {
-    "^_": {}
-   }
-  },
   "convoys": {
    "$ref": "#/definitions/ConvoyConfig"
   },
@@ -102,7 +21,6 @@
  },
  "required": [
   "list",
-  "goals",
   "convoys",
   "tugs",
   "wards"
@@ -116,20 +34,36 @@
     "id": {
      "type": "string"
     },
-    "kind": {
-     "$ref": "#/definitions/MissionKind"
-    },
     "name": {
      "type": "string"
     },
     "text": {
      "type": "string"
     },
+    "playedBy": {
+     "type": "string",
+     "enum": [
+      "teams",
+      "pve",
+      "both"
+     ],
+     "description": "Who can pick it for a melee: two teams against each other, or everyone together against the computer."
+    },
+    "tasks": {
+     "$ref": "#/definitions/MissionTasks"
+    },
+    "arena": {
+     "$ref": "#/definitions/MissionArena"
+    },
     "foe": {
-     "type": "string"
+     "type": "string",
+     "description": "The enemies that it brings: those of `levels`, by this name, with such a score. Without `levels` they are whoever the mode has for it."
     },
     "score": {
      "$ref": "#/definitions/NonNegativeRange"
+    },
+    "flagship": {
+     "type": "boolean"
     },
     "monster": {
      "type": "object",
@@ -150,17 +84,11 @@
       "^_": {}
      }
     },
-    "seconds": {
-     "$ref": "#/definitions/Positive"
-    },
     "first": {
      "$ref": "#/definitions/NonNegative"
     },
     "every": {
      "$ref": "#/definitions/NonNegative"
-    },
-    "storm": {
-     "$ref": "#/definitions/StormConfig"
     },
     "levels": {
      "type": "array",
@@ -173,29 +101,357 @@
    },
    "required": [
     "id",
-    "kind",
     "name",
     "text",
-    "foe",
-    "score",
-    "levels"
+    "playedBy",
+    "tasks"
    ],
    "additionalProperties": false,
-   "description": "A mission that everyone in a melee takes on together.",
+   "description": "A mission: what there is to do in a fight, where, and against whom. Every mode has the same ones, and says itself what it has differently.",
    "patternProperties": {
     "^_": {}
    }
   },
-  "MissionKind": {
-   "type": "string",
-   "enum": [
-    "flagship",
-    "monster",
-    "protect",
-    "holdOut",
-    "storm"
+  "MissionTasks": {
+   "type": "object",
+   "properties": {
+    "tugOfWar": {
+     "$ref": "#/definitions/TugOfWarNumbers"
+    },
+    "towJob": {
+     "$ref": "#/definitions/TowJobNumbers"
+    },
+    "convoy": {
+     "$ref": "#/definitions/ConvoyNumbers"
+    },
+    "ward": {
+     "type": "object",
+     "properties": {
+      "ship": {
+       "$ref": "#/definitions/ShipId"
+      },
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hp": {
+       "$ref": "#/definitions/Positive"
+      },
+      "height": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "damagePerRadius": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "rocks": {
+       "type": "object",
+       "properties": {
+        "first": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "every": {
+         "$ref": "#/definitions/PositiveEnds"
+        },
+        "away": {
+         "$ref": "#/definitions/Positive"
+        },
+        "speed": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "radius": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "boulders": {
+         "type": "object",
+         "properties": {
+          "share": {
+           "$ref": "#/definitions/NonNegative",
+           "maximum": 1
+          },
+          "radius": {
+           "$ref": "#/definitions/PositiveRange"
+          }
+         },
+         "required": [
+          "share",
+          "radius"
+         ],
+         "additionalProperties": false,
+         "patternProperties": {
+          "^_": {}
+         }
+        }
+       },
+       "required": [
+        "first",
+        "every",
+        "away",
+        "speed",
+        "radius",
+        "boulders"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "description": "Whatever this one has in place of `wards`.",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "holdOut": {
+     "$ref": "#/definitions/HoldOutNumbers"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What there is to do in a mission besides beating the others: its tasks, each by its kind (src/sim/tasks/), with their numbers. A fight has one of them, but for a ship to protect, which also needs a time to hold out.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "TugOfWarNumbers": {
+   "type": "object",
+   "properties": {
+    "wrecks": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9
+    },
+    "wreck": {
+     "type": "object",
+     "properties": {
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "mass": {
+       "$ref": "#/definitions/Positive"
+      },
+      "height": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "reach": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "line": {
+       "$ref": "#/definitions/Positive"
+      },
+      "snaps": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnMultiplier": {
+       "type": "number",
+       "minimum": 0.05,
+       "maximum": 1
+      },
+      "gate": {
+       "$ref": "#/definitions/Positive"
+      },
+      "fallsFrom": {
+       "type": "number",
+       "minimum": 50
+      },
+      "drag": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "description": "In place of `tugs`.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "wrecks"
    ],
-   "description": "What a mission in the melee is about (src/fight-setup/missions.ts)."
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "NonNegative": {
+   "type": "number",
+   "minimum": 0
+  },
+  "Color": {
+   "type": "string",
+   "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+  },
+  "TowJobNumbers": {
+   "type": "object",
+   "properties": {
+    "wrecks": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9
+    },
+    "burned": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9
+    },
+    "wreck": {
+     "type": "object",
+     "properties": {
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "mass": {
+       "$ref": "#/definitions/Positive"
+      },
+      "height": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "reach": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "line": {
+       "$ref": "#/definitions/Positive"
+      },
+      "snaps": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnMultiplier": {
+       "type": "number",
+       "minimum": 0.05,
+       "maximum": 1
+      },
+      "gate": {
+       "$ref": "#/definitions/Positive"
+      },
+      "fallsFrom": {
+       "type": "number",
+       "minimum": 50
+      },
+      "drag": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "description": "In place of `tugs`.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "wrecks",
+    "burned"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ConvoyNumbers": {
+   "type": "object",
+   "properties": {
+    "transports": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20
+    },
+    "stop": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20
+    },
+    "hp": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "transport": {
+     "type": "object",
+     "properties": {
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hp": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "$ref": "#/definitions/Positive"
+      },
+      "aside": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "description": "In place of `convoys`.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "transports",
+    "stop",
+    "hp"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission: with one player on the team, and how much more for each other one.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ShipId": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{1,64}$"
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
   },
   "NonNegativeRange": {
    "type": "array",
@@ -206,17 +462,63 @@
    "maxItems": 2,
    "description": "[min, max]"
   },
-  "NonNegative": {
-   "type": "number",
-   "minimum": 0
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
-  "ShipId": {
+  "HoldOutNumbers": {
+   "type": "object",
+   "properties": {
+    "seconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "toTheEnd": {
+     "type": "boolean"
+    },
+    "exit": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "seconds"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MissionArena": {
+   "type": "object",
+   "properties": {
+    "body": {
+     "$ref": "#/definitions/CentralBodyKind"
+    },
+    "shower": {
+     "type": "boolean"
+    },
+    "storm": {
+     "$ref": "#/definitions/StormConfig"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a mission makes of the arena.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CentralBodyKind": {
    "type": "string",
-   "pattern": "^[A-Za-z0-9_-]{1,64}$"
-  },
-  "Positive": {
-   "type": "number",
-   "exclusiveMinimum": 0
+   "enum": [
+    "planet",
+    "star",
+    "blackHole"
+   ],
+   "description": "What sits in the middle of the arena."
   },
   "StormConfig": {
    "type": "object",
@@ -269,15 +571,6 @@
     "^_": {}
    }
   },
-  "PositiveRange": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/Positive"
-   },
-   "minItems": 2,
-   "maxItems": 2,
-   "description": "[min, max]"
-  },
   "MissionLevel": {
    "type": "object",
    "properties": {
@@ -310,7 +603,7 @@
     "atOnce"
    ],
    "additionalProperties": false,
-   "description": "How hard a mission in the melee is at one of its three levels.",
+   "description": "How hard a mission is at one of its three levels.",
    "patternProperties": {
     "^_": {}
    }
@@ -322,26 +615,6 @@
     "normal",
     "hard"
    ]
-  },
-  "PerPlayer": {
-   "type": "object",
-   "properties": {
-    "one": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "more": {
-     "$ref": "#/definitions/NonNegative"
-    }
-   },
-   "required": [
-    "one",
-    "more"
-   ],
-   "additionalProperties": false,
-   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
-   "patternProperties": {
-    "^_": {}
-   }
   },
   "ConvoyConfig": {
    "type": "object",
@@ -382,10 +655,6 @@
    "patternProperties": {
     "^_": {}
    }
-  },
-  "Color": {
-   "type": "string",
-   "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
   },
   "TugConfig": {
    "type": "object",
@@ -536,15 +805,6 @@
    "patternProperties": {
     "^_": {}
    }
-  },
-  "PositiveEnds": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/Positive"
-   },
-   "minItems": 2,
-   "maxItems": 2,
-   "description": "[at the one end, at the other]: either may be the greater."
   }
  },
  "patternProperties": {

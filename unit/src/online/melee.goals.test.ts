@@ -126,7 +126,7 @@ test('online another goal is no rematch', async () => {
 });
 
 for (const [field, tweak] of Object.entries({
-  goals: { tug: { wrecks: 1 }, tow: { wrecks: 5 } },
+  list: { entries: { tug: { tasks: { tugOfWar: { wrecks: 1 } } } } },
   tugs: { mass: 20 },
   convoys: { speed: 90 },
 }))
@@ -137,8 +137,8 @@ for (const [field, tweak] of Object.entries({
     r.host.seating.setSides('teams');
     r.host.seating.setGoal({ kind: 'tug' });
     r.settle();
-    assert.deepEqual(r.guest.config.missions[field as 'goals'], r.host.config.missions[field as 'goals']);
-    assert.notDeepEqual(r.guest.config.missions[field as 'goals'], shipped.missions[field as 'goals']);
+    assert.deepEqual(r.guest.config.missions[field as 'list'], r.host.config.missions[field as 'list']);
+    assert.notDeepEqual(r.guest.config.missions[field as 'list'], shipped.missions[field as 'list']);
     assert.deepEqual([r.guest.fightTweaked, r.host.fightTweaked], ['yes', 'yes']);
   });
 

@@ -283,3 +283,13 @@ test('tweaked goals count in a fight', async () => {
   game.startMatch({ seed: 5 });
   assert.equal(game.world!.tug!.spec.mass, 20);
 });
+
+test('a goal whose mission is gone is not on the menu, and the last team wins in its place', async () => {
+  const { p, game } = await twoTeams(),
+    { missions } = game.config;
+  game.seating.setGoal({ kind: 'tug' });
+  missions.list = missions.list.filter((m) => m.id !== 'tug');
+  game.render();
+  assert.deepEqual(buttons(p), ['Last team', 'Convoy', 'Tow job']);
+  assert.deepEqual([game.seating.goal.kind, game.seating.hasGoal], ['last', false]);
+});

@@ -271,7 +271,7 @@ for (const [what, tweak, tweaked] of [
   ['convoys', { convoys: { speed: 90 } }, 'yes'],
   ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'],
   ['ships to protect', { wards: { hp: 300 } }, 'yes'],
-  ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no'],
+  ['missions of a melee', { list: { entries: { tug: { tasks: { tugOfWar: { wrecks: 1 } } } } } }, 'no'],
 ] as const) {
   test(`a campaign under tweaked ${what} is reported as ${tweaked === 'yes' ? 'tweaked' : 'not tweaked'}`, async () => {
     const { game } = await openGame({ tweaks: { 'config/missions.json': tweak } });

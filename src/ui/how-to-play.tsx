@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { GOAL_KINDS, goalIntro } from '../melee/goals.ts';
+import { goalIntro, goalKinds } from '../melee/goals.ts';
 import { keyLabel } from '../settings/key-letters.ts';
 import { hasHazard, MINIATURE, type MiniatureHazard } from '../render/miniature.ts';
 import { PowerUpIcon } from './kit/power-up-ui.tsx';
@@ -188,9 +188,11 @@ function Modes({ g }: { g: Game }) {
         </p>
         <p>Two teams can fight for something else instead:</p>
         <ul className="m-0 list-disc pl-4">
-          {GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => (
-            <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>
-          ))}
+          {goalKinds(missions)
+            .filter((kind) => kind !== 'last')
+            .map((kind) => (
+              <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>
+            ))}
         </ul>
       </Topic>
       <Topic title="Scores and budgets" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-1">

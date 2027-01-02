@@ -4,7 +4,9 @@
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
 import type { Stop } from './gauntlet-map.ts';
-import { forPlayers, missionFight, missionRules } from '../fight-setup/missions.ts';
+import { missionPlans, rolesAgainstComputer } from '../fight-setup/mission-plans.ts';
+import { bringsEnemies, type MissionWithEnemies } from '../config/mission-rules.ts';
+import { fightOfMission, missionRules } from '../fight-setup/missions.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
 import { type WorldOptions } from '../sim/world/world.ts';
@@ -12,7 +14,7 @@ import { SKILLS } from '../config/skill.ts';
 import type { Config, FittedShip, GauntletMission, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 import type { MissionConfig } from '../config/mission-types.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
-import { RAID, TUG, type OwnMission } from '../config/reserved-ids.ts';
+import { deepMerge } from '../maths/util.ts';
 import { OURS, THEIRS } from '../sim/world/sides.ts';
 
 export type StopRules = Pick<Config, 'ships' | 'gauntlet' | 'campaign' | 'missions'>;
@@ -34,64 +36,54 @@ export interface Fighters {
   seed: number;
 }
 
-/** The mission of config/missions.json that this one is, with what the gauntlet has in place of its own. Undefined if it is gone (after a tweak), or the gauntlet's own. */
+/** The mission of config/missions.json that this one is, with what the gauntlet has in place of its own. Undefined if it is gone (after a tweak). */
 export function missionAt(
   { missions: { list } }: Pick<StopRules, 'missions'>,
-  { id, seconds, worth: _, ...levels }: GauntletMission,
+  { id, name, tasks, worth: _, ...levels }: GauntletMission,
 ): MissionConfig | undefined {
   const mission = list.find((m) => m.id === id);
   return (
     mission && {
       ...mission,
-      ...(seconds !== undefined && { seconds }),
-      levels: mission.levels.map((l) => ({ ...l, ...levels })),
+      name: name ?? mission.name,
+      tasks: deepMerge(mission.tasks, tasks),
+      ...(mission.levels && { levels: mission.levels.map((l) => ({ ...l, ...levels })) }),
     }
   );
 }
 
 /** What the fight at this stop is started with. */
-export function stopFight(config: StopRules, { mission }: Stop, fighters: Fighters): StopFight {
-  const listed = mission && missionAt(config, mission);
-  if (listed) return listedMission(config, listed, fighters);
-  const own = mission && ownRulesOf(mission);
-  if (own) return { ...sideAgainstSide(fighters), ...own.task(config, fighters.ours.length) };
-  return fighters.ours.length === 1 ? oneAgainstOne(fighters) : sideAgainstSide(fighters);
+export function stopFight(config: StopRules, { mission: at }: Stop, fighters: Fighters): StopFight {
+  const mission = at && missionAt(config, at);
+  if (!mission) return fighters.ours.length === 1 ? oneAgainstOne(fighters) : sideAgainstSide(fighters);
+  return bringsEnemies(mission)
+    ? againstItsEnemies(config, mission, fighters)
+    : {
+        ...sideAgainstSide(fighters),
+        ...missionPlans(
+          mission,
+          missionRules(config),
+          config.ships,
+          rolesAgainstComputer(mission, fighters.ours.length),
+        ),
+      };
 }
 
-/** One of the missions of config/missions.json, which brings its own enemies. */
-function listedMission(config: StopRules, mission: MissionConfig, { ours, skill, hazards, seed }: Fighters): StopFight {
-  const { seats, ...fight } = missionFight(
-    rulesWith(config, mission),
-    config.ships,
-    { id: mission.id, level: skill },
-    ours.map((o) => o.ship),
-    ours.length,
+/** A mission that brings its own enemies, whoever would come otherwise. */
+function againstItsEnemies(
+  config: StopRules,
+  mission: MissionWithEnemies,
+  { ours, skill, hazards, seed }: Fighters,
+): StopFight {
+  const { seats, ...fight } = fightOfMission(missionRules(config), config.ships, mission, {
+    ours: ours.map((o) => o.ship),
+    players: ours.length,
+    level: skill,
     seed,
-  );
+  });
   const flown = playerSeats(ours);
-  return {
-    ...fight,
-    ...(mission.kind === 'holdOut' && holdOutAndLeave(config, mission)),
-    seats: seats.map((seat, i) => ({ ...seat, ...flown[i] })),
-    seed,
-    hazards,
-  };
+  return { ...fight, seats: seats.map((seat, i) => ({ ...seat, ...flown[i] })), seed, hazards };
 }
-
-/** The rules of the missions, with this one in place of the one with its id. */
-const rulesWith = (config: StopRules, mission: MissionConfig) => ({
-  ...missionRules(config),
-  list: config.missions.list.map((m) => (m.id === mission.id ? mission : m)),
-});
-
-/** Alone against a stream of enemies nobody is saved by the clock: the way out still has to be reached. */
-const holdOutAndLeave = (
-  { campaign }: StopRules,
-  { seconds }: MissionConfig,
-): Pick<StopFight, 'holdOut' | 'wayOut'> => ({
-  holdOut: { side: OURS, seconds: seconds!, exit: true },
-  wayOut: campaign.retreat,
-});
 
 /** The players' seats: each with their ship and the crew it has left. */
 const playerSeats = (ours: Fighters['ours']): Seat[] => ours.map(({ ship, crew }) => ({ ship, crew, human: true }));
@@ -114,39 +106,6 @@ function sideAgainstSide({ ours, foes, skill, seed, hazards }: Fighters): StopFi
     teamFleets,
   };
 }
-
-/** What a mission of the gauntlet's own is called, what to do in it, and what its fight is about. */
-interface OwnRules {
-  name: string;
-  what(config: Pick<StopRules, 'gauntlet'>): string;
-  task(config: StopRules, players: number): Pick<StopFight, 'convoy' | 'tug'>;
-}
-
-const OWN_RULES: Readonly<Record<OwnMission, OwnRules>> = {
-  [RAID]: {
-    name: 'Convoy raid',
-    what: ({ gauntlet: { convoy } }) =>
-      `Stop ${Math.min(convoy.stop, convoy.transports)} of ${convoy.transports} transports`,
-    task: (config, players) => ({ convoy: convoyToRaid(config, players) }),
-  },
-  [TUG]: {
-    name: 'Tug of war',
-    what: () => 'Tow the wreck into your gate, before they tow it into theirs',
-    task: ({ missions }) => ({ tug: { side: OURS, spec: missions.tugs } }),
-  },
-};
-
-/** The rules of this mission if it is one of the gauntlet's own, or undefined if it is in config/missions.json. */
-export const ownRulesOf = ({ id }: GauntletMission): OwnRules | undefined =>
-  Object.hasOwn(OWN_RULES, id) ? OWN_RULES[id as OwnMission] : undefined;
-
-/** The convoy that so many players are to stop. */
-const convoyToRaid = ({ gauntlet: { convoy }, missions }: StopRules, players: number): StopFight['convoy'] => ({
-  side: THEIRS,
-  count: convoy.transports,
-  spec: { ...missions.convoys, hp: forPlayers(convoy.hp, players) },
-  wins: Math.min(convoy.stop, convoy.transports),
-});
 
 /** How good a pilot an ace is: one better than the others there. */
 export const aceSkill = (skill: Skill): Skill => SKILLS[Math.min(SKILLS.length - 1, SKILLS.indexOf(skill) + 1)];

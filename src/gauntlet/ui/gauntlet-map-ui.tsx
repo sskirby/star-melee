@@ -2,11 +2,14 @@
 // a card for each stop that can be picked next. For one player and for two, and on the menu for today's run. What it says of a stop is here too.
 
 import type { GauntletRun } from '../gauntlet.ts';
-import { missionAt, ownRulesOf } from '../gauntlet-fights.ts';
+import { missionAt } from '../gauntlet-fights.ts';
 import { reachable, type GauntletMap, type Stop } from '../gauntlet-map.ts';
 import { SKILL_NAMES } from '../../config/skill.ts';
+import { toStop } from '../../fight-setup/mission-plans.ts';
+import { kindOf } from '../../config/mission-rules.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
 import type { Config, GauntletMission, ShipConfig, StopKind } from '../../config/types.ts';
+import type { MissionConfig } from '../../config/mission-types.ts';
 import { cx } from '../../ui/kit/ui-kit.tsx';
 
 /** The colour of each kind of stop, as a CSS colour, and its picture, as an SVG path in a square 24 wide. */
@@ -36,19 +39,26 @@ type FoughtStop = Stop & { kind: Exclude<StopKind, 'dock'> };
 
 /** What a mission is called, and what to do in it. */
 export function missionText(config: Rules, m: GauntletMission): { name: string; what: string } {
-  const own = ownRulesOf(m),
-    mission = missionAt(config, m);
-  if (own) return { name: own.name, what: own.what(config) };
-  if (!mission) return { name: 'Fight', what: '' };
-  const { name, kind, seconds = 0, text } = mission;
-  const what = {
-    protect: `Keep the rocks off it for ${seconds} seconds`,
-    holdOut: `Last ${seconds} seconds, then fly into the exit gate`,
-    storm: `Get through ${seconds} seconds of meteors`,
-    flagship: text,
-    monster: text,
-  }[kind];
-  return { name, what: what.replace(/\.$/, '') };
+  const mission = missionAt(config, m);
+  return mission ? { name: mission.name, what: toDoIn(mission).replace(/\.$/, '') } : { name: 'Fight', what: '' };
+}
+
+/** What to do in a mission, with the numbers that the gauntlet has for it. */
+function toDoIn(mission: MissionConfig): string {
+  const { holdOut, convoy } = mission.tasks,
+    { seconds = 0, exit } = holdOut ?? {};
+  switch (kindOf(mission)) {
+    case 'protect':
+      return `Keep the rocks off it for ${seconds} seconds`;
+    case 'storm':
+      return `Get through ${seconds} seconds of meteors`;
+    case 'holdOut':
+      return `Last ${seconds} seconds${exit ? ', then fly into the exit gate' : ''}`;
+    case 'convoy':
+      return `Stop ${toStop(convoy!)} of ${convoy!.transports} transports`;
+    default:
+      return mission.text;
+  }
 }
 
 /** What a stop is called on the map, short, for there is little room. */
@@ -56,7 +66,8 @@ export function stopName(config: Rules, { kind, mission }: Stop): string {
   if (kind === 'ace') return 'Ace';
   if (kind === 'dock') return 'Repair dock';
   if (!mission) return 'Fight';
-  const is = missionAt(config, mission)?.kind;
+  const there = missionAt(config, mission),
+    is = there && kindOf(there);
   if (is === 'protect') return 'Jump ship';
   if (is === 'storm') return 'Storm';
   return missionText(config, mission).name;

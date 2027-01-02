@@ -24,7 +24,14 @@ import type { ManeuverAbility } from './abilities/maneuver.ts';
 import type { TransformAbility } from './abilities/transform.ts';
 import type { GambleAbility } from './abilities/gamble.ts';
 import type { SoundSettings } from './sound-recipe.ts';
-import type { PlatformConfig, MineConfig, FlagshipFit, PerPlayer, MissionsConfig } from './mission-types.ts';
+import type {
+  PlatformConfig,
+  MineConfig,
+  FlagshipFit,
+  PerPlayer,
+  MissionsConfig,
+  TaskChanges,
+} from './mission-types.ts';
 import type { CampaignConfig } from './campaign-types.ts';
 
 /** @pattern ^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$ */
@@ -771,12 +778,12 @@ export interface GauntletFight {
   boss?: GauntletMission;
 }
 
-/** A mission of config/missions.json as a gauntlet has it, or its own raid on a convoy ("convoy") or tug of war ("tug"). */
+/** A mission of config/missions.json as a gauntlet has it: with its own name and numbers, where it has any, in place of the mission's. */
 export interface GauntletMission {
   id: string;
   worth: NonNegative;
-  /** In place of what the mission has itself. */
-  seconds?: Positive;
+  name?: string;
+  tasks?: TaskChanges;
   ships?: PerPlayer;
   atOnce?: PerPlayer;
   crew?: PerPlayer;
@@ -843,13 +850,6 @@ export interface GauntletConfig {
    */
   dock: number;
   missions: GauntletMission[];
-  convoy: {
-    /** @asType integer @minimum 1 @maximum 20 */
-    transports: number;
-    /** @asType integer @minimum 1 @maximum 20 */
-    stop: number;
-    hp: PerPlayer;
-  };
   upgrades: GauntletUpgrade[];
 }
 

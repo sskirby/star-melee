@@ -183,7 +183,7 @@ test('online the enemies are no players', async () => {
 for (const level of SKILLS)
   test(`online the enemies of a mission on ${level} fly as well as its level says`, async () => {
     const r = await atTheKraken(level),
-      { skill } = list[1].levels[SKILLS.indexOf(level)];
+      { skill } = list[1].levels![SKILLS.indexOf(level)];
     r.run(10);
     assert.equal(r.host.online!.melee!.pilots[2]!.skill, skill);
   });
