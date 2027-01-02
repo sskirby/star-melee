@@ -108,6 +108,7 @@ A test may be run by a tool, and a config file may start one.
 |---|---|
 | `fights/` | Fights without graphics: the balance simulator, the timing of a step, playing a reported fight again |
 | `lint/` | The linter, and its larger rules |
+| `patrols/` | What the patrols (below) choose their work with, and renaming by type |
 | `pictures/` | Stills and clips of the game: the `/verify` kit, before and after, the demo reel, the icons |
 | `pull-requests/` | Stamps, waiting for CI, the merge queue, and what comes after a merge |
 | `testing/` | Running the tests, sharing them out on CI, finding what they miss, the TLA+ models |

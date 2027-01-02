@@ -25,8 +25,8 @@ If an earlier pull request of this patrol is still open, finish that one instead
   written out again, a group of functions that all take the same things, comments that explain the same idea in several places.
 - **One fact kept as several loose flags.** Signs: booleans or optional fields of which some combinations make no sense, one that means nothing without another, several functions that each work out
   the same answer from them, a call with bare booleans. The cure is one value that can only say what can happen, made in one place, as `FightResult` (`src/campaign/fight-result.ts`) and the second
-  seat of the gauntlet (`src/match/modes/coop.ts`) are. `node /mnt/project-files/architecture-patrol/flags.mjs <checkout>` lists functions and types with many flags (its first line says what it
-  needs): look at what is new on it since last week. Most of what it lists is fine, as flags that are independent of each other are no fault. The cases known so far are in `architecture-patrol.md`.
+  seat of the gauntlet (`src/match/modes/coop.ts`) are. `node tools/patrols/loose-flags.ts` lists functions and types with many flags: look at what is new on it since last week. Most of what it lists
+  is fine, as flags that are independent of each other are no fault. The cases known so far are in `architecture-patrol.md`.
 - **Code that repeats what a shared helper or UI piece already does, in other words.** Read what was merged since last week against the shared helpers that `CLAUDE.md` names, those of the tests too.
   Look for what `mise run lint` can't match: the same idea written another way, a class list copied between screens, a small function written again under another name. A few such places may be put
   right in one small pull request besides the week's refactor, under the same rules. If one plain form keeps coming back, propose a lint rule for it to the owner.
