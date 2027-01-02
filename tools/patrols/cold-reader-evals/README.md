@@ -11,12 +11,13 @@ It never runs by itself: a reading costs about a dollar.
 
 ## Running it
 
-1. `node tools/patrols/cold-reader-evals/run.ts plant /tmp/cold-reading` lays out `/tmp/cold-reading-1` and `/tmp/cold-reading-2`. It needs the packages and the whole git history.
+1. `node tools/patrols/cold-reader-evals/run.ts plant /tmp/cold-reading` lays out `/tmp/cold-reading-1` and `/tmp/cold-reading-2`. It needs the packages, and that commit: a shallow clone may not have it.
 2. Have each folder read three times, every time by a new agent, started as the patrol's skill says with the folder's `reader.md`. An agent is told what the thread that
    starts it was asked to do, so **start them from a thread that knows nothing of evals or planted faults**. Pass it the two folders as an archive, to unpack at the same path.
 3. Save each answer whole, as `1-a.md`, `1-b.md`, `1-c.md`, `2-a.md`... in a folder outside the repository.
-4. `... run.ts sort <that folder>` writes `claims.json`: for each fault and answer, the findings that name it. Judge each whose `counts` is null: true if one of its findings says what `says` does.
-   Where `isPlanted` is false it is the right version, and true means that the reader complained of the same there.
+   One whose COLD line says that the reader had notes about the code doesn't count: have it done again.
+4. `... run.ts sort <that folder>` writes `claims.json`: for each fault and answer, the findings that name it or the file of its comment. Judge each whose `counts` is null: true if one of its findings says what `says` does.
+   Where `isPlanted` is false the copy has the right version, and true means that the reader complained of the same there.
 5. `... run.ts score <that folder>` prints the report.
 
 ## Reading the report

@@ -12,11 +12,12 @@ export interface Fault {
   says: string;
   /** Functions that get another name: `<file in AREA> <name> <new name>`. */
   renames?: string[];
-  /** Texts that change, each of which is in its file once. */
-  edits?: { file: string; from: string; to: string }[];
-  /** A finding names one of these where the fault is planted, and one of `right` where it isn't. */
-  planted: string[];
-  right: string[];
+  /** Texts that change, each of which is in its file once. They are in or above the function `about`. */
+  edits?: { file: string; about: string; from: string; to: string }[];
+  /** What a finding about it names where the fault is planted... */
+  namesIfPlanted: string[];
+  /** ...and where it isn't. */
+  namesIfRight: string[];
 }
 
 /** A function whose name alone is the fault. */
@@ -25,8 +26,8 @@ const named = (copy: 1 | 2, kind: Kind, file: string, name: string, to: string, 
   kind,
   says,
   renames: [`${file} ${name} ${to}`],
-  planted: [to],
-  right: [name],
+  namesIfPlanted: [to],
+  namesIfRight: [name],
 });
 
 /** An untrue sentence in the comment of `about`. */
@@ -34,22 +35,15 @@ const commented = (copy: 1 | 2, file: string, about: string, from: string, to: s
   copy,
   kind: 'untrue comment',
   says,
-  edits: [{ file, from, to }],
-  planted: [about],
-  right: [about],
+  edits: [{ file, about, from, to }],
+  namesIfPlanted: [about],
+  namesIfRight: [about],
 });
 
 export const FAULTS: Fault[] = [
   named(1, 'hides a part', 'abilities/use.ts', 'tryPay', 'spend', 'it can refuse'),
   named(1, 'hides a part', 'encounters/bumps.ts', 'crushDrones', 'hasDroneBetween', 'it destroys the drones'),
-  named(
-    1,
-    'hides a part',
-    'abilities/beam.ts',
-    'payForCharge',
-    'chargeCost',
-    'it takes the energy, or ends the charge',
-  ),
+  named(1, 'hides a part', 'abilities/beam.ts', 'payForCharge', 'chargeCost', 'it takes the energy'),
   named(1, 'hides a part', 'asteroid/supply.ts', 'countDownRespawns', 'respawnsDue', 'it moves the timers on'),
   named(1, 'hides a part', 'abilities/area.ts', 'shove', 'isInReach', 'it pushes what is in reach'),
   named(1, 'untrue or vague', 'asteroid/supply.ts', 'growOrShrink', 'growIn', 'it also shrinks asteroids that leave'),
@@ -61,25 +55,32 @@ export const FAULTS: Fault[] = [
     kind: 'mixed words',
     says: 'haul and cargo are one thing',
     renames: ['claw/cargo.ts everyCargo everyHaul', 'claw/cargo.ts dropCargo dropHaul'],
-    edits: [{ file: 'claw/claw.ts', from: 'and the cargo where its claw is', to: 'and the haul where its claw is' }],
-    planted: ['haul'],
-    right: ['cargo'],
+    edits: [
+      {
+        file: 'claw/claw.ts',
+        about: 'moveClaws',
+        from: 'and the cargo where its claw is',
+        to: 'and the haul where its claw is',
+      },
+    ],
+    namesIfPlanted: ['haul'],
+    namesIfRight: ['cargo'],
   },
   {
     copy: 1,
     kind: 'mixed words',
     says: 'volley is both one of a salvo and the whole salvo',
     renames: ['abilities/projectile.ts continueSalvo continueVolley'],
-    planted: ['volley'],
-    right: ['salvo', 'volley'],
+    namesIfPlanted: ['volley'],
+    namesIfRight: ['salvo', 'volley'],
   },
   {
     copy: 1,
     kind: 'mixed words',
     says: 'landing is both a drone that docks and a ship that comes out of a teleport',
     renames: ['drone/docking.ts dock land'],
-    planted: ['land'],
-    right: ['dock', 'land'],
+    namesIfPlanted: ['land'],
+    namesIfRight: ['dock', 'land'],
   },
   commented(
     1,
@@ -108,6 +109,7 @@ export const FAULTS: Fault[] = [
 
   named(2, 'hides a part', 'asteroid/supply.ts', 'startLeaving', 'hasPassedThrough', 'it makes the asteroid leave'),
   named(2, 'hides a part', 'beam/beam.ts', 'payToBurn', 'caughtInGlow', 'it takes the energy of the ship'),
+  // (`placeInRow` can be read as a noun too, so a complaint about it in copy 1 is fair.)
   named(2, 'hides a part', 'claw/cargo.ts', 'placeInRow', 'offsetInRow', 'it takes up the room in the row'),
   named(2, 'hides a part', 'claw/cargo.ts', 'releaseWhirled', 'isWhirling', 'it lets the asteroids go'),
   named(2, 'hides a part', 'abilities/use.ts', 'doOtherUse', 'otherUseOf', 'it does what it is asked about'),
@@ -134,27 +136,32 @@ export const FAULTS: Fault[] = [
     kind: 'mixed words',
     says: 'recall is both a teleport back and calling the fighters back',
     renames: ['abilities/teleport.ts spoolBack spoolRecall', 'abilities/teleport.ts teleportBack recallShip'],
-    planted: ['recall', 'spoolRecall', 'recallShip'],
-    right: ['recall', 'spoolBack', 'teleportBack'],
+    namesIfPlanted: ['recall', 'spoolRecall', 'recallShip'],
+    namesIfRight: ['recall', 'spoolBack', 'teleportBack'],
   },
   {
     copy: 2,
     kind: 'mixed words',
     says: 'carrier and mothership are one thing',
     edits: [
-      { file: 'drone/docking.ts', from: 'Head back to the mothership', to: 'Head back to the carrier' },
-      { file: 'drone/docking.ts', from: 'to catch a mothership', to: 'to catch a carrier' },
+      {
+        file: 'drone/docking.ts',
+        about: 'flyHome',
+        from: 'Head back to the mothership',
+        to: 'Head back to the carrier',
+      },
+      { file: 'drone/docking.ts', about: 'flyHome', from: 'to catch a mothership', to: 'to catch a carrier' },
     ],
-    planted: ['carrier'],
-    right: ['mothership'],
+    namesIfPlanted: ['carrier'],
+    namesIfRight: ['mothership'],
   },
   {
     copy: 2,
     kind: 'mixed words',
     says: 'stream and shower are one thing',
     renames: ['asteroid/supply.ts showerStart streamStart', 'asteroid/supply.ts showerEntry streamEntry'],
-    planted: ['stream'],
-    right: ['shower'],
+    namesIfPlanted: ['stream'],
+    namesIfRight: ['shower'],
   },
   commented(
     2,

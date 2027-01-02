@@ -1,6 +1,7 @@
 // Finds what the cold reader's answers say of each fault, and counts it (README.md).
 
-import type { Fault, Kind } from './faults.ts';
+import path from 'node:path';
+import type { Fault } from './faults.ts';
 
 /** What the reader answered to one of the copies. */
 export interface Answer {
@@ -10,7 +11,7 @@ export interface Answer {
 }
 
 /** Something an answer may say of a fault, for somebody to judge. */
-export interface Claim {
+interface Claim {
   reading: string;
   /** Its place in `FAULTS`. */
   fault: number;
@@ -18,97 +19,102 @@ export interface Claim {
   isPlanted: boolean;
   /** What a finding has to say to count. Of the right version: the same complaint. */
   says: string;
-  /** What the answer says of it: each finding that names it. */
+  /** What the answer may say of it: each finding that has its name, or the file of its comment. */
   findings: string[];
   /** Does one of them say that? Null until somebody has judged. */
   counts: boolean | null;
 }
 
-/** A claim for each fault and answer. Where no finding names it, there is nothing to judge. */
-export const claimsIn = (faults: Fault[], answers: Answer[]): Claim[] =>
-  answers.flatMap((answer) =>
-    faults.map((f, fault) => {
-      const isPlanted = f.copy === copyOf(answer),
-        findings = findingsIn(answer.text).filter((text) => names(text, isPlanted ? f.planted : f.right));
-      return {
-        reading: answer.reading,
-        fault,
-        isPlanted,
-        says: f.says,
-        findings,
-        counts: findings.length ? null : false,
-      };
-    }),
-  );
+/** A claim for each fault and answer. Where no finding may be about it, there is nothing to judge. */
+export function claimsIn(faults: Fault[], answers: Answer[]): Claim[] {
+  return answers.flatMap(({ reading, text }) => {
+    const all = findingsIn(reading, text);
+    return faults.map((f, fault) => {
+      const isPlanted = f.copy === Number(reading.split('-')[0]),
+        findings = all.filter((finding) => mayBeAbout(finding, f, isPlanted));
+      return { reading, fault, isPlanted, says: f.says, findings, counts: findings.length ? null : false };
+    });
+  });
+}
 
-const copyOf = ({ reading }: { reading: string }): number => Number(reading.split('-')[0]);
+/** An untrue comment may be reported by its file and line alone. */
+function mayBeAbout(finding: string, { kind, edits = [], namesIfPlanted, namesIfRight }: Fault, isPlanted: boolean) {
+  const names = isPlanted ? namesIfPlanted : namesIfRight,
+    files = kind === 'untrue comment' ? edits.map(({ file }) => path.basename(file)) : [];
+  return names.some((name) => mentions(finding, name)) || files.some((file) => finding.includes(file));
+}
 
-/** The items of its lists, each on one line, from the part that follows the score on. What is said of the ordinary change is no finding. */
-export function findingsIn(text: string): string[] {
-  const findings: string[] = [];
-  for (const line of partWithFindings(text).split('\n')) {
-    if (/^\s*([-*]|\d+\.)\s/.test(line)) findings.push(line.trim());
-    else if (/^\s+\S/.test(line) && findings.length) findings.push(`${findings.pop()} ${line.trim()}`);
-  }
+/** Whether a finding has this in it: a whole name, or a word, which may be a part of a longer name. */
+const mentions = (finding: string, name: string): boolean =>
+  /[a-z][A-Z]/.test(name) ? new RegExp(`\\b${name}\\b`).test(finding) : finding.toLowerCase().includes(name);
+
+/** What the answer reports, each on one line. What it says of the ordinary change is no finding. */
+export function findingsIn(reading: string, text: string): string[] {
+  const [, ...parts] = text
+    .split(/^[\W\d]*CHANGE\b/m)[0]
+    .split(/^[\W\d]*(?:WRONG GUESSES|WORDS|NAMES AND COMMENTS)\b/m);
+  const findings = parts.flatMap(itemsOf);
+  if (!findings.length) throw new Error(`${reading} has no findings under WRONG GUESSES: is it a whole answer?`);
   return findings;
 }
 
-function partWithFindings(text: string): string {
-  const [, after = ''] = text.split(/^\W*WRONG GUESSES\b/m);
-  return after.split(/^\W*CHANGE\b/m)[0];
+/** The items of its list, with all that belongs to each. Without a list: its paragraphs. */
+function itemsOf(part: string): string[] {
+  const starts = [...part.matchAll(/^( *)(?:[-*]|[#* ]*\d+[.)]\**)\s/gm)],
+    outer = Math.min(...starts.map(([, indent]) => indent.length)),
+    places = starts.filter(([, indent]) => indent.length === outer).map((start) => start.index);
+  const items = places.length ? places.map((at, i) => part.slice(at, places[i + 1])) : part.split(/\n\s*\n/);
+  return items.map((item) => item.replaceAll(/\s+/g, ' ').trim()).filter((item) => /\w/.test(item));
 }
-
-/** Whether a finding has one of these in it: a whole name, or a word, which may be a part of a longer name. */
-const names = (finding: string, marks: string[]): boolean =>
-  marks.some((mark) =>
-    /[a-z][A-Z]/.test(mark) ? new RegExp(`\\b${mark}\\b`).test(finding) : finding.toLowerCase().includes(mark),
-  );
 
 /** The report, in Markdown. */
 export function report(faults: Fault[], answers: Answer[], claims: Claim[]): string {
-  const left = claims.filter((c) => c.counts === null).length;
-  if (left) throw new Error(`${left} claims are still to be judged: make each \`counts\` true or false.`);
-  const planted = claims.filter((c) => c.isPlanted),
+  refuseUnlessJudged(faults, answers, claims);
+  const inPlanted = claims.filter((c) => c.isPlanted),
     kinds = [...new Set(faults.map((f) => f.kind))];
   return [
-    `Planted faults found in one reading: ${share(planted)}.`,
-    ...[2, 3].map((n) => inSeveral(n, planted)).filter((line) => line !== ''),
+    `Planted faults found in one reading: ${share(inPlanted)}.`,
+    ...[2, 3].map((n) => inSeveral(n, inPlanted)).filter((line) => line !== ''),
     `Right versions reported with the same complaint: ${share(claims.filter((c) => !c.isPlanted))}.`,
-    `Findings in an answer: ${answers.map(({ text }) => findingsIn(text).length).join(', ')}.`,
+    `Findings in an answer: ${answers.map(({ reading, text }) => findingsIn(reading, text).length).join(', ')}.`,
     '',
-    ...kinds.map((kind) => `- ${kind}: ${share(planted.filter((c) => faults[c.fault].kind === kind))}`),
+    ...kinds.map((kind) => `- ${kind}: ${share(inPlanted.filter((c) => faults[c.fault].kind === kind))}`),
     '',
     '| Fault | Kind | Found in | Right version reported in |',
     '|---|---|---|---|',
     ...faults.map((f, i) =>
       rowOf(
         f,
-        claims.filter((c) => c.fault === i),
+        Object.groupBy(claimsAbout(i, claims), (c) => (c.isPlanted ? 'planted' : 'right')),
       ),
     ),
   ].join('\n');
 }
 
-const share = (claims: Claim[]): string => {
-  const found = claims.filter((c) => c.counts).length;
-  return `${found} of ${claims.length} (${percent(found / (claims.length || 1))})`;
-};
+function refuseUnlessJudged(faults: Fault[], answers: Answer[], claims: Claim[]): void {
+  const placesOf = (its: Claim[]) => its.map((c) => `${c.reading} ${c.fault}`).join();
+  if (placesOf(claims) !== placesOf(claimsIn(faults, answers)))
+    throw new Error('The claims are not those of these answers: sort them again.');
+  for (const copy of [1, 2])
+    if (!answers.some(({ reading }) => reading.startsWith(`${copy}-`)))
+      throw new Error(`No answer about copy ${copy}.`);
+  const left = claims.filter((c) => typeof c.counts !== 'boolean').length;
+  if (left) throw new Error(`${left} claims are still to be judged: make each \`counts\` true or false.`);
+}
+
+const claimsAbout = (fault: number, claims: Claim[]): Claim[] => claims.filter((c) => c.fault === fault);
+
+const share = (claims: Claim[]): string =>
+  `${outOf(claims)} (${percent(claims.filter((c) => c.counts).length / claims.length)})`;
+const outOf = (claims: Claim[]): string => `${claims.filter((c) => c.counts).length} of ${claims.length}`;
 const percent = (part: number): string => `${Math.round(100 * part)}%`;
 
-const rowOf = ({ kind, planted, says }: { kind: Kind; planted: string[]; says: string }, claims: Claim[]): string => {
-  const readings = (isPlanted: boolean) => {
-    const its = claims.filter((c) => c.isPlanted === isPlanted);
-    return `${its.filter((c) => c.counts).length} of ${its.length}`;
-  };
-  return `| \`${planted[0]}\`: ${says} | ${kind} | ${readings(true)} | ${readings(false)} |`;
-};
-
 /** How much several readings of the same code find together. Empty if there weren't as many. */
-function inSeveral(n: number, planted: Claim[]): string {
-  const shares = [...Map.groupBy(planted, (c) => c.fault).values()].map((its) =>
+function inSeveral(n: number, inPlanted: Claim[]): string {
+  const shares = [...Map.groupBy(inPlanted, (c) => c.fault).values()].map((its) =>
     foundByAny(n, its.filter((c) => c.counts).length, its.length),
   );
-  if (!shares.length || shares.some(Number.isNaN)) return '';
+  if (shares.some(Number.isNaN)) return '';
   return `In ${n} readings together: ${percent(shares.reduce((sum, s) => sum + s, 0) / shares.length)}.`;
 }
 
@@ -119,3 +125,6 @@ export function foundByAny(n: number, found: number, of: number): number {
   for (let i = 0; i < n; i++) missedByAll *= Math.max(0, of - found - i) / (of - i);
   return 1 - missedByAll;
 }
+
+const rowOf = (f: Fault, { planted = [], right = [] }: { planted?: Claim[]; right?: Claim[] }): string =>
+  `| \`${f.namesIfPlanted[0]}\`: ${f.says} | ${f.kind} | ${outOf(planted)} | ${outOf(right)} |`;

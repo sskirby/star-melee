@@ -11,28 +11,45 @@ const FAULT: Fault = {
   kind: 'hides a part',
   says: 'it can refuse',
   renames: ['a.ts tryPay spendIt'],
-  planted: ['spendIt'],
-  right: ['tryPay'],
+  namesIfPlanted: ['spendIt'],
+  namesIfRight: ['tryPay'],
 };
 const answer = (reading: string, ...findings: string[]) => ({
   reading,
   text: `COLD: yes\n\nSCORE: 1 of 2\n\n## WRONG GUESSES\n${findings.map((f) => `- ${f}`).join('\n')}\n\nCHANGE: none`,
 });
 
-const ANSWER = `COLD: yes
-- not a finding
-**WRONG GUESSES**
-1. \`a\`: one
-   and more
-2. \`b\`: two
+/** How the same two findings may be laid out. */
+const LAYOUTS: [string, string][] = [
+  ['a list', 'WRONG GUESSES\n- a one\n- b two'],
+  ['numbers', '**WRONG GUESSES** (worst first)\n1. a one\n2. b two'],
+  ['numbers with a bracket', 'WRONG GUESSES\n1) a one\n2) b two'],
+  ['bold numbers', 'WRONG GUESSES\n**1.** a one\n**2.** b two'],
+  ['headings', '## 3. WRONG GUESSES\n### 1. a\none\n### 2. b\ntwo'],
+  ['a list in a list', '- WRONG GUESSES:\n  - a\n    - one\n  - b\n    - two'],
+  ['more lines', 'WRONG GUESSES\n- a\none\n- b\n  two'],
+  ['paragraphs', 'WRONG GUESSES\n\na one\n\nb\ntwo'],
+];
+for (const [layout, text] of LAYOUTS)
+  test(`findings are told apart in ${layout}`, () =>
+    assert.deepEqual(
+      findingsIn('1-a', text).map((finding) =>
+        finding
+          .replaceAll(/[^a-z ]/g, '')
+          .trim()
+          .replaceAll(/ +/g, ' '),
+      ),
+      ['a one', 'b two'],
+    ));
 
-WORDS
-- c
-CHANGE
-- d`;
+test('each part of an answer but the change has findings', () =>
+  assert.deepEqual(
+    findingsIn('1-a', 'COLD: yes\n- no\nWRONG GUESSES\n- a\nWORDS\n- b\nNAMES AND COMMENTS\n- c\nCHANGE\n- no'),
+    ['- a', '- b', '- c'],
+  ));
 
-test('the findings are the items of every list from the wrong guesses to the change', () =>
-  assert.deepEqual(findingsIn(ANSWER), ['1. `a`: one and more', '2. `b`: two', '- c']));
+test('an answer without findings is refused', () =>
+  assert.throws(() => findingsIn('1-b', 'I could not open the folder.'), /1-b has no findings/));
 
 test('a finding that names the fault waits to be judged', () => {
   const [claim] = claimsIn([FAULT], [answer('1-a', '`spendIt` refuses')]);
@@ -48,27 +65,70 @@ test('a fault that no finding names was not found', () =>
   assert.equal(claimsIn([FAULT], [answer('1-a', '`spendItAll`')])[0].counts, false));
 
 test('a word is found in a longer name', () =>
-  assert.deepEqual(claimsIn([{ ...FAULT, planted: ['haul'] }], [answer('1-a', '`everyHaul`')])[0].findings, [
+  assert.deepEqual(claimsIn([{ ...FAULT, namesIfPlanted: ['haul'] }], [answer('1-a', '`everyHaul`')])[0].findings, [
     '- `everyHaul`',
   ]));
 
-test('there is no report while a claim is to be judged', () => {
-  const answers = [answer('1-a', '`spendIt`')];
-  assert.throws(() => report([FAULT], answers, claimsIn([FAULT], answers)), /1 claims are still to be judged/);
+test('an untrue comment is also found by its file', () => {
+  const comment: Fault = {
+    ...FAULT,
+    kind: 'untrue comment',
+    edits: [{ file: 'sim/gear.ts', about: 'layMine', from: '', to: '' }],
+  };
+  assert.deepEqual(claimsIn([comment], [answer('1-a', 'gear.ts:59 is untrue', 'hull.ts:2')])[0].findings, [
+    '- gear.ts:59 is untrue',
+  ]);
 });
 
-test('the report tells faults found from right versions reported', () => {
-  const answers = [answer('1-a', '`spendIt`'), answer('1-b', 'x', 'y'), answer('2-a', '`tryPay`')];
-  const claims = claimsIn([FAULT], answers).map((c) => ({ ...c, counts: c.isPlanted && c.counts === null }));
+/** Two readings of the first copy, of which one found the fault, and one of the second, which complained of the right name. */
+const ANSWERS = [answer('1-a', '`spendIt`'), answer('1-b', 'x', 'y'), answer('2-a', '`tryPay`')];
+const SORTED = claimsIn([FAULT], ANSWERS);
+const JUDGED = [{ ...SORTED[0], counts: true }, SORTED[1], { ...SORTED[2], counts: true }];
+const REPORT = report([FAULT], ANSWERS, JUDGED);
+
+test('the report says how many faults one reading finds', () =>
+  assertSays(REPORT, 'Planted faults found in one reading: 1 of 2 (50%).'));
+
+test('the report says how many faults two readings find together', () =>
+  assertSays(REPORT, 'In 2 readings together: 100%.'));
+
+test('the report does not guess at more readings than there were', () =>
+  assert.equal(REPORT.includes('In 3 readings'), false));
+
+test('the report says how many right versions were reported', () =>
+  assertSays(REPORT, 'Right versions reported with the same complaint: 1 of 1 (100%).'));
+
+test('the report says how much was reported in all', () => assertSays(REPORT, 'Findings in an answer: 1, 2, 1.'));
+
+test('the report has a line for each fault', () =>
+  assertSays(REPORT, '| `spendIt`: it can refuse | hides a part | 1 of 2 | 1 of 1 |'));
+
+test('the report counts each kind by itself', () => {
+  const faults: Fault[] = [
+    FAULT,
+    { ...FAULT, kind: 'mixed words', namesIfPlanted: ['other'], namesIfRight: ['another'] },
+  ];
+  const [found, missed, ...others] = claimsIn(faults, [ANSWERS[0], ANSWERS[1], answer('2-a', 'x')]);
   assertSays(
-    report([FAULT], answers, claims),
-    'Planted faults found in one reading: 1 of 2 (50%).',
-    'In 2 readings together: 100%.',
-    'Right versions reported with the same complaint: 0 of 1 (0%).',
-    'Findings in an answer: 1, 2, 1.',
-    '| `spendIt`: it can refuse | hides a part | 1 of 2 | 0 of 1 |',
+    report(faults, [ANSWERS[0], ANSWERS[1], answer('2-a', 'x')], [{ ...found, counts: true }, missed, ...others]),
+    '- hides a part: 1 of 2 (50%)',
+    '- mixed words: 0 of 2 (0%)',
   );
 });
+
+test('there is no report while a claim is to be judged', () =>
+  assert.throws(() => report([FAULT], ANSWERS, SORTED), /2 claims are still to be judged/));
+
+test('a judgement in quotes is none', () => {
+  const inQuotes = { ...JUDGED[0], counts: 'false' as unknown as boolean };
+  assert.throws(() => report([FAULT], ANSWERS, [inQuotes, JUDGED[1], JUDGED[2]]), /1 claims are still to be judged/);
+});
+
+test('an answer that came after the claims were sorted is refused', () =>
+  assert.throws(() => report([FAULT], [...ANSWERS, answer('2-b', 'x')], JUDGED), /sort them again/));
+
+test('there is no report about one copy alone', () =>
+  assert.throws(() => report([FAULT], ANSWERS.slice(0, 2), JUDGED.slice(0, 2)), /No answer about copy 2/));
 
 for (const [n, found, of, chance] of [
   [1, 1, 3, 1 / 3],
