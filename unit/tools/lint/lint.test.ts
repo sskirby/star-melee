@@ -419,7 +419,8 @@ for (const file of [
   'vite.config.ts',
   'unit/src/ai/ai.test.ts',
   'e2e/ui/x.spec.ts',
-  'e2e/support/x.ts',
+  'e2e/support/x.spec.ts',
+  'unit/support/helpers.test.ts',
   'live/x.ts',
 ])
   test(`${file} may not use the tools`, () =>
@@ -430,14 +431,22 @@ for (const file of [
   'tools/fights/x.ts',
   'unit/tools/lint/lint.test.ts',
   'unit/ci.test.ts',
-  'unit/support/helpers.test.ts',
-  'e2e/support/x.spec.ts',
+  'e2e/support/verify-kit.spec.ts',
 ])
   test(`${file} may use the tools`, () =>
     assert.deepEqual(broken(`import { f } from '${up(file)}tools/fights/a.ts';`, file), []));
 
 test('a worker from the tools is found too', () =>
   assert.deepEqual(broken("f(new URL('../tools/fights/a.ts', import.meta.url));", 'pilots/x.ts'), ['tools-last']));
+
+test('a worker from the tools is found at the top of the repository too, where its address needs no dot', () =>
+  assert.deepEqual(broken("f(new URL('tools/fights/a.ts', import.meta.url));", 'vite.config.ts'), ['tools-last']));
+
+test('a test may read the text of a tool', () =>
+  assert.deepEqual(
+    broken("readFileSync(new URL('../tools/serve.ts', import.meta.url));", 'unit/vite.config.test.ts'),
+    [],
+  ));
 
 test("the site's own pages called tools are not the tools", () =>
   assert.deepEqual(broken("import { f } from './tools/a.ts';", 'src/pages/x.ts'), []));

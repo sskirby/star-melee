@@ -393,6 +393,11 @@ describe('merge refuses', { concurrency: true }, () => {
       ['changes tools/pull-requests/bring-in-main.ts'],
       github({}, [GREEN], changes({ filename: 'tools/pull-requests/bring-in-main.ts' })),
     ],
+    [
+      'that changes the stamps tool where it was before tools/ had directories',
+      ['changes tools/stamp.ts'],
+      github({}, [GREEN], changes({ filename: 'tools/stamp.ts' })),
+    ],
   ] as const)
     test(`merge refuses a PR ${what}`, async () => {
       const { ok, said, merged } = await pr(answers, 'merge', '7');

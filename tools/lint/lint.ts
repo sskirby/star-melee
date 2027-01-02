@@ -598,20 +598,21 @@ function checkLayers(file: string, n: Node, report: Report): void {
   if (other && !mayImport(file, other)) report('layers', n);
 }
 
-/** Anything that uses a file of tools/, which only the tools do. */
+/** Anything that uses a file of tools/, which only the tools do. (A test may read any file.) */
 function checkToolsLast(file: string, n: Node, report: Report): void {
+  if (TESTS.test(file) && isFileUrl(n)) return;
   const other = usedBy(file, n);
   if (other && !mayUseTools(file, other)) report('tools-last', n);
 }
 
-/** Whose code may use that of tools/: the tools themselves, and the tests about them, about CI and about the set-up of the tests. */
-const ABOUT_TOOLS = /^(unit\/)?tools\/|^unit\/ci\.test\.ts$|^unit\/support\/.*\.test\.ts$|^e2e\/support\/.*\.spec\.ts$/;
+/** Whose code may use that of tools/: the tools themselves, and the tests about them and about CI. */
+const ABOUT_TOOLS = /^(unit\/)?tools\/|^unit\/ci\.test\.ts$|^e2e\/support\/verify-kit\.spec\.ts$/;
 const mayUseTools = (file: string, other: string): boolean => !other.startsWith('tools/') || ABOUT_TOOLS.test(file);
 
 /** The file of ours that this uses, if it does: an import, or the address of a worker. */
 function usedBy(file: string, n: Node): string | undefined {
-  const from = importedBy(n) ?? (isFileUrl(n) ? wholeText(n.arguments[0]) : undefined);
-  return typeof from === 'string' && from.startsWith('.') ? join(dirname(file), from) : undefined;
+  const from = isFileUrl(n) ? wholeText(n.arguments[0]) : importedBy(n);
+  return typeof from === 'string' && (isFileUrl(n) || from.startsWith('.')) ? join(dirname(file), from) : undefined;
 }
 
 /** `new URL('./a.ts', import.meta.url)`: the address of a file next to this one, such as a worker. */

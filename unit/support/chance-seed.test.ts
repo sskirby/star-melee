@@ -10,7 +10,7 @@ import { makeRng } from '../../src/maths/util.ts';
 import { chance, newSeed } from '../../src/maths/chance.ts';
 import { chanceSeed } from './chance-seed.ts';
 import { filesWith, reached, ROOT } from './imports.ts';
-import { TEST_FILES } from '../../tools/testing/unit-part.ts';
+import { TEST_FILES } from './test-files.ts';
 
 describe('each test starts from the same place, whatever ran before it', () => {
   // (two tests, so that something did)

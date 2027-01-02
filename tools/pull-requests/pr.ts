@@ -158,8 +158,8 @@ export interface Run {
 export const deployFor = (own: Run, newest: Run): Run =>
   own.status === 'completed' && own.conclusion !== 'success' ? newest : own;
 
-/** The files a PR can change its own checks with. */
-const CHECKS = /^(\.github\/workflows\/|tools\/pull-requests\/(pr|stamp|merge-queue|bring-in-main)\.ts$)/;
+/** The files a PR can change its own checks with. (One from before tools/ was grouped into directories has them in tools/ itself.) */
+const CHECKS = /^(\.github\/workflows\/|tools\/(pull-requests\/)?(pr|stamp|merge-queue|bring-in-main)\.ts$)/;
 
 // ---- Cleaning up after a merge ----
 

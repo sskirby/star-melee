@@ -38,7 +38,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { TEST_FILES } from './unit-part.ts';
+import { TEST_FILES } from '../../unit/support/test-files.ts';
 
 /** What stops this through no fault of its own: only its message is shown. */
 class Unable extends Error {}

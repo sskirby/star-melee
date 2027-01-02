@@ -14,7 +14,8 @@ import { once } from 'node:events';
 import { availableParallelism } from 'node:os';
 import { globSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { TEST_FILES, testEnv } from './unit-part.ts';
+import { TEST_FILES } from '../../unit/support/test-files.ts';
+import { testEnv } from './unit-part.ts';
 
 const args = process.argv.slice(2);
 const options = args.filter((a) => a.startsWith('-')),

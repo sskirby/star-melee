@@ -32,7 +32,7 @@ checkout, opens it in a headless browser, and does the timing and pictures:
 
 ```ts
 // .verify/flak.ts
-import { openKit } from '../tools/verify-kit.ts';
+import { openKit } from '../tools/pictures/verify-kit.ts';
 
 const v = await openKit();
 await v.startMatch({ ships: ['bastion_carrier', 'talon_interceptor'], humans: [true, true], seed: 5 });

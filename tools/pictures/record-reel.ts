@@ -26,7 +26,7 @@ const MAX_MATCH_SECONDS = 30;
 const AFTER_END_SECONDS = 1.2;
 
 // Matchups picked to show off different abilities. Seeds were chosen with
-// tools/simulate-style headless runs so the fights are decisive and not too long.
+// headless runs in the style of tools/fights/simulate.ts so the fights are decisive and not too long.
 const MATCHES = [
   { ships: ['talon_interceptor', 'kharr_raptor'], seed: 3, caption: 'Seeker torpedoes vs. a cloaking raptor' },
   {

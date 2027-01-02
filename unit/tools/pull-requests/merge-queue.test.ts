@@ -653,10 +653,9 @@ function runTestsInside(t: TestContext): void {
  */
 function recordedBy(t: TestContext, body: string) {
   const tool = Object.fromEntries(
-    ['tools/testing/test.ts', 'tools/testing/unit-part.ts', 'tools/testing/deal.ts'].map((f) => [
-      f,
-      readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8'),
-    ]),
+    ['tools/testing/test.ts', 'tools/testing/unit-part.ts', 'tools/testing/deal.ts', 'unit/support/test-files.ts'].map(
+      (f) => [f, readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8')],
+    ),
   );
   const recorder = {
     'unit/src/gauntlet/gauntlet-fights.replays.test.ts': `import { test } from 'node:test';\nimport { writeFileSync } from 'node:fs';\ntest('every fight', () => { ${body} });\n`,

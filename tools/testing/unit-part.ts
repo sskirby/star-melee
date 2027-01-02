@@ -17,6 +17,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { run } from 'node:test';
 import { spec } from 'node:test/reporters';
+import { TEST_FILES } from '../../unit/support/test-files.ts';
 import { noted, shareOf } from './deal.ts';
 
 // (All in the folder this is run from, so that its test can give it a small one.)
@@ -32,8 +33,6 @@ const CI_CORES = 4;
 /** After this many seconds the files still running are named and stopped: before CI stops the machine (`timeout-minutes`), which says nothing. */
 const PATIENCE = 8 * 60;
 
-/** The unit and integration tests, all that need no browser. */
-export const TEST_FILES = '{unit,integration}/**/*.test.ts';
 export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
 /** Where the test files' processes leave the code that they compiled for each other. */
