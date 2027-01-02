@@ -26,7 +26,7 @@ type TextOf = (file: string) => string;
 
 const root = path.join(import.meta.dirname, '../..');
 
-interface Renaming {
+export interface Renaming {
   file: string;
   line: number;
   name: string;
