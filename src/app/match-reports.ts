@@ -65,8 +65,8 @@ export function nowIn(g: Game): GameNow {
   };
 }
 
-/** A match starts (here or online): count it, and start measuring how smoothly it draws. */
-export function countAndMeasure(g: Game): void {
+/** For a match that starts, here or online. What is measured is how smoothly it draws. */
+export function countAndStartMeasuring(g: Game): void {
   const mode = g.current!,
     who = whoPlays(g, mode.people()),
     quality = drawnAs(g);
@@ -113,8 +113,8 @@ function countArena(g: Game): void {
   if (g.arena.changing && g.mayChangeBody) countEvent('arena/changing');
 }
 
-/** The match being measured is over: send its numbers. */
-export function reportMeasured(g: Game, how: 'finished' | 'quit'): void {
+/** For the match that is over, if one is measured. */
+export function reportAndStopMeasuring(g: Game, how: 'finished' | 'quit'): void {
   if (g.matchStats) {
     reportMatch(g.matchStats, how);
     leaveTrail(`match ${how}`);

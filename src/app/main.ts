@@ -41,7 +41,7 @@ import { type ActionCue, Sound } from '../sound/audio.ts';
 import type { MusicPlace } from '../sound/music.ts';
 import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
 import { describeDevice, leaveTrail, reportError, reportPlayerProblem, tellOfGame } from '../telemetry/telemetry.ts';
-import { drawnAs, reportMeasured, nowIn, countAndMeasure, usageFromPage } from './match-reports.ts';
+import { drawnAs, reportAndStopMeasuring, nowIn, countAndStartMeasuring, usageFromPage } from './match-reports.ts';
 import { Rewatch } from './rewatch.ts';
 import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
@@ -644,10 +644,10 @@ export class Game extends MatchFlow {
 
   trackMatch(): void {
     this.endTracking('quit');
-    countAndMeasure(this);
+    countAndStartMeasuring(this);
   }
   endTracking(how: 'finished' | 'quit'): void {
-    reportMeasured(this, how);
+    reportAndStopMeasuring(this, how);
     this.endUsage({ finished: how === 'finished' });
   }
   usageFromPage(): FromPage {

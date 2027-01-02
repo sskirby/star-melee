@@ -19,7 +19,7 @@ const REROLLS = { most: 80, least: 5 };
 const REROLL_WORK = 260_000;
 export const rerollsOf = (hexes: number, places: number): number =>
   clamp(Math.floor(REROLL_WORK / (hexes * Math.max(1, places))), REROLLS.least, REROLLS.most);
-/** The same for who has found the wreck of the last ark. */
+/** Sets the draw of who has found the wreck of the last ark apart from those of the map. */
 const WRECK_SEED = 0x1a5a;
 
 /** What is the same in the state of every campaign that starts. */

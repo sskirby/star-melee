@@ -1,4 +1,4 @@
-// The map of a campaign (src/campaign/campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
+// The map of a campaign (src/campaign/campaign.ts, src/campaign/new-campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';

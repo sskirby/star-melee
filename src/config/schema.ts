@@ -4,7 +4,7 @@
 // has a type and a value the game can work with. Anything else is refused with an error
 // naming the field. (HTML is escaped as well; this is the first wall.)
 //
-// The schemas in schemas/ are made from the types in src/config/types.ts, src/config/abilities/
+// The schemas in schemas/ are made from the types in src/config/types.ts (with campaign-types.ts and mission-types.ts), src/config/abilities/
 // and src/config/sound-recipe.ts by `mise run docs` (tools/config-schemas.ts). This is a small checker for
 // the part of JSON Schema they use, rather than a library, for errors a player can act on.
 

@@ -1,7 +1,7 @@
 // What lies between the places of the campaign's map: stars, black holes, nebulas and the like (config/campaign.json,
 // `terrain`). Here is where it lies and how it drifts. The arena of a fight in it: src/fight-setup/fight-setting.ts. What it does to the ark is
 // in the rules of a turn (src/campaign/campaign.ts), and what to the Dominion's ships where they go (src/campaign/dominion.ts), by the fields
-// of `CampaignTerrain` (src/config/types.ts): to add a kind that does what others do already, the config is enough.
+// of `CampaignTerrain` (src/config/campaign-types.ts): to add a kind that does what others do already, the config is enough.
 
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from '../maths/hex.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
