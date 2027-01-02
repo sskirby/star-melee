@@ -441,7 +441,7 @@ test('back from online play the seats follow tweaks made there, but for a budget
   game.seating.stepBudget(PLAYER_2, 1);
   const chosen = game.seating.crowd[1].budget;
   p.goOnline();
-  const { teams } = game.ownConfig;
+  const { teams } = game.ownRuleset.rules;
   teams.defaultBudget = 120;
   game.leaveOnline();
   assert.deepEqual(budgets(game), [120, chosen, 120]);

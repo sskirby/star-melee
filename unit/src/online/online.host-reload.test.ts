@@ -24,6 +24,7 @@ import type { TweakFiles } from '../../../src/config/types.ts';
 import { budgets } from '../melee/seats.set-up.ts';
 import { sideNumber } from '../../../src/sim/world/sides.ts';
 import { PLAYER_1, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 
 beforeEach(() => {
   newPage();
@@ -479,7 +480,7 @@ test("what each player's team may cost outlasts the host's reload", async () => 
 
 test("what each player's team may cost also outlasts other rules that the host brings in after a reload", async () => {
   const r = await dearerThird();
-  r.host.useGameConfig({ ...r.host.config, game: { ...r.host.config.game } });
+  r.host.useRuleset(rulesetOf(r.host.config));
   assert.deepEqual(budgets(r.host), [60, 60, 65]);
 });
 

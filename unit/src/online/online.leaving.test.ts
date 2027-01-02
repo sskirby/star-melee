@@ -26,6 +26,7 @@ import { assertSays, assertStarts } from '../../support/says.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 import { HOST } from '../../../src/config/players.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 
 /** A duel whose connection has closed. */
 async function connectionClosed(): Promise<Room> {
@@ -756,7 +757,7 @@ async function watchingToLeave() {
 test('a guest that has to leave as the picker comes up with new tweaks takes them no further', async () => {
   const r = await room();
   leavesAtPicker(r.guest);
-  r.guest.online!.playWith({ ...shipped }, 'x', width(3000), true);
+  r.guest.online!.playWith(rulesetOf(shipped, width(3000), 'host'), { changed: true });
   assert.equal(r.guest.online, null);
   assert.notEqual(r.guest.toastText, 'The host changed the config tweaks.');
 });

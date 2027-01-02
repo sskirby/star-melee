@@ -287,7 +287,7 @@ test('tweaks that come during a match are left alone', async () => {
   const other = await tweaksMessage(width(3000));
   const r = await room(),
     session = r.guest.online!,
-    applied = mock.method(r.guest, 'useGameConfig');
+    applied = mock.method(r.guest, 'useRuleset');
   r.ready();
   const { hostTicks } = session;
   assert.ok(hostTicks);
@@ -304,7 +304,7 @@ test('tweaks that reach a spectator during a match are not loaded', async () => 
   const r = await watchedRoom();
   r.ready();
   const session = r.watchers[0].online!,
-    applied = mock.method(r.watchers[0], 'useGameConfig');
+    applied = mock.method(r.watchers[0], 'useRuleset');
   session.receive({ type: 'tweaks', files: width(3000), configVersion: CONFIG_VERSION, config: 'theirs' });
   assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
   r.run(150);

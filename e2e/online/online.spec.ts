@@ -654,11 +654,7 @@ test("the online status bar covers nothing on the match's screens", async ({ bro
   const host = await player(browser);
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
   await connect(host, guest);
-  await guest.page.waitForFunction(
-    () => window.starMelee.config.game !== window.starMelee.ownConfig.game,
-    null,
-    CONFIG_SWITCH,
-  );
+  await guest.page.waitForFunction(() => window.starMelee.ruleset.from === 'host', null, CONFIG_SWITCH);
   // A phone's pause, between-fights and result screens, on the guest's page alone.
   await guest.page.setViewportSize({ width: 844, height: 390 });
   await host.page.evaluate(() => window.starMelee.setMode('gauntlet'));

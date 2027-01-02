@@ -66,7 +66,6 @@ export interface OnlineRoom extends SeatingRoom {
     confirmed(ev: SimEvent): void;
   } | null;
   meleeNext: boolean;
-  hostTweaks?: number;
   begin(): void;
   localInput(): Input;
   close(): void;

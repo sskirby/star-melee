@@ -17,6 +17,7 @@ import {
   type ShipMarks,
 } from '../settings/settings.ts';
 import { SidePage } from './kit/side-page.tsx';
+import { tweaksMelee } from '../match/ruleset.ts';
 import { Button, cx, Section, Slider, SwitchButton } from './kit/ui-kit.tsx';
 
 type GameProps = { g: Game };
@@ -47,8 +48,8 @@ const mayEdit = (g: Game): boolean => g.decides;
 
 /** Whose tweaks are in use, if any are. (No one's own are after ?notweaks.) */
 const tweaksOf = (g: Game): 'host' | 'own' | null => {
-  const { online, tweaks } = g;
-  if (online?.hostTweaks) return 'host';
+  const { tweaks } = g;
+  if (hasHostsTweaks(g)) return 'host';
   if (tweaks.tweaksOff || !tweaks.tweaked) return null;
   return !playsAsHost(g) || Object.keys(tweaks.files ?? {}).some((file) => KEPT_BY_GUESTS.includes(file))
     ? 'own'
@@ -56,8 +57,10 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
 };
 
 /** A guest whose ships and rules differ from the host's plays with the host's. */
-const playsAsHost = ({ online, config, ownConfig }: Game): boolean =>
-  !!online && !online.isHost && config.game !== ownConfig.game;
+const playsAsHost = ({ ruleset }: Game): boolean => ruleset.from === 'host';
+
+/** ...and the host's are tweaked. */
+const hasHostsTweaks = (g: Game): boolean => playsAsHost(g) && tweaksMelee(g.ruleset);
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => {
@@ -324,7 +327,7 @@ function Tweaks({ g }: GameProps) {
 /** What the Settings say of the tweaks there are, '' if there are none. */
 function tweaksNote(g: Game): string {
   const { tweaked = 0, tweaksOff, saved } = g.tweaks;
-  if (g.online?.hostTweaks) return "You are playing with the host's tweaks.";
+  if (hasHostsTweaks(g)) return "You are playing with the host's tweaks.";
   if (!saved && !tweaked) return '';
   if (playsAsHost(g)) return "The ships and rules are the host's, not your own.";
   return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;

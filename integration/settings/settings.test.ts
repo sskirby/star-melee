@@ -5,6 +5,7 @@ import { openGame, savedKeys, type BareGame, paused } from '../support/bare-game
 import { changedSettings, setSetting, settings } from '../../src/settings/settings.ts';
 import type { ControlsConfig, TweakFiles } from '../../src/config/types.ts';
 import { PLAYER_2 } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 /** The buttons of a setting that are pressed. */
 const pressed = (p: BareGame, label: string): string[] =>
@@ -538,7 +539,7 @@ const PLAIN = ['Settings', false, false],
 function asGuest(p: BareGame, files: TweakFiles) {
   const { game } = p;
   p.goOnline(PLAYER_2);
-  game.online!.playWith(structuredClone(game.config), 'hash', files, false);
+  game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
   game.render();
 }
 

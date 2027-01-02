@@ -54,7 +54,7 @@
 
 import { loadConfig } from '../config/config.ts';
 import { unpackInput } from '../replay/packed-input.ts';
-import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } from '../config/tweaks.ts';
+import { tweakedReadJson, checkTweakFiles } from '../config/tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from '../config/migrations.ts';
 import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
 import { HostTicks, MAX_DELAY_TICKS, delayTicksFor, inputDelayFor } from './host-ticks.ts';
@@ -79,15 +79,15 @@ import { WorldFullError, type World } from '../sim/world/world.ts';
 import { OURS, type Side, starters, TEAMS, THEIRS } from '../sim/world/sides.ts';
 import { playerIds, seatNames, shipOf } from '../sim/world/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
-import { hashText, isInt, isNum } from '../maths/util.ts';
+import { isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';
 import { isMode, isOnlineMode, type Mode, type MatchMode } from '../config/modes.ts';
 import { CoopRun } from '../gauntlet/coop.ts';
-import { rulesHash } from '../gauntlet/gauntlet.ts';
-import { goalRules, LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
-import { missionRules, type MissionChoice } from '../fight-setup/missions.ts';
+import { LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
+import type { MissionChoice } from '../fight-setup/missions.ts';
 import type { RoomToReopen } from '../match/choices.ts';
 import type { Leaving } from '../match/match-flow.ts';
+import { rulesetHash, rulesetOf, sameRules, type Ruleset } from '../match/ruleset.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import type { DayRun } from '../leaderboard/day.ts';
@@ -114,7 +114,7 @@ import type { DuelResult } from '../fight-setup/teams.ts';
 import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from '../match/tally.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { Recording } from '../replay/replay.ts';
-import type { Config, DelayTuning, Input, TweakFiles } from '../config/types.ts';
+import type { DelayTuning, Input } from '../config/types.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
 import {
   HOST,
@@ -282,12 +282,10 @@ export class OnlineSession {
   readonly pace: Pacing;
   /** Seconds of the match played in the last frame. */
   played = 0;
-  /** Hash of the game, ship and team config in use: both sides must match. */
-  configHash: string;
+  /** What we play by, as we last told the others. */
+  ruleset: Ruleset;
   /** Host: the config the guest last said it plays with (its hello); a match starts only once it is ours. */
   guestConfig = '';
-  /** Guest playing with the host's tweaks: how many files they change (not counting what only the host uses, such as its controls). */
-  hostTweaks?: number;
   /** Guest and spectators: the number the tweaks last loaded came with, for our hello. */
   tweaksLoaded = 0;
   /** Guest and spectators: playing with the host's config (theirs matched, or its tweaks are loaded). */
@@ -374,7 +372,12 @@ export class OnlineSession {
     this.me = this.flies = me;
     this.asWatcher = me === SPECTATOR;
     this.code = code;
-    this.configHash = configHash(game.config);
+    this.ruleset = game.ruleset;
+  }
+
+  /** The fingerprint of what we play by: everyone in the room must come to the same. */
+  get configHash(): string {
+    return rulesetHash(this.ruleset);
   }
 
   /** Player `p`, as the others call them. */
@@ -1567,7 +1570,7 @@ export class OnlineSession {
     this.tweaksSent.set(ch, { config: this.configHash, n });
     ch.send({
       type: 'tweaks',
-      files: this.game.tweaks.files ?? {},
+      files: this.ruleset.files,
       configVersion: CONFIG_VERSION,
       config: this.configHash,
       n,
@@ -1581,8 +1584,8 @@ export class OnlineSession {
    */
   configChanged(): void {
     const g = this.game;
-    if (!this.isHost || g.online !== this || configHash(g.config) === this.configHash) return; // nothing changed for the game
-    this.configHash = configHash(g.config);
+    if (!this.isHost || g.online !== this || sameRules(g.ruleset, this.ruleset)) return;
+    this.ruleset = g.ruleset;
     this.guestConfig = ''; // only a hello sent after these tweaks counts
     for (const p of g.picks) p.ready = false;
     this.sendTweaks(this.link);
@@ -2087,18 +2090,18 @@ export class OnlineSession {
    */
   useHostTweaks({ files: sent, configVersion, config, n: number }: Came<'tweaks'>): void {
     const changed = this.settled, // the host changed them after we joined
-      loaded = this.loadTweaks(sent, configVersion),
-      hash = loaded ? configHash(loaded.config) : '';
+      ruleset = this.loadTweaks(sent, configVersion),
+      isTheirs = !!ruleset && rulesetHash(ruleset) === config;
     this.tweaksLoaded = isInt(number) ? number : 0;
-    if (this.mixed && hash !== config)
+    if (this.mixed && !isTheirs)
       this.endMixed(); // that is why
-    else if (!loaded) this.leaveOverTweaks('tweaks');
-    else if (hash === config) this.playWith(loaded.config, hash, loaded.files, changed);
+    else if (!ruleset) this.leaveOverTweaks('tweaks');
+    else if (isTheirs) this.playWith(ruleset, { changed });
     else this.leaveOverTweaks('config');
   }
 
   /** Guest or spectator: the game's own files with these tweaks of the host's on top, or null if they can't be used. */
-  private loadTweaks(sent: unknown, configVersion: unknown): { config: Config; files: TweakFiles } | null {
+  private loadTweaks(sent: unknown, configVersion: unknown): Ruleset | null {
     const g = this.game;
     try {
       // Treat the host's tweaks like an imported file: checked shape, then loaded through the
@@ -2109,10 +2112,14 @@ export class OnlineSession {
       if (newer) throw new Error('tweaks from a newer build');
       if (older) throw new Error('tweaks of no version, or too old a one');
       const readJson = tweakedReadJson(g.readJson, files);
-      // Sound and connection settings stay our own (Game.useGameConfig), whatever the host has.
+      // Sound and connection settings stay our own (Ruleset), whatever the host has.
       const { sound, net } = g.config,
         own: Record<string, unknown> = { 'config/sound.json': sound, 'config/net.json': net };
-      return { config: loadConfig((path) => own[path] ?? readJson(path)), files };
+      return rulesetOf(
+        loadConfig((path) => own[path] ?? readJson(path)),
+        files,
+        'host',
+      );
     } catch (err) {
       console.error(asReported(err)); // (Sentry keeps what the console says, to send with a report)
       return null;
@@ -2131,12 +2138,11 @@ export class OnlineSession {
     this.game.leaveOnline({ reason, reload: why === 'config', ...this.mayReturn });
   }
 
-  /** Guest or spectator: switch to the host's config, with these of its tweaks, and say so. `changed`: we were already playing with an earlier one. */
-  playWith(config: Config, hash: string, files: TweakFiles, changed: boolean): void {
+  /** Guest or spectator: switch to what the host plays by, and say so. `changed`: we were already playing with an earlier one. */
+  playWith(ruleset: Ruleset, { changed }: { changed: boolean }): void {
     const g = this.game;
-    this.hostTweaks = countFightFiles(files) || Number(tweaksMissions(files));
-    g.useGameConfig({ ...config, tweaks: countFightFiles(files) });
-    this.configHash = hash;
+    g.useRuleset(ruleset);
+    this.ruleset = ruleset;
     this.settled = true;
     this.sayHello(); // before our pick (showMenu), so the host counts it
     g.showMenu();
@@ -3173,11 +3179,6 @@ function howTheyLeave({ closing, stopped }: Came<'bye'>): string {
 
 /** The mode to tell the other side. (connectOnline sees to it that it is one to play online.) */
 const matchMode = ({ mode }: Pick<OnlineGame, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');
-
-/** Fingerprint of the config both sides must share. */
-function configHash(config: Pick<Config, 'teams' | 'campaign' | 'missions'> & Parameters<typeof rulesHash>[0]): string {
-  return hashText(JSON.stringify([rulesHash(config), config.teams, missionRules(config), goalRules(config.missions)]));
-}
 
 /** The limit that the game went over, if that is what this error is about. */
 function limitOver(err: unknown): 'things' | 'time' | null {

@@ -3,7 +3,7 @@
 // starts nothing, so the integration tests can run it in Node too (integration/support/bare-game.ts).
 
 import { loadConfig } from '../config/config.ts';
-import { countFightFiles, tweakedReadJson } from '../config/tweaks.ts';
+import { tweakedReadJson } from '../config/tweaks.ts';
 import { sendOnlineStep, sendUsage } from './usage-sender.ts';
 import { OnlineLog, type NotedStep } from '../online/online-log.ts';
 import { OnlineSession } from '../online/online.ts';
@@ -45,6 +45,7 @@ import { drawnAs, reportAndStopMeasuring, nowIn, countAndStartMeasuring, usageFr
 import { Rewatch } from './rewatch.ts';
 import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
+import { rulesetOf } from '../match/ruleset.ts';
 import { MatchFlow, type HeldAction, type Overlay, type TweakInfo } from '../match/match-flow.ts';
 import { COOP_SIDES } from '../gauntlet/coop.ts';
 import { Portraits } from '../render/models/portraits.ts';
@@ -467,7 +468,7 @@ export class Game extends MatchFlow {
     return {
       root: $('#tweaks'),
       readJson: (path) => this.readJson(path),
-      ships: this.ownConfig.ships,
+      ships: this.ownRuleset.rules.ships,
       apply: (files) => this.applyTweaks(files),
       onNewShip: (id) => this.pickNewShip(id),
       onChange: () => {
@@ -564,16 +565,8 @@ export class Game extends MatchFlow {
     const loaded = loadConfig(tweakedReadJson(this.readJson, files));
     const n = Object.keys(files).length;
     this.tweaks = { ...this.tweaks, files, tweaked: n, tweaksOff: false, saved: n };
-    this.ownConfig = {
-      game: loaded.game,
-      ships: loaded.ships,
-      teams: loaded.teams,
-      gauntlet: loaded.gauntlet,
-      campaign: loaded.campaign,
-      missions: loaded.missions,
-      tweaks: countFightFiles(files),
-    };
-    this.useGameConfig(this.ownConfig);
+    this.ownRuleset = rulesetOf(loaded, files);
+    this.useRuleset(this.ownRuleset);
     if (this.editor) this.editor.edits.ships = loaded.ships;
     const { waiting, otherIs } = this.online!;
     this.online!.configChanged();

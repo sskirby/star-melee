@@ -79,6 +79,7 @@ What the matchmaking server is (`BrokerState`), and the names under which events
 |---|---|---|
 | conflict | What the player and a file they import both changed, each to something else | clash |
 | version | What one side makes of it (`Versions`) | |
+| ruleset | What is played by, with the tweaks in it and whose it is (`Ruleset`, `src/match/ruleset.ts`): `game.ruleset`. `config` is all of the files, a player's own sound and connection too | |
 | waiting | Of an import whose conflicts are not settled yet (`WaitingImport`) | |
 
 ## Drawing (`src/render/`)

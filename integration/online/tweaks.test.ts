@@ -507,11 +507,11 @@ test("the editor's list has the new name of a ship that the host has renamed", a
 test('fights under what the host has saved count as tweaked, also once it has left the room', async () => {
   const { p } = await hosting(),
     { game } = p;
-  assert.equal(game.tweaksInUse, 0);
+  assert.equal(game.fightTweaked, 'no');
   game.applyTweaks({ [TALON]: { crew: 30 } });
-  assert.equal(game.tweaksInUse, 1);
+  assert.equal(game.fightTweaked, 'yes');
   game.leaveOnline();
-  assert.equal(game.tweaksInUse, 1);
+  assert.equal(game.fightTweaked, 'yes');
 });
 
 test('a host who came without its tweaks plays with what it saves, and the settings say so', async () => {

@@ -42,6 +42,7 @@ import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
 import { ReadyKeys } from './ready-keys.ts';
+import { rulesetOf, tweaksCampaigns, tweaksFights, tweaksMelee, type Ruleset } from './ruleset.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
@@ -57,7 +58,6 @@ import { resultOf } from '../fight-setup/teams.ts';
 import type { MatchStats } from '../telemetry/telemetry.ts';
 import { newId } from '../maths/util.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
-import { countFightFiles, tweaksCampaign, tweaksMissions } from '../config/tweaks.ts';
 import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { ActionCue } from '../sound/audio.ts';
 import type { Keyboard } from '../settings/input.ts';
@@ -138,9 +138,6 @@ export interface Leaving {
 
 /** Who flies a ship: the person with the keys of player `human`, or the computer. A target is flown by nobody, and neither is a ship that a player lost and won't get another for. */
 export type Controller = { human: PlayerNumber } | { ai: AIPilot } | { target: true };
-/** `tweaks`: how many tweaked files they come from (countFightFiles). */
-export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> &
-  Partial<Pick<Config, 'gauntlet' | 'campaign' | 'missions'>> & { tweaks?: number };
 
 /** What else a fight starts with than who sits where. */
 export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxThings'> {
@@ -171,9 +168,10 @@ export abstract class MatchFlow {
   readJson: ReadJson = readShipped;
   config: Config;
   tweaks: TweakInfo;
-  ownConfig: GameFiles;
-  /** How many tweaked files the rules, ships and teams in use come from (online, the host's). */
-  tweaksInUse: number;
+  /** What is played by: `config` has these rules. Online a guest's is the host's, unless theirs comes to the same. */
+  ruleset: Ruleset;
+  /** What this player plays by when it isn't the host's. */
+  ownRuleset: Ruleset;
   state: GameState = 'menu';
   world: Fight | null = null;
   controllers: Controller[] = [];
@@ -271,16 +269,7 @@ export abstract class MatchFlow {
   constructor(config: Config, tweaks: TweakInfo = {}) {
     this.config = config;
     this.tweaks = tweaks;
-    this.tweaksInUse = countFightFiles(tweaks.files);
-    this.ownConfig = {
-      game: config.game,
-      ships: config.ships,
-      teams: config.teams,
-      gauntlet: config.gauntlet,
-      campaign: config.campaign,
-      missions: config.missions,
-      tweaks: this.tweaksInUse,
-    }; // put back after playing with the host's tweaks
+    this.ruleset = this.ownRuleset = rulesetOf(config, tweaks.files);
     this.pair = BOTH_PLAYERS.map((i) => ({ ...this.firstChoice(i), team: [], filter: '' }));
     this.drawn = this.picks.map(() => this.randomShip());
     this.restoreChoices();
@@ -442,15 +431,13 @@ export abstract class MatchFlow {
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */
   get fightTweaked(): 'yes' | 'no' {
     const {
-      tweaks: { files },
+      ruleset,
       mode,
-      online,
       seating: { inMission, hasGoal },
     } = this;
-    // (A guest's own tweaks aren't in use.)
-    return this.tweaksInUse ||
-      (mode === 'campaign' && tweaksCampaign(files)) ||
-      ((inMission || hasGoal) && (online && !online.isHost ? online.hostTweaks : tweaksMissions(files)))
+    return tweaksFights(ruleset) ||
+      (mode === 'campaign' && tweaksCampaigns(ruleset)) ||
+      ((inMission || hasGoal) && tweaksMelee(ruleset))
       ? 'yes'
       : 'no';
   }
@@ -946,27 +933,11 @@ export abstract class MatchFlow {
     if (settledOn != null) this.online!.gauntlet.choose(settledOn); // (takes it back)
   }
 
-  /** Switch the game rules and ships (online guests play with the host's tweaks). */
-  useGameConfig({
-    game,
-    ships,
-    teams,
-    gauntlet = this.config.gauntlet,
-    campaign = this.config.campaign,
-    missions = this.config.missions,
-    tweaks = 0,
-  }: GameFiles): void {
-    if (
-      game === this.config.game &&
-      ships === this.config.ships &&
-      teams === this.config.teams &&
-      gauntlet === this.config.gauntlet &&
-      campaign === this.config.campaign &&
-      missions === this.config.missions
-    )
-      return;
-    this.config = { ...this.config, game, ships, teams, gauntlet, campaign, missions };
-    this.tweaksInUse = tweaks;
+  /** Play by this one from now on. */
+  useRuleset(ruleset: Ruleset): void {
+    if (ruleset === this.ruleset) return;
+    this.ruleset = ruleset;
+    this.config = { ...this.config, ...ruleset.rules };
     this.rulesChanged();
     this.world = null;
     this.recording = this.resultWorld = null;
@@ -974,7 +945,7 @@ export abstract class MatchFlow {
     this.enter(null); // its ships may not exist in this config
     if (!this.online) this.campaign.read();
     for (const p of [...this.pair, ...this.seating.crowd])
-      if (p.ship !== RANDOM_SHIP && !this.shipById(p.ship)) p.ship = ships[0].id;
+      if (p.ship !== RANDOM_SHIP && !this.shipById(p.ship)) p.ship = ruleset.rules.ships[0].id;
     this.seating.configChanged();
     this.render();
   }
@@ -1482,9 +1453,7 @@ export abstract class MatchFlow {
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
     if (me === PLAYER_2 && !this.online) this.giveNewGuestFirstShip();
-    const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
     this.online = this.newRoom(link, me, code);
-    if (me !== HOST) this.online.hostTweaks = hostTweaks;
   }
 
   /** A guest flies player 2's ship. If that is still a new player's first opponent, which is saved with any other change to the menu, they get a new player's own ship. */
@@ -1599,9 +1568,8 @@ export abstract class MatchFlow {
     this.fightCrowd = null;
     this.showArena(loadArena().arena); // the other player's pick was only for playing together
     if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
-    // A guest who played with the host's config goes back to their own.
-    if (this.config.game !== this.ownConfig.game) {
-      this.useGameConfig(this.ownConfig);
+    if (this.ruleset !== this.ownRuleset) {
+      this.useRuleset(this.ownRuleset);
       if (quiet) this.startDemo();
     }
     if (o) this.campaign.read(); // (a host may have tweaked their own config)

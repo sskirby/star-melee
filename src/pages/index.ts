@@ -76,7 +76,7 @@ async function boot() {
     // The player's own tweaks are only to blame if they are in use, and not the host's.
     game.start(
       (err) =>
-        showFatal(err, game.tweaks.tweaked && game.config.game === game.ownConfig.game ? store : null, {
+        showFatal(err, game.tweaks.tweaked && game.ruleset === game.ownRuleset ? store : null, {
           title: 'The game stopped',
         }),
       clearStarting,

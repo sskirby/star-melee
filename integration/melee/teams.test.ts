@@ -23,6 +23,7 @@ import { teams } from '../support/melee-game.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
 import { BLUE_TEAM, ORANGE_TEAM, type Side } from '../../src/sim/world/sides.ts';
 import { PLAYER_1, PLAYER_2, playerNumber, SPECTATOR } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 const panels = (p: BareGame) => p.all('data-side="').map(words);
 const pilots = (p: BareGame) => p.all('data-player="').map(words);
@@ -260,7 +261,7 @@ test('new tweaks leave both teams with ships that are there, within the new budg
   const { game } = await teams(),
     { config } = game,
     few = config.ships.slice(0, 6);
-  game.useGameConfig({ ...config, ships: few, teams: { ...config.teams, defaultBudget: 80 } });
+  game.useRuleset(rulesetOf({ ...config, ships: few, teams: { ...config.teams, defaultBudget: 80 } }));
   assert.deepEqual(
     game.seating.fleets.map((f) => f.budget),
     [160, 160],
@@ -841,7 +842,7 @@ test("a guest shows no fleet with a ship that the host's new rules lack", async 
   const r = await online(2),
     { ships } = r.guest.config,
     [[lost]] = r.guest.seating.fleets.map((f) => f.team);
-  r.guest.useGameConfig({ ...r.guest.config, ships: ships.filter((s) => s.id !== lost) });
+  r.guest.useRuleset(rulesetOf({ ...r.guest.config, ships: ships.filter((s) => s.id !== lost) }, {}, 'host'));
   assert.deepEqual(r.guest.seating.fleets[0].team, []);
 });
 
