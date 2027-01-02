@@ -232,7 +232,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
         () =>
           h.evaluate(() => {
             const o = window.starMelee.online!;
-            return o.guestConfig === o.fingerprint;
+            return o.otherHasOurRules;
           }),
         CONFIG_SWITCH,
       )
@@ -798,7 +798,7 @@ test("while the other player's game has gone quiet, the ships standing still mak
 const silentFor = (p: Player, seconds: number) =>
   p.page.evaluate((s) => {
     const k = window.starMelee;
-    k.online!.heard = performance.now() - s * 1000;
+    k.online!.other.heard = performance.now() - s * 1000;
     k.tick(1 / 60);
   }, seconds);
 const pauseTheMatch = (p: Player) =>

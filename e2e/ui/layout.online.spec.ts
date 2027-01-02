@@ -88,7 +88,7 @@ onEachDevice(({ device, look, soundOn }) => {
       const g = window.starMelee;
       g.config.net.connectTimeoutSeconds = 20;
       g.online!.pace.stalled = g.online!.pace.waitShown = 5;
-      g.online!.heard = performance.now() - 5000;
+      g.online!.other.heard = performance.now() - 5000;
       g.render();
     });
   /** The duel, and then with the other player's keys not coming. */

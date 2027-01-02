@@ -968,10 +968,11 @@ async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof mele
     o = r.host.online!;
   r.host.setMode('duel');
   r.settle();
-  o.guestConfig = '';
+
+  o.other.helloCame({ type: 'hello', config: 'not ours yet', n: 0 });
   r.host.setMode('melee');
   r.settle();
-  o.guestConfig = o.fingerprint;
+  o.other.helloCame({ type: 'hello', config: o.fingerprint, n: 0 });
   o.melee!.arrived(r.hostLink);
   r.settle();
   return r;

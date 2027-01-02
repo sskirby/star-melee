@@ -238,7 +238,7 @@ async function nextJoined() {
   const next = await browser();
   r.join(next);
   r.settleTo(
-    () => next.online?.settled === true && r.host.online!.guestConfig === r.host.online!.fingerprint,
+    () => next.online?.settled === true && r.host.online!.otherHasOurRules,
     "the next guest has the host's config",
   );
   return { ...waiting, next };
@@ -590,7 +590,7 @@ async function joinedAtResult() {
     { r } = left;
   const next = await browser();
   r.join(next);
-  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the next guest is in');
+  r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is in');
   return { ...left, next };
 }
 /** ...and they played a duel, whose result was up when the host left. `host`: its session. */

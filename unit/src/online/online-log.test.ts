@@ -389,7 +389,7 @@ test('a fight resumed while the other player looks elsewhere is not stuck', asyn
 async function neverBegins(): Promise<Room> {
   const r = await room();
   for (const pick of r.host.picks) pick.ready = true;
-  r.host.online!.guestConfig = '';
+  r.host.online!.other.helloCame({ type: 'hello', config: 'another', n: 0 });
   return r;
 }
 

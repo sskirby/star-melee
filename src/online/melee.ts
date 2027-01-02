@@ -140,8 +140,8 @@ export class MeleeRoom {
 
   /** Everyone at the other end of a channel, with a seat or not, who plays by our config. */
   private *everyone(): Generator<Channel> {
-    const { link, linkLost, guestConfig, fingerprint, spectators } = this.session;
-    if (!linkLost && guestConfig === fingerprint) yield link;
+    const { link, linkLost, otherHasOurRules, spectators } = this.session;
+    if (!linkLost && otherHasOurRules) yield link;
     for (const sp of spectators) if (sp.ready) yield sp.ch;
   }
 
@@ -172,10 +172,10 @@ export class MeleeRoom {
    * it is somebody else, from another tab of the same browser: `seatLate`.
    */
   maybeSeated(ch: Channel): boolean {
-    const { session } = this;
+    const { session } = this,
+      came = session.peerAt(ch)?.came ?? -Infinity;
     return (
-      !!ch.token &&
-      this.seats.some((s) => s.ch && s.token === ch.token && session.heardFrom(s.ch) <= session.cameAt(ch))
+      !!ch.token && this.seats.some((s) => s.ch && s.token === ch.token && (session.peerAt(s.ch)?.heard ?? 0) <= came)
     );
   }
 
@@ -239,7 +239,9 @@ export class MeleeRoom {
   arrived(ch: Channel): void {
     const { session } = this;
     if (this.seatOf(ch) < 0 && ch.token) {
-      const i = playerNumber(this.seats.findIndex((s) => s.token === ch.token && (!s.ch || session.quiet(s.ch))));
+      const i = playerNumber(
+        this.seats.findIndex((s) => s.token === ch.token && (!s.ch || (session.peerAt(s.ch)?.isSilent ?? true))),
+      );
       if (i >= 0) {
         this.takeOver(i, ch);
         return;

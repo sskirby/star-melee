@@ -101,7 +101,7 @@ async function stalled(seconds: number) {
 
 /** The guest was last heard from this long ago. */
 function silentFor(p: BareGame, seconds: number): void {
-  p.game.online!.heard = performance.now() - seconds * 1000;
+  p.game.online!.other.heard = performance.now() - seconds * 1000;
   p.tick();
 }
 

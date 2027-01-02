@@ -69,6 +69,7 @@ VARIABLES st, m, k, ready, seen, wover, drift, drifts,
           hcfg,    \* the host's config: 0 or 1
           gcfg,    \* the config the guest plays with
           acked,   \* the config the guest last said it has (its hello), as the host knows it
+          told,    \* how often the host sent this guest its tweaks, which a hello names too (Peer.helloCame)
           tweaks,  \* times the host saved tweaks
           mixed,   \* a match began on the guest's screen under another config than the host's
           editing, \* the host has the config editor open
@@ -85,7 +86,7 @@ VARIABLES st, m, k, ready, seen, wover, drift, drifts,
           cover,   \* host: the computer flies for the guest
           odd      \* a "choose" or "fight" came to a guest that could do nothing with it
 
-cfgVars == <<hcfg, gcfg, acked, tweaks, mixed, editing, opens>>
+cfgVars == <<hcfg, gcfg, acked, told, tweaks, mixed, editing, opens>>
 lvlVars == <<lvl, levels, nth, undone>>
 runVars == <<pk, tk, cover, odd>>
 vars == <<st, m, k, ready, seen, wover, drift, drifts,
@@ -106,7 +107,7 @@ Init ==
   /\ toggles = 0
   /\ chan = [c \in {"HG", "GH"} |-> <<>>]
   /\ stale = FALSE
-  /\ hcfg = 0 /\ gcfg = 0 /\ acked = 0 /\ tweaks = 0 /\ mixed = FALSE
+  /\ hcfg = 0 /\ gcfg = 0 /\ acked = 0 /\ told = 0 /\ tweaks = 0 /\ mixed = FALSE
   /\ editing = FALSE /\ opens = 0
   /\ lvl = [p \in Ps |-> 0] /\ levels = 0 /\ nth = [p \in Ps |-> 0] /\ undone = FALSE
   /\ held = None
@@ -253,7 +254,7 @@ OpenEditor ==
   /\ ready' = [ready EXCEPT ![H] = FALSE]
   /\ chan' = Push(chan, H, [type |-> "pick", ready |-> FALSE, round |-> m[H], cfg |-> hcfg, lvl |-> lvl[H]])
   /\ UNCHANGED <<m, k, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
-                 hcfg, gcfg, acked, tweaks, mixed>>
+                 hcfg, gcfg, acked, told, tweaks, mixed>>
 
 (* Save & apply (Game.applyTweaks, OnlineSession.rulesetChanged): nobody is ready any more, only a
    hello sent after these tweaks counts, and the guest gets them. (A save that the game refuses, or that
@@ -262,10 +263,10 @@ SaveTweaks ==
   /\ editing /\ tweaks < MaxTweaks
   /\ tweaks' = tweaks + 1
   /\ hcfg' = 1 - hcfg   \* two configs, so the host can also go back to the one before
-  /\ acked' = NoCfg
+  /\ acked' = NoCfg /\ told' = told + 1
   /\ ready' = [ready EXCEPT ![H] = FALSE]
   /\ seen' = [seen EXCEPT ![H].r = FALSE]
-  /\ chan' = Push(Push(chan, H, [type |-> "tweaks", cfg |-> 1 - hcfg]), H,
+  /\ chan' = Push(Push(chan, H, [type |-> "tweaks", cfg |-> 1 - hcfg, n |-> told + 1]), H,
                   [type |-> "pick", ready |-> FALSE, round |-> m[H], cfg |-> 1 - hcfg, lvl |-> lvl[H]])
   /\ UNCHANGED <<st, m, k, wover, drift, drifts, fate, result, grace, toggles, stale,
                  gcfg, mixed, editing, opens>>
@@ -276,7 +277,7 @@ CloseEditor ==
   /\ ready' = [ready EXCEPT ![H] = FALSE]
   /\ chan' = Push(chan, H, [type |-> "pick", ready |-> FALSE, round |-> m[H], cfg |-> hcfg, lvl |-> lvl[H]])
   /\ UNCHANGED <<st, m, k, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
-                 hcfg, gcfg, acked, tweaks, mixed, opens>>
+                 hcfg, gcfg, acked, told, tweaks, mixed, opens>>
 
 (* The guest begins match `msg`: beginMatch, whatever it was doing. *)
 GuestBegin(msg) ==
@@ -292,10 +293,10 @@ GuestBegin(msg) ==
   /\ held' = None
   /\ lvl' = [lvl EXCEPT ![G] = msg.lvl]   \* the host's, for this match
 
-(* Guest: tweaks have come, for the config `cfg` (useHostTweaks). It switches to them, says hello with
+(* Guest: tweaks have come, for the config `cfg`, the `n`th sent to it (useHostTweaks). It switches to them, says hello with
    them and goes back to the picker (unready). `c` is the queues as they stand. *)
-GuestTweaks(cfg, c) ==
-  LET c1 == Push(c, G, [type |-> "hello", cfg |-> cfg]) IN
+GuestTweaks(cfg, n, c) ==
+  LET c1 == Push(c, G, [type |-> "hello", cfg |-> cfg, n |-> n]) IN
   /\ chan' = Push(c1, G, [type |-> "pick", ready |-> FALSE, round |-> m[G], cfg |-> cfg, lvl |-> lvl[G]])
   /\ gcfg' = cfg
   /\ st' = [st EXCEPT ![G] = "menu"]
@@ -349,7 +350,7 @@ Drop ==
   /\ UNCHANGED <<cover, odd>>
   /\ gcfg' \in {0, 1}
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [nth EXCEPT ![G] = 0]
-  /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, tweaks, mixed, editing, opens, levels, undone>>
+  /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, told, tweaks, mixed, editing, opens, levels, undone>>
 
 (* The host's page reloads in the middle of a match, whether the guest is there or not. It keeps the match as it stands, with what the
    host had settled on, and forgets the rest: all it knew of the guest, whose seat it keeps (OnlineSession.restore). The guest is on its way back, as after Drop. *)
@@ -362,7 +363,7 @@ Reload ==
   /\ grace' = [p \in Ps |-> FALSE]
   /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
   /\ pk' = [p \in Ps |-> IF p = H THEN <<pk[H][1], 0>> ELSE <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<>>]] /\ cover' = FALSE
-  /\ gcfg' \in {0, 1} /\ acked' = NoCfg
+  /\ gcfg' \in {0, 1} /\ acked' = NoCfg /\ told' = 0
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
   /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, opens, levels, undone>>
 
@@ -377,9 +378,9 @@ Hold ==
 (* The guest has its seat back (OnlineSession.guestBack), and says hello, and what it has picked. *)
 Return ==
   /\ link = "kept" /\ link' = "back"
-  /\ acked' = NoCfg /\ nth' = [nth EXCEPT ![H] = 0]
+  /\ acked' = NoCfg /\ told' = 0 /\ nth' = [nth EXCEPT ![H] = 0]
   /\ chan' = [c \in {"HG", "GH"} |-> IF c = "HG" THEN <<>> ELSE
-                <<[type |-> "hello", cfg |-> gcfg], [type |-> "pick", ready |-> FALSE, round |-> 0, cfg |-> gcfg, lvl |-> lvl[G]]>>]
+                <<[type |-> "hello", cfg |-> gcfg, n |-> 0], [type |-> "pick", ready |-> FALSE, round |-> 0, cfg |-> gcfg, lvl |-> lvl[G]]>>]
   /\ UNCHANGED <<st, m, k, ready, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
                  hcfg, gcfg, tweaks, mixed, editing, opens, lvl, levels, undone, held, drops, runVars>>
 
@@ -393,6 +394,10 @@ Game(c) ==
   IN IF pk[H][1] # 0 THEN Push(c2, H, [type |-> "choose", k |-> Taken(H), pick |-> pk[H][1]])
      ELSE c2
 
+(* Host: the config that this hello says the guest has. One from before the host's latest tweaks reached it names what it is
+   about to leave, though the host may be back on it. *)
+Says(hello) == IF hello.n = told THEN hello.cfg ELSE NoCfg
+
 (* Someone has the seat, so messages go both ways. *)
 Seated == link \in {"up", "back"}
 (* The guest was lost, but the host played its match to the end before it noticed: there is none to come back to. *)
@@ -400,12 +405,12 @@ LostLate == st[H] = "over" /\ (link = "down" \/ cover) \* (or the computer has f
 
 Receive(p) ==
   /\ Seated
-  /\ link' = IF p = H /\ link = "back" /\ chan["GH"] # <<>> /\ Head(chan["GH"]).type = "hello" /\ Head(chan["GH"]).cfg = hcfg THEN "up" ELSE link
+  /\ link' = IF p = H /\ link = "back" /\ chan["GH"] # <<>> /\ Head(chan["GH"]).type = "hello" /\ Says(Head(chan["GH"])) = hcfg THEN "up" ELSE link
   /\ chan[In(p)] # <<>>
   /\ LET msg == Head(chan[In(p)]) IN
        CASE msg.type \in {"choose", "fight"} -> UNCHANGED cover
          \* (Game: the guest has its ship back, and settles on something itself.)
-         [] msg.type = "hello" /\ link = "back" /\ msg.cfg = hcfg -> cover' = FALSE /\ pk' = [pk EXCEPT ![H][2] = 0] /\ UNCHANGED <<tk, odd>>
+         [] msg.type = "hello" /\ link = "back" /\ Says(msg) = hcfg -> cover' = FALSE /\ pk' = [pk EXCEPT ![H][2] = 0] /\ UNCHANGED <<tk, odd>>
          [] msg.type = "match" -> pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = msg.tk] /\ UNCHANGED <<cover, odd>>
          [] OTHER -> UNCHANGED runVars
   /\ LET msg == Head(chan[In(p)])
@@ -431,7 +436,7 @@ Receive(p) ==
                /\ IF msg.cfg = gcfg /\ st[G] \in {"menu", "over"}
                   THEN UNCHANGED gcfg /\ GuestBegin(msg)
                   ELSE UNCHANGED <<st, m, k, ready, seen, wover, grace, drift, gcfg, mixed, lvl, held>>
-               /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, tweaks, editing, opens, levels, nth, undone>>
+               /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, told, tweaks, editing, opens, levels, nth, undone>>
           [] msg.type \in {"duel", "over"} ->  \* guest: the host's word on how the duel or match ended
                /\ chan' = c1
                /\ IF st[G] = "playing" /\ msg.m = m[G] /\ (msg.type = "over" \/ msg.k = k[G])
@@ -467,21 +472,23 @@ Receive(p) ==
                /\ result' = IF msg.between THEN [result EXCEPT ![G][<<msg.m, msg.k>>] = msg.w] ELSE result
                /\ mixed' = (mixed \/ gcfg # msg.cfg)
                /\ lvl' = [lvl EXCEPT ![G] = msg.lvl]
-               /\ UNCHANGED <<drift, drifts, fate, toggles, stale, hcfg, gcfg, acked, tweaks, editing, opens,
+               /\ UNCHANGED <<drift, drifts, fate, toggles, stale, hcfg, gcfg, acked, told, tweaks, editing, opens,
                               levels, nth, undone, held>>
           [] msg.type = "tweaks" ->  \* guest: plays with them at once (during a match it ignores them)
                /\ IF st[G] \in {"menu", "over"}
-                  THEN GuestTweaks(msg.cfg, c1)
+                  THEN GuestTweaks(msg.cfg, msg.n, c1)
                   ELSE chan' = c1 /\ UNCHANGED <<st, ready, gcfg, held>>
                /\ UNCHANGED <<m, k, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
-                              hcfg, acked, tweaks, mixed, editing, opens, lvlVars>>
-          [] msg.type = "hello" ->   \* host: the guest's config. If it isn't ours, our newer tweaks are already on their way (sendTweaks).
+                              hcfg, acked, told, tweaks, mixed, editing, opens, lvlVars>>
+          [] msg.type = "hello" ->   \* host: the guest's config. If it isn't ours, our newer tweaks are already on their way, unless it is back (sendTweaks).
                \* If it is, the host says its pick again: the guest checked the last one by the config it had then.
-               /\ acked' = msg.cfg
-               /\ chan' = IF link = "back" THEN (IF msg.cfg = hcfg THEN Game(c1) ELSE Push(c1, H, [type |-> "tweaks", cfg |-> hcfg]))
-                          ELSE IF msg.cfg = hcfg /\ st[H] \in {"menu", "over"}
+               /\ acked' = Says(msg)
+               /\ chan' = IF link = "back" /\ Says(msg) = hcfg THEN Game(c1)
+                          ELSE IF Says(msg) # hcfg /\ told = 0 THEN Push(c1, H, [type |-> "tweaks", cfg |-> hcfg, n |-> 1])
+                          ELSE IF Says(msg) = hcfg /\ st[H] \in {"menu", "over"}
                           THEN Push(c1, H, [type |-> "pick", ready |-> ready[H], round |-> m[H], cfg |-> hcfg, lvl |-> lvl[H]])
                           ELSE c1
+               /\ told' = IF Says(msg) # hcfg /\ told = 0 THEN 1 ELSE told
                /\ UNCHANGED <<st, m, k, ready, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
                               hcfg, gcfg, tweaks, mixed, editing, opens, lvlVars, held>>
           [] msg.type = "hazards" ->  \* the other player's level, taken in the picker or on the result screen
