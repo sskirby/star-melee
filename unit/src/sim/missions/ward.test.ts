@@ -16,7 +16,7 @@ import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { config, destroy, put, until, sendWorld, stillAsteroid, steps } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { shower, fight, asteroidAt } from './ward.set-up.ts';
-import { NO_SIDE } from '../../../../src/sim/world/sides.ts';
+import { NO_SIDE, OURS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -127,7 +127,7 @@ test('an asteroid hits when and where the forecast said', () => {
 /** What takes an asteroid off the list of those that will hit. */
 const OFF_COURSE: Record<string, (a: Asteroid) => void> = {
   'knocked off its course': (a) => Object.assign(a, { vx: a.vx - a.vy * 0.5, vy: a.vy + a.vx * 0.5 }),
-  'on a claw': (a) => Object.assign(a, { carried: { side: 0 } }),
+  'on a claw': (a) => Object.assign(a, { carried: { side: OURS } }),
   shot: (a) => Object.assign(a, { alive: false }),
 };
 

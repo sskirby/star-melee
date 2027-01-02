@@ -110,7 +110,7 @@ test('a side with nobody but one that came over has lost', () => {
 
 test("it doesn't get out for a fleet that has to reach its gate", () => {
   const { w, turned: s } = turned();
-  Object.assign(w, { holdOut: { side: 0, seconds: 10, exit: true } });
+  Object.assign(w, { holdOut: { side: OURS, seconds: 10, exit: true } });
   Object.assign(s, { alive: false, flewOff: true });
   assert.ok(!gotOut(w));
 });
@@ -175,10 +175,10 @@ for (const [who, by] of [
 test('rocks on its chain are for its new side', () => {
   const w = fight(),
     claw = clawOf(w, w.ships[2]),
-    rock = { alive: true, carried: { by: claw.id, side: 1, x: 0, y: 0 } };
+    rock = { alive: true, carried: { by: claw.id, side: THEIRS, x: 0, y: 0 } };
   w.asteroids.push(rock as unknown as Fight['asteroids'][number]);
   turned(w);
-  assert.equal(rock.carried.side, 0);
+  assert.equal(rock.carried.side, OURS);
 });
 
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {

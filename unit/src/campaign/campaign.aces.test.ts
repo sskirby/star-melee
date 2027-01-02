@@ -18,7 +18,7 @@ import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
-import { OURS, type Side } from '../../../src/sim/world/sides.ts';
+import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -85,9 +85,9 @@ test('two players have a ship each without launch bays too, and no more than oth
   const c = begun();
   c.pilots = 2;
   c.act(0);
-  assert.deepEqual(sides(c), [0, 0, 1]);
+  assert.deepEqual(sides(c), [OURS, OURS, THEIRS]);
   equip(c, { bays: 2 });
-  assert.deepEqual(sides(c), [0, 0, 0, 1]);
+  assert.deepEqual(sides(c), [OURS, OURS, OURS, THEIRS]);
 });
 
 test('never a fourth ship is launched, whatever bays the ark has', () => {
@@ -108,7 +108,7 @@ for (const [col, theirs, says] of [
     const c = begun(col);
     assert.ok(fightAt(c).endsWith(says), fightAt(c));
     c.act(0);
-    assert.deepEqual(sides(c), [0, ...Array(theirs).fill(1)]);
+    assert.deepEqual(sides(c), [OURS, ...Array(theirs).fill(THEIRS)]);
   });
 }
 

@@ -112,7 +112,7 @@ test('with one ship left for two who wait, the other partner is out, and the fig
   assert.equal(w.winner, null);
   lose(w, 0);
   run(w, config.match.endDelay + 0.1);
-  assert.equal(w.winner, 1);
+  assert.equal(w.winner, ORANGE_TEAM);
   assert.deepEqual(w.winners(), [2]);
 });
 

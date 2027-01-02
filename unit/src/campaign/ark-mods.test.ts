@@ -491,7 +491,7 @@ function foesAtOnce(sensors: number, probed: boolean): number {
   const c = guarded({ sensors });
   if (probed) c.state.probed = [hexIndex(c, c.state.ark)];
   c.act(0);
-  return c.fight!.seats.filter((s) => s.side).length;
+  return c.fight!.seats.filter((s) => s.side === THEIRS).length;
 }
 
 test('with the best sensors, one enemy fewer fights at a time where a probe has been', () => {

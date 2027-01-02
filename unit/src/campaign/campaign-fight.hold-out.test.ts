@@ -68,7 +68,7 @@ function stationAttacked() {
 test('at a station the ships come one after the other', () => {
   const { seats } = stationAttacked();
   assert.deepEqual(
-    seats.filter((s) => s.side).map((s) => s.arrives),
+    seats.filter((s) => s.side === THEIRS).map((s) => s.arrives),
     [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every),
   );
   assert.ok(seats.every((s) => s.side === THEIRS || !s.arrives));
@@ -76,7 +76,7 @@ test('at a station the ships come one after the other', () => {
 
 test("at a station the clock is for the ark's side", () => {
   const b = stationAttacked();
-  assert.deepEqual(b.holdOut, { side: 0, seconds: holdOut!.seconds });
+  assert.deepEqual(b.holdOut, { side: OURS, seconds: holdOut!.seconds });
   assert.equal(holdText(worldOf(game, b)), `Hold out: ${holdOut!.seconds} s`);
 });
 

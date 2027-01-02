@@ -21,6 +21,7 @@ import {
 import { fingersOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
 import { held } from './touch.set-up.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -262,14 +263,14 @@ const nameIsCut = (page: Page) =>
 
 /** Ours are lost, which the flagship's shield can't put off. */
 const loseOurShips = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((ours) => {
     const w = window.starMelee.world!;
     for (const s of w.ships)
-      if (!s.side) {
+      if (s.side === ours) {
         s.invuln = 0;
         w.damageShip(s, 9999);
       }
-  });
+  }, OURS);
 
 const endTheCountdown = (page: Page) =>
   page.evaluate(() => {

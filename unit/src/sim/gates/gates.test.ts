@@ -337,10 +337,10 @@ test("a player's next ship fights for the same side", () => {
   assert.deepEqual(
     w.ships.map((s) => [s.nth, s.side]),
     [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
+      [0, OURS],
+      [1, OURS],
+      [1, THEIRS],
+      [0, THEIRS],
     ],
   );
 });
@@ -360,7 +360,7 @@ function oneAgainstThree() {
 
 test('a side with a ship still to come is not out', () => {
   const w = lostWithASpare();
-  assert.deepEqual(w.sidesLeft(), [ownSide(0), ownSide(1)]);
+  assert.deepEqual(w.sidesLeft(), [OURS, THEIRS]);
   run(w, waitSeconds + 0.1);
   assert.equal(w.endTimer, null);
 });
@@ -377,7 +377,7 @@ test('a side is out once its last ship is lost', () => {
   const w = oneAgainstThree();
   lose(w, 0);
   run(w, w.game.match.endDelay + 0.1);
-  assert.deepEqual([w.over, w.winner], [true, ownSide(1)]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });
 
 /** A fight just won while the gate for another of the winners' ships was open, with how far that had got. */
@@ -410,7 +410,7 @@ test('the camera lets go of a gate that was open when the fight was won', () => 
 test('nobody comes through a gate after the fight is over', () => {
   const { w } = wonWithAGateOpen();
   run(w, 5);
-  assert.deepEqual([w.over, w.winner, w.ships[1].alive, w.gates.length], [true, ownSide(1), false, 0]);
+  assert.deepEqual([w.over, w.winner, w.ships[1].alive, w.gates.length], [true, THEIRS, false, 0]);
 });
 
 test('without more ships, a fight is what it was', () => {

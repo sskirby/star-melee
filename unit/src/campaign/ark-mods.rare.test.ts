@@ -176,7 +176,7 @@ test('the player reads what a rare mod is good with', () => {
 test('with a phoenix core the first ship that is lost comes back with half its crew', () => {
   const c = at({ phoenix: 1 });
   c.act(0);
-  assert.deepEqual(c.fight!.phoenix, { side: 0, crewShare: 0.5 });
+  assert.deepEqual(c.fight!.phoenix, { side: OURS, crewShare: 0.5 });
 });
 
 test('a duel has no phoenix', () => {

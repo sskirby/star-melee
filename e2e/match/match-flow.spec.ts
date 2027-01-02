@@ -17,6 +17,7 @@ import {
   column,
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
+import { ORANGE_TEAM } from '../../src/sim/world/sides.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -126,19 +127,19 @@ const tabTo = async (page: Page, id: string) => {
 
 /** Destroy the ships of the orange team until there are no more, while those of the other cannot be hurt. */
 const winForBlueTeam = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((orange) => {
     const k = window.starMelee;
     k.setRendering(false);
     for (let i = 0; i < 3000 && k.state === 'playing'; i++) {
       for (const s of k.world!.ships) {
-        if (s.side === 1) {
+        if (s.side === orange) {
           s.invuln = 0;
           k.world!.damageShip(s, 9999);
         } else s.invuln = 99;
       }
       k.tick(1 / 60);
     }
-  });
+  }, ORANGE_TEAM);
 
 test('a melee between two teams goes from the picker to the result, whose score goes on through a rematch', async ({
   page,

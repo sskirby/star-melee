@@ -42,7 +42,7 @@ function playOn({ w, pilots }: ReturnType<typeof flown>) {
   w.events.length = 0;
 }
 
-// The same fight twice: once with players 1, 2 and 3 on sides 1, 1 and 2, and once with each ship's player number the same as its side.
+// The same fight twice: once with three players on two sides, and once with each ship's player number the same as its side.
 // Any rule or pilot that asked for the player instead would have the two go different ways.
 ships.forEach((cfg, i) => {
   test(`in a fight of the ${cfg.name}, who is a friend goes by the side and never by the player`, () => {

@@ -12,6 +12,7 @@ import { endFight, noneLeft, convoyOver, convoyLeft, WON, LOST, DRAWN } from './
 import { reload } from './state.set-up.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 import { told } from './words.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded,
@@ -29,7 +30,7 @@ for (let stopped = 1; stopped <= transports; stopped++) {
 
   test(`${what}, their crew comes aboard, and the convoy is gone`, () => {
     const { c, had, fought } = stoppedConvoy(stopped);
-    assert.deepEqual(fought, { side: 1, count: transports, spec });
+    assert.deepEqual(fought, { side: THEIRS, count: transports, spec });
     assert.equal(c.state.crew - had, stopped * crew);
     assert.equal(c.state.places.length, 0);
   });

@@ -69,7 +69,7 @@ test('the quest is a fight with nobody but us, round a planet', () => {
   const { ward, holdOut, setting, seats } = coldStart().c.fight!;
   assert.deepEqual(
     [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => s.side === OURS)],
-    [spec, spec.ship, { side: 0, seconds: 60, toTheEnd: true }, 'planet', true],
+    [spec, spec.ship, { side: OURS, seconds: 60, toTheEnd: true }, 'planet', true],
   );
 });
 

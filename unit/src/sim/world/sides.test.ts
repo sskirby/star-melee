@@ -171,7 +171,7 @@ test('a finished fight can be saved and loaded, whatever number the winning side
   assert.equal(copy.winner, 7);
 });
 
-/** A saved world of Talon Interceptors, sides 0, 0 and 1, as it comes over the network. */
+/** A saved world of Talon Interceptors, two of ours and one of theirs, as it comes over the network. */
 const savedAllies = () => JSON.parse(JSON.stringify(saveWorld(allies('talon_interceptor').w)));
 
 test('a saved world keeps the sides', () => {

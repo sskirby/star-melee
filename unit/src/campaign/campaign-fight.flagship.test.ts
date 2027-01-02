@@ -112,7 +112,7 @@ function oneShipASide() {
   arkAt(c, c.state.flagship);
   c.attackFlagship();
   const { seats, ...fight } = c.fight!,
-    theirs = seats.findIndex((s) => s.side);
+    theirs = seats.findIndex((s) => s.side === THEIRS);
   const w = worldOf(game, { ...fight, seats: seats.slice(0, theirs + 1) }),
     b = w.ships.find((s) => s.flagship)!;
   return { w, b };

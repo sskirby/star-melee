@@ -23,6 +23,7 @@ import {
   addWatcher,
 } from './online-room.ts';
 import { assertSays, assertStarts } from '../../support/says.ts';
+import { ownSide } from '../../../src/sim/world/sides.ts';
 
 /** A duel whose connection has closed. */
 async function connectionClosed(): Promise<Room> {
@@ -672,7 +673,7 @@ for (const [how, hangUp] of [
     const r = await decidedAhead();
     hangUp(r);
     r.settle();
-    assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [0]]);
+    assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [ownSide(0)]]);
     assert.ok(r.guest.stranded);
   });
 }

@@ -12,7 +12,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { into } from '../../unit/src/sim/gates/way-out.set-up.ts';
-import { OURS } from '../../src/sim/world/sides.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -125,7 +125,16 @@ test('those that stay can win it, and then it is no retreat', async () => {
 
 /** All three transports of a convoy of theirs have got through. */
 function convoyGotThrough(world: Fight): void {
-  const convoy = { id: 9001, kind: 'convoy', side: 1, spec: campaign.convoys, x: 0, y: 1300, angle: 0, length: 3400 };
+  const convoy = {
+    id: 9001,
+    kind: 'convoy',
+    side: THEIRS,
+    spec: campaign.convoys,
+    x: 0,
+    y: 1300,
+    angle: 0,
+    length: 3400,
+  };
   Object.assign(world, { convoys: [{ ...convoy, count: 3, sent: 3, caught: 0, away: 3, t: 0 }] });
 }
 
