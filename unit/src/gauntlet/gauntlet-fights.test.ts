@@ -28,7 +28,7 @@ test('a mission that is gone is none', () => {
   assert.equal(missionAt(config, { id: 'gone', worth: 1 }), undefined);
 });
 
-test("beating all the enemies wins the gauntlet's hold-out, which goes on to the end elsewhere", () => {
+test("the gauntlet's hold-out does not have to go on to the end, as it does elsewhere", () => {
   const mission = config.gauntlet.missions.find((m) => m.id === 'hold-out')!,
     ours = [{ ship: config.ships[0], crew: 9 }];
   const { holdOut } = stopFight(

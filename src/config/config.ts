@@ -728,10 +728,13 @@ function oddGauntletMissions(config: Config): Problem[] {
     if (!mission) return; // (unknownMissions says so)
     const say = sayTo(problems, `config/gauntlet.json: missions[${i}].`);
     for (const task of Object.keys(tasks ?? {}))
-      if (!Object.hasOwn(mission.tasks, task)) say(`tasks.${task}`, `does nothing, as "${id}" has no such task`);
+      if (!task.startsWith('_') && !Object.hasOwn(mission.tasks, task))
+        say(`tasks.${task}`, `does nothing, as "${id}" has no such task`);
     for (const [field, is] of Object.entries({ ships, atOnce, crew, power, rocks }))
       if (is && !mission.levels) say(field, `does nothing, as "${id}" has no \`levels\``);
-    const here = problemsOf(config, changedTasks(mission.tasks, tasks)),
+    const merged = changedTasks(mission.tasks, tasks);
+    if (mission.levels && ships?.one === 0 && isOverAtOnce({ ...mission, tasks: merged })) say('ships', NOBODY_COMES);
+    const here = problemsOf(config, merged),
       everywhere = problemsOf(config, mission.tasks).map(({ message }) => message);
     for (const { field, message } of here) if (!everywhere.includes(message)) say(field, message);
   });
@@ -754,9 +757,7 @@ function oddOwnNumbers({ missions: { tugs }, ships }: Config, tasks: MissionTask
     if (wreck && Object.keys(wreck).length)
       checkTugLine({ ...tugs, ...wreck }, ships, (field, message) => say(`tasks.${task}.wreck.${field}`, message));
   }
-  const { convoy, ward } = tasks;
-  if (convoy?.transport && 'hp' in convoy.transport)
-    say('tasks.convoy.transport.hp', 'does nothing: it is tasks.convoy.hp that counts');
+  const { ward } = tasks;
   if (ward?.ship !== undefined && !ships.some((s) => s.id === ward.ship)) say('tasks.ward.ship', notAShip(ward.ship));
 }
 
@@ -793,7 +794,7 @@ function oddTasks({ tugOfWar, towJob, convoy, ward, holdOut }: MissionTasks, say
 
 /** Enemies that never come, or not when it says. */
 function oddEnemies(mission: MissionConfig, say: Say): void {
-  const { playedBy, levels, foe, score, first, every, flagship, monster, tasks } = mission;
+  const { playedBy, levels, foe, score, first, every, flagship, monster } = mission;
   if (levels && !(foe && score)) say('levels', 'need `foe` and `score`, or no enemies come');
   if (playedBy !== 'teams' && !levels)
     say(
@@ -802,9 +803,14 @@ function oddEnemies(mission: MissionConfig, say: Say): void {
     );
   if (first !== undefined && every === undefined) say('first', 'does nothing without every');
   if (flagship && monster) say('monster', 'does nothing beside flagship: a mission has one huge ship');
-  if (levels?.some((l) => !l.ships.one) && !flagship && !monster && !tasks.ward && !tasks.holdOut?.toTheEnd)
-    say('levels', 'have one without ships for one player, whose fight is over at once');
+  if (levels?.some((l) => !l.ships.one) && isOverAtOnce(mission)) say('levels', NOBODY_COMES);
 }
+
+const NOBODY_COMES = 'has no ships for one player, whose fight is then over at once';
+
+/** Is a fight of this mission over at once if no ordinary enemies come? */
+const isOverAtOnce = ({ flagship, monster, tasks }: MissionConfig): boolean =>
+  !flagship && !monster && !tasks.ward && !tasks.holdOut?.toTheEnd;
 
 /** A ship that a config file names, and where. */
 type NamedShip = [where: string, id: string];

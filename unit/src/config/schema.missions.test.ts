@@ -107,11 +107,6 @@ const shipped = load({});
       { tugOfWar: { wrecks: 1, wreck: { snaps: 5 } } },
       'tugOfWar.wreck.snaps (5) must be more than',
     ],
-    [
-      'how much its transports take in the wrong place',
-      { convoy: { transports: 3, stop: 2, hp: { one: 8, more: 8 }, transport: { hp: 5 } } },
-      'convoy.transport.hp does nothing: it is tasks.convoy.hp that counts',
-    ],
   ] as const)
     test(`the missions point out ${what}`, () =>
       assertPointsOut({ [MISSIONS]: only('storm', { tasks }), ...NO_MAP }, `${MISSIONS}: list[0].tasks.${line}`));
@@ -133,7 +128,7 @@ const shipped = load({});
   says(
     'a convoy that nobody guards',
     only('convoy', { ...brought('jump-ship'), playedBy: 'pve' }),
-    'list[0].levels have one without ships for one player, whose fight is over at once',
+    'list[0].levels has no ships for one player, whose fight is then over at once',
   );
   /** What is said of a gauntlet that has this in place of a mission's own. */
   const gauntletSays = (what: string, change: object, ...lines: string[]) =>
@@ -157,4 +152,14 @@ const shipped = load({});
     { id: 'convoy', tasks: { convoy: { stop: 9 } } },
     'tasks.convoy.stop (9) is more than tasks.convoy.transports (5), so the attackers have to stop them all',
   );
+  gauntletSays(
+    'a mission that nobody comes to',
+    { id: 'hold-out', tasks: { holdOut: { toTheEnd: false } }, ships: { one: 0, more: 0 } },
+    'ships has no ships for one player, whose fight is then over at once',
+  );
+  test('a note among the tasks of a mission in the gauntlet is fine', () =>
+    assert.equal(
+      harmless({ 'config/gauntlet.json': { missions: [{ id: 'convoy', worth: 9, tasks: { _note: 'a raid' } }] } }),
+      '',
+    ));
 }
