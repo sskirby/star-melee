@@ -5,7 +5,7 @@ import type { ShipSort } from './ship-sort.ts';
 import type { Fleet } from './fleets.ts';
 import type { Side } from '../sim/world/sides.ts';
 
-/** None of these players is ready any more. Online that is only for this browser to know: OnlineSession.sendPick tells the others. */
+/** None of these players is ready any more. This alone tells nobody else. */
 export const clearReady = (picks: Iterable<PlayerPick>): void => {
   for (const p of picks) p.ready = false;
 };
