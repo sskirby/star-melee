@@ -121,6 +121,11 @@ description = "Test the word list and Claude models on telling rude names on the
 depends = ["install"]
 run = "node services/leaderboard/github-actions/rude-names/evals/run.ts"
 
+[tasks.code-stats]
+description = "How large the code is, and how easy to read and to change, against a week ago (tools/code-stats/code-stats.ts; the code-stats skill explains it)"
+depends = ["install"]
+run = "node tools/code-stats/code-stats.ts"
+
 [tasks.docs]
 description = "Regenerate docs/config-reference.md and schemas/ from the config field descriptions and types in src/"
 depends = ["install"]
