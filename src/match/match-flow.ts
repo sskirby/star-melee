@@ -6,7 +6,7 @@
 // A rule about what may happen, or what it changes, goes here. What only a player sees or hears of it goes in
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
-import { unready } from '../melee/player-pick.ts';
+import { clearReady } from '../melee/player-pick.ts';
 import { AIPilot } from '../ai/ai.ts';
 import { leaveTrail, reportError } from '../telemetry/telemetry.ts';
 import {
@@ -608,7 +608,7 @@ export abstract class MatchFlow {
     if (mode === 'melee') this.seating.open();
     if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
     this.closeBoard();
-    unready(this.picks);
+    clearReady(this.picks);
   }
 
   /** The tabs there are to pick from here. */
@@ -673,7 +673,7 @@ export abstract class MatchFlow {
     if (!sameArena(arena, this.arena)) {
       const was = this.arena;
       this.showArena(arena);
-      unready(this.picks);
+      clearReady(this.picks);
       if (!fromNet) {
         this.rememberArena(was, arena);
         this.online?.settingChanged('arena');
@@ -1055,7 +1055,7 @@ export abstract class MatchFlow {
     }
     if (ships) this.pickDuel(ships, humans, skills);
     if (!this.picked.mayStart()) return;
-    unready(this.picks);
+    clearReady(this.picks);
     this.enter(null);
     this.picked.start(seed);
   }
@@ -1486,7 +1486,7 @@ export abstract class MatchFlow {
     this.online = room;
     this.notify(null);
     this.showArena(loadArena().arena); // as on leaving
-    unready(this.picks);
+    clearReady(this.picks);
     this.lobby.reopen(room.link, room.code, reason, broker);
     if (stay) {
       this.stayBehind(reason);

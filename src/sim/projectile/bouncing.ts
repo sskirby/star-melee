@@ -1,6 +1,6 @@
 // Projectiles that bounce: discs off whatever they hit, and bank shots off asteroids and the central body.
 
-import { sparkOf } from './hits.ts';
+import { emitSpark } from './hits.ts';
 import { circlesItsShip } from '../world/bodies.ts';
 import { hypot } from '../../maths/trig.ts';
 import { kick, setCourse, speedAlong, speedOf } from '../space/motion.ts';
@@ -24,7 +24,7 @@ export function ricochet(world: World, p: Projectile, body: Body | SolidBody): v
     p.banks!--;
     bankOff(world, p, body);
   } else if (p.bounces > 0) p.bounces--;
-  sparkOf(world, p);
+  emitSpark(world, p);
 }
 
 /** A projectile has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder from its first bounce on, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */

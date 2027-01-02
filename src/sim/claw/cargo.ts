@@ -12,7 +12,7 @@ import type { Asteroid, PowerUp, Projectile, Ship } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
-import { sparkOf, hitByProjectile } from '../projectile/hits.ts';
+import { emitSpark, hitByProjectile } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { take } from '../hazards/power-up.ts';
 
@@ -95,7 +95,7 @@ export function smash(world: World, p: Projectile): void {
 }
 
 export function hangOn(world: World, p: Projectile, c: Cargo): void {
-  if (c.kind === 'asteroid') sparkOf(world, p);
+  if (c.kind === 'asteroid') emitSpark(world, p);
   const dx = world.arena.dx(p, c),
     dy = world.arena.dy(p, c),
     ahead = cos(p.angle),

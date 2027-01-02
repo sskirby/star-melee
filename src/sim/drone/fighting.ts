@@ -4,7 +4,7 @@ import { turnIn } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { cos, hypot, sin } from '../../maths/trig.ts';
 import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward } from '../space/motion.ts';
-import { isCloaked, isExposed, isLoose, paceOf } from '../world/bodies.ts';
+import { canBeHitBy, isCloaked, paceOf } from '../world/bodies.ts';
 import type { Drone, Projectile, SolidBody, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { homingTargetOf } from '../ship/targets.ts';
@@ -86,13 +86,13 @@ function nearestShootableThreat(world: World, d: Drone): Target | Projectile | n
     bestD = FIGHTER_RANGE;
   const consider = (t: Drone | Projectile) => {
     const distance = world.arena.distance(d, t);
-    if (t.owner.side !== d.owner.side && distance < bestD) {
+    if (distance < bestD) {
       bestD = distance;
       best = t;
     }
   };
-  for (const p of world.projectiles) if (isLoose(p) && (p.shootable || p.stoppedByShots)) consider(p);
-  for (const e of world.drones) if (isExposed(e) && !e.returning && e.type !== 'decoy') consider(e);
+  for (const p of world.projectiles) if (canBeHitBy(p, d.owner.side) && (p.shootable || p.stoppedByShots)) consider(p);
+  for (const e of world.drones) if (canBeHitBy(e, d.owner.side) && !e.returning && e.type !== 'decoy') consider(e);
   return best;
 }
 

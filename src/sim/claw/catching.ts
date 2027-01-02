@@ -5,7 +5,7 @@ import type { Projectile, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, evades } from '../ship/hull.ts';
 import { attachTether } from '../ship/tether.ts';
-import { sparkOf, hitOf, afflict, push } from '../projectile/hits.ts';
+import { emitSpark, hitOf, afflict, push } from '../projectile/hits.ts';
 import { cargoOf, everyCargo, hangOn, smash } from './cargo.ts';
 
 /** Everything the claws touch, before any projectile hits anything: projectiles and drones they destroy, ships they hold, and all the asteroids and power-ups in their way (the nearest claw's, if two touch it). */
@@ -26,7 +26,7 @@ function turnBackAtSolidBodies(world: World, claws: Projectile[]): void {
   for (const p of claws) {
     if (p.returning || world.clearOfSolidBodies(p, p.r)) continue;
     p.returning = true;
-    sparkOf(world, p);
+    emitSpark(world, p);
   }
 }
 

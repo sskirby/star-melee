@@ -16,10 +16,10 @@ export function convoyWonBy(world: World): Side | undefined {
   return c.away >= toGetAway(c) ? c.side : undefined;
 }
 
-/** Is it settled how the fight ends: is its task done, or are only its last seconds still to come? What its task says and does then stops. */
-export const isSettled = ({ decided, endTimer }: Pick<World, 'decided' | 'endTimer'>): boolean =>
+/** Is the fight decided by its task (World.decided), or are only its last seconds still to come, however it was? What its task says and does then stops. */
+export const isDecidedOrEnding = ({ decided, endTimer }: Pick<World, 'decided' | 'endTimer'>): boolean =>
   decided || endTimer !== null;
 
 /** How many seconds there are still to last, or null if that is not what the fight is about, or it is over. */
 export const secondsToHold = (world: Pick<World, 'holdOut' | 'decided' | 'time' | 'endTimer'>): number | null =>
-  !world.holdOut || isSettled(world) ? null : Math.max(0, world.holdOut.seconds - world.time);
+  !world.holdOut || isDecidedOrEnding(world) ? null : Math.max(0, world.holdOut.seconds - world.time);

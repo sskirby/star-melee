@@ -167,7 +167,7 @@ export class ScreenKeys {
         ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.dialogGrace > 0 }]
         : []),
       ...this.escape,
-      ...(this.g.isPaused || g.waitMenu ? [{ key: 'Enter', act: this.forHighlighted, noButton: true }] : []),
+      ...(g.isPaused || g.waitMenu ? [{ key: 'Enter', act: this.forHighlighted, noButton: true }] : []),
       ...(choosing && !choosing.keysFirst ? choosing.choosingUses() : []),
       ...(g.state === 'menu' ? this.onMenu : []),
       ...(g.state === 'over' ? this.onResult : []),
@@ -279,7 +279,7 @@ export class ScreenKeys {
   private get escapeInFight(): KeyUse | null {
     const { g } = this;
     if (g.state !== 'playing' && g.state !== 'paused') return null;
-    const resumes = (this.g.isPaused && !g.spectating) || g.waitMenu;
+    const resumes = (g.isPaused && !g.spectating) || g.waitMenu;
     return { key: 'Escape', act: resumes ? this.resume : this.pause, noButton: !resumes };
   }
 }

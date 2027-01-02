@@ -7,7 +7,7 @@ import { underWay } from '../sim/tasks/convoy.ts';
 import { type TaskKind, taskKindOf } from '../sim/tasks/tasks.ts';
 import { towerOf } from '../sim/tasks/wreck.ts';
 import { escortsLeft } from '../sim/world/bodies.ts';
-import { isSettled, secondsToHold } from '../sim/world/task.ts';
+import { isDecidedOrEnding, secondsToHold } from '../sim/world/task.ts';
 import type { World } from '../sim/world/world.ts';
 import type { Campaign } from './campaign.ts';
 import { shipsLeft } from './campaign-words.ts';
@@ -40,7 +40,7 @@ const TO_DO: Readonly<Record<TaskKind, (world: World, here: readonly number[]) =
   },
   tugOfWar: (world, here) => wreckText(world, here, 'Fly to the wreck to hook it'),
   towJob: (world, here) => wreckText(world, here, 'Hook the ship before it falls'),
-  convoy: (world) => (isSettled(world) ? '' : convoyText(world.convoys[0])),
+  convoy: (world) => (isDecidedOrEnding(world) ? '' : convoyText(world.convoys[0])),
   holdOut: (world) => {
     const left = secondsToHold(world);
     return left === null || (left === 0 && world.holdOut!.exit) ? '' : `Hold out: ${Math.ceil(left)} s`;

@@ -3,7 +3,7 @@
 import { speedOf } from '../space/motion.ts';
 import type { Moving, Point } from '../space/motion.ts';
 import type { Asteroid, Ward } from '../world/entities.ts';
-import { isSettled, secondsToHold } from '../world/task.ts';
+import { isDecidedOrEnding, secondsToHold } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 
 /** The forecast: how far it looks ahead, in seconds, and how many steps of the simulation it takes at a time. */
@@ -56,7 +56,7 @@ export function forecast(
 export const willHit = (world: World, asteroid: Asteroid): boolean => !!arrival(world, asteroid);
 export function arrival(world: World, asteroid: Asteroid): Incoming | null {
   const [w] = world.wards;
-  if (!w || isSettled(world) || !asteroid.alive || asteroid.leaving || asteroid.carried) return null;
+  if (!w || isDecidedOrEnding(world) || !asteroid.alive || asteroid.leaving || asteroid.carried) return null;
   const found = foreseen(world, asteroid, w);
   return found && found.seconds < (secondsToHold(world) ?? Infinity) ? found : null;
 }

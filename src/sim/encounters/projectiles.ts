@@ -18,7 +18,7 @@ import { touchesHull } from '../ship/flagship-hull.ts';
 import { damageShip, evades, isSoaked } from '../ship/hull.ts';
 import { goesOff, goOff } from '../projectile/bomb.ts';
 import { banks, ricochet } from '../projectile/bouncing.ts';
-import { sparkOf, hitOf, afflict, push, shootDown, spendOnProjectile } from '../projectile/hits.ts';
+import { emitSpark, hitOf, afflict, push, shootDown, spendOnProjectile } from '../projectile/hits.ts';
 import { isArmedMine, setOffMine } from '../projectile/laid-mine.ts';
 import { endProjectile, stopProjectile } from '../projectile/projectile.ts';
 import { clampOn, latchTo } from '../drone/boarding.ts';
@@ -255,7 +255,7 @@ function hitAsteroids(world: World, p: Projectile): void {
         break;
       }
       push(p, a);
-      sparkOf(world, p);
+      emitSpark(world, p);
       damageAsteroid(world, a, p.damage);
       if (p.pierces || p.piercesRocks) {
         p.hits!.add(a.id);

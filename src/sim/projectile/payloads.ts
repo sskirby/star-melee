@@ -6,7 +6,7 @@ import type { HitBy, Projectile, Target, Zone } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
-import { shootDown, sparkOf } from './hits.ts';
+import { shootDown, emitSpark } from './hits.ts';
 import { spawnProjectile } from './projectile.ts';
 
 export const FLAK: HitBy = { look: 'flak', kinetic: true };
@@ -45,7 +45,7 @@ export function flakHits(world: World, z: Zone): void {
 
 export function burst(world: World, p: Projectile): void {
   const b = p.burst!;
-  sparkOf(world, p);
+  emitSpark(world, p);
   for (let i = 0; i < b.count; i++) {
     const a = radians((i * FULL_TURN) / b.count + p.angle);
     spawnProjectile(world, p.owner, {

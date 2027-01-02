@@ -15,15 +15,15 @@ export const hitByProjectile = (p: Projectile): HitBy => ({ look: p.look, kineti
 /** What is known of a projectile's hit, for whoever takes the damage. */
 export const hitOf = (p: Projectile): Hit => ({ at: p, by: hitByProjectile(p), from: p.owner });
 
-/** A spark in the colour of this projectile, with its sound, where it hits something. */
-export const sparkOf = (world: World, p: Projectile, { x, y }: Point = p): void =>
+/** A spark in the colour of this projectile, with the sound of its hit: where it is, unless it was met elsewhere. */
+export const emitSpark = (world: World, p: Projectile, { x, y }: Point = p): void =>
   world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
 
 /** Another weapon hits a projectile, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
 export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
   if (!p.alive) return;
   if (--p.hitPoints > 0) {
-    sparkOf(world, p, { x, y });
+    emitSpark(world, p, { x, y });
     return;
   }
   p.alive = false;
@@ -32,7 +32,7 @@ export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
     return;
   }
   world.turns?.destroyed.add(p);
-  sparkOf(world, p, { x, y });
+  emitSpark(world, p, { x, y });
 }
 
 /** Corrosion and status effects a projectile leaves on the ship it hit. */

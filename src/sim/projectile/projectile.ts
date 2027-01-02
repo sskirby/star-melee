@@ -1,6 +1,6 @@
 // Projectiles: how one is launched, its step, and how it ends. Each way for one to behave is in a file of its own here, and a projectile can have several.
 
-import { sparkOf } from './hits.ts';
+import { emitSpark } from './hits.ts';
 import type { ProjectileAbility } from '../../config/types.ts';
 import { radians } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
@@ -142,7 +142,7 @@ export function stopProjectile(world: World, p: Projectile): void {
     goOff(world, p);
     return;
   }
-  sparkOf(world, p);
+  emitSpark(world, p);
   endProjectile(world, p);
 }
 

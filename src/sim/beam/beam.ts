@@ -8,7 +8,7 @@ import { cos, sin } from '../../maths/trig.ts';
 import { beamHalfWidth } from '../space/beam-shape.ts';
 import type { Point } from '../space/motion.ts';
 import { Ray } from '../space/ray.ts';
-import { canBeHitBy, hullId, isExposed, isLoose, isSolidBody } from '../world/bodies.ts';
+import { canBeHitBy, hullId, isSolidBody } from '../world/bodies.ts';
 import type {
   Asteroid,
   BeamLine,
@@ -407,8 +407,8 @@ function payToDestroy(world: World, s: Ship): (Projectile | Drone)[] {
   const reach = glowReach(s),
     glowCost = isGuarded(s) ? 0 : s.charging!.ab.glowCost,
     at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);
-  return [...world.projectiles.filter(isLoose), ...world.drones.filter(isExposed)].filter((e) => {
-    if (!e.alive || e.owner.side === s.side || world.arena.distance(at, e) > reach + e.r) return false;
+  return [...world.projectiles, ...world.drones].filter((e) => {
+    if (!canBeHitBy(e, s.side) || world.arena.distance(at, e) > reach + e.r) return false;
     const price = priceToStop(e, glowCost);
     if (price > s.energy) return false;
     if (price > 0) world.useEnergy(s, price);

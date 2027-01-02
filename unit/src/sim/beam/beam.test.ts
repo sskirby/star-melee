@@ -494,6 +494,34 @@ test('a bomb that a beam destroys goes off', () => {
   assert.ok(eventsOf(w, 'explosion').some((e) => e.what === 'blast'));
 });
 
+/** A large projectile that takes `hitPoints` hits, just met by the ark's beam, and the spark that this made. */
+function largeOneMetByBeam(hitPoints: number) {
+  const { w, s, t } = duel('ragnarok_ark', 'chrome_raider', { rules: weightless });
+  const large = {
+    ...ability(t.cfg, 'primary', 'projectile'),
+    flak: undefined,
+    explode: undefined,
+    hitPoints,
+    radius: 20,
+  };
+  const shell = stillShot(w, t, { x: s.x + 200, y: s.y }, large);
+  t.y += 600;
+  fireMain(w, s);
+  return { shell, spark: eventsOf(w, 'impact')[0] };
+}
+
+test('a projectile that a beam destroys sparks where the beam meets it, not at its middle', () => {
+  const { shell, spark } = largeOneMetByBeam(1);
+  assert.equal(shell.alive, false);
+  assert.ok(spark.x < shell.x - 10, `the spark is at ${spark.x}, the middle at ${shell.x}`);
+});
+
+test('a projectile that a beam only wears down sparks there too', () => {
+  const { shell, spark } = largeOneMetByBeam(99);
+  assert.equal(shell.alive, true);
+  assert.ok(spark.x < shell.x - 10, `the spark is at ${spark.x}, the middle at ${shell.x}`);
+});
+
 test('a psychic arc leaps from the enemy to nearby targets', () => {
   const { w, s, t } = duel('storm_herald', 'dominion_wedge');
   const asteroids = [stillAsteroid(w, 250, 520, 15), stillAsteroid(w, 320, 600, 15)];
