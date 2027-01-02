@@ -8,7 +8,7 @@ import { rulesHash } from '../gauntlet/gauntlet.ts';
 import { hashText } from '../maths/util.ts';
 import { goalRules } from '../melee/goals.ts';
 
-/** The parts of the config that a guest takes over from the host. Of the others (sound and connection settings) everyone keeps their own. */
+/** The parts of the config that a guest takes over from the host. Of the others (sound, keys and connection settings) everyone keeps their own. */
 export type Rules = Pick<Config, 'game' | 'ships' | 'teams' | 'gauntlet' | 'campaign' | 'missions'>;
 
 export interface Ruleset {

@@ -33,9 +33,9 @@ test('what only a campaign has keeps nobody from playing together', () => {
   assert.ok(fits({ ...shipped, campaign: { ...campaign, places: [] } }));
 });
 
-test('a ruleset leaves out the sound and connection settings, which everyone keeps their own of', () => {
+test('a ruleset leaves out the sound, keys and connection settings, which everyone keeps their own of', () => {
   const { rules } = rulesetOf(shipped);
-  assert.deepEqual(['sound' in rules, 'net' in rules], [false, false]);
+  assert.deepEqual(['sound' in rules, 'controls' in rules, 'net' in rules], [false, false, false]);
 });
 
 for (const [what, file, tweaked] of [

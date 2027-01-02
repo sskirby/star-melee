@@ -59,7 +59,7 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
 /** A guest whose ships and rules differ from the host's plays with the host's. */
 const playsAsHost = ({ ruleset }: Game): boolean => ruleset.from === 'host';
 
-/** ...and the host's are tweaked, in anything that an online game goes by. */
+/** ...and the host's are tweaked, for a fight or a mission. */
 const hasHostsTweaks = (g: Game): boolean => playsAsHost(g) && missionsAreTweaked(g.ruleset);
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */

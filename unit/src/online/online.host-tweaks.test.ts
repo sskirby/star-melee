@@ -257,7 +257,7 @@ test('a spectator with tweaks on their way as a player comes back is told once i
   assert.deepEqual(watcher.online!.away, [false, false]);
 });
 
-test('whoever comes after the host saved something that only its campaign goes by gets that too', async () => {
+test('whoever comes after the host saved something that its fingerprint leaves out gets that too', async () => {
   const files = { ...width(3000), 'config/campaign.json': { countdown: 1 } };
   const r = await room({ host: width(3000) });
   await hostSaves(r, files);

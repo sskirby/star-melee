@@ -1586,7 +1586,7 @@ export class OnlineSession {
     const g = this.game;
     if (!this.isHost || g.online !== this) return;
     const before = this.ruleset;
-    this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if nothing in them counts for a fight)
+    this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if the fingerprint is the same)
     if (sameRules(before, this.ruleset)) return;
     this.guestConfig = ''; // only a hello sent after these tweaks counts
     for (const p of g.picks) p.ready = false;
