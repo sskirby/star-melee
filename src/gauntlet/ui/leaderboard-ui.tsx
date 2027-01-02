@@ -1,13 +1,15 @@
 // The leaderboard, a panel over the gauntlet's menu: this browser's best runs, and beside them everyone's. There are four of each, of runs of one or two
 // and of today's run or the players' own ships, and the switches over them go from one to another. Nothing picked on the menu changes with that.
-// What a list looks like is in gauntlet-ui.tsx, as the result of a run has one too.
+// What a list looks like is in run-lists.tsx, as the result of a run has one too.
 
 import type { ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';
 import { PanelBox } from '../../ui/kit/panel-box.tsx';
 import { ClearedCount } from '../../ui/kit/ship-record-ui.tsx';
 import { cx, SwitchButton } from '../../ui/kit/ui-kit.tsx';
-import { BestRuns, DayRuns, DeleteRuns, NoRuns, notToday, SharedRuns, UnsentNote } from './gauntlet-ui.tsx';
+import { BestRuns, DayRuns, DeleteRuns, SharedRuns } from './run-lists.tsx';
+import { NoRuns, notToday } from './run-parts.tsx';
+import { UnsentNote } from './send-run.tsx';
 
 type GameProps = { g: Game };
 

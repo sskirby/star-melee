@@ -60,12 +60,9 @@ const MOST_LINES = 1500;
 export const TOO_LONG = [
   'src/app/main.ts',
   'src/campaign/campaign.ts',
-  'src/campaign/ui/campaign-ui.tsx',
   'src/config/types.ts',
-  'src/gauntlet/ui/gauntlet-ui.tsx',
   'src/match/match-flow.ts',
   'src/online/online.ts',
-  'src/ui/ui.tsx',
 ];
 
 /** The directories of src/, from the bottom up: a file imports from its own and from those before it. CLAUDE.md says what each holds. */

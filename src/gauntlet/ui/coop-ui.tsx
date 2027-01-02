@@ -1,28 +1,18 @@
 // The screens of a gauntlet for two: what both pick between two fights, and how a run ended.
-// The rules are in src/gauntlet/coop.ts, and src/match/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
+// The rules are in src/gauntlet/coop.ts, and src/match/modes/coop.ts runs it. What it shares with a run for one is in the other files here.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { clearedTitle, everyStop, lostIn } from './gauntlet-result.tsx';
 import {
-  clearedTitle,
   crewLine,
-  everyStop,
   FlyThere,
-  MapPanel,
-  Icon,
-  theirColor,
   offerNews,
   offerText,
-  lostIn,
   NextStop,
   nextNews,
   Parts,
   partsText,
   pickText,
-  RemovePlayer2,
-  RUN_SCREENS,
-  todaysNews,
-  TodaysMap,
-  TodaysShips,
   upgradeNews,
   Upgrades,
   useStrayPressGuard,
@@ -31,9 +21,18 @@ import {
   Won,
   wonLine,
   wonTitle,
+} from './gauntlet-between.tsx';
+import {
+  MapPanel,
+  RemovePlayer2,
+  todaysNews,
+  TodaysMap,
+  TodaysShips,
   SeatName,
   seatNameRefused,
-} from './gauntlet-ui.tsx';
+} from './gauntlet-menu.tsx';
+import { Icon, theirColor } from './run-parts.tsx';
+import { RUN_SCREENS } from './gauntlet-ui.tsx';
 import { SKILL_NAMES } from '../../config/skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from '../../ui/kit/ui-kit.tsx';
 import { WINGMAN, type CoopRun } from '../coop.ts';

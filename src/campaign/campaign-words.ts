@@ -1,5 +1,5 @@
 // What the campaign's map says and offers: the words for a hex and what is there, and the buttons for it
-// (src/campaign/ui/campaign-ui.tsx draws them, Space presses the first of them, and Enter ends the turn). No page here, so the tests read it as it is.
+// (src/campaign/ui/map-panel.tsx draws them, Space presses the first of them, and Enter ends the turn). No page here, so the tests read it as it is.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {

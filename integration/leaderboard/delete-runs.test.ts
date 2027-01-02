@@ -1,5 +1,5 @@
 // Deleting the runs that were sent to the shared leaderboard from this browser (src/leaderboard/sent-runs.ts, src/leaderboard/leaderboard.ts,
-// src/gauntlet/ui/gauntlet-ui.tsx). What the service does then: unit/services/leaderboard/cloudflare/worker.test.ts. Holding the button: e2e/gauntlet/gauntlet.spec.ts.
+// src/gauntlet/ui/run-lists.tsx). What the service does then: unit/services/leaderboard/cloudflare/worker.test.ts. Holding the button: e2e/gauntlet/gauntlet.spec.ts.
 import { clearReports, counted, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { htmlOf } from '../support/react.ts';
 import { parseSecrets } from '../../src/leaderboard/sent-runs.ts';
 import type { SentRun } from '../../src/leaderboard/sent-run.ts';
 
-const { DeleteRuns } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { DeleteRuns } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const KEY = 'starMelee.sentRuns',
   UNSENT = 'starMelee.unsentRuns';

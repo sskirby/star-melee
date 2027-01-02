@@ -1,4 +1,4 @@
-// The shared leaderboard on the gauntlet's screens (src/leaderboard/leaderboard.ts, src/gauntlet/ui/gauntlet-ui.tsx), in the real game. (Its service: unit/services/leaderboard/cloudflare/worker.test.ts.)
+// The shared leaderboard on the gauntlet's screens (src/leaderboard/leaderboard.ts, src/gauntlet/ui/run-lists.tsx and send-run.tsx), in the real game. (Its service: unit/services/leaderboard/cloudflare/worker.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
@@ -385,7 +385,7 @@ test('"Try again" stays, with the focus, until there is a list', async () => {
 /** The shared leaderboard on the menu. `html` draws it anew. */
 async function sharedList() {
   const { game } = await openGame(),
-    { SharedRuns } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx');
+    { SharedRuns } = await import('../../src/gauntlet/ui/run-lists.tsx');
   return {
     game,
     board: game.gauntlet.leaderboard,

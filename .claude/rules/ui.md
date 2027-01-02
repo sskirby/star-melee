@@ -16,7 +16,7 @@ paths:
 
 # UI code
 
-Menus and overlays are React components in `src/ui/ui.tsx`, the HUD's frame in `src/ui/hud-ui.tsx`, the menu's columns in `src/ui/kit/picker-ui.tsx`, the ships' stat sheets in `src/ui/ship-cards.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/pages/index.ts` starts the page. `Game`
+Menus and overlays are React components in `src/ui/`, put together in `ui.tsx` there, the HUD's frame in `src/ui/hud-ui.tsx`, the menu's columns in `src/ui/kit/picker-ui.tsx`, the ships' stat sheets in `src/ui/ship-cards.tsx`, and what one mode has of its own in the `ui/` of its directory. `src/pages/index.ts` starts the page. `Game`
 in `src/app/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
 anything visible; the UI reads `game` and calls its methods. Don't write to the
 DOM from `main.ts`, except the tab's title. What changes every frame, `src/ui/hud.ts` writes there: the

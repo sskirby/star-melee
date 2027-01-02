@@ -16,7 +16,7 @@ import type { OnlineSession } from '../../src/online/online.ts';
 import { checkStart } from '../../src/online/received-checks.ts';
 import { hashOf, MARK_LENGTH, type SentRun, type ShownRun } from '../../src/leaderboard/sent-run.ts';
 
-const { RunList } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { RunList } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const DAY = 20811;
 /** What everyone flies today, alone and in twos. */
