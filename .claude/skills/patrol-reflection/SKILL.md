@@ -19,7 +19,7 @@ Be cheap: sample, and stop after about an hour. Never read whole threads if thei
 ## Look
 
 1. **The numbers.** `node tools/patrols/merged-week.ts /mnt/project-files/pr-breakdown/prs.json` prints the pull requests of the last 7 days and of the 7 before: how many, of which type, how long they took, and the slowest.
-2. **The cost.** Take ten threads of the week (`list_threads` with `since` 7 days ago): the three that were at work longest (`created_at` to `last_activity_at`), one patrol, and six at random. `list_events` with kinds `["result"]` and limit 100 gives a thread's running total
+2. **The cost.** Take ten threads of the week (`list_threads` with `since` 7 days ago and `limit` 100, all pages): the three that were open longest (`created_at` to `last_activity_at`), one patrol, and six at random. `list_events` with kinds `["result"]` and limit 100 gives a thread's running total
    (`total_cost_usd`, at list price). If the page holds none, page back with `before_id` until one does.
    It can start again at zero when a thread is resumed, so it is a lower bound. Ask of each dear one what it was spent on.
 3. **What went wrong.** In the project chat and the threads of the slowest and dearest work: what the owner had to ask twice, correct or catch after a release; work that was done twice; questions that the owner

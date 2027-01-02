@@ -1,39 +1,68 @@
 import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertSays } from '../../support/says.ts';
 import { type PullRequest, summaryOf } from '../../../tools/patrols/merged-week.ts';
 
 const WEEK = { from: Date.parse('2027-01-04T00:00:00Z'), to: Date.parse('2027-01-11T00:00:00Z') };
+const NO_TYPES = new Map<number, string>();
 
-const pr = (number: number, opened: string, merged: string | null, ...labels: string[]): PullRequest => ({
+const mergedAt = (number: number, merged: string, ...labels: string[]): PullRequest => ({
   number,
-  created_at: opened,
-  updated_at: merged ?? opened,
+  created_at: '2027-01-01T00:00:00Z',
+  updated_at: merged,
   merged_at: merged,
   labels: labels.map((name) => ({ name })),
 });
 
-test('counts what was merged by type, with the middle wait and the slowest first', () => {
-  const prs = [
-    pr(1, '2027-01-05T10:00:00Z', '2027-01-05T10:10:00Z'),
-    pr(2, '2027-01-05T10:00:00Z', '2027-01-05T13:00:00Z', 'high risk'),
-    pr(3, '2027-01-05T10:00:00Z', '2027-01-05T10:30:00Z'),
-  ];
+/** Merged in the week, so many minutes after it was opened. */
+const openFor = (minutes: number, number: number): PullRequest => ({
+  ...mergedAt(number, new Date(Date.parse('2027-01-05T10:00:00Z') + minutes * 60_000).toISOString()),
+  created_at: '2027-01-05T10:00:00Z',
+});
+
+test('counts the merged pull requests of each type', () => {
   const types = new Map([
     [1, 'bug'],
     [2, 'feature'],
+    [3, 'bug'],
   ]);
+  assertSays(summaryOf([openFor(1, 1), openFor(1, 2), openFor(1, 3)], types, WEEK), '3 merged (bug 2, feature 1)');
+});
+
+test('says which have no type yet', () => {
+  assertSays(summaryOf([openFor(1, 1)], NO_TYPES, WEEK), '1 merged (not sorted yet 1)');
+});
+
+test('counts only those with the label as high risk', () => {
+  const prs = [
+    mergedAt(1, '2027-01-05T10:00:00Z', 'high risk'),
+    mergedAt(2, '2027-01-05T10:00:00Z', 'patrol: bug hunter'),
+  ];
+  assertSays(summaryOf(prs, NO_TYPES, WEEK), '1 of high risk');
+});
+
+test('gives the middle of how long they were open', () => {
+  assertSays(summaryOf([openFor(10, 1), openFor(180, 2), openFor(30, 3)], NO_TYPES, WEEK), 'open for 30 min (middle)');
+});
+
+test('names the five slowest, slowest first', () => {
+  const prs = [60, 360, 120, 300, 180, 240].map(openFor);
   assert.equal(
-    summaryOf(prs, types, WEEK),
-    '3 merged (bug 1, feature 1, not sorted yet 1), 1 of high risk, open for 30 min (middle)\n  slowest: #2 3.0 h, #3 0.5 h, #1 0.2 h',
+    summaryOf(prs, NO_TYPES, WEEK).split('\n')[1],
+    '  slowest: #1 6.0 h, #3 5.0 h, #5 4.0 h, #4 3.0 h, #2 2.0 h',
   );
 });
 
-test('leaves out what was closed without a merge, or merged in another week', () => {
+test('leaves out what was closed without a merge', () => {
+  assert.equal(summaryOf([{ ...openFor(1, 1), merged_at: null }], NO_TYPES, WEEK), 'none merged');
+});
+
+test('a week begins at its first moment and ends before the next one does', () => {
   const prs = [
-    pr(1, '2027-01-05T10:00:00Z', null),
-    pr(2, '2027-01-03T10:00:00Z', '2027-01-03T11:00:00Z'),
-    pr(3, '2027-01-10T10:00:00Z', '2027-01-11T00:00:00Z'),
+    mergedAt(1, '2027-01-03T23:59:59Z'),
+    mergedAt(2, '2027-01-04T00:00:00Z'),
+    mergedAt(3, '2027-01-11T00:00:00Z'),
   ];
-  assert.equal(summaryOf(prs, new Map(), WEEK), 'none merged');
+  assertSays(summaryOf(prs, NO_TYPES, WEEK), '1 merged', 'slowest: #2');
 });

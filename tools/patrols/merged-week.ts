@@ -7,6 +7,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { GH_FROM, REPO } from '../pull-requests/stamp.ts';
 
 /** A pull request as GitHub's REST API lists it. */
 export interface PullRequest {
@@ -16,7 +17,7 @@ export interface PullRequest {
   merged_at: string | null;
   labels: { name: string }[];
 }
-export interface Period {
+interface Period {
   from: number;
   to: number;
 }
@@ -47,13 +48,16 @@ const minutesOpen = (pr: PullRequest) => (Date.parse(pr.merged_at!) - Date.parse
 
 const middle = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)];
 
+/** By number, as one that is updated meanwhile can be on two pages. */
 function closedSince(since: number) {
-  const prs: PullRequest[] = [];
+  const prs = new Map<number, PullRequest>();
   for (let page = 1; ; page++) {
-    const query = `repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`;
-    const found: PullRequest[] = JSON.parse(execFileSync('gh', ['api', query], { encoding: 'utf8', maxBuffer: 1e9 }));
-    prs.push(...found);
-    if (found.length < 100 || Date.parse(found.at(-1)!.updated_at) < since) return prs;
+    const query = `${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`;
+    const found: PullRequest[] = JSON.parse(
+      execFileSync('gh', ['api', query], { ...GH_FROM, encoding: 'utf8', maxBuffer: 1e9 }),
+    );
+    for (const pr of found) prs.set(pr.number, pr);
+    if (found.length < 100 || Date.parse(found.at(-1)!.updated_at) < since) return [...prs.values()];
   }
 }
 
