@@ -17,7 +17,6 @@
 //       m.move('config/game.json', 'ai', 'config/ai.json', '');           // a whole section to its own file
 //       m.transform('config/ships/*.json', 'turnRate', (deg) => deg / 2);  // units changed
 //       m.drop('config/ships/*.json', 'energy.overcharge', 'overcharge was removed');
-//       m.remove('config/ships/*.json', 'note');                          // the same, without telling the player
 //       m.renameFile('config/ships/old_id.json', 'config/ships/new_id.json');
 //     },
 //   },
@@ -30,7 +29,7 @@
 // the entry itself if that says it: one of the player's own, always.
 
 import type { Json, TweakFiles } from './types.ts';
-import { isObject, lookUp } from '../maths/util.ts';
+import { isObject } from '../maths/util.ts';
 
 /** One config format change, as in the example above. */
 export interface Migration {
@@ -39,69 +38,10 @@ export interface Migration {
 }
 
 /** The oldest format that can still be brought up to date. Tweaks from before it are removed. */
-export const FIRST_VERSION = 59;
-
-/** Where a ship's file has an ability, or a change to one. */
-const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary', 'signature.change.secondary'];
-
-/** This name for a sound, with as many underscores behind it as it takes to be new. */
-function unusedSoundName(m: Migrator, name: string): string {
-  const { sounds } = m.files['config/sound.json'] ?? {};
-  return isObj(sounds) && Object.hasOwn(sounds, name) ? unusedSoundName(m, `${name}_`) : name;
-}
-
-/** Give a sound another name, also wherever a tweak plays it: at an event, by an ability, and as the start of a loop. */
-function renameSound(m: Migrator, from: string, to: string): void {
-  const renamed = (sound: Json): Json => (sound === from ? to : sound);
-  const ofEach = (change: (value: Json) => Json) => (all: Json) =>
-    isObj(all) ? Object.fromEntries(Object.entries(all).map(([key, value]) => [key, change(value)])) : all;
-  m.rename('config/sound.json', `sounds.${from}`, `sounds.${to}`);
-  m.transform('config/sound.json', 'events', ofEach(renamed));
-  m.transform(
-    'config/sound.json',
-    'sounds',
-    ofEach((recipe) => (isObj(recipe) && recipe.start ? { ...recipe, start: renamed(recipe.start) } : recipe)),
-  );
-  for (const ability of ABILITIES_OF_A_SHIP) m.transform('config/ships/*.json', `${ability}.sound`, renamed);
-}
+export const FIRST_VERSION = 60;
 
 export const MIGRATIONS: Migration[] = [
-  // FIRST_VERSION is the format of 2 January 2027, the first with lists by name (list-tweaks.ts). Add migrations below this line.
-  {
-    note: 'hulls are named after their shape',
-    run: (m) => {
-      const names: Record<string, string> = {
-        thargoid: 'petals',
-        protoss: 'crest',
-        heighliner: 'cylinder',
-        covenant: 'lantern',
-        asgard: 'hammerhead',
-        reaver: 'hulk',
-        culture: 'pebble',
-        andromeda: 'rings',
-        valkyrie: 'swingwing',
-        improbable: 'egg',
-        lightjet: 'neon',
-      };
-      m.transform('config/ships/*.json', 'model.type', (type) =>
-        typeof type === 'string' ? (lookUp(names, type) ?? type) : type,
-      );
-    },
-  },
-  {
-    note: 'the beam look "phaser" is "sheathed", and the sounds "klaw" and "klawHit" are "claw" and "clawHit"',
-    run: (m) => {
-      for (const ability of ABILITIES_OF_A_SHIP)
-        m.transform('config/ships/*.json', `${ability}.look`, (look) => (look === 'phaser' ? 'sheathed' : look));
-      for (const name of ['claw', 'clawHit']) renameSound(m, name, unusedSoundName(m, `my_${name}`)); // (the player's own: the game had none by these names)
-      renameSound(m, 'klaw', 'claw');
-      renameSound(m, 'klawHit', 'clawHit');
-    },
-  },
-  {
-    note: 'ships no longer say what inspired them',
-    run: (m) => m.remove('config/ships/*.json', 'inspiration'), // (a copy of a ship of the game's has it too, so its player may never have seen it)
-  },
+  // FIRST_VERSION is the format of 2 January 2027, the first with our own names for hulls, looks and sounds. Add migrations below this line.
 ];
 
 export const CONFIG_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -226,19 +166,13 @@ export class Migrator {
 
   /** Throw away a tweak that has nowhere to go, and tell the player why. */
   drop(pattern: string, field: string, why: string): void {
-    for (const path of this.remove(pattern, field))
-      this.warn(`Dropped your tweak to ${field ? `${field} in ` : ''}${path}: ${why}.`);
-  }
-
-  /** Throw away what no player would miss, without a word. Says which files had it. */
-  remove(pattern: string, field: string): string[] {
-    return this.paths(pattern).filter((path) => {
+    for (const path of this.paths(pattern)) {
       const keys = split(field);
       const v = keys.length ? takeAt(this.files[path], keys) : this.files[path];
-      if (v === undefined) return false;
+      if (v === undefined) continue;
       if (!keys.length || !Object.keys(this.files[path]).length) delete this.files[path];
-      return true;
-    });
+      this.warn(`Dropped your tweak to ${field ? `${field} in ` : ''}${path}: ${why}.`);
+    }
   }
 
   renameFile(from: string, to: string): void {

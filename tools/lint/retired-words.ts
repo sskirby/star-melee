@@ -16,8 +16,6 @@ interface Retired {
 const ONLINE = /^((unit\/)?src|integration|e2e)\/(online|match|app|ui|gauntlet|melee)\//;
 /** The game and what tests it. */
 const GAME = /^((unit\/)?src|integration|e2e)\//;
-/** What still knows the names of tweaks from before. */
-const OLD_TWEAKS = ['src/config/migrations.ts', 'unit/src/config/tweaks.borrowed-names.test.ts'];
 
 const RETIRED: Retired[] = [
   {
@@ -36,7 +34,7 @@ const RETIRED: Retired[] = [
     klaw: 'claw',
     phaser: 'sheathed',
     psionic: 'psychic',
-  }).map(([word, instead]) => ({ word, instead, where: GAME, except: OLD_TWEAKS })),
+  }).map(([word, instead]) => ({ word, instead, where: GAME })),
   { word: 'parted', instead: 'stranded', where: ONLINE },
 ];
 
