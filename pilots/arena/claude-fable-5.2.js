@@ -77,7 +77,7 @@ function analyze(ab,slot){
     else if(ab.trail){ w.kind='trail'; }
     else { w.kind='tractor'; w.pull=num(ab.pullForce,8000); w.drag=num(ab.drag,0); }
   } else {
-    const dc={shield:6,blink:6,teleport:10,rewind:10,summon:10,buff:5,area:8,cloak:6,maneuver:2,transform:4,improbability:10};
+    const dc={shield:6,blink:6,teleport:10,rewind:10,summon:10,buff:5,area:8,cloak:6,maneuver:2,transform:4,gamble:10};
     w.cost=num(ab.energyCost,num(dc[t],5));
     w.kind=t;
   }

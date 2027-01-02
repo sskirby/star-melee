@@ -770,7 +770,7 @@ function use(w, j, c) {
       if (ab.drone === 'limpet') { let on = 0; for (const d of view.drones) if (d.mine && d.on === 'enemy') on++; if (on >= (ab.limpet && ab.limpet.most || 5)) return false; }
       return D < 1100 && (me.energy >= w.cost + (o && o.cost || 0) * (ab.drone === 'limpet' ? 2.5 : 1) || full > 0.9);
     }
-    case 'improbability': return ready && can && (full > 0.85 || plan.RH >= 4) && (me.energy >= w.cost + (o && o.cost || 0));
+    case 'gamble': return ready && can && (full > 0.85 || plan.RH >= 4) && (me.energy >= w.cost + (o && o.cost || 0));
   }
   return false;
 }

@@ -110,7 +110,7 @@ test('the parts of a ship or an ability that are there can be filled in only par
   assert.deepEqual(
     wrongWith({
       primary: { type: 'channel', trail: { duration: 1, damage: 1 } },
-      secondary: { type: 'gamble', effects: [{ kind: 'tea' }] },
+      secondary: { type: 'gamble', effects: [{ kind: 'refill' }] },
     }),
     [],
   );

@@ -127,7 +127,7 @@ function analyzeAbility(ab, slot) {
   const defCosts = {
     projectile: 1, beam: 2, channel: 0, shield: 6, blink: 6, teleport: 10,
     rewind: 10, summon: 10, buff: 5, area: 8, cloak: 6, maneuver: 2,
-    transform: 4, improbability: 10
+    transform: 4, gamble: 10
   };
   const info = {
     slot, raw: ab, type,
@@ -247,10 +247,10 @@ function analyzeAbility(ab, slot) {
   } else if (type === 'transform') {
     info.isMobility = true;
     if (ab.sideShield) info.isDefense = true;
-  } else if (type === 'improbability') {
+  } else if (type === 'gamble') {
     info.isDefense = true;
     const w = {};
-    const effs = ab.effects || [{ kind: 'swap', weight: 1 }, { kind: 'tea', weight: 1 }];
+    const effs = ab.effects || [{ kind: 'swap', weight: 1 }, { kind: 'refill', weight: 1 }];
     let tot = 0;
     for (let i = 0; i < effs.length; i++) tot += (effs[i].weight || 1);
     for (let i = 0; i < effs.length; i++) w[effs[i].kind] = (w[effs[i].kind] || 0) + (effs[i].weight || 1) / Math.max(1e-6, tot);
@@ -1287,12 +1287,12 @@ function decideAbility(slot, ab, otherAb, me, enemy, view, threats, danger, mySh
     return false;
   }
 
-  if (ab.type === 'improbability') {
+  if (ab.type === 'gamble') {
     if (!ready || me.energy < ab.cost) return false;
     const w = ab.improbWeights || {};
-    if ((w.swap > 0.15 || w.jump > 0.15) && (danger.imminentBodyT < 0.65 || danger.imminentFlareT < 0.35)) return true;
-    if (w.petunias > 0.15 && (danger.totalEnemyShots >= 4 || danger.imminentHitDmg >= 3)) return true;
-    if (w.tea > 0.25 && me.energy < ab.cost + 4 && me.energy < myProf.energyMax * 0.55) return true;
+    if ((w.swap > 0.15 || w.teleport > 0.15) && (danger.imminentBodyT < 0.65 || danger.imminentFlareT < 0.35)) return true;
+    if (w.vanish > 0.15 && (danger.totalEnemyShots >= 4 || danger.imminentHitDmg >= 3)) return true;
+    if (w.refill > 0.25 && me.energy < ab.cost + 4 && me.energy < myProf.energyMax * 0.55) return true;
     if (me.energy >= myProf.energyMax * 0.88 && enemy) return true;
     return false;
   }

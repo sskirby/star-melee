@@ -283,7 +283,7 @@ for (const [from, to, mode, rounds] of [
     );
   });
 
-type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
+type Effect = 'swap' | 'vanish' | 'asteroid' | 'refill' | 'spin' | 'teleport';
 
 /** A Longshot whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
 function gambling(kind: Effect, enemy: string) {
@@ -294,7 +294,7 @@ function gambling(kind: Effect, enemy: string) {
   return { w, s, t, cfg };
 }
 
-/** The same with a torpedo of the enemy's in flight (for the petunias), and the drive used: where both were before that. */
+/** The same with a torpedo of the enemy's in flight (to make vanish), and the drive used: where both were before that. */
 function driven(kind: Effect) {
   const { w, s, t, cfg } = gambling(kind, 'talon_interceptor');
   w.step([{}, { secondary: true }]);
@@ -310,9 +310,9 @@ const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
     near(s.x, before.t, 5, 'where the ship is');
     near(t.x, before.s, 5, 'where the enemy is');
   },
-  petunias: ({ w }) => assert.equal(w.projectiles.length, 0),
-  whale: ({ w, before }) => assert.equal(w.asteroids.length, before.asteroids + 1),
-  tea: ({ s }) => assert.ok(s.energy > s.cfg.energy.max - 1),
+  vanish: ({ w }) => assert.equal(w.projectiles.length, 0),
+  asteroid: ({ w, before }) => assert.equal(w.asteroids.length, before.asteroids + 1),
+  refill: ({ s }) => assert.ok(s.energy > s.cfg.energy.max - 1),
   spin: ({ t, before }) => {
     assert.ok(t.vx < 0);
     near(Math.abs(t.angle - before.angle), Math.PI, 1e-9, 'how far the enemy is turned');
@@ -331,8 +331,8 @@ for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOME
     check(after);
   });
 
-for (const kind of ['swap', 'petunias', 'whale', 'spin', 'teleport'] as const) {
-  const outcome = kind === 'teleport' ? 'teleport' : 'tea';
+for (const kind of ['swap', 'vanish', 'asteroid', 'spin', 'teleport'] as const) {
+  const outcome = kind === 'teleport' ? 'teleport' : 'refill';
   test(`the chance engine does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
     const { w, s, t } = gambling(kind, 'kharr_raptor');
     w.step([{}, { secondary: true }]);
@@ -690,15 +690,15 @@ test('a chance engine without any effects teleports', () => {
 
 test('the chance engine picks its effects by their weights', () => {
   const effects = [
-    { kind: 'tea', weight: 0 },
+    { kind: 'refill', weight: 0 },
     { kind: 'spin', weight: 3 },
-    { kind: 'petunias', weight: 1 },
+    { kind: 'vanish', weight: 1 },
   ];
   const { w, s } = duel('golden_longshot', 'dominion_wedge', {
     aCfg: withAbility('golden_longshot', 'secondary', { effects }),
   });
   const seen = effectsOf400Uses(w, s);
-  const petunias = seen.filter((kind) => kind === 'petunias').length;
-  assert.ok(!seen.includes('tea'));
-  assert.ok(petunias > 60 && petunias < 140, `a quarter of 400: ${petunias}`);
+  const vanished = seen.filter((kind) => kind === 'vanish').length;
+  assert.ok(!seen.includes('refill'));
+  assert.ok(vanished > 60 && vanished < 140, `a quarter of 400: ${vanished}`);
 });

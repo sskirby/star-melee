@@ -3,21 +3,21 @@
 import { defineAbility } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';
 
-export type GambleEffect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
+export type GambleEffect = 'swap' | 'vanish' | 'asteroid' | 'refill' | 'spin' | 'teleport';
 
 export interface GambleAbility extends AbilityBase {
   type: 'gamble';
   effects: { kind: GambleEffect; weight?: NonNegative }[];
-  whaleRadius: NonNegative;
-  whaleDistance: NonNegative;
+  asteroidRadius: NonNegative;
+  asteroidDistance: NonNegative;
   teleportDistance: NonNegative;
 }
 
-const WORDS: Record<string, string> = {
+const WORDS: Record<GambleEffect, string> = {
   swap: 'swap places',
-  petunias: 'turn shots to petunias',
-  whale: 'summon a whale',
-  tea: 'refill (tea)',
+  vanish: 'make their shots vanish',
+  asteroid: 'send an asteroid',
+  refill: 'refill energy',
   spin: 'spin them round',
   teleport: 'jump away',
 };
@@ -29,20 +29,20 @@ export const gamble = defineAbility<GambleAbility>({
     energyCost: 10,
     effects: [
       { kind: 'swap', weight: 1 },
-      { kind: 'tea', weight: 1 },
+      { kind: 'refill', weight: 1 },
     ],
-    whaleRadius: 40,
-    whaleDistance: 260,
+    asteroidRadius: 40,
+    asteroidDistance: 260,
     teleportDistance: 600,
     color: '#ffffff',
   },
   fields: {
     effects: {
-      doc: 'The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "petunias" turns every enemy shot into flowers (gone), "whale" drops a whale (an asteroid) in the enemy\'s path, "tea" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "tea" while it is cloaked.',
-      card: (e) => [['Might', e.map((x) => WORDS[x.kind] ?? x.kind).join(', ')]],
+      doc: 'The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "vanish" makes every enemy shot vanish, "asteroid" sends a big asteroid at the enemy, "refill" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "refill" while it is cloaked.',
+      card: (e) => [['Might', e.map((x) => WORDS[x.kind]).join(', ')]],
     },
-    whaleRadius: { doc: '"whale": how big the whale is.' },
-    whaleDistance: { doc: '"whale": how far ahead of the enemy it appears.' },
+    asteroidRadius: { doc: '"asteroid": its radius.' },
+    asteroidDistance: { doc: '"asteroid": how far ahead of the enemy it appears.' },
     teleportDistance: { doc: '"teleport": the least distance from the enemy it lands, unless the enemy is cloaked.' },
   },
 });

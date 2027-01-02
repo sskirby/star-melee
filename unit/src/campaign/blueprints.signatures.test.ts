@@ -107,10 +107,10 @@ test('a signature that waits in another choice is not offered again', () => {
 // ---------------------------------------------------------------- taken
 
 const GOLDEN = shipById(ships, 'golden_longshot'),
-  TEA = 'signature:golden_longshot';
+  LUCK = 'signature:golden_longshot';
 /** The Golden Longshot's blueprint is the ark's, and its signature and an upgrade that saves energy are on offer. */
 function goldenOffered() {
-  const c = offered(TEA, 'focus');
+  const c = offered(LUCK, 'focus');
   c.state.blueprints.push(GOLDEN.id);
   return c;
 }
@@ -118,15 +118,15 @@ function goldenOffered() {
 function goldenSigned() {
   const c = goldenOffered();
   improveBlueprint(c, GOLDEN.id, 'focus');
-  c.state.offers = [[TEA]];
-  assert.ok(improveBlueprint(c, GOLDEN.id, TEA));
+  c.state.offers = [[LUCK]];
+  assert.ok(improveBlueprint(c, GOLDEN.id, LUCK));
   return c;
 }
 
 test('a signature is for its own ship only', () => {
   const c = goldenOffered();
   assert.deepEqual(
-    ['iron_swarm', GOLDEN.id].map((id) => canImprove(c, id, TEA)),
+    ['iron_swarm', GOLDEN.id].map((id) => canImprove(c, id, LUCK)),
     [false, true],
   );
 });
@@ -138,8 +138,8 @@ test('what a blueprint had already makes its signature better', () => {
 
 test('a blueprint takes its signature only once', () => {
   const c = goldenSigned();
-  c.state.offers = [[TEA]];
-  assert.ok(!canImprove(c, GOLDEN.id, TEA));
+  c.state.offers = [[LUCK]];
+  assert.ok(!canImprove(c, GOLDEN.id, LUCK));
 });
 
 test('a signature is still there after a reload', () => {

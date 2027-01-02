@@ -15,11 +15,11 @@ import { teleport, teleportTo } from './teleport.ts';
 
 /**
  * Gamble: one effect from `effects` [{kind, weight}], picked at random:
- * swap (trade places with the enemy), petunias (every enemy projectile in flight
- * turns into nothing), whale (a big asteroid appears in the enemy's path),
- * tea (the battery refills), spin (the enemy is turned around, course and all)
+ * swap (trade places with the enemy), vanish (every enemy projectile in flight
+ * is gone), asteroid (a big asteroid appears in the enemy's path),
+ * refill (the battery refills), spin (the enemy is turned around, course and all)
  * or teleport (to a random place away from the enemy). With no enemy to be found (gone, or cloaked),
- * the ones that need an enemy come out as tea.
+ * the ones that need an enemy come out as a refill.
  */
 export function gamble(world: World, s: Ship, ab: GambleAbility): void {
   const effects: GambleAbility['effects'] = ab.effects?.length ? ab.effects : [{ kind: 'teleport', weight: 1 }];
@@ -28,7 +28,7 @@ export function gamble(world: World, s: Ship, ab: GambleAbility): void {
   // (Swaps go before the rest, so that two in one step come out the same whichever ship is first.)
   const { turns } = world,
     soon = !turns?.strikes; // it waited for the attacks already
-  if (!turns || (!soon && (kind === 'teleport' || kind === 'tea'))) happen(world, s, ab, kind);
+  if (!turns || (!soon && (kind === 'teleport' || kind === 'refill'))) happen(world, s, ab, kind);
   else
     withAttacks(world, () =>
       onceAllHaveActed(
@@ -43,18 +43,18 @@ export function gamble(world: World, s: Ship, ab: GambleAbility): void {
 
 function happen(world: World, s: Ship, ab: GambleAbility, rolled: GambleEffect): void {
   const t = enemyToSeek(world, s);
-  let kind = t || rolled === 'teleport' ? rolled : 'tea';
+  let kind = t || rolled === 'teleport' ? rolled : 'refill';
   switch (kind) {
     case 'swap':
       swapPlaces(world, s, t!, ab);
       break;
-    case 'petunias':
-      turnProjectilesToPetunias(world, s);
+    case 'vanish':
+      makeEnemyProjectilesVanish(world, s);
       break;
-    case 'whale':
-      if (dropWhale(world, t!, ab)) break;
+    case 'asteroid':
+      if (sendAsteroid(world, t!, ab)) break;
       s.energy = s.cfg.energy.max; // (no room for it)
-      kind = 'tea';
+      kind = 'refill';
       break;
     case 'spin':
       spinRound(t!);
@@ -67,8 +67,8 @@ function happen(world: World, s: Ship, ab: GambleAbility, rolled: GambleEffect):
         ab,
       );
       break;
-    default: // tea
-      kind = 'tea';
+    default: // refill
+      kind = 'refill';
       s.energy = s.cfg.energy.max;
   }
   // (A teleport has landed by then: it is shown where the ship is now.)
@@ -87,8 +87,8 @@ function swapPlaces(world: World, s: Ship, t: Ship, ab: GambleAbility): void {
   world.emit({ type: 'teleport', id: t.id, fromX: s.x, fromY: s.y, x: t.x, y: t.y, color: ab.color, by: ab });
 }
 
-/** Every enemy projectile in flight turns into nothing. */
-function turnProjectilesToPetunias(world: World, s: Ship): void {
+/** Every enemy projectile in flight is gone. */
+function makeEnemyProjectilesVanish(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (canBeHitBy(p, s.side)) {
       p.alive = false;
@@ -98,11 +98,11 @@ function turnProjectilesToPetunias(world: World, s: Ship): void {
 }
 
 /** A big asteroid appears in the path of `t`, coming at it. False if there is no room for one there. */
-function dropWhale(world: World, t: Ship, ab: GambleAbility): boolean {
+function sendAsteroid(world: World, t: Ship, ab: GambleAbility): boolean {
   const sp = speedOf(t);
   const dir = sp > 30 ? courseOf(t) : t.angle;
-  const d = ab.whaleDistance ?? 260,
-    r = ab.whaleRadius ?? 40;
+  const d = ab.asteroidDistance ?? 260,
+    r = ab.asteroidRadius ?? 40;
   const at = world.arena.pointFrom(t, dir, d);
   if (!world.clearOfSolidBodies(at, r + 20)) return false;
   spawnAsteroid(world, { ...at, r, vx: t.vx - cos(dir) * 120, vy: t.vy - sin(dir) * 120 });

@@ -1379,6 +1379,6 @@ function deflectColor(world: World, id: number): Color {
 
 /** The colour of the sparks as something deeply unlikely happens. */
 function gambleColor({ kind, color }: EventOf<'gamble'>): Color {
-  if (kind === 'petunias') return '#ff7ad8';
-  return kind === 'tea' ? '#c89060' : color;
+  if (kind === 'vanish') return '#ff7ad8';
+  return kind === 'refill' ? '#c89060' : color;
 }

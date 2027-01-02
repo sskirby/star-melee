@@ -46,7 +46,7 @@ function configuration(a,key){
   let p=a.type==="projectile",beam=a.type==="beam",ch=a.type==="channel";
   let offensive=p||beam||(ch&&a.damagePerSecond>0)||(a.type==="blink"&&a.pathDamage>0);
   let costs={projectile:1,beam:2,shield:6,blink:6,teleport:10,rewind:10,
-    summon:10,buff:5,area:8,cloak:6,maneuver:2,transform:4,improbability:10,channel:0};
+    summon:10,buff:5,area:8,cloak:6,maneuver:2,transform:4,gamble:10,channel:0};
   let speed=def(a.speed,500),life=def(a.lifetime,1);
   let reach=p?(life===0?1800:speed*life):def(a.range,ch?350:250);
   if(a.homing)reach=max(reach,(a.homing.maxSpeed||speed)*(life||5)*.84);
@@ -1459,7 +1459,7 @@ function special(w,cmd,other){
       if(offensive<.9&&inFight&&!a.sideShield)desire=0;
       return m.mode!==desire&&(en>=w.cost+reserve||danger);
     }
-    case "improbability":
+    case "gamble":
       return !aftermath&&(danger&&best.loss>25||m.crew<e.crew*.55&&inFight||
         en>S.energy.max*.9&&dist>1300)&&now-w.lastActivation>1;
   }

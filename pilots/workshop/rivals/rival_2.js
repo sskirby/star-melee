@@ -573,7 +573,7 @@ function useAbility(st, w, other, key, aim) {
   // energy kept back for a defensive other ability
   var reserve = 0;
   if (key === 'primary' && other.type === 'shield' && me.energy + 2 >= other.cost) reserve = other.cost * 0.5;
-  if (key === 'secondary' && !w.attack && other.attack && (w.type === 'summon' || w.type === 'improbability' || w.type === 'cloak')) reserve = 0;
+  if (key === 'secondary' && !w.attack && other.attack && (w.type === 'summon' || w.type === 'gamble' || w.type === 'cloak')) reserve = 0;
   var full = energy > max * 0.85;
   // don't drain the battery with the weaker of two weapons
   if (w.attack && other.attack && en && !(en.crew <= w.dmg) && !ab.autoAim && !(ab.spread >= 300)) {
@@ -784,7 +784,7 @@ function useAbility(st, w, other, key, aim) {
       if ((up && want) || (!up && !want)) { if (mem.ps) return false; mem.tt = v.time; return true; }
       return false;
     }
-    case 'improbability':
+    case 'gamble':
       return !!en && (energy > max * 0.95 && dist > P.range || total >= 2 || crash || energy < P.cost && energy >= w.cost);
   }
   return false;

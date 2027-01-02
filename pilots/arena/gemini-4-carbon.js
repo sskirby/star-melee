@@ -242,8 +242,8 @@ function parseAb(ab, slot) {
     o.dmgM = ab.damageMultiplier !== undefined ? ab.damageMultiplier : 1;
     o.lifeM = ab.lifetimeMultiplier !== undefined ? ab.lifetimeMultiplier : 1;
     o.sideSh = ab.sideShield || null;
-  } else if (t === 'improbability') {
-    o.effects = ab.effects || [{ kind: 'swap', weight: 1 }, { kind: 'tea', weight: 1 }];
+  } else if (t === 'gamble') {
+    o.effects = ab.effects || [{ kind: 'swap', weight: 1 }, { kind: 'refill', weight: 1 }];
   }
   return o;
 }
@@ -1616,7 +1616,7 @@ function think(view) {
         return false;
       }
 
-      if (ab.type === 'improbability') {
+      if (ab.type === 'gamble') {
         if (!isRdy || prev || me.energy < ab.cost) return false;
         let sw = 0;
         for (let i = 0; i < ab.effects.length; i++) if (ab.effects[i].kind === 'swap') sw += ab.effects[i].weight || 1;

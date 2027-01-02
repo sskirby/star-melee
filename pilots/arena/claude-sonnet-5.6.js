@@ -23,7 +23,7 @@ function info(a, ship, slot) {
     blast: 0, spawn: false, orbit: false, mine: false, homing: false, spiral: false, charge: 0, drain: 0, shard: 0 };
   if (!a) return o;
   var t = a.type;
-  var defCost = { projectile: 1, beam: 2, channel: 0, shield: 6, blink: 6, teleport: 10, rewind: 10, summon: 10, buff: 5, area: 8, cloak: 6, maneuver: 2, transform: 4, improbability: 10 };
+  var defCost = { projectile: 1, beam: 2, channel: 0, shield: 6, blink: 6, teleport: 10, rewind: 10, summon: 10, buff: 5, area: 8, cloak: 6, maneuver: 2, transform: 4, gamble: 10 };
   o.cost = num(a.energyCost, defCost[t] || 0);
   if (t === 'projectile') {
     o.rad = num(a.radius, 3); o.speed = num(a.speed, 500); o.life = num(a.lifetime, 1);
@@ -1105,7 +1105,7 @@ function decide(slot) {
     return false;
   }
 
-  if (t === 'improbability') {
+  if (t === 'gamble') {
     if (best.hitT < 0.5 && best.hitD > 0) return true;
     return !!e && (me.energy > w.emax * 0.8 || (d < 500 && me.energy >= w.cost + (other.weapon ? other.cost * 2 : 0)));
   }

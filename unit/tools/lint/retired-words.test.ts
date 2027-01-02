@@ -64,6 +64,9 @@ for (const [source, file, message] of [
   ['class KlawChain {}', 'src/render/x.ts', 'write claw, not klaw (.claude/rules/words.md)'],
   ['const heldPhaser = f();', 'unit/src/render/x.ts', 'write sheathed, not phaser (.claude/rules/words.md)'],
   ['const improbabilityAt = f();', 'src/sim/x.ts', 'write gamble, not improbability (.claude/rules/words.md)'],
+  ['// The petunias come next.', 'src/sim/x.ts', 'write vanish, not petunia (.claude/rules/words.md)'],
+  ['function dropWhale() {}', 'src/sim/x.ts', 'write asteroid, not whale (.claude/rules/words.md)'],
+  ['const tea = f();', 'src/render/x.ts', 'write refill, not tea (.claude/rules/words.md)'],
   ['// A psionic storm.', 'e2e/render/x.ts', 'write psychic, not psionic (.claude/rules/words.md)'],
   ['function partedNote() {}', 'src/ui/kit/x.ts', 'write stranded, not parted (.claude/rules/words.md)'],
 ])

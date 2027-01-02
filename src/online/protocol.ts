@@ -183,7 +183,8 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 158: the way back from a teleport is a zone that looks like 'wayBack', not 'fold', whoever is lost is never called absent ('lost'), the host of a melee says for whom the computer flies with 'covered', not 'away', and a saved world has what is decided and carried (not held)
 // 159: the host's tweaks to a list of ships, quests, upgrades... say what was done to each entry, by its name (NAMED_LISTS)
 // 160: five ships have other ids (src/config/old-ship-ids.ts), and an ability and event called improbable are a gamble
-export const PROTOCOL_VERSION = 160;
+// 161: what a gamble does is called vanish, asteroid and refill, not petunias, whale and tea
+export const PROTOCOL_VERSION = 161;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is PlayerNumber => v === HOST || v === PLAYER_2;

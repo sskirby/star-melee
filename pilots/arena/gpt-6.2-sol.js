@@ -1500,7 +1500,7 @@ function activate(p,u,h,gun){
       sp>Math.max(plans[1-j].w.c,battery*.25)&&(b>battery*.64||val(a.firstShotMultiplier,1)>1.33))return 1;
     return 0;
   }
-  if(k==="improbability"){
+  if(k==="gamble"){
     if(T-lastUse[j]<.57)return 0;
     if(defense.shot>3.27&&defense.first<.39)return 2;
     if((!e||d>nav.reach+205||m.crew<HP*.33||b>battery*.89&&d>nav.pref)&&

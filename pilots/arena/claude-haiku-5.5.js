@@ -19,10 +19,10 @@ let notes = 0;
 let errors = 0;
 
 const WEAPONS = { projectile: true, beam: true, channel: true };
-const TAPS = { blink: true, teleport: true, cloak: true, improbability: true, rewind: true };
+const TAPS = { blink: true, teleport: true, cloak: true, gamble: true, rewind: true };
 const COSTS = {
   shield: 6, area: 8, buff: 5, blink: 6, teleport: 10, cloak: 6, summon: 10,
-  improbability: 10, rewind: 10, tether: 4, maneuver: 2, transform: 4,
+  gamble: 10, rewind: 10, tether: 4, maneuver: 2, transform: 4,
   projectile: 1, beam: 2, channel: 0
 };
 
@@ -195,7 +195,7 @@ function abilityWant(ab, ctx) {
       return ctx.crewLow && ctx.enemyDist > 250 && e >= cost;
     case 'summon':
       return ctx.enemyDist < 700 && e >= cost + 6 && ctx.myDrones < dflt(ab.maxActive, 4);
-    case 'improbability':
+    case 'gamble':
       return ctx.enemyDist < 400 && e >= cost + 3;
     case 'tether':
       return ctx.aligned && ctx.enemyDist < 350 && e >= cost;

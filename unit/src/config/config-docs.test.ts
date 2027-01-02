@@ -345,6 +345,13 @@ test('a card shows the damage of a drone only if it does any', () => {
 for (const [what, id, slot, label, value] of [
   ['the drones it sends in the plural', 'ravager_hulk', 'secondary', 'Sends', 'boarders'],
   ['what corrosion adds, and over how long', 'hex_bloom', 'primary', 'Then corrodes', '2 dmg over 2s'],
+  [
+    'what a gamble may come out as',
+    'golden_longshot',
+    'secondary',
+    'Might',
+    'swap places, make their shots vanish, send an asteroid, refill energy, spin them round, jump away',
+  ],
   ['the shards a shot bursts into', 'shard_lattice', 'primary', 'Bursts into', '8 shards, 1 dmg each'],
 ] as const) {
   test(`a card says ${what}`, () => assert.equal(cardRows(byId(id)[slot]!).find(([l]) => l === label)?.[1], value));
