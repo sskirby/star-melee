@@ -59,6 +59,8 @@ recommend) when either is so, and they haven't answered the same question within
 - five readings in a row each gave fewer than five real findings;
 - all the code has been read once, so that only changed code is left.
 
+Few findings can also mean that the reader misses a lot: `tools/patrols/cold-reader-evals/README.md` measures that.
+
 Change the schedule only after their answer: the scheduled task, the table in `patrols/README.md`, and the times in `patrol.md`. Write the answer in `cold-reader.md`.
 
 If you mended something, tell the owner, in a message that opens with "Nightly cold reader", which part was read, guesses right of guesses made, the two or three worst names or words in plain English
