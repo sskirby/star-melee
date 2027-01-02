@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { GOAL_KINDS, goalIntro } from '../melee/goals.ts';
+import { goalIntro, goalKinds } from '../melee/goals.ts';
 import { keyLabel } from '../settings/key-letters.ts';
 import { hasHazard, MINIATURE, type MiniatureHazard } from '../render/miniature.ts';
 import { PowerUpIcon } from './kit/power-up-ui.tsx';
@@ -176,7 +176,7 @@ function HazardPicture({ g, of }: { g: Game; of: MiniatureHazard }) {
 
 /** The ways to play that have rules of their own. In four columns the melee and the gauntlet stand side by side, over the scores and the campaign. */
 function Modes({ g }: { g: Game }) {
-  const { gauntlet, teams, missions } = g.config;
+  const { gauntlet, teams } = g.config;
   return (
     // (Set tighter, as these are the longest words: they fit a tablet without scrolling.)
     <Grid className="leading-tight">
@@ -186,12 +186,7 @@ function Modes({ g }: { g: Game }) {
           two teams or together against a mission (PvE). When one of those is lost, the next comes in through a gate.
           The last with ships left wins; a mission has its own goal.
         </p>
-        <p>Two teams can fight for something else instead:</p>
-        <ul className="m-0 list-disc pl-4">
-          {GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => (
-            <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>
-          ))}
-        </ul>
+        <TeamMissions g={g} />
       </Topic>
       <Topic title="Scores and budgets" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-1">
         <p>
@@ -226,6 +221,21 @@ function Modes({ g }: { g: Game }) {
       </Topic>
     </Grid>
   );
+}
+
+/** What two teams can fight about besides the last one flying. */
+function TeamMissions({ g: { config, seating } }: { g: Game }) {
+  const kinds = goalKinds(config.missions).filter((kind) => kind !== 'last');
+  return kinds.length ? (
+    <>
+      <p>Two teams can fight for something else instead:</p>
+      <ul className="m-0 list-disc pl-4">
+        {kinds.map((kind) => (
+          <li key={kind}>{goalIntro(config.missions, { kind, attackers: seating.goal.attackers })}</li>
+        ))}
+      </ul>
+    </>
+  ) : null;
 }
 
 /** Every power-up there can be: its picture, and exactly what it does. */

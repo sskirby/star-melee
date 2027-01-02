@@ -27,7 +27,12 @@ const DECIDES = [
 /** What decides them too since a win can offer a ship's signature or a graft. Changes from before that count for nothing. */
 const SINCE_SIGNATURES = ['src/fight-setup/improvements.ts', CAMPAIGN];
 /** ...and since a run goes over a map, with missions and bosses on it. */
-const SINCE_MAP = ['src/gauntlet/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts', MISSIONS];
+const SINCE_MAP = [
+  'src/gauntlet/gauntlet-map.ts',
+  'src/gauntlet/gauntlet-fights.ts',
+  'src/fight-setup/mission-plans.ts',
+  MISSIONS,
+];
 /** Where these were until src/ and the tests were grouped into directories. */
 const BEFORE: Record<string, string> = {
   'unit/golden/replays.json': 'test/golden/replays.json',
@@ -74,7 +79,7 @@ const LOOKS = new Set([
 ]);
 
 /** The same in config/missions.json, and what only a melee has. */
-const MISSION_LOOKS = new Set(['text', 'foe', 'goals']);
+const MISSION_LOOKS = new Set(['text', 'foe', 'goals', 'playedBy']);
 
 /** Settings renamed with no change to any fight: history before the rename is read by the new name. */
 const RENAMED = [

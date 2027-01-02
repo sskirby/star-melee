@@ -1,8 +1,10 @@
 {
   "list": [
     {
-      "id": "flagship", "kind": "flagship", "name": "The flagship", "foe": "Escort", "score": [14, 22],
+      "id": "flagship", "name": "The flagship", "playedBy": "pve", "foe": "Escort", "score": [14, 22],
       "text": "Take the Dominion flagship apart, part by part.",
+      "tasks": {},
+      "flagship": true,
       "levels": [
         { "skill": "easy", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.15, "more": 0.45 }, "power": { "one": 1, "more": 0 } },
         { "skill": "normal", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.17, "more": 0.5 }, "power": { "one": 1, "more": 0 } },
@@ -10,8 +12,9 @@
       ]
     },
     {
-      "id": "kraken", "kind": "monster", "name": "The Kraken", "foe": "Raider", "score": [14, 20],
+      "id": "kraken", "name": "The Kraken", "playedBy": "pve", "foe": "Raider", "score": [14, 20],
       "text": "One monster with far more crew than any ship.",
+      "tasks": {},
       "monster": { "ship": "hive_kraken", "size": 1.7 },
       "levels": [
         { "skill": "easy", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 1.7, "more": 2.3 }, "power": { "one": 1, "more": 0 } },
@@ -20,9 +23,10 @@
       ]
     },
     {
-      "id": "jump-ship", "kind": "protect", "name": "Protect the jump ship", "foe": "Raider", "score": [14, 20],
+      "id": "jump-ship", "name": "Protect the jump ship", "playedBy": "pve", "foe": "Raider", "score": [14, 20],
       "text": "Keep the rocks off it for 60 seconds.",
-      "seconds": 60,
+      "tasks": { "ward": {}, "holdOut": { "seconds": 60, "toTheEnd": true } },
+      "arena": { "body": "planet", "shower": true },
       "first": 10,
       "every": 15,
       "levels": [
@@ -32,9 +36,9 @@
       ]
     },
     {
-      "id": "hold-out", "kind": "holdOut", "name": "Hold out", "foe": "Raider", "score": [14, 22],
+      "id": "hold-out", "name": "Hold out", "playedBy": "pve", "foe": "Raider", "score": [14, 22],
       "text": "Last 60 seconds while enemies keep coming.",
-      "seconds": 60,
+      "tasks": { "holdOut": { "seconds": 60, "toTheEnd": true, "exit": false } },
       "first": 0,
       "every": 8,
       "levels": [
@@ -44,20 +48,37 @@
       ]
     },
     {
-      "id": "storm", "kind": "storm", "name": "Ride out the storm", "foe": "Raider", "score": [18, 26],
+      "id": "storm", "name": "Ride out the storm", "playedBy": "pve", "foe": "Raider", "score": [18, 26],
       "text": "A meteor shower that gets worse and worse.",
-      "seconds": 60,
+      "tasks": { "holdOut": { "seconds": 60, "toTheEnd": true } },
+      "arena": {
+        "shower": true,
+        "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } }
+      },
       "first": 6,
       "every": 6,
-      "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } },
       "levels": [
         { "skill": "easy", "ships": { "one": 2, "more": 1 }, "atOnce": { "one": 1, "more": 0.5 }, "rocks": { "one": 0.8, "more": 0 } },
         { "skill": "normal", "ships": { "one": 4, "more": 3 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1, "more": 0.2 } },
         { "skill": "hard", "ships": { "one": 8, "more": 5 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1.2, "more": 0.2 } }
       ]
+    },
+    {
+      "id": "tug", "name": "Tug of war", "playedBy": "teams",
+      "text": "Tow the wreck into your gate, before they tow it into theirs.",
+      "tasks": { "tugOfWar": { "wrecks": 2, "wreck": {} } }
+    },
+    {
+      "id": "convoy", "name": "Convoy", "playedBy": "teams",
+      "text": "Stop the transports before they get away.",
+      "tasks": { "convoy": { "transports": 5, "stop": 3, "hp": { "one": 8, "more": 8 }, "transport": {} } }
+    },
+    {
+      "id": "tow", "name": "Tow job", "playedBy": "teams",
+      "text": "Tow the falling wrecks out before they burn up.",
+      "tasks": { "towJob": { "wrecks": 3, "burned": 2, "wreck": {} } }
     }
   ],
-  "goals": { "tug": { "wrecks": 2 }, "tow": { "wrecks": 3, "burned": 2 }, "convoy": { "transports": 5, "stop": 3, "hp": { "one": 8, "more": 8 } } },
   "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
   "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
   "wards": {

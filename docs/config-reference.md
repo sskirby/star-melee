@@ -772,20 +772,16 @@ The gauntlet: one player finds a way for one ship over a map of ever stronger co
 | `picks.boss` | A boss. |
 | `dock` | Share of the ship's full crew that a repair dock brings back (0 to 1). |
 | `missions` | The missions that a map can have: each comes once before any comes again. Failing one brings no points and nothing to pick, but the run goes on if the ship is still there. |
-| `missions[].id` | Which: "convoy" (a raid on transports, below), "tug" (a tug of war for a wreck), or one of the missions for a melee (missions.json list[].id). It is as hard as `skill` says of its column. In "hold-out" a gate to leave through opens once the time is up, and it still has to be reached. |
+| `missions[].id` | Which of the missions in missions.json (list[].id). It is as hard as `skill` says of its column. One that brings no enemies has the ship that would come in a fight there, or two for two players. |
+| `missions[].name` | What it is called here, if not as in missions.json. |
 | `missions[].worth` | What it is worth, as the balance score of a ship is in a fight (points). |
-| `missions[].seconds` | How long it lasts, in place of what the mission has. |
+| `missions[].tasks` | The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs. |
+| `missions[].tasks.*` | The numbers of this task, by the same names as there. It has to be one that the mission has. |
 | `missions[].ships` | How many enemies there are, in place of what the mission has: `one` for one player, and `more` on top for a second. |
 | `missions[].atOnce` | How many of them fight at the same time. |
 | `missions[].rocks` | How many times as many rocks there are. |
 | `missions[].*.one` | For one player. |
 | `missions[].*.more` | On top for the second player. |
-| `convoy` | The raid on a convoy: its transports are those of missions.json convoys. |
-| `convoy.transports` | How many transports come. |
-| `convoy.stop` | How many of them have to be stopped. Beating the escort does it too. |
-| `convoy.hp` | How much damage each takes. |
-| `convoy.hp.one` | For one player. |
-| `convoy.hp.more` | On top for the second player. |
 | `points` | What a win is worth: win × skill × (the opponent's balance score, or `worth` / your ship's) × (1 + crewLeft × the share of your crew left). |
 | `points.win` | Points for beating an easy pilot in a ship as strong as yours, before the bonus for crew. |
 | `points.crewLeft` | Bonus for a win with all your crew, as a share of its points. 0.5 is half as many again. |
@@ -1333,52 +1329,63 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 
 ## `config/missions.json`
 
-What a fight can be about besides the last one flying: the missions of a melee with PvE picked, the goals of one between two teams, and the convoys, wrecks and ships to protect that those have. The campaign's fights have the same convoys, wrecks and ships to protect.
+The missions: what a fight can be about besides the last one flying. Each is here once, for every way to play. A melee has those that `playedBy` says, and the gauntlet those that it names (gauntlet.json missions), with numbers of its own for some. Then there are the convoys, wrecks and ships to protect that they have, and the fights of the campaign too.
 
 | Field | What it does |
 |---|---|
-| `list` | The missions of a melee with PvE picked, where everyone is on one team. The flagship is the campaign's (campaign.json `flagship`). |
+| `list` | All missions. The flagship of one is the campaign's (campaign.json `flagship`). |
 | `list[].id` | A name for the game to tell it by: every mission needs its own. |
-| `list[].kind` | What it is about: "flagship" (take the flagship apart), "monster" (beat one huge ship), "protect" (keep rocks off a ship), "holdOut" (last for some time, while enemies keep coming) or "storm" (the same, in a meteor shower). |
 | `list[].name` | What it is called on the menu. |
+| `list[].playedBy` | Who can pick it for a melee: "teams" (two teams against each other, for now only "tug", "convoy" and "tow"), "pve" (everyone together, against the enemies of `levels`) or "both". |
 | `list[].text` | What to do in it, for the menu. |
+| `list[].tasks` | What there is to do in it: one of `tugOfWar`, `towJob`, `convoy` and `holdOut`. With none it is about beating the enemies. A ship to protect (`ward`) goes with `holdOut`. |
+| `list[].tasks.tugOfWar` | Both sides want the same wreck. The first to tow enough of them through its own gate wins. |
+| `list[].tasks.tugOfWar.wrecks` | How many wrecks a side has to tow through its gate to win. |
+| `list[].tasks.tugOfWar.wreck` | Whatever its wrecks have in place of `tugs`, such as { "mass": 60 }. |
+| `list[].tasks.towJob` | Wrecks fall at the central body, one after the other. One side tows them out through its gate, and the other is there to stop it. |
+| `list[].tasks.towJob.wrecks` | How many wrecks fall at most. |
+| `list[].tasks.towJob.burned` | How many of them have to burn up for the attackers to win. Once too many have been saved for that, the others have won. |
+| `list[].tasks.towJob.wreck` | Whatever its wrecks have in place of `tugs`, such as { "mass": 60 }. |
+| `list[].tasks.convoy` | One side brings a convoy through, and the other attacks it. |
+| `list[].tasks.convoy.transports` | How many transports it has. |
+| `list[].tasks.convoy.stop` | How many of them the attackers have to stop to win. Once too many have got away for that, the others have won. |
+| `list[].tasks.convoy.hp` | How much damage a transport takes, in place of `convoys.hp`. |
+| `list[].tasks.convoy.hp.one` | With one player among the attackers. |
+| `list[].tasks.convoy.hp.more` | How much more for each other attacker. |
+| `list[].tasks.convoy.transport` | Whatever else its transports have in place of `convoys`, such as { "speed": 150 }. |
+| `list[].tasks.ward` | A ship to protect until the time of `holdOut` is up. In the braces: whatever it has in place of `wards`, such as { "hp": 400 }. |
+| `list[].tasks.holdOut` | Last for some time. |
+| `list[].tasks.holdOut.seconds` | How long to last, in seconds. |
+| `list[].tasks.holdOut.toTheEnd` | true: it goes on until the time is up, even with no enemy left. Otherwise it is also won by beating them all. |
+| `list[].tasks.holdOut.exit` | true: once the time is up a gate opens, and it still has to be reached. |
+| `list[].arena` | What is special about the arena. |
+| `list[].arena.body` | What is in the middle: "planet", "star" or "blackHole". Any of them if left out. |
+| `list[].arena.shower` | The rocks fly in from outside, all one way. |
+| `list[].arena.storm` | The shower gets worse and worse. |
+| `list[].arena.storm.seconds` | It is at its worst after so many seconds. |
+| `list[].arena.storm.asteroids` | How many times the usual number of asteroids there are then. The `rocks` of a level multiply this. |
+| `list[].arena.storm.speed` | How many times as fast they fly then. |
+| `list[].arena.storm.boulders` | Some of them are huge. |
+| `list[].arena.storm.boulders.share` | The share of them that are (0 to 1). |
+| `list[].arena.storm.boulders.radius` | [min, max] radius of those. |
 | `list[].foe` | What its enemies are called, with a number after it. |
 | `list[].score` | [min, max] balance score of each enemy, drawn from all ships. |
-| `list[].monster` | The huge ship of a "monster" mission. |
+| `list[].flagship` | true: the flagship is among the enemies. |
+| `list[].monster` | A huge ship among the enemies. |
 | `list[].monster.ship` | Which ship it is: its id. |
 | `list[].monster.size` | How many times as large and as heavy it is. |
-| `list[].seconds` | How long to last, in seconds ("holdOut", "storm" and "protect"). |
 | `list[].first` | When the first enemy comes, in seconds from the start (0 if left out). Does nothing without `every`. |
 | `list[].every` | Seconds from one enemy to the next. They are all there from the start if left out. |
-| `list[].storm` | How the shower of a "storm" gets worse. |
-| `list[].storm.seconds` | It is at its worst after so many seconds. |
-| `list[].storm.asteroids` | How many times the usual number of asteroids there are then. The `rocks` of a level multiply this. |
-| `list[].storm.speed` | How many times as fast they fly then. |
-| `list[].storm.boulders` | Some of them are huge. |
-| `list[].storm.boulders.share` | The share of them that are (0 to 1). |
-| `list[].storm.boulders.radius` | [min, max] radius of those. |
-| `list[].levels` | How hard it is: easy, normal and hard, in that order. |
+| `list[].levels` | The enemies that it brings, and how hard it is: easy, normal and hard, in that order. Left out, a mode has its own enemies for it. |
 | `list[].levels[].skill` | How well computers fly the enemies: "easy", "normal" or "hard". |
 | `list[].levels[].ships` | How many enemies there are in all, besides the flagship or a monster. |
 | `list[].levels[].atOnce` | How many of them fight at the same time. When one is destroyed, the next comes in. |
 | `list[].levels[].crew` | What the crew of the flagship or the monster is multiplied by. |
 | `list[].levels[].power` | ...and its battery, with how fast that refills: with less it fires less often. |
-| `list[].levels[].rocks` | How many times as many rocks there are ("storm" and "protect"). |
+| `list[].levels[].rocks` | How many times as many rocks there are in a storm, or on their way to a ship to protect. |
 | `list[].levels[].*.one` | With one player on the team. |
 | `list[].levels[].*.more` | How much more for each other player. |
-| `goals` | What a melee between two teams can be about, besides the last team flying. |
-| `goals.tug` | A tug of war. |
-| `goals.tug.wrecks` | How many wrecks a team has to tow through its gate to win. |
-| `goals.tow` | Wrecks fall at the central body, one after the other. One team tows them out through its gate, and the other is there to stop it. |
-| `goals.tow.wrecks` | How many wrecks fall at most. |
-| `goals.tow.burned` | How many of them have to burn up for the attackers to win. Once too many have been saved for that, the others have won. |
-| `goals.convoy` | One team brings a convoy through, and the other attacks it. |
-| `goals.convoy.transports` | How many transports it has. |
-| `goals.convoy.stop` | How many of them the attackers have to stop to win. Once too many have got away for that, the others have won. |
-| `goals.convoy.hp` | How much damage a transport takes, in place of `convoys.hp`. |
-| `goals.convoy.hp.one` | With one player among the attackers. |
-| `goals.convoy.hp.more` | How much more for each other attacker. |
-| `convoys` | The transports of a convoy (of a goal, or of the campaign: campaign.json places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
+| `convoys` | The transports of a convoy (of a mission, or of the campaign: campaign.json places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
 | `convoys.radius` | How big one is. |
 | `convoys.hp` | How much damage it takes. |
 | `convoys.speed` | How fast it flies. |
@@ -1386,7 +1393,7 @@ What a fight can be about besides the last one flying: the missions of a melee w
 | `convoys.every` | How many seconds later each of the others comes. |
 | `convoys.aside` | How far from the surface of the central body they pass it, if the arena has the room. |
 | `convoys.color` | Colour of their load, their way and their gates. |
-| `tugs` | A wreck to tow away (of a goal, or of the campaign: campaign.json places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on. |
+| `tugs` | A wreck to tow away (of a mission, or of the campaign: campaign.json places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on. |
 | `tugs.radius` | How big the wreck is. |
 | `tugs.mass` | How heavy it is. A ship that tows it has as much more to push: the lighter the ship, the slower it speeds up. |
 | `tugs.height` | How far from the surface of the central body it drifts at the start. |

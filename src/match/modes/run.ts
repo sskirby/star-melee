@@ -15,7 +15,7 @@ import type { DayRun } from '../../leaderboard/day.ts';
 import type { Config, GauntletMission, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import type { DayRuns } from '../choices.ts';
 import { GameMode } from './mode.ts';
-import { fightsAreTweaked } from '../ruleset.ts';
+import { missionsAreTweaked } from '../ruleset.ts';
 import { OURS } from '../../sim/world/sides.ts';
 import { PLAYER_2 } from '../../config/players.ts';
 
@@ -66,9 +66,9 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     return this.itsBestRuns.findIndex((r) => r.at === this.startedAt);
   }
 
-  /** Are runs kept in the list of best runs? Not with tweaked rules or ships: they could be made as easy as you like. */
+  /** Are runs kept in the list of best runs? Not with tweaked rules, ships or missions: they could be made as easy as you like. */
   get keepsRuns(): boolean {
-    return !fightsAreTweaked(this.game.ruleset);
+    return !missionsAreTweaked(this.game.ruleset);
   }
 
   // ---------------------------------------------------------------- today's run

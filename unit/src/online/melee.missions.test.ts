@@ -183,7 +183,7 @@ test('online the enemies are no players', async () => {
 for (const level of SKILLS)
   test(`online the enemies of a mission on ${level} fly as well as its level says`, async () => {
     const r = await atTheKraken(level),
-      { skill } = list[1].levels[SKILLS.indexOf(level)];
+      { skill } = list[1].levels![SKILLS.indexOf(level)];
     r.run(10);
     assert.equal(r.host.online!.melee!.pilots[2]!.skill, skill);
   });
@@ -210,7 +210,7 @@ for (const [what, file, tweak] of [
     r.host.seating.setSides('pve');
     r.settle();
     assert.deepEqual([r.guest.ruleset.from, r.guest.fightTweaked, r.host.fightTweaked], ['host', 'yes', 'yes']);
-    assert.equal(r.guest.coop.keepsRuns, true); // (no gauntlet goes by them)
+    assert.equal(r.guest.coop.keepsRuns, false); // (a gauntlet goes by them too)
   });
 }
 

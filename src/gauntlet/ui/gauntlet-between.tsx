@@ -19,7 +19,7 @@ import { RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx';
 import type { Game } from '../../app/main.ts';
 import type { Act } from '../../match/screen-keys.ts';
 import { LeaveRun } from '../../ui/kit/between-ui.tsx';
-import { RAID } from '../../config/reserved-ids.ts';
+import { missionAt } from '../gauntlet-fights.ts';
 import { pointsText, crewText, REPAIR_ICON, runsOf, counted, nameTimes, Icon, theirColor } from './run-parts.tsx';
 
 type GameProps = { g: Game };
@@ -42,10 +42,10 @@ export function RunLine({ g }: GameProps) {
 }
 
 /** How far down the line over a fight is: below the pause button, or what a mission is about (HoldClock), which is two lines in a raid. */
-function belowOthers({ touchUi }: Game, { mission }: Stop): string | undefined {
+function belowOthers({ touchUi, config }: Game, { mission }: Stop): string | undefined {
   if (touchUi) return 'top-15';
   if (!mission) return undefined;
-  return mission.id === RAID ? 'min-[900px]:top-19' : 'min-[900px]:top-10';
+  return missionAt(config, mission)?.tasks.convoy ? 'min-[900px]:top-19' : 'min-[900px]:top-10';
 }
 
 const fightName = (run: GauntletRun | CoopRun): string => `Stop ${run.fight.number} of ${run.length}`;

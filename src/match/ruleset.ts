@@ -6,7 +6,6 @@ import type { Config, TweakFiles } from '../config/types.ts';
 import { missionRules } from '../fight-setup/missions.ts';
 import { rulesHash } from '../gauntlet/gauntlet.ts';
 import { hashText } from '../maths/util.ts';
-import { goalRules } from '../melee/goals.ts';
 
 /** The parts of the config that a guest takes over from the host. Of the others (sound, keys and connection settings) everyone keeps their own. */
 export type Rules = Pick<Config, 'game' | 'ships' | 'teams' | 'gauntlet' | 'campaign' | 'missions'>;
@@ -38,7 +37,7 @@ export function fingerprintOf(ruleset: Ruleset): string {
 }
 
 const workOutFingerprint = ({ rules }: Ruleset): string =>
-  hashText(JSON.stringify([rulesHash(rules), rules.teams, missionRules(rules), goalRules(rules.missions)]));
+  hashText(JSON.stringify([rulesHash(rules), rules.teams, missionRules(rules)]));
 
 /** Do these come to the same in an online game, whoever they are from? */
 export const sameRules = (a: Ruleset, b: Ruleset): boolean => fingerprintOf(a) === fingerprintOf(b);
@@ -46,7 +45,7 @@ export const sameRules = (a: Ruleset, b: Ruleset): boolean => fingerprintOf(a) =
 /** Is anything tweaked that every fight goes by, or the gauntlet? */
 export const fightsAreTweaked = ({ files }: Ruleset): boolean => countFightFiles(files) > 0;
 
-/** Is anything tweaked that the missions and goals of a melee go by? That includes what every fight does. */
+/** Is anything tweaked that the missions of a melee or a gauntlet go by? That includes what every fight does. */
 export const missionsAreTweaked = (ruleset: Ruleset): boolean =>
   fightsAreTweaked(ruleset) || tweaksMissions(ruleset.files);
 

@@ -75,9 +75,9 @@ for (const [what, version] of [
   });
 }
 
-test('tweaks saved since the effects of a gamble have names of our own, the first version, still count', () => {
+test('tweaks saved since each mission is in one place, the first version, still count', () => {
   const files = { 'config/game.json': { arena: { width: 3000 } } };
-  assert.deepEqual(migrateTweaks(files, 62).files, files);
+  assert.deepEqual(migrateTweaks(files, 63).files, files);
 });
 
 /** What these changes, as of one migration, make of tweaks. */

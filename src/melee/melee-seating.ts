@@ -16,7 +16,7 @@ import {
   type Fleet,
   type SideFleet,
 } from './fleets.ts';
-import { checkGoal, LAST_TEAM, type GoalChoice } from './goals.ts';
+import { checkGoal, goalKinds, LAST_TEAM, type GoalChoice } from './goals.ts';
 import type { PlayerPick } from './player-pick.ts';
 import { checkMission, missionOf, type MissionChoice } from '../fight-setup/missions.ts';
 import { BLUE_TEAM, ORANGE_TEAM, otherSide, OURS, type Side, sideNumber, TEAMS } from '../sim/world/sides.ts';
@@ -98,8 +98,8 @@ export class MeleeSeating {
   sides: MeleeSides = 'free';
   /** The mission that was picked, though it may be gone from this config: null if none ever was. */
   private pickedMission: MissionChoice | null = null;
-  /** What two teams fight about: whoever has other `sides` keeps it for when there are two again. */
-  goal: GoalChoice = LAST_TEAM;
+  /** What was picked for two teams to fight about, though its mission may be gone from this config. Whoever has other `sides` keeps it for when there are two again. */
+  private pickedGoal: GoalChoice = LAST_TEAM;
   /** Each team's ships in one, by side: the first are those its players start in, and whoever loses a ship flies the next. None before there are teams. Online the host's word. */
   fleets: SideFleet[] = [];
   /** The fleets that two teams last had, and those of a team with a mission: a look at the other changes neither. */
@@ -125,7 +125,7 @@ export class MeleeSeating {
 
   /** What this browser remembers of it for the next visit. */
   get toRemember(): MeleeChoices {
-    const { crowd, sides, goal } = this,
+    const { crowd, sides, pickedGoal: goal } = this,
       { crowd: before, extras: handicaps } = this.game.localChoices;
     const seats = crowd.length
       ? crowd.map((p) => {
@@ -266,6 +266,17 @@ export class MeleeSeating {
     this.goal = goal;
     this.unready();
     this.fleetsChanged();
+  }
+
+  /** What two teams fight about: the last one flying, if what was picked is gone. */
+  get goal(): GoalChoice {
+    const { pickedGoal } = this;
+    return goalKinds(this.game.config.missions).includes(pickedGoal.kind)
+      ? pickedGoal
+      : { ...pickedGoal, kind: 'last' };
+  }
+  set goal(goal: GoalChoice) {
+    this.pickedGoal = goal;
   }
 
   /** What a team that is up against no players has to do (`sides` 'pve'): the first mission there is, until one is picked. */

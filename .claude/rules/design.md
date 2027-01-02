@@ -4,6 +4,7 @@ paths:
   - "src/config/abilities/**"
   - "src/config/sound-recipe.ts"
   - "src/config/campaign-rules.ts"
+  - "src/config/mission-rules.ts"
   - "src/sim/**"
   - "src/ai/**"
   - "src/sound/**"

@@ -36,7 +36,7 @@ const FIXED_FILES: [path: string, label: string][] = [
   ['config/teams.json', 'Melee teams'],
   ['config/gauntlet.json', 'Gauntlet'],
   ['config/campaign.json', 'Campaign'],
-  ['config/missions.json', 'Missions and goals'],
+  ['config/missions.json', 'Missions'],
   [SHIP_LIST, 'Ship list'],
 ];
 const SHIPS_FOLDER = 'config/ships/';

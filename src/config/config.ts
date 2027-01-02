@@ -33,7 +33,9 @@ import type {
   ShipSignature,
 } from './types.ts';
 import type { CampaignConfig, CampaignPlace, CampaignStep } from './campaign-types.ts';
-import { OWN_MISSIONS, SURPRISE } from './reserved-ids.ts';
+import { changedTasks, pveMissions, TEAM_MISSIONS } from './mission-rules.ts';
+import type { MissionConfig, MissionTasks, TugConfig } from './mission-types.ts';
+import { SURPRISE } from './reserved-ids.ts';
 import {
   kindsOf,
   isSolid,
@@ -114,7 +116,7 @@ export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]
     campaign,
     missions,
   };
-  problems.push(...tooManyShots(index.ships, config.ships));
+  problems.push(...tooManyShots(index.ships, config.ships), ...noMissionToPick(missions));
   refuse();
   problems.push(
     ...dropWrongSignatures(index.ships, config.ships),
@@ -294,8 +296,8 @@ const contradictions = (config: Config): Problem[] => [
   ...oddQuests(config),
   ...oddFactions(config.campaign),
   ...shortTugLine(config),
-  ...oddGoals(config.missions),
-  ...oddMissions(config.missions),
+  ...oddMissions(config),
+  ...oddGauntletMissions(config),
   ...unknownShips('campaign', shipsInCampaign(config.campaign), config.ships),
   ...unknownShips('missions', shipsInMissions(config.missions), config.ships),
   ...uselessAbilitySettings(config.ships),
@@ -379,7 +381,7 @@ function uselessUpgrades({ upgrades }: Config['gauntlet']): Problem[] {
 /** Missions and bosses of the gauntlet that aren't there. */
 function unknownMissions({ gauntlet, missions }: Config): Problem[] {
   const problems: Problem[] = [],
-    known = [...OWN_MISSIONS, ...missions.list.map((m) => m.id)];
+    known = missions.list.map((m) => m.id);
   const check = (where: string, id: string) => {
     if (!known.includes(id))
       problems.push({
@@ -676,45 +678,139 @@ function oddFactions({ factions: { list, steps } }: CampaignConfig): Problem[] {
 }
 
 function shortTugLine({ missions: { tugs }, ships }: Config): Problem[] {
-  const farthest = Math.max(tugs.line, tugs.radius + tugs.reach) + Math.max(0, ...ships.map((s) => s.radius));
-  return tugs.snaps <= farthest
-    ? [
-        harmless(
-          'config/missions.json: tugs.snaps',
-          `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`,
-        ),
-      ]
-    : [];
-}
-
-/** Goals of two teams that only one of them can reach. */
-function oddGoals({ goals: { tow, convoy } }: Config['missions']): Problem[] {
-  const problems: Problem[] = [],
-    say = sayTo(problems, 'config/missions.json: goals.');
-  if (tow.burned > tow.wrecks)
-    say('tow.burned', `(${tow.burned}) is more than goals.tow.wrecks (${tow.wrecks}), so all of them have to burn up`);
-  if (convoy.stop > convoy.transports)
-    say(
-      'convoy.stop',
-      `(${convoy.stop}) is more than goals.convoy.transports (${convoy.transports}), so the attackers have to stop them all`,
-    );
+  const problems: Problem[] = [];
+  checkTugLine(tugs, ships, sayTo(problems, 'config/missions.json: tugs.'));
   return problems;
 }
 
-function oddMissions({ list }: Config['missions']): Problem[] {
-  const problems: Problem[] = [];
-  list.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {
+/** Say so if the line to such a wreck snaps as soon as a ship pulls. */
+function checkTugLine({ line, radius, reach, snaps }: TugConfig, ships: readonly ShipConfig[], say: Say): void {
+  const farthest = Math.max(line, radius + reach) + Math.max(0, ...ships.map((s) => s.radius));
+  if (snaps <= farthest)
+    say(
+      'snaps',
+      `(${snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`,
+    );
+}
+
+/** A melee with PvE picked always has a mission, so there has to be one. */
+const noMissionToPick = (missions: Config['missions']): Problem[] =>
+  pveMissions(missions).length
+    ? []
+    : [
+        {
+          where: 'config/missions.json: list',
+          message: 'needs at least one mission with `levels`, `foe` and `score` that is played by "pve" or "both"',
+        },
+      ];
+
+/** Missions with settings that don't go together, or that leave something out. */
+function oddMissions(config: Config): Problem[] {
+  const problems: Problem[] = [],
+    { list } = config.missions;
+  list.forEach((mission, i) => {
     const say = sayTo(problems, `config/missions.json: list[${i}].`),
-      same = list.findIndex((m) => m.id === id);
+      same = list.findIndex((m) => m.id === mission.id);
     if (same < i) say('id', `is the same as list[${same}].id, which is then used for both`);
-    if (kind === 'monster' && !monster) say('monster', 'is missing, so there is none to beat');
-    if (['holdOut', 'storm', 'protect'].includes(kind) && !seconds)
-      say('seconds', 'is missing, so the mission is over at once');
-    if (kind === 'storm' && !storm) say('storm', 'is missing, so the shower never gets worse');
-    if (first !== undefined && every === undefined) say('first', 'does nothing without every');
+    oddTasks(mission.tasks, say);
+    oddOwnNumbers(config, mission.tasks, say);
+    oddForTeams(mission, say);
+    oddEnemies(mission, say);
   });
   return problems;
 }
+
+/** What the gauntlet has in place of a mission's own, where that does nothing or doesn't go together. */
+function oddGauntletMissions(config: Config): Problem[] {
+  const problems: Problem[] = [];
+  config.gauntlet.missions.forEach(({ id, tasks, ships, atOnce, crew, power, rocks }, i) => {
+    const mission = config.missions.list.find((m) => m.id === id);
+    if (!mission) return; // (unknownMissions says so)
+    const say = sayTo(problems, `config/gauntlet.json: missions[${i}].`);
+    for (const task of Object.keys(tasks ?? {}))
+      if (!task.startsWith('_') && !Object.hasOwn(mission.tasks, task))
+        say(`tasks.${task}`, `does nothing, as "${id}" has no such task`);
+    for (const [field, is] of Object.entries({ ships, atOnce, crew, power, rocks }))
+      if (is && !mission.levels) say(field, `does nothing, as "${id}" has no \`levels\``);
+    const merged = changedTasks(mission.tasks, tasks);
+    if (mission.levels && ships?.one === 0 && isOverAtOnce({ ...mission, tasks: merged })) say('ships', NOBODY_COMES);
+    const here = problemsOf(config, merged),
+      everywhere = problemsOf(config, mission.tasks).map(({ message }) => message);
+    for (const { field, message } of here) if (!everywhere.includes(message)) say(field, message);
+  });
+  return problems;
+}
+
+/** What is wrong with these tasks, whoever has them. */
+function problemsOf(config: Config, tasks: MissionTasks): { field: string; message: string }[] {
+  const problems: { field: string; message: string }[] = [],
+    say: Say = (field, message) => problems.push({ field, message });
+  oddTasks(tasks, say);
+  oddOwnNumbers(config, tasks, say);
+  return problems;
+}
+
+/** What tasks have in place of `tugs`, `convoys` and `wards`, if it can't be. */
+function oddOwnNumbers({ missions: { tugs }, ships }: Config, tasks: MissionTasks, say: Say): void {
+  for (const task of ['tugOfWar', 'towJob'] as const) {
+    const wreck = tasks[task]?.wreck;
+    if (wreck && Object.keys(wreck).length)
+      checkTugLine({ ...tugs, ...wreck }, ships, (field, message) => say(`tasks.${task}.wreck.${field}`, message));
+  }
+  const { ward } = tasks;
+  if (ward?.ship !== undefined && !ships.some((s) => s.id === ward.ship)) say('tasks.ward.ship', notAShip(ward.ship));
+}
+
+/** A mission for two teams that they can't pick, or that nothing tells them about. */
+function oddForTeams({ id, playedBy, tasks }: MissionConfig, say: Say): void {
+  if (playedBy === 'pve') return;
+  if (!TEAM_MISSIONS.some((one) => one === id))
+    say('playedBy', `is "${playedBy}", but for now two teams can only pick ${TEAM_MISSIONS.join(', ')}`);
+  const { ward, holdOut, tugOfWar, towJob, convoy } = tasks;
+  if (ward) say('tasks.ward', 'is not for two teams: nothing tells them about it');
+  else if (holdOut && !(tugOfWar || towJob || convoy))
+    say('tasks.holdOut', 'is not for two teams: nothing tells them about it');
+}
+
+/** Tasks that a fight can't have together, and numbers that only one side can reach. */
+function oddTasks({ tugOfWar, towJob, convoy, ward, holdOut }: MissionTasks, say: Say): void {
+  const [first, ...others] = Object.entries({ tugOfWar, towJob, convoy, holdOut }).flatMap(([id, is]) =>
+    is ? [id] : [],
+  );
+  for (const other of others) say(`tasks.${other}`, `does nothing with ${first}: a fight has one task at a time`);
+  if (ward && !holdOut?.toTheEnd)
+    say('tasks.ward', 'needs holdOut with toTheEnd, or it is never said when the ship is safe');
+  if (towJob && towJob.burned > towJob.wrecks)
+    say(
+      'tasks.towJob.burned',
+      `(${towJob.burned}) is more than tasks.towJob.wrecks (${towJob.wrecks}), so all of them have to burn up`,
+    );
+  if (convoy && convoy.stop > convoy.transports)
+    say(
+      'tasks.convoy.stop',
+      `(${convoy.stop}) is more than tasks.convoy.transports (${convoy.transports}), so the attackers have to stop them all`,
+    );
+}
+
+/** Enemies that never come, or not when it says. */
+function oddEnemies(mission: MissionConfig, say: Say): void {
+  const { playedBy, levels, foe, score, first, every, flagship, monster } = mission;
+  if (levels && !(foe && score)) say('levels', 'need `foe` and `score`, or no enemies come');
+  if (playedBy !== 'teams' && !levels)
+    say(
+      'playedBy',
+      `is "${playedBy}", but it has no \`levels\`, so there are no enemies and it can't be picked for that`,
+    );
+  if (first !== undefined && every === undefined) say('first', 'does nothing without every');
+  if (flagship && monster) say('monster', 'does nothing beside flagship: a mission has one huge ship');
+  if (levels?.some((l) => !l.ships.one) && isOverAtOnce(mission)) say('levels', NOBODY_COMES);
+}
+
+const NOBODY_COMES = 'has no ships for one player, whose fight is then over at once';
+
+/** Is a fight of this mission over at once if no ordinary enemies come? */
+const isOverAtOnce = ({ flagship, monster, tasks }: MissionConfig): boolean =>
+  !flagship && !monster && !tasks.ward && !tasks.holdOut?.toTheEnd;
 
 /** A ship that a config file names, and where. */
 type NamedShip = [where: string, id: string];
@@ -749,12 +845,12 @@ const shipsInMissions = ({ wards, list }: Config['missions']): NamedShip[] => [
   ...list.flatMap(({ monster }, i): NamedShip[] => (monster ? [[`list[${i}].monster.ship`, monster.ship]] : [])),
 ];
 
+const notAShip = (id: string): string => `is "${id}", which is not a ship in the ship list`;
+
 function unknownShips(file: string, named: readonly NamedShip[], ships: readonly ShipConfig[]): Problem[] {
   return named
     .filter(([, id]) => !ships.some((s) => s.id === id))
-    .map(([where, id]) =>
-      harmless(`config/${file}.json: ${where}`, `is "${id}", which is not a ship in the ship list`),
-    );
+    .map(([where, id]) => harmless(`config/${file}.json: ${where}`, notAShip(id)));
 }
 
 /** Settings of abilities that do nothing without another, or with it. */

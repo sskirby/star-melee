@@ -133,6 +133,14 @@ test('the modes tab says what each goal of two teams is', async () => {
   (await modes()).assertSays('how-to-play', 'first team to tow', 'transport', 'falling wreck');
 });
 
+test('the modes tab promises two teams nothing else to fight for if there is nothing', async () => {
+  const p = await modes(),
+    { missions } = p.game.config;
+  missions.list = missions.list.filter((m) => m.playedBy !== 'teams');
+  p.game.render();
+  p.assertNeverSays('how-to-play', 'something else instead');
+});
+
 test('the modes tab does not call an ordinary melee another goal', async () => {
   const p = await modes();
   p.assertNeverSays('how-to-play', goalIntro(p.game.config.missions, LAST_TEAM));

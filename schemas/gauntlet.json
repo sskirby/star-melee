@@ -130,33 +130,6 @@
     "$ref": "#/definitions/GauntletMission"
    }
   },
-  "convoy": {
-   "type": "object",
-   "properties": {
-    "transports": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 20
-    },
-    "stop": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 20
-    },
-    "hp": {
-     "$ref": "#/definitions/PerPlayer"
-    }
-   },
-   "required": [
-    "transports",
-    "stop",
-    "hp"
-   ],
-   "additionalProperties": false,
-   "patternProperties": {
-    "^_": {}
-   }
-  },
   "upgrades": {
    "type": "array",
    "items": {
@@ -176,7 +149,6 @@
   "picks",
   "dock",
   "missions",
-  "convoy",
   "upgrades"
  ],
  "additionalProperties": false,
@@ -267,9 +239,11 @@
     "worth": {
      "$ref": "#/definitions/NonNegative"
     },
-    "seconds": {
-     "$ref": "#/definitions/Positive",
-     "description": "In place of what the mission has itself."
+    "name": {
+     "type": "string"
+    },
+    "tasks": {
+     "$ref": "#/definitions/TaskChanges"
     },
     "ships": {
      "$ref": "#/definitions/PerPlayer"
@@ -292,7 +266,293 @@
     "worth"
    ],
    "additionalProperties": false,
-   "description": "A mission of config/missions.json as a gauntlet has it, or its own raid on a convoy (\"convoy\") or tug of war (\"tug\").",
+   "description": "A mission of config/missions.json as a gauntlet has it: with its own name and numbers, where it has any, in place of the mission's.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "TaskChanges": {
+   "type": "object",
+   "properties": {
+    "tugOfWar": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "wreck": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "mass": {
+         "$ref": "#/definitions/Positive"
+        },
+        "height": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "reach": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "line": {
+         "$ref": "#/definitions/Positive"
+        },
+        "snaps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "turnMultiplier": {
+         "type": "number",
+         "minimum": 0.05,
+         "maximum": 1
+        },
+        "gate": {
+         "$ref": "#/definitions/Positive"
+        },
+        "fallsFrom": {
+         "type": "number",
+         "minimum": 50
+        },
+        "drag": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `tugs`.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "towJob": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "burned": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "wreck": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "mass": {
+         "$ref": "#/definitions/Positive"
+        },
+        "height": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "reach": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "line": {
+         "$ref": "#/definitions/Positive"
+        },
+        "snaps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "turnMultiplier": {
+         "type": "number",
+         "minimum": 0.05,
+         "maximum": 1
+        },
+        "gate": {
+         "$ref": "#/definitions/Positive"
+        },
+        "fallsFrom": {
+         "type": "number",
+         "minimum": 50
+        },
+        "drag": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `tugs`.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "convoy": {
+     "type": "object",
+     "properties": {
+      "transports": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "stop": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "hp": {
+       "$ref": "#/definitions/PerPlayer"
+      },
+      "transport": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "speed": {
+         "$ref": "#/definitions/Positive"
+        },
+        "first": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "every": {
+         "$ref": "#/definitions/Positive"
+        },
+        "aside": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `convoys`, but for `hp`, which is above.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "ward": {
+     "type": "object",
+     "properties": {
+      "ship": {
+       "$ref": "#/definitions/ShipId"
+      },
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hp": {
+       "$ref": "#/definitions/Positive"
+      },
+      "height": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "damagePerRadius": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "rocks": {
+       "type": "object",
+       "properties": {
+        "first": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "every": {
+         "$ref": "#/definitions/PositiveEnds"
+        },
+        "away": {
+         "$ref": "#/definitions/Positive"
+        },
+        "speed": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "radius": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "boulders": {
+         "type": "object",
+         "properties": {
+          "share": {
+           "$ref": "#/definitions/NonNegative",
+           "maximum": 1
+          },
+          "radius": {
+           "$ref": "#/definitions/PositiveRange"
+          }
+         },
+         "required": [
+          "share",
+          "radius"
+         ],
+         "additionalProperties": false,
+         "patternProperties": {
+          "^_": {}
+         }
+        }
+       },
+       "required": [
+        "first",
+        "every",
+        "away",
+        "speed",
+        "radius",
+        "boulders"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "holdOut": {
+     "type": "object",
+     "properties": {
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "toTheEnd": {
+       "type": "boolean"
+      },
+      "exit": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a mode has in place of a mission's own numbers: as many of them as it likes.",
    "patternProperties": {
     "^_": {}
    }
@@ -300,6 +560,10 @@
   "Positive": {
    "type": "number",
    "exclusiveMinimum": 0
+  },
+  "Color": {
+   "type": "string",
+   "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
   },
   "PerPlayer": {
    "type": "object",
@@ -316,10 +580,32 @@
     "more"
    ],
    "additionalProperties": false,
-   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
+   "description": "A number of a mission: with one player on the team, and how much more for each other one.",
    "patternProperties": {
     "^_": {}
    }
+  },
+  "ShipId": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{1,64}$"
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
   "GauntletUpgrade": {
    "type": "object",

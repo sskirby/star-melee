@@ -368,7 +368,7 @@ Two teams can also fight about something else than to be the last one flying (**
 - **Convoy:** five transports of one team cross the arena. The other wins by stopping three of them, and loses once three have got away. The menu says who attacks, and **Swap** turns that round.
 - **Tow job:** wrecks fall at the middle, one after the other. One team tows them out through its gate and wins once two are saved. The other wins if two burn up.
 
-The numbers are `goals`, `tugs` and `convoys` in `config/missions.json`.
+Each is a mission in `config/missions.json`: its numbers are in `tasks` there, and those of every wreck and transport in `tugs` and `convoys`.
 
 **PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online any player can):
 

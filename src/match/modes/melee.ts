@@ -3,7 +3,8 @@
 
 import { isFlownWith } from '../../config/key-priority.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
-import { goalFight, GOALS, type GoalChoice } from '../../melee/goals.ts';
+import { goalEnding, goalFight, type GoalChoice } from '../../melee/goals.ts';
+import { kindOf } from '../../config/mission-rules.ts';
 import { isDone, missionFight, missionOf, missionRules, type MissionChoice } from '../../fight-setup/missions.ts';
 import type { World } from '../../sim/world/world.ts';
 import { NO_SHIP, playerIds, type Seat, seatNames, type ShipNumber, teamSeats } from '../../sim/world/seats.ts';
@@ -72,7 +73,12 @@ export class MeleeMode extends GameMode {
       game.newWorld(
         teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })),
         seed,
-        { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)), bodyChanges, crowd },
+        {
+          teamFleets: fleets,
+          ...(goal && goalFight(missionRules(game.config), game.config.ships, goal, sides)),
+          bodyChanges,
+          crowd,
+        },
       );
     else
       game.newWorld(
@@ -194,7 +200,7 @@ export class MeleeMode extends GameMode {
   private countEnding(world: World): void {
     const { mission, goal } = this;
     if (mission) {
-      const { kind } = missionOf(this.game.config.missions, mission); // (not its id, which a player may have made up)
+      const kind = kindOf(missionOf(this.game.config.missions, mission)); // (not its id, which a player may have made up)
       countEvent(`mission/${kind}/${mission.level}/${isDone(world) ? 'won' : 'lost'}`);
     }
     if (goal) countEvent(`goal/${goal.kind}/${goalEnding(world, goal)}`);
@@ -229,11 +235,4 @@ export class MeleeMode extends GameMode {
     if (game.seating.inTeams && !game.seating.inMission && game.keys.consume(k.secondary)) game.seating.switchSide(i);
     return changed;
   }
-}
-
-/** How the two teams' goal went, for the reports. */
-function goalEnding({ decided, winner }: World, { kind, attackers }: GoalChoice): string {
-  if (!decided) return 'fleet-lost';
-  const { attackersWon, attackersLost } = GOALS[kind].ending;
-  return winner === attackers ? attackersWon : attackersLost;
 }

@@ -27,6 +27,12 @@ const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side ===
 const crewOf = (id: string, players: number, level: Skill = 'normal') =>
   fight(id, { players, level }).teamFleets[THEIRS][0].crew;
 
+// ---------------------------------------------------------------- which can be picked
+
+test('a mission for two teams is none that everyone can take on together', () => {
+  assert.equal(checkMission(loaded.missions, { id: 'tug', level: 'easy' }), null);
+});
+
 // ---------------------------------------------------------------- what is in a fight
 
 for (const { id } of list) {

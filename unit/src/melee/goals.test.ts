@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { byId, run, weightless, sendWorld, playOut } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { goalFight, goalIntro, goalText, type GoalChoice } from '../../../src/melee/goals.ts';
+import { missionRules } from '../../../src/fight-setup/missions.ts';
+import type { MissionTasks } from '../../../src/config/mission-types.ts';
+import { goalFight, goalIntro, goalKinds, goalText, hasAttackers, type GoalChoice } from '../../../src/melee/goals.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { damageTransport } from '../../../src/sim/tasks/convoy.ts';
@@ -15,7 +17,9 @@ import { Fight } from '../../../src/sim/fight.ts';
 import type { Ship } from '../../../src/sim/world/entities.ts';
 import { towIn, burn } from './goals.set-up.ts';
 import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side } from '../../../src/sim/world/sides.ts';
-const { missions } = loadConfig(readJson),
+const config = loadConfig(readJson),
+  { missions, ships } = config,
+  rules = missionRules(config),
   A = byId('iron_swarm'),
   B = byId('chrome_raider');
 const TUG: GoalChoice = { kind: 'tug', attackers: BLUE_TEAM },
@@ -31,7 +35,7 @@ function fight(goal: GoalChoice, sides = [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM, ORA
     w = new Fight(weightless, teamSeats(teamFleets, sides), {
       seed: 2,
       teamFleets,
-      ...goalFight(missions, goal, sides),
+      ...goalFight(rules, ships, goal, sides),
     });
   for (const s of w.ships) s.invuln = 9999;
   return w;
@@ -264,13 +268,15 @@ test('an attacker does not hook the wreck', () => {
 });
 
 /** A tow job of so many wrecks, of which so many are to burn up. */
-const towJob = (wrecks: number, burned: number) => ({
-  ...missions,
-  goals: { ...missions.goals, tow: { wrecks, burned } },
+const towJob = (wrecks: number, burned: number) => withTasks('tow', { towJob: { wrecks, burned } });
+/** The rules, with these tasks for this mission. */
+const withTasks = (id: string, tasks: MissionTasks) => ({
+  ...rules,
+  list: missions.list.map((m) => (m.id === id ? { ...m, tasks } : m)),
 });
 
 test('no more wrecks are to burn up than there are', () => {
-  const { wins, burns } = goalFight(towJob(2, 9), TOW, [BLUE_TEAM, ORANGE_TEAM]).tug!;
+  const { wins, burns } = goalFight(towJob(2, 9), ships, TOW, [BLUE_TEAM, ORANGE_TEAM]).tug!;
   assert.deepEqual([wins, burns], [1, 2]);
 });
 
@@ -281,13 +287,11 @@ test('the menu can say it of a single wreck', () => {
 // ---------------------------------------------------------------- tweaks, and what is saved
 
 /** A convoy of so many transports, of which so many are to be stopped. */
-const tweaked = (transports: number, stop: number) => ({
-  ...missions,
-  goals: { ...missions.goals, convoy: { ...missions.goals.convoy, transports, stop } },
-});
+const tweaked = (transports: number, stop: number) =>
+  withTasks('convoy', { convoy: { transports, stop, hp: { one: 8, more: 8 } } });
 
 test('no more transports are to be stopped than there are', () => {
-  assert.equal(goalFight(tweaked(2, 9), CONVOY, [BLUE_TEAM, ORANGE_TEAM]).convoy!.wins, 2);
+  assert.equal(goalFight(tweaked(2, 9), ships, CONVOY, [BLUE_TEAM, ORANGE_TEAM]).convoy!.wins, 2);
   assert.ok(goalIntro(tweaked(2, 9), CONVOY).endsWith('by stopping 2.'));
 });
 
@@ -305,8 +309,44 @@ test('the defenders cannot be hurt any more once enough transports got away', ()
   );
 });
 
+test('a mission can have a wreck of its own in place of the usual one', () => {
+  const heavy = withTasks('tug', { tugOfWar: { wrecks: 1, wreck: { mass: 99 } } }),
+    { spec } = goalFight(heavy, ships, TUG, [BLUE_TEAM, ORANGE_TEAM]).tug!;
+  assert.deepEqual(spec, { ...missions.tugs, mass: 99 });
+});
+
+test('a mission can have transports of its own in place of the usual ones', () => {
+  const fast = withTasks('convoy', {
+      convoy: { transports: 1, stop: 1, hp: { one: 8, more: 8 }, transport: { speed: 300 } },
+    }),
+    { spec } = goalFight(fast, ships, CONVOY, [BLUE_TEAM, ORANGE_TEAM]).convoy!;
+  assert.deepEqual(spec, { ...missions.convoys, speed: 300, hp: 8 });
+});
+
+const without = (id: string) => ({ list: missions.list.filter((m) => m.id !== id) });
+/** This mission is only for everyone together from now on. */
+const onlyPve = (id: string) => ({
+  list: missions.list.map((m) => (m.id === id ? { ...m, playedBy: 'pve' as const } : m)),
+});
+
+test('two teams can pick the missions that are for them, after the last team', () => {
+  assert.deepEqual(goalKinds(missions), ['last', 'tug', 'convoy', 'tow']);
+});
+
+for (const [name, left] of [
+  ['is gone', without('tug')],
+  ['is not for two teams', onlyPve('tug')],
+] as const)
+  test(`a mission that ${name} can't be picked by them`, () => {
+    assert.deepEqual(goalKinds(left), ['last', 'convoy', 'tow']);
+  });
+
+test('a fight over a mission that is gone is about the last team flying', () => {
+  assert.deepEqual(goalFight({ ...rules, ...without('tug') }, ships, TUG, [BLUE_TEAM, ORANGE_TEAM]), {});
+});
+
 test('a transport takes more, the more attackers there are', () => {
-  const hp = (sides: Side[]) => goalFight(missions, CONVOY, sides).convoy!.spec.hp;
+  const hp = (sides: Side[]) => goalFight(rules, ships, CONVOY, sides).convoy!.spec.hp;
   assert.deepEqual(
     [
       hp([BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]),
@@ -397,4 +437,18 @@ test('nothing stands over a fight that is decided', () => {
   const w = fight(CONVOY);
   for (let i = 0; i < 3; i++) stopOne(w);
   assert.equal(goalText(w, BLUE_TEAM, [0]), '');
+});
+
+for (const [kind, has] of [
+  ['last', false],
+  ['tug', false],
+  ['convoy', true],
+  ['tow', true],
+] as const)
+  test(`one team ${has ? 'attacks' : 'does the same as the other'} in: ${kind}`, () =>
+    assert.equal(hasAttackers(missions, kind), has));
+
+test('a note among the tasks of a tug of war makes nobody the attacker', () => {
+  const tasks = { ...missions.list.find((m) => m.id === 'tug')!.tasks, _note: 'two wrecks' };
+  assert.equal(hasAttackers({ list: [{ ...missions.list[0], id: 'tug', playedBy: 'teams', tasks }] }, 'tug'), false);
 });

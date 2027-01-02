@@ -173,7 +173,7 @@ for (const [what, files, lines] of [
         ['fights[0].boss', 'borg'],
       ].map(
         ([at, id]) =>
-          `${at}.id ("${id}") is not a mission, so a plain fight comes in its place: one of convoy, tug, flagship, kraken, jump-ship, hold-out, storm`,
+          `${at}.id ("${id}") is not a mission, so a plain fight comes in its place: one of flagship, kraken, jump-ship, hold-out, storm, tug, convoy, tow`,
       ),
     ),
   ],

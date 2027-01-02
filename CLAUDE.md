@@ -153,8 +153,10 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
   has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
   (`src/sim/world/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
 - **Task** (what a fight is about besides beating the others): a file of its own in `src/sim/tasks/`, with its `Task` and a line in `TASKS` (`tasks.ts` there), its plan in `WorldOptions`, and its set-up
-  and its turn in `Fight`. What is told over the fight: `TOLD` (`src/melee/goals.ts`) for a goal of a melee, and `TO_DO` (`src/campaign/fight-words.ts`) nearly anywhere else. Then where it is met: a goal of a melee in
-  `GOALS` (`src/melee/goals.ts`), one of the gauntlet's own missions in `OWN_RULES` (`src/gauntlet/gauntlet-fights.ts`), a fight of the campaign (set up in `specialRules`, `src/campaign/campaign-fight.ts`; how it went: `TASK_RESULTS` in `src/campaign/fight-result.ts`), or a mission in `config/missions.json`, whose `MissionKind` says how it is set up (two kinds may have the same task, or none).
+  and its turn in `Fight`. What is told over the fight: `TOLD` (`src/melee/goals.ts`) for a goal of a melee, and `TO_DO` (`src/campaign/fight-words.ts`) nearly anywhere else. Then how a mission has it: its numbers in `MissionTasks`
+  (`src/config/mission-types.ts`), and the plan that they make in `missionPlans` (`src/fight-setup/mission-plans.ts`). A fight of the campaign is still set up by itself, in `specialRules` (`src/campaign/campaign-fight.ts`; how it went: `TASK_RESULTS` in `src/campaign/fight-result.ts`).
+- **Mission:** an entry in `config/missions.json`, with its tasks and their numbers, for a melee as its `playedBy` says. The gauntlet names those it has, with the numbers it has differently, in `missions` of `config/gauntlet.json`.
+  A mission of two teams also needs its id in `TEAM_MISSIONS` (`src/config/mission-rules.ts`), and the usage service has to know that word first (`services/usage/README.md`).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/render/models/hulls/index.ts`, with the parts in `src/render/models/parts.ts` and the curved shapes in `src/render/models/shapes.ts`.
 - **Test:** `unit/`, `integration/` or `e2e/`, by the rules under "Where tests go" below.

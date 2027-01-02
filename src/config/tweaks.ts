@@ -80,10 +80,10 @@ export const countFightFiles = (files: TweakFiles = {}): number =>
         'grafts' in patch.blueprints),
   ).length;
 
-/** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
+/** Do these change what a mission of a melee or a gauntlet goes by (missionRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
   const campaign = files['config/campaign.json'];
-  return 'config/missions.json' in files || (isObject(campaign) && 'flagship' in campaign);
+  return 'config/missions.json' in files || (isObject(campaign) && ('flagship' in campaign || 'retreat' in campaign));
 }
 
 /** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */

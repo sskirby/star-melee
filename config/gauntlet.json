@@ -12,13 +12,12 @@
   "picks": { "ship": 1, "ace": 2, "mission": 1, "boss": 2 },
   "dock": 0.6,
   "missions": [
-    { "id": "convoy", "worth": 24 },
-    { "id": "tug", "worth": 24 },
+    { "id": "convoy", "name": "Convoy raid", "worth": 24, "tasks": { "convoy": { "transports": 3, "stop": 2 } } },
+    { "id": "tug", "worth": 24, "tasks": { "tugOfWar": { "wrecks": 1 } } },
     { "id": "jump-ship", "worth": 22, "ships": { "one": 0, "more": 0 }, "rocks": { "one": 0.65, "more": 0.25 } },
-    { "id": "storm", "worth": 24, "seconds": 40, "ships": { "one": 1, "more": 1 }, "atOnce": { "one": 1, "more": 0 }, "rocks": { "one": 0.4, "more": 0.2 } },
-    { "id": "hold-out", "worth": 26, "seconds": 30, "ships": { "one": 3, "more": 3 }, "atOnce": { "one": 1, "more": 1 } }
+    { "id": "storm", "worth": 24, "tasks": { "holdOut": { "seconds": 40 } }, "ships": { "one": 1, "more": 1 }, "atOnce": { "one": 1, "more": 0 }, "rocks": { "one": 0.4, "more": 0.2 } },
+    { "id": "hold-out", "worth": 26, "tasks": { "holdOut": { "seconds": 30, "toTheEnd": false, "exit": true } }, "ships": { "one": 3, "more": 3 }, "atOnce": { "one": 1, "more": 1 } }
   ],
-  "convoy": { "transports": 3, "stop": 2, "hp": { "one": 8, "more": 8 } },
   "crewBackPerWin": 0.2,
   "towedCrew": 0.05,
   "repair": 0.5,
