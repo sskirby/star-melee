@@ -25,6 +25,8 @@
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 // A list of NAMED_LISTS (list-tweaks.ts) is in a tweak by the names of its entries
 // ('quests.list.entries.<id>.turns'), or whole if somebody wrote the tweak by hand.
+// To rename an entry, `transform` the list: its old name is also in `order`, and in
+// the entry itself.
 
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';

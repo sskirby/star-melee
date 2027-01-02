@@ -457,6 +457,12 @@ test('of many clashes only the first 8 are listed, and how many more there are',
   assert.ok(tab.said.endsWith('\n(and 2 more)'), tab.said);
 });
 
+test('an import says which entries it changes that the game does not have', async () => {
+  const tab = new Browser().edit(TALON);
+  await tab.import(exported({ 'config/gauntlet.json': { upgrades: { entries: { reactorr: { limit: 3 } } } } }));
+  assertSaid(tab, 'Imported.', "The game doesn't have these", 'Gauntlet, upgrades: reactorr');
+});
+
 test('an import that only fails together with the saved tweaks says so, and what to do', async () => {
   const ships: string[] = shipped(SHIP_LIST).ships;
   const without = (ids: string[]) => ({

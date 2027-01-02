@@ -40,5 +40,6 @@ config field or file, add a step to the end of `MIGRATIONS` in
 Adding a new field with a default needs no migration.
 
 Lists that grow as the game does (ships, quests, ark mods, places, upgrades...) are in `NAMED_LISTS` (`src/config/list-tweaks.ts`), so that players
-who changed such a list still get what is added to it. Add any new list whose entries have a name (a test finds those with an `id`).
+who changed such a list still get what is added to it. Add any new list whose entries have a name
+(`unit/src/config/list-tweaks.test.ts` finds most of them, but not one of a new config file: add that to its `FILES`).
 Renaming an entry needs a migration, as tweaks go by its name.

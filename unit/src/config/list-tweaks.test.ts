@@ -1,7 +1,7 @@
 // Tweaks to the lists that grow as the game does (src/config/list-tweaks.ts): what one keeps, and what a later release still brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAMED_LISTS } from '../../../src/config/list-tweaks.ts';
+import { NAMED_LISTS, unknownEntries } from '../../../src/config/list-tweaks.ts';
 import { applyTweak, tweakFor } from '../../../src/config/tweaks.ts';
 import type { Json } from '../../../src/config/types.ts';
 import { isObject } from '../../../src/maths/util.ts';
@@ -51,11 +51,25 @@ for (const [what, ships] of [
   ['something it does not know', { add: ['talon_interceptor'] }],
   ['entries that are a list', { entries: ['talon_interceptor'] }],
   ['an order that is no list', { order: 'talon_interceptor' }],
+  ['nothing in it', {}],
+  ['null for its entries', { entries: null }],
 ] as const) {
   test(`a tweak to a list with ${what} is refused`, () => {
     assertFails(() => loadTweaked({ [SHIP_LIST]: { ships } }), 'ships must be a list, not an object');
   });
 }
+
+for (const typed of [{}, 'x', 5] as const) {
+  test(`${JSON.stringify(typed)} in place of a list is left for the checks to refuse`, () => {
+    const tweak = tweakFor(SHIP_LIST, threeShips(), { ships: typed });
+    assert.deepEqual(applyTweak(SHIP_LIST, threeShips(), tweak), { ships: typed });
+  });
+}
+
+test('a list with an entry called __proto__ is kept whole, as a merge patch leaves that name out', () => {
+  const edited = { ships: ['a', '__proto__'] };
+  assert.deepEqual(applyTweak(SHIP_LIST, threeShips(), tweakFor(SHIP_LIST, threeShips(), edited)), edited);
+});
 
 const quest = (id: string, turns: number) => ({ id, turns, text: 'Find it' });
 const campaign = (...list: Json[]) => ({ quests: { list } });
@@ -88,6 +102,25 @@ test("a quest of the player's own stays when the game drops another", () => {
   assert.deepEqual(applyTweak(CAMPAIGN, campaign(quest('a', 5)), tweak), campaign(quest('a', 5), quest('mine', 1)));
 });
 
+test("a quest of the player's own stays as it is when the game gets another of the same name", () => {
+  const tweak = tweakFor(CAMPAIGN, twoQuests(), campaign(...twoQuests().quests.list, quest('mine', 1))),
+    later = campaign(...twoQuests().quests.list, { id: 'mine', ship: 'talon_interceptor' });
+  assert.deepEqual(applyTweak(CAMPAIGN, later, tweak).quests.list.at(-1), quest('mine', 1));
+});
+
+test('a number in place of a quest is left for the checks to refuse', () => {
+  const tweak = { quests: { list: { entries: { a: 5 } } } };
+  assert.deepEqual(applyTweak(CAMPAIGN, campaign(quest('a', 5)), tweak), campaign(5));
+});
+
+test('the entries that a tweak changes or takes out though the game has none such are found', () => {
+  const entries = { a: { turns: 1 }, b: null, typo: { turns: 1 }, gone: null, mine: quest('mine', 1) };
+  assert.deepEqual(unknownEntries(CAMPAIGN, twoQuests(), { quests: { list: { entries } } }), [
+    'quests.list: typo',
+    'quests.list: gone',
+  ]);
+});
+
 test('a field that was taken out of a quest stays out', () => {
   const edited = campaign({ id: 'a', turns: 5 }, quest('b', 6)),
     tweak = tweakFor(CAMPAIGN, twoQuests(), edited);
@@ -106,15 +139,28 @@ test('a quest without an id leaves the list whole, for the checks to refuse', ()
   assert.deepEqual(tweakFor(CAMPAIGN, twoQuests(), edited), edited);
 });
 
-/** Each list in this part of a file, with where it is. */
+/** The files of `config/` but for the ships themselves. */
+const FILES = ['campaign', 'game', 'gauntlet', 'missions', 'net', 'ships/index', 'sound', 'teams'].map(
+  (name) => `config/${name}.json`,
+);
+
+/** Lists of things with a name that don't grow: a player who changes one means the whole list. */
+const KEPT_WHOLE = ['start.ships'];
+
+/** Each list in this part of a file, with where it is. (Not those inside a list: they are part of its entries.) */
 function listsIn(value: Json, at = ''): [string, Json[]][] {
   if (Array.isArray(value)) return [[at, value]];
   if (!isObject(value)) return [];
   return Object.entries(value).flatMap(([key, inside]) => listsIn(inside, at ? `${at}.${key}` : key));
 }
 
-for (const [path, named] of Object.entries(NAMED_LISTS)) {
-  const lists = new Map(listsIn(fsRead(path)));
+/** What looks like the name of this entry: its id, name or type, or the entry if it is an id itself. */
+const nameOf = (entry: Json): Json =>
+  isObject(entry) ? (entry.id ?? entry.name ?? entry.type) : /^[a-z_]+$/i.exec(entry)?.[0];
+
+for (const path of FILES) {
+  const named = NAMED_LISTS[path] ?? {},
+    lists = new Map(listsIn(fsRead(path)));
 
   for (const [at, nameField] of Object.entries(named)) {
     test(`each entry of ${at} in ${path} has a name of its own`, () => {
@@ -124,11 +170,18 @@ for (const [path, named] of Object.entries(NAMED_LISTS)) {
     });
   }
 
-  test(`every list in ${path} whose entries have an id is among the named lists`, () => {
-    const withIds = [...lists].filter(([, list]) => isObject(list[0]) && 'id' in list[0]).map(([at]) => at);
+  test(`every list in ${path} whose entries have a name is among the named lists`, () => {
+    const withNames = [...lists].filter(([, list]) => list.length && list.every(nameOf)).map(([at]) => at);
     assert.deepEqual(
-      withIds.filter((at) => named[at] !== 'id'),
+      withNames.filter((at) => !(at in named) && !KEPT_WHOLE.includes(at)),
       [],
     );
   });
 }
+
+test('whoever changed the names of aces still gets those that the game adds', () => {
+  const tweak = tweakFor(CAMPAIGN, { aces: { names: ['Ann', 'Bo'] } }, { aces: { names: ['Ann'] } });
+  assert.deepEqual(applyTweak(CAMPAIGN, { aces: { names: ['Ann', 'Bo', 'New'] } }, tweak), {
+    aces: { names: ['Ann', 'New'] },
+  });
+});

@@ -2,7 +2,7 @@
 // what both changed, each to something else, is a clash, for the player to settle.
 
 import { diffPatch, sameJson } from './merge-patch.ts';
-import { isListByName, withListsByName } from './list-tweaks.ts';
+import { isListChange, withListsByName } from './list-tweaks.ts';
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';
 
@@ -11,7 +11,7 @@ export type Side = 'mine' | 'theirs';
 /** What each of the two sets makes of the same place. */
 interface Versions {
   path: string;
-  /** Where it is in the file, such as `physics.gravitationalConstant`. Empty: the whole file. */
+  /** Where it is in the file, such as `physics.gravitationalConstant`, or `upgrades.reactor.limit` in a list by name. Empty: the whole file. */
   field: string;
   /** What each makes of it: null if it takes it out. */
   mine: Json;
@@ -45,6 +45,7 @@ export function addTweaks(
 
 /** Two changes of the same thing as one: field by field if they can be, or else one of them whole. `shipped`: that thing as the game has it. */
 function addChanges(versions: Versions, shipped: Json, settling: Settling): Json {
+  if (isListChange(versions.mine) && isListChange(versions.theirs)) return addListChanges(versions, shipped, settling);
   return canMix(versions, shipped) ? mix(versions, shipped, settling) : pickAndNoteClash(versions, settling);
 }
 
@@ -53,13 +54,11 @@ const canMix = ({ mine, theirs }: Versions, shipped: Json): boolean =>
   isObject(shipped) && isObject(mine) && isObject(theirs) && sameJson(mine.type, theirs.type);
 
 function mix({ path, field, mine, theirs }: Versions, shipped: Json, settling: Settling): Json {
-  const both = { ...mine },
-    isList = isListByName(mine) && isListByName(theirs);
+  const both = { ...mine };
   for (const [key, value] of Object.entries(theirs)) {
     if (key === '__proto__') continue; // see deepMerge
     const inside = { path, field: field ? `${field}.${key}` : key, mine: mine[key], theirs: value };
     const shippedInside = Object.hasOwn(shipped, key) ? shipped[key] : undefined;
-    if (isList && key === 'order' && mine.order && sameOrder(mine.order, value as string[])) continue; // (mine will do)
     both[key] = Object.hasOwn(mine, key) ? addChanges(inside, shippedInside, settling) : value;
   }
   return both;
@@ -71,8 +70,24 @@ function pickAndNoteClash(versions: Versions, { winner, clashes }: Settling): Js
   return versions[winner];
 }
 
-/** Do they put the entries of a list in the same order? Those that only one of them has don't count: they would come last in the other's. */
-const sameOrder = (mine: string[], theirs: string[]): boolean => sameJson(shared(mine, theirs), shared(theirs, mine));
+/** What both did to a list: entry by entry, and the order that either gave it. */
+function addListChanges(versions: Versions, shipped: Json, settling: Settling): Json {
+  const { mine, theirs } = versions;
+  const of = (what: 'entries' | 'order') => ({ ...versions, mine: mine[what], theirs: theirs[what] });
+  const entries = mine.entries && theirs.entries && mix(of('entries'), shipped?.entries ?? {}, settling),
+    order = mine.order && theirs.order && pickOrder(of('order'), settling);
+  return { ...theirs, ...mine, ...(entries && { entries }), ...(order && { order }) };
+}
+
+/** Two orders clash only over the entries that both have: any other comes last. */
+function pickOrder(versions: Versions, settling: Settling): string[] {
+  const { field, mine, theirs } = versions;
+  if (sameJson(shared(mine, theirs), shared(theirs, mine))) return mine;
+  return pickAndNoteClash({ ...versions, field: `${field} (order)` }, settling);
+}
 
 /** Those of `names` that are in `others` too. */
-const shared = (names: string[], others: string[]): string[] => names.filter((name) => others.includes(name));
+function shared(names: string[], others: string[]): string[] {
+  const those = new Set(others);
+  return names.filter((name) => those.has(name));
+}

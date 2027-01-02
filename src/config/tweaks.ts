@@ -14,7 +14,7 @@
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
 import { CONFIG_VERSION, FIRST_VERSION, migrateTweaks, type Migration } from './migrations.ts';
-import { withEditedListsByName, withListsByName, withPlainLists } from './list-tweaks.ts';
+import { bothWithListsByName, withChangedListsByName, withPlainLists } from './list-tweaks.ts';
 import { diffPatch, mergePatch } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from '../browser/storage.ts';
@@ -30,15 +30,16 @@ export const SHIP_LIST = 'config/ships/index.json';
 /** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path),
-    file = withPlainLists(path, mergePatch(withListsByName(path, base), patch));
+    file = withPlainLists(path, mergePatch(withChangedListsByName(path, base, patch), patch));
   return kind ? fillIn(kind, file, base) : file;
 }
 
 /** The tweak that turns the config file at `path`, `base` as the game ships it, into `edited` (undefined if it needs none). */
 export function tweakFor(path: string, base: Json, edited: Json): Json {
   const kind = kindOf(path),
-    whole = kind ? fillIn(kind, edited, base) : edited;
-  return diffPatch(withListsByName(path, base), withEditedListsByName(path, base, whole));
+    filledIn = kind ? fillIn(kind, edited, base) : edited;
+  const both = bothWithListsByName(path, base, filledIn);
+  return diffPatch(both.shipped, both.edited);
 }
 
 /** A null inside a value can't be told apart from "delete" in a merge patch, so the editor refuses them. */
