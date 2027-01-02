@@ -3,16 +3,20 @@ import '../../support/no-network.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addTweaks, type Side } from '../../../src/config/add-tweaks.ts';
+import { cpuTime } from '../../support/helpers.ts';
 import { SHIP_LIST } from '../../../src/config/tweaks.ts';
 import type { Json, TweakFiles } from '../../../src/config/types.ts';
 
 const GAME = 'config/game.json',
+  GAUNTLET = 'config/gauntlet.json',
   TALON = 'config/ships/talon_interceptor.json',
   MY_SHIP = 'config/ships/my_ship.json';
 
 /** The game's files: all but the ship that a player made. */
 const SHIPPED: TweakFiles = {
   [GAME]: { physics: { gravity: 1, drag: 0 }, list: [], seed: 1 },
+  [GAUNTLET]: { upgrades: [{ id: 'reactor', limit: 3, icon: 'bolt' }] },
+  [SHIP_LIST]: { ships: ['x', 'y'] },
   [TALON]: { crew: 12, mass: 1, radius: 8, signature: {}, primary: { type: 'projectile' }, sounds: {} },
 };
 const add = (mine: TweakFiles, theirs: TweakFiles, winner: Side = 'mine') =>
@@ -85,9 +89,14 @@ test("two players' own ships with the same id are a clash as a whole, not a mix 
   assert.deepEqual(files, theirs);
 });
 
+/** Entries of the ship list's tweak that add these ships. */
+const ships = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, id]));
+
 test('the ships that either added are on the list, and those that either took off are not', () => {
-  const { ships, clashes } = addLists({ added: ['a', 'b'], removed: ['x'] }, { added: ['b', 'c'], removed: ['y'] });
-  assert.deepEqual(ships, { added: ['a', 'b', 'c'], removed: ['x', 'y'] });
+  const mine = { entries: { ...ships('a', 'b'), x: null } },
+    theirs = { entries: { ...ships('b', 'c'), y: null } };
+  const { ships: both, clashes } = addLists(mine, theirs);
+  assert.deepEqual(both, { entries: { ...ships('a', 'b', 'c'), x: null, y: null } });
   assert.deepEqual(clashes, []);
 });
 
@@ -95,26 +104,56 @@ const MY_ORDER = { order: ['a', 'b'] },
   THEIR_ORDER = { order: ['b', 'a'] };
 
 test('the list keeps the order that only one of them gave it, whoever wins', () => {
-  assert.deepEqual(addLists({ added: ['c'] }, THEIR_ORDER, 'mine').ships, { added: ['c'], ...THEIR_ORDER });
-  assert.deepEqual(addLists(MY_ORDER, { added: ['c'] }, 'theirs').ships, { added: ['c'], ...MY_ORDER });
+  const added = { entries: ships('c') };
+  assert.deepEqual(addLists(added, THEIR_ORDER, 'mine').ships, { ...added, ...THEIR_ORDER });
+  assert.deepEqual(addLists(MY_ORDER, added, 'theirs').ships, { ...added, ...MY_ORDER });
 });
 
 test('two different orders of the ship list are a clash, which the winner settles', () => {
-  const { ships, clashes } = addLists(MY_ORDER, THEIR_ORDER, 'theirs');
-  assert.deepEqual(clashes, [{ path: SHIP_LIST, field: 'order', mine: ['a', 'b'], theirs: ['b', 'a'] }]);
-  assert.deepEqual(ships, THEIR_ORDER);
+  const { ships: both, clashes } = addLists(MY_ORDER, THEIR_ORDER, 'theirs');
+  assert.deepEqual(clashes, [{ path: SHIP_LIST, field: 'ships (order)', mine: ['a', 'b'], theirs: ['b', 'a'] }]);
+  assert.deepEqual(both, THEIR_ORDER);
 });
 
 test('two lists in the same order are no clash, though one of them has a ship more', () => {
-  const { ships, clashes } = addLists(MY_ORDER, { added: ['c'], order: ['a', 'c', 'b'] });
+  const { ships: both, clashes } = addLists(MY_ORDER, { entries: ships('c'), order: ['a', 'c', 'b'] });
   assert.deepEqual(clashes, []);
-  assert.deepEqual(ships, { added: ['c'], ...MY_ORDER });
+  assert.deepEqual(both, { entries: ships('c'), ...MY_ORDER });
 });
 
 test('a ship list written out by hand is only taken whole', () => {
-  const { ships, clashes } = addLists({ added: ['a'] }, ['b'], 'theirs');
+  const { ships: both, clashes } = addLists({ entries: ships('a') }, ['b'], 'theirs');
   assert.equal(clashes.length, 1);
-  assert.deepEqual(ships, ['b']);
+  assert.deepEqual(both, ['b']);
+});
+
+test('a ship called "type" is no clash with the ships of the other', () => {
+  const { ships: both, clashes } = addLists({ entries: ships('type') }, { entries: ships('c') });
+  assert.deepEqual(both, { entries: ships('type', 'c') });
+  assert.deepEqual(clashes, []);
+});
+
+test('two very long orders are compared in no time', () => {
+  const order = Array.from({ length: 60_000 }, (_, i) => `ship${i}`);
+  const start = cpuTime();
+  addLists({ order }, { order: order.toReversed() });
+  const took = cpuTime() - start;
+  assert.ok(took < 1000, `${took} ms`);
+});
+
+/** Both of these tweaks to the gauntlet's upgrades, by id. */
+const addUpgrades = (mine: Json, theirs: Json) =>
+  add({ [GAUNTLET]: { upgrades: { entries: mine } } }, { [GAUNTLET]: { upgrades: { entries: theirs } } });
+
+test('what each of them changed in the same upgrade is kept', () => {
+  const { files, clashes } = addUpgrades({ reactor: { limit: 5 } }, { reactor: { icon: 'sun' } });
+  assert.deepEqual(files[GAUNTLET].upgrades, { entries: { reactor: { limit: 5, icon: 'sun' } } });
+  assert.deepEqual(clashes, []);
+});
+
+test('the same field of an upgrade, changed by both, is a clash that names the upgrade', () => {
+  const { clashes } = addUpgrades({ reactor: { limit: 5 } }, { reactor: { limit: 6 } });
+  assert.deepEqual(clashes, [{ path: GAUNTLET, field: 'upgrades.reactor.limit', mine: 5, theirs: 6 }]);
 });
 
 test('neither of the two sets is changed', () => {

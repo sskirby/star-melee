@@ -18,9 +18,9 @@ test("a ship of the player's own comes with its place on the ship list, and noth
   const files = {
     [MINE]: ship,
     [TALON]: { crew: 30 },
-    [SHIP_LIST]: { ships: { added: ['mine', 'other'], removed: ['iron_swarm'] } },
+    [SHIP_LIST]: { ships: { entries: { mine: 'mine', other: 'other', iron_swarm: null } } },
   };
-  assert.deepEqual(mineOf(files), { [MINE]: ship, [SHIP_LIST]: { ships: { added: ['mine'] } } });
+  assert.deepEqual(mineOf(files), { [MINE]: ship, [SHIP_LIST]: { ships: { entries: { mine: 'mine' } } } });
 });
 
 test("one of the game's ships comes with only what was changed in it", () => {

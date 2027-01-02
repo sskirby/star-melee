@@ -24,6 +24,7 @@ import { browserStorage, keepIn } from '../browser/storage.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
+import { unknownEntries } from '../config/list-tweaks.ts';
 import { sameJson } from '../config/merge-patch.ts';
 import { isObject } from '../maths/util.ts';
 
@@ -639,9 +640,7 @@ export class ConfigEdits {
   }
 
   private askForSide(imported: Imported, clashes: Clash[]): void {
-    const more = clashes.length - MOST_PROBLEMS_LISTED,
-      listed = clashes.slice(0, MOST_PROBLEMS_LISTED).map((clash) => this.clashText(clash));
-    if (more > 0) listed.push(`(and ${more} more)`);
+    const listed = firstOf(clashes.map((clash) => this.clashText(clash)));
     const question = `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`;
     this.clashing = { imported, clashes, question };
     this.status(question, { isError: true, offer: 'pickSide' });
@@ -663,9 +662,16 @@ export class ConfigEdits {
   }
 
   /** What the player should know of an import before playing with it, `files` being the saved tweaks with it added. */
-  private importNotes({ warnings }: Imported, files: TweakFiles): string[] {
+  private importNotes(imported: Imported, files: TweakFiles): string[] {
     const notes: string[] = [];
-    if (warnings.length) notes.push(warnings.join(' '));
+    if (imported.warnings.length) notes.push(imported.warnings.join(' '));
+    const unknown = Object.entries(imported.files).flatMap(([path, tweak]) =>
+      unknownEntries(path, this.shippedFile(path), tweak).map((entry) => `${this.nameOf(path)}, ${entry}`),
+    );
+    if (unknown.length)
+      notes.push(
+        `The game doesn't have these, so what the file changes in them is left out:\n${firstOf(unknown).join('\n')}`,
+      );
     const before = this.problemsKnown(this.stored()),
       harmless = this.checkTogether(files).filter((problem) => !before.includes(problemText(problem)));
     if (harmless.length) notes.push(`Something in them is not right: ${describeProblems(harmless)}`);
@@ -812,6 +818,12 @@ function shipsIn(text: string | undefined): string[] {
 function tweakOf(path: string, base: Json, value: Json): Json | undefined {
   if (value === null) return undefined;
   return base === null ? value : tweakFor(path, base, value);
+}
+
+/** As many of these lines as a message under the text box lists, with how many more there are. */
+function firstOf(lines: string[]): string[] {
+  const more = lines.length - MOST_PROBLEMS_LISTED;
+  return [...lines.slice(0, MOST_PROBLEMS_LISTED), ...(more > 0 ? [`(and ${more} more)`] : [])];
 }
 
 /** Is this problem one of this draft's doing? Not the game's own signature of a ship, which no longer fits once the player has changed the ability it is for. */

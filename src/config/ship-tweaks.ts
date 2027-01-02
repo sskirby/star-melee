@@ -16,7 +16,7 @@ export function shipTweaks(files: TweakFiles, path: string, id: string, readJson
   const sounds = ownSoundsPlayedBy(ship, files[SOUNDS]?.sounds ?? {}, readJson(SOUNDS).sounds);
   return {
     [path]: ship,
-    ...(!isShipped(path, readJson) && { [SHIP_LIST]: { ships: { added: [id] } } }),
+    ...(!isShipped(path, readJson) && { [SHIP_LIST]: { ships: { entries: { [id]: id } } } }),
     ...(Object.keys(sounds).length && { [SOUNDS]: { sounds } }),
   };
 }

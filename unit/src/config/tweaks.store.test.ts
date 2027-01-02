@@ -57,7 +57,7 @@ for (const [what, text, says] of [
   [
     'too old to update',
     JSON.stringify(exportTweaks({ 'config/game.json': {} }, FIRST_VERSION - 1)),
-    'much older version of the game',
+    'an older version of the game',
   ],
   ['of a newer export format', JSON.stringify({ ...exportTweaks({}), version: 99 }), 'newer version'],
   [

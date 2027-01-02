@@ -2,7 +2,7 @@
 // what both changed, each to something else, is a clash, for the player to settle.
 
 import { diffPatch, sameJson } from './merge-patch.ts';
-import { isShipListChange, SHIP_LIST, type ShipListChange } from './tweaks.ts';
+import { isListChange, withListsByName } from './list-tweaks.ts';
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';
 
@@ -11,7 +11,7 @@ export type Side = 'mine' | 'theirs';
 /** What each of the two sets makes of the same place. */
 interface Versions {
   path: string;
-  /** Where it is in the file, such as `physics.gravitationalConstant`. Empty: the whole file. */
+  /** Where it is in the file, such as `physics.gravitationalConstant`, or `upgrades.reactor.limit` in a list by name. Empty: the whole file. */
   field: string;
   /** What each makes of it: null if it takes it out. */
   mine: Json;
@@ -37,15 +37,15 @@ export function addTweaks(
     settling: Settling = { winner, clashes: [] };
   for (const [path, patch] of Object.entries(theirs)) {
     const file = { path, field: '', mine: mine[path], theirs: patch };
-    if (!Object.hasOwn(mine, path)) files[path] = patch;
-    else if (path === SHIP_LIST) files[path] = addShipLists(file, settling);
-    else files[path] = addChanges(file, shippedFile(path), settling);
+    if (Object.hasOwn(mine, path)) files[path] = addChanges(file, withListsByName(path, shippedFile(path)), settling);
+    else files[path] = patch;
   }
   return { files: structuredClone(files), clashes: settling.clashes };
 }
 
 /** Two changes of the same thing as one: field by field if they can be, or else one of them whole. `shipped`: that thing as the game has it. */
 function addChanges(versions: Versions, shipped: Json, settling: Settling): Json {
+  if (isListChange(versions.mine) && isListChange(versions.theirs)) return addListChanges(versions, shipped, settling);
   return canMix(versions, shipped) ? mix(versions, shipped, settling) : pickAndNoteClash(versions, settling);
 }
 
@@ -70,30 +70,24 @@ function pickAndNoteClash(versions: Versions, { winner, clashes }: Settling): Js
   return versions[winner];
 }
 
-/** The ships that either adds are added, and those that either takes off are off. (The game doesn't have the former, and has the latter, so only an order can clash.) */
-function addShipLists(file: Versions, settling: Settling): Json {
-  const mine = file.mine.ships,
-    theirs = file.theirs.ships;
-  if (!isShipListChange(mine) || !isShipListChange(theirs)) return pickAndNoteClash(file, settling); // (written by hand)
-  const added = union(mine.added, theirs.added),
-    removed = union(mine.removed, theirs.removed),
-    order = shipOrder(mine, theirs, settling);
-  const ships: ShipListChange = {
-    ...(added.length && { added }),
-    ...(removed.length && { removed }),
-    ...(order && { order }),
-  };
-  return { ...file.theirs, ...file.mine, ships };
+/** What both did to a list: entry by entry, and the order that either gave it. */
+function addListChanges(versions: Versions, shipped: Json, settling: Settling): Json {
+  const { mine, theirs } = versions;
+  const of = (what: 'entries' | 'order') => ({ ...versions, mine: mine[what], theirs: theirs[what] });
+  const entries = mine.entries && theirs.entries && mix(of('entries'), shipped?.entries ?? {}, settling),
+    order = mine.order && theirs.order && pickOrderAndNoteClash(of('order'), settling);
+  return { ...theirs, ...mine, ...(entries && { entries }), ...(order && { order }) };
 }
 
-const union = (a: string[] = [], b: string[] = []): string[] => [...new Set([...a, ...b])];
-
-/** The order that one of them gave the ships, if any. Two clash only over the ships that both have: any other comes last. */
-function shipOrder(mine: ShipListChange, theirs: ShipListChange, settling: Settling): string[] | undefined {
-  if (!mine.order || !theirs.order) return mine.order ?? theirs.order;
-  if (sameJson(shared(mine.order, theirs.order), shared(theirs.order, mine.order))) return mine.order;
-  return pickAndNoteClash({ path: SHIP_LIST, field: 'order', mine: mine.order, theirs: theirs.order }, settling);
+/** Two orders clash only over the entries that both have: any other comes last. */
+function pickOrderAndNoteClash(versions: Versions, settling: Settling): string[] {
+  const { field, mine, theirs } = versions;
+  if (sameJson(shared(mine, theirs), shared(theirs, mine))) return mine;
+  return pickAndNoteClash({ ...versions, field: `${field} (order)` }, settling);
 }
 
-/** Those of `ids` that are in `others` too. */
-const shared = (ids: string[], others: string[]): string[] => ids.filter((id) => others.includes(id));
+/** Those of `names` that are in `others` too. */
+function shared(names: string[], others: string[]): string[] {
+  const those = new Set(others);
+  return names.filter((name) => those.has(name));
+}

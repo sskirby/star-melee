@@ -7,7 +7,6 @@ import {
   findNull,
   tweakedReadJson,
   countFightFiles,
-  applyTweak,
   ownFiles,
   tweakedFields,
   tweakFor,
@@ -15,7 +14,7 @@ import {
 import { loadConfig } from '../../../src/config/config.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { shipById } from '../../support/helpers.ts';
-import { assertFails, SHIP_LIST, fsRead, loadTweaked } from './tweaks.set-up.ts';
+import { fsRead, loadTweaked } from './tweaks.set-up.ts';
 
 test('diffPatch keeps only what changed, and mergePatch turns it back into the edit', () => {
   const base = { a: 1, b: { c: 2, d: 3 }, list: [1, 2], gone: true };
@@ -90,57 +89,10 @@ for (const section of ['match', 'arena', 'centralBody', 'render']) {
   });
 }
 
-/** A list that the game has, and the one it has after a later release. */
-const threeShips = () => ({ ships: ['a', 'b', 'c'] }),
-  later = { ships: ['new', 'a', 'b', 'c', 'newer'] };
-
-test('a ship list that was saved as it is makes no tweak', () => {
-  assert.equal(tweakFor(SHIP_LIST, threeShips(), threeShips()), undefined);
-});
-
-for (const [what, ships, change, then] of [
-  ['added', ['a', 'b', 'c', 'mine'], { added: ['mine'] }, ['new', 'a', 'b', 'c', 'newer', 'mine']],
-  ['removed', ['a', 'c', 'mine'], { added: ['mine'], removed: ['b'] }, ['new', 'a', 'c', 'newer', 'mine']],
-  [
-    'moved',
-    ['mine', 'c', 'a'],
-    { added: ['mine'], removed: ['b'], order: ['mine', 'c', 'a'] },
-    ['mine', 'c', 'a', 'new', 'newer'],
-  ],
-] as const) {
-  test(`a ship list tweak says which ships were ${what}, so ships the game gets later still show up`, () => {
-    const tweak = tweakFor(SHIP_LIST, threeShips(), { ships: [...ships] });
-    assert.deepEqual(tweak, { ships: change });
-    assert.deepEqual(applyTweak(SHIP_LIST, threeShips(), tweak!), { ships });
-    assert.deepEqual(applyTweak(SHIP_LIST, later, tweak!), { ships: then });
-  });
-}
-
-test("a ship of the player's own that the game now has too is in the list once", () => {
-  assert.deepEqual(applyTweak(SHIP_LIST, { ships: ['a', 'mine'] }, { ships: { added: ['mine'] } }), {
-    ships: ['a', 'mine'],
-  });
-});
-
-test('the same ship twice is left for the checks to refuse', () => {
-  assert.deepEqual(tweakFor(SHIP_LIST, { ships: ['a'] }, { ships: ['a', 'a'] }), { ships: ['a', 'a'] });
-});
-
-test('a ship list tweak of nonsense from an online host is left for the checks to refuse', () => {
-  const nonsense = { ships: { added: 5, removed: {}, order: 'x' } };
-  assert.deepEqual(applyTweak(SHIP_LIST, { ships: ['a'] }, nonsense), nonsense);
-});
-
 test('a tweak that only removes settings the game needs is no tweak', () => {
   const game = { arena: { width: 1, height: 2 }, extra: 1 };
   assert.equal(tweakFor('config/game.json', game, { extra: 1 }), undefined);
   assert.deepEqual(tweakFor('config/game.json', game, { arena: { height: 3 } }), { arena: { height: 3 }, extra: null });
-});
-
-test('a slip in a ship list change written by hand is refused', () => {
-  for (const ships of [{ add: ['talon_interceptor'] }, { added: 'talon_interceptor' }]) {
-    assertFails(() => loadTweaked({ [SHIP_LIST]: { ships } }), 'ships must be a list, not an object');
-  }
 });
 
 test('controls, sound, connection, campaign and mission tweaks do not count as changing the fight', () => {

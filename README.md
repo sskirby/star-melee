@@ -187,8 +187,9 @@ page, no server access needed (so it also works on the GitHub Pages copy).
 - Tweaks are saved in the browser (`localStorage`), not in the files. Each one is
   stored as a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) of just the
   fields you changed, so updates to the game's own config still come through for
-  everything you didn't touch. Arrays are replaced whole, except the ship list: that
-  tweak says which ships you added and removed, so ships the game gets later still show up.
+  everything you didn't touch. Arrays are replaced whole, except the lists that grow with the game (ships, quests,
+  ark mods, places, upgrades...: `NAMED_LISTS` in `src/config/list-tweaks.ts`). Of those, a tweak says what you did to each entry, by its name:
+  `{ "entries": { "reactor": { "limit": 5 }, "mine": { "id": "mine", ... }, "gone": null }, "order": [...] }`, so what the game adds later still shows up.
 - A setting the game needs comes back with its default if you delete it (not inside a list,
   though, and an ability always needs its `type`). To turn something off, set it to `false` or `0`.
 - Tweaked files are highlighted in the file list with a count of changed values.
