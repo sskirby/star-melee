@@ -1,9 +1,9 @@
 // The campaign's quests (src/campaign/quests.ts): which kept campaigns with quests can be gone on with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type QuestState } from '../../../src/campaign/quests.ts';
 import { reload } from './state.set-up.ts';
 import { guards, onCard, shipped, step, written, lastDuel } from './quests.set-up.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 test('a kept campaign with a quest loads as it was', () => {
   const { c } = lastDuel();

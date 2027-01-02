@@ -6,19 +6,9 @@ import assert from 'node:assert/strict';
 import { outcomeText } from '../../src/campaign/campaign-words.ts';
 import { fightHeadline } from '../../src/campaign/fight-words.ts';
 import { hexDistance, sameHex } from '../../src/maths/hex.ts';
-import {
-  takeOn,
-  couldBe,
-  lookAt,
-  nothing,
-  oddityOf,
-  stepOf,
-  walkAway,
-  type QuestState,
-} from '../../src/campaign/quests.ts';
+import { takeOn, couldBe, lookAt, oddityOf, stepOf, walkAway } from '../../src/campaign/quests.ts';
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
 import { keptCampaignNews } from '../../src/campaign/ui/campaign-news.ts';
-import { patrolThatCaught } from '../../src/campaign/campaign-fight.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
@@ -26,6 +16,9 @@ import { endFight, WON, LOST, DRAWN } from '../../unit/src/campaign/fight-result
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
 import { canMove, moveArk } from '../../src/campaign/ark-moves.ts';
+import { patrolThatCaught } from '../../src/campaign/fight-cause.ts';
+import { nothing } from '../../src/campaign/outcome.ts';
+import type { QuestState } from '../../src/campaign/quest-state.ts';
 
 /** At a call for this quest, which the ark has not answered. `emptyAround`: with no terrain, which would be told too. */
 async function atCall(

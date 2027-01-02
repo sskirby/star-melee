@@ -15,7 +15,6 @@ import {
   lend,
   lookAt,
   questsHere,
-  questsOf,
   stepOf,
   takeReading,
 } from '../../../src/campaign/quests.ts';
@@ -27,6 +26,7 @@ import { choosePerk, newAce } from '../../../src/campaign/aces.ts';
 import { canJump, canMove, jumpTo, moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
 import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
 import { buildShip, canBuild, costOf, fillAllCrews } from '../../../src/campaign/fleet.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 /** A fight nobody has won by now is stopped as it stands. */
 const MAX_SECONDS = 300;

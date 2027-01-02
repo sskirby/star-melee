@@ -4,14 +4,12 @@ import assert from 'node:assert/strict';
 import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, wayOf, wayShown } from '../../../src/campaign/dominion.ts';
-import { whyNot } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../../../src/maths/hex.ts';
 import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
 import { makeRng } from '../../../src/maths/util.ts';
-import { lend, questsOf } from '../../../src/campaign/quests.ts';
+import { lend } from '../../../src/campaign/quests.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
@@ -31,7 +29,9 @@ import {
   waysInReach,
 } from '../../../src/campaign/ark-moves.ts';
 import { canProbe, probeWay, probesAboard, sendProbe } from '../../../src/campaign/probes.ts';
-import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { actionsAt, whyNot } from '../../../src/campaign/map-actions.ts';
+import { patrolThatCaught } from '../../../src/campaign/fight-cause.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   { game, ships } = loaded,

@@ -10,7 +10,7 @@ import { SKY_H, SKY_W, type GalaxySpec, type SkySpec } from './skygen.ts';
 import { runBands, runJob, runWhileWanted } from './texture-jobs.ts';
 import type { Theme } from '../../sim/world/theme.ts';
 
-export { makeNoise, type Noise } from './texgen.ts';
+export { makeNoise, type Noise } from './noise.ts';
 
 /** A canvas's 2D context (which a canvas always has). */
 export function context2d(c: HTMLCanvasElement): CanvasRenderingContext2D {

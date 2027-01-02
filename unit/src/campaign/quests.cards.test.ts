@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { sameHex } from '../../../src/maths/hex.ts';
-import { giveFor, lend, nothing, oddityOf, questsHere } from '../../../src/campaign/quests.ts';
+import { giveFor, lend, oddityOf, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endFight } from './fight-result.set-up.ts';
 import { guards, onCard, ships, step } from './quests.set-up.ts';
 import { cameOfTurn } from './state.set-up.ts';
+import { nothing } from '../../../src/campaign/outcome.ts';
 
 test('a step can take crew too, and be the last', () => {
   const { c, q } = onCard({

@@ -31,7 +31,6 @@ import {
   ONE_PLAYER,
   optionText,
   slotsText,
-  whyNot,
 } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { worldOf } from './campaign-player.ts';
@@ -51,6 +50,7 @@ import { winsForAce } from '../../../src/campaign/aces.ts';
 import { goThrough, moveArk, movesLeft } from '../../../src/campaign/ark-moves.ts';
 import { buildShip, builtAs, builtOf, costOf, shortOf } from '../../../src/campaign/fleet.ts';
 import { probeWay, probesAboard, sendProbe } from '../../../src/campaign/probes.ts';
+import { whyNot } from '../../../src/campaign/map-actions.ts';
 
 const loaded = loadConfig(readJson),
   {

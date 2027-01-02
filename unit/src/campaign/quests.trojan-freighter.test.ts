@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type Outcome } from '../../../src/campaign/campaign.ts';
-import { choose, lend, nothing, questsHere } from '../../../src/campaign/quests.ts';
+import { choose, lend, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endFight, foesWith } from './fight-result.set-up.ts';
@@ -10,6 +10,7 @@ import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
 import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
 import { improveBlueprint } from '../../../src/campaign/blueprints.ts';
 import { builtOf } from '../../../src/campaign/fleet.ts';
+import { nothing } from '../../../src/campaign/outcome.ts';
 
 /** The trojan freighter was taken on, about the guards of the mine. */
 function freighter() {

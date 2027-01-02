@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { Mesh, RingGeometry } from 'three';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { crewLeft } from '../../src/campaign/fight-result.ts';
-import { questsOf } from '../../src/campaign/quests.ts';
 import { LOOK_AHEAD } from '../../src/sim/asteroid/forecast.ts';
 import type { WardView } from '../../src/render/views/ward.ts';
 import { setOut, tickUnhurt } from '../support/campaign-game.ts';
@@ -14,6 +13,7 @@ import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { rampUp } from '../../src/maths/curves.ts';
 import { atIt } from '../../unit/src/campaign/ward.set-up.ts';
 import { THEIRS } from '../../src/sim/world/sides.ts';
+import { questsOf } from '../../src/campaign/quest-state.ts';
 
 /** The quest's fight in the real game, drawn, 4 seconds in. */
 async function inGame() {

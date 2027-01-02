@@ -1,6 +1,6 @@
 // What config/campaign.json means by itself, before there is a campaign: which of its terrain, places, quests and starts are of a kind that
 // has rules of its own. The check of the config (src/config/config.ts) asks this, and so does the campaign (src/campaign/campaign.ts).
-// And all of the config that a campaign goes by, `campaignRules`: what some fights are about is in config/missions.json.
+// Also how large each ship is. And all of the config that a campaign goes by, `campaignRules`: what some fights are about is in config/missions.json.
 
 import type {
   CampaignConfig,
@@ -117,3 +117,14 @@ export const startsOf = (rules: CampaignConfig): CampaignStart[] =>
 /** Can this faction (id) be behind an ark? Not if a mod has done away with it, or with the homeworlds. */
 const canBePatron = ({ factions, places }: CampaignConfig, id: string): boolean =>
   factions.list.some((f) => f.id === id) && places.some((p) => p.homeworld && p.count > 0);
+
+/** The sizes of ship that a faction shares, one at each step of trust. */
+export const SIZES = ['small', 'middle', 'great'] as const;
+
+/** How large a ship is, by the lists of the factions and the Dominion. Any other is small, and one on two lists the larger. */
+export function sizeOf({ factions, sizes }: CampaignConfig, id: string): (typeof SIZES)[number] {
+  const is = (size: 'middle' | 'great') =>
+    sizes[size].dominion.includes(id) || factions.list.some((f) => f.ships[size].includes(id));
+  if (is('great')) return 'great';
+  return is('middle') ? 'middle' : 'small';
+}

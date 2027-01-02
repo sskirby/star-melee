@@ -5,7 +5,7 @@
 // the menu is up. src/render/models/models.ts turns them into textures.
 
 import { makeRng } from '../../maths/util.ts';
-import { makeNoise } from './texgen.ts';
+import { makeNoise } from './noise.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp, rampUp } from '../../maths/curves.ts';
 

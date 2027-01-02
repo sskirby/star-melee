@@ -1,20 +1,9 @@
-// The campaign's quests (src/campaign/quests.ts): what the player is told of two things at once, and of aces who wait for a ship that a quest brings.
+// The campaign's quests (src/campaign/quests.ts): what the player is told of aces who wait for a ship that a quest brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { both, nothing } from '../../../src/campaign/quests.ts';
 import { endFight, foesWith } from './fight-result.set-up.ts';
 import { answerCall, entered, go, round, shipped, start } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';
-
-test('two things that came at once are added up', () => {
-  assert.deepEqual(
-    both(
-      { ...nothing(), metal: 1, crew: 2, blueprints: ['a'], lost: ['x'], offer: true, joined: ['j'] },
-      { ...nothing(), metal: 3, crew: 4, blueprints: ['b'], joined: ['k'] },
-    ),
-    { metal: 4, crew: 6, blueprints: ['a', 'b'], lost: ['x'], offer: true, joined: ['j', 'k'] },
-  );
-});
 
 const waiting = () => [{ name: 'Plan B', wins: 4 }];
 
@@ -50,18 +39,6 @@ test('an ace who waits gets the ship that a quest gives', () => {
     [[{ id: 'iron_swarm', name: 'Plan B' }], ['Last Word', 'Plan B'], undefined],
   );
   assert.ok(told(came).includes('Plan B flies the Iron Swarm now.'), told(came));
-});
-
-test('what came of two things tells of the pods of both', () => {
-  const [a, b] = ['A', 'B'].map((name) => ({ ...nothing(), gotOut: [name], boarded: [{ id: 'iron_swarm', name }] }));
-  const all = both(a, b)!;
-  assert.deepEqual(
-    [all.gotOut, all.boarded!.map((s) => s.name)],
-    [
-      ['A', 'B'],
-      ['A', 'B'],
-    ],
-  );
 });
 
 /** Last turn of a ship that is lent to a quest, with an ace waiting and only one other ship, which has a captain. */

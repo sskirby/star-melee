@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { factOf, goodsText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
@@ -18,6 +17,7 @@ import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
 import { canImprove, improveBlueprint, improvementChoices } from '../../../src/campaign/blueprints.ts';
 import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { foeName } from '../../../src/campaign/fight-cause.ts';
 
 const loaded = loadConfig(readJson),
   {

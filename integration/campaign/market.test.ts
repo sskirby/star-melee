@@ -7,10 +7,11 @@ import type { BareGame } from '../support/bare-game.ts';
 import { Campaign } from '../../src/campaign/campaign.ts';
 import { hexDistance } from '../../src/maths/hex.ts';
 import { buy, marketOf, onTheTable, swapGoods, swapPlans } from '../../src/campaign/market.ts';
-import { hasWorkLeft, marketNews } from '../../src/campaign/campaign-words.ts';
+import { marketNews } from '../../src/campaign/campaign-words.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { moveArk } from '../../src/campaign/ark-moves.ts';
 import { learnBlueprint } from '../../src/campaign/blueprints.ts';
+import { hasWorkLeft } from '../../src/campaign/map-actions.ts';
 
 // ---------------------------------------------------------------- on the map
 

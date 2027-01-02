@@ -6,7 +6,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
-import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
+import { stepOf } from '../../../src/campaign/quests.ts';
 import { run, playOut, lose } from '../sim/arena.ts';
 import { endFight, WON } from './fight-result.set-up.ts';
 import { flyFight, worldOf } from './campaign-player.ts';
@@ -14,6 +14,7 @@ import { readJson } from '../../support/helpers.ts';
 import { fight, beside, atGate } from '../sim/tasks/wreck.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { questsOf } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,

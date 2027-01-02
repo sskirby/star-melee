@@ -13,7 +13,7 @@ import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp, rampDown } from '../../maths/curves.ts';
 import { from, strew, type Mark } from './rockgen.ts';
 import type { Theme } from '../../sim/world/theme.ts';
-import { smooth, slopeNormal } from './texgen.ts';
+import { smooth, slopeNormal } from './noise.ts';
 import { lookUp, makeRng, type Rng } from '../../maths/util.ts';
 
 /** What to make: see `variety.centralBodyTypes` (src/config/config-fields/game.ts) for what each field does. */
@@ -94,7 +94,7 @@ function shuffled(rng: Rng): Uint8Array {
 
 type Noise3 = (x: number, y: number, z: number) => number;
 
-/** Seeded 3D gradient noise: finer and less blocky than the value noise in src/render/textures/texgen.ts. */
+/** Seeded 3D gradient noise: finer and less blocky than the value noise in src/render/textures/noise.ts. */
 function gradientNoise(seed: number): Noise3 {
   const rng = makeRng(seed),
     perm = shuffled(rng);

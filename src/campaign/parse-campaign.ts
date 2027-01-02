@@ -3,7 +3,7 @@
 
 import { improvementsOf, isGraft, perksOf, signatureId, type Improvement } from '../fight-setup/improvements.ts';
 import { sameHex } from '../maths/hex.ts';
-import { callFits, type Checks, questsFit, questsOf, type QuestState } from './quests.ts';
+import { callFits, type Checks, questsFit } from './quests.ts';
 import { factionsFit } from './factions.ts';
 import { stallsFit, type Stalls } from './market.ts';
 import { isSkill } from '../config/skill.ts';
@@ -19,6 +19,7 @@ import { Campaign, type CampaignState, type Place, type Pilot, type Cause } from
 import { fightOf } from './guards.ts';
 import { learnFromScansAndTidy } from './blueprints.ts';
 import { allShips, builtAs, builtOf } from './fleet.ts';
+import { questsOf, type QuestState } from './quest-state.ts';
 
 /** A campaign that was kept as text, to go on with, or null if it makes no sense, or no longer does under these rules. */
 export function parseCampaign(

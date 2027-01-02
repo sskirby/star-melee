@@ -8,24 +8,20 @@ import {
   alarmSteps,
   alarmText,
   atOnceText,
-  END_TURN,
   enteredText,
-  hasWorkLeft,
   hexInfo,
   inSentence,
-  mayEndTurn,
   oddText,
   signalText,
   PROBE_TEXT,
   turnsText,
-  whyNot,
   placesWithFact,
   type HexInfo,
 } from '../campaign-words.ts';
 import { modChoices } from '../ark-mods.ts';
 import { shipPick } from '../factions.ts';
 import type { Hex } from '../../maths/hex.ts';
-import { cardOf, lookAt, type QuestState, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
+import { cardOf, lookAt, questText, roundsOf, stepOf } from '../quests.ts';
 import {
   Button,
   cx,
@@ -50,7 +46,8 @@ import { newAce } from '../aces.ts';
 import { canMove, moveArk } from '../ark-moves.ts';
 import { improvementChoices } from '../blueprints.ts';
 import { canProbe, probesAboard } from '../probes.ts';
-import { type MapAction, actionsAt } from '../map-actions.ts';
+import { type MapAction, actionsAt, END_TURN, hasWorkLeft, mayEndTurn, whyNot } from '../map-actions.ts';
+import { type QuestState, questsOf } from '../quest-state.ts';
 
 type GameProps = { g: Game };
 

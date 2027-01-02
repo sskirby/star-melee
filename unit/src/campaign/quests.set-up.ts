@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { FittedMod } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
-import { type Call, giveFor, oddityOf, type QuestState } from '../../../src/campaign/quests.ts';
+import { giveFor, oddityOf } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
@@ -13,6 +13,7 @@ import { arkBeside } from './ark.set-up.ts';
 import { endFight, foesWith } from './fight-result.set-up.ts';
 import { placeOf } from './state.set-up.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
+import type { Call, QuestState } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson);
 export const {

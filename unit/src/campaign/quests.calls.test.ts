@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
-import { choose, lend, stepOf, type Call, type QuestState } from '../../../src/campaign/quests.ts';
+import { choose, lend, stepOf } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt } from './ark.set-up.ts';
 import { answerCall, callOf, draw, moveOnto, on, shipped, ships, start } from './quests.set-up.ts';
 import { placeOf } from './state.set-up.ts';
+import type { Call, QuestState } from '../../../src/campaign/quest-state.ts';
 
 /**
  * The ark has answered one call for each quest there is, moving there each time. `each` looks after every answer. `ids`:

@@ -1,29 +1,38 @@
 // What the ark can do at a hex of the map, as the buttons there: moving, jumping, a place's options, fights, and the steps of quests
-// (src/campaign/ui/map-panel.tsx draws them, and Space presses the first of them).
+// (src/campaign/ui/map-panel.tsx draws them, and Space presses the first of them). Also why there is none, and ending the turn.
 
-import { canJump, canMove, exitHere, goThrough, jumpTo, moveArk } from './ark-moves.ts';
-import { patrolThatCaught } from './campaign-fight.ts';
-import { goodsText, nothingToTell, shipName, theShip } from './campaign-words.ts';
+import {
+  canJump,
+  canMove,
+  exitHere,
+  goThrough,
+  jumpTo,
+  jumpWait,
+  moveArk,
+  movesLeft,
+  slowedNow,
+  waysInReach,
+} from './ark-moves.ts';
+import { goodsText, nothingToTell, shipName, theShip, turnsText } from './campaign-words.ts';
 import type { Campaign, Place } from './campaign.ts';
 import { surelyGuarded } from './guards.ts';
 import { lastArkRulesOut } from './last-ark.ts';
 import { marketOf } from './market.ts';
 import { canProbe, probeWayToward, sendProbe } from './probes.ts';
 import {
-  type QuestState,
   canHear,
   cardOf,
   choose,
   giveFor,
   handsFull,
   hasFoes,
+  lacksShip,
   lend,
   mayFight,
   mayGive,
   mayLend,
   questText,
   questsHere,
-  questsOf,
   stepOf,
   takeReading,
   toLend,
@@ -32,7 +41,10 @@ import {
 import { shipTrade } from './rival.ts';
 import { type StepKind, kindsOf } from '../config/campaign-rules.ts';
 import type { CampaignOption } from '../config/campaign-types.ts';
-import { type Hex, sameHex } from '../maths/hex.ts';
+import { type Hex, hexDistance, sameHex } from '../maths/hex.ts';
+import { counted } from '../maths/util.ts';
+import { patrolThatCaught } from './fight-cause.ts';
+import { type QuestState, questsOf } from './quest-state.ts';
 
 /** A button of the map: `run` is what it does to the campaign (CampaignMode.onMap). */
 export interface MapAction {
@@ -213,4 +225,52 @@ function endingActions(c: Campaign, q: QuestState): MapAction[] {
     label: questText(c, q, e.name),
     run: (x) => choose(x, q, i),
   }));
+}
+
+export const END_TURN: MapAction = { id: 'end', label: 'End turn', run: (c) => c.endTurn() };
+export const mayEndTurn = (c: Campaign): boolean => !c.state.fight && !c.state.over;
+/** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. (Not for a probe or a jump that is ready: it still is in the next turn.) */
+export const hasWorkLeft = (c: Campaign): boolean =>
+  mayEndTurn(c) && (waysInReach(c).size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
+
+/** Why there is no button for a hex, where the player may wonder. */
+export function whyNot(c: Campaign, at: Hex): string {
+  const { state } = c,
+    here = sameHex(at, state.ark);
+  const quests = here && c.canDoQuests ? questsHere(c) : [];
+  if (here && lacksShipsHere(c, quests)) return 'You have no ships to fight with. Build one first.';
+  const poor = quests.find((q) => stepOf(c, q).give && !mayGive(c, q));
+  if (poor) return `You need ${goodsText(stepOf(c, poor).give!)} for this.`;
+  if (quests.some((q) => stepOf(c, q).lend) && !mayLend(c))
+    return "You can't lend your last ship. Build another first.";
+  if (c.options.some((o) => o.quest) && c.here!.quest && here && handsFull(c))
+    return `You have ${c.rules.quests.carried} quests already, and that is as many as the ark can take on.`;
+  if (state.fight || state.over || actionsAt(c, at).length) return '';
+  if (state.acted && !movesLeft(c)) return 'The ark has done its work for this turn.';
+  if (here) return '';
+  if (c.isSeen(at) && c.terrainAt(at).some((t) => t.blocks)) return ''; // (which says so)
+  if (!state.fleet.length && c.knownFoesAt(at))
+    return "You have no ships to fight them with, and the ark can't get past them.";
+  if (hexDistance(state.ark, at) <= movesLeft(c)) return 'There is no way there that short.';
+  if (state.stuck) return 'The ark is among the rocks, and goes no further this turn.';
+  return tooFarText(c, at);
+}
+
+/** Is there something to do where the ark is that takes a ship, which it doesn't have? `quests`: those that it can do something for there. */
+const lacksShipsHere = (c: Campaign, quests: readonly QuestState[]): boolean =>
+  (c.canAttackFlagship && !c.state.fleet.length) ||
+  (c.options.some((_, i) => c.needsShips(i)) && !quests.some((q) => mayFight(c, q))) ||
+  quests.some((q) => lacksShip(c, q));
+
+/** Why the ark can't get as far as a hex this turn, and when it could jump there. */
+function tooFarText(c: Campaign, at: Hex): string {
+  const left = movesLeft(c),
+    slowed = slowedNow(c),
+    far = left
+      ? `Too far for this turn: the ark can go ${counted(left, 'more hex', 'more hexes')}.`
+      : "The ark can't go any further this turn.",
+    slow = slowed ? ` It is slowed down for this turn${slowed.turns > 1 ? ` and ${slowed.turns - 1} more` : ''}.` : '',
+    wait = jumpWait(c),
+    jump = wait && c.isSeen(at) ? ` It can jump again in ${turnsText(wait)}.` : '';
+  return `${far}${slow}${jump}`;
 }

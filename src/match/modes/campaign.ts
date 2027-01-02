@@ -16,10 +16,10 @@ import {
   withoutCall,
 } from '../../fight-setup/ark-help.ts';
 import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
-import { type CampaignFight, foeName } from '../../campaign/campaign-fight.ts';
+import type { CampaignFight } from '../../campaign/campaign-fight.ts';
 import { type CrewLoss, crewLosses, type FightResult, fightResultOf } from '../../campaign/fight-result.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
-import { alarmNews, END_TURN, hasWorkLeft, mayEndTurn } from '../../campaign/campaign-words.ts';
+import { alarmNews } from '../../campaign/campaign-words.ts';
 import {
   isOpen,
   NO_RECORD,
@@ -34,7 +34,6 @@ import { sameHex, type Hex } from '../../maths/hex.ts';
 import type { HeldAction } from '../match-flow.ts';
 import { act, heldAct, NOTHING, type Act, type KeyUse } from '../screen-keys.ts';
 import { NO_NAMES } from '../../settings/player-name.ts';
-import { both, nothing } from '../../campaign/quests.ts';
 import { leftBy, type LastArk } from '../../campaign/last-ark.ts';
 import {
   canPickMod,
@@ -65,7 +64,9 @@ import { boardWaitingAces, choosePerk, newAce } from '../../campaign/aces.ts';
 import { canImprove, idsOfImprovementsOn, improveBlueprint, improvementChoices } from '../../campaign/blueprints.ts';
 import { allShips, assignTo, buildShip, canBuild, shipsOfWing } from '../../campaign/fleet.ts';
 import { probeWay } from '../../campaign/probes.ts';
-import { type MapAction, TAKE_BACK, actionsAt } from '../../campaign/map-actions.ts';
+import { type MapAction, TAKE_BACK, actionsAt, END_TURN, hasWorkLeft, mayEndTurn } from '../../campaign/map-actions.ts';
+import { foeName } from '../../campaign/fight-cause.ts';
+import { both, nothing } from '../../campaign/outcome.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;

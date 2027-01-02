@@ -1,9 +1,9 @@
 // The ark's probes: how many it has, where one would fly, and sending one.
 
 import type { Campaign, Outcome } from './campaign.ts';
-import { nothing } from './quests.ts';
 import { isSolid } from '../config/campaign-rules.ts';
 import { type Hex, hexToward, sameHex, wayTo } from '../maths/hex.ts';
+import { nothing } from './outcome.ts';
 
 export function probesAboard(c: Campaign): { left: number; next: number; extra?: number } {
   return c.state.probes ?? { left: c.ark.probes, next: c.state.turn };

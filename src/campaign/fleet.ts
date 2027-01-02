@@ -1,20 +1,27 @@
 // The ark's ships: what each is like, with what its blueprint, its ace and the ark add, what one costs, building it, and its crew.
+// Also how many were lost, and the most of a side that fight at the same time, which goes for the Dominion's too.
 
 import { perksOfAce, sharedPerk } from './aces.ts';
 import { improvementsOn } from './blueprints.ts';
-import type { Campaign, FleetShip } from './campaign.ts';
-import { sizeOf } from './factions.ts';
-import { questsOf } from './quests.ts';
+import type { Campaign, CampaignState, FleetShip } from './campaign.ts';
 import type { CampaignGoods } from '../config/campaign-types.ts';
 import type { FittedShip, GauntletUpgrade, ShipConfig } from '../config/types.ts';
 import { improved } from '../fight-setup/improvements.ts';
 import { suits, upgraded, withUpgrade } from '../fight-setup/upgrades.ts';
 import { clamp } from '../maths/util.ts';
+import { sizeOf } from '../config/campaign-rules.ts';
+import { questsOf } from './quest-state.ts';
+
+/** The most ships of a side that fight at the same time. */
+export const MOST_LAUNCHES = 3;
 
 /** Every ship there is of the ark's: the fleet, and those that are away for a quest. */
 export function allShips(c: Campaign): FleetShip[] {
   return [...c.state.fleet, ...questsOf(c).flatMap((q) => q.lent ?? q.entered ?? [])];
 }
+
+/** How many ships of the fleet were lost. (In a campaign from before they were counted, the wrecks that it knows of.) */
+export const shipsLost = (state: CampaignState): number => state.shipsLost ?? state.wrecked?.length ?? 0;
 
 /** The ships that start in the next fight. */
 export function shipsOfWing(c: Campaign): ShipConfig[] {

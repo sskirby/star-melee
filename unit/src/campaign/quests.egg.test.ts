@@ -2,10 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
-import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
-import { lend, type QuestState } from '../../../src/campaign/quests.ts';
+import { lend } from '../../../src/campaign/quests.ts';
 import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
@@ -14,6 +13,8 @@ import { callOf, places, shipped, ships, upgrades } from './quests.set-up.ts';
 import { moveArk } from '../../../src/campaign/ark-moves.ts';
 import { scansOf } from '../../../src/campaign/blueprints.ts';
 import { builtOf } from '../../../src/campaign/fleet.ts';
+import { patrolThatCaught } from '../../../src/campaign/fight-cause.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 const EGG = shipped.quests.list.find((q) => q.id === 'egg')!,
   HOLES = [

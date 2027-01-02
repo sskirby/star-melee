@@ -4,13 +4,13 @@
 
 import { hexDistance, type Hex } from '../maths/hex.ts';
 import { newMods } from './ark-mods.ts';
-import { nothing } from './quests.ts';
 import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.ts';
 import type { CampaignConfig, ArkMod, CampaignPlace } from '../config/campaign-types.ts';
 import type { ShipConfig } from '../config/types.ts';
 import { wreckOf } from '../config/campaign-rules.ts';
 import { winsForAce } from './aces.ts';
 import { learnBlueprint } from './blueprints.ts';
+import { nothing } from './outcome.ts';
 
 /** What was aboard an ark that was lost. */
 export interface LastArk {
@@ -34,13 +34,6 @@ export const SCAVENGERS = 'Scavengers';
 
 /** The better of two aces: the one with more wins. */
 export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.wins ?? 0) >= (b.wins ?? 0) ? a : b);
-
-/** The best of these aces: the one with the most wins, and of several the one with the most perks, or whose name comes first. (So it is the same one in whatever order they are.) */
-export const bestOf = <T extends Pilot>(aces: readonly T[]): T | undefined =>
-  aces.toSorted(
-    (a, b) =>
-      (b.wins ?? 0) - (a.wins ?? 0) || (b.more?.length ?? 0) - (a.more?.length ?? 0) || (a.name! < b.name! ? -1 : 1),
-  )[0];
 
 /** What a campaign with this state leaves for the next one to find. Nothing, unless it was lost. (These rules may have come after it: whatever they don't have any more is left out.) */
 export function leftBy(

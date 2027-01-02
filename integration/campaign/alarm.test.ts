@@ -2,12 +2,13 @@
 // (integration/support/campaign-game.ts). How it rises, and what the Dominion does: integration/campaign/turns.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../../src/campaign/campaign-words.ts';
+import { alarmNews, alarmSteps, alarmText, hexInfo } from '../../src/campaign/campaign-words.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, lose, pressWhenReady, setOut, storeCampaign, theirSeats } from '../support/campaign-game.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { fillAllCrews } from '../../src/campaign/fleet.ts';
+import { END_TURN } from '../../src/campaign/map-actions.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */
 function alarmAt(c: Campaign, kind: string, visited: boolean): string | undefined {

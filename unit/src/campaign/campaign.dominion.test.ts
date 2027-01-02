@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
@@ -25,6 +24,7 @@ import {
 } from './campaign.set-up.ts';
 import { hexIndex } from './state.set-up.ts';
 import { canMove, moveArk, movesLeft, waysInReach } from '../../../src/campaign/ark-moves.ts';
+import { patrolThatCaught } from '../../../src/campaign/fight-cause.ts';
 
 // ---------------------------------------------------------------- patrols
 

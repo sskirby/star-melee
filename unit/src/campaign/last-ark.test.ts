@@ -4,12 +4,10 @@ import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { type LastArk, leftBy } from '../../../src/campaign/last-ark.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
-import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
@@ -20,6 +18,8 @@ import { factsAt } from './words.set-up.ts';
 import { boardWaitingAces, newAce } from '../../../src/campaign/aces.ts';
 import { learnBlueprint } from '../../../src/campaign/blueprints.ts';
 import { actionsAt } from '../../../src/campaign/map-actions.ts';
+import { foeName } from '../../../src/campaign/fight-cause.ts';
+import type { QuestState } from '../../../src/campaign/quest-state.ts';
 
 const loaded = loadConfig(readJson),
   {

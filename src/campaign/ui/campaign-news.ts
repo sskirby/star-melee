@@ -13,7 +13,6 @@ import {
   PROBE_TEXT,
   probeWayText,
   shipsLeft,
-  whyNot,
   marketNews,
 } from '../campaign-words.ts';
 import { SKILL_NAMES } from '../../config/skill.ts';
@@ -28,6 +27,7 @@ import type { Game } from '../../app/main.ts';
 import { newAce } from '../aces.ts';
 import { improvementChoices } from '../blueprints.ts';
 import { builtAs } from '../fleet.ts';
+import { whyNot } from '../map-actions.ts';
 
 export const UNFIT =
   "There is a campaign under way that doesn't fit the ships and rules in use now. It stays kept: if your tweaks have changed since, put them back as they were to go on with it. If not, the game itself has changed.";
