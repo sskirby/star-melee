@@ -434,69 +434,35 @@ export class Campaign {
     upgrades: readonly GauntletUpgrade[] = [],
     { from = startOf(rules, undefined), last, difficulty = 'normal' }: StartOptions = {},
   ): Campaign {
-    const rng = makeRng(seed),
-      { ark, flagship } = rollArkAndFlagship(rules, rng);
-    const mods = aboardOf(
-        rules,
-        [...new Set(from.mods)].map((id) => ({ id, level: 1 })),
-      ),
-      fleet = startingFleet(rules, ships, from, mods);
-    const places = rollMap(rules, ships, ark, flagship, rng);
-    const factions = settleFactions(rules, places, seed, from.patron);
-    // (Whatever else the map has is as it would be without.)
-    const wreck =
-      !!last &&
-      putWreck(last, rules, places, ark, flagship, (kind, near) =>
-        guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)),
-      );
     const campaign = new Campaign(
       rules,
       ships,
       {
-        version: 1,
+        ...blankState(),
         seed: seed >>> 0,
-        width: rules.map.width,
-        turn: 1,
-        metal: from.metal,
-        crew: from.crew,
-        alarm: from.alarm ?? 0,
-        ark,
-        from: ark,
-        moved: 0,
-        acted: false,
-        grows: true,
-        sized: true,
-        fleet: fleet.map(({ id, crew }) => ({ id, crew })),
-        blueprints: [...new Set(fleet.map((s) => s.id))],
-        seen: [],
-        noticed: [],
-        places,
-        flagship,
-        escorts: rollGuards(rules.flagship.escorts, rng(), rules, ships, rng),
-        fight: null,
-        fights: 0,
-        over: null,
-        terrain: rollTerrain(rules, places, ark, flagship, seed),
-        ...(wreck ? { lastArk: structuredClone(last) } : {}),
-        ...(from.id === FIRST_START ? {} : { start: from.id }),
+        ...rollMap(rules, ships, seed, from.patron, last),
+        ...outfit(rules, ships, from),
         ...(difficulty === 'normal' ? {} : { difficulty }),
-        mods: mods.map(({ mod: { id }, level }) => ({ id, level })),
-        ...(factions.length ? { factions } : {}),
       },
       upgrades,
     );
-    for (const ship of campaign.state.fleet) ship.crew = campaign.builtAs(ship).crew; // (which its size may have made more)
-    if (from.ace) {
-      const [first] = campaign.state.fleet;
-      first.wins = first.winsElsewhere = campaign.winsForAce;
-      campaign.honour(first);
-    }
-    const patron = patronOf(campaign);
-    if (patron) campaign.state.seen.push(campaign.indexOf(patron.home));
-    campaign.look();
-    offerMods(campaign);
-    aim(campaign);
+    campaign.setOff(from);
     return campaign;
+  }
+
+  /** What is done once the campaign is put together, before its first turn: the ships are manned, one may get an ace, the patron's homeworld and what is near the ark are seen, there are mods to pick from, and the patrols know where to head. */
+  private setOff({ ace }: CampaignStart): void {
+    const { fleet, seen } = this.state;
+    for (const ship of fleet) ship.crew = this.builtAs(ship).crew; // (which its size may have made more)
+    if (ace) {
+      fleet[0].wins = fleet[0].winsElsewhere = this.winsForAce;
+      this.honour(fleet[0]);
+    }
+    const patron = patronOf(this);
+    if (patron) seen.push(this.indexOf(patron.home));
+    this.look();
+    offerMods(this);
+    aim(this);
   }
 
   // -------------------------------------------------------------- the map
@@ -1887,6 +1853,65 @@ export function guardsFor(
   return all;
 }
 
+/** What is the same in the state of every campaign that starts. */
+const blankState = () => ({
+  version: 1 as const,
+  turn: 1,
+  moved: 0,
+  acted: false,
+  grows: true as const,
+  sized: true as const,
+  seen: [],
+  noticed: [],
+  fight: null,
+  fights: 0,
+  over: null,
+});
+
+/** The map that this seed gives, with all that is on it: the ark, places, factions, terrain, the flagship with its escorts, and the wreck of the `last` ark if there is one. */
+function rollMap(rules: CampaignRules, ships: readonly ShipConfig[], seed: number, patron?: string, last?: LastArk) {
+  const rng = makeRng(seed),
+    { ark, flagship } = rollArkAndFlagship(rules, rng);
+  const places = rollSpacedPlaces(rules, ships, ark, flagship, rng),
+    escorts = rollGuards(rules.flagship.escorts, rng(), rules, ships, rng);
+  const factions = settleFactions(rules, places, seed, patron);
+  // (The wreck's guards are rolled by themselves, so that it changes no other roll.)
+  const hasWreck =
+    !!last &&
+    putWreck(last, rules, places, ark, flagship, (kind, near) =>
+      guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)),
+    );
+  return {
+    width: rules.map.width,
+    ark,
+    from: ark,
+    flagship,
+    escorts,
+    places,
+    terrain: rollTerrain(rules, places, ark, flagship, seed),
+    ...(hasWreck ? { lastArk: structuredClone(last) } : {}),
+    ...(factions.length ? { factions } : {}),
+  };
+}
+
+/** What the ark sets off with at this start: its stores, its mods and its fleet, with the blueprints of those ships, and how alarmed the Dominion is. */
+function outfit(rules: CampaignRules, ships: readonly ShipConfig[], from: CampaignStart) {
+  const mods = aboardOf(
+      rules,
+      [...new Set(from.mods)].map((id) => ({ id, level: 1 })),
+    ),
+    fleet = startingFleet(rules, ships, from, mods);
+  return {
+    metal: from.metal,
+    crew: from.crew,
+    alarm: from.alarm ?? 0,
+    fleet: fleet.map(({ id, crew }) => ({ id, crew })),
+    blueprints: [...new Set(fleet.map((s) => s.id))],
+    mods: mods.map(({ mod: { id }, level }) => ({ id, level })),
+    ...(from.id === FIRST_START ? {} : { start: from.id }),
+  };
+}
+
 /** Where the ark starts, at the left in the middle rows, and where the flagship is, at the right. */
 function rollArkAndFlagship({ map: { width, height } }: CampaignConfig, rng: Rng): { ark: Hex; flagship: Hex } {
   const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
@@ -1907,7 +1932,13 @@ function startingFleet(
 }
 
 /** Roll the places of a map, again for as long as some are too close to each other, and after a few times packed. */
-function rollMap(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng): Place[] {
+function rollSpacedPlaces(
+  rules: CampaignConfig,
+  ships: readonly ShipConfig[],
+  ark: Hex,
+  flagship: Hex,
+  rng: Rng,
+): Place[] {
   const { width, height, spacing } = rules.map,
     isCrowded = (all: Place[]) =>
       all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < spacing));

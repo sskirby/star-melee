@@ -95,6 +95,17 @@ test('a pilot with no rock to go for comes back to the ship', () => {
   assert.ok(w.arena.distance(a, e) < 450, `${w.arena.distance(a, e)} away`);
 });
 
+test('a pilot waits for a rock on the side of the ship that it comes from', () => {
+  const { w, e, a, b, p, out } = pairOfGuards();
+  b.alive = false;
+  Object.assign(a, { ...w.arena.pointFrom(e, out, -200), vx: 0, vy: 0 });
+  const rock = asteroidAt(w, 900, 60);
+  while (w.time < 4) w.step([p.update()]);
+  const inFront = w.arena.distance(e, rock) - w.arena.distance(a, rock);
+  assert.ok(inFront > e.r, `${inFront} nearer to the rock than the ship is`);
+  assert.ok(w.arena.distance(a, e) < 200, `${w.arena.distance(a, e)} from the ship`);
+});
+
 test('pilots treat a rock as a thing to shoot, not as a crew to trick', () => {
   const w = fight({ change: NO_ASTEROIDS }),
     pilot = new AIPilot(w, w.ships[0], 'normal');
