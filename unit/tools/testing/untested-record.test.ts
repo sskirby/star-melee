@@ -1,15 +1,16 @@
-// The record of how well the mutation testing works (tools/testing/untested-record.ts): its line on a pull request, and the sum of those.
+// The record of how well the mutation testing works (tools/testing/untested-record.ts): its lines on a pull request, and the sum of those.
 import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertSays } from '../../support/says.ts';
 import { withStamp } from '../../../tools/pull-requests/stamp.ts';
 import { recordLine } from '../../../tools/testing/untested.ts';
 import {
   counted,
-  lineOf,
   recordOf,
   runIn,
   sumOf,
+  textOf,
   withRecord,
   type Pull,
   type Record,
@@ -18,20 +19,71 @@ import {
 const RUN = { tried: 196, unnoticed: 85, places: 34, unfinished: 80, leftAlone: 0, minutes: 20 };
 /** What a review made of a run that didn't get around to everything. */
 const RECORD: Record = { run: RUN, findings: 3, valid: 2, missed: 1 };
+const FINISHED: Record = {
+  run: { tried: 216, unnoticed: 12, places: 9, unfinished: 0, leftAlone: 0, minutes: 12 },
+  findings: 2,
+  valid: 2,
+  missed: 3,
+};
+const SKIPPED: Record = { ...RECORD, run: { ...RUN, leftAlone: 3 } };
+const ONE_OF_EACH: Record = {
+  run: { tried: 1, unnoticed: 1, places: 1, unfinished: 1, leftAlone: 1, minutes: 1 },
+  findings: 1,
+  valid: 1,
+  missed: 1,
+};
 const NO_LIST: Record = { run: 'No test to run: name some with --tests', findings: 0, valid: 0, missed: 2 };
 
-test('the line on a pull request says what was tried and what came of it', () => {
+test('the lines on a pull request say what was tried and what came of it', () => {
   assert.equal(
-    lineOf(RECORD),
-    '**Mutation testing**: 196 breaks tried, 85 unnoticed at 34 places, 80 of them not tried by every test, 0 changed files left out, 20 min; findings from it: 3, valid: 2, valid ones it missed: 1',
+    textOf(FINISHED),
+    `**Mutation testing** (breaking the changed code on purpose, to see if its tests notice), 12 min
+- **Breaks:** 216 tried, 204 caught, 12 missed (in 9 places)
+- **Test gaps found in review:** 2 reported from this list, 2 of them real; 3 more real ones that it missed`,
   );
 });
 
-for (const [what, record] of Object.entries({ 'a run': RECORD, 'a run without a list': NO_LIST })) {
+test('they say how many missed breaks some tests did not get to', () => {
+  assertSays(textOf(RECORD), "- **Not fully checked:** 80 of the 85 missed breaks, which slower tests didn't get to\n");
+});
+
+test('they say how many changed files were skipped', () => {
+  assertSays(textOf(SKIPPED), '- **Files skipped:** 3 changed files, where no breaks were made, to save time\n');
+});
+
+test('without a list, they say why', () => {
+  assertSays(textOf(NO_LIST), '- **No list:** No test to run: name some with --tests\n');
+});
+
+for (const [what, record] of Object.entries({
+  'a run that got around to everything': FINISHED,
+  'a run that ran out of time': RECORD,
+  'a run that skipped files': SKIPPED,
+  'a run with one of each': ONE_OF_EACH,
+  'a run without a list': NO_LIST,
+})) {
   test(`the record of ${what} is read back from a description as it was written`, () => {
     assert.deepEqual(recordOf(withRecord('Fixes the flak gun.\r\n\r\nIt burst late.', record)), record);
   });
 }
+
+/** The records of RECORD and NO_LIST, as they were written until January 2027. */
+const OLD =
+    '**Mutation testing**: 196 breaks tried, 85 unnoticed at 34 places, 80 of them not tried by every test, 0 changed files left out, 20 min; findings from it: 3, valid: 2, valid ones it missed: 1',
+  OLD_NO_LIST =
+    '**Mutation testing**: no list (No test to run: name some with --tests); findings from it: 0, valid: 0, valid ones it missed: 2';
+
+test('a record in the old words is still read', () => {
+  assert.deepEqual(recordOf(`${OLD}\r\n\r\nFixes the flak gun.`), RECORD);
+});
+
+test('one without a list in the old words is still read', () => {
+  assert.deepEqual(recordOf(`${OLD_NO_LIST}\r\n\r\nFixes the flak gun.`), NO_LIST);
+});
+
+test('a new record replaces one in the old words', () => {
+  assert.equal(withRecord(`${OLD}\n\nFixes the flak gun.`, RECORD), `${textOf(RECORD)}\n\nFixes the flak gun.`);
+});
 
 test('a description without a record has none', () => {
   assert.equal(recordOf('**Mutation testing**: we should try it.'), undefined);
@@ -39,14 +91,14 @@ test('a description without a record has none', () => {
 
 test('a new record replaces the old one', () => {
   const twice = withRecord(withRecord('Fixes the flak gun.', NO_LIST), RECORD);
-  assert.equal(twice, `${lineOf(RECORD)}\n\nFixes the flak gun.`);
+  assert.equal(twice, `${textOf(RECORD)}\n\nFixes the flak gun.`);
 });
 
 test('the record goes below the stamps', () => {
   const stamp = withStamp('', 'review', 'a'.repeat(40), '3 findings').trim();
   assert.equal(
     withRecord(`${stamp}\n\nFixes the flak gun.`, RECORD),
-    `${stamp}\n\n${lineOf(RECORD)}\n\nFixes the flak gun.`,
+    `${stamp}\n\n${textOf(RECORD)}\n\nFixes the flak gun.`,
   );
 });
 

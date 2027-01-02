@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Keeps the record of how well tools/testing/untested.ts works: a line in the description of each pull request that it was run on in a review
-// (/adversarial-review, step 4), and the sum of those lines.
+// Keeps the record of how well tools/testing/untested.ts works: a short list in the description of each pull request that it was run on in a
+// review (/adversarial-review, step 4), and the sum of those.
 //
 //   node tools/testing/untested-record.ts add 144 /tmp/untested-144.txt --findings 3 --valid 2 --missed 1
 //   node tools/testing/untested-record.ts sum                   # of what was merged in the last 30 days
@@ -26,28 +26,78 @@ export interface Record {
   missed: number;
 }
 
-const START = '**Mutation testing**: ',
-  NO_LIST = 'no list (',
-  FINDINGS = '; findings from it: ';
+const START = '**Mutation testing** (breaking the changed code on purpose, to see if its tests notice)';
 
-/** The line for a pull request's description. */
-export function lineOf({ run, findings, valid, missed }: Record): string {
-  const did =
+/** The lines for a pull request's description. */
+export function textOf({ run, findings, valid, missed }: Record): string {
+  const gaps = `- **Test gaps found in review:** ${findings} reported from this list, ${valid} of them real; ${missed} more real ${missed === 1 ? 'one' : 'ones'} that it missed`;
+  return (
     typeof run === 'string'
-      ? `${NO_LIST}${run.replace(/\s+/g, ' ').trim()})`
-      : `${run.tried} breaks tried, ${run.unnoticed} unnoticed at ${run.places} places, ${run.unfinished} of them not tried by every test, ${run.leftAlone} changed files left out, ${run.minutes} min`;
-  return `${START}${did}${FINDINGS}${findings}, valid: ${valid}, valid ones it missed: ${missed}`;
+      ? [START, `- **No list:** ${run.replace(/\s+/g, ' ').trim()}`, gaps]
+      : [`${START}, ${run.minutes} min`, ...runLines(run), gaps]
+  ).join('\n');
+}
+
+/** What a run did, and what it didn't get around to, if anything. */
+function runLines({ tried, unnoticed, places, unfinished, leftAlone }: Totals): string[] {
+  return [
+    `- **Breaks:** ${tried} tried, ${tried - unnoticed} caught, ${unnoticed} missed (in ${places} ${places === 1 ? 'place' : 'places'})`,
+    ...(unfinished
+      ? [`- **Not fully checked:** ${unfinished} of the ${unnoticed} missed breaks, which slower tests didn't get to`]
+      : []),
+    ...(leftAlone
+      ? [
+          `- **Files skipped:** ${leftAlone} changed ${leftAlone === 1 ? 'file' : 'files'}, where no breaks were made, to save time`,
+        ]
+      : []),
+  ];
 }
 
 /** The record in a pull request's description, if it has one. */
 export function recordOf(body: string): Record | undefined {
-  const line = body.split(/\r?\n/).find((l) => l.startsWith(START));
-  const found =
-    line && /^(.*); findings from it: (\d+), valid: (\d+), valid ones it missed: (\d+)$/.exec(line.slice(START.length));
+  const lines = body.split(/\r?\n/),
+    { from, to } = placeIn(lines);
+  if (from < 0) return undefined;
+  const text = lines.slice(from, to).join('\n');
+  if (text.startsWith(OLD_START)) return oldRecordOf(text);
+  const gaps =
+    /^- \*\*Test gaps found in review:\*\* (\d+) reported from this list, (\d+) of them real; (\d+) more real ones? that it missed$/m.exec(
+      text,
+    );
+  const run = /^- \*\*No list:\*\* (.*)$/m.exec(text)?.[1] ?? totalsOf(text);
+  if (!gaps || run === undefined) return undefined;
+  const [findings, valid, missed] = gaps.slice(1).map(Number);
+  return { run, findings, valid, missed };
+}
+
+/** What `runLines` wrote, with the minutes above it. */
+function totalsOf(text: string): Totals | undefined {
+  const minutes = /, (\d+) min$/m.exec(text),
+    breaks = /^- \*\*Breaks:\*\* (\d+) tried, \d+ caught, (\d+) missed \(in (\d+) places?\)$/m.exec(text);
+  if (!minutes || !breaks) return undefined;
+  const [tried, unnoticed, places] = breaks.slice(1).map(Number);
+  return {
+    tried,
+    unnoticed,
+    places,
+    unfinished: Number(/^- \*\*Not fully checked:\*\* (\d+) /m.exec(text)?.[1] ?? 0),
+    leftAlone: Number(/^- \*\*Files skipped:\*\* (\d+) /m.exec(text)?.[1] ?? 0),
+    minutes: Number(minutes[1]),
+  };
+}
+
+const OLD_START = '**Mutation testing**: ',
+  OLD_NO_LIST = 'no list (';
+
+/** A record as it was written until January 2027, all on one line: the pull requests of before still have those. */
+function oldRecordOf(line: string): Record | undefined {
+  const found = /^(.*); findings from it: (\d+), valid: (\d+), valid ones it missed: (\d+)$/.exec(
+    line.slice(OLD_START.length),
+  );
   if (!found) return undefined;
   const [findings, valid, missed] = found.slice(2).map(Number),
     did = found[1];
-  if (did.startsWith(NO_LIST)) return { run: did.slice(NO_LIST.length, -1), findings, valid, missed };
+  if (did.startsWith(OLD_NO_LIST)) return { run: did.slice(OLD_NO_LIST.length, -1), findings, valid, missed };
   const numbers =
     /^(\d+) breaks tried, (\d+) unnoticed at (\d+) places, (\d+) of them not tried by every test, (\d+) changed files left out, (\d+) min$/.exec(
       did,
@@ -60,12 +110,20 @@ export function recordOf(body: string): Record | undefined {
 /** The description with this record, in place of an older one or below the stamps at its top. */
 export function withRecord(body: string, record: Record): string {
   const lines = body.split(/\r?\n/),
-    old = lines.findIndex((l) => l.startsWith(START));
-  if (old >= 0) return lines.with(old, lineOf(record)).join('\n');
+    { from, to } = placeIn(lines);
+  if (from >= 0) return lines.toSpliced(from, to - from, textOf(record)).join('\n');
   const first = lines.findIndex((l) => l && !/^\*\*(Reviewed|Verified)\*\* at /.test(l));
   return first < 0
-    ? `${body}\n\n${lineOf(record)}`
-    : [...lines.slice(0, first), lineOf(record), '', ...lines.slice(first)].join('\n');
+    ? `${body}\n\n${textOf(record)}`
+    : [...lines.slice(0, first), textOf(record), '', ...lines.slice(first)].join('\n');
+}
+
+/** Which lines of a description are its record, old or new: `from` is -1 if it has none, and `to` is the first line after it. */
+function placeIn(lines: string[]): { from: number; to: number } {
+  const from = lines.findIndex((l) => l.startsWith(START) || l.startsWith(OLD_START));
+  let to = from + 1;
+  if (lines[from]?.startsWith(START)) while (lines[to]?.startsWith('- **')) to++;
+  return { from, to };
 }
 
 /** What all these records say together, in words. */
@@ -139,7 +197,7 @@ function main(): void {
   const record = { run: runIn(readFileSync(file, 'utf8')), findings, valid, missed };
   const { body } = gh<Pull>(`${REPO}/pulls/${number}`);
   gh<Pull>('-X', 'PATCH', `${REPO}/pulls/${number}`, '-f', `body=${withRecord(body ?? '', record)}`);
-  console.log(lineOf(record));
+  console.log(textOf(record));
 }
 
 /** The records of the pull requests that were merged since then. */
