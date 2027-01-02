@@ -538,22 +538,6 @@ test('the odd rule of a fight is told before whose space it is in', () => {
 
 // ---------------------------------------------------------------- how large ships are
 
-for (const [size, theirs, dominion] of [
-  ['small', 'starwing_brawler', 'iron_swarm'],
-  ['middle', 'shard_lattice', 'tomb_scythe'],
-  ['great', 'hive_kraken', 'basilica_dreadnought'],
-] as const) {
-  test(`the ${size} ships are those that a faction's list or the Dominion's says`, () => {
-    assert.deepEqual([sizeOf(shipped, theirs), sizeOf(shipped, dominion)], [size, size]);
-  });
-}
-
-test('a ship on the lists of two sizes is of the larger one', () => {
-  const { sizes } = shipped,
-    twice = { ...shipped, sizes: { ...sizes, great: { ...sizes.great, dominion: ['tomb_scythe'] } } };
-  assert.equal(sizeOf(twice, 'tomb_scythe'), 'great');
-});
-
 test('a small ship is in the campaign as it is anywhere else', () => {
   assert.equal(sized(shipped, shipById(ships, 'iron_swarm')), shipById(ships, 'iron_swarm'));
   assert.equal(sizeText(shipped, 'iron_swarm'), '');

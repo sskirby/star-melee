@@ -1,5 +1,5 @@
 // What config/campaign.json means by itself, before there is a campaign: which of its terrain, places, quests and starts are of a kind that
-// has rules of its own. The check of the config (src/config/config.ts) asks this, and so does the campaign (src/campaign/campaign.ts).
+// has rules of its own, and how large each ship is. The check of the config (src/config/config.ts) asks this, and so does the campaign (src/campaign/campaign.ts).
 // And all of the config that a campaign goes by, `campaignRules`: what some fights are about is in config/missions.json.
 
 import type {

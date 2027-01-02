@@ -8,6 +8,7 @@ import {
   FIRST_START,
   isSolid,
   isTrial,
+  sizeOf,
   speaksOfShip,
   startsOf,
   wreckOf,
@@ -147,4 +148,20 @@ test('a faction that a mod did away with is behind no start', () =>
 test('no faction is behind a start in a galaxy without homeworlds', () => {
   const places = rules.places.map((p) => (p.homeworld ? { ...p, count: 0 } : p));
   assert.equal(startsOf({ ...rules, places, starts: [behind(rules.factions.list[0].id)] }).length, 1);
+});
+
+for (const [size, theirs, dominion] of [
+  ['small', 'starwing_brawler', 'iron_swarm'],
+  ['middle', 'shard_lattice', 'tomb_scythe'],
+  ['great', 'hive_kraken', 'basilica_dreadnought'],
+] as const) {
+  test(`the ${size} ships are those that a faction's list or the Dominion's says`, () => {
+    assert.deepEqual([sizeOf(rules, theirs), sizeOf(rules, dominion)], [size, size]);
+  });
+}
+
+test('a ship on the lists of two sizes is of the larger one', () => {
+  const { sizes } = rules,
+    twice = { ...rules, sizes: { ...sizes, great: { ...sizes.great, dominion: ['tomb_scythe'] } } };
+  assert.equal(sizeOf(twice, 'tomb_scythe'), 'great');
 });

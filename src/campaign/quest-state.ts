@@ -1,4 +1,4 @@
-// The quests that the player has taken on, as the campaign keeps them. What becomes of them: src/campaign/quests.ts.
+// The quests that somebody calls for and those that the player has taken on, as the campaign keeps them. What becomes of them: src/campaign/quests.ts.
 
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Hex } from '../maths/hex.ts';
