@@ -103,3 +103,18 @@ export const knives = (aCfg: ReturnType<typeof signed>, many = 6, apart = 900) =
   s.energy = 32;
   return { w, s, t, out: w.projectiles.filter((p) => p.owner === s) };
 };
+
+/** This ship with the Mine layer upgrade. */
+export const withMineLayer = (cfg: ReturnType<typeof signed>) =>
+  ({ ...cfg, gear: { mineLayer: { damage: 3, triggerRadius: 60, lifetime: 9, every: 0.1 } } }) as typeof cfg;
+
+/** A boarder with captives aboard, on its way home over this distance. */
+export const homeward = (captives: number, away = 100) => {
+  const { w, s, t } = duel('ravager_hulk', 'dominion_wedge', { aCfg: signed('ravager_hulk'), rules: weightless });
+  t.x = 1200;
+  run(w, 0.02, [{ secondary: true }]);
+  const [d, other] = w.drones;
+  other.alive = false;
+  Object.assign(d, { x: s.x + away, y: s.y, returning: true, captives, vx: -330, vy: 0 });
+  return { w, s, t, d };
+};

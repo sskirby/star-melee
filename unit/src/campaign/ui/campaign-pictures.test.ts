@@ -1,5 +1,5 @@
 // How the wrecks on the campaign's map are drawn (src/campaign/ui/campaign-pictures.ts), on a context that only notes what is painted.
-// How the map looks as a whole: e2e/campaign/campaign.spec.ts.
+// How the map looks as a whole: e2e/campaign/campaign.map.spec.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

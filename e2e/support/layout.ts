@@ -1,5 +1,5 @@
 // What can be wrong with how a screen is laid out, whatever screen it is: `layoutFaults` looks at the page as it stands and says what is covered, cut off,
-// out of reach or drawn over something else. e2e/ui/layout.spec.ts calls it on every screen of the game at every size that we support.
+// out of reach or drawn over something else. e2e/ui/layout.*.spec.ts call it on every screen of the game at every size that we support.
 import type { Page } from '@playwright/test';
 
 /** Everything wrong with the layout of the page as it is now, in words. `fits`: what the screen on top holds must be in view without scrolling. */

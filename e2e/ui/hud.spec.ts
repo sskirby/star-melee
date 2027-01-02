@@ -1,5 +1,5 @@
 // What the HUD shows of what changes every frame (src/ui/hud.ts): which way its arrows point, its colours and its bars.
-// Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.spec.ts.
+// Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.*.spec.ts.
 import { test, expect, noPixels, openGame, safeAreaInsets, sidesOf, startCrowd, tick } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 

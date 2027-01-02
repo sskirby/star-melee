@@ -1,5 +1,5 @@
 // How the map of a campaign lies on the screen (src/campaign/ui/campaign-map.ts): where its hexes are, which one is under the pointer and which way the ark points.
-// Also the pictures of the ships on it (src/render/models/portraits.ts). What it says: integration/campaign/places.test.ts. How it looks: e2e/campaign/campaign.spec.ts.
+// Also the pictures of the ships on it (src/render/models/portraits.ts). What it says: integration/campaign/places.test.ts. How it looks: e2e/campaign/campaign.map.spec.ts.
 import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

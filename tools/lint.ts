@@ -58,9 +58,6 @@ const LEFT_ALONE = ['src/config/migrations.ts'];
 const MOST_LINES = 1500;
 /** Files that were longer before there was a limit. They are to be split: take one off once it is, and add none. */
 export const TOO_LONG = [
-  'e2e/campaign/campaign.spec.ts',
-  'e2e/ui/layout.spec.ts',
-  'e2e/ui/touch.spec.ts',
   'src/app/main.ts',
   'src/campaign/campaign.ts',
   'src/campaign/ui/campaign-ui.tsx',
@@ -69,8 +66,6 @@ export const TOO_LONG = [
   'src/match/match-flow.ts',
   'src/online/online.ts',
   'src/ui/ui.tsx',
-  'unit/src/online/online-gauntlet.test.ts',
-  'unit/src/sim/abilities/use.signatures.test.ts',
 ];
 
 /** The directories of src/, from the bottom up: a file imports from its own and from those before it. CLAUDE.md says what each holds. */
