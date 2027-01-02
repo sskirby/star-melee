@@ -240,6 +240,16 @@ for (const [side, result] of [
     assert.equal(f.w.winner, side);
   });
 
+test('the result counts only the transports that got away before the end', async () => {
+  const f = await flown({ kind: 'convoy' }),
+    [c] = f.w.convoys;
+  c.away = 3;
+  toTheEnd(f);
+  c.away = 4;
+  f.game.render();
+  f.p.assertSays('over', '3 of 5 transports got away');
+});
+
 test('the result counts the ships left where the goal decided nothing', async () => {
   const f = await flown({ kind: 'tug' });
   outOfShips(f.w, ...f.w.ships.filter((s) => s.side === ORANGE_TEAM));

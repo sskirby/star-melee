@@ -12,14 +12,14 @@ import { playerNumber } from '../../config/players.ts';
 type GameProps = { g: Game };
 
 function duelResult(g: Game): Result | null {
-  const { world } = g,
+  const { world, resultFacts } = g,
     w = world?.winners()[0];
-  if (!world || world.winner === null) return null;
+  if (!world || world.winner === null || !resultFacts) return null;
   if (w === undefined) return { title: 'Mutual destruction', sub: 'Nobody made it home.' };
   return {
     title: winnersTitle(g, w),
     color: g.colors[w],
-    sub: `${world.ships[w].cfg.name} with ${g.crewLeft[w]} crew left`,
+    sub: `${world.ships[w].cfg.name} with ${resultFacts.crewLeft[w]} crew left`,
   };
 }
 

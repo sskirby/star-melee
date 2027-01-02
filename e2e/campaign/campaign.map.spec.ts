@@ -1,5 +1,6 @@
 // The campaign's map in a browser: how it is drawn and scrolls, its panel, and the focus of the keyboard.
 import { test, expect, frames, noPixels, openGame, spill, tickUntil, drawn, scrollTo } from '../support/fixtures.ts';
+import { countAsLost } from '../support/campaign-result.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Locator, Page } from '@playwright/test';
 import { type Hex, arkHex, changeGame, endTurnSpots, setOut, spot, turnOf } from './campaign.set-up.ts';
@@ -766,8 +767,9 @@ async function theResultHasASmallMap(page: Page): Promise<void> {
 }
 
 /** The result of a fight with the flagship, lost, with a time core to take it back with. */
-const loseToTheFlagshipWithATimeCore = (page: Page) =>
-  page.evaluate(() => {
+const loseToTheFlagshipWithATimeCore = async (page: Page) => {
+  await countAsLost(page);
+  await page.evaluate(() => {
     const g = window.starMelee;
     window.setOut(7);
     const { state } = g.campaign.run!;
@@ -776,6 +778,7 @@ const loseToTheFlagshipWithATimeCore = (page: Page) =>
     Object.assign(state, { before: structuredClone(state), fight: null, mods: [{ id: 'time', level: 1 }] });
     g.showResult();
   });
+};
 
 /** With a time core, the button on the result of a lost fight begins that again. */
 async function aTimeCoreBeginsTheFightAgain(page: Page): Promise<void> {

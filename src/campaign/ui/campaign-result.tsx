@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { MapPainter } from './campaign-map.ts';
 import { recapFacts } from '../campaign-words.ts';
 import { crewLossText, fightHeadline, overHeadline, type QuestResult, trialHeadline, wasWon } from '../fight-words.ts';
-import { fightResultOf, type FightResult } from '../fight-result.ts';
+import type { FightResult } from '../fight-result.ts';
 import { Panel } from '../../ui/kit/ui-kit.tsx';
 import type { Game } from '../../app/main.ts';
 import { Fleets } from '../../melee/ui/melee-ui.tsx';
@@ -24,10 +24,10 @@ export function campaignResult(g: Game): Result | null {
     return { ...trialHeadline(passed), color: passed ? WON_COLOR : LOST_COLOR };
   }
   if (over) return { ...overHeadline(over), color: over === 'won' ? WON_COLOR : LOST_COLOR };
-  if (!g.world) return null;
-  const result = fightResultOf(g.world),
-    quest = questResultIn(news);
-  return { ...fightHeadline(c, result, quest), color: fightColor(result, quest) };
+  const { fightResult } = g.campaign;
+  if (!g.world || !fightResult) return null;
+  const quest = questResultIn(news);
+  return { ...fightHeadline(c, fightResult, quest), color: fightColor(fightResult, quest) };
 }
 
 /** What the news of a fight says that it did for a quest. */
