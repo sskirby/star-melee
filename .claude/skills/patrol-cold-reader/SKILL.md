@@ -18,19 +18,19 @@ If an earlier pull request of this patrol is still open, finish that one instead
 
 ## What to read
 
-- `/mnt/project-files/cold-reader/pick.mjs` chooses it and remembers what was read, in `read.json`, so that no function is read twice unless its code has changed. Its first lines say how to use it.
-  Check out the latest `main` first. `npm i --prefix /tmp/ts typescript@5.9.3`, then `node /mnt/project-files/cold-reader/pick.mjs next <checkout> /tmp/cold-reading`. Leave out an area that others are
-  changing a lot, with `--skip <area>,<area>` (such as `src/campaign`): its turn comes another night.
+- `tools/patrols/cold-reader.ts` chooses it and remembers what was read, so that no function is read twice unless its code has changed. On the latest `main`, run `node tools/patrols/cold-reader.ts
+  next /mnt/project-files/cold-reader/read.json /tmp/cold-reading`. Leave out an area that others are changing a lot, with `--skip <area>,<area>` (such as `src/campaign`): its turn comes another
+  night. To run it again, remove `/tmp/cold-reading` first.
 - If it says that there is nothing to read, or `/mnt/project-files/cold-reader/findings.md` has more than 60 lines of findings waiting, don't read tonight: only mend what waits. If nothing waits
   either, write the log line and end quietly.
 
 ## Read
 
-- Start one agent of type Explore on model sonnet. That type isn't given `CLAUDE.md`, which would spoil the test. Its whole prompt: "Your instructions are in /mnt/project-files/cold-reader/reader.md.
-  Read that file and follow it exactly. Where it says FOLDER, use /tmp/cold-reading." Add nothing about the code, our words or earlier findings.
+- Start one agent of type Explore on model sonnet. That type isn't given `CLAUDE.md`, which would spoil the test. Its whole prompt: "Your instructions are in /tmp/cold-reading/reader.md. Read that
+  file and follow it exactly." Add nothing about the code, our words or earlier findings.
 - If its answer says under COLD that it was told something about the program's code or names, note that in the log: its score doesn't count.
-- Once it has answered in full, run `node /mnt/project-files/cold-reader/pick.mjs done /tmp/cold-reading/batch.json`. If it failed or stopped halfway, don't: then the same code comes up again the next
-  night.
+- Once it has answered in full, run `node tools/patrols/cold-reader.ts done /mnt/project-files/cold-reader/read.json /tmp/cold-reading`. If it failed or stopped halfway, don't: then the same code
+  comes up again the next night.
 
 Check every finding you want to use in the code yourself. Drop what isn't so, what is only taste, and what `.claude/rules/words.md` or the notes say was decided: a cold reader can't know that. Compare
 its WORDS with that list, and with what earlier nights found in the same area, as an area is often read over several nights. Write the real ones in `findings.md` under tonight's date, worst first.
@@ -38,8 +38,7 @@ its WORDS with that list, and with what earlier nights found in the same area, a
 ## Mend
 
 - One pull request a night, about 20 names or words at most, the worst first, those that waited before tonight's included. Only names, comments and, where a name hides two jobs, a plain split of the
-  function. Rename by type, not by search and replace: `/mnt/project-files/readability/one-word/rename-symbols.cjs`. Read every comment you change. Leave out names that an open pull request is using a
-  lot.
+  function. Rename with `tools/patrols/rename-symbols.ts`, not by search and replace. Read every comment you change. Leave out names that an open pull request is using a lot.
 - When you settle a word for an area, use it everywhere in that area at once. Don't change what the linter checks, `RETIRED` included: if the same word keeps coming back, propose that to the owner.
 - Never rename by yourself what players read, fields of `config/`, saved data, messages between players, names under which events are counted, keys in the browser's storage, or what pilots written by
   others see. If one of those is the worst inconsistency, ask the owner with a decision card, one at most waiting at a time.
@@ -52,7 +51,7 @@ You may merge this work yourself, by the rules in `CLAUDE.md`.
 ## Afterwards
 
 Add a line to the log in `cold-reader.md` (keep 20): date, what was read, guesses right of guesses made, how many findings the reader gave, how many were real, how many were mended, how many wait, the
-pull request, how much is still unread (`pick.mjs status`), how long it took.
+pull request, how much is still unread (`node tools/patrols/cold-reader.ts status /mnt/project-files/cold-reader/read.json`), how long it took.
 
 **Running less often:** the owner wants this less often once it finds fewer things. Put it to them with a decision card (keep it nightly, twice a week, or weekly, with the numbers, and the one you
 recommend) when either is so, and they haven't answered the same question within the last two weeks (the log says when you asked):
