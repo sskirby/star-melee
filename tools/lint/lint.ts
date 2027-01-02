@@ -57,12 +57,7 @@ const LEFT_ALONE = ['src/config/migrations.ts'];
 /** How many lines a file may have. */
 const MOST_LINES = 1500;
 /** Files that were longer before there was a limit. They are to be split: take one off once it is, and add none. */
-export const TOO_LONG = [
-  'src/app/main.ts',
-  'src/campaign/campaign.ts',
-  'src/match/match-flow.ts',
-  'src/online/online.ts',
-];
+export const TOO_LONG = ['src/campaign/campaign.ts', 'src/match/match-flow.ts', 'src/online/online.ts'];
 
 /** The directories of src/, from the bottom up: a file imports from its own and from those before it. CLAUDE.md says what each holds. */
 export const LAYERS = [
