@@ -70,6 +70,12 @@ test('their own sound "teleport" and a changed "blink" are both kept', () => {
   });
 });
 
+test('a new name for their own sound "teleport" is not one of another sound of theirs', () => {
+  assert.deepEqual(now({ [SOUND]: { sounds: { teleport: { freq: 1 }, my_teleport: { freq: 2 } } } }), {
+    [SOUND]: { sounds: { my_teleport: { freq: 2 }, my_teleport_: { freq: 1 } } },
+  });
+});
+
 test('the game still plays with such tweaks once they are brought up to date', () => {
   const tweaks = {
     [SHIP]: { secondary: { jumpDistance: 300, effects: [{ kind: 'jump' }] } },

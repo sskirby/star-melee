@@ -43,6 +43,12 @@ const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary',
 const withTeleports = (effects: Json): Json =>
   Array.isArray(effects) ? effects.map((e) => (e?.kind === 'jump' ? { ...e, kind: 'teleport' } : e)) : effects;
 
+/** This name for a sound, with as many underscores behind it as it takes to be new. */
+function unusedSoundName(m: Migrator, name: string): string {
+  const { sounds } = m.files['config/sound.json'] ?? {};
+  return isObj(sounds) && Object.hasOwn(sounds, name) ? unusedSoundName(m, `${name}_`) : name;
+}
+
 /** Give a sound another name, also wherever a tweak plays it: at an event, by an ability, and as the start of a loop. */
 function renameSound(m: Migrator, from: string, to: string): void {
   const renamed = (sound: Json): Json => (sound === from ? to : sound);
@@ -68,7 +74,7 @@ export const MIGRATIONS: Migration[] = [
         m.transform('config/ships/*.json', `${ability}.effects`, withTeleports);
       }
       m.rename('config/sound.json', 'events.blink', 'events.teleport');
-      renameSound(m, 'teleport', 'my_teleport'); // (one of the player's own: the game had none by that name)
+      renameSound(m, 'teleport', unusedSoundName(m, 'my_teleport')); // (one of the player's own: the game had none by that name)
       renameSound(m, 'blink', 'teleport');
     },
   },

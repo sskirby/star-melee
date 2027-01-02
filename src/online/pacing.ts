@@ -115,7 +115,7 @@ export class Pacing {
     return asleep;
   }
 
-  /** Whether we stand still for longer than we catch up on by ourselves, or have lately: #stallToMakeUp. */
+  /** Note if we stand still for longer than we catch up on by ourselves, and whether that is an exception, to make up for (#stallToMakeUp). */
   #noteHoldUps(dt: number, asleep: number): void {
     if (Math.max(this.stalled, asleep + dt) >= OWED_SECONDS) {
       if (this.#sinceStall > CALM_SECONDS) this.#stallToMakeUp = true;
