@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../../src/settings/player-name.ts';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { until } from '../../unit/src/sim/arena.ts';
-import { seatHeld } from '../../unit/src/online/seat-held.ts';
+import { seatKept } from '../../unit/src/online/seat-kept.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../../src/online/protocol.ts';
 
 test('a name keeps its letters, in any script', () => {
@@ -269,7 +269,7 @@ test('a spectator sees both names over the fight', async () => {
 
 /** The fight holds, as player 2 has lost connection. */
 function loseTheOther({ p, hears, o }: Awaited<ReturnType<typeof watchingBothNamed>>): void {
-  hears({ type: 'absent', absent: true });
+  hears({ type: 'lost', lost: true });
   o.pace.waitShown = 1;
   p.game.render();
 }
@@ -284,7 +284,7 @@ test("a spectator's result and tally have both names, after a lost connection to
   const here = await watchingBothNamed(),
     { p } = here;
   loseTheOther(here);
-  here.hears({ type: 'absent', absent: false });
+  here.hears({ type: 'lost', lost: false });
   lose(p, 1);
   p.assertStarts('over', `${LONGEST} wins!`);
   assert.equal(p.text('tally'), `${LONGEST} 1 – 0 Sean`);
@@ -373,7 +373,7 @@ for (const [when, happens, id, message] of [
     'while they come back',
     (h) =>
       waiting(h, () => {
-        h.o.seat = seatHeld('back');
+        h.o.seat = seatKept('back');
       }),
     'net-wait',
     'Sean is coming back...',

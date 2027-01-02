@@ -19,7 +19,7 @@ for (const nonsense of [
   { at: { row: 99, col: 0 } },
   { until: 'x' },
   { taken: -1 },
-  { held: 4 },
+  { keepUntil: 4 },
   { guards: ['nobody'] },
   { crew: -1 },
   { target: { row: -1, col: 0 } },

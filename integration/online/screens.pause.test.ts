@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
 import { pressBack } from '../../unit/support/fakes/page.ts';
-import { seatHeld } from '../../unit/src/online/seat-held.ts';
+import { seatKept } from '../../unit/src/online/seat-kept.ts';
 import type { Game } from '../../src/app/main.ts';
 import {
   hosting,
@@ -200,7 +200,7 @@ test('once they are back, either player can resume', async () => {
 
 /** The other player is lost too: their seat is held for them, and no more is known of where they look. */
 function loseThemToo(p: BareGame): void {
-  Object.assign(p.game.online!, { seat: seatHeld('gone'), away: [false, false] });
+  Object.assign(p.game.online!, { seat: seatKept('lost'), away: [false, false] });
   p.game.render();
 }
 

@@ -292,7 +292,7 @@ async function seatKept() {
     { link, knock } = host;
   await knock('mine');
   await knock('other');
-  assert.equal(link.holdSeat(), 'back');
+  assert.equal(link.keepSeat(), 'back');
   return host;
 }
 /** ...and came back. */
@@ -349,7 +349,7 @@ test('the old connection of a guest who is back is hung up on, and the new one i
 test('a guest lost without the host noticing gets the seat as it knocks', async () => {
   const { link, begun, knock } = await guestWithToken();
   link.onReturn = () => {
-    link.holdSeat();
+    link.keepSeat();
     return true;
   };
   await knock('mine');
@@ -367,7 +367,7 @@ test('someone who only wants to watch does, also with the seat free', async () =
 
 test('a host whose page reloaded in a match keeps the seat for the guest who had it before', async () => {
   const { link, begun, knocks } = await hosting(NET, { again: { code: 'ABCDE', token: 'mine' } });
-  link.holdSeat('mine');
+  link.keepSeat('mine');
   const guest = await knocks({ token: 'mine' });
   assert.deepEqual([begun.joins, guest.sent], [1, [{ type: 'welcome', role: 'play', back: true }]]);
   link.close();

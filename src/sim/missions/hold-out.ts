@@ -5,13 +5,13 @@
 import { secondsToHold } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { callWayOut } from '../gates/way-out.ts';
-import { holdFor, type Task } from './task.ts';
+import { decideFor, type Task } from './task.ts';
 
 export const holdOutTask: Task = {
   isIn: ({ holdOut }) => !!holdOut,
   side: ({ holdOut }) => holdOut!.side,
   mustBeDone: ({ holdOut }) => !!holdOut!.toTheEnd,
-  wonBy: (world) => (world.held || gotOut(world) ? world.holdOut!.side : undefined),
+  wonBy: (world) => (world.decided || gotOut(world) ? world.holdOut!.side : undefined),
   advance: endHoldOut,
 };
 
@@ -24,5 +24,5 @@ export function endHoldOut(world: World): void {
   const { side, exit } = world.holdOut!;
   if (secondsToHold(world) !== 0 || !world.sidesLeft().includes(side)) return;
   if (exit) callWayOut(world, side);
-  else holdFor(world, side);
+  else decideFor(world, side);
 }

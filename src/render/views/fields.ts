@@ -1,8 +1,8 @@
 // Things that fill an area or stand in space: gravity wells, psionic storms,
-// flak clouds, burning exhaust, tears in spacetime, the ways back from a fold and light walls. Their shaders and shapes are in src/render/fx.
+// flak clouds, burning exhaust, tears in spacetime, the ways back from a teleport and light walls. Their shaders and shapes are in src/render/fx.
 
 import * as THREE from 'three';
-import { wellView, stormView, tearView, foldView, type FieldView } from '../fx/fields.ts';
+import { wellView, stormView, tearView, wayBackView, type FieldView } from '../fx/fields.ts';
 import { WallSegment } from '../fx/beams.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { Emission } from '../emission.ts';
@@ -121,13 +121,13 @@ export class TearView implements EntityView<Zone> {
   }
 }
 
-/** The place that a ship may still jump back to. */
-export class FoldView implements EntityView<Zone> {
+/** The place that a ship may still teleport back to. */
+export class WayBackView implements EntityView<Zone> {
   obj: THREE.Object3D;
   field: FieldView;
 
   constructor(host: ViewHost, e: Zone) {
-    this.field = foldView(e.color, e.radius);
+    this.field = wayBackView(e.color, e.radius);
     this.obj = this.field.obj;
     host.root.add(this.obj);
   }

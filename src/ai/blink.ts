@@ -6,31 +6,31 @@ import type { Ability, BlinkAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
-import { JUMP_WARNING, incoming } from './threats.ts';
+import { TELEPORT_WARNING, incoming } from './threats.ts';
 import type { AIPilot } from './ai.ts';
 
 /** Dive through an enemy only when dead on for this share of its radius, not just its edge. */
 const DIVE_TARGET_SHARE = 0.8;
 /** Blink away from the central body when pointing this near to straight away from it. */
 const BLINK_ESCAPE_CONE = fromDegrees(60);
-/** Blink to close in when the enemy is this much further off than the jump, so that we don't land on top of it... */
+/** Blink to close in when the enemy is this much further off than the teleport, so that we don't land on top of it... */
 const BLINK_CLOSE_IN_ROOM = 120;
 /** ...and we are pointing this near the aim. */
 const BLINK_CLOSE_IN_AIM = fromDegrees(10);
-/** Don't blink to within this much of the central body's safe distance: the jump leaves no time to turn away. */
+/** Don't blink to within this much of the central body's safe distance: the teleport leaves no time to turn away. */
 const BLINK_LANDING_ROOM = 60;
 
 export const blink: AbilityRules<BlinkAbility> = {
   want: (pilot, ab, sit, { affordable, other }) => affordable && wantBlink(pilot, ab, sit, other),
 };
 
-/** Jump ahead, with the energy for it: through an enemy, out of trouble or to close in? `other` is our other ability. */
+/** Teleport ahead, with the energy for it: through an enemy, out of trouble or to close in? `other` is our other ability. */
 function wantBlink(pilot: AIPilot, ab: BlinkAbility, sit: Situation, other: Ability | undefined): boolean {
   const { enemy } = sit;
   if (!safeLanding(pilot, ab, sit)) return false;
   if (ab.pathDamage && enemy && divesThrough(pilot, ab, enemy, sit)) return true;
   if (sit.fromBody()) return pointsAwayFromBody(pilot, sit);
-  return !!enemy && (incoming(pilot, JUMP_WARNING) || closesIn(pilot, ab, sit, other));
+  return !!enemy && (incoming(pilot, TELEPORT_WARNING) || closesIn(pilot, ab, sit, other));
 }
 
 /** Would a damaging dive go straight through this enemy, dead ahead and with no shield up? */
@@ -53,7 +53,7 @@ const closesIn = ({ ship: s }: AIPilot, ab: BlinkAbility, sit: Situation, other:
 
 /**
  * Would a blink leave us clear of the central body? If we are already falling
- * into it, anywhere will do: wantBlink then only jumps when pointed away from it. (A blink that would end
+ * into it, anywhere will do: wantBlink then only teleports when pointed away from it. (A blink that would end
  * inside the body comes out right beside it, so that is no safer.)
  */
 function safeLanding(pilot: AIPilot, ab: BlinkAbility, sit: Situation): boolean {

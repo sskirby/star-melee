@@ -409,7 +409,7 @@ export class AIPilot {
     if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
     if (sit.thrustOverride) steer.thrust = true;
     if (sit.ramHeading !== null && !wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
-    this.lineUpForFold(out, sit, steer);
+    this.lineUpForTeleport(out, sit, steer);
     this.pressSteeringKeys(out, sit, steer);
     this.inDanger = sit.danger;
     return out;
@@ -441,19 +441,19 @@ export class AIPilot {
     out.secondary = this.mayUse('secondary', sit) && this.want('secondary', sit);
   }
 
-  /** A fold keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way. */
-  private lineUpForFold(out: Input, sit: Situation, steer: Steering): void {
+  /** A teleport keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way. */
+  private lineUpForTeleport(out: Input, sit: Situation, steer: Steering): void {
     const s = this.ship,
       { enemy } = sit,
-      fold = this.foldBegun(out);
-    if (fold?.destination !== 'behindEnemy' || !enemy || sit.danger) return;
-    const facing = (steer.heading = facingAfter(enemy, s.spool?.t ?? fold.spoolTime));
+      teleport = this.teleportBegun(out);
+    if (teleport?.destination !== 'behindEnemy' || !enemy || sit.danger) return;
+    const facing = (steer.heading = facingAfter(enemy, s.spool?.t ?? teleport.spoolTime));
     const speedThatWay = (e: Moving) => speedToward(e.vx, e.vy, cos(facing), sin(facing), 1);
     steer.thrust = speedThatWay(s) < speedThatWay(enemy); // (any faster, and we'd fly into their back)
   }
 
-  /** The jump that our drive spools up for, or that we set off now, unless that is the way back from one. */
-  private foldBegun(out: Input): TeleportAbility | undefined {
+  /** The teleport that our drive spools up for, or that we set off now, unless that is the way back from one. */
+  private teleportBegun(out: Input): TeleportAbility | undefined {
     const s = this.ship;
     if (s.spool?.back) return undefined;
     let pressed: TeleportAbility | undefined;
@@ -839,7 +839,7 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     for (const a of [...w.solidAsteroids(), ...structures(w)]) {
-      if (a.kind === 'asteroid' && a.held) continue; // on a claw: it bumps into nothing
+      if (a.kind === 'asteroid' && a.carried) continue; // on a claw: it bumps into nothing
       const t = this.timeToHit(a);
       if (t === null) continue;
       if (a.kind === 'asteroid' && bites(w, s, a)) continue; // (it does us good)
@@ -1092,7 +1092,7 @@ export class AIPilot {
       soonest = this.isFighting(this.visibleEnemy()) ? FETCH_TIME_FIGHTING : ROCK_TIME;
     for (const a of w.solidAsteroids()) {
       const time = Math.max(0, w.arena.distance(s, a) - s.r - a.r) / speed;
-      if (a.held || time > soonest) continue;
+      if (a.carried || time > soonest) continue;
       const meet = { x: a.x, y: a.y };
       w.arena.shift(meet, a.vx * time, a.vy * time);
       if (!w.clearOfSolidBodies(meet, s.r + ROCK_ROOM)) continue;
@@ -1120,7 +1120,7 @@ export class AIPilot {
   private whereToFetch(p: PowerUp): Point | null {
     const w = this.world,
       s = this.ship;
-    if (p.held || !this.wantsPowerUp(p.what)) return null;
+    if (p.carried || !this.wantsPowerUp(p.what)) return null;
     const speed = fetchSpeed(s);
     let meet: Point = p,
       time = 0;
@@ -1235,7 +1235,7 @@ export class AIPilot {
 /** Does a beam of this ship charge or sweep? It goes where the nose points, which fight() keeps on the enemy. (One that is held once it is charged can wait.) */
 const beamNeedsNose = (s: Ship): boolean => (!!s.charging && !isHeldReady(s.charging)) || !!s.sweep;
 
-/** A jump to behind the enemy is no way to leave. */
+/** A teleport to behind the enemy is no way to leave. */
 function dontTeleportToEnemy(s: Ship, out: Input): void {
   for (const slot of SLOTS) {
     const ab = s.cfg[slot];

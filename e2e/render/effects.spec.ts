@@ -126,7 +126,7 @@ const playEverything = (page: Page) =>
     };
     /** The way back that another leaves, and a hot exhaust's fire. */
     const addFoldAndFire = () => {
-      for (const look of ['fold', 'fire'] as const)
+      for (const look of ['wayBack', 'fire'] as const)
         k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look });
       draw();
     };

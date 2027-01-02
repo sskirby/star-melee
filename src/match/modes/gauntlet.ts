@@ -261,7 +261,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
    * with every key): as the settings or the box on the menu are left, and as a run starts.
    */
   nameGiven(): void {
-    this.leaderboard.sendHeld(this.game.myName);
+    this.leaderboard.sendKept(this.game.myName);
   }
 
   /** Send every run that was sent before and hasn't arrived. */

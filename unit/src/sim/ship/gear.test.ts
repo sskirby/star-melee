@@ -798,7 +798,7 @@ for (const [whose, side, armed] of [
 ] as const)
   test(`mine layer: an asteroid in ${whose}`, () => {
     const { w, s, t, mine, asteroid } = asteroidOnMine();
-    asteroid.held = { by: -1, side: [s, t][side].side } as typeof asteroid.held;
+    asteroid.carried = { by: -1, side: [s, t][side].side } as typeof asteroid.carried;
     collide(w);
     assert.equal(mine.alive, armed);
   });

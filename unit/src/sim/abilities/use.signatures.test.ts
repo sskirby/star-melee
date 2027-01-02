@@ -31,7 +31,7 @@ import { advanceDrone } from '../../../../src/sim/drone/drone.ts';
 import { collideWalls } from '../../../../src/sim/field/wall.ts';
 import { openWayBack, TEAR_CLOSES } from '../../../../src/sim/field/tear.ts';
 import { paceOf } from '../../../../src/sim/world/bodies.ts';
-import { afterTurns } from '../../../../src/sim/world/turns.ts';
+import { onceAllHaveActed } from '../../../../src/sim/world/turns.ts';
 import { flyOn } from '../../../../src/sim/ship/engine.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
@@ -48,7 +48,7 @@ import {
   launched,
   besieged,
   boarded,
-  folded,
+  teleported,
   knives,
 } from './signatures.set-up.ts';
 
@@ -1144,9 +1144,9 @@ test('Flak charge: boarders on the hull stay', () => {
   assert.deepEqual([close.alive, boarder.alive], [false, true]);
 });
 
-/** A Navigator that has folded, and presses again with little energy, as it drifts. */
+/** A Navigator that has teleported, and presses again with little energy, as it drifts. */
 function pressedAgain(aCfg: ReturnType<typeof signed>) {
-  const { w, s, from } = folded(aCfg);
+  const { w, s, from } = teleported(aCfg);
   s.energy = 3;
   Object.assign(s, { vx: 30, vy: 0 });
   run(w, 0.05, [{ secondary: true }]);
@@ -1154,7 +1154,7 @@ function pressedAgain(aCfg: ReturnType<typeof signed>) {
   return { home: w.arena.distance(s, from) < 10, vx: Math.round(s.vx), zones: w.zones.length, energy: s.energy };
 }
 
-test('Round trip: pressing again within three seconds folds back to where it came from', () => {
+test('Round trip: pressing again within three seconds teleports back to where it came from', () => {
   assert.deepEqual(
     both('fold_navigator', (cfg) => {
       const { home, vx, zones } = pressedAgain(cfg);
@@ -1167,7 +1167,7 @@ test('Round trip: pressing again within three seconds folds back to where it cam
   );
 });
 
-test('Round trip: the fold back costs no energy', () => {
+test('Round trip: the teleport back costs no energy', () => {
   assert.deepEqual(
     both('fold_navigator', (cfg) => pressedAgain(cfg).energy > 3),
     [true, true],
@@ -1176,7 +1176,7 @@ test('Round trip: the fold back costs no energy', () => {
 
 /** The way back is open, and the key that took the ship there is still down after a second. */
 function keyHeld() {
-  const held = folded();
+  const held = teleported();
   held.s.prev = { secondary: true };
   run(held.w, 1, [{ secondary: true }]);
   return held;
@@ -1195,17 +1195,17 @@ test('Round trip: the way back needs no energy', () => {
 });
 
 test('Round trip: the way back closes after three seconds', () => {
-  const late = folded();
+  const late = teleported();
   run(late.w, 3.1);
   assert.equal(late.w.zones.length, 0);
   late.s.energy = 30;
   run(late.w, 0.05, [{ secondary: true }]);
-  assert.deepEqual([!!late.s.spool, late.s.spool?.back], [true, undefined], 'by then it is a fold of its own');
+  assert.deepEqual([!!late.s.spool, late.s.spool?.back], [true, undefined], 'by then it is a teleport of its own');
 });
 
 /** A Navigator that has taken its way back just before that closed. */
 function backInTheNickOfTime() {
-  const last = folded();
+  const last = teleported();
   last.w.zones[0].t = 0.05;
   run(last.w, 0.03, [{ secondary: true }]);
   run(last.w, 0.7);
@@ -1232,7 +1232,7 @@ function singularityBeside(w: Fight, { x, y }: Point) {
 }
 
 test('Round trip: with a singularity on the way back by now, it comes out beside that', () => {
-  const { w, s, from } = folded();
+  const { w, s, from } = teleported();
   run(w, 0.05, [{ secondary: true }]);
   const well = singularityBeside(w, from);
   run(w, 0.58);
@@ -1240,7 +1240,7 @@ test('Round trip: with a singularity on the way back by now, it comes out beside
 });
 
 test('Round trip: a shutdown stops the drive on the way back', () => {
-  const { w, s, from } = folded();
+  const { w, s, from } = teleported();
   run(w, 0.05, [{ secondary: true }]);
   s.spool = null; // as a shutdown does
   run(w, 1);
@@ -1369,7 +1369,7 @@ test('Seeker pods: the missiles leave ahead if there is no enemy to see', () => 
 
 /** A Navigator that has just begun its way back. */
 function onTheWayBack() {
-  const at = folded();
+  const at = teleported();
   run(at.w, 0.05, [{ secondary: true }]);
   return at;
 }
@@ -1378,7 +1378,7 @@ test('the way back comes along in a snapshot', () => {
   const { w, s } = onTheWayBack();
   const other = duel('fold_navigator', 'dominion_wedge', { aCfg: signed('fold_navigator'), rules: weightless }).w;
   sendWorld(w, other);
-  assert.deepEqual([other.zones[0].look, other.ships[0].spool?.back], ['fold', s.spool!.back]);
+  assert.deepEqual([other.zones[0].look, other.ships[0].spool?.back], ['wayBack', s.spool!.back]);
 });
 
 test('the way back counts in the fingerprint of the world', () => {
@@ -1409,7 +1409,7 @@ function enemyAhead() {
   return at;
 }
 
-test('Round trip: a key held through the landing pays for no other fold', () => {
+test('Round trip: a key held through the landing pays for no other teleport', () => {
   const { w, s } = enemyAhead();
   run(w, 2, [{ secondary: true }]);
   assert.deepEqual([w.zones.length, s.spool, s.energy > 18], [1, null, true]);
@@ -1427,7 +1427,7 @@ test('Round trip: a key held through the landing of the way back pays for no tri
   );
 });
 
-/** A Navigator whose key goes down again in the very step that its fold lands. */
+/** A Navigator whose key goes down again in the very step that its teleport lands. */
 function pressedAsItLands() {
   const { w, s } = enemyAhead();
   run(w, 0.02, [{ secondary: true }]);
@@ -1436,7 +1436,7 @@ function pressedAsItLands() {
   return { w, s };
 }
 
-test('Round trip: a press in the very step that it lands is no fold of its own', () => {
+test('Round trip: a press in the very step that it lands is no teleport of its own', () => {
   const { w, s } = pressedAsItLands();
   assert.deepEqual([w.zones.length, s.spool], [1, null]);
 });
@@ -1451,7 +1451,7 @@ test('Round trip: there is one way back at most', () => {
 });
 
 test('Round trip: the way back goes with the ship', () => {
-  const { w, s } = folded();
+  const { w, s } = teleported();
   destroy(w, s);
   run(w, 0.02);
   assert.equal(w.zones.length, 0);
@@ -1459,7 +1459,7 @@ test('Round trip: the way back goes with the ship', () => {
 
 /** A Navigator with the Mine layer that takes its way back in the middle of a salvo, and how many mines it had laid before. */
 function backMidSalvo() {
-  const { w, s } = folded(withMineLayer(signed('fold_navigator')));
+  const { w, s } = teleported(withMineLayer(signed('fold_navigator')));
   const mines = () => w.projectiles.filter((p) => p.look === 'mine').length,
     laid = mines();
   s.salvo.primary = {
@@ -1501,7 +1501,7 @@ function chargeInACrowdedStep() {
   });
   w.turns = newTurns(w);
   useAbility(w, s, 'secondary');
-  afterTurns(w, () => runOut(w, crystal)); // (its key is let go in the same step)
+  onceAllHaveActed(w, () => runOut(w, crystal)); // (its key is let go in the same step)
   settle(w.turns);
   w.turns = null;
   return { w, s, t, claw };

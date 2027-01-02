@@ -6,7 +6,7 @@ import type { Ability, Input, Slot } from '../../config/types.ts';
 import { degrees, normAngle, times, toRadians, turnIn, turned } from '../../maths/angles.ts';
 import { drain, rampUp } from '../../maths/curves.ts';
 import type { Ship } from '../world/entities.ts';
-import { afterTurns, newTurns, settle } from '../world/turns.ts';
+import { onceAllHaveActed, newTurns, settle } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { burnEngine, flyOn, statMultiplier } from '../ship/engine.ts';
 import { EMPTY_INPUT, TRAIL_STEP } from '../ship/new-ship.ts';
@@ -16,16 +16,16 @@ import { chargeBeam } from '../abilities/beam.ts';
 import { channel } from '../abilities/channel.ts';
 import { advanceGear } from '../abilities/gear.ts';
 import { chargeProjectile, continueSalvo } from '../abilities/projectile.ts';
-import { jump, jumpBack } from '../abilities/teleport.ts';
+import { teleport, teleportBack } from '../abilities/teleport.ts';
 import { changesShip, justPressed, release, useAbility } from '../abilities/use.ts';
 
 type Keys = Readonly<Partial<Input>>;
 
 /**
  * Every ship's turn, in three parts: all of them move, then all switch on what they are switching on (shields, cloaks,
- * jumps...), then all attack. So an ability used in this step counts for the whole of it, whoever is player 1. A ship
+ * teleports...), then all attack. So an ability used in this step counts for the whole of it, whoever is player 1. A ship
  * destroyed by an attack still makes its own; one that corrosion ends as it moves does not.
- * What would spoil the ship's own shot (a jump, a cloak...) comes after it, if both keys are down.
+ * What would spoil the ship's own shot (a teleport, a cloak...) comes after it, if both keys are down.
  */
 export function takeTurns(world: World, inputs: readonly (Keys | undefined)[]): void {
   const turns = newTurns(world, []);
@@ -77,7 +77,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   if (s.trail) recordTrail(world, s, s.trail);
 }
 
-/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a salvo or a jump's spool, keeps its own time.) */
+/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a salvo or a teleport's spool, keeps its own time.) */
 function runDownTimers(world: World, s: Ship): void {
   const { dt } = world;
   s.cd.primary = drain(s.cd.primary, dt);
@@ -133,15 +133,15 @@ function switchOn(world: World, s: Ship, keys: Keys): void {
   }
 }
 
-/** A jump drive that is spooling up has a step less to go, and jumps once it is ready. True if the ship jumped. */
+/** A teleport drive that is spooling up has a step less to go, and teleports once it is ready. True if the ship teleported. */
 function runSpool(world: World, s: Ship): boolean {
   if (!s.spool) return false;
   s.spool.t -= world.dt;
   if (s.spool.t <= 0) {
     const { ab, back } = s.spool;
     s.spool = null;
-    if (back) jumpBack(world, s, ab, back);
-    else jump(world, s, ab, ab);
+    if (back) teleportBack(world, s, ab, back);
+    else teleport(world, s, ab, ab);
     return true;
   }
   return false;
@@ -212,7 +212,7 @@ function letGoOfKey(world: World, s: Ship, slot: Slot, input: Keys, pressing: Ke
 
 /** What waited for the ship's own shot is used after it. (Unless a hit destroys the ship or shuts it down first.) */
 function useAfterShot(world: World, s: Ship, slot: Slot, pressed: boolean): void {
-  afterTurns(
+  onceAllHaveActed(
     world,
     () => {
       if (s.alive && s.status.shutdown <= 0) useAbility(world, s, slot, pressed);

@@ -1,5 +1,5 @@
 // What happens together in a step: every ship takes its turn, all projectiles move, all zones burn. Nothing may hang on which of them
-// comes first, so what one does to anything the others could notice waits until all have done the same part (`afterTurns`, `Turns`).
+// comes first, so what one does to anything the others could notice waits until all have done the same part (`onceAllHaveActed`, `Turns`).
 // This only keeps the order. What waits is handed in by the files that know what it does: this one knows no kind of thing.
 
 import type { Turns } from './entities.ts';
@@ -16,7 +16,7 @@ export const newTurns = (world: World, strikes: Turns['strikes'] = null): Turns 
   spreadChains: null,
 });
 
-/** Every ship has done this part of its turn: do what waited for that (afterTurns), and then what waited for that in turn. */
+/** Every ship has done this part of its turn: do what waited for that (onceAllHaveActed), and then what waited for that in turn. */
 export function settle(turns: Turns): void {
   do {
     const now = turns.after;
@@ -46,15 +46,15 @@ export function together(world: World, act: () => void): void {
  * 1. hits, pushes and recoil; 2. bombs shot down going off, pulses; 3. effectors subverting projectiles, crew stolen; 4. a ship
  * uses what waited for its own shot; 5. that takes effect; 6. what such a dive meets; 7. an improbable swap; 8. what else an improbability does to others.
  */
-export function afterTurns(world: World, act: () => void, rounds = 1): void {
-  if (world.turns) world.turns.after.push(rounds > 1 ? () => afterTurns(world, act, rounds - 1) : act);
+export function onceAllHaveActed(world: World, act: () => void, rounds = 1): void {
+  if (world.turns) world.turns.after.push(rounds > 1 ? () => onceAllHaveActed(world, act, rounds - 1) : act);
   else act();
 }
 
 /** Do something that hits others, for an ability that is switched on: as the ships start to attack or, if it waited for them, next. */
 export function withAttacks(world: World, act: () => void): void {
   if (world.turns?.strikes) world.turns.strikes.push(act);
-  else afterTurns(world, act);
+  else onceAllHaveActed(world, act);
 }
 
 /** Whether a projectile or drone was launched in the turns the ships are taking. No beam aims at or hits it: the ship that comes later would see it, and the first not. */

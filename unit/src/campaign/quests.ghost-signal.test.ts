@@ -42,7 +42,7 @@ const emptyPlace = (c: Campaign, kind: string, { row, col }: Hex) => ({
   col,
   kind,
   name: 'X',
-  held: false,
+  ours: false,
   guards: c.rules.places.find((p) => p.id === kind)!.options.map(() => []),
 });
 
@@ -127,7 +127,7 @@ test('what the ark has seen where a signal could come from leaves that hex out, 
     "the player can't know of the others",
   );
   c.uncover(one);
-  c.state.places = [{ ...one, kind: 'patrol', name: 'X', held: false, guards: [[]] }];
+  c.state.places = [{ ...one, kind: 'patrol', name: 'X', ours: false, guards: [[]] }];
   assert.ok(has(couldBe(c, q), one));
   c.state.places = [];
   at(one);
@@ -187,7 +187,7 @@ test('a signal can be a step before others', () => {
   arkAt(c, q.signal!);
   arrive(c);
   assert.deepEqual(
-    [q.step, q.signal, q.readings, q.tried, q.held !== undefined],
+    [q.step, q.signal, q.readings, q.tried, q.keepUntil !== undefined],
     [1, undefined, undefined, undefined, true],
   );
   assert.ok(parse());

@@ -62,7 +62,7 @@ export const chanceOf = (c: Campaign, of: 'saves' | 'scrap' | 'pods' | 'recruits
 /** How many slots the ark has: a few, and one for each Dominion world that is free. */
 export function slotsOf(c: Campaign): number {
   const { start, most } = c.rules.arkMods.slots;
-  return Math.max(start, Math.min(most, start + c.state.places.filter((p) => p.held && c.weakens(p)).length));
+  return Math.max(start, Math.min(most, start + c.state.places.filter((p) => p.ours && c.weakens(p)).length));
 }
 /** (An ark may have more aboard than it has slots, once the Dominion takes a world back.) */
 export const freeSlots = (c: Campaign): number => Math.max(0, slotsOf(c) - modsAboard(c).length);

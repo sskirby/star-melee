@@ -223,7 +223,7 @@ test('a pilot that holds its fire does not shoot', () => {
   assert.deepEqual([free.primary, held.primary], [true, false]);
 });
 
-test('a pilot that holds its fire still jumps away from the central body', () => {
+test('a pilot that holds its fire still teleports away from the central body', () => {
   const away = holding('chrome_raider', (w) =>
     Object.assign(w.ships[0], { y: w.centralBody.r + w.ships[0].r + 30, vy: -100, angle: radians(Math.PI / 2) }),
   );
@@ -307,7 +307,7 @@ test('a pilot that holds its fire waits with any other special too', () => {
 /** The claw is out, and has come round with a rock to whirl. */
 function whirlARock(s: Ship, claw: Projectile, rock: Asteroid): void {
   Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
-  rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
+  rock.carried = { by: claw.id, side: s.side, x: 14, y: 0 };
 }
 
 test('a pilot that spares its energy still lets the rocks on its claw fly, as that is free', () => {

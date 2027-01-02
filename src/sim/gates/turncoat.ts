@@ -59,7 +59,7 @@ function shedAll(s: Ship): void {
 /** The asteroids and power-ups on the ship's own chain come over to `side` with it. */
 function bringCargo(world: World, s: Ship, side: number): void {
   for (const c of everyCargo(world))
-    if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = side;
+    if (c.carried && world.projectiles.some((p) => p.id === c.carried!.by && p.owner === s)) c.carried.side = side;
 }
 
 /** Nothing holds on to the ship any more, by beam, line or claw, and it holds on to no ship or wreck. */

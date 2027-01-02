@@ -387,7 +387,7 @@ function shutDownWhile(cfg: ShipConfig, slot: 'primary' | 'secondary') {
 const CUT_SHORT = [
   ['veiled_crescent', 'primary', 'charging', 'a charge'],
   ['umbral_weaver', 'primary', 'sweep', 'a sweep'],
-  ['chrome_raider', 'secondary', 'spool', 'a jump spooling up'],
+  ['chrome_raider', 'secondary', 'spool', 'a teleport spooling up'],
   ['dominion_wedge', 'secondary', 'channel', 'a held ability'],
   ['red_marlin', 'primary', 'holdCharge', 'a held charge'],
 ] as const;
@@ -397,7 +397,7 @@ for (const [id, slot, what, doing] of CUT_SHORT) {
     const { w, s, t, shutdown } = shutDownWhile(byId(id), slot);
     assert.ok(t[what], `${id} is using it`);
     shutdown();
-    const finished = () => eventsOf(w, 'beam').length + eventsOf(w, 'blink').length + eventsOf(w, 'ability').length;
+    const finished = () => eventsOf(w, 'beam').length + eventsOf(w, 'teleport').length + eventsOf(w, 'ability').length;
     return { w, s, t, finished };
   };
 

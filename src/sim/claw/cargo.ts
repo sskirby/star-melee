@@ -9,7 +9,7 @@ import { pointAheadAndLeft, speedOf } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
 import { isExposed, isLoose, isOwn, orbitVelocity } from '../world/bodies.ts';
 import type { Asteroid, PowerUp, Projectile, Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
 import { hitByProjectile } from '../projectile/hits.ts';
@@ -21,15 +21,15 @@ type Cargo = Asteroid | PowerUp;
 
 export const everyCargo = (world: World): Cargo[] => [...world.asteroids, ...world.powerUps];
 export const cargoOf = (world: World, p: Projectile): Cargo[] =>
-  everyCargo(world).filter((c) => c.alive && c.held?.by === p.id);
+  everyCargo(world).filter((c) => c.alive && c.carried?.by === p.id);
 
 /** How far the cargo that each claw holds firm reaches to its left and to its right. */
 export function rowsOf(cargo: Cargo[]): Map<number, [number, number]> {
   const rows = new Map<number, [number, number]>();
-  for (const { held, r } of cargo)
-    if (held!.firm) {
-      const [left, right] = rows.get(held!.by) ?? [0, 0];
-      rows.set(held!.by, [Math.max(left, r + held!.y), Math.max(right, r - held!.y)]);
+  for (const { carried, r } of cargo)
+    if (carried!.firm) {
+      const [left, right] = rows.get(carried!.by) ?? [0, 0];
+      rows.set(carried!.by, [Math.max(left, r + carried!.y), Math.max(right, r - carried!.y)]);
     }
   return rows;
 }
@@ -49,13 +49,13 @@ export function placeInRow(rows: Map<number, [number, number]>, claw: number, r:
 
 /** Cargo moves at most `step` towards its place behind the claw: just clear of it, and `y` to the left. */
 export function swingBehind(c: Cargo, y: number, step: number): void {
-  c.held!.x += clamp(c.r - c.held!.x, 0, step);
-  c.held!.y += clamp(y - c.held!.y, -step, step);
+  c.carried!.x += clamp(c.r - c.carried!.x, 0, step);
+  c.carried!.y += clamp(y - c.carried!.y, -step, step);
 }
 
 /** Cargo goes where its claw takes it. */
 export function carry(world: World, p: Projectile, c: Cargo): void {
-  const at = pointAheadAndLeft(p, p.angle, c.held!.x, c.held!.y);
+  const at = pointAheadAndLeft(p, p.angle, c.carried!.x, c.carried!.y);
   world.arena.place(c, at.x, at.y);
   Object.assign(c, p.whirl ? whirling(world, p, c) : { vx: p.vx, vy: p.vy });
 }
@@ -66,7 +66,7 @@ export const isHome = (world: World, p: Projectile, c: Cargo): boolean =>
 
 /** Its claw is gone: an asteroid flies on as it was going, and a power-up circles again. */
 export function dropCargo(world: World, c: Cargo): void {
-  c.held = undefined;
+  c.carried = undefined;
   if (c.kind === 'powerUp') Object.assign(c, orbitVelocity(world, c));
 }
 
@@ -100,7 +100,7 @@ export function hangOn(world: World, p: Projectile, c: Cargo): void {
     dy = world.arena.dy(p, c),
     ahead = cos(p.angle),
     aside = sin(p.angle);
-  c.held = {
+  c.carried = {
     by: p.id,
     side: p.owner.side,
     x: dx * ahead + dy * aside,
@@ -116,11 +116,11 @@ export function bringIn(world: World, p: Projectile, c: Cargo): void {
   const s = p.owner;
   if (c.kind === 'powerUp') {
     // After whatever else hits the ship in this step, so that nothing hangs on which comes first. A ship that is lost by then gets nothing.
-    afterTurns(
+    onceAllHaveActed(
       world,
       () => {
         if (c.alive && s.alive && s.crew > 0) {
-          c.held = undefined;
+          c.carried = undefined;
           take(world, c, s);
         }
       },
@@ -128,7 +128,7 @@ export function bringIn(world: World, p: Projectile, c: Cargo): void {
     );
     return;
   }
-  c.held = undefined;
+  c.carried = undefined;
   c.vx = s.vx;
   c.vy = s.vy; // it has stopped at the hull, so its splinters don't fly on through
   s.energy = Math.min(s.cfg.energy.max, s.energy + (p.tether!.crushEnergy ?? 0));
@@ -138,7 +138,7 @@ export function bringIn(world: World, p: Projectile, c: Cargo): void {
 /** The asteroids that a ship's claw whirls round it, which it can let fly. */
 export function whirledAsteroids(world: World, s: Ship, ab: ProjectileAbility): Asteroid[] {
   const claws = world.projectiles.filter((p) => p.alive && p.whirl && isOwn(p, s, ab)).map((p) => p.id);
-  return claws.length ? world.asteroids.filter((a) => a.alive && a.held && claws.includes(a.held.by)) : [];
+  return claws.length ? world.asteroids.filter((a) => a.alive && a.carried && claws.includes(a.carried.by)) : [];
 }
 
 /** The share of their speed that asteroids keep when they are let go: no loose thing passes the top speed, and all slow down alike, so that none runs into the next. */
@@ -149,10 +149,10 @@ export function letGoShare(world: World, asteroids: Asteroid[]): number {
 /** The pilot pressed the claw's key: it lets go of the asteroids it whirls, and they fly off along the circle. False if there are none. */
 export function releaseWhirled(world: World, s: Ship, ab: ProjectileAbility): boolean {
   const asteroids = whirledAsteroids(world, s, ab);
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     const share = letGoShare(world, asteroids);
     for (const a of asteroids) {
-      a.held = undefined;
+      a.carried = undefined;
       a.vx *= share;
       a.vy *= share;
     }

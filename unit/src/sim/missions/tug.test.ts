@@ -188,7 +188,7 @@ function through(side: number) {
 for (const side of [0, 1]) {
   test(`the wreck is side ${side}'s once it goes through its gate, whoever tows it`, () => {
     const w = through(side);
-    assert.deepEqual([w.towedBy, w.wrecks.length, w.held], [side, 0, true]);
+    assert.deepEqual([w.towedBy, w.wrecks.length, w.decided], [side, 0, true]);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, side]);
   });
@@ -445,7 +445,7 @@ test('a snapshot with a made-up side for the wreck is refused', () => {
 
 test('a snapshot of a fight held for a made-up side is refused', () => {
   const { copy, saved } = copied();
-  assert.throws(() => loadWorld(copy, { ...saved, safeSide: 7 }), /held for nobody/);
+  assert.throws(() => loadWorld(copy, { ...saved, safeSide: 7 }), /decided for nobody/);
 });
 
 test('the wreck counts among the things in the world', () => {

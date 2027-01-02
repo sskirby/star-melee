@@ -39,7 +39,7 @@ export function playerTag(g: Game, i: number) {
 /** The tag of a player in a melee's crowd. */
 function crowdTag(g: Game, seat: NonNullable<Game['fightCrowd']>[number], i: number): string {
   if (!seat.human) return seat.skill === 'normal' ? '' : ` (${SKILL_NAMES[seat.skill]})`;
-  if (seat.lost) return ' (CPU)';
+  if (seat.covered) return ' (CPU)';
   return i === g.you ? ' (you)' : '';
 }
 

@@ -1,31 +1,31 @@
-// Jumps that take a moment to spool up, and the jump back.
+// Teleports that take a moment to spool up, and the teleport back.
 
 import type { Color, ImprobabilityAbility, Slot, TeleportAbility } from '../../config/types.ts';
 import type { Radians } from '../../maths/angles.ts';
 import type { Point } from '../space/motion.ts';
 import type { Ship, Zone } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { endSalvos } from '../ship/status.ts';
 import { enemyToSeek } from '../ship/targets.ts';
 import { openWayBack, wayBackOf } from '../field/tear.ts';
 import { layMine } from './gear.ts';
 
-/** The jump drive starts up: the ship jumps once it is ready (switchOn, src/sim/turn/turn.ts). */
+/** The teleport drive starts up: the ship teleports once it is ready (switchOn, src/sim/turn/turn.ts). */
 export function spoolUp(world: World, s: Ship, ab: TeleportAbility): void {
   endSalvos(s);
   s.spool = { ab, t: ab.spoolTime ?? 0 };
   world.emit({ type: 'spool', id: s.id, x: s.x, y: s.y, time: ab.spoolTime ?? 0, color: ab.color });
 }
 
-/** Put a ship somewhere else at once. A light wall it is laying starts afresh there, rather than stretching across the jump. */
-export function jumpTo(s: Ship, to: Point): void {
+/** Put a ship somewhere else at once. A light wall it is laying starts afresh there, rather than stretching across the teleport. */
+export function teleportTo(s: Ship, to: Point): void {
   s.x = to.x;
   s.y = to.y;
   s.wallLast = null;
 }
 
-/** Put a ship where its jump goes, once the others have worked out theirs. */
+/** Put a ship where its teleport goes, once the others have worked out theirs. */
 function land(
   world: World,
   s: Ship,
@@ -34,26 +34,26 @@ function land(
   by: TeleportAbility | ImprobabilityAbility,
   { open = true }: { open?: boolean } = {},
 ): void {
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     const { x: fromX, y: fromY } = s;
     if (by.type === 'teleport' && by.wayBack > 0 && open) openWayBack(world, s, s, by);
-    jumpTo(s, to);
-    world.emit({ type: 'blink', id: s.id, fromX, fromY, x: s.x, y: s.y, color, by });
+    teleportTo(s, to);
+    world.emit({ type: 'teleport', id: s.id, fromX, fromY, x: s.x, y: s.y, color, by });
   });
 }
 
-/** Where a jump to behind something at `at`, its nose at `angle`, lands; null if that is too near the central body or a singularity. */
-export function foldSpot(world: World, s: Ship, at: Point, angle: Radians, back: number): Point | null {
+/** Where a teleport to behind something at `at`, its nose at `angle`, lands; null if that is too near the central body or a singularity. */
+export function spotBehind(world: World, s: Ship, at: Point, angle: Radians, back: number): Point | null {
   const spot = world.arena.pointFrom(at, angle, -back);
   return world.clearOfSolidBodies(spot, s.r + 30) ? spot : null;
 }
 
-/** Jump somewhere else, as `ab` says; `by` is the ability that did it. A cloaked enemy is not there to jump behind, or away from. */
-export function jump(world: World, s: Ship, ab: JumpSpec, by: TeleportAbility | ImprobabilityAbility): void {
+/** Teleport somewhere else, as `ab` says; `by` is the ability that did it. A cloaked enemy is not there to teleport behind, or away from. */
+export function teleport(world: World, s: Ship, ab: TeleportSpec, by: TeleportAbility | ImprobabilityAbility): void {
   const enemy = enemyToSeek(world, s);
   if (ab.destination === 'behindEnemy' && enemy) {
-    // Fold space to just behind the enemy. The ship keeps its own velocity and facing, so a jump that isn't set up drifts out of place, or points the wrong way.
-    const spot = foldSpot(world, s, enemy, enemy.angle, ab.behindDistance ?? 220);
+    // To just behind the enemy. The ship keeps its own velocity and facing, so a teleport that isn't set up drifts out of place, or points the wrong way.
+    const spot = spotBehind(world, s, enemy, enemy.angle, ab.behindDistance ?? 220);
     if (spot) {
       land(world, s, spot, ab.color, by);
       return;
@@ -84,7 +84,7 @@ function spotAwayFrom(world: World, s: Ship, enemy: Ship | null, apart: number):
   return best;
 }
 
-/** Spool the drive up to jump back to where the last jump set off from. The way stays open until then. */
+/** Spool the drive up to teleport back to where the last teleport set off from. The way stays open until then. */
 export function spoolBack(world: World, s: Ship, way: Zone, slot: Slot, ab: TeleportAbility): void {
   endSalvos(s);
   if (slot === 'secondary') layMine(world, s);
@@ -94,8 +94,8 @@ export function spoolBack(world: World, s: Ship, way: Zone, slot: Slot, ab: Tele
   world.emit({ type: 'spool', id: s.id, x: s.x, y: s.y, time: ab.spoolTime, color: ab.color });
 }
 
-/** Come out where the last jump set off from: right beside it, if there is a singularity by now. The ship keeps its own velocity and facing, as ever, and the way is closed. */
-export function jumpBack(world: World, s: Ship, ab: TeleportAbility, to: Point): void {
+/** Come out where the last teleport set off from: right beside it, if there is a singularity by now. The ship keeps its own velocity and facing, as ever, and the way is closed. */
+export function teleportBack(world: World, s: Ship, ab: TeleportAbility, to: Point): void {
   const way = wayBackOf(world, s, ab);
   if (way) way.alive = false;
   land(world, s, outOfSolidBodies(world, s, to), ab.color, ab, { open: false });
@@ -107,5 +107,5 @@ function outOfSolidBodies(world: World, s: Ship, spot: Point): Point {
   return inside ? world.arena.pointFrom(inside, world.arena.bearing(inside, spot), inside.r + s.r + 10) : spot;
 }
 
-/** Where a jump goes (a jump drive, or an improbable jump). */
-type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;
+/** Where a teleport goes (a teleport drive, or an improbable teleport). */
+type TeleportSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;

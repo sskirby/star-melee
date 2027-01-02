@@ -99,7 +99,7 @@ test('the clock is there in the fight alone, not over a pause or a replay', asyn
   p.press('Escape');
   assert.ok(p.shows('hold-clock'));
   safely(() => p.shows('over'));
-  assert.ok(world.held);
+  assert.ok(world.decided);
   p.press('KeyR');
   assert.ok(p.game.rewatch.replay);
   assert.equal(p.shows('hold-clock'), false);

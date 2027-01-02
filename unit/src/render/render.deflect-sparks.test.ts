@@ -20,7 +20,7 @@ function sparkColors(ship: { cfg: object; shield?: number }): unknown[] {
 
 const SHIELD = { type: 'shield', color: '#111111' },
   GUN = { type: 'projectile', color: '#222222' },
-  BLINK = { type: 'blink', color: '#333333' };
+  BLINK = { type: 'teleport', color: '#333333' };
 
 for (const [slot, cfg] of [
   ['primary', { primary: SHIELD, secondary: GUN }],

@@ -1,33 +1,33 @@
-// Host: what is known of a guest who went in the middle of a match (OnlineSession.seat), and whether and for how long their seat is kept. Made as they go
-// (OnlineSession.hold); gone once they have the match again, when the host plays on without a room, or with the session as the host gives up on them. The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
+// Host: what is known of a guest who was lost in the middle of a match (OnlineSession.seat), and whether and for how long their seat is kept. Made as they go
+// (OnlineSession.waitForReturn); gone once they have the match again, when the host plays on without a room, or with the session as the host gives up on them. The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
 
 /** How long a seat is kept, and what for. */
-interface Held {
-  /** How the guest went, if that is for good: '' if they were lost. */
-  goneFor: string;
+interface Kept {
+  /** Why the guest has quit, as this player reads it. '' if they may come back by themselves. */
+  whyQuit: string;
   /** For how long they may take. */
   seconds: number;
   /** Nobody can get in, as things are. */
   shutOut: boolean;
   /** They can have it back once somebody can. */
-  kept: boolean;
+  mayReturn: boolean;
 }
 
-export class HeldSeat {
-  /** The guest is gone, or back in the seat but without the match yet. */
-  guest: 'gone' | 'back' = 'gone';
-  readonly goneFor: string;
-  private readonly kept: boolean;
+export class KeptSeat {
+  /** The guest is lost, or back in the seat but without the match yet. */
+  guest: 'lost' | 'back' = 'lost';
+  readonly whyQuit: string;
+  private readonly mayReturn: boolean;
   private shutOut: boolean;
   /** performance.now() until which it is kept. */
   private until: number;
   /** ...and since when, until the time that this page slept has been added to that. */
   private since: number | null = performance.now();
 
-  constructor({ goneFor, seconds, shutOut, kept }: Held) {
-    this.goneFor = goneFor;
+  constructor({ whyQuit, seconds, shutOut, mayReturn }: Kept) {
+    this.whyQuit = whyQuit;
     this.shutOut = shutOut;
-    this.kept = kept;
+    this.mayReturn = mayReturn;
     this.until = performance.now() + seconds * 1000;
   }
 
@@ -49,16 +49,16 @@ export class HeldSeat {
 
   /** The room code works again, or has stopped working. False if it works again and that changes nothing here: a seat that could not be kept stays closed. */
   codeWorks(works: boolean): boolean {
-    if (works && !(this.shutOut && this.kept)) return false;
+    if (works && !(this.shutOut && this.mayReturn)) return false;
     this.shutOut = !works;
     return true;
   }
 
   /** Why it is no use, or not known to be any, to wait for the guest, if so. `name`: what they are called. */
   noWayBack(name: string): string {
-    const { goneFor } = this;
-    if (!this.shutOut) return goneFor;
-    if (goneFor) return `${goneFor} Nobody can join with your room code any more.`;
+    const { whyQuit } = this;
+    if (!this.shutOut) return whyQuit;
+    if (whyQuit) return `${whyQuit} Nobody can join with your room code any more.`;
     return `${name} lost the connection, and nobody can join with your room code any more.`;
   }
 }

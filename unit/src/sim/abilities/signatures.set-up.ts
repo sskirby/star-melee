@@ -81,8 +81,8 @@ export const boarded = (aCfg: ReturnType<typeof signed>) => {
   return { w, s, near, far, boarder };
 };
 
-/** A Fold Navigator that has just folded in behind its enemy, and where from. */
-export const folded = (aCfg = signed('fold_navigator')) => {
+/** A Fold Navigator that has just teleported in behind its enemy, and where from. */
+export const teleported = (aCfg = signed('fold_navigator')) => {
   const { w, s, t } = duel('fold_navigator', 'dominion_wedge', { aCfg, rules: weightless });
   t.x = 900;
   const from = { x: s.x, y: s.y };

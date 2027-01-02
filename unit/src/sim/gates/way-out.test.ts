@@ -66,7 +66,7 @@ test('nobody comes in to take the place of a ship that got away', () => {
 
 test('once all ships are away, the others have won', () => {
   const w = fightLeft();
-  assert.deepEqual([w.over, w.winner, w.held, wayOutOf(w, 0)], [true, 1, false, undefined]);
+  assert.deepEqual([w.over, w.winner, w.decided, wayOutOf(w, 0)], [true, 1, false, undefined]);
 });
 
 test('a gate that is opening closes again once the way out is called', () => {
@@ -276,7 +276,7 @@ function holdingOut(stay: boolean) {
   if (!stay) into(w, b);
   run(w, 1);
   playOut(w);
-  return [w.held, w.winner];
+  return [w.decided, w.winner];
 }
 
 test('whoever is away has not held out', () => {
@@ -294,12 +294,12 @@ test('getting away from a fight that goes on to the end wins nothing', () => {
   openWayOut(w);
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
-  assert.deepEqual([w.over, w.held, w.winner], [true, false, -1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, -1]);
 });
 
 test('whoever leaves a convoy has not stopped it, and has lost', () => {
   const w = openWayOut(fight({ convoy: { side: 1, count: 3, spec: campaign.convoys } }));
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
-  assert.deepEqual([w.over, w.held, w.winner, w.convoys[0].caught], [true, false, 1, 0]);
+  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, false, 1, 0]);
 });

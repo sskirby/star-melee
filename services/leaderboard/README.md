@@ -8,7 +8,7 @@ pressed, and came to the points it shows.
 | The run as it is sent | `src/leaderboard/sent-run.ts`, with its keys from `src/replay/run-keys.ts` |
 | The game's side: loading the list, sending a run, and the service's address | `src/leaderboard/leaderboard.ts` |
 | The runs that were sent and haven't arrived | `src/leaderboard/unsent-runs.ts` |
-| The runs finished with no name, which wait for one | `src/leaderboard/held-runs.ts` |
+| The runs finished with no name, which wait for one | `src/leaderboard/kept-runs.ts` |
 | The secrets with which a browser can delete the runs it sent | `src/leaderboard/sent-runs.ts` |
 | The service that takes runs and gives out the list, a Cloudflare Worker | `services/leaderboard/cloudflare/worker.ts` |
 | Its database, Cloudflare's D1 | `services/leaderboard/cloudflare/migrations/` |

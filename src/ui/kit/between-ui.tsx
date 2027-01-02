@@ -22,7 +22,7 @@ export const offlineOnline = <T,>(g: Game, offline: T, online: T): T =>
 /** Who else has the game out of sight, if anyone, as the start of a sentence. */
 export function whoIsAway(g: Game): string | null {
   const o = g.online;
-  if (o?.absent || o?.awaited) return null; // worse than that: whoIsLost
+  if (o?.guestLost || o?.awaited) return null; // worse than that: whoIsLost
   if (o?.inMelee) return o.theirAway ? o.opponent : null; // (the host: for the others the computer flies)
   if (!o?.watching) return o?.theirAway ? o.opponent : null;
   return o.away.includes(true) ? o.nameOf(o.away.indexOf(true)) : null;
@@ -34,7 +34,7 @@ export function whoIsLost(g: Game, short?: boolean): string | null {
   if (o?.awaited === 'back') return `${o.opponent} is coming back...`;
   if (o?.awaited && o.noWayBack) return o.noWayBack;
   const awaited = o?.awaited ? o.opponent : null,
-    who = o?.absent ? o.nameOf(1) : awaited;
+    who = o?.guestLost ? o.nameOf(1) : awaited;
   return who && `${who} lost connection${short ? '' : '. Waiting for them to come back...'}`;
 }
 
@@ -53,7 +53,7 @@ function whoIsAwaited({ online: o, mode }: Game): string | undefined {
   return o?.names[o.across] || (mode === 'melee' ? 'the host' : o?.otherIs);
 }
 
-/** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
+/** Gauntlets, with the other player lost: this one flies on with a computer in their place. */
 export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) =>
   g.online?.gauntlet.mayCarryOn ? (
     <KeyButton id="btn-carry-on" {...props} g={g} act={g.acts.carryOn}>
@@ -64,19 +64,19 @@ export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?:
 /** What giving up on the other player comes to. */
 export const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
 
-/** Why the other side is gone, and whether someone else can still come. */
-export function partedNote(g: Game): string {
-  const reason = g.parted?.reason ?? '';
+/** Why the player is stranded, and whether someone else can still come. */
+export function strandedNote(g: Game): string {
+  const reason = g.stranded?.reason ?? '';
   if (g.online?.waiting) return `${reason} ${g.lobby.roomNote}`;
-  return g.parted?.returns ? `${reason} ${g.lobby.returnNote}` : reason;
+  return g.stranded?.returns ? `${reason} ${g.lobby.returnNote}` : reason;
 }
 
 /** This player is ready, and the other is not. */
 export const waitingForThem = (o: OnlineSession): string =>
   `Waiting for ${o.theOpponent}${o.theirAway ? ', who switched away' : ''}...`;
 
-/** What to do once the other side is gone: a host's room is open for someone else. `why`: say first that they are gone, and how. */
-export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
+/** What to do once the player is stranded: a host's room is open for someone else. `why`: say first that the other side is lost, and how. */
+export function StrandedButtons({ g, why }: GameProps & { why?: boolean }) {
   const open = !!g.online?.waiting,
     run = !!g.online?.gauntlet.mayCarryOn;
   return (
@@ -84,7 +84,7 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
     <div
       className={cx('sticky bottom-0 z-1 flex flex-col items-center gap-2', why && 'rounded-md bg-space/85 px-3 py-2')}
     >
-      {why && <Note className="text-center">{partedNote(g)}</Note>}
+      {why && <Note className="text-center">{strandedNote(g)}</Note>}
       <div className="flex flex-wrap items-center justify-center gap-3">
         <CarryOn g={g} big />
         {open && (
@@ -92,21 +92,21 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
             Wait for someone else
           </KeyButton>
         )}
-        {g.parted?.rejoin && (
-          <KeyButton id="btn-parted-rejoin" big g={g} act={g.acts.rejoin}>
+        {g.stranded?.rejoin && (
+          <KeyButton id="btn-stranded-rejoin" big g={g} act={g.acts.rejoin}>
             Join again
           </KeyButton>
         )}
-        {g.parted?.reload && (
-          <Button id="btn-parted-reload" big onClick={() => location.reload()}>
+        {g.stranded?.reload && (
+          <Button id="btn-stranded-reload" big onClick={() => location.reload()}>
             Reload
           </Button>
         )}
         <KeyButton
-          id="btn-parted-menu"
-          big={!open && !run && !g.parted?.reload && !g.parted?.rejoin}
+          id="btn-stranded-menu"
+          big={!open && !run && !g.stranded?.reload && !g.stranded?.rejoin}
           g={g}
-          act={g.acts.leaveParted}
+          act={g.acts.leaveStranded}
         >
           {run ? 'End the run' : 'Back to menu'}
         </KeyButton>
@@ -127,7 +127,7 @@ export function runNote(g: Game): string {
 /** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. `first`: a button before that. */
 export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
   const o = g.online;
-  if (g.parted) return <PartedButtons g={g} why />;
+  if (g.stranded) return <StrandedButtons g={g} why />;
   return (
     <>
       {o && <Note>{runNote(g)}</Note>}

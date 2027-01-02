@@ -15,12 +15,12 @@ function letFly({ w, t }: Scene, seconds: number) {
     if (e.type === 'bump') gap = 0;
   };
   w.step([{ secondary: true }]);
-  const { held } = rock;
+  const { carried } = rock;
   for (let i = 0; i < seconds / w.dt; i++) {
     w.step([{}]);
     gap = Math.min(gap, w.arena.distance(rock, t) - rock.r - t.r);
   }
-  return { held, gap };
+  return { carried, gap };
 }
 
 /** The pilot of this skill whirls the rock until it lets go (or the claw does): did the rock fly? */
@@ -33,8 +33,8 @@ function whirlsUntilItLetsFly(skill: Skill, distance: number, off: number): bool
     pilot = new AIPilot(w, s, skill);
   Object.assign(s, { vx: 0, vy: 0 });
   pilot.thinkTimer = (off / 360) * 0.1;
-  while (claw.whirl && rock.held) w.step([{ secondary: pilot.update().secondary }]);
-  return !rock.held && rock.alive;
+  while (claw.whirl && rock.carried) w.step([{ secondary: pilot.update().secondary }]);
+  return !rock.carried && rock.alive;
 }
 
 for (const row of HELD_SHOT_ROWS) test(rowName(row), () => checkRow(row));
@@ -53,8 +53,8 @@ test('a rock that the pilot lets fly hits an enemy that flies past, though it go
     .filter(({ at }) => think(at).secondary);
   assert.ok(thrown.length > 4, `${thrown.length}`);
   for (const { at, what } of thrown) {
-    const { held, gap } = letFly(at, 1.3);
-    assert.equal(held, undefined);
+    const { carried, gap } = letFly(at, 1.3);
+    assert.equal(carried, undefined);
     assert.ok(gap <= 1, `${what}: ${gap} wide`);
     assert.ok(at.s.alive);
   }
@@ -89,7 +89,7 @@ test('a pilot steers clear of a rock that comes at it', () => {
 
 test('a pilot does not steer clear of a rock that hangs on a claw, which bumps into nothing', () => {
   const { w, s, t, rock } = rockComing();
-  rock.held = { by: 1, side: t.side, x: 0, y: 0 };
+  rock.carried = { by: 1, side: t.side, x: 0, y: 0 };
   const { left, right } = new AIPilot(w, s).think();
   assert.deepEqual([left, right], [false, false]);
 });

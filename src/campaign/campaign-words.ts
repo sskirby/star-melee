@@ -169,7 +169,7 @@ export function slotsText(c: Campaign): string {
     used = modsAboard(c).length,
     { most } = c.rules.arkMods.slots;
   const more =
-    slots < most && c.state.places.some((p) => !p.held && c.weakens(p))
+    slots < most && c.state.places.some((p) => !p.ours && c.weakens(p))
       ? ' A Dominion world that you free opens another.'
       : '';
   return `${used} of ${slots} slots in use.${more} You have ${goodsText({ metal: c.state.metal }) || 'no metal'}.`;
@@ -314,13 +314,13 @@ function guardedOptions(c: Campaign, place: Place): number[] {
   return options.flatMap((_, i) => (place.guards[i].length && surelyGuarded(options, i) ? [i] : []));
 }
 
-/** What a place that hears ships does while it is held. */
+/** What a place that hears ships does while it is ours. */
 const hearsFacts = (c: Campaign, place: Place): [string, string][] =>
   c.kindOf(place).hears
     ? [
         [
-          place.held ? 'It hears' : 'Once it is yours',
-          `${place.held ? '' : 'it hears '}every ship of the Dominion on the move: a ? on the map.`,
+          place.ours ? 'It hears' : 'Once it is yours',
+          `${place.ours ? '' : 'it hears '}every ship of the Dominion on the move: a ? on the map.`,
         ],
       ]
     : [];
@@ -368,7 +368,7 @@ export function factOf(c: Campaign, place: Place): { text: string; tone: 'ours' 
   const { options, eachTurn } = c.kindOf(place);
   const [raider] = raidersOf(c, place);
   if (raider) return { text: `Raid in ${turnsOf(c, raider)}`, tone: 'danger' };
-  if (place.held) return eachTurn ? { text: `+${firstOf(goodsText(eachTurn))}`, tone: 'ours' } : null;
+  if (place.ours) return eachTurn ? { text: `+${firstOf(goodsText(eachTurn))}`, tone: 'ours' } : null;
   const n = dangersAt(c, place);
   if (n) return { text: shipsText(n), tone: 'danger' };
   if (!c.isKnown(place)) return null;
@@ -641,7 +641,7 @@ function flagshipInfo(
   const { flagship, hunter } = c,
     { escorts, rebels } = c,
     weak = c.state.places.filter((p) => c.weakens(p)),
-    held = weak.filter((p) => p.held).length;
+    ours = weak.filter((p) => p.ours).length;
   return {
     title: caught ? 'Caught!' : 'The flagship',
     text: flagshipWords(c, caught, escorts.length > 0),
@@ -649,7 +649,7 @@ function flagshipInfo(
       ...(hunter && !caught ? headedFacts(c, hunter) : []),
       ['Crew', String(flagship.crew)],
       ['Energy', String(Math.round(flagship.energy.max))],
-      ...(weak.length ? [['Weakened by', `${held} of ${weak.length} worlds`] as [string, string]] : []),
+      ...(weak.length ? [['Weakened by', `${ours} of ${weak.length} worlds`] as [string, string]] : []),
       ...(rebels.length ? [['On your side', counted(rebels.length, 'rebel ship')] as [string, string]] : []),
       ...terrainFacts(c, at),
     ],
@@ -680,7 +680,7 @@ function questInfo(c: Campaign, quest: QuestState, at: Hex, shipById: (id: strin
     facts: [
       ...roundFacts(c, quest),
       ...(endings ?? []).map((e): [string, string] => [questText(c, quest, e.name), questText(c, quest, e.text)]),
-      ...(there && !there.held ? [...workFacts(c, there), ...alarmFacts(c, there)] : []),
+      ...(there && !there.ours ? [...workFacts(c, there), ...alarmFacts(c, there)] : []),
       ...terrainFacts(c, at),
     ],
     ships: shipsNamed(
@@ -719,7 +719,7 @@ function callInfo(
 
 /** A place that is in sight. What there is to do there is known once the ark has been. */
 function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConfig | undefined): HexInfo {
-  if (place.held) return heldInfo(c, place, shipById);
+  if (place.ours) return infoOfOurs(c, place, shipById);
   const kind = c.kindOf(place);
   if (!c.isKnown(place))
     return {
@@ -747,7 +747,7 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
 }
 
 /** A place that the player holds. */
-function heldInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConfig | undefined): HexInfo {
+function infoOfOurs(c: Campaign, place: Place, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const each = goodsText(c.kindOf(place).eachTurn ?? {}),
     [raider] = raidersOf(c, place);
   return {
@@ -1411,7 +1411,7 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
       ['Set off as', `${startOf(c.rules, state.start).name}, on ${SKILL_NAMES[state.difficulty ?? 'normal']}`],
       ['Turns', `${turn}${beaten}`],
       ['Fights', String(state.fights)],
-      ['Dominion worlds freed', worlds.length && `${worlds.filter((p) => p.held).length} of ${worlds.length}`],
+      ['Dominion worlds freed', worlds.length && `${worlds.filter((p) => p.ours).length} of ${worlds.length}`],
       ['Trust won', listed(trust)],
       ['Quests finished', state.questsDone && String(state.questsDone)],
       ['Ships', `${c.allShips.length} left, ${shipsLost(state)} lost`],

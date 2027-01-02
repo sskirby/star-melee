@@ -1189,7 +1189,7 @@ type Press = (act: () => void) => {
  * screen has been there for a moment (Game.dialogGrace), and a finger's only if it came down on that button. One still
  * down from the fight may be lifted over it, and a browser can take that for a tap.
  */
-export function useFreshPress(g: Game): Press {
+export function useStrayPressGuard(g: Game): Press {
   const touched = useRef<EventTarget | null>(null);
   return (act) => ({
     onPointerDown: (e) => {
@@ -1259,7 +1259,7 @@ export function Ways({
   fly: () => void;
   two?: { marks: (i: number) => ReactNode; above: ReactNode; below: ReactNode };
 }) {
-  const press = useFreshPress(g),
+  const press = useStrayPressGuard(g),
     byEnter = useRef(false),
     { map, path, ways, won } = run,
     runs = runsOf(run);
@@ -1345,7 +1345,7 @@ export function FlyThere({
   className,
   children = 'Fly there',
 }: GameProps & { run: GauntletRun | CoopRun; act: Act; className?: string; children?: ReactNode }) {
-  const press = useFreshPress(g);
+  const press = useStrayPressGuard(g);
   return (
     <Button
       big
@@ -1388,7 +1388,7 @@ export function NextStop({ g, run }: GameProps & { run: GauntletRun | CoopRun })
 function GauntletBetween({ g }: GameProps) {
   const run = g.gauntlet.run;
   useKeysTakeFocus(g.steering.flatMap((k) => [k.left, k.right, k.thrust, k.down]));
-  const press = useFreshPress(g);
+  const press = useStrayPressGuard(g);
   if (!run) return null;
   const choose = (i: number) => {
     if (g.gauntlet.choice !== i) {

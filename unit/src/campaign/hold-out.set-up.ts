@@ -28,7 +28,7 @@ export function there(guards: string[], over: Partial<CampaignGuards> = {}): Cam
   return c;
 }
 /** The station's fight was held, with one of the two enemies beaten. */
-export function heldStation() {
+export function ourStation() {
   const c = there([C.id, B.id]);
   c.act(0);
   return { c, came: endFight(c, { theirs: [0, B.crew], flew: 2, task: { kind: 'lasted' } }) };

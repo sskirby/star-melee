@@ -25,7 +25,7 @@ import {
   TodaysShips,
   upgradeNews,
   Upgrades,
-  useFreshPress,
+  useStrayPressGuard,
   Ways,
   waysNews,
   Won,
@@ -107,7 +107,7 @@ function choiceName(g: Game, run: CoopRun, i: number, index: number): string {
 }
 
 /** Whether the offers of player i are this browser's to pick from. */
-const mayChoose = (g: Game, i: number): boolean => !g.parted && (!g.online || i === g.online.me);
+const mayChoose = (g: Game, i: number): boolean => !g.stranded && (!g.online || i === g.online.me);
 
 const TAKE_BACK = ' Pick the same again to change your mind.';
 
@@ -115,18 +115,18 @@ const TAKE_BACK = ' Pick the same again to change your mind.';
 function CoopBetween({ g }: GameProps) {
   const run = g.coop.run,
     { players } = g.config.controls,
-    plays = !g.spectating && !g.parted;
+    plays = !g.spectating && !g.stranded;
   // (One who picks for both may steer with the arrows too.)
   useKeysTakeFocus(
     [...players, ...(run?.wingman ? g.steering : [])].flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]),
   );
-  const press = useFreshPress(g);
+  const press = useStrayPressGuard(g);
   if (!run) return null;
   const onMap = run.ways.length > 0,
     which = pickText(run),
     hint = plays && (run.wingman ? wingmanHint(g, run) : togetherHint(g, run));
   return (
-    <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
+    <Overlay id="gauntlet-between" bar={!!g.online && !g.stranded} dense tight>
       <Won
         color={run.failed ? theirColor(g) : g.colors[0]}
         title={wonTitle(run)}
@@ -255,7 +255,7 @@ function PlayerOffers({
   run,
   i,
   press,
-}: GameProps & { run: CoopRun; i: number; press: ReturnType<typeof useFreshPress> }) {
+}: GameProps & { run: CoopRun; i: number; press: ReturnType<typeof useStrayPressGuard> }) {
   const own = run.runs[i],
     choice = mayChoose(g, i) && (!run.wingman || g.coop.choosingFor === i) ? g.coop.choice[i] : -1,
     offers = useRef<HTMLDivElement>(null),
@@ -381,7 +381,7 @@ function OfferButton({
   k: number;
   offer: Offer;
   selected: boolean;
-  press: ReturnType<typeof useFreshPress>;
+  press: ReturnType<typeof useStrayPressGuard>;
 }) {
   const { name, what, icon } = offerText(run.runs[i], offer),
     graft = 'upgrade' in offer && !!offer.upgrade.graft,

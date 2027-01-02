@@ -578,7 +578,7 @@ test('the computer flies for a player who lost the connection, and the others pl
   const { r, others } = await thirdLost();
   r.run(120);
   together(r, others);
-  assert.ok(r.host.seating.crowd[2].lost);
+  assert.ok(r.host.seating.crowd[2].covered);
 });
 
 test('the computer flies for a player who leaves too', async () => {
@@ -586,13 +586,13 @@ test('the computer flies for a player who leaves too', async () => {
   ready(r);
   r.watchers[0].leaveOnline();
   r.settle();
-  assert.ok(r.host.seating.crowd[2].lost);
+  assert.ok(r.host.seating.crowd[2].covered);
 });
 
 test('a player who is back after losing the connection has the same seat', async () => {
   const { r, back } = await thirdBack();
   assert.deepEqual([back.online!.me, back.state, back.online!.flies], [2, 'playing', 2]);
-  assert.ok(!r.host.seating.crowd[2].lost);
+  assert.ok(!r.host.seating.crowd[2].covered);
 });
 
 test('a player who is back after losing the connection flies their own ship again', async () => {
@@ -670,10 +670,10 @@ test('a guest who looks elsewhere is flown for, without a pause, and goes on whe
   r.settle();
   r.run(300);
   assert.ok(!r.host.onlinePaused);
-  assert.ok(r.host.seating.crowd[2].lost);
+  assert.ok(r.host.seating.crowd[2].covered);
   third.hide(false);
   r.settle();
-  assert.ok(!r.host.seating.crowd[2].lost);
+  assert.ok(!r.host.seating.crowd[2].covered);
   r.run(30);
   together(r);
 });
@@ -717,7 +717,7 @@ test('a melee does not wait for ever for a player who never says a word', async 
   wait(3000);
   r.run(60);
   together(r);
-  assert.ok(!r.host.seating.crowd[2].lost);
+  assert.ok(!r.host.seating.crowd[2].covered);
 });
 
 test('back to duels: the first who joined plays, the others watch', async () => {
@@ -842,11 +842,11 @@ test('whoever joined first and joins again before anyone noticed that they were 
   r.guestLink.loses = () => true;
   sleepThrough(3000);
   assert.equal(r.hostLink.onReturn(), false, 'they come in as all others do');
-  assert.equal(r.host.online!.absence, null);
+  assert.equal(r.host.online!.lostGuest, null);
   const back = await browser();
   r.watch(back, { token: 'token-1' });
   r.settle();
-  assert.deepEqual([back.online!.me, back.state, !!r.host.seating.crowd[1].lost], [1, 'playing', false]);
+  assert.deepEqual([back.online!.me, back.state, !!r.host.seating.crowd[1].covered], [1, 'playing', false]);
   const here = [r.host, r.watchers[0], back];
   playOnly(r, here, 60);
   together(r, here);
@@ -877,7 +877,7 @@ test('who is back while their old connection still seems alive watches, and flie
   assert.equal(back.online!.me, SPECTATOR);
   r.ends[0].drop();
   r.settle();
-  assert.deepEqual([back.online!.me, !!r.host.seating.crowd[2].lost], [2, false]);
+  assert.deepEqual([back.online!.me, !!r.host.seating.crowd[2].covered], [2, false]);
   r.run(60);
   together(r);
 });
@@ -916,7 +916,7 @@ test('a player who comes back to a melee with another release plays it to the en
   onlyTheHostIsLeft(r);
   r.runUntil(() => r.host.state === 'over' && r.host.seating.crowd.length === 2, 'they have left');
   r.settle();
-  assert.ok(back.parted!.reason.includes("The host's copy of the game is older than yours"), back.parted!.reason);
+  assert.ok(back.stranded!.reason.includes("The host's copy of the game is older than yours"), back.stranded!.reason);
   const told = r.host.toastText!; // and so is the host, whose copy it is
   assert.ok(told.startsWith("Your copy of the game is older than C's") && told.includes('Reload the page'), told);
   assert.equal(names(r.host), 'AB');
@@ -1080,12 +1080,12 @@ test('a melee goes on without the only guest whose page still answers but plays 
   r.run(600);
   const stood = r.host.online!.hostTicks!.tick;
   r.run(600);
-  assert.ok(r.host.seating.crowd[1].lost);
+  assert.ok(r.host.seating.crowd[1].covered);
   assert.ok(r.host.online!.hostTicks!.tick > stood + 100, 'the computer flies for them');
   goOn();
   wait(3000);
   r.run(60);
-  assert.ok(!r.host.seating.crowd[1].lost);
+  assert.ok(!r.host.seating.crowd[1].covered);
   together(r);
 });
 
@@ -1278,10 +1278,10 @@ test('whoever is back in the middle of a melee says who they are now, and is flo
   r.settle();
   r.ends[0].drop();
   r.settle();
-  assert.ok(r.host.seating.crowd[2].lost, 'they look elsewhere as they get their seat');
+  assert.ok(r.host.seating.crowd[2].covered, 'they look elsewhere as they get their seat');
   back.hide(false);
   r.settle();
-  assert.deepEqual([names(r.host), r.host.seating.crowd[2].lost], ['ABZ', false]);
+  assert.deepEqual([names(r.host), r.host.seating.crowd[2].covered], ['ABZ', false]);
   r.run(60);
   together(r);
 });

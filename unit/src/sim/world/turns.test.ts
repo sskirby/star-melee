@@ -1,7 +1,7 @@
 // What happens together in a step: the order in which what had to wait is done.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterTurns } from '../../../../src/sim/world/turns.ts';
+import { onceAllHaveActed } from '../../../../src/sim/world/turns.ts';
 import { newTurns, settle, together } from '../../../../src/sim/world/turns.ts';
 import { duel } from '../arena.ts';
 
@@ -33,7 +33,7 @@ test('what one does to others waits until all have had their go', () => {
     done: string[] = [];
   together(w, () => {
     for (const name of ['first', 'second']) {
-      afterTurns(w, () => done.push(`${name} hits`));
+      onceAllHaveActed(w, () => done.push(`${name} hits`));
       done.push(`${name} moves`);
     }
   });

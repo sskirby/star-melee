@@ -1685,7 +1685,7 @@
     "whaleDistance": {
      "$ref": "#/definitions/NonNegative"
     },
-    "jumpDistance": {
+    "teleportDistance": {
      "$ref": "#/definitions/NonNegative"
     }
    },
@@ -1705,7 +1705,7 @@
     "whale",
     "tea",
     "spin",
-    "jump"
+    "teleport"
    ]
   },
   "ShipSignature": {

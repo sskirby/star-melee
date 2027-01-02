@@ -41,7 +41,7 @@ const PATROL_LEG = 3;
 function stepsFrom(c: Campaign, at: Hex): Hex[] {
   const gates = c.state.places.filter((p) => c.kindOf(p).gate),
     beside = gates.filter((g) => hexDistance(g, at) === 1);
-  return !beside.length || gates.some((g) => g.held)
+  return !beside.length || gates.some((g) => g.ours)
     ? c.near(at)
     : [...c.near(at), ...gates.filter((g) => !beside.includes(g)).flatMap((g) => c.near(g))];
 }
@@ -138,7 +138,7 @@ function patrolMoves(c: Campaign, p: Place, taken: string[]): Outcome | null {
     if (meets && p.after) return loseTo(c, p);
     if (!next) return null;
     const there = c.placeAt(next);
-    if (p.raid && there?.held && sameHex(next, p.goal!)) return retakePlace(c, there, p, taken);
+    if (p.raid && there?.ours && sameHex(next, p.goal!)) return retakePlace(c, there, p, taken);
     if (c.isTaken(next)) return null; // (the ark was there when it was seen)
     Object.assign(p, { row: next.row, col: next.col });
     if (p.after) c.uncover(p);
@@ -211,18 +211,18 @@ function sendRaiders(c: Campaign): void {
     ...from,
     kind: kind.id,
     name: kind.names[0],
-    held: false,
+    ours: false,
     guards,
     goal: { row: target.row, col: target.col },
     raid: true,
   });
 }
 
-/** The places held that nobody is on the way to, the nearest to the flagship first. */
+/** The places of ours that nobody is on the way to, the nearest to the flagship first. */
 function targets(c: Campaign): Place[] {
   const { places, flagship } = c.state;
   return places
-    .filter((p) => p.held && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p)))
+    .filter((p) => p.ours && !c.patrols.some((q) => q.raid && q.goal && sameHex(q.goal, p)))
     .sort((a, b) => hexDistance(a, flagship) - hexDistance(b, flagship));
 }
 
@@ -236,7 +236,7 @@ export function aim(c: Campaign): void {
   const hunt = wanted || c.hunted || state.alarm >= c.rules.patrols.huntFrom;
   for (const p of c.patrols) {
     if (p.after) continue; // (they know, see `look` in src/campaign/campaign.ts)
-    if (p.raid && c.placeAt(p.goal!)?.held) continue;
+    if (p.raid && c.placeAt(p.goal!)?.ours) continue;
     if (p.raid) {
       p.raid = false;
       p.goal = undefined;

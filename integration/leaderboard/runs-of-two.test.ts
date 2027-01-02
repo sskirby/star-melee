@@ -598,8 +598,8 @@ async function flownBySeanAndBen(): Promise<BareGame> {
   await settled(p);
   return p;
 }
-/** Ben has flown one with a player 1 who has no name, so that it is held. */
-async function heldWithBen(): Promise<BareGame> {
+/** Ben has flown one with a player 1 who has no name, so that it is kept. */
+async function keptWithBen(): Promise<BareGame> {
   const p = await openForTwo(1);
   p.game.coop.setPartnerName('Ben');
   flyCoopRun(p);
@@ -627,16 +627,16 @@ test("a run keeps player 2's name from when it began", async () => {
   assert.deepEqual(names(), [['Sean', 'Ben']]);
 });
 
-test("a run held for player 1's name has player 2's once it goes", async () => {
-  const p = await heldWithBen();
+test("a run kept for player 1's name has player 2's once it goes", async () => {
+  const p = await keptWithBen();
   p.game.setMyName('Sean');
   p.game.coop.send();
   await settled(p);
   assert.deepEqual(names(), [['Sean', 'Ben']]);
 });
 
-test("a run held for player 1's name has player 2's after a reload too", async (t) => {
-  const { page } = await heldWithBen(),
+test("a run kept for player 1's name has player 2's after a reload too", async (t) => {
+  const { page } = await keptWithBen(),
     p = await openGame({ saved: page.localStorage.all() });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   p.game.setMyName('Sean');
@@ -647,16 +647,16 @@ test("a run held for player 1's name has player 2's after a reload too", async (
   assert.deepEqual(names(), [['Sean', 'Ben']]);
 });
 
-test("a run that is only held doesn't count as sent", async () => {
-  const p = await heldWithBen();
+test("a run that is only kept doesn't count as sent", async () => {
+  const p = await keptWithBen();
   assert.equal(p.game.gauntlet.leaderboard.sent.wanted.length, 0);
 });
 
-test("a held run has player 2's name after another tab deleted the runs", async () => {
-  const p = await heldWithBen(),
-    { sent: secrets, held } = p.game.gauntlet.leaderboard;
+test("a kept run has player 2's name after another tab deleted the runs", async () => {
+  const p = await keptWithBen(),
+    { sent: secrets, unnamed } = p.game.gauntlet.leaderboard;
   secrets.write([]);
-  held.write([]);
+  unnamed.write([]);
   p.game.setMyName('Sean');
   p.game.coop.send();
   await settled(p);
@@ -805,7 +805,7 @@ test("a host's later name goes beside that of the guest who flew the run, whoeve
   assert.deepEqual(names(), [['Ann', 'Ben']]);
 });
 
-test("a run held for a name keeps the guest's", async (t) => {
+test("a run kept for a name keeps the guest's", async (t) => {
   const { p, game, fly } = await aboutToFly('');
   await fly();
   game.leaveOnline();

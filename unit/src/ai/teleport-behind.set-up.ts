@@ -1,4 +1,4 @@
-// When the computer pilot folds in behind an enemy, one row per decision.
+// When the computer pilot teleports in behind an enemy, one row per decision.
 import { byId } from '../sim/arena.ts';
 import {
   both,
@@ -31,12 +31,12 @@ function startingOut({ w }: Scene): void {
   w.time = 1;
 }
 
-export const FOLD_ROWS: Row[] = [
+export const BEHIND_ROWS: Row[] = [
   {
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'folds in behind a distant enemy',
+    decision: 'teleports in behind a distant enemy',
     press: enemyAt(800),
     leave: enemyAt(400),
   },
@@ -44,7 +44,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'does not fold in as the fight starts',
+    decision: 'does not teleport in as the fight starts',
     press: enemyAt(800),
     leave: both(enemyAt(800), startingOut),
   },
@@ -52,7 +52,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: "folds in only if its own drift, which the jump keeps, won't carry it off",
+    decision: "teleports in only if its own drift, which the teleport keeps, won't carry it off",
     press: both(enemyAt(800), drifting(60)),
     leave: both(enemyAt(800), drifting(-200)),
   },
@@ -68,7 +68,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'folds in to drift past an enemy, but not into its back',
+    decision: 'teleports in to drift past an enemy, but not into its back',
     press: both(enemyAt(800), enemyFacing(90), facing(90), drifting(290)),
     leave: both(enemyAt(800), drifting(290)),
   },
@@ -76,7 +76,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'does not fold in to fly right through an enemy',
+    decision: 'does not teleport in to fly right through an enemy',
     press: both(enemyAt(800), drifting(60)),
     leave: both(enemyAt(800), drifting(350)),
   },
@@ -92,7 +92,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'does not fold in on a course into the central body',
+    decision: 'does not teleport in on a course into the central body',
     press: both(enemyBeside(700, 90), facing(90), drifting(200)),
     leave: both(enemyBeside(700, 90), facing(90), drifting(-200)),
   },
@@ -100,7 +100,7 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'does not fold to a spot too near the central body, which would end somewhere random',
+    decision: 'does not teleport to a spot too near the central body, which would end somewhere random',
     press: both(enemyBeside(300, 180), facing(180)),
     leave: enemyBeside(300, 0),
   },
@@ -108,7 +108,8 @@ export const FOLD_ROWS: Row[] = [
     ship: byId('fold_navigator'),
     slot: 'secondary',
     type: 'teleport',
-    decision: "folds in only if it can turn the way the enemy faces before it lands, as the jump doesn't turn it",
+    decision:
+      "teleports in only if it can turn the way the enemy faces before it lands, as the teleport doesn't turn it",
     press: both(enemyAt(800), enemyFacing(80)),
     leave: both(enemyAt(800), enemyFacing(100)),
   },

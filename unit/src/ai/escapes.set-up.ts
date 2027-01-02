@@ -1,4 +1,4 @@
-// When the computer pilot blinks, jumps, rewinds or maneuvers, one row per decision.
+// When the computer pilot blinks, teleports, rewinds or maneuvers, one row per decision.
 import {
   both,
   crewLeft,
@@ -62,7 +62,7 @@ export const ESCAPE_ROWS: Row[] = [
     ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'jumps away from a close enemy when badly hurt',
+    decision: 'teleports away from a close enemy when badly hurt',
     press: both(enemyAt(250), crewLeft(0.3)),
     leave: both(enemyAt(250), crewLeft(0.6)),
   },
@@ -70,7 +70,7 @@ export const ESCAPE_ROWS: Row[] = [
     ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'jumps on just enough energy for it',
+    decision: 'teleports on just enough energy for it',
     press: both(enemyAt(250), crewLeft(0.3), energy(12)),
     leave: both(enemyAt(250), crewLeft(0.3), energy(11)),
   },
@@ -78,7 +78,7 @@ export const ESCAPE_ROWS: Row[] = [
     ship: byId('chrome_raider'),
     slot: 'secondary',
     type: 'teleport',
-    decision: 'jumps out of a fall',
+    decision: 'teleports out of a fall',
     press: falling(90),
     leave: enemyAt(400),
   },

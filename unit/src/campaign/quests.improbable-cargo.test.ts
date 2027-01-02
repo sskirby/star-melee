@@ -82,7 +82,7 @@ test('improbable cargo: after those fights there is still nothing to do for it',
 
 test('improbable cargo: held for 3 turns, it pays off, and the odd rules are over', () => {
   const { c, q } = oddFightsOver();
-  assert.equal(q.held, c.state.turn + 1);
+  assert.equal(q.keepUntil, c.state.turn + 1);
   assert.deepEqual(cameOfTurn(c), {
     ...nothing(),
     metal: 45,

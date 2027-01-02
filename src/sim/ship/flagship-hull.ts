@@ -18,7 +18,7 @@ export const HULL_REACH = 1.25;
 /** Seconds between two rams that hurt: the hull has many places to bump into. */
 const RAM_EVERY = 0.8;
 /** The shield is kept this many seconds from running out while there are escorts. */
-const HELD_UP = 1;
+const KEPT_UP = 1;
 
 /** How far the ship's hull reaches from its middle: for most, its radius. */
 export const hullReach = (s: Ship): number => (s.cfg.flagship ? s.cfg.flagship.size * HULL_REACH : s.r);
@@ -93,7 +93,7 @@ export function changePhase(world: World, s: Ship): void {
     { rage } = s.cfg.flagship!;
   if (f.phase === 1) {
     if (escortsLeft(world, s)) {
-      s.shield = Math.max(s.shield, HELD_UP);
+      s.shield = Math.max(s.shield, KEPT_UP);
       return;
     }
     f.phase = 2;

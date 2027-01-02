@@ -47,7 +47,7 @@ export class Rewatch {
   /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. */
   showHighlights(then: () => void, skipped: boolean): boolean {
     this.highlights = this.possible ? this.pickHighlights() : null;
-    if (!this.hasHighlights || skipped || !settings().highlights || this.g.parted) return false;
+    if (!this.hasHighlights || skipped || !settings().highlights || this.g.stranded) return false;
     countEvent('highlights');
     this.playHighlights(then, { again: false });
     return true;

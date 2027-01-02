@@ -23,8 +23,8 @@ const NEAR_MISS_MARGIN = 12;
 const DRONE_THREAT = 2;
 /** Defend ourselves when a shot is this many seconds from hitting: a shield or a stroke of improbability first... */
 export const SHIELD_WARNING = 0.3;
-/** ...a jump out of its way (or back in time) at the last moment, which is all it needs. */
-export const JUMP_WARNING = 0.2;
+/** ...a teleport out of its way (or back in time) at the last moment, which is all it needs. */
+export const TELEPORT_WARNING = 0.2;
 /** The enemy's beam is a threat when its nose is this near to pointing at us (or further off, if the beam sweeps or aims itself)... */
 const BEAM_THREAT_AIM = fromDegrees(10);
 /** ...and it is firing or charging already, or has the energy to and is ready within this many seconds. */

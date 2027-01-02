@@ -60,7 +60,7 @@ test('a charge held to the end plays its sound out', () => {
   assert.equal(synth.played[0].fadedAt, null);
 });
 
-/** A ship whose jump is spooling up, and heard doing so. */
+/** A ship whose teleport is spooling up, and heard doing so. */
 function spoolingUp() {
   const h = heard('chrome_raider', 'iron_swarm');
   h.s.energy = h.s.cfg.energy.max;
@@ -69,7 +69,7 @@ function spoolingUp() {
   return h;
 }
 
-test('a jump that comes off plays its spool-up out', () => {
+test('a teleport that comes off plays its spool-up out', () => {
   const h = spoolingUp();
   h.play(1);
   assert.equal(h.synth.played[0].fadedAt, null);
@@ -84,7 +84,7 @@ for (const [what, lose] of [
   ],
   ['the ship blowing up', (h: ReturnType<typeof heard>) => h.w.damageShip(h.s, 999)],
 ] as const)
-  test(`the spool-up of a jump that is lost to ${what} falls silent`, () => {
+  test(`the spool-up of a teleport that is lost to ${what} falls silent`, () => {
     const h = spoolingUp();
     lose(h);
     h.play(0.02);
@@ -226,7 +226,7 @@ for (const [what, cut] of [
     near(again.end - again.start, config.match.gate.openSeconds - 0.5, 0.03, 'for');
   });
 
-/** The three ships of a build-up: one whose beam charges, one that holds a charge, and one that spools up to jump. */
+/** The three ships of a build-up: one whose beam charges, one that holds a charge, and one that spools up to teleport. */
 type Builders = Fight['ships'];
 
 interface BuildUp {
@@ -258,7 +258,7 @@ const BUILD_UPS: BuildUp[] = [
     pressing: [{}, { primary: true }],
     left: (_w, [, shot]) => (shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined),
   },
-  { what: 'spool', pressing: [{}, {}, { secondary: true }], left: (_w, [, , jump]) => jump.spool?.t },
+  { what: 'spool', pressing: [{}, {}, { secondary: true }], left: (_w, [, , teleport]) => teleport.spool?.t },
   hazardOf('flare', 'star', 'calm'),
   hazardOf('jets', 'blackHole', 'calm'),
   hazardOf('firing jets', 'blackHole', 'warning'),
@@ -345,7 +345,7 @@ test('a build-up that a stall online has silenced is heard again for the time it
   }
 });
 
-test('a jump key held through one jump after another has each heard spooling up', () => {
+test('a teleport key held through one teleport after another has each heard spooling up', () => {
   const { s, synth, play } = heard('chrome_raider', 'iron_swarm');
   const spoolTime = (s.cfg.secondary as TeleportAbility).spoolTime!;
   for (let i = 0; i < 5; i++) {

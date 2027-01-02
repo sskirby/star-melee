@@ -3,7 +3,7 @@
 import type { ProjectileAbility, Slot } from '../../config/types.ts';
 import { isExposed, isLoose } from '../world/bodies.ts';
 import type { Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { endCloak } from '../ship/status.ts';
@@ -52,7 +52,7 @@ function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, c
   }
   const k = hc.maxTime > 0 ? charged / hc.maxTime : 1;
   const m = 1 + ((hc.maxMultiplier ?? 1) - 1) * k;
-  // (Let go of in the middle of a jump or a charging beam, only its first volley comes out.)
+  // (Let go of in the middle of a teleport or a charging beam, only its first volley comes out.)
   fireGun(world, s, ab, slot, {
     mult: m * endCloak(world, s) * statMultiplier(s, 'damageMultiplier'),
     size: Math.sqrt(m),
@@ -123,7 +123,7 @@ export function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbil
   world.emit({ type: 'pulse', x: s.x, y: s.y, radius, color: ab.color, look: 'plain' });
   world.emit({ type: 'ability', id: s.id, slot, ability: ab.type, look: ab.look });
   // (By the second round, projectiles let go to burst have burst.)
-  afterTurns(world, () => shredNear(world, s, radius), 2);
+  onceAllHaveActed(world, () => shredNear(world, s, radius), 2);
   return true;
 }
 

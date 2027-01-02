@@ -101,9 +101,9 @@ test('everyone reads once a match that a page which falls behind again and again
   assert.deepEqual(read(others), allThree('C is back.'));
   for (const g of others) g.toastText = null;
   fallBehind();
-  assert.ok(r.host.seating.crowd[2].lost);
+  assert.ok(r.host.seating.crowd[2].covered);
   catchUp();
-  assert.ok(!r.host.seating.crowd[2].lost);
+  assert.ok(!r.host.seating.crowd[2].covered);
   assert.deepEqual(read(others), allThree(null));
 });
 
@@ -222,7 +222,7 @@ test('whoever comes to watch later reads nothing of a player who was away alread
   r.watch(late, { token: 'token-e' });
   r.settle();
   assert.equal(late.state, 'playing');
-  assert.ok(late.seating.crowd[2].lost);
+  assert.ok(late.seating.crowd[2].covered);
   assert.equal(late.toastText, null);
 });
 
@@ -230,7 +230,7 @@ test('nobody reads that a player with no ship left looks elsewhere', async () =>
   const { r, c, others } = await watchedMelee();
   shootDownC(r);
   hide(r, c);
-  assert.ok(r.guest.seating.crowd[2].lost);
+  assert.ok(r.guest.seating.crowd[2].covered);
   assert.deepEqual(read(others), allThree(null));
 });
 
@@ -240,7 +240,7 @@ test('nobody reads that a player with no ship left is back', async () => {
   shootDownC(r);
   for (const g of others) g.toastText = null;
   hide(r, c, false);
-  assert.ok(!r.guest.seating.crowd[2].lost);
+  assert.ok(!r.guest.seating.crowd[2].covered);
   assert.deepEqual(read(others), allThree(null));
 });
 
@@ -262,7 +262,7 @@ test('everyone reads that a player with no ship left has left, and nothing of th
 
 test('news that makes no sense is not shown', async () => {
   const { r } = await watchedMelee();
-  r.guest.online!.receive({ type: 'away', who: 2, away: true, news: 'toString' });
-  assert.ok(r.guest.seating.crowd[2].lost);
+  r.guest.online!.receive({ type: 'covered', who: 2, covered: true, news: 'toString' });
+  assert.ok(r.guest.seating.crowd[2].covered);
   assert.equal(r.guest.toastText, null);
 });

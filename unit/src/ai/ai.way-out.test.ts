@@ -20,7 +20,7 @@ test('computer pilots of that side fly to it, and those of the other go on fight
 
 /**
  * A Dreadnought with its charge on and a Fold Navigator fly by their pilots to the way out for 90 steps, an enemy just behind
- * the Dreadnought: how far that one was from the gate before and is after, and whether the Navigator pressed to jump.
+ * the Dreadnought: how far that one was from the gate before and is after, and whether the Navigator pressed to teleport.
  */
 function fleeing() {
   const w = fight({
@@ -42,13 +42,13 @@ function fleeing() {
   w.useAbility(d, 'secondary');
   const pilots = [d, f].map((s) => new AIPilot(w, s));
   const start = w.arena.distance(d, gate);
-  let jumped = false;
+  let teleported = false;
   for (let i = 0; i < 90; i++) {
     const keys = pilots.map((p) => p.update());
-    jumped ||= !!keys[1].secondary;
+    teleported ||= !!keys[1].secondary;
     w.step(keys);
   }
-  return { w, d, gate, start, jumped };
+  return { w, d, gate, start, teleported };
 }
 
 test('a pilot that is leaving does not turn to ram an enemy', () => {
@@ -57,8 +57,8 @@ test('a pilot that is leaving does not turn to ram an enemy', () => {
   assert.ok(Math.abs(normAngle(d.angle - w.arena.bearing(d, gate))) < 0.6, 'nose to the gate');
 });
 
-test('a pilot that is leaving does not jump to behind an enemy', () => {
-  assert.equal(fleeing().jumped, false);
+test('a pilot that is leaving does not teleport to behind an enemy', () => {
+  assert.equal(fleeing().teleported, false);
 });
 
 /** A Fold Navigator and a partner against one enemy. */
@@ -74,21 +74,21 @@ function navigatorAgainstOne() {
   return w;
 }
 
-/** Does the Navigator's pilot press to jump, with the enemy in sight and looking away? */
-function jumps(w: ReturnType<typeof fight>) {
+/** Does the Navigator's pilot press to teleport, with the enemy in sight and looking away? */
+function teleports(w: ReturnType<typeof fight>) {
   const [f, , foe] = w.ships;
   put(f, -400, 1100, { angle: radians(0), energy: f.cfg.energy.max });
   put(foe, 400, 1100, { angle: radians(0), invuln: 0 });
   return new AIPilot(w, f).think().secondary;
 }
 
-test('a pilot jumps to behind an enemy that looks away', () => {
+test('a pilot teleports to behind an enemy that looks away', () => {
   const w = navigatorAgainstOne();
-  assert.equal(jumps(w), true);
+  assert.equal(teleports(w), true);
 });
 
-test('a pilot that is leaving does not jump to behind an enemy that looks away', () => {
+test('a pilot that is leaving does not teleport to behind an enemy that looks away', () => {
   const w = navigatorAgainstOne();
   callWayOut(w, 0);
-  assert.equal(jumps(w), false);
+  assert.equal(teleports(w), false);
 });

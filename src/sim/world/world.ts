@@ -144,8 +144,8 @@ export abstract class World {
   readonly holdOut?: HoldOut;
   readonly ambush?: AmbushPlan;
   /** What the fight is about, besides beating the others, is over with (src/sim/missions/task.ts), and the ships that are left only wait for its end. */
-  held = false;
-  /** While it is held: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/missions/tasks.ts says who wins). */
+  decided = false;
+  /** Once it is decided: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/missions/tasks.ts says who wins). */
   safeSide: number | null = null;
   /** The side that has called for a way out of the fight, and is on its way there (src/sim/gates/way-out.ts). */
   leaving: number | null = null;
@@ -168,7 +168,7 @@ export abstract class World {
   asteroids: Asteroid[] = [];
   /** Temporary gravity wells (singularity charges). */
   wells: Well[] = [];
-  /** Areas that linger: psionic storms, flak clouds, fire, and what a jump leaves (tears, ways back). */
+  /** Areas that linger: psionic storms, flak clouds, fire, and what a teleport leaves (tears, ways back). */
   zones: Zone[] = [];
   /** Light-wall segments laid behind a ship. */
   walls: Wall[] = [];

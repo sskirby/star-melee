@@ -219,7 +219,7 @@ test('two disruptors that a flak cloud shreds both go off', () => {
   assert.equal(blasts(w), 2);
 });
 
-test('a molecular disruptor shot down beside a ship destroys it before the jump it makes after its own shot', () => {
+test('a molecular disruptor shot down beside a ship destroys it before the teleport it makes after its own shot', () => {
   const w = new Fight(weightless, ['formic_breaker', 'nova_ascendant', 'umbral_weaver'].map(byId), { seed: 2 });
   const [formic, nova, weaver] = w.ships;
   put(formic, 150, 900);
@@ -248,5 +248,5 @@ test('a ship at the end of a long chain reaction is gone before the dive it make
   for (const y of [1030, 1095, 1160]) rest(talon, y);
   w.step([{}, { primary: true }, { primary: true, secondary: true }]);
   assert.equal(probe.alive, false);
-  assert.equal(eventsOf(w, 'blink').length, 0);
+  assert.equal(eventsOf(w, 'teleport').length, 0);
 });

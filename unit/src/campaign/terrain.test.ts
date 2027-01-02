@@ -53,7 +53,7 @@ function on(terrain: Terrain[], places: Partial<Place>[] = [], over: Partial<Cam
     from: at(4, 4),
     flagship: at(0, 12),
     terrain,
-    places: places.map((p) => ({ kind: 'spot', name: 'Spot', guards: [[]], held: false, ...at(0, 0), ...p })),
+    places: places.map((p) => ({ kind: 'spot', name: 'Spot', guards: [[]], ours: false, ...at(0, 0), ...p })),
   });
   uncoverOnly(c, (h) => hexDistance(h, at(4, 4)) <= shipped.ark.sight);
   return c;
@@ -372,7 +372,7 @@ test('a storm that has left the map comes in again on the other side, in the sam
 
 /** A gate at each end of a row, and a patrol at one end that is going to the other. */
 function gated() {
-  const gate = (kind: string, h: Hex, held = false): Partial<Place> => ({ kind, name: kind, guards: [[]], held, ...h });
+  const gate = (kind: string, h: Hex, ours = false): Partial<Place> => ({ kind, name: kind, guards: [[]], ours, ...h });
   const c = on([], [patrol(at(4, 11), at(4, 1)), gate('gate', at(4, 2)), gate('far-gate', at(4, 10))]),
     [ship, near, far] = c.state.places;
   return { c, ship, near, far };
@@ -389,20 +389,20 @@ test('patrols go in at one gate and come out at the other', () => {
 
 test("patrols can't use a gate that the ark holds", () => {
   const { c, ship, near } = gated();
-  near.held = true;
+  near.ours = true;
   assert.ok(wayOf(c, ship).length >= 9, 'the long way');
 });
 
 test("the ark can't go through from the gate that it doesn't hold", () => {
   const { c, near } = gated();
-  near.held = true;
+  near.ours = true;
   c.state.ark = at(4, 10);
   assert.equal(c.exit, null);
 });
 
 test('from the gate that it holds, the ark goes through to the other', () => {
   const { c, near, far } = gated();
-  near.held = true;
+  near.ours = true;
   c.state.ark = at(4, 2);
   const [through] = actionsAt(c, c.state.ark);
   assert.equal(through.label, 'Go through the gate');
@@ -701,7 +701,7 @@ test('raiders fly through a storm, so that the warning of them stays', () => {
   const c = on(
       [stormRound(at(4, 9))],
       [
-        { ...at(4, 6), held: true, visited: true },
+        { ...at(4, 6), ours: true, visited: true },
         { ...patrol(at(4, 9), at(4, 6)), raid: true },
       ],
     ),
@@ -728,7 +728,7 @@ test('a hidden ark still has to defend the place it hides at', () => {
   const held = on(
     [lies('nebula', at(4, 4))],
     [
-      { ...at(4, 4), held: true, visited: true },
+      { ...at(4, 4), ours: true, visited: true },
       { ...patrol(at(4, 5), at(4, 4)), raid: true },
     ],
   );
@@ -923,7 +923,7 @@ const names = (c: Campaign, h: Hex) => infoAt(c, h).facts.map(([what]) => what);
 const stormy = () =>
   on(
     [lies('nebula', at(4, 5)), { kind: 'storm', hexes: [at(4, 5), at(4, 6), at(0, 12)], heading: -1 }],
-    [{ ...at(4, 6), held: true, visited: true }],
+    [{ ...at(4, 6), ours: true, visited: true }],
   );
 const fightCard = shipped.quests.list.find((q) => q.steps.some((s) => s.fight))!;
 

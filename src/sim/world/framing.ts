@@ -93,7 +93,7 @@ function atMost(most: number, step: Point): Point {
 const zoomed = (h: number, to: number, k: number, cam: CameraConfig, dt: number): number =>
   clamp(h + (to - h) * k, h * exp(-cam.zoomSpeed * dt), h * exp(cam.zoomSpeed * dt));
 
-/** A ship that is further than this from where it was a frame ago has jumped there... */
+/** A ship that is further than this from where it was a frame ago has teleported there... */
 const LEAP = 20;
 /** ...but for this much for each second the frame took: more than a ship flies. */
 const LEAP_SPEED = 1500;
@@ -287,7 +287,7 @@ function heightToHold(
 /** The height of a view on its way to `to`, and to the one that it takes to `hold` the ships where it looks now. */
 function zoomedToHold(h: number, to: number, hold: number, k: number, cam: CameraConfig, dt: number): number {
   const height = zoomed(h, Math.max(to, hold), k, cam, dt);
-  // A ship about to leave the view, or one that has jumped out of it, can't wait for that.
+  // A ship about to leave the view, or one that has teleported out of it, can't wait for that.
   return hold > h ? Math.max(height, zoomedOut(h, hold, cam, dt)) : height;
 }
 
@@ -330,10 +330,10 @@ export class OwnView implements View {
   y = 0;
   h = 0;
   /** The ship it moved along with in the last frame (nothing: it did with the view of everyone), and where that was. */
-  private held: number | undefined;
+  private followed: number | undefined;
   private was: View = { x: 0, y: 0, h: 0 };
-  /** The player's own ship in a duel: where it was, and whether it has jumped out of view and the view is still catching up with it. */
-  private mine: (Place & { jumped: boolean }) | undefined;
+  /** The player's own ship in a duel: where it was, and whether it has teleported out of view and the view is still catching up with it. */
+  private mine: (Place & { teleported: boolean }) | undefined;
 
   /**
    * Look at the view of everyone (`all`), staying with the player's `own` ship (nothing, for one who only watches: then it is all of it). In a duel (no `crowd`) it is
@@ -351,7 +351,7 @@ export class OwnView implements View {
       snap = dt === 'at once',
       k = shareMoved(cam, dt),
       height = ship ? Math.min(all.h, cam.maxViewHeight) : all.h;
-    const same = !snap && ship?.id === this.held;
+    const same = !snap && ship?.id === this.followed;
     if (snap || !this.h) this.h = height;
     // The view of everyone zooms as it should already: whoever sees that keeps up with it.
     else
@@ -360,9 +360,9 @@ export class OwnView implements View {
         zoomed(!ship && same ? (this.h * height) / this.was.h : this.h, height, k, cam, dt),
       );
     // How far off the middle of its own view the ship may be. Within that, the view is the middle of `all`.
-    // In a duel a ship that has jumped far out of view is brought well into it, and quickly. (After a short jump, zooming out does.)
-    const jumped = !snap && !!own && !crowd && this.isCatchingUp(arena, own, cam, aspect, dt);
-    const room = roomIn(this.h, aspect, (own?.r ?? 0) + (crowd || jumped ? cam.margin : 0));
+    // In a duel a ship that has teleported far out of view is brought well into it, and quickly. (After a short teleport, zooming out does.)
+    const teleported = !snap && !!own && !crowd && this.isCatchingUp(arena, own, cam, aspect, dt);
+    const room = roomIn(this.h, aspect, (own?.r ?? 0) + (crowd || teleported ? cam.margin : 0));
     const from = ship ?? all,
       along = same && (!ship || flew(arena, this.was, ship, dt)) ? this.was : from;
     let at = { x: arena.dx(along, this), y: arena.dy(along, this) },
@@ -370,23 +370,23 @@ export class OwnView implements View {
       fastest = cam.swingSpeed;
     if (ship) {
       to = middleNear(arena, ship, all, room);
-      at = broughtBack(at, room, k); // (a ship that has jumped out of that room is soon back in it)
+      at = broughtBack(at, room, k); // (a ship that has teleported out of that room is soon back in it)
     } else if (own) {
       to = shiftToShow(arena, all, own, room, at);
       fastest *= DUEL_SWING;
       const left = hypot(to.x - at.x, to.y - at.y);
-      if (jumped) fastest = Math.max(fastest, left * cam.followSpeed);
-      this.mine = { id: own.id, x: own.x, y: own.y, jumped: jumped && left > 1 };
+      if (teleported) fastest = Math.max(fastest, left * cam.followSpeed);
+      this.mine = { id: own.id, x: own.x, y: own.y, teleported: teleported && left > 1 };
     }
     const past = { x: to.x - at.x, y: to.y - at.y },
       step = snap ? past : atMost(fastest * dt, past);
     this.x = arena.shortX(from.x + at.x + step.x);
     this.y = arena.shortY(from.y + at.y + step.y);
-    this.held = ship?.id;
+    this.followed = ship?.id;
     this.was = { x: from.x, y: from.y, h: height };
   }
 
-  /** Whether the player's ship has jumped out of view since the last frame, or did before that and the view isn't there yet. */
+  /** Whether the player's ship has teleported out of view since the last frame, or did before that and the view isn't there yet. */
   private isCatchingUp(
     arena: Arena,
     own: Point & { id: number },
@@ -397,7 +397,7 @@ export class OwnView implements View {
     const { mine } = this;
     if (mine?.id !== own.id) return false;
     return (
-      mine.jumped ||
+      mine.teleported ||
       (!flew(arena, mine, own, dt) &&
         (Math.abs(arena.dx(this, own)) > (this.h * aspect) / 2 + cam.margin ||
           Math.abs(arena.dy(this, own)) > this.h / 2 + cam.margin))
@@ -440,7 +440,7 @@ function shiftToShow(arena: Arena, all: Point, own: Point, room: Point, at: Poin
 export const isCrowd = (world: Pick<World, 'ships'>): boolean => world.ships.length > 2;
 
 /** What the camera of whoever flies for `seat` stays with: their ship while the camera has it in view (framed), or the gate their next one comes through. */
-export function heldBy(world: FramedWorld, seat: number): Framed | undefined {
+export function followedBy(world: FramedWorld, seat: number): Framed | undefined {
   const ship = world.ships.find((s) => s.player === seat),
     gate = world.gates.find((g) => g.player === seat && g.t > 0 && !g.exit);
   return framed(world).find((f) => f.id === ship?.id || f.id === gate?.id);

@@ -197,7 +197,7 @@ async function bobLeft(): Promise<Room> {
 
 test("a guest who leaves is named in what the host is told, and their name doesn't stay with the seat", async () => {
   const r = await bobLeft();
-  assert.equal(r.host.parted!.reason, 'Bob left the game.');
+  assert.equal(r.host.stranded!.reason, 'Bob left the game.');
   assert.deepEqual(guestNamed(r), ['', '']);
 });
 

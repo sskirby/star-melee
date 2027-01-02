@@ -34,7 +34,7 @@ export interface Channel {
   /** Host: someone joined after the other player. Return false to turn them away. */
   onSpectator?: ((ch: Channel) => boolean) | null;
   /**
-   * Host: the other player is gone, so hang up on them and give the seat to whoever joins next. Says whether
+   * Host: the other player is lost for good, so hang up on them and give the seat to whoever joins next. Says whether
    * they can: the state of our link to the matchmaking server, which the room code lives on.
    */
   freeSeat?: () => BrokerState;
@@ -45,12 +45,12 @@ export interface Channel {
   /** Guest: the host kept our seat, in a match we were lost from. It sends us that next. */
   readonly back?: boolean;
   /** Host: the guest is lost in the middle of a match, so hang up, but give the seat to nobody but them (their token: `token`, if they had it from this host's page before a reload). Else as freeSeat. */
-  holdSeat?: (token?: string) => BrokerState;
+  keepSeat?: (token?: string) => BrokerState;
   /** Host: hang up on the guest, and give the seat to nobody: whoever joins from now on comes through onSpectator, that guest too. Says as freeSeat, which opens the seat again. */
   closeSeat?: () => BrokerState;
   /** Host: the link to the matchmaking server, which the room code lives on. */
   readonly broker?: BrokerState;
-  /** Host: the guest asks for its seat again though it still has it. Say whether it was lost, unnoticed until now, and the seat is held for it (holdSeat). */
+  /** Host: the guest asks for its seat again though it still has it. Say whether it was lost, unnoticed until now, and the seat is kept for it (keepSeat). */
   onReturn?: () => boolean;
 }
 
@@ -493,7 +493,7 @@ export class NetLink implements Channel {
     return this.#hangUp();
   }
 
-  holdSeat(token = this.token): BrokerState {
+  keepSeat(token = this.token): BrokerState {
     this.token = token;
     this.kept = true;
     return this.#hangUp();
@@ -501,7 +501,7 @@ export class NetLink implements Channel {
 
   closeSeat(): BrokerState {
     this.token = '';
-    return this.holdSeat();
+    return this.keepSeat();
   }
 
   /** Host: nothing more to or from the guest, whose seat is empty. */

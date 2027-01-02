@@ -8,7 +8,7 @@ import { radians } from '../../../../src/maths/angles.ts';
 import type { Part, Platform, Ship, ProjectileSpec } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { BeamAbility, ShipConfig } from '../../../../src/config/types.ts';
-import { foldSpot, jump } from '../../../../src/sim/abilities/teleport.ts';
+import { spotBehind, teleport } from '../../../../src/sim/abilities/teleport.ts';
 import { latchTo } from '../../../../src/sim/drone/boarding.ts';
 import { partReach } from '../../../../src/sim/turn/flagship.ts';
 import { banks } from '../../../../src/sim/projectile/bouncing.ts';
@@ -266,25 +266,25 @@ test('a shot that goes through asteroids banks off it', () => {
   assert.deepEqual([banks(shot, well), banks(shot, stillAsteroid(w, 0, 0, 20))], [true, false]);
 });
 
-test('no jump lands on it behind an enemy', () => {
+test('no teleport lands on it behind an enemy', () => {
   const { w, s, well } = scene('paradox_box');
-  assert.equal(foldSpot(w, s, { x: well.x + 200, y: well.y }, radians(0), 200), null);
+  assert.equal(spotBehind(w, s, { x: well.x + 200, y: well.y }, radians(0), 200), null);
 });
 
-/** Where the ship's jump to somewhere at random takes it from (0, 400), with the same random numbers each time. */
-function randomJump(w: Fight, s: Ship) {
+/** Where the ship's teleport to somewhere at random takes it from (0, 400), with the same random numbers each time. */
+function randomTeleport(w: Fight, s: Ship) {
   w.rng.state = 7;
   Object.assign(s, { x: 0, y: 400 });
-  jump(w, s, { destination: 'random', color: '#ffffff' }, ability(byId('fold_navigator'), 'secondary', 'teleport'));
+  teleport(w, s, { destination: 'random', color: '#ffffff' }, ability(byId('fold_navigator'), 'secondary', 'teleport'));
   return { x: s.x, y: s.y };
 }
 
-test('a jump to somewhere at random does not land on it', () => {
+test('a teleport to somewhere at random does not land on it', () => {
   const { w, s, t, well } = scene('paradox_box');
-  // Where the jump goes, it doesn't once a singularity is there.
-  const at = randomJump(w, s);
+  // Where the teleport goes, it doesn't once a singularity is there.
+  const at = randomTeleport(w, s);
   Object.assign(well, at);
-  assert.ok(w.arena.distance(randomJump(w, s), at) > CORE + s.r);
+  assert.ok(w.arena.distance(randomTeleport(w, s), at) > CORE + s.r);
   assert.equal(t.alive, true);
 });
 

@@ -3,7 +3,7 @@
 import { FULL_TURN, radians } from '../../maths/angles.ts';
 import { hullId, isLoose, oncePerHull } from '../world/bodies.ts';
 import type { HitBy, Projectile, Target, Zone } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { shootDown, hitByProjectile } from './hits.ts';
@@ -135,7 +135,7 @@ export function burstFlak(world: World, p: Projectile): void {
 export function openWell(world: World, p: Projectile): void {
   const w = p.well!;
   p.alive = false;
-  afterTurns(world, () =>
+  onceAllHaveActed(world, () =>
     world.add(world.wells, {
       id: world.nextId++,
       kind: 'well',

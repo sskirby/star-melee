@@ -475,7 +475,7 @@ for (const what of ['hit', 'deflect', 'impact'] as const)
     assert.equal(sparks.filter((x) => Math.abs(x - tip.x) < 0.1).length, 2, `${sparks}`);
   });
 
-test('a beam is drawn to where its target was when it fired, though that has jumped away since', async () => {
+test('a beam is drawn to where its target was when it fired, though that has teleported away since', async () => {
   const { w, r } = await fighting(['ragnarok_ark', 'chrome_raider']),
     [s, t] = w.ships;
   put(s, 500, 540, { angle: radians(0) });

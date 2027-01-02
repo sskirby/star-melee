@@ -6,7 +6,7 @@ import type { Radians } from '../../maths/angles.ts';
 import { exp, hypot } from '../../maths/trig.ts';
 import { kick } from '../space/motion.ts';
 import type { Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { hasEnergyFor, refuse } from '../ship/energy.ts';
 import { statMultiplier } from '../ship/engine.ts';
@@ -52,7 +52,7 @@ const canRestart = (world: World, s: Ship, ab: ChannelAbility): boolean =>
 
 /** A held beam burns whatever is in front of the ship, as long as it is held. One that tracks (trackArc) swings to stay on an enemy there. */
 function burn(world: World, s: Ship, ab: ChannelAbility): void {
-  if (s.cloak > 0) afterTurns(world, () => decloak(world, s));
+  if (s.cloak > 0) onceAllHaveActed(world, () => decloak(world, s));
   const whole = payOutDamage(world, s, ab);
   const { type: _, ...beam } = ab;
   s.channelAim = trackedTarget(world, s, ab)?.aim ?? radians(0);
@@ -100,7 +100,7 @@ function tractor(world: World, s: Ship, ab: ChannelAbility): void {
   if (d > ab.range || d < s.r + t.r + 5) return;
   s.tractorTarget = t;
   const { vx, vy } = t;
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     // Stasis web: the target loses speed as if it flew through syrup.
     if (ab.drag) kick(t, vx, vy, exp(-ab.drag * world.dt) - 1);
     if (!ab.pullForce) return;

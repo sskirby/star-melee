@@ -19,7 +19,7 @@ import { kick, pointAheadAndLeft } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
 import { countActive } from '../world/bodies.ts';
 import type { Projectile, Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { swing } from '../ship/gear.ts';
 import { visibleHomingTarget } from '../ship/targets.ts';
@@ -225,7 +225,7 @@ function recoil(world: World, s: Ship, projectiles: readonly Projectile[], ab: P
     y += sin(angle);
   }
   const push = (ab.recoil! * ab.mass! * ab.speed) / s.mass;
-  afterTurns(world, () => kick(s, x, y, -push));
+  onceAllHaveActed(world, () => kick(s, x, y, -push));
 }
 
 /** Transporter: the projectile appears right next to the enemy, drifting along with it. */
@@ -247,7 +247,7 @@ export function beamIn(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
     lifetime,
     noFriendly: true,
   });
-  world.emit({ type: 'blink', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
+  world.emit({ type: 'teleport', id: s.id, fromX: s.x, fromY: s.y, x: p.x, y: p.y, color: ab.color, by: ab });
 }
 
 /** How long a projectile of this ability lasts if the ship fires it now (0 = until something destroys it): a transformed mode can change that. */

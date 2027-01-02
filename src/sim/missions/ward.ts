@@ -70,17 +70,18 @@ export function placeWard(world: World, { side, spec, look }: WardPlan): void {
 
 /** It was there to be protected, and it is gone, not by its own jump. */
 export function wardLost(world: World): boolean {
-  return !!world.ward && !world.wards.length && !world.held;
+  return !!world.ward && !world.wards.length && !world.decided;
 }
 
 /** One step of what there is to protect: asteroids strike it, more are sent at it, and it jumps away once it has been protected. */
 export function advanceWards(world: World): void {
   for (const w of world.wards) {
-    if (world.held) {
+    if (world.decided) {
       jump(world, w);
       continue;
     }
-    for (const a of world.solidAsteroids()) if (w.alive && !a.held && world.arena.touching(a, w)) strike(world, w, a);
+    for (const a of world.solidAsteroids())
+      if (w.alive && !a.carried && world.arena.touching(a, w)) strike(world, w, a);
     if (!w.alive || world.endTimer !== null) continue;
     w.next -= world.dt;
     if (w.next <= 0) w.next += sendAsteroid(world, w) ? lerp(...w.spec.rocks.every, share(world)) : TRY_AGAIN;

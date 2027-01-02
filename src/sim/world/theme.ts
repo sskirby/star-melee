@@ -162,9 +162,9 @@ function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () 
   // With no belt set up, or no room for one between the central body and this arena's edges, there's only the shower.
   if (layout === 'shower' || !belt || smallest > largest)
     return { layout: 'shower', heading: radians(roll() * FULL_TURN) };
-  const held = (r: number) => Math.min(Math.max(r, smallest), largest);
-  const lo = held(belt.radius[0]),
-    hi = held(belt.radius[1]);
+  const within = (r: number) => Math.min(Math.max(r, smallest), largest);
+  const lo = within(belt.radius[0]),
+    hi = within(belt.radius[1]);
   return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
 }
 

@@ -439,7 +439,7 @@ test('no highlights are played once the opponent has left', async () => {
   game.startMatch({ seed: 1 });
   p.tick(200);
   crashIntoThePlanet(game.world!, 1);
-  game.parted = { reason: 'They left.' };
+  game.stranded = { reason: 'They left.' };
   playToResult(game);
   assert.ok(p.shows('over'));
 });

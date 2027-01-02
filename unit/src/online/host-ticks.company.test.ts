@@ -108,7 +108,7 @@ test('the match does not wait for a guest who gives up before it begins', () => 
   const { host, still, play } = company(3);
   still.add(2);
   play(1);
-  host.leave(2);
+  host.cover(2);
   play(1);
   assert.ok(host.tick > 80);
 });
@@ -375,7 +375,7 @@ for (const [how, pause] of [
     const { h, ticks, play } = hosting(3);
     h.onLeftBehind = () => pause(h);
     play(1300);
-    assert.equal(h.guests[1].gone, true);
+    assert.equal(h.guests[1].covered, true);
     assert.equal(h.paused, true);
     assert.deepEqual(
       ticks,
@@ -488,7 +488,7 @@ test("the host's pause as its page is back comes after the keys of every guest, 
     upToNow(2, 0);
     hear(2, Array(50).fill(0));
     h.pauseAgain();
-    if (leaves) h.leave(2);
+    if (leaves) h.cover(2);
     const from = h.tick;
     while (!h.paused) play(1);
     assert.equal(h.tick - from, leaves ? 1 : 52);
@@ -498,12 +498,12 @@ test("the host's pause as its page is back comes after the keys of every guest, 
 test('the match can be paused for a guest who has left, or leaves with that very tick', () => {
   const late = hosting(3);
   late.play(1199);
-  assert.equal(late.h.guests[1].gone, false);
+  assert.equal(late.h.guests[1].covered, false);
   late.h.pauseFor(2);
-  assert.deepEqual([late.h.guests[1].gone, late.h.paused, late.h.pausedBy], [true, true, 2]);
+  assert.deepEqual([late.h.guests[1].covered, late.h.paused, late.h.pausedBy], [true, true, 2]);
   const { h, play } = hosting(3);
   play(10);
-  h.leave(2);
+  h.cover(2);
   h.pauseFor(2);
   assert.deepEqual([h.paused, h.pausedBy], [true, 2]);
 });
@@ -554,5 +554,5 @@ test('in a duel the guest holds its keys however long nothing new comes, and is 
   hear(1, Array(2000).fill(0), from); // far ahead, and then silence
   untilItWaits(h);
   assert.equal(h.tick - from, 1199);
-  assert.equal(h.guests[0].gone, false);
+  assert.equal(h.guests[0].covered, false);
 });

@@ -127,7 +127,7 @@ const FIELDS: Record<FieldName, boolean> = {
   over: true,
   winner: true,
   endTimer: true,
-  held: true,
+  decided: true,
   safeSide: true,
   leaving: true,
   towedBy: true,

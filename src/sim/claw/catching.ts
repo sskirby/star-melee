@@ -46,7 +46,7 @@ function turnBackAtStructures(world: World, claws: Projectile[]): void {
 function grabCargo(world: World, claws: Projectile[]): void {
   const { arena } = world;
   for (const c of everyCargo(world)) {
-    if (!c.alive || c.held || !isWhole(c)) continue; // (it is still arriving, or leaving)
+    if (!c.alive || c.carried || !isWhole(c)) continue; // (it is still arriving, or leaving)
     let by: Projectile | null = null;
     for (const p of claws) {
       if (arena.touching(p, c) && (!by || arena.distance(p, c) < arena.distance(by, c))) by = p;

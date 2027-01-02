@@ -225,8 +225,8 @@ export class MeleeMode extends GameMode {
 }
 
 /** How the two teams' goal went, for the reports. */
-function goalEnding({ held, winner }: World, { kind, attackers }: GoalChoice): string {
-  if (!held) return 'fleet-lost';
+function goalEnding({ decided, winner }: World, { kind, attackers }: GoalChoice): string {
+  if (!decided) return 'fleet-lost';
   const { attackersWon, attackersLost } = GOALS[kind].ending;
   return winner === attackers ? attackersWon : attackersLost;
 }

@@ -124,4 +124,4 @@ export const EMPTY_INPUT: Readonly<Input> = Object.freeze({
   secondary: false,
 });
 
-export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind jumps back to
+export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind teleports back to

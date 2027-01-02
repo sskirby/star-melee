@@ -102,18 +102,18 @@ function whirlOn(world: World, p: Projectile): void {
 
 /** Once everything has moved: put each claw that holds a ship on its hull, each that whirls on its circle, and the cargo where its claw is. */
 export function moveClaws(world: World): void {
-  if (!world.projectiles.some((p) => p.tether) && !everyCargo(world).some((c) => c.held)) return;
+  if (!world.projectiles.some((p) => p.tether) && !everyCargo(world).some((c) => c.carried)) return;
   const claws = placeClaws(world);
-  const cargo = everyCargo(world).filter((c) => c.alive && c.held);
+  const cargo = everyCargo(world).filter((c) => c.alive && c.carried);
   const rows = rowsOf(cargo);
   for (const c of cargo) {
-    const p = claws.get(c.held!.by);
+    const p = claws.get(c.carried!.by);
     if (!p) {
       dropCargo(world, c);
       continue;
     }
     // What it met on the way home swings out behind the claw, clear of the ship, one thing beside the other.
-    if (!c.held!.firm && !p.grip) swingBehind(c, placeInRow(rows, p.id, c.r), SETTLE * world.dt);
+    if (!c.carried!.firm && !p.grip) swingBehind(c, placeInRow(rows, p.id, c.r), SETTLE * world.dt);
     carry(world, p, c);
     if (isHome(world, p, c)) bringIn(world, p, c);
   }

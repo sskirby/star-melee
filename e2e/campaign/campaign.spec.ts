@@ -1195,7 +1195,7 @@ async function callsAndQuestsHaveMarks(page: Page): Promise<void> {
     const { state } = g.campaign.run!;
     state.places = [
       { ...state.places[0], kind: 'call' },
-      { row: 2, col: 9, kind: 'patrol', name: 'Patrol', guards: [['iron_swarm']], held: false },
+      { row: 2, col: 9, kind: 'patrol', name: 'Patrol', guards: [['iron_swarm']], ours: false },
     ];
     state.quests = [{ id: 'lifeboat', step: 0, at: { row: 2, col: 9 }, until: 9 }];
   });
@@ -1226,7 +1226,7 @@ const tapBesideARestingFinger = (button: Locator) =>
 async function aQuestWithoutAPlaceShowsTheArk(page: Page, ark: Hex): Promise<void> {
   await changeGame(page, (g) => {
     g.campaign.run!.state.quests = [
-      { id: 'improbable-cargo', ship: 'golden_improbability', step: 0, at: { row: 2, col: 9 }, until: 9, held: 9 },
+      { id: 'improbable-cargo', ship: 'golden_improbability', step: 0, at: { row: 2, col: 9 }, until: 9, keepUntil: 9 },
     ];
   });
   await tickUntil(page, async () => (await brightness(page, { row: 2, col: 9 })) < 90);

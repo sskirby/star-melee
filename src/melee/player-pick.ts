@@ -19,10 +19,10 @@ export interface PlayerPick extends Fleet {
   sideBefore?: number;
   /** Melees: the row of the column that this player's keys are on: 0 the budget, 1 the first ship, ... (teamRow). Never sent online. */
   row?: number;
-  /** Melees: what they call themselves, whether their page is out of sight, and whether they were lost in the middle of the match, so that the computer flies for them. */
+  /** Melees: what they call themselves, whether their page is out of sight, and whether the computer flies for them meanwhile. */
   name?: string;
   away?: boolean;
-  lost?: boolean;
+  covered?: boolean;
   /** Online: this player waits for the match to start. (A local one starts at once, for everyone.) */
   ready?: boolean;
   /** How this column's ship list is sorted, and what was typed to filter it. Only this browser's view of it: never sent online. */

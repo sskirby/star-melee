@@ -3,18 +3,18 @@
 import { abilityOfType } from '../../config/abilities/index.ts';
 import type { Color, StatusConfig } from '../../config/types.ts';
 import type { Ship, Target } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, endAll, isGuarded } from './hull.ts';
 
 /** An attack takes the ship's cloak off, if it has one on, and hits this many times as hard for coming out of it. */
 export function endCloak(world: World, s: Ship): number {
   if (!(s.cloak > 0)) return 1;
-  afterTurns(world, () => decloak(world, s)); // for the enemy, it is hidden until it has fired
+  onceAllHaveActed(world, () => decloak(world, s)); // for the enemy, it is hidden until it has fired
   return abilityOfType(s.cfg, 'cloak')?.firstShotMultiplier ?? 1;
 }
 
-/** Stop firing: on a cloak, a jump or a charging beam, and when it shuts down or dies. */
+/** Stop firing: on a cloak, a teleport or a charging beam, and when it shuts down or dies. */
 export function endSalvos(s: Ship): void {
   s.salvo.primary = s.salvo.secondary = null;
 }

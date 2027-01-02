@@ -79,7 +79,7 @@ export class AsteroidView implements EntityView<Asteroid> {
 
   /** It tumbles, but not in the jaws of a claw: there it turns only as the claw does. */
   private tumble(e: Asteroid, world: World, frameDt: number): void {
-    const claw = e.held && world.projectiles.find((p) => p.id === e.held!.by);
+    const claw = e.carried && world.projectiles.find((p) => p.id === e.carried!.by);
     if (!claw) this.obj.rotateOnAxis(this.spin, this.spinRate * frameDt);
     else if (this.clawAngle !== undefined) this.obj.rotateOnWorldAxis(UP, normAngle(claw.angle - this.clawAngle));
     this.clawAngle = claw?.angle;

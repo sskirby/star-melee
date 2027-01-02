@@ -15,21 +15,21 @@
 // When the guest leaves, the room stays: the host goes back to the dialog, which shows the same
 // code, and the spectators to the picker, until someone joins and takes the seat, or a spectator
 // asks for it ('sit'): their page then joins again by itself, as a guest. Each guest gets a session of its own on the host, made when the
-// one before left (guestLeft), so nothing of the last game reaches the next. When the host leaves,
+// one before quit (loseGuestForGood), so nothing of the last game reaches the next. When the host leaves,
 // everyone's game is over.
 //
 // A fight or its result stays on screen when the other side goes (Game.stayBehind), until the player moves
 // on. The host's room is open again meanwhile: whoever joins finds it in the picker, or on the result screen.
 //
 // A guest whose page reloads, or whose connection is lost, in the middle of a match gets the match back. The host
-// stops where it is and keeps their seat for a while (hold); their page joins again, by the invite link in its address
+// stops where it is and keeps their seat for a while (waitForReturn); their page joins again, by the invite link in its address
 // or by itself (OnlineLobby.comeBack), with the token it first had the seat with (choices.ts); and once it plays with the host's
 // config it gets the match as it stands (sendGame), just as a spectator would, and both go on from there, paused.
 //
 // A host whose page reloads gets the room back, and the match in it. As it closes, the page keeps what a guest who is back would be
 // sent (savedGame); the next one opens the room with the same code, plays on from that (restore), and holds the guest's seat as above.
 // The others can't tell a reload from a closed tab, so they try to join again for as long as a guest's seat would be kept
-// (hostGone). So do spectators who lose touch, at any time; they ask only to watch, so that they never get the seat by it.
+// (hostLost). So do spectators who lose touch, at any time; they ask only to watch, so that they never get the seat by it.
 //
 // A player whose page goes out of sight says so ('away'), and the match pauses until both are back and one of them resumes.
 //
@@ -37,7 +37,7 @@
 // plays from what a spectator gets: the picker ('view', which says whose seat is whose) and each match ('match'). Nobody is waited for,
 // so none of what is said above about lost guests, or pages out of sight but the host's, goes for them.
 //
-// Gauntlets for two (src/gauntlet/coop.ts), and what happens in them when a player is gone: src/online/online-gauntlet.ts.
+// Gauntlets for two (src/gauntlet/coop.ts), and what happens in them when a player is lost: src/online/online-gauntlet.ts.
 //
 // Config: the host's tweaks are the session's. Whoever's config differs gets
 // them on arrival ('tweaks'), and everyone gets them again whenever the host
@@ -113,7 +113,7 @@ import {
   type SentView,
 } from './received-checks.ts';
 import { roleOf, type StepName } from './online-log.ts';
-import { HeldSeat } from './held-seat.ts';
+import { KeptSeat } from './kept-seat.ts';
 import { isTakeoverNews, newsLine, type TakeoverNews } from './takeover-news.ts';
 import { OnlineGauntlet } from './online-gauntlet.ts';
 import { MeleeRoom, START_PATIENCE, checkSeats, type SavedSeat } from './melee.ts';
@@ -156,8 +156,8 @@ interface SavedGame {
   last?: DuelResult;
   since?: [number, number][];
   pick?: number | null;
-  /** ...how the guest had left it, if they had (hold)... */
-  goneFor?: string;
+  /** ...why the guest had quit, if they had (waitForReturn)... */
+  whyQuit?: string;
   /** ...under which protocol and config it is played... */
   v?: number;
   config?: string;
@@ -250,7 +250,7 @@ export class OnlineSession {
   private expected = '';
   /** Host: we are going back to a match from before a reload, which has been counted. */
   restoring = false;
-  /** Host, in a melee: whoever was at the other end of `link` has gone. The room goes on without them. */
+  /** Host, in a melee: whoever was at the other end of `link` is lost. The room goes on without them. */
   linkLost = false;
   /** In a melee, a guest's page: the picker as it is since the match we still play was over for the host. */
   nextView: Came<'view'> | null = null;
@@ -302,7 +302,7 @@ export class OnlineSession {
   spectators: Spectator[] = [];
   /** Host and spectators: the other player left, and the host waits for someone else to take the seat. */
   waiting = false;
-  /** Spectator: we have seen the host's picker before, so somebody who is gone now has left since. */
+  /** Spectator: we have seen the host's picker before, so somebody who isn't there now has quit since. */
   viewed = false;
   /** Host: performance.now() when the free seat was last offered to a spectator. */
   seatOffered = -Infinity;
@@ -327,10 +327,10 @@ export class OnlineSession {
   names: string[] = ['', ''];
   /** The players of the fight on screen still have their seats, so a new name is for that fight too. */
   samePlayers = false;
-  /** Host: the guest went in the middle of the match (hold), and this is how that stands. Null once they have the match again. */
-  seat: HeldSeat | null = null;
+  /** Host: the guest was lost in the middle of the match (waitForReturn), and this is how that stands. Null once they have the match again. */
+  seat: KeptSeat | null = null;
   /** Spectator: the host waits for a guest who was lost. */
-  absent = false;
+  guestLost = false;
   /** The match goes on after a guest was lost, and nobody has resumed it yet. */
   resumed = false;
   /** The release the other player named, if it isn't ours: one of us came back to the match with another copy of the game. */
@@ -408,7 +408,7 @@ export class OnlineSession {
   }
 
   /** This session is over for us: we left the game, or the other side did. */
-  get gone(): boolean {
+  get isOver(): boolean {
     return this.closed || this.game.online !== this;
   }
 
@@ -460,14 +460,14 @@ export class OnlineSession {
     return this.seat?.noWayBack(this.opponent) ?? '';
   }
 
-  /** Host: where the guest is who was lost in the middle of the match: 'gone', or 'back' in their seat but without the match yet. */
-  get absence(): 'gone' | 'back' | null {
+  /** Host: where the guest is who was lost in the middle of the match: 'lost', or 'back' in their seat but without the match yet. */
+  get lostGuest(): 'lost' | 'back' | null {
     return this.seat?.guest ?? null;
   }
 
-  /** Whom the match waits for: a guest who is gone, unless the computer flies for them. */
-  get awaited(): 'gone' | 'back' | null {
-    return this.gauntlet.covered ? null : this.absence;
+  /** Whom the match waits for: a guest who is lost, unless the computer flies for them. */
+  get awaited(): 'lost' | 'back' | null {
+    return this.gauntlet.covered ? null : this.lostGuest;
   }
 
   /** A match is under way (or we are back for one, and have yet to get it): a guest lost now has something to come back to. */
@@ -555,14 +555,14 @@ export class OnlineSession {
     this.sayHello();
     if (!this.sayName() && isPlayer(this.me)) this.link.send({ type: 'name', who: this.me, name: this.game.myName }); // (new to this one, if not to the spectators)
     link.onMessage = (msg) => this.receive(msg);
-    if (this.gone) return false; // that was their goodbye
+    if (this.isOver) return false; // that was their goodbye
     link.onPart = () => {
       this.heard = performance.now();
     };
     this.reportErrors(link, this.watching ? 'host' : 'player');
     link.onClose = () => this.linkClosed();
     if (this.me === 0 && 'onSpectator' in link) link.onSpectator = (ch) => this.addSpectator(ch);
-    if (this.me === 0) link.onReturn = () => this.holdIfSilent();
+    if (this.me === 0) link.onReturn = () => this.keepIfSilent();
     return true;
   }
 
@@ -570,11 +570,11 @@ export class OnlineSession {
   private linkClosed(): void {
     // (Not once we have left: the link stays open a moment longer, and the other side closing it then
     // must not replace what we told the player.)
-    if (this.gone) return;
+    if (this.isOver) return;
     countEvent(`online/closed/${this.role}`);
     this.note('connection-lost', { reason: this.when('closed') });
     // (A guest's host may have given up on them.)
-    this.otherSideGone(this.watching || this.me === 1 ? this.connectionLost : `${this.opponent} left the game.`);
+    this.otherSideLost(this.watching || this.me === 1 ? this.connectionLost : `${this.opponent} left the game.`);
   }
 
   /** That we have lost the other side, in words. */
@@ -583,16 +583,16 @@ export class OnlineSession {
   }
 
   /** Host: the guest knocks again, though we have yet to notice that they were lost. Returns whether their seat is kept for them. */
-  private holdIfSilent(): boolean {
+  private keepIfSilent(): boolean {
     return (
-      !this.gone &&
+      !this.isOver &&
       !this.melee /* whose players all come back as spectators (MeleeRoom.arrived) */ &&
       performance.now() - this.heard >= SILENT_SECONDS * 1000 &&
       this.waitForReturn()
     );
   }
 
-  /** Milliseconds of silence after which someone is taken to be gone. */
+  /** Milliseconds of silence after which someone is taken to be lost. */
   get patience(): number {
     return this.melee ? this.patienceFor(this.link) : this.patienceWith(this.theirAway);
   }
@@ -623,10 +623,10 @@ export class OnlineSession {
     return performance.now() - this.heardFrom(ch) >= SILENT_SECONDS * 1000;
   }
 
-  /** Seconds until we take the other side to be gone, or the host gives up on a guest who is; null while we hear from them. */
+  /** Seconds until we take the other side to be lost, or the host gives up on a guest who is; null while we hear from them. */
   get givesUpIn(): number | null {
     if (this.game.coop.run) return null; // (it waits for as long as the other player likes)
-    if (this.seat?.guest === 'gone') return this.seat.secondsLeft;
+    if (this.seat?.guest === 'lost') return this.seat.secondsLeft;
     if (this.melee) return null; // it goes on without them
     const silent = performance.now() - this.heard;
     return silent < SILENT_SECONDS * 1000 ? null : Math.max(1, Math.ceil((this.patience - silent) / 1000));
@@ -648,14 +648,14 @@ export class OnlineSession {
     countEvent('online/stopped-waiting');
     this.note('stopped-waiting');
     this.link.send({ type: 'bye', stopped: true }); // should they still be there after all
-    this.otherSideGone(`You stopped waiting for ${this.theOpponent}.`, { stay: false });
+    this.otherSideLost(`You stopped waiting for ${this.theOpponent}.`, { stay: false });
   }
 
   /** This page went out of sight or came back: tell everyone, and pause the match. It goes on once a player says so. */
   sightChanged(): void {
     const { hidden } = this.game,
       { me } = this;
-    if (this.gone || this.watching || hidden === !!this.away[me]) return;
+    if (this.isOver || this.watching || hidden === !!this.away[me]) return;
     if (!hidden) this.cameUnseen = false;
     if (this.inMelee && me) {
       // the match goes on
@@ -679,7 +679,7 @@ export class OnlineSession {
   sayName(): boolean {
     const { me } = this,
       name = this.game.myName;
-    if (this.gone || this.watching || name === this.names[me]) return false;
+    if (this.isOver || this.watching || name === this.names[me]) return false;
     if (this.melee) {
       this.melee.sayMyName();
       this.syncView();
@@ -702,17 +702,12 @@ export class OnlineSession {
     if (this.samePlayers) this.game.fightNames = [...this.gauntlet.flyers, ...this.game.fightNames.slice(2)]; // (a gauntlet's computers keep theirs)
   }
 
-  /** In a melee: the computer flies for this player from now on, or no longer, with what there is to read of it, if anything. Or the host looks elsewhere, for whom nobody flies. */
-  flownFor(who: number, lost: unknown, news?: unknown): void {
+  /** In a melee: the computer flies for this player from now on, or no longer, with what there is to read of it, if anything. */
+  setCovered(who: number, covered: unknown, news?: unknown): void {
     const pick = this.game.seating.crowd[who];
-    if (!pick || typeof lost !== 'boolean') return;
-    if (who) {
-      pick.lost = lost;
-      if (who !== this.me && isTakeoverNews(news)) this.showTakeover(who, news);
-    } else {
-      this.away[0] = pick.away = lost;
-      if (lost) this.wentAway[0] = true;
-    }
+    if (!who || !pick || typeof covered !== 'boolean') return;
+    pick.covered = covered;
+    if (who !== this.me && isTakeoverNews(news)) this.showTakeover(who, news);
     this.game.render();
   }
 
@@ -738,7 +733,7 @@ export class OnlineSession {
 
   /** Is everyone still there? */
   private lookRound(): void {
-    if (this.gone) return;
+    if (this.isOver) return;
     const quiet = this.patience,
       now = performance.now();
     this.excuseSleep(now);
@@ -746,7 +741,7 @@ export class OnlineSession {
     this.checkDue();
     // Out of sight no frames are played, so what was lost of our last keys, the pause among them, goes again from here.
     if (this.game.hidden) this.hostTicks?.flush();
-    if (this.seat?.guest === 'gone') {
+    if (this.seat?.guest === 'lost') {
       if (this.seat.givenUp) {
         this.giveUpOnGuest();
         return;
@@ -770,7 +765,7 @@ export class OnlineSession {
       this.me === 0 &&
       !this.melee &&
       !this.waiting &&
-      !this.absence &&
+      !this.lostGuest &&
       !this.mixed &&
       this.betweenMatches &&
       g.overlay !== 'tweaks' &&
@@ -800,17 +795,17 @@ export class OnlineSession {
   private linkSilent(): void {
     countEvent(`online/dropped/${this.role}`);
     this.note('connection-lost', { reason: this.when('silent') });
-    this.otherSideGone(this.connectionLost);
+    this.otherSideLost(this.connectionLost);
   }
 
   /** Host: the guest who was lost has not come back for as long as their seat is kept. */
   private giveUpOnGuest(): void {
     countEvent('online/not-back');
     this.note('not-back', { reason: 'guest-gone' });
-    this.guestLeft(`${this.opponent} lost the connection and did not come back.`);
+    this.loseGuestForGood(`${this.opponent} lost the connection and did not come back.`);
   }
 
-  /** Host: spectators ping us; one that has gone quiet has gone. */
+  /** Host: spectators ping us; one that has gone quiet is lost. */
   private dropSilentSpectators(now: number): void {
     for (const sp of this.spectators.slice())
       if (now - sp.heard > this.patienceFor(sp.ch)) {
@@ -820,19 +815,19 @@ export class OnlineSession {
   }
 
   /**
-   * The other side is gone without a goodbye (or the host won't wait to be sure of it, with `stay` false): in the
+   * The other side is lost, and may come back (or the host won't wait to be sure of it, with `stay` false): in the
    * middle of a match the host waits for the guest to come back, and the guest tries to. A spectator always does. Else the host keeps
    * its room open, and the guest leaves (and may come back to it).
    */
-  otherSideGone(reason: string, { stay = true } = {}): void {
+  otherSideLost(reason: string, { stay = true } = {}): void {
     if (this.me !== 0) {
       if (!this.hostMovedOn()) return; // (the ending may be here already: then there is no match to go back to)
-      if (this.gauntlet.inRun || this.watching || (this.inMatch && this.link.token)) this.hostGone(reason);
+      if (this.gauntlet.inRun || this.watching || (this.inMatch && this.link.token)) this.hostLost(reason);
       else this.endHere(reason, this.mayReturn);
       return;
     }
     if (this.melee) {
-      this.linkGone(false);
+      this.loseLink({ hasQuit: false });
       return;
     }
     const back = this.unseenReturn;
@@ -840,7 +835,7 @@ export class OnlineSession {
       if (back) this.offerSeat(back);
       return;
     }
-    this.guestLeft(reason, { stay });
+    this.loseGuestForGood(reason, { stay });
     const room = this.game.online;
     if (back && room?.maySit) room.offerSeat(back);
   }
@@ -859,11 +854,11 @@ export class OnlineSession {
    * Guest or spectator: we have lost the host, so join again by ourselves, to get back into the match, or the room. `closed`: their page has
    * closed, perhaps to reload. A result stays on screen meanwhile.
    */
-  private hostGone(reason: string, { closed = false }: { closed?: boolean } = {}): void {
+  private hostLost(reason: string, { closed = false }: { closed?: boolean } = {}): void {
     const g = this.game,
       seconds = g.config.net.rejoinSeconds;
     if (this.gauntlet.inRun) {
-      this.partedFromHost(reason, closed);
+      this.strandedByHost(reason, closed);
       return;
     }
     if (!seconds) {
@@ -884,7 +879,7 @@ export class OnlineSession {
   }
 
   /** Guest, in a gauntlet: likewise, but the fight stays on screen meanwhile, as this player may rather play on alone (OnlineGauntlet.carryOn). */
-  private partedFromHost(reason: string, closed: boolean): void {
+  private strandedByHost(reason: string, closed: boolean): void {
     const returns = !!this.link.token && !!this.game.config.net.rejoinSeconds;
     this.close(returns);
     this.game.stayBehind(reason, { ...this.mayReturn, returns });
@@ -898,7 +893,7 @@ export class OnlineSession {
 
   /** Host: our room, for the page that comes back if this one is only reloading. Null if there is none to come back to. */
   get roomToReopen(): RoomToReopen | null {
-    if (this.me !== 0 || this.gone || this.codeGone) return null;
+    if (this.me !== 0 || this.isOver || this.codeDead) return null;
     const token = this.link.token || (this.waiting && this.expected);
     return { code: this.code, ...(token && { token }), game: this.savedGame };
   }
@@ -918,7 +913,7 @@ export class OnlineSession {
       config: this.configHash,
       names,
       ...(between && { last: this.results.at(-1)!, since: this.gauntlet.takenSince, pick: g.coop.run!.picked[0] }),
-      ...(seat?.goneFor && { goneFor: seat.goneFor }),
+      ...(seat?.whyQuit && { whyQuit: seat.whyQuit }),
       ...(melee && { seats: melee.toSave, fleets: g.seating.fleets, tally: g.tally }),
     };
   }
@@ -934,7 +929,7 @@ export class OnlineSession {
         last,
         since,
         pick,
-        goneFor,
+        whyQuit,
         v,
         config,
         names,
@@ -954,7 +949,7 @@ export class OnlineSession {
     }
     this.openRoom();
     if (this.melee) this.playOnWithoutThem(this.melee);
-    else if (!this.holdAgain(token, goneFor)) return false;
+    else if (!this.keepAgain(token, whyQuit)) return false;
     this.sightChanged();
     return true;
   }
@@ -975,15 +970,15 @@ export class OnlineSession {
   /** ...whose players are all still to come back: the computer flies for them, once this player resumes. */
   private playOnWithoutThem(melee: MeleeRoom): void {
     this.link.closeSeat?.(); // (they all come as spectators: MeleeRoom.arrived)
-    melee.flyForAll();
+    melee.coverAll();
     this.hostTicks!.pauseFor(0);
   }
 
-  /** ...a match for two, whose guest has this token, and may have left (`goneFor`). False if their seat can't be kept. */
-  private holdAgain(token: string, goneFor: unknown): boolean {
+  /** ...a match for two, whose guest has this token, and may have quit (`whyQuit`). False if their seat can't be kept. */
+  private keepAgain(token: string, whyQuit: unknown): boolean {
     const { link } = this;
-    if (token) link.holdSeat?.(token);
-    if (this.waitForReturn(typeof goneFor === 'string' ? goneFor : '')) return true;
+    if (token) link.keepSeat?.(token);
+    if (this.waitForReturn(typeof whyQuit === 'string' ? whyQuit : '')) return true;
     link.freeSeat?.();
     return false;
   }
@@ -1008,21 +1003,21 @@ export class OnlineSession {
   /**
    * Host: the guest was lost in the middle of a match. Stop it here and keep their seat for a while. False if there is
    * nothing to keep it for, or they can't come back: then their game with us is over. But a gauntlet always stops here, for as
-   * long as this player likes, also if they can't, or have left (`goneFor` says how).
+   * long as this player likes, also if they can't, or have quit (`whyQuit`).
    */
-  waitForReturn(goneFor = ''): boolean {
+  waitForReturn(whyQuit = ''): boolean {
     const {
         link,
         gauntlet: { inRun },
       } = this,
-      seconds = this.holdSeconds;
+      seconds = this.keepSeconds;
     if (!seconds || !this.inMatch) return false;
-    const kept = !!link.token && !!link.holdSeat,
-      reached = kept && link.holdSeat!() !== 'gone'; // (the server may be there again later)
+    const kept = !!link.token && !!link.keepSeat,
+      reached = kept && link.keepSeat!() !== 'gone'; // (the server may be there again later)
     if (!reached && !inRun) return false;
     if (!kept) link.closeSeat?.();
     countEvent('online/held');
-    this.seat = new HeldSeat({ goneFor, seconds, shutOut: !reached, kept });
+    this.seat = new KeptSeat({ whyQuit, seconds, shutOut: !reached, mayReturn: kept });
     this.rtt = null;
     this.setAway(1, { away: false }); // (nobody knows)
     if (!this.gauntlet.covered) {
@@ -1030,14 +1025,14 @@ export class OnlineSession {
       this.resumed = false;
       this.gauntlet.takePickBack();
       if (inRun) this.game.dialogGrace = DIALOG_GRACE_SECONDS; // (carryOn is offered unasked)
-      this.broadcast({ type: 'absent', absent: true, covered: false });
+      this.broadcast({ type: 'lost', lost: true, covered: false });
     }
     this.game.render();
     return true;
   }
 
   /** Host: for how long a guest who is lost now has their seat kept: 0 for not at all. */
-  private get holdSeconds(): number {
+  private get keepSeconds(): number {
     const { rejoinSeconds, awaySeconds } = this.game.config.net;
     if (this.gauntlet.inRun) return Infinity;
     return rejoinSeconds && Math.max(rejoinSeconds, this.theirAway ? awaySeconds : 0);
@@ -1045,7 +1040,7 @@ export class OnlineSession {
 
   /** Host: our room code has stopped working. A gauntlet waits for as long as the host likes, so it has to say that nobody will come. */
   codeDied(): void {
-    if (this.seat?.guest !== 'gone' || !this.gauntlet.inRun) return;
+    if (this.seat?.guest !== 'lost' || !this.gauntlet.inRun) return;
     this.seat.codeWorks(false);
     this.game.render();
   }
@@ -1093,7 +1088,7 @@ export class OnlineSession {
     } else {
       this.sendEnded(this.link);
     }
-    this.broadcast({ type: 'absent', absent: false, covered: false });
+    this.broadcast({ type: 'lost', lost: false, covered: false });
     g.notify(`Your ${this.otherIs} is back`);
     g.render();
   }
@@ -1111,13 +1106,13 @@ export class OnlineSession {
   }
 
   /**
-   * Host: the other player is gone. Keep the room open for whoever joins next, with its code and
+   * Host: the other player is lost for good: they quit, or we give up on them. A gauntlet waits for them all the same. Else keep the room open for whoever joins next, with its code and
    * spectators, unless the code has stopped working. `stay`: a fight or its result stays on screen.
    */
-  guestLeft(reason: string, { stay = true } = {}): void {
+  loseGuestForGood(reason: string, { stay = true } = {}): void {
     const g = this.game;
     if (this.melee) {
-      this.linkGone(true);
+      this.loseLink({ hasQuit: true });
       return;
     }
     if (stay && this.gauntlet.inRun && this.waitForReturn(reason)) return;
@@ -1133,18 +1128,18 @@ export class OnlineSession {
     room.sightChanged(); // (only the game's own session says anything)
   }
 
-  /** Host, in a melee: whoever was at the other end of `link` is gone (`forGood`: they said so), and the rest play on. Who joins from now on comes as a spectator, and is seated from there. */
-  linkGone(forGood: boolean): void {
+  /** Host, in a melee: whoever was at the other end of `link` is lost, and the rest play on. Who joins from now on comes as a spectator, and is seated from there. */
+  loseLink(how: { hasQuit: boolean }): void {
     if (this.linkLost) return;
     this.linkLost = true;
     this.pings.clear();
     this.rtt = null; // (nobody is pinged from now on: an old answer would stay on screen)
     this.link.closeSeat?.();
-    this.melee!.left(this.link, forGood);
+    this.melee!.lose(this.link, how);
   }
 
   /** Host: nobody can join with the room code any more. */
-  get codeGone(): boolean {
+  get codeDead(): boolean {
     return this.me === 0 && this.link.broker === 'gone';
   }
 
@@ -1198,11 +1193,11 @@ export class OnlineSession {
     game.seating.crowd = [];
   }
 
-  /** Host: whoever joined first has gone. Those left came to watch, as far as their connections go: the first of them, called `who`, joins again to play. */
+  /** Host: whoever joined first has quit, or is lost. Those left came to watch, as far as their connections go: the first of them, called `who`, joins again to play. */
   private nextToPlay(first: Spectator | undefined, who: string): void {
     this.linkLost = false;
-    const next = this.codeGone ? 'Whoever joined first has left.' : `${who} joins again to play against you.`;
-    this.guestLeft(first ? next : 'Everyone else has left.');
+    const next = this.codeDead ? 'Whoever joined first has left.' : `${who} joins again to play against you.`;
+    this.loseGuestForGood(first ? next : 'Everyone else has left.');
     const room = this.game.online;
     if (first && room?.maySit) room.offerSeat(first);
   }
@@ -1218,7 +1213,7 @@ export class OnlineSession {
     this.sendWatchers();
   }
 
-  /** Host: go on with the room, and the spectators, of a session whose guest has gone. */
+  /** Host: go on with the room, and the spectators, of a session whose guest is lost for good. */
   takeOver(last: OnlineSession): void {
     this.waiting = true;
     this.names[0] = last.names[0]; // as they know it
@@ -1236,7 +1231,7 @@ export class OnlineSession {
   reportErrors(ch: Channel, to: 'player' | 'host' | 'spectator'): void {
     const seen = new Set<string>();
     ch.onError = (kind) => {
-      if (this.gone || seen.has(kind)) return;
+      if (this.isOver || seen.has(kind)) return;
       seen.add(kind);
       reportOnline(new LinkError(kind, to), kind, { role: this.role, to });
     };
@@ -1316,7 +1311,7 @@ export class OnlineSession {
   }
 
   private leaveOverVersions(ourCopy: OurCopy, reason: string, reopens: boolean): void {
-    if (this.me === 0 && ourCopy === 'newer') this.guestLeft(reason);
+    if (this.me === 0 && ourCopy === 'newer') this.loseGuestForGood(reason);
     // (Only a guest waits for the host's reload: nobody asks a host for one because of a spectator.)
     else if (ourCopy === 'newer')
       this.endHere(reason, reopens ? { ...this.mayReturn, ...(!this.watching && { rejoin: this.code }) } : {});
@@ -1376,7 +1371,7 @@ export class OnlineSession {
 
   /** Host: someone joined after the other player. False turns them away (the room is full). */
   addSpectator(ch: Channel): boolean {
-    if (this.gone) return false;
+    if (this.isOver) return false;
     // They knocked while the last guest was still here, who has left since: they are only passing through.
     const mayPlay = this.maySit;
     if (!mayPlay && !this.isReturning(ch) && !this.hasRoomToWatch) return false;
@@ -1447,10 +1442,10 @@ export class OnlineSession {
     sp.ch.onClose = () => this.dropSpectator(sp);
   }
 
-  /** Host: a spectator, or a player of a melee who is not the first guest, is gone. */
+  /** Host: a spectator, or a player of a melee who is not the first guest, is lost. */
   dropSpectator(sp: Spectator, how: 'closed' | 'silent' | 'left' | 'page-closed' | 'flooded' = 'closed'): void {
     const i = this.spectators.indexOf(sp),
-      forGood = how === 'left' || how === 'flooded'; // (a page that closes may only be reloading)
+      hasQuit = how === 'left' || how === 'flooded'; // (a page that closes may only be reloading)
     if (i < 0) return;
     if (this.melee && this.melee.seatOf(sp.ch) >= 0) {
       if (how === 'flooded') this.note('broke-down', { reason: how });
@@ -1458,14 +1453,14 @@ export class OnlineSession {
         this.note(how === 'closed' || how === 'silent' ? 'connection-lost' : 'other-left', { reason: this.when(how) });
     }
     this.spectators.splice(i, 1);
-    this.melee?.left(sp.ch, forGood);
+    this.melee?.lose(sp.ch, { hasQuit });
     if (sp.ready) this.sendWatchers();
   }
 
   /** Host: a message from a spectator. They can only ask to watch, ask for a snapshot, ask for a free seat, ping, or leave. */
   fromSpectator(sp: Spectator, msg: Received): void {
     const g = this.game;
-    if (this.gone || !this.spectators.includes(sp)) return;
+    if (this.isOver || !this.spectators.includes(sp)) return;
     sp.heard = performance.now();
     if (!sp.flood.allows(msg.type, performance.now())) {
       this.spectatorFloods(sp);
@@ -1532,8 +1527,7 @@ export class OnlineSession {
     ch.send(this.view());
     if (this.hostTicks && this.game.state === 'playing' && this.start) ch.send(this.matchMessage({ withWorld: true }));
     else this.sendEnded(ch);
-    if (this.absence || this.resumed)
-      ch.send({ type: 'absent', absent: !!this.awaited, covered: this.gauntlet.covered });
+    if (this.lostGuest || this.resumed) ch.send({ type: 'lost', lost: !!this.awaited, covered: this.gauntlet.covered });
     // (Both, away or not: they may have missed one coming back while they loaded our tweaks.)
     this.away.forEach((away, who) => ch.send({ type: 'away', who, away }));
     this.sendWatchers();
@@ -1712,7 +1706,7 @@ export class OnlineSession {
 
   /** A message from the other browser. Every field is checked before it is used. */
   receive(msg: Received): void {
-    if (this.gone) return; // a session we already left
+    if (this.isOver) return; // a session we already left
     this.heard = performance.now();
     if (!this.flood.allows(msg.type, performance.now())) {
       this.leaveFlood();
@@ -1727,7 +1721,7 @@ export class OnlineSession {
     this.note('broke-down', { reason: 'flooded' });
     if (this.melee) {
       this.link.send({ type: 'bye' });
-      this.linkGone(true);
+      this.loseLink({ hasQuit: true });
       return;
     } // (the others stay)
     const reason = `${this.watching ? 'The host' : this.opponent}'s game sent far too many messages, so you left it.`;
@@ -1754,7 +1748,7 @@ export class OnlineSession {
   /** Act on a message from the other browser. */
   take(msg: Received): void {
     if (!KEEPS_PICKER_AS_IS.includes(msg.type)) this.showPendingView();
-    if (this.gone) return; // as in playWith
+    if (this.isOver) return; // as in playWith
     if (this.melee?.receive(this.link, msg)) return;
     if (!this.melee && this.hostTicks?.receive(msg)) return;
     const them = 1 - this.me; // (acting on it may change our seat)
@@ -1775,8 +1769,8 @@ export class OnlineSession {
         if (this.mayBeSentMatch) this.watchMatch(msg);
         else this.outOfTurn(msg);
         break;
-      case 'absent':
-        if (this.watching) this.absentCame(msg);
+      case 'lost':
+        if (this.watching) this.guestLostCame(msg);
         break;
       case 'ping':
         if (isNum(msg.ts)) this.link.send({ type: 'pong', ts: msg.ts });
@@ -1796,6 +1790,10 @@ export class OnlineSession {
         break;
       case 'away':
         this.awayCame(msg, them);
+        break;
+      case 'covered':
+        if (this.inMelee && this.me) this.setCovered(Number(msg.who), msg.covered, msg.news);
+        else this.outOfTurn(msg);
         break;
       case 'name':
         this.nameCame(msg, them);
@@ -1842,7 +1840,7 @@ export class OnlineSession {
       return;
     }
     if (otherRelease(g.release, msg.release)) {
-      if (!this.mixed && !this.awaitsMatch && this.absence !== 'back') {
+      if (!this.mixed && !this.awaitsMatch && this.lostGuest !== 'back') {
         this.releasesDiffer(msg.release);
         return;
       }
@@ -1860,7 +1858,7 @@ export class OnlineSession {
     // not know our ship or may cost our team differently.
     if (this.melee) this.melee.arrived(this.link);
     else if (this.me === 0 && this.betweenMatches) this.sendPick();
-    if (this.absence === 'back') this.sendGame();
+    if (this.lostGuest === 'back') this.sendGame();
   }
 
   /** Guest or spectator: the host's tweaks, which it changes only in the picker. (A spectator behind it is there too by now: showPendingView, in `take`.) */
@@ -1885,11 +1883,11 @@ export class OnlineSession {
   }
 
   /** Spectator: the host's match waits for a guest who was lost, goes on without them, or has them back. */
-  private absentCame({ absent, covered }: Came<'absent'>): void {
+  private guestLostCame({ lost, covered }: Came<'lost'>): void {
     const g = this.game;
-    if (absent === false && covered !== true && g.state === 'playing') this.resumed = true;
+    if (lost === false && covered !== true && g.state === 'playing') this.resumed = true;
     this.gauntlet.setCovered(covered === true && !!g.coop.run);
-    this.absent = absent === true;
+    this.guestLost = lost === true;
     g.render();
   }
 
@@ -2011,9 +2009,9 @@ export class OnlineSession {
 
   /** A player's page is out of sight, or back. Each speaks for themselves, and the host tells spectators of both. */
   private awayCame(msg: Came<'away'>, them: number): void {
-    const { who, away, news } = msg;
+    const { who, away } = msg;
     if (this.inMelee && this.me) {
-      this.flownFor(Number(who), away, news);
+      if (who === 0) this.setHostAway(away);
       return;
     }
     if (!isPlayer(who) || typeof away !== 'boolean' || (!this.watching && who !== them)) {
@@ -2023,6 +2021,15 @@ export class OnlineSession {
     this.setAway(who, { away });
     // Their page asks for a pause with its last keys, but those can get lost, and it sends no more while out of sight.
     if (this.me === 0 && away) this.hostTicks?.guestLooksAway();
+  }
+
+  /** In a melee: the host looks elsewhere, or is back. Nobody flies for them: the match stands still. */
+  private setHostAway(away: unknown): void {
+    const [host] = this.game.seating.crowd;
+    if (!host || typeof away !== 'boolean') return;
+    this.away[0] = host.away = away;
+    if (away) this.wentAway[0] = true;
+    this.game.render();
   }
 
   /** What a player calls themselves. Each speaks for themselves, and the host tells spectators of both. */
@@ -2035,7 +2042,7 @@ export class OnlineSession {
   /** The other side leaves. */
   private byeCame(msg: Came<'bye'>): void {
     const outdated = msg.outdated === true;
-    if (!outdated) this.note('other-left', { reason: this.when(howLeft(msg)) });
+    if (!outdated) this.note('other-left', { reason: this.when(howTheyLeave(msg)) });
     if (this.mixed && outdated) this.releasesDiffer(this.mixed);
     else if (this.me === 0) this.guestSaysBye(msg);
     else this.hostSaysBye(msg);
@@ -2044,8 +2051,8 @@ export class OnlineSession {
   private guestSaysBye({ closing }: Came<'bye'>): void {
     const reason = `${this.opponent} left the game.`;
     if (closing === true)
-      this.otherSideGone(reason); // perhaps a reload
-    else this.guestLeft(reason);
+      this.otherSideLost(reason); // perhaps a reload
+    else this.loseGuestForGood(reason);
   }
 
   private hostSaysBye({ outdated, closing, stopped }: Came<'bye'>): void {
@@ -2056,7 +2063,7 @@ export class OnlineSession {
       });
     else if (closing === true) {
       if (this.hostMovedOn())
-        this.hostGone(`${this.watching ? 'The host' : this.opponent}'s page closed.`, { closed: true });
+        this.hostLost(`${this.watching ? 'The host' : this.opponent}'s page closed.`, { closed: true });
     } else if (this.me === 1 && stopped === true)
       this.endHere('The host stopped waiting for you. Join again with the same code to play on.', this.mayReturn);
     else this.endHere(this.watching ? 'The host left, so the game is over.' : `${this.opponent} left the game.`);
@@ -2121,7 +2128,7 @@ export class OnlineSession {
     this.settled = true;
     this.sayHello(); // before our pick (showMenu), so the host counts it
     g.showMenu();
-    if (this.gone) return; // its demo fight could not be played, so we left
+    if (this.isOver) return; // its demo fight could not be played, so we left
     if (this.asWatcher) this.link.send({ type: 'watch' });
     if (changed) g.toast('The host changed the config tweaks.');
   }
@@ -2142,7 +2149,7 @@ export class OnlineSession {
   showPendingView(): void {
     const msg = this.newestView;
     this.newestView = null;
-    if (msg && !this.gone) this.showView(msg);
+    if (msg && !this.isOver) this.showView(msg);
   }
 
   /** Spectator: the host's picker. Only shown, so it is checked only enough to draw. */
@@ -2157,14 +2164,14 @@ export class OnlineSession {
     if (this.me >= 0 && g.state === 'over') {
       // our result can't stay: it is of a match we have a seat in
       g.showMenu();
-      if (this.gone) return; // as in playWith
+      if (this.isOver) return; // as in playWith
       g.toast('Another player went back to a mode for two, so you watch.');
     }
     this.me = SPECTATOR; // (we may have had a seat in a melee until now)
     if (this.inMelee) this.meleeOver();
     // The host went back to the picker (after a match; the host is never in it during one).
     if (msg.menu === true && g.state !== 'menu') g.showMenu();
-    if (this.gone) return; // as in playWith
+    if (this.isOver) return; // as in playWith
     this.hostWaits(msg.waiting === true);
     if (!this.betweenMatches) return;
     g.setMode(msg.mode, { fromNet: true });
@@ -2181,7 +2188,7 @@ export class OnlineSession {
     if (this.waiting && !waiting) g.tally = NO_TALLY; // someone took the seat: the host counts from nothing too
     this.waiting = waiting;
     this.viewed = true;
-    this.absent = false;
+    this.guestLost = false;
     if (waiting) {
       this.away[1] = this.samePlayers = false;
       this.names[1] = '';
@@ -2233,14 +2240,14 @@ export class OnlineSession {
     if (msg.menu === true) {
       if (!this.hostMovedOn()) return; // the host sends no more of the match
       if (you < 0 && g.state !== 'menu') g.showMenu();
-      if (this.gone) return;
+      if (this.isOver) return;
     }
     if (!this.betweenMatches) {
       this.nextView = msg;
       return;
     } // once we have seen the match to its end
     this.nextView = null;
-    this.waiting = this.absent = false;
+    this.waiting = this.guestLost = false;
     const mine = this.inMelee && !this.watching ? g.seating.crowd[this.me] : undefined;
     if (!this.inMelee) g.seating.crowd = [];
     g.setMode('melee', { fromNet: true });
@@ -2893,7 +2900,7 @@ export class OnlineSession {
       return;
     }
     this.broadcast(this.matchMessage());
-    if (this.gauntlet.covered) this.broadcast({ type: 'absent', absent: false, covered: true });
+    if (this.gauntlet.covered) this.broadcast({ type: 'lost', lost: false, covered: true });
   }
 
   /** Where our world was first no longer the host's in this fight. */
@@ -2903,7 +2910,7 @@ export class OnlineSession {
 
   /** To the other player, if they are there to play with (one who is on their way back gets the whole match: sendGame). */
   tellOther(msg: NetMessage): void {
-    if (!this.absence && !this.closed) this.link.send(msg);
+    if (!this.lostGuest && !this.closed) this.link.send(msg);
   }
 
   /** Whether the match is paused, as this screen shows it: a guest's own pause is seen at once. */
@@ -3024,12 +3031,12 @@ export class OnlineSession {
     else if (!still && this.stuck === 'fight') this.noteStuck(null);
   }
 
-  /** The other player is known to be gone, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
+  /** The other player is known to be lost, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
   private get somebodyIsAway(): boolean {
     return (
       (!this.linkLost && this.quiet(this.link)) ||
       this.theirAway ||
-      this.absent ||
+      this.guestLost ||
       (this.watching && !this.inMelee && this.away[1])
     );
   }
@@ -3079,7 +3086,7 @@ export class OnlineSession {
    */
   hostMovedOn(): boolean {
     this.reachFinal(true);
-    return !this.gone;
+    return !this.isOver;
   }
 
   /** Guest or spectator: once this screen has played up to the host's last tick (or `now`, wherever it is), show the host's ending. */
@@ -3145,7 +3152,7 @@ const shownPick = (
 });
 
 /** How a player who says goodbye leaves, for the log of an online game. */
-function howLeft({ closing, stopped }: Came<'bye'>): string {
+function howTheyLeave({ closing, stopped }: Came<'bye'>): string {
   if (closing === true) return 'page-closed';
   return stopped === true ? 'stopped-waiting' : 'left';
 }

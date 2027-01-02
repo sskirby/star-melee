@@ -6,7 +6,7 @@ import { cos, hypot, sin } from '../../maths/trig.ts';
 import { courseOf, kick } from '../space/motion.ts';
 import { isExposed, isLoose } from '../world/bodies.ts';
 import type { Body, Drone, Projectile, Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { applyStatus } from '../ship/status.ts';
 import { enemyToSeek } from '../ship/targets.ts';
@@ -16,7 +16,7 @@ import { throwKnives } from './projectile.ts';
 export function pulse(world: World, s: Ship, ab: AreaAbility): void {
   world.emit({ type: 'pulse', x: s.x, y: s.y, radius: ab.radius, color: ab.color, look: pulseLook(ab) });
   // (By the second round, projectiles let go to burst have burst.)
-  afterTurns(world, () => sweepAway(world, s, ab), 2);
+  onceAllHaveActed(world, () => sweepAway(world, s, ab), 2);
   if (ab.throwsKnives) throwKnives(world, s);
 }
 
@@ -67,7 +67,7 @@ function shove(world: World, s: Ship, e: Body, ab: AreaAbility, k = 1): boolean 
 function subvertCaught(world: World, s: Ship, drones: Drone[], projectiles: Projectile[], ab: AreaAbility): void {
   const reaches = (e: Body) => isWithin(world, s, e, ab.radius);
   const caught = { drones: drones.filter(reaches), projectiles: projectiles.filter(reaches) };
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     for (const d of caught.drones) if (d.alive) subvertDrone(world, s, d, ab);
     for (const p of caught.projectiles) if (isLoose(p) && !p.tether) subvertProjectile(world, s, p, ab);
   });

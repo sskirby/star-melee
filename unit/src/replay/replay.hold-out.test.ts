@@ -46,7 +46,7 @@ function recordedHoldOut() {
 
 test('it plays the same in a replay, also after going back in it', () => {
   const { w, recording, hashes } = recordedHoldOut();
-  assert.ok(w.held);
+  assert.ok(w.decided);
   const replay = new Replay(recording);
   assert.equal(playToEnd(replay), hashes.at(-1));
   for (const from of [60, hashes.length - 40]) {

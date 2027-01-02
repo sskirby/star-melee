@@ -38,7 +38,7 @@ test('ours lasted once the time is up', () => {
 test('a convoy is over once every transport is stopped', () => {
   const w = convoy.firstIn(1);
   convoy.stop(w);
-  until(w, () => w.held);
+  until(w, () => w.decided);
   assert.deepEqual(fightResultOf(w).task, { kind: 'convoy', stopped: 1, over: true });
 });
 
@@ -55,7 +55,7 @@ for (const [name, towedBy, to] of [
 ] as const) {
   test(name, () => {
     const w = tug.fight();
-    Object.assign(w, { towedBy, held: true });
+    Object.assign(w, { towedBy, decided: true });
     assert.deepEqual(fightResultOf(w).task, { kind: 'wreck', to });
   });
 }
@@ -91,7 +91,7 @@ test('ours did not get away while all are still there', () => {
 });
 
 test('ships that were sent off once the task was done have not got away', () => {
-  const w = Object.assign(fightLeft(), { held: true });
+  const w = Object.assign(fightLeft(), { decided: true });
   assert.equal(fightResultOf(w).gotAway, false);
 });
 

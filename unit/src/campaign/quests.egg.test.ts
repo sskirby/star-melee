@@ -312,7 +312,7 @@ test('no more Krakens come for another quest that is taken on in a turn that one
     kind: 'call',
     name: 'Call',
     guards: [[]],
-    held: false,
+    ours: false,
     quest: { id: 'smugglers-run' },
   });
   const came = d.act(0) as Outcome;

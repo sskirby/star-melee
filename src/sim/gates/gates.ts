@@ -80,7 +80,7 @@ export const stands = (g: Gate): boolean => !!(g.exit || g.goal);
 
 /** One step of the gates: open them for the ships that were lost, send the next ones through, and close them. */
 export function advanceGates(world: World): void {
-  const over = world.held || world.endTimer !== null;
+  const over = world.decided || world.endTimer !== null;
   runGateClocks(world, over);
   leaveByWayOut(world);
   markReturning(world);

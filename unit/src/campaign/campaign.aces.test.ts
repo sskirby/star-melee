@@ -36,7 +36,7 @@ const spotAt = ({ row, col }: Hex, guards = ['iron_swarm']): Place => ({
   col,
   kind: 'spot',
   name: 'Spot',
-  held: false,
+  ours: false,
   visited: true,
   guards: [guards],
 });
@@ -252,13 +252,13 @@ test('once an ambush is on, the panel shows who it is', () => {
 /** The ark holds the place that it is at, and raiders are on their way to it. */
 function raidersHeadedFor(c: Campaign): Place {
   const [held] = c.state.places;
-  held.held = true;
+  held.ours = true;
   held.guards = [[]];
   c.rules.places.push(shipped.places.find((p) => p.id === c.rules.raids.by)!);
   c.state.places.push({
     ...held,
     kind: c.rules.raids.by,
-    held: false,
+    ours: false,
     col: 1,
     goal: { row: held.row, col: held.col },
     raid: true,

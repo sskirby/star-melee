@@ -53,7 +53,7 @@ import { MARK_REACH } from './fx/ship-mark.ts';
 import {
   follow,
   followWorld,
-  heldBy,
+  followedBy,
   isCrowd,
   maxViewHeight,
   OwnView,
@@ -551,7 +551,7 @@ export class Renderer {
     this.own.update(
       {
         all: this.everyone,
-        own: this.followed === null ? undefined : heldBy(world, this.followed),
+        own: this.followed === null ? undefined : followedBy(world, this.followed),
         crowd: isCrowd(world),
       },
       this.arena,
@@ -831,8 +831,8 @@ export class Renderer {
   /** What is seen of an event at the place where it happened. */
   private showInSpace(e: SimEvent, world: World): void {
     switch (e.type) {
-      case 'blink':
-        if (this.abilityFx.blink(e, world)) break;
+      case 'teleport':
+        if (this.abilityFx.teleport(e, world)) break;
         this.spawnParticles({ x: e.fromX, y: e.fromY }, 40, e.color, 120, 0.6);
         this.spawnParticles(e, 40, e.color, 160, 0.6);
         this.flash(e, 40, e.color, 0.25);
@@ -968,7 +968,7 @@ export class Renderer {
 
   /**
    * How long to draw a beam from (x, y) that ends after `length` at the edge of the circle that thing `on` counts as, so
-   * that it reaches its hull instead. `at`: where that was then, if not where it is now (it may have jumped, or be gone).
+   * that it reaches its hull instead. `at`: where that was then, if not where it is now (it may have teleported, or be gone).
    * Shots and small drones all but fill their circles, and a shield's bubble stops a beam at the edge, so those stay as they are.
    */
   toHull(on: number | null | undefined, x: number, y: number, angle: number, length: number, at?: Point): number {

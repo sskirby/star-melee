@@ -178,7 +178,8 @@ import type { TakeoverNews } from './takeover-news.ts';
 // 155: the countdown ends early once everyone has pressed a key with each hand: the host says with the keys of a tick who is ready, and when all are
 // 156: a saved world says which side nothing can hurt any more once its task is over with (World.safeSide)
 // 157: the host of a melee says what everyone is to read when the computer takes over a ship, or its player is back ('away')
-export const PROTOCOL_VERSION = 157;
+// 158: the way back from a teleport is a zone that looks like 'wayBack', not 'fold', whoever is lost is never called absent ('lost'), the host of a melee says for whom the computer flies with 'covered', not 'away', and a saved world has what is decided and carried (not held)
+export const PROTOCOL_VERSION = 158;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
@@ -282,7 +283,9 @@ export type SessionMessage =
   /** Host, gauntlets: it has sent the finished run to the shared leaderboard, under both names. With the run's secret the guest can rename or delete it there too. */
   | { type: 'sent'; secret: string }
   /** Player `who`'s page went out of sight (another tab or app, a sleeping phone), or is back. Each player says so of themselves; the host tells the spectators of both. In the middle of a melee the host tells everyone for whom the computer flies, with the `news` that there is of it, if any. */
-  | { type: 'away'; who: number; away: boolean; news?: TakeoverNews }
+  | { type: 'away'; who: number; away: boolean }
+  /** The host of a melee to everyone: the computer flies for player `who` from now on, or no longer. `news`: what there is to read of it. */
+  | { type: 'covered'; who: number; covered: boolean; news?: TakeoverNews }
   /** Player `who`'s name ('' if none), on connecting and when it changes. Each player says so of themselves; the host tells the spectators both. */
   | { type: 'name'; who: number; name: string }
   /**
@@ -360,7 +363,7 @@ export type SessionMessage =
       taken?: [number, number][];
     }
   /** Host to spectators: the guest was lost in the middle of the match, which waits for them, or is back. `covered`: it goes on without them, with the computer flying their ship. */
-  | { type: 'absent'; absent: boolean; covered: boolean };
+  | { type: 'lost'; lost: boolean; covered: boolean };
 
 /** What the host sends to start a match. */
 export interface StartInfo {
@@ -435,7 +438,8 @@ const TYPES = new Set<string>(
     sit: 1,
     seat: 1,
     away: 1,
-    absent: 1,
+    covered: 1,
+    lost: 1,
     name: 1,
     choose: 1,
     fight: 1,

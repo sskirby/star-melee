@@ -279,7 +279,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
   await expect(h.locator('#stopped')).toHaveCount(0);
   expect(await h.evaluate(() => window.starMelee.state)).toBe('playing');
   await hold(h, h.locator('#btn-leave'));
-  await g.click('#stopped #btn-parted-menu');
+  await g.click('#stopped #btn-stranded-menu');
   await expect(g.locator('#menu')).toBeVisible();
   noErrors(...everyone);
   await close(...everyone);
@@ -396,9 +396,9 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   expect((await state(host)).tick).toBeGreaterThan(before + 30);
   await expect(host.page.locator('#hud')).toContainText('Computer wingman');
   // The phone has room for both ways on.
-  for (const id of ['#btn-carry-on', '#btn-parted-menu'])
+  for (const id of ['#btn-carry-on', '#btn-stranded-menu'])
     await expect(guest.page.locator(id)).toBeInViewport({ ratio: 1 });
-  await guest.page.tap('#btn-parted-menu');
+  await guest.page.tap('#btn-stranded-menu');
   expect((await state(guest)).state).toBe('menu');
   noErrors(host, guest);
 });
@@ -418,10 +418,10 @@ test('two players on different releases: each button that reloads the page does,
       k.online!.mixed = { id: 'other', at: 1 - at };
     }, at);
   await g.click('#btn-rematch');
-  await g.click('#btn-parted-rejoin');
+  await g.click('#btn-stranded-rejoin');
   await expect(g.locator('#online-status')).toContainText('You will rejoin automatically');
   await g.click('#btn-online-cancel');
-  await Promise.all([h.waitForEvent('load'), h.click('#btn-parted-reload')]);
+  await Promise.all([h.waitForEvent('load'), h.click('#btn-stranded-reload')]);
 
   await h.waitForFunction(() => window.starMelee?.played);
   await h.evaluate(() => window.starMelee.toast('Your copy of the game is older.', 60_000, { offerReload: true }));

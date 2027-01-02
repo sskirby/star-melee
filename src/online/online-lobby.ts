@@ -210,7 +210,7 @@ export class OnlineLobby {
     try {
       const code = await link.host(() => {
         const { online } = this.game;
-        if (online?.link === link && online.absence) online.guestBack();
+        if (online?.link === link && online.lostGuest) online.guestBack();
         else if (this.pending === link) this.connected(link, 0, code); // (not if the host closed the room as they came in)
       }, again ?? undefined);
       if (this.pending !== link) return;
@@ -267,7 +267,7 @@ export class OnlineLobby {
     return this.serverLost ? SERVER_LOST : 'Your room is still open.';
   }
 
-  /** Host: the other player is gone (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
+  /** Host: the other player is lost for good (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
   reopen(link: NetLink, code: string, reason: string, broker: BrokerState): void {
     Object.assign(this, { pending: link, role: 'host', stage: null, serverLost: broker === 'lost' });
     this.showCode(code);
@@ -509,7 +509,7 @@ export class OnlineLobby {
     this.back = null;
     if (this.game.online?.link !== link) link.close();
     // It was waiting for its next guest: tell the spectators, then close it.
-    else if (this.game.parted) this.game.roomLost('Your room code has stopped working.');
+    else if (this.game.stranded) this.game.roomLost('Your room code has stopped working.');
     else this.game.leaveOnline({ quiet: true });
     if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
     if (back && !final) {

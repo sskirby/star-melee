@@ -188,7 +188,7 @@ test('a refused name moves nothing on the menu, by touch either', async ({ page 
 const holdingARun = async (page: Page) => {
   await menuForTwo(page);
   await page.evaluate(() =>
-    window.starMelee.gauntlet.leaderboard.hold({
+    window.starMelee.gauntlet.leaderboard.keep({
       release: 'a'.repeat(40),
       ship: 'talon_interceptor',
       seed: 1,
@@ -197,7 +197,7 @@ const holdingARun = async (page: Page) => {
       points: 9,
     }),
   );
-  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.read().length);
+  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.unnamed.read().length);
 };
 
 test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {

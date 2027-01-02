@@ -124,7 +124,7 @@ export const knownFactions = (c: Campaign): FactionState[] => {
 export const isHome = (c: Campaign, place: Place): boolean =>
   !!c.kindOf(place).homeworld && factionsOf(c).some((f) => sameHex(f.home, place));
 export const holdsHome = (c: Campaign, { home }: FactionState): boolean =>
-  c.state.places.some((p) => p.held && sameHex(p, home));
+  c.state.places.some((p) => p.ours && sameHex(p, home));
 
 const shipsOf = (c: Campaign, f: FactionState, sizes: readonly (typeof SIZES)[number][]): ShipConfig[] => {
   const { ships } = factionCard(c, f.id);

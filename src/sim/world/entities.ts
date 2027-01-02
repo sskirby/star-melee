@@ -55,7 +55,7 @@ export interface CentralBody extends Moving {
 export type SolidBody = CentralBody | Well;
 
 /**
- * A new thing with every one of its fields named, also those it doesn't have yet (`held: undefined`), so that all things of a kind have
+ * A new thing with every one of its fields named, also those it doesn't have yet (`carried: undefined`), so that all things of a kind have
  * the same fields in the same order for as long as they live. The JavaScript engine then knows where each field is, and doesn't have to
  * look it up. For the same reason, clear a field with `= undefined`, not `delete`.
  */
@@ -66,7 +66,7 @@ export interface Asteroid extends Body {
   hp: number;
   maxHp: number;
   /** Hanging on to a claw (src/sim/claw/cargo.ts). */
-  held?: Hold;
+  carried?: Carried;
   /**
    * How much of an asteroid is there, 0 to 1: a new asteroid grows
    * in, and a shower asteroid shrinks away once it has wrapped and is out of sight.
@@ -295,7 +295,7 @@ export interface Ship extends Body {
     Slot,
     { ab: ProjectileAbility; left: number; t: number; mult: number; size: number; lifetime: number } | null
   >;
-  /** A jump drive spooling, and where it goes `back` to if it is for the way back. */
+  /** A teleport drive spooling, and where it goes `back` to if it is for the way back. */
   spool: { ab: TeleportAbility; t: number; back?: Point } | null;
   /** The ability being channelled this step (tractor beam, held beam, light wall). */
   channel: ChannelAbility | null;
@@ -519,12 +519,12 @@ export interface Well extends Moving {
  * An area that lingers for a while: a psionic storm, which burns whoever stays in it,
  * a flak cloud, which hits each thing that touches it once and shreds
  * enemy projectiles, the fire a hot exhaust leaves, a tear in spacetime, which
- * slows what is in it, or a fold, which marks a way back (src/sim/field/tear.ts).
+ * slows what is in it, or a way back, where a ship can teleport to again (src/sim/field/tear.ts).
  */
 export interface Zone extends Moving {
   id: number;
   kind: 'zone';
-  look: 'storm' | 'flak' | 'fire' | 'tear' | 'fold';
+  look: 'storm' | 'flak' | 'fire' | 'tear' | 'wayBack';
   owner: Ship;
   radius: number;
   dps: number;
@@ -570,7 +570,7 @@ export interface Hazard extends Point {
 }
 
 /** An asteroid or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
-export interface Hold {
+export interface Carried {
   by: number;
   side: number;
   x: number;
@@ -592,7 +592,7 @@ export interface PowerUp extends Moving {
   duration: number;
   alive: boolean;
   /** Hanging on to a claw (src/sim/claw/cargo.ts). */
-  held?: Hold;
+  carried?: Carried;
   /** Somebody sent it (src/fight-setup/ark-help.ts): it is none of those that come by themselves, and doesn't keep them away. */
   sent?: boolean;
 }
@@ -677,9 +677,9 @@ export type SimEvent =
   | ({ type: 'transform'; mode: number } & ShipAt)
   | ({ type: 'spool'; time: number } & ShipAt)
   | ({ type: 'improbable'; kind: ImprobableEffect } & ShipAt)
-  /** A ship jumped from one place to another, or beamed a projectile over; `by` is the ability that did it. */
+  /** A ship teleported from one place to another, or beamed a projectile over; `by` is the ability that did it. */
   | ({
-      type: 'blink';
+      type: 'teleport';
       fromX: number;
       fromY: number;
       by: BlinkAbility | TeleportAbility | RewindAbility | ImprobabilityAbility | ProjectileAbility;

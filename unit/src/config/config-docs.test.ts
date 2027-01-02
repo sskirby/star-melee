@@ -389,9 +389,9 @@ for (const [destination, words] of [
   ['behindEnemy', 'behind the enemy'],
   ['random', 'somewhere far off'],
 ] as const) {
-  test(`a card says in words that a jump lands ${words}`, () => {
-    const fold = ability(byId('fold_navigator'), 'secondary', 'teleport');
-    assert.equal(rowOf({ ...fold, destination }, 'Lands'), words);
+  test(`a card says in words that a teleport lands ${words}`, () => {
+    const teleport = ability(byId('fold_navigator'), 'secondary', 'teleport');
+    assert.equal(rowOf({ ...teleport, destination }, 'Lands'), words);
   });
 }
 

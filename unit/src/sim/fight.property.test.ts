@@ -12,7 +12,7 @@ import type { Ability, Slot } from '../../../src/config/types.ts';
 
 const SLOTS: Slot[] = ['primary', 'secondary'];
 
-/** Checks where a ship is that has just jumped with this ability: in the arena, clear of the central body and of the enemy. */
+/** Checks where a ship is that has just teleported with this ability: in the arena, clear of the central body and of the enemy. */
 function assertLanding(w: Fight, s: Ship, enemy: Ship, ab: Ability) {
   const body = w.centralBody;
   assert.ok(
@@ -28,12 +28,12 @@ function assertLanding(w: Fight, s: Ship, enemy: Ship, ab: Ability) {
     );
 }
 
-/** The first ship presses `slot`, and the fight goes on until it has jumped or is lost. Whether it landed, when `onLanding` was called. */
-function jumpAndLand(w: Fight, slot: Slot, onLanding: () => void): boolean {
+/** The first ship presses `slot`, and the fight goes on until it has teleported or is lost. Whether it landed, when `onLanding` was called. */
+function teleportAndLand(w: Fight, slot: Slot, onLanding: () => void): boolean {
   const [s] = w.ships;
   let landed = false;
   w.onEvent = (e) => {
-    if (e.type !== 'blink' || e.id !== s.id || landed) return;
+    if (e.type !== 'teleport' || e.id !== s.id || landed) return;
     landed = true;
     onLanding();
   };
@@ -41,8 +41,8 @@ function jumpAndLand(w: Fight, slot: Slot, onLanding: () => void): boolean {
   return landed;
 }
 
-test('jumps: none lands in the central body, outside the arena, or near an enemy it was to escape', () => {
-  const jumpers = ships.flatMap((s) =>
+test('teleports: none lands in the central body, outside the arena, or near an enemy it was to escape', () => {
+  const teleporters = ships.flatMap((s) =>
     SLOTS.filter((slot) => s[slot]?.type === 'blink' || s[slot]?.type === 'teleport').map((slot) => ({
       id: s.id,
       slot,
@@ -56,19 +56,19 @@ test('jumps: none lands in the central body, outside the arena, or near an enemy
     });
   // Often near the central body, where a landing can go wrong.
   const spot = fc.oneof(place(config.arena.width / 2 - 1, config.arena.height / 2 - 1), place(600, 600));
-  // (A random jump seldom lands near the body, so this can miss one that goes wrong there: unit/src/sim/abilities/use.movement.test.ts tests that.)
+  // (A random teleport seldom lands near the body, so this can miss one that goes wrong there: unit/src/sim/abilities/use.movement.test.ts tests that.)
   return check(
-    fc.record({ jumper: fc.constantFrom(...jumpers), seed: fc.nat(1e6), from: spot, enemy: spot }),
-    ({ jumper, seed, from, enemy }) => {
-      const w = new Fight({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
+    fc.record({ teleporter: fc.constantFrom(...teleporters), seed: fc.nat(1e6), from: spot, enemy: spot }),
+    ({ teleporter, seed, from, enemy }) => {
+      const w = new Fight({ ...calm, variety: config.variety }, [byId(teleporter.id), ships[0]], { seed });
       const [s, t] = w.ships,
         body = w.centralBody;
       put(s, from.x, from.y, { angle: from.angle });
       put(t, enemy.x, enemy.y, { angle: enemy.angle });
       fc.pre([s, t].every((e) => w.arena.distance(e, body) > body.r + e.r));
-      const ab = s.cfg[jumper.slot]!;
-      const landed = jumpAndLand(w, jumper.slot, () => assertLanding(w, s, t, ab));
-      assert.ok(landed || !s.alive, 'never jumped');
+      const ab = s.cfg[teleporter.slot]!;
+      const landed = teleportAndLand(w, teleporter.slot, () => assertLanding(w, s, t, ab));
+      assert.ok(landed || !s.alive, 'never teleported');
     },
     { runs: 3000 },
   );

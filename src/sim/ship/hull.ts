@@ -39,8 +39,8 @@ export function damageShip(world: World, s: Ship, amount: number, hit: Hit = {})
   loseLastCrew(world, s, crash);
 }
 
-/** Is the fight held for this ship's side (World.safeSide)? */
-const isSafe = (world: World, s: Ship): boolean => world.held && s.side === world.safeSide;
+/** Is the fight decided for this ship's side (World.safeSide)? */
+const isSafe = (world: World, s: Ship): boolean => world.decided && s.side === world.safeSide;
 
 /** The shield on a side takes as much of a hit as it has left. Says how much that was. */
 function soakOnSide(s: Ship, amount: number): number {

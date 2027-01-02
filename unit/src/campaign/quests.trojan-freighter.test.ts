@@ -97,13 +97,13 @@ test('trojan freighter: that the guards are weak is kept', () => {
 test('trojan freighter: a place is weak no more once it is held', () => {
   const { c, mine } = mineAttacked();
   win(c);
-  assert.deepEqual([mine.held, mine.weak], [true, undefined]);
+  assert.deepEqual([mine.ours, mine.weak], [true, undefined]);
 });
 
 test('a place that is taken while the ship is away is left alone', () => {
   const { c, q, mine } = freighter();
   lend(c, q, 'chrome_raider');
-  mine.held = true;
+  mine.ours = true;
   c.endTurn();
   c.endTurn();
   const { came } = c.endTurn() as { came: Outcome };
@@ -185,7 +185,7 @@ test('only a place that can be held is weakened, whatever is on its hex by the e
     kind: 'barracks',
     name: 'Stay',
     guards: c.rules.places.find((p) => p.id === 'barracks')!.options.map(() => []),
-    held: false,
+    ours: false,
   };
   c.state.places = [barracks];
   lend(c, q, 'chrome_raider');

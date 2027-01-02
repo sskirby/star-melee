@@ -119,7 +119,7 @@ type Shooter = ReturnType<typeof shooter>;
 const thenPress = ({ w }: Shooter) => {
   w.step([{ secondary: true }]);
 };
-// Volleys so far apart that the cloak or the jump is over before the next is due.
+// Volleys so far apart that the cloak or the teleport is over before the next is due.
 const slow = { salvo: { count: 3, interval: 0.55 } };
 /** What happens after the first volley of a salvo, and how many volleys it then comes to. */
 const SALVOS: [string, number, (b: Shooter) => void, object?, Ability?][] = [
@@ -140,7 +140,7 @@ const SALVOS: [string, number, (b: Shooter) => void, object?, Ability?][] = [
     },
   ],
   ['a cloak ends a salvo for good', 1, thenPress, five, byId('kharr_raptor').secondary],
-  ['a jump ends a salvo for good', 1, thenPress, five, byId('chrome_raider').secondary],
+  ['a teleport ends a salvo for good', 1, thenPress, five, byId('chrome_raider').secondary],
   [
     'a cloak that is off again has still ended the salvo',
     1,
@@ -153,7 +153,7 @@ const SALVOS: [string, number, (b: Shooter) => void, object?, Ability?][] = [
     byId('kharr_raptor').secondary,
   ],
   [
-    'a jump made at once has still ended the salvo',
+    'a teleport made at once has still ended the salvo',
     1,
     thenPress,
     slow,
@@ -195,7 +195,7 @@ const chargedGun = {
   holdCharge: { maxTime: 1, maxMultiplier: 2 },
 };
 for (const [what, id] of [
-  ['a jump', 'chrome_raider'],
+  ['a teleport', 'chrome_raider'],
   ['a charging beam', 'dawnstar_battleship'],
 ] as const) {
   test(`a charged salvo let go of during ${what} is one volley`, () => {

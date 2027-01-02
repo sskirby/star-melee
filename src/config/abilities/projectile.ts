@@ -182,7 +182,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     },
     count: { doc: 'Shots per use, fanned out over `spread` or side by side `spacing` apart.', label: 'Shots' },
     salvo: {
-      doc: 'Fires a burst: { count, interval (s), turn (°) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. With `turn`, the guns swivel that far to the left after each volley (to the right if negative), which draws a spiral, and start again from the front with the next use. All of them do the damage the first did, and last as long, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a jump, a beam that charges up or a shutdown ends it early.',
+      doc: 'Fires a burst: { count, interval (s), turn (°) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. With `turn`, the guns swivel that far to the left after each volley (to the right if negative), which draws a spiral, and start again from the front with the next use. All of them do the damage the first did, and last as long, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a teleport, a beam that charges up or a shutdown ends it early.',
       card: (b) => [
         ['Burst of', b.count, 'rounds'],
         ...(b.turn ? [['Swivels', `${Math.abs(b.turn)}° a round`] as CardRow] : []),

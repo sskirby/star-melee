@@ -114,7 +114,7 @@ test('one that is stopped in the step in which it would get away is only stopped
   w.transports[0].travelled = c.length;
   stop(w);
   run(w, w.dt);
-  assert.deepEqual([c.caught, c.away, underWay(c), w.held], [1, 0, 1, false]);
+  assert.deepEqual([c.caught, c.away, underWay(c), w.decided], [1, 0, 1, false]);
 });
 
 test('the last one stopped with nobody left to have it ends nothing by itself', () => {
@@ -122,7 +122,7 @@ test('the last one stopped with nobody left to have it ends nothing by itself', 
   for (const s of w.ships.slice(0, 2)) s.alive = false;
   stop(w);
   run(w, w.dt);
-  assert.equal(w.held, false);
+  assert.equal(w.decided, false);
   playOut(w);
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
@@ -267,14 +267,14 @@ test('without an escort it is over once no transport is under way', () => {
     run(w, 0.1);
   }
   playOut(w);
-  assert.deepEqual([w.over, w.held, w.winner, w.convoys[0].caught], [true, true, 0, 3]);
+  assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, true, 0, 3]);
 });
 
 /** Both transports of a convoy have come and gone, the first of them stopped or not. */
 function convoyGone(stopped: boolean): Fight {
   const w = firstIn(2);
   if (stopped) stop(w);
-  until(w, () => w.held, 120);
+  until(w, () => w.decided, 120);
   return w;
 }
 
@@ -301,7 +301,7 @@ test('once nobody is left to stop them the escort has won, with transports still
   stop(w);
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.held, w.winner], [true, false, 1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, 1]);
   assert.equal(w.convoys[0].sent, 1, 'and no more come in');
 });
 

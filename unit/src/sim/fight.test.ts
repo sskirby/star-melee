@@ -356,7 +356,7 @@ test('a ship that fires as it dives fires first, from where it was', () => {
     assert.ok(w.arena.distance(s, shot!) > ability(s.cfg, 'secondary', 'blink').distance / 2);
 });
 
-test('a ship that fires as it jumps fires, and starts its jump', () => {
+test('a ship that fires as it teleports fires, and starts its teleport', () => {
   for (const { s, shot } of fireAndUse('chrome_raider')) assert.ok(shot && s.spool);
 });
 
@@ -416,7 +416,7 @@ test("a ship with energy for its gun alone is told once that it can't use the ot
   );
 });
 
-test('a ship shut down as it fires does not start its jump', () => {
+test('a ship shut down as it fires does not start its teleport', () => {
   const raider = bothWays(
     byId('chrome_raider'),
     byId('hex_bloom'),
@@ -730,7 +730,7 @@ test('a charge beamed next to a ship drifts as the ship did before the recoil of
   );
 });
 
-test('a jump behind an enemy that cloaks in the step it finishes still finds it, whichever player is first', () => {
+test('a teleport behind an enemy that cloaks in the step it finishes still finds it, whichever player is first', () => {
   const behind = bothWays(
     byId('fold_navigator'),
     byId('kharr_raptor'),

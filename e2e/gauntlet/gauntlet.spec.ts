@@ -707,13 +707,13 @@ const heldRun = (page: Page, seed: number) =>
   page.evaluate((run) => {
     const g = window.starMelee;
     g.setMyName('');
-    g.gauntlet.leaderboard.hold(run);
+    g.gauntlet.leaderboard.keep(run);
     g.showMenu();
   }, aRun(seed));
 
-const dropHeldRuns = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.write([]));
+const dropKeptRuns = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.unnamed.write([]));
 
-const savedHeldRuns = (page: Page) => page.evaluate(() => localStorage.getItem('starMelee.heldRuns'));
+const savedKeptRuns = (page: Page) => page.evaluate(() => localStorage.getItem('starMelee.heldRuns'));
 
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
   const shown = listedRuns(30),
@@ -778,7 +778,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     await offers(page).first().click();
     await loseFight(page);
     // (The run just flown, with no name, is held where the build counts as a release, as on CI. It would go with the next.)
-    await dropHeldRuns(page);
+    await dropKeptRuns(page);
     await finishedRun(page, 1);
     await page.locator('#btn-send-run').click();
     await expect(page.locator('#send-run')).toContainText('Type a name first');
@@ -855,7 +855,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     await page.locator('#btn-settings').click();
     await page.locator('#settings-name').pressSequentially('Kim');
     const sentBefore = service.sentAs.length;
-    expect(await savedHeldRuns(page)).not.toBeNull(); // the name may be half typed
+    expect(await savedKeptRuns(page)).not.toBeNull(); // the name may be half typed
     await page.locator('#btn-settings-close').click();
     await expect.poll(() => service.sentAs.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
   });

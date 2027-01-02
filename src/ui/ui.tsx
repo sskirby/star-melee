@@ -24,8 +24,8 @@ import {
   isLong,
   offlineOnline,
   othersName,
-  PartedButtons,
-  partedNote,
+  StrandedButtons,
+  strandedNote,
   stopWaiting,
   waitingForThem,
   waitReason,
@@ -597,7 +597,7 @@ function screenNews(g: Game): string {
     }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused)
     return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
-  if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
+  if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${strandedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
   if (g.overlay === 'highlights')
     return g.rewatch.toldMoment
@@ -613,10 +613,10 @@ function noteNews(g: Game): string {
   // (A guest being taken back into a fight goes through every step of joining again and again: it is told once.)
   if (g.overlay === 'online') return g.lobby.back && !g.lobby.error ? g.lobby.back.why : g.lobby.status;
   if (g.overlay === 'menu') return g.spectating ? watchingNote(g) : '';
-  if (g.overlay === 'over' || g.replayed) return g.parted ? partedNote(g) : rematchNote(g);
+  if (g.overlay === 'over' || g.replayed) return g.stranded ? strandedNote(g) : rematchNote(g);
   const { betweenNote } = matchScreens(g);
   if (!isBetween(g) || !betweenNote) return '';
-  return g.parted ? partedNote(g) : betweenNote(g);
+  return g.stranded ? strandedNote(g) : betweenNote(g);
 }
 
 /**
@@ -1155,8 +1155,8 @@ const stoppedTitle = (g: Game): string => (g.online?.gauntlet.mayCarryOn ? 'The 
 const Stopped = ({ g }: GameProps) => (
   <Overlay id="stopped" bar={!g.online?.closed}>
     <Title>{stoppedTitle(g)}</Title>
-    <Sub>{partedNote(g)}</Sub>
-    <PartedButtons g={g} />
+    <Sub>{strandedNote(g)}</Sub>
+    <StrandedButtons g={g} />
   </Overlay>
 );
 
@@ -1177,7 +1177,7 @@ function Over({ g }: GameProps) {
       </div>
       {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
-      {!g.parted && (
+      {!g.stranded && (
         <Note
           className={cx(
             g.online &&
@@ -1190,8 +1190,8 @@ function Over({ g }: GameProps) {
       )}
       <TakeSeat g={g} className="sticky bottom-0 z-1" />
       {/* (Named after the match that ended: online, the other player may have switched the mode since.) */}
-      {g.parted ? (
-        <PartedButtons g={g} why />
+      {g.stranded ? (
+        <StrandedButtons g={g} why />
       ) : (
         !g.spectating && (
           <>
@@ -1222,7 +1222,7 @@ function Over({ g }: GameProps) {
         }
       >
         {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
-        {!g.parted && !g.spectating && (
+        {!g.stranded && !g.spectating && (
           <KeyButton
             id="btn-menu"
             big={!again}
@@ -1254,7 +1254,7 @@ function Over({ g }: GameProps) {
 function ReplayBar({ g }: GameProps) {
   const r = g.rewatch.replay;
   if (!r) return null;
-  const note = g.parted ? partedNote(g) : rematchNote(g);
+  const note = g.stranded ? strandedNote(g) : rematchNote(g);
   return (
     // (Above the online status line, and the buttons in the corner if the window is too narrow for both.)
     <div
@@ -1323,7 +1323,7 @@ const HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> = {
 function Highlights({ g }: GameProps) {
   const { reel, toldMoment: told } = g.rewatch;
   if (!reel) return null;
-  const note = g.parted ? partedNote(g) : rematchNote(g);
+  const note = g.stranded ? strandedNote(g) : rematchNote(g);
   return (
     // (On a phone in the corner opposite the buttons, as there it would cover much of the fight above them. Online that is the place of the status line.)
     <div

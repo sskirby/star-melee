@@ -84,7 +84,7 @@ test('a match with far too much in its world ends with a message, not a frozen p
   p.game.world!.theme.asteroidCount = 1e9; // as many rocks as a host's tweaks could ask for
   r.run(5);
   leftUsable(p);
-  assert.match(r.guest.parted!.reason, /Your opponent left the game/);
+  assert.match(r.guest.stranded!.reason, /Your opponent left the game/);
 });
 
 test('a player whose own config asks for too much for an online game leaves it with a message, and still has it', async (t) => {
@@ -119,7 +119,7 @@ async function floodedBySpectator() {
 test('a spectator who sends messages without end is hung up on, and the players play on', async () => {
   const { p, watcher } = await floodedBySpectator();
   assert.equal(p.game.online!.spectators.length, 0);
-  assert.ok(watcher.parted!.reason.includes('The host left'), watcher.parted!.reason);
+  assert.ok(watcher.stranded!.reason.includes('The host left'), watcher.stranded!.reason);
   assert.equal(p.game.state, 'playing');
 });
 

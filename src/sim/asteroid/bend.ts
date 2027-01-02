@@ -68,7 +68,7 @@ export function bendAsteroids(world: World): void {
   for (const a of world.asteroids) {
     if (!a.bending) continue;
     // (One that a claw has caught flies where it is thrown.)
-    if (a.held) {
+    if (a.carried) {
       a.bending = undefined;
       continue;
     }

@@ -146,7 +146,7 @@ test('a player who left and is back in the same countdown is no longer ready', (
   const { host, hold } = hostOfThree();
   hold(1);
   hold();
-  host.leave(1);
+  host.cover(1);
   host.rejoin(1);
   hold(0, 2);
   hold(0, 2);

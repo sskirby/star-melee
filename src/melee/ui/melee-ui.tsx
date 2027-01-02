@@ -806,7 +806,7 @@ function FreeSeats({ g }: GameProps) {
       title={free === 1 ? '1 open seat' : `${free} open seats`}
       note={openSeatsNote(g)}
     >
-      {o && !o.codeGone && (
+      {o && !o.codeDead && (
         <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>
       )}
       {(!o || o.me === 0) && (
@@ -820,7 +820,7 @@ function FreeSeats({ g }: GameProps) {
               Add player 2
             </Button>
           )}
-          {o && link && !o.codeGone && (
+          {o && link && !o.codeDead && (
             <Button
               id="btn-seat-link"
               className="phone:px-2 phone:py-1 phone:text-xs"
@@ -844,7 +844,7 @@ function FreeSeats({ g }: GameProps) {
 
 /** Who the seats that nobody has are for. */
 function openSeatsNote(g: Game): string {
-  if (g.online?.codeGone) return 'Your room code has stopped working: host again to let others in';
+  if (g.online?.codeDead) return 'Your room code has stopped working: host again to let others in';
   if (g.online) return 'Friends can join with the room code';
   return g.seating.maySeatPlayer2 ? 'For computers, or someone at this keyboard' : 'For computers';
 }

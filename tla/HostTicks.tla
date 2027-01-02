@@ -449,16 +449,16 @@ Drop ==
   /\ own' = Empty /\ sent' = 0 /\ earlier' = NothingEarlier /\ moot' = {}
   /\ UNCHANGED <<specReady, joined, hostVars, presses, drifts>>
 
-(* The host notices (OnlineSession.hold). *)
+(* The host notices (OnlineSession.waitForReturn). *)
 Hold ==
   /\ link = "down" /\ node[H].tick < MaxTick
   /\ link' = "held"
-  /\ IF Company THEN node' = [node EXCEPT ![H].inp[1] = Forget(node[H].tick)] /\ late' = "N" \* (HostTicks.leave)
+  /\ IF Company THEN node' = [node EXCEPT ![H].inp[1] = Forget(node[H].tick)] /\ late' = "N" \* (HostTicks.cover)
      ELSE UNCHANGED <<node, late>>
   /\ UNCHANGED <<chan, specReady, joined, keyVars, theirsTo, heard, begun, asked, presses, drifts, drops>>
 
 (* The others have played on for so long that the host would soon lack ticks this guest has yet to hear of: it goes on
-   without it (HostTicks.leave). If its connection is still there (Aside), it is then as if it had looked elsewhere (LookAside). *)
+   without it (HostTicks.cover). If its connection is still there (Aside), it is then as if it had looked elsewhere (LookAside). *)
 Leave ==
   /\ Company /\ link \in {"up", "down"} /\ begun
   /\ node[H].tick >= heard + History - 1
@@ -485,7 +485,7 @@ CarryOn ==
      /\ chan' = Send(chan, r.out)
      /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, asked, presses, drifts, drops>>
 
-(* The guest's page is out of sight, and says so: the others play on without it (MeleeRoom.flyFor). Its page goes on as
+(* The guest's page is out of sight, and says so: the others play on without it (MeleeRoom.cover). Its page goes on as
    it was once it is looked at again, until it is sent the match. *)
 LookAside ==
   /\ Company /\ Aside /\ link = "up" /\ node[G].started /\ presses < MaxPresses

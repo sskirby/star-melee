@@ -24,7 +24,7 @@ export const advanceTask = (world: World): void => taskOf(world)?.advance?.(worl
 
 /** Is the fight decided: is the task done or failed, or only one side left? Where beating the others isn't enough, it goes on until nobody is left to do the task. */
 export function isDecided(world: World): boolean {
-  if (world.held || taskFailed(world)) return true;
+  if (world.decided || taskFailed(world)) return true;
   const left = world.sidesLeft();
   return taskOf(world)?.mustBeDone(world) ? !left.includes(taskedSide(world)!) : left.length <= 1;
 }

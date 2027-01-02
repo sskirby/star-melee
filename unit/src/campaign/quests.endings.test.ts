@@ -48,7 +48,7 @@ test('a cargo has every patrol after the ark', () => {
     kind: 'patrol',
     name: 'Patrol',
     guards: [['iron_swarm']],
-    held: false,
+    ours: false,
     goal: { row: 8, col: 12 },
   });
   const rules = { ...shipped, places: places('call', 'barracks', 'mine', 'patrol') },
@@ -177,7 +177,7 @@ function fleeFromPatrol(c: Campaign, rules: Campaign['rules'], quests: Campaign[
     kind: 'patrol',
     name: 'Patrol',
     guards: [['iron_swarm']],
-    held: false,
+    ours: false,
     goal: { row: 4, col: 5 },
   };
   const d = new Campaign(
