@@ -25,10 +25,14 @@ import type { OnlineSession } from '../../online/online.ts';
 import type { Game } from '../../app/main.ts';
 import { LIST_HEIGHT, OpenSeats, PlayerColumn, SkillPicker } from '../../ui/kit/picker-ui.tsx';
 import { RecordLine } from '../../ui/kit/ship-record-ui.tsx';
-import { Icon, TROPHY, notToday, runsOf, NotToday, NoRuns } from './run-parts.tsx';
+import { Icon, notToday, runsOf, NotToday, NoRuns } from './run-parts.tsx';
 import { useFocusAfter, handOn } from './focus-after.ts';
 
 type GameProps = { g: Game };
+
+/** A cup. */
+const TROPHY =
+  'M6 2h12v2h4v3a5 5 0 0 1-5 5h-.3A6 6 0 0 1 13 14.9V18h4v4H7v-4h4v-3.1A6 6 0 0 1 7.300 12H7a5 5 0 0 1-5-5V4h4zM4 6v1a3 3 0 0 0 2 2.800V6zM18 6v3.800A3 3 0 0 0 20 7V6z';
 
 /** Opens the leaderboard (leaderboard-ui.tsx). Runs that are stuck are marked on it, as what to do about them is there. */
 export function BoardButton({ g }: GameProps) {

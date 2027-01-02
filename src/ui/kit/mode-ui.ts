@@ -1,6 +1,6 @@
 // What a way to play (src/match/modes/) looks like: its part of the menu, its result, and what is up between two of its fights.
 // Each mode's are in its own *-ui.tsx, and src/ui/mode-screens.ts has the list. The menu and the result screen themselves, which
-// are the same for all, are in src/ui/ui.tsx.
+// are the same for all, are in src/ui/menu-ui.tsx and src/ui/result-ui.tsx.
 
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';

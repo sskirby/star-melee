@@ -1,6 +1,7 @@
-// What several of the gauntlet's screens are made of: icons, points and crew in words, and what stands in for a list with no runs or a day with no run.
+// What several of the gauntlet's screens are made of: icons, points and crew in words, the same upgrades counted together, the color of whoever plays along, and what
+// stands in for a list with no runs or a day with no run.
 
-import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button, cx } from '../../ui/kit/ui-kit.tsx';
 import type { CoopRun } from '../coop.ts';
 import type { GauntletRun } from '../gauntlet.ts';
@@ -55,46 +56,8 @@ export const NotToday = ({ g, mode, leaving }: GameProps & { mode: Mode; leaving
   </NoRuns>
 );
 
-/** Which of several lists is on show, between the arrows to the one before and the one after. `label`: more for the text between them. */
-export function Steps({
-  lists,
-  what,
-  label,
-  children,
-}: {
-  lists: { has(step: number): boolean; go(step: number): void };
-  what: 'day' | 'season';
-  label?: ComponentPropsWithRef<'span'>;
-  children: ReactNode;
-}) {
-  const go = (step: -1 | 1, name: string, text: string) => (
-    <Button
-      aria-label={name}
-      title={name}
-      className="px-2.5 py-0.5 aria-disabled:opacity-35 phone:py-0"
-      aria-disabled={!lists.has(step) || undefined}
-      onClick={() => lists.go(step)}
-    >
-      {text}
-    </Button>
-  );
-  return (
-    <div className={cx(what, 'mb-1.5 flex flex-none items-center gap-2 text-sm phone:mb-1 phone:text-xs')}>
-      {go(-1, `The ${what} before`, '‹')}
-      <span {...label} aria-live="polite" className="min-w-0 flex-1 text-center outline-none">
-        {children}
-      </span>
-      {go(1, `The ${what} after`, '›')}
-    </div>
-  );
-}
-
 /** The repair's picture, a cross. (The upgrades' are in config/gauntlet.json.) */
 export const REPAIR_ICON = 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z';
-
-/** A cup. */
-export const TROPHY =
-  'M6 2h12v2h4v3a5 5 0 0 1-5 5h-.3A6 6 0 0 1 13 14.9V18h4v4H7v-4h4v-3.1A6 6 0 0 1 7.300 12H7a5 5 0 0 1-5-5V4h4zM4 6v1a3 3 0 0 0 2 2.800V6zM18 6v3.800A3 3 0 0 0 20 7V6z';
 
 export const Icon = ({ d, className }: { d: string; className?: string }) => (
   <svg

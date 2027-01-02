@@ -2,14 +2,7 @@
 
 import { Button, cx } from '../../ui/kit/ui-kit.tsx';
 import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
-import {
-  goesLater,
-  mayPress,
-  TRIES_ALONE,
-  type Leaderboard,
-  type Renaming,
-  type Sending,
-} from '../../leaderboard/leaderboard.ts';
+import { goesLater, mayPress, TRIES_ALONE, type Leaderboard, type Sending } from '../../leaderboard/leaderboard.ts';
 import { isRude } from '../../leaderboard/rude-names.ts';
 import type { Over } from '../../leaderboard/unsent-runs.ts';
 import type { Game } from '../../app/main.ts';
@@ -29,14 +22,6 @@ const SENT: Record<NonNullable<Sending>, string> = {
   full: 'Too many runs are waiting to be checked. This one is sent by itself later.',
   'not-a-run': "The leaderboard can't take this run.",
   down: "The leaderboard can't be reached right now. This run is sent by itself later.",
-};
-
-/** Why a run wasn't renamed. */
-export const NOT_RENAMED: Record<Exclude<Renaming, 'renaming'>, string> = {
-  name: "Your name can't go on this run. Change it, then come back.",
-  gone: 'This run is no longer on the leaderboard.',
-  'too-often': 'Too many tries at once. Try again in a minute.',
-  down: "The leaderboard can't be reached right now. Try again later.",
 };
 
 const DAILY_SENT = "Sent! The day's leaderboard shows your best run within a few minutes.";

@@ -1,5 +1,5 @@
 // The campaign's screens, put together: the map with what is beside it, and what the menu and the result screen ask of the mode. What is on them is in files of their own here:
-// campaign-menu.tsx, map-panel.tsx, fleet-ui.tsx, ark-ui.tsx, trade-ui.tsx, campaign-result.tsx, and campaign-fight.tsx for its bars over a fight.
+// campaign-menu.tsx, map-panel.tsx, fleet-ui.tsx, ark-ui.tsx, trade-ui.tsx, campaign-result.tsx, and campaign-fight.tsx for the ark's bar over a fight.
 // The rules are in src/campaign/campaign.ts, what the map says in src/campaign/campaign-words.ts, and src/match/modes/campaign.ts runs it.
 
 import { useLayoutEffect, useRef } from 'react';

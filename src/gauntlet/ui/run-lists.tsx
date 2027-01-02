@@ -1,6 +1,7 @@
 // The lists of runs: what those of the leaderboard are made of, with renaming and deleting your own. The dialog they are in: leaderboard-ui.tsx.
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
 import { Button, CardList, cx, HoldButton } from '../../ui/kit/ui-kit.tsx';
 import { scrollToShow } from '../../ui/kit/ui-layout.ts';
 import { dayName } from '../../leaderboard/day.ts';
@@ -11,9 +12,8 @@ import type { Deleting, Renaming } from '../../leaderboard/leaderboard.ts';
 import { isRude, nameToShow } from '../../leaderboard/rude-names.ts';
 import { besideAI, LISTED, SEASON, SEASON_NEWS, type ShownRun } from '../../leaderboard/sent-run.ts';
 import type { Game } from '../../app/main.ts';
-import { type Mode, NotToday, Steps, NoRuns, TryAgain, counted, nameTimes, REPAIR_ICON, Icon } from './run-parts.tsx';
+import { type Mode, NotToday, NoRuns, TryAgain, counted, nameTimes, REPAIR_ICON, Icon } from './run-parts.tsx';
 import { useFocusAfter } from './focus-after.ts';
-import { NOT_RENAMED } from './send-run.tsx';
 
 type GameProps = { g: Game };
 
@@ -96,6 +96,40 @@ function SharedDay({
       sameShip
       shared
     />
+  );
+}
+
+/** Which of several lists is on show, between the arrows to the one before and the one after. `label`: more for the text between them. */
+function Steps({
+  lists,
+  what,
+  label,
+  children,
+}: {
+  lists: { has(step: number): boolean; go(step: number): void };
+  what: 'day' | 'season';
+  label?: ComponentPropsWithRef<'span'>;
+  children: ReactNode;
+}) {
+  const go = (step: -1 | 1, name: string, text: string) => (
+    <Button
+      aria-label={name}
+      title={name}
+      className="px-2.5 py-0.5 aria-disabled:opacity-35 phone:py-0"
+      aria-disabled={!lists.has(step) || undefined}
+      onClick={() => lists.go(step)}
+    >
+      {text}
+    </Button>
+  );
+  return (
+    <div className={cx(what, 'mb-1.5 flex flex-none items-center gap-2 text-sm phone:mb-1 phone:text-xs')}>
+      {go(-1, `The ${what} before`, '‹')}
+      <span {...label} aria-live="polite" className="min-w-0 flex-1 text-center outline-none">
+        {children}
+      </span>
+      {go(1, `The ${what} after`, '›')}
+    </div>
   );
 }
 
@@ -627,6 +661,14 @@ function namingOf({ gauntlet: { leaderboard }, myName: name, coop }: Game, run: 
     busyHere: busy && isAbout,
   };
 }
+
+/** Why a run wasn't renamed. */
+const NOT_RENAMED: Record<Exclude<Renaming, 'renaming'>, string> = {
+  name: "Your name can't go on this run. Change it, then come back.",
+  gone: 'This run is no longer on the leaderboard.',
+  'too-often': 'Too many tries at once. Try again in a minute.',
+  down: "The leaderboard can't be reached right now. Try again later.",
+};
 
 /** What is wrong with a run's name, or with the one that it was to get, and what else there is to do about it. */
 function namingNews(g: Game, run: NamedRun, { failed, refused }: ReturnType<typeof namingOf>): string {

@@ -1,4 +1,4 @@
-// The result of a match, and watching it again: the replay's bar and the highlights.
+// The result of a match, or why an online one stopped halfway; and watching it again: the replay's bar and the highlights.
 
 import { isLong, StrandedButtons, strandedNote, waitingForThem } from './kit/between-ui.tsx';
 import { matchScreens } from './mode-screens.ts';

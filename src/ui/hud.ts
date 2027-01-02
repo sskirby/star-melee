@@ -1,7 +1,7 @@
 // What changes on the HUD every frame, which React would be too slow for: the bars, the fading of a box with a ship behind it, the power-up and its seconds, what dims for want of energy,
 // the pointers to what is out of view, the marks of rocks, a fight's clock, a replay's timeline, the resting stick by touch and the frame rate.
 // Game (src/app/main.ts) calls `update` each frame. What it writes in is drawn by src/ui/hud-ui.tsx, and by src/ui/touch-ui.tsx, src/ui/result-ui.tsx (the timeline),
-// src/campaign/ui/campaign-fight.tsx (the clock) and src/ui/settings-ui.tsx (the frame rate).
+// src/ui/hold-clock.tsx (the clock) and src/ui/settings-ui.tsx (the frame rate).
 
 import { placePointers } from './kit/edge-pointers.ts';
 import { settings } from '../settings/settings.ts';
