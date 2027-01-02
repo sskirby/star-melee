@@ -1,9 +1,10 @@
-// The map of a campaign (src/campaign/campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
+// The map of a campaign (src/campaign/campaign.ts, src/campaign/new-campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, rerollsOf, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { rerollsOf } from '../../../src/campaign/new-campaign.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
+import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { guards, place, rules, shipped, ships, shippedMaps } from './campaign.set-up.ts';
 
 /** Are the two hexes neighbours as they are drawn: are their middles the nearest that there are? */

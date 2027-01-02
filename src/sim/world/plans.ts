@@ -8,7 +8,7 @@ import type {
   PlatformConfig,
   TugConfig,
   WardConfig,
-} from '../../config/types.ts';
+} from '../../config/mission-types.ts';
 import type { Ward } from './entities.ts';
 import type { Theme } from './theme.ts';
 

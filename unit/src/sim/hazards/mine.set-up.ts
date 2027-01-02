@@ -3,7 +3,7 @@ import { radians } from '../../../../src/maths/angles.ts';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import type { MineConfig } from '../../../../src/config/types.ts';
+import type { MineConfig } from '../../../../src/config/mission-types.ts';
 import { byId, weightless } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 

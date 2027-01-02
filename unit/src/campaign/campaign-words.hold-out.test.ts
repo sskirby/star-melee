@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
+import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { there } from './hold-out.set-up.ts';

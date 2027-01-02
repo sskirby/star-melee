@@ -6,7 +6,8 @@ import { MapPainter, placeOf, type MapSize } from '../../src/campaign/ui/campaig
 import { hexesOf, sameHex, type Hex } from '../../src/maths/hex.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Portraits } from '../../src/render/models/portraits.ts';
-import type { CampaignTerrain, PlaceLook, ShipConfig } from '../../src/config/types.ts';
+import type { CampaignTerrain, PlaceLook } from '../../src/config/campaign-types.ts';
+import type { ShipConfig } from '../../src/config/types.ts';
 import { campaign } from '../support/campaign-game.ts';
 
 /** A picture on the map: of what, where its middle is and how opaque. */

@@ -26,7 +26,7 @@ the one you need before you change such files, or review a change to them:
 | Rule file | About |
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
-| `config.md` | `config/`, `src/config/types.ts`, `src/config/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `config.md` | `config/`, `src/config/types.ts` and the other `-types.ts` there, `src/config/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
 | `design.md` | `src/sim/`, `src/config/abilities/`, `src/ai/`, `src/sound/audio.ts`, `src/sound/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
@@ -312,7 +312,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/fights/simulate.ts 40 <ship>`, here and
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
-- **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
+- **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/parse-campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a fight. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
   `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/kept-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
@@ -433,7 +433,7 @@ The owner relies on these reports to see how the game does, so report whatever g
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
 - **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
   goes on gets a test in `integration/telemetry/broken-parts.test.ts`, which breaks it and looks at the report.
-- **Every error says what the game was doing**: `Game.now` (`src/app/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
+- **Every error says what the game was doing**: `nowIn` (`src/app/match-reports.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
   Its tags `visit` and `match` are `visit_id` and `match_id` in the usage service's database (`services/usage/README.md`).
 - **An error in a fight brings its recording** (`src/replay/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,
   or with `--here` by your code. Whatever else a fight comes to depend on besides `FightSetup` and what `Recording` takes down has to go in those, or it comes out otherwise.

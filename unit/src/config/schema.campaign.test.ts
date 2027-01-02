@@ -1,7 +1,7 @@
 // Settings of the campaign that can not go together (config/campaign.json) are pointed out, but can be played with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { harmless, load } from './schema.set-up.ts';
 import { CAMPAIGN, entry, withGuards } from './tweaks.set-up.ts';
 

@@ -9,17 +9,8 @@ import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { placesInTeam } from '../sim/world/sides.ts';
 import type { WardPlan } from '../sim/world/plans.ts';
 import type { World, WorldOptions } from '../sim/world/world.ts';
-import type {
-  Config,
-  FittedShip,
-  MissionConfig,
-  MissionLevel,
-  MissionsConfig,
-  PerPlayer,
-  ShipConfig,
-  Skill,
-  WardConfig,
-} from '../config/types.ts';
+import type { Config, FittedShip, ShipConfig, Skill } from '../config/types.ts';
+import type { MissionConfig, MissionLevel, MissionsConfig, PerPlayer, WardConfig } from '../config/mission-types.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng, shuffled } from '../maths/util.ts';
 import type { FightSetting } from './fight-setting.ts';

@@ -2,7 +2,8 @@
 // player reads of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
 import { crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/fight-result.ts';

@@ -1,7 +1,8 @@
 // Scans of the ships that are beaten, the blueprints they make, and the improvements of blueprints in a campaign (src/campaign/campaign.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { improved } from '../../../src/fight-setup/improvements.ts';
 import { unsigned } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';

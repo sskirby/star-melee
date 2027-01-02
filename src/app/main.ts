@@ -3,15 +3,13 @@
 // starts nothing, so the integration tests can run it in Node too (integration/support/bare-game.ts).
 
 import { loadConfig } from '../config/config.ts';
-import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from '../config/tweaks.ts';
+import { countFightFiles, tweakedReadJson } from '../config/tweaks.ts';
 import { sendOnlineStep, sendUsage } from './usage-sender.ts';
 import { OnlineLog, type NotedStep } from '../online/online-log.ts';
 import { OnlineSession } from '../online/online.ts';
 import type { Channel } from '../online/net.ts';
 import { netInfoText } from '../online/net-info.ts';
 import type { FromPage, SentMatch } from '../match/match-usage.ts';
-import { isCustom } from '../melee/arena-choice.ts';
-import { isAgainstComputer } from '../config/modes.ts';
 import type { ConfigEditor, ConfigEditorOptions } from '../editor/editor.ts';
 import { Fight } from '../sim/fight.ts';
 import type { World } from '../sim/world/world.ts';
@@ -25,14 +23,7 @@ import {
 } from '../match/choices.ts';
 import { Renderer, type Gpu } from '../render/render.ts';
 import { DrawPace } from '../render/draw-pace.ts';
-import {
-  changedSettings,
-  lowDetail,
-  savingBattery,
-  setSetting,
-  settings,
-  type Settings,
-} from '../settings/settings.ts';
+import { lowDetail, savingBattery, setSetting, settings, type Settings } from '../settings/settings.ts';
 import { Miniature, type MiniatureHazard } from '../render/miniature.ts';
 import { BackGesture, HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from '../settings/input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from '../browser/screen.ts';
@@ -49,24 +40,11 @@ import { times, turnIn } from '../maths/angles.ts';
 import { type ActionCue, Sound } from '../sound/audio.ts';
 import type { MusicPlace } from '../sound/music.ts';
 import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
-import type { Release } from '../browser/release.ts';
-import {
-  MatchStats,
-  NetStats,
-  countEvent,
-  describeDevice,
-  leaveTrail,
-  reportedShip,
-  reportError,
-  reportMatch,
-  reportPlayerProblem,
-  tellOfGame,
-  type GameNow,
-} from '../telemetry/telemetry.ts';
+import { describeDevice, leaveTrail, reportError, reportPlayerProblem, tellOfGame } from '../telemetry/telemetry.ts';
+import { drawnAs, reportAndStopMeasuring, nowIn, countAndStartMeasuring, usageFromPage } from './match-reports.ts';
 import { Rewatch } from './rewatch.ts';
 import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
-import { writeFight } from '../replay/fight-report.ts';
 import { MatchFlow, type HeldAction, type Overlay, type TweakInfo } from '../match/match-flow.ts';
 import { COOP_SIDES } from '../gauntlet/coop.ts';
 import { Portraits } from '../render/models/portraits.ts';
@@ -227,7 +205,7 @@ export class Game extends MatchFlow {
     standIns?: { gpu: Gpu; editor: (options: ConfigEditorOptions) => ConfigEditor },
   ) {
     super(config, tweaks);
-    tellOfGame(() => this.now());
+    tellOfGame(() => nowIn(this));
     this.renderer = new Renderer($('#view'), config.game, standIns?.gpu);
     this.shippedKeys = config.controls;
     this.config = { ...config, controls: controlsFor(settings(), config.controls) };
@@ -445,14 +423,14 @@ export class Game extends MatchFlow {
 
   /** The player sets something on the Settings page. It counts at once. */
   changeSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
-    const drawnAs = this.drawnAs(),
+    const before = drawnAs(this),
       saving = savingBattery();
     setSetting(key, value);
     this.useKeys(); // (which another tab may have changed: it comes along)
     if (key === 'letters' && !this.rebinding) this.keyNote = ''; // (it says the old names)
     if (savingBattery() !== saving) this.renderer.resize();
     if (lowDetail() !== this.renderer.lowPower) this.changeDetail();
-    if (this.drawnAs() !== drawnAs) this.matchStats?.changeQuality(this.drawnAs());
+    if (drawnAs(this) !== before) this.matchStats?.changeQuality(drawnAs(this));
     this.render();
   }
 
@@ -464,7 +442,7 @@ export class Game extends MatchFlow {
     this.renderer.rockPieces = rocks;
     if (world) this.dressArena(world);
     describeDevice();
-    leaveTrail('draw quality changed', { quality: this.drawnAs() });
+    leaveTrail('draw quality changed', { quality: drawnAs(this) });
   }
 
   setOverlay(name: Overlay): void {
@@ -664,130 +642,17 @@ export class Game extends MatchFlow {
     this.sound.reset();
   }
 
-  /** How finely, for the reports. */
-  private drawnAs(): string {
-    if (savingBattery()) return 'saving battery';
-    return this.renderer.lowPower ? 'low' : 'high';
-  }
-
-  /** What goes on, for the reports of errors. */
-  private now(): GameNow {
-    const { online, world, matchStats, matchId } = this,
-      fight = world !== this.demo,
-      differs = online?.differsIn(this.recording);
-    return {
-      tags: {
-        mode: this.mode,
-        state: this.state,
-        screen: this.sidePage ?? this.overlay ?? 'none',
-        online: online ? online.role : 'no',
-        tweaked: this.fightTweaked,
-        ...(matchId && { match: matchId }),
-      },
-      details: {
-        ...matchStats?.info,
-        ...(fight && this.current?.reportInfo()),
-        frames_played: this.played,
-        last_frame_ms: Math.round(this.frameMs * 10) / 10,
-        // (On the menu computers fight in the background, and on the campaign's map until there has been a fight.)
-        ...(world && {
-          [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100,
-          [fight ? 'in_fight' : 'in_background']: world.ships
-            .map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`)
-            .join(', '),
-        }),
-        ...(this.rewatch.replay && { watching: 'a replay' }),
-        ...(online && {
-          paused: online.hostTicks?.paused ? 'yes' : 'no',
-          other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same',
-        }),
-        ...(differs && {
-          differs_after_steps: differs.step,
-          our_fingerprint: differs.ours,
-          host_fingerprint: differs.hosts,
-        }),
-      },
-      ...(this.recording && {
-        fight: () =>
-          this.fightTweaked === 'yes'
-            ? { without: 'its rules are tweaked' }
-            : writeFight(this.recording!, this.config.ships, differs),
-      }),
-    };
-  }
-
-  /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     this.endTracking('quit');
-    const mode = this.current!,
-      who = this.whoPlays(mode.people()),
-      quality = this.drawnAs();
-    countEvent(`match/${this.countedAs}/${who}`);
-    if (!isAgainstComputer(this.mode)) this.countArena();
-    this.matchStats = new MatchStats(
-      {
-        mode: this.mode,
-        players: who,
-        quality,
-        tweaked: this.fightTweaked,
-        ...(isAgainstComputer(this.mode)
-          ? {}
-          : {
-              hazards: isCustom(this.arena.hazards) ? 'custom' : this.arena.hazards,
-              rule: this.reportedRule(this.arena.rule),
-            }),
-        ...mode.startInfo(),
-      },
-      who === 'online' ? new NetStats() : undefined,
-    );
+    countAndStartMeasuring(this);
   }
-
-  /** Who plays the match that starts, for the reports. `humans`: how many people fly in it here. */
-  private whoPlays(humans: number): string {
-    if (this.practice.on) return 'practice';
-    if (this.online) return this.online.watching ? 'watching' : 'online';
-    return ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
-  }
-
-  /** What kind of match it is, for the count of them. */
-  private get countedAs(): string {
-    const { mode, seating } = this;
-    if (seating.inMission) return `${mode}-pve`;
-    if (seating.hasGoal) return `${mode}-${seating.goal.kind}`;
-    return seating.inTeams ? `${mode}-teams` : mode;
-  }
-
-  /** Count what is unusual about the arena that is picked. */
-  private countArena(): void {
-    if (isCustom(this.arena.hazards)) countEvent('arena/custom');
-    const rule = this.reportedRule(this.arena.rule);
-    if (rule !== 'none') countEvent(`arena/rule/${rule}`);
-    if (this.arena.changing && this.mayChangeBody) countEvent('arena/changing');
-  }
-
-  /** The match being measured is over: send its numbers. */
   endTracking(how: 'finished' | 'quit'): void {
-    if (this.matchStats) {
-      reportMatch(this.matchStats, how);
-      leaveTrail(`match ${how}`);
-    }
-    this.matchStats = null;
+    reportAndStopMeasuring(this, how);
     this.endUsage({ finished: how === 'finished' });
   }
-
   usageFromPage(): FromPage {
-    const { volume, muted } = this.sound,
-      files = this.online?.me ? ownFiles(this.tweaks.files) : this.tweaks.files;
-    return {
-      changed_settings_json: {
-        ...changedSettings(),
-        ...(volume !== 1 && { volume: Math.round(volume * 100) / 100 }),
-        ...(muted && { muted }),
-      },
-      tweaked_field_names_json: tweakedFields(files, this.readJson),
-    };
+    return usageFromPage(this);
   }
-
   sendUsage(match: SentMatch): void {
     sendUsage(match);
   }

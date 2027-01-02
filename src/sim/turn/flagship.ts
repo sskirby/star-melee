@@ -4,7 +4,8 @@
 // nose gun fires. In the second the shield is down and all its guns fire. Once it is badly damaged, the shield comes back
 // for a moment, and then it launches fighters from its hangar, if that is still there, and tries to ram.
 
-import type { FlagshipFit, SummonAbility } from '../../config/types.ts';
+import type { FlagshipFit } from '../../config/mission-types.ts';
+import type { SummonAbility } from '../../config/types.ts';
 import { degrees, normAngle, times, toRadians, turnIn, turned, within } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { drain } from '../../maths/curves.ts';

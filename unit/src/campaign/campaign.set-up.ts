@@ -1,17 +1,13 @@
 // Small maps made for each test of the campaign's rules (campaign.<subject>.test.ts): what is on them, and what is done in them.
 import assert from 'node:assert/strict';
-import {
-  Campaign,
-  parseCampaign,
-  type CampaignState,
-  type Outcome,
-  type Place,
-} from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, type Outcome, type Place } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import type { DominionNews } from '../../../src/campaign/dominion.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
-import type { ArkMod, CampaignGift, CampaignGuards, CampaignPlace, ShipSignature } from '../../../src/config/types.ts';
+import type { ArkMod, CampaignGift, CampaignGuards, CampaignPlace } from '../../../src/config/campaign-types.ts';
+import type { ShipSignature } from '../../../src/config/types.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { wellEquipped } from './equipped.ts';

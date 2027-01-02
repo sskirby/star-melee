@@ -3,7 +3,8 @@
 // turn (`dominionMoves`). Where they are is in the campaign's state, and `Campaign` (src/campaign/campaign.ts) has the map with what is on it.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
-import { guardsFor, type Campaign, type Outcome, type Place } from './campaign.ts';
+import { guardsFor } from './guards.ts';
+import { type Campaign, type Outcome, type Place } from './campaign.ts';
 import { workingOf } from './ark-mods.ts';
 import { foeName } from './campaign-fight.ts';
 import { lostHome } from './factions.ts';

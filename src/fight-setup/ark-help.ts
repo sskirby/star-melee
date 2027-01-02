@@ -11,7 +11,8 @@ import { cos, sin } from '../maths/trig.ts';
 import type { World } from '../sim/world/world.ts';
 import type { EveryField, PowerUp, Ship, Transport } from '../sim/world/entities.ts';
 import { pointAheadAndLeft, type Point } from '../sim/space/motion.ts';
-import type { CampaignHelp, ShipConfig } from '../config/types.ts';
+import type { CampaignHelp } from '../config/campaign-types.ts';
+import type { ShipConfig } from '../config/types.ts';
 
 /** What the ark can do, in the order of its keys. */
 export const HELP_KINDS = ['crate', 'volley', 'reserve', 'turncoat'] as const;

@@ -21,7 +21,8 @@ import {
   switchedOffBy,
   takeOutMod,
 } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import {
   modHints,
@@ -40,7 +41,8 @@ import { endFight } from './fight-result.set-up.ts';
 import { hexIndex, reload, withRules, placeOf } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
 import { destroy, unhurt, until } from '../sim/arena.ts';
-import type { ArkModLevel, FittedShip } from '../../../src/config/types.ts';
+import type { ArkModLevel } from '../../../src/config/campaign-types.ts';
+import type { FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';

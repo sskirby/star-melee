@@ -19,7 +19,7 @@ import type {
   CampaignQuest,
   CampaignStart,
   CampaignTerrain,
-} from '../../../src/config/types.ts';
+} from '../../../src/config/campaign-types.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),

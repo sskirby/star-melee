@@ -10,15 +10,12 @@ import type {
   BurstConfig,
   ChannelAbility,
   Color,
-  ConvoyConfig,
   DroneType,
   FittedShip,
   ImprobabilityAbility,
   ImprobableEffect,
   Input,
   LimpetConfig,
-  MineConfig,
-  PlatformConfig,
   PowerUpKind,
   ProjectileAbility,
   PulseLook,
@@ -29,9 +26,8 @@ import type {
   SummonAbility,
   TeleportAbility,
   TransformAbility,
-  TugConfig,
-  WardConfig,
 } from '../../config/types.ts';
+import type { ConvoyConfig, MineConfig, PlatformConfig, TugConfig, WardConfig } from '../../config/mission-types.ts';
 import type { Radians } from '../../maths/angles.ts';
 import type { Moving, Point } from '../space/motion.ts';
 import type { PartName } from './parts.ts';

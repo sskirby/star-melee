@@ -13,7 +13,7 @@ import { readJson, shipById } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
 import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),

@@ -12,7 +12,7 @@ import { readJson, unsigned } from '../../support/helpers.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),

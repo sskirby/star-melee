@@ -54,15 +54,14 @@ import { listed, counted } from '../maths/util.ts';
 import {
   difficultyOf,
   shipsLost,
-  guardsOwner,
   MOST_LAUNCHES,
-  surelyGuarded,
   type Campaign,
   type FleetShip,
   type Outcome,
   type Place,
   type Scanned,
 } from './campaign.ts';
+import { guardsOwner, surelyGuarded } from './guards.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
 import { caughtBy, surprise } from './campaign-fight.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
@@ -77,9 +76,8 @@ import type {
   CampaignQuest,
   CampaignStart,
   ConvoyGift,
-  ShipConfig,
-  Skill,
-} from '../config/types.ts';
+} from '../config/campaign-types.ts';
+import type { ShipConfig, Skill } from '../config/types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

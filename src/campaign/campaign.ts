@@ -3,22 +3,14 @@
 //
 // A turn: move the ark, do one thing at the place it is on, build and crew ships at any time, end the turn.
 // `Campaign` has the rules and nothing of how fights are flown: `fight` says what the next one starts with, and
-// `settle` takes how it ended. Everything that changes is in `state`, plain JSON that a browser can keep (`parseCampaign`).
+// `settle` takes how it ended. Everything that changes is in `state`, plain JSON that a browser can keep (`parseCampaign`, src/campaign/parse-campaign.ts).
 //
-// What is about one subject has a file of its own, with functions that take the campaign first: fights
+// What is about one subject has a file of its own, with functions that take the campaign first: the map and fleet of a new one (src/campaign/new-campaign.ts), fights
 // (src/campaign/campaign-fight.ts), the Dominion's ships and where they go (src/campaign/dominion.ts), quests, factions, markets, rivals...
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import {
-  improved,
-  improvementsOf,
-  isGraft,
-  perksOf,
-  signatureId,
-  takes,
-  type Improvement,
-} from '../fight-setup/improvements.ts';
+import { improved, improvementsOf, isGraft, perksOf, takes, type Improvement } from '../fight-setup/improvements.ts';
 import { suits, upgraded, withUpgrade } from '../fight-setup/upgrades.ts';
 import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from '../maths/hex.ts';
 import { clamp, makeRng, shuffled, type Rng } from '../maths/util.ts';
@@ -26,8 +18,6 @@ import {
   arrive,
   both,
   type Call,
-  callFits,
-  type Checks,
   rollQuest,
   handsFull,
   hasFoes,
@@ -36,7 +26,6 @@ import {
   nextTurn,
   nothing,
   type QuestNews,
-  questsFit,
   questsOf,
   type QuestState,
   sendChasers,
@@ -44,36 +33,16 @@ import {
   takeOn,
   winQuest,
 } from './quests.ts';
-import {
-  factionsFit,
-  type FactionState,
-  freed,
-  localShips,
-  patronOf,
-  settleFactions,
-  sized,
-  sizeOf,
-  type TrustNews,
-} from './factions.ts';
+import { type FactionState, freed, localShips, patronOf, sized, sizeOf, type TrustNews } from './factions.ts';
 import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
 import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
-import { openStalls, stallsFit, type Stalls } from './market.ts';
+import { openStalls, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
-import { isSkill } from '../config/skill.ts';
-import { bestOf, type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save } from './last-ark.ts';
-import {
-  aboardOf,
-  type FittedMod,
-  type ModAboard,
-  modsFit,
-  partsFit,
-  offerMods,
-  withMods,
-  workingOf,
-} from './ark-mods.ts';
+import { bestOf, type LastArk, leftAt, nothingLeft, save } from './last-ark.ts';
+import { type FittedMod, offerMods, workingOf } from './ark-mods.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
-import { rollTerrain, drifted, terrainFits, type Terrain } from './terrain.ts';
+import { drifted, type Terrain } from './terrain.ts';
 import type {
   ArkModLevel,
   CampaignConfig,
@@ -86,13 +55,11 @@ import type {
   CampaignStart,
   CampaignTerrain,
   ConvoyGift,
-  FittedShip,
-  GauntletUpgrade,
-  ShipConfig,
-  Skill,
-} from '../config/types.ts';
-import { type CampaignRules, isSolid, isTrial, FIRST_START } from '../config/campaign-rules.ts';
-import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
+} from '../config/campaign-types.ts';
+import type { FittedShip, GauntletUpgrade, ShipConfig, Skill } from '../config/types.ts';
+import { type CampaignRules, isSolid, isTrial, weakensFlagship } from '../config/campaign-rules.ts';
+import { blankState, rollMap, outfit } from './new-campaign.ts';
+import { fightOf, surelyGuarded, offScore, cheapest, rollGuards } from './guards.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -343,13 +310,6 @@ export interface Ace {
   /** It was one already, and has another perk to choose for so many wins. */
   wins?: number;
 }
-
-/** How often a map is rolled again if its places are too close to each other. */
-const REROLLS = { most: 80, least: 5 };
-/** A map that has more hexes, or places, is rolled again less often than that: each time takes as long as this many of both, multiplied, do. */
-const REROLL_WORK = 260_000;
-export const rerollsOf = (hexes: number, places: number): number =>
-  clamp(Math.floor(REROLL_WORK / (hexes * Math.max(1, places))), REROLLS.least, REROLLS.most);
 /** How far apart the seeds of a campaign's fights are. */
 export const SEED_STEP = 7919;
 /** Sets the draws of blueprints apart from those of the map and the fights. */
@@ -360,8 +320,6 @@ const IMPROVEMENT_SEED = 0x1f3;
 const STORM_SEED = 0x51d;
 /** The same for the names and perks of aces. */
 const ACE_SEED = 0x3ace;
-/** The same for who has found the wreck of the last ark. */
-const WRECK_SEED = 0x1a5a;
 /** The same for the rebels. */
 const REBEL_SEED = 0x7eb;
 /** How many rebels there are at first. */
@@ -1796,555 +1754,3 @@ const sum = (a: ConvoyGift, b: ConvoyGift): ConvoyGift =>
       (a[what as keyof ConvoyGift] ?? 0) + (b[what as keyof ConvoyGift] ?? 0),
     ]),
   );
-
-/** Which option of a place its ships guard, or -1 if there are none left. */
-export const fightOf = (place: Place): number => place.guards.findIndex((g) => g.length > 0);
-
-const weakensFlagship = (kind: CampaignPlace): boolean => !!kind.weakens || !!kind.finalFight;
-
-const cheapest = (ships: readonly ShipConfig[]): ShipConfig => ships.reduce((a, b) => (b.score < a.score ? b : a));
-
-/** How far a ship's balance score is from the ones it may have. */
-const offScore = ({ score }: ShipConfig, [min, max]: readonly [number, number]): number =>
-  Math.max(0, min - score, score - max);
-
-/** Roll the ships that guard something this far (0 to 1) along the way to the flagship. */
-function rollGuards(
-  { chance = 1, ships: [few, many], score, from }: CampaignGuards,
-  near: number,
-  { dominion }: CampaignConfig,
-  ships: readonly ShipConfig[],
-  rng: Rng,
-): string[] {
-  const come = rng() < chance,
-    count = Math.round(few + (many - few) * near);
-  const theirs = ships.filter((s) => (from ?? dominion).includes(s.id)),
-    pool = theirs.length ? theirs : ships;
-  const least = Math.min(...pool.map((s) => offScore(s, score))),
-    fit = pool.filter((s) => offScore(s, score) === least);
-  // (Rolled even if they don't come, so that a chance that is changed moves nothing else on the map.)
-  const drawn = Array.from({ length: count }, () => fit[Math.floor(rng() * fit.length)].id);
-  return come ? drawn : [];
-}
-
-/** The option whose guards are in the way of this one too: itself, but for one with the `same` as before. */
-export const guardsOwner = (options: readonly CampaignOption[], i: number): number =>
-  options[i].guards?.same && options[i - 1]?.guards ? guardsOwner(options, i - 1) : i;
-/** Is it certain that an option is guarded, or may the player only be told that it could be? */
-export const surelyGuarded = (options: readonly CampaignOption[], i: number): boolean => {
-  const { guards } = options[guardsOwner(options, i)];
-  return !!guards && (guards.chance ?? 1) >= 1;
-};
-
-/** Roll the ships that guard each option of a place. `near`: how near to the flagship it is, or how full the alarm is, from 0 to 1. */
-export function guardsFor(
-  { options }: CampaignPlace,
-  near: number,
-  rules: CampaignConfig,
-  ships: readonly ShipConfig[],
-  rng: Rng,
-): string[][] {
-  const all: string[][] = [];
-  for (const [i, { guards }] of options.entries()) {
-    const sharesGuards = guardsOwner(options, i) < i;
-    if (guards) all.push(sharesGuards ? [...all[i - 1]] : rollGuards(guards, near, rules, ships, rng));
-    else all.push([]);
-  }
-  return all;
-}
-
-/** What is the same in the state of every campaign that starts. */
-const blankState = () => ({
-  version: 1 as const,
-  turn: 1,
-  moved: 0,
-  acted: false,
-  grows: true as const,
-  sized: true as const,
-  seen: [],
-  noticed: [],
-  fight: null,
-  fights: 0,
-  over: null,
-});
-
-/** The map that this seed gives, with all that is on it: the ark, places, factions, terrain, the flagship with its escorts, and the wreck of the `last` ark if there is one. */
-function rollMap(rules: CampaignRules, ships: readonly ShipConfig[], seed: number, patron?: string, last?: LastArk) {
-  const rng = makeRng(seed),
-    { ark, flagship } = rollArkAndFlagship(rules, rng);
-  const places = rollSpacedPlaces(rules, ships, ark, flagship, rng),
-    escorts = rollGuards(rules.flagship.escorts, rng(), rules, ships, rng);
-  const factions = settleFactions(rules, places, seed, patron);
-  // (The wreck's guards are rolled by themselves, so that it changes no other roll.)
-  const hasWreck =
-    !!last &&
-    putWreck(last, rules, places, ark, flagship, (kind, near) =>
-      guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)),
-    );
-  return {
-    width: rules.map.width,
-    ark,
-    from: ark,
-    flagship,
-    escorts,
-    places,
-    terrain: rollTerrain(rules, places, ark, flagship, seed),
-    ...(hasWreck ? { lastArk: structuredClone(last) } : {}),
-    ...(factions.length ? { factions } : {}),
-  };
-}
-
-/** What the ark sets off with at this start: its stores, its mods and its fleet, with the blueprints of those ships, and how alarmed the Dominion is. */
-function outfit(rules: CampaignRules, ships: readonly ShipConfig[], from: CampaignStart) {
-  const mods = aboardOf(
-      rules,
-      [...new Set(from.mods)].map((id) => ({ id, level: 1 })),
-    ),
-    fleet = startingFleet(rules, ships, from, mods);
-  return {
-    metal: from.metal,
-    crew: from.crew,
-    alarm: from.alarm ?? 0,
-    fleet: fleet.map(({ id, crew }) => ({ id, crew })),
-    blueprints: [...new Set(fleet.map((s) => s.id))],
-    mods: mods.map(({ mod: { id }, level }) => ({ id, level })),
-    ...(from.id === FIRST_START ? {} : { start: from.id }),
-  };
-}
-
-/** Where the ark starts, at the left in the middle rows, and where the flagship is, at the right. */
-function rollArkAndFlagship({ map: { width, height } }: CampaignConfig, rng: Rng): { ark: Hex; flagship: Hex } {
-  const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
-  const flagship = { row: Math.floor(rng.range(1, height - 1)), col: width - 2 };
-  return { ark, flagship };
-}
-
-/** The ships that a campaign sets off with, as many as its ark has docks for. The cheapest there is, if there are none of those. */
-function startingFleet(
-  { ark }: CampaignConfig,
-  ships: readonly ShipConfig[],
-  from: CampaignStart,
-  mods: readonly ModAboard[],
-): ShipConfig[] {
-  const docks = mods.reduce((n, m) => n + (m.does.adds?.docks ?? 0), ark.docks),
-    mine = from.ships.flatMap((id) => ships.find((s) => s.id === id) ?? []).slice(0, docks);
-  return mine.length ? mine : [cheapest(ships)];
-}
-
-/** Roll the places of a map, again for as long as some are too close to each other, and after a few times packed. */
-function rollSpacedPlaces(
-  rules: CampaignConfig,
-  ships: readonly ShipConfig[],
-  ark: Hex,
-  flagship: Hex,
-  rng: Rng,
-): Place[] {
-  const { width, height, spacing } = rules.map,
-    isCrowded = (all: Place[]) =>
-      all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < spacing));
-  let places = rollPlaces(rules, ships, ark, flagship, rng);
-  const rerolls = rerollsOf(width * height, places.length);
-  for (let again = 0; again < rerolls && isCrowded(places); again++)
-    places = rollPlaces(rules, ships, ark, flagship, rng, again >= rerolls / 4);
-  return places;
-}
-
-/** A hex of a map that is being rolled: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
-type Spot = Hex & { along: number; room: number };
-
-/** Put the config's places on the map. `packed`: each where it leaves the most room for those to come. */
-function rollPlaces(
-  rules: CampaignConfig,
-  ships: readonly ShipConfig[],
-  ark: Hex,
-  flagship: Hex,
-  rng: Rng,
-  packed = false,
-): Place[] {
-  const places: Place[] = [],
-    homes: Hex[] = [],
-    spots = spotsOf(rules, ark, flagship);
-  for (const kind of kindsToPlace(rules, rng)) {
-    const names = shuffled(kind.names, rng);
-    for (let i = 0; i < kind.count; i++) {
-      const open = shuffled(
-          spots.filter((h) => h.room > 0),
-          rng,
-        ),
-        at = spotFor(rules, kind, open, homes, packed);
-      if (!at) return places; // (the map is full)
-      if (isHomeworld(rules, kind)) homes.push(at);
-      places.push({
-        row: at.row,
-        col: at.col,
-        kind: kind.id,
-        name: names[i % names.length],
-        ours: false,
-        guards: guardsFor(kind, at.along, rules, ships, rng),
-      });
-      for (const h of spots) h.room = Math.min(h.room, hexDistance(h, at)); // (kept up to date, as working it out anew for each place is slow)
-    }
-  }
-  return places;
-}
-
-function spotsOf({ map }: CampaignConfig, ark: Hex, flagship: Hex): Spot[] {
-  return hexesOf(map).map((h) => {
-    const start = hexDistance(h, ark),
-      end = hexDistance(h, flagship);
-    return { ...h, along: start / (start + end), room: Math.min(start, end) };
-  });
-}
-
-/**
- * The kinds of places that a map has, in the order that they are put on it: homeworlds come first, as they need the most room. The rare ones,
- * of which it has a few, come last: where there is little room left, the others have found theirs. They are only rolled then, so that the draws of the others stay as they are.
- */
-function* kindsToPlace(rules: CampaignConfig, rng: Rng): Generator<CampaignPlace> {
-  // (Of those that weaken the flagship too, which ones there are differs. The wreck of the last ark comes later: src/campaign/last-ark.ts.)
-  const kinds = rules.places.filter((k) => k.insteadOf === undefined),
-    worlds = shuffled(
-      kinds.filter((k) => weakensFlagship(k) && !k.rare),
-      rng,
-    ).slice(0, rules.map.worlds);
-  const common = kinds.filter((k) => !k.rare && (!weakensFlagship(k) || worlds.includes(k)));
-  yield* common.filter((k) => isHomeworld(rules, k));
-  yield* common.filter((k) => !isHomeworld(rules, k));
-  yield* shuffled(
-    kinds.filter((k) => k.rare),
-    rng,
-  ).slice(0, rules.map.rare);
-}
-const isHomeworld = ({ factions }: Pick<CampaignConfig, 'factions'>, kind: CampaignPlace): boolean =>
-  !!kind.homeworld && factions.list.length > 0;
-
-/** Where a place of this kind goes, of the hexes that are `open`, in the order they were rolled. With no room as far apart as they should be, or at the right distance, anywhere will do. Undefined if there is none. */
-function spotFor(
-  { map: { spacing }, factions }: CampaignConfig,
-  kind: CampaignPlace,
-  open: readonly Spot[],
-  homes: readonly Hex[],
-  packed: boolean,
-): Spot | undefined {
-  const [from, to] = kind.where,
-    hasRoom = (h: Spot) => h.room >= spacing,
-    inRange = open.filter((h) => h.along >= from && h.along <= to),
-    roomy = inRange.filter(hasRoom);
-  // (Each homeworld has space of its own around it.)
-  const away = isHomeworld({ factions }, kind)
-    ? roomy.find((h) => homes.every((o) => hexDistance(h, o) >= factions.apart))
-    : undefined;
-  return away ?? (packed ? leastTaken(roomy, open.filter(hasRoom), spacing) : roomy[0]) ?? inRange[0] ?? open[0];
-}
-
-/** The hex that leaves the most of those with room free for others. */
-function leastTaken<T extends Hex>(from: readonly T[], roomy: readonly Hex[], spacing: number): T | undefined {
-  const taken = new Map(from.map((h) => [h, roomy.filter((o) => hexDistance(h, o) < spacing).length]));
-  return from.reduce<T | undefined>((best, h) => (best && taken.get(best)! <= taken.get(h)! ? best : h), undefined);
-}
-
-// -------------------------------------------------------------- saved campaigns
-
-/** A campaign that was kept as text, to go on with, or null if it makes no sense, or no longer does under these rules. */
-export function parseCampaign(
-  text: string | null,
-  rules: CampaignRules,
-  ships: readonly ShipConfig[],
-  upgrades: readonly GauntletUpgrade[] = [],
-): Campaign | null {
-  const s = readState(text, rules, ships, upgrades);
-  if (!s) return null;
-  visitHere(s);
-  keepFightToTakeBack(s, rules, ships, upgrades);
-  const campaign = new Campaign(rules, ships, s, upgrades);
-  if (!s.sized) growCrews(campaign, ships, upgrades);
-  turnPartsIntoMods(campaign);
-  // (A ship may have room for fewer than it had, after a tweak or in a newer release.)
-  for (const ship of campaign.allShips) ship.crew = Math.min(ship.crew, campaign.builtAs(ship).crew);
-  campaign.tidy(); // (as a tweak may ask for fewer scans, or leave less room)
-  return campaign;
-}
-
-/** What was kept, if it makes sense under these rules. */
-function readState(
-  text: string | null,
-  rules: CampaignConfig,
-  ships: readonly ShipConfig[],
-  upgrades: readonly GauntletUpgrade[],
-): CampaignState | null {
-  try {
-    const s = withOurs(withFights(JSON.parse(text ?? 'null')));
-    return fits(s, rules, ships, upgrades) ? s : null;
-  } catch {
-    return null;
-  } // (it is no JSON, or something is missing in it)
-}
-
-/** A campaign as older releases kept it, with other names for its fight and its count of them. */
-// lint-ok retired-word: as it was saved
-type WithBattles = Omit<CampaignState, 'fight' | 'fights'> & { battle: CampaignState['fight']; battles: number };
-
-/** A campaign kept by any release, with its fight and its count of them under the names of now. */
-function withFights(kept: CampaignState | WithBattles): CampaignState {
-  if (!kept || !('battle' in kept)) return kept;
-  const { battle, battles, ...others } = kept;
-  return { ...others, fight: battle, fights: battles };
-}
-
-/** What older releases kept of a place and of a quest, under another name: whether it is ours, and until which turn to keep hold of what was found. */
-type WithHeldPlace = Omit<Place, 'ours'> & { held: boolean };
-type WithHeldQuest = Omit<QuestState, 'keepUntil'> & { held: number };
-
-/** A campaign kept by any release, with its places and quests under the names of now. */
-function withOurs(kept: CampaignState): CampaignState {
-  if (!kept) return kept;
-  const placeOfNow = (p: Place | WithHeldPlace): Place => {
-    if (!('held' in p)) return p;
-    const { held, ...others } = p;
-    return { ...others, ours: held };
-  };
-  const questOfNow = (q: QuestState | WithHeldQuest): QuestState => {
-    if (!('held' in q)) return q;
-    const { held, ...others } = q;
-    return { ...others, keepUntil: held };
-  };
-  return { ...kept, places: kept.places.map(placeOfNow), ...(kept.quests && { quests: kept.quests.map(questOfNow) }) };
-}
-
-/** In a campaign kept by a release that didn't keep track of where the ark has been, it has at least been where it is. */
-function visitHere(s: CampaignState): void {
-  const here = s.places.find((p) => sameHex(p, s.ark));
-  if (here) here.visited = true;
-}
-
-/** What there is to go back to is a campaign as well: it is read like one, and let go if it makes no sense. */
-function keepFightToTakeBack(
-  s: CampaignState,
-  rules: CampaignRules,
-  ships: readonly ShipConfig[],
-  upgrades: readonly GauntletUpgrade[],
-): void {
-  const before =
-    s.before && parseCampaign(JSON.stringify({ ...s.before, before: undefined }), rules, ships, upgrades)?.state;
-  if (before?.fight) s.before = before;
-  else delete s.before;
-}
-
-/** In a campaign from before the larger ships were stronger, a full ship stays full, and half a crew half of one. `ships`: as they are outside of the campaign, where a large one is no stronger for its size. */
-function growCrews(c: Campaign, ships: readonly ShipConfig[], upgrades: readonly GauntletUpgrade[]): void {
-  const { rules, state } = c,
-    { middle, great } = rules.sizes,
-    sizes = { middle: { ...middle, multiply: {} }, great: { ...great, multiply: {} } },
-    as = new Campaign({ ...rules, sizes }, ships, state, upgrades);
-  const now = (crew: number, had: number, full: number) =>
-    crew >= had ? full : Math.round((crew * full) / had) || crew;
-  for (const ship of c.allShips) ship.crew = now(ship.crew, as.builtAs(ship).crew, c.builtAs(ship).crew);
-  for (const q of questsOf(c))
-    if (q.ship && q.crew !== undefined) q.crew = now(q.crew, as.builtOf(q.ship).crew, c.builtOf(q.ship).crew);
-  state.sized = true;
-}
-
-/** A campaign from before launch bays and the ark's help were bought has them all, and one from before there were mods has those that its parts come to. */
-function turnPartsIntoMods(c: Campaign): void {
-  const { state } = c,
-    old = state as { refits?: string[]; plans?: string[] },
-    { refits, plans } = old;
-  if (!state.grows) {
-    state.given = GIVEN_PARTS.filter((id) => !refits?.includes(id));
-    state.grows = true;
-  }
-  for (const { market } of state.places)
-    for (const lot of market ? [...market.shop, market.deal] : []) turnLotIntoMod(lot);
-  turnLastArksParts(state.lastArk);
-  if (!state.mods) withMods(c, { refits: [...(refits ?? []), ...(state.given ?? [])], plans });
-  delete old.refits;
-  delete old.plans;
-}
-/** What was for sale was a rare part then. */
-function turnLotIntoMod(lot: Stalls['deal']): void {
-  if (!lot || !('refit' in lot.gives)) return;
-  delete lot.gives.refit;
-  lot.gives.mods = 1;
-}
-/** What was left in a wreck was, too. */
-function turnLastArksParts(lastArk: LastArk | undefined): void {
-  if (!lastArk || !('refits' in lastArk)) return;
-  lastArk.mods = fromParts(lastArk.refits as string[]).map((m) => m.id);
-  delete lastArk.refits;
-}
-
-/** Is this the state of a campaign that these rules could have come to? May throw if it is nothing like one. */
-function fits(
-  s: CampaignState,
-  rules: CampaignConfig,
-  ships: readonly ShipConfig[],
-  upgrades: readonly GauntletUpgrade[],
-): boolean {
-  const is = checksFor(rules, ships),
-    { quests = [] } = s;
-  return (
-    s.version === 1 &&
-    s.width === rules.map.width &&
-    countsFit(s, is) &&
-    marksFit(s) &&
-    namesFit(s) &&
-    spotsFit(s, rules.map, is) &&
-    fleetFits(s, quests, perksOf(rules, upgrades), is) &&
-    shipsKnownFit(s, is) &&
-    improvementsFit(s, improvementsOf(rules, upgrades, ships), ships, is) &&
-    modsFit(s) &&
-    partsFit(s) &&
-    partsFit(s.lastArk) &&
-    (s.lastArk === undefined || lastArkFits(s.lastArk)) &&
-    s.places.every((p) => placeFits(p, quests, rules, is)) &&
-    questsFit(quests, rules.quests.list, is) &&
-    factionsFit(s.factions ?? [], rules, is) &&
-    terrainFits(s.terrain ?? [], rules.terrain) &&
-    probesFit(s.probes, is) &&
-    (s.fight === null || fightFits(s, s.fight, rules)) // (last, as it takes the places and quests to make sense)
-  );
-}
-
-/** What the parts of a state are checked by, under these rules. */
-function checksFor({ map: { width, height } }: CampaignConfig, ships: readonly ShipConfig[]): Checks {
-  const count = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
-  return {
-    count,
-    amount: (n) => Number.isFinite(n) && (n as number) >= 0, // (a tweaked ship may take half a crew member)
-    onMap: (h) => count(h.row) && count(h.col) && h.row < height && h.col < width,
-    shipIds: (ids) => ids.every((id) => ships.some((ship) => ship.id === id)),
-  };
-}
-
-/** What is counted, and what the ark has so much of. */
-const countsFit = (s: CampaignState, { count, amount }: Checks): boolean =>
-  [s.seed, s.turn, s.moved, s.fights].every(count) &&
-  count(s.shipsLost ?? 0) &&
-  [s.questsDone, s.swung, s.tookBack, s.jumped].every((n) => n === undefined || count(n)) &&
-  [s.metal, s.crew, s.alarm].every(amount) &&
-  (!s.slowed || (count(s.slowed.moves) && count(s.slowed.until)));
-
-/** What is so or isn't: most of them are only there if it is. */
-const marksFit = (s: CampaignState): boolean =>
-  typeof s.acted === 'boolean' &&
-  [s.busy, s.grows, s.sized, s.tweaked, s.odd, s.rareOffered].every((is) => is === undefined || is === true) &&
-  [undefined, 2].includes(s.pilots) &&
-  [null, 'won', 'lost'].includes(s.over);
-
-/** How it set off, and what is kept by name. (Whatever has such a name may be gone since: the card of a quest that was `called`.) */
-const namesFit = (s: CampaignState): boolean =>
-  ['string', 'undefined'].includes(typeof s.start) &&
-  (s.difficulty === undefined || isSkill(s.difficulty)) &&
-  [s.acesLost, s.given, s.called].every((names) => (names ?? []).every((name) => typeof name === 'string'));
-
-/** Where things are, and what has been seen of the map. */
-const spotsFit = (s: CampaignState, { width, height }: CampaignConfig['map'], { count, onMap }: Checks): boolean =>
-  [s.ark, s.from, s.flagship].every(onMap) &&
-  [s.trail, s.spotted, s.home, s.hunt?.goal].every((h) => !h || onMap(h)) &&
-  (s.hunt === undefined || !!s.hunt.goal) &&
-  s.seen.every((i) => count(i) && i < width * height) &&
-  s.noticed.every((i) => count(i) && i < s.places.length) &&
-  [s.probed, s.charted].every((hexes) => (hexes ?? []).every(count));
-
-/** The ships of the fleet, and the aces, also those who are away for a quest, wait for a ship or are gone. */
-function fleetFits(
-  s: CampaignState,
-  quests: readonly QuestState[],
-  perks: readonly GauntletUpgrade[],
-  is: Checks,
-): boolean {
-  const ids = perks.map((p) => p.id);
-  return (
-    is.shipIds(s.fleet.map((f) => f.id)) &&
-    s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0) &&
-    [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every((f) => aceFits(f, ids, is)) &&
-    (s.waiting ?? []).every((f) => !!f.name && aceFits(f, ids, is)) &&
-    fallenFits(s.fallen, is)
-  );
-}
-
-/** The ships that the ark can build, has scans of or has lost, and those of the flagship's side. */
-const shipsKnownFit = (s: CampaignState, { count, shipIds }: Checks): boolean =>
-  [s.blueprints, s.escorts, s.rebels ?? [], s.wrecked ?? [], Object.keys(s.scans ?? {})].every((ids) => shipIds(ids)) &&
-  Object.values(s.scans ?? {}).every(count);
-
-/** What blueprints have been improved with, and what there is to choose. `all`: the improvements of these rules. */
-function improvementsFit(
-  s: CampaignState,
-  all: readonly Improvement[],
-  ships: readonly ShipConfig[],
-  { shipIds }: Checks,
-): boolean {
-  const offered = [
-    ...all.map((i) => i.id),
-    ...ships.map((ship) =>
-      signatureId(ship.id),
-    ) /* (a tweak may have left a ship without its own: the game does without) */,
-  ];
-  const known = (ids: string[]) =>
-    ids.every((id) => offered.includes(id) || isGraft(id) /* (nor need the ship that it is from be there any more) */);
-  return (
-    shipIds(Object.keys(s.improved ?? {})) &&
-    Object.values(s.improved ?? {}).every(known) &&
-    (s.offers ?? []).every((ids) => ids.length > 0 && known(ids))
-  );
-}
-
-const aceFits = (f: Pilot, perks: readonly string[], { count }: Checks): boolean =>
-  [f.wins, f.winsElsewhere].every((n) => n === undefined || count(n)) &&
-  (f.name === undefined || typeof f.name === 'string') &&
-  (f.perk === undefined || perks.includes(f.perk)) &&
-  (f.more === undefined || (!!f.perk && f.more.every((id) => perks.includes(id)))) &&
-  (f.perks === undefined || (f.perks.length > 0 && f.perks.every((id) => perks.includes(id))));
-
-const fallenFits = (fallen: Pilot | undefined, { count }: Checks): boolean =>
-  fallen === undefined ||
-  (typeof fallen.name === 'string' &&
-    ['string', 'undefined'].includes(typeof fallen.perk) &&
-    (fallen.wins === undefined || count(fallen.wins)));
-
-const probesFit = (probes: CampaignState['probes'], { count }: Checks): boolean =>
-  probes === undefined ||
-  (count(probes.left) && count(probes.next) && count(probes.extra ?? 0) && (probes.extra ?? 0) <= probes.left);
-
-function placeFits(p: Place, quests: readonly QuestState[], rules: CampaignConfig, is: Checks): boolean {
-  const { onMap, shipIds } = is,
-    options = rules.places.find((k) => k.id === p.kind)?.options;
-  return (
-    onMap(p) &&
-    typeof p.name === 'string' &&
-    typeof p.ours === 'boolean' &&
-    [undefined, true, false].includes(p.visited) &&
-    options?.length === p.guards.length &&
-    p.guards.every(shipIds) &&
-    (!p.goal || onMap(p.goal)) &&
-    (!p.raid || !!p.goal) &&
-    (p.after === undefined || quests.some((q) => q.id === p.after)) &&
-    (p.quest === undefined || (callFits(p.quest, rules.quests.list, is) && options.some((o) => o.quest))) &&
-    (p.market === undefined || stallsFit(p.market, is)) &&
-    (p.weak === undefined || (p.weak > 0 && p.weak <= 1)) &&
-    p.guards.every((g, i) => !g.length || !!options[i].guards)
-  );
-}
-
-/** Is there an enemy in the fight that is on, and a ship to fly it? */
-function fightFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boolean {
-  const fleet = s.fleet.length > 0;
-  if (cause === 'flagship') return fleet;
-  if ('quest' in cause) return questFightFits(s, cause.quest, rules);
-  const kind = (p: Place) => rules.places.find((k) => k.id === p.kind)!;
-  if ('caughtBy' in cause)
-    return fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p).moves && fightOf(p) >= 0);
-  const here = s.places.find((p) => sameHex(p, s.ark)),
-    guards = here?.guards[cause.option] ?? [];
-  if (!here || here.ours || !guards.length) return false;
-  return fleet || (guards.length === 1 && isTrial(kind(here), cause.option));
-}
-/** The same for the fight of this quest (id). */
-function questFightFits({ quests = [], fleet }: CampaignState, id: string, rules: CampaignConfig): boolean {
-  const q = quests.find((one) => one.id === id),
-    fight = q && rules.quests.list.find((one) => one.id === id)!.steps[q.step].fight;
-  if (!fight) return false;
-  const hasFoe = !!fight.ship || !!q.guards?.length || !!fight.guards?.ward;
-  return hasFoe && (fleet.length > 0 || fight.fly === 'ship');
-}

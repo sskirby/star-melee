@@ -1,7 +1,8 @@
 // What lies between the places of the campaign's map (src/campaign/terrain.ts), what it does to the ark and to the Dominion's ships, and probes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, wayOf, wayShown } from '../../../src/campaign/dominion.ts';
@@ -16,7 +17,7 @@ import { endFight } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { shippedMaps } from './campaign.set-up.ts';

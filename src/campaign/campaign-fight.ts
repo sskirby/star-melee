@@ -32,10 +32,9 @@ import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
 import { betterAce, SCAVENGERS } from './last-ark.ts';
 import { captainsShip, duelOf, settleDuel } from './rival.ts';
+import { fightOf, guardsOwner } from './guards.ts';
 import {
-  fightOf,
   shipsLost,
-  guardsOwner,
   MOST_LAUNCHES,
   pilotOf,
   SEED_STEP,
@@ -51,16 +50,9 @@ import type { PlatformGuard } from '../sim/world/plans.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import { chanceOf, workingOf } from './ark-mods.ts';
-import type {
-  ArkModLevel,
-  CampaignGuards,
-  FittedShip,
-  WayOutConfig,
-  HazardLevel,
-  PlaceGuards,
-  ShipConfig,
-  Skill,
-} from '../config/types.ts';
+import type { ArkModLevel, CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
+import type { FittedShip, HazardLevel, ShipConfig, Skill } from '../config/types.ts';
+import type { WayOutConfig } from '../config/mission-types.ts';
 import type { FightSetting } from '../fight-setup/fight-setting.ts';
 
 /** Sets the draw of who gets out of a ship that was lost apart from the campaign's others. */

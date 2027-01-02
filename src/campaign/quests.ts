@@ -4,7 +4,7 @@
 //
 // A step is of one kind: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
-// (src/config/types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/campaign-words.ts), and what begins and ends it here.
+// (src/config/campaign-types.ts), then what the type check asks for, its buttons among them (`STEP_ACTIONS` in src/campaign/campaign-words.ts), and what begins and ends it here.
 
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { hasModsToOffer } from './ark-mods.ts';
@@ -18,8 +18,8 @@ import type {
   CampaignPlace,
   CampaignQuest,
   CampaignStep,
-  FittedShip,
-} from '../config/types.ts';
+} from '../config/campaign-types.ts';
+import type { FittedShip } from '../config/types.ts';
 import { gifts, isSolid, kindsOf, speaksOfShip } from '../config/campaign-rules.ts';
 
 /** A quest that somebody calls for. */
@@ -607,7 +607,7 @@ export const callFits = (
   );
 };
 
-/** What `fits` (src/campaign/campaign.ts) checks things by. */
+/** What `fits` (src/campaign/parse-campaign.ts) checks things by. */
 export interface Checks {
   count: (n: unknown) => boolean;
   amount: (n: unknown) => boolean;

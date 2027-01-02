@@ -1,7 +1,8 @@
 // The campaign that is under way, kept in this browser (localStorage) after everything that is done in it, so that it
 // goes on where it was after the page closes. There is one: a new campaign takes its place.
 
-import { parseCampaign, type Campaign, type CampaignState } from './campaign.ts';
+import { parseCampaign } from './parse-campaign.ts';
+import { type Campaign, type CampaignState } from './campaign.ts';
 import { campaignRules } from '../config/campaign-rules.ts';
 import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
 import { keep, readKept } from '../browser/storage.ts';

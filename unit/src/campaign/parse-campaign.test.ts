@@ -1,8 +1,8 @@
-// A campaign as it is kept and read again (`parseCampaign` of src/campaign/campaign.ts), also after a tweak. (Real saves of older releases:
+// A campaign as it is kept and read again (`parseCampaign` of src/campaign/parse-campaign.ts), also after a tweak. (Real saves of older releases:
 // saved-campaign.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCampaign } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { guarded, raider, readBack, ships, swarm, there } from './campaign.set-up.ts';

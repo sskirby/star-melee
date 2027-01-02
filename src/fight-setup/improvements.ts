@@ -4,15 +4,8 @@
 // special of another ship, in place of its own. What the player has is in the campaign's state (src/campaign/campaign.ts).
 
 import { suits, withUpgrade } from './upgrades.ts';
-import type {
-  Ability,
-  CampaignConfig,
-  CampaignImprovement,
-  FittedShip,
-  GauntletUpgrade,
-  ShipConfig,
-  ShipSignature,
-} from '../config/types.ts';
+import type { Ability, FittedShip, GauntletUpgrade, ShipConfig, ShipSignature } from '../config/types.ts';
+import type { CampaignConfig, CampaignImprovement } from '../config/campaign-types.ts';
 import { withChange } from '../config/config.ts';
 
 /** An upgrade, or a ship's signature or a graft in the form of one. */

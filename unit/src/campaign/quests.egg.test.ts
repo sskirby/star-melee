@@ -6,7 +6,7 @@ import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { lend, type QuestState } from '../../../src/campaign/quests.ts';
-import type { CampaignQuest } from '../../../src/config/types.ts';
+import type { CampaignQuest } from '../../../src/config/campaign-types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
 import { endFight, noneLeft } from './fight-result.set-up.ts';
 import { reload, cameOfTurn } from './state.set-up.ts';

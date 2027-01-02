@@ -2,7 +2,7 @@
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
+import type { CampaignGuards } from '../../../src/config/campaign-types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';

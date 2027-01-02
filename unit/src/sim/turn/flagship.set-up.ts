@@ -8,7 +8,8 @@ import { damage } from '../../../../src/sim/encounters/damage.ts';
 import type { PartName } from '../../../../src/sim/world/parts.ts';
 import { byId, put, weightless, seated, standStill } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
-import type { FittedShip, FlagshipFit, ShipConfig } from '../../../../src/config/types.ts';
+import type { FittedShip, ShipConfig } from '../../../../src/config/types.ts';
+import type { FlagshipFit } from '../../../../src/config/mission-types.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);

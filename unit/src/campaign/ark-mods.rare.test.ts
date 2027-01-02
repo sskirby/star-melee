@@ -13,7 +13,7 @@ import { arkAt } from './ark.set-up.ts';
 import { endFight, foesWith, convoyOver } from './fight-result.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
-import type { CampaignPlace } from '../../../src/config/types.ts';
+import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told } from './words.set-up.ts';
 import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
 

@@ -10,7 +10,7 @@ import { radians } from '../../src/maths/angles.ts';
 import { BEAM_HEIGHT } from '../../src/render/fx/beams.ts';
 import { NOBODY } from '../../src/sim/hazards/mine.ts';
 import type { Mine, Platform } from '../../src/sim/world/entities.ts';
-import type { PlatformConfig } from '../../src/config/types.ts';
+import type { PlatformConfig } from '../../src/config/mission-types.ts';
 import { drawnMatch, near, play, fighting, layMines, use } from '../support/scene-game.ts';
 
 /** How far each ring round a platform of this side reaches. */
