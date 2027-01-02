@@ -7,7 +7,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
 what a task runs in `mise.toml` (`node tools/testing/test.ts` for `mise run test`). Tasks: `serve`, `build`,
-`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `rude-names-evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `rude-names-evals`, `code-stats`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
