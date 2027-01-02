@@ -8,6 +8,7 @@ import { towIn, burn } from '../../unit/src/melee/goals.set-up.ts';
 import { outOfShips, unhurt } from '../../unit/src/sim/arena.ts';
 import { teams, toTheEnd } from '../support/melee-game.ts';
 import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side } from '../../src/sim/world/sides.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -173,7 +174,7 @@ test('the score stands over the fight', async () => {
 /** What the clock says to do about a convoy that blue attacks, with people in these seats (0 and 2 are blue, 1 is orange). */
 async function toldTo(...people: number[]) {
   const { game } = await flown({ kind: 'convoy' });
-  game.playersHere = () => people;
+  game.playersHere = () => people.map(shipNumber);
   return game.clockText.split('\n')[0];
 }
 test('the clock speaks to the side of whoever flies here', async () => {

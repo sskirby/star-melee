@@ -3,6 +3,7 @@ import { test, expect, frames, openGame, noPixels, pickedShip } from '../support
 import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 /** Online as the host, with someone who says only their name. The names that they are told are noted: `told`. */
 const joinedBy = (page: Page, name: string) =>
@@ -16,7 +17,7 @@ const joinedBy = (page: Page, name: string) =>
         },
         close() {},
       } as unknown as NetLink,
-      0,
+      0 as PlayerNumber,
       'TEST',
     );
     window.starMelee.online!.receive({ type: 'name', who: 1, name } as Received);

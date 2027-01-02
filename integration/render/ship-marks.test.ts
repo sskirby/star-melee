@@ -10,6 +10,8 @@ import { markPath, SHIP_MARKS, shipMark } from '../../src/render/ship-marks.ts';
 import { radians } from '../../src/maths/angles.ts';
 import { duelUnderway } from '../../unit/src/online/online-room.ts';
 import { missionFight, missionRules } from '../../src/fight-setup/missions.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** A duel with its scene drawn, and each ship's mark as it is after a frame. */
 async function duelling() {
@@ -73,8 +75,8 @@ test('each ship carries the mark of its player, in their colour', async () => {
   assert.deepEqual(
     marks().map((m) => [m.mark.name, `#${m.mesh.material.color.getHexString()}`]),
     [
-      [shipMark(0).name, r.colors[0]],
-      [shipMark(1).name, r.colors[1]],
+      [shipMark(shipNumber(PLAYER_1)).name, r.colors[0]],
+      [shipMark(shipNumber(PLAYER_2)).name, r.colors[1]],
     ],
   );
 });
@@ -164,7 +166,7 @@ const WHO = [
   ['one person and the computer', [true, false], false],
   ['two computers', [false, false], false],
 ] as const;
-const TWO_MARKS = [shipMark(0).name, shipMark(1).name];
+const TWO_MARKS = [shipMark(shipNumber(PLAYER_1)).name, shipMark(shipNumber(PLAYER_2)).name];
 
 /** The marks that the HUD's boxes name, in order. */
 const boxed = (p: BareGame) => [...p.html('id="hud"').matchAll(/aria-label="([^"]*)"><path/g)].map((m) => words(m[1]));

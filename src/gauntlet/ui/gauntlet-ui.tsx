@@ -9,6 +9,7 @@ import { DAILY_HELP, gauntletIntro } from '../gauntlet-words.ts';
 import { RunOptions, BoardButton, columns, todaysNews } from './gauntlet-menu.tsx';
 import { RunScore, runScoreNews, gauntletResult } from './gauntlet-result.tsx';
 import { GauntletBetween, gauntletNews } from './gauntlet-between.tsx';
+import { PLAYER_1 } from '../../config/players.ts';
 
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {
@@ -28,7 +29,7 @@ export const GAUNTLET_SCREENS: ModeScreens = {
   ...RUN_SCREENS,
   intro: (g) => (g.gauntlet.today ? DAILY_HELP : gauntletIntro(g.config.gauntlet.fights.length)),
   columns,
-  menuNews: (g) => ({ 'player 0': g.gauntlet.today ? todaysNews(g) : pickNews(g, 0), 'row 0': '' }),
+  menuNews: (g) => ({ 'player 0': g.gauntlet.today ? todaysNews(g) : pickNews(g, PLAYER_1), 'row 0': '' }),
   notYet: (g) => g.gauntlet.today && !g.gauntlet.todays,
   cards: (g) => [g.gauntlet.today ? (g.gauntlet.todays?.ships[0].id ?? '') : g.picks[0].ship],
   tapHint: (g) => (g.gauntlet.today ? 'Tap a ship to see its stats.' : SHIP_TAP_HINT),

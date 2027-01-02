@@ -18,6 +18,7 @@ import type { Release } from '../browser/release.ts';
 import type { MatchMode } from '../config/modes.ts';
 import type { TakeoverNews } from './takeover-news.ts';
 import type { Side } from '../sim/world/sides.ts';
+import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 
 /**
  * Bumped whenever the messages below or the rules of a fight change, so old and new builds refuse to play each other.
@@ -184,10 +185,9 @@ import type { Side } from '../sim/world/sides.ts';
 export const PROTOCOL_VERSION = 159;
 
 /** One of the two players, by number. */
-export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
+export const isPlayer = (v: unknown): v is PlayerNumber => v === HOST || v === PLAYER_2;
 
 /** In place of a player's number, for someone watching the match: they play neither ship. */
-export const SPECTATOR = -1;
 
 /** HostTicks, during a match (host-ticks.ts). */
 export type HostTicksMessage =
@@ -279,17 +279,17 @@ export type SessionMessage =
   /** Host, other matches: the match ended at tick n, and this is the world then, so every screen shows the same result. */
   | { type: 'over'; n: number; s: WorldState }
   /** Gauntlets, between two fights: what player `who` has settled on, an offer or a way, or null as long as they haven't. `k`: how many times in this run both have picked something. Each player says so of themselves; the host tells the spectators of both. */
-  | { type: 'choose'; who: number; k: number; pick: number | null }
+  | { type: 'choose'; who: PlayerNumber; k: number; pick: number | null }
   /** Host, gauntlets: both had settled, on these, so it goes on: to the next thing to pick, or to the next fight. `k` as in 'choose'. Only the host says so, and whatever the guest changes its mind to meanwhile comes too late. */
   | { type: 'fight'; k: number; picks: [number, number] }
   /** Host, gauntlets: it has sent the finished run to the shared leaderboard, under both names. With the run's secret the guest can rename or delete it there too. */
   | { type: 'sent'; secret: string }
   /** Player `who`'s page went out of sight (another tab or app, a sleeping phone), or is back. Each player says so of themselves; the host tells the spectators of both. In the middle of a melee the host tells everyone for whom the computer flies, with the `news` that there is of it, if any. */
-  | { type: 'away'; who: number; away: boolean }
+  | { type: 'away'; who: PlayerNumber; away: boolean }
   /** The host of a melee to everyone: the computer flies for player `who` from now on, or no longer. `news`: what there is to read of it. */
-  | { type: 'covered'; who: number; covered: boolean; news?: TakeoverNews }
+  | { type: 'covered'; who: PlayerNumber; covered: boolean; news?: TakeoverNews }
   /** Player `who`'s name ('' if none), on connecting and when it changes. Each player says so of themselves; the host tells the spectators both. */
-  | { type: 'name'; who: number; name: string }
+  | { type: 'name'; who: PlayerNumber; name: string }
   /**
    * Leaving. `stopped`: a host whose guest went silent mid-match won't wait for them any longer; the room stays open.
    * `closing`: a guest whose page closes, or who lost touch, mid-match: it may be back in a moment (a reload), so the host keeps its seat.
@@ -332,7 +332,7 @@ export type SessionMessage =
       menu: boolean;
       waiting: boolean;
       picks: PickView[];
-      you?: number;
+      you?: PlayerNumber;
       round?: number;
       heard?: number;
       fleets?: FleetView[];
@@ -361,7 +361,7 @@ export type SessionMessage =
       ended: boolean;
       round: number;
       tally: number[];
-      you?: number;
+      you?: PlayerNumber;
       taken?: [number, number][];
     }
   /** Host to spectators: the guest was lost in the middle of the match, which waits for them, or is back. `covered`: it goes on without them, with the computer flying their ship. */

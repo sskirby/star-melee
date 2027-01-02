@@ -24,6 +24,8 @@ import {
 } from './online-room.ts';
 import { assertSays, assertStarts } from '../../support/says.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
+import { HOST } from '../../../src/config/players.ts';
 
 /** A duel whose connection has closed. */
 async function connectionClosed(): Promise<Room> {
@@ -673,7 +675,7 @@ for (const [how, hangUp] of [
     const r = await decidedAhead();
     hangUp(r);
     r.settle();
-    assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [ownSide(0)]]);
+    assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [ownSide(shipNumber(0))]]);
     assert.ok(r.guest.stranded);
   });
 }
@@ -716,7 +718,7 @@ test("a guest whose goodbye came before the host's session with it began leaves 
   r.guest.leaveOnline();
   r.settle();
   await goodbyeAhead(r);
-  r.host.connectOnline(r.hostLink, 0, 'TEST');
+  r.host.connectOnline(r.hostLink, HOST, 'TEST');
   waitsForGuest(r.host, 'Your opponent left the game.');
   assert.equal(r.hostLink.onSpectator!(muteChannel()), true, 'the room still takes spectators');
 });

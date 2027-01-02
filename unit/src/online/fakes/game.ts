@@ -13,6 +13,7 @@ import type { SimEvent } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Release } from '../../../../src/browser/release.ts';
 import type { Config, Input } from '../../../../src/config/types.ts';
+import type { PlayerNumber } from '../../../../src/config/players.ts';
 
 const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
@@ -99,7 +100,7 @@ export class FakeGame extends MatchFlow {
   sendUsage(match: SentMatch): void {
     this.usages.push(match);
   }
-  newRoom(link: Channel, me: number, code: string): OnlineSession {
+  newRoom(link: Channel, me: PlayerNumber, code: string): OnlineSession {
     return new OnlineSession(this, link, me, code);
   }
   playResult(): void {}
@@ -137,7 +138,7 @@ export class FakeGame extends MatchFlow {
     this.endings.push({ winner: this.world!.winner, crew: this.world!.ships.map((s) => s.crew) });
   }
 
-  connectOnline(link: Channel, me: number, code: string): void {
+  connectOnline(link: Channel, me: PlayerNumber, code: string): void {
     this.left = this.awaiting = null;
     super.connectOnline(link, me, code);
   }

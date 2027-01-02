@@ -18,6 +18,7 @@ import {
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import { ORANGE_TEAM } from '../../src/sim/world/sides.ts';
+import type { ShipNumber } from '../../src/sim/world/seats.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -360,7 +361,7 @@ const numbersFromTheirShips = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-launch]')].map((el) => {
       const { x, y, width, height } = el.querySelector('span')!.getBoundingClientRect(),
-        ship = window.starMelee.launchSpot(Number(el.dataset.launch))!;
+        ship = window.starMelee.launchSpot(Number(el.dataset.launch) as ShipNumber)!;
       return Math.hypot(
         x + width / 2 + parseFloat(el.style.getPropertyValue('--dx')) - ship.x,
         y + height / 2 + parseFloat(el.style.getPropertyValue('--dy')) - ship.y,
@@ -373,7 +374,7 @@ const faultsOfTheKeys = (page: Page) =>
   page.evaluate(() => {
     const boxes = (what: string) => [...document.querySelectorAll(what)].map((el) => el.getBoundingClientRect());
     const ships = [0, 1]
-      .map((p) => window.starMelee.launchSpot(p)!)
+      .map((p) => window.starMelee.launchSpot(p as ShipNumber)!)
       .map(({ x, y, r }) => new DOMRect(x - r, y - r, 2 * r, 2 * r));
     const keys = boxes('[data-ship-keys]'),
       others = [...ships, ...boxes('[data-number], #hud [data-keep-clear]')].filter((b) => b.width);

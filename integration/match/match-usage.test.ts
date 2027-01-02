@@ -16,6 +16,8 @@ import { wrongInUsage, type FightShipRow } from '../../src/telemetry/usage-rows.
 import { setOwnShips } from '../../src/telemetry/telemetry.ts';
 import type { SentMatch } from '../../src/match/match-usage.ts';
 import { BLUE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 // ---------------------------------------------------------------- situations
 
@@ -41,8 +43,8 @@ const EXPLORER = 'concord_explorer',
 async function duel(options?: Options) {
   const o = await opened(options),
     { game } = o.p;
-  game.choose(0, EXPLORER);
-  game.choose(1, TALON);
+  game.choose(PLAYER_1, EXPLORER);
+  game.choose(PLAYER_2, TALON);
   game.startMatch();
   return o;
 }
@@ -247,7 +249,7 @@ test('a fight names what its arena is round', async () => {
 test('the uses of both abilities are counted, by ship', async () => {
   const { p, sent } = await opened(),
     { game } = p;
-  game.choose(0, TALON);
+  game.choose(PLAYER_1, TALON);
   game.startMatch();
   const uses = countUses(game),
     { primary, secondary } = game.config.controls.players[0];
@@ -277,7 +279,7 @@ test('a burst counts once, however many volleys it has', async () => {
   const { p, sent } = await opened(),
     { game } = p,
     { primary } = game.config.controls.players[0];
-  game.choose(0, 'torch_corvette');
+  game.choose(PLAYER_1, 'torch_corvette');
   game.startMatch();
   pastCountdown(p);
   p.holdFor(primary, 3);
@@ -436,8 +438,8 @@ test('a planet that changes is told of', async () => {
 });
 
 for (const [what, change, name] of [
-  ['a budget', (p) => p.game.seating.stepBudget(0, 1), 'budgets'],
-  ['a ship that is kept', (p) => p.game.seating.toggleKeep(0, 0), 'shipsKept'],
+  ['a budget', (p) => p.game.seating.stepBudget(PLAYER_1, 1), 'budgets'],
+  ['a ship that is kept', (p) => p.game.seating.toggleKeep(PLAYER_1, 0), 'shipsKept'],
 ] as [string, (p: BareGame) => void, string][]) {
   test(`${what} that was changed in a free-for-all is told of`, async () => {
     assert.deepEqual(Object.keys(quit(await melee('free', change)).other_changed_options_json), [name]);
@@ -448,7 +450,7 @@ test('a wingman in the gauntlet is told of, with how well it flies', async () =>
   const o = await opened();
   o.p.game.setMode('gauntlet');
   o.p.game.coop.addWingman();
-  o.p.game.setSkill(1, 'hard');
+  o.p.game.setSkill(PLAYER_2, 'hard');
   o.p.game.startMatch();
   assert.deepEqual(quit(o).other_changed_options_json, { wingman: 'hard' });
 });
@@ -482,7 +484,7 @@ test('a setting that is not as it comes is sent, and others are not', async (t) 
 
 test('practice names no target, only the ship that is flown', async () => {
   const { p, sent } = await opened();
-  p.game.choose(0, EXPLORER);
+  p.game.choose(PLAYER_1, EXPLORER);
   p.game.setTarget();
   p.game.startMatch();
   p.tick(60);
@@ -674,7 +676,7 @@ test('in a gauntlet for two as well, only the graft that is on the ship is named
   game.startMatch();
   const grafts = ['iron_swarm', 'chrome_raider'].map((id) => graftOf(game.ship(id))!);
   game.coop.run!.runs[1].upgrades.push(...grafts);
-  assert.deepEqual(game.coop.upgradesOf(1), [grafts[1].id]);
+  assert.deepEqual(game.coop.upgradesOf(shipNumber(1)), [grafts[1].id]);
 });
 
 test('the service would take a match with a graft', async () => {
@@ -700,7 +702,7 @@ test('a gauntlet for two has both players and their enemies in a fight', async (
     { game } = o.p;
   game.setMode('gauntlet');
   game.coop.setTogether(true);
-  game.choose(0, EXPLORER);
+  game.choose(PLAYER_1, EXPLORER);
   game.startMatch();
   const [{ gauntlet_stop_kind, ships }] = quit(o).fights;
   assert.equal(gauntlet_stop_kind, 'ship');
@@ -803,7 +805,7 @@ test('a gauntlet is one match with a fight for each stop', async () => {
   const { p, sent } = await opened(),
     { game } = p;
   game.setMode('gauntlet');
-  game.choose(0, EXPLORER);
+  game.choose(PLAYER_1, EXPLORER);
   game.startMatch();
   p.destroy(1);
   onToTheNextFight(p);

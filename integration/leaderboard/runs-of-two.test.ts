@@ -15,6 +15,7 @@ import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import type { OnlineSession } from '../../src/online/online.ts';
 import { checkStart } from '../../src/online/received-checks.ts';
 import { hashOf, MARK_LENGTH, type SentRun, type ShownRun } from '../../src/leaderboard/sent-run.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 
 const { RunList } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -452,7 +453,7 @@ test('the leaderboard of today for two has the time to the next run', async () =
 test("today's run for two has the day's ships, opponents and seed, whatever was picked", async () => {
   const p = await todayForTwo(),
     { game } = p;
-  game.choose(0, 'red_marlin');
+  game.choose(PLAYER_1, 'red_marlin');
   game.startMatch();
   const { runs } = game.coop.run!;
   assert.deepEqual(
@@ -476,7 +477,7 @@ test("today's run for two is counted", async () => {
 async function todayWithWingman(): Promise<BareGame> {
   const p = await menuForTwo();
   p.game.coop.addWingman();
-  p.game.setSkill(1, 'hard');
+  p.game.setSkill(PLAYER_2, 'hard');
   await pickToday(p);
   return p;
 }
@@ -1100,8 +1101,8 @@ test("today's run online is counted once", async () => {
 
 test("today's run online leaves both players' own ships picked", async () => {
   const { p, r, other } = await onlineAsHost();
-  p.game.choose(0, 'red_marlin');
-  other.choose(1, 'iron_swarm');
+  p.game.choose(PLAYER_1, 'red_marlin');
+  other.choose(PLAYER_2, 'iron_swarm');
   await pickToday(p);
   r.settle();
   r.ready();

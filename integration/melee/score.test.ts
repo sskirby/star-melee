@@ -12,6 +12,7 @@ import { addWatcher } from '../../unit/src/online/online-room.ts';
 import { all } from '../../unit/src/online/melee.set-up.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
 import { BLUE_TEAM, ORANGE_TEAM } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
 function loseAll(w: Fight, ...who: number[]): void {
@@ -29,7 +30,8 @@ async function menu({ computers = 2, teams = false } = {}): Promise<BareGame> {
   game.setMode('melee');
   if (teams) game.seating.setSides('teams');
   while (game.seating.crowd.length <= computers) game.seating.addSeat('computer');
-  while (game.seating.crowd.length > computers + 1) game.seating.removeSeat(game.seating.crowd.length - 1);
+  while (game.seating.crowd.length > computers + 1)
+    game.seating.removeSeat(playerNumber(game.seating.crowd.length - 1));
   return p;
 }
 /** Play it, or play it again, and have these players lose. */
@@ -106,8 +108,8 @@ test('everyone in the score has the colour of their ship', async () => {
 test('a team in the score has its own colour, whoever of the players is in it', async () => {
   const p = await menu({ teams: true }),
     { blue, orange } = p.game.config.game.render.teamColors;
-  p.game.seating.switchSide(2);
-  p.game.seating.switchSide(1);
+  p.game.seating.switchSide(playerNumber(2));
+  p.game.seating.switchSide(PLAYER_2);
   assert.deepEqual(
     p.game.seating.crowd.map((s) => s.side),
     [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM],
@@ -121,9 +123,9 @@ test('a screen reader hears the score of two teams', async () => {
 });
 
 for (const [what, change] of [
-  ['with other ships', (g) => g.seating.reroll(0)],
-  ['with a bigger budget', (g) => g.seating.stepBudget(0, 1)],
-  ['against a better computer', (g) => g.setSkill(1, 'hard')],
+  ['with other ships', (g) => g.seating.reroll(PLAYER_1)],
+  ['with a bigger budget', (g) => g.seating.stepBudget(PLAYER_1, 1)],
+  ['against a better computer', (g) => g.setSkill(PLAYER_2, 'hard')],
   ['in another arena', (g) => g.setArena({ hazards: 'high' })],
 ] as [string, (g: BareGame['game']) => void][]) {
   test(`the score of a melee goes on ${what}`, async () => {
@@ -154,7 +156,7 @@ test('one more in a melee starts its score again', async () => {
 test('one less in a melee starts its score again', async () => {
   const p = await oneEach();
   p.game.showMenu();
-  p.game.seating.removeSeat(2);
+  p.game.seating.removeSeat(playerNumber(2));
   play(p, 1);
   assert.equal(p.text('tally'), 'You 1 – 0 Computer 2');
 });
@@ -162,7 +164,7 @@ test('one less in a melee starts its score again', async () => {
 test('a player who changes sides starts the score of the teams again', async () => {
   const p = await blueAhead();
   p.game.showMenu();
-  p.game.seating.switchSide(2);
+  p.game.seating.switchSide(playerNumber(2));
   play(p, 1, 2);
   assert.equal(p.text('tally'), 'Blue team 1 – 0 Orange team');
 });
@@ -316,11 +318,11 @@ test('online players who sit in another order take their wins along', async () =
 
 test('online the score of two teams goes on when the players of one sit in another order', async () => {
   const r = await online(4, { teams: true });
-  r.watchers[0].seating.switchSide(2);
+  r.watchers[0].seating.switchSide(playerNumber(2));
   r.settle();
   match(r, 0);
   await reload(r);
-  r.watchers[1].seating.switchSide(3);
+  r.watchers[1].seating.switchSide(playerNumber(3));
   r.settle();
   assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   match(r, 0);
@@ -351,7 +353,7 @@ test('online the score starts again when one player goes and another takes their
 test('online the score of two teams starts again when a player changes sides', async () => {
   const r = await online(3, { teams: true });
   match(r, 1);
-  r.watchers[0].seating.switchSide(2);
+  r.watchers[0].seating.switchSide(playerNumber(2));
   r.settle();
   assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   match(r, 0);
@@ -378,7 +380,7 @@ test('online a computer that goes and one that comes in its place are the same t
   const r = await online(2);
   r.host.seating.addSeat('computer');
   match(r, 1, 2);
-  r.host.seating.removeSeat(2);
+  r.host.seating.removeSeat(playerNumber(2));
   r.host.seating.addSeat('computer');
   match(r, 1, 2);
   assert.deepEqual(scores(r), everyone(r, 2, 0, 0, 0));

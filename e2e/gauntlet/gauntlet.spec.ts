@@ -18,6 +18,7 @@ import { hashOf, MARK_LENGTH, SEASON } from '../../src/leaderboard/sent-run.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { upgradeById, type Offer } from '../../src/gauntlet/gauntlet.ts';
 import { readJson } from '../../unit/support/read-json.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -48,7 +49,7 @@ const beginRun = async (page: Page) => {
   await page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('gauntlet');
-    k.choose(0, 'talon_interceptor');
+    k.choose(0 as PlayerNumber, 'talon_interceptor');
     k.startMatch({ seed: 5 });
   });
   await tick(page);
@@ -1237,7 +1238,7 @@ const cardsOverWords = (page: Page) =>
     range.selectNodeContents(document.querySelector('#menu .intro')!);
     const text = range.getBoundingClientRect();
     for (const { id } of k.config.ships) {
-      for (const i of k.coop.isPicked ? [0, 1] : [0]) k.choose(i, id);
+      for (const i of k.coop.isPicked ? [0, 1] : [0]) k.choose(i as PlayerNumber, id);
       for (const card of document.querySelectorAll('.picked-sheet')) {
         const c = card.getBoundingClientRect();
         if (c.width) cards++;
@@ -1391,8 +1392,8 @@ const winSixFightsTogether = (page: Page) =>
       const run = k.coop.run!;
       for (const i of [0, 1])
         run.pick(
-          i,
-          run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
+          i as PlayerNumber,
+          run.offers(i as PlayerNumber).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
         );
     };
     while (k.coop.run!.won < 6) {

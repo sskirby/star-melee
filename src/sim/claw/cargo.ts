@@ -41,9 +41,10 @@ export function placeInRow(rows: Map<number, [number, number]>, claw: number, r:
     rows.set(claw, [r, r]);
     return 0;
   }
-  const side = row[0] <= row[1] ? 0 : 1;
-  const y = (row[side] + r) * (side ? -1 : 1);
-  row[side] += 2 * r;
+  const toLeft = row[0] <= row[1],
+    end = toLeft ? 0 : 1;
+  const y = (row[end] + r) * (toLeft ? 1 : -1);
+  row[end] += 2 * r;
   return y;
 }
 

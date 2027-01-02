@@ -8,6 +8,7 @@ import { backAgain, addWatcher, bothTakeFirst } from './online-room.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { win, runs, same, inStep, aceBeaten, pickWays, tell } from './online-gauntlet.set-up.ts';
 import { THEIRS } from '../../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 test('after an ace both pick twice, and then the next fight begins', async () => {
   const r = await aceBeaten();
@@ -28,8 +29,8 @@ test('after an ace both pick twice, and then the next fight begins', async () =>
 
 test('the second pick after an ace starts from the first offer again', async () => {
   const r = await aceBeaten();
-  r.host.coop.choose(0, 1);
-  r.guest.coop.choose(1, 2);
+  r.host.coop.choose(PLAYER_1, 1);
+  r.guest.coop.choose(PLAYER_2, 2);
   r.settle();
   assert.deepEqual(
     r.all((g) => [g.coop.run!.picksLeft, g.coop.choice]),

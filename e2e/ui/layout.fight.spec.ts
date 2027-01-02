@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test';
 import { exportTweaks, SHIP_LIST } from '../../src/config/tweaks.ts';
 import { readJson } from '../../unit/support/read-json.ts';
 import { onEachDevice, PAUSE_SIZES, open, dropRule } from './layout.set-up.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 onEachDevice(({ device, look, soundOn, message }) => {
   /** Back on the menu, for a duel. */
@@ -24,7 +25,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
       const g = window.starMelee;
       g.showMenu();
       g.setMode('duel');
-      g.choosePilot(0, 'human');
+      g.choosePilot(0 as PlayerNumber, 'human');
     });
   /** Back on the menu, for a melee of all against all: two players and two computers. */
   const menuOfAFreeMelee = (page: Page) =>
@@ -33,7 +34,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
       g.showMenu();
       g.setMode('melee');
       g.seating.setSides('free');
-      g.choosePilot(0, 'human');
+      g.choosePilot(0 as PlayerNumber, 'human');
       g.seating.addSeat('player 2');
       for (let i = 0; i < 2; i++) g.seating.addSeat('computer');
     });
@@ -43,7 +44,7 @@ onEachDevice(({ device, look, soundOn, message }) => {
       const g = window.starMelee;
       g.showMenu();
       g.setMode('melee');
-      g.choosePilot(0, 'human');
+      g.choosePilot(0 as PlayerNumber, 'human');
       g.seating.setSides('pve');
       g.seating.setMission({ id: 'storm' });
     });
@@ -55,14 +56,14 @@ onEachDevice(({ device, look, soundOn, message }) => {
       g.setMode('melee');
       g.seating.setSides('teams');
       g.seating.setGoal({ kind });
-      g.choosePilot(0, 'human');
+      g.choosePilot(0 as PlayerNumber, 'human');
     }, kind);
   /** Each player picks one of the ships with the longest names. */
   const pickLongNames = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee,
         long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
-      for (const i of g.picks.keys()) g.choose(i, long[i]);
+      for (const i of g.picks.keys()) g.choose(i as PlayerNumber, long[i]);
     });
   /** So does each seat of a melee. */
   const seatLongNames = (page: Page) =>

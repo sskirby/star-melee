@@ -5,11 +5,11 @@
 import { NetLink, JoinError, joinError, playersCanMend, normalizeCode, linkCode, type JoinStage } from './net.ts';
 import type { BrokerState } from '../match/online-room.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
-import { SPECTATOR } from './protocol.ts';
 import { seatToken, rememberSeat, type RoomToReopen } from '../match/choices.ts';
 import { roleOf } from './online-log.ts';
 import type { OnlineGame } from './online-game.ts';
 import { DIALOG_GRACE_SECONDS } from '../match/online-room.ts';
+import { HOST, PLAYER_2, type PlayerNumber, SPECTATOR } from '../config/players.ts';
 
 /** What the dialog says while each step of hosting or joining is under way. */
 const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
@@ -211,7 +211,7 @@ export class OnlineLobby {
       const code = await link.host(() => {
         const { online } = this.game;
         if (online?.link === link && online.lostGuest) online.guestBack();
-        else if (this.pending === link) this.connected(link, 0, code); // (not if the host closed the room as they came in)
+        else if (this.pending === link) this.connected(link, HOST, code); // (not if the host closed the room as they came in)
       }, again ?? undefined);
       if (this.pending !== link) return;
       this.again = null;
@@ -376,7 +376,7 @@ export class OnlineLobby {
       if (this.pending !== link) return;
       if (role === 'play') this.seated(code, link.token);
       else rememberInvite(code);
-      this.connected(link, role === 'watch' ? SPECTATOR : 1, code);
+      this.connected(link, role === 'watch' ? SPECTATOR : PLAYER_2, code);
     } catch (err) {
       this.failed(link, err);
     }
@@ -482,7 +482,7 @@ export class OnlineLobby {
     );
   }
 
-  connected(link: NetLink, me: number, code: string): void {
+  connected(link: NetLink, me: PlayerNumber, code: string): void {
     clearTimeout(this.slowTimer);
     const back = !!this.back || link.back; // (the page before this one may have had the seat)
     Object.assign(this, { pending: null, stage: null, back: null });

@@ -1,8 +1,8 @@
 // Playing online from a phone: sharing the link, and typing a room code over the keyboard.
 import { test, expect, goOnline, openGame } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
-import { SPECTATOR } from '../../src/online/protocol.ts';
 import { openLobby, showRoomCode } from './touch.set-up.ts';
+import { SPECTATOR } from '../../src/config/players.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

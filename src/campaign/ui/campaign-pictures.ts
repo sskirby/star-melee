@@ -34,7 +34,7 @@ export function brokenShip(
       [-0.02, 1],
       [1, 1],
     ] as const)
-      g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size);
+      g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size); // lint-ok bare-number: the left or the right half of the picture
     g.clip();
     picture(g, ship, 0, 0, size);
     g.restore();

@@ -38,9 +38,11 @@ import {
   TEAM_TAP_HINT,
   TeamPick,
 } from '../../ui/kit/picker-ui.tsx';
+import { HOST, playerNumber, type PlayerNumber } from '../../config/players.ts';
+import { shipNumber, type ShipNumber } from '../../sim/world/seats.ts';
 
 type GameProps = { g: Game };
-type PlayerProps = GameProps & { i: number };
+type PlayerProps = GameProps & { i: PlayerNumber };
 
 // ---------------------------------------------------------------- menu
 
@@ -106,7 +108,7 @@ export const pickedSides = (g: Game): string =>
     .join(' · ');
 
 /** What to call whoever has seat i, in the menu. */
-const seatName = (g: Game, i: number): string =>
+const seatName = (g: Game, i: PlayerNumber): string =>
   g.online ? g.online.nameOf(i) : `${g.seating.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`;
 
 /** The line round a team's ships, small: a circle, or a diamond on its corner. */
@@ -158,8 +160,8 @@ const ChipButton = ({
  * Whose boxes are on the left and on the right of the screen: whoever flies from it (`own`) first, two of them across from each other. A spectator has two on each side.
  * Partners in a team are under one another: your own on the left, the blue one for a spectator.
  */
-export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]] {
-  const all = (g.world?.ships ?? []).flatMap((s, i) => (s.onCall ? [] : [i]));
+export function sidesOfHud(g: Game, own: readonly ShipNumber[]): [ShipNumber[], ShipNumber[]] {
+  const all = (g.world?.ships ?? []).flatMap((s, i) => (s.onCall ? [] : [shipNumber(i)]));
   if (g.world?.teamed) {
     const { sides } = g.world,
       left = sides[own[0]] ?? BLUE_TEAM,
@@ -174,7 +176,7 @@ export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]
 const DOTS = 4;
 
 /** The place in its player's fleet of the last ship that has flown. */
-const flown = (g: Game, i: number): number =>
+const flown = (g: Game, i: ShipNumber): number =>
   lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
 
 /** What is said of the players here who have no ship left. */
@@ -219,7 +221,7 @@ export function OutNote({ g }: GameProps) {
 }
 
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
-export function ShipsLeft({ g, i }: PlayerProps) {
+export function ShipsLeft({ g, i }: GameProps & { i: ShipNumber }) {
   const { world } = g;
   if (!world || keepsComing(g, world, i)) return null;
   const { left, most } = shipsInReserve(g, world, i);
@@ -253,7 +255,7 @@ const keepsComing = (g: Game, world: World, i: number): boolean =>
   !!g.melee.mission && !!world.holdOut && world.sides[i] !== OURS;
 
 /** How many ships player i, or their team, has still to come (`left`), and the most that there were. */
-function shipsInReserve(g: Game, world: World, i: number): { left: number; most: number } {
+function shipsInReserve(g: Game, world: World, i: ShipNumber): { left: number; most: number } {
   const fleet = world.fleets[i] ?? [],
     fliesAgain = world.ships.some((s) => s.returns && world.fleets[s.player] === fleet),
     ships = fleet.length + (fliesAgain ? 1 : 0);
@@ -268,7 +270,7 @@ function partnersAtStart({ teamed, sides, late }: World, i: number): number {
 // ---------------------------------------------------------------- the result
 
 /** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
-const isLost = (g: Game, p: number, k: number): boolean =>
+const isLost = (g: Game, p: ShipNumber, k: number): boolean =>
   k <= flown(g, p) &&
   !g.world!.ships.some(
     (s) => (s.alive || s.flewOff || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p],
@@ -277,7 +279,7 @@ const isLost = (g: Game, p: number, k: number): boolean =>
 function meleeResult(g: Game): Result | null {
   const { world } = g;
   if (!world || world.winner === null) return null;
-  if (g.melee.mission) return missionResult(g, world, shipsKept(g, world, 0));
+  if (g.melee.mission) return missionResult(g, world, shipsKept(g, world, shipNumber(0)));
   const [w] = world.winners();
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
   return world.teamed ? teamWon(g, world, w) : playerWon(g, world, w);
@@ -307,11 +309,11 @@ function missionResult(g: Game, world: World, ships: number): Result {
 }
 
 /** How many ships player p, or their team, has left. */
-const shipsKept = (g: Game, world: World, p: number): number =>
+const shipsKept = (g: Game, world: World, p: ShipNumber): number =>
   world.fleets[p].filter((_, k) => !isLost(g, p, k)).length;
 
 /** The team of player w won. */
-function teamWon(g: Game, world: World, w: number): Result {
+function teamWon(g: Game, world: World, w: ShipNumber): Result {
   const side = world.sides[w];
   return {
     title: g.you !== null && world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`,
@@ -321,7 +323,7 @@ function teamWon(g: Game, world: World, w: number): Result {
 }
 
 /** Player w won, alone. (Their last ship may have been lost in the same moment, with more to come.) */
-function playerWon(g: Game, world: World, w: number): Result {
+function playerWon(g: Game, world: World, w: ShipNumber): Result {
   const ship = world.ships[w],
     left = shipsKept(g, world, w),
     more = left > 1 ? ` and ${counted(left - 1, 'more ship')}` : '';
@@ -346,7 +348,13 @@ export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
       {world.fleets.map(
         (_, p) =>
           (!world.teamed || world.placesInTeam[p] === 0) && (
-            <FleetPanel key={p} g={g} world={world} p={p} homeNotes={world.sides[p] === OURS ? homeNotes : undefined} />
+            <FleetPanel
+              key={p}
+              g={g}
+              world={world}
+              p={shipNumber(p)}
+              homeNotes={world.sides[p] === OURS ? homeNotes : undefined}
+            />
           ),
       )}
     </div>
@@ -357,7 +365,7 @@ export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
 const fighterName = (g: Game, p: number): string => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
 
 /** The ships of player p, or of the team that they are the first of. */
-function FleetPanel({ g, world, p, homeNotes }: GameProps & HomeNotes & { world: World; p: number }) {
+function FleetPanel({ g, world, p, homeNotes }: GameProps & HomeNotes & { world: World; p: ShipNumber }) {
   const side = world.sides[p];
   return (
     <Panel color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
@@ -383,9 +391,14 @@ function FleetPanel({ g, world, p, homeNotes }: GameProps & HomeNotes & { world:
         {world.ships.flatMap((s, i) =>
           world.seats[i].joins && s.side === side
             ? world.fleets[i]
-                .slice(0, flown(g, i) + 1)
+                .slice(0, flown(g, shipNumber(i)) + 1)
                 .map((ship, k) => (
-                  <FleetShip key={`joined ${i} ${k}`} ship={ship} lost={isLost(g, i, k)} by={fighterName(g, i)} />
+                  <FleetShip
+                    key={`joined ${i} ${k}`}
+                    ship={ship}
+                    lost={isLost(g, shipNumber(i), k)}
+                    by={fighterName(g, i)}
+                  />
                 ))
             : [],
         )}
@@ -402,7 +415,7 @@ function namesOfTeams(g: Game): readonly string[] {
 }
 
 /** Did ship k of player p come into the fight, or could it have? (More of a mission's enemies may be on their way than ever come.) */
-const couldCome = (g: Game, world: World, p: number, k: number): boolean =>
+const couldCome = (g: Game, world: World, p: ShipNumber, k: number): boolean =>
   !g.melee.mission || world.sides[p] === OURS || k <= flown(g, p);
 
 /** Who fought on a side from the start, by name. */
@@ -438,11 +451,11 @@ export function rematchCrowdNote(g: Game): string {
   const o = g.online;
   if (!o) return '';
   const { crowd } = g.seating,
-    called = (i: number) => o.nameOf(i);
+    called = (i: PlayerNumber) => o.nameOf(i);
   if (o.watching) return 'Waiting for the players to start the next match...';
   if (crowd.length < g.seating.leastSeats) return 'Everyone else has left.';
   if (!o.sameAgain) return 'The players or their teams have changed for the next match.';
-  const others = crowd.map((_, i) => i).filter((i) => i !== o.me && crowd[i].human);
+  const others = crowd.map((_, i) => playerNumber(i)).filter((i) => i !== o.me && crowd[i].human);
   if (crowd[o.me]?.ready)
     return `Waiting for ${listed(others.filter((i) => !crowd[i].ready).map(called)) || 'the host'}...`;
   const keen = others.filter((i) => crowd[i].ready);
@@ -455,14 +468,14 @@ export function rematchCrowdNote(g: Game): string {
 const columns = (g: Game) => [
   ...(g.seating.inTeams
     ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={sideNumber(side)} />)
-    : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)),
+    : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={playerNumber(i)} />)),
   ...(g.seating.inMission ? [<MissionColumn key="mission" g={g} />] : []),
   <FreeSeats key="open" g={g} />,
 ];
 
 /** One team of a melee: who is in it, and the ships they take turns to fly. */
 function SideColumn({ g, side }: GameProps & { side: Side }) {
-  const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [i] : [])),
+  const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [playerNumber(i)] : [])),
     byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.seating.crowd[i].human));
   return (
     <Panel
@@ -528,7 +541,9 @@ const TeamRole = ({ g, side }: GameProps & { side: Side }) => (
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
 const Pilots = ({ g, side }: GameProps & { side: Side }) => (
   <ul className="pilots m-0 flex list-none flex-wrap gap-1.5 p-0 phone:gap-1">
-    {g.seating.crowd.map((pick, i) => pick.side === side && <PilotChip key={i} g={g} i={i} side={side} />)}
+    {g.seating.crowd.map(
+      (pick, i) => pick.side === side && <PilotChip key={i} g={g} i={playerNumber(i)} side={side} />,
+    )}
   </ul>
 );
 
@@ -580,7 +595,7 @@ function PilotChip({ g, i, side }: PlayerProps & { side: Side }) {
 function PilotSkill({ g, i }: PlayerProps) {
   const { skill } = g.seating.crowd[i],
     next = SKILLS[(SKILLS.indexOf(skill) + 1) % SKILLS.length];
-  if (g.online && g.online.me !== 0) return <span className="opacity-75">{SKILL_NAMES[skill]}</span>;
+  if (!g.decides) return <span className="opacity-75">{SKILL_NAMES[skill]}</span>;
   return (
     <ChipButton
       className="skill"
@@ -640,9 +655,8 @@ function SeatColumn({ g, i }: PlayerProps) {
 function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
   const pick = g.picks[i],
     o = g.online,
-    me = o?.me ?? -1,
     mine = g.seating.mayKeep(i),
-    host = !o || me === 0,
+    host = g.decides,
     inOneLine = mine && !g.seating.mayRemoveSeat(i);
   return (
     // (Yours on a phone in one line, to leave the room to the ships, unless the ✕ takes the end of the first.)
@@ -707,7 +721,7 @@ const RemoveSeat = ({ g, i }: PlayerProps) => {
 /** The second line: your name or keys, a computer's skill, or a note about someone else. */
 function SeatRow({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
   const pick = g.picks[i],
-    sets = !g.online || g.online.me === 0;
+    sets = g.decides;
   if (g.seating.mayKeep(i))
     return g.online ? (
       <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />
@@ -719,11 +733,11 @@ function SeatRow({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: 
 }
 
 /** What is said under the name of whoever has seat i, where there is nothing to press. */
-function seatNote({ human, skill, away, ready }: PlayerPick, i: number): string {
+function seatNote({ human, skill, away, ready }: PlayerPick, i: PlayerNumber): string {
   if (!human) return `Skill: ${SKILL_NAMES[skill]}`;
   if (away) return 'Switched away';
   if (ready) return '';
-  return i === 0 ? 'Host, choosing' : 'Choosing';
+  return i === HOST ? 'Host, choosing' : 'Choosing';
 }
 
 /** What the team is to do, and how hard that is. */
@@ -818,7 +832,7 @@ function FreeSeats({ g }: GameProps) {
       {o && !o.codeDead && (
         <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>
       )}
-      {(!o || o.me === 0) && (
+      {g.decides && (
         <>
           {!o && g.seating.maySeatPlayer2 && (
             <Button
@@ -872,8 +886,8 @@ const menuNews = (g: Game): Record<string, string> =>
   g.seating.inTeams
     ? Object.fromEntries([
         ...g.picks.flatMap((_, i) => [
-          [`player ${i}`, pilotNews(g, i)],
-          [`row ${i}`, rowNews(g, i)],
+          [`player ${i}`, pilotNews(g, playerNumber(i))],
+          [`row ${i}`, rowNews(g, playerNumber(i))],
         ]),
         ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, sideNumber(side))]),
         ...(g.seating.sides === 'teams' ? [['goal', goalNews(g)]] : []),
@@ -882,7 +896,7 @@ const menuNews = (g: Game): Record<string, string> =>
     : playersNews(g);
 
 /** Player i in a melee between two teams, in a few words. */
-function pilotNews(g: Game, i: number): string {
+function pilotNews(g: Game, i: PlayerNumber): string {
   const pick = g.picks[i],
     o = g.online,
     { inMission } = g.seating,

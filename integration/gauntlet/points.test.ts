@@ -7,6 +7,7 @@ import { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 import { pointsParts } from '../../src/gauntlet/gauntlet-points.ts';
 import type { ShipConfig, StopKind, Skill } from '../../src/config/types.ts';
 import type { RunConfig } from '../../src/gauntlet/gauntlet.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
 const sum = (parts: string) =>
@@ -91,7 +92,7 @@ test('the screen between two fights shows them under the points', async () => {
     { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
-  game.choose(0, 'talon_interceptor');
+  game.choose(PLAYER_1, 'talon_interceptor');
   game.startMatch({ seed: 5 });
   p.destroy(1);
   p.assertSays('gauntlet-between', `+${game.gauntlet.run!.gained.points} points`, pointsParts(game.gauntlet.run!));

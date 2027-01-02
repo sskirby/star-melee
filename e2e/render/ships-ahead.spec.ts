@@ -1,6 +1,7 @@
 // Ship models are built while the menu is up, so that a match starts without a wait (src/render/models/ship-yard.ts).
 import { test, expect, openGame, noPixels } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 test.use({ viewport: { width: 320, height: 200 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -39,8 +40,8 @@ test('the picked ships are built while the menu is up, and the match draws those
 
 const chooseRandomForBoth = (page: Page) =>
   page.evaluate(() => {
-    window.starMelee.choose(0, 'random');
-    window.starMelee.choose(1, 'random');
+    window.starMelee.choose(0 as PlayerNumber, 'random');
+    window.starMelee.choose(1 as PlayerNumber, 'random');
   });
 
 /** Start the match, with the first two ships there are to be drawn for the one after. Returns what had been `drawn` for this one,

@@ -53,15 +53,16 @@ import {
 } from '../../ui/kit/picker-ui.tsx';
 import { COOP_DAILY_HELP, coopHelp } from '../gauntlet-words.ts';
 import { NO_SIDE } from '../../sim/world/sides.ts';
+import { BOTH_PLAYERS, otherPlayer, PLAYER_1, PLAYER_2, type PlayerNumber } from '../../config/players.ts';
+import { shipOf } from '../../sim/world/seats.ts';
 
 type GameProps = { g: Game };
 
-const PLAYERS = [0, 1] as const;
-
 /** What to call player i: online they may have a name. (Over the fight there is less room for a wingman's.) */
-const nameOf = (g: Game, i: number): string =>
+const nameOf = (g: Game, i: PlayerNumber): string =>
   i && g.coop.run?.wingman ? WINGMAN : g.fightNames[i] || `Player ${i + 1}`;
-const lostLine = (g: Game, i: number): string => `${nameOf(g, i)} was lost in this fight and has been towed home.`;
+const lostLine = (g: Game, i: PlayerNumber): string =>
+  `${nameOf(g, i)} was lost in this fight and has been towed home.`;
 
 /** What was won, for the two of them. */
 const coopLine = (run: CoopRun): string => wonLine(run, run.gained, run.runs[0].gained.crew + run.runs[1].gained.crew);
@@ -71,7 +72,7 @@ function coopNews(g: Game): string {
   const { run } = g.coop;
   if (!run) return '';
   const won = `${wonTitle(run)}. ${coopLine(run)}.`,
-    players = PLAYERS.map((i) => playerNews(g, run, i)).join(' '),
+    players = BOTH_PLAYERS.map((i) => playerNews(g, run, i)).join(' '),
     next = run.ways.length
       ? `${run.wingman ? 'Pick a way' : 'Pick a way together'}: ${waysNews(g, run)}`
       : nextNews(g, run);
@@ -79,7 +80,7 @@ function coopNews(g: Game): string {
 }
 
 /** How player i's ship is, and what there is to pick for it, for a screen reader. */
-function playerNews(g: Game, run: CoopRun, i: number): string {
+function playerNews(g: Game, run: CoopRun, i: PlayerNumber): string {
   const own = run.runs[i],
     offers = run.offers(i),
     parts = partsText(own);
@@ -92,7 +93,7 @@ function playerNews(g: Game, run: CoopRun, i: number): string {
 export function pickedNews(g: Game): string {
   const { run } = g.coop;
   if (!run) return '';
-  return PLAYERS.flatMap((i) => {
+  return BOTH_PLAYERS.flatMap((i) => {
     const picked = run.picked[i];
     if (picked === null) return [];
     return [`${nameOf(g, i)} ${i && run.wingman ? 'gets' : 'picked'} ${choiceName(g, run, i, picked)}.`];
@@ -100,14 +101,14 @@ export function pickedNews(g: Game): string {
 }
 
 /** What is called `index` of what player i can pick from now: an offer, or a stop. */
-function choiceName(g: Game, run: CoopRun, i: number, index: number): string {
+function choiceName(g: Game, run: CoopRun, i: PlayerNumber, index: number): string {
   const { ways, map, won, runs } = run;
   if (!ways.length) return offerText(runs[i], run.offers(i)[index]).name;
   return stopText(g.config, runs, won, map[won][ways[index]]).title;
 }
 
 /** Whether the offers of player i are this browser's to pick from. */
-const mayChoose = (g: Game, i: number): boolean => !g.stranded && (!g.online || i === g.online.me);
+const mayChoose = (g: Game, i: PlayerNumber): boolean => !g.stranded && (!g.online || i === g.online.me);
 
 const TAKE_BACK = ' Pick the same again to change your mind.';
 
@@ -137,7 +138,7 @@ function CoopBetween({ g }: GameProps) {
       ) : (
         <>
           <div className="flex w-[900px] max-w-[calc(96*var(--vw))] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
-            {PLAYERS.map((i) => (
+            {BOTH_PLAYERS.map((i) => (
               <PlayerOffers key={i} g={g} run={run} i={i} press={press} />
             ))}
           </div>
@@ -192,7 +193,7 @@ function togetherHint({ online }: Game, run: CoopRun): string {
 
 /** Which way to go: one choice for the two, on which both settle. `hint`: how, for a phone. */
 function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode }) {
-  const may = PLAYERS.some((i) => mayChoose(g, i)) && !g.spectating,
+  const may = BOTH_PLAYERS.some((i) => mayChoose(g, i)) && !g.spectating,
     own = g.online ? g.online.me : 0;
   return (
     <Ways
@@ -216,7 +217,7 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
 /** On the card of way `k`: whose pick it is, and whose highlight is on it, as two at one keyboard move theirs apart. */
 const WayMarks = ({ g, run, k }: GameProps & { run: CoopRun; k: number }) => (
   <span className="marks flex min-h-5 gap-2 text-sm phone:min-h-0 phone:text-xs phone:leading-tight">
-    {PLAYERS.map((i) => {
+    {BOTH_PLAYERS.map((i) => {
       if (run.picked[i] === k)
         return (
           <b key={i} className="picked" style={{ color: g.colors[i] }}>
@@ -235,10 +236,10 @@ const WayMarks = ({ g, run, k }: GameProps & { run: CoopRun; k: number }) => (
 
 /** Over the ways: how both ships are. */
 function BothShips({ g, run }: GameProps & { run: CoopRun }) {
-  const lost = PLAYERS.filter((i) => run.failed && run.towed[i]);
+  const lost = BOTH_PLAYERS.filter((i) => run.failed && run.towed[i]);
   return (
     <p className="m-0 max-w-[calc(96*var(--vw))] text-center text-sm phone:max-w-full phone:text-xs phone:leading-tight phone:wrap-anywhere">
-      {PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}
+      {BOTH_PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}
       {lost.map((i) => (
         <span key={i} className="towed text-gold">
           {' '}
@@ -255,7 +256,7 @@ function PlayerOffers({
   run,
   i,
   press,
-}: GameProps & { run: CoopRun; i: number; press: ReturnType<typeof useStrayPressGuard> }) {
+}: GameProps & { run: CoopRun; i: PlayerNumber; press: ReturnType<typeof useStrayPressGuard> }) {
   const own = run.runs[i],
     choice = mayChoose(g, i) && (!run.wingman || g.coop.choosingFor === i) ? g.coop.choice[i] : -1,
     offers = useRef<HTMLDivElement>(null),
@@ -310,8 +311,8 @@ function PlayerOffers({
 }
 
 /** The top of player i's side: whose it is, and whether they have picked. (A phone has room for the offers of one ship at a time with a wingman, and for its crew up here.) */
-function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
-  const other = 1 - i;
+function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: PlayerNumber }) {
+  const other = otherPlayer(i);
   return (
     <div className={cx('flex flex-wrap items-baseline justify-between gap-x-3', run.wingman && 'phone:flex-nowrap')}>
       <h2
@@ -319,7 +320,7 @@ function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
         className={cx('m-0 min-w-0 truncate text-lg text-(--pc)', run.wingman && 'phone:flex-none phone:text-md')}
       >
         {nameOf(g, i)}
-        {g.online && g.you === i && ' (you)'}
+        {g.online && g.you === shipOf(i) && ' (you)'}
       </h2>
       <span
         className={cx(
@@ -348,7 +349,7 @@ function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
 }
 
 /** Whether player i has picked, or the keys that do it. */
-function PickState({ g, run, i }: GameProps & { run: CoopRun; i: number }) {
+function PickState({ g, run, i }: GameProps & { run: CoopRun; i: PlayerNumber }) {
   if (run.picked[i] !== null) return 'Ready';
   if (!mayChoose(g, i)) return 'Choosing';
   if (g.touchUi || (run.wingman && i)) return null;
@@ -377,7 +378,7 @@ function OfferButton({
   press,
 }: GameProps & {
   run: CoopRun;
-  i: number;
+  i: PlayerNumber;
   k: number;
   offer: Offer;
   selected: boolean;
@@ -455,17 +456,17 @@ function columns(g: Game) {
   const { coop, online } = g,
     { today } = coop,
     wingman = coop.wingmanPicked,
-    nameBox = (i: number) => !online && !(wingman && i) && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
-    warning = (i: number) => (online || (wingman && i) ? undefined : seatNameRefused(g, i));
+    nameBox = (i: PlayerNumber) => !online && !(wingman && i) && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
+    warning = (i: PlayerNumber) => (online || (wingman && i) ? undefined : seatNameRefused(g, i));
   return [
     <PlayerColumn
       key={0}
       g={g}
-      i={0}
+      i={PLAYER_1}
       title={today && !online ? 'Your ships' : undefined}
       person
-      corner={!today && nameBox(0)}
-      warning={warning(0)}
+      corner={!today && nameBox(PLAYER_1)}
+      warning={warning(PLAYER_1)}
       list={today ? <TodaysShips g={g} className={LIST_HEIGHT} /> : undefined}
     />,
     today && !online ? (
@@ -474,17 +475,17 @@ function columns(g: Game) {
       <PlayerColumn
         key={1}
         g={g}
-        i={1}
+        i={PLAYER_2}
         title={wingman && WINGMAN}
         computer={!!wingman}
         person
         corner={
           <>
-            {nameBox(1)}
+            {nameBox(PLAYER_2)}
             <RemovePlayer2 g={g} />
           </>
         }
-        warning={warning(1)}
+        warning={warning(PLAYER_2)}
         list={
           today ? (
             <div className={cx('overflow-y-auto', LIST_HEIGHT)}>
@@ -505,7 +506,7 @@ export const COOP_SCREENS: ModeScreens = {
   menuNews: (g) => ({
     ...playersNews(g),
     ...(g.coop.today && {
-      'player 0': `${todaysNews(g)} ${g.online ? pickNews(g, 0) : ''}`,
+      'player 0': `${todaysNews(g)} ${g.online ? pickNews(g, PLAYER_1) : ''}`,
       ...(!g.online && { 'player 1': '' }),
     }),
   }),

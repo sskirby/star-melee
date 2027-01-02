@@ -9,6 +9,8 @@ import { matchesIn } from '../../match/tally.ts';
 import type { Color } from '../../config/types.ts';
 import { Button, cx, HoldButton, KeyButton, Note } from './ui-kit.tsx';
 import { listed, counted } from '../../maths/util.ts';
+import { PLAYER_2, playerNumber } from '../../config/players.ts';
+import { shipNumber } from '../../sim/world/seats.ts';
 
 type GameProps = { g: Game };
 
@@ -25,7 +27,7 @@ export function whoIsAway(g: Game): string | null {
   if (o?.guestLost || o?.awaited) return null; // worse than that: whoIsLost
   if (o?.inMelee) return o.theirAway ? o.opponent : null; // (the host: for the others the computer flies)
   if (!o?.watching) return o?.theirAway ? o.opponent : null;
-  return o.away.includes(true) ? o.nameOf(o.away.indexOf(true)) : null;
+  return o.away.includes(true) ? o.nameOf(playerNumber(o.away.indexOf(true))) : null;
 }
 
 /** What to say of a guest who was lost in the middle of the match, if they are still awaited. `short`: where a phone has one line for it. */
@@ -34,7 +36,7 @@ export function whoIsLost(g: Game, short?: boolean): string | null {
   if (o?.awaited === 'back') return `${o.opponent} is coming back...`;
   if (o?.awaited && o.noWayBack) return o.noWayBack;
   const awaited = o?.awaited ? o.opponent : null,
-    who = o?.guestLost ? o.nameOf(1) : awaited;
+    who = o?.guestLost ? o.nameOf(PLAYER_2) : awaited;
   return who && `${who} lost connection${short ? '' : '. Waiting for them to come back...'}`;
 }
 
@@ -157,7 +159,7 @@ const drawsNote = (draws: number): string => (draws ? `, ${counted(draws, 'draw'
 function contenders(g: Game): { name: string; color: Color }[] {
   if (g.world?.teamed)
     return TEAM_NAMES.map((name, side) => ({ name, color: g.config.game.render.teamColors[TEAMS[side]][0] }));
-  return g.tally.wins.map((_, i) => ({ name: g.playerName(i), color: g.colors[i] }));
+  return g.tally.wins.map((_, i) => ({ name: g.playerName(shipNumber(i)), color: g.colors[i] }));
 }
 
 /** The running score of the match on the result screen, if there is one: someone else may have taken a seat since the last. */

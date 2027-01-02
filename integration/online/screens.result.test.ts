@@ -16,6 +16,7 @@ import {
   hostWins,
   lostAsGuest,
 } from './screens.set-up.ts';
+import { HOST } from '../../src/config/players.ts';
 
 test('both sides of an online duel keep the same score', async () => {
   const { p, r } = await lostAsGuest();
@@ -131,8 +132,8 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     them.showMenu();
     r.settle();
     assert.deepEqual(readyOnEach(r), [
-      [!me, !!me],
-      [!me, !!me],
+      [me === HOST, me !== HOST],
+      [me === HOST, me !== HOST],
     ]);
     them.online!.setReady();
     r.run(5);
@@ -152,8 +153,8 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     p.game.showMenu();
     r.settle();
     assert.deepEqual(readyOnEach(r), [
-      [!!me, !me],
-      [!!me, !me],
+      [me !== HOST, me === HOST],
+      [me !== HOST, me === HOST],
     ]);
     p.press('Enter');
     r.run(5);

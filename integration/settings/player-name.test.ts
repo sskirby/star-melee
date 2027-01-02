@@ -6,7 +6,8 @@ import { cleanName, MAX_NAME, typedName } from '../../src/settings/player-name.t
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { until } from '../../unit/src/sim/arena.ts';
 import { seatKept } from '../../unit/src/online/seat-kept.ts';
-import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../../src/online/protocol.ts';
+import { PROTOCOL_VERSION, type Received, type StartInfo } from '../../src/online/protocol.ts';
+import { PLAYER_1, PLAYER_2, type PlayerNumber, SPECTATOR } from '../../src/config/players.ts';
 
 test('a name keeps its letters, in any script', () => {
   for (const name of [
@@ -81,8 +82,8 @@ test('a name being typed may end in a space, and grows no longer than a name may
   );
 });
 
-/** Online with someone who only says what the test does: as host (0), guest (1) or SPECTATOR. */
-function goOnline(p: BareGame, me: number) {
+/** Online with someone who only says what the test does: as HOST, guest (PLAYER_2) or SPECTATOR. */
+function goOnline(p: BareGame, me: PlayerNumber) {
   const sent: { type: string; name?: string }[] = [];
   p.goOnline(me, (m) => sent.push(m));
   const o = p.game.online!;
@@ -119,7 +120,7 @@ const LONGEST = 'W'.repeat(MAX_NAME);
 /** Hosting, with a name of one's own and an opponent who has given none. */
 async function hosting() {
   const p = await openGame({ saved: { 'starMelee.name': 'Ann' } });
-  return { p, game: p.game, ...goOnline(p, 0) };
+  return { p, game: p.game, ...goOnline(p, PLAYER_1) };
 }
 /** The same once the opponent has said that they are Sean. */
 async function withSean() {
@@ -134,7 +135,10 @@ async function fighting() {
   return here;
 }
 /** The fight stands paused, by this player. */
-function pauseBy({ o, game }: { o: ReturnType<typeof goOnline>['o']; game: BareGame['game'] }, who: number): void {
+function pauseBy(
+  { o, game }: { o: ReturnType<typeof goOnline>['o']; game: BareGame['game'] },
+  who: PlayerNumber,
+): void {
   o.hostTicks!.paused = true;
   o.hostTicks!.pausedBy = who;
   game.render();
@@ -194,7 +198,7 @@ test('the opponent\'s name stands for them over the fight, and this player is "(
 test('the pause screen names the opponent who paused', async () => {
   const here = await fighting(),
     { p } = here;
-  pauseBy(here, 1);
+  pauseBy(here, PLAYER_2);
   p.assertSays('pause', 'Sean paused the game. Either of you can resume.');
   p.assertSays('pause', 'Player 1 (you)', 'Sean (online)');
 });
@@ -231,7 +235,7 @@ for (const [what, name] of [
 ] as const) {
   test(`an opponent with ${what} is the opponent as ever`, async () => {
     const p = await openGame(),
-      { hears, fight } = goOnline(p, 1);
+      { hears, fight } = goOnline(p, PLAYER_2);
     if (name !== null) hears({ type: 'name', who: 0, name });
     p.assertSays('players', 'Player 1 (online)', 'Player 2 (you)');
     fight();
@@ -304,7 +308,7 @@ test('two at one keyboard, and one against the computer, are named as ever', asy
 test('a name from the last online game is gone from the fights here after it', async () => {
   const p = await openGame(),
     { game } = p,
-    { hears, fight } = goOnline(p, 0);
+    { hears, fight } = goOnline(p, PLAYER_1);
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
   game.leaveOnline();
@@ -337,7 +341,7 @@ test('a saved name is cleaned as a typed one is', async () => {
 
 test('a name changed in the picker is told once the box is left, and only if it is another', async () => {
   const p = await openGame(),
-    { o, sent } = goOnline(p, 0);
+    { o, sent } = goOnline(p, PLAYER_1);
   const told = () => sent.flatMap((m) => (m.type === 'name' ? [m.name] : []));
   p.game.setMyName('S');
   p.game.setMyName('Sean');
@@ -442,7 +446,7 @@ async function watchingPause() {
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
-  pauseBy({ o, game }, 0);
+  pauseBy({ o, game }, PLAYER_1);
   return { p, game, hears, o };
 }
 

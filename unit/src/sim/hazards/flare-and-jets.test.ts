@@ -26,6 +26,7 @@ import { rollTheme } from '../../../../src/sim/world/theme.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../../src/sim/world/hazard-level.ts';
 import type { Slot } from '../../../../src/config/types.ts';
 import { weightless, around, firing, holdingJets } from './flare-and-jets.set-up.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 const flares = calm.centralBody.solarFlares!;
 const jets = calm.centralBody.ionJets!;
 
@@ -537,7 +538,7 @@ function release(w: Fight, owner: Ship, x: number, y: number): Drone {
 /** A Mire Leech's limpet on a hull, `x` ahead of the middle of it. */
 function limpet(id: number, x: number, r: number): Limpet {
   const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
-  return { id, does, x, y: 0, r, player: 0, hull: '#888888' };
+  return { id, does, x, y: 0, r, player: shipNumber(0), hull: '#888888' };
 }
 
 /** Starts this phase of a hazard, with a second of it to go. */

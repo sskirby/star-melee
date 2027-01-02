@@ -16,6 +16,7 @@ import type { Config, GauntletMission, PlayerKeys, ShipConfig } from '../../conf
 import type { DayRuns } from '../choices.ts';
 import { GameMode } from './mode.ts';
 import { OURS } from '../../sim/world/sides.ts';
+import { PLAYER_2 } from '../../config/players.ts';
 
 /** What everyone flies today, with the ships of this copy of the game. */
 export interface TodaysRun<R> {
@@ -200,7 +201,7 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     const { game } = this;
     return teamFleets
       ? seats.map(({ side = OURS, human = side === OURS, skill = 'normal' }) => ({
-          ...game.firstChoice(1),
+          ...game.firstChoice(PLAYER_2),
           side,
           human,
           skill,

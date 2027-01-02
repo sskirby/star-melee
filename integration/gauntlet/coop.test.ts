@@ -8,6 +8,7 @@ import { inALine } from '../../unit/support/helpers.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 
 const CONCORD = 'concord_explorer',
   TALON = 'talon_interceptor';
@@ -25,8 +26,8 @@ async function menuForOne(options?: Parameters<typeof openGame>[0]): Promise<Bar
 async function menuForTwo(options?: Parameters<typeof openGame>[0]): Promise<BareGame> {
   const p = await menuForOne(options);
   p.game.coop.setTogether(true);
-  p.game.choose(0, CONCORD);
-  p.game.choose(1, TALON);
+  p.game.choose(PLAYER_1, CONCORD);
+  p.game.choose(PLAYER_2, TALON);
   return p;
 }
 /** The first fight of a run. */
@@ -71,8 +72,8 @@ function win(p: BareGame, ...crew: number[]): void {
 const settle = (p: BareGame) => p.tick(70);
 /** Both players pick one of their offers, which starts the next fight. */
 function chooseBoth({ game }: BareGame, one = 0, two = 0): void {
-  game.coop.choose(0, one);
-  game.coop.choose(1, two);
+  game.coop.choose(PLAYER_1, one);
+  game.coop.choose(PLAYER_2, two);
 }
 const pressAll = (p: BareGame, ...codes: string[]) => codes.forEach((code) => p.press(code));
 
@@ -720,7 +721,7 @@ const link = () => ({ send() {}, close() {} }) as unknown as NetLink;
 
 test('a gauntlet for two goes on into an online room, and is back on leaving', async () => {
   const { game } = await menuForTwo();
-  game.connectOnline(link(), 0, 'TEST');
+  game.connectOnline(link(), PLAYER_1, 'TEST');
   assert.equal(game.mode, 'gauntlet');
   assert.ok(game.coop.isPicked);
   game.leaveOnline();
@@ -729,7 +730,7 @@ test('a gauntlet for two goes on into an online room, and is back on leaving', a
 
 test('a gauntlet for one does not go on into an online room, and is back on leaving', async () => {
   const { game } = await menuForOne();
-  game.connectOnline(link(), 0, 'TEST');
+  game.connectOnline(link(), PLAYER_1, 'TEST');
   assert.equal(game.mode, 'duel');
   game.leaveOnline();
   assert.equal(game.mode, 'gauntlet');
@@ -741,11 +742,11 @@ test('a gauntlet for one does not go on into an online room, and is back on leav
 test('what a win offers is heard as each of the two settles on it, and not as they take that back', async () => {
   const p = await choosing(),
     acted = mock.method(p.game.sound, 'acted', () => {}).mock;
-  p.game.coop.choose(0, 1);
+  p.game.coop.choose(PLAYER_1, 1);
   assert.equal(acted.callCount(), 1);
-  p.game.coop.choose(0, 1);
+  p.game.coop.choose(PLAYER_1, 1);
   assert.equal(acted.callCount(), 1, 'taken back');
-  p.game.coop.choose(0, 1);
-  p.game.coop.choose(1, 0);
+  p.game.coop.choose(PLAYER_1, 1);
+  p.game.coop.choose(PLAYER_2, 0);
   assert.equal(acted.callCount(), 3);
 });

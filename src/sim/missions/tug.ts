@@ -17,6 +17,7 @@ import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
 import { sendOthersOff, decideFor, type Task } from './task.ts';
 import { NO_SIDE, type Side } from '../world/sides.ts';
+import { shipNumber } from '../world/seats.ts';
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -48,7 +49,7 @@ export function placeTug(world: World, plan: TugPlan): void {
 /** This side's own gate, at the end of the arena where its first ship starts. */
 function placeGoal(world: World, side: Side, r: number): void {
   const { arena, centralBody: body } = world,
-    player = world.sides.indexOf(side),
+    player = shipNumber(world.sides.indexOf(side)),
     left = arena.dx(body, world.ships[player]) < 0;
   world.add(world.gates, {
     id: world.nextId++,

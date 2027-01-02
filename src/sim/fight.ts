@@ -7,7 +7,7 @@ import type { Moving, Point } from './space/motion.ts';
 import { living } from './world/bodies.ts';
 import type { Asteroid, Hit, Projectile, Ship, Target } from './world/entities.ts';
 import { followSight, framed, newSight } from './world/framing.ts';
-import type { Seated } from './world/seats.ts';
+import { type Seated, shipNumber } from './world/seats.ts';
 import { together } from './world/turns.ts';
 import { World } from './world/world.ts';
 import type { WorldOptions } from './world/world.ts';
@@ -75,7 +75,7 @@ export class Fight extends World {
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
     const biggestHull = Math.max(0, ...this.seats.map(({ ship }) => ship.radius));
     this.seats.forEach(({ ship: cfg, crew }, i) => {
-      const s = makeShip(this, cfg, i, biggestHull, this.sides[i]);
+      const s = makeShip(this, cfg, shipNumber(i), biggestHull, this.sides[i]);
       if (this.teamed) s.nth = this.placesInTeam[i];
       if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
       this.add(this.ships, s);

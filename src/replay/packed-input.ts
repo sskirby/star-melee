@@ -2,6 +2,7 @@
 // them so (src/online/host-ticks.ts), and recordings keep them so (src/replay/replay.ts).
 
 import type { Input } from '../config/types.ts';
+import { type PlayerNumber, playerNumber } from '../config/players.ts';
 
 const BITS: Record<keyof Input, number> = { thrust: 1, left: 2, right: 4, primary: 8, secondary: 16 };
 const BIT_ENTRIES = Object.entries(BITS) as [keyof Input, number][];
@@ -26,11 +27,11 @@ export const controlsOf = (packed: number): number => packed & CONTROL_BITS;
 export const requestsOf = (packed: number): number => packed & (PAUSE_BIT | RESUME_BIT);
 
 /**
- * Which player's packed input pauses the match, or goes on with it if it is `paused`: -1 if neither's does. A request only
+ * Which player's packed input pauses the match, or goes on with it if it is `paused`: SPECTATOR if neither's does. A request only
  * changes anything if the match isn't already that way, so both players asking at once is fine.
  */
-export const pauseFlip = (packed: readonly number[], paused: boolean): number =>
-  packed.findIndex((b) => (b & (paused ? RESUME_BIT : PAUSE_BIT)) !== 0);
+export const pauseFlip = (packed: readonly number[], paused: boolean): PlayerNumber =>
+  playerNumber(packed.findIndex((b) => (b & (paused ? RESUME_BIT : PAUSE_BIT)) !== 0));
 
 /** Whether the host, player 1, says with these packed inputs that the countdown ends. */
 export const endsCountdown = (packed: readonly number[]): boolean => (packed[0] & START_BIT) !== 0;

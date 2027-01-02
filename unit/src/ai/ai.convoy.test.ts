@@ -18,7 +18,7 @@ import { byId, put, run, still, stillAsteroid, unhurt, weightless, withAbility, 
 import { ability, readJson } from '../../support/helpers.ts';
 import { firstIn } from '../sim/missions/convoy.set-up.ts';
 import { tearAt } from './ai.set-up.ts';
-import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { otherSide, OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -30,7 +30,7 @@ const B = byId('chrome_raider'),
  * This ship and its like, one from each side, with a transport of theirs: the one of `side` is just below it, nose on it, the
  * other far away.
  */
-function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {
+function belowTransport(cfg: ShipConfig, side: Side): Fight {
   const w = new Fight(weightless, seated([cfg, cfg], { sides: [OURS, THEIRS] }), {
     seed: 1,
     convoy: { side: THEIRS, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } },
@@ -38,7 +38,7 @@ function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {
   run(w, 0.1);
   const [t] = w.transports,
     me = w.ships[side];
-  put(w.ships[1 - side], t.x + 2000, -t.y);
+  put(w.ships[otherSide(side)], t.x + 2000, -t.y);
   w.arena.place(me, t.x, t.y - 120);
   Object.assign(me, { vx: 0, vy: 0, angle: Math.PI / 2 });
   unhurt(w.ships);
@@ -54,7 +54,7 @@ function isTransportHurt(w: Fight, keys: () => Partial<Input>[]): boolean {
 
 for (const cfg of ships) {
   test(`a computer ${cfg.name} can hurt a transport of the other side`, () => {
-    const w = belowTransport(cfg, 0),
+    const w = belowTransport(cfg, OURS),
       pilot = new AIPilot(w, w.ships[0], 'hard');
     const hurt = isTransportHurt(w, () => [pilot.update(), {}]);
     assert.equal(hurt, true);
@@ -63,7 +63,7 @@ for (const cfg of ships) {
 
 for (const cfg of ships) {
   test(`the gun of the ${cfg.name} does nothing to the transport that it escorts`, () => {
-    const w = belowTransport(cfg, 1);
+    const w = belowTransport(cfg, THEIRS);
     const hurt = isTransportHurt(w, () => [{}, { primary: true }]);
     assert.equal(hurt, false);
   });

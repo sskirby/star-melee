@@ -43,7 +43,7 @@ export function VolumeSlider({ g }: GameProps) {
 const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
 
 /** Online only the host has the editor, as the host's tweaks are everyone's. */
-const mayEdit = ({ online }: Game): boolean => !online || online.me === 0;
+const mayEdit = (g: Game): boolean => g.decides;
 
 /** Whose tweaks are in use, if any are. (No one's own are after ?notweaks.) */
 const tweaksOf = (g: Game): 'host' | 'own' | null => {
@@ -57,7 +57,7 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
 
 /** A guest whose ships and rules differ from the host's plays with the host's. */
 const playsAsHost = ({ online, config, ownConfig }: Game): boolean =>
-  !!online && online.me !== 0 && config.game !== ownConfig.game;
+  !!online && !online.isHost && config.game !== ownConfig.game;
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => {

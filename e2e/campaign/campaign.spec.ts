@@ -16,6 +16,8 @@ import {
 import { lookAway, showConvoy, showTransport, showWayOut, showWreck } from '../support/missions.ts';
 import type { Page } from '@playwright/test';
 import { arkHex, changeGame, endTurnSpots, spot, turnOf } from './campaign.set-up.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
+import type { ShipNumber } from '../../src/sim/world/seats.ts';
 
 const fleetSize = (page: Page) => page.evaluate(() => window.starMelee.campaign.run!.state.fleet.length);
 
@@ -340,7 +342,7 @@ async function launchIntoFight(page: Page): Promise<void> {
   await expect(page.locator('#countdown [data-number]')).toHaveText('3');
   await frames(page, 190);
   await expect(page.locator('#countdown [data-number]')).toHaveText('Go!');
-  const ship = await page.evaluate(() => window.starMelee.launchSpot(0)!),
+  const ship = await page.evaluate(() => window.starMelee.launchSpot(0 as ShipNumber)!),
     from = await page
       .locator('[data-launch]')
       .evaluate((el: HTMLElement) => ['--dx', '--dy'].map((name) => parseFloat(el.style.getPropertyValue(name))));
@@ -418,7 +420,9 @@ async function theArkBarIsClear(page: Page): Promise<void> {
 async function takingOverIsClear(page: Page): Promise<void> {
   // (As if they had lost their ship and got another.)
   await changeGame(page, (g) => {
-    g.campaign.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }];
+    g.campaign.takeOvers = [
+      { player: 0 as PlayerNumber, from: 0 as ShipNumber, seat: 0 as ShipNumber, since: 0, until: 999 },
+    ];
   });
   await expectClear(
     page,

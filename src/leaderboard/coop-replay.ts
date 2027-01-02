@@ -12,6 +12,7 @@ import { readKeys } from '../replay/run-keys.ts';
 import type { PlayedRun } from './gauntlet-replay.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
+import { playerNumber } from '../config/players.ts';
 
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
 export function playCoopRun(
@@ -39,7 +40,8 @@ export function playCoopRun(
     picked = 0;
   while (!run.over) {
     if (run.choosing) {
-      if (!chosen.every((of, i) => run.settle(i, of[picked] ?? NaN))) throw new Error('a choice that was not offered');
+      if (!chosen.every((of, i) => run.settle(playerNumber(i), of[picked] ?? NaN)))
+        throw new Error('a choice that was not offered');
       run.take();
       picked++;
       continue;

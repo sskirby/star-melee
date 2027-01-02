@@ -5,6 +5,7 @@ import { openGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { mergedRecords, parseShipRecords, withRuns } from '../../src/gauntlet/ship-records.ts';
 import { saveShipRecord } from '../../src/match/choices.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 const TALON = 'talon_interceptor',
   KEY = 'starMelee.gauntletShips';
@@ -86,7 +87,7 @@ async function firstWin(records: object, stops?: number) {
     { fights } = p.game.config.gauntlet;
   inALine(p.game.config);
   if (stops) fights.length = stops;
-  p.game.choose(0, TALON);
+  p.game.choose(PLAYER_1, TALON);
   p.game.startMatch({ seed: 5 });
   p.destroy(1);
   return p;

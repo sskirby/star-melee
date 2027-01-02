@@ -12,6 +12,7 @@ import { GauntletRun, type RunConfig } from '../../../src/gauntlet/gauntlet.ts';
 import { resultOf } from '../../../src/fight-setup/teams.ts';
 import type { GauntletConfig, GauntletMission, StopKind } from '../../../src/config/types.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 const config = loadConfig(readJson),
   { gauntlet } = config;
@@ -374,8 +375,8 @@ test("the gauntlet's hold out ends at a gate to reach", () => {
 
 /** Both take the offers at these places. */
 function pickBoth(run: CoopRun, a = 0, b = 0): void {
-  run.pick(0, a);
-  run.pick(1, b);
+  run.pick(PLAYER_1, a);
+  run.pick(PLAYER_2, b);
 }
 /** A run for two that has the choice of two ways after the first fight. */
 function twoWays(seed = 5): CoopRun {
@@ -405,9 +406,9 @@ test('two players see one map, and meet other ships and aces on it', () => {
 test('two players pick one way together', () => {
   const run = twoWays();
   assert.deepEqual(run.ways, [0, 1]);
-  run.pick(0, 1);
+  run.pick(PLAYER_1, 1);
   assert.deepEqual(paths(run), ['0', '0'], 'not before both have picked');
-  run.pick(1, 1);
+  run.pick(PLAYER_2, 1);
   assert.deepEqual(paths(run), ['0,1', '0,1']);
 });
 

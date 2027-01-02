@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { Foresight } from '../../../src/online/foresight.ts';
 import { HostTicks } from '../../../src/online/host-ticks.ts';
 import { packInput } from '../../../src/replay/packed-input.ts';
-import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { calm, ships } from '../sim/arena.ts';
 import { keys, THRUST, LEFT, FIRE, PAUSE, RESUME, untilItWaits } from './host-ticks.set-up.ts';
 import { wire } from '../../support/helpers.ts';
+import { HOST, PLAYER_1, PLAYER_2, playerNumber, type PlayerNumber, SPECTATOR } from '../../../src/config/players.ts';
 const fight = (players: number) =>
   new Fight(
     calm,
@@ -31,15 +31,15 @@ function company(players: number, way: (guest: number) => number = () => 2) {
     (_, me) =>
       new HostTicks({
         world: fight(players),
-        me,
+        me: playerNumber(me),
         delayTicks: 8,
         hashEvery: 60,
         send: (m, to) => {
           const guests = to ? [to] : mail.keys();
-          for (const p of me ? [0] : guests)
+          for (const p of me === HOST ? guests : [HOST])
             if (p !== me) {
-              mail[p].push({ at: frame + way(me || p), from: me, m: wire(m) });
-              if (!me) sent[p].push(m.type);
+              mail[p].push({ at: frame + way(me === HOST ? p : me), from: me, m: wire(m) });
+              if (me === HOST) sent[p].push(m.type);
             }
         },
       }),
@@ -50,9 +50,9 @@ function company(players: number, way: (guest: number) => number = () => 2) {
         if (still.has(me)) return;
         const due = mail[me].filter((letter) => letter.at <= frame);
         mail[me] = mail[me].filter((letter) => letter.at > frame);
-        for (const { m, from } of due) side.receive(m, from);
+        for (const { m, from } of due) side.receive(m, playerNumber(from));
         for (let i = 0; i < 2; i++) side.advance(held[me]);
-        while (me && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineSession.step
+        while (me !== HOST && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineSession.step
         side.flush();
       });
   };
@@ -108,7 +108,7 @@ test('the match does not wait for a guest who gives up before it begins', () => 
   const { host, still, play } = company(3);
   still.add(2);
   play(1);
-  host.cover(2);
+  host.cover(playerNumber(2));
   play(1);
   assert.ok(host.tick > 80);
 });
@@ -178,9 +178,9 @@ function heardFromAgain() {
       at: tick,
       ack: tick,
     },
-    2,
+    playerNumber(2),
   );
-  host.receive({ type: 'resync' }, 2);
+  host.receive({ type: 'resync' }, playerNumber(2));
   host.guestLooksAway(2);
   play(0.5);
   return { ...match, tick };
@@ -191,7 +191,7 @@ function joinedAgain() {
     { host, sides, still, play, mail } = match;
   const back = (sides[2] = new HostTicks({
     world: fight(3),
-    me: 2,
+    me: playerNumber(2),
     delayTicks: 8,
     hashEvery: 60,
     send: sides[2].send,
@@ -199,7 +199,7 @@ function joinedAgain() {
   mail[2].length = 0;
   loadWorld(back.world, wire(saveWorld(host.world)));
   back.startAt(host.tick, host.paused, host.pausedBy, host.goesAt);
-  host.rejoin(2);
+  host.rejoin(playerNumber(2));
   still.clear();
   const from = host.tick;
   play(2);
@@ -341,7 +341,7 @@ function hosting(players: number) {
     ticks: number[] = [];
   const h = new HostTicks({
     world: fight(players),
-    me: 0,
+    me: PLAYER_1,
     delayTicks: 4,
     hashEvery: 1e6,
     send: (m, to) => {
@@ -352,24 +352,24 @@ function hosting(players: number) {
     ticks.push(t);
     played.push(all);
   };
-  const hear = (from: number, b: number[], at = h.tick) =>
+  const hear = (from: PlayerNumber, b: number[], at = h.tick) =>
     h.receive({ type: 'in', w: h.seed, t: h.guests[from - 1].theirsTo, b, at, ack: h.tick }, from);
   /** A guest's keys, all the same, for every tick up to the one the host plays next. */
-  const upToNow = (from: number, bits: number) =>
+  const upToNow = (from: PlayerNumber, bits: number) =>
     hear(from, Array(Math.max(0, h.tick + 1 - h.guests[from - 1].theirsTo)).fill(bits));
-  const play = (ticks: number, each: () => void = () => upToNow(1, 0)) => {
+  const play = (ticks: number, each: () => void = () => upToNow(PLAYER_2, 0)) => {
     for (let i = 0; i < ticks; i++) {
       each();
       assert.ok(h.advance(keys()), `stuck at ${h.tick}`);
     }
   };
-  for (let p = 1; p < players; p++) hear(p, [0]);
+  for (let p = 1; p < players; p++) hear(playerNumber(p), [0]);
   return { h, sent, played, ticks, hear, upToNow, play };
 }
 
 for (const [how, pause] of [
   ['pauseNow', (h: HostTicks) => h.pauseNow()],
-  ['pauseFor', (h: HostTicks) => h.pauseFor(2)],
+  ['pauseFor', (h: HostTicks) => h.pauseFor(playerNumber(2))],
 ] as const) {
   test(`the match can be paused (${how}) at the moment a guest is left behind, and no tick is played twice`, () => {
     const { h, ticks, play } = hosting(3);
@@ -396,7 +396,7 @@ test('a guest whose page is out of sight is left behind in the end, and the matc
 });
 
 /** This guest's keys, all the same, come `late` ticks after the ticks they are for. */
-function hearLate({ h, hear }: ReturnType<typeof hosting>, from: number, late: number, bits: number): void {
+function hearLate({ h, hear }: ReturnType<typeof hosting>, from: PlayerNumber, late: number, bits: number): void {
   const due = h.tick - late - h.guests[from - 1].theirsTo;
   if (due > 0) hear(from, Array(due).fill(bits), h.tick - 200);
 }
@@ -405,8 +405,8 @@ test('a guest who is slow but does send its keys goes on holding them', () => {
   const match = hosting(3),
     { played, upToNow, play } = match;
   play(1000, () => {
-    upToNow(1, 0);
-    hearLate(match, 2, 130, THRUST | FIRE);
+    upToNow(PLAYER_2, 0);
+    hearLate(match, playerNumber(2), 130, THRUST | FIRE);
   });
   assert.deepEqual([...new Set(played.slice(300).map((all) => all[2]))], [THRUST | FIRE]);
 });
@@ -414,9 +414,9 @@ test('a guest who is slow but does send its keys goes on holding them', () => {
 test('what a guest pressed or asked for over a second ago counts no more, but what it holds does', () => {
   const { h, played, hear, play } = hosting(3);
   play(500);
-  hear(2, [FIRE, 0]); // (it all comes at once, in several messages)
-  hear(2, [PAUSE, FIRE, 0]);
-  hear(2, Array(h.tick - h.guests[1].theirsTo).fill(LEFT));
+  hear(playerNumber(2), [FIRE, 0]); // (it all comes at once, in several messages)
+  hear(playerNumber(2), [PAUSE, FIRE, 0]);
+  hear(playerNumber(2), Array(h.tick - h.guests[1].theirsTo).fill(LEFT));
   play(3);
   assert.deepEqual(
     played.slice(-3).map((all) => all[2]),
@@ -424,12 +424,12 @@ test('what a guest pressed or asked for over a second ago counts no more, but wh
   );
   assert.equal(h.paused, false);
   play(60);
-  hear(2, [LEFT | FIRE, LEFT | PAUSE]);
+  hear(playerNumber(2), [LEFT | FIRE, LEFT | PAUSE]);
   play(1);
   assert.deepEqual([played.at(-1)![2], h.paused], [LEFT | FIRE | PAUSE, true], 'half a second is not too long');
   // An old wish to go on doesn't undo a newer pause.
   play(300);
-  hear(2, [RESUME, ...Array(h.tick - h.guests[1].theirsTo - 1).fill(0)]);
+  hear(playerNumber(2), [RESUME, ...Array(h.tick - h.guests[1].theirsTo - 1).fill(0)]);
   play(2);
   assert.equal(h.paused, true);
 });
@@ -452,7 +452,7 @@ test('a guest on a very slow link can still pause, and is never left behind for 
  * This guest is back: it says each time how far it has got, until it has all the ticks, or has been ten times round.
  * Returns the tick it has got to.
  */
-function takeItAll(h: HostTicks, guest: number, sent: { m: NetMessage; to?: number }[]): number {
+function takeItAll(h: HostTicks, guest: PlayerNumber, sent: { m: NetMessage; to?: number }[]): number {
   let fed = 0,
     rounds = 0;
   while (fed < h.tick && ++rounds < 10) {
@@ -468,8 +468,8 @@ function takeItAll(h: HostTicks, guest: number, sent: { m: NetMessage; to?: numb
 test('a guest far behind is sent little at a time, seldom while it is silent, and gets it all once it is back', () => {
   const { h, sent, upToNow, play } = hosting(4);
   play(1100, () => {
-    upToNow(1, 0);
-    upToNow(3, 0);
+    upToNow(PLAYER_2, 0);
+    upToNow(playerNumber(3), 0);
     h.flush();
   });
   const mine = () => sent.filter(({ m, to }) => m.type === 'ticks' && to === 2);
@@ -477,7 +477,7 @@ test('a guest far behind is sent little at a time, seldom while it is silent, an
   for (let i = 0; i < 60; i++) h.flush(); // the match is over, say: nobody plays any more
   assert.ok(mine().length >= 2 && mine().length <= 6, `sent ${mine().length} times in a second`);
   assert.ok(Math.max(...sent.map(({ m }) => JSON.stringify(m).length)) < 6000);
-  const fed = takeItAll(h, 2, sent);
+  const fed = takeItAll(h, playerNumber(2), sent);
   assert.equal(fed, h.tick);
 });
 
@@ -485,10 +485,10 @@ test("the host's pause as its page is back comes after the keys of every guest, 
   for (const leaves of [false, true]) {
     const { h, hear, upToNow, play } = hosting(3);
     play(10);
-    upToNow(2, 0);
-    hear(2, Array(50).fill(0));
+    upToNow(playerNumber(2), 0);
+    hear(playerNumber(2), Array(50).fill(0));
     h.pauseAgain();
-    if (leaves) h.cover(2);
+    if (leaves) h.cover(playerNumber(2));
     const from = h.tick;
     while (!h.paused) play(1);
     assert.equal(h.tick - from, leaves ? 1 : 52);
@@ -499,20 +499,20 @@ test('the match can be paused for a guest who has left, or leaves with that very
   const late = hosting(3);
   late.play(1199);
   assert.equal(late.h.guests[1].covered, false);
-  late.h.pauseFor(2);
+  late.h.pauseFor(playerNumber(2));
   assert.deepEqual([late.h.guests[1].covered, late.h.paused, late.h.pausedBy], [true, true, 2]);
   const { h, play } = hosting(3);
   play(10);
-  h.cover(2);
-  h.pauseFor(2);
+  h.cover(playerNumber(2));
+  h.pauseFor(playerNumber(2));
   assert.deepEqual([h.paused, h.pausedBy], [true, 2]);
 });
 
 test('nobody waits for the first word of a guest who is back, nor plays what it had scheduled before', () => {
   const { h, played, hear, play } = hosting(3);
   play(10);
-  hear(2, Array(100).fill(THRUST));
-  h.rejoin(2);
+  hear(playerNumber(2), Array(100).fill(THRUST));
+  h.rejoin(playerNumber(2));
   play(20);
   assert.equal(played.at(-1)![2], 0);
 });
@@ -520,8 +520,8 @@ test('nobody waits for the first word of a guest who is back, nor plays what it 
 test('a host that waits asks every guest for a word', () => {
   const { h, sent, hear, play } = hosting(3);
   play(100);
-  hear(1, []);
-  hear(2, []); // they have it all...
+  hear(PLAYER_2, []);
+  hear(playerNumber(2), []); // they have it all...
   untilItWaits(h); // ...and go silent
   for (const g of h.guests) g.acked = h.tick;
   sent.length = 0;
@@ -535,7 +535,7 @@ test('a host that waits asks every guest for a word', () => {
 
 test('ticks without keys are counted for the guest who fares worst', () => {
   const { h, upToNow, play } = hosting(3);
-  play(100, () => upToNow(1, 0));
+  play(100, () => upToNow(PLAYER_2, 0));
   assert.deepEqual(
     h.guests.map((g) => g.lateTicks),
     [0, 99],
@@ -546,12 +546,12 @@ test('ticks without keys are counted for the guest who fares worst', () => {
 test('in a duel the guest holds its keys however long nothing new comes, and is never left behind', () => {
   const { h, played, hear, play } = hosting(2);
   play(1);
-  hear(1, [THRUST]);
-  play(300, () => hear(1, []));
+  hear(PLAYER_2, [THRUST]);
+  play(300, () => hear(PLAYER_2, []));
   assert.equal(played.at(-1)![1], THRUST);
   h.onLeftBehind = () => assert.fail('left behind');
   const from = h.tick;
-  hear(1, Array(2000).fill(0), from); // far ahead, and then silence
+  hear(PLAYER_2, Array(2000).fill(0), from); // far ahead, and then silence
   untilItWaits(h);
   assert.equal(h.tick - from, 1199);
   assert.equal(h.guests[0].covered, false);

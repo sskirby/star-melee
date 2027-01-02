@@ -22,6 +22,7 @@ import { makeShip, setOff } from '../ship/new-ship.ts';
 import { flank } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { leaveByWayOut } from './way-out.ts';
+import type { ShipNumber } from '../world/seats.ts';
 
 /** The room a gate keeps: from the surface of the central body and of singularities, from the edge of any asteroid, and from every ship and other gate. */
 const FROM_SOLID_BODIES = 330,
@@ -49,7 +50,7 @@ export function shipAfter(world: World, s: Ship): ShipConfig | undefined {
  * In an endless fight, give a player another ship from now on, at once: where the one they fly is, on its course, and fresh.
  * If they have just lost theirs, it is the one that comes through the gate.
  */
-export function swapShip(world: World, seat: number, cfg: ShipConfig): void {
+export function swapShip(world: World, seat: ShipNumber, cfg: ShipConfig): void {
   const was = world.ships[seat];
   world.fleets[seat] = [cfg];
   refitGate(world, was.player, cfg);
@@ -60,7 +61,7 @@ export function swapShip(world: World, seat: number, cfg: ShipConfig): void {
 }
 
 /** A gate that is open already fits the new ship. It is another gate, as one is drawn at the size it opened with. */
-function refitGate(world: World, player: number, cfg: ShipConfig): void {
+function refitGate(world: World, player: ShipNumber, cfg: ShipConfig): void {
   world.gates = world.gates.map((g) =>
     g.player === player && g.t > 0 && !g.exit ? { ...g, id: world.nextId++, r: gateSize(cfg) } : g,
   );

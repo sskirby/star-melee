@@ -5,6 +5,24 @@
 
 import type { FittedShip, Skill } from '../../config/types.ts';
 import { type Side, starters } from './sides.ts';
+import type { PlayerNumber } from '../../config/players.ts';
+
+declare const kind: unique symbol;
+
+/**
+ * Which ship of a fight: its place, or its seat's, in any list that has one for each (`World.ships`, `World.seats`, the pilots, the names). A plain number when
+ * the game runs, but the type checker refuses any other for it, such as a player's: in a campaign a player may take over another ship (`playerAt`).
+ */
+export type ShipNumber = number & { readonly [kind]: 'ship' };
+
+/** Label a number that is known to be a ship's: a place in a list that has one for each, or what was sent or saved. */
+export const shipNumber = (n: number): ShipNumber => n as ShipNumber;
+
+/** No ship of a fight. */
+export const NO_SHIP = shipNumber(-1);
+
+/** The ship that a player starts a fight in. */
+export const shipOf = (player: PlayerNumber): ShipNumber => shipNumber(player);
 
 export interface Seat {
   /** The ship that starts here: the first of several, with `reserves` or a team's fleet (WorldOptions.teamFleets). */

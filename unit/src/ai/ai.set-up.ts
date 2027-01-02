@@ -22,6 +22,7 @@ import { type Point } from '../../../src/sim/space/motion.ts';
 import { spawnPowerUp } from '../../../src/sim/hazards/power-up.ts';
 import assert from 'node:assert/strict';
 import type { Side } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 /** A pilot that aims exactly, so a test's angles mean what they say. */
 export const exact = { ...still, ai: { ...still.ai, aimErrorDegrees: degrees(0) } };
@@ -182,7 +183,7 @@ export const limpetsOn =
       x: 0,
       y: 0,
       r: 8,
-      player: 0,
+      player: shipNumber(0),
       hull: '#ffffff',
     }));
   };

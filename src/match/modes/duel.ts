@@ -2,7 +2,7 @@
 
 import { boundKeys } from '../../config/key-names.ts';
 import { stepPick } from '../picks.ts';
-import { playerIds } from '../../sim/world/seats.ts';
+import { playerIds, type ShipNumber, shipNumber } from '../../sim/world/seats.ts';
 import type { World } from '../../sim/world/world.ts';
 import { shipAfter, swapShip } from '../../sim/gates/gates.ts';
 import { shipUnder } from '../../melee/arena-choice.ts';
@@ -11,6 +11,7 @@ import type { ShipConfig } from '../../config/types.ts';
 import { act, type KeyUse } from '../screen-keys.ts';
 import { GameMode, type ModeId } from './mode.ts';
 import { RANDOM_SHIP } from '../../config/reserved-ids.ts';
+import { playerNumber } from '../../config/players.ts';
 
 export class DuelMode extends GameMode {
   readonly id: ModeId = 'duel';
@@ -21,7 +22,7 @@ export class DuelMode extends GameMode {
     game.beginScore();
     game.trackMatch();
     game.newWorld(
-      game.resolveShips().map((id, i) => game.seatFor(i, { ship: game.ship(id) })),
+      game.resolveShips().map((id, i) => game.seatFor(shipNumber(i), { ship: game.ship(id) })),
       seed,
     );
     game.beginPlaying();
@@ -33,10 +34,9 @@ export class DuelMode extends GameMode {
 
   /** Online the host draws for Random, so nobody else knows what it will be. */
   shipsToStart(): ShipConfig[] {
-    const { game } = this,
-      { online } = game;
+    const { game } = this;
     return game.picks.flatMap((p, i) =>
-      p.ship !== RANDOM_SHIP || !online || online.me === 0 ? [game.ship(game.upcoming(i))] : [],
+      p.ship !== RANDOM_SHIP || game.decides ? [game.ship(game.upcoming(playerNumber(i)))] : [],
     );
   }
 
@@ -65,7 +65,7 @@ export class PracticeMode extends DuelMode {
   shipBeside(dir: 1 | -1): ShipConfig {
     const { game } = this,
       ids = game.duelChoices({ ...game.picks[0], filter: '' }).filter((id) => id !== RANDOM_SHIP);
-    return game.ship(stepPick(ids, game.flownBy(0)!.id, dir));
+    return game.ship(stepPick(ids, game.flownBy(shipNumber(0))!.id, dir));
   }
 
   /** Those that a key brings in at once. */
@@ -74,7 +74,7 @@ export class PracticeMode extends DuelMode {
   }
 
   /** For someone who has just lost theirs, the one to come. */
-  override flown(world: World, i: number): ShipConfig | undefined {
+  override flown(world: World, i: ShipNumber): ShipConfig | undefined {
     const s = world.ships[i];
     return s && !s.alive ? shipAfter(world, s) : s?.cfg;
   }
@@ -85,7 +85,7 @@ export class PracticeMode extends DuelMode {
     if (!this.on || game.state !== 'playing') return;
     const next = this.shipBeside(dir);
     game.picks[0].ship = next.id;
-    swapShip(game.world!, 0, shipUnder(game.fightRule, next));
+    swapShip(game.world!, shipNumber(0), shipUnder(game.fightRule, next));
     game.rememberChoices();
     game.render();
   }

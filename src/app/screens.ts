@@ -2,6 +2,7 @@
 // so that the Game never needs to know how they look, and the unit tests can put something else in their place.
 
 import type { Game } from './main.ts';
+import type { ShipNumber } from '../sim/world/seats.ts';
 
 /** The menus, overlays and what the HUD is made of. */
 export interface Ui {
@@ -18,7 +19,7 @@ export interface Hud {
   updateLabels(): void;
   updatePointers(): void;
   updateRocks(): void;
-  pointerName(player: number): string;
+  pointerName(ship: ShipNumber): string;
 }
 
 /** Makes both for a game that is about to start. */

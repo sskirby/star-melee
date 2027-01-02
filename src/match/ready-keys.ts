@@ -4,6 +4,7 @@
 
 import type { Input } from '../config/types.ts';
 import { controlsOf, FIRE_BITS, FLY_BITS, unpackInput } from '../replay/packed-input.ts';
+import type { ShipNumber } from '../sim/world/seats.ts';
 
 export class ReadyKeys {
   /** Every key that the player of each ship has pressed in this countdown, packed. */
@@ -18,30 +19,30 @@ export class ReadyKeys {
   }
 
   /** The player of this ship has left, or is back: what they pressed counts no more. */
-  forget(ship: number): void {
+  forget(ship: ShipNumber): void {
     this.pressed.delete(ship);
     this.heldBefore.delete(ship);
   }
 
   /** The player of this ship holds these keys. They may press one after the other: it need not be both at once. */
-  note(ship: number, packed: number): void {
+  note(ship: ShipNumber, packed: number): void {
     const held = controlsOf(packed),
       before = held & (this.heldBefore.get(ship) ?? held);
     this.heldBefore.set(ship, before);
     this.pressed.set(ship, (this.pressed.get(ship) ?? 0) | (held & ~before));
   }
 
-  pressedFor(ship: number): Input {
+  pressedFor(ship: ShipNumber): Input {
     return unpackInput(this.pressed.get(ship) ?? 0);
   }
 
-  isReady(ship: number): boolean {
+  isReady(ship: ShipNumber): boolean {
     const keys = this.pressed.get(ship) ?? 0;
     return (keys & FLY_BITS) !== 0 && (keys & FIRE_BITS) !== 0;
   }
 
   /** Whether the players of all these ships are ready. Where nobody flies, nobody is. */
-  areReady(ships: readonly number[]): boolean {
+  areReady(ships: readonly ShipNumber[]): boolean {
     return ships.length > 0 && ships.every((ship) => this.isReady(ship));
   }
 }

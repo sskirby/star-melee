@@ -7,6 +7,7 @@ import { GauntletRun, rulesHash } from '../../src/gauntlet/gauntlet.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { Input } from '../../src/config/types.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 /** The release the runs are played on, unless told otherwise. */
 export const RELEASE = 'c'.repeat(40);
@@ -39,7 +40,7 @@ export async function openReleased(wins = ENOUGH_WINS): Promise<BareGame> {
     { game } = p;
   game.release = { id: RELEASE, at: 1, rules: rulesHash(game.config) };
   game.setMode('gauntlet');
-  game.choose(0, 'nova_ascendant');
+  game.choose(PLAYER_1, 'nova_ascendant');
   player(p, wins);
   return p;
 }

@@ -11,6 +11,7 @@ import { SidePage } from './kit/side-page.tsx';
 import { Button, cx, playerColor, SwitchButton } from './kit/ui-kit.tsx';
 import type { ControlsConfig, KeyCode, PlayerKeys } from '../config/types.ts';
 import { GAME_KEYS } from '../config/key-names.ts';
+import { playerNumber } from '../config/players.ts';
 
 type GameProps = { g: Game };
 
@@ -153,7 +154,7 @@ export function KeysPage({ g, wait }: GameProps & { wait?: ReactNode }) {
                   </th>
                   {USES.map((use) => (
                     <td key={use}>
-                      <KeyButton g={g} slot={{ player, use }} />
+                      <KeyButton g={g} slot={{ player: playerNumber(player), use }} />
                     </td>
                   ))}
                 </tr>

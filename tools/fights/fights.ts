@@ -6,6 +6,7 @@ import { Fight } from '../../src/sim/fight.ts';
 import { whatDestroyed, type Killer } from '../../src/sim/ship/hull.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
 import type { CentralBodyKind, GameConfig, ShipConfig } from '../../src/config/types.ts';
+import { shipNumber, type ShipNumber } from '../../src/sim/world/seats.ts';
 
 /** A fight nobody has won by now is a draw. */
 const MAX_SECONDS = 180;
@@ -65,7 +66,7 @@ export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number
     noteSpecials(world, usedSpecial);
     world.events.length = 0;
   }
-  const side = (n: number): Side => {
+  const side = (n: ShipNumber): Side => {
     const s = world.ships[n];
     return {
       ship: s.cfg.id,
@@ -74,7 +75,7 @@ export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number
       usedSpecial: usedSpecial[n],
     };
   };
-  return { sides: [side(0), side(1)], body: world.theme.centralBody.kind, seconds: world.time };
+  return { sides: [side(shipNumber(0)), side(shipNumber(1))], body: world.theme.centralBody.kind, seconds: world.time };
 }
 
 /** Mark the seats that used their special in this step. */

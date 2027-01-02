@@ -32,6 +32,7 @@ import type { NetMessage } from '../../src/online/protocol.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { HudUpdates } from '../../src/ui/hud.ts';
 import { whatIsMissing } from '../../unit/support/says.ts';
+import { HOST } from '../../src/config/players.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../../src/', import.meta.url);
@@ -209,10 +210,10 @@ export class BareGame {
   }
 
   /**
-   * Play online with someone who never says a word: enough to see this side's screens. `me`: 0 hosts, 1 is the guest.
+   * Play online with someone who never says a word: enough to see this side's screens. `me`: HOST, or PLAYER_2 for the guest.
    * `sends`: hears what this side sends.
    */
-  goOnline(me = 0, sends: (m: NetMessage) => void = () => {}): void {
+  goOnline(me = HOST, sends: (m: NetMessage) => void = () => {}): void {
     this.game.connectOnline({ send: sends, close() {}, onMessage() {}, onClose() {} }, me, 'TEST');
   }
 

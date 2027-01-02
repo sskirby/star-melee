@@ -4,12 +4,13 @@ import '../../support/chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pacing } from '../../../src/online/pacing.ts';
+import { HOST, PLAYER_2, type PlayerNumber, SPECTATOR } from '../../../src/config/players.ts';
 
 const STEP = 1 / 120,
   FRAME = 1 / 60;
 
 /** A screen that plays its match by a Pacing, with `inHand` ticks of the host's word there to play as each frame begins. */
-function screen(me: number) {
+function screen(me: PlayerNumber) {
   const clock = { acc: 0 },
     pace = new Pacing(clock);
   pace.newFight();
@@ -52,7 +53,7 @@ const within = (got: number, wanted: number, by: number, what: string) =>
   assert.ok(Math.abs(got - wanted) <= by, `${what}: ${got}, not ${wanted}`);
 
 test('after a stall a match wins back a quarter of a second at most', () => {
-  const s = screen(0);
+  const s = screen(HOST);
   s.play(1);
   assert.equal(s.play(2, 0), 0);
   within(s.pace.stalled, 2, 0.05, 'seconds stalled');
@@ -63,11 +64,11 @@ test('after a stall a match wins back a quarter of a second at most', () => {
 
 test('a guest or spectator makes up for the time its own page stood still, up to a second, and the host does not', () => {
   for (const [me, asleep, wanted] of [
-    [1, 0.6, 0.6],
-    [1, 5, 1],
-    [-1, 0.6, 0.6],
-    [0, 0.6, 0],
-  ]) {
+    [PLAYER_2, 0.6, 0.6],
+    [PLAYER_2, 5, 1],
+    [SPECTATOR, 0.6, 0.6],
+    [HOST, 0.6, 0],
+  ] as const) {
     const s = screen(me);
     s.play(0.5);
     s.pace.asleep = asleep;
@@ -82,14 +83,14 @@ test('a guest with more ticks in hand than it needs plays them a little faster t
     [3, 0],
   ]) {
     // (each frame plays two of them, and one is kept)
-    const s = screen(1);
+    const s = screen(PLAYER_2);
     within(s.play(4.9, inHand), 4.9 / STEP, 1, `${inHand} in hand: ticks before that`);
     within(s.play(3, inHand), 3 / STEP + spare, 1.5, `${inHand} in hand: ticks from then on`);
   }
 });
 
 test('where every tick has to wait, the clock lets go of what it owes, instead of never winning it back', () => {
-  const s = screen(0);
+  const s = screen(HOST);
   s.frame(0, 0.05); // the guest begins a moment later
   s.frames(50, 2);
   assert.ok(s.clock.acc > 0.04, `${s.clock.acc} s owed`);
@@ -98,7 +99,7 @@ test('where every tick has to wait, the clock lets go of what it owes, instead o
 });
 
 test('the notice of a wait comes up after a while', () => {
-  const s = screen(0);
+  const s = screen(HOST);
   s.play(0.4, 0);
   assert.equal(s.pace.waitShown, 0);
   s.play(0.2, 0);
@@ -107,7 +108,7 @@ test('the notice of a wait comes up after a while', () => {
 
 /** A screen whose notice of a wait is up, and whose match has just gone on. */
 function goneOn() {
-  const s = screen(0);
+  const s = screen(HOST);
   s.play(0.6, 0);
   s.play(0.4);
   return s;
@@ -121,20 +122,20 @@ test('the notice of a wait stays for as long as it took to come up once the matc
 });
 
 test('a wait for a guest who is known to be gone is noticed at once', () => {
-  const s = screen(0);
+  const s = screen(HOST);
   s.pace.standStill(FRAME, 0.5);
   assert.ok(s.pace.waitShown > 0);
 });
 
 test('going on drops the wait and its notice', () => {
-  const s = screen(0);
+  const s = screen(HOST);
   s.play(0.6, 0);
   s.pace.goOn();
   assert.deepEqual([s.pace.stalled, s.pace.waitShown], [0, 0]);
 });
 
 /** A guest's screen, and a host whose word on its ticks comes evenly, but for seconds of silence with all of it at their end. */
-function guest(me = 1) {
+function guest(me = PLAYER_2) {
   const s = screen(me);
   let told = 4,
     held = 0;
@@ -215,7 +216,7 @@ test('a screen of few frames a second goes on owing what its last frame could no
     [1 / 20, true],
     [1 / 60, false],
   ] as const) {
-    const s = screen(0),
+    const s = screen(HOST),
       ticks = Math.round(dt / STEP);
     s.frame(0, dt);
     s.frames(3 / dt, ticks, dt);
@@ -235,7 +236,7 @@ const ENDINGS: [string, (g: ReturnType<typeof guest>) => void][] = [
     'asleep',
     (g) => {
       g.pace.asleep = 0.9;
-      g.pace.begin(FRAME, STEP, 1, 10);
+      g.pace.begin(FRAME, STEP, PLAYER_2, 10);
     },
   ], // it ended before the frame's first tick
   [
@@ -313,7 +314,7 @@ test('a new fight goes as if there had been none before, however the last one en
 });
 
 test('a new match forgets how our keys fared in the last one, and a new fight of the same match does not', () => {
-  const { pace } = screen(1);
+  const { pace } = screen(PLAYER_2);
   pace.timing.add(50, 0);
   pace.timing.secondOver(10);
   pace.newFight();

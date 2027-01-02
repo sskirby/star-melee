@@ -6,6 +6,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
 import { graftOf } from '../../src/fight-setup/improvements.ts';
 import type { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
+import { PLAYER_1, playerNumber } from '../../src/config/players.ts';
 
 const TALON = 'talon_interceptor';
 
@@ -16,7 +17,7 @@ async function menu(options?: Parameters<typeof openGame>[0]): Promise<BareGame>
   const p = await openGame(options);
   inALine(p.game.config);
   p.game.setMode('gauntlet');
-  p.game.choose(0, TALON);
+  p.game.choose(PLAYER_1, TALON);
   return p;
 }
 /** The first fight of a run. `upgrades`: the only ones that it offers. */
@@ -27,7 +28,7 @@ async function firstFight({
 }: Parameters<typeof openGame>[0] & { upgrades?: string[]; ship?: string } = {}): Promise<BareGame> {
   const p = await menu(options);
   if (upgrades) offerOnly(p, ...upgrades);
-  p.game.choose(0, ship);
+  p.game.choose(PLAYER_1, ship);
   p.game.startMatch({ seed: 5 });
   return p;
 }
@@ -675,8 +676,8 @@ const asTheRunSays = (run: GauntletRun) => [
 /** The menu is set otherwise than a run is: high hazards, and player 1's seat a computer's, with hard pilots. */
 function setMenuOtherwise(game: BareGame['game']): void {
   game.setArena({ hazards: 'high' });
-  game.choosePilot(0, 'computer');
-  for (const i of [0, 1]) game.setSkill(i, 'hard');
+  game.choosePilot(PLAYER_1, 'computer');
+  for (const i of [0, 1]) game.setSkill(playerNumber(i), 'hard');
 }
 /** Take an upgrade that leaves the crew as it is. */
 function takeOtherThanCrew({ game }: BareGame): void {

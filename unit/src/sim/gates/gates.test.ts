@@ -16,6 +16,7 @@ import { byId, calm, config, eventsOf, put, run, sendWorld, ships, until, weight
 import { four, MARLIN, RAIDER, TALON } from './gates.set-up.ts';
 import { open as openSingularity } from '../field/singularity.set-up.ts';
 import { OURS, ownSide, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
 
@@ -69,7 +70,7 @@ test("the player's next ship comes out of the gate, fresh", () => {
   const { s, x, y } = shotOut();
   assert.deepEqual(
     [s.x, s.y, s.cfg, s.nth, s.player, s.side, s.alive, s.crew],
-    [x, y, MARLIN, 1, 1, ownSide(1), true, MARLIN.crew],
+    [x, y, MARLIN, 1, 1, ownSide(shipNumber(1)), true, MARLIN.crew],
   );
 });
 
@@ -419,7 +420,7 @@ test('without more ships, a fight is what it was', () => {
   run(w, 0.02);
   assert.equal(w.endTimer !== null, true);
   run(w, 5);
-  assert.deepEqual([w.gates, w.ships[1].alive, w.winner], [[], false, ownSide(0)]);
+  assert.deepEqual([w.gates, w.ships[1].alive, w.winner], [[], false, ownSide(shipNumber(0))]);
 });
 
 /** A shot of `owner`'s that hangs where it is for half a minute, homing on nobody. */
@@ -600,7 +601,7 @@ function swapped() {
   assert.ok(w.drones.length > 0);
   Object.assign(w.ships[0], { crew: 1, vx: 50, vy: -20 });
   const { id, x, y, vx, vy, angle } = w.ships[0];
-  swapShip(w, 0, MARLIN);
+  swapShip(w, shipNumber(0), MARLIN);
   return { w, s: w.ships[0], id, was: [x, y, vx, vy, angle] };
 }
 
@@ -637,7 +638,7 @@ for (const [when, wait] of [
     const w = new Fight(weightless, [TALON, RAIDER], { seed: 3, endless: true });
     lose(w, 0);
     run(w, wait);
-    swapShip(w, 0, MARLIN);
+    swapShip(w, shipNumber(0), MARLIN);
     assert.equal(w.ships[0].alive, false);
     run(w, waitSeconds + 0.1 - wait);
     assert.deepEqual([w.ships[0].cfg, w.ships[0].alive], [MARLIN, true]);
@@ -672,7 +673,7 @@ test('a gate that is open already fits the ship swapped in for the one it opened
   run(w, waitSeconds - 0.5);
   const [{ id, r, x, y, t }] = w.gates,
     wedge = byId('dominion_wedge');
-  swapShip(w, 0, wedge);
+  swapShip(w, shipNumber(0), wedge);
   assert.equal(w.gates.length, 1);
   const [gate] = w.gates;
   assert.deepEqual([gate.r / r, gate.x, gate.y, gate.t], [wedge.radius / byId('iron_swarm').radius, x, y, t]);
@@ -695,14 +696,14 @@ function mineLayingFight() {
 test('in an endless fight the mines of a ship that is swapped out go with it', () => {
   const { w, leech, lay } = mineLayingFight();
   assert.equal(lay(), 1);
-  swapShip(w, 0, leech);
+  swapShip(w, shipNumber(0), leech);
   run(w, 0.1);
   assert.equal(w.projectiles.length, 0);
 });
 
 test('in an endless fight the mines of a ship that is lost go with it, also of one that was swapped in', () => {
   const { w, leech, lay } = mineLayingFight();
-  swapShip(w, 0, leech);
+  swapShip(w, shipNumber(0), leech);
   run(w, 0.1);
   assert.equal(lay(), 1);
   lose(w, 0);

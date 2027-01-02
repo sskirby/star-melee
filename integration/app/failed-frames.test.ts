@@ -4,6 +4,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import type { Channel } from '../../src/online/net.ts';
+import { PLAYER_1, PLAYER_2, type PlayerNumber } from '../../src/config/players.ts';
 
 /** What was reported to the browser as an uncaught error. */
 let reports: string[] = [];
@@ -46,7 +47,7 @@ async function running() {
   return { p, k: p.game, stopped };
 }
 /** Someone to play online with who never answers. Returns the kinds of message they are sent. */
-function connect({ game }: BareGame, me: 0 | 1): string[] {
+function connect({ game }: BareGame, me: PlayerNumber): string[] {
   const sent: string[] = [];
   game.connectOnline(
     {
@@ -146,7 +147,7 @@ test('a frame that fails at the end of a match does not count it twice', async (
 
 test('a game that stops in an online room tells the other side goodbye', async () => {
   const { p, k, stopped } = await running(),
-    sent = connect(p, 0);
+    sent = connect(p, PLAYER_1);
   assert.ok(!sent.includes('bye'));
   k.tick = fails();
   loop(p, 1000);
@@ -170,7 +171,7 @@ function beginDuel({ online }: BareGame['game']): void {
 test('one failed frame ends an online match, with a message', async (t) => {
   t.mock.method(console, 'error', () => {}); // (the error is told there too)
   const { p, k, stopped } = await running(),
-    sent = connect(p, 1);
+    sent = connect(p, PLAYER_2);
   beginDuel(k);
   assert.equal(k.state, 'playing');
   assert.ok(sent.includes('hello'));

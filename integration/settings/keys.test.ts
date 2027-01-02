@@ -8,6 +8,7 @@ import { keyLabel } from '../../src/settings/key-letters.ts';
 import { setSetting, settings, saveSettings } from '../../src/settings/settings.ts';
 import type { ControlsConfig } from '../../src/config/types.ts';
 import { checkKeys } from '../../src/config/key-names.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 
 const { boardFor } = await import('../../src/ui/keys-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -212,13 +213,13 @@ test('How to play puts a box around a key that is a sign, so that / is told from
 
 test('a key pressed while the page waits for one is the new key', async () => {
   const p = await keysPage();
-  assert.equal(give(p, { player: 0, use: 'primary' }, 'KeyX'), 'Player 1, primary: now X.');
+  assert.equal(give(p, { player: PLAYER_1, use: 'primary' }, 'KeyX'), 'Player 1, primary: now X.');
   assert.deepEqual([keys(p).players[0].primary, settings().keyLayout], ['KeyX', 'custom']);
 });
 
 test('Enter can be the new key, and does not leave the page', async () => {
   const p = await keysPage();
-  give(p, { player: 0, use: 'primary' }, 'Enter');
+  give(p, { player: PLAYER_1, use: 'primary' }, 'Enter');
   assert.deepEqual([keys(p).players[0].primary, p.game.sidePage], ['Enter', 'keys']);
 });
 
@@ -232,15 +233,15 @@ test('Esc can be the key for pause, and does not leave the page', async () => {
 test('the key for sound mutes nothing while it is given to something else', async () => {
   const p = await keysPage(),
     { muted } = p.game.sound;
-  give(p, { player: 1, use: 'thrust' }, 'KeyM');
+  give(p, { player: PLAYER_2, use: 'thrust' }, 'KeyM');
   assert.equal(p.game.sound.muted, muted);
 });
 
 /** Back on the first layout, after two keys were changed. */
 async function backFromCustom() {
   const p = await keysPage();
-  give(p, { player: 0, use: 'primary' }, 'Enter');
-  give(p, { player: 1, use: 'thrust' }, 'KeyM');
+  give(p, { player: PLAYER_1, use: 'primary' }, 'Enter');
+  give(p, { player: PLAYER_2, use: 'thrust' }, 'KeyM');
   p.game.pickKeyLayout('any');
   return p;
 }
@@ -257,12 +258,15 @@ test('changed keys are kept while a layout is in use', async () => {
 
 test('a key that is taken swaps with the one it replaces', async () => {
   const p = await keysPage();
-  assert.equal(give(p, { player: 1, use: 'primary' }, 'KeyF'), 'Player 2, primary: now F. Player 1, primary: now ;.');
+  assert.equal(
+    give(p, { player: PLAYER_2, use: 'primary' }, 'KeyF'),
+    'Player 2, primary: now F. Player 1, primary: now ;.',
+  );
   assert.deepEqual(
     keys(p).players.map((k) => k.primary),
     ['Semicolon', 'KeyF'],
   );
-  give(p, { player: 0, use: 'left' }, 'KeyM');
+  give(p, { player: PLAYER_1, use: 'left' }, 'KeyM');
   assert.deepEqual([keys(p).players[0].left, keys(p).mute], ['KeyM', 'KeyA']);
   p.game.changeSetting('letters', 'azerty');
   assert.equal(p.text('key-note'), '', 'it would name keys as they were');
@@ -270,17 +274,17 @@ test('a key that is taken swaps with the one it replaces', async () => {
 
 test('Esc cancels the wait for a key, and does not leave the page', async () => {
   const p = await keysPage();
-  assert.equal(give(p, { player: 0, use: 'left' }, 'Escape'), '');
+  assert.equal(give(p, { player: PLAYER_1, use: 'left' }, 'Escape'), '');
   assert.equal(p.game.sidePage, 'keys');
   assert.deepEqual(keys(p), controls);
 });
 
 for (const [refused, slot, code, why] of [
-  ['Tab', { player: 0, use: 'left' }, 'Tab', 'Nothing changed'],
-  ["the system's key", { player: 0, use: 'left' }, 'MetaLeft', 'Nothing changed'],
-  ['Ctrl to fire with', { player: 0, use: 'primary' }, 'ControlLeft', "can't have Ctrl"], // or firing while thrusting is Ctrl+W, which closes the tab
+  ['Tab', { player: PLAYER_1, use: 'left' }, 'Tab', 'Nothing changed'],
+  ["the system's key", { player: PLAYER_1, use: 'left' }, 'MetaLeft', 'Nothing changed'],
+  ['Ctrl to fire with', { player: PLAYER_1, use: 'primary' }, 'ControlLeft', "can't have Ctrl"], // or firing while thrusting is Ctrl+W, which closes the tab
   ['Enter for sound', { use: 'mute' }, 'Enter', "can't have Enter"], // which starts the match
-  ['Enter to go down', { player: 1, use: 'down' }, 'Enter', "can't have Enter"],
+  ['Enter to go down', { player: PLAYER_2, use: 'down' }, 'Enter', "can't have Enter"],
   ['a key that flies a ship, for pause', { use: 'pause' }, 'KeyW', 'W is taken (Player 1, thrust)'], // or the ship would thrust with Esc
 ] as const) {
   test(`${refused} is refused, and nothing changes`, async () => {
@@ -294,7 +298,7 @@ for (const [refused, slot, code, why] of [
 
 test('a page that is left waits for no key', async () => {
   const p = await keysPage();
-  p.game.askForKey({ player: 0, use: 'left' });
+  p.game.askForKey({ player: PLAYER_1, use: 'left' });
   p.game.openSidePage(null);
   p.press('KeyQ');
   assert.deepEqual(keys(p), controls);
@@ -305,7 +309,7 @@ async function holdingSpace() {
   const p = await keysPage(),
     seen: string[] = [];
   p.page.window.addEventListener('keydown', () => seen.push('page')); // as the page's own scrolling
-  p.game.askForKey({ player: 0, use: 'primary' });
+  p.game.askForKey({ player: PLAYER_1, use: 'primary' });
   for (let i = 0; i < 3; i++) assert.ok(p.down('Space').defaultPrevented);
   return Object.assign(p, { seen });
 }
@@ -328,7 +332,7 @@ test('a key just taken does not fire before it is let go', async () => {
 const primary = (p: BareGame) => keys(p).players[0].primary;
 /** Ask for player 1's key to fire with, and press AltGr as Windows does: with Ctrl. */
 function giveAltGr(p: BareGame): void {
-  p.game.askForKey({ player: 0, use: 'primary' });
+  p.game.askForKey({ player: PLAYER_1, use: 'primary' });
   for (const code of ['ControlLeft', 'AltRight']) p.down(code);
   for (const code of ['ControlLeft', 'AltRight']) p.up(code);
 }
@@ -345,7 +349,7 @@ const firesAndThrusts = ({ game }: BareGame) => [game.keys.player(0).primary, ga
 
 test('a modifier can be a new key, and is taken as it comes up', async () => {
   const p = await keysPage();
-  assert.equal(give(p, { player: 0, use: 'primary' }, 'ShiftLeft'), 'Player 1, primary: now left Shift.');
+  assert.equal(give(p, { player: PLAYER_1, use: 'primary' }, 'ShiftLeft'), 'Player 1, primary: now left Shift.');
 });
 
 test('AltGr can be a new key, though Windows presses Ctrl with it', async () => {
@@ -356,7 +360,7 @@ test('AltGr can be a new key, though Windows presses Ctrl with it', async () => 
 
 test('a modifier held as the player looks away is not taken', async () => {
   const p = await keysPage();
-  p.game.askForKey({ player: 0, use: 'primary' });
+  p.game.askForKey({ player: PLAYER_1, use: 'primary' });
   p.down('AltLeft');
   p.blur();
   p.up('AltLeft');
@@ -385,7 +389,7 @@ test('AltGr let go fires no more', async () => {
 
 test("the browser's shortcuts stay its own while the page waits for a key", async () => {
   const p = await keysPage();
-  p.game.askForKey({ player: 0, use: 'primary' });
+  p.game.askForKey({ player: PLAYER_1, use: 'primary' });
   p.down('ControlLeft');
   assert.ok(!p.down('KeyR').defaultPrevented);
   for (const code of ['KeyR', 'ControlLeft']) p.up(code);
@@ -395,7 +399,7 @@ test("the browser's shortcuts stay its own while the page waits for a key", asyn
 /** The Keys page, waiting for player 1's key to turn left. */
 async function asking(): Promise<BareGame> {
   const p = await keysPage();
-  p.game.askForKey({ player: 0, use: 'left' });
+  p.game.askForKey({ player: PLAYER_1, use: 'left' });
   return p;
 }
 
@@ -427,13 +431,13 @@ test('changing the letters does not forget the key that was asked for', async ()
 
 test('what replaces earlier custom keys says so, once', async () => {
   const p = await keysPage();
-  give(p, { player: 0, use: 'primary' }, 'KeyQ');
+  give(p, { player: PLAYER_1, use: 'primary' }, 'KeyQ');
   p.game.pickKeyLayout('numpad');
   assert.equal(
-    give(p, { player: 0, use: 'left' }, 'KeyZ'),
+    give(p, { player: PLAYER_1, use: 'left' }, 'KeyZ'),
     'Player 1, turn left: now Z. These replace your earlier custom keys.',
   );
-  give(p, { player: 0, use: 'left' }, 'KeyX');
+  give(p, { player: PLAYER_1, use: 'left' }, 'KeyX');
   p.assertNeverSays('key-note', 'replace');
 });
 
@@ -442,7 +446,7 @@ async function soundTaken() {
   const { down: _, ...noDown } = one;
   const p = await openGame({ saved: savedKeys({ players: [noDown, two] }) });
   p.game.openSidePage('keys');
-  assert.equal(give(p, { player: 0, use: 'down' }, 'KeyM'), 'Player 1, menu down: now M. Sound: now none.');
+  assert.equal(give(p, { player: PLAYER_1, use: 'down' }, 'KeyM'), 'Player 1, menu down: now M. Sound: now none.');
   return p;
 }
 
@@ -499,7 +503,7 @@ test('the arrows move the highlight of a screen that has one, but for those with
   p.press('KeyI');
   assert.equal(game.pauseChoice, 0);
   game.openSidePage('keys');
-  give(p, { player: 0, use: 'primary' }, 'ArrowDown');
+  give(p, { player: PLAYER_1, use: 'primary' }, 'ArrowDown');
   game.openSidePage(null);
   p.press('ArrowDown');
   assert.equal(game.pauseChoice, 0);

@@ -18,6 +18,7 @@ import {
   watchedRun,
 } from './online-gauntlet.set-up.ts';
 import { assertSays } from '../../support/says.ts';
+import { PLAYER_1 } from '../../../src/config/players.ts';
 
 const names = (r: Room) => [r.host.fightNames[1], r.watchers[0].fightNames[1]];
 
@@ -43,7 +44,7 @@ async function wingmanBetween(): Promise<Room> {
 /** ...and picked, so the next fight is under way. */
 async function wingmanNextFight(): Promise<Room> {
   const r = await wingmanBetween();
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   r.settle();
   r.run(60);
   return r;
@@ -192,7 +193,7 @@ async function flownOn() {
   win(r, 9, 9);
   r.hostLink.drop();
   host.online!.gauntlet.carryOn();
-  host.coop.choose(0, 0);
+  host.coop.choose(PLAYER_1, 0);
   return r;
 }
 
@@ -311,10 +312,10 @@ test('the computer wingman picks twice after an ace', async () => {
   const r = await aceBeaten();
   r.hostLink.drop();
   r.host.online!.gauntlet.carryOn();
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   r.settle();
   assert.equal(r.host.coop.run!.picksLeft, 1);
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   r.settle();
   assert.deepEqual([r.host.state, r.host.coop.run!.runs.map((o) => o.picks.length)], ['playing', [3 + 1, 3 + 1]]);
 });

@@ -9,6 +9,7 @@ import { newPage } from '../../support/fakes/page.ts';
 import type { OnlineGame } from '../../../src/online/online-game.ts';
 import { inALine } from '../../support/helpers.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 const CONCORD = 'concord_explorer',
   TALON = 'talon_interceptor';
@@ -111,8 +112,8 @@ export async function firstWon(): Promise<Room> {
 export async function bothPicked() {
   const r = await firstWon(),
     { taken } = r.host.online!.gauntlet;
-  r.host.coop.choose(0, 1);
-  r.guest.coop.choose(1, 2);
+  r.host.coop.choose(PLAYER_1, 1);
+  r.guest.coop.choose(PLAYER_2, 2);
   r.settle();
   return { r, taken };
 }
@@ -141,8 +142,8 @@ export async function atTheFork(): Promise<Room> {
 }
 /** The guest picks this way, and then the host that one. */
 export function pickWays(r: AnyRoom, guest: number, host: number): void {
-  r.guest.coop.choose(1, guest);
-  r.host.coop.choose(0, host);
+  r.guest.coop.choose(PLAYER_2, guest);
+  r.host.coop.choose(PLAYER_1, host);
   r.settle();
 }
 

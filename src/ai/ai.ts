@@ -42,7 +42,7 @@ import type { Asteroid, FlagshipState, Gate, Wreck, Mine, SolidBody, Transport, 
 import type { Moving } from '../sim/space/motion.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { goesAllRound } from '../config/abilities/projectile.ts';
-import type { Seat } from '../sim/world/seats.ts';
+import { type Seat, shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 import { skillLevel } from '../config/skill.ts';
 import {
   aimAgainstDrift,
@@ -239,7 +239,7 @@ export class AIPilot {
   /** The ship it flies: its player's next one, once that comes (takeNext). */
   ship: Ship;
   /** Its place in World.ships. */
-  readonly seat: number;
+  readonly seat: ShipNumber;
   /** The id of its ship. */
   flying: number;
   cfg: GameConfig['ai'];
@@ -264,7 +264,7 @@ export class AIPilot {
   constructor(world: World, ship: Ship, skill: Skill = 'normal') {
     this.world = world;
     this.ship = ship;
-    this.seat = world.ships.indexOf(ship);
+    this.seat = shipNumber(world.ships.indexOf(ship));
     this.flying = ship.id;
     this.cfg = world.game.ai;
     this.skill = skill;

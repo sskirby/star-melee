@@ -30,16 +30,17 @@ import {
 } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
 import { RANDOM_SHIP } from '../../config/reserved-ids.ts';
+import { PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber } from '../../config/players.ts';
 
 type GameProps = { g: Game };
-type PlayerProps = GameProps & { i: number };
+type PlayerProps = GameProps & { i: PlayerNumber };
 
 /** Player i's column of the menu, in a few words. An online opponent's pick only once they are ready, not every ship they scroll past. */
-export function pickNews(g: Game, i: number): string {
+export function pickNews(g: Game, i: PlayerNumber): string {
   const pick = g.picks[i],
     o = g.online,
     theirs = isTheirs(g, i);
-  if (theirs && o!.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
+  if (theirs && o!.waiting && i === PLAYER_2) return 'Player 2: nobody yet.'; // the guest left
   return `${columnName(g, i)}: ${[
     theirs && pick.human && !pick.ready ? 'choosing' : pickedWords(g, i),
     pilotWords(g, i),
@@ -53,7 +54,7 @@ export function pickNews(g: Game, i: number): string {
 /** Online, somebody else sits in this seat. */
 const isTheirs = ({ online }: Game, i: number): boolean => !!online && (online.watching || i !== online.me);
 
-function columnName(g: Game, i: number): string {
+function columnName(g: Game, i: PlayerNumber): string {
   if (isTheirs(g, i)) return g.online!.nameOf(i);
   return `${g.mode === 'melee' && !g.picks[i].human ? 'Computer' : 'Player'} ${i + 1}`;
 }
@@ -70,11 +71,11 @@ function pickedWords(g: Game, i: number): string | undefined {
 }
 
 /** Who flies for player i. Online that is only said of a computer. */
-function pilotWords(g: Game, i: number): string | false {
+function pilotWords(g: Game, i: PlayerNumber): string | false {
   const pick = g.picks[i],
     skill = SKILL_NAMES[g.skillOf(i)];
   if (g.online) return !pick.human && `skill ${skill}`;
-  if (g.practising && i === 1) return 'target';
+  if (g.practising && i === PLAYER_2) return 'target';
   if (i && g.coop.wingmanPicked) return `computer wingman (${skill})`;
   return pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${skill})`;
 }
@@ -83,8 +84,8 @@ function pilotWords(g: Game, i: number): string | false {
 export const playersNews = (g: Game): Record<string, string> =>
   Object.fromEntries(
     g.picks.flatMap((_, i) => [
-      [`player ${i}`, pickNews(g, i)],
-      [`row ${i}`, rowNews(g, i)],
+      [`player ${i}`, pickNews(g, playerNumber(i))],
+      [`row ${i}`, rowNews(g, playerNumber(i))],
     ]),
   );
 
@@ -92,7 +93,7 @@ export const playersNews = (g: Game): Record<string, string> =>
 export const pickedShips = (g: Game): string[] => g.picks.map((p) => p.ship);
 
 /** Where player i's keys are in the team picker, as they move. */
-export function rowNews(g: Game, i: number): string {
+export function rowNews(g: Game, i: PlayerNumber): string {
   const pick = g.picks[i],
     row = g.seating.teamRow(pick);
   if (g.mode !== 'melee' || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
@@ -116,7 +117,7 @@ export function PlayerColumn({ g, i, title, person, computer, corner, list, warn
   const pick = g.picks[i];
   const o = g.online;
   const mine = !o || i === o.me;
-  const target = g.practising && i === 1,
+  const target = g.practising && i === PLAYER_2,
     human = !computer && (pick.human || person);
   return (
     <Panel
@@ -156,7 +157,7 @@ export function PlayerColumn({ g, i, title, person, computer, corner, list, warn
             <span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span>
             <span className="shrink-0">{whoItIs(g, i)}</span>
           </h2>
-          {i === 0 && recordsCount(g) && (
+          {i === PLAYER_1 && recordsCount(g) && (
             <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />
           )}
           {corner}
@@ -207,7 +208,7 @@ const PilotSwitch = ({ g, i, target }: PlayerProps & { target: boolean }) => (
     <SwitchButton pressed={!g.picks[i].human && !target} onClick={() => g.choosePilot(i, 'computer')}>
       Computer
     </SwitchButton>
-    {i === 1 && g.mode === 'duel' && (
+    {i === PLAYER_2 && g.mode === 'duel' && (
       <SwitchButton pressed={target} onClick={() => g.setTarget()}>
         Target
       </SwitchButton>
@@ -231,7 +232,7 @@ const KeyLines = ({ g, i, warning }: PlayerProps & Pick<ColumnProps, 'warning'>)
             className="col-start-1 row-start-1 m-0"
             style={{ visibility: shown(p, at) ? 'visible' : 'hidden' }}
           >
-            <PickerKeys g={g} i={p} at={at} />
+            <PickerKeys g={g} i={playerNumber(p)} at={at} />
           </p>
         )),
       )}
@@ -369,7 +370,7 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
 /** What player i's key for their special does in this mode. */
 function whatSpecialSwitches(g: Game, i: number, at: Mode | 'budget'): string {
   if (at === 'gauntlet') return "today's run";
-  return at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU';
+  return at === 'duel' && i === PLAYER_2 && g.picks[PLAYER_1].human ? 'human/CPU/target' : 'human/CPU';
 }
 
 /** Online, pops up in the corner of a player's column once they're ready. */
@@ -504,7 +505,7 @@ const FindRow = ({ g, i, showFirst }: PlayerProps & { showFirst: () => void }) =
 };
 
 /** Typing in a filter box presses none of the game's keys. Enter picks the first ship found, and Esc shows them all again; both leave the box. */
-function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) {
+function filterKey(g: Game, i: PlayerNumber, e: ReactKeyboardEvent<HTMLInputElement>) {
   if (isFunctionKey(e.code)) return;
   e.stopPropagation();
   if (!leavesTextBox(e)) return;

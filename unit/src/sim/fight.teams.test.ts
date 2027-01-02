@@ -25,10 +25,10 @@ test('partners start in the first ships of their team, on its side of the arena'
   assert.deepEqual(
     w.ships.map((s) => [s.side, s.nth]),
     [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [1, 1],
+      [BLUE_TEAM, 0],
+      [ORANGE_TEAM, 0],
+      [BLUE_TEAM, 1],
+      [ORANGE_TEAM, 1],
     ],
   );
   // (Further out the same way, if a belt of asteroids is there.)

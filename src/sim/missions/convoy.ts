@@ -16,6 +16,7 @@ import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
 import { decideFor, type Task } from './task.ts';
 import type { Side } from '../world/sides.ts';
+import { type ShipNumber, shipNumber } from '../world/seats.ts';
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */
 const ACROSS = 0.72;
@@ -111,8 +112,8 @@ function move(world: World, c: Convoy, t: Transport): void {
 }
 
 /** The sound of a gate, for the first player of a side. */
-function heard(world: World, side: Side, { x, y }: Point): number {
-  const player = Math.max(0, world.sides.indexOf(side));
+function heard(world: World, side: Side, { x, y }: Point): ShipNumber {
+  const player = shipNumber(Math.max(0, world.sides.indexOf(side)));
   world.emit({ type: 'gate', player, x, y });
   return player;
 }

@@ -27,6 +27,7 @@ import { LIST_HEIGHT, OpenSeats, PlayerColumn, SkillPicker } from '../../ui/kit/
 import { RecordLine } from '../../ui/kit/ship-record-ui.tsx';
 import { Icon, notToday, runsOf, NotToday, NoRuns } from './run-parts.tsx';
 import { useFocusAfter, handOn } from './focus-after.ts';
+import { PLAYER_1, PLAYER_2, playerNumber, type PlayerNumber } from '../../config/players.ts';
 
 type GameProps = { g: Game };
 
@@ -67,24 +68,24 @@ export function todaysNews(g: Game): string {
     runs = runsOf(ahead);
   const who =
       ships.length > 1
-        ? ships.map((s, i) => `${flyerNews(g, i)} the ${s.name}`).join(', ')
+        ? ships.map((s, i) => `${flyerNews(g, playerNumber(i))} the ${s.name}`).join(', ')
         : `you fly the ${ships[0].name}`,
     stops = ahead.map.map((column, i) => column.map((stop) => stopText(g.config, runs, i, stop).title).join(' or '));
   return `Today's run: ${who}. The map: ${stops.join(', then ')}.`;
 }
 
 /** The same of ship i of two, here or online, in a line for a screen reader: "Ann flies". */
-function flyerNews({ online, coop: { wingmanPicked: wingman } }: Game, i: number): string {
+function flyerNews({ online, coop: { wingmanPicked: wingman } }: Game, i: PlayerNumber): string {
   if (online) return i === online.me ? 'you fly' : `${online.nameOf(i)} flies`;
   return i && wingman ? `a computer wingman (${SKILL_NAMES[wingman]}) flies` : `player ${i + 1} flies`;
 }
 
 /** What player i of two at this keyboard is called on the leaderboard. */
-export const SeatName = ({ g, i, className }: GameProps & { i: number; className?: string }) => (
+export const SeatName = ({ g, i, className }: GameProps & { i: PlayerNumber; className?: string }) => (
   <PlayerNameBox
     g={g}
     id={`seat-name-${i}`}
-    second={i === 1}
+    second={i === PLAYER_2}
     label={`Player ${i + 1}'s name`}
     placeholder="Name"
     className={cx('w-0 min-w-0 flex-1 py-0', className)}
@@ -92,7 +93,7 @@ export const SeatName = ({ g, i, className }: GameProps & { i: number; className
 );
 
 /** What is said if that can't be shown there. */
-export const seatNameRefused = (g: Game, i: number): ReactNode =>
+export const seatNameRefused = (g: Game, i: PlayerNumber): ReactNode =>
   isRude(nameTyped(g, i)) ? (
     <span role="status" className="name-refused text-gold">
       This name can't go on the leaderboard
@@ -100,8 +101,8 @@ export const seatNameRefused = (g: Game, i: number): ReactNode =>
   ) : null;
 
 /** What is typed as the name of player i of two at this keyboard. A wingman has none. */
-function nameTyped(g: Game, i: number): string {
-  if (i === 0) return g.myName;
+function nameTyped(g: Game, i: PlayerNumber): string {
+  if (i === PLAYER_1) return g.myName;
   return g.coop.wingmanPicked ? '' : g.coop.partnerName;
 }
 
@@ -138,9 +139,9 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
               </span>
             </div>
             {g.coop.isPicked && !online ? (
-              <SeatDetails g={g} i={i} />
+              <SeatDetails g={g} i={playerNumber(i)} />
             ) : (
-              <Detail>{online ? pilotOf(online, i) : 'Everyone flies this ship today'}</Detail>
+              <Detail>{online ? pilotOf(online, playerNumber(i)) : 'Everyone flies this ship today'}</Detail>
             )}
             <RecordLine g={g} ship={ship.id} />
           </Card>
@@ -152,7 +153,7 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
 }
 
 /** On the card of a ship that two at this keyboard fly today: whose it is, with their name, or how well the wingman flies. */
-const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
+const SeatDetails = ({ g, i }: GameProps & { i: PlayerNumber }) => (
   <>
     <Detail className="flex items-center gap-2">
       {i && g.coop.wingmanPicked ? (
@@ -175,7 +176,7 @@ const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
 );
 
 /** Online: who flies the ship of player i today. */
-const pilotOf = (online: OnlineSession, i: number): string =>
+const pilotOf = (online: OnlineSession, i: PlayerNumber): string =>
   i === online.me ? 'You fly this ship today' : `${online.nameOf(i)} flies this ship today`;
 
 /** Beside that: its map, and who comes. */
@@ -281,7 +282,7 @@ export const columns = (g: Game) => [
   <PlayerColumn
     key={0}
     g={g}
-    i={0}
+    i={PLAYER_1}
     title="Your ship"
     person
     list={g.gauntlet.today ? <TodaysShips g={g} className={LIST_HEIGHT} /> : undefined}

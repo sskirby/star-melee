@@ -6,12 +6,13 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, type Room } from '../../unit/src/online/room.ts';
 import { outOfShips } from '../../unit/src/sim/arena.ts';
 import type { NetLink } from '../../src/online/net.ts';
-import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { assertStarts } from '../../unit/support/says.ts';
 import { theseReady } from '../../unit/src/online/melee.set-up.ts';
 import { highlighted } from '../support/scene-game.ts';
 import { ownSide } from '../../src/sim/world/sides.ts';
+import { PLAYER_2, playerNumber, type PlayerNumber, SPECTATOR } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const NAMES = ['Ana', 'Bo', 'Cy', 'Di', 'Ed'];
 type Seat = 0 | 1 | 2 | 4;
@@ -88,7 +89,7 @@ test('a melee with every seat taken has no open seats to show', async () => {
 async function hardComputer() {
   const m = await withComputer();
   m.p.game.online!.melee!.addComputer();
-  m.p.game.setSkill(2, 'hard');
+  m.p.game.setSkill(playerNumber(2), 'hard');
   m.r.settle();
   return m;
 }
@@ -334,7 +335,7 @@ test('who waits for a rematch is told for whom', async () => {
 });
 
 /** Draw this seat's team anew until it is another one: a draw may be the same ships again. */
-function drawOtherShips({ seating }: FakeGame, seat: number): void {
+function drawOtherShips({ seating }: FakeGame, seat: PlayerNumber): void {
   const team = String(seating.crowd[seat].team);
   for (let i = 0; i < 20 && String(seating.crowd[seat].team) === team; i++) seating.reroll(seat);
 }
@@ -342,7 +343,7 @@ function drawOtherShips({ seating }: FakeGame, seat: number): void {
 test('who waits for a rematch is told that the teams have changed', async () => {
   const { p, r } = await hostWaits();
   r.guest.showMenu();
-  drawOtherShips(r.guest as FakeGame, 1);
+  drawOtherShips(r.guest as FakeGame, PLAYER_2);
   r.settle();
   p.assertSays('over', 'have changed for the next match', 'To the picker');
 });
@@ -351,7 +352,7 @@ test('who waits for a rematch is told that the teams have changed', async () => 
 function wonAsTheShipWentDown({ game }: BareGame): void {
   const w = game.world!;
   w.ships[0].alive = false;
-  w.winner = ownSide(0);
+  w.winner = ownSide(shipNumber(0));
   game.state = 'over';
   game.setOverlay('over');
   game.render();

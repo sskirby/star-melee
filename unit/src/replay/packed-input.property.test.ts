@@ -11,6 +11,7 @@ import { takeTurns } from '../../../src/sim/turn/turn.ts';
 import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { Ability, ImprobabilityAbility, ShipConfig, Slot } from '../../../src/config/types.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const SLOTS: Slot[] = ['primary', 'secondary'];
 const abilities = (cfg: ShipConfig) => SLOTS.map((slot) => cfg[slot]).filter((ab): ab is Ability => !!ab);
@@ -74,7 +75,7 @@ function rules(w: Fight, was: { crew: number; alive: boolean; safe: boolean }[],
   if (w.over && !wasOver) {
     // (the winner may still die later: the result stands)
     const left = w.ships.filter((s) => s.alive);
-    assert.equal(w.winner, left.length === 1 ? left[0].player : -1, 'winner');
+    assert.equal(w.winner, left.length === 1 ? left[0].player : shipNumber(-1), 'winner');
   }
 }
 

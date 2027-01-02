@@ -8,6 +8,7 @@ import { inALine } from '../../unit/support/helpers.ts';
 import { htmlOf } from '../support/react.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 
 const { RunList } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -22,8 +23,8 @@ async function menu(options?: Parameters<typeof openGame>[0]): Promise<BareGame>
   inALine(p.game.config);
   p.game.setMode('gauntlet');
   p.game.coop.addWingman();
-  p.game.choose(0, CONCORD);
-  p.game.choose(1, TALON);
+  p.game.choose(PLAYER_1, CONCORD);
+  p.game.choose(PLAYER_2, TALON);
   return p;
 }
 /** The first fight of a run. */
@@ -120,14 +121,18 @@ test("player 2's unfit name of another time is no matter with a wingman", async 
 
 test('there is no wingman online', async () => {
   const p = await menu();
-  p.game.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink, 0, 'ABCDE');
+  p.game.connectOnline(
+    { send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink,
+    PLAYER_1,
+    'ABCDE',
+  );
   p.game.setMode('gauntlet');
   assert.equal(p.game.coop.wingmanPicked, undefined);
 });
 
 test('a wingman is remembered, with how well it flies', async () => {
   const p = await menu();
-  p.game.setSkill(1, 'hard');
+  p.game.setSkill(PLAYER_2, 'hard');
   const { game } = await openGame({ saved: p.page.localStorage.all() });
   assert.equal(game.coop.wingmanPicked, 'hard');
 });
@@ -140,7 +145,7 @@ test('a wingman remembered without a second player is none', async () => {
 
 test("a new player's wingman can be as easy as their first opponent in a duel", async () => {
   const { game } = await menu();
-  game.setSkill(1, 'easy');
+  game.setSkill(PLAYER_2, 'easy');
   assert.equal(game.coop.wingmanPicked, 'easy');
 });
 
@@ -158,22 +163,22 @@ test('a wingman remembered by an older release flies as well as before', async (
 
 test("how well the wingman flies changes nothing about a duel's opponent", async () => {
   const { game } = await menu();
-  game.setSkill(1, 'hard');
+  game.setSkill(PLAYER_2, 'hard');
   game.setMode('duel');
-  assert.equal(game.skillOf(1), 'easy');
+  assert.equal(game.skillOf(PLAYER_2), 'easy');
 });
 
 test("how well a duel's opponent flies changes nothing about the wingman", async () => {
   const { game } = await menu();
   game.setMode('duel');
-  game.setSkill(1, 'hard');
+  game.setSkill(PLAYER_2, 'hard');
   game.setMode('gauntlet');
   assert.equal(game.coop.wingmanPicked, 'normal');
 });
 
 test('the menu shows how well the wingman flies', async () => {
   const p = await menu();
-  p.game.setSkill(1, 'hard');
+  p.game.setSkill(PLAYER_2, 'hard');
   p.assertSays('announcer', 'computer wingman (Hard)');
   assert.ok(p.all('data-skill="hard"').at(-1)!.includes('aria-pressed="true"'));
 });
@@ -200,7 +205,7 @@ test('only player 1 flies, and the computer flies beside them', async () => {
 
 test('the wingman flies as well as was picked', async () => {
   const { game } = await menu();
-  game.setSkill(1, 'hard');
+  game.setSkill(PLAYER_2, 'hard');
   game.startMatch({ seed: 5 });
   const [, wingman] = game.controllers;
   assert.ok('ai' in wingman);
@@ -209,7 +214,7 @@ test('the wingman flies as well as was picked', async () => {
 
 test('the boxes over the fight say how well the wingman flies', async () => {
   const p = await menu();
-  p.game.setSkill(1, 'hard');
+  p.game.setSkill(PLAYER_2, 'hard');
   p.game.startMatch({ seed: 5 });
   p.assertSays('hud', 'Wingman (Hard)', 'Talon Interceptor');
 });
@@ -278,7 +283,7 @@ test('the highlight stops at the first offer', async () => {
 
 test('the highlight stops at the last offer', async () => {
   const p = await choosing(),
-    last = p.game.coop.run!.choices(0) - 1;
+    last = p.game.coop.run!.choices(PLAYER_1) - 1;
   for (let i = 0; i < last + 2; i++) p.press('KeyS');
   assert.deepEqual(highlighted(p), [`0.${last}`]);
 });
@@ -322,7 +327,7 @@ async function withoutDown(): Promise<BareGame> {
 
 test('without a key for down, right goes through the offers of both ships', async () => {
   const p = await withoutDown(),
-    own = p.game.coop.run!.choices(0);
+    own = p.game.coop.run!.choices(PLAYER_1);
   p.press('KeyD');
   assert.deepEqual(highlighted(p), ['0.1']);
   for (let i = 1; i < own; i++) p.press('KeyD');
@@ -331,9 +336,9 @@ test('without a key for down, right goes through the offers of both ships', asyn
 
 test("without a key for down, left goes back to the last offer of player 1's ship", async () => {
   const p = await withoutDown();
-  p.game.coop.chooseFor(1);
+  p.game.coop.chooseFor(PLAYER_2);
   p.press('KeyA');
-  assert.deepEqual(highlighted(p), [`0.${p.game.coop.run!.choices(0) - 1}`]);
+  assert.deepEqual(highlighted(p), [`0.${p.game.coop.run!.choices(PLAYER_1) - 1}`]);
 });
 
 test('without a key for down, the screen says what right does', async () => {
@@ -344,7 +349,7 @@ test('without a key for down, the screen says what right does', async () => {
 test('the next choice starts on their own ship again', async () => {
   const p = await choosing();
   pressAll(p, 'KeyD', 'KeyF', 'KeyF'); // (the wingman's first, so that theirs is the last)
-  p.game.coop.chooseFor(1);
+  p.game.coop.chooseFor(PLAYER_2);
   winWithBoth(p);
   assert.deepEqual(highlighted(p), ['0.0']);
 });
@@ -368,7 +373,7 @@ test('each ship gets what was picked for it', async () => {
 
 test("a phone's button goes to the offers of the other ship", async () => {
   const p = await choosing();
-  p.game.coop.chooseFor(1);
+  p.game.coop.chooseFor(PLAYER_2);
   assert.deepEqual(highlighted(p), ['1.0']);
   assert.equal(p.all('data-offers-of="0"').length, 1);
 });

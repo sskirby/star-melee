@@ -36,6 +36,8 @@ import {
 } from './online-room.ts';
 import { assertStarts } from '../../support/says.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
+import { HOST, PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 test("a spectator who heard the host's hello before its own session began still gets the view (as when its welcome was lost and came again)", async () => {
   const r = await room();
@@ -128,14 +130,14 @@ test('a "ready" that crosses the host switching to the gauntlet does not count',
 });
 
 for (const [who, other] of [
-  ['host', 1],
-  ['guest', 0],
+  ['host', PLAYER_2],
+  ['guest', HOST],
 ] as const) {
   test(`a click of the ${who}'s in the other player's column changes nothing`, async () => {
     const r = await room(),
       ids = shipped.ships.map((s) => s.id);
-    r.host.choose(0, ids[4]);
-    r.guest.choose(1, ids[5]);
+    r.host.choose(PLAYER_1, ids[4]);
+    r.guest.choose(PLAYER_2, ids[5]);
     r.settle();
     const g = r[who];
     g.online!.setReady();
@@ -400,7 +402,7 @@ test('someone who arrives while the match is paused is told who paused it', asyn
 test('the world sent to a spectator whose copy drifted says who paused the match', async () => {
   const r = await watchingPaused();
   const hostTicks = r.watchers[0].online!.hostTicks!;
-  hostTicks.pausedBy = 0;
+  hostTicks.pausedBy = HOST;
   hostTicks.askForSnapshot();
   r.settle();
   assert.deepEqual([hostTicks.awaitingSnapshot, hostTicks.paused, hostTicks.pausedBy], [false, true, 1]);
@@ -421,7 +423,7 @@ for (const [even, drift] of [
     drift(r.guest);
     drift(r.watchers[0]);
     r.runUntil(() => states(r).every((s) => s === 'over'), 'the match is over for everyone');
-    assert.equal(r.host.endings[0].winner, ownSide(0));
+    assert.equal(r.host.endings[0].winner, ownSide(shipNumber(0)));
     for (const g of [r.guest, ...r.watchers]) assert.deepEqual(g.endings, r.host.endings);
   });
 }
@@ -775,6 +777,6 @@ test("what can't send a message is no connection", async () => {
   const game = await browser();
   const nothing = {} as Channel; // (a cast, as the type check would refuse it)
   assert.throws(() => {
-    game.connectOnline(nothing, 0, 'ABCDE');
+    game.connectOnline(nothing, HOST, 'ABCDE');
   }, TypeError);
 });

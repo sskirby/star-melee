@@ -16,7 +16,7 @@ import {
 } from '../support/fixtures.ts';
 import { penOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
-import { SPECTATOR } from '../../src/online/protocol.ts';
+import { type PlayerNumber, SPECTATOR } from '../../src/config/players.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -250,7 +250,7 @@ const meleeWithTheLargestTeam = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('melee');
-    for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1);
+    for (let i = 0; i < 20; i++) k.seating.stepBudget(0 as PlayerNumber, 1);
   });
 
 const startAFightAndLeaveIt = (page: Page) =>
@@ -386,7 +386,7 @@ test("a mod's very long word wraps inside the stat card, hovered or picked", asy
   const tip = page.locator('#ship-tip');
   await expect(tip).toContainText('WWWW');
   expect((await spill(tip)).across).toBe(0);
-  await page.evaluate((id) => window.starMelee.choose(0, id), id);
+  await page.evaluate((id) => window.starMelee.choose(0 as PlayerNumber, id), id);
   for (const width of [1024, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     const card = page.locator('.picked-sheet.p0');
@@ -576,7 +576,7 @@ test.describe('on the smallest phone that we support', () => {
       k.homeHint = true;
       k.startMatch();
       const { world } = k;
-      k.connectOnline(window.silentLink(), 0, 'ABCDEF');
+      k.connectOnline(window.silentLink(), 0 as PlayerNumber, 'ABCDEF');
       define(k.online!, { rtt: 38, paused: true, pausedBy: 1, hostTicks: { pausedBy: 1, delayTicks: 3, world } });
       define(k, { countdownSeconds: 0 });
       k.state = 'playing';

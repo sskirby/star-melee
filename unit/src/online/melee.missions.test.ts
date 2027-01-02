@@ -12,6 +12,7 @@ import { lose, online, atTheKraken } from './missions.set-up.ts';
 import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
 import { sides } from '../melee/seats.set-up.ts';
 import { ORANGE_TEAM, OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { PLAYER_2, playerNumber } from '../../../src/config/players.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },
@@ -43,8 +44,8 @@ const alike = (r: Room) => {
 /** The first two seats end up on one side, whatever sides they were put on. */
 function teamUpTheFirstTwo(r: Room): void {
   const together = () => r.host.seating.crowd[1].side === r.host.seating.crowd[0].side;
-  if (!together()) r.host.seating.switchSide(2);
-  if (!together()) r.guest.seating.switchSide(1);
+  if (!together()) r.host.seating.switchSide(playerNumber(2));
+  if (!together()) r.guest.seating.switchSide(PLAYER_2);
   r.settle();
 }
 /** The keys that the guest hears for seat `seat` over this many frames. */

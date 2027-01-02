@@ -22,6 +22,7 @@ import { fingersOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
 import { held } from './touch.set-up.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -58,7 +59,10 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   /** The ship has turned to where the stick points: what else it is doing. (Game.touchAim, unit-tested with steerToward.) */
   const facingTheStick = async () => {
     await tick(page, halfTurn);
-    const a = await page.evaluate(() => ({ ...window.starMelee.touchAim(0)!, input: window.starMelee.humanInput(0) }));
+    const a = await page.evaluate(() => ({
+      ...window.starMelee.touchAim(0 as PlayerNumber)!,
+      input: window.starMelee.humanInput(0 as PlayerNumber),
+    }));
     expect(Math.abs(a.off)).toBeLessThanOrEqual(a.step / 2 + 1e-9);
     return a.input;
   };
@@ -539,7 +543,7 @@ const meleeWithLongestName = (page: Page) =>
     const longest = [...k.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
     k.setRendering(false);
     k.setMode('melee');
-    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2 as PlayerNumber);
     k.seating.crowd[0].team = [longest, ...ids.slice(0, 5)];
     k.seating.crowd[1].team = ids.slice(6, 12);
     k.startMatch({ seed: 1 });
@@ -837,7 +841,7 @@ const pickUnevenTeams = (page: Page) =>
     k.showMenu();
     k.setMode('melee');
     k.seating.setSides('teams');
-    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2 as PlayerNumber);
     k.seating.fleets[0].team = ids.slice(0, 1);
     k.seating.fleets[1].team = ids.slice(1, 7);
   });

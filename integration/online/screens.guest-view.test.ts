@@ -10,6 +10,8 @@ import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { joined, type Duel, dueling } from './screens.set-up.ts';
 import { asInABrowser } from '../support/bare-game.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** The guest's page draws rocks that the host has none of, with the ids that the host's next shots get. */
 function driftWithRocks(k: Game): number[] {
@@ -38,7 +40,7 @@ test("after a resync the guest draws the host's things as what they are, whateve
   const { p, r, them } = await joined({ host: tweaks, guest: tweaks }),
     k = p.game,
     { views } = k.renderer;
-  them.choose(0, 'talon_interceptor');
+  them.choose(PLAYER_1, 'talon_interceptor');
   r.ready();
   r.run(5);
   k.setRendering(true);
@@ -214,7 +216,7 @@ test('a guest steers by touch from where it sees its ship', async () => {
     k = p.game,
     mine = k.online!.ahead!.world.ships[1];
   k.keys.touch[0] = { aim: radians(0.3), thrust: false };
-  const off = () => k.touchAim(0, 1)?.off;
+  const off = () => k.touchAim(PLAYER_1, shipNumber(1))?.off;
   const was = off();
   mine.angle = turned(mine.angle, radians(1));
   assert.notEqual(off(), was);

@@ -32,6 +32,7 @@ import type { Radians } from '../../maths/angles.ts';
 import type { Moving, Point } from '../space/motion.ts';
 import type { PartName } from './parts.ts';
 import type { Side } from './sides.ts';
+import type { ShipNumber } from './seats.ts';
 
 /** A round body that collides. */
 export interface Body extends Moving {
@@ -243,7 +244,7 @@ export interface Limpet {
   y: number;
   r: number;
   /** Whose it is, for the colour of its lights, and the colour of the hull it came from. */
-  player: number;
+  player: ShipNumber;
   hull: Color;
 }
 
@@ -252,7 +253,7 @@ export interface Ship extends Body {
   towing?: number;
   kind: 'ship';
   /** Whose ship it is: its place in World.ships, and its player's colour and keys. */
-  player: number;
+  player: ShipNumber;
   /** Which of its player's ships it is (World.fleets): 0 for the one that player started with, but for partners who share theirs. */
   nth: number;
   /** Which side it fights for. Ships on one side are allies: their weapons, drones and computer pilots leave each other alone. */
@@ -612,7 +613,7 @@ export interface Wall extends Point {
 export interface Gate {
   id: number;
   kind: 'gate';
-  player: number;
+  player: ShipNumber;
   x: number;
   y: number;
   r: number;
@@ -669,7 +670,7 @@ export type SimEvent =
   | ({ type: 'powerUp'; phase: 'arriving' | 'gone' } & At)
   | ({ type: 'powerUp'; phase: 'taken' } & ShipAt)
   /** A player's next ship shoots out of its gate. */
-  | ({ type: 'gate'; player: number } & Point)
+  | ({ type: 'gate'; player: ShipNumber } & Point)
   | ({ type: 'dock'; crew: number } & ShipAt)
   | ({ type: 'transform'; mode: number } & ShipAt)
   | ({ type: 'spool'; time: number } & ShipAt)

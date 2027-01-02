@@ -6,6 +6,7 @@ import { expect, test } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
 import { onEachDevice, PAUSE_SIZES, open, dropRule, longestWays } from './layout.set-up.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 onEachDevice(({ device, look, soundOn }) => {
   /** Online as `me` (-1 watches), with someone who has the longest name there can be, and no real connection. */
@@ -13,7 +14,7 @@ onEachDevice(({ device, look, soundOn }) => {
     page.evaluate((me) => {
       const g = window.starMelee;
       if (g.online) g.leaveOnline();
-      g.connectOnline(window.silentLink(), me, 'ABCDEF');
+      g.connectOnline(window.silentLink(), me as PlayerNumber, 'ABCDEF');
       for (const who of [0, 1])
         if (who !== me) g.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received);
       Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)
@@ -168,7 +169,7 @@ onEachDevice(({ device, look, soundOn }) => {
   const loseBothInNextFight = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i, 0);
+      while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i as PlayerNumber, 0);
       g.coop.fightOver({ crew: [0, 0, 5, 5] } as never);
     });
   /** A run of two online: between its first two fights, and once both ships are lost in the second. */
@@ -260,7 +261,7 @@ onEachDevice(({ device, look, soundOn }) => {
       } as StartInfo);
       const run = g.coop.run!;
       run.finishFight([9, 9]);
-      while (run.choosing) for (const i of [0, 1]) run.pick(i, 0);
+      while (run.choosing) for (const i of [0, 1]) run.pick(i as PlayerNumber, 0);
       g.coop.fightOver({ crew: [9, 0, 0, 0], failed: true });
     });
   /** How far down the screen an edge of the last of these is. */

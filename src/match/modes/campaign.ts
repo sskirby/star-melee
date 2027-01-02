@@ -55,7 +55,7 @@ import {
 } from '../../campaign/ark-mods.ts';
 import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
-import { isGuest } from '../../sim/world/seats.ts';
+import { isGuest, NO_SHIP, type ShipNumber, shipNumber } from '../../sim/world/seats.ts';
 import { OURS, placesInTeam, type Side, THEIRS } from '../../sim/world/sides.ts';
 import type { World } from '../../sim/world/world.ts';
 import { shipsToCome } from '../../sim/world/fleets.ts';
@@ -67,6 +67,7 @@ import { clamp } from '../../maths/util.ts';
 import { GameMode } from './mode.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { campaignRules, FIRST_START, startsOf } from '../../config/campaign-rules.ts';
+import { PLAYER_2, type PlayerNumber, playerNumber } from '../../config/players.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -77,9 +78,9 @@ const SAID_SECONDS = 1;
 
 /** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
 export interface TakeOver {
-  player: number;
-  from: number;
-  seat: number;
+  player: PlayerNumber;
+  from: ShipNumber;
+  seat: ShipNumber;
   since: number;
   until: number | null;
 }
@@ -647,7 +648,7 @@ export class CampaignMode extends GameMode {
     isHuman: (side: Side, i: number) => boolean,
   ) {
     return seats.map(({ side, skill }, i) => ({
-      ...this.game.firstChoice(1),
+      ...this.game.firstChoice(PLAYER_2),
       side,
       human: isHuman(side, i),
       skill,
@@ -713,14 +714,14 @@ export class CampaignMode extends GameMode {
   }
 
   /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
-  private nextShip({ ships, seats }: World, side: Side): number | undefined {
+  private nextShip({ ships, seats }: World, side: Side): ShipNumber | undefined {
     const crews = ships.flatMap((s, i) =>
       s.alive &&
       s.side === side &&
       'ai' in this.game.controllers[i] &&
       !isGuest(seats[i]) &&
       !this.takeOvers.some((t) => t.seat === i)
-        ? [i]
+        ? [shipNumber(i)]
         : [],
     );
     return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
@@ -807,7 +808,7 @@ export class CampaignMode extends GameMode {
   people(): number {
     return this.game.playersHere().length;
   }
-  override upgradesOf(seat: number, ship: string): readonly string[] {
+  override upgradesOf(seat: ShipNumber, ship: string): readonly string[] {
     const { sides, seats } = this.game.world!;
     return sides[seat] === THEIRS || seats[seat].turncoat ? [] : (this.run!.state.improved?.[ship] ?? []);
   }
@@ -849,11 +850,11 @@ export class CampaignMode extends GameMode {
     game.playResult(resultCue([1], [0]));
   }
 
-  winners(): number[] {
+  winners(): ShipNumber[] {
     const { over } = this.run!.state,
       { world } = this.game;
-    if (over) return [over === 'won' ? 0 : 1];
-    return world?.ward && !world.decided ? [-1] : (world?.winners() ?? []); // (a ship lost to the rocks is no draw, though nobody else was there)
+    if (over) return [shipNumber(over === 'won' ? 0 : 1)];
+    return world?.ward && !world.decided ? [NO_SHIP] : (world?.winners() ?? []); // (a ship lost to the rocks is no draw, though nobody else was there)
   }
 
   shipsToStart(): ShipConfig[] {
@@ -876,7 +877,7 @@ export class CampaignMode extends GameMode {
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
   }
   /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. The fourth thing has the next free one. */
-  helpKey(i: number): string | undefined {
+  helpKey(i: PlayerNumber): string | undefined {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     const free = (key: string) => ![ark, retreat, pause, mute, mode].includes(key) && !!this.game.unlessFlown(key);
     const digits = THREES.flat().filter(free),
@@ -911,7 +912,7 @@ export class CampaignMode extends GameMode {
       ...(help === 'asked'
         ? HELP_KINDS.flatMap((kind, i) =>
             could && hasHelp(could, kind)
-              ? [{ key: this.helpKey(i), act: this.calls[kind], noButton: !this.mayAskArk }]
+              ? [{ key: this.helpKey(playerNumber(i)), act: this.calls[kind], noButton: !this.mayAskArk }]
               : [],
           )
         : []),
@@ -998,7 +999,7 @@ const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
 /** Has a player nothing to fly in this seat: their ship is lost, and none is to come in its place? */
-const hasNoShip = (world: World, seat: number): boolean => {
+const hasNoShip = (world: World, seat: ShipNumber): boolean => {
   const s = world.ships[seat];
   return !s.alive && !s.flewOff && !shipsToCome(world, s);
 };

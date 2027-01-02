@@ -7,6 +7,7 @@ import shipped from '../../../../config/sound.json' with { type: 'json' };
 import type { Input, SoundConfig } from '../../../../src/config/types.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Gate } from '../../../../src/sim/world/entities.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 
 /** The game's sound settings, with these in place of its own. */
 export const soundConfig = (cfg: Partial<SoundConfig>): SoundConfig => ({
@@ -79,4 +80,4 @@ export function hearSteps(
 }
 
 /** A gate that is opening. Nobody has lost a ship: it only stands for one. */
-export const openingGate = (): Gate => ({ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 });
+export const openingGate = (): Gate => ({ id: 99, kind: 'gate', player: shipNumber(0), x: 0, y: 0, r: 50, t: 1 });

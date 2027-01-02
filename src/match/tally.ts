@@ -27,10 +27,10 @@ export function forThese(tally: Tally, who: readonly string[]): Tally {
   return { wins, draws: tally.draws, who };
 }
 
-/** The tally after another match. `winner`: the place of who won it, or -1 for a draw. */
-export const withResult = ({ wins, draws, who }: Tally, winner: number): Tally => ({
-  wins: wins.map((n, i) => n + (i === winner ? 1 : 0)),
-  draws: draws + (winner < 0 ? 1 : 0),
+/** The tally after another match. `place`: that of who won it, or -1 for a draw. */
+export const withResult = ({ wins, draws, who }: Tally, place: number): Tally => ({
+  wins: wins.map((n, i) => n + (i === place ? 1 : 0)),
+  draws: draws + (place < 0 ? 1 : 0),
   who,
 });
 

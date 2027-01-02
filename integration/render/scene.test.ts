@@ -32,6 +32,7 @@ import {
 } from '../support/scene-game.ts';
 import type { Ship } from '../../src/sim/world/entities.ts';
 import { withChange } from '../../src/config/config.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** Ability name -> what should show on or around the ship shortly after it fires (a layer of its aura, or a passing effect). */
 const LOOKS: Record<string, string> = {
@@ -955,7 +956,7 @@ test("a view of a ship or a gate fits no other player's, nor their next ship", a
   assert.notEqual(builtFrom(s), builtFrom(t));
   assert.notEqual(builtFrom(s), builtFrom({ ...s, nth: 1 }));
   const gate = { id: 9, kind: 'gate', x: 0, y: 0, r: 40, t: 1 } as const;
-  assert.notEqual(builtFrom({ ...gate, player: 0 }), builtFrom({ ...gate, player: 1 }));
+  assert.notEqual(builtFrom({ ...gate, player: shipNumber(0) }), builtFrom({ ...gate, player: shipNumber(1) }));
 });
 
 /** A fight in which player 1 has two more of the third ship to come, with the first two ships' models ordered before it began (`built`). */
@@ -1038,7 +1039,7 @@ async function scattered(n: number, maxViewHeight?: number) {
   k.newWorld(seated(ships.slice(0, n), { humans: Array(n).fill(true) }), 2);
   const w = k.world!,
     r = k.renderer;
-  r.followed = 0;
+  r.followed = shipNumber(0);
   SCATTERED.slice(0, n).forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
   r.updateCamera(w, 'at once');
   return { w, r, maxViewHeight: camera.maxViewHeight, pointed: () => r.outOfView(w).map((p) => p.player) };

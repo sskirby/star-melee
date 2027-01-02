@@ -15,6 +15,7 @@ import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { isReceived, type NetMessage } from '../../../src/online/protocol.ts';
 import { clamp } from '../../../src/maths/util.ts';
 import { wire } from '../../support/helpers.ts';
+import { HOST, type PlayerNumber, playerNumber } from '../../../src/config/players.ts';
 
 /** One frame on one side, and what the network does with the keys it sends. */
 interface Frame {
@@ -85,8 +86,8 @@ function arrivals(line: Line, now: number): NetMessage[] {
 /** A match over the network that the frames describe: everyone's side of it, and the lines between them. */
 class NetMatch {
   readonly config: Omit<Match, 'frames'>;
-  readonly everyone: number[];
-  readonly others: number[];
+  readonly everyone: PlayerNumber[];
+  readonly others: PlayerNumber[];
   readonly down: Line[];
   readonly up: Line[];
   readonly sides: HostTicks[];
@@ -103,7 +104,7 @@ class NetMatch {
   constructor({ frames, ...config }: Match) {
     this.config = config;
     this.current = frames[0];
-    this.everyone = Array.from({ length: config.players }, (_, i) => i);
+    this.everyone = Array.from({ length: config.players }, (_, i) => playerNumber(i));
     this.others = this.everyone.slice(1);
     this.down = this.everyone.map(newLine);
     this.up = this.everyone.map(newLine);
@@ -117,7 +118,7 @@ class NetMatch {
     return this.sides[0];
   }
 
-  private newSide(me: number): HostTicks {
+  private newSide(me: PlayerNumber): HostTicks {
     const { players, delay, hashEvery, countdown } = this.config;
     const world = new Fight(
       calm,
@@ -133,7 +134,7 @@ class NetMatch {
       send: (m, to) => this.send(me, m, to),
     });
     hostTicks.onTick = (t, ...keys) => {
-      assert.equal(t, me ? this.sides[me].tick : this.played[0].length, 'a tick played twice, or passed over');
+      assert.equal(t, me === HOST ? this.played[0].length : this.sides[me].tick, 'a tick played twice, or passed over');
       assert.equal(this.played[me][t], undefined, 'a tick played twice');
       this.played[me][t] = keys;
     };
@@ -141,7 +142,7 @@ class NetMatch {
   }
 
   private send(me: number, m: NetMessage, to?: number): void {
-    const lines = me ? [this.up[me]] : (to ? [to] : this.others).map((p) => this.down[p]);
+    const lines = me === HOST ? (to ? [to] : this.others).map((p) => this.down[p]) : [this.up[me]];
     for (const { keys, ordered } of lines) {
       if (m.type !== 'in' && m.type !== 'ticks') ordered.push(wire(m));
       else if (!this.current.lose) keys.push({ at: this.now + LATENCY + this.current.late, m: wire(m) });
@@ -149,7 +150,7 @@ class NetMatch {
   }
 
   /** A guest who was left behind joins again: a new connection, and the world as it is now. */
-  private joinAgain(p: number): void {
+  private joinAgain(p: PlayerNumber): void {
     const { host } = this;
     this.returns++;
     this.down[p] = newLine();
@@ -174,12 +175,12 @@ class NetMatch {
   }
 
   private receive(me: number, hold: boolean | undefined): void {
-    const lines = me ? [this.down[me]] : this.others.map((p) => this.up[p]);
+    const lines = me === HOST ? this.others.map((p) => this.up[p]) : [this.down[me]];
     if (hold !== undefined) for (const l of lines) l.held = hold;
     lines.forEach((l, i) => {
       for (const m of arrivals(l, this.now)) {
         assert.ok(isReceived(m));
-        this.sides[me].receive(m, i + 1);
+        this.sides[me].receive(m, playerNumber(i + 1));
       }
     });
   }

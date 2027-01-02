@@ -5,6 +5,7 @@ import { test, expect, openGame, noPixels } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import { consoleErrors } from './render.set-up.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import type { ShipNumber } from '../../src/sim/world/seats.ts';
 
 // Tiny: nothing is looked at, and software GL pays per pixel. (The shaders are still compiled.)
 test.use({ viewport: { width: 320, height: 200 } });
@@ -143,7 +144,7 @@ const playEverything = (page: Page) =>
       b.status.scramble = 2;
       a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
       w.powerUpTimer = 0;
-      w.gates.push({ id: w.nextId++, kind: 'gate', player: 0, x: a.x + 300, y: a.y, r: 60, t: 0.5 });
+      w.gates.push({ id: w.nextId++, kind: 'gate', player: 0 as ShipNumber, x: a.x + 300, y: a.y, r: 60, t: 0.5 });
       play(0.05);
       draw();
       return !!k.renderer.views.get(w.gates[0].id)?.obj.visible;

@@ -10,6 +10,7 @@ import { bareName, earnsJoke, filled, joke, lossOf, pickLine, type Loss } from '
 import { resultOf } from '../fight-setup/teams.ts';
 import type { GameConfig, HighlightsConfig, JokesConfig } from '../config/types.ts';
 import type { Side } from '../sim/world/sides.ts';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 /** The ship that struck the last blow, and from how far away. */
 interface Killer {
@@ -20,7 +21,7 @@ interface Killer {
 
 /** A ship lost in a fight, after this many steps of it. `killer`: null if nobody's hit did it. `dealt`, `taken`: the crew it cost its enemies, and they it. */
 export interface FightLoss extends Loss {
-  seat: number;
+  seat: ShipNumber;
   step: number;
   id: number;
   side: Side;
@@ -85,7 +86,7 @@ export class FightLog implements HitRecord {
         losses.push({
           ...lossOf(world, s),
           ...how,
-          seat,
+          seat: shipNumber(seat),
           step,
           id: s.id,
           side: s.side,
@@ -106,7 +107,7 @@ export type HighlightKind = (typeof KINDS)[number];
 export interface Moment {
   kind: HighlightKind;
   at: number;
-  seat: number;
+  seat: ShipNumber;
   line: string;
 }
 

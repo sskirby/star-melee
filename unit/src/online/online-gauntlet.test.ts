@@ -28,6 +28,7 @@ import {
   tell,
   watchedRun,
 } from './online-gauntlet.set-up.ts';
+import { PLAYER_1, PLAYER_2, playerNumber } from '../../../src/config/players.ts';
 
 const enemies = (g: OnlineGame) => g.world!.ships.slice(2).map((s) => [s.x, s.y, s.angle]);
 /** ...in which both ships were lost. */
@@ -64,7 +65,7 @@ test('a fight won online takes every screen to the choices', async () => {
 test('every screen of a run online has the same offers', async () => {
   const r = await firstWon();
   same(
-    r.all((g) => [0, 1].map((i) => g.coop.run!.offers(i))),
+    r.all((g) => [0, 1].map((i) => g.coop.run!.offers(playerNumber(i)))),
     'offers',
   );
 });
@@ -79,8 +80,8 @@ test('a player lost in a fight that the other won is towed, on every screen', as
 
 test('the host cannot pick for its guest', async () => {
   const r = await firstWon();
-  r.host.coop.choose(0, 1);
-  r.host.coop.choose(1, 1); // not the host's to pick
+  r.host.coop.choose(PLAYER_1, 1);
+  r.host.coop.choose(PLAYER_2, 1); // not the host's to pick
   r.settle();
   assert.deepEqual(
     r.all((g) => g.coop.run!.picked),
@@ -157,10 +158,10 @@ test('ready after a run begins a new one', async () => {
 test('a guest who takes their pick back just as the host starts the next fight is too late, on both screens', async () => {
   const r = await run();
   win(r, 9, 9);
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
-  r.guest.coop.choose(1, 0); // taken back, on its way
-  r.host.coop.choose(0, 0);
+  r.guest.coop.choose(PLAYER_2, 0); // taken back, on its way
+  r.host.coop.choose(PLAYER_1, 0);
   r.settle();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   r.run(60);
@@ -168,9 +169,9 @@ test('a guest who takes their pick back just as the host starts the next fight i
   assert.deepEqual(odd(r), [[], []]);
   win(r, 9, 9);
   // In time, it counts.
-  r.guest.coop.choose(1, 0);
-  r.guest.coop.choose(1, 0);
-  r.guest.coop.choose(1, 2);
+  r.guest.coop.choose(PLAYER_2, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
+  r.guest.coop.choose(PLAYER_2, 2);
   r.settle();
   assert.deepEqual(
     r.all((g) => g.coop.run!.picked),
@@ -185,7 +186,7 @@ test("a run by the host's own rules is played by them on both screens, and kept 
   const r = await run({ 'config/gauntlet.json': { choices: 2, graft: 0, towedCrew: 1 } });
   win(r, 9, 0);
   assert.deepEqual(
-    r.all((g) => g.coop.run!.offers(0).length),
+    r.all((g) => g.coop.run!.offers(PLAYER_1).length),
     [2, 2],
   );
   assert.deepEqual(
@@ -212,7 +213,7 @@ test('someone who comes to watch in the middle of a run has it as it stands, in 
   r.run(20);
   inStep(r);
   win(r, 9, 5);
-  r.guest.coop.choose(1, 1);
+  r.guest.coop.choose(PLAYER_2, 1);
   r.settle();
   await addWatcher(r);
   assert.deepEqual(
@@ -223,9 +224,9 @@ test('someone who comes to watch in the middle of a run has it as it stands, in 
     ],
   );
   same(runs(r), 'run');
-  r.watchers[1].coop.choose(0, 0);
+  r.watchers[1].coop.choose(PLAYER_1, 0);
   assert.equal(r.watchers[1].coop.run!.picked[0], null, 'they pick nothing');
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   r.settle();
   r.run(30);
   inStep(r);
@@ -316,7 +317,7 @@ function onToNextFight(r: Room, lag: number): void {
   finish(r.host, 9, 9);
   r.play(2, 60, lag);
   assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
-  for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(i, 0);
+  for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(playerNumber(i), 0);
   r.play(0.5, 60, lag);
   assert.notEqual(r.guest.online!.hostTicks, was);
 }
@@ -370,7 +371,7 @@ async function pickedUnseen() {
     fan = await addWatcher(r);
   win(r, 9, 9);
   host.hidden = fan.hidden = true;
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
   return { r, host, fan };
 }
@@ -387,7 +388,7 @@ test("a spectator's tab out of sight says nothing of a partner who is ready", as
 
 test('a tab out of sight no longer says that the partner is ready once they are not', async () => {
   const { r, host } = await pickedUnseen();
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
   assert.deepEqual(host.notices, []);
 });
@@ -426,7 +427,7 @@ test('in a gauntlet the Play online dialog waits for a partner, not an opponent'
 async function pickedThenSettings(): Promise<Room> {
   const r = await run();
   win(r, 9, 9);
-  r.guest.coop.choose(1, 1);
+  r.guest.coop.choose(PLAYER_2, 1);
   r.settle();
   r.guest.openSidePage('settings');
   r.settle();

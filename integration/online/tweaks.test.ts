@@ -10,6 +10,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { TALON, pickOf } from '../../unit/src/online/online-room.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 type Hosted = Room<Game, FakeGame>;
 type Talon = Record<string, unknown> & { crew: number; model: object };
@@ -147,7 +148,7 @@ async function newDuel() {
   const m = await lateReady(),
     { r, game, watcher } = m;
   r.settleTo(() => width(r.guest) === 3200 && width(watcher) === 3200, 'both have those too');
-  game.choose(0, 'talon_interceptor');
+  game.choose(PLAYER_1, 'talon_interceptor');
   r.guest.pick({ ship: 'talon_interceptor' });
   r.settle();
   r.ready();

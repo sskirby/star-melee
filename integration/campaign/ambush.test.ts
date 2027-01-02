@@ -16,6 +16,7 @@ import { openGame } from '../support/bare-game.ts';
 import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -28,7 +29,7 @@ const newGate = (w: Fight, open?: number): Gate =>
   ({
     id: w.nextId++,
     kind: 'gate',
-    player: 1,
+    player: shipNumber(1),
     x: 0,
     y: 0,
     r: 60,

@@ -5,7 +5,6 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { MAX_THINGS } from '../../../src/sim/world/world.ts';
 import { KeyTiming, HostTicks, inputDelayFor } from '../../../src/online/host-ticks.ts';
 import { packInput, unpackInput } from '../../../src/replay/packed-input.ts';
-import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { saveWorld, loadWorld, hashWorld } from '../../../src/sim/netstate.ts';
 import { readJson, randomInputs, wire } from '../../support/helpers.ts';
 import { makeRng } from '../../../src/maths/util.ts';
@@ -14,6 +13,15 @@ import { normAngle, turnIn } from '../../../src/maths/angles.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { NO_KEYS, keys, THRUST, LEFT, FIRE, PAUSE, RESUME, untilItWaits } from './host-ticks.set-up.ts';
 import type { Input } from '../../../src/config/types.ts';
+import {
+  BOTH_PLAYERS,
+  HOST,
+  otherPlayer,
+  PLAYER_1,
+  PLAYER_2,
+  type PlayerNumber,
+  SPECTATOR,
+} from '../../../src/config/players.ts';
 
 const { game, ships } = loadConfig(readJson);
 
@@ -21,7 +29,7 @@ const { game, ships } = loadConfig(readJson);
 const duelWorld = (seed = 77) => new Fight(game, [ships[2], ships[5]], { seed });
 /** One side of that duel on its own, who hears only what the test says. */
 const alone = (
-  me: number,
+  me: PlayerNumber,
   { delayTicks = 4, send = (_m: NetMessage): void => {}, world = duelWorld() } = {},
 ): HostTicks => new HostTicks({ world, me, delayTicks, hashEvery: 60, send });
 /** A guest plays its next tick, as if the host had just said that it played one with nothing pressed. */
@@ -74,7 +82,7 @@ function pair({
     if (lose(keysSent[me]++, me)) return null;
     return at + Math.floor(rng() * (jitter + 1));
   };
-  const mk = (me: 0 | 1) => {
+  const mk = (me: PlayerNumber) => {
     const world = new Fight(game, [ships[2], ships[5]], { seed: 77, maxThings });
     return new HostTicks({
       world,
@@ -83,11 +91,11 @@ function pair({
       hashEvery,
       send: (m: NetMessage) => {
         const at = arrivalOf(m, me);
-        if (at !== null) putInOrder(queues[1 - me], { at, m: wire(m) });
+        if (at !== null) putInOrder(queues[otherPlayer(me)], { at, m: wire(m) });
       },
     });
   };
-  const sides = [mk(0), mk(1)];
+  const sides = [mk(PLAYER_1), mk(PLAYER_2)];
   const inputs = [randomInputs(5), randomInputs(6)];
   /** Each side's input delay to retune toward every frame, as OnlineSession.step does for the guest (null: leave it). */
   const targets: (number | null)[] = [null, null];
@@ -230,7 +238,7 @@ test("with a long enough delay the guest's keys are all in time", () => {
 
 /** A host in a duel, `late` ticks past the guest's keys, and what it played as the guest's from then on. */
 function hosting() {
-  const h = alone(0);
+  const h = alone(PLAYER_1);
   const hear = (...b: number[]) =>
     h.receive({ type: 'in', w: h.seed, t: h.guests[0].theirsTo, b, at: h.tick, ack: h.tick });
   const played: number[] = [];
@@ -359,7 +367,7 @@ test("ticks played while the match is paused do not count as flown, nor as playe
   hear(0, 0);
   play(5);
   assert.deepEqual([h.flownTicks, h.lateTicks], [5, 3]);
-  h.pauseFor(1);
+  h.pauseFor(PLAYER_2);
   play(20);
   assert.deepEqual([h.flownTicks, h.lateTicks], [5, 3]);
 });
@@ -412,7 +420,7 @@ test('nonsense about how far the other side is counts for nothing', () => {
   play(3);
   h.receive({ type: 'in', w: h.seed, t: 1, b: [0], at: 1e6, ack: 2 });
   assert.deepEqual([h.guests[0].lastRemoteTick, h.guests[0].theirsTo], [0, 1]);
-  const g = alone(1);
+  const g = alone(PLAYER_2);
   g.receive({ type: 'ticks', w: g.seed, t: 0, b: Array(2 * 1201).fill(0), ack: 0, came: 0 });
   assert.equal(g.backlog, 0, 'more than we keep');
   g.receive({ type: 'ticks', w: g.seed, t: 0, b: [0, 0], ack: 0, came: 0 });
@@ -440,7 +448,7 @@ test('neither side keeps more of its own keys than it may still need', () => {
 
 test('the host begins once the guest has, and waits for one who says nothing for a second', () => {
   const sent: NetMessage[] = [];
-  const h = alone(0, { send: (m) => sent.push(m) });
+  const h = alone(PLAYER_1, { send: (m) => sent.push(m) });
   assert.equal(h.advance(NO_KEYS), false, 'nobody there yet');
   h.flush();
   assert.deepEqual(sent, [{ type: 'ticks', w: h.seed, t: 0, b: [], ack: 0, came: 0 }], 'asks for a word');
@@ -451,7 +459,7 @@ test('the host begins once the guest has, and waits for one who says nothing for
 });
 
 test('what the host says was played is what the guest plays, whatever it asked for', () => {
-  const g = alone(1, { delayTicks: 2 });
+  const g = alone(PLAYER_2, { delayTicks: 2 });
   const played: number[][] = [];
   g.onTick = (...a) => played.push(a);
   const thrusting = keys({ thrust: true });
@@ -644,7 +652,7 @@ test('keys from another duel, or acknowledging keys never sent, are ignored', ()
 /** A guest that asked to pause while thrusting, then lengthened its delay from 4 ticks to 7 and turned left. `sent`: its key messages. */
 function delayLengthened() {
   const sent: number[][] = [];
-  const hostTicks = alone(1, {
+  const hostTicks = alone(PLAYER_2, {
     send: (m) => {
       if (m.type === 'in') sent.push(m.b);
     },
@@ -733,7 +741,7 @@ function longestWithoutNewKeys(guest: HostTicks, delay: number, frames: number):
 }
 
 test('on a screen that plays one tick a frame, a shrinking delay still sends keys at least every other frame', () => {
-  const hostTicks = alone(1, { delayTicks: 30 });
+  const hostTicks = alone(PLAYER_2, { delayTicks: 30 });
   const longest = longestWithoutNewKeys(hostTicks, 6, 200);
   assert.equal(hostTicks.delayTicks, 6);
   assert.equal(longest, 1, 'never two frames in a row without sending keys');
@@ -907,7 +915,7 @@ test('a snapshot is only taken by a guest that asked for one', () => {
 
 test('a guest who has played on past the snapshot it asked for asks again, and takes the next', () => {
   const sent: string[] = [];
-  const g = alone(1, { send: (m) => sent.push(m.type) });
+  const g = alone(PLAYER_2, { send: (m) => sent.push(m.type) });
   const host = duelWorld();
   const snap = (n: number) => snapAt(n, wire(saveWorld(host)));
   const play = (ticks: number) => {
@@ -1200,7 +1208,7 @@ test('a snapshot tells a spectator who missed the pause who paused', () => {
   spectator.onPause = () => {
     told++;
   };
-  spectator.pausedBy = 0;
+  spectator.pausedBy = HOST;
   spectator.askForSnapshot();
   step(0);
   assert.deepEqual([spectator.pausedBy, told], [1, 1]);
@@ -1268,13 +1276,13 @@ test('a spectator ignores player inputs, and takes no feed when it is a player',
   );
 });
 
-for (const me of [0, 1])
+for (const me of BOTH_PLAYERS)
   test(`HostTicks.queuedTurns counts the turns that player ${me + 1} has asked for and not had played here yet`, () => {
     const hostTicks = alone(me);
-    if (me === 0) hostTicks.receive({ type: 'in', w: hostTicks.seed, t: 0, b: [], at: 0, ack: 0 });
+    if (me === HOST) hostTicks.receive({ type: 'in', w: hostTicks.seed, t: 0, b: [], at: 0, ack: 0 });
     // Each advance schedules our input for 4 ticks ahead, then plays the current tick.
     const queued = (k: Partial<Input>) => {
-      if (me === 1) playTick(hostTicks, k);
+      if (me === PLAYER_2) playTick(hostTicks, k);
       else assert.ok(hostTicks.advance(keys(k)));
       return hostTicks.queuedTurns();
     };
@@ -1297,7 +1305,7 @@ for (const me of [0, 1])
  */
 function fly(countQueued: boolean) {
   const world = duelWorld();
-  const hostTicks = alone(0, { delayTicks: 12, world });
+  const hostTicks = alone(PLAYER_1, { delayTicks: 12, world });
   hostTicks.receive({ type: 'in', w: hostTicks.seed, t: 0, b: Array(400).fill(0), at: 0, ack: 0 }); // the other player does nothing
   const ship = world.ships[0],
     step = turnIn(ship.cfg.turnRate, world.dt);

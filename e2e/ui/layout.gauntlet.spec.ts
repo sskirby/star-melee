@@ -10,6 +10,7 @@ import { upgradeById, type Offer } from '../../src/gauntlet/gauntlet.ts';
 import { readJson } from '../../unit/support/read-json.ts';
 import { showConvoy } from '../support/missions.ts';
 import { onEachDevice, open, goOnline, keepTenBestRuns, addWingman, longestWays } from './layout.set-up.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 onEachDevice(({ device, look, soundOn }) => {
   const sitTogether = (page: Page) => page.evaluate(() => window.starMelee.coop.setTogether(true));
@@ -39,7 +40,7 @@ onEachDevice(({ device, look, soundOn }) => {
   const beginRun = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      g.choose(0, 'talon_interceptor');
+      g.choose(0 as PlayerNumber, 'talon_interceptor');
       g.startMatch({ seed: 5 });
       g.tick(1 / 60);
     });
@@ -147,7 +148,12 @@ onEachDevice(({ device, look, soundOn }) => {
           run.finishFight(crew);
           while (run.choosing)
             for (const i of [0, 1])
-              run.pick(i, run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft));
+              run.pick(
+                i as PlayerNumber,
+                run.ways.length
+                  ? 0
+                  : run.offers(i as PlayerNumber).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
+              );
         }
       },
       { won, crew },
@@ -166,7 +172,7 @@ onEachDevice(({ device, look, soundOn }) => {
         offers.forEach((own, i) => {
           run.runs[i].offers = own;
         });
-        if (alone) g.coop.choosingFor = 1;
+        if (alone) g.coop.choosingFor = 1 as PlayerNumber;
         g.render();
       },
       { offers, alone },
@@ -174,7 +180,7 @@ onEachDevice(({ device, look, soundOn }) => {
   const takeSecondWayForTwo = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      for (const i of [0, 1]) g.coop.choose(i, 1);
+      for (const i of [0, 1]) g.coop.choose(i as PlayerNumber, 1);
     });
 
   test('between the fights of a gauntlet, and after it', async ({ page }) => {
@@ -236,7 +242,7 @@ onEachDevice(({ device, look, soundOn }) => {
       localStorage.removeItem('starMelee.coopRuns');
       g.setMode('gauntlet');
       g.coop.setTogether(true);
-      for (const [i, ship] of ['variable_kestrel', 'nova_ascendant'].entries()) g.choose(i, ship);
+      for (const [i, ship] of ['variable_kestrel', 'nova_ascendant'].entries()) g.choose(i as PlayerNumber, ship);
     });
   const startHere = (page: Page) => startMatch(page, { seed: 5 });
   /** This page hosts, and both are ready. */

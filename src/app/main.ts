@@ -66,6 +66,8 @@ import type {
   TweakFiles,
 } from '../config/types.ts';
 import type { Drift } from '../render/between-steps.ts';
+import type { PlayerNumber } from '../config/players.ts';
+import { shipNumber, type ShipNumber, shipOf } from '../sim/world/seats.ts';
 
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
 const NO_SHIPS: ReadonlySet<number> = new Set(),
@@ -476,7 +478,7 @@ export class Game extends MatchFlow {
 
   /** The config editor. Online only the host has it (in the picker), and saving there applies the tweaks without reloading. */
   openEditor() {
-    if (this.online && this.online.me !== 0) return;
+    if (!this.decides) return;
     this.editorFrom = this.sidePage;
     if (this.sidePage === 'settings') this.gauntlet.nameGiven(); // (as when they are closed)
     // Online, no match starts while the host edits (OnlineSession.maybeStart). Its "ready" is off until it's back in the picker.
@@ -660,7 +662,7 @@ export class Game extends MatchFlow {
   sendOnlineStep(step: NotedStep): void {
     sendOnlineStep(step);
   }
-  newRoom(link: Channel, me: number, code: string): OnlineSession {
+  newRoom(link: Channel, me: PlayerNumber, code: string): OnlineSession {
     return new OnlineSession(this, link, me, code);
   }
 
@@ -681,7 +683,7 @@ export class Game extends MatchFlow {
    * the input applies a few ticks from now, after turns already sent
    * (left = +1, right = -1 each), so steer from where those leave the ship.
    */
-  humanInput(i: number, keys = this.keys.player(i), ship = i, turnsQueued = 0): Input {
+  humanInput(i: PlayerNumber, keys = this.keys.player(i), ship = shipOf(i), turnsQueued = 0): Input {
     const aim = this.touchAim(i, ship, turnsQueued);
     if (!aim) return keys;
     const turn = steerToward(aim.off, aim.step);
@@ -693,7 +695,7 @@ export class Game extends MatchFlow {
    * anticlockwise positive), after `turnsQueued` turns still to come, and how
    * far one tick turns it. Null while the stick points nowhere.
    */
-  touchAim(i: number, ship = i, turnsQueued = 0): { off: number; step: number } | null {
+  touchAim(i: PlayerNumber, ship = shipOf(i), turnsQueued = 0): { off: number; step: number } | null {
     const aim = this.keys.touch[i]?.aim,
       world = this.shown,
       s = world?.ships[ship];
@@ -703,12 +705,12 @@ export class Game extends MatchFlow {
   }
 
   /** The player to speak to as "you": the only one flying from this screen. Null if two do, or nobody. */
-  get you(): number | null {
+  get you(): ShipNumber | null {
     const here = this.playersHere();
     return here.length === 1 ? here[0] : null;
   }
 
-  playerName(p: number): string {
+  playerName(p: ShipNumber): string {
     if (p === this.you) return 'You';
     if (this.fightNames[p]) return this.fightNames[p];
     if (this.you === null || this.fightCrowd) return `Player ${this.playerAt(p) + 1}`;
@@ -759,7 +761,7 @@ export class Game extends MatchFlow {
   /** The ids of the ships people fly here (not the computer's): a local pause shows them even when cloaked. */
   playersShips(): ReadonlySet<number> {
     const people = this.people();
-    return new Set(this.world?.ships.filter((_, i) => people.includes(i)).map((s) => s.id));
+    return new Set(this.world?.ships.filter((_, i) => people.includes(shipNumber(i))).map((s) => s.id));
   }
 
   /** The page is out of sight: another tab or app is in front, or the phone sleeps. */
@@ -791,7 +793,7 @@ export class Game extends MatchFlow {
   }
 
   /** Where this player's ship is on the screen: the countdown's numbers come out of it. Null until it has been drawn, or once it is lost. */
-  launchSpot(player: number): Spot | null {
+  launchSpot(player: ShipNumber): Spot | null {
     const ship = this.world?.ships[player];
     return ship?.alive && this.rendering ? this.renderer.spotOf(ship) : null;
   }
@@ -1363,7 +1365,7 @@ export class Game extends MatchFlow {
     if (this.online && !this.online.closed) this.online.note('left', { reason: 'page-closed' });
     if (!kept) this.lobby.givesUp('page-closed');
     if (!this.online || this.online.gauntlet.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
-    if (this.online.me >= 1 && this.online.inMatch) {
+    if (this.online.isGuest && this.online.inMatch) {
       this.online.close(true);
       if (kept) this.leaveOnline({ keepInvite: true });
       return;

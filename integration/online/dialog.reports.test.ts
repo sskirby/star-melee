@@ -7,7 +7,6 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import { connection, type RoomLink } from '../../unit/src/online/room.ts';
 import { FakePeer } from '../../unit/src/online/fakes/peerjs.ts';
 import { takeRoomToReopen, type RoomToReopen } from '../../src/match/choices.ts';
-import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { Game } from '../../src/app/main.ts';
 import { newId } from '../../src/maths/util.ts';
 import {
@@ -27,10 +26,11 @@ import {
   stepsOf,
   reloaded,
 } from './dialog.set-up.ts';
+import { BOTH_PLAYERS, HOST, PLAYER_2, SPECTATOR } from '../../src/config/players.ts';
 
 test('an online message that comes out of turn is logged, once, with who got it and where their game stood', async () => {
   const p = await openGame(),
-    { says } = connected(p, 1);
+    { says } = connected(p, PLAYER_2);
   for (let i = 0; i < 3; i++) says({ type: 'duel', k: 0, crew: [3, 0] });
   await settle();
   assert.deepEqual(logs, [
@@ -247,7 +247,7 @@ test('a guest on the way to another room does not tell of it as the last one', a
   assert.equal(p.game.onlineLog.room, null);
 });
 
-for (const me of [0, 1])
+for (const me of BOTH_PLAYERS)
   test(`a page that the browser keeps for Back tells once that player ${me} left`, async () => {
     const p = await openGame(),
       steps = stepsOf(p);
@@ -259,7 +259,7 @@ for (const me of [0, 1])
 test('a page that closes in an online game says so', async () => {
   const p = await openGame(),
     steps = stepsOf(p);
-  connected(p, 0);
+  connected(p, HOST);
   p.leave();
   assert.deepEqual(steps, [['left', 'page-closed']]);
 });
@@ -326,7 +326,7 @@ const linkError = (l: RoomLink, kind: string) => (l as RoomLink & { onError(kind
 
 test('an error on a connection in use is reported, once for each kind, with who had it: a dropped connection in the logs', async () => {
   const p = await openGame(),
-    { link } = connected(p, 0),
+    { link } = connected(p, HOST),
     [watcher] = connection();
   p.game.online!.addSpectator(watcher);
   for (let i = 0; i < 3; i++) linkError(link, 'message-too-big');
@@ -355,7 +355,7 @@ test('an error on a connection in use is reported, once for each kind, with who 
 
 test('a connection that closes after a goodbye is not counted', async () => {
   const p = await openGame(),
-    { link, says } = connected(p, 1);
+    { link, says } = connected(p, PLAYER_2);
   says({ type: 'bye' });
   link.onClose();
   assert.equal(p.text('toast'), 'Your opponent left the game.');
@@ -364,14 +364,14 @@ test('a connection that closes after a goodbye is not counted', async () => {
 
 test('a connection that closes with no goodbye is counted', async () => {
   const p = await openGame();
-  connected(p, 1).link.onClose();
+  connected(p, PLAYER_2).link.onClose();
   assert.equal(p.text('toast'), 'Lost the connection to your opponent.');
   assert.deepEqual(counted, ['online/closed/join']);
 });
 
 test('two releases that meet once the two have played are counted as outdated, not as a failed join', async () => {
   const p = await openGame(),
-    { says } = connected(p, 1);
+    { says } = connected(p, PLAYER_2);
   p.game.online!.mixed = { id: 'other', at: 0 }; // as after coming back to a match with another release
   says({ type: 'bye', outdated: true });
   await settle();
@@ -384,8 +384,8 @@ async function metOlderAndNewer() {
   const p = await openGame(),
     { game } = p;
   game.release = { id: 'this', at: 1 };
-  connected(p, 1).says(hello(game, { release: { id: 'other', at: 2 }, config: 'x' }));
-  connected(p, 1).says(hello(game, { release: { id: 'other', at: 0 }, config: 'x' }));
+  connected(p, PLAYER_2).says(hello(game, { release: { id: 'other', at: 2 }, config: 'x' }));
+  connected(p, PLAYER_2).says(hello(game, { release: { id: 'other', at: 0 }, config: 'x' }));
   await settle();
 }
 

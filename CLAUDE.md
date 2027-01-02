@@ -204,7 +204,9 @@ in class names. It says what to write instead, and `--fix` does the simple ones.
 
 - **Angles** (`src/maths/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
 - **Moving bodies** (`src/sim/space/motion.ts`): `turnToward`, `kick`...
-- **The side of a ship or of anything else** (`src/sim/world/sides.ts`): a `Side`, compared with `OURS`, `THEIRS`, `BLUE_TEAM`, `ORANGE_TEAM` or `NO_SIDE`, never with 0, 1 or -1, and never by its truth (`if (side)`).
+- **The side of a ship or of anything else** (`src/sim/world/sides.ts`): a `Side`, compared with `OURS`, `THEIRS`, `BLUE_TEAM`, `ORANGE_TEAM` or `NO_SIDE`, never with 0, 1 or -1, and never by its truth (`if (side)`). `mise run lint` finds those by the name of the value, here and for players.
+- **Who plays** (`src/config/players.ts`): a `PlayerNumber`, compared with `PLAYER_1`, `PLAYER_2`, `HOST` or `SPECTATOR`, and the other one is `otherPlayer(p)`. Ask an online game `isHost`, `isGuest` or `watching`, and the menu `decides`: offline or the host.
+- **Which ship of a fight** (`src/sim/world/seats.ts`): a `ShipNumber`, its place in any list that has one for each ship. Who flies it: `playerAt(ship)`. A player starts in `shipOf(player)`, and may take over another.
 - **Distances and positions** (`world.arena`, `src/sim/space/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
@@ -250,7 +252,7 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/` or from `tools/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint/lint.ts`).
-  Also words that have given way to another (`tools/lint/retired-words.ts`), functions above the only one that uses them (`tools/lint/callers-first.ts`; not in tests), a bare `true`, `false` or `null` among arguments (`tools/lint/bare-flags.ts`; not in tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
+  Also words that have given way to another (`tools/lint/retired-words.ts`), functions above the only one that uses them (`tools/lint/callers-first.ts`; not in tests), a bare `true`, `false` or `null` among arguments (`tools/lint/bare-flags.ts`; not in tests), a side or a player compared with a bare number (`tools/lint/bare-numbers.ts`; not in browser tests), files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else,
   more than six parameters (but in models and textures) and a function of more than 60 lines (but in tests, models and textures).
 - `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
   It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.

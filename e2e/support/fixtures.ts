@@ -5,6 +5,7 @@ import { chanceSeed } from '../../unit/support/chance-seed.ts';
 import { exportTweaks } from '../../src/config/tweaks.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 export { expect };
 
@@ -353,7 +354,7 @@ export async function destroy(page: Page, ship: number, { frames = 200 }: { fram
 export const goOnline = (page: Page, me = 0, code = 'TEST'): Promise<void> =>
   page.evaluate(
     ({ me, code }) => {
-      window.starMelee.connectOnline(window.silentLink(), me, code);
+      window.starMelee.connectOnline(window.silentLink(), me as PlayerNumber, code);
     },
     { me, code },
   );
