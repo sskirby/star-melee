@@ -137,7 +137,10 @@ test('a signature counts once a gauntlet can offer it, and the rest of the campa
 // (One test, as above.)
 test('a mission counts once a gauntlet has a map, and so do the flagship and the gate of the campaign', () => {
   const missions = (seconds: number, name = 'A', tow = 1) => ({
-    'config/missions.json': { list: [{ id: 'storm', name, text: name, foe: name, seconds }], goals: { tow } },
+    'config/missions.json': {
+      list: [{ id: 'storm', name, text: name, foe: name, playedBy: name, seconds }],
+      goals: { tow },
+    },
   });
   const campaign = (hp: number, places = 1) => ({ 'config/campaign.json': { flagship: { hp }, places } });
   commit({ ...missions(1), ...campaign(1) });
@@ -148,11 +151,12 @@ test('a mission counts once a gauntlet has a map, and so do the flagship and the
   );
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3, missions: [] } }), 1);
   assert.equal(adds(missions(3)), 1);
-  assert.equal(adds(missions(3, 'B')), 0, 'its name and words');
+  assert.equal(adds(missions(3, 'B')), 0, 'its name, its words and who can pick it');
   assert.equal(adds(missions(3, 'B', 2)), 0, 'the goals of a melee');
   assert.equal(adds(campaign(3)), 1);
   assert.equal(adds(campaign(3, 2)), 0, "the galaxy's places");
   assert.equal(adds({ 'src/gauntlet/gauntlet-map.ts': 'y' }), 1);
+  assert.equal(adds({ 'src/fight-setup/mission-plans.ts': 'x' }), 1, 'what makes a fight of a mission');
 });
 
 /** The files of code that count, at their places before src/ had directories, and now. */

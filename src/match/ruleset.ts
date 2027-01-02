@@ -45,7 +45,7 @@ export const sameRules = (a: Ruleset, b: Ruleset): boolean => fingerprintOf(a) =
 /** Is anything tweaked that every fight goes by, or the gauntlet? */
 export const fightsAreTweaked = ({ files }: Ruleset): boolean => countFightFiles(files) > 0;
 
-/** Is anything tweaked that the missions and goals of a melee go by? That includes what every fight does. */
+/** Is anything tweaked that the missions of a melee or a gauntlet go by? That includes what every fight does. */
 export const missionsAreTweaked = (ruleset: Ruleset): boolean =>
   fightsAreTweaked(ruleset) || tweaksMissions(ruleset.files);
 

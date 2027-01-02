@@ -22,7 +22,17 @@ export function fieldHelp(file: string, path: (string | number)[], value: Json):
   const docs = Object.hasOwn(FILE_DOCS, file) ? FILE_DOCS[file] : null;
   if (isShipFile(file)) return path.length ? shipHelp(path, value) : { field: file, doc: SHIP_ABOUT };
   if (!docs) return null;
+  if (file === GAUNTLET && path[0] === 'missions' && path[2] === 'tasks' && path.length > 3) return taskHelp(path);
   return path.length ? describeField(docs, path) : { field: file, doc: docs.about };
+}
+
+const GAUNTLET = 'config/gauntlet.json',
+  MISSIONS = 'config/missions.json';
+
+/** What the gauntlet has in place of a task's numbers, which are described where the mission is. */
+function taskHelp(path: (string | number)[]): FieldHelp | null {
+  const help = describeField(FILE_DOCS[MISSIONS], ['list', ...path.slice(1)]);
+  return help && { ...help, field: help.field.replace(/^list/, 'missions') };
 }
 
 const isShipFile = (file: string) => /^config\/ships\/(?!index\.json$)[^/]+\.json$/.test(file);

@@ -287,23 +287,25 @@ function missionResult(g: Game, world: World, facts: ResultFacts): Result {
   const watching = !g.playersHere().length,
     who = watching ? 'They' : 'You';
   if (isDone(world)) {
+    const beaten = 'The enemies are beaten';
     const done: Record<MissionKind, string> = {
       flagship: 'The flagship is destroyed',
       monster: `${mission.name} is dead`,
       protect: 'The ship got away safely',
       holdOut: `${who} held out`,
       storm: `${who} rode out the storm`,
-      convoy: 'The convoy is stopped',
-      tugOfWar: 'The wrecks are towed in',
-      towJob: 'The wrecks are saved',
-      fight: 'The enemies are beaten',
+      convoy: facts.goalResult ?? beaten,
+      tugOfWar: facts.goalResult ?? beaten,
+      towJob: facts.goalResult ?? beaten,
+      fight: beaten,
     };
     return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kindOf(mission)]}, with ${left}` };
   }
+  const lost = facts.wardLost ? 'The ship was destroyed' : facts.goalResult;
   return {
     title: 'Mission failed',
     color: g.config.game.render.teamColors.orange[0],
-    sub: facts.wardLost ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.`,
+    sub: lost ? `${lost}. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.`,
   };
 }
 

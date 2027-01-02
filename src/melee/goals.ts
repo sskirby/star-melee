@@ -14,14 +14,15 @@ import {
 } from '../fight-setup/mission-plans.ts';
 import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side, TEAM_NAMES } from '../sim/world/sides.ts';
 import { isDecidedOrEnding, toGetAway } from '../sim/world/task.ts';
+import { TEAM_MISSIONS } from '../config/mission-rules.ts';
 import { taskKindOf, type TaskKind } from '../sim/tasks/tasks.ts';
 import { towedIn, towerOf } from '../sim/tasks/wreck.ts';
 import type { World } from '../sim/world/world.ts';
 import type { MissionConfig, MissionsConfig, MissionTasks } from '../config/mission-types.ts';
 import type { ShipConfig } from '../config/types.ts';
 
-/** The last team flying wins, or the mission with this id. (Only these: the usage service takes no other word.) */
-export const GOAL_KINDS = ['last', 'tug', 'convoy', 'tow'] as const;
+/** The last team flying wins, or the mission with this id. */
+export const GOAL_KINDS = ['last', ...TEAM_MISSIONS] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
 
 /** What two teams fight about, and which of them (its side) attacks, if they have different things to do (`hasAttackers`). */
@@ -86,8 +87,8 @@ function introOf({ tugOfWar, convoy, towJob }: MissionTasks, attackers: Side): s
 
 /** Does one team attack in it, and the other defend? */
 export function hasAttackers(missions: Missions, kind: GoalKind): boolean {
-  const mission = missionOfGoal(missions, kind);
-  return !!mission && Object.keys(mission.tasks).some((task) => task !== 'tugOfWar');
+  const { convoy, towJob } = missionOfGoal(missions, kind)?.tasks ?? {};
+  return !!(convoy || towJob);
 }
 
 /** How a fight over this goal went, for the reports. */

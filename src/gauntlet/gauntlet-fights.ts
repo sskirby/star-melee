@@ -5,7 +5,7 @@
 
 import type { Stop } from './gauntlet-map.ts';
 import { missionPlans, rolesAgainstComputer } from '../fight-setup/mission-plans.ts';
-import { bringsEnemies, type MissionWithEnemies } from '../config/mission-rules.ts';
+import { bringsEnemies, changedTasks, type MissionWithEnemies } from '../config/mission-rules.ts';
 import { fightOfMission, missionRules } from '../fight-setup/missions.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
@@ -14,7 +14,6 @@ import { SKILLS } from '../config/skill.ts';
 import type { Config, FittedShip, GauntletMission, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 import type { MissionConfig } from '../config/mission-types.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
-import { deepMerge } from '../maths/util.ts';
 import { OURS, THEIRS } from '../sim/world/sides.ts';
 
 export type StopRules = Pick<Config, 'ships' | 'gauntlet' | 'campaign' | 'missions'>;
@@ -46,7 +45,7 @@ export function missionAt(
     mission && {
       ...mission,
       name: name ?? mission.name,
-      tasks: deepMerge(mission.tasks, tasks),
+      tasks: changedTasks(mission.tasks, tasks),
       ...(mission.levels && { levels: mission.levels.map((l) => ({ ...l, ...levels })) }),
     }
   );

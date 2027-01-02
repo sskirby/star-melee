@@ -210,7 +210,7 @@ for (const [what, file, tweak] of [
     r.host.seating.setSides('pve');
     r.settle();
     assert.deepEqual([r.guest.ruleset.from, r.guest.fightTweaked, r.host.fightTweaked], ['host', 'yes', 'yes']);
-    assert.equal(r.guest.coop.keepsRuns, true); // (no gauntlet goes by them)
+    assert.equal(r.guest.coop.keepsRuns, false); // (a gauntlet goes by them too)
   });
 }
 

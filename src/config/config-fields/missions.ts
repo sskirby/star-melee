@@ -39,6 +39,7 @@ export const MISSIONS_DOCS: FileDocs = {
     'list[].tasks.holdOut.seconds': 'How long to last, in seconds.',
     'list[].tasks.holdOut.toTheEnd':
       'true: it goes on until the time is up, even with no enemy left. Otherwise it is also won by beating them all.',
+    'list[].tasks.holdOut.exit': 'true: once the time is up a gate opens, and it still has to be reached.',
     'list[].arena': 'What is special about the arena.',
     'list[].arena.body': 'What is in the middle: "planet", "star" or "blackHole". Any of them if left out.',
     'list[].arena.shower': 'The rocks fly in from outside, all one way.',

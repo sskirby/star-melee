@@ -14,7 +14,7 @@ export interface ResultFacts {
   crewLeft: readonly number[];
   /** By player and place in their fleet: whether that ship is lost. */
   isLost: readonly (readonly boolean[])[];
-  /** Why it ended as it did, if it was the goal of two teams that decided it. */
+  /** Why it ended as it did, if it was a wreck or a convoy that decided it. */
   goalResult: string | null;
   /** The ship to protect was destroyed. */
   wardLost: boolean;

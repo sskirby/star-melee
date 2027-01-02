@@ -136,6 +136,18 @@ test('a mission of the melee is counted apart from a melee of two teams', async 
   assert.equal(counted[0], 'match/melee-pve/vs-ai');
 });
 
+test('beating the flagship is counted by that name', async () => {
+  const p = await openGame(),
+    { game } = p;
+  game.setMode('melee');
+  game.seating.setSides('pve');
+  game.seating.setMission({ id: 'flagship', level: 'easy' });
+  game.startMatch({ seed: 5 });
+  lose(game.world!, THEIRS);
+  p.tickUntil(() => game.state === 'over', 600);
+  assert.ok(counted.includes('mission/flagship/easy/won'), counted.join());
+});
+
 for (const [won, how] of [
   [true, 'won'],
   [false, 'lost'],
@@ -348,6 +360,12 @@ test('an online match is reported with how its connection held up', async () => 
   net.measured(42, 50);
   const { attributes } = await reportedOf(net);
   assert.deepEqual([attributes.online_ping_ms, attributes.online_delay_ms], [42, 50]);
+});
+
+test('a gauntlet under tweaked missions is reported as tweaked, and its runs are not kept', async () => {
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 20 } } } });
+  game.setMode('gauntlet');
+  assert.deepEqual([game.fightTweaked, game.gauntlet.keepsRuns], ['yes', false]);
 });
 
 test("a fight under tweaked campaign rules is reported as tweaked, a duel beside them isn't", async () => {

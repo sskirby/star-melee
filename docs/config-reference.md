@@ -776,15 +776,7 @@ The gauntlet: one player finds a way for one ship over a map of ever stronger co
 | `missions[].name` | What it is called here, if not as in missions.json. |
 | `missions[].worth` | What it is worth, as the balance score of a ship is in a fight (points). |
 | `missions[].tasks` | The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs. |
-| `missions[].tasks.tugOfWar` | A tug of war. |
-| `missions[].tasks.tugOfWar.wrecks` | How many wrecks a side has to tow through its gate to win. |
-| `missions[].tasks.convoy` | A convoy to stop. |
-| `missions[].tasks.convoy.transports` | How many transports come. |
-| `missions[].tasks.convoy.stop` | How many of them have to be stopped. Beating the escort does it too. |
-| `missions[].tasks.holdOut` | A time to last. |
-| `missions[].tasks.holdOut.seconds` | How long it lasts. |
-| `missions[].tasks.holdOut.toTheEnd` | false: it is also won by beating all the enemies. |
-| `missions[].tasks.holdOut.exit` | true: once the time is up a gate opens, and it still has to be reached. |
+| `missions[].tasks.*` | The numbers of this task, by the same names as there. It has to be one that the mission has. |
 | `missions[].ships` | How many enemies there are, in place of what the mission has: `one` for one player, and `more` on top for a second. |
 | `missions[].atOnce` | How many of them fight at the same time. |
 | `missions[].rocks` | How many times as many rocks there are. |
@@ -1365,6 +1357,7 @@ The missions: what a fight can be about besides the last one flying. Each is her
 | `list[].tasks.holdOut` | Last for some time. |
 | `list[].tasks.holdOut.seconds` | How long to last, in seconds. |
 | `list[].tasks.holdOut.toTheEnd` | true: it goes on until the time is up, even with no enemy left. Otherwise it is also won by beating them all. |
+| `list[].tasks.holdOut.exit` | true: once the time is up a gate opens, and it still has to be reached. |
 | `list[].arena` | What is special about the arena. |
 | `list[].arena.body` | What is in the middle: "planet", "star" or "blackHole". Any of them if left out. |
 | `list[].arena.shower` | The rocks fly in from outside, all one way. |

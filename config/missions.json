@@ -38,7 +38,7 @@
     {
       "id": "hold-out", "name": "Hold out", "playedBy": "pve", "foe": "Raider", "score": [14, 22],
       "text": "Last 60 seconds while enemies keep coming.",
-      "tasks": { "holdOut": { "seconds": 60, "toTheEnd": true } },
+      "tasks": { "holdOut": { "seconds": 60, "toTheEnd": true, "exit": false } },
       "first": 0,
       "every": 8,
       "levels": [

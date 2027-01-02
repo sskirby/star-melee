@@ -2,7 +2,7 @@
 // pointed out, but can be played with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertRefused, harmless, load } from './schema.set-up.ts';
+import { assertPointsOut, assertRefused, harmless, load } from './schema.set-up.ts';
 
 /** The game's config as shipped. */
 const shipped = load({});
@@ -21,6 +21,11 @@ const shipped = load({});
   const mission = (id: string) => list.find((m) => m.id === id)!;
   /** Only this mission, with this in place of what it has, and one that can be picked in any case. */
   const only = (id: string, change: object) => ({ list: [{ ...mission(id), ...change }, mission('flagship')] });
+  /** The enemies that this mission brings. */
+  const brought = (id: string) => {
+    const { levels, foe, score } = mission(id);
+    return { levels, foe, score };
+  };
   /** The same, without one of its fields. */
   const without = (id: string, field: string) => ({
     list: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field)), mission('flagship')],
@@ -89,5 +94,67 @@ const shipped = load({});
     'a ship to protect that is not in the list',
     { wards: { ship: 'raft' } },
     'wards.ship is "raft", which is not a ship in the ship list',
+  );
+
+  for (const [what, tasks, line] of [
+    [
+      'a ship of its own to protect',
+      { ward: { ship: 'raft' }, holdOut: { seconds: 9, toTheEnd: true } },
+      'ward.ship is "raft"',
+    ],
+    [
+      'a line of its own that snaps',
+      { tugOfWar: { wrecks: 1, wreck: { snaps: 5 } } },
+      'tugOfWar.wreck.snaps (5) must be more than',
+    ],
+    [
+      'how much its transports take in the wrong place',
+      { convoy: { transports: 3, stop: 2, hp: { one: 8, more: 8 }, transport: { hp: 5 } } },
+      'convoy.transport.hp does nothing: it is tasks.convoy.hp that counts',
+    ],
+  ] as const)
+    test(`the missions point out ${what}`, () =>
+      assertPointsOut({ [MISSIONS]: only('storm', { tasks }), ...NO_MAP }, `${MISSIONS}: list[0].tasks.${line}`));
+  says(
+    'a mission for two teams that they can not pick yet',
+    only('tug', { id: 'race' }),
+    'list[0].playedBy is "teams", but for now two teams can only pick tug, convoy, tow',
+  );
+  says(
+    'a time to last in a mission for two teams',
+    only('tug', { tasks: { holdOut: { seconds: 60 } } }),
+    'list[0].tasks.holdOut is not for two teams: nothing tells them about it',
+  );
+  says(
+    'a monster beside the flagship',
+    only('kraken', { flagship: true }),
+    'list[0].monster does nothing beside flagship: a mission has one huge ship',
+  );
+  says(
+    'a convoy that nobody guards',
+    only('convoy', { ...brought('jump-ship'), playedBy: 'pve' }),
+    'list[0].levels have one without ships for one player, whose fight is over at once',
+  );
+  /** What is said of a gauntlet that has this in place of a mission's own. */
+  const gauntletSays = (what: string, change: object, ...lines: string[]) =>
+    test(`the gauntlet points out ${what}`, () =>
+      assert.equal(
+        harmless({ 'config/gauntlet.json': { missions: [{ worth: 9, ...change }] } }),
+        lines.map((line) => `config/gauntlet.json: missions[0].${line}`).join('\n'),
+      ));
+  gauntletSays(
+    'numbers for a task that the mission has not got',
+    { id: 'storm', tasks: { convoy: { stop: 2 } } },
+    'tasks.convoy does nothing, as "storm" has no such task',
+  );
+  gauntletSays(
+    'enemies for a mission that brings none',
+    { id: 'tug', ships: { one: 1, more: 1 } },
+    'ships does nothing, as "tug" has no `levels`',
+  );
+  gauntletSays(
+    'more transports to stop than it has come',
+    { id: 'convoy', tasks: { convoy: { stop: 9 } } },
+    'tasks.convoy.stop (9) is more than tasks.convoy.transports (5), so the attackers have to stop them all',
   );
 }

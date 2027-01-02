@@ -9,7 +9,9 @@ import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-ha
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
 import { pve, toTheEnd } from '../support/melee-game.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
-import { BLUE_TEAM, ORANGE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { towIn } from '../../unit/src/melee/goals.set-up.ts';
+import { run, unhurt } from '../../unit/src/sim/arena.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 import { PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
@@ -54,6 +56,11 @@ test('PvE has everyone on one team, beside the missions', async () => {
     'Hold out',
     'Ride out the storm',
   );
+});
+
+test('the missions of two teams are not among those of PvE', async () => {
+  const { p } = await pve();
+  assert.equal(p.all('data-mission="').length, 5);
 });
 
 test('nobody can change sides in PvE', async () => {
@@ -353,6 +360,47 @@ for (const [id, says] of [
     f.p.assertSays('over', 'Mission complete!', says);
   });
 }
+
+/** A mission of two teams is one against the computer as well, with enemies, and is flown by everyone. */
+async function flownTogether(id: string) {
+  const { p, game } = await pve(),
+    { list } = game.config.missions,
+    { levels, foe, score } = list.find((m) => m.id === 'hold-out')!;
+  Object.assign(list.find((m) => m.id === id)!, { playedBy: 'both', levels, foe, score });
+  game.seating.setMission({ id });
+  game.startMatch({ seed: 5 });
+  unhurt(game.world!.ships);
+  return { p, game, w: game.world! };
+}
+/** So many wrecks go through the gate of this side. */
+function towAll(w: Fight, side: Side, wrecks: number): void {
+  for (let i = 0; i < wrecks; i++) {
+    w.step([]);
+    run(w, 8);
+    towIn(w, side);
+  }
+}
+
+test('a tug of war against the computer that is won says how', async () => {
+  const f = await flownTogether('tug');
+  towAll(f.w, OURS, 2);
+  toTheEnd(f);
+  f.p.assertSays('over', 'Mission complete!', '2 wrecks towed in, against 0, with');
+});
+
+test('a tug of war against the computer that is lost says how', async () => {
+  const f = await flownTogether('tug');
+  towAll(f.w, THEIRS, 2);
+  toTheEnd(f);
+  f.p.assertSays('over', 'Mission failed', '2 wrecks towed in, against 0.');
+});
+
+test('a tug of war against the computer that is won by beating everyone says so', async () => {
+  const f = await flownTogether('tug');
+  lose(f.w, THEIRS);
+  toTheEnd(f);
+  f.p.assertSays('over', 'Mission complete!', 'The enemies are beaten');
+});
 
 test('the enemies who never came are not listed after a hold-out', async () => {
   const f = await flown('hold-out');

@@ -156,7 +156,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
   and its turn in `Fight`. What is told over the fight: `TOLD` (`src/melee/goals.ts`) for a goal of a melee, and `TO_DO` (`src/campaign/fight-words.ts`) nearly anywhere else. Then how a mission has it: its numbers in `MissionTasks`
   (`src/config/mission-types.ts`), and the plan that they make in `missionPlans` (`src/fight-setup/mission-plans.ts`). A fight of the campaign is still set up by itself, in `specialRules` (`src/campaign/campaign-fight.ts`; how it went: `TASK_RESULTS` in `src/campaign/fight-result.ts`).
 - **Mission:** an entry in `config/missions.json`, with its tasks and their numbers, for a melee as its `playedBy` says. The gauntlet names those it has, with the numbers it has differently, in `missions` of `config/gauntlet.json`.
-  A mission of two teams also needs its id in `GOAL_KINDS` (`src/melee/goals.ts`), and the usage service has to know that word first (`services/usage/README.md`).
+  A mission of two teams also needs its id in `TEAM_MISSIONS` (`src/config/mission-rules.ts`), and the usage service has to know that word first (`services/usage/README.md`).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/render/models/hulls/index.ts`, with the parts in `src/render/models/parts.ts` and the curved shapes in `src/render/models/shapes.ts`.
 - **Test:** `unit/`, `integration/` or `e2e/`, by the rules under "Where tests go" below.

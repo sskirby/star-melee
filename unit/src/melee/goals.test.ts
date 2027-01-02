@@ -7,7 +7,7 @@ import { readJson } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { missionRules } from '../../../src/fight-setup/missions.ts';
 import type { MissionTasks } from '../../../src/config/mission-types.ts';
-import { goalFight, goalIntro, goalKinds, goalText, type GoalChoice } from '../../../src/melee/goals.ts';
+import { goalFight, goalIntro, goalKinds, goalText, hasAttackers, type GoalChoice } from '../../../src/melee/goals.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { damageTransport } from '../../../src/sim/tasks/convoy.ts';
@@ -437,4 +437,18 @@ test('nothing stands over a fight that is decided', () => {
   const w = fight(CONVOY);
   for (let i = 0; i < 3; i++) stopOne(w);
   assert.equal(goalText(w, BLUE_TEAM, [0]), '');
+});
+
+for (const [kind, has] of [
+  ['last', false],
+  ['tug', false],
+  ['convoy', true],
+  ['tow', true],
+] as const)
+  test(`one team ${has ? 'attacks' : 'does the same as the other'} in: ${kind}`, () =>
+    assert.equal(hasAttackers(missions, kind), has));
+
+test('a note among the tasks of a tug of war makes nobody the attacker', () => {
+  const tasks = { ...missions.list.find((m) => m.id === 'tug')!.tasks, _note: 'two wrecks' };
+  assert.equal(hasAttackers({ list: [{ ...missions.list[0], id: 'tug', playedBy: 'teams', tasks }] }, 'tug'), false);
 });

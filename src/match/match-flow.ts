@@ -432,7 +432,7 @@ export abstract class MatchFlow {
     } = this;
     return fightsAreTweaked(ruleset) ||
       (mode === 'campaign' && campaignIsTweaked(ruleset)) ||
-      ((inMission || hasGoal) && missionsAreTweaked(ruleset))
+      ((mode === 'gauntlet' || inMission || hasGoal) && missionsAreTweaked(ruleset))
       ? 'yes'
       : 'no';
   }

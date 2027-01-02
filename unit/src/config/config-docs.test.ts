@@ -138,6 +138,22 @@ test('a key in a fixed section that has no such setting is flagged', () => {
   assert.equal(field, 'render.quality.medium');
 });
 
+for (const [file, path, says] of [
+  ['config/gauntlet.json', ['missions', 0, 'tasks', 'convoy', 'hp', 'one'], 'attackers'],
+  ['config/gauntlet.json', ['missions', 2, 'tasks', 'ward', 'hp'], 'A ship to protect'],
+  ['config/gauntlet.json', ['missions', 0, 'tasks', 'towJob', 'wrecks'], 'wrecks fall'],
+  ['config/missions.json', ['list', 2, 'tasks', 'holdOut', 'exit'], 'gate opens'],
+  ['config/gauntlet.json', ['missions', 0, 'tasks', 'convoy', 'nonsense'], 'ignores it'],
+] as const)
+  test(`the editor explains ${path.join('.')} of ${file}: ${says}`, () => assertSays(at(file, [...path]).doc, says));
+
+test('a number of a task in the gauntlet is explained under its own path', () => {
+  assert.equal(
+    at('config/gauntlet.json', ['missions', 1, 'tasks', 'tugOfWar', 'wrecks']).field,
+    'missions[1].tasks.tugOfWar.wrecks',
+  );
+});
+
 // What the code does at the edges, and the descriptions have to say.
 for (const [file, field, ...words] of [
   ['config/game.json', 'centralBody.slingshot.radiusMultiplier', '1 or less = off'], // world.ts slingshotMultiplier

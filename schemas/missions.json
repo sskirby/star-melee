@@ -384,9 +384,6 @@
       "radius": {
        "$ref": "#/definitions/Positive"
       },
-      "hp": {
-       "$ref": "#/definitions/Positive"
-      },
       "speed": {
        "$ref": "#/definitions/Positive"
       },
@@ -404,7 +401,7 @@
       }
      },
      "additionalProperties": false,
-     "description": "In place of `convoys`.",
+     "description": "In place of `convoys`, but for `hp`, which is above.",
      "patternProperties": {
       "^_": {}
      }

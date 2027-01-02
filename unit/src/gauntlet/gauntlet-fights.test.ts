@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { missionAt } from '../../../src/gauntlet/gauntlet-fights.ts';
+import { missionAt, stopFight } from '../../../src/gauntlet/gauntlet-fights.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const config = loadConfig(readJson);
@@ -26,4 +26,15 @@ test('the numbers of the gauntlet are for the gauntlet only', () => {
 
 test('a mission that is gone is none', () => {
   assert.equal(missionAt(config, { id: 'gone', worth: 1 }), undefined);
+});
+
+test("beating all the enemies wins the gauntlet's hold-out, which goes on to the end elsewhere", () => {
+  const mission = config.gauntlet.missions.find((m) => m.id === 'hold-out')!,
+    ours = [{ ship: config.ships[0], crew: 9 }];
+  const { holdOut } = stopFight(
+    config,
+    { kind: 'mission', mission, y: 0, to: [] },
+    { ours, foes: [], skill: 'easy', hazards: 'normal', seed: 1 },
+  );
+  assert.deepEqual([!!holdOut!.toTheEnd, shared('hold-out').tasks.holdOut!.toTheEnd], [false, true]);
 });

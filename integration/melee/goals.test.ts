@@ -284,12 +284,27 @@ test('tweaked goals count in a fight', async () => {
   assert.equal(game.world!.tug!.spec.mass, 20);
 });
 
-test('a goal whose mission is gone is not on the menu, and the last team wins in its place', async () => {
+/** The tug of war is picked, and then a tweak takes that mission away. */
+async function pickedGoalGone() {
   const { p, game } = await twoTeams(),
     { missions } = game.config;
   game.seating.setGoal({ kind: 'tug' });
   missions.list = missions.list.filter((m) => m.id !== 'tug');
   game.render();
-  assert.deepEqual(buttons(p), ['Last team', 'Convoy', 'Tow job']);
-  assert.deepEqual([game.seating.goal.kind, game.seating.hasGoal], ['last', false]);
+  return { p, game };
+}
+
+test('a goal whose mission is gone is not on the menu', async () => {
+  assert.deepEqual(buttons((await pickedGoalGone()).p), ['Last team', 'Convoy', 'Tow job']);
+});
+
+test('the last team wins a fight for a goal whose mission is gone', async () => {
+  const { game } = await pickedGoalGone();
+  game.startMatch({ seed: 5 });
+  assert.deepEqual([game.world!.wrecks.length, game.melee.goal], [0, null]);
+});
+
+test('a goal whose mission is gone is still remembered, for when it is back', async () => {
+  const { game } = await pickedGoalGone();
+  assert.equal(game.seating.toRemember.goal?.kind, 'tug');
 });

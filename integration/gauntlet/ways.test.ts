@@ -106,6 +106,26 @@ test('the card of a convoy raid says how many transports to stop', async () => {
   assertStarts(await missionCard('convoy'), 'Convoy raidStop 2 of 3 transports');
 });
 
+for (const [mission, says] of [
+  ['jump-ship', 'Protect the jump shipKeep the rocks off it for 60 seconds'],
+  ['storm', 'Ride out the stormGet through 40 seconds of meteors'],
+  ['hold-out', 'Hold outLast 30 seconds, then fly into the exit gate'],
+])
+  test(`the card of a mission says how long it lasts: ${mission}`, async () => {
+    assertStarts(await missionCard(mission), says);
+  });
+
+test('a mission that a tweak took away is a fight, on its card and while it is flown', async () => {
+  const p = await wonFirst(['ship', 'mission'], { mission: 'convoy' }),
+    { missions } = p.game.config;
+  missions.list = missions.list.filter((m) => m.id !== 'convoy');
+  p.game.gauntlet.choose(1);
+  const at = ways(p).findIndex((w) => w.startsWith('Fight'));
+  assert.notEqual(at, -1);
+  p.game.gauntlet.choose(at);
+  p.assertSays('run-line', 'Stop 2 of 3');
+});
+
 test('the card of a tug of war says where to tow the wreck', async () => {
   assertStarts(await missionCard('tug'), 'Tug of warTow the wreck into your gate, before they tow it into theirs');
 });
