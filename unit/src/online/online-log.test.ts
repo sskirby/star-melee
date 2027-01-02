@@ -4,6 +4,7 @@ import '../../support/chance.ts';
 import { clearReports, counted, errors } from '../telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
 import { SPECTATOR, type NetMessage } from '../../../src/online/protocol.ts';
 import { MOST_STEPS_AN_HOUR, OnlineLog, roleOf, type NotedStep } from '../../../src/online/online-log.ts';
 import { ONLINE_STEP } from '../../../src/telemetry/usage-rows.ts';
@@ -452,7 +453,7 @@ for (const [what, so] of IN_ORDER)
 test("a guest whose config is not the host's after all is told as a connection that failed", async () => {
   const r = await joined();
   r.guest.steps = [];
-  r.guest.online!.useHostTweaks({ type: 'tweaks', files: {}, configVersion: 1, config: 'not-this-one' });
+  r.guest.online!.useHostTweaks({ type: 'tweaks', files: {}, configVersion: CONFIG_VERSION, config: 'not-this-one' });
   assert.deepEqual(steps(r.guest), ['connecting-failed (hello-config)']);
 });
 

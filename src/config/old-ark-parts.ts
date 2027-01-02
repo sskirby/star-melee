@@ -1,4 +1,4 @@
-// What an ark had before its slots and mods came: parts, each bought once. Campaigns and tweaks from then are read by this.
+// What an ark had before its slots and mods came: parts, each bought once. Campaigns from then are read by this.
 
 /** The parts (ids) that an ark could have before there were slots, and what each comes to: a mod, and the level of it that does what the part did. */
 const PARTS: Record<string, [mod: string, level: number]> = {

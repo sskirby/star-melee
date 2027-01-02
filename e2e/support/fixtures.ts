@@ -149,14 +149,14 @@ const addPageHelpers = (page: Page) =>
 /** The page starts with these tweaks saved. */
 const seedTweaks = (page: Page, tweaks: TweakFiles) =>
   page.addInitScript(
-    ([key, files]) => {
+    ([key, saved]) => {
       // Only seed once, so reloads see what the page itself saved.
       if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }));
+        localStorage.setItem(key, saved);
         sessionStorage.setItem('seeded', '1');
       }
     },
-    [TWEAKS_KEY, tweaks] as const,
+    [TWEAKS_KEY, JSON.stringify(exportTweaks(tweaks))] as const,
   );
 
 /**
@@ -178,11 +178,11 @@ export async function hold(page: Page, button: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-/** From every page load: these tweaks are saved in the browser. */
-export const savedBeforeLoad = (page: Page, files: object) =>
+/** From every page load: these tweaks are saved in the browser, in today's format unless another is given. */
+export const savedBeforeLoad = (page: Page, files: object, configVersion?: number) =>
   page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
     TWEAKS_KEY,
-    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0])),
+    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0], configVersion)),
   ] as const);
 
 /**

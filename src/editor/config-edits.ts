@@ -665,7 +665,7 @@ export class ConfigEdits {
   /** What the player should know of an import before playing with it, `files` being the saved tweaks with it added. */
   private importNotes({ warnings }: Imported, files: TweakFiles): string[] {
     const notes: string[] = [];
-    if (warnings.length) notes.push(`These were made for an older config format: ${warnings.join(' ')}`);
+    if (warnings.length) notes.push(warnings.join(' '));
     const before = this.problemsKnown(this.stored()),
       harmless = this.checkTogether(files).filter((problem) => !before.includes(problemText(problem)));
     if (harmless.length) notes.push(`Something in them is not right: ${describeProblems(harmless)}`);

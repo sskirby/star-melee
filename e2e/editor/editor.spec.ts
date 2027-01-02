@@ -21,7 +21,7 @@ import {
 import { holdBack } from '../support/fakes/held-download.ts';
 import { noWebGl } from '../support/fakes/no-webgl.ts';
 import { readFile } from 'node:fs/promises';
-import { CONFIG_VERSION } from '../../src/config/migrations.ts';
+import { CONFIG_VERSION, FIRST_VERSION } from '../../src/config/migrations.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { readJson } from '../../unit/support/read-json.ts';
 
@@ -462,10 +462,15 @@ test('an error in drawing the menu shows the way out, not a blank page', async (
   await expect(page.locator('#btn-fatal-notweaks')).toBeVisible();
 });
 
-test('a message says what an update of old saved tweaks had to drop', async ({ page }) => {
-  await openGame(page, { tweaks: { [TALON]: { primary: { cooldown: 3 }, thurst: 3 } } }); // (saved as version 1)
-  await expect(page.locator('#toast')).toContainText(/cooldown/i);
-  await expect(page.locator('#toast')).toContainText('thurst is not a setting'); // what is wrong with the rest is said too
+test('a message says what is wrong with the saved tweaks', async ({ page }) => {
+  await openGame(page, { tweaks: { [TALON]: { thurst: 3 } } });
+  await expect(page.locator('#toast')).toContainText('thurst is not a setting');
+});
+
+test('a message says that saved tweaks are too old to count', async ({ page }) => {
+  await savedBeforeLoad(page, { [TALON]: { crew: 30 } }, FIRST_VERSION - 1);
+  await openGame(page);
+  await expect(page.locator('#toast')).toContainText('much older version of the game');
 });
 
 test('a browser without WebGL is told so, and its tweaks are not blamed', async ({ page }) => {
@@ -789,7 +794,7 @@ async function expectShownAsText(page: Page, words: string) {
 test('an imported file with script in it is refused, and text is shown as text', async ({ page }) => {
   await openGame(page);
   await toEditor(page);
-  const importEvil = (files: object) => importFile(page, tweaksFile(files, { name: 'evil.json', configVersion: 1 }));
+  const importEvil = (files: object) => importFile(page, tweaksFile(files, { name: 'evil.json' }));
   await importEvil({ [TALON]: { score: XSS } });
   await expect(page.locator('#tweaks .status')).toHaveText(/score must be a number/);
   await importEvil({ 'config/game.json': { render: { playerColors: ['red;}</style><script>', '#fff'] } } });
@@ -797,7 +802,7 @@ test('an imported file with script in it is refused, and text is shown as text',
   expect(await savedTweaks(page)).toBeNull();
 
   // A name with HTML in it is fine, and shows up literally.
-  const named = tweaksFile({ [TALON]: { name: XSS } }, { name: 'named.json', configVersion: 1 });
+  const named = tweaksFile({ [TALON]: { name: XSS } }, { name: 'named.json' });
   await reloadBy(page, () => importFile(page, named));
   await expectShownAsText(page, XSS);
 });

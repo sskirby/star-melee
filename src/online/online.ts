@@ -2085,10 +2085,10 @@ export class OnlineSession {
       // Treat the host's tweaks like an imported file: checked shape, then loaded through the
       // same checks as any config (loadConfig). They are only kept in memory, never saved.
       const checked = checkTweakFiles(sent);
-      if (configVersion !== undefined && !isInt(configVersion)) throw new Error('bad configVersion');
       // A host on an older build may send tweaks in an older format: update them the same way saved ones are.
-      const { files, newer } = migrateTweaks(checked, configVersion ?? 1);
+      const { files, newer, older } = migrateTweaks(checked, configVersion);
       if (newer) throw new Error('tweaks from a newer build');
+      if (older) throw new Error('tweaks of no version, or too old a one');
       const readJson = tweakedReadJson(g.readJson, files);
       // Sound and connection settings stay our own (Game.useGameConfig), whatever the host has.
       const { sound, net } = g.config,

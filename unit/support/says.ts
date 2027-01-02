@@ -11,9 +11,6 @@ function firstMissing(text: string, parts: readonly string[]): string | undefine
   }
 }
 
-/** Whether `text` says each of these, in this order. */
-export const saysInOrder = (text: string, ...parts: string[]): boolean => firstMissing(text, parts) === undefined;
-
 /** What is missing if `text` doesn't say each of these in this order, for the message of a test that fails. */
 export function whatIsMissing(text: string, parts: readonly string[]): string | undefined {
   const missing = firstMissing(text, parts);

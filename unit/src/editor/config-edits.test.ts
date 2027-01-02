@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { ConfigEdits, type ListedFile } from '../../../src/editor/config-edits.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
+import { CONFIG_VERSION, FIRST_VERSION } from '../../../src/config/migrations.ts';
 import { SHIP_LIST, TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
 import { readJson, memoryStorage } from '../../support/helpers.ts';
@@ -682,17 +682,24 @@ test("tweaks that a newer version of the game saved can't be exported here", () 
   assert.equal(b.saved.get(TWEAKS_KEY), newer);
 });
 
-test('importing tweaks from an older version says what they lost, before playing with the rest', async () => {
+test('importing tweaks with keys in them says that those are left out, before playing with the rest', async () => {
   const b = new Browser(),
     tab = b.edit(TALON);
-  // (Version 2 dropped roasts.minSpeed.)
-  await tab.import(exported({ 'config/game.json': { roasts: { minSpeed: 5 } }, [TALON]: { crew: 30 } }, 1));
-  assert.ok(tab.said.startsWith('Imported. These were made for an older config format: '), tab.said);
-  assertSaid(tab, 'minSpeed', 'Press Save & reload to play with them.');
+  await tab.import(exported({ 'config/controls.json': { pause: 'KeyP' }, [TALON]: { crew: 30 } }));
+  assert.ok(tab.said.startsWith('Imported. The keys are picked on the Settings page now'), tab.said);
+  assertSaid(tab, 'Press Save & reload to play with them.');
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
   assert.ok(tab.shown.includes('"crew": 30'), tab.shown);
   tab.saveAndReload();
   assert.equal(ship(b.config(), 'talon_interceptor')?.crew, 30);
+});
+
+test('tweaks that are too old to update are not imported', async () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  await tab.import(exported({ [TALON]: { crew: 30 } }, FIRST_VERSION - 1));
+  assertSaid(tab, 'much older version of the game');
+  assert.deepEqual(b.tweaks(), null);
 });
 
 function opened() {

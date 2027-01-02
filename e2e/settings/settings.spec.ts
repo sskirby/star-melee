@@ -9,7 +9,6 @@ import {
   startMatch,
   stopDrawing,
   togglePause,
-  waitForGame,
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
@@ -86,26 +85,6 @@ test('a player sets their name, the volume and a switch, by mouse and by keys, a
   expect(await pickedShip(page)).toBe(ship);
   await page.locator('#btn-settings-close').click();
   await expect(page.locator('#menu')).toBeVisible();
-});
-
-test('what a player had set in the tweaks is taken over, and stays after a reload', async ({ page }) => {
-  await openGame(page, {
-    tweaks: { 'config/game.json': { render: { showWayOut: false }, roasts: { enabled: false } } },
-  });
-  const off = async (label: string) =>
-    expect(screen(page).getByRole('group', { name: label }).getByRole('button', { name: 'Off' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-  for (const again of [false, true]) {
-    if (again) {
-      await page.reload();
-      await waitForGame(page);
-    }
-    await page.evaluate(() => window.starMelee.openSidePage('settings'));
-    await off('Arrow out of deep gravity');
-    await off('Jokes');
-  }
 });
 
 type Box = { x: number; y: number; width: number; height: number };

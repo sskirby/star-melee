@@ -41,7 +41,7 @@ test('tweaks that will not load are left out, and the page says so', () => {
   assert.ok(page.problem?.startsWith('Your saved tweaks are left out:'), page.problem);
 });
 
-test('old tweaks are left as saved, for the game to update and tell the player about', () => {
+test('old tweaks are left as saved, for the game to clear and tell the player about', () => {
   const { storage, items } = saved({ 'config/game.json': { arena: { width: 4700 } } }, 1);
   const before = [...items.values()];
   pageConfig('', storage);

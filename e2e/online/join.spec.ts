@@ -4,6 +4,7 @@
 import { test, expect, frames, hold, openGame, waitForGame, noPixels, TWEAKS_KEY } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { Peer as PeerType } from 'peerjs';
+import { exportTweaks } from '../../src/config/tweaks.ts';
 import { PROTOCOL_VERSION, SPECTATOR } from '../../src/online/protocol.ts';
 import { fakeLink, goOnlineOverFake, keepsSeats } from '../support/fakes/relay-link.ts';
 import { scriptedPeerJsScript } from '../support/fakes/scripted-peerjs.ts';
@@ -331,25 +332,20 @@ const pageTransition = (page: Page, type: 'pagehide' | 'pageshow') =>
  * The page's `data-marks` gets an x each time those are marked as perhaps to blame for a hang.
  */
 const inAnotherTabWithTweaks = (page: Page) =>
-  page.addInitScript((key) => {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        format: 'star-melee-tweaks',
-        version: 1,
-        configVersion: 1,
-        files: { 'config/game.json': { arena: { width: 3000 } } },
-      }),
-    );
-    window.requestAnimationFrame = () => 0;
-    const { setItem } = Storage.prototype;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'starMelee.starting')
-        document.documentElement.dataset.marks = `${document.documentElement.dataset.marks ?? ''}x`;
-      setItem.call(this, key, value);
-    };
-    Object.defineProperty(document, 'hidden', { get: () => true });
-  }, TWEAKS_KEY);
+  page.addInitScript(
+    ([key, saved]) => {
+      localStorage.setItem(key, saved);
+      window.requestAnimationFrame = () => 0;
+      const { setItem } = Storage.prototype;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'starMelee.starting')
+          document.documentElement.dataset.marks = `${document.documentElement.dataset.marks ?? ''}x`;
+        setItem.call(this, key, value);
+      };
+      Object.defineProperty(document, 'hidden', { get: () => true });
+    },
+    [TWEAKS_KEY, JSON.stringify(exportTweaks({ 'config/game.json': { arena: { width: 3000 } } }))] as const,
+  );
 
 test("only a reload opens an outdated host's room again: not one after Cancel, nor after Back, nor a friend's invite", async ({
   page,

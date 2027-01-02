@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { TweakStore, exportTweaks, parseTweaks } from '../../../src/config/tweaks.ts';
-import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
+import { CONFIG_VERSION, FIRST_VERSION } from '../../../src/config/migrations.ts';
 import { memoryStorage } from '../../support/helpers.ts';
 import { assertFails, TEST_MIGRATIONS } from './tweaks.set-up.ts';
 
@@ -48,7 +48,17 @@ test('saved tweaks that are broken are ignored', () => {
 for (const [what, text, says] of [
   ['that is not JSON', 'nope', 'not valid JSON'],
   ['of something else', '{"a":1}', 'not a Star Melee tweaks export'],
+  [
+    'from when the game had another name',
+    '{"format":"kirby-melee-tweaks","files":{}}',
+    'much older version of the game',
+  ],
   ['with a file outside the config', JSON.stringify(exportTweaks({ '../evil.json': {} })), 'Unexpected file'],
+  [
+    'too old to update',
+    JSON.stringify(exportTweaks({ 'config/game.json': {} }, FIRST_VERSION - 1)),
+    'much older version of the game',
+  ],
   ['of a newer export format', JSON.stringify({ ...exportTweaks({}), version: 99 }), 'newer version'],
   [
     'of a newer export format, laid out another way',
@@ -68,6 +78,7 @@ for (const [what, text, says] of [
 const OLD_TWEAKS = JSON.stringify({
   format: 'star-melee-tweaks',
   version: 1,
+  configVersion: FIRST_VERSION,
   files: { 'config/ships/old.json': { crew: 5 } },
 });
 
@@ -76,10 +87,18 @@ test('TweakStore migrates old saved tweaks once and saves them back', () => {
   const storage = memoryStorage(mem);
   const store = new TweakStore(storage, undefined, TEST_MIGRATIONS);
   assert.deepEqual(store.load(), { 'config/ships/new.json': { crew: 5 } });
-  assert.equal(JSON.parse(mem.get('starMelee.tweaks')!).configVersion, 3);
+  assert.equal(JSON.parse(mem.get('starMelee.tweaks')!).configVersion, FIRST_VERSION + 2);
   assert.deepEqual(parseTweaks(mem.get('starMelee.tweaks')!, TEST_MIGRATIONS).files, {
     'config/ships/new.json': { crew: 5 },
   });
+});
+
+test('saved tweaks that are too old to update are cleared, and the player is told once', () => {
+  const old = exportTweaks({ 'config/game.json': { arena: { width: 5 } } }, FIRST_VERSION - 1),
+    mem = new Map([['starMelee.tweaks', JSON.stringify(old)]]),
+    store = new TweakStore(memoryStorage(mem));
+  assert.deepEqual([store.load(), store.warnings.length, mem.size], [{}, 1, 0]);
+  assert.deepEqual([store.load(), store.warnings], [{}, []]);
 });
 
 /** A browser with `mem` saved, and no room to save anything more. */

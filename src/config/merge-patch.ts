@@ -1,5 +1,5 @@
 // JSON Merge Patches (RFC 7386), the form a player's tweaks are kept in (src/config/tweaks.ts): only the fields that changed, with null
-// meaning "removed". The migrations of old tweaks (src/config/migrations.ts) make them too. Also `sameJson`, for whoever compares two values of JSON.
+// meaning "removed". Also `sameJson`, for whoever compares two values of JSON.
 
 import type { Json } from './types.ts';
 import { isObject } from '../maths/util.ts';
