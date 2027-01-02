@@ -26,7 +26,7 @@ import { shipTrade, tradeShip } from '../../../src/campaign/rival.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import { type Hex, WAY_COUNT } from '../../../src/maths/hex.ts';
 import { shipped, shippedShips, upgrades } from './campaign.set-up.ts';
-import { convoyLeft, convoyOver, crews, endFight, foesWith, noneLeft } from './fight-result.set-up.ts';
+import { convoyLeft, convoyOver, endFight, foesWith } from './fight-result.set-up.ts';
 
 /** One thing that the player can do now. */
 type Deed = () => unknown;
@@ -35,19 +35,24 @@ type Deed = () => unknown;
 type Choice = readonly [kind: number, one: number];
 const picks = fc.array(fc.tuple(fc.nat(999), fc.nat(999)), { minLength: 30, maxLength: 60 });
 
+const RARE_MODS = shipped.arkMods.list.filter((mod) => mod.rare).map((mod) => mod.id);
+
 type CampaignToPlay = typeof anyCampaign extends fc.Arbitrary<infer T> ? T : never;
 /** A new campaign of any kind, and what the player picks in it. */
 export const anyCampaign = fc.record({
   seed: fc.nat(1e6),
   from: fc.constantFrom(...shipped.starts),
   difficulty: fc.constantFrom(...SKILLS),
+  /** A mod that the ark has from the start, or none: hardly any campaign comes by a rare one. */
+  rare: fc.constantFrom(undefined, ...RARE_MODS),
   picks,
 });
 
 /** That campaign as it begins, with metal and crew for whatever there is to buy and build. */
-export function begin({ seed, from, difficulty }: CampaignToPlay): Campaign {
+export function begin({ seed, from, difficulty, rare }: CampaignToPlay): Campaign {
   const c = Campaign.start(shipped, shippedShips, seed, upgrades, { from, difficulty });
   Object.assign(c.state, { metal: 300, crew: 150 });
+  if (rare) c.remake(() => c.state.mods!.push({ id: rare, level: 1 }));
   return c;
 }
 
@@ -57,17 +62,30 @@ export function doOne(c: Campaign, [kind, one]: Choice): string | undefined {
   if (!kinds.length) return undefined;
   const [name, all] = kinds[kind % kinds.length];
   all[one % all.length]();
+  if (!c.fight) c.board(); // (as the game does after each)
   return name;
 }
 
-/** All that the player can do now, by kind. */
+/** What the player can do now, by kind. */
 function deeds(c: Campaign): Record<string, Deed[]> {
-  if (c.canTakeBack) return { 'take the fight back': [() => c.takeBack()], ...onTheMap(c) };
-  return c.state.fight ? { 'end the fight': waysToEnd(c) } : onTheMap(c);
+  if (c.state.fight) return { 'end the fight': waysToEnd(c) };
+  if (c.canTakeBack) return afterDefeat(c);
+  return c.state.over ? {} : onTheMap(c);
 }
 
-const onTheMap = (c: Campaign): Record<string, Deed[]> =>
-  c.state.over ? {} : { ...travels(c), ...work(c), ...purchases(c), ...fleetOrders(c), ...questSteps(c) };
+/** (There is more that the player could do then, but a fight would hardly ever be taken back.) */
+const afterDefeat = (c: Campaign): Record<string, Deed[]> => ({
+  'take the fight back': [() => c.takeBack()],
+  'end the turn': c.state.over ? [] : [() => c.endTurn()],
+});
+
+const onTheMap = (c: Campaign): Record<string, Deed[]> => ({
+  ...travels(c),
+  ...work(c),
+  ...purchases(c),
+  ...fleetOrders(c),
+  ...questSteps(c),
+});
 
 function travels(c: Campaign): Record<string, Deed[]> {
   const { state } = c;
@@ -140,8 +158,15 @@ function fleetOrders(c: Campaign): Record<string, Deed[]> {
   const { fleet, blueprints } = c.state;
   return {
     build: blueprints.map((id) => () => c.build(id)),
-    'fill the ships': fleet.some((ship) => c.shortOf(ship)) ? [() => c.fillAll()] : [],
-    'change who flies': [...fleet.slice(1).map((ship) => () => c.lead(ship)), () => changePilots(c)],
+    'fill the ships': fleet.some((ship) => c.shortOf(ship))
+      ? [() => c.fillAll(), ...fleet.map((ship) => () => c.fill(ship))]
+      : [],
+    'change who flies': [
+      () => changePilots(c),
+      ...fleet.flatMap((ship) =>
+        c.pilots === 2 ? ([0, 1] as const).map((player) => () => c.assign(ship, player)) : [() => c.lead(ship)],
+      ),
+    ],
     improve: c.choices.flatMap(({ id }) =>
       blueprints.filter((ship) => c.canImprove(ship, id)).map((ship) => () => c.improve(ship, id)),
     ),
@@ -175,17 +200,20 @@ function questSteps(c: Campaign): Record<string, Deed[]> {
   };
 }
 
-/** How the fight that is on may end. The flagship always lives, as the campaign would be over. */
+/** How the fight that is on may end: won, lost, left or with its task done. The flagship always lives, as the campaign would be over. */
 function waysToEnd(c: Campaign): Deed[] {
-  const none = foesWith(c, 0),
-    allButOne = none.map((_, i) => (i ? 0 : 1)),
-    few = crews(c).map((crew, i) => (i % 2 ? 0 : Math.min(crew, 2))),
+  const { teamFleets, wayOut } = c.fight!,
+    all = teamFleets[0].map((ship) => ship.aboard ?? ship.crew),
+    few = all.map((crew, i) => (i % 2 ? 0 : Math.min(crew, 2))),
+    none = all.map(() => 0);
+  const theirsGone = foesWith(c, 0),
+    oneOfTheirs = theirsGone.map((_, i) => (i ? 0 : 1)),
     isFinal = c.state.fight === 'flagship';
   return [
-    ...(isFinal ? [] : [() => endFight(c, { theirs: none }), () => endFight(c, { ours: few, theirs: none })]),
-    ...(isFinal ? [] : tasksDone(c).map((task) => () => endFight(c, { ours: few, theirs: allButOne, task }))),
-    () => endFight(c, { ours: few, theirs: allButOne }),
-    () => endFight(c, { ours: noneLeft(c), theirs: allButOne }),
+    ...(isFinal ? [] : [all, few].map((ours) => () => endFight(c, { ours, theirs: theirsGone }))),
+    ...tasksDone(c).map((task) => () => endFight(c, { ours: few, theirs: oneOfTheirs, task })),
+    ...(wayOut ? [() => endFight(c, { ours: few, theirs: oneOfTheirs })] : []),
+    () => endFight(c, { ours: none, theirs: oneOfTheirs }),
   ];
 }
 

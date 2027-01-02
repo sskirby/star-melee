@@ -36,9 +36,9 @@ test('whatever the player does, the ark never owes anything, and no ship has mor
       const c = begin(campaign);
       for (const pick of campaign.picks) {
         const done = doOne(c, pick),
-          { metal, crew, fleet } = c.state;
+          { metal, crew } = c.state;
         assert.ok(metal >= 0 && crew >= 0, `${metal} metal and ${crew} crew after: ${done}`);
-        for (const ship of fleet)
+        for (const ship of c.allShips)
           assert.ok(ship.crew > 0 && ship.crew <= c.builtAs(ship).crew, `${ship.crew} on ${ship.id} after: ${done}`);
       }
     },
