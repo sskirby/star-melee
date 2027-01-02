@@ -669,7 +669,7 @@ The keyboard keys a player has until they pick others on the Settings page's Key
 
 ## `config/sound.json`
 
-Sound effects, synthesized live with Web Audio (only the music is recorded). Preview every sound on the sound board (the link above this file in the editor, or tools/sound-board.html). Browsers only allow audio after a key press or click, so the game is silent until then.
+Sound effects, synthesized live with Web Audio (only the music is recorded). Preview every sound and the music on the sound board (the link above this file in the editor, or tools/sound-board.html). Browsers only allow audio after a key press or click, so the game is silent until then.
 
 | Field | What it does |
 |---|---|

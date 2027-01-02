@@ -1,4 +1,5 @@
 // The sound board (tools/sound-board.html): every recipe of config/sound.json with when the game plays it, a button that plays it here, and one that compares.
+// Above them, the music: music-cards.ts.
 
 import * as sentry from '../../telemetry/sentry.ts';
 import { startErrorReporting } from '../../telemetry/telemetry.ts';
@@ -9,6 +10,10 @@ import { loadConfig } from '../../config/config.ts';
 import { sameJson } from '../../config/merge-patch.ts';
 import { PROTOCOL_VERSION } from '../../online/protocol.ts';
 import { OneAtATime, type Ready } from './one-at-a-time.ts';
+import { element, showWave } from './sound-card.ts';
+import { MusicBar } from './music-bar.ts';
+import { showMusic } from './music-cards.ts';
+import { isFound } from './sound-search.ts';
 import { whenPlayed } from './when-played.ts';
 import { $ } from '../../browser/element.ts';
 import type { SoundSettings } from '../../config/sound-recipe.ts';
@@ -35,6 +40,8 @@ const status = $('#status');
 let ctx: AudioContext | null = null;
 const heard = new OneAtATime();
 let theirs: Sound | null = null;
+/** Every sound's card, and what a search looks through. */
+const cards: { card: HTMLElement; texts: string[] }[] = [];
 
 const { config, problem } = pageConfig(location.search);
 const mine = new Sound({ ...config.sound, enabled: false });
@@ -59,11 +66,11 @@ const ready =
     const buffer = await sound.render(name, { seconds: 1.5, time: 1 });
     return () => {
       const src = new AudioBufferSourceNode(destination.context, { buffer });
-      const gain = new GainNode(destination.context, { gain: sound.cfg.masterVolume ?? 0.5 });
+      const gain = new GainNode(destination.context, { gain: sound.cfg.masterVolume });
       src.connect(gain).connect(destination);
       src.start();
       if (told) status.textContent = told;
-      draw(card.querySelector('canvas')!, buffer);
+      draw(card, buffer);
       return {
         stop: () => src.stop(),
         ended: new Promise((done) => (src.onended = () => done())),
@@ -103,24 +110,10 @@ function loudest100ms(buf: AudioBuffer): number {
   return loud;
 }
 
-function draw(canvas: HTMLCanvasElement, buf: AudioBuffer): void {
-  const w = (canvas.width = canvas.clientWidth * devicePixelRatio),
-    h = (canvas.height = canvas.clientHeight * devicePixelRatio);
-  const g = canvas.getContext('2d')!;
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = '#f2c14e';
-  const d = buf.getChannelData(0),
-    step = Math.max(1, Math.floor(d.length / w));
-  for (let x = 0; x < w; x++) {
-    let m = 0;
-    for (let i = x * step; i < (x + 1) * step && i < d.length; i++) m = Math.max(m, Math.abs(d[i]));
-    const bar = Math.min(1, m) * h;
-    g.fillRect(x, (h - bar) / 2, 1, Math.max(1, bar));
-  }
+function draw(card: HTMLElement, buf: AudioBuffer): void {
+  showWave(card.querySelector('canvas')!, buf);
   const s = stats(buf);
-  canvas
-    .closest('.card')!
-    .querySelector('.stats')!.textContent = `${s.seconds.toFixed(1)} s, peak ${s.peak.toFixed(2)}`;
+  card.querySelector('.stats')!.textContent = `${s.seconds.toFixed(1)} s, peak ${s.peak.toFixed(2)}`;
 }
 
 function build(): void {
@@ -128,9 +121,16 @@ function build(): void {
   const uses: Record<string, string[]> = {};
   for (const [ev, name] of Object.entries(mine.cfg.events)) if (name) (uses[name] ??= []).push(ev);
   const when = whenPlayed(mine, config.ships);
-  for (const name of Object.keys(mine.cfg.sounds)) board.append(soundCard(name, when[name], uses[name] ?? []));
-  status.textContent = problem ?? `${Object.keys(mine.cfg.sounds).length} sounds`;
+  for (const name of Object.keys(mine.cfg.sounds)) {
+    const events = uses[name] ?? [],
+      card = soundCard(name, when[name], events);
+    cards.push({ card, texts: [titleOf(name), when[name], ...events] });
+    board.append(card);
+  }
+  status.textContent = allSounds();
 }
+
+const titleOf = (name: string): string => name + (mine.cfg.sounds[name].loop ? ' (loop)' : '');
 
 /** A sound's card: its name, when it is played and by which events, its wave and its buttons. */
 function soundCard(name: string, when: string, events: readonly string[]): HTMLElement {
@@ -139,7 +139,7 @@ function soundCard(name: string, when: string, events: readonly string[]): HTMLE
     'card flex flex-col rounded-md border border-board-line bg-board-card px-2.5 py-2 [&.playing]:border-board-gold',
   );
   card.dataset.name = name;
-  const title = element('div', 'font-semibold text-board-name', name + (mine.cfg.sounds[name].loop ? ' (loop)' : ''));
+  const title = element('div', 'font-semibold text-board-name', titleOf(name));
   const told = element('div', 'when mt-0.5 text-xs', when);
   const used = element(
     'div',
@@ -195,26 +195,33 @@ const loadOther = async (): Promise<Sound> => {
   return (theirs = new Sound({ ...cfg, enabled: false }));
 };
 
-/** A new element with these classes, and maybe this text. */
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  el.className = className;
-  if (text !== undefined) el.textContent = text;
-  return el;
-}
-
 // (The tweaks, and on the dev server the file, are read as the page loads.)
 $('#reload').addEventListener('click', () => location.reload());
 $('#all').addEventListener('click', () => {
-  const cards = [...board.querySelectorAll<HTMLElement>('.card')];
-  return heard.play(...cards.map((card) => ready(() => mine, card.dataset.name!, card)));
+  const found = cards.filter(({ card }) => !card.hidden);
+  return heard.play(...found.map(({ card }) => ready(() => mine, card.dataset.name!, card)));
 });
 
+/** What the status says of the whole board: how many sounds there are, or what is wrong with the player's tweaks. */
+const allSounds = (): string => problem ?? `${cards.length} sounds`;
+
+/** Leaves only the sounds that the search box finds. */
+function search(text: string): void {
+  for (const { card, texts } of cards) card.hidden = !isFound(text, texts);
+  const found = cards.filter(({ card }) => !card.hidden).length;
+  status.textContent = text.trim() ? `${found || 'None'} of ${cards.length}` : allSounds();
+}
+
 build();
+const music = showMusic($('#music'), mine.cfg, () => (ctx ??= new AudioContext()));
+const bar = new MusicBar($('#bar'), $('#sounds'));
+void music.then(() => bar.makeRoom());
+const searchBox = $<HTMLInputElement>('#search');
+searchBox.addEventListener('input', () => {
+  search(searchBox.value);
+  bar.backToFirstSound();
+});
+addEventListener('pageshow', () => search(searchBox.value)); // (after a reload, or on the way back here, a browser may have filled it in again)
 window.soundBoard = {
   async levels(url) {
     const s = url ? new Sound({ ...((await (await fetch(url)).json()) as SoundSettings), enabled: false }) : mine;

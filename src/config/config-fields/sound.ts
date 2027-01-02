@@ -5,7 +5,7 @@ import type { FileDocs } from './index.ts';
 
 export const SOUND_DOCS: FileDocs = {
   about:
-    'Sound effects, synthesized live with Web Audio (only the music is recorded). Preview every sound on the sound board (the link above this file in the editor, or tools/sound-board.html). Browsers only allow audio after a key press or click, so the game is silent until then.',
+    'Sound effects, synthesized live with Web Audio (only the music is recorded). Preview every sound and the music on the sound board (the link above this file in the editor, or tools/sound-board.html). Browsers only allow audio after a key press or click, so the game is silent until then.',
   fields: {
     enabled: 'false turns all sound off.',
     masterVolume: "Overall volume, 0 to 1, with the player's own volume slider all the way up.",

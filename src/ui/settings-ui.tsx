@@ -108,7 +108,7 @@ const Wrench = () => (
   </svg>
 );
 
-/** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks and the model gallery on a phone. */
+/** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks and the way to the models and sounds on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
 interface RowProps {
@@ -252,7 +252,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
       </p>
       <div className="flex w-[900px] max-w-[calc(96*var(--vw))] shrink-0 gap-3 empty:[display:none] phone:gap-2">
         <Tweaks g={g} />
-        <ModelGallery g={g} />
+        <ModelsAndSounds g={g} />
       </div>
     </SidePage>
   );
@@ -330,18 +330,30 @@ function tweaksNote(g: Game): string {
   return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;
 }
 
-/** The way to the page with every model in the game. Only over the menu and not online, as it leaves the game. */
-const ModelGallery = ({ g }: GameProps) =>
+/** The ways to the pages with every model and every sound in the game. Only over the menu and not online, as they leave the game. */
+const ModelsAndSounds = ({ g }: GameProps) =>
   g.overlay === 'menu' && !g.online ? (
-    <Section title="Model gallery" className={cx(LOW, 'flex-1')}>
-      <Row label="See every model in the game" hint="Ships, drones, planets and more">
-        <a
-          id="gallery-link"
-          href="tools/model-gallery.html"
-          className="rounded-md border border-edge bg-btn px-3 py-1 text-xs whitespace-nowrap text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          Open the gallery
-        </a>
+    <Section title="Models and sounds" className={cx(LOW, 'flex-1')}>
+      <Row label="See and hear what is in the game" hint="Every ship, planet, sound and piece of music">
+        <span className="flex gap-2">
+          <PageLink id="gallery-link" href="tools/model-gallery.html">
+            Model gallery
+          </PageLink>
+          <PageLink id="sound-board-link" href="tools/sound-board.html">
+            Sound board
+          </PageLink>
+        </span>
       </Row>
     </Section>
   ) : null;
+
+/** A link that looks like the buttons of the other rows. */
+const PageLink = ({ id, href, children }: { id: string; href: string; children: ReactNode }) => (
+  <a
+    id={id}
+    href={href}
+    className="rounded-md border border-edge bg-btn px-3 py-1 text-xs whitespace-nowrap text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+  >
+    {children}
+  </a>
+);

@@ -292,8 +292,8 @@ off in Settings. `music` in `config/sound.json` says which piece plays where and
 the address of a sound file of your own, or `false`. The instruments are those of the
 [FluidR3 soundfont](public/fluidr3-license.txt).
 
-Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
-tweaks editor links to (locally `/tools/sound-board.html`): it says when each sound plays,
+Preview the music and every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
+Settings page and the tweaks editor link to (locally `/tools/sound-board.html`): it says when each sound plays,
 plays it, your saved tweaks included, draws its waveform and compares it with the game's own (on the dev server,
 `mise run serve`, with `main`'s).
 

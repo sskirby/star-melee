@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee sound board</title>
-  <!-- Every recipe in config/sound.json with when the game plays it and a play button, for working on sounds.
-       Part of the site, linked from the config editor, and plays the player's saved tweaks (src/pages/shared/page-config.ts).
+  <!-- The music, and every recipe in config/sound.json with when the game plays it and a play button, for working on sounds.
+       Part of the site, linked from the Settings page and the config editor, and plays the player's saved tweaks (src/pages/shared/page-config.ts).
        Save a change in the editor (or, on the dev server, in config/sound.json) and press "Reload recipes" to hear it.
        Beside it, on the dev server, "Compare with main" plays the same sound from the main branch on GitHub; on the
        site, "Compare with default" plays the game's own where a tweak changes it.
@@ -14,13 +14,23 @@
   <link rel="stylesheet" href="tools.css">
 </head>
 <body class="bg-night font-device text-sm leading-[normal] text-starlight">
-  <header class="sticky top-0 z-1 flex flex-wrap items-center gap-3 border-b border-board-bar-line bg-board-bar px-4 py-2.5 backdrop-blur-xs">
-    <h1 class="mr-3 text-[16px] font-bold text-board-gold">Sound board</h1>
-    <button id="reload" class="board-button">Reload recipes</button>
-    <button id="all" class="board-button">Play all</button>
-    <span id="status" class="text-board-quiet"></span>
-  </header>
-  <main id="board" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5 p-4"></main>
+  <div id="bar" data-morphs="height" class="fixed inset-x-0 top-0 z-1 overflow-hidden border-b border-board-bar-line bg-board-bar px-4 pt-2.5 pb-3 shrunk:pb-2 backdrop-blur-xs">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1 class="mr-3 text-[16px] font-bold text-board-gold">Sound board</h1>
+      <input id="search" type="search" placeholder="Search the sounds" aria-label="Search the sounds" class="w-44 rounded-[4px] border border-board-button-edge bg-board-wave px-2.5 py-1 placeholder:text-board-quiet focus:border-board-gold focus:outline-none">
+      <button id="reload" class="board-button">Reload<span class="max-[800px]:[display:none]"> recipes</span></button>
+      <button id="all" class="board-button">Play all</button>
+      <span id="status" class="tabular-nums text-board-quiet"></span>
+      <a href="../" class="board-button ml-auto">←<span class="max-[800px]:[display:none]"> Back to the game</span><span class="min-[800px]:[display:none]"> Game</span></a>
+    </header>
+    <h2 class="mt-2.5 font-bold text-board-gold shrunk:[display:none]">Music</h2>
+    <!-- Three pieces fit. With a player's own there are more, and the edge of the fourth shows that the row goes on. -->
+    <div id="music" class="mt-2 grid auto-cols-[calc((100%-1.25rem)/3)] has-[>:nth-child(4)]:auto-cols-[30%] grid-flow-col gap-2.5 overflow-clip has-[>:nth-child(4)]:overflow-x-auto has-[>:nth-child(4)]:overflow-y-hidden [scrollbar-color:var(--color-board-button-edge)_transparent] [scrollbar-width:thin]"></div>
+  </div>
+  <main id="sounds">
+    <h2 class="px-4 pt-3 font-bold text-board-gold">Sounds</h2>
+    <div id="board" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5 px-4 pt-2 pb-4"></div>
+  </main>
   <script type="module" src="sound-board.ts"></script>
 </body>
 </html>
