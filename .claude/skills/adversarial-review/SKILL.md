@@ -103,7 +103,7 @@ A small one has only the second, on Sonnet.
 If the PR has no code, the reviewer with your briefing *uses* what was written: follows the skill or
 the instructions cold, and checks each command and claim against the repository.
 
-The reviewer with your briefing also says whether the PR's `Risk:` line is right (`CLAUDE.md`, Merging). If it says high, it is high: change the line and add the label. Look at the line again after the fixes.
+The reviewer with your briefing also says whether the PR's `Risk:` line is right (`CLAUDE.md`, Merging). If they show that the PR changes something named there, the risk is high, whatever you had put: change the line and add the label. Look at the line again after the fixes.
 
 Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, what it ran to show it, with the lines of output that matter and the tests it found about that code, and whether
 `main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:

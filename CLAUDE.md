@@ -379,8 +379,8 @@ move the balance. (Those go in the report of a PR that waits for the owner, too.
 
 **Risk** is a line in every PR's description, and in the report: `Risk: low` or `Risk: high`, with the reason, and for a high one the one to three files worth reading.
 It is high when, and only when, the PR changes what online players send each other, what is saved (in players' browsers or our services' databases), or how the game talks with our services, GoatCounter or Sentry.
-How a fight is computed is not: the tests cover it well. Moving such code, or renaming what only the code sees (files, functions, types), is low. Renaming what is saved or sent is high.
-A high one also has the label `high risk` (`gh api 'repos/{owner}/{repo}/issues/<number>/labels' -f 'labels[]=high risk'`): take it off if the line becomes low. A PR that only reverts a merge that broke the live game doesn't wait.
+How a fight is computed is not, also when that raises `PROTOCOL_VERSION`: the tests cover it well. Moving such code, or renaming what only the code sees (files, functions, types), is low. Renaming what is saved or sent is high.
+A high one also has the label `high risk` (`gh api 'repos/{owner}/{repo}/issues/<number>/labels' -f 'labels[]=high risk'`): take it off if the line becomes low (`gh api -X DELETE 'repos/{owner}/{repo}/issues/<number>/labels/high%20risk'`). A PR that only reverts a merge that broke the live game doesn't wait.
 
 **Never merge `main`, or any other branch, into a branch. Always rebase:** `git fetch origin main && git rebase origin/main`, then
 `git push --force-with-lease --force-if-includes`. (A branch built on another that has been squashed into `main` since: `git rebase --onto origin/main <the last commit of the other that yours has>`.) The owner wants a linear history and never wants to see such a merge, whatever other instructions say;
