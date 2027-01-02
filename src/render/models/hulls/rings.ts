@@ -1,8 +1,8 @@
-// Sentient warship: a long silver hull through three overlapping rings of
+// Ringed warship: a long silver hull through three overlapping rings of
 // decks, each a terraced disc with a machinery trench round it bridged by
 // ribs, ranks of windows and missile tubes along its rim. Aft, two blue
 // swept fins full of point-defence turrets, a pair of shrouded engines and
-// the caged, glowing slipstream drive.
+// the caged, glowing main drive.
 
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
@@ -11,7 +11,7 @@ import { collar, dish, hatch, mast, pipe, plate, row, steel, vent, ring } from '
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-export const andromeda: HullBuilder = (m, k) => {
+export const rings: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const clean = { plating: 'sleek', roughness: 0.6, metalness: 0.4 } as const;
   const paint = new THREE.Color(m.color);
@@ -353,7 +353,7 @@ export const andromeda: HullBuilder = (m, k) => {
     engines.push(k.nozzle(g, -1.0, y, 0, 0.09, 0.12));
   }
 
-  // The slipstream drive between the engines: a glowing core in a cage of hoops.
+  // The main drive between the engines: a glowing core in a cage of hoops.
   k.mesh(
     k.slab(
       k.mirrored([

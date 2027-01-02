@@ -38,7 +38,7 @@ import { shipNumber } from '../../src/sim/world/seats.ts';
 const LOOKS: Record<string, string> = {
   'Ramming Prow': 'ram',
   Afterburner: 'burn',
-  'Holo-field': 'holo',
+  'Mirage Field': 'holo',
   'Gravitic Halt': 'halt',
   'Jump Drive': 'streaks',
   'Fold Space': 'spiral',
@@ -46,10 +46,10 @@ const LOOKS: Record<string, string> = {
   Cloak: 'cloak and an effect',
   Rewind: 'an effect',
   'Phase Shift': 'an effect',
-  'Strong-Interaction Dive': 'an effect',
+  'Piercing Dive': 'an effect',
   'Vector Pivot': 'an effect',
   'Variable Transform': 'an effect',
-  'Improbability Drive': 'an effect',
+  'Chance Engine': 'an effect',
 };
 /** The layers of a ship's aura that show. */
 const shownLayers = (fx: Game['renderer']['abilityFx'], id: number): string[] =>
@@ -73,7 +73,7 @@ for (const [name, look] of Object.entries(LOOKS))
     assert.equal(fx.transients.length, 0);
   });
 
-// Reversed controls and scrambled ones (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
+// Reversed controls and scrambled ones (Perspective Ray), freeze (Flash Rifle), shutdown (Shutdown Field).
 const STATUSES = ['invert', 'scramble', 'freeze', 'shutdown'] as const;
 
 /** What is drawn on a ship for this layer of its aura, if anything is. */

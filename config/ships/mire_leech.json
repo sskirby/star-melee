@@ -1,7 +1,6 @@
 {
   "id": "mire_leech",
   "name": "Mire Leech",
-  "inspiration": "Star Control 2 (strange alien)",
   "role": "Attrition",
   "description": "Its limpets clamp on to an enemy, each making it slower and clumsier, until it can't get away as the leech steals its crew up close (up to 30).",
   "score": 20,

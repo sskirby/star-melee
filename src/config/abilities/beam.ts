@@ -103,7 +103,7 @@ export const beam = defineAbility<BeamAbility>({
     sweepTime: { doc: 'With sweepArc: seconds the sweep takes.' },
     scalesWithEnergy: { doc: 'Pours the whole battery in: damage × (energy spent / energyCost).' },
     look: {
-      doc: 'How it is drawn: laser (default), phaser, pulsar, ion, frost, helix, gauss, tracer, lightning, tendril or slice.',
+      doc: 'How it is drawn: laser (default), ripple, pulsar, ion, frost, helix, gauss, tracer, lightning, tendril or slice.',
     },
   },
 });

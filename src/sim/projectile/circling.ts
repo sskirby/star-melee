@@ -8,7 +8,7 @@ import { visibleHomingTarget } from '../ship/targets.ts';
 import { loseProjectile } from './projectile.ts';
 
 /**
- * A knife missile circling its ship (orbit {radius, degPerSecond, strikeRange, strikeTime}).
+ * A knife circling its ship (orbit {radius, degPerSecond, strikeRange, strikeTime}).
  * When an enemy (or its decoy, while it has one out) comes within strikeRange it breaks off and homes in, for strikeTime seconds or
  * what is left of its lifetime since it was thrown, whichever is less.
  */

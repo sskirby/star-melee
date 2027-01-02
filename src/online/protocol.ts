@@ -46,16 +46,16 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 21: a pick names its mode, the host says the mode back, a snapshot says who paused, and a start says how often to compare worlds
 // 22: fold jumps, improbability and turned shots don't find a cloaked ship
 // 23: a config is checked against its schema, more crew raises crewMax, and hazards stop at 500 asteroids
-// 24: held abilities cut out on an empty battery, and knife missiles space themselves evenly
-// 25: shots and drones turned by an effector don't count towards their new owner's limit
+// 24: held abilities cut out on an empty battery, and knives space themselves evenly
+// 25: shots and drones turned by a subverter don't count towards their new owner's limit
 // 26: the camera, which shower rocks leave out of sight of, stays on a ship that died until the result
 // 27: and zooms out to bring back a ship out of view
 // 28: the room stays open when the guest leaves: the view tells spectators so ('waiting'), one of them can ask for the seat ('sit'), the host says whether they get it ('seat'), and a host can stop waiting for a silent guest ('stopped' in the goodbye)
 // 29: a guest numbers its changes of the mode and the hazard level, and the host's name the last one it had taken ('n'); tweaks are numbered too, and a hello says which the sender has loaded ('n')
-// 30: a held beam keeps the damage left over when its key is let go, and the computer pilot flies the held abilities, fold jumps and the effector differently
+// 30: a held beam keeps the damage left over when its key is let go, and the computer pilot flies the held abilities, fold jumps and the subverter differently
 // 31: snapshots no longer carry a ship's cloakBonus, which nothing read
 // 32: fighters aim off for their own speed, and a launch stops at the most drones the ship may have out
-// 33: a ship with a held ability in each slot runs one at a time, knives from both slots share their circle, a turned drone takes the effector's colour, and distances and speeds are worked out the same in every browser
+// 33: a ship with a held ability in each slot runs one at a time, knives from both slots share their circle, a turned drone takes the subverter's colour, and distances and speeds are worked out the same in every browser
 // 34: 21 ships have a new score, which decides the teams a player may bring
 // 35: each player says when their page is out of sight ('away'), which pauses the match, a pick says whether its sender is back in the picker ('menu'), and a 'match' can be one that is over, its result following ('ended')
 // 36: boarders leave a ship that blows up and fly home
@@ -73,7 +73,7 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 48: the Talon Interceptor's bolts leave from its wingtips
 // 49: power-ups, and what one is still doing for a ship, in snapshots
 // 50: solar flares and ion jets burn up drones and the shots that can be shot down
-// 51: a knife missile that breaks off keeps to the lifetime it was thrown with, and knives cost more energy
+// 51: a knife that breaks off keeps to the lifetime it was thrown with, and knives cost more energy
 // 52: players may have names ('name')
 // 53: ships' engines are stronger in the slingshot zone, power-ups circle at a speed of their own, and the Nova Ascendant has a new score
 // 54: a fold jump keeps the ship's own velocity and facing, the computer pilot sets it up
@@ -82,19 +82,19 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 57: a ship says which side it fights for in snapshots, apart from its player
 // 58: the host sets the pace: it plays on with the keys it has and tells the guest what was played ('ticks')
 // 59: what a power-up does for a ship lasts twice as long
-// 60: a psionic storm flies on until its key is let go, up to twice as far
+// 60: a psychic storm flies on until its key is let go, up to twice as far
 // 61: a snapshot keeps -0 apart from 0
-// 62: the computer pilot holds its fire at a shield and its defences behind one, and aims its storm ahead, and the Psion Arbiter has a new score
+// 62: the computer pilot holds its fire at a shield and its defences behind one, and aims its storm ahead, and the Storm Herald has a new score
 // 63: a player can bring several ships, which come through gates: snapshots say which of them each ship is, and where the gates are
 // 64: the computer pilot of a ship whose gun points backwards flies nose first at a distant enemy
 // 65: a melee of two to four players: the host's 'view' tells each player their seat and what everyone has picked, and its 'match' starts it for all of them; any player can ask for one, or for another mode ('ask-mode')
 // 66: the cameras of three ships or more, which shower rocks leave out of sight of, take the closest way round all of them
 // 67: the computer pilot defends itself against the beams of every enemy in a melee, not only the nearest's, and colours lose their transparency
 // 68: the computer pilot of a ship with its guns at its sides leans in at an enemy beyond their reach
-// 69: the Psion Arbiter's lightning arcs on from anything it hits, up to 5 times, each arc half as far as the one before, and its computer pilot aims for that
-// 70: whatever a molecular disruptor destroys goes off with a blast of its own, its blast hurts twice as much, and the flash rifle costs less
+// 69: the Storm Herald's lightning arcs on from anything it hits, up to 5 times, each arc half as far as the one before, and its computer pilot aims for that
+// 70: whatever a chain disruptor destroys goes off with a blast of its own, its blast hurts twice as much, and the flash rifle costs less
 // 71: melees between two teams, each with one fleet
-// 72: the Scrap Krusha's claw comes back on its chain, and whirls what it caught round the ship, crushes it for energy or lets rocks fly (held, grip, whirl)
+// 72: the Scrap Crusher's claw comes back on its chain, and whirls what it caught round the ship, crushes it for energy or lets rocks fly (held, grip, whirl)
 // 73: the Nova Ascendant's point defense fires a laser at every shot in range, for more energy, its computer pilot waits for a shot about to hit, and it has a new score
 // 74: that claw is faster, and turns back as soon as it has caught something
 // 75: the Ragnarok Ark's bombs burn for longer before they go off, the computer pilot defends itself against a bomb on a timer when it is about to, and that ship has a new score
@@ -112,11 +112,11 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 87: a stronger slingshot: ships that dive fall faster in the zone (slingshot.fallMultiplier) and their engines push harder there
 // 88: a gauntlet for two: each player says what they have settled on between two fights ('choose'), and the host when the next begins ('fight'); a 'match' of one says what both took so far ('taken'), and a start when the run began ('at'); the computer can fly on for a guest who is gone ('covered')
 // 89: shots can shoot down the Teardrop Probe's needles
-// 90: the Scrap Krusha's claw grabs only ships and rocks, and destroys the shots and drones it touches
+// 90: the Scrap Crusher's claw grabs only ships and rocks, and destroys the shots and drones it touches
 // 91: the Nova Ascendant's point defense costs more energy, and that ship has a new score
 // 92: the transports of a convoy in snapshots, though no online match has any
 // 93: a ship comes out of its gate at half its own top speed (match.gate.topSpeedFraction)
-// 94: the Scrap Krusha's claw brings the ship power-ups again
+// 94: the Scrap Crusher's claw brings the ship power-ups again
 // 95: homing shots, mines that chase and drones go for a ship's decoy, never the ship, while it has one out
 // 96: mines in snapshots, and gates for an ambush
 // 97: the parts and phases of a flagship in snapshots, though no online match has any
@@ -162,10 +162,10 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 137: the computer pilot goes for a free wreck unless a nearer person on its side is at it or on their way, and pulls with a tractor only when that pays
 // 138: a gauntlet for two's Heavy plating, Stripped hull and Bank shot are different, and a shot or beam that has bounced off a rock is led and hits harder
 // 139: and its Stripped hull gives more thrust and turning in place of energy
-// 140: the computer pilot opens a field with a status only once an enemy in it is free of the last one, keeps no energy back for it, uses an effector for a single shot, and webs an enemy that faces 45 degrees away; Nova Ascendant scores 21 and Polite Disagreement 24
+// 140: the computer pilot opens a field with a status only once an enemy in it is free of the last one, keeps no energy back for it, uses a subverter for a single shot, and webs an enemy that faces 45 degrees away; Nova Ascendant scores 21 and Polite Disagreement 24
 // 141: a platform that would start inside a rock starts a little further round
 // 142: a platform or a mine that has risen from a new central body is not there yet while a rock is in its place
-// 143: no weapon or effector touches a drone that has latched on, flares and jets burn limpets off a hull, and a leech is faster and stays on until it has drained a set amount of energy; Shard Lattice scores 24
+// 143: no weapon or subverter touches a drone that has latched on, flares and jets burn limpets off a hull, and a leech is faster and stays on until it has drained a set amount of energy; Shard Lattice scores 24
 // 144: a rock that hits a drone on a hull destroys it, and the ship is not hurt, and drones on a hull turn with it
 // 145: the jokes in the config are called jokes, not roasts
 // 146: a saved world says whether the ship that comes back has been lost

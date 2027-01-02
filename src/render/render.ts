@@ -144,7 +144,7 @@ type Colorless = Exclude<SimEvent, { color: Color }>['type'];
 /** What the renderer itself shows of these events: sparks and no more. (A cloak's hull also shimmers: AbilityFx.) */
 const ONLY_SPARKS = {
   heal: { count: 12, color: '#7dff8a', speed: 60, life: 0.6 },
-  phase: { count: 10, speed: 70, life: 0.35 }, // a shot passing through a holo-field
+  phase: { count: 10, speed: 70, life: 0.35 }, // a shot passing through a mirage field
   drain: { count: 6, speed: 50, life: 0.5 },
   tether: { count: 16, color: '#ffd27a', speed: 110, life: 0.4 },
   snap: { count: 6, color: '#bbbbbb', speed: 60, life: 0.3 },

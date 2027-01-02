@@ -199,7 +199,6 @@ export interface ShipSignature {
 export interface ShipConfig {
   id: ShipId;
   name: string;
-  inspiration?: string;
   role?: string;
   description?: string;
   score: NonNegative;

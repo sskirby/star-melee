@@ -235,7 +235,7 @@ test('a full-size shot that takes the id of a flak shell gets a view of its own,
 });
 
 // A plain bolt, a missile with a model, and a fighter.
-/** What this ship launched has just been turned by an effector. */
+/** What this ship launched has just been turned by a subverter. */
 async function turned(ship: string, slot: 'primary' | 'secondary') {
   const { k, w, r } = await fighting(['polite_disagreement', ship], 5),
     { views, root } = r,
@@ -260,7 +260,7 @@ for (const [ship, slot] of [
   ['bastion_carrier', 'secondary'],
 ] as const) {
   const justTurned = shared(() => turned(ship, slot));
-  test(`what a ${ship}'s ${slot} launches is recoloured in place when an effector turns it`, async () => {
+  test(`what a ${ship}'s ${slot} launches is recoloured in place when a subverter turns it`, async () => {
     const { views, root, thing, look, launched, drawn } = await justTurned();
     const after = look(),
       view = views.get(thing.id)!;

@@ -1,7 +1,7 @@
-// Light jet: a gloss-black dart built up in tiers of circuit-etched panels and
+// Neon racer: a gloss-black dart built up in tiers of circuit-etched panels and
 // traced with neon: lit edges all round, seams of light between the wing
 // panels, right-angled traces ending in glowing pads, a dark canopy ringed in
-// light, a data disc docked behind it, and twin tail fins. The engine glow
+// light, a round disc docked behind it, and twin tail fins. The engine glow
 // matches the light wall it lays.
 
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import type { HullBuilder } from './kit.ts';
 import { canopy, plate, row, steel, lineBetween } from '../parts.ts';
 import { wave } from '../../../maths/curves.ts';
 
-export const lightjet: HullBuilder = (m, k) => {
+export const neon: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const body = new THREE.Color(m.color);
   const etched = (shade: number) =>
@@ -266,7 +266,7 @@ export const lightjet: HullBuilder = (m, k) => {
   // Dark glass canopy in a frame ringed in light.
   canopy(k, g, [0.32, 0, 0.1], [0.2, 0.07, 0.06], metal, 2, k.glass('#0a1a24'));
   k.mesh(new THREE.TorusGeometry(1, 0.05, 6, 48).scale(0.22, 0.083, 0.14), neon, [0.32, 0, 0.108], g);
-  // The data disc in its dock: rings of light in a black plate.
+  // The disc in its dock: rings of light in a black plate.
   k.mesh(
     k.disc(
       [

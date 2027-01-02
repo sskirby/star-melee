@@ -287,7 +287,7 @@ test("today's run by mouse: see who comes and the list of the day and of the day
   await openGauntlet(page);
   await pickRun(page, "Today's run");
   await expect(page.locator('.who-comes li')).toHaveCount(8);
-  await expect(page.locator('.who-comes li').first()).toContainText('Formic Breaker');
+  await expect(page.locator('.who-comes li').first()).toContainText('Chain Breaker');
   await openBoard(page);
   await expect(page.locator('#leaderboard')).toContainText('Vega');
   await page.getByRole('button', { name: 'The day before' }).click();

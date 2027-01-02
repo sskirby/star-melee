@@ -332,7 +332,7 @@ test('a pulse turns what a shot let go of bursts into in the same step, whicheve
   assert.deepEqual(
     shards('polite_disagreement', { secondary: true }).map((r) => r.b),
     [burstCount, burstCount],
-    'subverted by an effector',
+    'subverted by a subverter',
   );
 });
 
@@ -687,7 +687,7 @@ test('a drive whose ship is destroyed in the same step does nothing, whichever p
   );
 });
 
-test("two effectors turn each other's shots, pushed or not, whichever player is first", () => {
+test("two subverters turn each other's shots, pushed or not, whichever player is first", () => {
   for (const push of [0, 400]) {
     const ship = withAbility('polite_disagreement', 'secondary', { push });
     const turned = bothWays(

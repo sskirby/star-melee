@@ -1,4 +1,4 @@
-// Temporary boosts: afterburners, ramming prows, holo-fields.
+// Temporary boosts: afterburners, ramming prows, mirage fields.
 
 import { defineAbility, MULTIPLIER_FIELDS } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';

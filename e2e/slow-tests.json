@@ -40,7 +40,7 @@
  "ui/touch.spec.ts › in a fight of the campaign the ark's buttons are at the top edge, beside the pause button and clear of the ships' boxes": 5,
  "match/pause-reveal.spec.ts › pausing leaves both ships clear of the dimming, under the pause menu's buttons and words": 5,
  "ui/how-to-play.spec.ts › the button is pointed out on the first visit only, until it is pressed": 5,
- "render/knife-shine.spec.ts › a knife missile is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points": 4,
+ "render/knife-shine.spec.ts › a knife is of grey steel that never shines so brightly that it glows, wherever it is and whichever way it points": 4,
  "match/match-flow.spec.ts › a melee between two teams goes from the picker to the result, whose score goes on through a rematch": 4,
  "match/replay.spec.ts › a paused replay holds the picture still, its sounds are the fight's without the end of the match, and no shake is carried over": 4,
  "ui/accessibility.spec.ts › a page closed with the mouse, or opened with it, leaves no button with the focus, so that Enter starts the fight": 4,

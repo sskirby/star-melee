@@ -1,7 +1,6 @@
 {
   "id": "golden_improbability",
-  "name": "Golden Improbability",
-  "inspiration": "The Hitchhiker's Guide to the Galaxy (improbability drive)",
+  "name": "Golden Longshot",
   "role": "Chaos engine",
   "description": "Nobody, least of all its crew, knows what it will do next. Its gun makes you see things its way.",
   "score": 24,
@@ -17,14 +16,14 @@
   "maxSpeed": 320,
   "turnRate": 140,
   "model": {
-    "type": "improbable",
+    "type": "egg",
     "color": "#f4f2ea",
     "accent": "#d8b040",
     "engine": "#ffe08a",
     "scale": 1
   },
   "primary": {
-    "name": "Point-of-View Gun",
+    "name": "Perspective Ray",
     "type": "beam",
     "energyCost": 6,
     "color": "#ff7ad8",
@@ -39,7 +38,7 @@
     "look": "helix"
   },
   "secondary": {
-    "name": "Improbability Drive",
+    "name": "Chance Engine",
     "type": "improbability",
     "energyCost": 10,
     "color": "#ffe08a",
@@ -72,7 +71,7 @@
   },
   "signature": {
     "name": "Crossed wires",
-    "description": "The Point-of-View Gun swaps the enemy's two abilities as well",
+    "description": "The Perspective Ray swaps the enemy's two abilities as well",
     "change": {
       "primary": {
         "type": "beam",

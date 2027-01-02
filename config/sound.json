@@ -62,13 +62,13 @@
     "thrust": "engine",
     "tractor": "tractorHum",
     "channelBeam": "projectorHum",
-    "ability.projectile.claw": "klaw",
+    "ability.projectile.claw": "claw",
     "ability.projectile.spit": "spit",
     "ability.projectile.plasma": "plasmaTorpedo",
     "ability.projectile.singularity": "singularityLaunch",
     "phase": "phase",
     "drain": "drain",
-    "tether": "klawHit",
+    "tether": "clawHit",
     "snap": "snap",
     "ram": "ram",
     "well": "wellOpen",
@@ -94,7 +94,7 @@
     "subvert": "phase",
     "catch": "blip",
     "launch": "shard",
-    "board": "klawHit",
+    "board": "clawHit",
     "explosion.blast": "explosion",
     "lightWall": "lightWallHum",
     "hazard.flare.warning": "flareBuild",
@@ -556,7 +556,7 @@
       "fade": 0.12,
       "reverb": 0.3
     },
-    "klaw": {
+    "claw": {
       "layers": [
         {"wave": "sine", "freq": [120, 60], "duration": 0.15, "volume": 0.134},
         {"wave": "noise", "duration": 0.35, "volume": 0.0357, "resonate": {"freqs": [800, 2100], "q": 40}},
@@ -564,7 +564,7 @@
       ],
       "reverb": 0.22
     },
-    "klawHit": {
+    "clawHit": {
       "layers": [
         {"wave": "noise", "duration": 0.35, "volume": 0.0995, "resonate": {"freqs": [700, 1850], "q": 50}},
         {"wave": "noise", "duration": 0.015, "volume": 0.0995, "filter": {"type": "bandpass", "freq": 3500, "q": 4}, "repeat": {"count": 8, "every": 0.03, "jitter": 0.4, "decay": 0.88, "detune": 500}},

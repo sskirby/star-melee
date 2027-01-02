@@ -1,4 +1,4 @@
-// Reaver hulk: a rusted freighter that still carries its old containers, with
+// Scrap-clad hulk: a rusted freighter that still carries its old containers, with
 // scrap and spikes welded on, streaked with blood-red paint. Barbed harpoons
 // wait in the nose, their cables wound on drums behind, and aft the shielding
 // has been torn off the reactor, which glows far too hot between the ribs.
@@ -10,7 +10,7 @@ import { collar, dish, hatch, mast, pipe, row, steel, vent, ring } from '../part
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-export const reaver: HullBuilder = (m, k) => {
+export const hulk: HullBuilder = (m, k) => {
   const g = new THREE.Group(),
     r = k.rng;
   const base = new THREE.Color(m.color);

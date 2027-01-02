@@ -1,4 +1,4 @@
-// Improbability ship: a gleaming egg of white porcelain, with gold
+// A ship of chance: a gleaming egg of white porcelain, with gold
 // pinstripes from bow to stern, a chased gold belt, a ring of
 // portholes, and a framed canopy. Two gold hoops tumble lazily round its middle,
 // strung with beads, and on its back a wind-up key turns, connected to nothing.
@@ -11,7 +11,7 @@ import { shell } from '../shapes.ts';
 import { wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-export const improbable: HullBuilder = (m, k) => {
+export const egg: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const white = k.plain(new THREE.Color(m.color).multiplyScalar(0.66), { roughness: 0.5, metalness: 0.1 });
   const gold = k.plain(m.accent, { roughness: 0.45, metalness: 0.9 });

@@ -31,7 +31,7 @@ export function tendrilWave(len: number): number {
  */
 export const BEAM_GLOW: Record<string, number> = {
   laser: 3.2,
-  phaser: 3.6,
+  ripple: 3.6,
   pulsar: 3.2,
   ion: 4,
   frost: 3.4,

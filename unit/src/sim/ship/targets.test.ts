@@ -272,7 +272,7 @@ const SEEKERS: Record<string, (cloak: number) => boolean> = {
     run(w, 0.3);
     return w.projectiles[0].vy > 0;
   },
-  'knife missile': (cloak) => {
+  knife: (cloak) => {
     const { w, s, t } = duel('polite_disagreement', 'dominion_wedge');
     t.cloak = cloak;
     w.useAbility(s, 'primary');

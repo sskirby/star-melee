@@ -41,7 +41,7 @@ test('broadsides fire out of both flanks', () => {
   assert.equal(shots.filter((p) => p.vy - s.vy < -100).length, 3);
 });
 
-test('the gauss flayer drains energy as well as crew', () => {
+test('the draining ray drains energy as well as crew', () => {
   const { w, s, t } = duel('tomb_scythe', 'zealot_lantern');
   w.step([{ primary: true }]);
   assert.ok(crewLost(t) > 0);
@@ -51,8 +51,8 @@ test('the gauss flayer drains energy as well as crew', () => {
 /** Which way a shot flies, in whole degrees from 0 to 359. */
 const wayOf = (p: Projectile) => Math.round(toDegrees(courseOf(p)) + 360) % 360;
 
-/** One press of the PDCs, followed until all its bullets are out: those from the nose and from the tail. */
-const pdcSalvo = () => {
+/** One press of the point-defense guns, followed until all its bullets are out: those from the nose and from the tail. */
+const salvo = () => {
   const { w, s } = duel('torch_corvette', 'iron_swarm', { rules: weightless });
   const ab = ability(s.cfg, 'primary', 'projectile');
   const shots = new Map<number, { way: number; ahead: number; step: number }>(),
@@ -67,22 +67,22 @@ const pdcSalvo = () => {
   return { w, s, ab, nose, tail, before };
 };
 
-test('one press of the PDCs fires 8 bullets from the nose, each 20 degrees further round than the last', () => {
+test('one press of the point-defense guns fires 8 bullets from the nose, each 20 degrees further round than the last', () => {
   assert.deepEqual(
-    pdcSalvo().nose.map((p) => p.way),
+    salvo().nose.map((p) => p.way),
     [0, 20, 40, 60, 80, 100, 120, 140],
   );
 });
 
-test('one press of the PDCs fires 8 bullets from the tail, each 20 degrees further round than the last', () => {
+test('one press of the point-defense guns fires 8 bullets from the tail, each 20 degrees further round than the last', () => {
   assert.deepEqual(
-    pdcSalvo().tail.map((p) => p.way),
+    salvo().tail.map((p) => p.way),
     [180, 200, 220, 240, 260, 280, 300, 320],
   );
 });
 
-test('both PDC cannons fire together, one bullet after another', () => {
-  const { ab, nose, tail } = pdcSalvo();
+test('both point-defense guns fire together, one bullet after another', () => {
+  const { ab, nose, tail } = salvo();
   assert.deepEqual(
     nose.map((p) => p.step),
     tail.map((p) => p.step),
@@ -90,13 +90,13 @@ test('both PDC cannons fire together, one bullet after another', () => {
   assert.equal(new Set(nose.map((p) => p.step)).size, ab.salvo!.count);
 });
 
-test('a whole salvo of the PDCs is paid for once', () => {
-  const { s, ab, before } = pdcSalvo();
+test('a whole salvo of the point-defense guns is paid for once', () => {
+  const { s, ab, before } = salvo();
   assert.ok(s.energy > before - ab.energyCost, `${s.energy} of ${before}`);
 });
 
-test('the next press of the PDCs starts from the nose and the tail again', () => {
-  const { w, s } = pdcSalvo();
+test('the next press of the point-defense guns starts from the nose and the tail again', () => {
+  const { w, s } = salvo();
   run(w, 0.5);
   w.step([{ primary: true }]);
   assert.deepEqual(shotsOf(w, s).map(wayOf), [0, 180]);
@@ -114,9 +114,9 @@ test('guns that swivel across their own ship spare it, even flying so fast that 
 });
 
 const swivels = (count: number, turn: number) => ({ count, interval: 0.06, turn });
-/** Changes to the PDCs, and whether the gun then goes all round. */
+/** Changes to the point-defense guns, and whether the gun then goes all round. */
 const ROUND: [string, object, boolean][] = [
-  ['the PDCs as they are', {}, true],
+  ['the point-defense guns as they are', {}, true],
   ['a fan all the way round', { salvo: null, sides: null, spread: 360 }, true],
   ['one gun that swivels all the way round', { sides: null, salvo: swivels(18, -20) }, true],
   ['guns ahead and astern that do not swivel', { salvo: null }, false],

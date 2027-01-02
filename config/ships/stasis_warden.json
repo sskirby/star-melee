@@ -1,7 +1,6 @@
 {
   "id": "stasis_warden",
   "name": "Stasis Warden",
-  "inspiration": "EVE Online (gold battlecruiser)",
   "role": "Webber / missile boat",
   "description": "Pins its target in a stasis web that bleeds away its speed, then lets heavy missiles do the rest.",
   "score": 26,
@@ -45,7 +44,7 @@
     "shootable": true
   },
   "secondary": {
-    "name": "Stasis Webifier",
+    "name": "Stasis Web",
     "type": "channel",
     "energyCost": 0,
     "color": "#6ad8ff",
@@ -57,7 +56,7 @@
   },
   "signature": {
     "name": "Long web",
-    "description": "The Stasis Webifier reaches twice as far",
+    "description": "The Stasis Web reaches twice as far",
     "change": {
       "secondary": {
         "type": "channel",

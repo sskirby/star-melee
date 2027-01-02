@@ -1,7 +1,6 @@
 {
   "id": "ragnarok_ark",
   "name": "Ragnarok Ark",
-  "inspiration": "Stargate (Asgard warship)",
   "role": "Transporter artillery",
   "description": "A grey warship that beams a bomb right beside its enemy, then lets them try to outrun it.",
   "score": 21,
@@ -17,7 +16,7 @@
   "maxSpeed": 230,
   "turnRate": 75,
   "model": {
-    "type": "asgard",
+    "type": "hammerhead",
     "color": "#9aa0a8",
     "accent": "#6fd0ff",
     "engine": "#9fe8ff",

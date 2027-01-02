@@ -1,5 +1,5 @@
 // Exploration cruiser: a big saucer of close-fitting tiles with rings of lit
-// windows, a secondary hull with a glowing deflector beneath, and two warp
+// windows, a secondary hull with a glowing deflector beneath, and two engine
 // nacelles with bronze domes and long lit grilles on swept pylons.
 
 import * as THREE from 'three';
@@ -76,7 +76,7 @@ export const saucer: HullBuilder = (m, k) => {
     s.rotation.z = a;
   };
   ring(24, 0.455, spokeAt, 0.5);
-  // Tinted panels between the spokes, phaser strips, lifeboat hatches and windows, all the way round.
+  // Tinted panels between the spokes, beam strips, lifeboat hatches and windows, all the way round.
   for (let i = 0; i < 24; i += 2) {
     const a = (i / 24) * FULL_TURN,
       arc = new THREE.RingGeometry(0.475, 0.525, 8, 1, a - 0.1, 0.2);

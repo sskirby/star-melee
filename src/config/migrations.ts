@@ -29,7 +29,7 @@
 // the entry itself if that says it: one of the player's own, always.
 
 import type { Json, TweakFiles } from './types.ts';
-import { isObject } from '../maths/util.ts';
+import { isObject, lookUp } from '../maths/util.ts';
 
 /** One config format change, as in the example above. */
 export interface Migration {
@@ -40,8 +40,65 @@ export interface Migration {
 /** The oldest format that can still be brought up to date. Tweaks from before it are removed. */
 export const FIRST_VERSION = 59;
 
+/** Where a ship's file has an ability, or a change to one. */
+const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary', 'signature.change.secondary'];
+
+/** This name for a sound, with as many underscores behind it as it takes to be new. */
+function unusedSoundName(m: Migrator, name: string): string {
+  const { sounds } = m.files['config/sound.json'] ?? {};
+  return isObj(sounds) && Object.hasOwn(sounds, name) ? unusedSoundName(m, `${name}_`) : name;
+}
+
+/** Give a sound another name, also wherever a tweak plays it: at an event, by an ability, and as the start of a loop. */
+function renameSound(m: Migrator, from: string, to: string): void {
+  const renamed = (sound: Json): Json => (sound === from ? to : sound);
+  const ofEach = (change: (value: Json) => Json) => (all: Json) =>
+    isObj(all) ? Object.fromEntries(Object.entries(all).map(([key, value]) => [key, change(value)])) : all;
+  m.rename('config/sound.json', `sounds.${from}`, `sounds.${to}`);
+  m.transform('config/sound.json', 'events', ofEach(renamed));
+  m.transform(
+    'config/sound.json',
+    'sounds',
+    ofEach((recipe) => (isObj(recipe) && recipe.start ? { ...recipe, start: renamed(recipe.start) } : recipe)),
+  );
+  for (const ability of ABILITIES_OF_A_SHIP) m.transform('config/ships/*.json', `${ability}.sound`, renamed);
+}
+
 export const MIGRATIONS: Migration[] = [
   // FIRST_VERSION is the format of 2 January 2027, the first with lists by name (list-tweaks.ts). Add migrations below this line.
+  {
+    note: 'hulls are named after their shape',
+    run: (m) => {
+      const names: Record<string, string> = {
+        thargoid: 'petals',
+        protoss: 'crest',
+        heighliner: 'cylinder',
+        covenant: 'lantern',
+        asgard: 'hammerhead',
+        reaver: 'hulk',
+        culture: 'pebble',
+        andromeda: 'rings',
+        valkyrie: 'swingwing',
+        improbable: 'egg',
+        lightjet: 'neon',
+      };
+      m.transform('config/ships/*.json', 'model.type', (type) => lookUp(names, String(type)) ?? type);
+    },
+  },
+  {
+    note: 'the beam look "phaser" is "ripple", and the sounds "klaw" and "klawHit" are "claw" and "clawHit"',
+    run: (m) => {
+      for (const ability of ABILITIES_OF_A_SHIP)
+        m.transform('config/ships/*.json', `${ability}.look`, (look) => (look === 'phaser' ? 'ripple' : look));
+      for (const name of ['claw', 'clawHit']) renameSound(m, name, unusedSoundName(m, `my_${name}`)); // (the player's own: the game had none by these names)
+      renameSound(m, 'klaw', 'claw');
+      renameSound(m, 'klawHit', 'clawHit');
+    },
+  },
+  {
+    note: 'ships no longer say what inspired them',
+    run: (m) => m.drop('config/ships/*.json', 'inspiration', 'stat cards no longer show what inspired a ship'),
+  },
 ];
 
 export const CONFIG_VERSION = FIRST_VERSION + MIGRATIONS.length;

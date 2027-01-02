@@ -1,7 +1,6 @@
 {
   "id": "singularity_frigate",
   "name": "Singularity Frigate",
-  "inspiration": "Mass Effect (stealth frigate)",
   "role": "Gravity manipulator",
   "description": "Fires mass-accelerator slugs and a charge that tears open a short-lived black hole, which drags in ships, rocks and slugs to crash into it.",
   "score": 24,

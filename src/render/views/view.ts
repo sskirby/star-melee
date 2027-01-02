@@ -95,7 +95,7 @@ export interface ViewHost {
   fxHost: FxHost;
 }
 
-/** The ship a shot or drone came from, whose hull it is drawn with. One subverted by an effector has another owner now. */
+/** The ship a shot or drone came from, whose hull it is drawn with. One subverted by a subverter has another owner now. */
 export const launcherOf = (e: Drone | Projectile): Ship => e.launcher ?? e.owner;
 
 export type GlowMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;

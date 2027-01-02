@@ -63,7 +63,7 @@ test("a stasis web bleeds off the target's speed", () => {
   assert.ok(Math.abs(t.vy) < 300 * 0.6, `vy ${t.vy}`);
 });
 
-test("the point-of-view gun swaps the target's left and right", () => {
+test("the perspective ray swaps the target's left and right", () => {
   const { w, s, t } = duel('golden_improbability', 'dominion_wedge');
   w.step([{ primary: true }, {}]);
   assert.ok(t.status.invert > 0);
@@ -102,7 +102,7 @@ test("a shutdown ends, and the ship's systems come back up", () => {
   assert.ok(t.vx > v0 + 1);
 });
 
-test('the effector turns enemy missiles and drones on their owner', () => {
+test('the subverter turns enemy missiles and drones on their owner', () => {
   const { w, s, t } = duel('polite_disagreement', 'talon_interceptor');
   t.x = 600;
   t.angle = radians(Math.PI);
@@ -122,7 +122,7 @@ const beside = (things: (Point & { vx: number; vy: number })[], ship: Ship, ahea
   for (const e of things) Object.assign(e, { x: ship.x + ahead, y: ship.y });
 };
 
-test('a turned shot or drone takes the colour of the effector, in whichever slot it is', () => {
+test('a turned shot or drone takes the colour of the subverter, in whichever slot it is', () => {
   const polite = byId('polite_disagreement');
   for (const [cfg, slot] of [
     [polite, 'secondary'],
@@ -152,7 +152,7 @@ function keepFiring(w: Fight, i: number) {
   }
 }
 
-/** The thief's effector turns these shots or drones, all of them. */
+/** The thief's subverter turns these shots or drones, all of them. */
 function turnTo(w: Fight, thief: Ship, things: (Point & { vx: number; vy: number; owner: Ship })[]) {
   beside(things, thief, 50);
   useAgain(w, thief, 'secondary');
@@ -194,7 +194,7 @@ for (const [what, cfg] of [
     assert.equal(launchesLeft(w, s, maxActive), maxActive);
   });
 
-  test(`${what} that the effector turned do not use up the limit of the ship that took them`, () => {
+  test(`${what} that the subverter turned do not use up the limit of the ship that took them`, () => {
     const { w, s, theirs, maxActive } = twinWithItsLimitOut(cfg);
     turnTo(w, s, theirs);
     assert.equal(launchesLeft(w, s, maxActive), maxActive);
@@ -227,7 +227,7 @@ test('a pulse catches a shot whose edge is inside it, as it does a ship', () => 
   assert.equal(caughtByThePulse(5), false, 'edge 5 outside');
 });
 
-test('a psionic storm lingers and burns whoever stays in it', () => {
+test('a psychic storm lingers and burns whoever stays in it', () => {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
   const zone = ability(s.cfg, 'secondary', 'projectile').zone!;
   t.x = 300;

@@ -419,7 +419,7 @@ for (const [what, shot] of HARD_TO_HIT) {
   });
 }
 
-/** Does a Scrap Krusha whose nose is where this gun of its would lead a target crossing 300 away throw its claw? */
+/** Does a Scrap Crusher whose nose is where this gun of its would lead a target crossing 300 away throw its claw? */
 function throwsClaw(skill: Skill, aimedFor: Slot, patch: object = {}) {
   const { s, t, pilot } = chase(withAbility('scrap_krusha', 'secondary', patch), 300, [0, 300], skill);
   s.angle = pilot.leadFor(s.cfg[aimedFor], t);
@@ -442,7 +442,7 @@ test('a hard pilot fires a second gun that points sideways by the lead of its ma
 });
 
 /**
- * What a Formic Breaker does whose nose is on the lead of its disruptor, with the enemy crossing this far off. Its beam
+ * What a Chain Breaker does whose nose is on the lead of its disruptor, with the enemy crossing this far off. Its beam
  * reaches 400, the disruptor further.
  */
 function aimedSecondGun(skill: Skill, distance: number, energy = 30) {

@@ -1,4 +1,4 @@
-// Knife missiles: they circle their ship in evenly spaced places, and strike out at an enemy that comes close.
+// Knives: they circle their ship in evenly spaced places, and strike out at an enemy that comes close.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,12 +32,12 @@ function threeKnives() {
   return { w, s, t, ab };
 }
 
-test('knife missiles circle the ship while no enemy is near', () => {
+test('knives circle the ship while no enemy is near', () => {
   const { w, s, ab } = threeKnives();
   for (const k of w.projectiles) near(w.arena.distance(k, s), ab.orbit!.radius, 1, 'circling');
 });
 
-test('knife missiles strike when an enemy comes close', () => {
+test('knives strike when an enemy comes close', () => {
   const { w, t, ab } = threeKnives();
   t.x = 250;
   run(w, 0.1);
@@ -67,7 +67,7 @@ const keepThrowing = (w: Fight, s: Ship) => {
   }
 };
 
-test('knife missiles fired by holding the key take up evenly spaced places round the ship', () => {
+test('knives fired by holding the key take up evenly spaced places round the ship', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
   const places = ability(s.cfg, 'primary', 'projectile').maxActive!;
   t.x = 2000; // far away
@@ -75,7 +75,7 @@ test('knife missiles fired by holding the key take up evenly spaced places round
   evenlySpaced(knifeGaps(w), places);
 });
 
-test('a new knife missile takes the place of one that is gone, not one that is taken', () => {
+test('a new knife takes the place of one that is gone, not one that is taken', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
   const places = ability(s.cfg, 'primary', 'projectile').maxActive!;
   t.x = 2000;
@@ -184,11 +184,11 @@ const nextPlace = (setUp: (w: Fight) => void = () => {}) => {
   return newestShot(w).theta;
 };
 
-test('the first knife missile goes behind the ship', () => {
+test('the first knife goes behind the ship', () => {
   near(nextPlace(), 1 + Math.PI, 1e-9, 'its place');
 });
 
-test('a new knife missile ignores knives that struck out', () => {
+test('a new knife ignores knives that struck out', () => {
   const place = nextPlace((w) => {
     w.useAbility(w.ships[0], 'primary');
     w.projectiles[0].launched = true;
@@ -197,14 +197,14 @@ test('a new knife missile ignores knives that struck out', () => {
   assert.equal(place, nextPlace());
 });
 
-test("a new knife missile ignores the other ship's knives", () => {
+test("a new knife ignores the other ship's knives", () => {
   const place = nextPlace((w) => {
     w.useAbility(w.ships[1], 'primary');
   });
   assert.equal(place, nextPlace());
 });
 
-test('with no maxActive there are six places for knife missiles', () => {
+test('with no maxActive there are six places for knives', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', {
     rules: weightless,
     aCfg: withAbility('polite_disagreement', 'primary', { maxActive: undefined }),
@@ -226,7 +226,7 @@ const lastsFor = (w: Fight, knife: Projectile, seconds: number) => {
   assert.equal(knife.alive, false);
 };
 
-test('a knife missile that breaks off has its strike time to find its mark', () => {
+test('a knife that breaks off has its strike time to find its mark', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge');
   const strikeTime = ability(s.cfg, 'primary', 'projectile').orbit!.strikeTime!;
   w.useAbility(s, 'primary');
@@ -237,7 +237,7 @@ test('a knife missile that breaks off has its strike time to find its mark', () 
   lastsFor(w, knife, strikeTime);
 });
 
-test('a knife missile lives no longer than its lifetime from when it was thrown, however late it breaks off', () => {
+test('a knife lives no longer than its lifetime from when it was thrown, however late it breaks off', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
   const { lifetime, orbit } = ability(s.cfg, 'primary', 'projectile');
   const left = 1;
@@ -255,7 +255,7 @@ test('a knife missile lives no longer than its lifetime from when it was thrown,
   lastsFor(w, knife, left);
 });
 
-test('a knife missile with no lifetime still has only its strike time once it breaks off', () => {
+test('a knife with no lifetime still has only its strike time once it breaks off', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', {
     rules: weightless,
     aCfg: withAbility('polite_disagreement', 'primary', { lifetime: 0 }),
@@ -274,7 +274,7 @@ test('a knife missile with no lifetime still has only its strike time once it br
   lastsFor(w, knife, strikeTime!);
 });
 
-test('a knife missile with no lifetime has none again once an effector turns it round in mid-strike', () => {
+test('a knife with no lifetime has none again once a subverter turns it round in mid-strike', () => {
   const { w, s, t } = duel('polite_disagreement', 'polite_disagreement', {
     rules: weightless,
     aCfg: withAbility('polite_disagreement', 'primary', { lifetime: 0 }),
@@ -315,7 +315,7 @@ function putInWay(
 
 for (const launched of [false, true])
   for (const what of ['asteroid', 'missile', 'mine'] as const) {
-    test(`a ${launched ? 'striking' : 'circling'} knife missile is used up on one ${what}`, () => {
+    test(`a ${launched ? 'striking' : 'circling'} knife is used up on one ${what}`, () => {
       const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless });
       takeOutOfReach(t);
       w.useAbility(s, 'primary');

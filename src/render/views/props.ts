@@ -56,7 +56,7 @@ export const shotSize = (p: Projectile): number => p.r * (p.flak?.shellScale ?? 
 
 /**
  * Any other drone, or a shot: it points the way it is heading, and its moving parts move. One subverted by an
- * effector takes its new owner's colour if it shows one, and a shot its new weapon's, on the hull of the ship that launched it.
+ * subverter takes its new owner's colour if it shows one, and a shot its new weapon's, on the hull of the ship that launched it.
  */
 export class PropView implements EntityView<Drone | Projectile> {
   host: ViewHost;

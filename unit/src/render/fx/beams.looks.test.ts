@@ -57,7 +57,7 @@ test("a beam flashes where a gun fires it, a ship's or not, but not where it onl
 
 const loaded = loadConfig(readJson);
 
-/** A phaser held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
+/** A ripple held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
 function heldPhaser() {
   const { game, ships } = loaded;
   const w = new Fight(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }),
@@ -101,7 +101,7 @@ test('a held beam is drawn out of the hull along its aim', () => {
 test('a held beam is drawn as wide as its look', () => {
   const { ab, beam } = heldPhaser();
   beam.geo.computeBoundingBox();
-  near(beam.geo.boundingBox!.max.y, ab.width * BEAM_GLOW.phaser, 1e-3);
+  near(beam.geo.boundingBox!.max.y, ab.width * BEAM_GLOW.ripple, 1e-3);
 });
 
 test('a bounced beam goes on from its corner', () => {
@@ -137,7 +137,7 @@ test('a bounced beam turns sharply at its corner', () => {
 
 test('a bounced beam is as wide after its corner', () => {
   const { ab, beam } = bouncedPhaser();
-  near(widthAt(beam.geo.attributes.position, 16), 2 * ab.width * BEAM_GLOW.phaser, 1e-3, 'wide');
+  near(widthAt(beam.geo.attributes.position, 16), 2 * ab.width * BEAM_GLOW.ripple, 1e-3, 'wide');
 });
 
 test('a beam that does no damage has no corner, whatever the last beam left', () => {
@@ -199,11 +199,11 @@ test('a beam that no longer bounces has no corner', () => {
   assert.equal(beam.corner.visible, false);
 });
 
-test('a phaser and a tractor beam are drawn each in its own way', () => {
+test('a ripple and a tractor beam are drawn each in its own way', () => {
   const { ab, beam } = heldPhaser();
   const knobs = (look: string) => {
     beam.setLook({ ...ab, look });
     return beam.mat.uniforms.uCore.value;
   };
-  assert.notEqual(knobs('phaser'), knobs('tractor'));
+  assert.notEqual(knobs('ripple'), knobs('tractor'));
 });

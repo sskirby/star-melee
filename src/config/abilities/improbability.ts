@@ -1,4 +1,4 @@
-// The improbability drive: something unlikely happens.
+// The chance engine: something unlikely happens.
 
 import { defineAbility } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';

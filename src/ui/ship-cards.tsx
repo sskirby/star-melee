@@ -236,9 +236,7 @@ export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
         <span className="min-w-0 wrap-anywhere">{s.name}</span>{' '}
         <Badge className="flex-none font-semibold">{s.score}</Badge>
       </h3>
-      <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">
-        {[s.role, s.inspiration].filter(Boolean).join(' · ')}
-      </p>
+      {s.role && <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">{s.role}</p>}
       {s.description && <p className="about mt-1.5 opacity-85 in-data-brief:[display:none]">{s.description}</p>}
       <div className={cx(STATS, 'clear-right mt-1.5')}>
         <Stat label="Crew" v={s.crewMax ?? s.crew} />

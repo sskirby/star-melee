@@ -1,4 +1,4 @@
-// Beams and held channels: tractors, siphons, klaws, arcs and light walls.
+// Beams and held channels: tractors, siphons, claws, arcs and light walls.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,7 +149,7 @@ test('a beam hurts what its glow touches, as wide as it is drawn', () => {
 });
 
 test('a beam stops at the hull it hits, not at the edge of its glow', () => {
-  for (const look of ['phaser', 'ion', 'slice']) {
+  for (const look of ['ripple', 'ion', 'slice']) {
     const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge', {
       aCfg: withAbility('ragnarok_ark', 'primary', { look }),
     });
@@ -226,7 +226,7 @@ test('a beam that grazes a missile or a drone takes it down', () => {
   assert.equal(d.alive, false);
 });
 
-test('the grabba klaw hooks the enemy and reels it in', () => {
+test('the grabber claw hooks the enemy and reels it in', () => {
   const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
   t.x = 300;
   w.step([{ secondary: true }]);
@@ -247,7 +247,7 @@ test('a grapple without a reel speed holds the enemy where it is', () => {
   near(w.arena.distance(s, t), d0, 50, 'how far apart they are, and were');
 });
 
-test('a held energy projector burns crew over time and costs energy', () => {
+test('a held searing beam burns crew over time and costs energy', () => {
   const { w, s, t } = duel('zealot_lantern', 'dominion_wedge');
   hold(w, 1, [{ secondary: true }], t);
   const lost = crewLost(t);
@@ -494,7 +494,7 @@ test('a bomb that a beam destroys goes off', () => {
   assert.ok(eventsOf(w, 'explosion').some((e) => e.what === 'blast'));
 });
 
-test('a psionic arc leaps from the enemy to nearby targets', () => {
+test('a psychic arc leaps from the enemy to nearby targets', () => {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
   const asteroids = [stillAsteroid(w, 250, 520, 15), stillAsteroid(w, 320, 600, 15)];
   const hp = asteroids.map((a) => a.hp);
@@ -504,7 +504,7 @@ test('a psionic arc leaps from the enemy to nearby targets', () => {
   asteroids.forEach((a, i) => assert.ok(!a.alive || a.hp < hp[i]));
 });
 
-/** A Psion Arbiter's beam fired at a line-up: `gaps` apart from hull to hull, going up from an asteroid that it hits first, 200 ahead. Says which asteroids were hit. */
+/** A Storm Herald's beam fired at a line-up: `gaps` apart from hull to hull, going up from an asteroid that it hits first, 200 ahead. Says which asteroids were hit. */
 function lightningUp(gaps: number[], patch: object = {}): boolean[] {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge', { aCfg: withAbility('psion_arbiter', 'primary', patch) });
   t.x = -900;
@@ -516,7 +516,7 @@ function lightningUp(gaps: number[], patch: object = {}): boolean[] {
   return asteroids.map((a) => a.hp < 99);
 }
 
-test("each arc of the Psion Arbiter's lightning leaps half as far as the one before, from hull to hull, and the first half as far as the beam", () => {
+test("each arc of the Storm Herald's lightning leaps half as far as the one before, from hull to hull, and the first half as far as the beam", () => {
   const beam = ability(byId('psion_arbiter'), 'primary', 'beam');
   const reach = [1, 2, 3, 4, 5].map((n) => beam.range / 2 ** n);
   assert.deepEqual(lightningUp(reach.map((d) => d - 1)), [true, true, true, true, true, true]);
@@ -530,7 +530,7 @@ test("each arc of the Psion Arbiter's lightning leaps half as far as the one bef
   });
 });
 
-test("the Psion Arbiter's lightning arcs at most 5 times", () => {
+test("the Storm Herald's lightning arcs at most 5 times", () => {
   assert.deepEqual(lightningUp([1, 1, 1, 1, 1, 1, 1]), [true, true, true, true, true, true, false, false]);
 });
 
@@ -818,7 +818,7 @@ test('the hit that destroys a ship still steals its crew', () => {
   assert.equal(s.crew, 11);
 });
 
-/** A Psion Arbiter at (0, 600) and a Wraithsong Corsair at (x, y) with its holo-field up. */
+/** A Storm Herald at (0, 600) and a Wraithsong Corsair at (x, y) with its mirage field up. */
 function holoDuel(seed: number, x: number, y: number) {
   const w = new Fight(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
   const [s, t] = w.ships;
@@ -828,7 +828,7 @@ function holoDuel(seed: number, x: number, y: number) {
   return { w, s, t };
 }
 
-test('a holo-field lets psionic arcs pass too, and they leap on from there', () => {
+test('a mirage field lets psychic arcs pass too, and they leap on from there', () => {
   let hits = 0,
     asteroidHits = 0;
   const tries = 200;
@@ -846,7 +846,7 @@ test('a holo-field lets psionic arcs pass too, and they leap on from there', () 
   assert.equal(asteroidHits, tries);
 });
 
-test('a ship that dodges a psionic beam is not hit by the arc of the same beam', () => {
+test('a ship that dodges a psychic beam is not hit by the arc of the same beam', () => {
   let dodged = 0;
   for (let seed = 0; seed < 50; seed++) {
     const { w, s, t } = holoDuel(seed, 200, 600);
@@ -874,7 +874,7 @@ test('a sweeping beam keeps the damage bonus it was fired with', () => {
   assert.equal(lost(true), plain * ability(byId('kharr_raptor'), 'secondary', 'cloak').firstShotMultiplier);
 });
 
-/** The longest stretch of wall seen in a second of the Lightjet laying one while `input` moves it. */
+/** The longest stretch of wall seen in a second of the Racer laying one while `input` moves it. */
 function longestWall(w: Fight, input: (step: number) => Partial<Input>[]): number {
   let most = 0;
   for (let i = 0; i < 1 / w.dt; i++) {
@@ -897,7 +897,7 @@ test('a ship that is swapped while laying a light wall starts a new one where it
 });
 
 const teleport = byId('fold_navigator').secondary as object;
-/** Ways to teleport for a modded Lightjet: to blink, teleport in behind the enemy, teleport away at random or go back in time. */
+/** Ways to teleport for a modded Racer: to blink, teleport in behind the enemy, teleport away at random or go back in time. */
 const WAYS_TO_TELEPORT: Record<string, object> = {
   blink: byId('umbral_weaver').secondary!,
   teleport: { ...teleport, spoolTime: 0 },
@@ -905,8 +905,8 @@ const WAYS_TO_TELEPORT: Record<string, object> = {
   rewind: { ...byId('paradox_box').secondary!, seconds: 0.4 },
 };
 
-/** A Lightjet with this as its primary, flying right at a height of 900, the enemy far behind it. */
-function teleportingLightjet(primary: object) {
+/** A Racer with this as its primary, flying right at a height of 900, the enemy far behind it. */
+function teleportingRacer(primary: object) {
   const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', {
     aCfg: { ...byId('grid_lightjet'), primary: primary as Ability },
   });
@@ -920,7 +920,7 @@ function teleportingLightjet(primary: object) {
 
 for (const [name, teleport] of Object.entries(WAYS_TO_TELEPORT))
   test(`a ship that teleports by ${name} while laying a light wall starts a new one where it lands`, () => {
-    const w = teleportingLightjet(teleport);
+    const w = teleportingRacer(teleport);
     const wall = longestWall(w, (i) => [{ primary: i === 60, secondary: true }]);
     assert.equal(eventsOf(w, 'teleport').length, 1, name);
     assert.ok(wall < 30, `${name}: ${wall}`);
@@ -980,7 +980,7 @@ test('a tractor beam reaches as far as its range and tugs its own ship back just
   }
 });
 
-/** Two ships that a klaw's line has just joined. */
+/** Two ships that a claw's line has just joined. */
 const onTheLine = () => {
   const d = duel('scrap_krusha', 'zealot_lantern', { rules: weightless });
   d.t.x = 300;
@@ -1003,13 +1003,13 @@ const stretchedLine = () => {
   return { ...d, momentum, middle, before, stretched, since };
 };
 
-test("a stretched klaw's line eases back to its length, reeling both ships together", () => {
+test("a stretched claw's line eases back to its length, reeling both ships together", () => {
   const { w, s, t } = stretchedLine();
   assert.ok(w.arena.distance(s, t) < s.tether!.length + 5);
   assert.ok(s.vx > 20 && t.vx < -20, `(${s.vx}, ${t.vx})`);
 });
 
-test("a klaw's line tugs both ships equally, so that the lighter one moves further", () => {
+test("a claw's line tugs both ships equally, so that the lighter one moves further", () => {
   const { w, s, t, momentum, middle, before, stretched, since } = stretchedLine();
   const drift = before / (s.mass + t.mass);
   near(middle() - stretched, drift * (w.time - since), 1e-6, 'their middle flew on undisturbed');
@@ -1020,7 +1020,7 @@ for (const [dies, who] of [
   ['s', 'its owner'],
   ['t', 'its target'],
 ] as const) {
-  test(`a klaw's line snaps when ${who} dies`, () => {
+  test(`a claw's line snaps when ${who} dies`, () => {
     const d = onTheLine();
     destroy(d.w, d[dies]);
     d.w.step([{}]);
@@ -1028,7 +1028,7 @@ for (const [dies, who] of [
   });
 }
 
-test('a holo-field dodges beams by its chance', () => {
+test('a mirage field dodges beams by its chance', () => {
   for (const evadeChance of [0, 1]) {
     const { w, s, t } = duel('ragnarok_ark', 'wraithsong_corsair');
     t.buff = { ab: { ...ability(t.cfg, 'secondary', 'buff'), evadeChance }, t: 3 };
@@ -1054,8 +1054,8 @@ function onStretch(drone: Drone, wall: Wall, more: Partial<Drone> = {}) {
 const standing = (w: Fight) => w.walls.filter((wall) => wall.alive).length;
 
 test('a light wall is not used up by a drone that has latched on to a hull', () => {
-  const lightjet = byId('grid_lightjet'),
-    { w, s, t } = duel('grid_lightjet', 'ravager_hulk', { aCfg: lightjet });
+  const racer = byId('grid_lightjet'),
+    { w, s, t } = duel('grid_lightjet', 'ravager_hulk', { aCfg: racer });
   const { wall, count } = wallLaid(w, s);
   w.useAbility(t, 'secondary');
   const drone = onlyDrone(w);
@@ -1066,8 +1066,8 @@ test('a light wall is not used up by a drone that has latched on to a hull', () 
 
 /** A drone of the ship in `launcher`'s place meets a stretch of the light wall of ship 1. */
 function droneMeetsWall(launcher: 0 | 1) {
-  const lightjet = { ...byId('grid_lightjet'), primary: byId('bastion_carrier').secondary };
-  const { w, s } = duel('grid_lightjet', 'bastion_carrier', { aCfg: lightjet });
+  const racer = { ...byId('grid_lightjet'), primary: byId('bastion_carrier').secondary };
+  const { w, s } = duel('grid_lightjet', 'bastion_carrier', { aCfg: racer });
   const { wall, count } = wallLaid(w, s);
   w.useAbility(w.ships[launcher], launcher ? 'secondary' : 'primary');
   const drone = w.drones[0];

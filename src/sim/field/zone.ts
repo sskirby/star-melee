@@ -1,4 +1,4 @@
-// Zones: areas that linger for a while. Psionic storms, flak clouds and fire hurt or shred what is in them, a tear slows it down, and a way back is where a ship can teleport to again.
+// Zones: areas that linger for a while. Psychic storms, flak clouds and fire hurt or shred what is in them, a tear slows it down, and a way back is where a ship can teleport to again.
 
 import { hullId } from '../world/bodies.ts';
 import type { HitBy, Zone } from '../world/entities.ts';

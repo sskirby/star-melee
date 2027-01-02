@@ -31,7 +31,7 @@ const JUMPED = {
   channelLength: (was: number, is: number) => Math.abs(is - was) > PUSH,
   /** Which way it points, off the nose: it may have locked on to something else. */
   channelAim: (was: number, is: number) => Math.abs(is - was) > SWUNG,
-  /** A klaw's chain, and a held beam from where it bounced. */
+  /** A claw's chain, and a held beam from where it bounced. */
   length: (was: number, is: number) => Math.abs(is - was) > PUSH,
   /** How much of a rock is there, or how far up a mine or a platform is. */
   presence: () => false,

@@ -1,9 +1,8 @@
 {
   "id": "scrap_krusha",
-  "name": "Scrap Krusha",
-  "inspiration": "Warhammer 40,000 (Ork kroozer)",
+  "name": "Scrap Crusher",
   "role": "Grappler",
-  "description": "Bolted together from wrecks. Hooks the enemy with a giant klaw, reels it in, and sprays wildly inaccurate dakka.",
+  "description": "Bolted together from wrecks. Hooks the enemy with a giant claw, reels it in, and sprays wildly inaccurate fire.",
   "score": 22,
   "crew": 30,
   "crewMax": 30,
@@ -24,7 +23,7 @@
     "scale": 1
   },
   "primary": {
-    "name": "Dakka Guns",
+    "name": "Scrap Guns",
     "type": "projectile",
     "energyCost": 1,
     "color": "#ffd23a",
@@ -40,7 +39,7 @@
     "count": 2
   },
   "secondary": {
-    "name": "Grabba Klaw",
+    "name": "Grabber Claw",
     "type": "projectile",
     "energyCost": 8,
     "color": "#ff6a3a",
@@ -67,8 +66,8 @@
     "maxActive": 1
   },
   "signature": {
-    "name": "Bigga klaw",
-    "description": "The Grabba Klaw is twice as big",
+    "name": "Bigger claw",
+    "description": "The Grabber Claw is twice as big",
     "change": {
       "secondary": {
         "type": "projectile",

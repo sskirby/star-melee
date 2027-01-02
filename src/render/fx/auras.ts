@@ -1,5 +1,5 @@
 // Ability looks that sit on or around a ship: buff auras (ramming prow,
-// afterburner, holo-field, gravitic halt), teleport spool-ups, the shield bubble,
+// afterburner, mirage field, gravitic halt), teleport spool-ups, the shield bubble,
 // the cloak shimmer, status effects (a ghost rolling over, a torn picture, icicles, a dark hull with arcs),
 // and the one-off moments of blinks, rewinds, flips,
 // transformations and improbability. The renderer calls handleEvents() with the
@@ -7,7 +7,7 @@
 //
 // Which look an ability gets comes from what it does, so modded abilities pick
 // one up too: a buff with ramDamage gets the prow, one with evadeChance the
-// holo-field, zeroVelocity the halt bubble, any other speed buff the afterburner.
+// mirage field, zeroVelocity the halt bubble, any other speed buff the afterburner.
 
 import * as THREE from 'three';
 import { freeMaterial } from '../dispose.ts';
@@ -156,7 +156,7 @@ const RIFT = `
   c = vec4(mix(uColor * 0.5, uColor * 1.6, rim), rim * 1.6 + inside * swirl * 0.45);`;
 
 const STREAK = `
-  // The path of a strong-interaction dive: a white-hot core thinning out, brightest at the end.
+  // The path of a piercing dive: a white-hot core thinning out, brightest at the end.
   float along = (p.x + 1.0) * 0.5;
   float core = exp(-p.y * p.y * 120.0 / max(0.1, 1.0 - uK)) * (1.0 - uK);
   float glow = exp(-p.y * p.y * 14.0) * sq(1.0 - uK) * 0.15;
@@ -199,7 +199,7 @@ const BRACKETS = `
   c = vec4(uColor * 1.6, line * corner * (1.0 - pow(uK, 3.0)) * 1.6);`;
 
 const KALEIDO = `
-  // The Infinite Improbability: a rainbow kaleidoscope blooming and twisting.
+  // The Chance Engine: a rainbow kaleidoscope blooming and twisting.
   float k = uK;
   float edge = 0.2 + k * 0.8;
   float petals = pow(0.5 + 0.5 * cos(6.0 * a + r * 10.0 - uTime * 8.0), 3.0);
@@ -271,7 +271,7 @@ const GLITCH_RATE = 11;
 const GLITCH_REACH = 0.75;
 /** The two copies a scrambled ship is torn into. */
 const GLITCH_COLORS: Color[] = ['#ff3040', '#30ffe0'];
-/** Where each copy of a ship behind a Holo-field drifts about, in its radii ahead of it and to its side: one on either side, and one ahead or behind. */
+/** Where each copy of a ship behind a Mirage Field drifts about, in its radii ahead of it and to its side: one on either side, and one ahead or behind. */
 const HOLO_PLACES = [
   { ahead: 0.3, side: -1.7 },
   { ahead: 0.3, side: 1.7 },
@@ -488,7 +488,7 @@ export class AbilityFx {
     this.flashHull(aura, 'shell', e.color, 0.35);
   }
 
-  /** Strong-interaction dive: a white-hot streak with teardrop afterimages along it. */
+  /** Piercing dive: a white-hot streak with teardrop afterimages along it. */
   private diveStreak(aura: Aura, s: Ship, e: TeleportEvent, size: number): void {
     const dx = this.arena.shortX(e.x - e.fromX),
       dy = this.arena.shortY(e.y - e.fromY);
@@ -674,7 +674,7 @@ export class AbilityFx {
       const mat = hullMaterial(look, color);
       const copy = this.hullCopy(model, mat, { inArena: false });
       copy.traverse((o) => void (o.renderOrder += OVER_PAINT)); // (a ship may be shut down too)
-      copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Holo-field is now and then)
+      copy.visible = true; // (the hull itself may be out of sight this frame, as one behind a Mirage Field is now and then)
       g.add(copy);
       return mat;
     });
@@ -852,7 +852,7 @@ export class AbilityFx {
     stretchFlames(aura.model, burn.level);
   }
 
-  /** Holo-field: flickering holographic copies drifting about the real ship. */
+  /** Mirage Field: flickering holographic copies drifting about the real ship. */
   private showHolo(aura: Aura, e: Ship, on: boolean, t: number, dt: number): void {
     const color = buffColor(e),
       holo = this.lit(aura, 'holo', on, dt, 12, () => this.addHolograms(aura.model, color));

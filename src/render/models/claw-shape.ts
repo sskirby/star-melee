@@ -1,4 +1,4 @@
-// The measures of the Grabba Klaw that its model (src/render/models/props.ts) and its chain (src/render/fx/beams.ts) share. On their own, as
+// The measures of the Grabber Claw that its model (src/render/models/props.ts) and its chain (src/render/fx/beams.ts) share. On their own, as
 // the chain has no need of the models.
 
 /** How many times the shot's radius a unit of the model is. */

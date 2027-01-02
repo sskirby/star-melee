@@ -1,7 +1,6 @@
 {
   "id": "talon_interceptor",
   "name": "Talon Interceptor",
-  "inspiration": "Star Wars (rebel fighter)",
   "role": "Fast skirmisher",
   "description": "Agile fighter; its homing torpedoes bend around the planet's gravity.",
   "score": 22,

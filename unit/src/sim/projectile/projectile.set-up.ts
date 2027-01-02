@@ -18,7 +18,7 @@ export const gather = (w: Fight, { x, y }: Point) => {
   for (const p of w.projectiles) Object.assign(p, { x, y });
 };
 
-/** Gives the ship a holo-field that lets a shot pass by this chance. */
-export const holoField = (ship: Ship, evadeChance: number, seconds = 9) => {
+/** Gives the ship a mirage field that lets a shot pass by this chance. */
+export const mirageField = (ship: Ship, evadeChance: number, seconds = 9) => {
   ship.buff = { ab: { ...ability(byId('wraithsong_corsair'), 'secondary', 'buff'), evadeChance }, t: seconds };
 };

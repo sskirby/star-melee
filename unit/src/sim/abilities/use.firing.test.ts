@@ -193,14 +193,14 @@ function stormHeldFor(seconds: number) {
 }
 
 for (const seconds of [0.25, 1, 1.75])
-  test(`a psionic storm flies on while its key is held, and opens where it is let go: after ${seconds} s`, () => {
+  test(`a psychic storm flies on while its key is held, and opens where it is let go: after ${seconds} s`, () => {
     const { speed } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
     const { early, zones, flying, flew } = stormHeldFor(seconds);
     assert.deepEqual([early, zones, flying], [0, 1, 0]);
     near(flew!, speed * seconds, speed * 0.05, 'how far it flew');
   });
 
-test('a psionic storm whose key stays down opens at the end of its range, once', () => {
+test('a psychic storm whose key stays down opens at the end of its range, once', () => {
   const { speed, lifetime } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
   const { early, zones, flying, flew } = stormHeldFor(lifetime + 0.5); // (long enough for a second one, if holding fired again)
   assert.deepEqual([early, zones, flying], [1, 1, 0]);
@@ -361,7 +361,7 @@ for (const [id, slot, left] of LASTING)
     assert.deepEqual(cutShort, [], 'it only counts down');
   });
 
-test('a second klaw cannot renew a hold that is still on', () => {
+test('a second claw cannot renew a hold that is still on', () => {
   const { w, s, t } = duel('scrap_krusha', 'zealot_lantern');
   t.x = 300;
   w.step([{ secondary: true }]);

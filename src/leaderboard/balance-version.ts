@@ -44,7 +44,7 @@ const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP].flatMap((file) =>
 const LOOKS = new Set([
   '$schema',
   'name',
-  'inspiration',
+  'inspiration', // (which universe a ship came from: gone, but still in what older releases had)
   'role',
   'description',
   'icon',

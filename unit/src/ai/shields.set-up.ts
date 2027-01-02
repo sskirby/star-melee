@@ -120,7 +120,7 @@ function enemyCharging(left: number): Setup {
   return ({ t }) => holds(t, left);
 }
 
-/** A Psion Arbiter 250 to our right, its nose 60 degrees off us, and an asteroid this far ahead of it (at 180, 223 from us), with this many more in a row beside that one, as far from us. */
+/** A Storm Herald 250 to our right, its nose 60 degrees off us, and an asteroid this far ahead of it (at 180, 223 from us), with this many more in a row beside that one, as far from us. */
 function lightningAt(distance: number, more = 0): Setup {
   return both(beamBears(180 - 60, 'psion_arbiter', 250), ({ w, s, t }) => {
     const rock = () => stillAsteroid(w, 0, 0, 20),
@@ -411,7 +411,7 @@ export const SHIELD_ROWS: Row[] = [
     ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
-    decision: 'raises its holo-field against a shot about to hit',
+    decision: 'raises its mirage field against a shot about to hit',
     press: shotAt(100),
     leave: shotAt(500),
   },
@@ -500,7 +500,7 @@ export const SHIELD_ROWS: Row[] = [
     ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
-    decision: 'raises its holo-field when an enemy beam bears on it',
+    decision: 'raises its mirage field when an enemy beam bears on it',
     press: beamBears(180),
     leave: beamBears(0),
   },
@@ -508,7 +508,7 @@ export const SHIELD_ROWS: Row[] = [
     ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
-    decision: "raises its holo-field against a beam that aims itself, wherever the enemy's nose points",
+    decision: "raises its mirage field against a beam that aims itself, wherever the enemy's nose points",
     press: beamBears(0, 'nova_ascendant'),
     leave: beamBears(0),
   },

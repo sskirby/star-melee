@@ -1,4 +1,4 @@
-// How beams, held beams, light walls and the Grabba Klaw's chain are drawn.
+// How beams, held beams, light walls and the Grabber Claw's chain are drawn.
 //
 // Every beam is a ribbon: a flat strip that follows a path (straight, a jagged
 // lightning bolt, or a whipping tendril), shaded by one shader that draws a hot
@@ -55,9 +55,9 @@ export interface BeamStyle {
 export const LOOKS: Record<string, BeamStyle> = {
   // Default: a crisp laser with a white-hot core.
   laser: { glow: BEAM_GLOW.laser, core: 0.22, white: 0.85, life: 2, muzzle: 6, impact: 5 },
-  // Starfleet-style phaser: a rippling core inside a thick glowing sheath.
-  phaser: {
-    glow: BEAM_GLOW.phaser,
+  // Rippling: a rippling core inside a thick glowing sheath.
+  ripple: {
+    glow: BEAM_GLOW.ripple,
     core: 0.24,
     white: 0.7,
     ripple: [38, 900, 0.5],
@@ -92,7 +92,7 @@ export const LOOKS: Record<string, BeamStyle> = {
     dust: 10,
     dustColor: '#f0fbff',
   },
-  // Point-of-View Gun: two strands twisting around a thin core.
+  // Perspective Ray: two strands twisting around a thin core.
   helix: {
     glow: BEAM_GLOW.helix,
     core: 0.14,
@@ -104,7 +104,7 @@ export const LOOKS: Record<string, BeamStyle> = {
     dust: 4,
     dustColor: '#ffd0f0',
   },
-  // Gauss flayer: crackling green energy, stripped matter flowing back to the ship.
+  // Draining ray: crackling green energy, stripped matter flowing back to the ship.
   gauss: {
     glow: BEAM_GLOW.gauss,
     core: 0.2,
@@ -118,7 +118,7 @@ export const LOOKS: Record<string, BeamStyle> = {
   },
   // Point-defense: quick, thin tracers.
   tracer: { glow: BEAM_GLOW.tracer, core: 0.24, white: 0.9, life: 1.3, muzzle: 4, impact: 3 },
-  // Psionic arc: a forking lightning bolt that flickers.
+  // Psychic arc: a forking lightning bolt that flickers.
   lightning: {
     glow: BEAM_GLOW.lightning,
     core: 0.2,
@@ -147,7 +147,7 @@ export const LOOKS: Record<string, BeamStyle> = {
 };
 
 /** Held beams (channel abilities), by `look`. */
-export const HELD_LOOKS = ['tractor', 'web', 'projector', 'phaser'] as const;
+export const HELD_LOOKS = ['tractor', 'web', 'projector', 'ripple'] as const;
 
 // ---------------------------------------------------------------- the ribbon shader
 
@@ -530,8 +530,8 @@ const HELD_KNOBS: Record<
   web: [0.06, 0.6, 0, [1, 0, 0], [60, 120, 0.35], [3, 90, 3], 0.22],
   // A burning beam: a hot rippling core with two strands spiralling round it.
   projector: [0.16, 0.7, 0.2, [44, 700, 0.35], [24, 900, 0.3], [2, 40, 40], 0.45],
-  // A phaser held on: a rippling core inside a thick sheath, like the instant one (LOOKS.phaser).
-  phaser: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
+  // Rippling, held on: a rippling core inside a thick sheath, like the instant one (LOOKS.ripple).
+  ripple: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
 };
 
 /** How many sparks a burning beam throws off what it hits, per second. */
@@ -738,8 +738,8 @@ function bent(len: number, turn: Radians, len2: number, segs: number): number[] 
   return p;
 }
 
-/** The Grabba Klaw's chain, from the ship's crane to its claw: heavy links that snake as it runs out, sag when slack and hum when taut. */
-export class KlawChain {
+/** The Grabber Claw's chain, from the ship's crane to its claw: heavy links that snake as it runs out, sag when slack and hum when taut. */
+export class ClawChain {
   static LINK = 7.4;
   static MAX = 160;
   /** Where it leaves the ship: this far ahead of its middle, in radii, and this high. */
@@ -757,9 +757,9 @@ export class KlawChain {
     this.mesh = new THREE.InstancedMesh(
       link,
       new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#2c241c', roughness: 0.4, metalness: 0.75 }),
-      KlawChain.MAX,
+      ClawChain.MAX,
     );
-    for (let i = 0; i < KlawChain.MAX; i++) this.mesh.setColorAt(i, new THREE.Color(linkColor(i)));
+    for (let i = 0; i < ClawChain.MAX; i++) this.mesh.setColorAt(i, new THREE.Color(linkColor(i)));
     this.mesh.visible = false;
     host.root.add(this.mesh);
   }
@@ -770,7 +770,7 @@ export class KlawChain {
       end = claw ?? tether?.target;
     this.mesh.visible = s.alive && !!end;
     if (!this.mesh.visible || !end) return;
-    const from = this.host.arena.pointFrom(s, s.angle, s.r * KlawChain.CRANE);
+    const from = this.host.arena.pointFrom(s, s.angle, s.r * ClawChain.CRANE);
     let dx = this.host.arena.dx(from, end),
       dy = this.host.arena.dy(from, end);
     if (claw) {
@@ -785,7 +785,7 @@ export class KlawChain {
     const slack = tether ? Math.max(0, tether.length - this.host.arena.distance(s, tether.target)) : 0;
     const bow = bowOf(slack, d, time);
     const snake = claw && !claw.returning ? Math.min(9, d * 0.04) : 0;
-    const n = Math.min(KlawChain.MAX, Math.max(1, Math.round((d + slack * 0.5) / KlawChain.LINK)));
+    const n = Math.min(ClawChain.MAX, Math.max(1, Math.round((d + slack * 0.5) / ClawChain.LINK)));
     let px = from.x,
       py = from.y;
     for (let i = 0; i < n; i++) {
@@ -796,7 +796,7 @@ export class KlawChain {
       const a = i === 0 ? Math.atan2(dy, dx) : Math.atan2(y - py, x - px);
       px = x;
       py = y;
-      this.layLink(i, x, y, lerp(KlawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k), a);
+      this.layLink(i, x, y, lerp(ClawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k), a);
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;

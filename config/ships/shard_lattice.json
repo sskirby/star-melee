@@ -1,7 +1,6 @@
 {
   "id": "shard_lattice",
   "name": "Shard Lattice",
-  "inspiration": "Star Control 2 (crystal ship)",
   "role": "Zone control",
   "description": "Lobs crystals that shatter into shards; its drone starves the enemy of energy.",
   "score": 24,

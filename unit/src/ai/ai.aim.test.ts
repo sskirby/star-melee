@@ -31,33 +31,33 @@ function aimErrors(times: number): number[] {
   });
 }
 
-/** Where the pilot of a Psion Arbiter turns, its nose between an enemy that crosses, which is to its right, and where that one is going. */
-function arbiterTurns(...setup: Setup[]) {
+/** Where the pilot of a Storm Herald turns, its nose between an enemy that crosses, which is to its right, and where that one is going. */
+function heraldTurns(...setup: Setup[]) {
   const { left, right } = decide(both(enemyRising(200), facing(12), ...setup), byId('psion_arbiter'));
   return { left, right };
 }
 const AHEAD = { left: true, right: false },
   AT_IT = { left: false, right: true };
 
-test('the computer Psion Arbiter aims its storm ahead of an enemy beyond the reach of its beam', () => {
-  assert.deepEqual(arbiterTurns(enemyAt(600, 0)), AHEAD);
+test('the computer Storm Herald aims its storm ahead of an enemy beyond the reach of its beam', () => {
+  assert.deepEqual(heraldTurns(enemyAt(600, 0)), AHEAD);
 });
 
-test('the computer Psion Arbiter aims its beam at an enemy in reach of it', () => {
-  assert.deepEqual(arbiterTurns(enemyAt(300, 0)), AT_IT);
+test('the computer Storm Herald aims its beam at an enemy in reach of it', () => {
+  assert.deepEqual(heraldTurns(enemyAt(300, 0)), AT_IT);
 });
 
-test('the computer Psion Arbiter aims no storm ahead that it has no energy for', () => {
-  assert.deepEqual(arbiterTurns(enemyAt(600, 0), energy(11)), AT_IT);
+test('the computer Storm Herald aims no storm ahead that it has no energy for', () => {
+  assert.deepEqual(heraldTurns(enemyAt(600, 0), energy(11)), AT_IT);
 });
 
-test('the computer Psion Arbiter aims no storm ahead while its last one is still in flight', () => {
-  assert.deepEqual(arbiterTurns(enemyAt(600, 0), stormShortOfEnemyBy(300)), AT_IT);
+test('the computer Storm Herald aims no storm ahead while its last one is still in flight', () => {
+  assert.deepEqual(heraldTurns(enemyAt(600, 0), stormShortOfEnemyBy(300)), AT_IT);
 });
 
-test('the computer Psion Arbiter aims no storm ahead while its beam is charging', () => {
+test('the computer Storm Herald aims no storm ahead while its beam is charging', () => {
   const chargingBeam: Setup = ({ s }) => charge(s, 0.5);
-  assert.deepEqual(arbiterTurns(enemyAt(600, 0), chargingBeam), AT_IT);
+  assert.deepEqual(heraldTurns(enemyAt(600, 0), chargingBeam), AT_IT);
 });
 
 test('the computer pilot aims ahead of a moving target', () => {

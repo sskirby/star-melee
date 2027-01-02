@@ -1,4 +1,4 @@
-// Asgard-style warship: a broad grey hammerhead of stepped, chamfered armour
+// Grey warship: a broad hammerhead of stepped, chamfered armour
 // with lines of blue light in its seams and runes cut in its shoulders. Two
 // long prongs reach forward and hold the beam emitter in a cradle of rings, and
 // a dome of lit panels sits on its back.
@@ -10,7 +10,7 @@ import { blocks, pipe, plate, row, steel, vent, lineBetween, ring } from '../par
 import { lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-export const asgard: HullBuilder = (m, k) => {
+export const hammerhead: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const paint = new THREE.Color(m.color);
   const clean = { plating: 'sleek', roughness: 0.55, metalness: 0.5 } as const;

@@ -1,4 +1,4 @@
-// The improbability drive, which does one of several things, by chance.
+// The chance engine, which does one of several things, by chance.
 
 import type { ImprobabilityAbility } from '../../config/types.ts';
 import { normAngle } from '../../maths/angles.ts';

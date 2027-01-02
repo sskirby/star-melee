@@ -54,7 +54,7 @@ test('a setting of these that is left out changes nothing', () => {
   assert.deepEqual([p.piercesRocks, p.hitPoints, p.hits], [false, 1, null]);
 });
 
-test('Last word: the Effector sends every circling knife at the enemy at once, from out of their reach', () => {
+test('Last word: the Subverter sends every circling knife at the enemy at once, from out of their reach', () => {
   const [plain, word] = both('polite_disagreement', (aCfg) => {
     const { w, s, t, out } = knives(aCfg);
     run(w, 0.02, [{ secondary: true }]);

@@ -1,7 +1,6 @@
 {
   "id": "nova_ascendant",
   "name": "Nova Ascendant",
-  "inspiration": "Andromeda (sentient warship)",
   "role": "Fortress with a doomsday bomb",
   "description": "A thinking warship. Its point-defense lasers swat down every shot in range at once and break up asteroids, and its nova bomb goes off near an enemy, which is bad for everyone in the blast.",
   "score": 21,
@@ -17,7 +16,7 @@
   "maxSpeed": 210,
   "turnRate": 60,
   "model": {
-    "type": "andromeda",
+    "type": "rings",
     "color": "#b8bcc4",
     "accent": "#3a4a8a",
     "engine": "#9fb8ff",

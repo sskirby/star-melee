@@ -1,4 +1,4 @@
-// Ork kroozer: a lopsided heap of mismatched plates, bolted and welded round
+// Scrap-built cruiser: a lopsided heap of mismatched plates, bolted and welded round
 // a toothy red prow with tusks. A lattice crane swings a great claw over the
 // deck, one oversized gun shares it with a crooked fort, smaller guns jut every
 // which way, and a boiler feeds smoking stacks and engines of different sizes.
@@ -352,7 +352,7 @@ export const scrapper: HullBuilder = (m, k) => {
     return { finger, talon, turn: (i / 3) * FULL_TURN };
   });
 
-  // Dakka: guns wherever they fit, each with a breech, a jacket of rings and a flared muzzle.
+  // Guns wherever they fit, each with a breech, a jacket of rings and a flared muzzle.
   for (const [x, y, z, a, s] of [
     [0.33, 0.33, 0.05, 0.16, 1],
     [0.33, -0.33, 0.05, -0.18, 1.2],
@@ -362,12 +362,12 @@ export const scrapper: HullBuilder = (m, k) => {
     [0.18, -0.24, 0.17, -0.07, 1.25],
     [0.18, -0.16, 0.17, -0.02, 1.05],
   ]) {
-    const dakka = new THREE.Group();
-    dakka.position.set(x, y, z);
-    dakka.rotation.z = a;
-    dakka.scale.setScalar(s);
-    g.add(dakka);
-    k.mesh(k.rbox(0.09, 0.055, 0.055, 0.01), rust, [0, 0, 0], dakka);
+    const smallGun = new THREE.Group();
+    smallGun.position.set(x, y, z);
+    smallGun.rotation.z = a;
+    smallGun.scale.setScalar(s);
+    g.add(smallGun);
+    k.mesh(k.rbox(0.09, 0.055, 0.055, 0.01), rust, [0, 0, 0], smallGun);
     k.mesh(
       k.lathe(
         [
@@ -382,9 +382,9 @@ export const scrapper: HullBuilder = (m, k) => {
       ),
       black,
       [0, 0, 0],
-      dakka,
+      smallGun,
     );
-    row(k, dakka, [0.07, 0, 0], [0.16, 0, 0], 4, [0.012, 0.042, 0.042], metal);
+    row(k, smallGun, [0.07, 0, 0], [0.16, 0, 0], 4, [0.012, 0.042, 0.042], metal);
   }
 
   // Boiler, lying across the stern, strapped down, with pipes to the stacks and the engines.

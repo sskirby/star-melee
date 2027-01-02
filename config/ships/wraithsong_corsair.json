@@ -1,9 +1,8 @@
 {
   "id": "wraithsong_corsair",
   "name": "Wraithsong Corsair",
-  "inspiration": "Warhammer 40,000 (Aeldari corsair)",
   "role": "Evasive raider",
-  "description": "A bone-white solar-sail raider. Its holo-field smears its image so most shots pass through empty space.",
+  "description": "A bone-white solar-sail raider. Its mirage field smears its image so most shots pass through empty space.",
   "score": 24,
   "crew": 14,
   "crewMax": 14,
@@ -35,7 +34,7 @@
     "look": "pulsar"
   },
   "secondary": {
-    "name": "Holo-field",
+    "name": "Mirage Field",
     "type": "buff",
     "energyCost": 8,
     "color": "#c8a0ff",
@@ -46,7 +45,7 @@
   },
   "signature": {
     "name": "Hall of mirrors",
-    "description": "The Holo-field makes four in five shots and beams miss",
+    "description": "The Mirage Field makes four in five shots and beams miss",
     "change": {
       "secondary": {
         "type": "buff",

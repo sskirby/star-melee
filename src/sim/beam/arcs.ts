@@ -37,7 +37,7 @@ export function chainArc(
   for (const next of arcs(world, s, from, ab.chain!, [...dodged, ...met])) {
     met.add(hullId(next)!);
     showArc(world, s, last, next, ab);
-    // An arc can miss a ship behind a holo-field too, and leaps on from there all the same.
+    // An arc can miss a ship behind a mirage field too, and leaps on from there all the same.
     if (next.kind !== 'ship' || !evades(world, next, next.x, next.y)) strikeByArc(world, s, next, ab, dmg);
     last = next;
   }

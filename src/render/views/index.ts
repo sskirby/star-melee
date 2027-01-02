@@ -26,7 +26,7 @@ interface Drawn<T> {
   view: (host: ViewHost, e: T) => EntityView<T>;
   /**
    * What the view is built from: everything its constructor reads, except the id and what `update` keeps up
-   * with (the colour of a shot or drone and its player's, which an effector changes). A view fits any other
+   * with (the colour of a shot or drone and its player's, which a subverter changes). A view fits any other
    * thing with the same id and the same answer here, and must be rebuilt for one with another (Renderer.refitViews).
    */
   from: (e: T) => unknown[];

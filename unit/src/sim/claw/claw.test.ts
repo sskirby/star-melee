@@ -240,7 +240,7 @@ const LEGS = {
 };
 const legs = Object.keys(LEGS) as (keyof typeof LEGS)[];
 
-/** A Krusha's claw brought to this leg of its way. */
+/** A Crusher's claw brought to this leg of its way. */
 function onLeg(leg: keyof typeof LEGS) {
   const fight = thrown('talon_interceptor'),
     { w, s, claw } = fight;
@@ -322,7 +322,7 @@ for (const leg of legs) {
   });
 }
 
-/** A Krusha that has just thrown its claw, beside a Bastion Carrier of the enemy's and a Talon of its own side. */
+/** A Crusher that has just thrown its claw, beside a Bastion Carrier of the enemy's and a Talon of its own side. */
 function claimedSides() {
   const w = new Fight(
       weightless,
@@ -549,7 +549,7 @@ test('a claw turns back at the central body', () => {
   until(w, () => !claw.alive);
 });
 
-test("an effector cannot turn a claw round: it is on its ship's chain", () => {
+test("a subverter cannot turn a claw round: it is on its ship's chain", () => {
   const { w, s, t, claw } = thrown('polite_disagreement');
   Object.assign(t, { x: s.x + 200, y: s.y + 100, energy: 99 });
   assert.ok(w.useAbility(t, 'secondary'));
@@ -714,7 +714,7 @@ test('of two claws that touch an asteroid at once, the nearer has it, whoever th
   }
 });
 
-test('a claw passes a holo-field by its chance', () => {
+test('a claw passes a mirage field by its chance', () => {
   const { w, s, t, claw } = thrown('basilica_dreadnought');
   t.buff = { ab: { ...ability(byId('wraithsong_corsair'), 'secondary', 'buff'), evadeChance: 1 }, t: 9 };
   Object.assign(t, { x: claw.x, y: claw.y });

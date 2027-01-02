@@ -1,6 +1,6 @@
-// Aeldari corsair: a hull sung out of bone, with a long ridged swan's neck and
+// Bone corsair: a hull grown out of bone, with a long ridged swan's neck and
 // crescent wings whose fluted ribs run out to the tips over inlays of teal.
-// Soulstones glow in gilded settings, slim shuriken cannons lie along the
+// Teal gems glow in gilded settings, slim cannons lie along the
 // neck, and a tall translucent solar sail, battened and rigged, sways on its mast.
 
 import * as THREE from 'three';
@@ -66,7 +66,7 @@ export const wraith: HullBuilder = (m, k) => {
     g,
   );
 
-  /** A soulstone in a pointed gold setting. */
+  /** A gem in a pointed gold setting. */
   const stone = ([x, y, z]: XYZ, r: number, turn = 0, parent: THREE.Object3D = g) => {
     const s = new THREE.Group();
     s.position.set(x, y, z);
@@ -154,7 +154,7 @@ export const wraith: HullBuilder = (m, k) => {
         ahead = on(u + 0.03, 0.3);
       stone(at.toArray(), r, Math.atan2(ahead.y - at.y, ahead.x - at.x));
     }
-    // Shuriken cannon beside the neck: a bone cowl, a slim barrel, a vaned muzzle.
+    // Cannon beside the neck: a bone cowl, a slim barrel, a vaned muzzle.
     k.mesh(
       limb(
         [
@@ -248,7 +248,7 @@ export const wraith: HullBuilder = (m, k) => {
       [x, 0, 0.046],
       g,
     );
-  // Soulstones down the spine.
+  // Gems down the spine.
   for (const [u, r] of [
     [0.52, 0.024],
     [0.6, 0.019],

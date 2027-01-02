@@ -12,7 +12,6 @@ export const SHIP_ABOUT =
 export const SHIP_FIELDS: Record<keyof ShipConfig, string> = {
   id: "The ship's id: lowercase letters, digits, _ and -. Must match the file name and its entry in config/ships/index.json.",
   name: 'The name shown in the picker and on the HUD.',
-  inspiration: 'The universe and ship that inspired it (shown on the stat card).',
   role: 'A few words on how it fights (shown on the stat card).',
   description: 'A sentence or two for the stat card.',
   score: 'Balance score: the teams of a melee fill a budget with these, so a stronger ship should cost more.',

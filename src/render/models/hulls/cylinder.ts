@@ -1,7 +1,7 @@
-// Guild heighliner: a vast sand-coloured cylinder in three smooth bays, parted
+// Giant transport: a vast sand-coloured cylinder in three smooth bays, parted
 // by belts of ribs, engraved bronze and blue enamel, with great round docking
 // ports along its shoulders. At the bow, held in a bronze claw, is the
-// navigator's tank, full of swirling orange gas; at the stern, the fold
+// pilot's tank, full of swirling orange gas; at the stern, the fold
 // engine's flanged ring.
 
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { FULL_TURN } from '../../../maths/angles.ts';
 /** How round the hull is: its height over its width. */
 const SQUASH = 0.72;
 
-export const heighliner: HullBuilder = (m, k) => {
+export const cylinder: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const sand = new THREE.Color(m.color);
   const H = k.hull(sand.clone().multiplyScalar(1.3), { metalness: 0.4, plating: 'sleek' }),
@@ -200,7 +200,7 @@ export const heighliner: HullBuilder = (m, k) => {
     k.navLight(g, [-0.83, side * 0.25, 0.05], NAV(side), side > 0 ? 0 : 0.5);
   }
 
-  // Navigator's tank: a sphere of tinted glass on a bronze collar, gripped by claws that meet a ring round it.
+  // The pilot's tank: a sphere of tinted glass on a bronze collar, gripped by claws that meet a ring round it.
   k.mesh(
     k.lathe(
       [
@@ -243,7 +243,7 @@ export const heighliner: HullBuilder = (m, k) => {
     },
     0.5,
   );
-  // The navigator, a long dark shape adrift in the gas.
+  // The pilot, a long dark shape adrift in the gas.
   k.mesh(
     new THREE.CapsuleGeometry(0.018, 0.09, 6, 12).rotateZ(PI / 2),
     k.plain('#4a2a18', { roughness: 0.8, metalness: 0 }),

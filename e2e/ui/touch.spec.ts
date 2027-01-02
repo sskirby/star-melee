@@ -162,7 +162,7 @@ test('the longest word on a fire button stays inside its ring', async ({ page })
   await openGame(page);
   await startMatch(page, { ships: ['golden_improbability', 'red_marlin'], humans: [true, false], seed: 7 });
   const button = page.locator('#touch-secondary');
-  await expect(button).toHaveText('Improbability Drive');
+  await expect(button).toHaveText('Chance Engine');
   const { reach, inside } = await reachOfWords(button);
   expect(reach).toBeLessThanOrEqual(inside);
 });

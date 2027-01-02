@@ -367,7 +367,7 @@ test('a ship that a guess leaves without crew flies on, and says so', () => {
   assert.deepEqual([s.alive, s.crew, w.spared], [true, 0, true]);
 });
 
-/** A molecular disruptor's blast destroys a ship beside it, in the truth or (`spares`) in a guess: if it flies on, and the blasts. */
+/** A chain disruptor's blast destroys a ship beside it, in the truth or (`spares`) in a guess: if it flies on, and the blasts. */
 function disruptorBlasts(spares: boolean) {
   const { w, s, t } = duel('formic_breaker', 'talon_interceptor');
   w.spares = spares;
@@ -382,7 +382,7 @@ function disruptorBlasts(spares: boolean) {
   return { alive: t.alive, blasts };
 }
 
-test('a guess has the same blasts as the truth when a molecular disruptor destroys a ship, or one beside it would be shown twice', () => {
+test('a guess has the same blasts as the truth when a chain disruptor destroys a ship, or one beside it would be shown twice', () => {
   const truth = disruptorBlasts(false),
     guess = disruptorBlasts(true);
   assert.deepEqual([truth.alive, guess.alive], [false, true]);

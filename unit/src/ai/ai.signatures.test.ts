@@ -120,7 +120,7 @@ test('the computer uses its Kamikaze where the task is that of the enemy', () =>
   assert.equal(kamikazesIn({ holdOut: { side: THEIRS, seconds: 30, toTheEnd: true } }), true);
 });
 
-/** The beam of a Golden Improbability faces a Kharr Raptor of this kind. */
+/** The beam of a Golden Longshot faces a Kharr Raptor of this kind. */
 const beamAtRaptor = (bCfg: ReturnType<typeof signed>) =>
   duel('golden_improbability', 'kharr_raptor', { bCfg, rules: weightless });
 
