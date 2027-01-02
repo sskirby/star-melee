@@ -14,6 +14,7 @@ import {
   test,
   tick,
   WELL_EQUIPPED,
+  fillStorage,
   toEditor,
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
@@ -1917,8 +1918,12 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'the config editor, with a ship of the longest name and its link');
       await importWithManyConflicts(page);
       await expect(page.getByRole('button', { name: 'All theirs' })).toBeVisible();
-      await page.getByText('Show what differs').first().click();
       await look(page, 'the config editor, with the conflicts of an import');
+      await fillStorage(page);
+      await page.getByRole('button', { name: 'All theirs' }).click();
+      await page.locator('#tweaks .btn-finish').click();
+      await expect(page.locator('#tweaks .conflicts .problem')).toBeVisible();
+      await look(page, 'the config editor, with an import that could not be saved');
       await page.getByRole('button', { name: 'Cancel import' }).click();
       await openFile(page, 'config/game.json');
       await saveWithEveryKeyWrong(page);

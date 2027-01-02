@@ -469,6 +469,16 @@ export const test = base.extend<{ allowedErrors: RegExp | null }>({
   },
 });
 
+/** From now on the browser has no room left to save tweaks in. */
+export const fillStorage = (page: Page) =>
+  page.evaluate((tweaksKey) => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === tweaksKey) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  }, TWEAKS_KEY);
+
 /** From the menu to the config editor, by way of the settings. */
 export async function toEditor(page: Page): Promise<void> {
   await page.click('#btn-settings');

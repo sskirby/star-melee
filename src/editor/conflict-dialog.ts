@@ -7,13 +7,14 @@ import {
   defaultText,
   differencesIn,
   isCutShort,
+  readTheSame,
   versionText,
   type ConflictAt,
-  type ImportConflicts,
+  type WaitingImport,
 } from './import-conflicts.ts';
 
 /** What its buttons do. */
-export interface ConflictActions {
+interface ConflictActions {
   pick: (conflict: Conflict, side: Side) => void;
   pickAll: (side: Side) => void;
   finish: () => void;
@@ -21,7 +22,7 @@ export interface ConflictActions {
 }
 
 const SIDES: [side: Side, label: string][] = [
-  ['mine', 'Yours'],
+  ['mine', 'Mine'],
   ['theirs', 'Theirs'],
 ];
 
@@ -31,7 +32,7 @@ export class ConflictDialog {
   /** The conflicts that are listed. */
   private listed: readonly ConflictAt[] = [];
   /** Shows which side is picked in each of them. */
-  private marks: ((conflicts: ImportConflicts) => void)[] = [];
+  private marks: ((waiting: WaitingImport) => void)[] = [];
 
   constructor(parent: HTMLElement, actions: ConflictActions) {
     this.actions = actions;
@@ -74,22 +75,22 @@ export class ConflictDialog {
     return this.el.open;
   }
 
-  /** Ask about these, or close if there are none to ask about. */
-  show(conflicts: ImportConflicts | null, finishName: string): void {
-    if (!conflicts) {
-      this.close();
-      return;
-    }
-    if (conflicts.conflicts !== this.listed) this.list(conflicts.conflicts);
-    for (const mark of this.marks) mark(conflicts);
-    this.part('.problem').textContent = conflicts.problem;
-    this.part('.picked').textContent = `${conflicts.picked} of ${conflicts.conflicts.length} picked`;
-    this.button('.btn-finish').textContent = finishName;
-    this.button('.btn-finish').disabled = !conflicts.allPicked;
+  /** Ask about the conflicts of this import, with the picks as they are. */
+  show(waiting: WaitingImport): void {
+    if (waiting.conflicts !== this.listed) this.list(waiting.conflicts);
+    for (const mark of this.marks) mark(waiting);
+    this.part('.problem').textContent = waiting.problem;
+    this.part('.picked').textContent = `${waiting.picked} of ${waiting.conflicts.length} picked`;
+    this.button('.btn-finish').disabled = !waiting.allPicked;
     if (!this.isOpen) this.el.showModal();
   }
 
-  private close(): void {
+  /** What the button that makes the import says. */
+  nameFinish(name: string): void {
+    this.button('.btn-finish').textContent = name;
+  }
+
+  close(): void {
     this.el.close();
     this.listed = [];
     this.marks = [];
@@ -106,7 +107,6 @@ export class ConflictDialog {
       if (at.conflict.path !== conflicts[i - 1]?.conflict.path) list.append(element('h3', '', at.fileName));
       list.append(this.row(at));
     });
-    list.scrollTop = 0;
   }
 
   /** One conflict: where it is, and its two versions to pick from. */
@@ -125,11 +125,11 @@ export class ConflictDialog {
   }
 
   private sideButton(conflict: Conflict, side: Side, label: string): HTMLButtonElement {
-    const button = element('button', `side ${side}`);
+    const button = element('button', 'side');
     button.append(element('span', '', `${label} `), element('b', '', versionText(conflict, side)));
     button.addEventListener('click', () => this.actions.pick(conflict, side));
-    this.marks.push((conflicts) => {
-      const picked = conflicts.sideIn(conflict);
+    this.marks.push((waiting) => {
+      const picked = waiting.sideIn(conflict);
       button.setAttribute('aria-pressed', String(picked === side));
       button.classList.toggle('passed-over', !!picked && picked !== side);
     });
@@ -145,7 +145,7 @@ export class ConflictDialog {
   }
 }
 
-/** Opens to list what differs, which is worked out only then. */
+/** Opens to list what differs, which is worked out only then. Open from the start where nothing else tells the two versions apart. */
 function differencesBox(conflict: Conflict): HTMLElement {
   const box = element('details', 'differences');
   box.append(element('summary', '', 'Show what differs'));
@@ -155,12 +155,13 @@ function differencesBox(conflict: Conflict): HTMLElement {
       for (const { field, mine, theirs } of differencesIn(conflict)) {
         const line = element('p', '');
         if (field) line.append(element('span', 'field', field));
-        line.append(element('span', '', `Yours: ${mine}`), element('span', '', `Theirs: ${theirs}`));
+        line.append(element('span', '', `Mine: ${mine}`), element('span', '', `Theirs: ${theirs}`));
         box.append(line);
       }
     },
     { once: true },
   );
+  box.open = readTheSame(conflict);
   return box;
 }
 

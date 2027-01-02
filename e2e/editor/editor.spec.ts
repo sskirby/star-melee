@@ -16,6 +16,7 @@ import {
   scrollTo,
   stopDrawing,
   tick,
+  fillStorage,
   toEditor,
 } from '../support/fixtures.ts';
 import { holdBack } from '../support/fakes/held-download.ts';
@@ -301,7 +302,8 @@ test('each conflict of an import is settled by itself in a dialog', async ({ pag
     .getByRole('group', { name: 'Talon Interceptor, crew' })
     .getByRole('button', { name: 'Theirs 31' })
     .click();
-  await expect(dialog.getByRole('button', { pressed: true })).toHaveText(['Theirs 31', 'Yours 8']);
+  await expect(dialog.getByRole('button', { pressed: true })).toHaveText(['Theirs 31', 'Mine 8']);
+  await expect(dialog.locator('.passed-over')).toHaveText(['Mine 30', 'Theirs 9']);
   await reloadBy(page, () => finish.click());
   expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 31, mass: 8, radius: 15 } });
 });
@@ -312,15 +314,13 @@ test('an import cannot be made before a side is picked in each conflict', async 
   await dialog.getByRole('button', { name: 'Theirs 31' }).click();
   await expect(dialog.getByRole('status')).toHaveText('1 of 2 picked');
   await expect(finish).toBeDisabled();
-  await dialog.getByRole('button', { name: 'Yours 8' }).click();
+  await dialog.getByRole('button', { name: 'Mine 8' }).click();
   await expect(finish).toBeEnabled();
 });
 
-test('Esc cancels an import with conflicts and leaves the editor open, also if it is held', async ({ page }) => {
+test('Esc cancels an import with conflicts and leaves the editor open', async ({ page }) => {
   const dialog = await importConflicting(page);
-  await page.keyboard.down('Escape');
-  await page.keyboard.down('Escape'); // (again without letting go: as the keyboard repeats it)
-  await page.keyboard.up('Escape');
+  await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await tick(page, 3);
   await expect(page.locator('#tweaks .status')).toHaveText(
@@ -330,12 +330,94 @@ test('Esc cancels an import with conflicts and leaves the editor open, also if i
   expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 30, mass: 8 } });
 });
 
-test('a conflict over more than a few words lists what differs', async ({ page }) => {
+test('all conflicts of an import can go to the file at once', async ({ page }) => {
+  const dialog = await importConflicting(page);
+  await dialog.getByRole('button', { name: 'All theirs' }).click();
+  await reloadBy(page, () => dialog.getByRole('button', { name: 'Import & reload' }).click());
+  expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 31, mass: 9, radius: 15 } });
+});
+
+test("the dialog about an import says which file each conflict is in, and the game's default", async ({ page }) => {
+  const dialog = await importConflicting(page),
+    { crew, mass } = readJson(TALON);
+  await expect(dialog.locator('h3')).toHaveText('Talon Interceptor');
+  await expect(dialog.locator('.default')).toHaveText([`Game default: ${crew}`, `Game default: ${mass}`]);
+});
+
+test('the way back of a phone cancels an import with conflicts', async ({ page }) => {
+  const dialog = await importConflicting(page);
+  await dialog.evaluate((el) => el.dispatchEvent(new Event('cancel', { cancelable: true }))); // (as its browser does)
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#tweaks .status')).toHaveText(/The import was cancelled/);
+});
+
+test("Ctrl+S in the dialog about an import doesn't open the browser's own box to save the page", async ({ page }) => {
+  await importConflicting(page);
+  const pressed = await page.evaluateHandle(() => {
+    const events: KeyboardEvent[] = [];
+    window.addEventListener('keydown', (e) => events.push(e), { capture: true });
+    return events;
+  });
+  await page.keyboard.press('Control+s');
+  expect(await pressed.evaluate((events) => events.map((e) => [e.key, e.defaultPrevented]))).toEqual([
+    ['Control', false],
+    ['s', true],
+  ]);
+});
+
+test('an import that could not be saved says why in the dialog', async ({ page }) => {
+  const dialog = await importConflicting(page);
+  await fillStorage(page);
+  await dialog.getByRole('button', { name: 'All theirs' }).click();
+  await dialog.getByRole('button', { name: 'Import & reload' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(/You can still pick otherwise, or cancel the import/);
+});
+
+test('Enter held on "Cancel import" does not ask for another file', async ({ page }) => {
+  const dialog = await importConflicting(page);
+  let asked = 0;
+  page.on('filechooser', () => asked++);
+  await dialog.getByRole('button', { name: 'Cancel import' }).focus();
+  await page.keyboard.down('Enter');
+  await expect(dialog).toBeHidden();
+  await page.locator('#tweaks .btn-import').focus(); // (where it goes by itself for somebody who pressed that)
+  await page.keyboard.down('Enter'); // (again without letting go: as the keyboard repeats it)
+  await page.keyboard.up('Enter');
+  await tick(page, 3);
+  expect(asked).toBe(0);
+});
+
+test('an online host is told that an import is applied, and no longer once the room has ended', async ({ page }) => {
+  await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
+  await openEditor(page);
+  await page.evaluate(() => window.starMelee.editor!.saveFor(true));
+  await importFile(page, tweaksFile({ [TALON]: { crew: 31 } }));
+  await expect(page.locator('#tweaks .btn-finish')).toHaveText('Import & apply');
+  await page.evaluate(() => window.starMelee.editor!.saveFor(false));
+  await expect(page.locator('#tweaks .btn-finish')).toHaveText('Import & reload');
+});
+
+/** A conflict that takes more than a few words to tell. */
+async function importOtherModel(page: Page, theirs: object) {
   await openGame(page, { tweaks: { [TALON]: { model: { type: 'dart', scale: 2 } } } });
   await openEditor(page);
-  await importFile(page, tweaksFile({ [TALON]: { model: { type: 'saucer' } } }));
-  await page.getByText('Show what differs').click();
+  await importFile(page, tweaksFile({ [TALON]: { model: theirs } }));
+}
+
+test('where both versions read the same, what differs is listed from the start', async ({ page }) => {
+  await importOtherModel(page, { type: 'saucer' });
   await expect(page.locator('#tweaks .differences p')).toHaveText([/type.*"dart".*"saucer"/, /scale.*2.*1/]);
+});
+
+test('what differs is listed once, however often it is opened', async ({ page }) => {
+  await importOtherModel(page, { type: 'saucer' });
+  const lines = page.locator('#tweaks .differences p'),
+    summary = page.getByText('Show what differs');
+  await summary.click();
+  await expect(lines.first()).toBeHidden();
+  await summary.click();
+  await expect(lines.first()).toBeVisible();
+  await expect(lines).toHaveCount(2);
 });
 
 test('a tweak that breaks startup offers a way out', async ({ page }) => {

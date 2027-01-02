@@ -1,10 +1,10 @@
 // The config editor's work (src/editor/config-edits.ts), without its page: what is drafted, checked, saved and said.
 // Its text box, buttons, keys and marks are tested in e2e/editor/editor.spec.ts.
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import type { Conflict, Side } from '../../../src/config/add-tweaks.ts';
-import type { ImportConflicts } from '../../../src/editor/import-conflicts.ts';
+import type { WaitingImport } from '../../../src/editor/import-conflicts.ts';
 import { ConfigEdits, type ListedFile } from '../../../src/editor/config-edits.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { CONFIG_VERSION, FIRST_VERSION } from '../../../src/config/migrations.ts';
@@ -72,7 +72,9 @@ class Tab {
   /** What the text box was last given. */
   shown = '';
   /** What the dialog about an import asks. Null while it is closed. */
-  asked: ImportConflicts | null = null;
+  asked: WaitingImport | null = null;
+  /** What that says is wrong, as it was last shown. */
+  problemShown = '';
 
   private readonly browser: Browser;
   /** What the browser keeps for this tab alone. */
@@ -87,8 +89,12 @@ class Tab {
           this.shown = this.text;
         },
         showStatus() {},
-        showConflicts: (conflicts) => {
-          this.asked = conflicts;
+        showConflicts: (waiting) => {
+          this.asked = waiting;
+          this.problemShown = waiting.problem;
+        },
+        hideConflicts: () => {
+          this.asked = null;
         },
         showFiles: (files) => {
           this.files = files;
@@ -444,7 +450,7 @@ test('a conflict that came up since the question was asked is asked about too, a
   const { b, tab } = await conflicting();
   b.put({ [TALON]: { crew: 30, mass: 8 }, [TEAMS]: { budgetStep: 20 } });
   tab.importAs('theirs');
-  assertSays(tab.asked!.problem, 'changed meanwhile');
+  assertSays(tab.problemShown, 'changed meanwhile');
   assert.deepEqual([tab.asked!.picked, tab.conflicts.length], [2, 3]);
   assert.equal(b.tweaks()?.[TEAMS].budgetStep, 20);
 });
@@ -471,29 +477,49 @@ test('a conflict that is gone since the question was asked is not asked about ag
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 31, mass: 8 }, [TEAMS]: { budgetStep: 10 } });
 });
 
-test('an import that could not be saved says why, and can be tried again', async (t) => {
-  const { b, tab } = await conflicting();
+/** The player took theirs in every conflict, but the browser's storage was full at that moment. */
+async function importNotSaved(t: TestContext) {
+  const { b, tab } = await conflicting(),
+    { conflicts } = tab.asked!;
   const full = () => {
     throw new Error('The quota has been exceeded.');
   };
   t.mock.method(b.storage, 'setItem', full, { times: 1 });
-  const listed = tab.asked!.conflicts;
   tab.importAs('theirs');
-  assertSays(tab.asked!.problem, 'quota', 'still pick otherwise');
-  assert.equal(tab.asked!.conflicts, listed, 'not listed afresh, which would lose the place in it');
+  return { b, tab, listedBefore: conflicts };
+}
+
+test('an import that could not be saved says why', async (t) => {
+  const { tab } = await importNotSaved(t);
+  assertSays(tab.problemShown, 'quota', 'still pick otherwise');
+});
+
+test('an import that could not be saved can be tried again', async (t) => {
+  const { b, tab } = await importNotSaved(t);
   tab.edits.finishImport();
   assert.equal(b.tweaks()?.[TALON].crew, 31);
 });
 
+test('the conflicts are not listed afresh after an import that could not be saved, which would lose the place in the list', async (t) => {
+  const { tab, listedBefore } = await importNotSaved(t);
+  assert.equal(tab.asked!.conflicts, listedBefore);
+});
+
 test('another pick takes away what was wrong with the last ones', async (t) => {
-  const { b, tab } = await conflicting();
-  const full = () => {
-    throw new Error('The quota has been exceeded.');
-  };
-  t.mock.method(b.storage, 'setItem', full, { times: 1 });
-  tab.importAs('theirs');
+  const { tab } = await importNotSaved(t);
   tab.pick('crew', 'mine');
-  assert.equal(tab.asked!.problem, '');
+  assert.equal(tab.problemShown, '');
+});
+
+test('closing the editor would lose an import that waits for the player', async () => {
+  const { tab } = await conflicting();
+  assert.equal(tab.edits.unsaved, true);
+});
+
+test('with the import cancelled there is nothing to lose any more', async () => {
+  const { tab } = await conflicting();
+  tab.edits.cancelImport();
+  assert.equal(tab.edits.unsaved, false);
 });
 
 test('picking another file to import calls off the question about the first', async () => {

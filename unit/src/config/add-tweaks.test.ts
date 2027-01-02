@@ -47,6 +47,12 @@ test('the same change made by both is no conflict', () => {
   assert.deepEqual(add(same, structuredClone(same)), { files: same, conflicts: [] });
 });
 
+test('the same change is no conflict where one of them also says what the game has anyway', () => {
+  const mine = { [TALON]: { primary: { type: 'projectile', damage: 3 } } },
+    theirs = { [TALON]: { primary: { damage: 3 } } };
+  assert.deepEqual(add(mine, theirs).conflicts, []);
+});
+
 test('a field that both changed is a conflict, which says where it is and what each made of it', () => {
   const { conflicts } = add({ [GAME]: { physics: { gravity: 5 } } }, { [GAME]: { physics: { gravity: 8 } } });
   assert.deepEqual(conflicts, [{ path: GAME, field: 'physics.gravity', shipped: 1, mine: 5, theirs: 8 }]);

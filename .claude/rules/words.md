@@ -69,6 +69,14 @@ What the matchmaking server is (`BrokerState`), and the names under which events
 |---|---|---|
 | ours | Of a place that the player has taken (`place.ours`) | held, but in what players read |
 
+## Tweaks (`src/config/`, `src/editor/`)
+
+| Write | For | Not |
+|---|---|---|
+| conflict | What the player and a file they import both changed, each to something else | clash |
+| version | What one side makes of it (`Versions`) | |
+| waiting | Of an import whose conflicts are not settled yet (`WaitingImport`) | |
+
 ## Drawing (`src/render/`)
 
 | Write | For | Not |

@@ -13,7 +13,7 @@ import {
   type Said,
 } from './config-edits.ts';
 import { ConflictDialog } from './conflict-dialog.ts';
-import type { ImportConflicts } from './import-conflicts.ts';
+import type { WaitingImport } from './import-conflicts.ts';
 import { ConfigText, MARK_KINDS, type Mark, type MarkKind } from './config-text.ts';
 import type { Hunk } from './linediff.ts';
 import { SHIP_LIST } from '../config/tweaks.ts';
@@ -152,7 +152,8 @@ export class ConfigEditor implements EditsView {
       this.onDialogKey(e);
       return;
     }
-    if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat) return; // (held since the dialog closed by it, it is not for the game)
+    if (e.repeat && e.target === $(this.root, '.btn-import')) e.preventDefault(); // (Enter, held since it pressed "Cancel import", doesn't ask for another file)
+    if (e.key === 'Escape' && !e.defaultPrevented) return;
     e.stopPropagation();
     if (e.key === 'Escape')
       this.tabbing = false; // (it closed the search in the text box, which has the focus again)
@@ -197,6 +198,7 @@ export class ConfigEditor implements EditsView {
     if (this.edits.live === live) return;
     this.edits.live = live;
     for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
+    this.conflictDialog.nameFinish(this.finishName);
   }
 
   showFiles(files: ListedFile[]): void {
@@ -287,8 +289,17 @@ export class ConfigEditor implements EditsView {
     if (offered) anyway.scrollIntoView({ block: 'nearest' });
   }
 
-  showConflicts(conflicts: ImportConflicts | null): void {
-    this.conflictDialog.show(conflicts, this.edits.live ? 'Import & apply' : 'Import & reload');
+  showConflicts(waiting: WaitingImport): void {
+    this.conflictDialog.nameFinish(this.finishName);
+    this.conflictDialog.show(waiting);
+  }
+
+  private get finishName(): string {
+    return this.edits.live ? 'Import & apply' : 'Import & reload';
+  }
+
+  hideConflicts(): void {
+    this.conflictDialog.close();
   }
 
   copyShip(): void {

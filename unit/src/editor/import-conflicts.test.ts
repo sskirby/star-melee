@@ -2,7 +2,13 @@
 import '../../support/no-network.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultText, differencesIn, isCutShort, versionText } from '../../../src/editor/import-conflicts.ts';
+import {
+  defaultText,
+  differencesIn,
+  isCutShort,
+  readTheSame,
+  versionText,
+} from '../../../src/editor/import-conflicts.ts';
 import type { Json } from '../../../src/config/types.ts';
 
 /** A conflict over what the game has as `shipped`. */
@@ -27,13 +33,25 @@ for (const { what, version, text } of [
     assert.equal(versionText(conflict(1, version, 0), 'mine'), text);
   });
 
-for (const { what, shipped, text } of [
-  { what: 'a number', shipped: 3, text: '3' },
-  { what: 'nothing', shipped: null, text: 'none' },
-  { what: 'an object', shipped: { a: 1 }, text: null },
+for (const { what, shipped } of [
+  { what: 'nothing in its file, where it may have a value of its own', shipped: null },
+  { what: 'an object', shipped: { a: 1 } },
 ])
-  test(`where the game has ${what}, the default is told as: ${text}`, () => {
-    assert.equal(defaultText(conflict(shipped, 1, 2)), text);
+  test(`no default is told where the game has ${what}`, () => {
+    assert.equal(defaultText(conflict(shipped, 1, 2)), null);
+  });
+
+test('the default is told in a few words', () => {
+  assert.equal(defaultText(conflict([1, 2, 3], 1, 2)), 'a list of 3');
+});
+
+for (const { what, mine, theirs, same } of [
+  { what: 'two objects', mine: { a: 1 }, theirs: { a: 2 }, same: true },
+  { what: 'two lists of as many', mine: [1, 2], theirs: [2, 1], same: true },
+  { what: 'an object and nothing', mine: { a: 1 }, theirs: null, same: false },
+])
+  test(`${what} ${same ? 'read the same' : 'can be told apart'} in a few words`, () => {
+    assert.equal(readTheSame(conflict(null, mine, theirs)), same);
   });
 
 for (const { what, mine, theirs, short } of [
@@ -63,9 +81,9 @@ test('a field that one side left alone is listed as the game has it', () => {
   ]);
 });
 
-test('a field that one side does not have is listed as none', () => {
+test('a field that one side does not have is listed as not set', () => {
   assert.deepEqual(differencesIn(conflict(null, { a: 1, b: 2 }, { a: 1 })), [
-    { field: 'b', mine: '2', theirs: 'none' },
+    { field: 'b', mine: '2', theirs: 'not set' },
   ]);
 });
 

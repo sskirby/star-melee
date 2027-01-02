@@ -21,7 +21,7 @@ import {
 } from '../config/tweaks.ts';
 import { shipTweaks, SOUNDS } from '../config/ship-tweaks.ts';
 import { browserStorage, keepIn } from '../browser/storage.ts';
-import { ImportConflicts, type Imported } from './import-conflicts.ts';
+import { WaitingImport, type ConflictAt, type Imported } from './import-conflicts.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -83,7 +83,8 @@ export interface EditsView {
   showFiles(files: ListedFile[]): void;
   showStatus(said: Said): void;
   /** Ask about these, or stop asking. */
-  showConflicts(conflicts: ImportConflicts | null): void;
+  showConflicts(waiting: WaitingImport): void;
+  hideConflicts(): void;
 }
 
 export interface ConfigEditsOptions {
@@ -137,7 +138,7 @@ export class ConfigEdits {
   /** The files of the ships that were copied since the last save, in that order. */
   private copies: string[] = [];
   /** The import that waits for the player to pick a side in each conflict. Nothing else can be done in the editor meanwhile. */
-  private conflicts: ImportConflicts | null = null;
+  private waiting: WaitingImport | null = null;
 
   constructor({
     view,
@@ -183,14 +184,14 @@ export class ConfigEdits {
   /** The editor closes: whatever isn't saved goes, and so does a file still being read for an import, as a match may be on by then. */
   discard(): void {
     this.reading = null;
-    this.ask(null);
+    this.dropImport();
     this.copies = [];
     this.drafts.clear();
   }
 
   /** Would closing the editor lose anything? (Not a change that was undone by hand.) */
   get unsaved(): boolean {
-    return [...this.drafts].some(([path, text]) => text !== pretty(this.effective(path)));
+    return !!this.waiting || [...this.drafts].some(([path, text]) => text !== pretty(this.effective(path)));
   }
 
   select(path: string): void {
@@ -533,7 +534,7 @@ export class ConfigEdits {
       this.status('Still reading the file to import. Save once it is in.', { isError: true });
       return;
     } // (the reload would lose it)
-    if (this.conflicts) return; // (it would lose that too)
+    if (this.waiting) return; // (it would lose that too)
     let files: TweakFiles;
     try {
       const saved = this.stored(); // (another tab may have saved some since the editor opened)
@@ -576,7 +577,7 @@ export class ConfigEdits {
   /** Add the tweaks in this file to the saved ones, and play with them. */
   async import(file: Blob): Promise<void> {
     this.status('');
-    this.ask(null);
+    this.dropImport();
     this.reading = file;
     try {
       const text = await file.text();
@@ -596,59 +597,67 @@ export class ConfigEdits {
   /** Add imported tweaks to the saved ones and play with them, or ask whose count where both changed the same. Throws a readable error if they can't be added. */
   private addOrAsk(imported: Imported): void {
     this.check(imported.files);
-    const conflicts = new ImportConflicts(imported),
-      files = this.withSaved(conflicts);
-    if (conflicts.allPicked) this.playWithImport(imported, files);
-    else this.ask(conflicts);
+    const waiting = new WaitingImport(imported),
+      { files, conflicts } = this.withSaved(waiting);
+    waiting.note(conflicts);
+    if (waiting.allPicked) this.playWithImport(imported, files);
+    else this.ask(waiting);
   }
 
-  /** The saved tweaks with the imported ones added, as far as the player has picked. Notes the conflicts there are at this moment. */
-  private withSaved(asked: ImportConflicts): TweakFiles {
-    const { files, conflicts } = addTweaks(this.stored(), asked.imported.files, {
-      sideIn: (conflict) => asked.sideIn(conflict) ?? 'mine',
+  /** The saved tweaks with the imported ones added, as far as the player has picked, and the conflicts there are at this moment. */
+  private withSaved(waiting: WaitingImport): { files: TweakFiles; conflicts: ConflictAt[] } {
+    const { files, conflicts } = addTweaks(this.stored(), waiting.imported.files, {
+      sideIn: (conflict) => waiting.sideIn(conflict) ?? 'mine',
       shippedFile: (path) => this.shippedFile(path),
     });
-    const now = conflicts.map((conflict) => ({ conflict, fileName: this.nameOf(conflict.path) }));
-    if (!sameJson(asked.conflicts, now)) asked.conflicts = now;
-    return files;
+    return { files, conflicts: conflicts.map((conflict) => ({ conflict, fileName: this.nameOf(conflict.path) })) };
   }
 
-  private ask(conflicts: ImportConflicts | null): void {
-    this.conflicts = conflicts;
-    this.view.showConflicts(conflicts);
+  private ask(waiting: WaitingImport): void {
+    this.waiting = waiting;
+    this.view.showConflicts(waiting);
+  }
+
+  private dropImport(): void {
+    this.waiting = null;
+    this.view.hideConflicts();
   }
 
   /** The player has picked whose version counts in this conflict. */
   pick(conflict: Conflict, side: Side): void {
-    this.conflicts?.pick(conflict, side);
-    this.ask(this.conflicts);
+    if (!this.waiting) return;
+    this.waiting.pick(conflict, side);
+    this.view.showConflicts(this.waiting);
   }
 
   pickAll(side: Side): void {
-    this.conflicts?.pickAll(side);
-    this.ask(this.conflicts);
+    if (!this.waiting) return;
+    this.waiting.pickAll(side);
+    this.view.showConflicts(this.waiting);
   }
 
   /** Make the import that waits, as picked. If that can't be, the question stays and says why. */
   finishImport(): void {
-    const asked = this.conflicts;
-    if (!asked?.allPicked) return;
+    const { waiting } = this;
+    if (!waiting?.allPicked) return;
     try {
-      const files = this.withSaved(asked);
-      if (asked.allPicked) this.playWithImport(asked.imported, files);
-      else this.askAgain(asked, 'Your saved tweaks have changed meanwhile, in another tab. Pick what is new here too.');
+      const { files, conflicts } = this.withSaved(waiting);
+      waiting.note(conflicts);
+      if (waiting.allPicked) this.playWithImport(waiting.imported, files);
+      else
+        this.askAgain(waiting, 'Your saved tweaks have changed meanwhile, in another tab. Pick what is new here too.');
     } catch (e) {
-      this.askAgain(asked, `${(e as Error).message}\nYou can still pick otherwise, or cancel the import.`);
+      this.askAgain(waiting, `${(e as Error).message}\nYou can still pick otherwise, or cancel the import.`);
     }
   }
 
-  private askAgain(asked: ImportConflicts, problem: string): void {
-    asked.problem = problem;
-    this.ask(asked);
+  private askAgain(waiting: WaitingImport, problem: string): void {
+    waiting.problem = problem;
+    this.view.showConflicts(waiting);
   }
 
   cancelImport(): void {
-    this.ask(null);
+    this.dropImport();
     this.status('The import was cancelled. Nothing from the file was added.');
   }
 
@@ -656,7 +665,7 @@ export class ConfigEdits {
   private playWithImport(imported: Imported, files: TweakFiles): void {
     const notes = this.importNotes(imported, files);
     this.store.save(files);
-    this.ask(null);
+    this.dropImport();
     this.drafts.clear(); // (they change nothing, or the import would have been refused)
     if (!notes.length) {
       this.use(files, 'Imported');

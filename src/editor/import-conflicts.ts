@@ -1,8 +1,8 @@
 // An import that waits for the player: what both they and the file changed, the side they have picked in each of these conflicts so far, and
 // what to say of each. How that looks is in conflict-dialog.ts.
 
-import type { Conflict, Side } from '../config/add-tweaks.ts';
-import { mergePatch, sameJson } from '../config/merge-patch.ts';
+import { outcome, type Conflict, type Side } from '../config/add-tweaks.ts';
+import { sameJson } from '../config/merge-patch.ts';
 import { show } from '../config/schema.ts';
 import type { parseTweaks } from '../config/tweaks.ts';
 import type { Json } from '../config/types.ts';
@@ -18,7 +18,8 @@ export interface ConflictAt {
   fileName: string;
 }
 
-export class ImportConflicts {
+/** An import that can't be made before its conflicts are settled. */
+export class WaitingImport {
   readonly imported: Imported;
   conflicts: readonly ConflictAt[] = [];
   /** Why the import could not be made as picked. Empty if that wasn't tried. */
@@ -43,6 +44,11 @@ export class ImportConflicts {
     for (const { conflict } of this.conflicts) this.pick(conflict, side);
   }
 
+  /** These are its conflicts now. (If they are the same, the list stays the same one: it isn't shown afresh, and keeps its place.) */
+  note(conflicts: readonly ConflictAt[]): void {
+    if (!sameJson(this.conflicts, conflicts)) this.conflicts = conflicts;
+  }
+
   /** In how many conflicts a side is picked. */
   get picked(): number {
     return this.conflicts.filter(({ conflict }) => this.sideIn(conflict)).length;
@@ -60,18 +66,21 @@ export function versionText(conflict: Conflict, side: Side): string {
   return isObject(version) ? 'this version' : show(version);
 }
 
-/** What the game has there, in a few words. Null if that takes more. */
+/** What the game has there, in a few words. Null if that takes more, or if its file has nothing there: the game may still have a value of its own for it. */
 export function defaultText({ shipped }: Conflict): string | null {
-  if (shipped === null) return 'none';
-  return isObject(shipped) ? null : show(shipped);
+  return shipped === null || isObject(shipped) ? null : show(shipped);
 }
 
 /** Does `versionText` leave out something of either? */
 export const isCutShort = ({ mine, theirs }: Conflict): boolean =>
   [mine, theirs].some((version) => version !== null && show(version) !== JSON.stringify(version));
 
+/** Do the two read the same in a few words, though they differ? */
+export const readTheSame = (conflict: Conflict): boolean =>
+  versionText(conflict, 'mine') === versionText(conflict, 'theirs');
+
 /** A field that the two versions of a conflict have otherwise, and what each has there, in full. */
-export interface Difference {
+interface Difference {
   /** Where it is in them. Empty: they differ as a whole. */
   field: string;
   mine: string;
@@ -79,10 +88,8 @@ export interface Difference {
 }
 
 /** What differs between the two versions, once each is put into what the game has there. */
-export function differencesIn({ shipped, mine, theirs }: Conflict): Difference[] {
-  const whole = (version: Json) => (isObject(version) ? mergePatch(shipped, version) : (version ?? undefined));
-  return differences('', whole(mine), whole(theirs));
-}
+export const differencesIn = (conflict: Conflict): Difference[] =>
+  differences('', outcome(conflict, 'mine'), outcome(conflict, 'theirs'));
 
 function differences(field: string, mine: Json, theirs: Json): Difference[] {
   if (isObject(mine) && isObject(theirs))
@@ -94,4 +101,4 @@ function differences(field: string, mine: Json, theirs: Json): Difference[] {
 
 const ownValue = (object: Json, key: string): Json => (Object.hasOwn(object, key) ? object[key] : undefined);
 
-const inFull = (value: Json): string => (value === undefined ? 'none' : JSON.stringify(value));
+const inFull = (value: Json): string => (value === undefined ? 'not set' : JSON.stringify(value));

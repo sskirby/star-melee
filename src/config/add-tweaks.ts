@@ -1,7 +1,7 @@
 // Adding one set of tweaks to another, as the import of a friend's file does: what only one of them changes is kept, and
 // what both changed, each to something else, is a conflict, for the player to pick a side in.
 
-import { diffPatch, sameJson } from './merge-patch.ts';
+import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { isListChange, withListsByName } from './list-tweaks.ts';
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';
@@ -69,9 +69,13 @@ function mix({ path, field, mine, theirs }: Versions, shipped: Json, settling: S
   return both;
 }
 
-/** The version of the side that counts. That is a conflict, unless they are the same (but for the order of their fields). */
+/** What a side's version comes to, put into what the game has there. Undefined if it takes that out. */
+export const outcome = ({ shipped, ...versions }: Conflict, side: Side): Json =>
+  versions[side] === null ? undefined : mergePatch(shipped, versions[side]);
+
+/** The version of the side that counts. That is a conflict, unless they come to the same (but for the order of their fields). */
 function pickAndNoteConflict(conflict: Conflict, { sideIn, conflicts }: Settling): Json {
-  if (diffPatch(conflict.mine, conflict.theirs) === undefined) return conflict.mine;
+  if (diffPatch(outcome(conflict, 'mine'), outcome(conflict, 'theirs')) === undefined) return conflict.mine;
   conflicts.push(conflict);
   return conflict[sideIn(conflict)];
 }
