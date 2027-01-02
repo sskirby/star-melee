@@ -21,7 +21,8 @@ import {
   switchedOffBy,
   takeOutMod,
 } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import {
   modHints,

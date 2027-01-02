@@ -1,12 +1,7 @@
 // Small maps made for each test of the campaign's rules (campaign.<subject>.test.ts): what is on them, and what is done in them.
 import assert from 'node:assert/strict';
-import {
-  Campaign,
-  parseCampaign,
-  type CampaignState,
-  type Outcome,
-  type Place,
-} from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, type Outcome, type Place } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import type { DominionNews } from '../../../src/campaign/dominion.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';

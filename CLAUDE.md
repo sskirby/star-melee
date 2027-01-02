@@ -312,7 +312,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/fights/simulate.ts 40 <ship>`, here and
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
-- **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
+- **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/parse-campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a fight. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
   `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/kept-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model

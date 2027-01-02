@@ -1,7 +1,8 @@
 // Campaigns with quests on small maps, for the tests of them.
 import assert from 'node:assert/strict';
 import type { FittedMod } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import { type Call, giveFor, oddityOf, type QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';

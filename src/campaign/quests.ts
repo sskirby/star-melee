@@ -607,7 +607,7 @@ export const callFits = (
   );
 };
 
-/** What `fits` (src/campaign/campaign.ts) checks things by. */
+/** What `fits` (src/campaign/parse-campaign.ts) checks things by. */
 export interface Checks {
   count: (n: unknown) => boolean;
   amount: (n: unknown) => boolean;

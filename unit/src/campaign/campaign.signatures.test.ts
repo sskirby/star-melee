@@ -1,7 +1,8 @@
 // The signatures of the ships, as improvements of their blueprints in a campaign (src/campaign/campaign.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import type { CampaignRules } from '../../../src/config/campaign-rules.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { improved } from '../../../src/fight-setup/improvements.ts';

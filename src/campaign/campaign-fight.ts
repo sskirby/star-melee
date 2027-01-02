@@ -32,10 +32,9 @@ import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
 import { betterAce, SCAVENGERS } from './last-ark.ts';
 import { captainsShip, duelOf, settleDuel } from './rival.ts';
+import { fightOf, guardsOwner } from './guards.ts';
 import {
-  fightOf,
   shipsLost,
-  guardsOwner,
   MOST_LAUNCHES,
   pilotOf,
   SEED_STEP,

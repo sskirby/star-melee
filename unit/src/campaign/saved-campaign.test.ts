@@ -1,7 +1,7 @@
 // Campaigns that were saved by the releases before this one still load, with all that is in them, and go on. Those in unit/golden/campaigns/
 // are real: a computer played each on the release that its name tells.
 //
-// They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign/campaign.ts) read it.
+// They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign/parse-campaign.ts) read it.
 // When a campaign saves something new, keep some that have it: have `playSome` do what brings it about, commit (the file is named after the last
 // commit), and run RECORD_CAMPAIGN=1 node --test unit/src/campaign/saved-campaign.test.ts
 // An optional field also needs an example in `EVERYTHING` below: without one this doesn't type-check.
@@ -9,7 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { Campaign, parseCampaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import { parseCampaign } from '../../../src/campaign/parse-campaign.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';

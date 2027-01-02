@@ -52,6 +52,8 @@ export const captainsOption = ({ options, moves }: Pick<CampaignPlace, 'options'
           !options[i + 1]?.guards?.same,
       );
 
+export const weakensFlagship = (kind: CampaignPlace): boolean => !!kind.weakens || !!kind.finalFight;
+
 /**
  * Is this option of a kind of place a trial? It takes `lends` with `duel` and one ship that is sure to be there, with nothing that
  * makes one side stronger, and at a place that is gone afterwards. Otherwise `lends` does nothing.
