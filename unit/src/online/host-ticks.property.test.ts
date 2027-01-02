@@ -189,7 +189,7 @@ class NetMatch {
     const side = this.sides[me];
     if (f.ask) side.request = f.ask;
     if (f.retune) side.retune(f.retune);
-    if (f.drift && me && side.tick > 0) {
+    if (f.drift && me !== HOST && side.tick > 0) {
       side.world.ships[0].x += 1e-6;
       this.drifts++;
     }

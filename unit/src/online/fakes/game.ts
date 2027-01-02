@@ -108,7 +108,7 @@ export class FakeGame extends MatchFlow {
   holdSound(): void {}
   silence(): void {}
   dropInvite(): void {}
-  humanInput(_i: number, keys: Input = NO_KEYS): Input {
+  humanInput(_i: PlayerNumber, keys: Input = NO_KEYS): Input {
     return keys;
   }
   opponentJoined(): void {

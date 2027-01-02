@@ -76,7 +76,7 @@ function pilotWords(g: Game, i: PlayerNumber): string | false {
     skill = SKILL_NAMES[g.skillOf(i)];
   if (g.online) return !pick.human && `skill ${skill}`;
   if (g.practising && i === PLAYER_2) return 'target';
-  if (i && g.coop.wingmanPicked) return `computer wingman (${skill})`;
+  if (i === PLAYER_2 && g.coop.wingmanPicked) return `computer wingman (${skill})`;
   return pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${skill})`;
 }
 

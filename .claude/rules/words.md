@@ -55,6 +55,8 @@ What players read about a ship may say jump or fold, for flavour.
 
 | Write | For | Not |
 |---|---|---|
+| player | Who plays, by number (`PlayerNumber`, `src/config/players.ts`): `PLAYER_1`, `PLAYER_2`. Which ship of a fight is a `ShipNumber` (`src/sim/world/seats.ts`), though what is saved and sent calls it `player` too (`Ship.player`) | a bare 0 or 1 |
+| host, guest, spectator | Who opened the room, who came to play in it, and who only watches: `isHost`, `isGuest`, `watching`. Nobody at all is `NO_PLAYER` | `me === 0` |
 | away | Their page is out of sight, or they look elsewhere | |
 | lost | They are no longer connected, whatever the reason: they may come back, or have quit | absent, gone |
 | quit | Lost for good: they left, or were put out of the room (`hasQuit`, `whyQuit`). Players read "left" | left, in names |

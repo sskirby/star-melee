@@ -15,7 +15,6 @@ import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { ControlsConfig, PlayerKeys } from '../../src/config/types.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
-import { playerNumber } from '../../src/config/players.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -468,7 +467,7 @@ async function helpKeysWith(
   const { p } = await flown(),
     { controls } = p.game.config;
   Object.assign(controls, change(controls.players[0], controls.players[1]));
-  return [0, 1, 2].map((i) => p.game.campaign.helpKey(playerNumber(i)));
+  return [0, 1, 2].map((i) => p.game.campaign.helpKey(i));
 }
 const NEXT_THREE = ['Digit4', 'Digit5', 'Digit6'];
 

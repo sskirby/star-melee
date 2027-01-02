@@ -22,5 +22,8 @@ export const HOST = PLAYER_1;
 /** ...and whoever only watches is none. */
 export const SPECTATOR = playerNumber(-1);
 
+/** No player: nobody paused, or a connection without a seat. */
+export const NO_PLAYER = playerNumber(-1);
+
 /** The other one of two players. */
 export const otherPlayer = (player: PlayerNumber): PlayerNumber => playerNumber(1 - player); // lint-ok bare-number: what the others use instead

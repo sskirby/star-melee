@@ -77,7 +77,7 @@ export function todaysNews(g: Game): string {
 /** The same of ship i of two, here or online, in a line for a screen reader: "Ann flies". */
 function flyerNews({ online, coop: { wingmanPicked: wingman } }: Game, i: PlayerNumber): string {
   if (online) return i === online.me ? 'you fly' : `${online.nameOf(i)} flies`;
-  return i && wingman ? `a computer wingman (${SKILL_NAMES[wingman]}) flies` : `player ${i + 1} flies`;
+  return i === PLAYER_2 && wingman ? `a computer wingman (${SKILL_NAMES[wingman]}) flies` : `player ${i + 1} flies`;
 }
 
 /** What player i of two at this keyboard is called on the leaderboard. */
@@ -156,7 +156,7 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
 const SeatDetails = ({ g, i }: GameProps & { i: PlayerNumber }) => (
   <>
     <Detail className="flex items-center gap-2">
-      {i && g.coop.wingmanPicked ? (
+      {i === PLAYER_2 && g.coop.wingmanPicked ? (
         <>
           {WINGMAN}
           <SkillPicker g={g} i={i} hidden={false} bare />

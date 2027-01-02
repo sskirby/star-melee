@@ -60,7 +60,7 @@ type GameProps = { g: Game };
 
 /** What to call player i: online they may have a name. (Over the fight there is less room for a wingman's.) */
 const nameOf = (g: Game, i: PlayerNumber): string =>
-  i && g.coop.run?.wingman ? WINGMAN : g.fightNames[i] || `Player ${i + 1}`;
+  i === PLAYER_2 && g.coop.run?.wingman ? WINGMAN : g.fightNames[i] || `Player ${i + 1}`;
 const lostLine = (g: Game, i: PlayerNumber): string =>
   `${nameOf(g, i)} was lost in this fight and has been towed home.`;
 
@@ -96,7 +96,7 @@ export function pickedNews(g: Game): string {
   return BOTH_PLAYERS.flatMap((i) => {
     const picked = run.picked[i];
     if (picked === null) return [];
-    return [`${nameOf(g, i)} ${i && run.wingman ? 'gets' : 'picked'} ${choiceName(g, run, i, picked)}.`];
+    return [`${nameOf(g, i)} ${i === PLAYER_2 && run.wingman ? 'gets' : 'picked'} ${choiceName(g, run, i, picked)}.`];
   }).join(' ');
 }
 
@@ -340,8 +340,8 @@ function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: PlayerNumber }
           className="[display:none] flex-none px-2 py-0.5 text-xs phone:[display:block]"
           onClick={() => g.coop.chooseFor(other)}
         >
-          {i ? '‹' : ''} {nameOf(g, other)}
-          {run.picked[other] !== null && ' ✓'} {i ? '' : '›'}
+          {i === PLAYER_2 ? '‹' : ''} {nameOf(g, other)}
+          {run.picked[other] !== null && ' ✓'} {i === PLAYER_1 ? '›' : ''}
         </Button>
       )}
     </div>
@@ -456,8 +456,9 @@ function columns(g: Game) {
   const { coop, online } = g,
     { today } = coop,
     wingman = coop.wingmanPicked,
-    nameBox = (i: PlayerNumber) => !online && !(wingman && i) && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
-    warning = (i: PlayerNumber) => (online || (wingman && i) ? undefined : seatNameRefused(g, i));
+    nameBox = (i: PlayerNumber) =>
+      !online && !(wingman && i === PLAYER_2) && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
+    warning = (i: PlayerNumber) => (online || (wingman && i === PLAYER_2) ? undefined : seatNameRefused(g, i));
   return [
     <PlayerColumn
       key={0}

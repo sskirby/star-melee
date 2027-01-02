@@ -62,7 +62,7 @@ export const fakeLink = (page: Page, name: '__link' | SpecName, relay: '__relay'
     [name, relay] as const,
   );
 
-/** This page's game is online over its fake link (fakeLink). `me`: this player's place, or SPECTATOR (src/online/protocol.ts). */
+/** This page's game is online over its fake link (fakeLink). `me`: this player's place, or SPECTATOR (src/config/players.ts). */
 export const goOnlineOverFake = (page: Page, me: number, code: string) =>
   page.evaluate(
     ([me, code]) => window.starMelee.connectOnline(window.__link as unknown as NetLink, me as PlayerNumber, code),

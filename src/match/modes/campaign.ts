@@ -55,7 +55,7 @@ import {
 } from '../../campaign/ark-mods.ts';
 import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
-import { isGuest, NO_SHIP, type ShipNumber, shipNumber } from '../../sim/world/seats.ts';
+import { isGuest, NO_SHIP, type ShipNumber, shipNumber, shipOf } from '../../sim/world/seats.ts';
 import { OURS, placesInTeam, type Side, THEIRS } from '../../sim/world/sides.ts';
 import type { World } from '../../sim/world/world.ts';
 import { shipsToCome } from '../../sim/world/fleets.ts';
@@ -67,7 +67,7 @@ import { clamp } from '../../maths/util.ts';
 import { GameMode } from './mode.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { campaignRules, FIRST_START, startsOf } from '../../config/campaign-rules.ts';
-import { PLAYER_2, type PlayerNumber, playerNumber } from '../../config/players.ts';
+import { PLAYER_1, PLAYER_2, type PlayerNumber } from '../../config/players.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -618,7 +618,8 @@ export class CampaignMode extends GameMode {
     this.crewFlies = crewFlies;
     this.seatPilots();
     const { seats, seed, ...start } = campaign.fight!;
-    const isHuman = (side: Side, i: number) => !crewFlies && (!i || (i === 1 && side === OURS && this.twoFly));
+    const isHuman = (side: Side, i: number) =>
+      !crewFlies && (i === shipOf(PLAYER_1) || (i === shipOf(PLAYER_2) && side === OURS && this.twoFly));
     this.news = null;
     this.foes = foesTitle(campaign);
     const names = namesOnScreen(campaign, seats, isHuman);
@@ -877,7 +878,7 @@ export class CampaignMode extends GameMode {
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
   }
   /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. The fourth thing has the next free one. */
-  helpKey(i: PlayerNumber): string | undefined {
+  helpKey(i: number): string | undefined {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     const free = (key: string) => ![ark, retreat, pause, mute, mode].includes(key) && !!this.game.unlessFlown(key);
     const digits = THREES.flat().filter(free),
@@ -912,7 +913,7 @@ export class CampaignMode extends GameMode {
       ...(help === 'asked'
         ? HELP_KINDS.flatMap((kind, i) =>
             could && hasHelp(could, kind)
-              ? [{ key: this.helpKey(playerNumber(i)), act: this.calls[kind], noButton: !this.mayAskArk }]
+              ? [{ key: this.helpKey(i), act: this.calls[kind], noButton: !this.mayAskArk }]
               : [],
           )
         : []),

@@ -187,8 +187,6 @@ export const PROTOCOL_VERSION = 159;
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is PlayerNumber => v === HOST || v === PLAYER_2;
 
-/** In place of a player's number, for someone watching the match: they play neither ship. */
-
 /** HostTicks, during a match (host-ticks.ts). */
 export type HostTicksMessage =
   /** Guest: its packed inputs `b` for ticks t, t+1... of the duel with seed `w`; `at` is the tick it is at, `ack` the first it lacks the host's word on. */

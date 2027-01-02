@@ -77,7 +77,7 @@ import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { Fight } from '../sim/fight.ts';
 import { WorldFullError, type World } from '../sim/world/world.ts';
 import { OURS, type Side, starters, TEAMS, THEIRS } from '../sim/world/sides.ts';
-import { playerIds, seatNames } from '../sim/world/seats.ts';
+import { playerIds, seatNames, shipOf } from '../sim/world/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import { hashText, isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';
@@ -116,7 +116,16 @@ import type { Difference } from '../replay/fight-report.ts';
 import type { Recording } from '../replay/replay.ts';
 import type { Config, DelayTuning, Input, TweakFiles } from '../config/types.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
-import { HOST, otherPlayer, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../config/players.ts';
+import {
+  HOST,
+  NO_PLAYER,
+  otherPlayer,
+  PLAYER_1,
+  PLAYER_2,
+  playerNumber,
+  type PlayerNumber,
+  SPECTATOR,
+} from '../config/players.ts';
 
 /** A match that the host has sent as it stands (`match`), checked: see checkSentMatch. */
 interface SentMatch {
@@ -227,7 +236,7 @@ export class OnlineSession {
   game: OnlineGame;
   /** To the other player; a spectator's goes to the host. */
   link: Channel;
-  /** 0 = host (left column, player 1), 1 = guest, SPECTATOR = watching. In a melee, our seat, which can change between matches. */
+  /** HOST (left column, player 1), PLAYER_2 for a guest, or SPECTATOR. In a melee, our seat, which can change between matches. */
   me: PlayerNumber;
   /** We joined as a spectator, though a melee may have a seat for us: the host shows us the game once we ask ('watch'). */
   readonly asWatcher: boolean;
@@ -376,7 +385,7 @@ export class OnlineSession {
   /** The player at the other end of our connection: in a melee the host, or, to the host, whoever joined first. */
   get across(): PlayerNumber {
     if (!this.inMelee) return otherPlayer(this.me);
-    return this.isHost ? (this.melee?.seatOf(this.link) ?? SPECTATOR) : HOST;
+    return this.isHost ? (this.melee?.seatOf(this.link) ?? NO_PLAYER) : HOST;
   }
 
   /** Who a player plays against, at the start of a sentence... */
@@ -598,7 +607,7 @@ export class OnlineSession {
 
   /** Host: ...of a spectator, or a player of a melee. */
   patienceFor(ch: Channel): number {
-    return this.patienceWith(!!this.game.seating.crowd[this.melee?.seatOf(ch) ?? SPECTATOR]?.away);
+    return this.patienceWith(!!this.game.seating.crowd[this.melee?.seatOf(ch) ?? NO_PLAYER]?.away);
   }
 
   /** Host: performance.now() of the last message from this end... */
@@ -698,7 +707,7 @@ export class OnlineSession {
   /** In a melee: the computer flies for this player from now on, or no longer, with what there is to read of it, if anything. */
   setCovered(who: PlayerNumber, covered: unknown, news?: unknown): void {
     const pick = this.game.seating.crowd[who];
-    if (!who || !pick || typeof covered !== 'boolean') return;
+    if (who === HOST || !pick || typeof covered !== 'boolean') return;
     pick.covered = covered;
     if (who !== this.me && isTakeoverNews(news)) this.showTakeover(who, news);
     this.game.render();
@@ -2924,7 +2933,7 @@ export class OnlineSession {
   }
   /** And who paused it: 0 host, 1 guest, -1 nobody. */
   get pausedBy(): PlayerNumber {
-    return this.hostTicks ? (this.ahead ?? this.hostTicks).pausedBy : SPECTATOR;
+    return this.hostTicks ? (this.ahead ?? this.hostTicks).pausedBy : NO_PLAYER;
   }
 
   /** Online: either set of keys flies your ship. */
@@ -2939,9 +2948,9 @@ export class OnlineSession {
       primary: a.primary || b.primary,
       secondary: a.secondary || b.secondary,
     };
-    // The touch stick drives player 0's slot (Game.touchPlayer) but steers our own ship.
+    // The touch stick drives player 1's slot (Game.touchPlayer) but steers our own ship.
     if (this.watching) return both; // a spectator's input goes nowhere
-    return this.game.humanInput(0, both, this.flies, this.hostTicks?.queuedTurns(this.ahead?.tick) ?? 0);
+    return this.game.humanInput(PLAYER_1, both, shipOf(this.flies), this.hostTicks?.queuedTurns(this.ahead?.tick) ?? 0);
   }
 
   /** Say on screen how long it is until the match moves. */

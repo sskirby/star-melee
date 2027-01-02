@@ -26,7 +26,6 @@ import type { Fight } from '../../src/sim/fight.ts';
 import type { Controller } from '../../src/match/match-flow.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
-import { PLAYER_2, playerNumber } from '../../src/config/players.ts';
 import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
@@ -605,7 +604,7 @@ test('a player who takes over a ship plays from its seat', async (t) => {
 test('with the players in other seats, each keeps their own name at the pointer, and touch stays with player 1', async (t) => {
   const { game } = await otherSeats(t);
   assert.deepEqual(
-    [game.hud.pointerName(shipNumber(playerNumber(2))), game.hud.pointerName(shipNumber(PLAYER_2)), game.touchPlayer()],
+    [game.hud.pointerName(shipNumber(2)), game.hud.pointerName(shipNumber(1)), game.touchPlayer()],
     ['P1', 'P2', 0],
   );
 });

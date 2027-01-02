@@ -1,4 +1,4 @@
-// Where the linter finds a side, a player or a ship compared with a bare number (tools/lint/bare-numbers.ts).
+// Where the linter finds a side or a player compared with a bare number (tools/lint/bare-numbers.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lint } from '../../../tools/lint/lint.ts';
@@ -22,6 +22,9 @@ const FOUND: Record<string, string> = {
   'a side that is not': 'const ours = !ship.side;',
   'a side that chooses': "const word = side ? 'them' : 'us';",
   'a side before &&': 'const late = side && waves;',
+  'a side at the end of a condition': 'if (late && side) f();',
+  'a side at the end of a condition in brackets': "const word = !(late || side) ? 'a' : 'b';",
+  'a side that a loop goes by': 'while (side) f();',
 };
 for (const [what, source] of Object.entries(FOUND))
   test(`the linter finds ${what}`, () => assert.equal(said(source).length, 1));
@@ -31,6 +34,7 @@ const LET_BE: Record<string, string> = {
   'two sides compared': 'const friends = a.side === b.side;',
   'a side that may be missing': 'const own = seat.side ?? OURS;',
   'a count of players': 'const alone = players === 1;',
+  'a side that is given after &&': 'const own = ship && ship.side;',
   'another number': 'const many = player > 3;',
   'something that is kept for a side': 'const first = ships[side];',
 };
@@ -40,7 +44,7 @@ for (const [what, source] of Object.entries(LET_BE))
 test('the linter says what to write instead', () =>
   assert.equal(
     said('if (online.me === 0) f();')[0],
-    'say which me it is: isHost, isGuest or watching, or HOST, PLAYER_2 or otherPlayer(me) (src/config/players.ts)',
+    'say which me it is: isHost, isGuest or watching, or HOST, PLAYER_2 or otherPlayer(me) (src/config/players.ts). If it is no number, call it something else',
   ));
 
 test('the linter finds a bare number in a unit test', () =>

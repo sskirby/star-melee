@@ -157,7 +157,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   override columnKeys(i: PlayerNumber, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
     if (!game.keys.consume(k.secondary)) return this.pickKeys(pick, k);
-    if (i) this.secondSeat = 'empty';
+    if (i === PLAYER_2) this.secondSeat = 'empty';
     else game.gauntlet.todayPicked = !this.today;
     return true;
   }

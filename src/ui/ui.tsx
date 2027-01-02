@@ -52,7 +52,8 @@ import { Pause, pauseNote } from './pause-ui.tsx';
 import { HowToPlayButton, Menu } from './menu-ui.tsx';
 import { Over, ReplayBar, Highlights, Stopped, stoppedTitle, HIGHLIGHT_NAMES, rematchNote } from './result-ui.tsx';
 import { watchersNote, watchingNote } from './watching-ui.tsx';
-import { shipNumber } from '../sim/world/seats.ts';
+import { shipOf } from '../sim/world/seats.ts';
+import { PLAYER_1 } from '../config/players.ts';
 
 type GameProps = { g: Game };
 
@@ -550,7 +551,7 @@ const isBetween = (g: Game): boolean => g.overlay === 'gauntlet' || g.overlay ==
 
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
-  if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(shipNumber(0))?.name}.`;
+  if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(shipOf(PLAYER_1))?.name}.`;
   if (g.sidePage)
     return {
       settings: 'Settings.',

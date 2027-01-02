@@ -350,7 +350,7 @@ export async function destroy(page: Page, ship: number, { frames = 200 }: { fram
   await tick(page, frames);
 }
 
-/** The game is online, with a silent link to the others. `me`: this player's place, or SPECTATOR (src/online/protocol.ts). */
+/** The game is online, with a silent link to the others. `me`: this player's place, or SPECTATOR (src/config/players.ts). */
 export const goOnline = (page: Page, me = 0, code = 'TEST'): Promise<void> =>
   page.evaluate(
     ({ me, code }) => {

@@ -66,7 +66,7 @@ import type {
   TweakFiles,
 } from '../config/types.ts';
 import type { Drift } from '../render/between-steps.ts';
-import type { PlayerNumber } from '../config/players.ts';
+import { PLAYER_1, type PlayerNumber } from '../config/players.ts';
 import { shipNumber, type ShipNumber, shipOf } from '../sim/world/seats.ts';
 
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
@@ -670,9 +670,9 @@ export class Game extends MatchFlow {
    * Which player the touch controls fly: online your own ship (either set of
    * keys does), offline the first human. Null when nobody here is flying.
    */
-  touchPlayer(): number | null {
+  touchPlayer(): PlayerNumber | null {
     if (this.state !== 'playing' || this.spectating) return null;
-    if (this.online) return 0; // OnlineSession.localInput reads both players' keys
+    if (this.online) return PLAYER_1; // OnlineSession.localInput reads both players' keys
     const [first] = this.playersHere();
     return first === undefined ? null : this.playerAt(first);
   }

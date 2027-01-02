@@ -352,7 +352,7 @@ export abstract class MatchFlow {
   /** End every sound. */
   abstract silence(): void;
   /** Player i's input for the next tick: `keys`, or else their own, with the touch stick's turns (Game.humanInput). */
-  abstract humanInput(i: number, keys?: Input, ship?: number, turnsQueued?: number): Input;
+  abstract humanInput(i: PlayerNumber, keys?: Input, ship?: ShipNumber, turnsQueued?: number): Input;
   /** Something happened that a player looking elsewhere waits for, or it is so no more (null). */
   abstract notify(text: string | null): void;
   /** Host: someone has taken the other seat. */
@@ -1128,7 +1128,7 @@ export abstract class MatchFlow {
   }
 
   /** A seat of this keyboard's next fight, for whoever is in column i of the menu. */
-  seatFor(i: ShipNumber, seat: Seat): Seat {
+  seatFor(i: PlayerNumber, seat: Seat): Seat {
     const { human, skill } = this.picks[i];
     return { ...seat, human, skill };
   }
@@ -1389,7 +1389,7 @@ export abstract class MatchFlow {
     if (online && state !== 'menu') return [];
     return this.controllers.map((c, i) => {
       if ('ai' in c) return c.ai.update();
-      return 'human' in c ? this.humanInput(c.human, undefined, i) : {};
+      return 'human' in c ? this.humanInput(c.human, undefined, shipNumber(i)) : {};
     });
   }
 
@@ -1449,7 +1449,7 @@ export abstract class MatchFlow {
 
   // ---------------------------------------------------------------- online (see online.ts)
 
-  /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is 0 host, 1 guest, or SPECTATOR. */
+  /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is HOST, PLAYER_2 or SPECTATOR. */
   connectOnline(link: Link, me: PlayerNumber, code: string): void {
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
     const isNew = !this.online?.waiting || this.online.link !== link,

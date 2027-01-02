@@ -8,7 +8,8 @@ import { campaign, inPlanetFight } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy } from '../../unit/src/sim/arena.ts';
 import type { Point } from '../../src/sim/space/motion.ts';
-import { BOTH_PLAYERS, PLAYER_1, PLAYER_2, type PlayerNumber } from '../../src/config/players.ts';
+import { BOTH_PLAYERS, HOST, PLAYER_1, PLAYER_2, type PlayerNumber } from '../../src/config/players.ts';
+import { RANDOM_SHIP } from '../../src/config/reserved-ids.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
 const clickPilot = (p: BareGame, i: PlayerNumber, name: 'Human' | 'Computer') => {
@@ -1148,4 +1149,15 @@ for (const [where, get, loses] of LEAVING)
   test(`leaving the page ${loses ? 'loses something' : 'loses nothing'} ${where}`, async () => {
     const { p } = await get();
     assert.equal(p.game.leavingLoses, loses);
+  });
+
+for (const [who, me, coming] of [
+  ['the host knows both ships, and has drawn for Random', HOST, 2],
+  ["a guest doesn't know which ship Random will be", PLAYER_2, 1],
+] as const)
+  test(`before an online duel ${who}`, async () => {
+    const p = await openGame();
+    p.goOnline(me);
+    p.game.choose(me, RANDOM_SHIP);
+    assert.equal(p.game.nextShips().length, coming);
   });

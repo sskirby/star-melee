@@ -27,7 +27,7 @@ export const controlsOf = (packed: number): number => packed & CONTROL_BITS;
 export const requestsOf = (packed: number): number => packed & (PAUSE_BIT | RESUME_BIT);
 
 /**
- * Which player's packed input pauses the match, or goes on with it if it is `paused`: SPECTATOR if neither's does. A request only
+ * Which player's packed input pauses the match, or goes on with it if it is `paused`: NO_PLAYER if neither's does. A request only
  * changes anything if the match isn't already that way, so both players asking at once is fine.
  */
 export const pauseFlip = (packed: readonly number[], paused: boolean): PlayerNumber =>

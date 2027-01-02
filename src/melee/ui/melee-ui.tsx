@@ -38,8 +38,8 @@ import {
   TEAM_TAP_HINT,
   TeamPick,
 } from '../../ui/kit/picker-ui.tsx';
-import { HOST, playerNumber, type PlayerNumber } from '../../config/players.ts';
-import { shipNumber, type ShipNumber } from '../../sim/world/seats.ts';
+import { HOST, PLAYER_1, playerNumber, type PlayerNumber } from '../../config/players.ts';
+import { type ShipNumber, shipNumber, shipOf } from '../../sim/world/seats.ts';
 
 type GameProps = { g: Game };
 type PlayerProps = GameProps & { i: PlayerNumber };
@@ -279,7 +279,7 @@ const isLost = (g: Game, p: ShipNumber, k: number): boolean =>
 function meleeResult(g: Game): Result | null {
   const { world } = g;
   if (!world || world.winner === null) return null;
-  if (g.melee.mission) return missionResult(g, world, shipsKept(g, world, shipNumber(0)));
+  if (g.melee.mission) return missionResult(g, world, shipsKept(g, world, shipOf(PLAYER_1)));
   const [w] = world.winners();
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
   return world.teamed ? teamWon(g, world, w) : playerWon(g, world, w);

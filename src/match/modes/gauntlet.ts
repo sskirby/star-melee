@@ -27,7 +27,7 @@ import { act, type KeyUse } from '../screen-keys.ts';
 import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { PLAYER_1, type PlayerNumber } from '../../config/players.ts';
-import { type ShipNumber, shipNumber } from '../../sim/world/seats.ts';
+import { type ShipNumber, shipNumber, shipOf } from '../../sim/world/seats.ts';
 
 /** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
 const LOOK_MS = 30_000,
@@ -97,7 +97,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   override columnKeys(i: PlayerNumber, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this,
       { keys } = game;
-    if (i) return false;
+    if (i !== PLAYER_1) return false;
     const changed = !this.today && game.pickKeys(pick, k);
     if (!keys.consume(k.secondary)) return changed;
     this.todayPicked = !this.todayPicked;
@@ -216,7 +216,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   }
 
   override upgradesOf(seat: ShipNumber): string[] {
-    return seat ? [] : this.run!.fitted.map((u) => u.id);
+    return seat === shipOf(PLAYER_1) ? this.run!.fitted.map((u) => u.id) : [];
   }
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */

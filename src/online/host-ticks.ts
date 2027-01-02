@@ -43,7 +43,7 @@ import { type NetMessage, type Came, type Received } from './protocol.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { DelayTuning, Input } from '../config/types.ts';
 import { isInt } from '../maths/util.ts';
-import { HOST, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../config/players.ts';
+import { HOST, NO_PLAYER, PLAYER_2, playerNumber, type PlayerNumber, SPECTATOR } from '../config/players.ts';
 import { shipNumber, shipOf } from '../sim/world/seats.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
@@ -228,7 +228,7 @@ class Guest {
 export class HostTicks {
   /** The match, freshly built from the shared seed. */
   world: Fight;
-  /** 0 = host (player 1), 1 and up = a guest (player 2 and up), SPECTATOR = watching only. */
+  /** HOST, a guest (PLAYER_2 and up), or SPECTATOR. */
   me: PlayerNumber;
   /** How many play. */
   readonly players: number;
@@ -292,7 +292,7 @@ export class HostTicks {
    */
   paused = false;
   /** Who paused or resumed last: 0 host, 1 and up a guest, -1 nobody yet. */
-  pausedBy = SPECTATOR;
+  pausedBy = NO_PLAYER;
   /** How many ticks are counted down as the match begins, and each time it goes on after a pause. The host says (StartInfo.countdown). */
   readonly countdown: number;
   /** The first tick in which the world moves again. Until then it stands still as in a pause, on every side alike. */
@@ -381,7 +381,7 @@ export class HostTicks {
 
   /** A player of this match, or -1: nobody. */
   private playerOf(v: unknown): PlayerNumber {
-    return isInt(v) && v >= 0 && v < this.players ? playerNumber(v) : SPECTATOR;
+    return isInt(v) && v >= 0 && v < this.players ? playerNumber(v) : NO_PLAYER;
   }
 
   /**
