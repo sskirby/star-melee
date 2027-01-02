@@ -77,7 +77,7 @@ for (const [what, version] of [
 
 test('tweaks saved on 2 January 2027, when the first version was set, still count', () => {
   const files = { 'config/game.json': { arena: { width: 3000 } } };
-  assert.deepEqual(migrateTweaks(files, 58).files, files);
+  assert.deepEqual(migrateTweaks(files, 59).files, files);
 });
 
 /** What these changes, as of one migration, make of tweaks. */
