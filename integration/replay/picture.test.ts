@@ -89,16 +89,13 @@ function lookOfRock(k: Game, id: number): string {
 }
 /** The rocks that are pieces of one that broke. */
 const piecesOfRocks = (k: Game) => k.world!.asteroids.filter((a) => k.rewatch.replay!.rockOrigins.has(a.id));
-/** Ship 1's shape, and how its parts are turned, and what the rocks look like. */
+/** Ship 1's mode, how far its port wing is swung (in thousandths of a radian: it swings as the ship changes shape), and what the rocks look like. */
 function shapeAndRocks(k: Game) {
   const [ship] = k.world!.ships,
-    turns = new Set<number>();
-  k.renderer.shipView(ship.id)!.obj.traverse((o) => {
-    turns.add(Math.round(o.rotation.y * 1000));
-  });
+    [portWing] = k.renderer.shipView(ship.id)!.model.moving;
   return {
     mode: !!ship.mode,
-    shape: [...turns],
+    wing: Math.round(portWing.rotation.z * 1000),
     rocks: k.world!.asteroids.map((a) => lookOfRock(k, a.id)),
     pieces: piecesOfRocks(k).length,
   };
@@ -130,7 +127,7 @@ test("after a jump, a ship has its shape and a broken rock's pieces the look the
     { changed, seen } = playToLateInTheFight(p, k);
   const played = look();
   assert.deepEqual([start.mode, played.mode], [false, true]);
-  assert.notDeepEqual(played.shape, start.shape);
+  assert.deepEqual([start.wing, played.wing], [400, -250]);
   assert.ok(played.pieces > 0, 'some rock broke');
   p.press('Space');
   go(k.world!.time, 2);
@@ -141,9 +138,8 @@ test("after a jump, a ship has its shape and a broken rock's pieces the look the
     if (k.world!.asteroids.some((a) => a.id === id)) assert.equal(lookOfRock(k, id), was.look);
   }
   go(changed + 0.1, 2);
-  const halfway = look().shape.filter((turn) => turn < 0);
-  assert.ok(halfway.length > 0);
-  for (const turn of halfway) assert.ok(turn > -1100, `${turn}`);
+  const halfway = look().wing;
+  assert.ok(halfway < 400 && halfway > -200, `${halfway}`);
   go(0, 2);
   assert.deepEqual(look(), start);
 });
