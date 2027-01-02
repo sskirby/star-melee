@@ -384,7 +384,7 @@ export async function meet<H extends Player, G extends Player, W extends Player 
     }),
   );
   r.settleTo(
-    () => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash,
+    () => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.fingerprint,
     "the guest has the host's config",
   );
   return r;

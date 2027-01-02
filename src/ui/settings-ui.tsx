@@ -17,7 +17,7 @@ import {
   type ShipMarks,
 } from '../settings/settings.ts';
 import { SidePage } from './kit/side-page.tsx';
-import { tweaksMelee } from '../match/ruleset.ts';
+import { missionsAreTweaked } from '../match/ruleset.ts';
 import { Button, cx, Section, Slider, SwitchButton } from './kit/ui-kit.tsx';
 
 type GameProps = { g: Game };
@@ -59,8 +59,8 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
 /** A guest whose ships and rules differ from the host's plays with the host's. */
 const playsAsHost = ({ ruleset }: Game): boolean => ruleset.from === 'host';
 
-/** ...and the host's are tweaked. */
-const hasHostsTweaks = (g: Game): boolean => playsAsHost(g) && tweaksMelee(g.ruleset);
+/** ...and the host's are tweaked, in anything that an online game goes by. */
+const hasHostsTweaks = (g: Game): boolean => playsAsHost(g) && missionsAreTweaked(g.ruleset);
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => {

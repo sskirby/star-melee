@@ -762,7 +762,7 @@ function widenHostsArena({ host }: Room, width: number): void {
   const { game } = host.config,
     files = { 'config/game.json': { arena: { width } } };
   host.useRuleset(rulesetOf({ ...host.config, game: { ...game, arena: { ...game.arena, width } } }, files));
-  host.online!.configChanged();
+  host.online!.rulesetChanged();
 }
 
 test("the host's new tweaks reach every player of a melee, who are asked again whether they are ready", async () => {
@@ -971,7 +971,7 @@ async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof mele
   o.guestConfig = '';
   r.host.setMode('melee');
   r.settle();
-  o.guestConfig = o.configHash;
+  o.guestConfig = o.fingerprint;
   o.melee!.arrived(r.hostLink);
   r.settle();
   return r;

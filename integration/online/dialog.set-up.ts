@@ -146,7 +146,7 @@ export async function letIn(p: BareGame, back = false) {
 export const hello = (game: Game, more: object = {}) => ({
   type: 'hello',
   v: PROTOCOL_VERSION,
-  config: game.online!.configHash,
+  config: game.online!.fingerprint,
   n: 0,
   ...more,
 });

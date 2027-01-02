@@ -232,7 +232,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
         () =>
           h.evaluate(() => {
             const o = window.starMelee.online!;
-            return o.guestConfig === o.configHash;
+            return o.guestConfig === o.fingerprint;
           }),
         CONFIG_SWITCH,
       )

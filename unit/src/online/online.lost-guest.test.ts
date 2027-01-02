@@ -263,7 +263,7 @@ test('with two releases in the room after a match, the host can still save tweak
   r.all((g) => g.showMenu());
   r.settle();
   await hostSaves(r, width(3000));
-  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the tweaks');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the guest has the tweaks');
   assert.deepEqual([r.host.left, r.guest.left], [null, null]);
 });
 

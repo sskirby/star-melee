@@ -250,7 +250,7 @@ onEachDevice(({ device, look, soundOn }) => {
     page.evaluate(() => {
       const g = window.starMelee,
         room = g.online as OnlineSession;
-      Object.assign(room, { names: ['W'.repeat(16), 'W'.repeat(16)], guestConfig: room.configHash });
+      Object.assign(room, { names: ['W'.repeat(16), 'W'.repeat(16)], guestConfig: room.fingerprint });
       for (const p of g.picks) p.ready = true;
       room.maybeStart();
     });

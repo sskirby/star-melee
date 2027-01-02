@@ -564,6 +564,12 @@ test("a guest's gear has a wrench while the host's tweaks are played with", asyn
   assert.deepEqual(gear(p), TWEAKED);
 });
 
+test("a guest's gear has a wrench while the host has tweaks to nothing but the missions", async () => {
+  const p = await openGame();
+  asGuest(p, { 'config/missions.json': { wards: {} } });
+  assert.deepEqual(gear(p), TWEAKED);
+});
+
 test("a guest's own ships and rules, which are not in use, give the gear no wrench", async () => {
   const p = await openGame({ tweaks: TWEAKS });
   asGuest(p, {});

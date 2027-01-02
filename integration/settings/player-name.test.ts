@@ -151,7 +151,7 @@ async function seanWon() {
 }
 /** Sean asks for another match, as their page does: it says hello again, then that they are ready. */
 function seanIsReady({ game, hears, o }: Awaited<ReturnType<typeof hosting>>): void {
-  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.configHash, n: 0 });
+  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.fingerprint, n: 0 });
   hears({
     type: 'pick',
     ship: game.picks[1].ship,

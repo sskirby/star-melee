@@ -42,7 +42,7 @@ import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
 import { ReadyKeys } from './ready-keys.ts';
-import { rulesetOf, tweaksCampaigns, tweaksFights, tweaksMelee, type Ruleset } from './ruleset.ts';
+import { rulesetOf, campaignIsTweaked, fightsAreTweaked, missionsAreTweaked, type Ruleset } from './ruleset.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
@@ -435,9 +435,9 @@ export abstract class MatchFlow {
       mode,
       seating: { inMission, hasGoal },
     } = this;
-    return tweaksFights(ruleset) ||
-      (mode === 'campaign' && tweaksCampaigns(ruleset)) ||
-      ((inMission || hasGoal) && tweaksMelee(ruleset))
+    return fightsAreTweaked(ruleset) ||
+      (mode === 'campaign' && campaignIsTweaked(ruleset)) ||
+      ((inMission || hasGoal) && missionsAreTweaked(ruleset))
       ? 'yes'
       : 'no';
   }
@@ -933,9 +933,8 @@ export abstract class MatchFlow {
     if (settledOn != null) this.online!.gauntlet.choose(settledOn); // (takes it back)
   }
 
-  /** Play by this one from now on. */
+  /** Play by this one from now on. That ends the fight on screen, its result and any replay, as their ships may not be in it. */
   useRuleset(ruleset: Ruleset): void {
-    if (ruleset === this.ruleset) return;
     this.ruleset = ruleset;
     this.config = { ...this.config, ...ruleset.rules };
     this.rulesChanged();

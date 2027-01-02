@@ -56,6 +56,7 @@ What players read about a ship may say jump or fold, for flavour.
 
 | Write | For | Not |
 |---|---|---|
+| ruleset | What is played by, with the tweaks in it and whose it is (`Ruleset`, `src/match/ruleset.ts`): `game.ruleset`. `config` is all of the files, a player's own sound and connection too | |
 | player | Who plays, by number (`PlayerNumber`, `src/config/players.ts`): `PLAYER_1`, `PLAYER_2`. Which ship of a fight is a `ShipNumber` (`src/sim/world/seats.ts`), though what is saved and sent calls it `player` too (`Ship.player`) | a bare 0 or 1 |
 | host, guest, spectator | Who opened the room, who came to play in it, and who only watches: `isHost`, `isGuest`, `watching`. Nobody at all is `NO_PLAYER` | `me === 0` |
 | away | Their page is out of sight, or they look elsewhere | |
@@ -79,7 +80,6 @@ What the matchmaking server is (`BrokerState`), and the names under which events
 |---|---|---|
 | conflict | What the player and a file they import both changed, each to something else | clash |
 | version | What one side makes of it (`Versions`) | |
-| ruleset | What is played by, with the tweaks in it and whose it is (`Ruleset`, `src/match/ruleset.ts`): `game.ruleset`. `config` is all of the files, a player's own sound and connection too | |
 | waiting | Of an import whose conflicts are not settled yet (`WaitingImport`) | |
 
 ## Drawing (`src/render/`)

@@ -569,7 +569,7 @@ export class Game extends MatchFlow {
     this.useRuleset(this.ownRuleset);
     if (this.editor) this.editor.edits.ships = loaded.ships;
     const { waiting, otherIs } = this.online!;
-    this.online!.configChanged();
+    this.online!.rulesetChanged();
     // Sounds and connection settings are set up once, as the page loads.
     const later = (['sound', 'net'] as const).some((k) => JSON.stringify(loaded[k]) !== JSON.stringify(this.config[k]));
     return (

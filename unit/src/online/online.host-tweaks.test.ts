@@ -227,7 +227,7 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   await hostSaves(r, width(3000));
   fromWatcher.stuck = false;
   r.settleTo(
-    () => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash,
+    () => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.fingerprint,
     'the guest has them',
   );
   r.ready();
@@ -257,6 +257,16 @@ test('a spectator with tweaks on their way as a player comes back is told once i
   assert.deepEqual(watcher.online!.away, [false, false]);
 });
 
+test('whoever comes after the host saved something that only its campaign goes by gets that too', async () => {
+  const files = { ...width(3000), 'config/campaign.json': { countdown: 1 } };
+  const r = await room({ host: width(3000) });
+  await hostSaves(r, files);
+  r.watch(await browser());
+  const [watcher] = r.watchers;
+  r.settleTo(() => watcher.config.game.arena.width === 3000, 'the spectator has the tweaks');
+  assert.deepEqual(watcher.ruleset.files, files);
+});
+
 test('tweaks the host saves while it waits for another player reach the spectators at once, and the next guest', async () => {
   const r = await watchedRoom();
   r.guest.leaveOnline();
@@ -280,7 +290,7 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
 /** What a host sends as it saves these tweaks. */
 async function tweaksMessage(files: TweakFiles): Promise<Received> {
   const { host } = await room({ host: files });
-  return { type: 'tweaks', files, configVersion: CONFIG_VERSION, config: host.online!.configHash } as Received;
+  return { type: 'tweaks', files, configVersion: CONFIG_VERSION, config: host.online!.fingerprint } as Received;
 }
 
 test('tweaks that come during a match are left alone', async () => {

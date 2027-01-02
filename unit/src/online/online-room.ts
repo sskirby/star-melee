@@ -80,7 +80,7 @@ export async function hostSaves(r: Room, files: TweakFiles) {
   const { config, tweaks } = await browser(files);
   r.host.tweaks = tweaks;
   r.host.useRuleset(rulesetOf(config, files));
-  r.host.online!.configChanged();
+  r.host.online!.rulesetChanged();
   r.settle();
 }
 

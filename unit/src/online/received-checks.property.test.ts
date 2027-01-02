@@ -48,7 +48,7 @@ function playToEnd(g: FakeGame): void {
 function eavesdrop(): Record<Way, Msg[]> {
   const r = new Room(player(), player());
   r.watch(player());
-  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.configHash };
+  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.fingerprint };
   const said = Object.fromEntries(WAYS.map((w) => [w, [hello]])) as Record<Way, Msg[]>;
   const listen = ([one, other]: RoomLink[], ways: [Way, Way]) =>
     [one, other].forEach((link, i) => {
@@ -490,11 +490,11 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
   if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
   if (m.type === 'match' && g.coop.run)
     assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
-  if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
+  if (m.type === 'start') assert.equal(m.config, session.fingerprint, 'a match under another config');
   if (m.type === 'pick')
     assert.deepEqual(
       [!!m.ready, session.guestConfig],
-      [true, session.configHash],
+      [true, session.fingerprint],
       'the guest is not ready for this game',
     );
   if (me === PLAYER_1)
@@ -543,7 +543,7 @@ function picksHeld(way: Way, m: Msg, { session, me, matches, picks, watching }: 
   if (way === 'spectator to host') {
     assert.deepEqual(g.picks, picks);
     if (session.watcherCount > watching)
-      assert.equal(session.spectators[0].config, session.configHash, 'they watch with another config');
+      assert.equal(session.spectators[0].config, session.fingerprint, 'they watch with another config');
   }
 }
 

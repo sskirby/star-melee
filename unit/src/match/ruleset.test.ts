@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rulesetOf, sameRules, tweaksCampaigns, tweaksFights, tweaksMelee } from '../../../src/match/ruleset.ts';
+import {
+  rulesetOf,
+  sameRules,
+  campaignIsTweaked,
+  fightsAreTweaked,
+  missionsAreTweaked,
+} from '../../../src/match/ruleset.ts';
 import type { Config } from '../../../src/config/types.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -14,7 +20,7 @@ test('the same rules are the same, whoever they are from', () => {
   assert.ok(sameRules(rulesetOf(shipped), rulesetOf(structuredClone(shipped), {}, 'host')));
 });
 
-const { game, ships, teams, missions, campaign, net } = shipped;
+const { game, ships, teams, missions, campaign } = shipped;
 for (const [what, other] of [
   ['the arena', { ...shipped, game: { ...game, arena: { ...game.arena, width: 3000 } } }],
   ['the ships', { ...shipped, ships: ships.slice(1) }],
@@ -27,19 +33,29 @@ test('what only a campaign has keeps nobody from playing together', () => {
   assert.ok(fits({ ...shipped, campaign: { ...campaign, places: [] } }));
 });
 
-test('a ruleset leaves out what everyone keeps their own of', () => {
-  const own: Config = { ...shipped, net: { ...net } };
-  assert.equal('net' in rulesetOf(own).rules, false);
-  assert.equal('sound' in rulesetOf(own).rules, false);
+test('a ruleset leaves out the sound and connection settings, which everyone keeps their own of', () => {
+  const { rules } = rulesetOf(shipped);
+  assert.deepEqual(['sound' in rules, 'net' in rules], [false, false]);
 });
 
-for (const [file, ...goesBy] of [
-  ['config/game.json', true, true, true],
-  ['config/missions.json', false, true, false],
-  ['config/campaign.json', false, false, true],
-  ['config/sound.json', false, false, false],
+for (const [what, file, tweaked] of [
+  [
+    'the rules of a fight is one to missions and the campaign too',
+    'config/game.json',
+    ['fights', 'missions', 'campaign'],
+  ],
+  ['the missions is one to nothing else', 'config/missions.json', ['missions']],
+  ['the campaign is one to nothing else', 'config/campaign.json', ['campaign']],
+  ['the sounds is one to no rules', 'config/sound.json', []],
 ] as const)
-  test(`a tweak to ${file} counts where it is played by`, () => {
+  test(`a tweak to ${what}`, () => {
     const ruleset = rulesetOf(shipped, { [file]: {} });
-    assert.deepEqual([tweaksFights(ruleset), tweaksMelee(ruleset), tweaksCampaigns(ruleset)], goesBy);
+    assert.deepEqual(
+      [
+        fightsAreTweaked(ruleset) && 'fights',
+        missionsAreTweaked(ruleset) && 'missions',
+        campaignIsTweaked(ruleset) && 'campaign',
+      ].filter(Boolean),
+      tweaked,
+    );
   });

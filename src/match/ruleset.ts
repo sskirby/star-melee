@@ -8,7 +8,7 @@ import { rulesHash } from '../gauntlet/gauntlet.ts';
 import { hashText } from '../maths/util.ts';
 import { goalRules } from '../melee/goals.ts';
 
-/** The parts of the config that everyone who plays together has the same. Everyone keeps their own of the others (sound and connection settings). */
+/** The parts of the config that a guest takes over from the host. Of the others (sound and connection settings) everyone keeps their own. */
 export type Rules = Pick<Config, 'game' | 'ships' | 'teams' | 'gauntlet' | 'campaign' | 'missions'>;
 
 export interface Ruleset {
@@ -28,26 +28,28 @@ export function rulesetOf(
   return { rules: { game, ships, teams, gauntlet, campaign, missions }, files, from };
 }
 
-/** Fingerprint of what an online game goes by. Those who play together have the same. */
-export function rulesetHash(ruleset: Ruleset): string {
-  let hash = worked.get(ruleset);
-  if (hash === undefined) worked.set(ruleset, (hash = hashOf(ruleset)));
-  return hash;
+const fingerprints = new WeakMap<Ruleset, string>(); // (to work one out goes through every ship)
+
+/** Those who play together online have the same fingerprint. Of the campaign it only has what other fights go by too. */
+export function fingerprintOf(ruleset: Ruleset): string {
+  let fingerprint = fingerprints.get(ruleset);
+  if (fingerprint === undefined) fingerprints.set(ruleset, (fingerprint = workOutFingerprint(ruleset)));
+  return fingerprint;
 }
 
-const worked = new WeakMap<Ruleset, string>(); // (working one out goes through every ship)
-
-const hashOf = ({ rules }: Ruleset): string =>
+const workOutFingerprint = ({ rules }: Ruleset): string =>
   hashText(JSON.stringify([rulesHash(rules), rules.teams, missionRules(rules), goalRules(rules.missions)]));
 
 /** Do these come to the same in an online game, whoever they are from? */
-export const sameRules = (a: Ruleset, b: Ruleset): boolean => rulesetHash(a) === rulesetHash(b);
+export const sameRules = (a: Ruleset, b: Ruleset): boolean => fingerprintOf(a) === fingerprintOf(b);
 
 /** Is anything tweaked that every fight goes by, or the gauntlet? */
-export const tweaksFights = ({ files }: Ruleset): boolean => countFightFiles(files) > 0;
+export const fightsAreTweaked = ({ files }: Ruleset): boolean => countFightFiles(files) > 0;
 
-/** ...or that only the missions and goals of a melee go by? */
-export const tweaksMelee = (ruleset: Ruleset): boolean => tweaksFights(ruleset) || tweaksMissions(ruleset.files);
+/** Is anything tweaked that the missions and goals of a melee go by? That includes what every fight does. */
+export const missionsAreTweaked = (ruleset: Ruleset): boolean =>
+  fightsAreTweaked(ruleset) || tweaksMissions(ruleset.files);
 
-/** ...or that only a campaign goes by? */
-export const tweaksCampaigns = (ruleset: Ruleset): boolean => tweaksFights(ruleset) || tweaksCampaign(ruleset.files);
+/** Is anything tweaked that a campaign goes by? That includes what every fight does. */
+export const campaignIsTweaked = (ruleset: Ruleset): boolean =>
+  fightsAreTweaked(ruleset) || tweaksCampaign(ruleset.files);

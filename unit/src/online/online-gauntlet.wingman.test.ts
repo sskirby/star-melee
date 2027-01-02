@@ -239,7 +239,7 @@ test('a guest who is just on their way back as the computer loses the run for th
   wait(1000);
   assert.equal(half.joining, 'TEST');
   r.join(half);
-  r.settleTo(() => host.online!.guestConfig === host.online!.configHash, "the guest has the host's config");
+  r.settleTo(() => host.online!.guestConfig === host.online!.fingerprint, "the guest has the host's config");
   r.ready();
   r.run(20);
   inStep(r);

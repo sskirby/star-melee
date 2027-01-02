@@ -255,7 +255,7 @@ OpenEditor ==
   /\ UNCHANGED <<m, k, seen, wover, drift, drifts, fate, result, grace, toggles, stale,
                  hcfg, gcfg, acked, tweaks, mixed>>
 
-(* Save & apply (Game.applyTweaks, OnlineSession.configChanged): nobody is ready any more, only a
+(* Save & apply (Game.applyTweaks, OnlineSession.rulesetChanged): nobody is ready any more, only a
    hello sent after these tweaks counts, and the guest gets them. (A save that the game refuses, or that
    changes nothing for it, does nothing here.) *)
 SaveTweaks ==

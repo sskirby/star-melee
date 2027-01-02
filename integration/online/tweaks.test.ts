@@ -339,7 +339,7 @@ const pricedOut = (game: Game, ids: string[]): TweakFiles => {
 };
 /** The guest has the tweaks that the host has just applied. */
 function guestGetsTweaks(r: Hosted): void {
-  r.settleTo(() => r.guest.online!.configHash === r.host.online!.configHash, 'the guest has them');
+  r.settleTo(() => r.guest.online!.fingerprint === r.host.online!.fingerprint, 'the guest has them');
   r.settle();
 }
 
@@ -438,14 +438,14 @@ test('tweaks that the game refuses are not saved or sent, and the editor says wh
   const { p, r } = await hosting(),
     { game } = p,
     { edits } = game.editor!,
-    { configHash } = game.online!;
+    { fingerprint } = game.online!;
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30, model: { ...talon.model, color: '#not-a-color' } }));
   edits.save();
   r.settle();
   assert.ok(edits.said.text.includes('model.color must be a color'), edits.said.text);
   assert.deepEqual(saved(p), {});
-  assert.deepEqual([game.online!.configHash, r.guest.online!.configHash], [configHash, configHash]);
+  assert.deepEqual([game.online!.fingerprint, r.guest.online!.fingerprint], [fingerprint, fingerprint]);
 });
 
 test('a save that changes nothing for the game leaves the guest ready', async () => {

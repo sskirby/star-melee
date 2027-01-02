@@ -87,7 +87,7 @@ import { LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
 import type { MissionChoice } from '../fight-setup/missions.ts';
 import type { RoomToReopen } from '../match/choices.ts';
 import type { Leaving } from '../match/match-flow.ts';
-import { rulesetHash, rulesetOf, sameRules, type Ruleset } from '../match/ruleset.ts';
+import { fingerprintOf, rulesetOf, sameRules, type Ruleset } from '../match/ruleset.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import type { DayRun } from '../leaderboard/day.ts';
@@ -376,8 +376,8 @@ export class OnlineSession {
   }
 
   /** The fingerprint of what we play by: everyone in the room must come to the same. */
-  get configHash(): string {
-    return rulesetHash(this.ruleset);
+  get fingerprint(): string {
+    return fingerprintOf(this.ruleset);
   }
 
   /** Player `p`, as the others call them. */
@@ -915,7 +915,7 @@ export class OnlineSession {
       mode,
       match,
       v: PROTOCOL_VERSION,
-      config: this.configHash,
+      config: this.fingerprint,
       names,
       ...(between && { last: this.results.at(-1)!, since: this.gauntlet.takenSince, pick: g.coop.run!.picked[0] }),
       ...(seat?.whyQuit && { whyQuit: seat.whyQuit }),
@@ -942,7 +942,7 @@ export class OnlineSession {
         fleets,
         tally,
       } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
-    if (!kept || typeof kept !== 'object' || v !== PROTOCOL_VERSION || config !== this.configHash) return false;
+    if (!kept || typeof kept !== 'object' || v !== PROTOCOL_VERSION || config !== this.fingerprint) return false;
     const match = kept as Came<'match'>;
     if (seats !== undefined && !this.restoreMelee(seats, fleets)) return false;
     this.names = [g.myName, cleanName(Array.isArray(names) ? names[1] : '')];
@@ -1430,7 +1430,7 @@ export class OnlineSession {
       type: 'hello',
       v: PROTOCOL_VERSION,
       ...(otherRelease && { release: this.game.release }),
-      config: this.configHash,
+      config: this.fingerprint,
       n: 0,
       ...this.roomId,
     });
@@ -1523,14 +1523,14 @@ export class OnlineSession {
     sp.release = release;
     // (A hello from before our latest tweaks reached them names a config they are about to leave, though we may be back on it.)
     sp.config = typeof config === 'string' && n === (this.tweaksSent.get(sp.ch)?.n ?? 0) ? config : '';
-    if (v === PROTOCOL_VERSION && sp.config !== this.configHash) this.sendTweaks(sp.ch);
+    if (v === PROTOCOL_VERSION && sp.config !== this.fingerprint) this.sendTweaks(sp.ch);
   }
 
   /** Host: a spectator is ready to watch: they get the picker and the match, as both stand, and from now on all that comes. */
   private showGameTo(sp: Spectator): void {
     const { ch } = sp;
     // A watch from before our latest tweaks reached them waits for the hello that follows them.
-    if (sp.ready || sp.config !== this.configHash) return;
+    if (sp.ready || sp.config !== this.fingerprint) return;
     this.flushFeed(); // what's in it predates them
     sp.ready = true;
     if (this.melee) {
@@ -1565,14 +1565,14 @@ export class OnlineSession {
    */
   sendTweaks(ch: Channel): void {
     const last = this.tweaksSent.get(ch);
-    if (last?.config === this.configHash) return;
+    if (last?.config === this.fingerprint) return;
     const n = (last?.n ?? 0) + 1;
-    this.tweaksSent.set(ch, { config: this.configHash, n });
+    this.tweaksSent.set(ch, { config: this.fingerprint, n });
     ch.send({
       type: 'tweaks',
       files: this.ruleset.files,
       configVersion: CONFIG_VERSION,
-      config: this.configHash,
+      config: this.fingerprint,
       n,
     });
   }
@@ -1582,10 +1582,12 @@ export class OnlineSession {
    * rules they haven't seen: the guest and spectators get the tweaks, and the guest's next "ready"
    * counts once it says it plays with them.
    */
-  configChanged(): void {
+  rulesetChanged(): void {
     const g = this.game;
-    if (!this.isHost || g.online !== this || sameRules(g.ruleset, this.ruleset)) return;
-    this.ruleset = g.ruleset;
+    if (!this.isHost || g.online !== this) return;
+    const before = this.ruleset;
+    this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if nothing in them counts for a fight)
+    if (sameRules(before, this.ruleset)) return;
     this.guestConfig = ''; // only a hello sent after these tweaks counts
     for (const p of g.picks) p.ready = false;
     this.sendTweaks(this.link);
@@ -1861,7 +1863,7 @@ export class OnlineSession {
       }
       this.mixed = msg.release;
     } else this.mixed = null; // (they may be back once more, with a copy like ours)
-    if (msg.config !== this.configHash) {
+    if (msg.config !== this.fingerprint) {
       // Different config: the host sends its tweaks and the guest plays with them for this session.
       // (A guest that has just loaded tweaks we have changed since was sent the newer ones as we saved them.)
       if (this.isHost) this.sendTweaks(this.link);
@@ -1936,7 +1938,7 @@ export class OnlineSession {
    */
   private isForThisGame({ arena, mode }: Came<'pick'>): boolean {
     return (
-      (this.me === PLAYER_2 || this.guestConfig === this.configHash) &&
+      (this.me === PLAYER_2 || this.guestConfig === this.fingerprint) &&
       sameArena(this.game.arena, arena) &&
       mode === this.game.mode
     );
@@ -1946,7 +1948,7 @@ export class OnlineSession {
   private startCame(msg: Came<'start'>): void {
     // It does so only once we are ready for one, never while we play. Nor under another config than ours: it waits until we
     // have said that we have its own.
-    if (this.me !== PLAYER_2 || !this.betweenMatches || msg.config !== this.configHash) {
+    if (this.me !== PLAYER_2 || !this.betweenMatches || msg.config !== this.fingerprint) {
       this.outOfTurn(msg);
       return;
     }
@@ -2091,7 +2093,7 @@ export class OnlineSession {
   useHostTweaks({ files: sent, configVersion, config, n: number }: Came<'tweaks'>): void {
     const changed = this.settled, // the host changed them after we joined
       ruleset = this.loadTweaks(sent, configVersion),
-      isTheirs = !!ruleset && rulesetHash(ruleset) === config;
+      isTheirs = !!ruleset && fingerprintOf(ruleset) === config;
     this.tweaksLoaded = isInt(number) ? number : 0;
     if (this.mixed && !isTheirs)
       this.endMixed(); // that is why
@@ -2468,7 +2470,7 @@ export class OnlineSession {
       type: 'hello',
       v: PROTOCOL_VERSION,
       release: this.game.release,
-      config: this.configHash,
+      config: this.fingerprint,
       n: this.tweaksLoaded,
       ...this.roomId,
     });
@@ -2647,14 +2649,14 @@ export class OnlineSession {
     }
     const start = this.newStart();
     this.noteMatch(start);
-    if (!this.melee) this.link.send({ type: 'start', ...start, config: this.configHash });
+    if (!this.melee) this.link.send({ type: 'start', ...start, config: this.fingerprint });
     this.playable(() => this.beginMatch(start));
   }
 
   /** Host: everyone who plays is ready, with our config. */
   private get allReady(): boolean {
     if (this.melee) return this.melee.allReady;
-    return this.game.picks.every((p) => p.ready) && this.guestConfig === this.configHash;
+    return this.game.picks.every((p) => p.ready) && this.guestConfig === this.fingerprint;
   }
 
   /** Host: a match of what everyone has picked. */
