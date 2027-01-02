@@ -1,4 +1,4 @@
-// The pause screen leaves each ship clear, so players who lost track of theirs can find it (Pause in src/ui/ui.tsx).
+// The pause screen leaves each ship clear, so players who lost track of theirs can find it (Pause in src/ui/pause-ui.tsx).
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Page } from '@playwright/test';

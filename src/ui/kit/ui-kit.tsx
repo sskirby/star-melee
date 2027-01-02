@@ -1,5 +1,5 @@
 // The UI's building blocks: each one owns its Tailwind classes, so the screens
-// in ui.tsx say what they show (a title, a big button, a player's panel) and
+// in src/ui/ say what they show (a title, a big button, a player's panel) and
 // not how it looks. Colours and font sizes come from theme.css.
 //
 // Components that set a player's colour take it as `color` and pass it down as

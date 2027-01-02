@@ -1,5 +1,5 @@
 // Runs that were sent to the shared leaderboard and didn't arrive: kept in the browser, and tried again by
-// themselves (src/leaderboard/unsent-runs.ts, src/leaderboard/leaderboard.ts), until there is a button for it (src/gauntlet/ui/gauntlet-ui.tsx).
+// themselves (src/leaderboard/unsent-runs.ts, src/leaderboard/leaderboard.ts), until there is a button for it (src/gauntlet/ui/send-run.tsx).
 import { clearReports, counted, errors } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';

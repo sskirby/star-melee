@@ -492,7 +492,7 @@ export class Sound {
     this.play(this.cfg.events.joined);
   }
 
-  /** The player has done this on a campaign's map, or between two fights. (A ship that is built flies into its dock meanwhile: `Docks` in campaign-ui.tsx.) */
+  /** The player has done this on a campaign's map, or between two fights. (A ship that is built flies into its dock meanwhile: `Docks` in fleet-ui.tsx.) */
   acted(cue: ActionCue): void {
     this.play(this.cfg.events[cue]);
   }

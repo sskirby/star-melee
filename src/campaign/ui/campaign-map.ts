@@ -2,7 +2,7 @@
 // player knows of with its name and the fact that matters written on it. It draws on a canvas of its own with the plain
 // 2D context, and only when something changed. Its pictures of places, ships, planets and rocks: src/render/models/portraits.ts,
 // and how they are put on a canvas: src/campaign/ui/campaign-pictures.ts. Its clouds: src/campaign/ui/map-clouds.ts. Its sky: src/render/textures/skygen.ts.
-// src/campaign/ui/campaign-ui.tsx puts it on the page.
+// src/campaign/ui/map-panel.tsx puts it on the page.
 
 import { makeRng, clamp, type Rng } from '../../maths/util.ts';
 import { approach, lerp } from '../../maths/curves.ts';

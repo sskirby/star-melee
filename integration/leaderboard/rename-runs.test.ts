@@ -1,5 +1,5 @@
 // Giving a run on the leaderboard the name its player has now, and the mark on one whose name was found rude (src/leaderboard/leaderboard.ts,
-// src/gauntlet/ui/gauntlet-ui.tsx). What the service and Claude do: unit/services/leaderboard/github-actions/rude-names/check.test.ts. In its line on the list: e2e/gauntlet/gauntlet.spec.ts.
+// src/gauntlet/ui/run-lists.tsx). What the service and Claude do: unit/services/leaderboard/github-actions/rude-names/check.test.ts. In its line on the list: e2e/gauntlet/gauntlet.spec.ts.
 import { clearReports, errors } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { goodRun } from '../support/gauntlet-player.ts';
 import { htmlOf } from '../support/react.ts';
 import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../../src/leaderboard/sent-run.ts';
 
-const { RunList, SharedRuns } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { RunList, SharedRuns } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const secretOf = (id: number): string => String(id).padStart(32, '0');
 const entry = async (id: number, more: Partial<ShownRun> = {}): Promise<ShownRun> => ({

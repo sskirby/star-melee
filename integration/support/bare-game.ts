@@ -3,7 +3,7 @@
 // library that imitates one.
 //
 // - Keys go to the game as from a keyboard: `press`, `down`, `up`.
-// - A button's job is a call of the game's own method, as in its onClick (src/ui/ui.tsx).
+// - A button's job is a call of the game's own method, as in its onClick (src/ui/menu-ui.tsx and the other screens).
 // - `text`, `title`, `facts` and `html` read the screen as the game last drew it: a change that it forgets to draw
 //   (Game.render) isn't there. Words that the styles hide are. React's effects don't run.
 //

@@ -8,7 +8,7 @@ import { inALine } from '../../unit/support/helpers.ts';
 import { htmlOf } from '../support/react.ts';
 import type { NetLink } from '../../src/online/net.ts';
 
-const { RunList } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { RunList } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const CONCORD = 'concord_explorer',
   TALON = 'talon_interceptor';

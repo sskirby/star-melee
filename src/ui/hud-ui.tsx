@@ -6,7 +6,7 @@ import { keyLabel } from '../settings/key-letters.ts';
 import { MarkIcon } from './kit/ship-mark-ui.tsx';
 import { marksShown } from '../settings/settings.ts';
 import { othersName } from './kit/between-ui.tsx';
-import { RunLine } from '../gauntlet/ui/gauntlet-ui.tsx';
+import { RunLine } from '../gauntlet/ui/gauntlet-between.tsx';
 import { energyPrice, SLOTS } from '../config/abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from '../melee/ui/melee-ui.tsx';
 import { isGuest } from '../sim/world/seats.ts';
