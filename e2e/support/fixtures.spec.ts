@@ -41,6 +41,19 @@ test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) =>
   expect(await redAfterClearingAndCopying(page)).toEqual({ cleared: 0, source: 255, copied: 0 });
 });
 
+test('with noPixels, a canvas that changes its size does not wait for the GPU', async ({ page }) => {
+  await noPixels(page);
+  await page.goto('about:blank');
+  const sizes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'),
+      gl = canvas.getContext('webgl2')!,
+      before = gl.drawingBufferWidth;
+    canvas.width = before + 100;
+    return { asked: canvas.width - before, onGpu: gl.drawingBufferWidth - before };
+  });
+  expect(sizes).toEqual({ asked: 100, onGpu: 0 });
+});
+
 /** How wide the page draws a text in this font. */
 const widthIn = async (page: Page, family: string) => {
   await page.setContent(`<span style="font: 100px ${family}">Choose the ships</span>`);
