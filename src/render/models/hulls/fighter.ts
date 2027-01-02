@@ -1,189 +1,236 @@
-// Heavy-frame fighter: a cockpit body with a framed canopy and exposed
-// machinery behind it, and four trussed arms in an X, each ending in an
-// engine pod with steering jets, so it can flip and thrust any way.
+// Dogfighter: a short, chined fuselage with two engines beside it. Each hangs on trunnions inside two hoops that
+// cross, tilted so that its thrust goes out between them, ahead or astern: it can turn back without turning round.
 
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
-import type { HullBuilder } from './kit.ts';
-import { canopy, collar, hatch, jets, pipe, plate, row, steel, vent, ring } from '../parts.ts';
+import type { Engine, HullBuilder, Toolkit } from './kit.ts';
+import { canopy, collar, hatch, plate, row, steel, vent } from '../parts.ts';
+import { bothHalves, drawnIn, slopedBlock } from '../shapes.ts';
+import { lerp } from '../../../maths/curves.ts';
+
+type Line = [number, number][];
+
+/** The middle of an engine and of its hoops: how far astern, and how far out. */
+const ENGINE_X = -0.08,
+  ENGINE_Y = 0.7;
+/** How far each hoop is tipped up from lying flat, one forwards and one back, and how wide its band is. */
+const TILT = 0.72,
+  BAND = 0.09;
+/** The outer hoop and the one that fits inside it: the radius inside and outside. */
+const OUTER: [number, number] = [0.345, 0.395],
+  INNER: [number, number] = [0.285, 0.335];
+
+type Paints = Record<'white' | 'grey' | 'red' | 'metal' | 'black', THREE.Material>;
 
 export const fighter: HullBuilder = (m, k) => {
   const g = new THREE.Group();
-  const H = k.hull(m.color);
-  const grey = k.hull(new THREE.Color(m.color).multiplyScalar(0.55));
-  const A = k.hull(m.accent, { metalness: 0.35 });
-  const metal = steel(k),
-    black = k.dark({ color: '#15181c' });
-  // Body: a chined fuselage tapering to the nose, armour over its shoulders, a dark sensor tip.
-  k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.5, 0],
-        [0.48, 0.1],
-        [0.2, 0.15],
-        [-0.42, 0.15],
-        [-0.52, 0.1],
-        [-0.52, 0],
-      ]),
-      0.15,
-      0.03,
-    ),
-    H,
-    [0, 0, 0],
-    g,
-  );
-  k.mesh(
-    k.lathe(
-      [
-        [0.36, 0.14],
-        [0.55, 0.12],
-        [0.72, 0.078],
-        [0.84, 0.04],
-      ],
-      28,
-    ),
-    H,
-    [0, 0, 0],
-    g,
-  ).scale.z = 0.75;
-  k.mesh(
-    k.lathe(
-      [
-        [0.84, 0.041],
-        [0.9, 0.022],
-        [0.93, 0],
-      ],
-      20,
-    ),
-    black,
-    [0, 0, 0],
-    g,
-  ).scale.z = 0.75;
-  k.mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.12, 6).rotateZ(PI / 2), metal, [0.98, 0, 0], g);
-  collar(k, g, [0.7, 0, 0], 0.085, 0.022, A, 0.75);
-  canopy(k, g, [0.4, 0, 0.075], [0.19, 0.082, 0.075], grey, 3);
-  plate(
-    k,
-    g,
-    [
-      [0.2, 0.05],
-      [0.18, 0.15],
-      [-0.05, 0.155],
-      [-0.05, 0.05],
-    ],
-    0.108,
-    0.02,
-    H,
-  );
-  plate(
-    k,
-    g,
-    [
-      [0.16, 0.085],
-      [0.15, 0.13],
-      [-0.02, 0.13],
-      [-0.02, 0.085],
-    ],
-    0.122,
-    0.012,
-    A,
-  );
-  // The back: an open bay of machinery with pipes over it, a vent, an access hatch, a red spine.
-  k.mesh(new THREE.BoxGeometry(0.34, 0.2, 0.02), black, [-0.24, 0, 0.1], g);
-  k.greebles(g, 16, [-0.38, -0.1], [0.03, 0.085], 0.108, 0.035, { material: grey });
-  k.mesh(k.rbox(0.4, 0.035, 0.05, 0.01), A, [-0.22, 0, 0.12], g);
-  for (const y of [0.06, -0.06])
-    pipe(
-      k,
-      g,
-      [
-        [-0.06, y, 0.13],
-        [-0.18, y * 1.25, 0.14],
-        [-0.34, y * 1.2, 0.135],
-        [-0.44, y, 0.1],
-      ],
-      0.008,
-    );
-  vent(k, g, [-0.47, 0, 0.11], 0.07, 0.14, 4);
-  hatch(k, g, [0.13, 0, 0.11], 0.028, grey);
-  const engines = [];
-  for (const sy of [1, -1]) {
-    for (const sz of [1, -1]) {
-      // Arm from the hub out to the pod: a plated beam with a truss of ribs, a stripe and a fuel line along it.
-      const arm = new THREE.Group();
-      arm.position.set(-0.25, sy * 0.4, sz * 0.12);
-      arm.rotation.x = sy * sz * 0.38;
-      g.add(arm);
-      k.mesh(k.rbox(0.18, 0.7, 0.05, 0.018), H, [0, 0, 0], arm);
-      if (sz > 0) {
-        k.mesh(k.rbox(0.06, 0.5, 0.02, 0.006), grey, [0.02, 0, 0.026], arm);
-        row(k, arm, [0.02, -0.22, 0.036], [0.02, 0.22, 0.036], 10, [0.075, 0.014, 0.012], metal);
-        k.mesh(new THREE.BoxGeometry(0.03, 0.56, 0.012), A, [-0.055, 0, 0.026], arm);
-        pipe(
-          k,
-          arm,
-          [
-            [0.075, -0.26, 0.026],
-            [0.075, 0, 0.032],
-            [0.075, 0.26, 0.026],
-          ],
-          0.007,
-        );
-        jets(k, arm, [0.1, sy * 0.2, 0], 0.045, sy);
-      }
-      // Engine pod: a banded casing with an intake lip, a painted band, cooling fins and a bell.
-      const py = sy * 0.72,
-        pz = sz * 0.25;
-      k.mesh(
-        k.lathe(
-          [
-            [-0.72, 0],
-            [-0.72, 0.075],
-            [-0.68, 0.09],
-            [-0.5, 0.1],
-            [-0.3, 0.1],
-            [-0.12, 0.082],
-            [-0.06, 0.066],
-            [-0.09, 0.055],
-            [-0.16, 0.05],
-          ],
-          28,
-        ),
-        H,
-        [0, py, pz],
-        g,
-      );
-      k.mesh(
-        k.lathe(
-          [
-            [-0.15, 0.05],
-            [-0.1, 0.035],
-            [-0.02, 0],
-          ],
-          20,
-        ),
-        black,
-        [0, py, pz],
-        g,
-      );
-      collar(k, g, [-0.2, py, pz], 0.095, 0.05, A);
-      collar(k, g, [-0.46, py, pz], 0.101, 0.018, grey);
-      collar(k, g, [-0.62, py, pz], 0.096, 0.014, metal);
-      ring(10, 0.1, (up, across, a) => {
-        k.mesh(new THREE.BoxGeometry(0.12, 0.008, 0.022), metal, [-0.54, py + across, pz + up], g).rotation.x = -a;
-      });
-      jets(k, g, [-0.33, py + sy * 0.1, pz], 0.05, sy);
-      engines.push(k.nozzle(g, -0.72, py, pz, 0.075, 0.1));
-    }
-    // Between the two pods of a side, a strut.
-    k.mesh(k.rbox(0.1, 0.02, 0.4, 0.008), grey, [-0.42, sy * 0.72, 0], g);
-    // Gun mount on the body's lower flank: a breech, a cooling jacket and a flash hider.
-    k.mesh(k.rbox(0.3, 0.08, 0.08, 0.02), A, [0.25, sy * 0.18, -0.05], g);
-    k.mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.2, 12).rotateZ(PI / 2), metal, [0.48, sy * 0.18, -0.05], g);
-    row(k, g, [0.41, sy * 0.18, -0.05], [0.56, sy * 0.18, -0.05], 6, [0.01, 0.06, 0.06], black);
-    k.mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 10).rotateZ(PI / 2), black, [0.68, sy * 0.18, -0.05], g);
-    k.mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.06, 10).rotateZ(PI / 2), metal, [0.8, sy * 0.18, -0.05], g);
-    k.navLight(g, [-0.1, sy * 0.83, 0.25], NAV(sy), sy > 0 ? 0 : 0.5);
+  const paints: Paints = {
+    white: k.hull(m.color),
+    grey: k.hull(new THREE.Color(m.color).multiplyScalar(0.5)),
+    red: k.hull(m.accent, { metalness: 0.35 }),
+    metal: steel(k),
+    black: k.dark({ color: '#15181c' }),
+  };
+  addFuselage(k, g, paints);
+  const engines: Engine[] = [];
+  for (const side of [1, -1]) {
+    addShoulder(k, g, side, paints);
+    addGun(k, g, side, paints);
+    addTailFin(k, g, side, paints);
+    addHoops(k, g, side, paints);
+    engines.push(addEngine(k, g, side, paints));
+    k.navLight(g, [ENGINE_X, side * (ENGINE_Y + 0.4), 0], NAV(side), side > 0 ? 0 : 0.5);
   }
   return { group: g, engines };
 };
+
+/** The outline standing straight between two heights, and sloping in by `slopes` (one for each side) above and below that. */
+function addBevelledBlock(
+  k: Toolkit,
+  g: THREE.Group,
+  outline: Line,
+  [half, straight]: [number, number],
+  slopes: number[],
+  material: THREE.Material,
+): void {
+  const lid = drawnIn(outline, slopes);
+  for (const [foot, top, z0, z1] of [
+    [lid, outline, -half, -straight],
+    [outline, outline, -straight, straight],
+    [outline, lid, straight, half],
+  ] as const)
+    k.mesh(slopedBlock(foot, top, z0, z1), material, [0, 0, 0], g);
+}
+
+function addFuselage(k: Toolkit, g: THREE.Group, { white, grey, red, metal }: Paints): void {
+  const outline = bothHalves([
+    [0.86, 0],
+    [0.78, 0.09],
+    [0.3, 0.19],
+    [-0.34, 0.19],
+    [-0.56, 0.12],
+    [-0.56, 0],
+  ]);
+  addBevelledBlock(
+    k,
+    g,
+    outline,
+    [0.12, 0.03],
+    outline.map(() => 0.06),
+    white,
+  );
+  canopy(k, g, [0.36, 0, 0.115], [0.2, 0.085, 0.085], grey, 3);
+  plate(
+    k,
+    g,
+    [
+      [0.12, 0.02],
+      [0.12, 0.115],
+      [-0.3, 0.115],
+      [-0.42, 0.06],
+      [-0.42, 0.02],
+    ],
+    0.128,
+    0.024,
+    red,
+  );
+  vent(k, g, [-0.12, 0, 0.148], 0.24, 0.12, 7);
+  hatch(k, g, [-0.35, 0, 0.135], 0.03, grey);
+  row(k, g, [-0.562, -0.07, 0], [-0.562, 0.07, 0], 5, [0.02, 0.014, 0.05], metal);
+}
+
+/** What carries the hoops: a stub from the fuselage out to their bearing. */
+function addShoulder(k: Toolkit, g: THREE.Group, side: number, { white, red }: Paints): void {
+  const on = (line: Line): Line => line.map(([x, y]) => [x, side * y]);
+  const stub = on([
+    [0.14, 0.17],
+    [0.03, 0.36],
+    [-0.19, 0.36],
+    [-0.3, 0.17],
+  ]);
+  addBevelledBlock(k, g, stub, [0.065, 0.025], [0.03, 0.001, 0.03, 0.001], white);
+  const stripe = on([
+    [0.03, 0.2],
+    [-0.02, 0.29],
+    [-0.07, 0.29],
+    [-0.04, 0.2],
+  ]);
+  plate(k, g, stripe, 0.07, 0.012, red, { mirror: false });
+}
+
+function addGun(k: Toolkit, g: THREE.Group, side: number, { red, metal, black }: Paints): void {
+  const y = side * 0.215,
+    z = -0.01;
+  k.mesh(k.rbox(0.26, 0.08, 0.09, 0.02), red, [0.17, side * 0.2, z], g);
+  const barrel: Line = [
+    [0.2, 0],
+    [0.2, 0.037],
+    [0.375, 0.037],
+    [0.4, 0.024],
+    [0.61, 0.022],
+    [0.62, 0.032],
+    [0.7, 0.032],
+    [0.7, 0.018],
+    [0.65, 0],
+  ];
+  k.mesh(k.lathe(barrel, 16), black, [0, y, z], g);
+  for (const x of [0.42, 0.465, 0.51, 0.555]) collar(k, g, [x, y, z], 0.0243, 0.018, metal);
+}
+
+function addTailFin(k: Toolkit, g: THREE.Group, side: number, { red }: Paints): void {
+  const fin = k.outline([
+    [0.06, 0],
+    [-0.24, 0],
+    [-0.36, 0.2],
+    [-0.2, 0.2],
+  ]);
+  k.mesh(k.slab(fin, 0.016, 0.006), red, [-0.3, side * 0.1, 0.1], g).rotation.x = PI / 2 - side * 0.45;
+}
+
+/** The two hoops, crossing where the trunnions are, so that there is a gap between them ahead and astern. */
+function addHoops(k: Toolkit, g: THREE.Group, side: number, { white, grey, red, metal }: Paints): void {
+  const at: [number, number, number] = [ENGINE_X, side * ENGINE_Y, 0];
+  const outer = new THREE.Group(),
+    inner = new THREE.Group();
+  for (const [hoop, tilt] of [
+    [outer, TILT],
+    [inner, -TILT],
+  ] as const) {
+    hoop.position.set(...at);
+    hoop.rotation.y = tilt;
+    g.add(hoop);
+  }
+  k.mesh(hoopOf(k, OUTER), white, [0, 0, 0], outer);
+  k.mesh(hoopOf(k, INNER), grey, [0, 0, 0], inner);
+  for (const [from, to] of [
+    [0.35, 1.2],
+    [1.95, 2.8],
+    [3.5, 4.33],
+    [5.1, 5.93],
+  ])
+    for (const face of [1, -1]) k.mesh(stripOf(k, OUTER, from, to), red, [0, 0, (face * BAND) / 2], outer);
+  // The bearings that both hoops and the trunnions meet in.
+  for (const end of [1, -1])
+    k.mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.13, 24), metal, [at[0], at[1] + end * 0.34, 0], g);
+}
+
+/** A flat hoop with its edges taken off. */
+function hoopOf(k: Toolkit, [inside, outside]: [number, number]): THREE.BufferGeometry {
+  const z = BAND / 2,
+    edge = (outside - inside) * 0.22;
+  return k.disc(
+    [
+      [inside, edge - z],
+      [inside + edge, -z],
+      [outside - edge, -z],
+      [outside, edge - z],
+      [outside, z - edge],
+      [outside - edge, z],
+      [inside + edge, z],
+      [inside, z - edge],
+      [inside, edge - z],
+    ],
+    72,
+  );
+}
+
+/** A strip of paint on the face of a hoop, from one angle to another. */
+function stripOf(k: Toolkit, [inside, outside]: [number, number], from: number, to: number): THREE.BufferGeometry {
+  const arc = (r: number, a0: number, a1: number): Line =>
+    Array.from({ length: 15 }, (_, i) => {
+      const a = lerp(a0, a1, i / 14);
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+  const edge = (outside - inside) * 0.3;
+  return k.slab(k.outline([...arc(outside - edge, from, to), ...arc(inside + edge, to, from)]), 0.008, 0.003, 1);
+}
+
+/** An engine on its trunnions: a banded drum, a wide bell astern and a smaller one ahead. Returns where its flame starts. */
+function addEngine(k: Toolkit, g: THREE.Group, side: number, { grey, red, metal }: Paints): Engine {
+  const y = side * ENGINE_Y;
+  const drum: Line = [
+    [-0.176, 0],
+    [-0.176, 0.088],
+    [-0.132, 0.128],
+    [-0.044, 0.15],
+    [0.062, 0.15],
+    [0.132, 0.114],
+    [0.167, 0.079],
+    [0.167, 0],
+  ];
+  k.mesh(k.lathe(drum, 32), grey, [ENGINE_X, y, 0], g);
+  for (const [x, r, width, material] of [
+    [0, 0.151, 0.055, red],
+    [-0.105, 0.136, 0.022, metal],
+    [0.105, 0.13, 0.022, metal],
+  ] as const)
+    collar(k, g, [ENGINE_X + x, y, 0], r, width, material);
+  k.mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.62, 14), metal, [ENGINE_X, y, 0], g);
+
+  const ahead = new THREE.Group();
+  ahead.position.set(ENGINE_X + 0.155, y, 0);
+  ahead.rotation.z = PI;
+  g.add(ahead);
+  k.nozzle(ahead, 0, 0, 0, 0.068, 0.07);
+  return k.nozzle(g, ENGINE_X - 0.165, y, 0, 0.11, 0.1);
+}
