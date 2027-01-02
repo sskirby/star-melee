@@ -64,7 +64,10 @@ export type SavedSeat = Pick<Seat, 'id' | 'token'> & { budget: number };
 export function checkSeats(saved: unknown): SavedSeat[] | null {
   if (!Array.isArray(saved) || !saved.length || saved.length > MELEE_SEATS) return null;
   const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null, i) =>
-    typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) && (i || !s.token) /* the host's own */
+    typeof s?.id === 'string' &&
+    typeof s.token === 'string' &&
+    isNum(s.budget) &&
+    (i !== HOST || !s.token) /* the host's own */
       ? { id: s.id, token: s.token, budget: s.budget }
       : null,
   );
@@ -452,7 +455,8 @@ export class MeleeRoom {
   /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
   get allReady(): boolean {
     const here = new Set(this.everyone()),
-      isReady = ({ human, ready }: PlayerPick, i: number) => !human || (!!ready && (!i || here.has(this.seats[i].ch!)));
+      isReady = ({ human, ready }: PlayerPick, i: number) =>
+        !human || (!!ready && (i === HOST || here.has(this.seats[i].ch!)));
     return !this.tooFew && this.crowd.every((p, i) => isReady(p, i) && this.mayBring(playerNumber(i)));
   }
 
@@ -478,7 +482,7 @@ export class MeleeRoom {
     hostTicks.onLeftBehind = (p) => this.cover(p, 'behind');
     for (const seat of this.seats) seat.missed = seat.slow = false;
     this.crowd.forEach((p, i) => {
-      if (i && (!this.seats[i].ch || p.away)) this.cover(playerNumber(i)); // (the others read of it once the match is on, below)
+      if (i !== HOST && (!this.seats[i].ch || p.away)) this.cover(playerNumber(i)); // (the others read of it once the match is on, below)
     });
     for (const ch of this.everyone()) ch.send(this.session.matchMessage({ to: ch }));
     this.crowd.forEach((p, i) => {

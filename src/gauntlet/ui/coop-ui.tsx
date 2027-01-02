@@ -352,7 +352,7 @@ function PlayerHead({ g, run, i }: GameProps & { run: CoopRun; i: PlayerNumber }
 function PickState({ g, run, i }: GameProps & { run: CoopRun; i: PlayerNumber }) {
   if (run.picked[i] !== null) return 'Ready';
   if (!mayChoose(g, i)) return 'Choosing';
-  if (g.touchUi || (run.wingman && i)) return null;
+  if (g.touchUi || (run.wingman && i === PLAYER_2)) return null;
   // (Online only your own keys, on either side of the keyboard, do anything here.)
   return <KeysOf keys={g.config.controls.players[g.online ? 0 : i]} />;
 }
