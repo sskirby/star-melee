@@ -11,7 +11,7 @@ class FakeEditor {
   constructor({ onChange, ...options }: ConfigEditorOptions) {
     this.edits = new ConfigEdits({
       ...options,
-      view: { showFile() {}, showFiles: () => onChange?.(), showStatus() {} },
+      view: { showFile() {}, showFiles: () => onChange?.(), showStatus() {}, showConflicts() {}, hideConflicts() {} },
       reload: () => {
         this.reloads++;
       },

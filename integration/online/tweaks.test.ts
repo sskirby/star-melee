@@ -230,6 +230,19 @@ test('a guest who leaves does not close the editor under a host with unsaved cha
   assert.deepEqual([game.overlay, game.editsUnsaved], ['tweaks', true]);
 });
 
+test('a guest who leaves does not end an import that the host is picking sides in', async () => {
+  const { p, r } = await hosting({ host: { [TALON]: { crew: 30 } } }),
+    { edits } = p.game.editor!;
+  openTalon(p);
+  await edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
+  edits.pickAll('theirs');
+  r.guest.leaveOnline();
+  r.settle();
+  assert.equal(p.game.overlay, 'tweaks');
+  edits.finishImport();
+  assert.equal(edits.saved[TALON].crew, 31);
+});
+
 test('the spectators hear at once of a guest who leaves a host with unsaved changes', async () => {
   const { r, watcher, p } = await editing();
   write(p, (talon) => ({ ...talon, crew: 30 }));

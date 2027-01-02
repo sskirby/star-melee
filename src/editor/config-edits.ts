@@ -6,8 +6,8 @@
 // connection that would drop: then the game applies the tweaks in place, and sends them on (see `use`).
 
 import { loadConfig } from '../config/config.ts';
-import { addTweaks, type Clash, type Side } from '../config/add-tweaks.ts';
-import { describeProblems, problemText, show, type Problem } from '../config/schema.ts';
+import { addTweaks, type Conflict, type Side } from '../config/add-tweaks.ts';
+import { describeProblems, problemText, type Problem } from '../config/schema.ts';
 import {
   SHIP_LIST,
   TweakStore,
@@ -21,6 +21,7 @@ import {
 } from '../config/tweaks.ts';
 import { shipTweaks, SOUNDS } from '../config/ship-tweaks.ts';
 import { browserStorage, keepIn } from '../browser/storage.ts';
+import { WaitingImport, type ConflictAt, type Imported } from './import-conflicts.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -45,7 +46,7 @@ export const isInShips = (path: string): boolean => path.startsWith(SHIPS_FOLDER
 /** What the file that was open is kept under. */
 const FILE_KEY = 'starMelee.tweakedFile';
 
-/** The most mistakes, or clashes of an import, to list under the text box. */
+/** The most mistakes, or unknown entries of an import, to list under the text box. */
 const MOST_PROBLEMS_LISTED = 8;
 
 /** The game can be played with these drafts, but something in them is not right: the player decides. */
@@ -60,9 +61,6 @@ class Doubts extends Error {
   }
 }
 
-/** A file of tweaks that was read. */
-type Imported = ReturnType<typeof parseTweaks>;
-
 /** A file the player can pick. `unlisted`: a ship that is not in the ship list. */
 export interface ListedFile {
   path: string;
@@ -71,13 +69,11 @@ export interface ListedFile {
   unlisted?: boolean;
 }
 
-/** What a message has buttons for: saving despite mistakes, or whose tweaks count where an import clashes. */
-export type Offer = 'saveAnyway' | 'pickSide';
-
 export interface Said {
   text: string;
   isError: boolean;
-  offer?: Offer;
+  /** Saving despite the mistakes that it tells of. */
+  offersSave?: boolean;
 }
 
 /** What draws the edits. */
@@ -86,6 +82,9 @@ export interface EditsView {
   showFile(): void;
   showFiles(files: ListedFile[]): void;
   showStatus(said: Said): void;
+  /** Ask about these, or stop asking. */
+  showConflicts(waiting: WaitingImport): void;
+  hideConflicts(): void;
 }
 
 export interface ConfigEditsOptions {
@@ -138,8 +137,8 @@ export class ConfigEdits {
   doubts: string[] = [];
   /** The files of the ships that were copied since the last save, in that order. */
   private copies: string[] = [];
-  /** The import that waits for the player to pick a side, for as long as the message that asks is there. */
-  private clashing: { imported: Imported; clashes: Clash[]; question: string } | null = null;
+  /** The import that waits for the player to pick a side in each conflict. Nothing else can be done in the editor meanwhile. */
+  private waiting: WaitingImport | null = null;
 
   constructor({
     view,
@@ -185,14 +184,14 @@ export class ConfigEdits {
   /** The editor closes: whatever isn't saved goes, and so does a file still being read for an import, as a match may be on by then. */
   discard(): void {
     this.reading = null;
-    this.clashing = null;
+    this.dropImport();
     this.copies = [];
     this.drafts.clear();
   }
 
   /** Would closing the editor lose anything? (Not a change that was undone by hand.) */
   get unsaved(): boolean {
-    return [...this.drafts].some(([path, text]) => text !== pretty(this.effective(path)));
+    return !!this.waiting || [...this.drafts].some(([path, text]) => text !== pretty(this.effective(path)));
   }
 
   select(path: string): void {
@@ -308,10 +307,9 @@ export class ConfigEdits {
     return this.live ? 'Save & apply' : 'Save & reload';
   }
 
-  /** Say this, and offer this with it. What the last message offered is off. */
-  status(text: string, { isError = false, offer }: { isError?: boolean; offer?: Offer } = {}): void {
-    if (offer !== 'pickSide') this.clashing = null;
-    this.said = { text, isError, offer };
+  /** Say this. What the last message offered is off. */
+  status(text: string, { isError = false, offersSave = false }: Partial<Omit<Said, 'text'>> = {}): void {
+    this.said = { text, isError, offersSave };
     this.view.showStatus(this.said);
   }
 
@@ -515,7 +513,7 @@ export class ConfigEdits {
       this.doubts = [...e.accepted, ...e.problems.map(problemText)];
       this.status(
         `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`,
-        { isError: true, offer: 'saveAnyway' },
+        { isError: true, offersSave: true },
       );
     } else this.status(e.message, { isError: true });
   }
@@ -536,10 +534,7 @@ export class ConfigEdits {
       this.status('Still reading the file to import. Save once it is in.', { isError: true });
       return;
     } // (the reload would lose it)
-    if (this.clashing) {
-      this.view.showStatus(this.said); // (it would lose that too: the question comes into view again)
-      return;
-    }
+    if (this.waiting) return; // (it would lose that too)
     let files: TweakFiles;
     try {
       const saved = this.stored(); // (another tab may have saved some since the editor opened)
@@ -581,7 +576,8 @@ export class ConfigEdits {
 
   /** Add the tweaks in this file to the saved ones, and play with them. */
   async import(file: Blob): Promise<void> {
-    this.status(''); // (a question about another import is off)
+    this.status('');
+    this.dropImport();
     this.reading = file;
     try {
       const text = await file.text();
@@ -601,33 +597,77 @@ export class ConfigEdits {
   /** Add imported tweaks to the saved ones and play with them, or ask whose count where both changed the same. Throws a readable error if they can't be added. */
   private addOrAsk(imported: Imported): void {
     this.check(imported.files);
-    const { files, clashes } = this.withSaved(imported, 'mine');
-    if (clashes.length) this.askForSide(imported, clashes);
-    else this.playWithImport(imported, files);
+    const waiting = new WaitingImport(imported),
+      { files, conflicts } = this.withSaved(waiting);
+    waiting.note(conflicts);
+    if (waiting.allPicked) this.playWithImport(imported, files);
+    else this.ask(waiting);
   }
 
-  /** The player has picked whose tweaks count where the import clashes with the saved ones. */
-  settle(side: Side): void {
-    if (!this.clashing) return;
-    const { imported, clashes: asked } = this.clashing;
+  /** The saved tweaks with the imported ones added, as far as the player has picked, and the conflicts there are at this moment. */
+  private withSaved(waiting: WaitingImport): { files: TweakFiles; conflicts: ConflictAt[] } {
+    const { files, conflicts } = addTweaks(this.stored(), waiting.imported.files, {
+      sideIn: (conflict) => waiting.sideIn(conflict) ?? 'mine',
+      shippedFile: (path) => this.shippedFile(path),
+    });
+    return { files, conflicts: conflicts.map((conflict) => ({ conflict, fileName: this.nameOf(conflict.path) })) };
+  }
+
+  private ask(waiting: WaitingImport): void {
+    this.waiting = waiting;
+    this.view.showConflicts(waiting);
+    this.listFiles(); // (the game hears by that what closing the editor would lose)
+  }
+
+  private dropImport(): void {
+    this.waiting = null;
+    this.view.hideConflicts();
+  }
+
+  /** The player has picked whose version counts in this conflict. */
+  pick(conflict: Conflict, side: Side): void {
+    if (!this.waiting) return;
+    this.waiting.pick(conflict, side);
+    this.view.showConflicts(this.waiting);
+  }
+
+  pickAll(side: Side): void {
+    if (!this.waiting) return;
+    this.waiting.pickAll(side);
+    this.view.showConflicts(this.waiting);
+  }
+
+  /** Make the import that waits, as picked. If that can't be, the question stays and says why. */
+  finishImport(): void {
+    const { waiting } = this;
+    if (!waiting?.allPicked) return;
     try {
-      const { files, clashes } = this.withSaved(imported, side);
-      if (!clashes.length || sameJson(clashes, asked)) this.playWithImport(imported, files);
-      else this.askForSide(imported, clashes); // (another tab has saved something meanwhile)
+      const { files, conflicts } = this.withSaved(waiting);
+      waiting.note(conflicts);
+      if (waiting.allPicked) this.playWithImport(waiting.imported, files);
+      else
+        this.askAgain(waiting, 'Your saved tweaks have changed meanwhile, in another tab. Pick what is new here too.');
     } catch (e) {
-      this.status(`${(e as Error).message}\nYou can still pick the other one.`, { isError: true, offer: 'pickSide' });
+      this.askAgain(waiting, `${(e as Error).message}\nYou can still pick otherwise, or cancel the import.`);
     }
   }
 
-  /** The saved tweaks with the imported ones added. */
-  private withSaved({ files }: Imported, winner: Side): ReturnType<typeof addTweaks> {
-    return addTweaks(this.stored(), files, { winner, shippedFile: (path) => this.shippedFile(path) });
+  private askAgain(waiting: WaitingImport, problem: string): void {
+    waiting.problem = problem;
+    this.view.showConflicts(waiting);
+  }
+
+  cancelImport(): void {
+    this.dropImport();
+    this.listFiles(); // (see `ask`)
+    this.status('The import was cancelled. Nothing from the file was added.');
   }
 
   /** Save `files`, the saved tweaks with the imported ones added, and play with them. Throws a readable error if that can't be. */
   private playWithImport(imported: Imported, files: TweakFiles): void {
     const notes = this.importNotes(imported, files);
     this.store.save(files);
+    this.dropImport();
     this.drafts.clear(); // (they change nothing, or the import would have been refused)
     if (!notes.length) {
       this.use(files, 'Imported');
@@ -637,22 +677,6 @@ export class ConfigEdits {
     this.saved = files;
     this.select(this.current!);
     this.status(`Imported. ${notes.join('\n')}\nPress ${this.saveName} to play with them.`, { isError: true });
-  }
-
-  private askForSide(imported: Imported, clashes: Clash[]): void {
-    const listed = firstOf(clashes.map((clash) => this.clashText(clash)));
-    const question = `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`;
-    this.clashing = { imported, clashes, question };
-    this.status(question, { isError: true, offer: 'pickSide' });
-  }
-
-  /** What both changed, such as "Game rules, physics.gravity: yours 5, theirs 8". */
-  private clashText({ path, field, mine, theirs }: Clash): string {
-    const file = this.nameOf(path);
-    if (!field) return `${file}: two different versions`;
-    const isPlain = (value: Json) => value === null || typeof value !== 'object',
-      say = (value: Json) => (value === null ? 'removed' : show(value));
-    return `${file}, ${field}${isPlain(mine) && isPlain(theirs) ? `: yours ${say(mine)}, theirs ${say(theirs)}` : ''}`;
   }
 
   /** What the list calls this file. */
@@ -704,7 +728,7 @@ export class ConfigEdits {
     const saved = this.savedToExport();
     if (!saved) return null;
     if (!Object.keys(saved).length) return this.refuseExport('You have no saved tweaks to export yet.');
-    this.sayExported(
+    this.status(
       this.unsaved ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.',
     );
     return exportText(saved);
@@ -724,7 +748,7 @@ export class ConfigEdits {
       );
     const wrong = this.whyUnplayable(part);
     if (wrong) return this.refuseExport(`Not exported: nobody could import ${name} as it is saved. ${wrong}`);
-    this.sayExported(
+    this.status(
       wouldChange
         ? `Exported ${name} as it is saved (unsaved edits are not included).`
         : `Exported ${name}. A friend can add it with Import tweaks.`,
@@ -742,10 +766,9 @@ export class ConfigEdits {
       : saved;
   }
 
-  /** Say why there is no file, over the question about an import if there is one: that stays. */
+  /** Say why there is no file. */
   private refuseExport(why: string): null {
-    if (this.clashing) this.status(`${why}\n\n${this.clashing.question}`, { isError: true, offer: 'pickSide' });
-    else this.status(why, { isError: true });
+    this.status(why, { isError: true });
     return null;
   }
 
@@ -781,11 +804,6 @@ export class ConfigEdits {
     } catch (e) {
       return (e as Error).message;
     }
-  }
-
-  /** Say this, unless the player is being asked about an import: that question stays. */
-  private sayExported(text: string): void {
-    if (!this.clashing) this.status(text);
   }
 
   /** Drop the drafts and every saved tweak. */

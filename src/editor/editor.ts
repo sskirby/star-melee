@@ -10,9 +10,10 @@ import {
   type ConfigEditsOptions,
   type EditsView,
   type ListedFile,
-  type Offer,
   type Said,
 } from './config-edits.ts';
+import { ConflictDialog } from './conflict-dialog.ts';
+import type { WaitingImport } from './import-conflicts.ts';
 import { ConfigText, MARK_KINDS, type Mark, type MarkKind } from './config-text.ts';
 import type { Hunk } from './linediff.ts';
 import { SHIP_LIST } from '../config/tweaks.ts';
@@ -39,6 +40,7 @@ export class ConfigEditor implements EditsView {
   resetPlace!: HTMLElement;
   closePlace!: HTMLElement;
   text!: ConfigText;
+  private conflictDialog!: ConflictDialog;
   /** Tab was pressed outside the text box last, so if the box has the focus, it came by Tab: another Tab moves on. */
   tabbing = false;
   /** The line number that the mouse is on, and the wait before its tooltip. */
@@ -84,7 +86,6 @@ export class ConfigEditor implements EditsView {
             <details class="mine"><summary>Your saved changes to this file</summary><pre></pre></details>
             <p class="status" role="status"></p>
             <button class="btn-anyway" hidden>Save anyway</button>
-            <div class="sides" hidden><button class="btn-mine">Keep mine</button> <button class="btn-theirs">Take theirs</button></div>
           </section>
         </div>
         <div class="tip" hidden></div>
@@ -130,19 +131,28 @@ export class ConfigEditor implements EditsView {
     $(r, '.ruler').addEventListener('click', (e) => this.rulerClick(e));
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
-    $(r, '.btn-mine').addEventListener('click', () => this.edits.settle('mine'));
-    $(r, '.btn-theirs').addEventListener('click', () => this.edits.settle('theirs'));
     $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
     $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-export-ship').addEventListener('click', () => this.exportShip());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
+    this.conflictDialog = new ConflictDialog(r, {
+      pick: (conflict, side) => this.edits.pick(conflict, side),
+      pickAll: (side) => this.edits.pickAll(side),
+      finish: () => this.edits.finishImport(),
+      cancel: () => this.edits.cancelImport(),
+    });
     this.resetPlace = $(r, '.reset');
     this.closePlace = $(r, '.close');
   }
 
   onKey(e: KeyboardEvent): void {
+    if (this.conflictDialog.isOpen) {
+      this.onDialogKey(e);
+      return;
+    }
+    if (e.repeat && e.target === $(this.root, '.btn-import')) e.preventDefault(); // (Enter, held since it pressed "Cancel import", doesn't ask for another file)
     if (e.key === 'Escape' && !e.defaultPrevented) return;
     e.stopPropagation();
     if (e.key === 'Escape')
@@ -156,6 +166,14 @@ export class ConfigEditor implements EditsView {
     } // (the browser's own finds only the lines on screen)
     else if (e.key === 'Tab') this.onTab(e);
     else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
+  }
+
+  /** Esc cancels the import, not the whole editor, and Ctrl+S has nothing to save. */
+  private onDialogKey(e: KeyboardEvent): void {
+    e.stopPropagation();
+    if (e.key !== 'Escape' && !isSaveKey(e)) return;
+    e.preventDefault();
+    if (e.key === 'Escape') this.edits.cancelImport();
   }
 
   /** Tab types an indent, but not for someone on their way through with the keyboard, who has done nothing here yet. */
@@ -180,6 +198,7 @@ export class ConfigEditor implements EditsView {
     if (this.edits.live === live) return;
     this.edits.live = live;
     for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
+    this.conflictDialog.nameFinish(this.finishName);
   }
 
   showFiles(files: ListedFile[]): void {
@@ -254,26 +273,33 @@ export class ConfigEditor implements EditsView {
     $(this.root, '.help .doc').textContent = help ? help.doc : 'Put the cursor on a field to see what it does.';
   }
 
-  showStatus({ text, isError, offer }: Said): void {
+  showStatus({ text, isError, offersSave }: Said): void {
     const el = $(this.root, '.status');
     el.textContent = text;
     el.classList.toggle('error', isError);
     if (isError) el.scrollIntoView({ block: 'nearest' }); // (In a short window the column scrolls: styles.css. Good news is no reason to move the text away.)
-    this.showOffer(offer);
+    this.offerSave(!!offersSave);
   }
 
-  /** The buttons that go with a message. If one that goes has the focus, that must stay in the editor, or its keys (Ctrl+S) wouldn't work. */
-  private showOffer(offer: Offer | undefined): void {
-    const buttons: Record<Offer, HTMLElement> = {
-      saveAnyway: $(this.root, '.btn-anyway'),
-      pickSide: $(this.root, '.sides'),
-    };
-    for (const [name, el] of Object.entries(buttons)) {
-      const goes = name !== offer;
-      if (goes && el.contains(document.activeElement)) $(this.root, '.btn-save').focus({ preventScroll: true });
-      el.hidden = goes;
-    }
-    if (offer) buttons[offer].scrollIntoView({ block: 'nearest' });
+  /** Show or hide "Save anyway". If it goes and has the focus, that must stay in the editor, or its keys (Ctrl+S) wouldn't work. */
+  private offerSave(offered: boolean): void {
+    const anyway = $(this.root, '.btn-anyway');
+    if (!offered && anyway === document.activeElement) $(this.root, '.btn-save').focus({ preventScroll: true });
+    anyway.hidden = !offered;
+    if (offered) anyway.scrollIntoView({ block: 'nearest' });
+  }
+
+  showConflicts(waiting: WaitingImport): void {
+    this.conflictDialog.nameFinish(this.finishName);
+    this.conflictDialog.show(waiting);
+  }
+
+  private get finishName(): string {
+    return this.edits.live ? 'Import & apply' : 'Import & reload';
+  }
+
+  hideConflicts(): void {
+    this.conflictDialog.close();
   }
 
   copyShip(): void {

@@ -28,6 +28,7 @@ import {
 import { fingersOn, penOn } from '../support/fingers.ts';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import { SPECTATOR } from '../../src/online/protocol.ts';
+import { exportTweaks } from '../../src/config/tweaks.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -934,6 +935,24 @@ test("on a phone the fight's panels are small", async ({ page }) => {
   await expect(page.locator('#hud .ability').first()).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator('#hud .ability').first()).toBeHidden();
+});
+
+test('a phone held upright is asked to turn sideways over the dialog about an import too', async ({ page }) => {
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 7 } } });
+  await toEditor(page);
+  const text = JSON.stringify(exportTweaks({ 'config/teams.json': { budgetStep: 8 } }));
+  await page.setInputFiles('#tweaks .import-file', {
+    name: 'theirs.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  });
+  const dialog = page.getByRole('dialog', { name: '1 conflict in this import' });
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#rotate-note')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dialog).toBeVisible();
 });
 
 test('a phone held upright is asked to turn sideways', async ({ page }) => {

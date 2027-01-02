@@ -32,10 +32,11 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
       return `${el.id ? `#${el.id}` : `${at ? `#${at.id} ` : ''}${el.tagName.toLowerCase()}`}${words && ` "${words}"`}`;
     };
 
-    /** A screen that lies over the whole window (Overlay in src/ui/kit/ui-kit.tsx, the config editor), which the element is part of. */
-    const screenOf = once((el) => el.closest('.veil + *, #tweaks'));
-    const top =
-      [...document.querySelectorAll('.veil + *, #tweaks')].filter((el) => el.getClientRects().length).at(-1) ?? null;
+    /** What lies over the whole window: an Overlay (src/ui/kit/ui-kit.tsx), the config editor, and a dialog over that, under which nothing can be used. */
+    const SCREENS = '.veil + *, #tweaks, dialog:modal';
+    /** The screen that the element is part of. */
+    const screenOf = once((el) => el.closest(SCREENS));
+    const top = [...document.querySelectorAll(SCREENS)].filter((el) => el.getClientRects().length).at(-1) ?? null;
     /** The options of a mode, which lie over the rest of the menu on purpose: then only they are looked at. */
     const popup = document.querySelector('#mode-options');
     /** Drawn, and not only for a screen reader or under another screen. */
