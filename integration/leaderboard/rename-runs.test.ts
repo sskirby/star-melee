@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { goodRun } from '../support/gauntlet-player.ts';
 import { htmlOf } from '../support/react.ts';
+import type { Daily } from '../../src/leaderboard/daily.ts';
 import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../../src/leaderboard/sent-run.ts';
 
 const { RunList, SharedRuns } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
@@ -49,8 +50,17 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-/** The lists on their way, of whichever season. */
+/** The lists on their way, of whichever season or day. */
 const loads = new Set<Promise<void>>();
+/** From now on, what this loads is among them. */
+function noteLoads<Which extends unknown[]>(lists: { load(...which: Which): Promise<void> }): void {
+  const load = lists.load.bind(lists);
+  lists.load = (...which) => {
+    const loading = load(...which);
+    loads.add(loading);
+    return loading.finally(() => loads.delete(loading));
+  };
+}
 /** The game of the player who sent the runs with these ids and is called this now, once the list is there. */
 async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareGame> {
   const p = await openGame({
@@ -67,13 +77,10 @@ async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareG
       ),
     },
   });
-  const { leaderboard } = p.game.gauntlet,
-    load = leaderboard.load.bind(leaderboard);
-  leaderboard.load = (...which) => {
-    const loading = load(...which);
-    loads.add(loading);
-    return loading.finally(() => loads.delete(loading));
-  };
+  const { leaderboard, daily } = p.game.gauntlet;
+  noteLoads(leaderboard);
+  noteLoads(daily);
+  noteLoads(p.game.coop.daily);
   p.game.setMode('gauntlet');
   await leaderboard.load();
   return p;
@@ -334,3 +341,31 @@ test("a new name arrives on its season's list while the player looks at another 
   leaderboard.season = SEASON;
   assert.equal(leaderboard.runs![0].name, 'Juno');
 });
+
+/** The lists of today: where the service has each, and who loads it. */
+const TODAYS: [whose: string, address: string, daily: (p: BareGame) => Daily][] = [
+  ['for one', '/daily', (p) => p.game.gauntlet.daily],
+  ['for two', '/daily?players=2', (p) => p.game.coop.daily],
+];
+/** Only this list of today has runs, and no season's. */
+function todayAt(address: string): void {
+  const { fetch: renaming } = globalThis,
+    run = { day: 5, seed: 1, ship: 'talon_interceptor', partner: 'talon_interceptor', opponents: ['iron_swarm'] };
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/rename')) return renaming(url, init);
+    return Response.json(String(url).endsWith(address) ? { today: 5, left: 1e7, run, runs } : { runs: [] });
+  };
+}
+for (const [whose, address, dailyOf] of TODAYS)
+  test(`a new name arrives on today's list ${whose} by itself once it is judged`, async () => {
+    todayAt(address);
+    const p = await player(),
+      daily = dailyOf(p);
+    runs = [await entry(1, { renaming: true })];
+    await daily.loadToday();
+    await p.game.gauntlet.rename(runs[0]);
+    await pass(60);
+    runs = [await entry(1, { name: 'Juno', standIn: undefined })];
+    await pass(40);
+    assert.equal(daily.list!.runs[0].name, 'Juno');
+  });

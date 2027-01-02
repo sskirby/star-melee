@@ -556,6 +556,16 @@ test("that one season can't be reached is not said of the next", async () => {
   assert.equal(board.down, false);
 });
 
+test("that the list of one player can't be reached is not said of the list for two", async () => {
+  const { board } = await sharedList();
+  answer = new Error('offline');
+  await board.load();
+  answer = { body: { runs: [] } };
+  const opening = board.open(true);
+  assert.equal(board.down, false);
+  await opening;
+});
+
 test('the next look at the leaderboard begins with the newest season', async () => {
   const { board } = await seasonBefore();
   board.leave();

@@ -4,6 +4,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, muteChannel, shipped, Room } from './room.ts';
 import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
+import { RANDOM_SHIP } from '../../../src/config/reserved-ids.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../../../src/online/protocol.ts';
 import type { Channel } from '../../../src/online/net.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
@@ -49,6 +50,21 @@ test("a guest's own tweaks do not count under the host's", async () => {
   const r = await underHostTweaks();
   assert.equal(r.guest.ship('talon_interceptor').crew, r.host.ship('talon_interceptor').crew);
   assert.notEqual(r.host.ship('talon_interceptor').crew, 1);
+});
+
+test('whoever picked Random still has it once the host saves new tweaks', async () => {
+  const r = await room();
+  for (const g of [r.host, r.guest]) g.pick({ ship: RANDOM_SHIP });
+  r.settle();
+  await hostSaves(r, width(3000));
+  r.settle();
+  assert.deepEqual(
+    [r.host, r.guest].map((g) => [g.config.game.arena.width, ...g.picks.map((p) => p.ship)]),
+    [
+      [3000, RANDOM_SHIP, RANDOM_SHIP],
+      [3000, RANDOM_SHIP, RANDOM_SHIP],
+    ],
+  );
 });
 
 test("a match under the host's tweaks stays in step", async () => {
