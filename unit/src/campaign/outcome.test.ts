@@ -1,4 +1,5 @@
 // Two things that came of one step, as one (src/campaign/outcome.ts).
+import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { both, nothing } from '../../../src/campaign/outcome.ts';
