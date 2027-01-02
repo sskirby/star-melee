@@ -316,6 +316,7 @@ A rule that must hold for any input (a round trip, both players ending in the sa
 property: `<file>.property.test.ts` beside the file's other tests, with `check` from `unit/support/property.ts` (fast-check). They
 run with the unit tests, on the same cases every time. After changing what one covers, also run
 `mise run explore`, which tries 50 times as many new ones. Keep a case it finds as an ordinary test.
+What a player can do in the campaign is in `unit/src/campaign/random-player.ts`: add whatever is new there.
 A rule about one situation is better as one from the start.
 
 ## Reviewing a change
