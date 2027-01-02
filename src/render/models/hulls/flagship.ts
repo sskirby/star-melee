@@ -16,10 +16,10 @@ import { wave, lerp } from '../../../maths/curves.ts';
 
 type Line = [number, number][];
 
-/** The tips of the nose, the stern, and half the width at each. No wider than the looks need, as shots only meet the round parts of the hull (src/sim/world/parts.ts). */
-const TIP = HULL_REACH - 0.12,
+/** The tips of the nose, the stern, and half the width at each. (Shots pass the tips and the outer edges: they only meet the round parts of the hull, src/sim/world/parts.ts.) */
+const TIP = HULL_REACH - 0.04,
   STERN = -HULL_STERN,
-  TIP_HALF = 0.12,
+  TIP_HALF = 0.15,
   HALF = 0.7;
 /** How far the hull's slopes come in, from its edge up to the deck. */
 const SLOPE = 0.11;
@@ -35,7 +35,7 @@ const halfAt = (x: number) => lerp(HALF, TIP_HALF, (x - STERN) / (TIP - STERN));
 const edge = (x: number, inset = 0): [number, number] => [x, Math.max(0, halfAt(x) - inset)];
 
 /** Where the hull comes apart, on its left side: each from the middle line or the inside out. */
-const NOSE: Line = [[TIP, 0.055], edge(TIP), edge(0.592), [0.592, 0], [0.94, 0], [0.96, 0.04]];
+const NOSE: Line = [[TIP, 0.075], edge(TIP), edge(0.592), [0.592, 0], [0.94, 0], [0.96, 0.05]];
 const HANGAR: Line = [[0.588, 0], edge(0.588), edge(0.262), [0.262, 0]];
 const MIDDLE: Line = [[0.258, 0], edge(0.258), edge(-0.147), [-0.2, 0.248], [-0.508, 0.248], [-0.508, 0]];
 const CORNER: Line = [edge(-0.152), edge(STERN), [STERN, 0.292], [-0.512, 0.292], [-0.512, 0.252], [-0.205, 0.252]];
@@ -79,15 +79,6 @@ export const flagship: HullBuilder = (m, k) => {
     block(slopedIn(line, SLOPE * 0.9), line, KEEL, LIP, dark);
     block(line, line, LIP, 0, worn);
     block(line, slopedIn(line, SLOPE), 0, DECK, H);
-  };
-  /** Where to put what lies halfway up the slope of a side, this far along: its x points down the slope. */
-  const onSlope = (to: THREE.Object3D, along: number, side: number) => {
-    const spot = new THREE.Group(),
-      [x, y] = edge(along, SLOPE * 0.5);
-    spot.position.set(x, side * y, DECK * 0.5);
-    leanOut(spot, [(HALF - TIP_HALF) / (TIP - STERN), side], DECK, SLOPE);
-    to.add(spot);
-    return spot;
   };
   /** What the turning guns of a part stand on: a drum of this radius, from just inside the deck up to their ring. */
   const barbette = (to: THREE.Object3D, name: PartName, r: number) => {
@@ -165,15 +156,28 @@ export const flagship: HullBuilder = (m, k) => {
   k.mesh(new THREE.SphereGeometry(0.04, 18, 10), k.glow('#ff6a3c', 1.2, 0.8), [0.97, 0, 0.02], nose);
   for (const side of [1, -1]) {
     rim(nose, TIP - 0.02, 0.62, side);
-    row(k, nose, [TIP - 0.03, side * 0.05, 0.02], [1.0, side * 0.042, 0.02], 6, [0.018, 0.02, 0.07], metal);
-    k.mesh(k.rbox(0.06, 0.14, 0.016, 0.004), A, [0, 0, 0], onSlope(nose, 0.955, side));
+    row(k, nose, [TIP - 0.03, side * 0.068, 0.02], [1.0, side * 0.052, 0.02], 6, [0.018, 0.02, 0.07], metal);
+    plate(
+      k,
+      nose,
+      [
+        [1.07, side * 0.067],
+        [1.0, side * 0.088],
+        [0.88, side * 0.088],
+        [0.92, side * 0.06],
+      ],
+      DECK + 0.002,
+      0.014,
+      A,
+      { mirror: false },
+    );
     plate(
       k,
       nose,
       [
         [0.7, side * 0.04],
-        [0.7, side * 0.092],
-        [0.63, side * 0.102],
+        [0.7, side * 0.1],
+        [0.63, side * 0.12],
         [0.63, side * 0.04],
       ],
       DECK + 0.002,
@@ -184,7 +188,7 @@ export const flagship: HullBuilder = (m, k) => {
     k.turret(nose, [0.68, side * 0.13, DECK * 0.95], 0.014, side * 0.9);
     torn(wounds.nose, [0.58, side * 0.01], [0.58, side * (halfAt(0.58) - 0.02)], [1, 0]);
   }
-  for (const side of [1, -1]) k.navLight(nose, [TIP, side * 0.088, 0.02], '#ffffff', 0.25);
+  for (const side of [1, -1]) k.navLight(nose, [TIP, side * 0.11, 0.02], '#ffffff', 0.25);
 
   // The hangar: a deck open on both flanks, with the light of its bays coming out.
   const hangar = parts.hangar;
@@ -197,7 +201,11 @@ export const flagship: HullBuilder = (m, k) => {
   }
   for (const side of [1, -1]) {
     rim(hangar, 0.56, 0.29, side);
-    const bay = onSlope(hangar, 0.42, side);
+    const [x, y] = edge(0.42, SLOPE * 0.55),
+      bay = new THREE.Group();
+    bay.position.set(x, side * y, DECK * 0.5);
+    leanOut(bay, [(HALF - TIP_HALF) / (TIP - STERN), side], DECK, SLOPE);
+    hangar.add(bay);
     k.mesh(k.rbox(0.075, 0.2, 0.012, 0.004), metal, [0, 0, 0], bay);
     k.mesh(new THREE.BoxGeometry(0.05, 0.175, 0.008), k.glow('#8fc4ff', 1, 1), [0, 0, 0.004], bay);
     hatch(k, hangar, [0.34, side * 0.17, DECK], 0.022);
