@@ -226,10 +226,7 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   toWatcher.stuck = true;
   await hostSaves(r, width(3000));
   fromWatcher.stuck = false;
-  r.settleTo(
-    () => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.fingerprint,
-    'the guest has them',
-  );
+  r.settleTo(() => r.guest.config.game.arena.width === 3000 && r.host.online!.otherHasOurRules, 'the guest has them');
   r.ready();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   toWatcher.stuck = false;
@@ -239,6 +236,23 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   r.run(150);
   inStep(r);
   assert.deepEqual([...watcher.online!.odd], []);
+});
+
+test('a guest who hears late that the host changed its tweaks and put them back does not count as having them before it has', async () => {
+  const r = await room(),
+    [fromHost, fromGuest] = r.links;
+  // The guest has these, but its hello is still on its way when the host saves others, and then these again.
+  fromGuest.stuck = true;
+  await hostSaves(r, width(3000));
+  r.settleTo(() => r.guest.config.game.arena.width === 3000, 'the guest has them');
+  fromHost.stuck = true;
+  for (const w of [3200, 3000]) await hostSaves(r, width(w));
+  fromGuest.stuck = false;
+  r.settle();
+  assert.equal(r.host.online!.otherHasOurRules, false);
+  fromHost.stuck = false;
+  r.settle();
+  assert.equal(r.host.online!.otherHasOurRules, true);
 });
 
 test('a spectator with tweaks on their way as a player comes back is told once it has them', async () => {

@@ -164,7 +164,7 @@ async function cameUnseen() {
   q.settle();
   const next = await browser();
   q.join(next);
-  q.settleTo(() => q.host.online!.guestConfig === q.host.online!.fingerprint, 'the next guest is in');
+  q.settleTo(() => q.host.online!.otherHasOurRules, 'the next guest is in');
   return { q, next };
 }
 /** The guest is ready, which the host's tab says, and then changes this. */
@@ -221,7 +221,7 @@ test('a tab looked at since a guest came says nothing once they are ready no mor
 /** The page wakes after `seconds` asleep: its clock has jumped, and its timer runs before it reads what came meanwhile. */
 function wakesAfter(g: FakeGame, seconds: number): void {
   const online = g.online!;
-  for (const from of [online, ...online.spectators]) from.heard -= seconds * 1000;
+  for (const from of [online.other, ...online.spectators]) from.heard -= seconds * 1000;
   online.lastBeat -= seconds * 1000;
   wait(1000);
 }

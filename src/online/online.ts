@@ -55,7 +55,7 @@
 import { loadConfig } from '../config/config.ts';
 import { unpackInput } from '../replay/packed-input.ts';
 import { tweakedReadJson, checkTweakFiles } from '../config/tweaks.ts';
-import { CONFIG_VERSION, migrateTweaks } from '../config/migrations.ts';
+import { migrateTweaks } from '../config/migrations.ts';
 import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
 import { HostTicks, MAX_DELAY_TICKS, delayTicksFor, inputDelayFor } from './host-ticks.ts';
 import {
@@ -73,7 +73,8 @@ import { sameArena } from '../melee/arena-choice.ts';
 import { saveWorld, loadWorld } from '../sim/netstate.ts';
 import { Foresight } from './foresight.ts';
 import { Pacing } from './pacing.ts';
-import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
+import { Peer, SILENT_SECONDS, Spectator } from './peer.ts';
+import { TooSlowError, WorkBudget } from './flood.ts';
 import { Fight } from '../sim/fight.ts';
 import { WorldFullError, type World } from '../sim/world/world.ts';
 import { OURS, type Side, starters, TEAMS, THEIRS } from '../sim/world/sides.ts';
@@ -170,24 +171,6 @@ interface SavedGame {
   tally?: Tally;
 }
 
-/** Host: one spectator's connection. */
-interface Spectator {
-  ch: Channel;
-  /** Their config matches ours (after loading our tweaks, if needed), so they get the game. */
-  ready: boolean;
-  /** The config they last said they play with (their hello). */
-  config: string;
-  /** The release they named in it. */
-  release?: unknown;
-  /** performance.now() when they came. */
-  came: number;
-  /** performance.now() of their last message. */
-  heard: number;
-  flood: FloodGuard;
-}
-
-/** A silence this long is no mere hiccup: say when we give up on the other side, and let the host do so at once. */
-const SILENT_SECONDS = 2;
 /** The game has stood still for this long, though we hear from the other side all the while: something is wrong. (In a melee the computer has long taken over by then.) */
 const STUCK_SECONDS = START_PATIENCE + 5;
 
@@ -236,6 +219,8 @@ export class OnlineSession {
   game: OnlineGame;
   /** To the other player; a spectator's goes to the host. */
   link: Channel;
+  /** Who is at the other end of it, or nobody yet. */
+  other: Peer;
   /** HOST (left column, player 1), PLAYER_2 for a guest, or SPECTATOR. In a melee, our seat, which can change between matches. */
   me: PlayerNumber;
   /** We joined as a spectator, though a melee may have a seat for us: the host shows us the game once we ask ('watch'). */
@@ -269,10 +254,6 @@ export class OnlineSession {
   pings = new Set<number>();
   /** The kinds of message that came out of turn so far (see outOfTurn). */
   odd = new Set<string>();
-  /** performance.now() of the last message. */
-  heard = performance.now();
-  /** How many more messages the other side may send for now. */
-  flood = new FloodGuard();
   /** The time its messages, rules and world may still take up. */
   work = new WorkBudget();
   /** Spectator: the host's picker as last sent, if it is still to be drawn, and the wait until the next may be. */
@@ -284,8 +265,6 @@ export class OnlineSession {
   played = 0;
   /** What we play by, as we last told the others. */
   ruleset: Ruleset;
-  /** Host: the config the guest last said it plays with (its hello); a match starts only once it is ours. */
-  guestConfig = '';
   /** Guest and spectators: the number the tweaks last loaded came with, for our hello. */
   tweaksLoaded = 0;
   /** Guest and spectators: playing with the host's config (theirs matched, or its tweaks are loaded). */
@@ -294,8 +273,6 @@ export class OnlineSession {
   start?: StartInfo;
   /** Gauntlets: how each fight of this match ended so far. */
   results: DuelResult[] = [];
-  /** Host: the config whose tweaks each connection was last sent, and how often it was sent any. */
-  tweaksSent = new WeakMap<Channel, { config: string; n: number }>();
   /** How often the guest changed each of these in the menu: its own count, or on the host the latest it has taken. */
   guestChanges = { mode: 0, arena: 0 };
   /** Host: the spectators. */
@@ -369,6 +346,7 @@ export class OnlineSession {
     this.game = game;
     this.pace = new Pacing(game);
     this.link = link;
+    this.other = new Peer(link);
     this.me = this.flies = me;
     this.asWatcher = me === SPECTATOR;
     this.code = code;
@@ -378,6 +356,11 @@ export class OnlineSession {
   /** The fingerprint of what we play by: everyone in the room must come to the same. */
   get fingerprint(): string {
     return fingerprintOf(this.ruleset);
+  }
+
+  /** The other side plays by our rules, as far as we have heard. A match starts only once the guest does. */
+  get otherHasOurRules(): boolean {
+    return this.other.playsBy(this.ruleset);
   }
 
   /** Player `p`, as the others call them. */
@@ -552,18 +535,16 @@ export class OnlineSession {
   /** Someone is at the other end of the link: listen to them, and say hello. False if they have left already. */
   listen(): boolean {
     const { link } = this;
-    this.heard = this.lastBeat = performance.now();
+    this.other = new Peer(link); // (what we sent while waiting went to nobody)
+    this.lastBeat = performance.now();
     this.away = [false, false];
-    this.tweaksSent.delete(link); // (any we saved while waiting went to nobody)
     // Hello first: what the other side said before we listened is taken in as soon as we do, and
     // a spectator answers a hello that matches with 'watch', which the host only takes after ours.
     this.sayHello();
     if (!this.sayName() && isPlayer(this.me)) this.link.send({ type: 'name', who: this.me, name: this.game.myName }); // (new to this one, if not to the spectators)
     link.onMessage = (msg) => this.receive(msg);
     if (this.isOver) return false; // that was their goodbye
-    link.onPart = () => {
-      this.heard = performance.now();
-    };
+    link.onPart = () => this.other.heardNow();
     this.reportErrors(link, this.watching ? 'host' : 'player');
     link.onClose = () => this.linkClosed();
     if (this.isHost && 'onSpectator' in link) link.onSpectator = (ch) => this.addSpectator(ch);
@@ -592,7 +573,7 @@ export class OnlineSession {
     return (
       !this.isOver &&
       !this.melee /* whose players all come back as spectators (MeleeRoom.arrived) */ &&
-      performance.now() - this.heard >= SILENT_SECONDS * 1000 &&
+      this.other.isSilent &&
       this.waitForReturn()
     );
   }
@@ -613,19 +594,9 @@ export class OnlineSession {
     return this.patienceWith(!!this.game.seating.crowd[this.melee?.seatOf(ch) ?? NO_PLAYER]?.away);
   }
 
-  /** Host: performance.now() of the last message from this end... */
-  heardFrom(ch: Channel): number {
-    return ch === this.link ? this.heard : (this.spectators.find((sp) => sp.ch === ch)?.heard ?? 0);
-  }
-
-  /** ...and when they came. */
-  cameAt(ch: Channel): number {
-    return this.spectators.find((sp) => sp.ch === ch)?.came ?? -Infinity;
-  }
-
-  /** Host: nothing was heard from this end for longer than a hiccup. */
-  quiet(ch: Channel): boolean {
-    return performance.now() - this.heardFrom(ch) >= SILENT_SECONDS * 1000;
+  /** Host: whoever is at the other end of this connection, or was: a lost guest stays until somebody takes their place. */
+  peerAt(ch: Channel): Peer | undefined {
+    return ch === this.link ? this.other : this.spectators.find((sp) => sp.ch === ch);
   }
 
   /** Seconds until we take the other side to be lost, or the host gives up on a guest who is; null while we hear from them. */
@@ -633,8 +604,7 @@ export class OnlineSession {
     if (this.game.coop.run) return null; // (it waits for as long as the other player likes)
     if (this.seat?.guest === 'lost') return this.seat.secondsLeft;
     if (this.melee) return null; // it goes on without them
-    const silent = performance.now() - this.heard;
-    return silent < SILENT_SECONDS * 1000 ? null : Math.max(1, Math.ceil((this.patience - silent) / 1000));
+    return this.other.isSilent ? Math.max(1, Math.ceil((this.patience - this.other.silence) / 1000)) : null;
   }
 
   /** Host, with the match (or the next fight of it) held up for want of the other player: long enough to offer not to wait for them. */
@@ -753,7 +723,7 @@ export class OnlineSession {
       }
     } else if (!this.linkLost && (this.watching || !this.waiting)) {
       const sent = this.ping();
-      if (sent - this.heard > quiet) {
+      if (sent - this.other.heard > quiet) {
         this.linkSilent();
         return;
       }
@@ -776,7 +746,7 @@ export class OnlineSession {
       g.overlay !== 'tweaks' &&
       g.picks.every((p) => p.ready);
     this.dueSince = due ? (this.dueSince ?? now) : null;
-    if (this.dueSince !== null && now - this.dueSince >= STUCK_SECONDS * 1000 && !this.quiet(this.link))
+    if (this.dueSince !== null && now - this.dueSince >= STUCK_SECONDS * 1000 && !this.other.isSilent)
       this.noteStuck('start');
     else if (!due && this.stuck === 'start') this.noteStuck(null);
   }
@@ -784,7 +754,7 @@ export class OnlineSession {
   /** If our own page was asleep until now, what the others said meanwhile is still to be read. */
   private excuseSleep(now: number): void {
     if (now - this.lastBeat <= ASLEEP_PINGS * this.game.config.net.pingSeconds * 1000) return;
-    for (const from of [this, ...this.spectators]) from.heard = now;
+    for (const peer of [this.other, ...this.spectators]) peer.heard = now;
     this.seat?.slept(this.lastBeat);
   }
 
@@ -852,7 +822,7 @@ export class OnlineSession {
    */
   get unseenReturn(): Spectator | undefined {
     const { token } = this.link;
-    return this.spectators.filter((sp) => sp.came > this.heard && sp.ch.token === token).at(-1);
+    return this.spectators.filter((sp) => sp.came > this.other.heard && sp.ch.token === token).at(-1);
   }
 
   /**
@@ -1059,12 +1029,10 @@ export class OnlineSession {
   guestBack(): void {
     this.seat!.guest = 'back';
     this.note('joined', { reason: 'came-back' });
-    this.guestConfig = '';
     this.guestChanges = { mode: 0, arena: 0 };
     this.rtt = null;
     this.rtts = [];
     this.pings.clear();
-    this.flood = new FloodGuard();
     if (!this.listen()) return;
     this.sightChanged();
     if (this.watcherCount) this.sendWatchers();
@@ -1224,11 +1192,7 @@ export class OnlineSession {
     this.names[0] = last.names[0]; // as they know it
     this.spectators = last.spectators;
     last.spectators = [];
-    for (const sp of this.spectators) {
-      const sent = last.tweaksSent.get(sp.ch);
-      if (sent !== undefined) this.tweaksSent.set(sp.ch, sent);
-      this.listenTo(sp);
-    }
+    for (const sp of this.spectators) this.listenTo(sp);
     this.openRoom();
   }
 
@@ -1390,14 +1354,7 @@ export class OnlineSession {
     // They knocked while the last guest was still here, who has left since: they are only passing through.
     const mayPlay = this.maySit;
     if (!mayPlay && !this.isReturning(ch) && !this.hasRoomToWatch) return false;
-    const sp: Spectator = {
-      ch,
-      ready: false,
-      config: '',
-      came: performance.now(),
-      heard: performance.now(),
-      flood: new FloodGuard(),
-    };
+    const sp = new Spectator(ch);
     this.spectators.push(sp);
     this.listenTo(sp);
     ch.send({ type: 'welcome', role: 'watch' });
@@ -1450,9 +1407,7 @@ export class OnlineSession {
   /** Host: this session takes what a spectator says (one who stayed on from the last guest's session too). */
   listenTo(sp: Spectator): void {
     sp.ch.onMessage = (msg) => this.fromSpectator(sp, msg);
-    sp.ch.onPart = () => {
-      sp.heard = performance.now();
-    };
+    sp.ch.onPart = () => sp.heardNow();
     this.reportErrors(sp.ch, 'spectator');
     sp.ch.onClose = () => this.dropSpectator(sp);
   }
@@ -1476,8 +1431,8 @@ export class OnlineSession {
   fromSpectator(sp: Spectator, msg: Received): void {
     const g = this.game;
     if (this.isOver || !this.spectators.includes(sp)) return;
-    sp.heard = performance.now();
-    if (!sp.flood.allows(msg.type, performance.now())) {
+    sp.heardNow();
+    if (!sp.countMessage(msg)) {
       this.spectatorFloods(sp);
       return;
     }
@@ -1519,18 +1474,16 @@ export class OnlineSession {
   }
 
   /** Host: a spectator says with which config they play. If it isn't ours, they watch with our tweaks. (A different version or release leaves on its own, seeing our hello.) */
-  private spectatorsHelloCame(sp: Spectator, { v, release, config, n }: Came<'hello'>): void {
-    sp.release = release;
-    // (A hello from before our latest tweaks reached them names a config they are about to leave, though we may be back on it.)
-    sp.config = typeof config === 'string' && n === (this.tweaksSent.get(sp.ch)?.n ?? 0) ? config : '';
-    if (v === PROTOCOL_VERSION && sp.config !== this.fingerprint) this.sendTweaks(sp.ch);
+  private spectatorsHelloCame(sp: Spectator, msg: Came<'hello'>): void {
+    sp.helloCame(msg);
+    if (msg.v === PROTOCOL_VERSION && !sp.playsBy(this.ruleset)) sp.sendNewTweaks(this.ruleset);
   }
 
   /** Host: a spectator is ready to watch: they get the picker and the match, as both stand, and from now on all that comes. */
   private showGameTo(sp: Spectator): void {
     const { ch } = sp;
     // A watch from before our latest tweaks reached them waits for the hello that follows them.
-    if (sp.ready || sp.config !== this.fingerprint) return;
+    if (sp.ready || !sp.playsBy(this.ruleset)) return;
     this.flushFeed(); // what's in it predates them
     sp.ready = true;
     if (this.melee) {
@@ -1560,24 +1513,6 @@ export class OnlineSession {
   }
 
   /**
-   * Host: send our tweaks to someone whose config differs, unless they are on their way already.
-   * (They can be big, so a page that keeps asking must not make us queue them again and again.)
-   */
-  sendTweaks(ch: Channel): void {
-    const last = this.tweaksSent.get(ch);
-    if (last?.config === this.fingerprint) return;
-    const n = (last?.n ?? 0) + 1;
-    this.tweaksSent.set(ch, { config: this.fingerprint, n });
-    ch.send({
-      type: 'tweaks',
-      files: this.ruleset.files,
-      configVersion: CONFIG_VERSION,
-      config: this.fingerprint,
-      n,
-    });
-  }
-
-  /**
    * Host: we saved new tweaks in the picker (Game.applyTweaks). Nobody is ready for a match under
    * rules they haven't seen: the guest and spectators get the tweaks, and the guest's next "ready"
    * counts once it says it plays with them.
@@ -1588,14 +1523,12 @@ export class OnlineSession {
     const before = this.ruleset;
     this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if the fingerprint is the same)
     if (sameRules(before, this.ruleset)) return;
-    this.guestConfig = ''; // only a hello sent after these tweaks counts
     for (const p of g.picks) p.ready = false;
-    this.sendTweaks(this.link);
+    this.other.sendNewTweaks(this.ruleset);
     this.sendPick();
     for (const sp of this.spectators) {
       sp.ready = false; // until they say they have them, as when they arrived
-      sp.config = '';
-      this.sendTweaks(sp.ch);
+      sp.sendNewTweaks(this.ruleset);
     }
     this.sendWatchers();
   }
@@ -1724,8 +1657,8 @@ export class OnlineSession {
   /** A message from the other browser. Every field is checked before it is used. */
   receive(msg: Received): void {
     if (this.isOver) return; // a session we already left
-    this.heard = performance.now();
-    if (!this.flood.allows(msg.type, performance.now())) {
+    this.other.heardNow();
+    if (!this.other.countMessage(msg)) {
       this.leaveFlood();
       return;
     }
@@ -1850,8 +1783,8 @@ export class OnlineSession {
   /** The other side says with which version and config it plays. Once that is ours, they can play with us. */
   private helloCame(msg: Came<'hello'>): void {
     const g = this.game;
-    if (this.isHost) this.guestConfig = typeof msg.config === 'string' ? msg.config : '';
-    else g.onlineLog.isIn(msg.room);
+    this.other.helloCame(msg);
+    if (!this.isHost) g.onlineLog.isIn(msg.room);
     if (msg.v !== PROTOCOL_VERSION) {
       this.versionsDiffer(PROTOCOL_VERSION, msg.v, msg.release, isNum(msg.v) && msg.v >= REOPENS_SINCE);
       return;
@@ -1863,10 +1796,10 @@ export class OnlineSession {
       }
       this.mixed = msg.release;
     } else this.mixed = null; // (they may be back once more, with a copy like ours)
-    if (msg.config !== this.fingerprint) {
+    if (!this.otherHasOurRules) {
       // Different config: the host sends its tweaks and the guest plays with them for this session.
       // (A guest that has just loaded tweaks we have changed since was sent the newer ones as we saved them.)
-      if (this.isHost) this.sendTweaks(this.link);
+      if (this.isHost) this.other.sendNewTweaks(this.ruleset);
       return;
     }
     this.settled = true;
@@ -1934,13 +1867,11 @@ export class OnlineSession {
 
   /**
    * Whether the other player saw the match that would come now as they said that they are ready. A "ready" from before the guest had
-   * our latest tweaks (the host knows: guestConfig), or given at another arena or in the other mode, was for another game.
+   * our latest tweaks (the host knows: otherHasOurRules), or given at another arena or in the other mode, was for another game.
    */
   private isForThisGame({ arena, mode }: Came<'pick'>): boolean {
     return (
-      (this.me === PLAYER_2 || this.guestConfig === this.fingerprint) &&
-      sameArena(this.game.arena, arena) &&
-      mode === this.game.mode
+      (this.me === PLAYER_2 || this.otherHasOurRules) && sameArena(this.game.arena, arena) && mode === this.game.mode
     );
   }
 
@@ -2656,7 +2587,7 @@ export class OnlineSession {
   /** Host: everyone who plays is ready, with our config. */
   private get allReady(): boolean {
     if (this.melee) return this.melee.allReady;
-    return this.game.picks.every((p) => p.ready) && this.guestConfig === this.fingerprint;
+    return this.game.picks.every((p) => p.ready) && this.otherHasOurRules;
   }
 
   /** Host: a match of what everyone has picked. */
@@ -3056,7 +2987,7 @@ export class OnlineSession {
   /** The other player is known to be lost, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
   private get somebodyIsAway(): boolean {
     return (
-      (!this.linkLost && this.quiet(this.link)) ||
+      (!this.linkLost && this.other.isSilent) ||
       this.theirAway ||
       this.guestLost ||
       (this.watching && !this.inMelee && this.away[1])

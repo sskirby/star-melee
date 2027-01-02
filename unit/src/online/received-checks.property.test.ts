@@ -48,7 +48,7 @@ function playToEnd(g: FakeGame): void {
 function eavesdrop(): Record<Way, Msg[]> {
   const r = new Room(player(), player());
   r.watch(player());
-  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.fingerprint };
+  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.fingerprint, n: 0 };
   const said = Object.fromEntries(WAYS.map((w) => [w, [hello]])) as Record<Way, Msg[]>;
   const listen = ([one, other]: RoomLink[], ways: [Way, Way]) =>
     [one, other].forEach((link, i) => {
@@ -398,13 +398,12 @@ const ackedBy = (hostTicks: HostTicks) => (hostTicks.guests[0] ?? hostTicks).ack
 
 /** What the session keeps of what it was told is what it can use. */
 function keepsOnlySense({ online: session, world, coop }: FakeGame) {
-  const { hostTicks, start, watchers, rtts, guestConfig, final, results, me } = session!;
+  const { hostTicks, start, watchers, rtts, final, results, me } = session!;
   assert.ok(whole(watchers, 0), `${watchers} watching`);
   assert.ok(
     rtts.every((ms) => ms >= 0 && ms < Infinity),
     `round trips ${rtts}`,
   );
-  assert.equal(typeof guestConfig, 'string');
   if (final) assert.ok(!coop.run && whole(final.n, 0) && typeof final.s === 'object', `the match ends at ${final.n}`);
   for (const { crew } of results)
     assert.ok(
@@ -492,11 +491,7 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
     assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
   if (m.type === 'start') assert.equal(m.config, session.fingerprint, 'a match under another config');
   if (m.type === 'pick')
-    assert.deepEqual(
-      [!!m.ready, session.guestConfig],
-      [true, session.fingerprint],
-      'the guest is not ready for this game',
-    );
+    assert.deepEqual([!!m.ready, session.otherHasOurRules], [true, true], 'the guest is not ready for this game');
   if (me === PLAYER_1)
     assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
 }
@@ -543,7 +538,7 @@ function picksHeld(way: Way, m: Msg, { session, me, matches, picks, watching }: 
   if (way === 'spectator to host') {
     assert.deepEqual(g.picks, picks);
     if (session.watcherCount > watching)
-      assert.equal(session.spectators[0].config, session.fingerprint, 'they watch with another config');
+      assert.ok(session.spectators[0].playsBy(session.ruleset), 'they watch with another config');
   }
 }
 

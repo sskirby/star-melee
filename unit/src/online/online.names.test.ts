@@ -207,7 +207,7 @@ test("the next guest doesn't get the name of the last, whose result keeps it", a
   const next = await browser();
   next.myName = 'Cleo';
   r.join(next);
-  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the next guest is in');
+  r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is in');
   assert.deepEqual(
     [r.host, watcher].map((g) => [g.online!.names[1], g.fightNames[1]]),
     [
@@ -258,7 +258,7 @@ for (const [does, now, change] of [
     r.settle();
     change(r.host);
     r.join(await browser());
-    r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the next guest is in');
+    r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is in');
     assert.deepEqual(
       r.watchers.filter((w) => w.online).map((w) => w.online!.names[0]),
       r.watchers.filter((w) => w.online).map(() => now),

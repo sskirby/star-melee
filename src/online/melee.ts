@@ -140,8 +140,8 @@ export class MeleeRoom {
 
   /** Everyone at the other end of a channel, with a seat or not, who plays by our config. */
   private *everyone(): Generator<Channel> {
-    const { link, linkLost, guestConfig, fingerprint, spectators } = this.session;
-    if (!linkLost && guestConfig === fingerprint) yield link;
+    const { link, linkLost, otherHasOurRules, spectators } = this.session;
+    if (!linkLost && otherHasOurRules) yield link;
     for (const sp of spectators) if (sp.ready) yield sp.ch;
   }
 
@@ -169,14 +169,13 @@ export class MeleeRoom {
 
   /**
    * Whoever is at the other end of `ch` may have a seat still, on a connection that we have yet to miss (`lose`). Once we hear from that one again
-   * it is somebody else, from another tab of the same browser: `seatLate`.
+   * it is somebody else, from another tab of the same browser: `seatLate`. (Whoever takes the free place of the room's second player has a seat at once.)
    */
   maybeSeated(ch: Channel): boolean {
-    const { session } = this;
-    return (
-      !!ch.token &&
-      this.seats.some((s) => s.ch && s.token === ch.token && session.heardFrom(s.ch) <= session.cameAt(ch))
-    );
+    const { session } = this,
+      peer = session.peerAt(ch);
+    if (!ch.token || !peer || peer === session.other) return false;
+    return this.seats.some((s) => s.ch && s.token === ch.token && (session.peerAt(s.ch)?.heard ?? 0) <= peer.came);
   }
 
   /** Every now and then: a seat for whoever had to wait until we knew that they are somebody else. */
@@ -239,7 +238,9 @@ export class MeleeRoom {
   arrived(ch: Channel): void {
     const { session } = this;
     if (this.seatOf(ch) < 0 && ch.token) {
-      const i = playerNumber(this.seats.findIndex((s) => s.token === ch.token && (!s.ch || session.quiet(s.ch))));
+      const i = playerNumber(
+        this.seats.findIndex((s) => s.token === ch.token && (!s.ch || (session.peerAt(s.ch)?.isSilent ?? true))),
+      );
       if (i >= 0) {
         this.takeOver(i, ch);
         return;

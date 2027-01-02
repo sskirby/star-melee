@@ -968,10 +968,10 @@ async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof mele
     o = r.host.online!;
   r.host.setMode('duel');
   r.settle();
-  o.guestConfig = '';
+  o.other.helloCame({ type: 'hello', config: 'not ours yet', n: 0 });
   r.host.setMode('melee');
   r.settle();
-  o.guestConfig = o.fingerprint;
+  o.other.helloCame({ type: 'hello', config: o.fingerprint, n: 0 });
   o.melee!.arrived(r.hostLink);
   r.settle();
   return r;
@@ -1335,6 +1335,20 @@ test('once the host misses the old page of a reload, the new one has its seat an
   r.ends[0].drop();
   r.settle();
   assert.deepEqual([back.online!.me, back.seating.crowd[2].team, humans(r)], [2, team, [true, true, true, false]]);
+});
+
+test('somebody who takes the free place of the second player has a seat at once, though another tab of theirs has one', async () => {
+  const r = await melee(3),
+    newcomer = await browser();
+  r.host.setMode('duel');
+  r.guest.leaveOnline();
+  r.settle();
+  r.host.setMode('melee');
+  r.settle();
+  r.hostLink.token = 'token-2';
+  r.join(newcomer);
+  r.settle();
+  assert.equal(newcomer.online!.me, 2);
 });
 
 test('two players in one browser, whose pages bring the same token, each have a seat', async () => {
