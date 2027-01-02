@@ -285,8 +285,14 @@ class Party {
   }
 }
 
-/** Everyone but one player loses all their ships. */
-const endMatch = (host: FakeGame) => outOfShips(host.world!, ...host.world!.ships.slice(1));
+/**
+ * One side loses all its ships, which has to end the match: only the host's page knows of it, so if the match went on, the others would
+ * bring new ships. In a mission it is the players' side, as one may go on without their enemies, and otherwise everyone but one player.
+ */
+function endMatch({ world, seating }: FakeGame): void {
+  const { ships } = world!;
+  outOfShips(world!, ...(seating.inMission ? ships.filter((s) => s.side === 0) : ships.slice(1)));
+}
 
 // ---------------------------------------------------------------- what must hold once all is quiet
 
