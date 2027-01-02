@@ -269,7 +269,7 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
 test('a ship exported alone joins the ships of whoever imports it', async ({ page, browser }) => {
   const mine = { ...readJson(TALON), id: 'mine', name: 'Mine' };
   await openGame(page, {
-    tweaks: { 'config/ships/mine.json': mine, 'config/ships/index.json': { ships: { added: ['mine'] } } },
+    tweaks: { 'config/ships/mine.json': mine, 'config/ships/index.json': { ships: { entries: { mine: 'mine' } } } },
   });
   await openEditor(page);
   await expect(page.getByRole('button', { name: 'Export this ship' }), 'not beside the rules').toBeHidden();
@@ -470,7 +470,7 @@ test('a message says what is wrong with the saved tweaks', async ({ page }) => {
 test('a message says that saved tweaks are too old to count', async ({ page }) => {
   await savedBeforeLoad(page, { [TALON]: { crew: 30 } }, FIRST_VERSION - 1);
   await openGame(page);
-  await expect(page.locator('#toast')).toContainText('much older version of the game');
+  await expect(page.locator('#toast')).toContainText('an older version of the game');
 });
 
 test('a browser without WebGL is told so, and its tweaks are not blamed', async ({ page }) => {

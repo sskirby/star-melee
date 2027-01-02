@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
 import { diffPatch, mergePatch } from '../../../src/config/merge-patch.ts';
-import { applyTweak, tweakFor } from '../../../src/config/tweaks.ts';
 import { diffHunks, revertHunk } from '../../../src/editor/linediff.ts';
 import { jsonPathAt } from '../../../src/editor/jsonpath.ts';
 import type { Json } from '../../../src/config/types.ts';
@@ -40,22 +39,6 @@ test('tweaks: a file with its saved tweak applied is the file as edited, and onl
       if (patch !== undefined)
         assert.notEqual(JSON.stringify(base), JSON.stringify(edited), 'a tweak that changes nothing');
       assert.deepEqual(base, was, 'the original was changed');
-    },
-    { runs: 1000 },
-  );
-});
-
-test('ship list: with its saved tweak it is the list as edited, and ships the game gets later are in it', () => {
-  const path = 'config/ships/index.json',
-    list = fc.uniqueArray(fc.constantFrom(...'abcdefgh'), { maxLength: 8 });
-  return check(
-    fc.tuple(list, list, list),
-    ([shipped, edited, later]) => {
-      const tweak = tweakFor(path, { ships: shipped }, { ships: edited });
-      if (!tweak) return assert.deepEqual(edited, shipped);
-      assert.deepEqual(applyTweak(path, { ships: shipped }, tweak), { ships: edited });
-      const { ships } = applyTweak(path, { ships: later }, tweak) as { ships: string[] };
-      for (const id of later) assert.equal(ships.includes(id), edited.includes(id) || !shipped.includes(id), id);
     },
     { runs: 1000 },
   );

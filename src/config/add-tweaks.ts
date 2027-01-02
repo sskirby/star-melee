@@ -2,7 +2,7 @@
 // what both changed, each to something else, is a clash, for the player to settle.
 
 import { diffPatch, sameJson } from './merge-patch.ts';
-import { isShipListChange, SHIP_LIST, type ShipListChange } from './tweaks.ts';
+import { isListByName, withListsByName } from './list-tweaks.ts';
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';
 
@@ -37,9 +37,8 @@ export function addTweaks(
     settling: Settling = { winner, clashes: [] };
   for (const [path, patch] of Object.entries(theirs)) {
     const file = { path, field: '', mine: mine[path], theirs: patch };
-    if (!Object.hasOwn(mine, path)) files[path] = patch;
-    else if (path === SHIP_LIST) files[path] = addShipLists(file, settling);
-    else files[path] = addChanges(file, shippedFile(path), settling);
+    if (Object.hasOwn(mine, path)) files[path] = addChanges(file, withListsByName(path, shippedFile(path)), settling);
+    else files[path] = patch;
   }
   return { files: structuredClone(files), clashes: settling.clashes };
 }
@@ -54,11 +53,13 @@ const canMix = ({ mine, theirs }: Versions, shipped: Json): boolean =>
   isObject(shipped) && isObject(mine) && isObject(theirs) && sameJson(mine.type, theirs.type);
 
 function mix({ path, field, mine, theirs }: Versions, shipped: Json, settling: Settling): Json {
-  const both = { ...mine };
+  const both = { ...mine },
+    isList = isListByName(mine) && isListByName(theirs);
   for (const [key, value] of Object.entries(theirs)) {
     if (key === '__proto__') continue; // see deepMerge
     const inside = { path, field: field ? `${field}.${key}` : key, mine: mine[key], theirs: value };
     const shippedInside = Object.hasOwn(shipped, key) ? shipped[key] : undefined;
+    if (isList && key === 'order' && mine.order && sameOrder(mine.order, value as string[])) continue; // (mine will do)
     both[key] = Object.hasOwn(mine, key) ? addChanges(inside, shippedInside, settling) : value;
   }
   return both;
@@ -70,30 +71,8 @@ function pickAndNoteClash(versions: Versions, { winner, clashes }: Settling): Js
   return versions[winner];
 }
 
-/** The ships that either adds are added, and those that either takes off are off. (The game doesn't have the former, and has the latter, so only an order can clash.) */
-function addShipLists(file: Versions, settling: Settling): Json {
-  const mine = file.mine.ships,
-    theirs = file.theirs.ships;
-  if (!isShipListChange(mine) || !isShipListChange(theirs)) return pickAndNoteClash(file, settling); // (written by hand)
-  const added = union(mine.added, theirs.added),
-    removed = union(mine.removed, theirs.removed),
-    order = shipOrder(mine, theirs, settling);
-  const ships: ShipListChange = {
-    ...(added.length && { added }),
-    ...(removed.length && { removed }),
-    ...(order && { order }),
-  };
-  return { ...file.theirs, ...file.mine, ships };
-}
+/** Do they put the entries of a list in the same order? Those that only one of them has don't count: they would come last in the other's. */
+const sameOrder = (mine: string[], theirs: string[]): boolean => sameJson(shared(mine, theirs), shared(theirs, mine));
 
-const union = (a: string[] = [], b: string[] = []): string[] => [...new Set([...a, ...b])];
-
-/** The order that one of them gave the ships, if any. Two clash only over the ships that both have: any other comes last. */
-function shipOrder(mine: ShipListChange, theirs: ShipListChange, settling: Settling): string[] | undefined {
-  if (!mine.order || !theirs.order) return mine.order ?? theirs.order;
-  if (sameJson(shared(mine.order, theirs.order), shared(theirs.order, mine.order))) return mine.order;
-  return pickAndNoteClash({ path: SHIP_LIST, field: 'order', mine: mine.order, theirs: theirs.order }, settling);
-}
-
-/** Those of `ids` that are in `others` too. */
-const shared = (ids: string[], others: string[]): string[] => ids.filter((id) => others.includes(id));
+/** Those of `names` that are in `others` too. */
+const shared = (names: string[], others: string[]): string[] => names.filter((name) => others.includes(name));

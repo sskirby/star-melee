@@ -335,7 +335,7 @@ test('what is saved in another tab meanwhile is still there after an import', as
 function ownShip(id: string, crew: number): string {
   return exported({
     [`config/ships/${id}.json`]: { ...shipped(TALON), id, crew },
-    [SHIP_LIST]: { ships: { added: [id] } },
+    [SHIP_LIST]: { ships: { entries: { [id]: id } } },
   });
 }
 
@@ -459,7 +459,9 @@ test('of many clashes only the first 8 are listed, and how many more there are',
 
 test('an import that only fails together with the saved tweaks says so, and what to do', async () => {
   const ships: string[] = shipped(SHIP_LIST).ships;
-  const without = (removed: string[]) => ({ [SHIP_LIST]: { ships: { removed } } });
+  const without = (ids: string[]) => ({
+    [SHIP_LIST]: { ships: { entries: Object.fromEntries(ids.map((id) => [id, null])) } },
+  });
   const mine = without(ships.slice(0, 3)),
     b = new Browser(mine),
     tab = b.edit(TALON);
@@ -698,7 +700,7 @@ test('tweaks that are too old to update are not imported', async () => {
   const b = new Browser(),
     tab = b.edit(TALON);
   await tab.import(exported({ [TALON]: { crew: 30 } }, FIRST_VERSION - 1));
-  assertSaid(tab, 'much older version of the game');
+  assertSaid(tab, 'an older version of the game');
   assert.deepEqual(b.tweaks(), null);
 });
 
@@ -810,7 +812,7 @@ function copiedEarlier() {
 
 test('a copied ship is saved as one added to the ship list', () => {
   const b = copiedEarlier();
-  assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
+  assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { entries: { mine: 'mine' } } });
   assert.equal(ship(b.config(), LATER), undefined);
 });
 
@@ -851,7 +853,7 @@ test('a ship taken off the list by hand stays off after a save that could not be
   failToApply(tab, 'It could not be sent.');
   tab.save();
   assert.equal(tab.said, 'It could not be sent.');
-  assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
+  assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { entries: { mine: 'mine' } } });
   tab.edits.apply = apply;
   tab.change(/,\s*"mine"/, '');
   tab.save();

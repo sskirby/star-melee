@@ -52,7 +52,7 @@ test('whoever has picked ships before finds them as they left them', async () =>
 });
 
 test('without the Concord Explorer in the game, a new player flies the first ship of the list', async () => {
-  const { game } = await openGame({ tweaks: { 'config/ships/index.json': { ships: { removed: [CONCORD] } } } });
+  const { game } = await openGame({ tweaks: { 'config/ships/index.json': { ships: { entries: { [CONCORD]: null } } } } });
   assert.equal(game.picks[0].ship, game.config.ships[0].id);
 });
 

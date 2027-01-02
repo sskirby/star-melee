@@ -4,7 +4,8 @@
 // game ships with: only the fields that changed, with null meaning "removed".
 // So a saved tweak keeps working, and keeps picking up everything else,
 // when the game's own config files change later. Arrays are replaced whole,
-// but for the ship list, whose tweak says which ships were added and removed.
+// but for the lists that grow as the game does (ships, quests, ark mods...), of
+// which it says what was done to each entry (list-tweaks.ts).
 // A tweak for a file the game doesn't have (a new ship) is the whole file.
 //
 // Tweaks carry the config format version they were made with; migrations.ts
@@ -13,7 +14,8 @@
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
 import { CONFIG_VERSION, FIRST_VERSION, migrateTweaks, type Migration } from './migrations.ts';
-import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
+import { withEditedListsByName, withListsByName, withPlainLists } from './list-tweaks.ts';
+import { diffPatch, mergePatch } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from '../browser/storage.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
@@ -25,65 +27,18 @@ export const TWEAKS_VERSION = 1;
 
 export const SHIP_LIST = 'config/ships/index.json';
 
-/**
- * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.
- * `order`: every ship of the list as it was saved, if they were moved about. A ship that isn't in it comes last.
- */
-export interface ShipListChange {
-  added?: string[];
-  removed?: string[];
-  order?: string[];
-}
-
-function changeShips(shipped: string[], { added = [], removed = [], order = [] }: ShipListChange): string[] {
-  const gone = new Set(removed),
-    place = new Map(order.map((id, i) => [id, i]));
-  const at = (id: string) => place.get(id) ?? place.size;
-  return [...new Set([...shipped, ...added])].filter((id) => !gone.has(id)).sort((a, b) => at(a) - at(b));
-}
-
 /** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path),
-    file = kind === 'shipList' ? patchShipList(base, patch) : mergePatch(base, patch);
+    file = withPlainLists(path, mergePatch(withListsByName(path, base), patch));
   return kind ? fillIn(kind, file, base) : file;
 }
 
-/** The ship list with this tweak. (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.) */
-function patchShipList(base: Json, patch: Json): Json {
-  if (!isObject(patch) || !isShipListChange(patch.ships)) return mergePatch(base, patch);
-  return {
-    ...mergePatch(base, { ...patch, ships: undefined }),
-    ships: changeShips(Array.isArray(base?.ships) ? base.ships : [], patch.ships),
-  };
-}
-
-/** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
-export const isShipListChange = (v: Json): v is ShipListChange =>
-  isObject(v) &&
-  Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
-
 /** The tweak that turns the config file at `path`, `base` as the game ships it, into `edited` (undefined if it needs none). */
 export function tweakFor(path: string, base: Json, edited: Json): Json {
-  const kind = kindOf(path);
-  const patch = diffPatch(base, kind ? fillIn(kind, edited, base) : edited);
-  // (A ship that is in the list twice is a mistake to point out: the list is kept as it is.)
-  const ships =
-    kind === 'shipList' &&
-    Array.isArray(base?.ships) &&
-    Array.isArray(patch?.ships) &&
-    new Set(patch.ships).size === patch.ships.length;
-  return ships ? { ...patch, ships: shipChange(base.ships, patch.ships) } : patch;
-}
-
-/** What was done to the ship list `shipped` to make it `ships`. */
-function shipChange(shipped: string[], ships: string[]): ShipListChange {
-  const was = new Set(shipped),
-    is = new Set(ships);
-  const added = ships.filter((id) => !was.has(id)),
-    removed = shipped.filter((id) => !is.has(id));
-  const change = { ...(added.length && { added }), ...(removed.length && { removed }) };
-  return sameJson(changeShips(shipped, change), ships) ? change : { ...change, order: [...ships] };
+  const kind = kindOf(path),
+    whole = kind ? fillIn(kind, edited, base) : edited;
+  return diffPatch(withListsByName(path, base), withEditedListsByName(path, base, whole));
 }
 
 /** A null inside a value can't be told apart from "delete" in a merge patch, so the editor refuses them. */
@@ -201,7 +156,7 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
   if (m.older)
     throw new Error(
-      "Those tweaks were made for a much older version of the game, which this one can't read, or don't say for which (configVersion).",
+      "Those tweaks were made for an older version of the game, which this one can't read, or don't say for which (configVersion).",
     );
   const warnings = [...m.warnings];
   if (keys) warnings.push('The keys are picked on the Settings page now, which these leave as it is.');

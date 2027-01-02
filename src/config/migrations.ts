@@ -23,6 +23,8 @@
 //
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
+// A list of NAMED_LISTS (list-tweaks.ts) is in a tweak by the names of its entries
+// ('quests.list.entries.<id>.turns'), or whole if somebody wrote the tweak by hand.
 
 import type { Json, TweakFiles } from './types.ts';
 import { isObject } from '../maths/util.ts';
@@ -34,50 +36,10 @@ export interface Migration {
 }
 
 /** The oldest format that can still be brought up to date. Tweaks from before it are removed. */
-export const FIRST_VERSION = 57;
-
-/** Where a ship's file has an ability, or a change to one. */
-const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary', 'signature.change.secondary'];
-
-/** The effects of an improbability drive, of which "jump" has become "teleport". */
-const withTeleports = (effects: Json): Json =>
-  Array.isArray(effects) ? effects.map((e) => (e?.kind === 'jump' ? { ...e, kind: 'teleport' } : e)) : effects;
-
-/** This name for a sound, with as many underscores behind it as it takes to be new. */
-function unusedSoundName(m: Migrator, name: string): string {
-  const { sounds } = m.files['config/sound.json'] ?? {};
-  return isObj(sounds) && Object.hasOwn(sounds, name) ? unusedSoundName(m, `${name}_`) : name;
-}
-
-/** Give a sound another name, also wherever a tweak plays it: at an event, by an ability, and as the start of a loop. */
-function renameSound(m: Migrator, from: string, to: string): void {
-  const renamed = (sound: Json): Json => (sound === from ? to : sound);
-  const ofEach = (change: (value: Json) => Json) => (all: Json) =>
-    isObj(all) ? Object.fromEntries(Object.entries(all).map(([key, value]) => [key, change(value)])) : all;
-  m.rename('config/sound.json', `sounds.${from}`, `sounds.${to}`);
-  m.transform('config/sound.json', 'events', ofEach(renamed));
-  m.transform(
-    'config/sound.json',
-    'sounds',
-    ofEach((recipe) => (isObj(recipe) && recipe.start ? { ...recipe, start: renamed(recipe.start) } : recipe)),
-  );
-  for (const ability of ABILITIES_OF_A_SHIP) m.transform('config/ships/*.json', `${ability}.sound`, renamed);
-}
+export const FIRST_VERSION = 59;
 
 export const MIGRATIONS: Migration[] = [
-  // FIRST_VERSION is the format of 1 January 2027, after 56 changes. Add migrations below this line.
-  {
-    note: 'a jump or blink of a ship is now a teleport: jumpDistance is teleportDistance, and so are the effect "jump" and the event and sound "blink"',
-    run: (m) => {
-      for (const ability of ABILITIES_OF_A_SHIP) {
-        m.rename('config/ships/*.json', `${ability}.jumpDistance`, `${ability}.teleportDistance`);
-        m.transform('config/ships/*.json', `${ability}.effects`, withTeleports);
-      }
-      m.rename('config/sound.json', 'events.blink', 'events.teleport');
-      renameSound(m, 'teleport', unusedSoundName(m, 'my_teleport')); // (one of the player's own: the game had none by that name)
-      renameSound(m, 'blink', 'teleport');
-    },
-  },
+  // FIRST_VERSION is the format of 2 January 2027, the first with lists by name (list-tweaks.ts). Add migrations below this line.
 ];
 
 export const CONFIG_VERSION = FIRST_VERSION + MIGRATIONS.length;
@@ -142,7 +104,7 @@ const tooOld = (current: number): MigrateResult => ({
   files: {},
   version: current,
   warnings: [
-    "Your saved config tweaks were made for a much older version of the game, which this one can't read, so they no longer count.",
+    "Your saved config tweaks were made for an older version of the game, which this one can't read, so they no longer count.",
   ],
   changed: true,
   older: true,
