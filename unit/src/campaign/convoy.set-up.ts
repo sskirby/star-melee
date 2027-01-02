@@ -43,6 +43,12 @@ export function stoppedConvoy(stopped: number) {
 export const modded = (gives: object, all: object, more = {}) =>
   there([A.id], (rules) => {
     rules.places[0].options = [
-      { ...kind.options[0], ...more, gives, guards: { ...kind.options[0].guards!, convoy: { transports: 2, all } } },
+      {
+        ...kind.options[0],
+        ...more,
+        gives,
+        givesForAll: all,
+        guards: { ...kind.options[0].guards!, mission: { id: 'convoy', tasks: { convoy: { transports: 2 } } } },
+      },
     ];
   });

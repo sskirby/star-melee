@@ -34,9 +34,5 @@ test('the panel tells of the wreck only if it is sure that somebody is after it,
     assert.ok(y.guards[0].length);
     return tellsOfTug(c, y);
   };
-  assert.deepEqual([{}, { chance: 0.999 }, { holdOut: { seconds: 30, first: 0, every: 10 } }].map(told), [
-    true,
-    false,
-    false,
-  ]);
+  assert.deepEqual([{}, { chance: 0.999 }, { mission: { id: 'hold-out' } }].map(told), [true, false, false]);
 });

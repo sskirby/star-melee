@@ -29,7 +29,7 @@ test("a convoy that is headed for the hex where the ark is, or was, isn't said t
   assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
 
-const { transports } = kind.options[0].guards!.convoy!;
+const { transports } = kind.options[0].guards!.mission!.tasks!.convoy as { transports: number };
 
 /** A convoy that the ark sees from 3 rows away. */
 function fromAfar() {
@@ -82,4 +82,13 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
   const came = endFight(c, { theirs: [0, 0], flew: 2, task: convoyOver(transports) }),
     says = told(came);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
+});
+
+test('an option without a convoy promises nothing for a whole one', () => {
+  const c = modded({ metal: 3 }, { crew: 7 }),
+    [p] = c.state.places;
+  delete c.rules.places[0].options[0].guards!.mission;
+  const said = optionText(c, p, c.kindOf(p).options[0], 0);
+  assert.ok(said.includes('3 metal'), said);
+  assert.ok(!said.includes('7 crew'), said);
 });

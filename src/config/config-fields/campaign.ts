@@ -344,40 +344,26 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.guards.skill': 'How well computers fly them: "easy", "normal" or "hard".',
     'quests.list[].steps[].fight.guards.hazards':
       'How many hazards and rocks the fight has: "low", "normal" or "high".',
-    'quests.list[].steps[].fight.guards.holdOut':
-      'The fight is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary fight, if left out.',
-    'quests.list[].steps[].fight.guards.holdOut.seconds': 'How long to last.',
-    'quests.list[].steps[].fight.guards.holdOut.first':
-      'After how many seconds the first of them comes. 0: it is there from the start.',
-    'quests.list[].steps[].fight.guards.holdOut.every':
-      'How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed.',
-    'quests.list[].steps[].fight.guards.holdOut.toTheEnd':
-      'It goes on until the time is up, even with none of them left. Otherwise beating them all wins it.',
+    'quests.list[].steps[].fight.guards.mission':
+      'What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing.',
+    'quests.list[].steps[].fight.guards.mission.id':
+      'Which one (missions.json list[].id): one to hold out in, to protect a ship, to tow a wreck that falls, or a tug of war for one. Only the player is after a wreck that falls. In the campaign there is one wreck, whatever the mission says.',
+    'quests.list[].steps[].fight.guards.mission.tasks':
+      'The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs.',
+    'quests.list[].steps[].fight.guards.mission.tasks.*':
+      'The numbers of this task, by the same names as there. It has to be one that the mission has.',
+    'quests.list[].steps[].fight.guards.mission.first':
+      'With a time to hold out: after how many seconds the first of them comes, if not as in missions.json. 0: it is there from the start.',
+    'quests.list[].steps[].fight.guards.mission.every':
+      'With a time to hold out: how many seconds later each of the others of the wing comes, if not as in missions.json. The rest take the places of those that are destroyed.',
     'quests.list[].steps[].fight.guards.ambush':
-      "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`.",
-    'quests.list[].steps[].fight.guards.tug':
-      'The fight is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
-    'quests.list[].steps[].fight.guards.tug.falls':
-      "The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the fight. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too.",
-    'quests.list[].steps[].fight.guards.ward':
-      'There is a ship to protect (missions.json `wards`): rocks are on their way to it, and the fight is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all.',
+      "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`.",
     'quests.list[].steps[].fight.guards.setting': 'What is special about the arena.',
     'quests.list[].steps[].fight.guards.setting.shower': 'The rocks fly in from outside, all one way.',
+    'quests.list[].steps[].fight.guards.setting.storm':
+      'The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings.',
     'quests.list[].steps[].fight.guards.setting.asteroids': 'How many times as many rocks there are.',
     'quests.list[].steps[].fight.guards.setting.powerUps': 'How many times as often power-ups come.',
-    'quests.list[].steps[].fight.guards.setting.storm':
-      'A shower that gets worse, evenly, from the start of the fight: more rocks, faster ones, and boulders among them. Leave it out for rocks that stay as they are.',
-    'quests.list[].steps[].fight.guards.setting.storm.seconds':
-      'How many seconds until it is at its worst. It stays so from then on.',
-    'quests.list[].steps[].fight.guards.setting.storm.asteroids':
-      'How many times as many rocks there are by then as an arena usually has, whatever else brings more of them. Destroyed ones come back sooner too. (With asteroids.respawn off in game.json, no more rocks come.)',
-    'quests.list[].steps[].fight.guards.setting.storm.speed':
-      'How many times as fast the rocks that arrive fly by then.',
-    'quests.list[].steps[].fight.guards.setting.storm.boulders': 'Some of the rocks that arrive are boulders.',
-    'quests.list[].steps[].fight.guards.setting.storm.boulders.share':
-      'The share of them that are by then, from none at the start: 0.1 is one in ten.',
-    'quests.list[].steps[].fight.guards.setting.storm.boulders.radius':
-      'How big a boulder is: a [min, max] range of its radius.',
     'quests.list[].steps[].fight.ship': 'The ship that the quest is about is one of those to beat.',
     'quests.list[].steps[].fight.fly':
       'Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out.',
@@ -535,9 +521,9 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.duel':
       'The first ship of your fleet fights alone, without help from the ark, if there is one of them. If more have come there since, such as raiders, the whole fleet does.',
     'places[].options[].guards.joins':
-      "They are no enemies, but one captain with a ship of their own, an ace by the name of the place. Whoever loses the duel joins the winner. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `same`, `holdOut` or `convoy`.",
+      "They are no enemies, but one captain with a ship of their own, an ace by the name of the place. Whoever loses the duel joins the winner. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `same` or a `mission`.",
     'places[].options[].guards.lends':
-      "It is a trial: the player is lent a ship just like that of the guard, and loses none of their own. Whoever fails finds the place gone. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `holds`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut` or `convoy`.",
+      "It is a trial: the player is lent a ship just like that of the guard, and loses none of their own. Whoever fails finds the place gone. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `holds`, `same`, `joins`, `multiply`, `platforms`, `ambush` or a `mission`.",
     'places[].options[].guards.same':
       "They are the very ships that guard the option before this one: beating them for one is beating them for both. Their number, `score`, `from` and `chance` are that option's.",
     'places[].options[].guards.skill': 'How well computers fly them: "easy", "normal" or "hard".',
@@ -545,32 +531,30 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.platforms':
       'How many armed platforms circle the planet and fight on their side (`platforms`). None, if left out.',
     'places[].options[].guards.mines': 'How many mines circle the planet (`mines`). None, if left out.',
-    'places[].options[].guards.holdOut':
-      'The fight is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary fight, if left out.',
-    'places[].options[].guards.holdOut.seconds': 'How long to last.',
-    'places[].options[].guards.holdOut.first':
-      'After how many seconds the first of them comes. 0: it is there from the start.',
-    'places[].options[].guards.holdOut.every':
-      'How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed.',
-    'places[].options[].guards.holdOut.toTheEnd':
-      'It goes on until the time is up, even with none of them left. Otherwise beating them all wins it.',
-    'places[].options[].guards.convoy':
-      "They escort transports (missions.json `convoys`) that nobody can hurt anyone with. The fight is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary fight, if left out.",
-    'places[].options[].guards.convoy.transports': 'How many transports.',
-    'places[].options[].guards.convoy.all':
-      'What there is on top for stopping them all, as in `gives`. Nothing, if left out.',
-    'places[].options[].guards.convoy.all.aces': 'Ace pilots: each takes over a ship of the fleet that has none.',
+    'places[].options[].guards.mission':
+      'What the fight is about besides beating them: one of the missions in missions.json. Left out: nothing.',
+    'places[].options[].guards.mission.id':
+      'Which one (missions.json list[].id): one to hold out in, with a convoy, or a tug of war, which is always for one wreck. Every transport of a convoy that is stopped counts, whatever its `stop` says, and beating the escort does not end it: what the option `gives` is for each of them, also if no ship of the fleet is left at the end.',
+    'places[].options[].guards.mission.tasks':
+      'The numbers that its tasks have here, in place of those in missions.json (list[].tasks). Write only what differs.',
+    'places[].options[].guards.mission.tasks.*':
+      'The numbers of this task, by the same names as there. It has to be one that the mission has.',
+    'places[].options[].guards.mission.first':
+      'With a time to hold out: after how many seconds the first of them comes, if not as in missions.json. 0: it is there from the start.',
+    'places[].options[].guards.mission.every':
+      'With a time to hold out: how many seconds later each of the others of the wing comes, if not as in missions.json. The rest take the places of those that are destroyed.',
     'places[].options[].guards.ambush':
-      "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`.",
-    'places[].options[].guards.tug':
-      'The fight is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
-    'places[].options[].guards.tug.falls':
-      'Does nothing at a place, only in a quest: there each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too.',
+      "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with a `mission`.",
     'places[].options[].guards.setting': 'What is special about the arena.',
     'places[].options[].guards.setting.shower': 'The rocks fly in from outside, all one way.',
+    'places[].options[].guards.setting.storm':
+      'The shower gets worse and worse, as in the `storm` of a mission (config/missions.json: list[].arena.storm), which has the same settings.',
     'places[].options[].guards.setting.asteroids': 'How many times as many rocks there are.',
     'places[].options[].guards.setting.powerUps': 'How many times as often power-ups come.',
     'places[].options[].gives': 'What it brings, at once.',
+    'places[].options[].givesForAll':
+      'What there is on top for stopping a whole convoy, as in `gives`. Nothing, if left out.',
+    'places[].options[].givesForAll.aces': 'Ace pilots: each takes over a ship of the fleet that has none.',
     'places[].options[].gives.metal': 'Metal.',
     'places[].options[].gives.crew': 'People who come aboard the ark.',
     'places[].options[].gives.blueprints':

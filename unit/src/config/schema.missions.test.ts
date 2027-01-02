@@ -11,13 +11,17 @@ const shipped = load({});
   const { missions } = shipped,
     { list } = missions,
     MISSIONS = 'config/missions.json';
-  // (A gauntlet that has some of them says so if they are gone.)
-  const NO_MAP = {
+  // (A gauntlet or a campaign that has some of them says so if they are gone.)
+  const NOWHERE_ELSE = {
     'config/gauntlet.json': { missions: [], fights: shipped.gauntlet.fights.map(({ stops, boss, ...plain }) => plain) },
+    'config/campaign.json': {
+      places: shipped.campaign.places.filter(({ options }) => !options.some((o) => o.guards?.mission)),
+      quests: { list: shipped.campaign.quests.list.filter(({ steps }) => !steps.some((s) => s.fight?.guards.mission)) },
+    },
   };
   const says = (what: string, tweak: object, line: string) =>
     test(`the missions point out ${what}`, () =>
-      assert.equal(harmless({ [MISSIONS]: tweak, ...NO_MAP }), `${MISSIONS}: ${line}`));
+      assert.equal(harmless({ [MISSIONS]: tweak, ...NOWHERE_ELSE }), `${MISSIONS}: ${line}`));
   const mission = (id: string) => list.find((m) => m.id === id)!;
   /** Only this mission, with this in place of what it has, and one that can be picked in any case. */
   const only = (id: string, change: object) => ({ list: [{ ...mission(id), ...change }, mission('flagship')] });
@@ -76,7 +80,7 @@ const shipped = load({});
     'list[0].first does nothing without every',
   );
   test('missions of which none can be picked by everyone together are refused', () =>
-    assertRefused({ [MISSIONS]: { list: [mission('tug')] }, ...NO_MAP }, 'needs at least one mission'));
+    assertRefused({ [MISSIONS]: { list: [mission('tug')] }, ...NOWHERE_ELSE }, 'needs at least one mission'));
   says(
     'rocks whose speeds are the wrong way round',
     { wards: { rocks: { speed: [9, 8] } } },
@@ -109,7 +113,7 @@ const shipped = load({});
     ],
   ] as const)
     test(`the missions point out ${what}`, () =>
-      assertPointsOut({ [MISSIONS]: only('storm', { tasks }), ...NO_MAP }, `${MISSIONS}: list[0].tasks.${line}`));
+      assertPointsOut({ [MISSIONS]: only('storm', { tasks }), ...NOWHERE_ELSE }, `${MISSIONS}: list[0].tasks.${line}`));
   says(
     'a mission for two teams that they can not pick yet',
     only('tug', { id: 'race' }),

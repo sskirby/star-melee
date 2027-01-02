@@ -144,6 +144,11 @@ for (const [file, path, says] of [
   ['config/gauntlet.json', ['missions', 0, 'tasks', 'towJob', 'wrecks'], 'wrecks fall'],
   ['config/missions.json', ['list', 2, 'tasks', 'holdOut', 'exit'], 'gate opens'],
   ['config/gauntlet.json', ['missions', 0, 'tasks', 'convoy', 'nonsense'], 'ignores it'],
+  [
+    'config/campaign.json',
+    ['places', 0, 'options', 0, 'guards', 'mission', 'tasks', 'convoy', 'transports'],
+    'How many',
+  ],
 ] as const)
   test(`the editor explains ${path.join('.')} of ${file}: ${says}`, () => assertSays(at(file, [...path]).doc, says));
 
@@ -190,6 +195,13 @@ function covers(d: string, p: string): boolean {
   return a.length === b.length && a.every((seg, i) => seg === b[i] || seg === '*');
 }
 
+/** Settings that a fight of the campaign may have, though none as shipped does. */
+const LEFT_OUT = [
+  'quests.list[].steps[].fight.guards.setting.shower',
+  'quests.list[].steps[].fight.guards.setting.storm',
+  'places[].options[].guards.setting.storm',
+];
+
 test('every field of every config file is described, and every description names a real field', () => {
   for (const [file, docs] of Object.entries(FILE_DOCS)) {
     const value = readJson(file);
@@ -204,7 +216,11 @@ test('every field of every config file is described, and every description names
       `${file}: fields with no description`,
     );
     const stale = described.filter((d) => !d.endsWith('.*') && !fields.some((p) => covers(d, p)));
-    assert.deepEqual(stale, [], `${file}: descriptions of fields the file doesn't have`);
+    assert.deepEqual(
+      stale.filter((d) => !LEFT_OUT.includes(d)),
+      [],
+      `${file}: descriptions of fields the file doesn't have`,
+    );
   }
 });
 
@@ -429,3 +445,13 @@ for (const [velocity, words] of [
     assert.equal(rowOf({ ...turn, velocity }, 'Course'), words);
   });
 }
+
+for (const fight of [
+  ['places', 0, 'options', 0],
+  ['quests', 'list', 0, 'steps', 0, 'fight'],
+])
+  for (const field of ['shower', 'storm'])
+    test(`a ${field} of the campaign is a setting of its guards in ${fight[0]}`, () => {
+      const { doc } = at('config/campaign.json', [...fight, 'guards', 'setting', field]);
+      assert.ok(!doc.includes('ignores it'), doc);
+    });

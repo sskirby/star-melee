@@ -376,7 +376,8 @@
      "maximum": 20
     },
     "hp": {
-     "$ref": "#/definitions/PerPlayer"
+     "$ref": "#/definitions/PerPlayer",
+     "description": "In place of `convoys.hp`."
     },
     "transport": {
      "type": "object",
@@ -409,8 +410,7 @@
    },
    "required": [
     "transports",
-    "stop",
-    "hp"
+    "stop"
    ],
    "additionalProperties": false,
    "patternProperties": {

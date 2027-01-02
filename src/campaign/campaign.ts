@@ -11,6 +11,7 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
+import { missionAtPlace } from '../config/campaign-missions.ts';
 import { improvementsOf, perksOf, type Improvement } from '../fight-setup/improvements.ts';
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../maths/hex.ts';
@@ -687,14 +688,14 @@ export class Campaign {
     const { state } = this,
       kind = this.kindOf(place),
       what = kind.options[option],
-      transports = what.guards?.convoy?.transports,
+      transports = missionAtPlace(this.rules, what.guards)?.tasks.convoy?.transports,
       gotAway = !!transports && stopped === 0;
     const { uncovers = 0, calms = 0, slows, tells = 0 }: Partial<CampaignOption> = gotAway ? {} : what,
       told = placesToTell(this, tells);
     if (uncovers) for (const h of this.hexes) if (hexDistance(h, place) <= uncovers) this.explore(h);
     for (const p of told) this.explore(p);
     if (slows) state.slowed = { moves: slows.moves, until: state.turn + slows.turns };
-    const given = this.give({ ...broughtBy(what, stopped), alarm: kind.alarm }, beaten),
+    const given = this.give({ ...broughtBy(this.rules, what, stopped), alarm: kind.alarm }, beaten),
       calmed = Math.min(calms, state.alarm);
     this.changeAlarm(-calmed);
     const came = {
@@ -1036,12 +1037,17 @@ export class Campaign {
 }
 
 /** What an option brings: if it is a convoy, that for each transport that was `stopped` (all, if left out), and more for the whole of it. */
-function broughtBy({ gives = {}, guards }: CampaignOption, stopped?: number): ConvoyGift {
-  if (!guards?.convoy) return gives;
-  const { transports, all = {} } = guards.convoy,
+function broughtBy(
+  rules: CampaignRules,
+  { gives = {}, givesForAll = {}, guards }: CampaignOption,
+  stopped?: number,
+): ConvoyGift {
+  const convoy = missionAtPlace(rules, guards)?.tasks.convoy;
+  if (!convoy) return gives;
+  const { transports } = convoy,
     times = stopped ?? transports;
   const each = Object.fromEntries(Object.entries(gives).map(([what, n]) => [what, n * times])) as ConvoyGift;
-  return times >= transports ? sum(each, all) : each;
+  return times >= transports ? sum(each, givesForAll) : each;
 }
 
 /** What two gifts bring together. */

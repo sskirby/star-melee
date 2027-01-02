@@ -14,11 +14,12 @@ import type {
 import type { Config } from './types.ts';
 
 /** What a campaign goes by: its own config, and what some of its fights are about, which it shares with the melee (config/missions.json). */
-export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
+export type CampaignRules = CampaignConfig &
+  Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'> & { missions: Config['missions']['list'] };
 export const campaignRules = ({
   campaign,
-  missions: { convoys, tugs, wards },
-}: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
+  missions: { list, convoys, tugs, wards },
+}: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, missions: list, convoys, tugs, wards });
 
 /** Nobody can stay in such a hex: it is a body, or leads away. */
 export const isSolid = (kind: CampaignTerrain): boolean => !!kind.blocks || !!kind.leads;
@@ -45,9 +46,7 @@ export const captainsOption = ({ options, moves }: Pick<CampaignPlace, 'options'
           g.duel &&
           g.ships.every((n) => n === 1) &&
           (g.chance ?? 1) >= 1 &&
-          !g.holdOut &&
-          !g.tug &&
-          !g.convoy &&
+          !g.mission &&
           !g.same &&
           !options[i + 1]?.guards?.same,
       );
@@ -69,9 +68,7 @@ export function isTrial({ options, moves }: Pick<CampaignPlace, 'options' | 'mov
     (g.chance ?? 1) >= 1 &&
     !g.same &&
     !g.joins &&
-    !g.convoy &&
-    !g.tug &&
-    !g.holdOut &&
+    !g.mission &&
     !g.multiply &&
     !g.platforms &&
     !g.ambush

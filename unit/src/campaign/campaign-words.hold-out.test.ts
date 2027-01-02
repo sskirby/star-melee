@@ -15,7 +15,7 @@ const B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
 const station = campaign.places.find((p) => p.id === 'station')!,
-  { holdOut } = station.options[0].guards!;
+  { mission } = station.options[0].guards!;
 
 /** What the choice to fight at the station is said to be, when the enemies are these. */
 function fightSays(over: Partial<CampaignGuards> = {}): string {
@@ -30,6 +30,6 @@ test('the choice says that the ships can be held off for the time, or beaten', (
 });
 
 test('where the fight goes to the end, the choice says only that the ships are to be held off', () => {
-  const says = fightSays({ holdOut: { ...holdOut!, toTheEnd: true } });
+  const says = fightSays({ mission: { ...mission!, tasks: { holdOut: { toTheEnd: true } } } });
   assert.ok(says.endsWith('2 ships to hold off for 60 seconds'), says);
 });

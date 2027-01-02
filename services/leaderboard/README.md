@@ -112,7 +112,7 @@ named, kept and deleted as those of one are, in the same table, where `partner` 
 
 Each run on the list shows the balance version it was flown on. Runs on older versions than the game's are dimmed, and
 can be left out. The version is counted from the history of `main`: one more for each commit that changed the recorded
-fights (whole gauntlet runs among them), the code of runs and upgrades (`src/gauntlet/gauntlet.ts`, `src/fight-setup/upgrades.ts`, `src/fight-setup/improvements.ts`) and of the map (`src/gauntlet/gauntlet-map.ts`, `src/gauntlet/gauntlet-fights.ts`), or a setting of the ships, the game, the gauntlet, its missions or the signatures that is more than looks. So nobody has to
+fights (whole gauntlet runs among them), the code of runs and upgrades (`src/gauntlet/gauntlet.ts`, `src/fight-setup/upgrades.ts`, `src/fight-setup/improvements.ts`) and of the map (`src/gauntlet/gauntlet-map.ts`, `src/gauntlet/gauntlet-fights.ts`, `src/fight-setup/mission-plans.ts`), or a setting of the ships, the game, the gauntlet, its missions or the signatures that is more than looks. So nobody has to
 raise it. The site's build and the job that checks runs both count it, which takes a clone with the whole history.
 
 ## When something is wrong

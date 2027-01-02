@@ -1,6 +1,7 @@
 // A ruleset: what we play by, and where it comes from. The game has one in use, and the player's own, which a guest
 // online goes back to once they are done with the host's. Two players can only play together by the same one (`sameRules`).
 
+import { missionsNamedIn } from '../config/campaign-missions.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from '../config/tweaks.ts';
 import type { Config, TweakFiles } from '../config/types.ts';
 import { missionRules } from '../fight-setup/missions.ts';
@@ -51,4 +52,4 @@ export const missionsAreTweaked = (ruleset: Ruleset): boolean =>
 
 /** Is anything tweaked that a campaign goes by? That includes what every fight does. */
 export const campaignIsTweaked = (ruleset: Ruleset): boolean =>
-  fightsAreTweaked(ruleset) || tweaksCampaign(ruleset.files);
+  fightsAreTweaked(ruleset) || tweaksCampaign(ruleset.files, missionsNamedIn(ruleset.rules.campaign));

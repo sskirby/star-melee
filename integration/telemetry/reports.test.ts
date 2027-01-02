@@ -279,16 +279,16 @@ test('how a mission ended is counted once for everyone who plays online', async 
   );
 });
 
-for (const [what, tweak, tweaked] of [
-  ['convoys', { convoys: { speed: 90 } }, 'yes'],
-  ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'],
-  ['ships to protect', { wards: { hp: 300 } }, 'yes'],
-  ['missions of a melee', { list: { entries: { tug: { tasks: { tugOfWar: { wrecks: 1 } } } } } }, 'no'],
+for (const [what, tweak] of [
+  ['convoys', { convoys: { speed: 90 } }],
+  ['wrecks to tow', { tugs: { mass: 20 } }],
+  ['ships to protect', { wards: { hp: 300 } }],
+  ['missions', { list: { entries: { tug: { tasks: { tugOfWar: { wrecks: 1 } } } } } }],
 ] as const) {
-  test(`a campaign under tweaked ${what} is reported as ${tweaked === 'yes' ? 'tweaked' : 'not tweaked'}`, async () => {
+  test(`a campaign under tweaked ${what} is reported as tweaked`, async () => {
     const { game } = await openGame({ tweaks: { 'config/missions.json': tweak } });
     game.setMode('campaign');
-    assert.equal(game.fightTweaked, tweaked);
+    assert.equal(game.fightTweaked, 'yes');
   });
 }
 

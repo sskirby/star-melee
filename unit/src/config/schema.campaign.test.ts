@@ -1,7 +1,7 @@
 // Settings of the campaign that can not go together (config/campaign.json) are pointed out, but can be played with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
+import type { CampaignPlace, NamedMission } from '../../../src/config/campaign-types.ts';
 import { harmless, load } from './schema.set-up.ts';
 import { CAMPAIGN, entry, withGuards } from './tweaks.set-up.ts';
 
@@ -38,62 +38,119 @@ const shipped = load({});
   says(
     'an ambush on top of another twist',
     { places: [twist('station'), twist('convoy'), raiders] },
-    'places[0].options[0].guards.ambush does nothing with holdOut: a fight has one twist at a time',
-    'places[1].options[0].guards.ambush does nothing with a convoy: a fight has one twist at a time',
-  );
-  says(
-    'a tug on top of another twist',
-    { places: [twist('tug'), guardedPlace(entry(campaign.places, 'convoy'), { tug: { falls: false } }), raiders] },
-    'places[0].options[0].guards.ambush does nothing with tug: a fight has one twist at a time',
-    'places[1].options[0].guards.tug does nothing with a convoy: a fight has one twist at a time',
+    'places[0].options[0].guards.ambush does nothing with mission: a fight has one twist at a time',
+    'places[1].options[0].guards.ambush does nothing with mission: a fight has one twist at a time',
   );
   const { ambush: _, ...tugs } = twist('tug').options[0].guards!;
   /** The tug's place with one way to deal with it: to fight these guards. */
-  const fought = (guards: object) => ({
-    places: [{ ...twist('tug'), options: [{ guards, name: 'Go', gives: { metal: 1 } }] }, raiders],
+  const fought = (guards: object, more: object = {}) => ({
+    places: [{ ...twist('tug'), options: [{ guards, name: 'Go', gives: { metal: 1 }, ...more }] }, raiders],
   });
   const alone = (guards: object) => fought({ ...tugs, ...guards });
+  const MISSION = 'places[0].options[0].guards.mission';
+  for (const [what, mission, problem] of [
+    ['a falling wreck at a place', { id: 'tow' }, `id is "tow", whose towJob a fight like this can't have`],
+    ['a ship to protect at a place', { id: 'jump-ship' }, `id is "jump-ship", whose ward a fight like this can't have`],
+    [
+      'numbers for a task that the mission does not have',
+      { id: 'tug', tasks: { convoy: { transports: 2 } } },
+      'tasks.convoy does nothing, as "tug" has no such task',
+    ],
+    [
+      'a mission without a task',
+      { id: 'kraken' },
+      'id is "kraken", which has no task, so the fight only has its arena',
+    ],
+    [
+      'when guards come to a fight without a time to hold out',
+      { id: 'tug', first: 5 },
+      'first does nothing, as "tug" has no time to hold out',
+    ],
+    [
+      'a number of wrecks',
+      { id: 'tug', tasks: { tugOfWar: { wrecks: 2 } } },
+      'tasks.tugOfWar.wrecks does nothing in a campaign',
+    ],
+  ] as [string, NamedMission, string][])
+    says(what, alone({ mission }), `${MISSION}.${problem}`);
   says(
-    'a falling tug at a place',
-    alone({ tug: { falls: true } }),
-    'places[0].options[0].guards.tug.falls does nothing at a place, only in a quest',
+    'a mission that is not there',
+    alone({ mission: { id: 'gone' } }),
+    `${MISSION}.id ("gone") is not a mission, so all there is to do is to beat its guards, if it has any: one of ${shipped.missions.list.map((m) => m.id).join(', ')}`,
+  );
+  says(
+    'what there is for a whole convoy where there is none',
+    fought(tugs, { givesForAll: { aces: 1 } }),
+    'places[0].options[0].givesForAll does nothing without a convoy to stop',
   );
   const single = { duel: true, ships: [1, 1] };
   says(
     'guards who cannot join',
     alone({ ...single, joins: true }),
-    'places[0].options[0].guards.joins needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing',
+    'places[0].options[0].guards.joins needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same` or `mission`, or it does nothing',
   );
   says(
     'guards who cannot lend their ship',
     alone({ ...single, lends: true }),
-    'places[0].options[0].guards.lends needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing',
+    'places[0].options[0].guards.lends needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush` or `mission`, or it does nothing',
   );
-  const job = list.findIndex((q) => q.id === 'tow-job'),
-    late = { holdOut: { seconds: 9, first: 0, every: 0 }, ambush: true };
+  const job = list.findIndex((q) => q.id === 'tow-job');
   says(
-    "twists on top of another in a quest's fight",
-    { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, ...late })) } },
-    `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a fight has one twist at a time`,
-    `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a fight has one twist at a time`,
+    "an ambush on top of the mission of a quest's fight",
+    { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, ambush: true })) } },
+    `quests.list[${job}].steps[1].fight.guards.ambush does nothing with mission: a fight has one twist at a time`,
   );
-  const cold = list.findIndex((q) => q.id === 'cold-start');
-  const short = withGuards(list, 'cold-start', ({ ward: _, ...rest }) => ({
-    ...rest,
-    ward: true,
-    holdOut: { ...rest.holdOut!, toTheEnd: false },
-  }));
+  says(
+    'a convoy in a quest',
+    { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, mission: { id: 'convoy' } })) } },
+    `quests.list[${job}].steps[1].fight.guards.mission.id is "convoy", whose convoy a fight like this can't have`,
+  );
+  says(
+    "a mission that is not there in a quest's fight",
+    { quests: { list: withGuards(list, 'tow-job', (guards) => ({ ...guards, mission: { id: 'gone' } })) } },
+    `quests.list[${job}].steps[1].fight.guards.mission.id ("gone") is not a mission, so all there is to do is to beat its guards, if it has any: one of ${shipped.missions.list.map((m) => m.id).join(', ')}`,
+  );
+  const cold = list.findIndex((q) => q.id === 'cold-start'),
+    beaten = { id: 'jump-ship', tasks: { holdOut: { toTheEnd: false } } };
   says(
     'a ward that is not held out for to the end',
-    { quests: { list: short } },
-    `quests.list[${cold}].steps[1].fight.guards.ward needs holdOut with toTheEnd, or there is no ship to protect`,
+    { quests: { list: withGuards(list, 'cold-start', (guards) => ({ ...guards, mission: beaten })) } },
+    `quests.list[${cold}].steps[1].fight.guards.mission.tasks.ward needs holdOut with toTheEnd, or it is never said when the ship is safe`,
+    `quests.list[${cold}].steps[1].fight.guards.ships brings nobody, and there is no ship to protect, so the quest is won without a fight`,
   );
-  const { tug: _tug, ...bare } = tugs;
-  says(
-    'a ward at a place',
-    fought({ ...bare, ward: true }),
-    'places[0].options[0].guards.ward does nothing at a place, only in a quest',
-  );
+  test('an ambush on top of a mission without a task is no contradiction', () => {
+    const told = harmless({ [CAMPAIGN]: { quests: { list }, ...alone({ mission: { id: 'kraken' }, ambush: true }) } });
+    assert.ok(!told.includes('guards.ambush'), told);
+  });
+  test('a quest left with nobody to fight and nothing to protect is pointed out', () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { 'jump-ship': { tasks: { ward: null } } } } },
+    });
+    assert.ok(told.includes('the quest is won without a fight'), told);
+  });
+  test("a task named like something that every object has doesn't stop the game", () => {
+    const told = harmless({
+      [CAMPAIGN]: { quests: { list }, ...alone({ mission: { id: 'tug', tasks: { constructor: { a: 1 } } } }) },
+    });
+    assert.ok(told.includes('constructor'), told);
+  });
+  test('a misspelt task of a mission that the campaign has is pointed out', () => {
+    const told = harmless({ 'config/missions.json': { list: { entries: { tug: { tasks: { tugofwar: {} } } } } } });
+    assert.ok(told.includes('tugofwar'), told);
+  });
+  test("a fault in a mission's own numbers is told once, not for each fight of the campaign that has it", () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { tug: { tasks: { tugOfWar: { wreck: { snaps: 1 } } } } } } },
+    });
+    assert.ok(told.includes('missions.json'), told);
+    assert.ok(!told.includes('campaign.json'), told);
+  });
+  test('a campaign is not told off for a number of the convoy that only a melee goes by', () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { convoy: { tasks: { convoy: { transports: 9, stop: 8 } } } } } },
+    });
+    assert.ok(!told.includes('campaign.json'), told);
+  });
   says(
     'an ambush warned of for longer than it takes',
     { ambushes: { warning: 9 } },

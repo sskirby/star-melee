@@ -5,7 +5,7 @@
 
 import { ABILITIES, ABILITY_TYPES, abilityField } from './abilities/index.ts';
 import { SHIP_ABOUT, SHIP_FIELDS, SHIP_SUBFIELDS } from './ship-fields.ts';
-import { FILE_DOCS, describeField } from './config-fields/index.ts';
+import { FILE_DOCS, describeField, pathLabel } from './config-fields/index.ts';
 import type { Json } from './types.ts';
 
 export interface FieldHelp {
@@ -22,17 +22,20 @@ export function fieldHelp(file: string, path: (string | number)[], value: Json):
   const docs = Object.hasOwn(FILE_DOCS, file) ? FILE_DOCS[file] : null;
   if (isShipFile(file)) return path.length ? shipHelp(path, value) : { field: file, doc: SHIP_ABOUT };
   if (!docs) return null;
-  if (file === GAUNTLET && path[0] === 'missions' && path[2] === 'tasks' && path.length > 3) return taskHelp(path);
+  const tasks = changedTasksIn(file, path);
+  if (tasks > 0 && path.length > tasks + 1) return taskHelp(path, tasks);
   return path.length ? describeField(docs, path) : { field: file, doc: docs.about };
 }
 
-const GAUNTLET = 'config/gauntlet.json',
-  MISSIONS = 'config/missions.json';
+/** Where in this path the numbers begin that a mode has in place of those of a mission's tasks. -1 if it isn't about them. */
+const changedTasksIn = (file: string, path: (string | number)[]): number =>
+  ['config/gauntlet.json', 'config/campaign.json'].includes(file) ? path.indexOf('tasks') : -1;
 
-/** What the gauntlet has in place of a task's numbers, which are described where the mission is. */
-function taskHelp(path: (string | number)[]): FieldHelp | null {
-  const help = describeField(FILE_DOCS[MISSIONS], ['list', ...path.slice(1)]);
-  return help && { ...help, field: help.field.replace(/^list/, 'missions') };
+/** What one of those is for, which is described where the mission is. `tasks`: where they begin in the path. */
+function taskHelp(path: (string | number)[], tasks: number): FieldHelp | null {
+  const inMission = ['list', 0],
+    help = describeField(FILE_DOCS['config/missions.json'], [...inMission, ...path.slice(tasks)]);
+  return help && { ...help, field: help.field.replace(pathLabel(inMission), pathLabel(path.slice(0, tasks))) };
 }
 
 const isShipFile = (file: string) => /^config\/ships\/(?!index\.json$)[^/]+\.json$/.test(file);

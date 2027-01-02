@@ -71,15 +71,16 @@ export const MISSIONS_DOCS: FileDocs = {
     'list[].levels[].*.one': 'With one player on the team.',
     'list[].levels[].*.more': 'How much more for each other player.',
     convoys:
-      "The transports of a convoy (of a mission, or of the campaign: campaign.json places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it.",
+      "The transports of a convoy (of a mission, or of the campaign: campaign.json places[].options[].guards.mission): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it.",
     'convoys.radius': 'How big one is.',
-    'convoys.hp': 'How much damage it takes.',
+    'convoys.hp':
+      'How much damage it takes, where a mission leaves out the `hp` of its convoy. (None of those in this file does, nor the campaign.)',
     'convoys.speed': 'How fast it flies.',
     'convoys.first': 'After how many seconds the first one comes in.',
     'convoys.every': 'How many seconds later each of the others comes.',
     'convoys.aside': 'How far from the surface of the central body they pass it, if the arena has the room.',
     'convoys.color': 'Colour of their load, their way and their gates.',
-    tugs: 'A wreck to tow away (of a mission, or of the campaign: campaign.json places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on.',
+    tugs: 'A wreck to tow away (of a mission, or of the campaign: campaign.json places[].options[].guards.mission), the line and the gates. A ship that comes close to it hooks it on.',
     'tugs.radius': 'How big the wreck is.',
     'tugs.mass':
       'How heavy it is. A ship that tows it has as much more to push: the lighter the ship, the slower it speeds up.',
@@ -94,7 +95,7 @@ export const MISSIONS_DOCS: FileDocs = {
       'How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down.',
     'tugs.color': 'Colour of its lights and of the arrow to it.',
     wards:
-      'A ship to protect until its jump drive is ready (of a mission, or of the campaign: campaign.json quests.list[].steps[].fight.guards.ward), and the rocks that are on their way to it.',
+      'A ship to protect until its jump drive is ready (of a mission, or of the campaign: campaign.json quests.list[].steps[].fight.guards.mission), and the rocks that are on their way to it.',
     'wards.ship': "The ship (id) that it looks like. It doesn't fly, and has no weapons.",
     'wards.radius': 'How big it is.',
     'wards.hp': 'How much damage it takes. Only rocks hurt it.',

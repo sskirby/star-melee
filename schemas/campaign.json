@@ -570,7 +570,78 @@
      "$ref": "#/definitions/UpgradeStats"
     },
     "escorts": {
-     "$ref": "#/definitions/CampaignGuards"
+     "type": "object",
+     "properties": {
+      "chance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "ships": {
+       "$ref": "#/definitions/CountEnds",
+       "description": "How many there are: near where the ark starts, and near the flagship."
+      },
+      "score": {
+       "$ref": "#/definitions/NonNegativeRange",
+       "description": "The balance scores they may have."
+      },
+      "from": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       },
+       "description": "The ships they are drawn from, in place of the Dominion's.",
+       "minItems": 1
+      },
+      "skill": {
+       "$ref": "#/definitions/Skill"
+      },
+      "hazards": {
+       "$ref": "#/definitions/HazardLevel"
+      },
+      "platforms": {
+       "$ref": "#/definitions/Count",
+       "maximum": 6
+      },
+      "mines": {
+       "$ref": "#/definitions/Count",
+       "maximum": 60
+      },
+      "ambush": {
+       "type": "boolean"
+      },
+      "setting": {
+       "type": "object",
+       "properties": {
+        "shower": {
+         "type": "boolean"
+        },
+        "asteroids": {
+         "$ref": "#/definitions/Positive"
+        },
+        "powerUps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "storm": {
+         "$ref": "#/definitions/StormConfig"
+        }
+       },
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "ships",
+      "score",
+      "skill",
+      "hazards"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
     }
    },
    "required": [
@@ -1937,51 +2008,11 @@
      "$ref": "#/definitions/Count",
      "maximum": 60
     },
-    "holdOut": {
-     "type": "object",
-     "properties": {
-      "seconds": {
-       "$ref": "#/definitions/Positive"
-      },
-      "first": {
-       "$ref": "#/definitions/NonNegative"
-      },
-      "every": {
-       "$ref": "#/definitions/NonNegative"
-      },
-      "toTheEnd": {
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "seconds",
-      "first",
-      "every"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
+    "mission": {
+     "$ref": "#/definitions/NamedMission",
+     "description": "What the fight is about besides beating them."
     },
     "ambush": {
-     "type": "boolean"
-    },
-    "tug": {
-     "type": "object",
-     "properties": {
-      "falls": {
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "falls"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "ward": {
      "type": "boolean"
     },
     "setting": {
@@ -2035,6 +2066,356 @@
     "hard"
    ]
   },
+  "NamedMission": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "tasks": {
+     "$ref": "#/definitions/TaskChanges"
+    },
+    "first": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false,
+   "description": "A mission of config/missions.json, with what the campaign has in place of its numbers.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "TaskChanges": {
+   "type": "object",
+   "properties": {
+    "tugOfWar": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "wreck": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "mass": {
+         "$ref": "#/definitions/Positive"
+        },
+        "height": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "reach": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "line": {
+         "$ref": "#/definitions/Positive"
+        },
+        "snaps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "turnMultiplier": {
+         "type": "number",
+         "minimum": 0.05,
+         "maximum": 1
+        },
+        "gate": {
+         "$ref": "#/definitions/Positive"
+        },
+        "fallsFrom": {
+         "type": "number",
+         "minimum": 50
+        },
+        "drag": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `tugs`.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "towJob": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "burned": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "wreck": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "mass": {
+         "$ref": "#/definitions/Positive"
+        },
+        "height": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "reach": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "line": {
+         "$ref": "#/definitions/Positive"
+        },
+        "snaps": {
+         "$ref": "#/definitions/Positive"
+        },
+        "turnMultiplier": {
+         "type": "number",
+         "minimum": 0.05,
+         "maximum": 1
+        },
+        "gate": {
+         "$ref": "#/definitions/Positive"
+        },
+        "fallsFrom": {
+         "type": "number",
+         "minimum": 50
+        },
+        "drag": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `tugs`.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "convoy": {
+     "type": "object",
+     "properties": {
+      "transports": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "stop": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "hp": {
+       "$ref": "#/definitions/PerPlayer",
+       "description": "In place of `convoys.hp`."
+      },
+      "transport": {
+       "type": "object",
+       "properties": {
+        "radius": {
+         "$ref": "#/definitions/Positive"
+        },
+        "speed": {
+         "$ref": "#/definitions/Positive"
+        },
+        "first": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "every": {
+         "$ref": "#/definitions/Positive"
+        },
+        "aside": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "color": {
+         "$ref": "#/definitions/Color"
+        }
+       },
+       "additionalProperties": false,
+       "description": "In place of `convoys`, but for `hp`, which is above.",
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "ward": {
+     "type": "object",
+     "properties": {
+      "ship": {
+       "$ref": "#/definitions/ShipId"
+      },
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hp": {
+       "$ref": "#/definitions/Positive"
+      },
+      "height": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "damagePerRadius": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "rocks": {
+       "type": "object",
+       "properties": {
+        "first": {
+         "$ref": "#/definitions/NonNegative"
+        },
+        "every": {
+         "$ref": "#/definitions/PositiveEnds"
+        },
+        "away": {
+         "$ref": "#/definitions/Positive"
+        },
+        "speed": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "radius": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "boulders": {
+         "type": "object",
+         "properties": {
+          "share": {
+           "$ref": "#/definitions/NonNegative",
+           "maximum": 1
+          },
+          "radius": {
+           "$ref": "#/definitions/PositiveRange"
+          }
+         },
+         "required": [
+          "share",
+          "radius"
+         ],
+         "additionalProperties": false,
+         "patternProperties": {
+          "^_": {}
+         }
+        }
+       },
+       "required": [
+        "first",
+        "every",
+        "away",
+        "speed",
+        "radius",
+        "boulders"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "holdOut": {
+     "type": "object",
+     "properties": {
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "toTheEnd": {
+       "type": "boolean"
+      },
+      "exit": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a mode has in place of a mission's own numbers: as many of them as it likes.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission: with one player on the team, and how much more for each other one.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
   "StormConfig": {
    "type": "object",
    "properties": {
@@ -2085,15 +2466,6 @@
    "patternProperties": {
     "^_": {}
    }
-  },
-  "PositiveRange": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/Positive"
-   },
-   "minItems": 2,
-   "maxItems": 2,
-   "description": "[min, max]"
   },
   "CampaignGift": {
    "type": "object",
@@ -2701,6 +3073,10 @@
     "gives": {
      "$ref": "#/definitions/PlaceGift"
     },
+    "givesForAll": {
+     "$ref": "#/definitions/ConvoyGift",
+     "description": "On top, if all the transports of a convoy are stopped."
+    },
     "left": {
      "type": "string",
      "enum": [
@@ -2771,9 +3147,6 @@
     "multiply": {
      "$ref": "#/definitions/UpgradeStats"
     },
-    "convoy": {
-     "$ref": "#/definitions/ConvoyGuard"
-    },
     "duel": {
      "type": "boolean"
     },
@@ -2822,51 +3195,11 @@
      "$ref": "#/definitions/Count",
      "maximum": 60
     },
-    "holdOut": {
-     "type": "object",
-     "properties": {
-      "seconds": {
-       "$ref": "#/definitions/Positive"
-      },
-      "first": {
-       "$ref": "#/definitions/NonNegative"
-      },
-      "every": {
-       "$ref": "#/definitions/NonNegative"
-      },
-      "toTheEnd": {
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "seconds",
-      "first",
-      "every"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
+    "mission": {
+     "$ref": "#/definitions/NamedMission",
+     "description": "What the fight is about besides beating them."
     },
     "ambush": {
-     "type": "boolean"
-    },
-    "tug": {
-     "type": "object",
-     "properties": {
-      "falls": {
-       "type": "boolean"
-      }
-     },
-     "required": [
-      "falls"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "ward": {
      "type": "boolean"
     },
     "setting": {
@@ -2902,23 +3235,30 @@
     "^_": {}
    }
   },
-  "ConvoyGuard": {
+  "PlaceGift": {
    "type": "object",
+   "additionalProperties": false,
    "properties": {
-    "transports": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 12
+    "blueprints": {
+     "$ref": "#/definitions/Count"
     },
-    "all": {
-     "$ref": "#/definitions/ConvoyGift"
+    "improvements": {
+     "$ref": "#/definitions/Count"
+    },
+    "rareImprovements": {
+     "$ref": "#/definitions/Count"
+    },
+    "mods": {
+     "$ref": "#/definitions/Count"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
     }
    },
-   "required": [
-    "transports"
-   ],
-   "additionalProperties": false,
-   "description": "Transports that the guards escort: what the option gives is for each one that is stopped, and there is more for all of them.",
+   "description": "What something at a place brings.",
    "patternProperties": {
     "^_": {}
    }
@@ -2950,34 +3290,6 @@
     }
    },
    "description": "What stopping a whole convoy brings: ace pilots too.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "PlaceGift": {
-   "type": "object",
-   "additionalProperties": false,
-   "properties": {
-    "blueprints": {
-     "$ref": "#/definitions/Count"
-    },
-    "improvements": {
-     "$ref": "#/definitions/Count"
-    },
-    "rareImprovements": {
-     "$ref": "#/definitions/Count"
-    },
-    "mods": {
-     "$ref": "#/definitions/Count"
-    },
-    "metal": {
-     "$ref": "#/definitions/Count"
-    },
-    "crew": {
-     "$ref": "#/definitions/Count"
-    }
-   },
-   "description": "What something at a place brings.",
    "patternProperties": {
     "^_": {}
    }

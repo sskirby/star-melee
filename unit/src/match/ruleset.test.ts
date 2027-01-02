@@ -44,7 +44,6 @@ for (const [what, file, tweaked] of [
     'config/game.json',
     ['fights', 'missions', 'campaign'],
   ],
-  ['the missions is one to nothing else', 'config/missions.json', ['missions']],
   ['the campaign is one to nothing else', 'config/campaign.json', ['campaign']],
   ['the sounds is one to no rules', 'config/sound.json', []],
 ] as const)
@@ -58,4 +57,14 @@ for (const [what, file, tweaked] of [
       ].filter(Boolean),
       tweaked,
     );
+  });
+
+for (const [what, patch, tweaked] of [
+  ['a mission that the campaign has', { list: { entries: { tug: { first: 5 } } } }, true],
+  ['a mission that the campaign does not have', { list: { entries: { kraken: { first: 5 } } } }, false],
+  ['every mission', { list: [] }, true],
+  ['all convoys', { convoys: { speed: 90 } }, true],
+] as const)
+  test(`a tweak to ${what} ${tweaked ? 'is one' : 'is none'} to the campaign`, () => {
+    assert.equal(campaignIsTweaked(rulesetOf(shipped, { 'config/missions.json': patch })), tweaked);
   });

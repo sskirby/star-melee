@@ -15,12 +15,27 @@ import type {
   CentralBodyKind,
   CountRange,
 } from './types.ts';
-import type { WayOutConfig, PlatformConfig, MineConfig, AmbushConfig, FlagshipFit } from './mission-types.ts';
+import type {
+  WayOutConfig,
+  PlatformConfig,
+  MineConfig,
+  AmbushConfig,
+  FlagshipFit,
+  TaskChanges,
+} from './mission-types.ts';
 
 /** What a place of the campaign gives. */
 export interface CampaignGoods {
   metal?: Count;
   crew?: Count;
+}
+
+/** A mission of config/missions.json, with what the campaign has in place of its numbers. */
+export interface NamedMission {
+  id: string;
+  tasks?: TaskChanges;
+  first?: NonNegative;
+  every?: NonNegative;
 }
 
 /** Who fights for a place of the campaign. */
@@ -45,10 +60,9 @@ export interface CampaignGuards {
   platforms?: Count;
   /** @maximum 60 */
   mines?: Count;
-  holdOut?: { seconds: Positive; first: NonNegative; every: NonNegative; toTheEnd?: boolean };
+  /** What the fight is about besides beating them. */
+  mission?: NamedMission;
   ambush?: boolean;
-  tug?: { falls: boolean };
-  ward?: boolean;
   setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive; storm?: StormConfig };
 }
 
@@ -62,21 +76,9 @@ export type PlaceGift = CampaignGoods & {
 /** What stopping a whole convoy brings: ace pilots too. */
 export type ConvoyGift = PlaceGift & { aces?: Count };
 
-/** Transports that the guards escort: what the option gives is for each one that is stopped, and there is more for all of them. */
-export interface ConvoyGuard {
-  /**
-   * @asType integer
-   * @minimum 1
-   * @maximum 12
-   */
-  transports: number;
-  all?: ConvoyGift;
-}
-
 /** Who guards a place of the campaign's map. */
 export type PlaceGuards = CampaignGuards & {
   multiply?: UpgradeStats;
-  convoy?: ConvoyGuard;
   duel?: boolean;
   joins?: boolean;
   lends?: boolean;
@@ -108,6 +110,8 @@ export interface CampaignOption {
   name: string;
   guards?: PlaceGuards;
   gives?: PlaceGift;
+  /** On top, if all the transports of a convoy are stopped. */
+  givesForAll?: ConvoyGift;
   left?: 'ace' | 'blueprint' | 'mod' | 'scrap';
   /** Hexes around the place. */
   uncovers?: Count;
@@ -574,7 +578,7 @@ export interface CampaignConfig {
     moves: Count;
     fit: FlagshipFit;
     multiply: UpgradeStats;
-    escorts: CampaignGuards;
+    escorts: Omit<CampaignGuards, 'mission'>;
   };
   /** @minItems 1 */
   places: CampaignPlace[];

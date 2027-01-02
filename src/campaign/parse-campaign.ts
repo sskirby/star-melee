@@ -44,7 +44,7 @@ export function parseCampaign(
 /** What was kept, if it makes sense under these rules. */
 function readState(
   text: string | null,
-  rules: CampaignConfig,
+  rules: CampaignRules,
   ships: readonly ShipConfig[],
   upgrades: readonly GauntletUpgrade[],
 ): CampaignState | null {
@@ -152,7 +152,7 @@ function turnLastArksParts(lastArk: LastArk | undefined): void {
 /** Is this the state of a campaign that these rules could have come to? May throw if it is nothing like one. */
 function fits(
   s: CampaignState,
-  rules: CampaignConfig,
+  rules: CampaignRules,
   ships: readonly ShipConfig[],
   upgrades: readonly GauntletUpgrade[],
 ): boolean {
@@ -304,7 +304,7 @@ function placeFits(p: Place, quests: readonly QuestState[], rules: CampaignConfi
 }
 
 /** Is there an enemy in the fight that is on, and a ship to fly it? */
-function fightFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boolean {
+function fightFits(s: CampaignState, cause: Cause, rules: CampaignRules): boolean {
   const fleet = s.fleet.length > 0;
   if (cause === 'flagship') return fleet;
   if ('quest' in cause) return questFightFits(s, cause.quest, rules);
@@ -317,10 +317,10 @@ function fightFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boole
   return fleet || (guards.length === 1 && isTrial(kind(here), cause.option));
 }
 /** The same for the fight of this quest (id). */
-function questFightFits({ quests = [], fleet }: CampaignState, id: string, rules: CampaignConfig): boolean {
+function questFightFits({ quests = [], fleet }: CampaignState, id: string, rules: CampaignRules): boolean {
   const q = quests.find((one) => one.id === id),
     fight = q && rules.quests.list.find((one) => one.id === id)!.steps[q.step].fight;
   if (!fight) return false;
-  const hasFoe = !!fight.ship || !!q.guards?.length || !!fight.guards?.ward;
+  const hasFoe = !!fight.ship || !!q.guards?.length || !!fight.guards.mission; // (with nobody left to fight, after a tweak, it is won as it goes on)
   return hasFoe && (fleet.length > 0 || fight.fly === 'ship');
 }

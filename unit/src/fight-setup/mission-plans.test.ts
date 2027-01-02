@@ -26,6 +26,10 @@ test('a transport has what the mission says, and is as usual otherwise', () => {
   assert.deepEqual(plansOf({ convoy }).convoy!.spec, { ...rules.convoys, speed: 7, hp: 8 });
 });
 
+test('a transport has the hull of any convoy where the mission says nothing of it', () => {
+  assert.deepEqual(plansOf({ convoy: { transports: 3, stop: 2 } }).convoy!.spec, rules.convoys);
+});
+
 test('the ship to protect has what the mission says', () => {
   assert.equal(plansOf({ ward: { hp: 7 } }).ward!.spec.hp, 7);
 });

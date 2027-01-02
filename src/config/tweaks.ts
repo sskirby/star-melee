@@ -86,12 +86,16 @@ export function tweaksMissions(files: TweakFiles = {}): boolean {
   return 'config/missions.json' in files || (isObject(campaign) && ('flagship' in campaign || 'retreat' in campaign));
 }
 
-/** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */
-export function tweaksCampaign(files: TweakFiles = {}): boolean {
+/** Do these change what a campaign goes by (campaignRules)? Of the missions it has those of these ids. */
+export function tweaksCampaign(files: TweakFiles, missionIds: readonly string[]): boolean {
   const missions = files['config/missions.json'];
+  if ('config/campaign.json' in files) return true;
+  if (!isObject(missions)) return false;
+  const { list } = missions;
   return (
-    !!files['config/campaign.json'] ||
-    (isObject(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions))
+    ['convoys', 'tugs', 'wards'].some((field) => field in missions) ||
+    Array.isArray(list) ||
+    (isObject(list) && isObject(list.entries) && missionIds.some((id) => id in (list.entries as object)))
   );
 }
 

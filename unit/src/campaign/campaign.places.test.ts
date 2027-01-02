@@ -125,7 +125,16 @@ test('with no alarm, there is none to lower', () => {
 test('the alarm does not fall where the guards were not beaten', () => {
   const c = there({
     places: [
-      place({ alarm: 0, options: [{ name: 'Stop', calms: 3, guards: { ...guards, convoy: { transports: 2 } } }] }),
+      place({
+        alarm: 0,
+        options: [
+          {
+            name: 'Stop',
+            calms: 3,
+            guards: { ...guards, mission: { id: 'convoy', tasks: { convoy: { transports: 2 } } } },
+          },
+        ],
+      }),
     ],
   });
   c.state.alarm = 5;

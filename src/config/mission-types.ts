@@ -232,7 +232,8 @@ export interface ConvoyNumbers {
   transports: number;
   /** @asType integer @minimum 1 @maximum 20 */
   stop: number;
-  hp: PerPlayer;
+  /** In place of `convoys.hp`. */
+  hp?: PerPlayer;
   /** In place of `convoys`, but for `hp`, which is above. */
   transport?: Partial<Omit<ConvoyConfig, 'hp'>>;
 }

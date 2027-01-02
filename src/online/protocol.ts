@@ -185,7 +185,8 @@ import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 // 160: five ships have other ids (src/config/old-ship-ids.ts), and an ability and event called improbable are a gamble
 // 161: what a gamble does is called vanish, asteroid and refill, not petunias, whale and tea
 // 162: the missions of the host's config have their tasks and arena by name, and those of two teams are among them (not in goals)
-export const PROTOCOL_VERSION = 162;
+// 163: the host's tweaks to config/campaign.json name the mission of a fight (`guards.mission`), not each of its tasks
+export const PROTOCOL_VERSION = 163;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is PlayerNumber => v === HOST || v === PLAYER_2;

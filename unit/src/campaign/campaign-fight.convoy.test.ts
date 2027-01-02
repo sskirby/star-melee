@@ -21,7 +21,8 @@ const A = byId('iron_swarm'),
   C = byId('talon_interceptor'),
   spec = campaign.convoys,
   kind = campaign.places.find((p) => p.id === 'convoy')!;
-const { transports, all } = kind.options[0].guards!.convoy!,
+const { transports } = kind.options[0].guards!.mission!.tasks!.convoy as { transports: number },
+  all = kind.options[0].givesForAll,
   { crew } = kind.options[0].gives as { crew: number };
 const aces = (c: Campaign) => c.state.fleet.filter((s) => s.name).length;
 for (let stopped = 1; stopped <= transports; stopped++) {
