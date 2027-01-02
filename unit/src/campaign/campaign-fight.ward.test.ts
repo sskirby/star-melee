@@ -5,12 +5,12 @@ import { campaignRules, type CampaignRules } from '../../../src/config/campaign-
 import { fightResultOf } from '../../../src/campaign/fight-result.ts';
 import { holdText } from '../../../src/campaign/fight-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
-import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
+import { incoming, wardLost } from '../../../src/sim/tasks/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignStep } from '../../../src/config/campaign-types.ts';
 import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
+import { fight, asteroidAt } from '../sim/tasks/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';

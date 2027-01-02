@@ -3,7 +3,7 @@
 // of a mission: the same on every screen for the same seed. MeleeSeating holds which one is picked, and MeleeMode flies it.
 // No DOM, so the tests and tools run it in Node.
 
-import { lookOf } from '../sim/missions/ward.ts';
+import { lookOf } from '../sim/tasks/ward.ts';
 import { SKILLS } from '../config/skill.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { OURS, placesInTeam, type Side, THEIRS } from '../sim/world/sides.ts';

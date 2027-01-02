@@ -8,7 +8,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { type Ship } from '../../../src/sim/world/world.ts';
-import { damageTransport } from '../../../src/sim/missions/convoy.ts';
+import { damageTransport } from '../../../src/sim/tasks/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beam/targets.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import type { Input, ShipConfig } from '../../../src/config/types.ts';
@@ -16,7 +16,7 @@ import type { Point } from '../../../src/sim/space/motion.ts';
 import type { Transport } from '../../../src/sim/world/entities.ts';
 import { byId, put, run, still, stillAsteroid, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { firstIn } from '../sim/missions/convoy.set-up.ts';
+import { firstIn } from '../sim/tasks/convoy.set-up.ts';
 import { tearAt } from './ai.set-up.ts';
 import { otherSide, OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 

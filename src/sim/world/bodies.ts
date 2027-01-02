@@ -140,7 +140,7 @@ export function oncePerHull<T extends Target>(world: World, at: Point, things: T
 const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] =>
   world.bodiesSoFar > 1 ? list.filter(isWhole) : list;
 
-/** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/missions/convoy.ts) and the parts of a flagship (src/sim/ship/flagship-hull.ts). */
+/** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/tasks/convoy.ts) and the parts of a flagship (src/sim/ship/flagship-hull.ts). */
 export const solidStructures = (world: World): (Platform | Transport | Part)[] =>
   world.transports.length || world.parts.length
     ? [...whole(world, world.platforms), ...world.transports, ...world.parts]

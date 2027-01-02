@@ -1,6 +1,6 @@
 // What the tests of the goals share.
 import { run } from '../sim/arena.ts';
-import { goalOf } from '../../../src/sim/missions/tug.ts';
+import { goalOf } from '../../../src/sim/tasks/wreck.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { Side } from '../../../src/sim/world/sides.ts';
 /** The wreck goes through the gate of this side. */

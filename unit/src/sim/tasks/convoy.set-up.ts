@@ -5,7 +5,7 @@ import { loadConfig } from '../../../../src/config/config.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, unhurt, until, weightless } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
-import { damageTransport } from '../../../../src/sim/missions/convoy.ts';
+import { damageTransport } from '../../../../src/sim/tasks/convoy.ts';
 import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),

@@ -6,7 +6,7 @@ import type { BuffAbility } from '../config/types.ts';
 import type { Moving } from '../sim/space/motion.ts';
 import { shipsToCome } from '../sim/world/fleets.ts';
 import { isGuarded } from '../sim/ship/hull.ts';
-import { taskedSide } from '../sim/missions/tasks.ts';
+import { taskedSide } from '../sim/tasks/tasks.ts';
 import { aimAgainstDrift, turnToward } from '../sim/space/motion.ts';
 import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
 import type { AbilityRules } from './rule.ts';

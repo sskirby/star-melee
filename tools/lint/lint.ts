@@ -79,7 +79,7 @@ export const LAYERS = [
   'sim/hazards',
   'sim/claw',
   'sim/gates',
-  'sim/missions',
+  'sim/tasks',
   'sim/abilities',
   'sim/turn',
   'sim/encounters',

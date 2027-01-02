@@ -1,4 +1,4 @@
-// A convoy (src/sim/missions/convoy.ts): its transports, boxy freighters with a cab in front, two rows of containers and big
+// A convoy (src/sim/tasks/convoy.ts): its transports, boxy freighters with a cab in front, two rows of containers and big
 // engines, each with a small bar of how much it can still take; and the way they go, a line of arrows from one gate to
 // the other, both of which stand open until the last of them is through.
 
@@ -8,7 +8,7 @@ import { freeTree } from '../dispose.ts';
 import { addJoined, bothSides, box } from '../joined.ts';
 import { GatePortal } from '../fx/gate.ts';
 import { kit } from '../models/models.ts';
-import { underWay } from '../../sim/missions/convoy.ts';
+import { underWay } from '../../sim/tasks/convoy.ts';
 import { SIZE } from '../../sim/gates/gates.ts';
 import { healthBar } from './health-bar.ts';
 import type { EntityView, ViewHost } from './view.ts';

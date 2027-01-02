@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { goalOf } from '../../../src/sim/missions/tug.ts';
+import { goalOf } from '../../../src/sim/tasks/wreck.ts';
 import { byId, calm, put } from '../sim/arena.ts';
 import type { Ship } from '../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
-import { fight, towedByEnemy } from '../sim/missions/tug.set-up.ts';
+import { fight, towedByEnemy } from '../sim/tasks/wreck.set-up.ts';
 import { otherSide, OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 

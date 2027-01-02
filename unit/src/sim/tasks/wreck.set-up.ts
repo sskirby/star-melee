@@ -4,7 +4,7 @@ import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { WorldOptions } from '../../../../src/sim/world/world.ts';
-import { goalOf } from '../../../../src/sim/missions/tug.ts';
+import { goalOf } from '../../../../src/sim/tasks/wreck.ts';
 import type { Wreck, Ship } from '../../../../src/sim/world/entities.ts';
 import type { GameConfig, ShipConfig } from '../../../../src/config/types.ts';
 import { byId, run, unhurt, weightless } from '../arena.ts';

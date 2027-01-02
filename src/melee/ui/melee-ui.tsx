@@ -19,7 +19,7 @@ import { lastFlown } from '../../sim/world/fleets.ts';
 import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { Button, cx, KeyButton, Panel, playerColor, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
-import { wardLost } from '../../sim/missions/ward.ts';
+import { wardLost } from '../../sim/tasks/ward.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import type { World } from '../../sim/world/world.ts';
 import type { PlayerPick } from '../player-pick.ts';

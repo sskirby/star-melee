@@ -11,7 +11,7 @@ import { run, playOut, lose } from '../sim/arena.ts';
 import { endFight, WON } from './fight-result.set-up.ts';
 import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
+import { fight, beside, atGate } from '../sim/tasks/wreck.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 

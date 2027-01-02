@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
 import { outOfShips, until } from '../sim/arena.ts';
-import { fight, stop } from '../sim/missions/convoy.set-up.ts';
+import { fight, stop } from '../sim/tasks/convoy.set-up.ts';
 import { convoyOver, LOST, WON } from './fight-result.set-up.ts';
 import { there } from './convoy.set-up.ts';
 import { OURS } from '../../../src/sim/world/sides.ts';

@@ -6,7 +6,7 @@ import { Fight } from '../../src/sim/fight.ts';
 import type { Wreck } from '../../src/sim/world/entities.ts';
 import { fightAt, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
-import { atGate } from '../../unit/src/sim/missions/tug.set-up.ts';
+import { atGate } from '../../unit/src/sim/tasks/wreck.set-up.ts';
 import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
 import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 

@@ -2,8 +2,8 @@
 // (`Campaign.settle`), and what the headline of its result says (`fightHeadline` in src/campaign/fight-words.ts).
 
 import { returningCrew } from '../sim/gates/phoenix.ts';
-import { type TaskKind, taskKindOf } from '../sim/missions/tasks.ts';
-import { wardLost } from '../sim/missions/ward.ts';
+import { type TaskKind, taskKindOf } from '../sim/tasks/tasks.ts';
+import { wardLost } from '../sim/tasks/ward.ts';
 import type { FittedShip } from '../config/types.ts';
 import type { Ship } from '../sim/world/entities.ts';
 import { lastFlown, partnersOf } from '../sim/world/fleets.ts';
@@ -118,10 +118,16 @@ function taskResultOf(world: World): TaskResult {
 /** What became of each kind of task, or null if the fight was decided without it. */
 const TASK_RESULTS: Readonly<Record<TaskKind, (world: World) => TaskResult | null>> = {
   ward: (world) => (world.decided || wardLost(world) ? { kind: 'ward', safe: world.decided } : null),
-  wreck: ({ towedBy }) => (towedBy === null ? null : { kind: 'wreck', to: whoGotIt(towedBy) }),
+  tugOfWar: wreckResult,
+  towJob: wreckResult,
   convoy: ({ convoys: [{ caught }], decided }) => ({ kind: 'convoy', stopped: caught, over: decided }),
   holdOut: ({ decided }) => (decided ? { kind: 'lasted' } : null),
 };
+
+/** Who has the wreck, or null if nobody has brought it in and it hasn't burned up either. */
+function wreckResult({ towedBy }: World): TaskResult | null {
+  return towedBy === null ? null : { kind: 'wreck', to: whoGotIt(towedBy) };
+}
 
 /** Who a wreck went to, by `World.towedBy`. */
 function whoGotIt(towedBy: Side): Who {

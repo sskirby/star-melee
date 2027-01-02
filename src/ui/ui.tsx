@@ -44,7 +44,7 @@ import type { TakeOver } from '../match/modes/campaign.ts';
 import type { TweakStore } from '../config/tweaks.ts';
 import { Button, cx, Float, HoldButton, KeyButton, Overlay, playerColor, Title } from './kit/ui-kit.tsx';
 import type { Ui } from '../app/screens.ts';
-import { taskKindOf } from '../sim/missions/tasks.ts';
+import { taskKindOf } from '../sim/tasks/tasks.ts';
 import { NetWait } from './net-wait.tsx';
 import { NetInfo, Online } from './online-ui.tsx';
 import { SoundToggle } from './sound-toggle.tsx';

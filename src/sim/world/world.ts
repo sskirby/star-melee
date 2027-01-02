@@ -144,9 +144,9 @@ export abstract class World {
   readonly late: readonly boolean[];
   readonly holdOut?: HoldOut;
   readonly ambush?: AmbushPlan;
-  /** What the fight is about, besides beating the others, is over with (src/sim/missions/task.ts), and the ships that are left only wait for its end. */
+  /** What the fight is about, besides beating the others, is over with (src/sim/tasks/task.ts), and the ships that are left only wait for its end. */
   decided = false;
-  /** Once it is decided: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/missions/tasks.ts says who wins). */
+  /** Once it is decided: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/tasks/tasks.ts says who wins). */
   safeSide: Side | null = null;
   /** The side that has called for a way out of the fight, and is on its way there (src/sim/gates/way-out.ts). */
   leaving: Side | null = null;

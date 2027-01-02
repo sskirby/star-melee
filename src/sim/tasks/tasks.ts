@@ -5,16 +5,18 @@ import type { World } from '../world/world.ts';
 import { convoyTask } from './convoy.ts';
 import { holdOutTask } from './hold-out.ts';
 import type { Task } from './task.ts';
-import { wreckTask } from './tug.ts';
+import { towJobTask } from './tow-job.ts';
+import { tugOfWarTask } from './tug-of-war.ts';
 import { wardTask } from './ward.ts';
 import { NO_SIDE, type Side } from '../world/sides.ts';
 
-export type TaskKind = 'ward' | 'wreck' | 'convoy' | 'holdOut';
+export type TaskKind = 'ward' | 'tugOfWar' | 'towJob' | 'convoy' | 'holdOut';
 
 /** The first that a fight has is what it is about. (A ship to protect comes with a time to hold out.) */
 const TASKS: Readonly<Record<TaskKind, Task>> = {
   ward: wardTask,
-  wreck: wreckTask,
+  tugOfWar: tugOfWarTask,
+  towJob: towJobTask,
   convoy: convoyTask,
   holdOut: holdOutTask,
 };

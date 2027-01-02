@@ -1,22 +1,20 @@
-// Tug of war (WorldOptions.tug): a dead ship drifts round the central body, and each side has a gate of its own, at the
-// left and the right end of the arena. A ship that flies close to the wreck hooks it on a line, and has all of its mass
+// Wrecks to tow (WorldOptions.tug): a dead ship drifts round the central body, and each side that is after it has a gate of its own, at the
+// left or the right end of the arena. A ship that flies close to the wreck hooks it on a line, and has all of its mass
 // behind it from then on: it speeds up and turns slowly. The wreck is whose gate it goes through, and the others leave.
-// Whoever loses the ship that tows it loses the wreck too, and the next one to come close has it. Beating the others wins
-// as well. In a job where it `falls`, only one side is after it, its orbit is low and gets lower, and all that counts is
-// to have it through the gate before it burns up. Where it takes several wrecks to win (`wins`), the next one drifts there
-// as soon as one is through.
-// In such a job so many that burn up may win it for the others (`burns`), and then beating the others wins as well.
+// Whoever loses the ship that tows it loses the wreck too, and the next one to come close has it. Where it takes several
+// wrecks to win (`wins`), the next one drifts there as soon as one is through.
+// Two tasks are about one: a tug of war (tug-of-war.ts), and a tow job (tow-job.ts), in which it falls.
 
 import { FULL_TURN, degrees, radians, turnIn, turned } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
-import { kick, turnToward } from '../space/motion.ts';
+import { turnToward } from '../space/motion.ts';
 import { bounce } from '../world/bodies.ts';
 import type { Gate, Wreck, Ship } from '../world/entities.ts';
 import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
-import { sendOthersOff, decideFor, type Task } from './task.ts';
-import { NO_SIDE, type Side } from '../world/sides.ts';
+import { decideFor } from './task.ts';
+import type { Side } from '../world/sides.ts';
 import { shipNumber } from '../world/seats.ts';
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
@@ -27,23 +25,10 @@ const TUMBLE = degrees(12),
 /** How much of its speed it keeps as it bounces off the central body or a singularity. */
 const BOUNCE = 0.5;
 
-export const wreckTask: Task = {
-  isIn: ({ tug }) => !!tug,
-  side: ({ tug }) => (tug!.falls ? tug!.side : undefined),
-  mustBeDone: ({ tug }) => !!tug!.falls && !tug!.burns,
-  wonBy: (world) => {
-    if (world.towedBy === null) return undefined;
-    return world.towedBy === NO_SIDE ? opposingSide(world) : world.towedBy;
-  },
-};
-
-/** The side up against the one that is to save a wreck that falls. */
-const opposingSide = (world: World): Side => world.sides.find((side) => side !== world.tug!.side) ?? NO_SIDE;
-
-export function placeTug(world: World, plan: TugPlan): void {
-  const { side, spec, falls } = plan;
+/** The wreck, and the gates of the sides that are after it. */
+export function placeTug(world: World, plan: TugPlan, sides: Iterable<Side>): void {
   placeWreck(world, plan);
-  for (const one of new Set(world.sides)) if (!falls || one === side) placeGoal(world, one, spec.gate);
+  for (const side of sides) placeGoal(world, side, plan.spec.gate);
 }
 
 /** This side's own gate, at the end of the arena where its first ship starts. */
@@ -103,33 +88,19 @@ export function shareOfPush(world: World, s: Ship): number {
   return h ? s.mass / (s.mass + h.mass) : 1;
 }
 
-/** One step of the wrecks: who has each on a line, how it drifts, and whether it is through a gate or has burned up. */
-export function towWrecks(world: World): void {
-  for (const h of world.wrecks) {
-    snapOrHook(world, h);
-    const by = towerOf(world, h);
-    drift(world, h, by);
-    if (by) trailBehind(world, h, by);
-    else h.angle = turned(h.angle, turnIn(TUMBLE, world.dt));
-    if (world.tug!.falls && world.arena.touching(h, world.centralBody)) burnUp(world, h);
-    else for (const solid of world.solidBodies()) bounce(world, h, solid, BOUNCE);
-    const gate = world.gates.find((g) => g.goal && world.arena.distance(g, h) < g.r);
-    if (gate && h.alive && world.endTimer === null) bringIn(world, h, gate);
-  }
-  world.wrecks = world.wrecks.filter((h) => h.alive);
-}
-
 /** The line snaps if the ship that tows is lost or too far off, and a wreck that nobody has goes to who is close. */
-function snapOrHook(world: World, h: Wreck): void {
+export function snapOrHook(world: World, h: Wreck): void {
   const tower = towerOf(world, h);
   if (h.by !== null && (!tower || world.arena.distance(h, tower) > h.spec.snaps)) letGo(world, h);
   if (h.by === null) hook(world, h);
 }
 
-function drift(world: World, h: Wreck, by: Ship | undefined): void {
-  // (What is left of the air up there slows it down, and so brings it down, unless somebody pulls.)
-  if (!by && world.tug!.falls) kick(h, h.vx, h.vy, -h.spec.drag * world.dt);
+/** It drifts on, or comes along behind the ship that has it. */
+export function moveWreck(world: World, h: Wreck): void {
+  const by = towerOf(world, h);
   world.integrate(h, { gravity: true });
+  if (by) trailBehind(world, h, by);
+  else h.angle = turned(h.angle, turnIn(TUMBLE, world.dt));
 }
 
 /** It stays on the line, and swings round behind the ship that has it. */
@@ -156,47 +127,39 @@ function hook(world: World, h: Wreck): void {
   world.emit({ type: 'tether', id: best.id, x: h.x, y: h.y });
 }
 
-function letGo(world: World, h: Wreck): void {
+/** The line is off it. */
+export function letGo(world: World, h: Wreck): void {
   const s = world.ships.find((one) => one.id === h.by);
   if (s) s.towing = undefined;
   world.emit({ type: 'snap', id: h.by!, x: h.x, y: h.y });
   h.by = null;
 }
 
-/** It is through a gate, and whose that is has it. */
-function bringIn(world: World, h: Wreck, gate: Gate): void {
+/** It bounces off the central body and the singularities. */
+export function bounceOffBodies(world: World, h: Wreck): void {
+  for (const solid of world.solidBodies()) bounce(world, h, solid, BOUNCE);
+}
+
+/** If it is in a gate to tow to, whose that is has it. */
+export function bringThroughGate(world: World, h: Wreck): void {
+  const gate = world.gates.find((g) => g.goal && world.arena.distance(g, h) < g.r);
+  if (!gate || !h.alive || world.endTimer !== null) return;
   const tower = towerOf(world, h);
   if (tower) tower.towing = undefined;
   h.alive = false;
-  const side = world.sides[gate.player];
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
-  if (!scored(world, side, world.tug!.wins)) return;
+  scoreWreck(world, world.sides[gate.player], world.tug!.wins);
+}
+
+/** One more wreck counts for this side. If it takes more of them to win (`needed`), the next one is there. */
+export function scoreWreck(world: World, side: Side, needed = 1): void {
+  world.towed.push(side);
+  if (!world.sidesLeft().includes(side)) return; // (its last ship was lost just now, and with that the fight)
+  if (towedIn(world, side) < needed) return placeWreck(world, world.tug!);
   world.towedBy = side;
   decideFor(world, side);
 }
 
-/** One more wreck counts for this side: has it won by that? If it takes more of them (`least`), the next one is there. */
-function scored(world: World, side: Side, least = 1): boolean {
-  world.towed.push(side);
-  if (!world.sidesLeft().includes(side)) return false; // (its last ship was lost just now, and with that the fight)
-  if (towedIn(world, side) >= least) return true;
-  placeWreck(world, world.tug!);
-  return false;
-}
-
-/** It has come down, and those who were to save it have nothing left to do here. */
-function burnUp(world: World, h: Wreck): void {
-  if (h.by !== null) letGo(world, h);
-  h.alive = false;
-  world.emit({ type: 'explosion', x: h.x, y: h.y, size: h.r * 4, color: h.spec.color, what: 'ship' });
-  if (world.endTimer !== null) return;
-  const { burns } = world.tug!,
-    side = opposingSide(world);
-  if (!burns) {
-    world.towedBy = NO_SIDE;
-    sendOthersOff(world, side);
-  } else if (scored(world, side, burns)) {
-    world.towedBy = side;
-    decideFor(world, side);
-  }
+export function removeLostWrecks(world: World): void {
+  world.wrecks = world.wrecks.filter((h) => h.alive);
 }

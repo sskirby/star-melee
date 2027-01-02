@@ -1,11 +1,11 @@
-// Convoys (src/sim/missions/convoy.ts): transports that cross the arena with an escort, stopping them, and who has won.
+// Convoys (src/sim/tasks/convoy.ts): transports that cross the arena with an escort, stopping them, and who has won.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { damageTransport, underWay } from '../../../../src/sim/missions/convoy.ts';
+import { damageTransport, underWay } from '../../../../src/sim/tasks/convoy.ts';
 import { together } from '../../../../src/sim/world/turns.ts';
 import { structures } from '../../../../src/sim/world/bodies.ts';
 import { goOff } from '../../../../src/sim/projectile/bomb.ts';

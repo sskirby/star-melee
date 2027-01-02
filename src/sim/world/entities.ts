@@ -73,7 +73,7 @@ export interface Asteroid extends Body {
   presence: number;
   /** On its way from a belt to a shower or back, until it moves as the new one does (src/sim/asteroid/bend.ts). */
   bending?: boolean;
-  /** Sent at a ship to protect (src/sim/missions/ward.ts), so not one of the arena's own. */
+  /** Sent at a ship to protect (src/sim/tasks/ward.ts), so not one of the arena's own. */
   sent?: boolean;
   /** A shower asteroid that has gone over an edge and wrapped round: it leaves once nobody can see it. */
   lapped?: boolean;
@@ -120,7 +120,7 @@ export interface Mine extends Body {
   leaving?: 'dive' | 'back';
 }
 
-/** An unarmed ship of a convoy, which nobody flies (src/sim/missions/convoy.ts). Its `mass` is 0: nothing moves it off its way. */
+/** An unarmed ship of a convoy, which nobody flies (src/sim/tasks/convoy.ts). Its `mass` is 0: nothing moves it off its way. */
 export interface Transport extends Body {
   kind: 'transport';
   side: Side;
@@ -152,7 +152,7 @@ export interface Convoy extends Point {
   wins?: number;
 }
 
-/** A dead ship that two sides fight over, or that falls (src/sim/missions/tug.ts). Projectiles go past it, and ships fly over it. */
+/** A dead ship that two sides fight over, or that falls (src/sim/tasks/wreck.ts). Projectiles go past it, and ships fly over it. */
 export interface Wreck extends Body {
   kind: 'wreck';
   spec: TugConfig;
@@ -162,7 +162,7 @@ export interface Wreck extends Body {
   length: number;
 }
 
-/** A ship to protect from asteroids until its jump drive is ready, which nobody flies (src/sim/missions/ward.ts). Its `mass` is 0: nothing moves it. */
+/** A ship to protect from asteroids until its jump drive is ready, which nobody flies (src/sim/tasks/ward.ts). Its `mass` is 0: nothing moves it. */
 export interface Ward extends Body {
   kind: 'ward';
   side: Side;
@@ -249,7 +249,7 @@ export interface Limpet {
 }
 
 export interface Ship extends Body {
-  /** What is left of its turn rate while it has a wreck on its line (src/sim/missions/tug.ts). */
+  /** What is left of its turn rate while it has a wreck on its line (src/sim/tasks/wreck.ts). */
   towing?: number;
   kind: 'ship';
   /** Whose ship it is: its place in World.ships, and its player's colour and keys. */
@@ -355,7 +355,7 @@ export interface Ship extends Body {
    * is on its way, from the start (Seat.arrives, Seat.joins) or since then, until that is there.
    */
   onCall?: 'free' | 'called';
-  /** It is gone, but was not destroyed: it flew off (src/sim/missions/hold-out.ts). */
+  /** It is gone, but was not destroyed: it flew off (src/sim/tasks/hold-out.ts). */
   flewOff?: boolean;
   /** It is gone, but was not destroyed: it fights for the other side now, from another seat (src/sim/gates/turncoat.ts). */
   changedSides?: boolean;
@@ -623,7 +623,7 @@ export interface Gate {
   open?: number;
   /** The way out for its player's side (src/sim/gates/way-out.ts): once open it stays so while the fight goes on, and nobody comes through. */
   exit?: true;
-  /** Where its player's side has to tow the wreck to (src/sim/missions/tug.ts): open all along, and no ship comes or goes. */
+  /** Where its player's side has to tow the wreck to (src/sim/tasks/wreck.ts): open all along, and no ship comes or goes. */
   goal?: true;
 }
 

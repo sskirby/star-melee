@@ -378,7 +378,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "The transports of a convoy, and the way they go (src/sim/missions/convoy.ts).",
+   "description": "The transports of a convoy, and the way they go (src/sim/tasks/convoy.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -443,7 +443,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "A wreck to tow away, the line and the gates (src/sim/missions/tug.ts).",
+   "description": "A wreck to tow away, the line and the gates (src/sim/tasks/wreck.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -532,7 +532,7 @@
     "color"
    ],
    "additionalProperties": false,
-   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/missions/ward.ts).",
+   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/tasks/ward.ts).",
    "patternProperties": {
     "^_": {}
    }
