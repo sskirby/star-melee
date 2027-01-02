@@ -18,6 +18,7 @@ import {
   theirSeats,
 } from '../support/campaign-game.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 /** Whether a button of the fleet, or of what has the id `within`, is called this, for a screen reader. */
 const isCalled = (p: BareGame, name: string, within = 'fleet'): boolean =>
@@ -398,7 +399,7 @@ async function wonWithAShipThatCameIn() {
   p.game.campaign.onMap((x) => x.act(0));
   p.strike(1);
   const w = p.game.world!,
-    ours = () => w.ships.filter((s) => s.side === 0);
+    ours = () => w.ships.filter((s) => s.side === OURS);
   unhurt(w.ships);
   p.tickUntil(() => ours().some((s) => s.nth === 3), 1200);
   unhurt(ours());

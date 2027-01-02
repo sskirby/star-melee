@@ -15,6 +15,7 @@ import { sideSizes } from '../../../src/melee/fleets.ts';
 import { GOAL_KINDS } from '../../../src/melee/goals.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
+import { BLUE_TEAM, sideNumber } from '../../../src/sim/world/sides.ts';
 
 /** (Fewer ships: each case makes new games.) */
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 12) };
@@ -215,7 +216,10 @@ class Party {
         break;
       case 'another goal':
         if (g.state === 'menu')
-          g.seating.setGoal({ kind: GOAL_KINDS[(arrive + frames) % GOAL_KINDS.length], attackers: who % 2 });
+          g.seating.setGoal({
+            kind: GOAL_KINDS[(arrive + frames) % GOAL_KINDS.length],
+            attackers: sideNumber(who % 2),
+          });
         break;
       case 'another mission':
         if (g.state === 'menu')
@@ -266,7 +270,8 @@ class Party {
   private stepBudgets(who: number): void {
     const { host } = this.room;
     host.seating.stepBudget(who % host.picks.length, who % 2 ? 1 : -1);
-    if (host.seating.fleets.length) host.seating.stepSideBudget(who % host.seating.fleets.length, who % 3 ? 1 : -1);
+    if (host.seating.fleets.length)
+      host.seating.stepSideBudget(sideNumber(who % host.seating.fleets.length), who % 3 ? 1 : -1);
   }
 
   /** Messages arrive, and then after each frame of everyone's page. */
@@ -291,7 +296,7 @@ class Party {
  */
 function endMatch({ world, seating }: FakeGame): void {
   const { ships } = world!;
-  outOfShips(world!, ...(seating.inMission ? ships.filter((s) => s.side === 0) : ships.slice(1)));
+  outOfShips(world!, ...(seating.inMission ? ships.filter((s) => s.side === BLUE_TEAM) : ships.slice(1)));
 }
 
 // ---------------------------------------------------------------- what must hold once all is quiet

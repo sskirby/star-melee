@@ -17,8 +17,8 @@ import {
 } from './fleets.ts';
 import { checkGoal, LAST_TEAM, type GoalChoice } from './goals.ts';
 import type { PlayerPick } from './player-pick.ts';
-import { checkMission, missionOf, OURS, type MissionChoice } from '../fight-setup/missions.ts';
-import { TEAMS } from '../sim/world/sides.ts';
+import { checkMission, missionOf, type MissionChoice } from '../fight-setup/missions.ts';
+import { BLUE_TEAM, ORANGE_TEAM, otherSide, OURS, type Side, sideNumber, TEAMS } from '../sim/world/sides.ts';
 import { teamFits } from '../fight-setup/teams.ts';
 import type { Config, PlayerKeys, ShipConfig } from '../config/types.ts';
 import type { Mode } from '../config/modes.ts';
@@ -138,7 +138,7 @@ export class MeleeSeating {
       ...(sides === 'teams' && { twoTeams: true }),
       ...(sides === 'pve' && { pve: true }),
       ...(this.pickedMission && { mission: this.pickedMission }),
-      ...((goal.kind !== 'last' || goal.attackers) && { goal }),
+      ...((goal.kind !== 'last' || goal.attackers !== LAST_TEAM.attackers) && { goal }),
       ...(extras?.some(Boolean) && { extras }),
       ...(seats && { crowd: seats }),
     };
@@ -294,17 +294,17 @@ export class MeleeSeating {
   }
 
   /** Whether this side's ships are this browser's to roll: online its own side's, and the host's also those of a team of computers... */
-  mayRoll(side: number): boolean {
+  mayRoll(side: Side): boolean {
     const o = this.game.online;
     return !o || (!o.watching && (this.crowd[o.me]?.side === side || (o.me === 0 && !this.hasPeople(side))));
   }
 
   /** ...or to keep: only for people, as with a computer's in a melee without teams. */
-  mayKeepIn(side: number): boolean {
+  mayKeepIn(side: Side): boolean {
     return this.mayRoll(side) && this.hasPeople(side);
   }
 
-  private hasPeople(side: number): boolean {
+  private hasPeople(side: Side): boolean {
     return this.crowd.some((p) => p.human && p.side === side);
   }
 
@@ -342,7 +342,7 @@ export class MeleeSeating {
   }
 
   /** A team's own budget: what it has more or less than the usual one stays as players come and go. */
-  stepSideBudget(side: number, dir: number): void {
+  stepSideBudget(side: Side, dir: number): void {
     const {
         crowd,
         game: {
@@ -362,7 +362,7 @@ export class MeleeSeating {
   // ---------------------------------------------------------------- a team's ships
 
   /** Roll new ships for a team, around those that are kept. Online its players ask the host for it. */
-  rerollSide(side: number): void {
+  rerollSide(side: Side): void {
     if (!this.inTeams || !this.mayRoll(side)) return;
     if (this.hostToAsk) {
       this.hostToAsk.askFleet('draw');
@@ -372,7 +372,7 @@ export class MeleeSeating {
   }
 
   /** Keep the ship at this place of a team's list, or let go of it again. */
-  toggleKeepIn(side: number, at: number): void {
+  toggleKeepIn(side: Side, at: number): void {
     if (!this.inTeams || !this.mayKeepIn(side) || !(at in this.fleets[side].team)) return;
     if (this.hostToAsk) {
       this.hostToAsk.askFleet('keep', at, !this.keptOf(this.fleets[side]).includes(at));
@@ -392,26 +392,26 @@ export class MeleeSeating {
   }
 
   /** What the three above do, here or for a guest who asked the host. */
-  rollSide(side: number): void {
+  rollSide(side: Side): void {
     rollFleet(this.fleets[side], this.game.config.ships, this.game.config.teams, sideSizes(this.crowd)[side]);
     this.unready(side);
     this.fleetsChanged();
   }
-  keepInSide(side: number, at: number, keep?: boolean): void {
+  keepInSide(side: Side, at: number, keep?: boolean): void {
     toggleKept(this.fleets[side], at, keep);
     this.fleetsChanged();
   }
   changeSide(i: number): void {
     const pick = this.crowd[i];
     if (this.inMission || sideSizes(this.crowd)[pick.side!] < 2) return;
-    pick.side = 1 - pick.side!;
+    pick.side = otherSide(pick.side!);
     this.settleTeams();
     this.unready();
     this.fleetsChanged();
   }
 
   /** What they fly, or against whom, has changed: those of this side, or all, have to say again that they are ready. */
-  private unready(side?: number): void {
+  private unready(side?: Side): void {
     for (const p of this.crowd) if (side === undefined || p.side === side) p.ready = false;
   }
 
@@ -425,7 +425,7 @@ export class MeleeSeating {
     this.fleets = fitFleets(this.fleetsToFit(), crowd, ships, teams);
     // (A team that only has computers left lets go of what was kept, as nothing shows it any more.)
     this.fleets.forEach((f, side) => {
-      if (!this.hasPeople(side)) f.keep = undefined;
+      if (!this.hasPeople(sideNumber(side))) f.keep = undefined;
     });
     // (Compared with what they were told, not with a moment ago: whoever has left is gone by now.)
     if (this.terms() !== this.settledFor) this.unready();
@@ -442,11 +442,11 @@ export class MeleeSeating {
 
   /** Who fights whom, and in what. */
   private terms(): string {
-    return JSON.stringify([this.teamTerms(0), this.fleets[1]?.team]);
+    return JSON.stringify([this.teamTerms(BLUE_TEAM), this.fleets[ORANGE_TEAM]?.team]);
   }
 
   /** What a player of this side says yes to with a ready: who is on which side, what both may spend, their own team's ships, and their mission or goal. */
-  teamTerms(side: number): string {
+  teamTerms(side: Side): string {
     return JSON.stringify([
       this.crowd.map((p) => p.side),
       this.fleets.map((f) => Math.round(f.budget)),

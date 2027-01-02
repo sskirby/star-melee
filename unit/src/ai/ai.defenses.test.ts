@@ -8,6 +8,7 @@ import { ability } from '../../support/helpers.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { guarded } from '../sim/hazards/defenses.set-up.ts';
 import { EIGHT_WAYS, flyUntilFired } from './ai.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 /** The computer's ship, a Nova Ascendant unless told otherwise, close to a platform, with the enemy far away. */
 function besideOne(skill: Skill = 'hard', ship = 'nova_ascendant') {
@@ -45,7 +46,7 @@ for (const [weapon, ship] of [
 
 test("an Easy pilot that holds its fire still fires those lasers at an enemy's platform that it is about to fly into", () => {
   const { w, s, p, pilot } = aboutToHitOne('easy');
-  p.side = 1;
+  p.side = THEIRS;
   w.energyUsed[s.player] = 15; // (three volleys, after which it holds its fire)
   assert.equal(pilot.update().primary, true);
 });

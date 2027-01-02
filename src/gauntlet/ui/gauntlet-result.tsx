@@ -13,6 +13,7 @@ import type { Result } from '../../ui/kit/mode-ui.ts';
 import { crewText, theirColor, pointsText, type Mode } from './run-parts.tsx';
 import { NOT_KEPT, BestRuns } from './run-lists.tsx';
 import { SendRun } from './send-run.tsx';
+import { NO_SIDE } from '../../sim/world/sides.ts';
 
 type GameProps = { g: Game };
 
@@ -39,7 +40,7 @@ export function gauntletResult(g: Game): Result | null {
     title: 'Run over',
     color: g.colors[1],
     sub:
-      (g.resultWorld ?? g.world)?.winner === -1
+      (g.resultWorld ?? g.world)?.winner === NO_SIDE
         ? `You and the ${who} took each other out at ${where}`
         : `The ${who} won at ${where}`,
   };

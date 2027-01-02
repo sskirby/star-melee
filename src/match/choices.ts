@@ -25,6 +25,7 @@ import { isOurs, keep, readKept } from '../browser/storage.ts';
 import type { MeleeChoices, SeatChoice } from '../melee/melee-seating.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { newId } from '../maths/util.ts';
+import { BLUE_TEAM, ORANGE_TEAM } from '../sim/world/sides.ts';
 
 const ARENA_KEY = 'starMelee.arena';
 /** Where the hazard level was kept, before there was more to pick for the arena. */
@@ -236,7 +237,7 @@ const parseColumn = (p: any): Partial<PlayerChoice> => ({
 const parseSeat = (p: any): Partial<SeatChoice> => ({
   ...parsePilot(p),
   ...(Number.isFinite(p?.budget) ? { budget: Math.round(p.budget) } : {}),
-  ...(p?.side === 0 || p?.side === 1 ? { side: p.side } : {}),
+  ...(p?.side === BLUE_TEAM || p?.side === ORANGE_TEAM ? { side: p.side } : {}),
 });
 
 /** The online seat this page last had, for when nothing can be saved. */

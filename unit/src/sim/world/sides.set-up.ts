@@ -2,12 +2,13 @@
 import { Fight } from '../../../../src/sim/fight.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import { byId, put, weightless, seated } from '../arena.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 /** Without gravity, or damage from bumping into things: only weapons hurt. */
 const rules = { ...weightless, collisions: { ...weightless.collisions, minDamageSpeed: Infinity } };
 
 /** Ship 0 points at its ally 250 to its right. Their enemy is far off, straight behind ship 0. */
-export function allies(id: string, sides = [0, 0, 1]) {
+export function allies(id: string, sides = [OURS, OURS, THEIRS]) {
   const w = new Fight(rules, seated([byId(id), byId('bastion_carrier'), byId('bastion_carrier')], { sides }), {
     seed: 2,
   });
@@ -22,7 +23,7 @@ export function allies(id: string, sides = [0, 0, 1]) {
 export function launched(id: string, allied: boolean) {
   const w = new Fight(
     weightless,
-    seated([id, 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, allied ? 0 : 1, 1] }),
+    seated([id, 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [OURS, allied ? OURS : THEIRS, THEIRS] }),
     { seed: 2 },
   );
   const [s, other, far] = w.ships;

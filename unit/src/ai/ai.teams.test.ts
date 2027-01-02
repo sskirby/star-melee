@@ -6,9 +6,10 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { byId, config } from '../sim/arena.ts';
 import { teams } from '../sim/team-fight.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
 
-const teamFight = () => teams([0, 1, 0, 1], [A, B, C, D], [E, D, C, B], config);
+const teamFight = () => teams([OURS, THEIRS, OURS, THEIRS], [A, B, C, D], [E, D, C, B], config);
 
 /** A copy of the fight as it is, sent over, goes on as another copy does, and is the same once it is loaded over again. */
 function assertCopiesAlike(w: Fight, i: number): void {

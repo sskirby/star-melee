@@ -16,6 +16,7 @@ import { equip, fullCrews, peopleOf } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told } from './words.set-up.ts';
 import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -199,7 +200,7 @@ test('one that comes over flies as well as before', () => {
 test('the codes have a seat of their own', () => {
   const c = at({ codes: 1 });
   c.act(0);
-  assert.equal(c.fight!.seats.filter((s) => s.turncoat && s.empty && s.side === 0).length, 1);
+  assert.equal(c.fight!.seats.filter((s) => s.turncoat && s.empty && s.side === OURS).length, 1);
 });
 
 /** The ark's mods as a tweak has them that lets the turncoat codes be called twice. */

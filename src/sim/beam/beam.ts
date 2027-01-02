@@ -31,6 +31,7 @@ import { applyStatus } from '../ship/status.ts';
 import { shootDown } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { chainArc } from './arcs.ts';
+import type { Side } from '../world/sides.ts';
 
 type OnBounce = (angle: Radians, length: number, on: number | null) => void;
 type OnStop = (on: number | null) => void;
@@ -70,7 +71,7 @@ interface Traced {
 }
 
 /** The enemy projectiles a beam can hit. */
-export const hostileProjectiles = (world: World, s: { side: number }): Projectile[] =>
+export const hostileProjectiles = (world: World, s: { side: Side }): Projectile[] =>
   world.projectiles.filter((p) => !isNew(world, p) && isLoose(p) && p.owner.side !== s.side);
 
 /**
@@ -320,7 +321,7 @@ export const lightPasses = (s: Ship): boolean =>
   s.cloak > 0 && abilitiesOfType(s.cfg, 'cloak').some((ab) => ab.beamsPass);
 
 /** Everything in the beam's way, nearest first, with how far down the beam each is met. */
-export function beamHits(world: World, s: { side: number }, ab: BeamSpec, ray: Ray, drawn: number): BeamHit[] {
+export function beamHits(world: World, s: { side: Side }, ab: BeamSpec, ray: Ray, drawn: number): BeamHit[] {
   const hits: BeamHit[] = [];
   const targets: BeamTarget[] = [
     ...world.solidBodies(),
@@ -365,7 +366,7 @@ export function solidBodyBetween(world: World, from: Point, to: Point): boolean 
 }
 
 /** Whose side this is on: an asteroid's is that of the claw that holds it, if any. */
-export function sideOf(t: Projectile | Target | Asteroid): number | undefined {
+export function sideOf(t: Projectile | Target | Asteroid): Side | undefined {
   if (t.kind === 'asteroid') return t.carried?.side;
   return 'side' in t ? t.side : t.owner.side;
 }

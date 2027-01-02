@@ -11,6 +11,7 @@ import { rollMap, type GauntletMap } from '../../../src/gauntlet/gauntlet-map.ts
 import { GauntletRun, type RunConfig } from '../../../src/gauntlet/gauntlet.ts';
 import { resultOf } from '../../../src/fight-setup/teams.ts';
 import type { GauntletConfig, GauntletMission, StopKind } from '../../../src/config/types.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const config = loadConfig(readJson),
   { gauntlet } = config;
@@ -296,7 +297,7 @@ const worldAt = (...args: Parameters<typeof at>) => stopWorld(config.game, at(..
 const bossShip = (boss: GauntletMission) => worldAt('boss', { boss }).ships[1].cfg;
 /** The other side has won a fight of this world. */
 const theyWin = (world: ReturnType<typeof worldAt>) => {
-  world.winner = 1;
+  world.winner = THEIRS;
 };
 
 for (const { id } of gauntlet.missions) {
@@ -463,7 +464,7 @@ for (const [kind, id, boss] of [
     const run = atForTwo(kind, { id: id || 'storm', boss });
     const { ships } = stopWorld(config.game, run.start);
     assert.deepEqual(
-      ships.filter((s) => s.side === 0).map((s) => s.cfg.id),
+      ships.filter((s) => s.side === OURS).map((s) => s.cfg.id),
       [concord.id, talon.id],
     );
   });

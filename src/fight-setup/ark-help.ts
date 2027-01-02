@@ -13,6 +13,7 @@ import type { EveryField, PowerUp, Ship, Transport } from '../sim/world/entities
 import { pointAheadAndLeft, type Point } from '../sim/space/motion.ts';
 import type { CampaignHelp } from '../config/campaign-types.ts';
 import type { ShipConfig } from '../config/types.ts';
+import { OURS } from '../sim/world/sides.ts';
 
 /** What the ark can do, in the order of its keys. */
 export const HELP_KINDS = ['crate', 'volley', 'reserve', 'turncoat'] as const;
@@ -37,8 +38,6 @@ export const withoutCall = (help: ArkHelp, kind: HelpKind): ArkHelp => ({
   calls: Object.fromEntries(HELP_KINDS.map((one) => [one, callsOf(help, one) - (one === kind ? 1 : 0)])),
 });
 
-/** The side that the ark is on. */
-const ARKS = 0;
 /** Where a crate appears, from the middle of the ship it is for: near enough to be drawn in, far enough to be seen coming. */
 const CRATE_AWAY = 150;
 /** The room a crate keeps from the central body. */
@@ -49,7 +48,7 @@ const CRATE_FALL = 5;
 
 /** The ship that help is for: the player's (`seat`, the first at the start of a fight), or while that is lost the next one of its side. */
 const helped = (world: World, seat = 0): Ship | undefined =>
-  [world.ships[seat], ...world.ships].find((s) => s.side === ARKS && s.alive);
+  [world.ships[seat], ...world.ships].find((s) => s.side === OURS && s.alive);
 /** The seat that a ship called early takes, while nobody has it. */
 const spareSeat = (world: World): Ship | undefined =>
   world.ships.find((s) => s.onCall === 'free' && !world.seats[s.player].turncoat);
@@ -58,28 +57,28 @@ const spareSeat = (world: World): Ship | undefined =>
 function target(world: World, s: Ship | undefined): Ship | Transport | undefined {
   const foe = s && world.enemyOf(s);
   if (!s) return undefined;
-  return [...(foe && foe.cloak <= 0 ? [foe] : []), ...world.transports.filter((t) => t.side !== ARKS)].sort(
+  return [...(foe && foe.cloak <= 0 ? [foe] : []), ...world.transports.filter((t) => t.side !== OURS)].sort(
     (a, b) => world.arena.distance(s, a) - world.arena.distance(s, b),
   )[0];
 }
 
 /** The enemy ship that would come over to the ark's side now: the nearest to this one that can be seen, but never the flagship. */
 function turnable(world: World, s: Ship): Ship | undefined {
-  if (turncoatSeat(world, ARKS) < 0) return undefined;
+  if (turncoatSeat(world, OURS) < 0) return undefined;
   const far = (o: Ship) => world.arena.distance(s, o);
   return world.ships
-    .filter((o) => o.alive && o.side !== ARKS && !o.flagship && o.cloak <= 0)
+    .filter((o) => o.alive && o.side !== OURS && !o.flagship && o.cloak <= 0)
     .sort((a, b) => far(a) - far(b))[0];
 }
 
 /** Is there an enemy ship that the codes could work on, now or later in the fight? */
 export const hasTurnable = (world: World): boolean =>
-  turncoatSeat(world, ARKS) >= 0 &&
-  world.ships.some((s) => s.side !== ARKS && ((s.alive && !s.flagship) || shipsToCome(world, s) > 0));
+  turncoatSeat(world, OURS) >= 0 &&
+  world.ships.some((s) => s.side !== OURS && ((s.alive && !s.flagship) || shipsToCome(world, s) > 0));
 
 /** The ship that would come in early, if there is one left in reserve. */
 export function nextInReserve(world: World): ShipConfig | undefined {
-  const seat = world.leaving === ARKS ? undefined : spareSeat(world);
+  const seat = world.leaving === OURS ? undefined : spareSeat(world);
   return seat && shipAfter(world, seat);
 }
 
@@ -98,7 +97,7 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
   if (kind === 'crate') {
     sendCrate(world, ship, help.crate);
     if (help.energy) rechargeArk(world);
-  } else if (kind === 'turncoat') turnCoat(world, turnable(world, ship)!, turncoatSeat(world, ARKS));
+  } else if (kind === 'turncoat') turnCoat(world, turnable(world, ship)!, turncoatSeat(world, OURS));
   else if (kind === 'volley') sendVolley(world, ship, help.volley);
   else callReserve(world);
   return true;
@@ -106,7 +105,7 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
 
 /** All of the ark's ships get a full battery. */
 function rechargeArk(world: World): void {
-  for (const s of world.ships) if (s.alive && s.side === ARKS) s.energy = Math.max(s.energy, s.cfg.energy.max);
+  for (const s of world.ships) if (s.alive && s.side === OURS) s.energy = Math.max(s.energy, s.cfg.energy.max);
 }
 
 /** The ship of the reserve that would come next comes in early, in the spare seat. */
@@ -125,7 +124,7 @@ function callReserve(world: World): void {
 
 /** How many of the ark's own ships have been lost in this fight so far. */
 export function shipsDown(world: World): number {
-  const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
+  const own = partnersOf(world, world.ships.find((s) => s.side === OURS)!);
   const notLost = own.filter((s) => !s.onCall && (s.alive || s.flewOff)).length,
     // (One that has come back was lost all the same.)
     cameBack = world.risen && !own.some((s) => s.returns) ? 1 : 0;
@@ -146,8 +145,8 @@ export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
 /** Is what the ark sent last still under way? A crate, a ship, or shells, which nothing but their look tells from a ship's own. */
 const helpUnderWay = (world: World, help: ArkHelp): boolean =>
   world.powerUps.some((p) => p.alive && p.sent) ||
-  world.ships.some((s) => s.side === ARKS && s.onCall === 'called') ||
-  world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color);
+  world.ships.some((s) => s.side === OURS && s.onCall === 'called') ||
+  world.projectiles.some((p) => p.alive && p.owner.side === OURS && p.color === help.volley.color);
 
 /** A repair crate drifts in ahead of the ship, or to a side of it if the central body or a singularity is there. */
 function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: CampaignHelp['crate']): void {

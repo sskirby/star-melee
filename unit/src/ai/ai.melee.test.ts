@@ -8,6 +8,7 @@ import { fromDegrees, radians } from '../../../src/maths/angles.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 /** What it does with an enemy that can do it no harm (yet) `distance` to its right, and another ship just further off, behind it, with its nose on it. */
 function withASecondEnemy(
@@ -99,10 +100,10 @@ const NOVAS: [string, string, number, string, SecondEnemy | undefined, boolean][
 ];
 
 /** A ship `id` at (0, 1100) facing right, and the others: which ship, on which side, how far off and how many degrees round from its nose. */
-function crowd(id: string, ...others: { id: string; side: number; at: number; degreesOff: number }[]) {
+function crowd(id: string, ...others: { id: string; side: Side; at: number; degreesOff: number }[]) {
   const w = new Fight(
     exact,
-    seated([byId(id), ...others.map((o) => byId(o.id))], { sides: [0, ...others.map((o) => o.side)] }),
+    seated([byId(id), ...others.map((o) => byId(o.id))], { sides: [OURS, ...others.map((o) => o.side)] }),
     { seed: 2 },
   );
   w.time = 10;
@@ -213,8 +214,8 @@ test('the computer judges a beam that tracks by the shield of the ship it would 
   const burns = (shielded: number) => {
     const { w, s, rest } = crowd(
       'concord_explorer',
-      { id: 'dominion_wedge', side: 1, at: 200, degreesOff: 80 },
-      { id: 'dominion_wedge', side: 1, at: 300, degreesOff: 5 },
+      { id: 'dominion_wedge', side: THEIRS, at: 200, degreesOff: 80 },
+      { id: 'dominion_wedge', side: THEIRS, at: 300, degreesOff: 5 },
     );
     rest[shielded].shield = 3;
     return new AIPilot(w, s).think().primary;
@@ -229,8 +230,8 @@ test('the computer does not shield against a beam that tracks somebody else', ()
       rest: [scythe],
     } = crowd(
       'concord_explorer',
-      { id: 'tomb_scythe', side: 1, at: 300, degreesOff: 14 },
-      { id: 'dominion_wedge', side: 1, at: friendAt, degreesOff: -14 },
+      { id: 'tomb_scythe', side: THEIRS, at: 300, degreesOff: 14 },
+      { id: 'dominion_wedge', side: THEIRS, at: friendAt, degreesOff: -14 },
     );
     return new AIPilot(w, scythe).think().secondary;
   };

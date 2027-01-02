@@ -7,12 +7,13 @@ import { endAll } from '../ship/hull.ts';
 import { makeShip } from '../ship/new-ship.ts';
 import { dropFriends } from '../drone/drone.ts';
 import { everyCargo } from '../claw/cargo.ts';
+import type { Side } from '../world/sides.ts';
 
 /** The colour of the flash. */
 const COLOR = '#ffd27a';
 
 /** The seat for one that comes over to this side, while nobody has it. */
-export const turncoatSeat = (world: World, side: number): number =>
+export const turncoatSeat = (world: World, side: Side): number =>
   world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
 
 /** This ship fights for the other side from now on, whose `seat` it takes. */
@@ -57,7 +58,7 @@ function shedAll(s: Ship): void {
 }
 
 /** The asteroids and power-ups on the ship's own chain come over to `side` with it. */
-function bringCargo(world: World, s: Ship, side: number): void {
+function bringCargo(world: World, s: Ship, side: Side): void {
   for (const c of everyCargo(world))
     if (c.carried && world.projectiles.some((p) => p.id === c.carried!.by && p.owner === s)) c.carried.side = side;
 }

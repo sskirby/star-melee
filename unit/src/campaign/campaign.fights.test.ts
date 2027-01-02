@@ -21,6 +21,7 @@ import {
   there,
   turnNews,
 } from './campaign.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 /** A fight against two guards, with the second ship of the fleet down to 5 crew. */
 function fighting() {
@@ -245,11 +246,11 @@ test('crew taken from others goes to the ark if the ship has no place for them',
 
 test('ships that come from reserve have the crew they had left too', () => {
   const fleet = [swarm, { ...raider, aboard: 3 }],
-    w = new Fight(calm, seated([swarm, swarm], { sides: [0, 1] }), { seed: 1, teamFleets: [fleet, [swarm]] });
-  assert.deepEqual([crewLeft(w, 0), crewLeft(w, 1)], [[8, 3], [8]], 'nobody has flown but the first');
+    w = new Fight(calm, seated([swarm, swarm], { sides: [OURS, THEIRS] }), { seed: 1, teamFleets: [fleet, [swarm]] });
+  assert.deepEqual([crewLeft(w, OURS), crewLeft(w, THEIRS)], [[8, 3], [8]], 'nobody has flown but the first');
   destroy(w, w.ships[0]);
-  assert.deepEqual(crewLeft(w, 0), [0, 3], 'the next is still on its way');
+  assert.deepEqual(crewLeft(w, OURS), [0, 3], 'the next is still on its way');
   run(w, calm.match.gate.waitSeconds + 0.5);
   assert.deepEqual([w.ships[0].cfg.id, w.ships[0].crew, w.ships[0].crewMax], ['chrome_raider', 3, 12]);
-  assert.deepEqual(crewLeft(w, 0), [0, 3]);
+  assert.deepEqual(crewLeft(w, OURS), [0, 3]);
 });

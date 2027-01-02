@@ -94,6 +94,7 @@ import { canHold } from './channel.ts';
 import { hasOwnLead } from './projectile.ts';
 import { facingAfter } from './teleport.ts';
 import { RULES } from './rules.ts';
+import { type Side, sideNumber } from '../sim/world/sides.ts';
 
 // Distances are in arena units, times in seconds.
 
@@ -230,8 +231,8 @@ export type PilotMemory = Pick<
 /** What can be bumped into, besides rocks and the bodies that pull. */
 type Structure = ReturnType<typeof structures>[number];
 
-/** A rock is nobody's. */
-const NOBODY = -2;
+/** The side of a rock, which is none of those in the fight, and not that of a mine either. */
+const ROCKS_SIDE = sideNumber(-2);
 
 export class AIPilot {
   world: World;
@@ -538,7 +539,7 @@ export class AIPilot {
       far = (from: Point, { asteroid: rock }: Incoming) => w.arena.distance(from, rock),
       others = w.ships.filter((one) => one !== s && one.alive && one.side === s.side);
     const next = rocks.find((one) => !others.some((o) => far(o, one) < far(s, one))) ?? rocks[0];
-    return next ? standIn(s, next.asteroid, NOBODY, courseOf(next.asteroid), speedOf(next.asteroid)) : null;
+    return next ? standIn(s, next.asteroid, ROCKS_SIDE, courseOf(next.asteroid), speedOf(next.asteroid)) : null;
   }
 
   /**
@@ -1282,7 +1283,7 @@ function preferStrongerBurn(s: Ship, out: Input): void {
 function standIn(
   someone: Ship,
   { id, x, y, vx, vy, r, hp, maxHp }: Transport | Asteroid,
-  side: number,
+  side: Side,
   angle: Radians,
   maxSpeed: number,
 ): Ship {

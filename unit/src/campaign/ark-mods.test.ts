@@ -46,6 +46,7 @@ import type { FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -549,7 +550,7 @@ test('main guns hit half again as hard from their second level on', () => {
 });
 
 test('a seat is kept for each ship that a scramble may send', () => {
-  const kept = (scramble: number) => helpWith({ scramble }).seats.filter((s) => s.empty && !s.side).length;
+  const kept = (scramble: number) => helpWith({ scramble }).seats.filter((s) => s.empty && s.side === OURS).length;
   assert.deepEqual([kept(1), kept(2)], [1, 2]);
 });
 
@@ -571,7 +572,7 @@ test('with the best launch bays the next ship comes in as soon as its gate is op
 });
 
 test('that is so for a ship that is called, too', () => {
-  const called = helpWith({ scramble: 3 }).seats.find((s) => s.empty && !s.side)!;
+  const called = helpWith({ scramble: 3 }).seats.find((s) => s.empty && s.side === OURS)!;
   assert.equal(called.guardSeconds, 5);
 });
 

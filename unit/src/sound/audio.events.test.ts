@@ -31,6 +31,7 @@ import type { SimEvent } from '../../../src/sim/world/world.ts';
 import type { Drone, Hazard } from '../../../src/sim/world/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../../../src/config/types.ts';
 import type { Voice } from '../../../src/config/sound-recipe.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const { sound: shipped } = loadConfig(readJson);
 
@@ -154,7 +155,7 @@ test('each kind of event plays its sound', () => {
       [{ type: 'bump', ...at, speed: 300 }, ['bump']],
       [{ type: 'bump', ...at, speed: 1 }, []], // too soft to hear
     ],
-    over: [[{ type: 'over', winner: 0 }, []]], // the game says how it ended for the players here: `result`
+    over: [[{ type: 'over', winner: OURS }, []]], // the game says how it ended for the players here: `result`
   };
   for (const [type, list] of Object.entries(cases)) {
     for (const [event, want] of list) {

@@ -1,7 +1,7 @@
 // Fights that are won by lasting (src/sim/missions/hold-out.ts): ships that keep coming in through gates, the clock, and who has won.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { starters } from '../../../../src/sim/world/sides.ts';
+import { OURS, starters, THEIRS } from '../../../../src/sim/world/sides.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, eventsOf, run, seated, unhurt, weightless, lose, playOut } from '../arena.ts';
 import { near } from '../../../support/helpers.ts';
@@ -50,21 +50,21 @@ test('ships come in through gates, each at its own time', () => {
  * theirs were there than ever before, and how many.
  */
 function reinforcements(extra: number): [number, number][] {
-  const SIX = [0, 0, 0, 1, 1, 1],
+  const SIX = [OURS, OURS, OURS, THEIRS, THEIRS, THEIRS],
     arrivals = [0, 0, 0, 0, 6, 12],
     teamFleets = [[A, A, A], [A, B, C, A].slice(0, 3 + extra)],
     came: [number, number][] = [];
   const w = new Fight(weightless, seated(starters(teamFleets, SIX), { sides: SIX, arrivals }), {
     seed: 2,
     teamFleets,
-    holdOut: { side: 0, seconds: 30 },
+    holdOut: { side: OURS, seconds: 30 },
   });
   unhurt(w.ships);
   run(w, 1);
   lose(w, 3);
   for (let there = 0; w.time < 20; ) {
     run(w, 0.1);
-    const now = w.ships.filter((s) => s.side === 1 && s.alive).length;
+    const now = w.ships.filter((s) => s.side === THEIRS && s.alive).length;
     if (now > there) came.push([Math.round(w.time), now]);
     there = now;
   }
@@ -116,7 +116,7 @@ test('a fight that lasted until the time was up is won', () => {
 test("either side can be the one that has to last, with more ships of the other's still to come", () => {
   const w = new Fight(weightless, seated([A, A], { reserves: [[A], []] }), {
     seed: 2,
-    holdOut: { side: 1, seconds: 2 },
+    holdOut: { side: THEIRS, seconds: 2 },
   });
   unhurt(w.ships);
   run(w, 2.1);

@@ -16,13 +16,14 @@ import { teamFits } from '../../../src/fight-setup/teams.ts';
 import { ships } from '../sim/arena.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
+import { BLUE_TEAM, ORANGE_TEAM, type Side } from '../../../src/sim/world/sides.ts';
 
 const shipped = loadConfig(readJson),
   rules = shipped.teams,
   usual = rules.defaultBudget;
-const person = (side?: number) => ({ human: true, side }),
-  computer = (side?: number) => ({ human: false, side });
-const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => {
+const person = (side?: Side) => ({ human: true, side }),
+  computer = (side?: Side) => ({ human: false, side });
+const sided = (together: boolean, ...crowd: { human: boolean; side?: Side }[]) => {
   takeSides(crowd, together);
   return crowd.map((p) => p.side);
 };
@@ -32,7 +33,7 @@ test('at one keyboard people start as partners, against the computers', () => {
   assert.deepEqual(sided(true, person(), computer(), computer()), [0, 1, 0]);
   assert.deepEqual(sided(true, person(), person()), [0, 1], 'but not with nobody to fight');
   assert.deepEqual(
-    sided(true, person(1), person(), computer(0)),
+    sided(true, person(ORANGE_TEAM), person(), computer(BLUE_TEAM)),
     [1, 1, 0],
     'the second comes to the first, wherever they are',
   );
@@ -40,41 +41,48 @@ test('at one keyboard people start as partners, against the computers', () => {
 
 test('online whoever comes joins the smaller team', () => {
   assert.deepEqual(sided(false, person(), person(), person(), person()), [0, 1, 0, 1]);
-  assert.deepEqual(sided(false, person(1), person(1), person()), [1, 1, 0]);
+  assert.deepEqual(sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM), person()), [1, 1, 0]);
 });
 
 test('sides that people chose stay as they are, however uneven, unless one is empty', () => {
-  assert.deepEqual(sided(false, person(0), person(0), person(0), computer(1)), [0, 0, 0, 1]);
-  assert.deepEqual(sided(true, person(1), computer(1), computer(1)), [1, 1, 0], 'a computer goes');
-  assert.deepEqual(sided(false, person(1), person(1)), [1, 0], 'or the last to come');
-  assert.deepEqual(sided(false, person(1)), [1], 'nobody goes with nobody else there');
+  assert.deepEqual(
+    sided(false, person(BLUE_TEAM), person(BLUE_TEAM), person(BLUE_TEAM), computer(ORANGE_TEAM)),
+    [0, 0, 0, 1],
+  );
+  assert.deepEqual(
+    sided(true, person(ORANGE_TEAM), computer(ORANGE_TEAM), computer(ORANGE_TEAM)),
+    [1, 1, 0],
+    'a computer goes',
+  );
+  assert.deepEqual(sided(false, person(ORANGE_TEAM), person(ORANGE_TEAM)), [1, 0], 'or the last to come');
+  assert.deepEqual(sided(false, person(ORANGE_TEAM)), [1], 'nobody goes with nobody else there');
 });
 
 test('a computer makes way when a second person at the keyboard leaves its team two short', () => {
-  assert.deepEqual(sided(true, person(0), person(), computer(0), computer(1)), [0, 0, 1, 1]);
+  assert.deepEqual(sided(true, person(BLUE_TEAM), person(), computer(BLUE_TEAM), computer(ORANGE_TEAM)), [0, 0, 1, 1]);
 });
 
 test('both teams have what the larger one would have without teams', () => {
-  const crowd = [person(0), computer(1), computer(1), computer(1)];
+  const crowd = [person(BLUE_TEAM), computer(ORANGE_TEAM), computer(ORANGE_TEAM), computer(ORANGE_TEAM)];
   assert.deepEqual(
-    [0, 1].map((side) => sideBudget(crowd, side, 0, rules)),
+    [BLUE_TEAM, ORANGE_TEAM].map((side) => sideBudget(crowd, side, 0, rules)),
     [Math.min(rules.maxBudget, 3 * usual), Math.min(rules.maxBudget, 3 * usual)],
   );
 });
 
 test("a team's budget is raised or lowered by hand within the limits, which leave enough for a ship each", () => {
-  const two = [person(0), computer(1), computer(1)];
-  assert.equal(sideBudget(two, 0, 10, rules), 2 * usual + 10);
-  assert.equal(sideBudget(two, 0, 1e6, rules), rules.maxBudget);
+  const two = [person(BLUE_TEAM), computer(ORANGE_TEAM), computer(ORANGE_TEAM)];
+  assert.equal(sideBudget(two, BLUE_TEAM, 10, rules), 2 * usual + 10);
+  assert.equal(sideBudget(two, BLUE_TEAM, 1e6, rules), rules.maxBudget);
   assert.deepEqual(
-    [0, 1].map((side) => sideBudget(two, side, -1e6, rules)),
+    [BLUE_TEAM, ORANGE_TEAM].map((side) => sideBudget(two, side, -1e6, rules)),
     [rules.minBudget, 2 * rules.minBudget],
   );
 });
 
 /** Three against one, with the fleets that the teams are first given. */
 function threeAgainstOne() {
-  const crowd = [person(0), computer(0), computer(0), computer(1)],
+  const crowd = [person(BLUE_TEAM), computer(BLUE_TEAM), computer(BLUE_TEAM), computer(ORANGE_TEAM)],
     none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 }));
   return { crowd, start: fitFleets(none, crowd, ships, rules) };
 }

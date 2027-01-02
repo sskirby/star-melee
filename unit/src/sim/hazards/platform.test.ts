@@ -30,6 +30,7 @@ import { ability, near, readJson } from '../../../support/helpers.ts';
 import type { Platform, Projectile, Ship } from '../../../../src/sim/world/entities.ts';
 import type { BeamAbility, ChannelAbility, Input, ShipConfig, Slot } from '../../../../src/config/types.ts';
 import { guarded } from './platform.set-up.ts';
+import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -57,7 +58,7 @@ const clawSlot = (s: Ship): Slot =>
 test('platforms are spread round the planet and circle it at their height', () => {
   const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
       seed: 2,
-      platforms: { side: 1, count: 2, spec: { ...shipped, damage: 0 } },
+      platforms: { side: THEIRS, count: 2, spec: { ...shipped, damage: 0 } },
     }),
     [p, q] = w.platforms;
   const from = p.orbit,
@@ -74,7 +75,7 @@ function amongAsteroids(count: number, asteroidsAt: number[], { r = 40, time = 0
     out = w.centralBody.r + shipped.height;
   for (const at of asteroidsAt) stillAsteroid(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
   w.time = time;
-  placePlatforms(w, { side: 1, count, spec: shipped }, () => 0);
+  placePlatforms(w, { side: THEIRS, count, spec: shipped }, () => 0);
   return {
     w,
     touching: w.platforms.filter((p) => w.asteroids.some((a) => w.arena.touching(p, a))).length,
@@ -301,7 +302,7 @@ for (const [what, id] of [
   });
 
 /** A nova bomb that has flown by 150 from the hull of a platform of this side, and what that cost the platform. */
-function bombPast(platformSide: number) {
+function bombPast(platformSide: Side) {
   const { w, s, p } = guarded({ a: byId('nova_ascendant'), spec: { damage: 0 } });
   p.side = platformSide;
   Object.assign(s, { x: p.x - 200, y: p.y + p.r + 150, angle: radians(0) });
@@ -312,7 +313,7 @@ function bombPast(platformSide: number) {
 }
 
 test('a nova bomb that passes near an enemy platform goes off and hurts it', () => {
-  const { bomb, hurt } = bombPast(1);
+  const { bomb, hurt } = bombPast(THEIRS);
   assert.deepEqual(
     [bomb.alive, hurt],
     [false, ability(byId('nova_ascendant'), 'secondary', 'projectile').explode!.damage],
@@ -320,7 +321,7 @@ test('a nova bomb that passes near an enemy platform goes off and hurts it', () 
 });
 
 test('a nova bomb flies on past a platform of its own side', () => {
-  const { bomb, hurt } = bombPast(0);
+  const { bomb, hurt } = bombPast(OURS);
   assert.deepEqual([bomb.alive, hurt], [true, 0]);
 });
 
@@ -413,14 +414,14 @@ test('a fight is won while platforms are left, and they stand down', () => {
 });
 
 /** A ship flown into a platform that does no damage of its own, and the platform and where that was. */
-function flownInto(id: string, side: number) {
+function flownInto(id: string, seat: number) {
   const { w, p } = guarded({ a: byId(id), b: byId(id), spec: { damage: 0 } }),
-    s = w.ships[side],
+    s = w.ships[seat],
     { x, y } = p,
     keys = id === 'chrome_raider' ? {} : { primary: true, secondary: true };
   put(s, p.x + 100, p.y, { vx: -300, angle: radians(Math.PI), energy: s.cfg.energy.max });
-  w.ships[1 - side].x = -1500;
-  run(w, 0.6, side ? [{}, keys] : [keys]);
+  w.ships[1 - seat].x = -1500;
+  run(w, 0.6, seat ? [{}, keys] : [keys]);
   return { w, s, p, was: [x, y] };
 }
 const RAMS = [
@@ -466,7 +467,7 @@ function platformAndAsteroid() {
   const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
       [byId('red_marlin'), byId('chrome_raider')],
-      { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } },
+      { seed: 2, platforms: { side: THEIRS, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } },
     ),
     [p] = w.platforms,
     [asteroid] = w.asteroids;
@@ -609,10 +610,10 @@ test('its beam starts at the gun, with a flash, wherever the ships are', () => {
 /** Whether the gate that the next ship of a beaten one comes through opens on a platform, in a sky full of them. */
 function gateOnPlatform(seed: number): boolean {
   const spec = { ...shipped, orbitSpeed: degrees(0), radius: 100, height: 700 },
-    w = new Fight(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [0, 1] }), {
+    w = new Fight(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [OURS, THEIRS] }), {
       seed,
       teamFleets: [[byId('iron_swarm'), byId('iron_swarm')], [byId('chrome_raider')]],
-      platforms: { side: 1, count: 30, spec },
+      platforms: { side: THEIRS, count: 30, spec },
     });
   destroy(w, w.ships[0]);
   until(w, () => w.gates.length > 0, 5);

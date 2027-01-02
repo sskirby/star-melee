@@ -24,7 +24,7 @@ import { approach, clamp01, drain, flicker, wave } from '../../maths/curves.ts';
 import { speedOf } from '../../sim/space/motion.ts';
 import { Emission } from '../emission.ts';
 import { freeTree } from '../dispose.ts';
-import { DIAMONDS } from '../../sim/world/sides.ts';
+import { ORANGE_TEAM } from '../../sim/world/sides.ts';
 import { marksShown, settings } from '../../settings/settings.ts';
 import type { Ship, World } from '../../sim/world/world.ts';
 import type { Color } from '../../config/types.ts';
@@ -196,7 +196,7 @@ export class ShipView implements EntityView<Ship> {
     this.host = host;
     const model = host.shipYard.take(e.cfg) as ShipParts;
     const r = host.game.render,
-      shape = ringShape(e.cfg.flagship?.size ?? e.r, host.teamed && e.side === DIAMONDS);
+      shape = ringShape(e.cfg.flagship?.size ?? e.r, host.teamed && e.side === ORANGE_TEAM);
     if (r.showPlayerRings) {
       model.ring = playerRing(shape, host.colors[e.player] ?? '#ffffff');
       model.root.add(model.ring);

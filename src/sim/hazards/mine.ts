@@ -16,6 +16,7 @@ import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { placeInOrbit } from './launch.ts';
+import { NO_SIDE } from '../world/sides.ts';
 
 /** How far a mine may be from its even place on the way round, as a share of the gap between two. */
 const UNEVEN = 0.35;
@@ -39,7 +40,7 @@ function newMine(world: World, spec: MineConfig, orbit: Radians, out: number): M
   const m: EveryField<Mine> = {
     id: world.nextId++,
     kind: 'mine',
-    side: NOBODY,
+    side: NO_SIDE,
     spec,
     orbit,
     out,
@@ -137,6 +138,3 @@ function lightMinesNear(world: World, m: Mine): void {
   for (const other of world.mines)
     if (other.alive && isWhole(other) && other.fuse <= 0 && inBlast(world, m, other)) other.fuse = m.spec.fuseSeconds;
 }
-
-/** The side of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy. */
-export const NOBODY = -1;

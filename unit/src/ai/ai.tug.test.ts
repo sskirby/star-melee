@@ -10,6 +10,7 @@ import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
 import { fight, towedByEnemy } from '../sim/missions/tug.set-up.ts';
+import { otherSide, OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -90,7 +91,7 @@ function towsHomeRound(cfg: ShipConfig, up: number): number | null {
     [s] = w.ships,
     pilot = new AIPilot(w, s, 'normal'),
     body = w.centralBody;
-  const side = Math.sign(w.arena.dx(goalOf(w, 0)!, body));
+  const side = Math.sign(w.arena.dx(goalOf(w, OURS)!, body));
   put(w.wreck, side * (body.r + 500), up);
   put(s, w.wreck.x + side * 100, w.wreck.y);
   for (let i = 0; !w.over && i < 90 / w.dt; i++) w.step([pilot.update()]);
@@ -114,11 +115,11 @@ function towAlone(w: ReturnType<typeof fight>, pilot: AIPilot, done: () => boole
 }
 
 /** Which side the wreck counts for when a computer of `side` tows it from this far short of the others' gate, drifting so. */
-function towedPastTheirGate(side: number, y: number, [vx, vy]: [number, number]): number | null {
+function towedPastTheirGate(side: Side, y: number, [vx, vy]: [number, number]): number | null {
   const w = fight({ rules: calm }),
     s = w.ships[side * 2],
     pilot = new AIPilot(w, s, 'normal'),
-    bad = goalOf(w, 1 - side)!,
+    bad = goalOf(w, otherSide(side))!,
     out = Math.sign(w.arena.dx(w.centralBody, bad));
   for (const one of w.ships) w.arena.place(one, 0, 1200);
   w.arena.place(w.wreck, bad.x - out * 700, y);
@@ -135,7 +136,7 @@ const PAST_THEIR_GATE: [string, number, [number, number]][] = [
   ['which the wreck drifts to from above', -450, [130, 130]],
 ];
 
-for (const side of [0, 1])
+for (const side of [OURS, THEIRS])
   for (const [what, y, drift] of PAST_THEIR_GATE) {
     test(`a computer of side ${side} doesn't tow the wreck through the gate of the others, ${what}`, () => {
       assert.equal(towedPastTheirGate(side, y, drift), side);
@@ -143,7 +144,7 @@ for (const side of [0, 1])
   }
 
 /** How long it takes a computer to tow the wreck home, from so far beside the gate of `side`, and at what speed away from the middle. */
-function secondsHome(side: number, [out, y]: [number, number], speed = 0): number {
+function secondsHome(side: Side, [out, y]: [number, number], speed = 0): number {
   const w = fight({ rules: calm }),
     [s] = w.ships,
     pilot = new AIPilot(w, s, 'normal'),
@@ -164,7 +165,7 @@ for (const [out, y, speed] of [
   [-600, 40, 250],
 ]) {
   test(`a computer brings the wreck straight home when it nears the gate at ${speed}`, () => {
-    const seconds = secondsHome(0, [out, y], speed);
+    const seconds = secondsHome(OURS, [out, y], speed);
     assert.ok(seconds < 6, `${seconds}`);
   });
 }
@@ -180,7 +181,7 @@ test('a computer brings the wreck straight home from close to the gate of the ot
     [-180, 180],
     [-180, -180],
   ];
-  const times = beside.map((from) => secondsHome(1, from));
+  const times = beside.map((from) => secondsHome(THEIRS, from));
   assert.ok(
     times.every((t) => t < 25) && times.reduce((a, b) => a + b) / times.length < 12,
     times.map((t) => t.toFixed(1)).join(' '),

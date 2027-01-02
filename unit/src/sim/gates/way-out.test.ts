@@ -12,6 +12,7 @@ import type { Fight } from '../../../../src/sim/fight.ts';
 import { byId, calm, destroy, eventsOf, run, playOut } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { fight, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -24,8 +25,8 @@ const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 /** The way out has just been called, round a planet with a belt of mines. `far`: how far from the gate something is. */
 function called(seed: number) {
   const w = fight({ seed, mines: { count: 16, spec: campaign.mines } }, calm);
-  assert.ok(callWayOut(w, 0));
-  const gate = wayOutOf(w, 0)!;
+  assert.ok(callWayOut(w, OURS));
+  const gate = wayOutOf(w, OURS)!;
   return { w, gate, far: (at: { x: number; y: number }) => w.arena.distance(gate, at) };
 }
 
@@ -55,7 +56,7 @@ test("a gate doesn't open at the enemy", () => {
 });
 
 test('the way out can be called only once', () => {
-  for (const seed of SEEDS) assert.ok(!callWayOut(called(seed).w, 0), `seed ${seed}`);
+  for (const seed of SEEDS) assert.ok(!callWayOut(called(seed).w, OURS), `seed ${seed}`);
 });
 
 test('nobody comes in to take the place of a ship that got away', () => {
@@ -66,12 +67,12 @@ test('nobody comes in to take the place of a ship that got away', () => {
 
 test('once all ships are away, the others have won', () => {
   const w = fightLeft();
-  assert.deepEqual([w.over, w.winner, w.decided, wayOutOf(w, 0)], [true, 1, false, undefined]);
+  assert.deepEqual([w.over, w.winner, w.decided, wayOutOf(w, OURS)], [true, 1, false, undefined]);
 });
 
 test('a gate that is opening closes again once the way out is called', () => {
   const { w } = nextArriving();
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   const [gate] = w.gates.filter((g) => !g.exit),
     before = gate.t;
   run(w, 0.1);
@@ -120,7 +121,7 @@ const MIXED: ShipConfig[][] = [
 ];
 
 test('nothing is won over a convoy that got no harm, by beating the others after getting away', () => {
-  const w = openWayOut(fight({ convoy: { side: 1, count: 3, spec: campaign.convoys }, teamFleets: MIXED }));
+  const w = openWayOut(fight({ convoy: { side: THEIRS, count: 3, spec: campaign.convoys }, teamFleets: MIXED }));
   into(w, ...w.ships.slice(0, 2));
   run(w, 0.05);
   destroy(w, ...w.ships.slice(2));
@@ -146,8 +147,8 @@ function calledAway(seed: number) {
     const at = w.arena.pointFrom(a, w.arena.bearing(w.centralBody, a), 500 + i * 60);
     w.arena.place(s, at.x, at.y);
   });
-  callWayOut(w, 0);
-  return { w, a, gate: wayOutOf(w, 0)! };
+  callWayOut(w, OURS);
+  return { w, a, gate: wayOutOf(w, OURS)! };
 }
 const FORTY_SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
@@ -175,8 +176,8 @@ test('the gate keeps clear of the ship in a small arena', () => {
   Object.assign(rules.arena, { width: 2400, height: 1200 });
   for (const seed of FORTY_SEEDS) {
     const w = fight({ seed }, rules);
-    callWayOut(w, 0);
-    assert.ok(w.arena.distance(wayOutOf(w, 0)!, w.ships[0]) > 600, `seed ${seed}`);
+    callWayOut(w, OURS);
+    assert.ok(w.arena.distance(wayOutOf(w, OURS)!, w.ships[0]) > 600, `seed ${seed}`);
   }
 });
 
@@ -192,8 +193,8 @@ test('the gate keeps out of the belt of mines, though the enemy is behind a ship
       back = round(w, i, 1700);
     w.arena.place(w.ships[0], at.x, at.y);
     for (const s of w.ships.slice(2)) w.arena.place(s, back.x, back.y);
-    callWayOut(w, 0);
-    const far = w.arena.distance(wayOutOf(w, 0)!, w.centralBody);
+    callWayOut(w, OURS);
+    const far = w.arena.distance(wayOutOf(w, OURS)!, w.centralBody);
     for (const m of w.mines) assert.ok(far - w.arena.distance(m, w.centralBody) > m.spec.trigger, `${i}`);
   }
 });
@@ -245,8 +246,8 @@ test('people out in drones go home with the ship that leaves', () => {
   sendOutCrew(w);
   const out = w.drones.filter((d) => d.owner === a).reduce((n, d) => n + d.crew, 0);
   assert.ok(out > 0 && a.crew < CARRIER.crew);
-  callWayOut(w, 0);
-  wayOutOf(w, 0)!.t = 0;
+  callWayOut(w, OURS);
+  wayOutOf(w, OURS)!.t = 0;
   into(w, a);
   run(w, 0.05);
   assert.deepEqual([a.flewOff, a.crew], [true, CARRIER.crew]);
@@ -255,22 +256,22 @@ test('people out in drones go home with the ship that leaves', () => {
 test('a fight that is decided can not be left any more', () => {
   const w = fight();
   w.endTimer = 1;
-  assert.ok(!callWayOut(w, 0));
+  assert.ok(!callWayOut(w, OURS));
 });
 
 test('a side without a ship there can not leave', () => {
   const w = fight();
   for (const s of w.ships.slice(0, 2)) s.alive = false;
-  assert.ok(!callWayOut(w, 0));
+  assert.ok(!callWayOut(w, OURS));
 });
 
 test('a fight with no way out can not be left', () => {
-  assert.ok(!callWayOut(fight({ wayOut: undefined }), 0));
+  assert.ok(!callWayOut(fight({ wayOut: undefined }), OURS));
 });
 
 /** A fight to hold out in, our first ship gone through the way out, and the second too unless it is to `stay`: held and winner. */
 function holdingOut(stay: boolean) {
-  const w = openWayOut(fight({ holdOut: { side: 0, seconds: openSeconds + 1 } })),
+  const w = openWayOut(fight({ holdOut: { side: OURS, seconds: openSeconds + 1 } })),
     [a, b] = w.ships;
   into(w, a);
   if (!stay) into(w, b);
@@ -289,7 +290,7 @@ test('somebody who stays holds out, also for those who are away', () => {
 
 // (Nobody else is there: only lasting wins.)
 test('getting away from a fight that goes on to the end wins nothing', () => {
-  const w = fight({ holdOut: { side: 0, seconds: 60, toTheEnd: true }, teamFleets: MIXED });
+  const w = fight({ holdOut: { side: OURS, seconds: 60, toTheEnd: true }, teamFleets: MIXED });
   for (const s of w.ships.slice(2)) s.alive = false;
   openWayOut(w);
   into(w, ...w.ships.slice(0, 2));
@@ -298,7 +299,7 @@ test('getting away from a fight that goes on to the end wins nothing', () => {
 });
 
 test('whoever leaves a convoy has not stopped it, and has lost', () => {
-  const w = openWayOut(fight({ convoy: { side: 1, count: 3, spec: campaign.convoys } }));
+  const w = openWayOut(fight({ convoy: { side: THEIRS, count: 3, spec: campaign.convoys } }));
   into(w, ...w.ships.slice(0, 2));
   playOut(w);
   assert.deepEqual([w.over, w.decided, w.winner, w.convoys[0].caught], [true, false, 1, 0]);

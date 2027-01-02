@@ -13,6 +13,7 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { ControlsConfig, PlayerKeys } from '../../src/config/types.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -258,7 +259,7 @@ test('a second call can bring a second ship of the reserve', async () => {
     assert.match(p.text('btn-help-reserve'), /^Send in /, `${left} calls left`);
     p.press('Digit3');
     run(world, 5);
-    assert.equal(world.ships.filter((s) => !s.side && s.alive).length, 4 - left);
+    assert.equal(world.ships.filter((s) => s.side === OURS && s.alive).length, 4 - left);
   }
   assert.ok(!p.shows('btn-ark'));
 });
@@ -323,7 +324,7 @@ test('a replay of a fight that the crew flew has the crate it called for, seen b
 
 /** The third ship of our side is a rebel's, who has no other, and was lost this moment. */
 function rebelJustLost(world: Fight): void {
-  const rebel = world.ships.find((s) => s.side === 0 && s.player === 2)!;
+  const rebel = world.ships.find((s) => s.side === OURS && s.player === 2)!;
   world.fleets[rebel.player] = [rebel.cfg];
   Object.assign(rebel, { alive: false, nth: 0, lostFor: 0 });
 }
@@ -524,7 +525,7 @@ test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing'
 
 /** How many shells of a volley from our ark are in the air. */
 const shellsOfOurVolleys = (world: Fight) =>
-  world.projectiles.filter((s) => s.alive && s.owner.side === 0 && s.color === help.volley.color).length;
+  world.projectiles.filter((s) => s.alive && s.owner.side === OURS && s.color === help.volley.color).length;
 
 test('the best main guns fire by themselves for each ship that is lost, on top of what is called', async () => {
   const { p, world } = await flown({ fleet: 5, mods: { bays: 1, guns: 3 }, safe: false });

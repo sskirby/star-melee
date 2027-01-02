@@ -7,6 +7,7 @@ import { weightless, byId, duel, run, hold, seated, put, crewLost, useAgain, sti
 import { Fight } from '../../../../src/sim/fight.ts';
 import { courseOf } from '../../../../src/sim/space/motion.ts';
 import { normAngle, radians } from '../../../../src/maths/angles.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 test('a decoy draws an enemy torpedo away from the ship', () => {
   const { w, s, t } = duel('red_marlin', 'talon_interceptor');
@@ -125,7 +126,7 @@ test("an enemy that is cloaked beside a seeker draws it less than another's deco
 test("between two ships with decoys on each other's side, a seeker keeps to one decoy", () => {
   const w = new Fight(
     weightless,
-    seated([byId('bastion_carrier'), byId('red_marlin'), byId('red_marlin')], { sides: [0, 1, 1] }),
+    seated([byId('bastion_carrier'), byId('red_marlin'), byId('red_marlin')], { sides: [OURS, THEIRS, THEIRS] }),
     { seed: 2 },
   );
   const [s, a, b] = w.ships;
@@ -141,7 +142,7 @@ test("between two ships with decoys on each other's side, a seeker keeps to one 
 test('a knife strikes an enemy in reach though a nearer one has a decoy out', () => {
   const w = new Fight(
     weightless,
-    seated([byId('polite_disagreement'), byId('red_marlin'), byId('iron_swarm')], { sides: [0, 1, 1] }),
+    seated([byId('polite_disagreement'), byId('red_marlin'), byId('iron_swarm')], { sides: [OURS, THEIRS, THEIRS] }),
     { seed: 2 },
   );
   const [s, marlin, other] = w.ships;

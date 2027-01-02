@@ -11,16 +11,17 @@ import type {
 } from '../../config/mission-types.ts';
 import type { Ward } from './entities.ts';
 import type { Theme } from './theme.ts';
+import type { Side } from './sides.ts';
 
 /** The side that lies in wait. */
 export interface AmbushPlan {
-  side: number;
+  side: Side;
   spec: AmbushConfig;
 }
 
 /** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-fight.ts). */
 export interface ConvoyPlan {
-  side: number;
+  side: Side;
   count: number;
   spec: ConvoyConfig;
   wins?: number;
@@ -28,7 +29,7 @@ export interface ConvoyPlan {
 
 /** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. `exit`: when the time is up its way out opens (WorldOptions.wayOut), which it still has to reach. */
 export interface HoldOut {
-  side: number;
+  side: Side;
   seconds: number;
   toTheEnd?: boolean;
   exit?: boolean;
@@ -52,13 +53,13 @@ export interface BodyChange {
 
 /** Whose first lost ship comes back, and with how much of a full crew: 0.5 is half. */
 export interface PhoenixPlan {
-  side: number;
+  side: Side;
   crewShare: number;
 }
 
 /** Platforms for one side of a fight. */
 export interface PlatformGuard {
-  side: number;
+  side: Side;
   count: number;
   spec: PlatformConfig;
 }
@@ -68,7 +69,7 @@ export interface PlatformGuard {
  * teams, how many have to burn up for the others to win, who also win and lose by who is left.
  */
 export interface TugPlan {
-  side: number;
+  side: Side;
   spec: TugConfig;
   falls?: boolean;
   wins?: number;
@@ -77,7 +78,7 @@ export interface TugPlan {
 
 /** `look`: the ship that it is. */
 export interface WardPlan {
-  side: number;
+  side: Side;
   spec: WardConfig;
   look: Ward['look'];
 }

@@ -11,6 +11,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { assertStarts } from '../../unit/support/says.ts';
 import { theseReady } from '../../unit/src/online/melee.set-up.ts';
 import { highlighted } from '../support/scene-game.ts';
+import { BLUE_TEAM } from '../../src/sim/world/sides.ts';
 
 const NAMES = ['Ana', 'Bo', 'Cy', 'Di', 'Ed'];
 type Seat = 0 | 1 | 2 | 4;
@@ -350,7 +351,7 @@ test('who waits for a rematch is told that the teams have changed', async () => 
 function wonAsTheShipWentDown({ game }: BareGame): void {
   const w = game.world!;
   w.ships[0].alive = false;
-  w.winner = 0;
+  w.winner = BLUE_TEAM;
   game.state = 'over';
   game.setOverlay('over');
   game.render();

@@ -18,6 +18,7 @@ import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -866,12 +867,12 @@ test('a ship that never came in has not won: the next one of the fleet takes a w
   const c = guarded();
   c.state.fleet = swarms(4, { wins: 2 });
   const w = worldOf(game, inFight(c).fight!);
-  assert.equal(flewIn(w, 0), 3);
+  assert.equal(flewIn(w, OURS), 3);
   destroy(w, w.ships[2]);
   run(w, 0.5);
-  assert.equal(flewIn(w, 0), 3, 'half a second later it is still on its way');
+  assert.equal(flewIn(w, OURS), 3, 'half a second later it is still on its way');
   run(w, 3.4);
-  assert.equal(flewIn(w, 0), 4);
+  assert.equal(flewIn(w, OURS), 4);
   win(c, [8, 8, 0, 8], 3);
   assert.deepEqual(
     c.state.fleet.map((s) => [s.wins, !!s.name]),

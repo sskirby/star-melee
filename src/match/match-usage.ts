@@ -25,6 +25,7 @@ import {
 } from '../telemetry/usage-rows.ts';
 import { percent } from '../maths/util.ts';
 import { taskedSide, taskFailed } from '../sim/missions/tasks.ts';
+import { NO_SIDE, type Side } from '../sim/world/sides.ts';
 
 export type SentMatch = NonNullable<SentUsage['match']>;
 /** What the page knows of a match: this browser's settings, and the names of the fields that its player has tweaked. */
@@ -48,7 +49,7 @@ interface Flown {
   skill: 'easy' | 'normal' | 'hard';
   crewAtStart: number;
   /** The side that it was on: a ship of the campaign can change sides, and is then told of once for each. */
-  side: number;
+  side: Side;
   since: number;
   /** When it was last there: until it was destroyed, left or was swapped for another, or the fight ended. */
   until: number;
@@ -242,11 +243,11 @@ class FightUsage {
 const shipIdOf = (cfg: Ship['cfg']): string => (cfg.flagship ? 'flagship' : reportedShip(cfg.id));
 
 /** How the fight went for this side. */
-function resultFor(world: World, side: number): FightShipRow['fight_result'] {
+function resultFor(world: World, side: Side): FightShipRow['fight_result'] {
   const { winner } = world;
   if (winner === null) return 'unfinished';
   if (taskFailed(world)) return side === taskedSide(world) ? 'lost' : 'won';
-  if (winner === -1) return 'draw';
+  if (winner === NO_SIDE) return 'draw';
   return winner === side ? 'won' : 'lost';
 }
 

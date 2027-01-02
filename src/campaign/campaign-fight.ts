@@ -5,7 +5,7 @@
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
-import { placesInTeam } from '../sim/world/sides.ts';
+import { OURS, placesInTeam, type Side, THEIRS } from '../sim/world/sides.ts';
 import type { AmbushPlan } from '../sim/world/plans.ts';
 import type { ConvoyPlan } from '../sim/world/plans.ts';
 import type { TugPlan } from '../sim/world/plans.ts';
@@ -63,7 +63,7 @@ const TOW_SEED = 0x70ed;
 /** What a fight starts with: the player's side is 0, and player 0 flies the first ship. */
 export interface CampaignFight {
   /** Who sits where: the player's wing, theirs, and then an empty seat for a ship that the ark sends in early, if one is left for it, and the rebels. */
-  seats: (Seat & { side: number; skill: Skill })[];
+  seats: (Seat & { side: Side; skill: Skill })[];
   teamFleets: FittedShip[][];
   hazards: HazardLevel;
   seed: number;
@@ -309,12 +309,13 @@ function startingSeats(
   ambushed: boolean,
 ): CampaignFight['seats'] {
   const theirLaunches = subject.at || subject.quest ? c.enemyLaunches(c.state.ark) : MOST_LAUNCHES,
-    sides = [c.launches, theirLaunches].flatMap((most, side) => teamFleets[side].slice(0, most).map(() => side));
+    [ours, theirs] = teamFleets,
+    sides = [...ours.slice(0, c.launches).map(() => OURS), ...theirs.slice(0, theirLaunches).map(() => THEIRS)];
   const places = placesInTeam(sides),
     gates = gatesOf(workingOf(c)),
     skill = theirSkill(c, subject);
   return teamSeats(teamFleets, sides).map((seat, i) =>
-    seat.side
+    seat.side === THEIRS
       ? { ...seat, skill, ...arrivalOf(c, subject, ambushed, places[i]) }
       : { ...seat, ...gates, skill: 'normal' },
   );
@@ -339,8 +340,8 @@ function calledSeats(
   return [
     ...ours
       .slice(c.launches, c.launches + reserve)
-      .map((ship) => ({ ship, ...gates, side: 0, skill: 'normal' as const, empty: true })),
-    ...Array.from({ length: turncoat }, () => ({ ship: theirs[0], side: 0, skill, empty: true, turncoat: true })),
+      .map((ship) => ({ ship, ...gates, side: OURS, skill: 'normal' as const, empty: true })),
+    ...Array.from({ length: turncoat }, () => ({ ship: theirs[0], side: OURS, skill, empty: true, turncoat: true })),
   ];
 }
 
@@ -348,7 +349,7 @@ function calledSeats(
 function rebelSeats(c: Campaign, rebels: readonly FittedShip[]): CampaignFight['seats'] {
   const { crew: share = 1, skill = 'normal' } = c.changes.find((one) => one.rebels)?.rebels ?? {};
   const [ship, ...reserves] = rebels.map((s) => ({ ...s, aboard: Math.ceil(s.crew * share) }));
-  return ship ? [{ ship, reserves, side: 0, skill, joins: true }] : [];
+  return ship ? [{ ship, reserves, side: OURS, skill, joins: true }] : [];
 }
 
 /** What else there is in a fight than two fleets: platforms, mines, something to stop, tow or protect, and ways out and back in. */
@@ -363,17 +364,19 @@ function specialRules(
   // (Nobody leaves a duel with a captain, as its loser goes over to the winner, nor a trial, where nothing is at stake.)
   const mayLeave = !at || !(captainFought(c, at) || c.isTrial(at.place, at.option));
   return {
-    ...(platforms ? { platforms: { side: 1, count: platforms, spec: rules.platforms } } : {}),
+    ...(platforms ? { platforms: { side: THEIRS, count: platforms, spec: rules.platforms } } : {}),
     ...(mines ? { mines: { count: mines, spec: rules.mines } } : {}),
-    ...(convoy ? { convoy: { side: 1, count: convoy.transports, spec: rules.convoys } } : {}),
-    ...(lasts ? { holdOut: { side: 0, seconds: lasts.seconds, ...(lasts.toTheEnd ? { toTheEnd: true } : {}) } } : {}),
-    ...(tug && !convoy && !guards.holdOut
-      ? { tug: { side: 0, spec: rules.tugs, ...(tug.falls && quest ? { falls: true } : {}) } }
+    ...(convoy ? { convoy: { side: THEIRS, count: convoy.transports, spec: rules.convoys } } : {}),
+    ...(lasts
+      ? { holdOut: { side: OURS, seconds: lasts.seconds, ...(lasts.toTheEnd ? { toTheEnd: true } : {}) } }
       : {}),
-    ...(protects ? { ward: { side: 0, spec: rules.wards, look: lookOf(wardShip(c)) } } : {}),
-    ...(ambushed ? { ambush: { side: 1, spec: rules.ambushes } } : {}),
+    ...(tug && !convoy && !guards.holdOut
+      ? { tug: { side: OURS, spec: rules.tugs, ...(tug.falls && quest ? { falls: true } : {}) } }
+      : {}),
+    ...(protects ? { ward: { side: OURS, spec: rules.wards, look: lookOf(wardShip(c)) } } : {}),
+    ...(ambushed ? { ambush: { side: THEIRS, spec: rules.ambushes } } : {}),
     ...(mayLeave ? { wayOut: rules.retreat } : {}),
-    ...(phoenix ? { phoenix: { side: 0, crewShare: phoenix } } : {}),
+    ...(phoenix ? { phoenix: { side: OURS, crewShare: phoenix } } : {}),
   };
 }
 /** The ship that one to protect looks like. */

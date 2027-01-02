@@ -6,6 +6,7 @@ import { outOfShips, until } from '../sim/arena.ts';
 import { fight, stop } from '../sim/missions/convoy.set-up.ts';
 import { convoyOver, LOST, WON } from './fight-result.set-up.ts';
 import { there } from './convoy.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 test('the text over the fight counts the transports, until it is over', () => {
   const w = fight();
@@ -21,7 +22,7 @@ test('the text over the fight counts the transports, until it is over', () => {
 
 test('once none of ours is left, nothing is said of the transports any more', () => {
   const w = fight();
-  outOfShips(w, ...w.ships.filter((s) => s.side === 0));
+  outOfShips(w, ...w.ships.filter((s) => s.side === OURS));
   until(w, () => w.endTimer !== null);
   assert.equal(holdText(w), '');
 });

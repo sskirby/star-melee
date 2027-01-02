@@ -10,13 +10,14 @@ import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { GameConfig } from '../../../../src/config/types.ts';
 import { byId, destroy, run, unhurt, weightless, playOut } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   { openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
-  SIDES = [0, 0, 1, 1];
+  SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 /** Two ships and two more to come against two. */
 export function fight(more: WorldOptions = {}, rules: GameConfig = weightless): Fight {
@@ -39,7 +40,7 @@ export function into(w: Fight, ...ships: Ship[]): void {
 
 /** Calls the way out for our side, and waits until its gate is open. */
 export function openWayOut(w: Fight): Fight {
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   run(w, openSeconds + 0.1);
   return w;
 }
@@ -71,7 +72,7 @@ export function fightLeft(): Fight {
 
 /** A ship was lost, and the gate of the next one, which takes its place, is opening. */
 export function nextArriving() {
-  const sides = [0, 0, 0, 1, 1],
+  const sides = [OURS, OURS, OURS, THEIRS, THEIRS],
     teamFleets = [
       [A, B, B, A],
       [B, B, A],
@@ -97,7 +98,7 @@ export function nextArriving() {
 export function calledOff() {
   const all = nextArriving(),
     { w } = all;
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   run(w, 0.1);
   run(w, w.game.match.gate.waitSeconds + 1);
   return all;

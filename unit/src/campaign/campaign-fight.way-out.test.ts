@@ -13,6 +13,7 @@ import { arkAt } from './ark.set-up.ts';
 import { crews, endFight } from './fight-result.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -24,7 +25,7 @@ const A = byId('iron_swarm'),
 /** The first ship waits at the gate, a moment before it opens. */
 function atClosedGate(): Fight {
   const w = fight();
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   into(w, w.ships[0]);
   run(w, openSeconds - 0.1);
   return w;
@@ -40,7 +41,7 @@ test('an open gate stands open until the ships fly into it', () => {
   const w = atClosedGate();
   Object.assign(w.ships[0], { x: 0, y: -1000 });
   run(w, 20);
-  assert.deepEqual([wayOutOf(w, 0)!.t, w.endTimer, stillHere(w)], [0, null, 2]);
+  assert.deepEqual([wayOutOf(w, OURS)!.t, w.endTimer, stillHere(w)], [0, null, 2]);
   assert.equal(holdText(w), 'Into the gate: 2 to go');
 });
 
@@ -56,14 +57,14 @@ test('once all ships are away, the fight is ending', () => {
 
 test('ships that get away keep the crew they had, and those in reserve stay at home', () => {
   const w = fightLeft();
-  assert.deepEqual(crewLeft(w, 0), [3, B.crew, B.crew, A.crew], 'those in reserve stayed at home');
-  assert.equal(flewIn(w, 0), 2);
+  assert.deepEqual(crewLeft(w, OURS), [3, B.crew, B.crew, A.crew], 'those in reserve stayed at home');
+  assert.equal(flewIn(w, OURS), 2);
 });
 
 test('no enemy gets through the way out', () => {
   const w = openWayOut(fight()),
     c = w.ships[2];
-  w.arena.place(c, wayOutOf(w, 0)!.x, wayOutOf(w, 0)!.y);
+  w.arena.place(c, wayOutOf(w, OURS)!.x, wayOutOf(w, OURS)!.y);
   run(w, 0.05);
   assert.ok(c.alive);
 });
@@ -74,11 +75,11 @@ test('who is shot down on the way out is lost', () => {
   into(w, a);
   destroy(w, b);
   playOut(w);
-  assert.deepEqual([w.over, w.winner, crewLeft(w, 0).slice(0, 2)], [true, 1, [a.crew, 0]]);
+  assert.deepEqual([w.over, w.winner, crewLeft(w, OURS).slice(0, 2)], [true, 1, [a.crew, 0]]);
 });
 
 test('the ships that never came in stay with the fleet', () => {
-  assert.deepEqual(crewLeft(calledOff().w, 0), [A.crew, 0, B.crew, A.crew]);
+  assert.deepEqual(crewLeft(calledOff().w, OURS), [A.crew, 0, B.crew, A.crew]);
 });
 
 /**

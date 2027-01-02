@@ -3,8 +3,17 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MELEE_SEATS, MELEE_SIDES } from '../melee-seating.ts';
 import { GOAL_KINDS, goalIntro, goalResult, GOALS } from '../goals.ts';
-import { isDone, missionOf, OURS } from '../../fight-setup/missions.ts';
-import { DIAMONDS, TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
+import { isDone, missionOf } from '../../fight-setup/missions.ts';
+import {
+  BLUE_TEAM,
+  ORANGE_TEAM,
+  otherSide,
+  OURS,
+  type Side,
+  sideNumber,
+  TEAM_NAMES,
+  TEAMS,
+} from '../../sim/world/sides.ts';
 import { listed, counted } from '../../maths/util.ts';
 import { lastFlown } from '../../sim/world/fleets.ts';
 import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
@@ -101,18 +110,18 @@ const seatName = (g: Game, i: number): string =>
   g.online ? g.online.nameOf(i) : `${g.seating.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`;
 
 /** The line round a team's ships, small: a circle, or a diamond on its corner. */
-const TeamMark = ({ side }: { side: number }) => (
+const TeamMark = ({ side }: { side: Side }) => (
   <i
     aria-hidden="true"
     className={cx(
       'inline-block border-2 border-(--pc)',
-      side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full',
+      side === ORANGE_TEAM ? 'size-3 rotate-45' : 'size-3.5 rounded-full',
     )}
   />
 );
 
 /** What to call a team, in the menu. */
-function teamName(g: Game, side: number): string {
+function teamName(g: Game, side: Side): string {
   if (!g.seating.inMission) return TEAM_NAMES[side];
   return g.spectating ? 'The team' : 'Your team';
 }
@@ -153,7 +162,7 @@ export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]
   const all = (g.world?.ships ?? []).flatMap((s, i) => (s.onCall ? [] : [i]));
   if (g.world?.teamed) {
     const { sides } = g.world,
-      left = sides[own[0]] ?? 0,
+      left = sides[own[0]] ?? BLUE_TEAM,
       first = [...own, ...all.filter((i) => !own.includes(i))];
     return [first.filter((i) => sides[i] === left), first.filter((i) => sides[i] !== left)];
   }
@@ -397,7 +406,7 @@ const couldCome = (g: Game, world: World, p: number, k: number): boolean =>
   !g.melee.mission || world.sides[p] === OURS || k <= flown(g, p);
 
 /** Who fought on a side from the start, by name. */
-const partnersIn = (g: Game, world: World, side: number): string[] =>
+const partnersIn = (g: Game, world: World, side: Side): string[] =>
   world.sides.flatMap((s, i) => (s === side && !world.ships[i].onCall ? [fighterName(g, i)] : []));
 
 /** `by`: whose it is, if they came to help a team. */
@@ -445,14 +454,14 @@ export function rematchCrowdNote(g: Game): string {
 /** A column for each player or team, and the seats that are still free. */
 const columns = (g: Game) => [
   ...(g.seating.inTeams
-    ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />)
+    ? g.seating.fleets.map((_, side) => <SideColumn key={side} g={g} side={sideNumber(side)} />)
     : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)),
   ...(g.seating.inMission ? [<MissionColumn key="mission" g={g} />] : []),
   <FreeSeats key="open" g={g} />,
 ];
 
 /** One team of a melee: who is in it, and the ships they take turns to fly. */
-function SideColumn({ g, side }: GameProps & { side: number }) {
+function SideColumn({ g, side }: GameProps & { side: Side }) {
   const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [i] : [])),
     byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.seating.crowd[i].human));
   return (
@@ -501,14 +510,14 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
 }
 
 /** What a team does about the convoy or the wrecks, and, once for both, to have it the other way round. */
-const TeamRole = ({ g, side }: GameProps & { side: number }) => (
+const TeamRole = ({ g, side }: GameProps & { side: Side }) => (
   <span className="role ml-auto flex items-center gap-2 text-sm text-gold phone:gap-1 phone:text-xs">
     {g.seating.goal.attackers === side ? 'Attacks' : 'Defends'}
-    {side === 0 && g.mayPickMode && (
+    {side === BLUE_TEAM && g.mayPickMode && (
       <ChipButton
         className="swap-roles phone:z-1 phone:after:-bottom-1.25" /* (a little over the areas of the pilots' chips below, which have more to spare) */
-        label={`Let the ${TEAM_NAMES[1 - g.seating.goal.attackers].toLowerCase()} attack`}
-        onClick={() => g.seating.setGoal({ attackers: 1 - g.seating.goal.attackers })}
+        label={`Let the ${TEAM_NAMES[otherSide(g.seating.goal.attackers)].toLowerCase()} attack`}
+        onClick={() => g.seating.setGoal({ attackers: otherSide(g.seating.goal.attackers) })}
       >
         Swap
       </ChipButton>
@@ -517,13 +526,13 @@ const TeamRole = ({ g, side }: GameProps & { side: number }) => (
 );
 
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
-const Pilots = ({ g, side }: GameProps & { side: number }) => (
+const Pilots = ({ g, side }: GameProps & { side: Side }) => (
   <ul className="pilots m-0 flex list-none flex-wrap gap-1.5 p-0 phone:gap-1">
     {g.seating.crowd.map((pick, i) => pick.side === side && <PilotChip key={i} g={g} i={i} side={side} />)}
   </ul>
 );
 
-function PilotChip({ g, i, side }: PlayerProps & { side: number }) {
+function PilotChip({ g, i, side }: PlayerProps & { side: Side }) {
   const pick = g.seating.crowd[i],
     you = i === g.online?.me;
   return (
@@ -548,7 +557,7 @@ function PilotChip({ g, i, side }: PlayerProps & { side: number }) {
         <ChipButton
           className="switch disabled:opacity-35"
           disabled={!g.seating.maySwitchSide(i)}
-          label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`}
+          label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[otherSide(side)].toLowerCase()}`}
           onClick={() => g.seating.switchSide(i)}
         >
           ⇄
@@ -866,7 +875,7 @@ const menuNews = (g: Game): Record<string, string> =>
           [`player ${i}`, pilotNews(g, i)],
           [`row ${i}`, rowNews(g, i)],
         ]),
-        ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
+        ...g.seating.fleets.map((_, side) => [`team ${side}`, teamNews(g, sideNumber(side))]),
         ...(g.seating.sides === 'teams' ? [['goal', goalNews(g)]] : []),
         ...(g.seating.inMission ? [['mission', missionNews(g)]] : []),
       ])
@@ -889,7 +898,7 @@ function pilotNews(g: Game, i: number): string {
 }
 
 /** A team's ships in a melee between two, in a few words. */
-function teamNews(g: Game, side: number): string {
+function teamNews(g: Game, side: Side): string {
   const fleet = g.seating.fleets[side],
     kept = g.seating.keptOf(fleet),
     ships = fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`);

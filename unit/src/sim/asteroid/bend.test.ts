@@ -12,6 +12,7 @@ import { damageAsteroid } from '../../../../src/sim/asteroid/breaking.ts';
 import type { AsteroidLayout } from '../../../../src/config/types.ts';
 import type { Asteroid } from '../../../../src/sim/world/entities.ts';
 import { near } from '../../../support/helpers.ts';
+import { OURS } from '../../../../src/sim/world/sides.ts';
 
 const { bend } = config.asteroids;
 
@@ -276,7 +277,7 @@ test('there is nothing to bend without asteroids', () => {
 test('an asteroid that a claw has caught is steered no more, so that it flies where it is thrown', () => {
   const w = changing('belt', 'shower'),
     [a] = w.asteroids;
-  a.carried = { by: -1, side: 0, x: 0, y: 0 };
+  a.carried = { by: -1, side: OURS, x: 0, y: 0 };
   bendAsteroids(w);
   assert.equal(a.bending, undefined);
 });

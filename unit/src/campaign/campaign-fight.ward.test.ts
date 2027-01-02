@@ -14,6 +14,7 @@ import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -67,7 +68,7 @@ function coldStart() {
 test('the quest is a fight with nobody but us, round a planet', () => {
   const { ward, holdOut, setting, seats } = coldStart().c.fight!;
   assert.deepEqual(
-    [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => !s.side)],
+    [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => s.side === OURS)],
     [spec, spec.ship, { side: 0, seconds: 60, toTheEnd: true }, 'planet', true],
   );
 });

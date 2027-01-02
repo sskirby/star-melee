@@ -16,6 +16,7 @@ import { openWell } from '../../../src/sim/projectile/payloads.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson, near } from '../../support/helpers.ts';
 import { fight, reserveWaiting, reserveIn } from './ark-help.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -411,7 +412,7 @@ test("a repair crate doesn't appear on a singularity", () => {
 
 test("with the best repair crates a call fills the energy of all the ark's ships", () => {
   const w = fight([A, B, C, C]),
-    own = w.ships.filter((s) => s.side === 0 && s.alive);
+    own = w.ships.filter((s) => s.side === OURS && s.alive);
   for (const s of w.ships) s.energy = 0;
   assert.ok(sendHelp(w, 'crate', { ...help, energy: true }));
   assert.ok(own.length > 0 && own.every((s) => s.energy === s.cfg.energy.max));

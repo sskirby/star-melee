@@ -11,11 +11,12 @@ import { radians } from '../../../src/maths/angles.ts';
 import { ability } from '../../support/helpers.ts';
 import { byId, game, ships, seated } from '../sim/arena.ts';
 import { allies, launched } from '../sim/world/sides.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 /** A fight between this ship and two others, the first two on one side. */
 function threeShips(i: number): Fight {
   const cfgs = [ships[i], ships[(i + 13) % ships.length], ships[(i * 7 + 5) % ships.length]],
-    w = new Fight(game, seated(cfgs, { sides: [0, 0, 1] }), { seed: 100 + i });
+    w = new Fight(game, seated(cfgs, { sides: [OURS, OURS, THEIRS] }), { seed: 100 + i });
   w.ships.forEach((s, n) => w.arena.place(s, -200 + n * 200, 700 + n * 60));
   return w;
 }

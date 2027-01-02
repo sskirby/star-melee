@@ -15,6 +15,7 @@ import { ability, near, wire } from '../../../support/helpers.ts';
 import { byId, calm, config, eventsOf, put, run, sendWorld, ships, until, weightless, seated, lose } from '../arena.ts';
 import { four, MARLIN, RAIDER, TALON } from './gates.set-up.ts';
 import { open as openSingularity } from '../field/singularity.set-up.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
 
@@ -329,7 +330,7 @@ test("corrosion doesn't stick to a new ship until that moment is over", () => {
 });
 
 test("a player's next ship fights for the same side", () => {
-  const w = four(undefined, weightless, { sides: [0, 0, 1, 1] });
+  const w = four(undefined, weightless, { sides: [OURS, OURS, THEIRS, THEIRS] });
   lose(w, 1);
   lose(w, 2);
   run(w, waitSeconds + 0.1);
@@ -346,7 +347,7 @@ test("a player's next ship fights for the same side", () => {
 
 /** One against three, with only the one having a second ship, and the first just lost. */
 function lostWithASpare() {
-  const w = four([[MARLIN], [], [], []], weightless, { sides: [0, 1, 1, 1] });
+  const w = four([[MARLIN], [], [], []], weightless, { sides: [OURS, THEIRS, THEIRS, THEIRS] });
   lose(w, 0);
   return w;
 }
@@ -381,7 +382,7 @@ test('a side is out once its last ship is lost', () => {
 
 /** A fight just won while the gate for another of the winners' ships was open, with how far that had got. */
 function wonWithAGateOpen() {
-  const w = four([[MARLIN], [MARLIN], [], []], weightless, { sides: [0, 1, 1, 1] });
+  const w = four([[MARLIN], [MARLIN], [], []], weightless, { sides: [OURS, THEIRS, THEIRS, THEIRS] });
   lose(w, 0);
   run(w, waitSeconds + 0.1);
   lose(w, 1);

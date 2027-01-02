@@ -17,6 +17,7 @@ import type { GateView } from '../../src/render/views/gate.ts';
 import type { WreckView } from '../../src/render/views/wreck.ts';
 import { damageTransport } from '../../src/sim/missions/convoy.ts';
 import { attackFlagship, drawnMatch, near, play, shared } from '../support/scene-game.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 type World = NonNullable<Game['world']>;
 
@@ -27,8 +28,8 @@ async function convoy() {
       ships,
       missions: { convoys: spec },
     } = k.config;
-  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true], sides: [0, 1] }), {
-      convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } },
+  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true], sides: [OURS, THEIRS] }), {
+      convoy: { side: THEIRS, count: 1, spec: { ...spec, first: 0 } },
     }),
     [c] = w.convoys,
     before = k.renderer.scene.children.length;
@@ -79,8 +80,8 @@ test('a destroyed transport is gone from the scene, its bar is freed, and nothin
 async function wreck() {
   const { game: k } = await openGame(),
     { ships, missions } = k.config;
-  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), {
-      tug: { side: 0, spec: missions.tugs },
+  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, false], sides: [OURS, THEIRS] }), {
+      tug: { side: OURS, spec: missions.tugs },
     }),
     [h] = w.wrecks,
     [me, other] = w.ships,
@@ -144,7 +145,7 @@ test('on the way out of the fight, your gate is no longer pointed to for the wre
   const { w, h, me, pointed } = await towed(0);
   h.by = me.id;
   assert.deepEqual(pointed(), ['gate 0']);
-  w.leaving = 0;
+  w.leaving = OURS;
   assert.deepEqual(pointed(), []);
 });
 
@@ -173,8 +174,8 @@ test('the cable of a wreck is freed with its view', async () => {
 async function twoTransports() {
   const { game: k } = await openGame(),
     { ships, missions } = k.config;
-  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), {
-      convoy: { side: 1, count: 2, spec: { ...missions.convoys, first: 0, every: 2 } },
+  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, false], sides: [OURS, THEIRS] }), {
+      convoy: { side: THEIRS, count: 2, spec: { ...missions.convoys, first: 0, every: 2 } },
     }),
     pointed = () => k.renderer.outOfView(w).filter((p) => p.transport);
   unhurt(w.ships);
@@ -208,13 +209,13 @@ test('the transport in front is pointed to while none is in view', async () => {
 async function wayOutCalled() {
   const { game: k } = await openGame(),
     { ships, campaign } = k.config;
-  const w = drawnMatch(k, seated(ships.slice(0, 3), { humans: [true, false, false], sides: [0, 0, 1] }), {
+  const w = drawnMatch(k, seated(ships.slice(0, 3), { humans: [true, false, false], sides: [OURS, OURS, THEIRS] }), {
       wayOut: { ...campaign.retreat, away: 2000 },
     }),
     pointed = () => k.renderer.outOfView(w).filter((p) => p.wayOut !== undefined);
   unhurt(w.ships);
-  callWayOut(w, 0);
-  const gate = wayOutOf(w, 0)!,
+  callWayOut(w, OURS);
+  const gate = wayOutOf(w, OURS)!,
     portal = () => (k.renderer.views.get(gate.id) as GateView).portal.mesh.material.uniforms;
   // (The camera of a player in a crowd, which stays with their ship while others are far from it, may lose it.)
   const look = (x: number, y: number) => Object.assign(k.renderer.view, { x, y, h: 900 });

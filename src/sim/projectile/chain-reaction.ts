@@ -3,6 +3,7 @@
 import type { Asteroid, Blast, ChainReaction, Projectile, Target, Turns } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { blast, inBlast } from './bomb.ts';
+import type { Side } from '../world/sides.ts';
 
 /** A bomb with `chain` goes off, once everything else in this round has hit (settle, src/sim/world/turns.ts). */
 export function startChain(world: World, p: Projectile, turns: Turns): void {
@@ -54,7 +55,7 @@ const isSolid = (p: Projectile): boolean =>
   (p.mass > 0 && p.gravity) || p.shootable || !!p.returns || (!!p.explode && !p.explode.chain);
 
 /** Is this that side's own? An asteroid never is, not even one that a claw holds. */
-function isOnSide(e: Target | Asteroid | Projectile, side: number): boolean {
+function isOnSide(e: Target | Asteroid | Projectile, side: Side): boolean {
   if (e.kind === 'asteroid') return false;
   return ('side' in e ? e.side : e.owner.side) === side;
 }

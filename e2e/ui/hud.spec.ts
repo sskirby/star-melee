@@ -2,6 +2,7 @@
 // Where the pointers go: e2e/ui/power-ups.spec.ts. By touch: e2e/ui/touch.*.spec.ts.
 import { test, expect, noPixels, openGame, safeAreaInsets, sidesOf, startCrowd, tick } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
+import { BLUE_TEAM } from '../../src/sim/world/sides.ts';
 
 /** A duel that stands still, with no rocks and nothing drawn. */
 async function still(page: Page, humans = [true, true]) {
@@ -19,14 +20,14 @@ async function still(page: Page, humans = [true, true]) {
 /** One player who protects a ship, and a rock `away` from it that will hit it. The view is on that ship, or far to the left of it. */
 const protecting = (page: Page, away: number, inView: boolean) =>
   page.evaluate(
-    ([away, inView]) => {
+    ([away, inView, side]) => {
       const k = window.starMelee,
         { missions, ships } = k.config,
         spec = missions.wards,
         look = ships.find((s) => s.id === spec.ship)!;
-      k.newWorld([{ ship: ships[0], side: 0 }], 4, {
-        holdOut: { side: 0, seconds: 60, toTheEnd: true },
-        ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
+      k.newWorld([{ ship: ships[0], side }], 4, {
+        holdOut: { side, seconds: 60, toTheEnd: true },
+        ward: { side, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
       });
       const w = k.world!,
         [e] = w.wards,
@@ -45,7 +46,7 @@ const protecting = (page: Page, away: number, inView: boolean) =>
       k.hud.update();
       return out;
     },
-    [away, inView] as const,
+    [away, inView, BLUE_TEAM] as const,
   );
 
 /** Where the arrow of the pointer points, for a power-up this many degrees round from the middle of the view, each in turn. */

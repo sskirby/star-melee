@@ -15,9 +15,10 @@ import { makeRng, hashText } from '../maths/util.ts';
 import { parseList } from '../browser/saved-list.ts';
 import { isSkill } from '../config/skill.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
+import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
 
 /** Which side each ship is on (src/sim/world/sides.ts) in a fight of two against two: the players', then the computer's. */
-export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
+export const COOP_SIDES: readonly Side[] = [OURS, OURS, THEIRS, THEIRS];
 
 /** What a computer that flies in a player's seat is called. */
 export const WINGMAN = 'Computer wingman';

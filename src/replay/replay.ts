@@ -13,6 +13,7 @@ import { callWayOut } from '../sim/gates/way-out.ts';
 import type { Seat } from '../sim/world/seats.ts';
 import type { GameConfig, Input } from '../config/types.ts';
 import { clamp01 } from '../maths/curves.ts';
+import { OURS } from '../sim/world/sides.ts';
 
 /** What a fight is built from, but for its seed. */
 export interface FightSetup {
@@ -91,7 +92,7 @@ export class Recording {
 
   /** The first side calls for a way out of the fight, before the next step. Returns whether it could. */
   callWayOut(): boolean {
-    if (!callWayOut(this.world, 0)) return false;
+    if (!callWayOut(this.world, OURS)) return false;
     this.calls.push({ step: this.steps, kind: 'wayOut' });
     return true;
   }
@@ -239,7 +240,7 @@ export class Replay {
     const { recording, step } = this;
     for (const call of recording.calls) {
       if (call.step !== step) continue;
-      if (call.kind === 'wayOut') callWayOut(this.world, 0);
+      if (call.kind === 'wayOut') callWayOut(this.world, OURS);
       else sendHelp(this.world, call.kind, recording.setup.help!, call.seat);
     }
   }

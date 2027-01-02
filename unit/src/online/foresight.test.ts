@@ -7,7 +7,7 @@ import { byId, duel, stillShot } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { together } from '../../../src/online/foresight.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { NOBODY } from '../../../src/sim/hazards/mine.ts';
+import { NO_SIDE } from '../../../src/sim/world/sides.ts';
 import { placePlatforms } from '../../../src/sim/hazards/platform.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import type { SimEvent } from '../../../src/sim/world/entities.ts';
@@ -251,7 +251,7 @@ async function guestShootsPlatform() {
   for (const w of [r.host.world!, r.guest.online!.hostTicks!.world, ahead.world]) {
     placePlatforms(
       w,
-      { side: NOBODY, count: 1, spec: { ...r.host.config.game.centralBody.defensePlatforms!, hp: 1 } },
+      { side: NO_SIDE, count: 1, spec: { ...r.host.config.game.centralBody.defensePlatforms!, hp: 1 } },
       () => 0.5,
     );
     const [p] = w.platforms.slice(-1);

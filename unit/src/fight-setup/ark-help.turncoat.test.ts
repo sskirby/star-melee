@@ -15,6 +15,7 @@ import type { Ship } from '../../../src/sim/world/entities.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { fight } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from './turncoat.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   help: ArkHelp = { ...campaignRules(loaded).help, calls: { turncoat: 1 } };
@@ -181,7 +182,7 @@ test('rocks on its chain are for its new side', () => {
 });
 
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
-  const w = fight([B, C, B], { tug: { side: 0, spec: campaignRules(loaded).tugs } }),
+  const w = fight([B, C, B], { tug: { side: OURS, spec: campaignRules(loaded).tugs } }),
     [, , near] = w.ships,
     [wreck] = w.wrecks;
   Object.assign(wreck, { x: near.x + 40, y: near.y, vx: 0, vy: 0 });
@@ -215,7 +216,7 @@ function heldByDrone(crewFromShip: boolean) {
     teamFleets = [[raider], [B]];
   const w = new Fight(
       weightless,
-      [...teamSeats(teamFleets, [0, 1]), { ship: B, side: 0, empty: true, turncoat: true }],
+      [...teamSeats(teamFleets, [OURS, THEIRS]), { ship: B, side: OURS, empty: true, turncoat: true }],
       { seed: 2, teamFleets },
     ),
     [ours, near] = w.ships;

@@ -5,6 +5,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { guardedFights } from './platforms.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -13,7 +14,7 @@ test("fights for the Dominion's worlds that weaken the flagship have platforms o
   let planets = 0;
   for (const { kind, platforms, w } of guardedFights()) {
     assert.equal(w.platforms.length, platforms ?? 0, kind.id);
-    assert.ok(w.platforms.every((p) => p.side === 1));
+    assert.ok(w.platforms.every((p) => p.side === THEIRS));
     if (platforms) {
       planets++;
       assert.equal(kind.look, 'planet');

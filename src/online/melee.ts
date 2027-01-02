@@ -30,6 +30,7 @@ import type { OnlineSession } from './online.ts';
 import type { TakeoverNews, WhyCovered } from './takeover-news.ts';
 import { checkPick } from './received-checks.ts';
 import type { NetMessage, PilotInfo, Received } from './protocol.ts';
+import type { Side } from '../sim/world/sides.ts';
 
 /** A player who lost touch gets the match back at most this often (ms): sending it takes a while. */
 const GIVE_BACK_MS = 2000;
@@ -189,7 +190,7 @@ export class MeleeRoom {
     if (this.playing) return;
     for (const ch of this.everyone()) {
       if (this.seatOf(ch) >= 0 || this.maybeSeated(ch)) continue;
-      let side: number | undefined; // (of the computer that they replace)
+      let side: Side | undefined; // (of the computer that they replace)
       if (this.crowd.length >= MELEE_SEATS) {
         const computer = this.crowd.findLastIndex((p) => !p.human);
         if (computer < 0) break;

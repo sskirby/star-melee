@@ -36,6 +36,7 @@ import type { Drone, Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig, Slot } from '../../../../src/config/types.ts';
 
 import { bigShip, quiet, facing, beat, escorted, escortBeaten, desperate } from './flagship.set-up.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -363,7 +364,7 @@ test('it keeps all of its hull off the planet', () => {
 test('it smashes asteroids without a scratch', () => {
   const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
-      seated([byId('iron_swarm'), shipped], { sides: [0, 1] }),
+      seated([byId('iron_swarm'), shipped], { sides: [OURS, THEIRS] }),
       { seed: 2 },
     ),
     [, b] = w.ships,

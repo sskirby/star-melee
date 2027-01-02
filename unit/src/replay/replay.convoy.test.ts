@@ -11,20 +11,21 @@ import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   spec = campaign.convoys;
-const SIDES = [0, 0, 1];
+const SIDES = [OURS, OURS, THEIRS];
 
 /**
  * A fight with a convoy, flown to its end and recorded. Once two transports are out, a second world takes a snapshot of it,
  * plays on beside it, and is checked to stay the same.
  */
 function recordedWithSnapshot() {
-  const options = { teamFleets: [[A, B], [B]], convoy: { side: 1, count: 3, spec } };
+  const options = { teamFleets: [[A, B], [B]], convoy: { side: THEIRS, count: 3, spec } };
   const setup = {
     game: calm,
     seats: teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true })),

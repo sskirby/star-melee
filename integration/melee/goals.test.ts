@@ -7,6 +7,7 @@ import type { MatchFlow } from '../../src/match/match-flow.ts';
 import { towIn, burn } from '../../unit/src/melee/goals.set-up.ts';
 import { outOfShips, unhurt } from '../../unit/src/sim/arena.ts';
 import { teams, toTheEnd } from '../support/melee-game.ts';
+import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side } from '../../src/sim/world/sides.ts';
 
 const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -19,7 +20,7 @@ async function twoTeams(options: Parameters<typeof openGame>[0] = {}) {
   return at;
 }
 const buttons = (p: BareGame) => p.all('data-goal="').map(words);
-const role = (p: BareGame, side: number) => words(p.all(`data-side="${side}"`)[0]).match(/Attacks|Defends/)?.[0];
+const role = (p: BareGame, side: Side) => words(p.all(`data-side="${side}"`)[0]).match(/Attacks|Defends/)?.[0];
 
 test('two teams have a goal to pick', async () => {
   assert.deepEqual(buttons((await twoTeams()).p), ['Last team', 'Tug of war', 'Convoy', 'Tow job']);
@@ -45,8 +46,8 @@ test('only the goal that was picked looks so', async () => {
 const swap = (p: BareGame) => p.all('swap-roles')[0]?.match(/aria-label="([^"]*)"/)?.[1];
 
 for (const [attackers, says] of [
-  [0, 'Let the orange team attack'],
-  [1, 'Let the blue team attack'],
+  [BLUE_TEAM, 'Let the orange team attack'],
+  [ORANGE_TEAM, 'Let the blue team attack'],
 ] as const)
   test(`the Swap button says: ${says}`, async () => {
     const { p, game } = await twoTeams();
@@ -75,7 +76,7 @@ test('the goal is announced to screen readers, the usual one too', async () => {
   const { p, game } = await twoTeams(),
     news = () => MELEE_SCREENS.menuNews(game as never).goal;
   assert.equal(news(), 'Goal: Last team.');
-  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy', attackers: ORANGE_TEAM });
   assert.equal(news(), 'Goal: Convoy. The orange team attacks.');
   p.assertSays('announcer', 'The orange team attacks.');
 });
@@ -89,10 +90,10 @@ test('a goal can be picked for two teams only', async () => {
 
 test('who attacks is remembered while another goal is picked, for the next visit too', async () => {
   const { p, game } = await twoTeams();
-  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy', attackers: ORANGE_TEAM });
   game.seating.setGoal({ kind: 'last' });
   const { game: again } = await p.nextVisit();
-  assert.deepEqual(again.seating.goal, { kind: 'last', attackers: 1 });
+  assert.deepEqual(again.seating.goal, { kind: 'last', attackers: ORANGE_TEAM });
 });
 
 test('the last team flying wins until another goal is picked', async () => {
@@ -111,42 +112,42 @@ test('the menu says which team attacks the convoy', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'convoy' });
   p.assertSays('menu', 'Orange team brings 5 transports through. Blue team wins by stopping 3.');
-  assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
+  assert.deepEqual([role(p, BLUE_TEAM), role(p, ORANGE_TEAM)], ['Attacks', 'Defends']);
 });
 
 test('the teams can swap who attacks the convoy', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'convoy' });
-  game.seating.setGoal({ attackers: 1 });
+  game.seating.setGoal({ attackers: ORANGE_TEAM });
   p.assertSays('menu', 'Blue team brings 5 transports through. Orange team wins by stopping 3.');
-  assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
+  assert.deepEqual([role(p, BLUE_TEAM), role(p, ORANGE_TEAM)], ['Defends', 'Attacks']);
 });
 
 test('the menu says what each team does in a tow job', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'tow' });
   p.assertSays('menu', 'Orange team has to save 2 falling wrecks. Blue team wins if 2 burn up.');
-  assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
+  assert.deepEqual([role(p, BLUE_TEAM), role(p, ORANGE_TEAM)], ['Attacks', 'Defends']);
 });
 
 test('the menu says it the other way round once the teams of a tow job swap', async () => {
   const { p, game } = await twoTeams();
-  game.seating.setGoal({ kind: 'tow', attackers: 1 });
+  game.seating.setGoal({ kind: 'tow', attackers: ORANGE_TEAM });
   p.assertSays('menu', 'Blue team has to save 2 falling wrecks. Orange team wins if 2 burn up.');
-  assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
+  assert.deepEqual([role(p, BLUE_TEAM), role(p, ORANGE_TEAM)], ['Defends', 'Attacks']);
 });
 
 test('no team attacks in a tug of war', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'tug' });
-  assert.deepEqual([role(p, 0), role(p, 1)], [undefined, undefined]);
+  assert.deepEqual([role(p, BLUE_TEAM), role(p, ORANGE_TEAM)], [undefined, undefined]);
 });
 
 test('the goal is remembered for the next visit', async () => {
   const { p, game } = await twoTeams();
-  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy', attackers: ORANGE_TEAM });
   const { game: again } = await p.nextVisit();
-  assert.deepEqual([again.seating.sides, again.seating.goal], ['teams', { kind: 'convoy', attackers: 1 }]);
+  assert.deepEqual([again.seating.sides, again.seating.goal], ['teams', { kind: 'convoy', attackers: ORANGE_TEAM }]);
 });
 
 // ---------------------------------------------------------------- the fight and its end
@@ -199,14 +200,14 @@ test('the goal of a melee is gone once another fight begins', async () => {
   assert.equal(game.melee.goal, null);
 });
 
-for (const attackers of [0, 1])
+for (const attackers of [BLUE_TEAM, ORANGE_TEAM])
   for (const [saved, says] of [
     [true, '2 wrecks saved, 1 burned up'],
     [false, '2 wrecks burned up, 1 saved'],
   ] as const)
     test(`the result says how a tow job ended, side ${attackers} attacking: ${says}`, async () => {
       const f = await flown({ kind: 'tow', attackers }),
-        defenders = 1 - attackers;
+        defenders = otherSide(attackers);
       burn(f.w);
       towIn(f.w, defenders);
       if (saved) towIn(f.w, defenders);
@@ -218,20 +219,20 @@ for (const attackers of [0, 1])
 
 test('the result says that the wrecks won it', async () => {
   const f = await flown({ kind: 'tug' });
-  f.w.towed = [1, 0];
-  towIn(f.w, 0);
+  f.w.towed = [ORANGE_TEAM, BLUE_TEAM];
+  towIn(f.w, BLUE_TEAM);
   toTheEnd(f);
   f.p.assertSays('over', '2 wrecks towed in, against 1');
 });
 
 for (const [side, result] of [
-  [0, '3 of 5 transports stopped'],
-  [1, '3 of 5 transports got away'],
+  [BLUE_TEAM, '3 of 5 transports stopped'],
+  [ORANGE_TEAM, '3 of 5 transports got away'],
 ] as const)
   test(`the result says: ${result}`, async () => {
     const f = await flown({ kind: 'convoy' }),
       [c] = f.w.convoys;
-    if (side === 0) c.caught = 3;
+    if (side === BLUE_TEAM) c.caught = 3;
     else c.away = 3;
     toTheEnd(f);
     f.p.assertSays('over', result);
@@ -240,14 +241,14 @@ for (const [side, result] of [
 
 test('the result counts the ships left where the goal decided nothing', async () => {
   const f = await flown({ kind: 'tug' });
-  outOfShips(f.w, ...f.w.ships.filter((s) => s.side === 1));
+  outOfShips(f.w, ...f.w.ships.filter((s) => s.side === ORANGE_TEAM));
   toTheEnd(f);
   f.p.assertSays('over', 'left');
   f.p.assertNeverSays('over', 'towed in');
 });
 
 test('a rematch is about the same thing', async () => {
-  const f = await flown({ kind: 'convoy', attackers: 1 });
+  const f = await flown({ kind: 'convoy', attackers: ORANGE_TEAM });
   f.w.convoys[0].caught = 3;
   toTheEnd(f);
   f.game.startMatch();

@@ -84,7 +84,7 @@ import { Pacing } from './pacing.ts';
 import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { Fight } from '../sim/fight.ts';
 import { WorldFullError, type World } from '../sim/world/world.ts';
-import { starters, TEAMS } from '../sim/world/sides.ts';
+import { OURS, type Side, starters, TEAMS, THEIRS } from '../sim/world/sides.ts';
 import { playerIds, seatNames } from '../sim/world/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import { hashText, isInt, isNum } from '../maths/util.ts';
@@ -93,7 +93,7 @@ import { isMode, isOnlineMode, type Mode, type MatchMode } from '../config/modes
 import { CoopRun } from '../gauntlet/coop.ts';
 import { rulesHash } from '../gauntlet/gauntlet.ts';
 import { goalRules, LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
-import { missionRules, OURS, type MissionChoice } from '../fight-setup/missions.ts';
+import { missionRules, type MissionChoice } from '../fight-setup/missions.ts';
 import type { RoomToReopen } from '../match/choices.ts';
 import type { Leaving } from '../match/match-flow.ts';
 import type { OnlineGame } from './online-game.ts';
@@ -2663,7 +2663,7 @@ export class OnlineSession {
   }
 
   /** Host: the ship that each player of the next match starts with. `sides`: of a melee between teams. `daily`: today's run, if it is that. */
-  private shipsToStart(sides: number[] | undefined, daily: DayRun | null): string[] {
+  private shipsToStart(sides: Side[] | undefined, daily: DayRun | null): string[] {
     const g = this.game,
       { fleets, crowd } = g.seating;
     if (sides)
@@ -2762,7 +2762,7 @@ export class OnlineSession {
   }
 
   /** Everyone is in the seat, and with the team, that this melee begins with. `sides`: of one between teams. */
-  private seatPilots({ teams, pilots }: StartInfo, sides: number[] | undefined): void {
+  private seatPilots({ teams, pilots }: StartInfo, sides: Side[] | undefined): void {
     const { seating } = this.game;
     seating.crowd = pilots!.map((pilot, i) => ({
       ...(seating.crowd[i] ?? seating.newcomer('human')),
@@ -2827,7 +2827,7 @@ export class OnlineSession {
   /** The ships that no player ever flies in this fight: in a gauntlet those of the other side, in a melee a mission's enemies. */
   private computerShips({ ships }: World): number[] {
     const { coop, seating } = this.game;
-    if (coop.run) return ships.flatMap((s, i) => (s.side ? [i] : []));
+    if (coop.run) return ships.flatMap((s, i) => (s.side === THEIRS ? [i] : []));
     return this.inMelee ? ships.flatMap((_, i) => (i < seating.crowd.length ? [] : [i])) : [];
   }
 

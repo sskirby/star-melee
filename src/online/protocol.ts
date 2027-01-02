@@ -17,6 +17,7 @@ import type { ArenaChoice } from '../melee/arena-choice.ts';
 import type { Release } from '../browser/release.ts';
 import type { MatchMode } from '../config/modes.ts';
 import type { TakeoverNews } from './takeover-news.ts';
+import type { Side } from '../sim/world/sides.ts';
 
 /**
  * Bumped whenever the messages below or the rules of a fight change, so old and new builds refuse to play each other.
@@ -385,7 +386,7 @@ export interface StartInfo {
   /** Melees: who flies each ship. */
   pilots?: PilotInfo[];
   /** Melees between two teams: which one each is in. Then `teams` are the ships of the two. */
-  sides?: number[];
+  sides?: Side[];
   /** Melees with a mission: which one. Everyone is on one team then, and `teams` are its ships alone. Every screen draws the same enemies from the seed. */
   mission?: MissionChoice;
   /** Melees between two teams: what they fight about (to be the last one flying, if left out). */

@@ -15,6 +15,7 @@ import type { DayRun } from '../../leaderboard/day.ts';
 import type { Config, GauntletMission, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import type { DayRuns } from '../choices.ts';
 import { GameMode } from './mode.ts';
+import { OURS } from '../../sim/world/sides.ts';
 
 /** What everyone flies today, with the ships of this copy of the game. */
 export interface TodaysRun<R> {
@@ -198,7 +199,7 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
   protected crowdOf({ seats, teamFleets }: StopFight): PlayerPick[] | null {
     const { game } = this;
     return teamFleets
-      ? seats.map(({ side = 0, human = !side, skill = 'normal' }) => ({
+      ? seats.map(({ side = OURS, human = side === OURS, skill = 'normal' }) => ({
           ...game.firstChoice(1),
           side,
           human,

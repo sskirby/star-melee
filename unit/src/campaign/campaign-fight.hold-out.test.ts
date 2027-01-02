@@ -14,6 +14,7 @@ import { readJson } from '../../support/helpers.ts';
 import { fight, heldOut } from '../sim/missions/hold-out.set-up.ts';
 import { crews, endFight, noneLeft } from './fight-result.set-up.ts';
 import { there, ourStation } from './hold-out.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -22,13 +23,13 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
-const SIDES = [0, 0, 1, 1];
+const SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 test("enemies who flew off don't come back, and don't count as beaten", () => {
   const w = heldOut();
   assert.equal(w.ships.filter((s) => s.alive).length, 2, 'and nobody comes back');
   assert.ok(
-    crewLeft(w, 1).every((n) => n > 0),
+    crewLeft(w, THEIRS).every((n) => n > 0),
     "they weren't beaten",
   );
 });
@@ -70,7 +71,7 @@ test('at a station the ships come one after the other', () => {
     seats.filter((s) => s.side).map((s) => s.arrives),
     [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every),
   );
-  assert.ok(seats.every((s) => s.side || !s.arrives));
+  assert.ok(seats.every((s) => s.side === THEIRS || !s.arrives));
 });
 
 test("at a station the clock is for the ark's side", () => {
@@ -102,7 +103,7 @@ test("the ship of the ark's that flew keeps the crew it has at the end", () => {
   run(w, 1);
   w.ships[0].crew = 3;
   run(w, 12);
-  assert.deepEqual([crewLeft(w, 0), flewIn(w, 0)], [[3, B.crew], 2]);
+  assert.deepEqual([crewLeft(w, OURS), flewIn(w, OURS)], [[3, B.crew], 2]);
 });
 
 const shower = campaign.quests.list.find((q) => q.id === 'shower-season')!;

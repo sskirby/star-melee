@@ -12,6 +12,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { into } from '../../unit/src/sim/gates/way-out.set-up.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -42,7 +43,7 @@ async function gotAway() {
   p.tick(60 * openSeconds);
   assert.equal(p.game.state, 'playing');
   // (One of them doesn't make it.)
-  const mine = world.ships.filter((s) => s.side === 0 && s.alive);
+  const mine = world.ships.filter((s) => s.side === OURS && s.alive);
   destroy(world, mine[1]);
   into(world, ...mine.filter((s) => s.alive));
   p.tick(60 * 4);
@@ -105,7 +106,7 @@ test("after a retreat the fleet has lost what didn't get away, and the ark has l
 async function gateOpen() {
   const s = await flown();
   s.p.game.campaign.retreat();
-  wayOutOf(s.world, 0)!.t = 0;
+  wayOutOf(s.world, OURS)!.t = 0;
   return s;
 }
 /** Shoot down the ships in these seats. */
@@ -143,7 +144,7 @@ test('a rebel who gets out when the fleet is lost makes it no retreat', async ()
     [rebel] = world.ships;
   makeRebel(world, 0);
   p.game.campaign.retreat();
-  wayOutOf(world, 0)!.t = 0;
+  wayOutOf(world, OURS)!.t = 0;
   shootDown(world, ourSeats(p).slice(1));
   into(world, rebel);
   p.tick(60 * 4);

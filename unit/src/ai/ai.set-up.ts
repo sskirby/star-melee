@@ -21,6 +21,7 @@ import { type Mine, type Transport } from '../../../src/sim/world/entities.ts';
 import { type Point } from '../../../src/sim/space/motion.ts';
 import { spawnPowerUp } from '../../../src/sim/hazards/power-up.ts';
 import assert from 'node:assert/strict';
+import type { Side } from '../../../src/sim/world/sides.ts';
 
 /** A pilot that aims exactly, so a test's angles mean what they say. */
 export const exact = { ...still, ai: { ...still.ai, aimErrorDegrees: degrees(0) } };
@@ -69,7 +70,7 @@ export function powerUpAt(w: Fight, what: PowerUpKind, { x, y }: Point, more: { 
 }
 
 /** A mine of a side's field, at rest here and ready. */
-export function mineAt(w: Fight, side: number, { x, y }: Point, more: Partial<Mine> = {}): Mine {
+export function mineAt(w: Fight, side: Side, { x, y }: Point, more: Partial<Mine> = {}): Mine {
   const mine: Mine = {
     id: w.nextId++,
     kind: 'mine',
@@ -94,7 +95,7 @@ export function mineAt(w: Fight, side: number, { x, y }: Point, more: Partial<Mi
 }
 
 /** A transport of a side's convoy, at rest here. */
-export function transportAt(w: Fight, side: number, { x, y }: Point): Transport {
+export function transportAt(w: Fight, side: Side, { x, y }: Point): Transport {
   const transport = {
     id: w.nextId++,
     kind: 'transport',

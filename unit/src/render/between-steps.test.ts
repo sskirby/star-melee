@@ -10,6 +10,7 @@ import { radians } from '../../../src/maths/angles.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { Hazard } from '../../../src/sim/world/entities.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const {
   campaign: { platforms },
@@ -290,7 +291,7 @@ test('a ship that is to be drawn aside from its place is, and nothing of that st
 test('the time that a platform still aims for runs down smoothly, but starts and ends at once', () => {
   const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
       seed: 2,
-      platforms: { side: 1, count: 1, spec: platforms },
+      platforms: { side: THEIRS, count: 1, spec: platforms },
     }),
     [p] = w.platforms,
     between = new BetweenSteps(w);

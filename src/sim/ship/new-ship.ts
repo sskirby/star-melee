@@ -5,12 +5,18 @@ import type { FittedShip, Input } from '../../config/types.ts';
 import { degrees, radians, toRadians } from '../../maths/angles.ts';
 import { hypot } from '../../maths/trig.ts';
 import type { EveryField, Ship } from '../world/entities.ts';
-import { TEAMS } from '../world/sides.ts';
+import { ownSide, TEAMS } from '../world/sides.ts';
 import type { World } from '../world/world.ts';
 import { startClearOfBelt } from '../asteroid/supply.ts';
 
 /** A new ship for this player, moving as ships start. `biggestHull`: the radius of the largest ship that starts with it, for which there has to be room as well. */
-export function makeShip(world: World, cfg: FittedShip, player: number, biggestHull = cfg.radius, side = player): Ship {
+export function makeShip(
+  world: World,
+  cfg: FittedShip,
+  player: number,
+  biggestHull = cfg.radius,
+  side = ownSide(player),
+): Ship {
   const { startPositions, teamStartPositions } = world.game.match;
   const [starts, place] = world.teamed
     ? [teamStartPositions[TEAMS[side]], world.placesInTeam[player]]

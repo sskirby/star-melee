@@ -27,6 +27,7 @@ import {
   teleported,
   knives,
 } from '../sim/abilities/signatures.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const shipped = loadConfig(readJson);
 
@@ -62,8 +63,8 @@ test('a decoy does not keep the computer from its Kamikaze', () => {
 });
 
 /** The third ship of a fight: one that is out of it, or a friend of ours. */
-const GONE = { side: 1, alive: false },
-  FRIEND = { side: 0, alive: true };
+const GONE = { side: THEIRS, alive: false },
+  FRIEND = { side: OURS, alive: true };
 
 /** Whether the computer in the Iron Swarm charges an enemy with this many of its crew left, and `reserves` more of ours to come. */
 function kamikazes(
@@ -74,7 +75,7 @@ function kamikazes(
   const w = new Fight(
       weightless,
       seated([aCfg, byId('dominion_wedge'), byId('talon_interceptor')], {
-        sides: [0, 1, third.side],
+        sides: [OURS, THEIRS, third.side],
         reserves: [Array(reserves).fill(aCfg)],
       }),
       { seed: 2 },
@@ -112,11 +113,11 @@ function kamikazesIn(task: WorldOptions): boolean {
 }
 
 test('the last ship of a side with a task to do is not thrown away in a Kamikaze', () => {
-  assert.equal(kamikazesIn({ holdOut: { side: 0, seconds: 30, toTheEnd: true } }), false);
+  assert.equal(kamikazesIn({ holdOut: { side: OURS, seconds: 30, toTheEnd: true } }), false);
 });
 
 test('the computer uses its Kamikaze where the task is that of the enemy', () => {
-  assert.equal(kamikazesIn({ holdOut: { side: 1, seconds: 30, toTheEnd: true } }), true);
+  assert.equal(kamikazesIn({ holdOut: { side: THEIRS, seconds: 30, toTheEnd: true } }), true);
 });
 
 /** The beam of a Golden Improbability faces a Kharr Raptor of this kind. */
@@ -204,7 +205,7 @@ test('the computer does not count on a friend in Deep cloak to stop a beam', () 
   const covered = both('kharr_raptor', (cover) => {
     const w = new Fight(
       weightless,
-      seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [0, 1, 1] }),
+      seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [OURS, THEIRS, THEIRS] }),
       { seed: 2 },
     );
     const inLine = [0, 200, 100];
@@ -291,10 +292,14 @@ function tearsComingAt(w: Fight, s: Ship, target: Point, distance: number) {
 
 /** A Brawler with its Tears and a Talon of the other side, with the world's other options. */
 function brawlerAndTalon(options: Partial<WorldOptions> = {}) {
-  const w = new Fight(weightless, seated([signed('starwing_brawler'), byId('talon_interceptor')], { sides: [0, 1] }), {
-    seed: 1,
-    ...options,
-  });
+  const w = new Fight(
+    weightless,
+    seated([signed('starwing_brawler'), byId('talon_interceptor')], { sides: [OURS, THEIRS] }),
+    {
+      seed: 1,
+      ...options,
+    },
+  );
   const [s, t] = w.ships;
   return { w, s, t };
 }
@@ -310,7 +315,7 @@ test('Tears: the computer leaves none for an enemy far away', () => {
 test('Tears: the computer leaves none for the transports of a convoy', () => {
   const { missions } = shipped;
   const { w, s, t } = brawlerAndTalon({
-    convoy: { side: 1, count: 1, spec: { ...missions.convoys, first: 0, speed: 1, hp: 100 } },
+    convoy: { side: THEIRS, count: 1, spec: { ...missions.convoys, first: 0, speed: 1, hp: 100 } },
   });
   run(w, 0.1);
   t.alive = false;

@@ -2,13 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
-import { OURS, THEIRS, type MissionChoice } from '../../src/fight-setup/missions.ts';
+import { type MissionChoice } from '../../src/fight-setup/missions.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-hazards.ts';
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
 import { pve, toTheEnd } from '../support/melee-game.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -114,8 +115,8 @@ async function twoTeams() {
   game.seating.addSeat('computer');
   game.choosePilot(1, 'human');
   game.seating.setSides('teams');
-  if (game.seating.crowd[1].side === 0) game.seating.switchSide(1);
-  game.seating.stepSideBudget(1, 1);
+  if (game.seating.crowd[1].side === BLUE_TEAM) game.seating.switchSide(1);
+  game.seating.stepSideBudget(ORANGE_TEAM, 1);
   return { p, game };
 }
 const teamsOf = (g: MatchFlow) => [sides(g), g.seating.fleets.map((f) => [f.budget, f.team])];
@@ -141,13 +142,13 @@ test('what a team with a mission may spend is no handicap for two teams, on the 
     { extra } = game.seating.fleets[1];
   assert.ok(extra > 0);
   game.seating.setSides('pve');
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(BLUE_TEAM, 1);
   assert.deepEqual(game.localChoices.extras, [0, extra]);
 });
 
 test('more to spend in a mission is not for the blue team, though there were no teams before', async () => {
   const { game } = await pve();
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(BLUE_TEAM, 1);
   game.seating.setSides('teams');
   assert.deepEqual(
     game.seating.fleets.map((f) => f.extra),
@@ -157,7 +158,7 @@ test('more to spend in a mission is not for the blue team, though there were no 
 
 test('the handicap of the blue team is not for a team with a mission', async () => {
   const { game } = await twoTeams();
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(BLUE_TEAM, 1);
   game.seating.setSides('pve');
   assert.equal(game.seating.fleets[0].extra, 0);
 });

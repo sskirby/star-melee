@@ -13,6 +13,7 @@ import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -38,7 +39,7 @@ test('beating the others wins too, and once it is decided the wreck changes noth
   lose(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '');
-  atGate(w, 1);
+  atGate(w, THEIRS);
   playOut(w);
   assert.deepEqual([w.over, w.winner, w.towedBy], [true, 0, null]);
 });

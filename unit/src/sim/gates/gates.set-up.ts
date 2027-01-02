@@ -3,6 +3,7 @@ import { Fight } from '../../../../src/sim/fight.ts';
 import type { WorldOptions } from '../../../../src/sim/world/world.ts';
 import type { GameConfig, ShipConfig } from '../../../../src/config/types.ts';
 import { byId, weightless, seated } from '../arena.ts';
+import type { Side } from '../../../../src/sim/world/sides.ts';
 
 export const RAIDER = byId('chrome_raider'),
   MARLIN = byId('red_marlin'),
@@ -12,7 +13,7 @@ export const RAIDER = byId('chrome_raider'),
 export function four(
   reserves: ShipConfig[][] = [[MARLIN], [MARLIN], [MARLIN], [MARLIN]],
   rules: GameConfig = weightless,
-  { sides, ...options }: WorldOptions & { sides?: number[] } = {},
+  { sides, ...options }: WorldOptions & { sides?: Side[] } = {},
 ) {
   return new Fight(rules, seated([TALON, RAIDER, TALON, RAIDER], { reserves, sides }), { seed: 3, ...options });
 }

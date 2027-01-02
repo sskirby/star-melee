@@ -57,7 +57,7 @@ import type {
 } from './plans.ts';
 import { seatOf } from './seats.ts';
 import type { Seat, Seated } from './seats.ts';
-import { placesInTeam } from './sides.ts';
+import { ownSide, placesInTeam, type Side } from './sides.ts';
 import { rollTheme } from './theme.ts';
 import type { Theme } from './theme.ts';
 import { countThings } from './things.ts';
@@ -147,9 +147,9 @@ export abstract class World {
   /** What the fight is about, besides beating the others, is over with (src/sim/missions/task.ts), and the ships that are left only wait for its end. */
   decided = false;
   /** Once it is decided: the side whose ships nothing destroys any more, if any. It may have lost, as those do who let a whole convoy get away (src/sim/missions/tasks.ts says who wins). */
-  safeSide: number | null = null;
+  safeSide: Side | null = null;
   /** The side that has called for a way out of the fight, and is on its way there (src/sim/gates/way-out.ts). */
-  leaving: number | null = null;
+  leaving: Side | null = null;
   readonly wayOut?: WayOutConfig;
   readonly tug?: TugPlan;
   readonly ward?: WardPlan;
@@ -159,7 +159,7 @@ export abstract class World {
   /** Whether each side is a team that shares its ships (WorldOptions.teamFleets), rather than each player bringing their own. */
   readonly teamed: boolean;
   /** Which side each player fights for. */
-  readonly sides: readonly number[];
+  readonly sides: readonly Side[];
   /** Which of their side's players each is: 0 for the first. */
   readonly placesInTeam: readonly number[];
   /** Whether the last of them comes again and again. */
@@ -188,22 +188,22 @@ export abstract class World {
   /** The convoy that crosses the arena, if there is one, and its ships that are on their way. */
   convoys: Convoy[] = [];
   transports: Transport[] = [];
-  /** The wreck to tow away, and the side that has: -1 if it fell. */
+  /** The wreck to tow away, and the side that has: `NO_SIDE` if it fell. */
   wrecks: Wreck[] = [];
   wards: Ward[] = [];
   /** Where that ship was, once it is destroyed or has jumped away. */
   wardGone: (Point & { id: number; r: number }) | null = null;
-  towedBy: number | null = null;
+  towedBy: Side | null = null;
   /** The side that each wreck so far counts for, where it takes several: who brought it in, or who was to see it burn up. */
-  towed: number[] = [];
+  towed: Side[] = [];
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];
   asteroidRespawnTimers: number[] = [];
   /** Where the players' cameras are looking, followed here so shower asteroids leave only out of sight (src/sim/world/framing.ts). */
   sight!: Sight;
   over = false;
-  /** The side that won (its player's index, when everyone fights for themselves), or -1 for a draw. Whoever wants players asks `winners`. */
-  winner: number | null = null;
+  /** The side that won (its player's index, when everyone fights for themselves), or `NO_SIDE` for a draw. Whoever wants players asks `winners`. */
+  winner: Side | null = null;
   endTimer: number | null = null;
   centralBody: CentralBody;
   /** Whether it changes whenever a ship is lost, the change that is under way or about to be, and how many bodies there have been, with the one that is coming. */
@@ -259,7 +259,7 @@ export abstract class World {
     this.bodyChanges = opts.bodyChanges ?? false;
     const { teamFleets } = opts,
       seats = seated.map(seatOf),
-      sides = seats.map(({ side }, i) => side ?? i);
+      sides = seats.map(({ side }, i) => side ?? ownSide(i));
     this.teamed = !!teamFleets;
     this.seats = seats;
     this.late = seats.map(({ empty, arrives = 0, joins }) => !!empty || arrives > 0 || !!joins);
@@ -390,7 +390,7 @@ export abstract class World {
    * The nearest living enemy ship of `ship`'s side, measured from `from` (the ship itself unless something it launched is asking).
    * A cloaked one only if all of them are, or it would hide the others from whoever looks for an enemy. The same goes for a flagship that nothing hurts while it has escorts.
    */
-  enemyOf(ship: { side: number } & Point, from: Point = ship): Ship | null {
+  enemyOf(ship: { side: Side } & Point, from: Point = ship): Ship | null {
     let best: Ship | null = null,
       bestD = Infinity;
     const isEnemy = (s: Ship) => s !== ship && s.alive && s.side !== ship.side;
@@ -409,7 +409,7 @@ export abstract class World {
   }
 
   /** Things an enemy weapon can damage: ships, platforms, transports, mines and drones (but those latched on to a hull) not owned by `owner`'s side (bar a drone launched in this same turn). */
-  hostileTargets(owner: { side: number }): Target[] {
+  hostileTargets(owner: { side: Side }): Target[] {
     const out: Target[] = [];
     for (const s of this.ships) if (s.alive && s.side !== owner.side) out.push(s);
     for (const d of this.drones) if (isExposed(d) && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
@@ -423,7 +423,7 @@ export abstract class World {
   }
 
   /** The sides that still have a ship of their own, or one to come. (One that came over doesn't fight on for a fleet that is gone.) */
-  sidesLeft(): number[] {
+  sidesLeft(): Side[] {
     return [
       ...new Set(
         this.ships
@@ -437,7 +437,7 @@ export abstract class World {
 /** The ships that whoever sits here flies, one after another: their team's (`teamFleets`, by side), or those that they brought themselves. */
 function fleetOf(
   { ship, joins, turncoat, reserves = [] }: Seat,
-  side: number,
+  side: Side,
   teamFleets: WorldOptions['teamFleets'],
 ): readonly ShipConfig[] {
   // (A ship that comes over keeps its place in the enemy's fleet, but its seat shares that with nobody: a list of its own.)

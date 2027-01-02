@@ -10,6 +10,7 @@ import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated
 import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut } from '../../../src/sim/gates/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../../../src/config/types.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 for (const [what, event, shot, sound] of [
   ['a hit by nothing in particular', 'hit', undefined, 'thud'],
@@ -116,7 +117,7 @@ function gates(openSeconds = config.match.gate.openSeconds) {
 
 /** Two sides of two, with more ships to come and a way out that either may call. */
 function fleetsWithAWayOut() {
-  const sides = [0, 0, 1, 1],
+  const sides = [OURS, OURS, THEIRS, THEIRS],
     [A, B] = [byId('talon_interceptor'), byId('chrome_raider')],
     teamFleets = [
       [A, B, B],
@@ -137,7 +138,7 @@ test('a gate that goes back to closed as its side is leaving falls silent, while
   w.damageShip(w.ships[1], 1000);
   play(waitSeconds - openSeconds / 2);
   assert.equal(synth.sounding().length, 1);
-  assert.ok(callWayOut(w, 0));
+  assert.ok(callWayOut(w, OURS));
   play(0.2);
   assert.equal(w.gates.length, 2);
   assert.deepEqual(

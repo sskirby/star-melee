@@ -10,6 +10,7 @@ import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { wellEquipped } from './equipped.ts';
 import { reserveWaiting, reserveIn } from '../fight-setup/ark-help.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -19,13 +20,13 @@ const A = byId('iron_swarm');
 test('before it is called, the ship in reserve is named, and only three have flown in', () => {
   const { w } = reserveWaiting();
   assert.equal(nextInReserve(w)?.id, A.id);
-  assert.equal(flewIn(w, 0), 3);
+  assert.equal(flewIn(w, OURS), 3);
 });
 
 test('the fleet counts a ship that was called early', () => {
   const w = reserveIn();
-  assert.equal(flewIn(w, 0), 4);
-  assert.equal(crewLeft(w, 0).length, 4);
+  assert.equal(flewIn(w, OURS), 4);
+  assert.equal(crewLeft(w, OURS).length, 4);
 });
 
 /** A well equipped ark with five ships, whose quest has begun its duel. */

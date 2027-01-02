@@ -7,6 +7,7 @@ import { byId, put, weightless } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 import type { PlatformConfig } from '../../../../src/config/mission-types.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
+import { THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -26,7 +27,7 @@ export function guarded({
 } = {}) {
   const w = new Fight(weightless, [a, b], {
       seed: 2,
-      platforms: { side: 1, count, spec: { ...shipped, orbitSpeed: degrees(0), ...spec } },
+      platforms: { side: THEIRS, count, spec: { ...shipped, orbitSpeed: degrees(0), ...spec } },
     }),
     [s, t] = w.ships,
     [p] = w.platforms;

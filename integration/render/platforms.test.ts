@@ -8,13 +8,13 @@ import { openGame } from '../support/bare-game.ts';
 import { seated } from '../../unit/src/sim/arena.ts';
 import { radians } from '../../src/maths/angles.ts';
 import { BEAM_HEIGHT } from '../../src/render/fx/beams.ts';
-import { NOBODY } from '../../src/sim/hazards/mine.ts';
+import { NO_SIDE, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 import type { Mine, Platform } from '../../src/sim/world/entities.ts';
 import type { PlatformConfig } from '../../src/config/mission-types.ts';
 import { drawnMatch, near, play, fighting, layMines, use } from '../support/scene-game.ts';
 
 /** How far each ring round a platform of this side reaches. */
-async function ringsOfAPlatform(side: number, spec: PlatformConfig): Promise<number[]> {
+async function ringsOfAPlatform(side: Side, spec: PlatformConfig): Promise<number[]> {
   const { game: k } = await openGame();
   const w = drawnMatch(k, seated(k.config.ships.slice(0, 2), { humans: [true, true] }), {
     defenses: false,
@@ -29,12 +29,12 @@ async function ringsOfAPlatform(side: number, spec: PlatformConfig): Promise<num
 
 test("a ring shows how far a platform shoots that is nobody's", async () => {
   const { defensePlatforms } = (await openGame()).game.config.game.centralBody;
-  assert.deepEqual(await ringsOfAPlatform(NOBODY, defensePlatforms!), [defensePlatforms!.range]);
+  assert.deepEqual(await ringsOfAPlatform(NO_SIDE, defensePlatforms!), [defensePlatforms!.range]);
 });
 
 test('there is no ring round a platform of a side', async () => {
   const { platforms } = (await openGame()).game.config.campaign;
-  assert.deepEqual(await ringsOfAPlatform(1, platforms), []);
+  assert.deepEqual(await ringsOfAPlatform(THEIRS, platforms), []);
 });
 
 /** A fight with two platforms of one side, which has been drawn. */
@@ -42,7 +42,7 @@ async function besidePlatforms() {
   const { game: k } = await openGame(),
     { ships, campaign } = k.config;
   const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true] }), {
-    platforms: { side: 1, count: 2, spec: campaign.platforms },
+    platforms: { side: THEIRS, count: 2, spec: campaign.platforms },
   });
   play(k, 1);
   const draw = (p: Platform) => {
@@ -166,7 +166,7 @@ async function platform() {
   const { game: k } = await openGame(),
     { ships, campaign } = k.config;
   const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true] }), {
-      platforms: { side: 1, count: 2, spec: campaign.platforms },
+      platforms: { side: THEIRS, count: 2, spec: campaign.platforms },
     }),
     [p] = w.platforms,
     before = k.renderer.scene.children.length;

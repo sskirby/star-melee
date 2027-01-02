@@ -1,7 +1,7 @@
 // Fights that are won by lasting, for the tests of them.
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
-import { starters } from '../../../../src/sim/world/sides.ts';
+import { OURS, starters, THEIRS } from '../../../../src/sim/world/sides.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { HoldOut } from '../../../../src/sim/world/plans.ts';
 import { byId, run, seated, unhurt, weightless, playOut } from '../arena.ts';
@@ -13,7 +13,7 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
-const SIDES = [0, 0, 1, 1];
+const SIDES = [OURS, OURS, THEIRS, THEIRS];
 /** Two ships that have to last ten seconds, against two that come in after `arrivals`. */
 export function fight({
   arrivals = [0, 0, 0, 5],
@@ -24,7 +24,7 @@ export function fight({
   const w = new Fight(weightless, seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals }), {
     seed: 2,
     teamFleets,
-    holdOut: { side: 0, seconds: 10, ...holdOut },
+    holdOut: { side: OURS, seconds: 10, ...holdOut },
     ...(holdOut.exit && { wayOut: campaign.retreat }),
   });
   unhurt(w.ships);

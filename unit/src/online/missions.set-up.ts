@@ -5,8 +5,9 @@ import { outOfShips } from '../sim/arena.ts';
 import { all, ready } from './melee.set-up.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { roomOf } from './online-room.ts';
+import type { Side } from '../../../src/sim/world/sides.ts';
 /** Nobody of this side is left, nor to come. */
-export const lose = (w: Fight, side: number) => outOfShips(w, ...w.ships.filter((s) => s.side === side));
+export const lose = (w: Fight, side: Side) => outOfShips(w, ...w.ships.filter((s) => s.side === side));
 
 /** A room of this many, where the host has picked PvE. */
 export async function online(people: number): Promise<Room> {

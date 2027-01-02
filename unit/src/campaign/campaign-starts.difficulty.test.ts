@@ -22,6 +22,7 @@ import { equip } from './equipped.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
 import { winning } from './starts.set-up.ts';
+import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -44,10 +45,10 @@ function pilots(difficulty: Skill, guards: Skill = 'normal') {
   return c.fight!.seats;
 }
 /** The skills that the pilots of a side have, each once. */
-const skills = (seats: ReturnType<typeof pilots>, side: number) => [
+const skills = (seats: ReturnType<typeof pilots>, side: Side) => [
   ...new Set(seats.filter((s) => s.side === side).map((s) => s.skill)),
 ];
-const skillsOf = (side: number, ...of: Parameters<typeof pilots>) => skills(pilots(...of), side);
+const skillsOf = (side: Side, ...of: Parameters<typeof pilots>) => skills(pilots(...of), side);
 
 for (const [difficulty, guards, theirs] of [
   ['easy', 'normal', 'easy'],
@@ -58,18 +59,18 @@ for (const [difficulty, guards, theirs] of [
   ['easy', 'hard', 'normal'],
 ] as const) {
   test(`${guards} guards fly as ${theirs} ones in a campaign on ${difficulty}`, () =>
-    assert.deepEqual(skillsOf(1, difficulty, guards), [theirs]));
+    assert.deepEqual(skillsOf(THEIRS, difficulty, guards), [theirs]));
 }
 
 for (const difficulty of SKILLS) {
   test(`the crew's own ships fly as well as ever on ${difficulty}`, () =>
-    assert.deepEqual(skillsOf(0, difficulty), ['normal']));
+    assert.deepEqual(skillsOf(OURS, difficulty), ['normal']));
 }
 
 test('the flagship is flown worse on easy', () => {
   const c = begin('easy');
   c.state.fight = 'flagship';
-  assert.deepEqual(skills(c.fight!.seats, 1), ['easy']);
+  assert.deepEqual(skills(c.fight!.seats, THEIRS), ['easy']);
 });
 
 /** How much the alarm rises in a turn. */

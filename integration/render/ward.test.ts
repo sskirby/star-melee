@@ -13,6 +13,7 @@ import { destroy } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { rampUp } from '../../src/maths/curves.ts';
 import { atIt } from '../../unit/src/campaign/ward.set-up.ts';
+import { THEIRS } from '../../src/sim/world/sides.ts';
 
 /** The quest's fight in the real game, drawn, 4 seconds in. */
 async function inGame() {
@@ -127,7 +128,7 @@ for (const [how, ending, says] of [
     assert.equal(g.state, 'over');
     assert.equal(!!g.campaign.news && 'won' in g.campaign.news, saved);
     assert.deepEqual(g.campaign.winners(), saved ? [0, 1, 2] : [-1]);
-    assert.equal(crewLeft(w, 1).length, 0);
+    assert.equal(crewLeft(w, THEIRS).length, 0);
     assert.equal(freed(), how !== 'alone', 'its shapes go with it');
     assert.match(p.text('over'), says);
   });

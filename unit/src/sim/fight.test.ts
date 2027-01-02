@@ -32,6 +32,7 @@ import type { Input, ShipConfig } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { sideNumber } from '../../../src/sim/world/sides.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -70,7 +71,7 @@ test('a shot flies at the speed it is made for, and what its ship adds to that t
 
 test('a ship by itself is a seat, whatever a mod has put in it', () => {
   const s = { ...ships[0], ship: 'a note' },
-    w = new Fight(calm, [s, { ship: s, side: 7 }], { seed: 1 });
+    w = new Fight(calm, [s, { ship: s, side: sideNumber(7) }], { seed: 1 });
   assert.deepEqual(
     w.ships.map(({ cfg, side }) => [cfg, side]),
     [

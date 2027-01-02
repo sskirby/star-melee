@@ -6,6 +6,7 @@
 import type { Ship, World } from '../sim/world/world.ts';
 import type { TeamsConfig } from '../config/types.ts';
 import { chance } from '../maths/chance.ts';
+import { OURS } from '../sim/world/sides.ts';
 
 /** What rolling a team needs to know about a ship. */
 export interface Scored {
@@ -191,7 +192,7 @@ export interface DuelResult {
  */
 export function resultOf(world: World): DuelResult {
   const crew = world.ships.map((s) => crewLeft(world, s));
-  const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
+  const failed = world.winner !== OURS && world.ships.some((s, i) => s.side === OURS && crew[i] > 0);
   return { crew, ...(failed && { failed }) };
 }
 
