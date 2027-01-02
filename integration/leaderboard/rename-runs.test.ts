@@ -334,3 +334,28 @@ test("a new name arrives on its season's list while the player looks at another 
   leaderboard.season = SEASON;
   assert.equal(leaderboard.runs![0].name, 'Juno');
 });
+
+/** What is asked of a day's list, of one and of two. */
+const DAYS = { 'for one': '/daily', 'for two': '/daily?players=2' };
+/** Only this list of today has runs, and no season's. */
+function todayAt(address: string): void {
+  const { fetch: renaming } = globalThis,
+    run = { day: 5, seed: 1, ship: 'talon_interceptor', partner: 'talon_interceptor', opponents: ['iron_swarm'] };
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/rename')) return renaming(url, init);
+    return Response.json(String(url).endsWith(address) ? { today: 5, left: 1e7, run, runs } : { runs: [] });
+  };
+}
+for (const [whose, address] of Object.entries(DAYS))
+  test(`a new name arrives on today's list ${whose} by itself once it is judged`, async () => {
+    todayAt(address);
+    const p = await player(),
+      { daily } = whose === 'for one' ? p.game.gauntlet : p.game.coop;
+    runs = [await entry(1, { renaming: true })];
+    await daily.loadToday();
+    await p.game.gauntlet.rename(runs[0]);
+    await pass(60);
+    runs = [await entry(1, { name: 'Juno', standIn: undefined })];
+    await pass(40);
+    assert.equal(daily.list!.runs[0].name, 'Juno');
+  });

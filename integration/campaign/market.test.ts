@@ -157,6 +157,15 @@ test('a ship for sale is read out with its price', async () => {
   assert.equal(label(`buy-${i}`), `${name}, for 35 metal`);
 });
 
+test('a ship for sale is shown with its picture', async () => {
+  const { p, ship, i } = await reading(),
+    id = ship.gives.blueprint!;
+  p.game.portraits.ship = (s) => ({ url: `${s.id}.png` }) as never; // (none is drawn here)
+  p.game.render();
+  const card = p.all(`data-tip-ship="${id}"`).find((c) => c.includes(`id="market-buy-${i}"`))!;
+  assert.ok(card.includes(`src="${id}.png"`), card);
+});
+
 test('a ship that was bought is read out as sold', async () => {
   const { p, ship, label, i, name } = await reading();
   p.game.campaign.onMap((x) => buy(x, ship));

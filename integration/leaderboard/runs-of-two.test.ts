@@ -628,6 +628,14 @@ test("a run keeps player 2's name from when it began", async () => {
   assert.deepEqual(names(), [['Sean', 'Ben']]);
 });
 
+test('a run with a computer wingman after one with player 2 is called by the name of player 1 alone', async () => {
+  const p = await flownBySeanAndBen();
+  p.game.showMenu();
+  p.game.coop.addWingman();
+  p.game.startMatch({ seed: 1 });
+  assert.equal(p.game.coop.listedName, 'Sean');
+});
+
 test("a run kept for player 1's name has player 2's once it goes", async () => {
   const p = await keptWithBen();
   p.game.setMyName('Sean');
@@ -849,6 +857,23 @@ test('a guest keeps one secret for a run, however many the host sends', async ()
   assert.equal(shared.length, 1);
 });
 
+test('a guest keeps no secret for a run that is still on', async () => {
+  const { r, game, shared } = await aboutToFly('Ann');
+  game.online!.gauntlet.share('1'.repeat(32));
+  r.settle();
+  assert.equal(shared.length, 0);
+});
+
+test('a guest keeps no secret that the leaderboard would not take', async () => {
+  const { game, shared, fly } = await aboutToFly(''),
+    { gauntlet } = game.online!,
+    share = gauntlet.share.bind(gauntlet);
+  gauntlet.share = () => share('no secret');
+  await fly();
+  assert.equal(game.state, 'over');
+  assert.equal(shared.length, 0);
+});
+
 /** The guest's line drops early in the second fight, and the host flies on. */
 const loseGuestInSecondFight =
   ({ r, game }: Awaited<ReturnType<typeof aboutToFly>>) =>
@@ -1058,6 +1083,17 @@ test("online the key that switches to today's run does so for both, and back", a
   p.press(secondary);
   r.settle();
   assert.deepEqual([p.game.coop.today, other.coop.today], [false, false]);
+});
+
+test("the keys that pick ships online do nothing to the players' own while today's run is up", async () => {
+  const { p, r } = await onlineAsHost(),
+    ships = () => p.game.picks.map((pick) => pick.ship),
+    before = ships();
+  await pickToday(p);
+  for (const { left, right, thrust } of p.game.config.controls.players)
+    for (const key of [thrust, left, right]) p.press(key);
+  r.settle();
+  assert.deepEqual(ships(), before);
 });
 
 test("the switch to today's run online says nothing about this browser's own menu", async () => {

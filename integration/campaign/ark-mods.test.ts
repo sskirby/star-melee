@@ -62,6 +62,11 @@ test('with all slots full, the list says to take a mod out for a new one', async
   p.assertSays('mod-choices', 'No slot is free. Take a mod out first, if you want a new one.');
 });
 
+test('with all slots full, nothing has to come out to raise a mod that is aboard', async () => {
+  const { p } = await arkList({ docks: 1, drive: 1, sensors: 1 }, ['docks', 'drive', 'sensors']);
+  p.assertNeverSays('mod-choices', 'No slot is free.');
+});
+
 /** Whether the map's panel has the button to pick a mod. */
 const offersPick = (p: BareGame) => p.html('id="map-panel"').includes('id="map-mod"');
 
