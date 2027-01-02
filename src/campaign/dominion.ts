@@ -5,7 +5,6 @@
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { guardsFor } from './guards.ts';
 import { type Campaign, type Outcome, type Place } from './campaign.ts';
-import { workingOf } from './ark-mods.ts';
 import { foeName } from './campaign-fight.ts';
 import { lostHome } from './factions.ts';
 import { both, cardOf, fail, loseTo, nothing, questsOf, sendChasers } from './quests.ts';
@@ -260,10 +259,7 @@ function lookForArk(c: Campaign, hunters: readonly Place[], wanted: boolean): vo
 /** How many hexes away the Dominion's ships see the ark: less far with some of its mods, but always beside them. */
 function sightOf(c: Campaign): number {
   const { sight } = c.rules.patrols;
-  return Math.max(
-    Math.min(1, sight),
-    workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), sight),
-  );
+  return Math.max(Math.min(1, sight), sight - c.powers.unseen);
 }
 
 /** Can this patrol still go on to its goal? */

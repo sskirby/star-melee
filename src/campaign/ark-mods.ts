@@ -1,8 +1,9 @@
 // The ark's mods in the campaign (arkMods in config/campaign.json): each is built into one of a few slots, and metal raises its
 // level. They can't be bought. Now and then the player may pick one of three, and the first time is before the campaign's first turn. A
-// Dominion world that is free opens another slot. What a mod does is read off its level by whoever it matters to: `workingOf`.
+// Dominion world that is free opens another slot. What they do all together: `powersOf`.
 // (On the screen and here a mod is this. What players change in the game itself are tweaks: src/config/tweaks.ts.)
 
+import { ArkPowers } from './ark-powers.ts';
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled, type Rng } from '../maths/util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
@@ -47,16 +48,12 @@ export const switchedOffBy = (c: Campaign, { offWith = [] }: ArkMod): ArkMod[] =
 /** Is this a mod for ships that fight one at a time, while there are always two or more in a fight, as with two players? */
 export const isForOnePlayer = (c: Campaign, { levels: [{ lone }] }: ArkMod): boolean =>
   !!lone && Math.max(c.rules.wing, c.pilots) > 1;
-/** What the mods aboard do, but for those that another one switches off, or a second player. */
-export const workingOf = (c: Campaign): ArkModLevel[] =>
-  modsAboard(c)
-    .filter(({ mod }) => !switchedOffBy(c, mod).length && !isForOnePlayer(c, mod))
-    .map((m) => m.does);
-/** How likely the mods aboard make something, or the share of it that they get, all together: 1 at most. */
-export const chanceOf = (c: Campaign, of: 'saves' | 'scrap' | 'pods' | 'recruits' | 'tows'): number =>
-  Math.min(
-    1,
-    workingOf(c).reduce((sum, m) => sum + (m[of] ?? 0), 0),
+/** What the mods aboard add up to, but for those that another one switches off, or a second player. */
+export const powersOf = (c: Campaign): ArkPowers =>
+  new ArkPowers(
+    modsAboard(c)
+      .filter(({ mod }) => !switchedOffBy(c, mod).length && !isForOnePlayer(c, mod))
+      .map((m) => m.does),
   );
 
 /** How many slots the ark has: a few, and one for each Dominion world that is free. */
@@ -222,7 +219,7 @@ export function pairsOf(c: Campaign, more?: string): { mods: ArkMod[]; text: str
 /** What the mods aboard have done for the ark by the player's own work: without what it set off with (`had`, by id), or was given for being from before (`given`). */
 export function earnedOf(c: Campaign, had: readonly string[] = []): { wing: number; levels: number } {
   const free = [...had.map((id) => ({ id, level: 1 })), ...fromParts(c.state.given)],
-    wing = (mods: ModAboard[]) => mods.reduce((n, m) => n + (m.does.adds?.wing ?? 0), 0);
+    wing = (mods: ModAboard[]) => new ArkPowers(mods.map((m) => m.does)).added('wing');
   const freeOf = (id: string) => Math.max(0, ...free.filter((m) => m.id === id).map((m) => m.level));
   return {
     wing: Math.max(0, wing(modsAboard(c)) - wing(aboardOf(c.rules, free))),

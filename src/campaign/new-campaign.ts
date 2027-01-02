@@ -5,6 +5,7 @@ import { hexDistance, hexesOf, type Hex } from '../maths/hex.ts';
 import { clamp, makeRng, shuffled, type Rng } from '../maths/util.ts';
 import { settleFactions } from './factions.ts';
 import { type LastArk, putWreck } from './last-ark.ts';
+import { ArkPowers } from './ark-powers.ts';
 import { aboardOf, type ModAboard } from './ark-mods.ts';
 import { rollTerrain } from './terrain.ts';
 import type { CampaignConfig, CampaignPlace, CampaignStart } from '../config/campaign-types.ts';
@@ -101,7 +102,7 @@ function startingFleet(
   from: CampaignStart,
   mods: readonly ModAboard[],
 ): ShipConfig[] {
-  const docks = mods.reduce((n, m) => n + (m.does.adds?.docks ?? 0), ark.docks),
+  const docks = ark.docks + new ArkPowers(mods.map((m) => m.does)).added('docks'),
     mine = from.ships.flatMap((id) => ships.find((s) => s.id === id) ?? []).slice(0, docks);
   return mine.length ? mine : [cheapest(ships)];
 }

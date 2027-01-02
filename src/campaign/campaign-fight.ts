@@ -49,8 +49,7 @@ import type { Minefield } from '../sim/world/plans.ts';
 import type { PlatformGuard } from '../sim/world/plans.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
-import { chanceOf, workingOf } from './ark-mods.ts';
-import type { ArkModLevel, CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
+import type { CampaignGuards, PlaceGuards } from '../config/campaign-types.ts';
 import type { FittedShip, HazardLevel, ShipConfig, Skill } from '../config/types.ts';
 import type { WayOutConfig } from '../config/mission-types.ts';
 import type { FightSetting } from '../fight-setup/fight-setting.ts';
@@ -141,7 +140,7 @@ export function foeName(c: Campaign): string | true {
 
 /** The part of their crew that the first ships of a place start with, as the ark comes upon them. Undefined if they know that it is about, or it has nothing for that. */
 export function surprise(c: Campaign, place: Place, option: number): number | undefined {
-  const share = Math.min(1, ...workingOf(c).map((m) => m.surprise ?? 1));
+  const share = c.powers.surprise;
   return share < 1 &&
     !c.state.trail &&
     !c.hunted &&
@@ -151,15 +150,6 @@ export function surprise(c: Campaign, place: Place, option: number): number | un
     ? share
     : undefined;
 }
-
-/** How the ark's next ships come in: sooner, or safer. */
-const gatesOf = (mods: readonly ArkModLevel[]): Pick<Seat, 'prompt' | 'guardSeconds'> => {
-  const guards = mods.flatMap((m) => m.guardSeconds ?? []);
-  return {
-    ...(mods.some((m) => m.atOnce) ? { prompt: true } : {}),
-    ...(guards.length ? { guardSeconds: Math.max(...guards) } : {}),
-  };
-};
 
 /** What a fight is about: an option of a place or a quest, or neither if it is against the flagship. */
 interface Subject {
@@ -225,22 +215,7 @@ const guardsAt = (c: Campaign, { place, option }: Pick<FoughtAt, 'place' | 'opti
 /** What the ark can do in a fight, if it has the mods for anything. */
 function helpOf(c: Campaign, theirs: readonly FittedShip[]): ArkHelp | undefined {
   // (Codes are for nobody where there is no enemy but the flagship.)
-  const all = workingOf(c)
-      .flatMap((m) => m.help ?? [])
-      .filter((h) => h.kind !== 'turncoat' || theirs.some((s) => !s.flagship)),
-    { volley } = c.rules.help,
-    calls: ArkHelp['calls'] = {};
-  for (const { kind, calls: n } of all) calls[kind] = (calls[kind] ?? 0) + n;
-  const damage = all.reduce((n, h) => n * (h.kind === 'volley' ? (h.damage ?? 1) : 1), volley.damage);
-  return all.length
-    ? {
-        ...c.rules.help,
-        volley: { ...volley, damage },
-        calls,
-        ...(all.some((h) => h.forLosses) ? { avenges: true } : {}),
-        ...(all.some((h) => h.energy) ? { energy: true } : {}),
-      }
-    : undefined;
+  return c.powers.help(c.rules.help, { turncoats: theirs.some((s) => !s.flagship) });
 }
 
 /** What the terrain and an odd rule make of the arena, on top of what the fight itself asks for. */
@@ -312,7 +287,7 @@ function startingSeats(
     [ours, theirs] = teamFleets,
     sides = [...ours.slice(0, c.launches).map(() => OURS), ...theirs.slice(0, theirLaunches).map(() => THEIRS)];
   const places = placesInTeam(sides),
-    gates = gatesOf(workingOf(c)),
+    { gates } = c.powers,
     skill = theirSkill(c, subject);
   return teamSeats(teamFleets, sides).map((seat, i) =>
     seat.side === THEIRS
@@ -335,7 +310,7 @@ function calledSeats(
   help: ArkHelp | undefined,
 ): CampaignFight['seats'] {
   const { reserve = 0, turncoat = 0 } = help?.calls ?? {},
-    gates = gatesOf(workingOf(c)),
+    { gates } = c.powers,
     skill = theirSkill(c, subject); // (who comes over flies as well as before)
   return [
     ...ours
@@ -360,7 +335,7 @@ function specialRules(
 ): Partial<CampaignFight> {
   const { platforms, mines, convoy, tug } = guards,
     { rules } = c,
-    phoenix = alone ? 0 : Math.max(0, ...workingOf(c).map((m) => m.phoenix ?? 0));
+    phoenix = alone ? 0 : c.powers.phoenix;
   // (Nobody leaves a duel with a captain, as its loser goes over to the winner, nor a trial, where nothing is at stake.)
   const mayLeave = !at || !(captainFought(c, at) || c.isTrial(at.place, at.option));
   return {
@@ -623,7 +598,7 @@ function bringCrewHome(
   const full = flown.map((s) => c.builtAs(s).crew),
     rescued = full.reduce((sum, most, i) => sum + Math.max(0, crew[i] - most), 0);
   const dead = flown.reduce((sum, s, i) => sum + Math.max(0, s.crew - crew[i]), 0),
-    saved = Math.floor(dead * chanceOf(c, 'saves'));
+    saved = Math.floor(dead * c.powers.saves);
   flown.forEach((s, i) => {
     s.crew = Math.min(full[i], crew[i]);
   });
@@ -634,7 +609,7 @@ function bringCrewHome(
 /** The ark gets a part of what these ships cost out of their wrecks, if it has the mods for that. Returns how much metal. */
 function salvage(c: Campaign, sunk: readonly FleetShip[]): number {
   const cost = sunk.reduce((sum, s) => sum + c.costOf(s.id).metal, 0),
-    scrap = Math.floor(cost * chanceOf(c, 'scrap'));
+    scrap = Math.floor(cost * c.powers.scrap);
   c.state.metal += scrap;
   return scrap;
 }
@@ -647,7 +622,7 @@ function loseAces(
 ): { gone: string[]; gotOut: string[] } {
   const { state } = c,
     aces = sunk.filter((s) => s.name),
-    getsOut = (s: FleetShip) => c.rngFor(POD_SEED + state.fights * 7 + flown.indexOf(s))() < chanceOf(c, 'pods');
+    getsOut = (s: FleetShip) => c.rngFor(POD_SEED + state.fights * 7 + flown.indexOf(s))() < c.powers.pods;
   const out = aces.filter(getsOut),
     lost = aces.filter((s) => !out.includes(s)),
     gone = lost.map((s) => s.name!);
@@ -660,7 +635,7 @@ function loseAces(
 /** What the ark's mods get out of the ships (ids) that were beaten: some of their crew, and now and then one of them after a win, if there is a dock for it. */
 function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outcome | null {
   const { state } = c,
-    joining = chanceOf(c, 'recruits'),
+    joining = c.powers.recruits,
     recruits = beaten.reduce((sum, id) => sum + Math.floor(c.builtOf(id).crew * joining), 0),
     towed = won && beaten.length && state.fleet.length < c.ark.docks ? rollTowed(c, beaten) : undefined;
   state.crew += recruits;
@@ -673,7 +648,7 @@ function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outco
 /** The ship (id) that is towed home, of those that were beaten, if one is this time. */
 function rollTowed(c: Campaign, beaten: readonly string[]): string | undefined {
   const rng = c.rngFor(TOW_SEED + c.state.fights * 7);
-  return rng() < chanceOf(c, 'tows') ? beaten[Math.floor(rng() * beaten.length)] : undefined;
+  return rng() < c.powers.tows ? beaten[Math.floor(rng() * beaten.length)] : undefined;
 }
 
 /** The fight of a quest is over. If it isn't won, that was the quest. */

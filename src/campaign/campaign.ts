@@ -40,11 +40,11 @@ import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.t
 import { openStalls, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
 import { bestOf, type LastArk, leftAt, nothingLeft, save } from './last-ark.ts';
-import { type FittedMod, offerMods, workingOf } from './ark-mods.ts';
+import { type FittedMod, offerMods, powersOf } from './ark-mods.ts';
+import type { ArkAdds, ArkPowers } from './ark-powers.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
 import { drifted, type Terrain } from './terrain.ts';
 import type {
-  ArkModLevel,
   CampaignConfig,
   CampaignDifficulty,
   CampaignGift,
@@ -447,8 +447,12 @@ export class Campaign {
   isKnown(place: Place): boolean {
     return !!place.visited || place.ours || sameHex(place, this.state.ark);
   }
+  /** What the ark's mods add up to. */
+  get powers(): ArkPowers {
+    return powersOf(this);
+  }
   /** What the ark can do, with all that makes it better. */
-  get ark(): Required<NonNullable<ArkModLevel['adds']>> {
+  get ark(): ArkAdds {
     const {
         ark,
         probes,
@@ -465,8 +469,8 @@ export class Campaign {
         wing,
         room,
       };
-    for (const { adds = {} } of workingOf(this))
-      for (const k of Object.keys(all) as (keyof typeof all)[]) all[k] += adds[k] ?? 0;
+    const { powers } = this;
+    for (const k of Object.keys(all) as (keyof ArkAdds)[]) all[k] += powers.added(k);
     return all;
   }
   /** How many ships of the fleet fight at the same time. */
@@ -475,9 +479,7 @@ export class Campaign {
   }
   /** How many ships the enemies have in a fight at this hex at a time. */
   enemyLaunches(at: Hex): number {
-    const fewer = this.state.probed?.includes(this.indexOf(at))
-      ? workingOf(this).reduce((n, m) => n + (m.fewerProbed ?? 0), 0)
-      : 0;
+    const fewer = this.state.probed?.includes(this.indexOf(at)) ? this.powers.fewerProbed : 0;
     return Math.max(1, this.enemyWingAt(at) - fewer);
   }
   /** The same without the ark's mods: more of them the nearer it is to the flagship's side of the map. */
@@ -574,13 +576,9 @@ export class Campaign {
     return !this.state.over && !this.state.fight;
   }
 
-  /** The ark can still move once it has done something. */
-  private get movesOn(): boolean {
-    return workingOf(this).some((m) => m.movesOn);
-  }
   /** How many hexes the ark can still go this turn. */
   get movesLeft(): number {
-    return !this.free || (this.state.acted && !this.movesOn) || this.state.stuck ? 0 : this.movesUnused;
+    return !this.free || (this.state.acted && !this.powers.movesOn) || this.state.stuck ? 0 : this.movesUnused;
   }
   /** The same, whatever else may keep it where it is. */
   get movesUnused(): number {
@@ -729,12 +727,11 @@ export class Campaign {
 
   /** Why the ark can't jump: null if it can, how many turns it takes until it can again, or false if it has nothing for that. */
   get jumpWait(): number | false | null {
-    return this.waitFor('jumps', this.state.jumped);
+    return this.waitFor(this.powers.jumpsEvery, this.state.jumped);
   }
-  /** How many turns it takes until the ark can do something again that it last did in this turn: null if it can now, or false if no mod lets it. */
-  private waitFor(what: 'jumps' | 'takesBack', last = -Infinity): number | false | null {
-    const every = Math.min(...workingOf(this).flatMap((m) => m[what] ?? [])),
-      wait = last + every - this.state.turn;
+  /** How many turns it takes until the ark can do something again that it can do once in so many turns, and last did in this one: null if it can now, or false if it never can. */
+  private waitFor(every: number, last = -Infinity): number | false | null {
+    const wait = last + every - this.state.turn;
     if (every === Infinity) return false;
     return wait > 0 ? wait : null;
   }
@@ -743,7 +740,7 @@ export class Campaign {
     return (
       this.free &&
       this.jumpWait === null &&
-      (!this.state.acted || this.movesOn) &&
+      (!this.state.acted || this.powers.movesOn) &&
       this.isSeen(to) &&
       !sameHex(to, this.state.ark) &&
       !this.terrainAt(to).some(isSolid) &&
@@ -1209,7 +1206,7 @@ export class Campaign {
   }
   /** Why the ark couldn't take back a fight that is lost now: null if it could, how many turns it takes until it can again, or false if it has nothing for that. */
   get takeBackWait(): number | false | null {
-    return this.waitFor('takesBack', this.state.tookBack);
+    return this.waitFor(this.powers.takesBackEvery, this.state.tookBack);
   }
   /** Is there a fight to take back? The one that was just lost, also if the campaign was lost with it, while the ark still has what it takes. */
   get canTakeBack(): boolean {
@@ -1257,10 +1254,7 @@ export class Campaign {
 
   /** How many fights a ship has to win to be an ace. */
   get winsForAce(): number {
-    return Math.max(
-      1,
-      workingOf(this).reduce((n, m) => n - (m.soonerAces ?? 0), this.rules.aces.wins),
-    );
+    return Math.max(1, this.rules.aces.wins - this.powers.soonerAces);
   }
   /** Also those that are lent, or have had enough wins since a tweak or a part asks for fewer. */
   honourAll(): Ace[] {
@@ -1374,7 +1368,7 @@ export class Campaign {
 
   /** The perk that the ark's mods make count for the whole fleet: the first one of the best ace who has one. */
   get sharedPerk(): GauntletUpgrade | undefined {
-    if (!workingOf(this).some((m) => m.sharesPerk)) return undefined;
+    if (!this.powers.sharesPerk) return undefined;
     const best = bestOf(this.allShips.filter((s) => this.perksOf(s).length));
     return best && this.perksOf(best)[0];
   }
@@ -1399,13 +1393,12 @@ export class Campaign {
   builtAs(ship: FleetShip): FittedShip {
     const built = this.builtOf(ship.id),
       perks = this.perksOf(ship).filter((p) => suits(built, p)) /* (one from another ship may be nothing for this) */,
-      lone = workingOf(this).flatMap((m) => m.lone ?? []);
-    const withPerks = [
-      ...perks,
-      ...(lone.some((m) => m.perksTwice) ? perks : []),
-      ...this.perkFromFleet(ship, built),
-    ].reduce(withUpgrade, built);
-    const as = lone.reduce((s, m) => upgraded(s, m.multiply), withPerks);
+      { loneShips, perksTwice } = this.powers;
+    const withPerks = [...perks, ...(perksTwice ? perks : []), ...this.perkFromFleet(ship, built)].reduce(
+      withUpgrade,
+      built,
+    );
+    const as = loneShips.reduce(upgraded, withPerks);
     return ship.name ? { ...as, name: ship.name } : as;
   }
   /** The perk that the whole fleet shares, if this ship hasn't got it anyway. */
@@ -1432,10 +1425,7 @@ export class Campaign {
       size = sizeOf(this.rules, id),
       bare = size === 'small' ? score : score * this.rules.sizes[size].metal,
       takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []);
-    const metal = [...takes.map((by) => by.metal), ...workingOf(this).map((m) => m.shipMetal ?? 1)].reduce(
-      (n, by) => n * by,
-      bare,
-    );
+    const metal = takes.reduce((n, by) => n * by.metal, bare) * this.powers.shipMetal;
     return {
       metal: Math.ceil(+metal.toFixed(6)) /* (50 * 1.1 is a little over 55) */,
       crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew,
@@ -1730,10 +1720,7 @@ export class Campaign {
   }
   /** How much the alarm rises in a turn. */
   private get alarmEachTurn(): number {
-    return workingOf(this).reduce(
-      (n, m) => n * (m.alarm ?? 1),
-      this.rules.alarm.eachTurn * this.difficulty.alarmMultiplier,
-    );
+    return this.rules.alarm.eachTurn * this.difficulty.alarmMultiplier * this.powers.alarm;
   }
 }
 
