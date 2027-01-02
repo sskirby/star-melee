@@ -13,6 +13,7 @@ import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
 import { sides } from '../melee/seats.set-up.ts';
 import { ORANGE_TEAM, OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 import { PLAYER_2, playerNumber } from '../../../src/config/players.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },
@@ -207,10 +208,19 @@ for (const [what, file, tweak] of [
     r.host.setMode('melee');
     r.host.seating.setSides('pve');
     r.settle();
-    assert.deepEqual([!!r.guest.online!.hostTweaks, r.guest.fightTweaked, r.host.fightTweaked], [true, 'yes', 'yes']);
+    assert.deepEqual([r.guest.ruleset.from, r.guest.fightTweaked, r.host.fightTweaked], ['host', 'yes', 'yes']);
     assert.equal(r.guest.coop.keepsRuns, true); // (no gauntlet goes by them)
   });
 }
+
+test('online a guest with the same tweaks to the missions as the host plays a tweaked mission', async () => {
+  const tweaks = { 'config/missions.json': { list: list.slice(1) } };
+  const r = await room({ host: tweaks, guest: tweaks });
+  r.host.setMode('melee');
+  r.host.seating.setSides('pve');
+  r.settle();
+  assert.deepEqual([r.guest.ruleset.from, r.guest.fightTweaked, r.host.fightTweaked], ['own', 'yes', 'yes']);
+});
 
 test("online a guest's own tweaks to the missions are not in use", async () => {
   const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
@@ -223,7 +233,7 @@ test("online a guest's own tweaks to the missions are not in use", async () => {
 
 test('online a host whose tweak takes the picked mission away has everyone on the first that is left', async () => {
   const r = await online(2);
-  r.host.useGameConfig({ ...shipped, missions: { ...shipped.missions, list: list.slice(1) } });
+  r.host.useRuleset(rulesetOf({ ...shipped, missions: { ...shipped.missions, list: list.slice(1) } }));
   assert.equal(r.host.seating.mission.id, list[1].id);
 });
 

@@ -6,6 +6,7 @@ import type { GameState } from '../../../src/match/match-flow.ts';
 import type { Received } from '../../../src/online/protocol.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 
 export const TALON = 'config/ships/talon_interceptor.json';
 export const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { width } } });
@@ -78,8 +79,8 @@ export async function watchedRoom(): Promise<Room> {
 export async function hostSaves(r: Room, files: TweakFiles) {
   const { config, tweaks } = await browser(files);
   r.host.tweaks = tweaks;
-  r.host.useGameConfig(config);
-  r.host.online!.configChanged();
+  r.host.useRuleset(rulesetOf(config, files));
+  r.host.online!.rulesetChanged();
   r.settle();
 }
 

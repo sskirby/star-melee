@@ -6,6 +6,7 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import { useAgain } from '../../unit/src/sim/arena.ts';
 import type { Drone, Ship } from '../../src/sim/world/entities.ts';
 import { PLAYER_2 } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 /** Start a duel between the first two ships. */
 const duel = ({ game }: BareGame, humans: boolean[]) =>
@@ -313,10 +314,7 @@ for (const [what, end] of [
     'a match that starts',
     (game: BareGame['game']) => game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], seed: 5 }),
   ],
-  [
-    'a change of the rules',
-    (game: BareGame['game']) => game.useGameConfig({ ...game.config, game: { ...game.config.game } }),
-  ],
+  ['a change of the rules', (game: BareGame['game']) => game.useRuleset(rulesetOf(game.config))],
 ] as const) {
   test(`${what} during a replay ends it`, async () => {
     const p = await replaying(),

@@ -164,7 +164,7 @@ async function cameUnseen() {
   q.settle();
   const next = await browser();
   q.join(next);
-  q.settleTo(() => q.host.online!.guestConfig === q.host.online!.configHash, 'the next guest is in');
+  q.settleTo(() => q.host.online!.guestConfig === q.host.online!.fingerprint, 'the next guest is in');
   return { q, next };
 }
 /** The guest is ready, which the host's tab says, and then changes this. */

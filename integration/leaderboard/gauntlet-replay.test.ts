@@ -12,6 +12,7 @@ import type { BareGame } from '../support/bare-game.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import { KeyLog, readKeys } from '../../src/replay/run-keys.ts';
 import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../../src/leaderboard/sent-run.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 // (A finished run looks its place up on the leaderboard, which these tests don't have.)
 const { fetch } = globalThis;
@@ -149,9 +150,9 @@ test('only a finished run of the game as released, with a win in it, can be sent
   game.release = { ...release, rules: 'other' };
   assert.equal(sendable(), null, "the page had another release's config");
   game.release = release;
-  game.tweaksInUse = 1;
+  game.ruleset = rulesetOf(game.config, { 'config/game.json': {} });
   assert.equal(sendable(), null, 'tweaked');
-  game.tweaksInUse = 0;
+  game.ruleset = game.ownRuleset;
   const log = game.gauntlet['keys'],
     { steps } = log;
   log.steps = 400_001;

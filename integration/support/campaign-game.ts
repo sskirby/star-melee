@@ -12,6 +12,7 @@ import { unhurt } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { rulesetOf, type Rules } from '../../src/match/ruleset.ts';
 
 export const KEPT = 'starMelee.campaign';
 
@@ -100,10 +101,9 @@ export function holdEnter(p: BareGame): void {
   p.holdFor('Enter', 70);
 }
 /** Go on with other rules and ships, as after a tweak on the menu. */
-export function play(p: BareGame, config: BareGame['game']['ownConfig']): void {
-  const { game, ships, teams, gauntlet, campaign: rules, missions } = config;
-  p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules, missions };
-  p.game.useGameConfig(p.game.ownConfig);
+export function play(p: BareGame, rules: Rules): void {
+  p.game.ownRuleset = rulesetOf(rules);
+  p.game.useRuleset(p.game.ownRuleset);
 }
 /** Destroy these ships of the fight, and play on to its result. */
 export function lose(p: BareGame, ...ships: number[]): void {

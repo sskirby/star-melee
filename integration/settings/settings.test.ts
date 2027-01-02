@@ -5,6 +5,7 @@ import { openGame, savedKeys, type BareGame, paused } from '../support/bare-game
 import { changedSettings, setSetting, settings } from '../../src/settings/settings.ts';
 import type { ControlsConfig, TweakFiles } from '../../src/config/types.ts';
 import { PLAYER_2 } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 /** The buttons of a setting that are pressed. */
 const pressed = (p: BareGame, label: string): string[] =>
@@ -538,7 +539,7 @@ const PLAIN = ['Settings', false, false],
 function asGuest(p: BareGame, files: TweakFiles) {
   const { game } = p;
   p.goOnline(PLAYER_2);
-  game.online!.playWith(structuredClone(game.config), 'hash', files, false);
+  game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
   game.render();
 }
 
@@ -560,6 +561,12 @@ test('the gear is plain while tweaks are off for a visit', async () => {
 test("a guest's gear has a wrench while the host's tweaks are played with", async () => {
   const p = await openGame();
   asGuest(p, TWEAKS);
+  assert.deepEqual(gear(p), TWEAKED);
+});
+
+test("a guest's gear has a wrench while the host has tweaks to nothing but the missions", async () => {
+  const p = await openGame();
+  asGuest(p, { 'config/missions.json': { wards: {} } });
   assert.deepEqual(gear(p), TWEAKED);
 });
 

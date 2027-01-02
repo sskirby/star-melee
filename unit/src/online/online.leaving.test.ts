@@ -26,6 +26,7 @@ import { assertSays, assertStarts } from '../../support/says.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 import { HOST } from '../../../src/config/players.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 
 /** A duel whose connection has closed. */
 async function connectionClosed(): Promise<Room> {
@@ -237,7 +238,7 @@ async function nextJoined() {
   const next = await browser();
   r.join(next);
   r.settleTo(
-    () => next.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash,
+    () => next.online?.settled === true && r.host.online!.guestConfig === r.host.online!.fingerprint,
     "the next guest has the host's config",
   );
   return { ...waiting, next };
@@ -589,7 +590,7 @@ async function joinedAtResult() {
     { r } = left;
   const next = await browser();
   r.join(next);
-  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the next guest is in');
   return { ...left, next };
 }
 /** ...and they played a duel, whose result was up when the host left. `host`: its session. */
@@ -756,7 +757,7 @@ async function watchingToLeave() {
 test('a guest that has to leave as the picker comes up with new tweaks takes them no further', async () => {
   const r = await room();
   leavesAtPicker(r.guest);
-  r.guest.online!.playWith({ ...shipped }, 'x', width(3000), true);
+  r.guest.online!.playWith(rulesetOf(shipped, width(3000), 'host'), { changed: true });
   assert.equal(r.guest.online, null);
   assert.notEqual(r.guest.toastText, 'The host changed the config tweaks.');
 });

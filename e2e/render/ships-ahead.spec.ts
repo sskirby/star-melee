@@ -123,7 +123,7 @@ test('a renderer replaced by another builds nothing more', async ({ page }) => {
       { shipYard } = k.renderer;
     shipYard.order(k.config.ships.slice(3, 5));
     // (What an online match with the host's own settings does.)
-    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.useRuleset({ ...k.ruleset, rules: { ...k.ruleset.rules, game: structuredClone(k.config.game) } });
     if (k.renderer.shipYard === shipYard) throw new Error('the renderer was not replaced');
     return shipYard;
   });

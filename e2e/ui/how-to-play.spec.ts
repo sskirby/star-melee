@@ -165,7 +165,7 @@ const replaceGameConfig = (page: Page) =>
   page.evaluate(async () => {
     const k = window.starMelee,
       old = [...k.miniatures];
-    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.useRuleset({ ...k.ruleset, rules: { ...k.ruleset.rules, game: structuredClone(k.config.game) } });
     k.render();
     for (let tries = 0; tries < 100 && old.some((m) => k.miniatures.has(m)); tries++)
       await new Promise((r) => setTimeout(r, 10));

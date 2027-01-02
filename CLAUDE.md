@@ -125,6 +125,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
   `src/sim/world/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee/melee-seating.ts`). What needs the page: `Game` (`src/app/main.ts`), which extends it.
+- **What is played by, whose it is, how it is tweaked, and whether two players have the same:** the game's `ruleset` (`src/match/ruleset.ts`). Don't compare configs by hand.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/match/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/ui/kit/mode-ui.ts`), in the `ui/` of its mode's directory.
 - **New way to play:** those two files, a `ModeId` (`src/match/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/ui/mode-screens.ts`. A tab of

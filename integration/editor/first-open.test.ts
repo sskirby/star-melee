@@ -156,8 +156,8 @@ test("an editor that comes once the player is in another host's game lists the p
   p.press('Escape');
   await meet(await browser({ 'config/ships/talon_interceptor.json': { crew: 7 } }), game);
   await asked[0].come();
-  assert.notEqual(game.config, game.ownConfig);
-  assert.equal(made[0].ships, game.ownConfig.ships);
+  assert.notEqual(game.ruleset, game.ownRuleset);
+  assert.equal(made[0].ships, game.ownRuleset.rules.ships);
 });
 
 /** The editor is open, over a saved tweak, and "Reset all tweaks" is being held. */

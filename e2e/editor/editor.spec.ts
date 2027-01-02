@@ -544,7 +544,7 @@ test.describe('an error in a later frame', () => {
   const playByAnothersConfig = (page: Page) =>
     page.evaluate(() => {
       const k = window.starMelee;
-      k.useGameConfig({ ...k.ownConfig, game: structuredClone(k.ownConfig.game) });
+      k.useRuleset({ ...k.ruleset, rules: { ...k.ruleset.rules, game: structuredClone(k.config.game) } });
       k.startDemo();
     });
 

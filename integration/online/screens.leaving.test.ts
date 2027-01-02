@@ -122,7 +122,7 @@ async function nextGuestLeftInPause() {
   alone(p, 1.1);
   p.press('Enter');
   r.join(await browser());
-  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is there');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.fingerprint, 'the next guest is there');
   r.ready();
   r.run(5);
   pressAndDeliver(p, r, 'Escape');

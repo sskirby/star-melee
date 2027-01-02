@@ -228,7 +228,7 @@ const drawEveryShapeAndHandOn = (page: Page) =>
     addCloudsOfBothLooks();
     breakARockInView();
     puffAndSmoke();
-    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.useRuleset({ ...k.ruleset, rules: { ...k.ruleset.rules, game: structuredClone(k.config.game) } });
     if (k.renderer === old) throw new Error('the renderer was not replaced');
   });
 
@@ -317,7 +317,7 @@ test('the pictures of explosions are made once, and the next renderer goes on wi
   const freed = await countFreed(first);
   await page.evaluate(() => {
     const k = window.starMelee;
-    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.useRuleset({ ...k.ruleset, rules: { ...k.ruleset.rules, game: structuredClone(k.config.game) } });
     k.newWorld(
       k.config.ships.slice(0, 2).map((ship) => ({ ship })),
       1,

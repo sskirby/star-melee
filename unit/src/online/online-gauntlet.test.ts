@@ -345,11 +345,11 @@ test('the next fight of a run starts with the input delay the last one needed', 
 test("a guest who is back on the same page still knows that they play by the host's tweaks", async () => {
   const r = await run({ 'config/gauntlet.json': { choices: 2 } }),
     { guest } = r;
-  assert.equal(guest.online!.hostTweaks, 1);
+  assert.deepEqual([guest.ruleset.from, guest.fightTweaked], ['host', 'yes']);
   r.hostLink.drop();
   r.rejoin(guest);
   r.settleTo(() => r.host.online!.lostGuest === null, 'the guest has the match');
-  assert.deepEqual([guest.state, guest.online!.hostTweaks], ['playing', 1]);
+  assert.deepEqual([guest.state, guest.ruleset.from, guest.fightTweaked], ['playing', 'host', 'yes']);
 });
 
 test('a kept run only makes way for more of the same run', () => {

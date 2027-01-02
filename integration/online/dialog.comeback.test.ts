@@ -178,7 +178,7 @@ async function guestFighting() {
     token = await letIn(p),
     match = start(game);
   game.online!.settled = true;
-  conn().emit('data', { type: 'start', ...match, config: game.online!.configHash });
+  conn().emit('data', { type: 'start', ...match, config: game.online!.fingerprint });
   assert.deepEqual([game.state, game.overlay], ['playing', null]);
   play(p, 0.2);
   return { p, game, token: token!, match };

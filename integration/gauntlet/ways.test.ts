@@ -9,6 +9,7 @@ import { assertStarts } from '../../unit/support/says.ts';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts';
 import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 import { PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 const TALON = 'talon_interceptor',
   CONCORD = 'concord_explorer';
@@ -196,7 +197,7 @@ test('a run that ends in a failed mission is not called cleared', async () => {
 /** Count what happens from here on, as in a game without tweaks. */
 function countAsShipped(p: BareGame): void {
   // (A gauntlet with only the one mission counts as tweaked, and such runs are not counted.)
-  Object.defineProperty(p.game, 'tweaksInUse', { value: false });
+  p.game.ruleset = rulesetOf(p.game.config);
   clearReports();
 }
 

@@ -30,6 +30,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import type { NetMessage, StartInfo } from '../../src/online/protocol.ts';
 import { BLUE_TEAM, ORANGE_TEAM, OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 import { PLAYER_2 } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 // As src/pages/index.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
@@ -365,7 +366,7 @@ test('online, the config in use says whether a fight is tweaked, whatever its pl
     [own, 'yes'],
     [{ 'config/controls.json': { mute: 'KeyN' } }, 'no'],
   ] as const) {
-    game.online!.playWith(structuredClone(game.config), 'hash', files, false);
+    game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
     assert.equal(game.fightTweaked, tweaked);
   }
   game.leaveOnline({ quiet: true });
@@ -438,12 +439,12 @@ test('online games that go over a limit, in what they ask of the page or in time
     ships = game.config.ships.slice(0, 2).map((s) => s.id) as [string, string];
   // Too much in the world. Without tweaks, and then with.
   guestInADuel(game, ships);
-  game.tweaksInUse = 0;
+  game.ruleset = rulesetOf(game.config);
   game.world!.theme.asteroidCount = 1e9;
   p.tick();
   // A world that takes too long to catch up from.
   guestInADuel(game, ships);
-  game.tweaksInUse = 1;
+  game.ruleset = rulesetOf(game.config, { 'config/game.json': {} });
   p.tick();
   sentAWorldWithNoTimeLeft(game);
   assert.equal(game.online, null);

@@ -33,6 +33,7 @@ import type { TweakFiles } from '../../src/config/types.ts';
 import { HudUpdates } from '../../src/ui/hud.ts';
 import { whatIsMissing } from '../../unit/support/says.ts';
 import { HOST } from '../../src/config/players.ts';
+import { rulesetOf } from '../../src/match/ruleset.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../../src/', import.meta.url);
@@ -101,9 +102,9 @@ export function nothingToCome(w: Fight, ...players: number[]): void {
 
 /** Goes on with other rules for teams, as after a tweak on the menu, each time from the game as it is now. With no change, back to that. */
 export function teamTweaker(game: RealGame) {
-  const { game: rules, ships, teams } = game.config;
-  return (change: Partial<typeof teams> = {}): void =>
-    game.useGameConfig({ game: rules, ships, teams: { ...teams, ...change } });
+  const { config } = game;
+  return (change: Partial<typeof config.teams> = {}): void =>
+    game.useRuleset(rulesetOf({ ...config, teams: { ...config.teams, ...change } }));
 }
 
 /** What the game drew last. */

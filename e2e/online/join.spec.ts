@@ -163,7 +163,7 @@ async function aSpectatorJoins(page: Page): Promise<void> {
   await says(page, 1, {
     type: 'hello',
     v: PROTOCOL_VERSION,
-    config: await page.evaluate(() => window.starMelee.online!.configHash),
+    config: await page.evaluate(() => window.starMelee.online!.fingerprint),
     n: 0,
   });
   await says(page, 1, { type: 'watch' });

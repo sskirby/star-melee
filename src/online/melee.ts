@@ -140,8 +140,8 @@ export class MeleeRoom {
 
   /** Everyone at the other end of a channel, with a seat or not, who plays by our config. */
   private *everyone(): Generator<Channel> {
-    const { link, linkLost, guestConfig, configHash, spectators } = this.session;
-    if (!linkLost && guestConfig === configHash) yield link;
+    const { link, linkLost, guestConfig, fingerprint, spectators } = this.session;
+    if (!linkLost && guestConfig === fingerprint) yield link;
     for (const sp of spectators) if (sp.ready) yield sp.ch;
   }
 

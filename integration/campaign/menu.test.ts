@@ -241,7 +241,7 @@ test("a host's tweaks count in the campaign after online play", async () => {
   const { p, game } = await online(),
     ships = game.config.ships.filter((s) => s.id !== 'chrome_raider');
   game.setMode('campaign');
-  play(p, { ...game.ownConfig, ships }); // as applyTweaks does
+  play(p, { ...game.ownRuleset.rules, ships }); // as applyTweaks does
   game.leaveOnline();
   assert.equal(game.mode, 'campaign');
   p.assertSays('campaign-panel', "doesn't fit");

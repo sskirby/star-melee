@@ -16,6 +16,7 @@ import { budgets } from '../melee/seats.set-up.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
 import { PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
+import { rulesetOf } from '../../../src/match/ruleset.ts';
 
 /** A room with this many people, where the host has just picked a melee. */
 async function melee(
@@ -758,15 +759,10 @@ test('back to duels with the first who joined gone: the next joins again to play
 
 /** The host tweaks the width of the arena, of which nobody has heard yet. */
 function widenHostsArena({ host }: Room, width: number): void {
-  const { config } = host;
-  host.useGameConfig({
-    ...config,
-    game: { ...config.game, arena: { ...config.game.arena, width } },
-    ships: config.ships,
-    tweaks: 1,
-  });
-  host.tweaks = { files: { 'config/game.json': { arena: { width } } } };
-  host.online!.configChanged();
+  const { game } = host.config,
+    files = { 'config/game.json': { arena: { width } } };
+  host.useRuleset(rulesetOf({ ...host.config, game: { ...game, arena: { ...game.arena, width } } }, files));
+  host.online!.rulesetChanged();
 }
 
 test("the host's new tweaks reach every player of a melee, who are asked again whether they are ready", async () => {
@@ -975,7 +971,7 @@ async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof mele
   o.guestConfig = '';
   r.host.setMode('melee');
   r.settle();
-  o.guestConfig = o.configHash;
+  o.guestConfig = o.fingerprint;
   o.melee!.arrived(r.hostLink);
   r.settle();
   return r;
