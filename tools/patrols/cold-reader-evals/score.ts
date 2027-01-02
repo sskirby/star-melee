@@ -53,23 +53,26 @@ export function findingsIn(reading: string, text: string): string[] {
   const [, ...parts] = text
     .split(/^[\W\d]*CHANGE\b/m)[0]
     .split(/^[\W\d]*(?:WRONG GUESSES|WORDS|NAMES AND COMMENTS)\b/m);
-  const findings = parts.flatMap(itemsOf);
-  if (!findings.length) throw new Error(`${reading} has no findings under WRONG GUESSES: is it a whole answer?`);
-  return findings;
+  const lists = parts.map(itemsOf);
+  if (lists.length !== 3 || lists.includes(null))
+    throw new Error(`${reading} should have a list, or "none", under WRONG GUESSES, WORDS and NAMES AND COMMENTS.`);
+  return lists.flatMap((items) => items ?? []);
 }
 
-/** The items of its list, with all that belongs to each. Without a list: its paragraphs. */
-function itemsOf(part: string): string[] {
-  const starts = [...part.matchAll(/^( *)(?:[-*]|[#* ]*\d+[.)]\**)\s/gm)],
-    outer = Math.min(...starts.map(([, indent]) => indent.length)),
-    places = starts.filter(([, indent]) => indent.length === outer).map((start) => start.index);
-  const items = places.length ? places.map((at, i) => part.slice(at, places[i + 1])) : part.split(/\n\s*\n/);
-  return items.map((item) => item.replaceAll(/\s+/g, ' ').trim()).filter((item) => /\w/.test(item));
+/** The items of a part's list, with all that belongs to each. Null if it isn't laid out as one, so that nothing gets lost unseen. */
+function itemsOf(part: string): string[] | null {
+  if (/^\W*none\W*$/i.test(part)) return [];
+  const list = part.slice(part.indexOf('\n') + 1).replace(/^(\s*\n)+/, ''),
+    first = /^( *)(?:[-*]|(?:#+ )?\**(\d+)[.)]\**)\s/.exec(list);
+  if (!first) return null;
+  const [, indent, number] = first,
+    marker = number ? String.raw`(?:#+ )?\**\d+[.)]\**\s` : String.raw`[-*]\s`;
+  return list.split(new RegExp(`^(?=${indent}${marker})`, 'm')).map((item) => item.replaceAll(/\s+/g, ' ').trim());
 }
 
 /** The report, in Markdown. */
 export function report(faults: Fault[], answers: Answer[], claims: Claim[]): string {
-  refuseUnlessJudged(faults, answers, claims);
+  refuseUnlessReady(faults, answers, claims);
   const inPlanted = claims.filter((c) => c.isPlanted),
     kinds = [...new Set(faults.map((f) => f.kind))];
   return [
@@ -91,9 +94,9 @@ export function report(faults: Fault[], answers: Answer[], claims: Claim[]): str
   ].join('\n');
 }
 
-function refuseUnlessJudged(faults: Fault[], answers: Answer[], claims: Claim[]): void {
-  const placesOf = (its: Claim[]) => its.map((c) => `${c.reading} ${c.fault}`).join();
-  if (placesOf(claims) !== placesOf(claimsIn(faults, answers)))
+function refuseUnlessReady(faults: Fault[], answers: Answer[], claims: Claim[]): void {
+  const unjudged = (its: Claim[]) => JSON.stringify(its.map((c) => [c.reading, c.fault, c.findings]));
+  if (unjudged(claims) !== unjudged(claimsIn(faults, answers)))
     throw new Error('The claims are not those of these answers: sort them again.');
   for (const copy of [1, 2])
     if (!answers.some(({ reading }) => reading.startsWith(`${copy}-`)))

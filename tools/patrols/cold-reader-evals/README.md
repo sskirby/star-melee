@@ -16,6 +16,7 @@ It never runs by itself: a reading costs about a dollar.
    starts it was asked to do, so **start them from a thread that knows nothing of evals or planted faults**. Pass it the two folders as an archive, to unpack at the same path.
 3. Save each answer whole, as `1-a.md`, `1-b.md`, `1-c.md`, `2-a.md`... in a folder outside the repository.
    One whose COLD line says that the reader had notes about the code doesn't count: have it done again.
+   If `sort` refuses how one is laid out, make lists of its findings by hand, without changing a word.
 4. `... run.ts sort <that folder>` writes `claims.json`: for each fault and answer, the findings that name it or the file of its comment. Judge each whose `counts` is null: true if one of its findings says what `says` does.
    Where `isPlanted` is false the copy has the right version, and true means that the reader complained of the same there.
 5. `... run.ts score <that folder>` prints the report.

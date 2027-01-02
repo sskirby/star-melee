@@ -7,7 +7,7 @@ import path from 'node:path';
 import { run } from '../../../../tools/patrols/cold-reader-evals/run.ts';
 import { projectWith } from '../project.ts';
 
-const ANSWER = 'WRONG GUESSES\n- `isInReach` pushes';
+const ANSWER = 'WRONG GUESSES\n- `isInReach` pushes\nWORDS: none\nNAMES AND COMMENTS: none';
 
 test('sort writes down what is to be judged', async () => {
   const folder = projectWith({ '1-a.md': ANSWER, '2-a.md': ANSWER });

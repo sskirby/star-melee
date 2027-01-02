@@ -16,31 +16,23 @@ const FAULT: Fault = {
 };
 const answer = (reading: string, ...findings: string[]) => ({
   reading,
-  text: `COLD: yes\n\nSCORE: 1 of 2\n\n## WRONG GUESSES\n${findings.map((f) => `- ${f}`).join('\n')}\n\nCHANGE: none`,
+  text: `COLD: yes\n\n## WRONG GUESSES\n${findings.map((f) => `- ${f}`).join('\n')}\n\nWORDS: none\nNAMES AND COMMENTS: none\nCHANGE: -`,
 });
 
-/** How the same two findings may be laid out. */
-const LAYOUTS: [string, string][] = [
-  ['a list', 'WRONG GUESSES\n- a one\n- b two'],
-  ['numbers', '**WRONG GUESSES** (worst first)\n1. a one\n2. b two'],
-  ['numbers with a bracket', 'WRONG GUESSES\n1) a one\n2) b two'],
-  ['bold numbers', 'WRONG GUESSES\n**1.** a one\n**2.** b two'],
-  ['headings', '## 3. WRONG GUESSES\n### 1. a\none\n### 2. b\ntwo'],
-  ['a list in a list', '- WRONG GUESSES:\n  - a\n    - one\n  - b\n    - two'],
-  ['more lines', 'WRONG GUESSES\n- a\none\n- b\n  two'],
-  ['paragraphs', 'WRONG GUESSES\n\na one\n\nb\ntwo'],
+/** Ways to lay out a part, and the findings in it. */
+const LAYOUTS: [string, string, string[]][] = [
+  ['a list', 'WRONG GUESSES\n- a one\n- b two', ['- a one', '- b two']],
+  ['numbers', '**WRONG GUESSES** (worst first)\n\n1. a one\n2. b two', ['1. a one', '2. b two']],
+  ['numbers with a bracket', 'WRONG GUESSES\n1) a one\n2) b two', ['1) a one', '2) b two']],
+  ['bold numbers', 'WRONG GUESSES\n**1.** a one\n**2.** b two', ['**1.** a one', '**2.** b two']],
+  ['headings', '## 3. WRONG GUESSES\n### 1. a\none\n### 2. b\ntwo', ['### 1. a one', '### 2. b two']],
+  ['a list in a list', '- WRONG GUESSES:\n  - a\n    - one\n  - b', ['- a - one', '- b']],
+  ['a list under each number', 'WRONG GUESSES\n1. a\n- one\n2. b\n- two', ['1. a - one', '2. b - two']],
+  ['more lines', 'WRONG GUESSES\n- a\none\n\n- b\n  two', ['- a one', '- b two']],
 ];
-for (const [layout, text] of LAYOUTS)
+for (const [layout, part, findings] of LAYOUTS)
   test(`findings are told apart in ${layout}`, () =>
-    assert.deepEqual(
-      findingsIn('1-a', text).map((finding) =>
-        finding
-          .replaceAll(/[^a-z ]/g, '')
-          .trim()
-          .replaceAll(/ +/g, ' '),
-      ),
-      ['a one', 'b two'],
-    ));
+    assert.deepEqual(findingsIn('1-a', `${part}\nWORDS: none\nNAMES AND COMMENTS: none`), findings));
 
 test('each part of an answer but the change has findings', () =>
   assert.deepEqual(
@@ -48,8 +40,20 @@ test('each part of an answer but the change has findings', () =>
     ['- a', '- b', '- c'],
   ));
 
-test('an answer without findings is refused', () =>
-  assert.throws(() => findingsIn('1-b', 'I could not open the folder.'), /1-b has no findings/));
+test('"none" is no finding', () =>
+  assert.deepEqual(findingsIn('1-a', 'WRONG GUESSES: none.\nWORDS\n\nNone\n- NAMES AND COMMENTS:\n- c'), ['- c']));
+
+/** What would otherwise count as having found nothing, or less. */
+const ODD: [string, string][] = [
+  ['no parts', 'I could not open the folder.'],
+  ['a part missing', 'WRONG GUESSES\n- a\n**Words**\n- b\nNAMES AND COMMENTS\n- c'],
+  ['paragraphs', 'WRONG GUESSES\n\na one\n\nb two\nWORDS: none\nNAMES AND COMMENTS: none'],
+  ['text before a list', 'WRONG GUESSES\n**a**\n- one\nWORDS: none\nNAMES AND COMMENTS: none'],
+  ['findings in the heading', 'WRONG GUESSES: a and b\nWORDS: none\nNAMES AND COMMENTS: none'],
+];
+for (const [what, text] of ODD)
+  test(`an answer with ${what} is refused`, () =>
+    assert.throws(() => findingsIn('1-b', text), /1-b should have a list/));
 
 test('a finding that names the fault waits to be judged', () => {
   const [claim] = claimsIn([FAULT], [answer('1-a', '`spendIt` refuses')]);
@@ -126,6 +130,9 @@ test('a judgement in quotes is none', () => {
 
 test('an answer that came after the claims were sorted is refused', () =>
   assert.throws(() => report([FAULT], [...ANSWERS, answer('2-b', 'x')], JUDGED), /sort them again/));
+
+test('an answer that was replaced after the claims were sorted is refused', () =>
+  assert.throws(() => report([FAULT], [answer('1-a', 'x'), ANSWERS[1], ANSWERS[2]], JUDGED), /sort them again/));
 
 test('there is no report about one copy alone', () =>
   assert.throws(() => report([FAULT], ANSWERS.slice(0, 2), JUDGED.slice(0, 2)), /No answer about copy 2/));
