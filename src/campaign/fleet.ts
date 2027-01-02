@@ -1,5 +1,5 @@
 // The ark's ships: what each is like, with what its blueprint, its ace and the ark add, what one costs, building it, and its crew.
-// Also how many were lost, and how many of a side fight at the same time, which goes for the Dominion's too.
+// Also how many were lost, and the most of a side that fight at the same time, which goes for the Dominion's too.
 
 import { perksOfAce, sharedPerk } from './aces.ts';
 import { improvementsOn } from './blueprints.ts';
