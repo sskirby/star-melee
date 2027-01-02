@@ -109,6 +109,7 @@ test('whoever opens a new room while they still read a result of another can be 
   const r = await meet(last.guest, await browser());
   await addWatcher(r);
   assert.deepEqual(states(r), ['over', 'menu', 'menu']);
+  assert.equal(r.host.online!.watcherCount, 1);
 });
 
 const names = (r: Room) => r.all((g) => g.online!.names);
