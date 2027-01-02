@@ -254,6 +254,9 @@ test.describe('with motion', () => {
   /** The sound board, scrolled down, in the middle of its bar's change (which then stands still). */
   async function midMorph(page: Page) {
     await page.goto('tools/sound-board.html');
+    // (Once all of the music has come, the bar is measured again, which ends a morph.)
+    for (const canvas of await page.locator('#music canvas').all())
+      await expect.poll(() => waveOn(canvas)).toBeGreaterThan(0.1);
     await page.evaluate(async () => {
       window.scrollTo(0, 200);
       const bar = document.querySelector('#bar')!;
