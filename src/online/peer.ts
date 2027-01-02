@@ -33,9 +33,9 @@ export class Peer {
     this.heard = performance.now();
   }
 
-  /** With this message they have sent more than any game would. */
-  floodsWith({ type }: Received): boolean {
-    return !this.flood.allows(type, performance.now());
+  /** Count this message against what they may send. False if it is more than any game would. */
+  countMessage({ type }: Received): boolean {
+    return this.flood.allows(type, performance.now());
   }
 
   /** Milliseconds since something last came from them. */
@@ -61,10 +61,10 @@ export class Peer {
   }
 
   /**
-   * Host: send them our tweaks, which they have to load before we play, unless those are on their way already.
+   * Host: send them our tweaks, unless it was these that we sent last, and wait to hear that they play by them: until then we don't know.
    * (They can be big, so a page that keeps asking must not make us queue them again and again.)
    */
-  sendTweaks(ruleset: Ruleset): void {
+  sendNewTweaks(ruleset: Ruleset): void {
     const config = fingerprintOf(ruleset);
     if (this.lastTweaks.config === config) return;
     this.playingBy = '';

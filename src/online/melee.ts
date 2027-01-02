@@ -169,14 +169,13 @@ export class MeleeRoom {
 
   /**
    * Whoever is at the other end of `ch` may have a seat still, on a connection that we have yet to miss (`lose`). Once we hear from that one again
-   * it is somebody else, from another tab of the same browser: `seatLate`.
+   * it is somebody else, from another tab of the same browser: `seatLate`. (Whoever takes the free place of the room's second player has a seat at once.)
    */
   maybeSeated(ch: Channel): boolean {
     const { session } = this,
-      came = session.peerAt(ch)?.came ?? -Infinity;
-    return (
-      !!ch.token && this.seats.some((s) => s.ch && s.token === ch.token && (session.peerAt(s.ch)?.heard ?? 0) <= came)
-    );
+      peer = session.peerAt(ch);
+    if (!ch.token || !peer || peer === session.other) return false;
+    return this.seats.some((s) => s.ch && s.token === ch.token && (session.peerAt(s.ch)?.heard ?? 0) <= peer.came);
   }
 
   /** Every now and then: a seat for whoever had to wait until we knew that they are somebody else. */

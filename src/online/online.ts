@@ -594,7 +594,7 @@ export class OnlineSession {
     return this.patienceWith(!!this.game.seating.crowd[this.melee?.seatOf(ch) ?? NO_PLAYER]?.away);
   }
 
-  /** Host: who is at the other end of this connection, if they are still there. */
+  /** Host: whoever is at the other end of this connection, or was: a lost guest stays until somebody takes their place. */
   peerAt(ch: Channel): Peer | undefined {
     return ch === this.link ? this.other : this.spectators.find((sp) => sp.ch === ch);
   }
@@ -1432,7 +1432,7 @@ export class OnlineSession {
     const g = this.game;
     if (this.isOver || !this.spectators.includes(sp)) return;
     sp.heardNow();
-    if (sp.floodsWith(msg)) {
+    if (!sp.countMessage(msg)) {
       this.spectatorFloods(sp);
       return;
     }
@@ -1476,7 +1476,7 @@ export class OnlineSession {
   /** Host: a spectator says with which config they play. If it isn't ours, they watch with our tweaks. (A different version or release leaves on its own, seeing our hello.) */
   private spectatorsHelloCame(sp: Spectator, msg: Came<'hello'>): void {
     sp.helloCame(msg);
-    if (msg.v === PROTOCOL_VERSION && !sp.playsBy(this.ruleset)) sp.sendTweaks(this.ruleset);
+    if (msg.v === PROTOCOL_VERSION && !sp.playsBy(this.ruleset)) sp.sendNewTweaks(this.ruleset);
   }
 
   /** Host: a spectator is ready to watch: they get the picker and the match, as both stand, and from now on all that comes. */
@@ -1524,11 +1524,11 @@ export class OnlineSession {
     this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if the fingerprint is the same)
     if (sameRules(before, this.ruleset)) return;
     for (const p of g.picks) p.ready = false;
-    this.other.sendTweaks(this.ruleset);
+    this.other.sendNewTweaks(this.ruleset);
     this.sendPick();
     for (const sp of this.spectators) {
       sp.ready = false; // until they say they have them, as when they arrived
-      sp.sendTweaks(this.ruleset);
+      sp.sendNewTweaks(this.ruleset);
     }
     this.sendWatchers();
   }
@@ -1658,7 +1658,7 @@ export class OnlineSession {
   receive(msg: Received): void {
     if (this.isOver) return; // a session we already left
     this.other.heardNow();
-    if (this.other.floodsWith(msg)) {
+    if (!this.other.countMessage(msg)) {
       this.leaveFlood();
       return;
     }
@@ -1799,7 +1799,7 @@ export class OnlineSession {
     if (!this.otherHasOurRules) {
       // Different config: the host sends its tweaks and the guest plays with them for this session.
       // (A guest that has just loaded tweaks we have changed since was sent the newer ones as we saved them.)
-      if (this.isHost) this.other.sendTweaks(this.ruleset);
+      if (this.isHost) this.other.sendNewTweaks(this.ruleset);
       return;
     }
     this.settled = true;

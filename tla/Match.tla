@@ -558,6 +558,8 @@ LatestStands == ~undone
 LevelsAgree == Done => lvl[H] = lvl[G]
 (* Once nothing is on its way, each screen shows the other player ready or not as they are. *)
 ReadyShown == Done => \A p \in Ps : seen[p].r = ready[Other(p)]
+(* Whoever the host takes to play by its config has all of its tweaks. *)
+TweaksArrived == acked = hcfg => \A i \in 1..Len(chan["HG"]) : chan["HG"][i].type # "tweaks"
 (* Once nothing is on its way, a match both players are ready for has started, unless the host is still at its config. *)
 ReadyStarts == Done => ~(ready[H] /\ seen[H].r /\ acked = hcfg /\ ~editing /\ m[H] < MaxMatches)
 =============================================================================

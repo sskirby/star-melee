@@ -72,6 +72,7 @@ is played: `unit/src/online/melee.property.test.ts` tries those in random orders
 | `SameConfig` | Every match starts on both screens under the same config |
 | `LevelsAgree` | Once nothing is on its way, both pickers show the same hazard level (and mode) |
 | `LatestStands` | The guest's latest change of the hazard level (or mode) is never undone by the host's word on an earlier one |
+| `TweaksArrived` | A guest whom the host takes to play by its config has no tweaks still on their way to them |
 | `ReadyShown` | Once nothing is on its way, each player is shown as ready or not on the other's screen as on their own |
 | `ReadyStarts` | Once nothing is on its way and the host has closed its config editor, a match both players are ready for has started |
 | `PicksAgree` | Both screens go on from each fight of a gauntlet with the same picks |

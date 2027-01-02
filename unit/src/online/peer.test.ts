@@ -30,7 +30,7 @@ test('nobody plays by our rules before they say so', () => {
 
 test('somebody who is sent tweaks plays by them once they say that they have those', () => {
   const { peer } = newcomer();
-  peer.sendTweaks(tweaked);
+  peer.sendNewTweaks(tweaked);
   says(peer, tweaked, 0); // (from before they came)
   assert.equal(peer.playsBy(tweaked), false);
   says(peer, tweaked, 1);
@@ -40,13 +40,21 @@ test('somebody who is sent tweaks plays by them once they say that they have tho
 test('somebody who is sent tweaks no longer plays by what they had', () => {
   const { peer } = newcomer();
   says(peer, ours, 0);
-  peer.sendTweaks(tweaked);
+  peer.sendNewTweaks(tweaked);
   assert.equal(peer.playsBy(ours), false);
 });
 
 test('tweaks that are on their way are not sent again', () => {
   const { peer, sent } = newcomer();
-  for (const ruleset of [tweaked, tweaked, ours]) peer.sendTweaks(ruleset);
+  peer.sendNewTweaks(tweaked);
+  peer.sendNewTweaks(tweaked);
+  assert.equal(sent.length, 1);
+});
+
+test('tweaks go out with their files, what they lead to, and how many have gone before', () => {
+  const { peer, sent } = newcomer();
+  peer.sendNewTweaks(tweaked);
+  peer.sendNewTweaks(ours);
   assert.deepEqual(
     sent.map((m) => m.type === 'tweaks' && [m.n, m.config, m.files]),
     [
