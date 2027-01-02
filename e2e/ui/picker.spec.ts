@@ -293,7 +293,9 @@ test("a ship's card shows a picture of it, unless the card is already too tall w
   await plainPictures(page);
   await noPixels(page);
   await page.setViewportSize(WIDE);
-  await openGame(page);
+  // (A role of the player's own, long enough that the pause sheet is too tall at the narrowest.)
+  const role = 'Gravity manipulator of the far northern shipyards';
+  await openGame(page, { tweaks: { 'config/ships/singularity_frigate.json': { role } } });
   // A list that passes over ships on its way asks for no picture of them.
   const asked = await passOverShips(page);
   const drawn = card(page, 0).locator('img.portrait');

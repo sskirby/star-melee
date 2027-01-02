@@ -57,8 +57,8 @@ test("a beam flashes where a gun fires it, a ship's or not, but not where it onl
 
 const loaded = loadConfig(readJson);
 
-/** A ripple held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
-function heldPhaser() {
+/** A sheathed beam held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
+function heldSheathed() {
   const { game, ships } = loaded;
   const w = new Fight(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }),
     [s] = w.ships;
@@ -85,27 +85,27 @@ function heldPhaser() {
 }
 const bounce = (on: number | null) => ({ angle: radians(1.15 + 2), length: 90, on });
 /** The same bounced, to go on from there, up and back. */
-function bouncedPhaser() {
-  const one = heldPhaser();
+function bouncedSheathed() {
+  const one = heldSheathed();
   one.s.channelBounce = bounce(null);
   one.draw();
   return one;
 }
 
 test('a held beam is drawn out of the hull along its aim', () => {
-  const { s, beam } = heldPhaser();
+  const { s, beam } = heldSheathed();
   near(beam.group.rotation.z, 1.15, 1e-9);
   near(beam.group.position.x, 100 + Math.cos(1.15) * s.r, 1e-9);
 });
 
 test('a held beam is drawn as wide as its look', () => {
-  const { ab, beam } = heldPhaser();
+  const { ab, beam } = heldSheathed();
   beam.geo.computeBoundingBox();
-  near(beam.geo.boundingBox!.max.y, ab.width * BEAM_GLOW.ripple, 1e-3);
+  near(beam.geo.boundingBox!.max.y, ab.width * BEAM_GLOW.sheathed, 1e-3);
 });
 
 test('a bounced beam goes on from its corner', () => {
-  const { beam } = bouncedPhaser();
+  const { beam } = bouncedSheathed();
   assert.equal(beam.corner.visible, true);
   assert.deepEqual(
     [beam.corner.position.x, beam.corner.scale.x, beam.corner.material.color.r],
@@ -116,7 +116,7 @@ test('a bounced beam goes on from its corner', () => {
 });
 
 test('a bounced beam sparks where it ends', () => {
-  const { beam, at } = bouncedPhaser(),
+  const { beam, at } = bouncedSheathed(),
     tip = beam.group.localToWorld(beam.tip.position.clone());
   assert.ok(Math.hypot(at.sparks.x - tip.x, at.sparks.y - tip.y) < 1e-6);
 });
@@ -131,17 +131,17 @@ const widthAt = (at: Corners, i: number) =>
 type Corners = THREE.BufferGeometry['attributes'][string];
 
 test('a bounced beam turns sharply at its corner', () => {
-  const at = bouncedPhaser().beam.geo.attributes.position;
+  const at = bouncedSheathed().beam.geo.attributes.position;
   assert.ok(fromTheCorner(at, 15) < 1e-3 && fromTheCorner(at, 16) < 1e-3);
 });
 
 test('a bounced beam is as wide after its corner', () => {
-  const { ab, beam } = bouncedPhaser();
-  near(widthAt(beam.geo.attributes.position, 16), 2 * ab.width * BEAM_GLOW.ripple, 1e-3, 'wide');
+  const { ab, beam } = bouncedSheathed();
+  near(widthAt(beam.geo.attributes.position, 16), 2 * ab.width * BEAM_GLOW.sheathed, 1e-3, 'wide');
 });
 
 test('a beam that does no damage has no corner, whatever the last beam left', () => {
-  const { s, ab, beam, draw } = bouncedPhaser();
+  const { s, ab, beam, draw } = bouncedSheathed();
   s.channel = { ...ab, damagePerSecond: 0 };
   draw();
   assert.equal(beam.corner.visible, false);
@@ -149,7 +149,7 @@ test('a beam that does no damage has no corner, whatever the last beam left', ()
 
 /** The bounced beam ending on a hull 30 beyond where it would. */
 function onAHull() {
-  const one = bouncedPhaser(),
+  const one = bouncedSheathed(),
     { s, draw } = one;
   s.channelBounce = bounce(5);
   s.channelOn = 5;
@@ -199,11 +199,11 @@ test('a beam that no longer bounces has no corner', () => {
   assert.equal(beam.corner.visible, false);
 });
 
-test('a ripple and a tractor beam are drawn each in its own way', () => {
-  const { ab, beam } = heldPhaser();
+test('a sheathed and a tractor beam are drawn each in its own way', () => {
+  const { ab, beam } = heldSheathed();
   const knobs = (look: string) => {
     beam.setLook({ ...ab, look });
     return beam.mat.uniforms.uCore.value;
   };
-  assert.notEqual(knobs('ripple'), knobs('tractor'));
+  assert.notEqual(knobs('sheathed'), knobs('tractor'));
 });

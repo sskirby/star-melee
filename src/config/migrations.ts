@@ -82,14 +82,16 @@ export const MIGRATIONS: Migration[] = [
         improbable: 'egg',
         lightjet: 'neon',
       };
-      m.transform('config/ships/*.json', 'model.type', (type) => lookUp(names, String(type)) ?? type);
+      m.transform('config/ships/*.json', 'model.type', (type) =>
+        typeof type === 'string' ? (lookUp(names, type) ?? type) : type,
+      );
     },
   },
   {
-    note: 'the beam look "phaser" is "ripple", and the sounds "klaw" and "klawHit" are "claw" and "clawHit"',
+    note: 'the beam look "phaser" is "sheathed", and the sounds "klaw" and "klawHit" are "claw" and "clawHit"',
     run: (m) => {
       for (const ability of ABILITIES_OF_A_SHIP)
-        m.transform('config/ships/*.json', `${ability}.look`, (look) => (look === 'phaser' ? 'ripple' : look));
+        m.transform('config/ships/*.json', `${ability}.look`, (look) => (look === 'phaser' ? 'sheathed' : look));
       for (const name of ['claw', 'clawHit']) renameSound(m, name, unusedSoundName(m, `my_${name}`)); // (the player's own: the game had none by these names)
       renameSound(m, 'klaw', 'claw');
       renameSound(m, 'klawHit', 'clawHit');
@@ -97,7 +99,7 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     note: 'ships no longer say what inspired them',
-    run: (m) => m.drop('config/ships/*.json', 'inspiration', 'stat cards no longer show what inspired a ship'),
+    run: (m) => m.remove('config/ships/*.json', 'inspiration'), // (a copy of a ship of the game's has it too, so its player may never have seen it)
   },
 ];
 
@@ -223,13 +225,19 @@ export class Migrator {
 
   /** Throw away a tweak that has nowhere to go, and tell the player why. */
   drop(pattern: string, field: string, why: string): void {
-    for (const path of this.paths(pattern)) {
+    for (const path of this.remove(pattern, field))
+      this.warn(`Dropped your tweak to ${field ? `${field} in ` : ''}${path}: ${why}.`);
+  }
+
+  /** Throw away what no player would miss, without a word. Says which files had it. */
+  remove(pattern: string, field: string): string[] {
+    return this.paths(pattern).filter((path) => {
       const keys = split(field);
       const v = keys.length ? takeAt(this.files[path], keys) : this.files[path];
-      if (v === undefined) continue;
+      if (v === undefined) return false;
       if (!keys.length || !Object.keys(this.files[path]).length) delete this.files[path];
-      this.warn(`Dropped your tweak to ${field ? `${field} in ` : ''}${path}: ${why}.`);
-    }
+      return true;
+    });
   }
 
   renameFile(from: string, to: string): void {

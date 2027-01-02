@@ -149,7 +149,7 @@ test('a beam hurts what its glow touches, as wide as it is drawn', () => {
 });
 
 test('a beam stops at the hull it hits, not at the edge of its glow', () => {
-  for (const look of ['ripple', 'ion', 'slice']) {
+  for (const look of ['sheathed', 'ion', 'slice']) {
     const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge', {
       aCfg: withAbility('ragnarok_ark', 'primary', { look }),
     });
@@ -819,7 +819,7 @@ test('the hit that destroys a ship still steals its crew', () => {
 });
 
 /** A Storm Herald at (0, 600) and a Wraithsong Corsair at (x, y) with its mirage field up. */
-function holoDuel(seed: number, x: number, y: number) {
+function mirageDuel(seed: number, x: number, y: number) {
   const w = new Fight(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
   const [s, t] = w.ships;
   put(s, 0, 600, { angle: radians(0) });
@@ -833,7 +833,7 @@ test('a mirage field lets psychic arcs pass too, and they leap on from there', (
     asteroidHits = 0;
   const tries = 200;
   for (let seed = 0; seed < tries; seed++) {
-    const { w, s, t } = holoDuel(seed, 200, 720); // off the beam's line
+    const { w, s, t } = mirageDuel(seed, 200, 720); // off the beam's line
     stillAsteroid(w, 200, 600, 15); // what the beam hits
     const beyond = stillAsteroid(w, 200, 830, 15); // nearer to the ship than to the first asteroid
     const hp = beyond.hp;
@@ -849,7 +849,7 @@ test('a mirage field lets psychic arcs pass too, and they leap on from there', (
 test('a ship that dodges a psychic beam is not hit by the arc of the same beam', () => {
   let dodged = 0;
   for (let seed = 0; seed < 50; seed++) {
-    const { w, s, t } = holoDuel(seed, 200, 600);
+    const { w, s, t } = mirageDuel(seed, 200, 600);
     stillAsteroid(w, 280, 600, 15); // right behind it, for the arc to leap back from
     fireMain(w, s);
     if (!eventsOf(w, 'phase').length) continue;

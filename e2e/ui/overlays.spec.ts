@@ -173,7 +173,7 @@ test("two players' pause cards stay three across, or both go under the menu, bes
 const everyStatCard = (page: Page) =>
   page.evaluate(async () => {
     const cards = [];
-    for (const { id, name } of window.starMelee.config.ships) {
+    for (const { id, name, role } of window.starMelee.config.ships) {
       const row = document.querySelector(`#players .player .ships li[data-id="${id}"]`)!;
       row.scrollIntoView({ block: 'nearest' });
       row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
@@ -185,6 +185,7 @@ const everyStatCard = (page: Page) =>
       cards.push({
         id,
         name,
+        role,
         text: tip.textContent,
         stats: [...tip.querySelectorAll('.stat')].map((r) => {
           const [label, value] = [...r.children].map((c) => c.getBoundingClientRect());
@@ -200,8 +201,9 @@ test("every ship's stat card is written out in words", async ({ page }) => {
   await openGame(page);
   const cards = await everyStatCard(page);
   expect(cards.length).toBeGreaterThan(30);
-  for (const { id, name, text, stats } of cards) {
+  for (const { id, name, role, text, stats } of cards) {
     expect(text).toContain(name);
+    expect(text).toContain(role);
     expect(text, id).not.toMatch(/\[object|undefined|NaN/);
     // Laid out to be read: a value never touches its label, and only a long list takes more than a line or two.
     expect(stats.length, id).toBeGreaterThan(8);

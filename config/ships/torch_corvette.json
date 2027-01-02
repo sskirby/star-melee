@@ -1,7 +1,7 @@
 {
   "id": "torch_corvette",
   "name": "Torch Corvette",
-  "role": "Point-defence gunboat",
+  "role": "Point-defense gunboat",
   "description": "Hard physics: point-defense guns at bow and stern swivel as they fire, in a spiral that swats down missiles, and the keel railgun hits so hard it kicks the ship backwards.",
   "score": 21,
   "crew": 18,

@@ -1,8 +1,10 @@
 // Ships saved before the hulls were named after their shape (format 59, src/config/migrations.ts) keep their look.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import '../../support/no-network.ts';
 import { isHullType } from '../../../src/config/hull-names.ts';
 import { migrateTweaks } from '../../../src/config/migrations.ts';
+import type { Json } from '../../../src/config/types.ts';
 
 /** The names of hulls that came from other universes, in format 59, and what they are called since. */
 const RENAMED_HULLS = {
@@ -18,21 +20,18 @@ const RENAMED_HULLS = {
   improbable: 'egg',
   lightjet: 'neon',
 };
-/** The hull of a ship that wore this one in format 59. */
-const hullSince59 = (type: string) =>
-  migrateTweaks({ 'config/ships/mine.json': { model: { type } } }, 59).files['config/ships/mine.json'];
+/** The `model.type`, by now, of a ship that had this one in format 59. */
+const hullNow = (type: Json) =>
+  migrateTweaks({ 'config/ships/mine.json': { model: { type } } }, 59).files['config/ships/mine.json']?.model.type;
 
 for (const [before, now] of Object.entries(RENAMED_HULLS)) {
-  test(`a ship with the hull ${before} of format 59 has the hull ${now}`, () => {
-    assert.ok(isHullType(now));
-    assert.deepEqual(hullSince59(before), { model: { type: now } });
-  });
+  test(`the hull ${before} of format 59 is the hull ${now}`, () => assert.equal(hullNow(before), now));
+  test(`the game has the hull ${now}`, () => assert.ok(isHullType(now)));
 }
 
-test('a ship of format 59 keeps a hull that was not renamed', () => {
-  assert.deepEqual(hullSince59('saucer'), { model: { type: 'saucer' } });
-});
+test('a hull that was not renamed stays', () => assert.equal(hullNow('saucer'), 'saucer'));
 
-test('a ship of format 59 keeps the name of a hull that the game never had', () => {
-  assert.deepEqual(hullSince59('constructor'), { model: { type: 'constructor' } });
-});
+test('a hull that the game never had stays', () => assert.equal(hullNow('constructor'), 'constructor'));
+
+test('a hull that is no text at all stays, and takes no other tweaks with it', () =>
+  assert.deepEqual(hullNow({ toString: 1 }), { toString: 1 }));

@@ -121,7 +121,7 @@ export const saucer: HullBuilder = (m, k) => {
   k.mesh(new THREE.SphereGeometry(0.04, 24, 8, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), k.glass(), [sx, 0, 0.258], g);
   row(k, g, [sx - 0.1, -0.05, 0.215], [sx - 0.1, 0.05, 0.215], 5, [0.02, 0.012, 0.02], metal);
   for (const side of [1, -1]) hatch(k, g, [sx + 0.02, side * 0.24, top(0.24)], 0.022, H);
-  // Impulse engines on the saucer's trailing edge.
+  // Engines on the saucer's trailing edge.
   for (const y of [0.13, 0, -0.13]) {
     k.mesh(k.rbox(0.05, 0.105, 0.045, 0.01), k.dark(), [sx - 0.635, y, 0.075], g);
     k.mesh(new THREE.BoxGeometry(0.01, 0.08, 0.02), k.glow('#ff7a4a', 1.6), [sx - 0.662, y, 0.078], g);

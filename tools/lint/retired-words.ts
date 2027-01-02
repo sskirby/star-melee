@@ -14,6 +14,10 @@ interface Retired {
 }
 /** Online play, and the directories that show it or act on it. */
 const ONLINE = /^((unit\/)?src|integration|e2e)\/(online|match|app|ui|gauntlet|melee)\//;
+/** The game and what tests it. */
+const GAME = /^((unit\/)?src|integration|e2e)\//;
+/** What still knows the names of tweaks from before. */
+const OLD_TWEAKS = ['src/config/migrations.ts', 'unit/src/config/tweaks.borrowed-names.test.ts'];
 
 const RETIRED: Retired[] = [
   {
@@ -27,6 +31,12 @@ const RETIRED: Retired[] = [
   { word: 'hulk', instead: 'wreck', where: /^(unit\/)?src\/sim\// },
   { word: 'fold', instead: 'teleport', where: /^(unit\/)?src\/(sim|ai)\// },
   { word: 'absent', instead: 'lost', where: ONLINE, except: ['src/online/protocol.ts'] },
+  ...Object.entries({
+    effector: 'subverter',
+    klaw: 'claw',
+    phaser: 'sheathed',
+    psionic: 'psychic',
+  }).map(([word, instead]) => ({ word, instead, where: GAME, except: OLD_TWEAKS })),
   { word: 'parted', instead: 'stranded', where: ONLINE },
 ];
 

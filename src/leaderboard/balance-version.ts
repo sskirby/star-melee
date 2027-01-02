@@ -81,6 +81,7 @@ const RENAMED = [
   ['"friendlyFire":', '"ownShotsHurt":'],
   ['"roasts":', '"jokes":'],
   ['"kind": "jump"', '"kind": "teleport"'],
+  ['"look": "phaser"', '"look": "sheathed"'],
 ];
 
 /** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */

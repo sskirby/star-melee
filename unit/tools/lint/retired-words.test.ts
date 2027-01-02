@@ -60,6 +60,10 @@ for (const [source, message] of [
 for (const [source, file, message] of [
   ['const foldSpot = f();', 'src/ai/x.ts', 'write teleport, not fold (.claude/rules/words.md)'],
   ['// The guest is absent.', 'src/online/x.ts', 'write lost, not absent (.claude/rules/words.md)'],
+  ['// An effector turns it.', 'src/render/x.ts', 'write subverter, not effector (.claude/rules/words.md)'],
+  ['class KlawChain {}', 'src/render/x.ts', 'write claw, not klaw (.claude/rules/words.md)'],
+  ['const heldPhaser = f();', 'unit/src/render/x.ts', 'write sheathed, not phaser (.claude/rules/words.md)'],
+  ['// A psionic storm.', 'e2e/render/x.ts', 'write psychic, not psionic (.claude/rules/words.md)'],
   ['function partedNote() {}', 'src/ui/kit/x.ts', 'write stranded, not parted (.claude/rules/words.md)'],
 ])
   test(`the linter says what to write instead in ${source}, in ${file}`, () =>

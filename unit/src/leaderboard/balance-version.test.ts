@@ -105,6 +105,12 @@ test('a setting that only got a new name is no change of the balance', () => {
   assert.equal(adds(named('ownShotsHurt', false)), 1, 'its value still counts');
 });
 
+test('a beam look that only got a new name is no change of the balance', () => {
+  const looking = (look: string) => ({ 'config/ships/beamer.json': `{ "primary": { "look": "${look}" } }` });
+  assert.equal(adds(looking('phaser')), 1, 'there is a look to rename');
+  assert.equal(adds(looking('sheathed')), 0);
+});
+
 // One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
   const campaign = (damage: number, rest = 1) => ({

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { migrateTweaks } from '../../../src/config/migrations.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { loadTweaked } from './tweaks.set-up.ts';
-import { assertSays } from '../../support/says.ts';
 
 /** The last format with those names. */
 const BEFORE = 59;
@@ -15,11 +14,11 @@ const SHIP = 'config/ships/concord_explorer.json',
 const now = (files: TweakFiles) => migrateTweaks(files, BEFORE).files;
 
 for (const ability of ['primary', 'secondary'])
-  test(`a ${ability} ability that looked like a "phaser" now looks like a "ripple"`, () => {
+  test(`a ${ability} ability that looked like a "phaser" now looks like a "sheathed"`, () => {
     const looking = (look: string) => ({
       [SHIP]: { [ability]: { look }, signature: { change: { [ability]: { look } } } },
     });
-    assert.deepEqual(now(looking('phaser')), looking('ripple'));
+    assert.deepEqual(now(looking('phaser')), looking('sheathed'));
   });
 
 test('an ability with another look keeps it', () => {
@@ -34,9 +33,17 @@ for (const [before, after] of [
   test(`a changed sound "${before}" is now the sound "${after}", wherever it is played`, () => {
     const playing = (sound: string) => ({
       [SOUND]: { sounds: { [sound]: { reverb: 1 }, hum: { loop: true, start: sound } }, events: { cloak: sound } },
-      [SHIP]: { secondary: { sound } },
+      [SHIP]: { primary: { sound }, secondary: { sound }, signature: { change: { primary: { sound } } } },
     });
     assert.deepEqual(now(playing(before)), playing(after));
+  });
+
+  test(`their own sound "${after}" gets another name, wherever it is played`, () => {
+    const own = (sound: string) => ({
+      [SOUND]: { sounds: { [sound]: { freq: 300 }, hum: { loop: true, start: sound } }, events: { cloak: sound } },
+      [SHIP]: { secondary: { sound } },
+    });
+    assert.deepEqual(now(own(after)), own(`my_${after}`));
   });
 
   test(`their own sound "${after}" and a changed "${before}" are both kept`, () => {
@@ -56,8 +63,8 @@ test('what inspired a ship goes, and the rest of its tweaks stay', () => {
   assert.deepEqual(now({ [SHIP]: { inspiration: 'My own', crew: 30 } }), { [SHIP]: { crew: 30 } });
 });
 
-test('a player who had written what inspired a ship is told that it is gone', () => {
-  assertSays(migrateTweaks({ [SHIP]: { inspiration: 'My own' } }, BEFORE).warnings.join(), 'inspiration', SHIP);
+test('nobody is told that what inspired a ship is gone: a copy of a ship of the game had it too', () => {
+  assert.deepEqual(migrateTweaks({ [SHIP]: { inspiration: 'My own' } }, BEFORE).warnings, []);
 });
 
 test('the game still plays with such tweaks once they are brought up to date', () => {

@@ -148,7 +148,7 @@ An instant beam along the ship's nose that hits the first thing in its way (or e
 | `width` | `3` | How thick the beam is drawn. Most beams hit only along their centre line; a "tendril" look hits anything its whole writhing band touches, which is much wider. |
 | `sweepTime` | `0.5` | With sweepArc: seconds the sweep takes. |
 | `scalesWithEnergy` | `false` | Pours the whole battery in: damage × (energy spent / energyCost). |
-| `look` |  | How it is drawn: laser (default), ripple, pulsar, ion, frost, helix, gauss, tracer, lightning, tendril or slice. |
+| `look` |  | How it is drawn: laser (default), sheathed, pulsar, ion, frost, helix, gauss, tracer, lightning, tendril or slice. |
 
 ### `channel`
 
@@ -168,7 +168,7 @@ Works while the key is held, draining energy every second, and cuts out when the
 | `drag` | `0` | How much of the locked-on enemy's speed it bleeds off. |
 | `trail` |  | Lays a light wall behind the ship instead: { duration (s), damage, spacing }. |
 | `width` | `4` | How thick it is drawn. |
-| `look` |  | How it is drawn: tractor, web, projector or ripple. |
+| `look` |  | How it is drawn: tractor, web, projector or sheathed. |
 
 ### `shield`
 

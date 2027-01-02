@@ -33,7 +33,7 @@
     "damagePerSecond": 4,
     "trackArc": 22.5,
     "width": 3.4,
-    "look": "ripple"
+    "look": "sheathed"
   },
   "secondary": {
     "name": "Deflector Pulse",

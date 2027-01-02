@@ -23,6 +23,7 @@ Only the owner decides to rename one all the same, as with what is now a telepor
 | match | What players start and get the result of (`MatchFlow`, `MatchUsage`): a whole run of the gauntlet, with all its fights, or in any other mode one fight. A campaign isn't one: each of its fights is | fight, which is what goes on in the arena |
 | side | Who fights together (`Side`, `src/sim/world/sides.ts`). Against what the game sends they are `OURS` and `THEIRS`, in a melee the `BLUE_TEAM` and the `ORANGE_TEAM`, and nobody's is `NO_SIDE` | a bare 0, 1 or -1 |
 | roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
+| subverter, sheathed, claw, psychic | The ability that subverts, the beam in a thick sheath, what the Grabber Claw throws, the Storm Herald's arcs and storm | effector, phaser, klaw, psionic: other universes' names |
 
 ## The simulation (`src/sim/`)
 

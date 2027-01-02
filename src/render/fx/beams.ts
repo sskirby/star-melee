@@ -55,9 +55,9 @@ export interface BeamStyle {
 export const LOOKS: Record<string, BeamStyle> = {
   // Default: a crisp laser with a white-hot core.
   laser: { glow: BEAM_GLOW.laser, core: 0.22, white: 0.85, life: 2, muzzle: 6, impact: 5 },
-  // Rippling: a rippling core inside a thick glowing sheath.
-  ripple: {
-    glow: BEAM_GLOW.ripple,
+  // Sheathed: a rippling core inside a thick glowing sheath.
+  sheathed: {
+    glow: BEAM_GLOW.sheathed,
     core: 0.24,
     white: 0.7,
     ripple: [38, 900, 0.5],
@@ -147,7 +147,7 @@ export const LOOKS: Record<string, BeamStyle> = {
 };
 
 /** Held beams (channel abilities), by `look`. */
-export const HELD_LOOKS = ['tractor', 'web', 'projector', 'ripple'] as const;
+export const HELD_LOOKS = ['tractor', 'web', 'projector', 'sheathed'] as const;
 
 // ---------------------------------------------------------------- the ribbon shader
 
@@ -530,8 +530,8 @@ const HELD_KNOBS: Record<
   web: [0.06, 0.6, 0, [1, 0, 0], [60, 120, 0.35], [3, 90, 3], 0.22],
   // A burning beam: a hot rippling core with two strands spiralling round it.
   projector: [0.16, 0.7, 0.2, [44, 700, 0.35], [24, 900, 0.3], [2, 40, 40], 0.45],
-  // Rippling, held on: a rippling core inside a thick sheath, like the instant one (LOOKS.ripple).
-  ripple: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
+  // Sheathed, held on: a rippling core inside a thick sheath, like the instant one (LOOKS.sheathed).
+  sheathed: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
 };
 
 /** How many sparks a burning beam throws off what it hits, per second. */
