@@ -617,5 +617,6 @@ The comment at the top of each file in `src/` says what it is for.
 | `e2e/`, `live/` | Browser tests of the built game (`mise run e2e`), and of the live site |
 | `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)). Of each, `cloudflare/` is what runs there, and `github-actions/`, where there is one, what GitHub's jobs run |
 | `tools/` | Dev server, balance simulator and other scripts |
+| `patrols/`, `.claude/skills/` | The AI agents that look after the game every night, [what each does and what it did](patrols/README.md), and the skills by which agents review, verify and merge |
 | `tla/` | TLA+ models of online play (see `tla/README.md`) |
 | `public/` | Files copied into the build as they are |

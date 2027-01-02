@@ -145,7 +145,7 @@ Sentry keeps each kind in one issue. Resolve it when it is dealt with, and it co
 
 `GET /runs/health` answers in numbers, and names nobody. It is for what Sentry doesn't say: that a run only waits,
 that it failed for another reason than those above, or that old ones aren't deleted. The service's timer counts them on the hour, so asking costs next to nothing.
-A nightly health check, a scheduled task of the owner's outside this repository, reads it.
+The nightly health check reads it (`patrols/README.md`).
 
 | Part | What it says | Normal |
 |---|---|---|
