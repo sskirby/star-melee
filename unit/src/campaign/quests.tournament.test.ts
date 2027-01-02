@@ -137,6 +137,12 @@ test('tournament: a campaign can be kept between two duels', () => {
   assert.deepEqual(reload(c)!.state, c.state);
 });
 
+test('tournament: a campaign can be kept before the last duel', () => {
+  const { c } = secondDuel();
+  endFight(c, { ours: [4], theirs: [0], flew: 1 });
+  assert.deepEqual(reload(c)!.state, c.state);
+});
+
 test('tournament: the next duel is in the same turn, for the same ship with the crew it has left', () => {
   const { c, first, foes } = secondDuel();
   assert.ok(reload(c), 'also during a fight');
