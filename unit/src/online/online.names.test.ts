@@ -1,7 +1,7 @@
 // The players' names and the running score online. Rooms as in unit/src/online/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, Room } from './room.ts';
+import { room, browser, meet, Room } from './room.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Received } from '../../../src/online/protocol.ts';
 import {
@@ -98,6 +98,17 @@ test('the running score starts again with another opponent', async () => {
     r.all((g) => g.tally.wins),
     [[], [], []],
   );
+});
+
+test('whoever opens a new room while they still read a result of another can be watched', async () => {
+  const last = await watchedDuel();
+  last.run(30);
+  finish(last);
+  last.host.leaveOnline();
+  last.settle();
+  const r = await meet(last.guest, await browser());
+  await addWatcher(r);
+  assert.deepEqual(states(r), ['over', 'menu', 'menu']);
 });
 
 const names = (r: Room) => r.all((g) => g.online!.names);

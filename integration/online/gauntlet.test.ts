@@ -181,6 +181,20 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
   assert.deepEqual([game.state, ringed(game)], ['playing', [true, true, false, false]]);
 });
 
+test('a spectator of a run that the computer flies on with is told who pauses it, not that the guest is back', async () => {
+  const r = await run(),
+    p = await openGame();
+  inALine(p.game.config);
+  r.watch(p.game as unknown as FakeGame);
+  r.settle();
+  r.hostLink.drop();
+  r.host.online!.gauntlet.carryOn();
+  r.run(30);
+  r.host.togglePause();
+  r.run(20);
+  p.assertSays('pause', 'Player 1 paused the game.');
+});
+
 test('the menu online has the gauntlet for two, and no run for one', async () => {
   const { p, r } = await seated('host');
   p.game.setMode('gauntlet');
