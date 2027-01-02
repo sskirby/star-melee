@@ -6,9 +6,13 @@
 //
 // A line of the list: where the name is declared, the name, and the new one:
 //   src/campaign/last-ark.ts:109 nothingLeft isWreckEmpty
-// Lines are those of before. It changes nothing if one of them can't be done: also if the new name is taken in a file that changes. Comments, strings
-// and other texts stay: look for the old name in those yourself. Then run the type check, for the few uses that TypeScript overlooks: in a module that
-// is imported while the game runs, and of a field that is taken out of something and passed on (`const { speed } = ship; return { speed };`).
+// Lines are those of before, and private names have their #. It changes nothing if one of them can't be done: also if a variable would get the name of
+// another. Comments, strings and other texts stay: look for the old name in those yourself. Then run the type check, for the few uses that TypeScript
+// overlooks: in a module that is imported while the game runs, and of a field that is taken out of something and passed on
+// (`const { speed } = ship; return { speed };`).
+//
+// The type check doesn't find these: a method or field that gets the name of one in a class above or below its own, which it then replaces, and a
+// field that gets the name of one that is spread into the same object. Look for the new name before you give it to a method or a field.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -42,8 +46,9 @@ export const renamingsIn = (list: string): Renaming[] =>
     .split('\n')
     .filter((line) => line.trim())
     .map((line) => {
-      const [, file, at, name, to] = /^(\S+):(\d+)\s+([\w$]+)\s+([a-z_$][\w$]*)\s*$/i.exec(line) ?? [];
-      if (!to) throw new Error(`Not "<file>:<line> <name> <new name>": ${line}`);
+      const [, file, at, name, to] = /^(\S+):(\d+)\s+(#?[\w$]+)\s+(#?[a-z_$][\w$]*)\s*$/i.exec(line) ?? [];
+      if (!to || name.startsWith('#') !== to.startsWith('#'))
+        throw new Error(`Not "<file>:<line> <name> <new name>": ${line}`);
       return { file: path.normalize(file), line: Number(at), name, to };
     });
 
@@ -85,7 +90,7 @@ async function declarationOf(server: LanguageServer, { file, line, name }: Renam
 /** Every place on a line where this name stands. */
 const placesOf = (name: string, line: number, text: string): Place[] =>
   [
-    ...(text.split('\n')[line] ?? '').matchAll(new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}(?![\\w$])`, 'g')),
+    ...(text.split('\n')[line] ?? '').matchAll(new RegExp(`(?<![\\w$#])${name.replaceAll('$', '\\$')}(?![\\w$])`, 'g')),
   ].map(({ index }) => ({ line, character: index }));
 
 const isSame = (a: Place, b: Place): boolean => a.line === b.line && a.character === b.character;
@@ -94,13 +99,26 @@ const isSame = (a: Place, b: Place): boolean => a.line === b.line && a.character
 function refuseIfTaken(edits: Edits, { name, to }: Renaming, textOf: TextOf): void {
   for (const [file, its] of edits) {
     const text = textOf(file),
-      variables = nodesIn(parseSync(file, text).program).filter((n) => /^(JSX)?Identifier$/.test(n.type)),
-      fields = fieldNames(file, text);
-    const isVariable = (at: number) => variables.some((n) => n.start === at) && !fields.has(at);
-    if (!its.some((e) => isVariable(offsetOf(text, e.start)))) continue;
-    if (variables.some((n) => n.name === to && !fields.has(n.start)))
+      nodes = nodesIn(parseSync(file, text).program),
+      fields = fieldNames(file, text),
+      variables = nodes.filter((n) => /^(JSX)?Identifier$/.test(n.type) && !fields.has(n.start)),
+      edited = its.map((e) => offsetOf(text, e.start)).filter((at) => variables.some((n) => n.start === at));
+    if (!edited.length) continue;
+    const isInReach = functionAround(nodes, edited);
+    if (variables.some((n) => n.name === to && isInReach(n.start)))
       throw new Error(`${name} can't become ${to}: ${file} has a ${to} already`);
   }
+}
+
+/** Whether a place is in the smallest function that has all these in it, or in the file if none has. */
+function functionAround(nodes: Node[], places: number[]): (at: number) => boolean {
+  const spans = nodes
+    .filter((n) => /^(Arrow)?Function(Expression|Declaration)$/.test(n.type))
+    .map((n) => ({ start: n.id?.end ?? n.start, end: n.end })) // (its name is for those outside)
+    .filter(({ start, end }) => places.every((at) => at >= start && at < end))
+    .sort((a, b) => a.end - a.start - (b.end - b.start));
+  const [smallest] = spans;
+  return (at) => !smallest || (at >= smallest.start && at < smallest.end);
 }
 
 /**
@@ -143,10 +161,12 @@ function sharedName(renamed: Declared[], { name, to }: Renaming, textOf: TextOf)
 
 const isShared = (n: Node): boolean => n.type === 'Property' && n.shorthand;
 
-/** Where a field or a method is named, and not a variable: in a type, a class or an object, or after a dot. */
+/** Where a field or a method is named, and not a variable: in a type, a class, an object or a tag, or after a dot. */
 const fieldNames = (file: string, text: string): Set<number> =>
   offsetsOf(file, text, (n) => {
     if (n.type === 'MemberExpression' && !n.computed) return [{ key: n.property }];
+    if (n.type === 'JSXAttribute') return [{ key: n.name }];
+    if (/^JSX(Opening|Closing)Element$/.test(n.type) && /^[a-z]/.test(n.name.name ?? '')) return [{ key: n.name }];
     return FIELD.test(n.type) && !n.shorthand && !n.computed ? [n] : [];
   });
 

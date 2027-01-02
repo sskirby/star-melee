@@ -111,6 +111,35 @@ test('a name that something else has in a file that changes is refused', () =>
     /a\.ts has a depart already/,
   ));
 
+test('a variable may get a name that only another function uses', async () =>
+  assert.deepEqual(
+    await after({ 'a.ts': 'const f = (s: number) => s;\nconst g = (ship: number) => ship;\n' }, 'a.ts:1 s ship'),
+    { 'a.ts': 'const f = (ship: number) => ship;\nconst g = (ship: number) => ship;\n' },
+  ));
+
+test('a function inside another is refused a name that is used around it', () =>
+  assert.rejects(
+    after({ 'a.ts': 'function f(b: number) {\n  function go() {}\n  return [go, b];\n}\n' }, 'a.ts:2 go b'),
+    /a\.ts has a b already/,
+  ));
+
+test('a variable may get the name of an attribute or a tag', async () =>
+  assert.deepEqual(
+    await after(
+      { 'a.tsx': 'export const a = (x: 1, y: 1) => <b title="a">{[x, y]}</b>;\n' },
+      'a.tsx:1 x title',
+      'a.tsx:1 y b',
+    ),
+    { 'a.tsx': 'export const a = (title: 1, b: 1) => <b title="a">{[title, b]}</b>;\n' },
+  ));
+
+test('a private method is renamed', async () =>
+  assert.deepEqual(await after({ 'a.ts': 'class A { #go() {} b() { this.#go(); } }\n' }, 'a.ts:1 #go #depart'), {
+    'a.ts': 'class A { #depart() {} b() { this.#depart(); } }\n',
+  }));
+
+test('a private method stays private', () => assert.throws(() => renamingsIn('a.ts:1 #go depart'), /^Error: Not "/));
+
 test('a name that is no name is refused', () => assert.throws(() => renamingsIn('a.ts:1 go de-part'), /^Error: Not "/));
 
 test('a line of the list that says too little is refused', () =>

@@ -74,6 +74,25 @@ for (const [what, [before, after]] of Object.entries(SAME_SHAPE))
     assert.equal(now.shape, old.shape);
   });
 
+const hashOfTag = (source: string): string => namesIn({ file: 'src/sim/x.tsx', source }).functions[0].hash;
+
+test('the text of a tag may be laid out in another way', () =>
+  assert.equal(
+    hashOfTag('const a = () => <b>\n  Play\n  again\n</b>;'),
+    hashOfTag('const a = () => <b>Play again</b>;'),
+  ));
+
+test('a tag with another space in its text is not the same any more', () =>
+  assert.notEqual(hashOfTag('const a = () => <b>Playagain</b>;'), hashOfTag('const a = () => <b>Play again</b>;')));
+
+const hashOfMethod = (source: string): string => namesIn({ file: 'src/sim/x.ts', source }).functions[0].hash;
+
+test('a method that has become static is not the same any more', () =>
+  assert.notEqual(hashOfMethod('class A { static go() {} }'), hashOfMethod('class A { go() {} }')));
+
+test('a pattern with another space is not the same any more', () =>
+  assert.notEqual(hashOfMethod('const a = () => / ,/;'), hashOfMethod('const a = () => /,/;')));
+
 const CHANGED: Record<string, string> = {
   'does something else': "function fly(a: number) { return go(a + 1, ' '); }",
   'has another space in a text': "function fly(a: number) { return go(a, '  '); }",

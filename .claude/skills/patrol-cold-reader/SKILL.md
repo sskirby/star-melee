@@ -20,7 +20,7 @@ If an earlier pull request of this patrol is still open, finish that one instead
 
 - `tools/patrols/cold-reader.ts` chooses it and remembers what was read, so that no function is read twice unless its code has changed. On the latest `main`, run `node tools/patrols/cold-reader.ts
   next /mnt/project-files/cold-reader/read.json /tmp/cold-reading`. Leave out an area that others are changing a lot, with `--skip <area>,<area>` (such as `src/campaign`): its turn comes another
-  night.
+  night. To run it again, remove `/tmp/cold-reading` first.
 - If it says that there is nothing to read, or `/mnt/project-files/cold-reader/findings.md` has more than 60 lines of findings waiting, don't read tonight: only mend what waits. If nothing waits
   either, write the log line and end quietly.
 

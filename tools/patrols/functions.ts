@@ -72,9 +72,10 @@ const isFunction = (n: Node): boolean => /^(Arrow)?Function(Expression|Declarati
 
 function functionFound({ file, source, comments }: Parsed, { name, fn, whole }: Named, within: string): FunctionFound {
   const nodes = nodesIn(fn),
+    sort = [fn.async, fn.generator, whole.static, whole.kind].join(),
     afterItsName = { start: fn.id?.end ?? fn.start, end: fn.end },
     kept = [...comments, ...nodes.flatMap((n) => textIn(source, n))];
-  const hashWith = (spans: Replaced[]) => hashOf(`${fn.async} ${replaced(source, afterItsName, [...kept, ...spans])}`);
+  const hashWith = (spans: Replaced[]) => hashOf(`${sort} ${replaced(source, afterItsName, [...kept, ...spans])}`);
   return {
     name: within ? `${within}.${name}` : name,
     file,
@@ -96,10 +97,14 @@ interface Replaced extends Span {
   by?: string;
 }
 
-/** A text in the code, with its spaces in a form that isn't taken for layout. */
-function textIn(source: string, { type, start, end, value }: Node): Replaced[] {
-  if (type !== 'TemplateElement' && !(type === 'Literal' && typeof value === 'string')) return [];
-  return [{ start, end, by: source.slice(start, end).replace(/\s/g, (space) => `\\${space.charCodeAt(0)}`) }];
+/** A text in the code, with its spaces and commas in a form that isn't taken for layout. */
+function textIn(source: string, { type, start, end, value, regex }: Node): Replaced[] {
+  const isText =
+    type === 'TemplateElement' || type === 'JSXText' || (type === 'Literal' && (regex || typeof value === 'string'));
+  if (!isText) return [];
+  const text = source.slice(start, end),
+    shown = type === 'JSXText' ? text.replace(/^\s*\n\s*|\s*\n\s*$/g, '').replace(/\s*\n\s*/g, ' ') : text;
+  return [{ start, end, by: shown.replace(/[\s,]/g, (c) => `\\${c.charCodeAt(0)}`) }];
 }
 
 /** The same mark for every name. `{ a }` gets the two of `{ a: b }`, which it becomes when one of its names changes. */
