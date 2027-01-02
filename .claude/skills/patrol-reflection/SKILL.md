@@ -18,9 +18,10 @@ Be cheap: sample, and stop after about an hour. Never read whole threads if thei
 
 ## Look
 
-1. **The numbers.** `python3 /mnt/project-files/reflection/week.py` prints the pull requests of the last 7 days and of the 7 before: how many, of which type, how long they took, and the slowest.
-2. **The cost.** Take ten threads of the week (`list_threads`): the three that look largest, one patrol, and six at random. `list_events` with kinds `["result"]` and limit 100 gives a thread's running total
-   (`total_cost_usd`, at list price). It can start again at zero when a thread is resumed, so it is a lower bound. Ask of each dear one what it was spent on.
+1. **The numbers.** `node tools/patrols/merged-week.ts /mnt/project-files/pr-breakdown/prs.json` prints the pull requests of the last 7 days and of the 7 before: how many, of which type, how long they took, and the slowest.
+2. **The cost.** Take ten threads of the week (`list_threads` with `since` 7 days ago): the three that were at work longest (`created_at` to `last_activity_at`), one patrol, and six at random. `list_events` with kinds `["result"]` and limit 100 gives a thread's running total
+   (`total_cost_usd`, at list price). If the page holds none, page back with `before_id` until one does.
+   It can start again at zero when a thread is resumed, so it is a lower bound. Ask of each dear one what it was spent on.
 3. **What went wrong.** In the project chat and the threads of the slowest and dearest work: what the owner had to ask twice, correct or catch after a release; work that was done twice; questions that the owner
    always answers the same way; waits that nobody needed.
 4. **What comes back.** The same kind of bug, review finding, flaky test or correction, three times or more (`CLAUDE.md`, Habits).
@@ -36,7 +37,7 @@ Be cheap: sample, and stop after about an hour. Never read whole threads if thei
 
 ## Afterwards
 
-In `reflection.md`, write the week's numbers beside last week's, what you proposed and what the owner picked, and a line in the log (keep 12). This repository is public: what was said in the project, and what it
+In `reflection.md`, write the week's numbers beside last week's, what you proposed, and a line in the log (keep 12). Once the owner has answered the card, add what they picked, or next week can't look at it. This repository is public: what was said in the project, and what it
 cost, stays in that note and in your message.
 
 Tell the owner, in a message that opens with "Weekly reflection" and may be up to 150 words, whether the last changes helped, and the new proposals, with a decision card for them. If nothing is worth
