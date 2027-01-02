@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { HeldBeam, instantBeam, KlawChain, LOOKS, WallSegment } from '../../../../src/render/fx/beams.ts';
+import { HeldBeam, instantBeam, ClawChain, LOOKS, WallSegment } from '../../../../src/render/fx/beams.ts';
 import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
@@ -91,9 +91,9 @@ test('the bounds of a held beam follow it as it grows and bends', () => {
   assertEnclosed(mesh, 'a long one, bounced');
 });
 
-test("the bounds of the klaw's chain follow its links", () => {
+test("the bounds of the claw's chain follow its links", () => {
   const { host, ship } = setUp();
-  const chain = new KlawChain(host);
+  const chain = new ClawChain(host);
   const claw = (x: number, y: number) => ({ x, y, r: 8, angle: radians(0), returning: false }) as Projectile;
   const enclosed = (what: string) => {
     assert.ok(chain.mesh.frustumCulled, 'it is drawn by every copy of the arena');

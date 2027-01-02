@@ -29,7 +29,7 @@ const PLAIN: Record<string, ShipSignature> = {
   },
   golden_improbability: {
     name: 'Infinite tea',
-    description: 'The Improbability Drive takes half the energy',
+    description: 'The Chance Engine takes half the energy',
     change: { secondary: { type: 'improbability', energyCost: 5 } },
   },
 };

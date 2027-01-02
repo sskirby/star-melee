@@ -51,6 +51,6 @@ export const channel = defineAbility<ChannelAbility>({
       card: (t) => [['Wall', `${t.damage} dmg, lasts ${t.duration}s`]],
     },
     width: { doc: 'How thick it is drawn.' },
-    look: { doc: 'How it is drawn: tractor, web, projector or phaser.' },
+    look: { doc: 'How it is drawn: tractor, web, projector or sheathed.' },
   },
 });

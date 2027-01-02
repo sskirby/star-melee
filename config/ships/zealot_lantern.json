@@ -1,9 +1,8 @@
 {
   "id": "zealot_lantern",
   "name": "Zealot Lantern",
-  "inspiration": "Halo (Covenant cruiser)",
   "role": "Plasma artillery",
-  "description": "A sleek purple cruiser. Lobs relentless homing plasma and holds a searing energy projector on anything in front of it.",
+  "description": "A sleek purple cruiser. Lobs relentless homing plasma and holds a searing beam on anything in front of it.",
   "score": 27,
   "crew": 30,
   "crewMax": 30,
@@ -17,7 +16,7 @@
   "maxSpeed": 220,
   "turnRate": 70,
   "model": {
-    "type": "covenant",
+    "type": "lantern",
     "color": "#6a4c9c",
     "accent": "#c8b8ff",
     "engine": "#7fa8ff",
@@ -44,7 +43,7 @@
     }
   },
   "secondary": {
-    "name": "Energy Projector",
+    "name": "Searing Beam",
     "type": "channel",
     "energyCost": 0,
     "color": "#a0c8ff",

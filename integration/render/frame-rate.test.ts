@@ -21,7 +21,7 @@ function turnsOf(hull: Object3D): number[] {
  * into the turn by the end (`bank`), and how far any part of its hull had turned after the first tenth (`swing`).
  */
 function turningAndTransforming(k: Game, fps: number) {
-  const transformer = k.config.ships.find((s) => s.model.type === 'valkyrie')!;
+  const transformer = k.config.ships.find((s) => s.model.type === 'swingwing')!;
   const w = fight(k, [transformer.id, k.config.ships.find((s) => s.id !== transformer.id)!.id], 3),
     [s] = w.ships;
   player1Holds(k, { left: true });
@@ -243,7 +243,7 @@ const FLICKERING: Record<string, (k: Game) => void> = {
       owner: 1,
     });
   },
-  'lightning in a psionic storm': (k) => {
+  'lightning in a psychic storm': (k) => {
     const w = k.world!;
     if (!w.zones.length) fieldAt(w, w.ships[1], { x: 900, y: 900 }, 'storm', { radius: 200, color: '#ffffff' });
   },

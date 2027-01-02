@@ -1,5 +1,5 @@
-// Protoss-style arbiter: a golden crescent of layered armour, each wing a run
-// of overlapping plates split by a dark channel that carries a psionic inlay,
+// Golden warship: a crescent of layered armour, each wing a run
+// of overlapping plates split by a dark channel that carries a glowing inlay,
 // over a dark underhull, with blue crystals set in gold along it and clasped
 // at its tips. Down the middle a ribbed body bears a tall crest, and over it a
 // crystal floats in a cradle of gold claws.
@@ -11,7 +11,7 @@ import { sculpt, limb, blade, paint } from '../shapes.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { ring } from '../parts.ts';
 
-export const protoss: HullBuilder = (m, k) => {
+export const crest: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const Au = k.organic('filigree', 0.55, { color: m.color, roughness: 0.58, metalness: 0.55, vertexColors: true });
   const crys = k.plain(m.accent, {

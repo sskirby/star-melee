@@ -1,9 +1,8 @@
 {
   "id": "psion_arbiter",
-  "name": "Psion Arbiter",
-  "inspiration": "StarCraft (Protoss arbiter)",
+  "name": "Storm Herald",
   "role": "Storm caller",
-  "description": "A golden psionic warship: lightning that leaps from target to target, and storms that linger.",
+  "description": "A golden psychic warship: lightning that leaps from target to target, and storms that linger.",
   "score": 22,
   "crew": 24,
   "crewMax": 24,
@@ -17,14 +16,14 @@
   "maxSpeed": 240,
   "turnRate": 85,
   "model": {
-    "type": "protoss",
+    "type": "crest",
     "color": "#c8a050",
     "accent": "#3a78ff",
     "engine": "#7fb8ff",
     "scale": 1
   },
   "primary": {
-    "name": "Psionic Arc",
+    "name": "Psychic Arc",
     "type": "beam",
     "energyCost": 3,
     "color": "#7fd8ff",
@@ -40,7 +39,7 @@
     "look": "lightning"
   },
   "secondary": {
-    "name": "Psionic Storm",
+    "name": "Psychic Storm",
     "type": "projectile",
     "energyCost": 12,
     "color": "#5a8aff",
@@ -61,7 +60,7 @@
   },
   "signature": {
     "name": "Wide storm",
-    "description": "The Psionic Storm is half as wide again",
+    "description": "The Psychic Storm is half as wide again",
     "change": {
       "secondary": {
         "type": "projectile",

@@ -1,7 +1,6 @@
 {
   "id": "ravager_hulk",
   "name": "Ravager Hulk",
-  "inspiration": "Firefly (Reaver ship)",
   "role": "Boarding brute",
   "description": "Flies with its core unshielded: a firestorm out the back, harpoon pods full of boarders out the front.",
   "score": 21,
@@ -17,7 +16,7 @@
   "maxSpeed": 260,
   "turnRate": 80,
   "model": {
-    "type": "reaver",
+    "type": "hulk",
     "color": "#5a4c40",
     "accent": "#9a2a1a",
     "engine": "#ff5a20",

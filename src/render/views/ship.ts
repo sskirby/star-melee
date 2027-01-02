@@ -1,9 +1,9 @@
 // A ship: its hull model, plus the overlays every ship gets (player ring,
-// crew and energy gauges, charge glow, fallback buff halo, held beam, klaw chain).
+// crew and energy gauges, charge glow, fallback buff halo, held beam, claw chain).
 
 import * as THREE from 'three';
 import type { ShipModel } from '../models/models.ts';
-import { HeldBeam, KlawChain } from '../fx/beams.ts';
+import { HeldBeam, ClawChain } from '../fx/beams.ts';
 import { chargedShare, GLOW_AT, glowReach } from '../../sim/beam/beam.ts';
 import { StartHighlight } from '../fx/start-highlight.ts';
 import { BOOST_GLOW, BoostRing } from '../fx/power-up.ts';
@@ -160,9 +160,9 @@ export class ShipView implements EntityView<Ship> {
   obj: THREE.Object3D;
   model: ShipParts;
   hull: THREE.Object3D;
-  /** A held beam (tractor, web, projector) and the klaw's chain: src/render/fx/beams.ts. */
+  /** A held beam (tractor, web, projector) and the claw's chain: src/render/fx/beams.ts. */
   held: HeldBeam;
-  chain: KlawChain;
+  chain: ClawChain;
   hitFlash: HitFlash;
   boost: BoostRing;
   limpets: HullLimpets;
@@ -235,7 +235,7 @@ export class ShipView implements EntityView<Ship> {
     this.seats = new HullSeats(model);
     this.limpets = new HullLimpets(host, this.seats);
     this.held = new HeldBeam(host.fxHost);
-    this.chain = new KlawChain(host.fxHost);
+    this.chain = new ClawChain(host.fxHost);
   }
 
   /** What only a ship that a person flies has: the ring that closes in, and here also its bright ring, and the arrow out of the central body's well. In a campaign's fight they may take one over (src/match/modes/campaign.ts). */
@@ -344,7 +344,7 @@ export class ShipView implements EntityView<Ship> {
     }
   }
 
-  /** A cloak hides the hull, and a holo-field makes it shimmer in and out of view. */
+  /** A cloak hides the hull, and a mirage field makes it shimmer in and out of view. */
   private showHull(e: Ship, time: number, cloaked: boolean): void {
     const phasing = (e.buff?.ab.evadeChance ?? 0) > 0 && wave(time, 53, e.id) > 0.55;
     this.model.body.visible = !cloaked && !phasing;

@@ -25,32 +25,31 @@ test('every event that can play a sound is put in words', () => {
 /** What is said to cause each event that is told by its abilities, with the shipped ships. A new ship that does one of these goes in here. */
 const CAUSED_BY: Record<string, string> = {
   charge: "the Veiled Crescent's Neutron Lance, the Red Marlin's Plasma Cannon, the Dawnstar Battleship's Wave Cannon",
-  teleport:
-    'Jump Drive, Strong-Interaction Dive, Rewind, Improbability Drive, Fold Space, Phase Shift, Transporter Charge',
+  teleport: 'Jump Drive, Piercing Dive, Rewind, Chance Engine, Fold Space, Phase Shift, Transporter Charge',
   cloak: "the Kharr Raptor's Cloak",
-  pulse: 'Deflector Pulse, Shutdown Field, Effector, Transporter Charge with Flak charge',
+  pulse: 'Deflector Pulse, Shutdown Field, Subverter, Transporter Charge with Flak charge',
   spool: "the Chrome Raider's Jump Drive, the Fold Navigator's Fold Space",
   heal: "the Mire Leech's Siphon Tendril",
-  'explosion.blast': 'Blast Shells, Molecular Disruptor, Transporter Charge, Nova Bomb',
-  tractor: "the Dominion Wedge's Tractor Beam, the Stasis Warden's Stasis Webifier",
-  channelBeam: "the Concord Explorer's Lance Beam, the Zealot Lantern's Energy Projector",
-  lightWall: "the Grid Light-Jet's Light Wall",
-  phase: "the Wraithsong Corsair's Holo-field",
-  drain: "the Tomb Scythe's Gauss Flayer, the Hex Bloom's Caustic Missiles",
-  tether: "the Scrap Krusha's Grabba Klaw",
-  snap: "the Scrap Krusha's Grabba Klaw",
+  'explosion.blast': 'Blast Shells, Chain Disruptor, Transporter Charge, Nova Bomb',
+  tractor: "the Dominion Wedge's Tractor Beam, the Stasis Warden's Stasis Web",
+  channelBeam: "the Concord Explorer's Lance Beam, the Zealot Lantern's Searing Beam",
+  lightWall: "the Grid Racer's Light Wall",
+  phase: "the Wraithsong Corsair's Mirage Field",
+  drain: "the Tomb Scythe's Draining Ray, the Hex Bloom's Caustic Missiles",
+  tether: "the Scrap Crusher's Grabber Claw",
+  snap: "the Scrap Crusher's Grabber Claw",
   ram: "the Basilica Dreadnought's Ramming Prow",
   well: "the Singularity Frigate's Singularity Charge",
-  improbable: "the Golden Improbability's Improbability Drive",
-  'status.invert': "the Golden Improbability's Point-of-View Gun",
-  'status.scramble': "the Golden Improbability's Point-of-View Gun with Crossed wires",
-  'status.freeze': "the Formic Breaker's Flash Rifle",
+  improbable: "the Golden Longshot's Chance Engine",
+  'status.invert': "the Golden Longshot's Perspective Ray",
+  'status.scramble': "the Golden Longshot's Perspective Ray with Crossed wires",
+  'status.freeze': "the Chain Breaker's Flash Rifle",
   'status.shutdown': "the Hex Bloom's Shutdown Field, the Veiled Crescent's Neutron Lance with Neutron shock",
-  zone: "the Psion Arbiter's Psionic Storm",
+  zone: "the Storm Herald's Psychic Storm",
   flak: "the Bastion Carrier's Flak Screen",
-  subvert: "the Polite Disagreement's Effector, the Concord Explorer's Deflector Pulse with Reflector",
-  catch: "the Grid Light-Jet's Identity Disc",
-  launch: "the Polite Disagreement's Knife Missiles",
+  subvert: "the Polite Disagreement's Subverter, the Concord Explorer's Deflector Pulse with Reflector",
+  catch: "the Grid Racer's Ricochet Disc",
+  launch: "the Polite Disagreement's Circling Knives",
   board: "the Ravager Hulk's Boarding Harpoons",
 };
 
@@ -93,7 +92,7 @@ test('a sound that a ship names itself is told by that ship', () => {
 });
 
 test("a beam's own sound is told by its ship", () => {
-  assert.equal(said({}, withPrimary('tomb_scythe', { sound: 'mine' })).mine, "Fired: the Tomb Scythe's Gauss Flayer.");
+  assert.equal(said({}, withPrimary('tomb_scythe', { sound: 'mine' })).mine, "Fired: the Tomb Scythe's Draining Ray.");
 });
 
 test('a sound that starts another is told by when that one plays', () => {
@@ -103,7 +102,7 @@ test('a sound that starts another is told by when that one plays', () => {
 test('an event that abilities cause names them, and then what else causes it', () => {
   assert.equal(
     said().snap,
-    "A claw lets go of the ship it caught: the Scrap Krusha's Grabba Klaw. The line to a towed wreck breaks.",
+    "A claw lets go of the ship it caught: the Scrap Crusher's Grabber Claw. The line to a towed wreck breaks.",
   );
 });
 
@@ -115,7 +114,7 @@ test('an event that no ship can cause is left out', () => {
 test('a sound that several events play tells them all', () => {
   assert.equal(
     said().blip,
-    "Sound comes on, or you change the volume. A ship catches its shot again: the Grid Light-Jet's Identity Disc.",
+    "Sound comes on, or you change the volume. A ship catches its shot again: the Grid Racer's Ricochet Disc.",
   );
 });
 

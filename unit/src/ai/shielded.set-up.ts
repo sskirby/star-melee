@@ -237,7 +237,7 @@ export const SHIELDED_ROWS: Row[] = [
     ship: byId('wraithsong_corsair'),
     slot: 'secondary',
     type: 'buff',
-    decision: 'raises no holo-field behind a shield',
+    decision: 'raises no mirage field behind a shield',
     press: both(beamBears(180), shield(0.1)),
     leave: both(beamBears(180), shield(1)),
   },

@@ -19,7 +19,7 @@ import type { AIPilot } from './ai.ts';
 
 /** A shot that would pass this close to our hull still counts as about to hit: neither of us flies perfectly straight. */
 const NEAR_MISS_MARGIN = 12;
-/** How many shots an enemy drone near us is worth, to an effector or any other area that clears the space around us: it keeps coming back. */
+/** How many shots an enemy drone near us is worth, to a subverter or any other area that clears the space around us: it keeps coming back. */
 const DRONE_THREAT = 2;
 /** Defend ourselves when a shot is this many seconds from hitting: a shield or a stroke of improbability first... */
 export const SHIELD_WARNING = 0.3;

@@ -200,7 +200,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
       return { end: h, first };
     }
     const { x: hx, y: hy } = ray.pointAt(h.at);
-    // A ship behind a holo-field may not be where the beam thinks it is.
+    // A ship behind a mirage field may not be where the beam thinks it is.
     if (dmg > 0 && h.t.kind === 'ship' && evades(world, h.t, hx, hy)) {
       met.add(h.t.id);
       dodged.add(h.t.id);

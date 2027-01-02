@@ -1,4 +1,4 @@
-// When the computer pilot takes its chances with an improbability drive.
+// When the computer pilot takes its chances with a chance engine.
 
 import type { ImprobabilityAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';

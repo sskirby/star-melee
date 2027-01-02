@@ -6,7 +6,7 @@ import type { Hit, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { decloak, endSalvos } from './status.ts';
 
-/** Holo-field: a ship with an evading buff shrugs off a hit by chance. */
+/** Mirage Field: a ship with an evading buff shrugs off a hit by chance. */
 export function evades(world: World, t: Ship, x: number, y: number): boolean {
   const buff = t.buff?.ab;
   if (!buff?.evadeChance || world.rng() >= buff.evadeChance) return false;

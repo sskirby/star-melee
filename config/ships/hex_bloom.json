@@ -1,7 +1,6 @@
 {
   "id": "hex_bloom",
   "name": "Hex Bloom",
-  "inspiration": "Elite Dangerous (Thargoid interceptor)",
   "role": "Shutdown predator",
   "description": "An alien flower of a hull. Its field shuts ships down cold while caustic missiles eat through them.",
   "score": 25,
@@ -17,7 +16,7 @@
   "maxSpeed": 250,
   "turnRate": 90,
   "model": {
-    "type": "thargoid",
+    "type": "petals",
     "color": "#3a4a3c",
     "accent": "#6dff9a",
     "engine": "#6dff9a",

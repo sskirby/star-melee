@@ -35,7 +35,7 @@ export const clearLength = (world: World, line: Ray, range: number): number =>
 
 /**
  * Whether a projectile or drone is one the ship launched itself with this ability. Its owner and ability
- * alone don't say so: two ships of a kind share the ability, and an effector changes the owner.
+ * alone don't say so: two ships of a kind share the ability, and a subverter changes the owner.
  */
 export const isOwn = (e: Projectile | Drone, s: Ship, ab: Ability) =>
   e.owner === s && (e.launcher ?? s) === s && (e.kind === 'drone' ? e.ab : e.ability) === ab;

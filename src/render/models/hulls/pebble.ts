@@ -1,4 +1,4 @@
-// Culture contact unit: a long smooth hull like a pebble drawn out, no guns to
+// Unarmed-looking ship: a long smooth hull like a pebble drawn out, no guns to
 // be seen. Hairline seams, flush lenses that are perfectly harmless, a soft
 // line of light along each flank, a parkland under glass down its back, and
 // a gently glowing field generator ring standing clear of the stern.
@@ -11,7 +11,7 @@ import { lerp, wave, rampUp } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 import { ring } from '../parts.ts';
 
-export const culture: HullBuilder = (m, k) => {
+export const pebble: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const ivory = new THREE.Color(m.color).multiplyScalar(0.78);
   const H = k.hull(ivory, { plating: 'sleek', roughness: 0.62, metalness: 0.12, detail: 0.3 });
@@ -138,7 +138,7 @@ export const culture: HullBuilder = (m, k) => {
         if (k.rng() < 0.7) hull.put(k.mesh(new THREE.BoxGeometry(0.011, 0.005, 0.004), win, [0, 0, 0], g), x, side * a);
       }
     }
-    // Effector lenses: dark glass, a pearl rim, flush with the skin.
+    // Subverter lenses: dark glass, a pearl rim, flush with the skin.
     for (const [x, a, r] of [
       [0.78, 0.7, 0.026],
       [0.4, 0.72, 0.02],
@@ -156,7 +156,7 @@ export const culture: HullBuilder = (m, k) => {
         lens,
       );
     }
-    // Slots the knife missiles leave by, and a hangar door outlined below them.
+    // Slots the knives leave by, and a hangar door outlined below them.
     for (let i = 0; i < 4; i++)
       hull.put(k.mesh(k.rbox(0.05, 0.009, 0.006, 0.0025), seam, [0, 0, 0], g), -0.36 - i * 0.075, side * 0.8);
     for (const a of [1.85, 2.05]) k.mesh(hull.stripe(-0.2, 0.2, side * a, side * a, 0.002), seam, [0, 0, 0], g);

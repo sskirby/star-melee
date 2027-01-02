@@ -63,7 +63,7 @@ function shove(world: World, s: Ship, e: Body, ab: AreaAbility, k = 1): boolean 
   return true;
 }
 
-/** An effector subverts the drones and projectiles it reaches, which go for a ship as it flies on from this step, pushed and all. (Two effectors subvert each other's.) */
+/** A subverter subverts the drones and projectiles it reaches, which go for a ship as it flies on from this step, pushed and all. (Two subverters subvert each other's.) */
 function subvertCaught(world: World, s: Ship, drones: Drone[], projectiles: Projectile[], ab: AreaAbility): void {
   const reaches = (e: Body) => isWithin(world, s, e, ab.radius);
   const caught = { drones: drones.filter(reaches), projectiles: projectiles.filter(reaches) };
@@ -73,7 +73,7 @@ function subvertCaught(world: World, s: Ship, drones: Drone[], projectiles: Proj
   });
 }
 
-/** Effector: an enemy projectile (but a claw, which is on its ship's chain) changes sides and turns on its maker, or just turns back if its maker is cloaked. */
+/** Subverter: an enemy projectile (but a claw, which is on its ship's chain) changes sides and turns on its maker, or just turns back if its maker is cloaked. */
 export function subvertProjectile(world: World, s: Ship, p: Projectile, ab: AreaAbility): void {
   p.launcher ??= p.owner;
   p.owner = s;
@@ -99,7 +99,7 @@ function sendBack(world: World, s: Ship, p: Projectile): void {
   p.angle = a;
 }
 
-/** Effector: an enemy drone defects. A crewed one docks its crew with its new side. */
+/** Subverter: an enemy drone defects. A crewed one docks its crew with its new side. */
 export function subvertDrone(world: World, s: Ship, d: Drone, ab: AreaAbility): void {
   d.launcher ??= d.owner;
   d.owner = s;

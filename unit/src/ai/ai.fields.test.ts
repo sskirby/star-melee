@@ -5,7 +5,7 @@ import { byId, duel, weightless } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 
 /**
- * Two Shard Lattices with an effector each have a crystal out, and the first has turned the other's to its side: the first, its
+ * Two Shard Lattices with a subverter each have a crystal out, and the first has turned the other's to its side: the first, its
  * pilot and both crystals, its own far off and the turned one just beside the enemy.
  */
 function oneCrystalStolen() {
@@ -25,7 +25,7 @@ function oneCrystalStolen() {
   return { w, pilot, own, stolen };
 }
 
-test("letting go of the fire key bursts the ship's own crystal, not one it turned with the effector", () => {
+test("letting go of the fire key bursts the ship's own crystal, not one it turned with the subverter", () => {
   const { w, pilot, own, stolen } = oneCrystalStolen();
   assert.equal(pilot.update().primary, true);
   w.step([{}, { primary: true }]);

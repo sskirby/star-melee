@@ -139,7 +139,7 @@ for (const enemy of ['grid_lightjet', 'torch_corvette', 'bastion_carrier'])
     assert.equal(p.alive, false);
   });
 
-/** An Improbability's gun hits a Talon, which then turns left with its gun's key down, and fires again once that wears off. */
+/** A Longshot's gun hits a Talon, which then turns left with its gun's key down, and fires again once that wears off. */
 function crossedWires(aCfg: ReturnType<typeof signed>) {
   const { w, s, t } = duel('golden_improbability', 'talon_interceptor', { aCfg, rules: weightless });
   t.angle = radians(Math.PI / 2);
@@ -169,7 +169,7 @@ test('Crossed wires: the keys are back to normal once it wears off', () => {
   assert.deepEqual([plain.after, crossed.after], [['bolt'], ['bolt']]);
 });
 
-/** An Arbiter whose keys are scrambled while it holds its storm in flight, the key still down. */
+/** A Herald whose keys are scrambled while it holds its storm in flight, the key still down. */
 function scrambledMidFlight() {
   const { w, s, t } = duel('psion_arbiter', 'golden_improbability', { rules: weightless });
   t.x = 900;

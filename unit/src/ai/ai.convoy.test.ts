@@ -123,7 +123,7 @@ const USELESS: [string, ShipConfig][] = [
   ['its claw', byId('scrap_krusha')],
   ['its tractor beam', byId('dominion_wedge')],
   ['its shutdown field', byId('hex_bloom')],
-  ['its webifier', byId('stasis_warden')],
+  ['its stasis web', byId('stasis_warden')],
 ];
 
 /** How often the pilot of this ship, its battery kept full, presses its secondary beside a transport in 6 seconds. */

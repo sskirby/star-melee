@@ -166,7 +166,7 @@ function sparesShip(world: World, p: Projectile, s: Ship): boolean {
   );
 }
 
-/** A holo-field can let a projectile pass straight through. It is rolled for once per projectile, and `p` remembers whom it missed. */
+/** A mirage field can let a projectile pass straight through. It is rolled for once per projectile, and `p` remembers whom it missed. */
 function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
   if (p.missed === s.id) return true;
   if (s.side === p.owner.side || !evades(world, s, p.x, p.y)) return false;

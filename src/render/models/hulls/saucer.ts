@@ -1,5 +1,5 @@
 // Exploration cruiser: a big saucer of close-fitting tiles with rings of lit
-// windows, a secondary hull with a glowing deflector beneath, and two warp
+// windows, a secondary hull with a glowing deflector beneath, and two engine
 // nacelles with bronze domes and long lit grilles on swept pylons.
 
 import * as THREE from 'three';
@@ -76,7 +76,7 @@ export const saucer: HullBuilder = (m, k) => {
     s.rotation.z = a;
   };
   ring(24, 0.455, spokeAt, 0.5);
-  // Tinted panels between the spokes, phaser strips, lifeboat hatches and windows, all the way round.
+  // Tinted panels between the spokes, beam strips, lifeboat hatches and windows, all the way round.
   for (let i = 0; i < 24; i += 2) {
     const a = (i / 24) * FULL_TURN,
       arc = new THREE.RingGeometry(0.475, 0.525, 8, 1, a - 0.1, 0.2);
@@ -121,7 +121,7 @@ export const saucer: HullBuilder = (m, k) => {
   k.mesh(new THREE.SphereGeometry(0.04, 24, 8, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), k.glass(), [sx, 0, 0.258], g);
   row(k, g, [sx - 0.1, -0.05, 0.215], [sx - 0.1, 0.05, 0.215], 5, [0.02, 0.012, 0.02], metal);
   for (const side of [1, -1]) hatch(k, g, [sx + 0.02, side * 0.24, top(0.24)], 0.022, H);
-  // Impulse engines on the saucer's trailing edge.
+  // Engines on the saucer's trailing edge.
   for (const y of [0.13, 0, -0.13]) {
     k.mesh(k.rbox(0.05, 0.105, 0.045, 0.01), k.dark(), [sx - 0.635, y, 0.075], g);
     k.mesh(new THREE.BoxGeometry(0.01, 0.08, 0.02), k.glow('#ff7a4a', 1.6), [sx - 0.662, y, 0.078], g);

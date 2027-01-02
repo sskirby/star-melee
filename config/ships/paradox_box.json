@@ -1,9 +1,8 @@
 {
   "id": "paradox_box",
   "name": "Paradox Box",
-  "inspiration": "Doctor Who (time machine)",
   "role": "Time trickster",
-  "description": "Smaller on the outside. Scatters chronon bolts, and when things go wrong it rewinds three seconds of its own flight.",
+  "description": "A clockwork box full of time. Scatters chronon bolts, and when things go wrong it rewinds three seconds of its own flight.",
   "score": 21,
   "crew": 16,
   "crewMax": 16,

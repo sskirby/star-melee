@@ -1,4 +1,4 @@
-// Things that fill an area or stand in space: gravity wells, psionic storms,
+// Things that fill an area or stand in space: gravity wells, psychic storms,
 // flak clouds, burning exhaust, tears in spacetime, the ways back from a teleport and light walls. Their shaders and shapes are in src/render/fx.
 
 import * as THREE from 'three';

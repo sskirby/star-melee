@@ -3,13 +3,13 @@
 //  - wellView:  a gravity well (Singularity Charge). A black event horizon with a
 //    white-hot photon ring, inside a spinning spiral accretion disc that fades
 //    out into faint streaks of infalling matter.
-//  - stormView: a psionic storm. Churning, domain-warped clouds with a crackling
+//  - stormView: a psychic storm. Churning, domain-warped clouds with a crackling
 //    rim, lit from inside by lightning that strikes somewhere new every moment.
 //  - tearView:  a tear in spacetime. A jagged slit of starlit dark with a bright rim,
 //    in a ripple of bent space that shows how far it slows things.
 //  - wayBackView:  the way back from a teleport (Fold Navigator's signature). A dent in space, inside a
 //    ring of light that runs out as the way closes.
-//  - Pulses:    expanding area blasts (Deflector Pulse, Shutdown Field, Effector),
+//  - Pulses:    expanding area blasts (Deflector Pulse, Shutdown Field, Subverter),
 //    each with its own look: a hexagonal shield ripple, an EMP that throws arcs
 //    of lightning, or rings of turning glyphs.
 //

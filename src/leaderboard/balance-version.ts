@@ -44,7 +44,7 @@ const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP].flatMap((file) =>
 const LOOKS = new Set([
   '$schema',
   'name',
-  'inspiration',
+  'inspiration', // (which universe a ship came from: gone, but still in what older releases had)
   'role',
   'description',
   'icon',
@@ -81,6 +81,7 @@ const RENAMED = [
   ['"friendlyFire":', '"ownShotsHurt":'],
   ['"roasts":', '"jokes":'],
   ['"kind": "jump"', '"kind": "teleport"'],
+  ['"look": "phaser"', '"look": "sheathed"'],
 ];
 
 /** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */

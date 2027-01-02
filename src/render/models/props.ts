@@ -576,7 +576,7 @@ const projectiles: Record<string, ProjectileBuilder> = {
     return g;
   },
 
-  // Grabba klaw: a riveted housing with two great hooked jaws, seen from above, and a third over the top. An eye at
+  // Grabber Claw: a riveted housing with two great hooked jaws, seen from above, and a third over the top. An eye at
   // the back (at CLAW_EYE) takes the chain. The view opens and shuts the jaws (src/render/views/claw.ts).
   claw(color) {
     const g = new THREE.Group();
@@ -734,7 +734,7 @@ const projectiles: Record<string, ProjectileBuilder> = {
 
 // Third wave.
 const wave3Projectiles: Record<string, ProjectileBuilder> = {
-  // Knife missile: a slim leaf-shaped blade with a lit edge. Its flat side catches the sun all at once, so it is
+  // Knife: a slim leaf-shaped blade with a lit edge. Its flat side catches the sun all at once, so it is
   // of satin steel: any brighter or glossier and it glows as it turns, which hides its shape.
   knife(color, _hullColor, owner) {
     const g = new THREE.Group();
@@ -773,7 +773,7 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     return g;
   },
 
-  // Strong-interaction needle: a sliver of perfect mirror with a white-hot tip.
+  // Piercing needle: a sliver of perfect mirror with a white-hot tip.
   needle(color, _hullColor, owner) {
     const g = new THREE.Group();
     mesh(
@@ -801,7 +801,7 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     return g;
   },
 
-  // Identity disc: a dark ring with a glowing rim, spinning flat.
+  // Ricochet disc: a dark ring with a glowing rim, spinning flat.
   disc(color) {
     const g = new THREE.Group();
     const spin = new THREE.Group();
@@ -887,7 +887,7 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     return g;
   },
 
-  // Psionic storm seed: a knot of blue lightning.
+  // Psychic storm seed: a knot of blue lightning.
   storm(color) {
     const g = new THREE.Group();
     mesh(new THREE.SphereGeometry(0.5, 12, 8), glow('#ffffff', 2.6), [0, 0, 0], g);
@@ -899,7 +899,7 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     return g;
   },
 
-  // Molecular disruptor: a black lens ringed with a field that eats matter.
+  // Chain disruptor: a black lens ringed with a field that eats matter.
   disruptor(color) {
     const g = new THREE.Group();
     mesh(

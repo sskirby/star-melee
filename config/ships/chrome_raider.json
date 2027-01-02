@@ -1,7 +1,6 @@
 {
   "id": "chrome_raider",
   "name": "Chrome Raider",
-  "inspiration": "Battlestar Galactica (robot raider)",
   "role": "Harasser",
   "description": "Lobs exploding shells that gravity bends, and jumps out when things go wrong.",
   "score": 15,

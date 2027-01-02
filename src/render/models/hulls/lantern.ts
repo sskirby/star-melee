@@ -1,4 +1,4 @@
-// Covenant cruiser: a smooth, swollen, iridescent purple hull, pinched at the
+// Lantern bearer: a smooth, swollen, iridescent purple hull, pinched at the
 // waist, under long overlapping shells with pale lips, with ribbed blade fins
 // curving back, banded side pods, plasma turrets and rows of blue lights, and
 // a glowing plasma lantern held at the bow by three hooked prongs.
@@ -10,7 +10,7 @@ import { sculpt, limb, blade, paint } from '../shapes.ts';
 import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 
-export const covenant: HullBuilder = (m, k) => {
+export const lantern: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const skin = k.organic(
     'nacre',

@@ -17,7 +17,7 @@ const TRANSFORM_RATE = 7.67;
 /** More seconds than this between two frames are no frame. */
 const LONGEST_FRAME = 0.3;
 
-export const valkyrie: HullBuilder = (m, k) => {
+export const swingwing: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const paint = new THREE.Color(m.color);
   // White paint is kept matt and a little grey, or the wings flash as it banks.

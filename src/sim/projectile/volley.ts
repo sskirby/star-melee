@@ -54,7 +54,7 @@ export function fireProjectiles(world: World, s: Ship, ab: ProjectileAbility, ho
   if (ab.recoil && ab.mass) recoil(world, s, projectiles, ab);
 }
 
-/** A new knife missile starts to circle its ship. */
+/** A new knife starts to circle its ship. */
 function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number, lifetime: number): void {
   spawnProjectile(world, s, {
     x: s.x,
@@ -71,7 +71,7 @@ function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number
 }
 
 /**
- * Where round the ship a new knife missile goes: the first empty one of maxActive evenly
+ * Where round the ship a new knife goes: the first empty one of maxActive evenly
  * spaced places, counted from the oldest knife still circling, or behind the ship if none is.
  * Knives from both slots that keep to the same circle share its places, once both have some out.
  */

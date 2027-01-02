@@ -18,7 +18,7 @@ import {
   eventsOf,
   stillAsteroid,
 } from '../arena.ts';
-import { gather, holoField } from './projectile.set-up.ts';
+import { gather, mirageField } from './projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Ship } from '../../../../src/sim/world/world.ts';
 import type { Projectile } from '../../../../src/sim/world/entities.ts';
@@ -59,7 +59,7 @@ test('a piercing shot goes on through a ship to what is behind it, hitting each 
   assert.equal(asteroid.hp, hp - damage);
 });
 
-test('an identity disc comes back to be caught and refunds energy', () => {
+test('a ricochet disc comes back to be caught and refunds energy', () => {
   const drained: ShipConfig = { ...byId('grid_lightjet'), energy: { max: 22, regenPerSecond: 0 } };
   const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', { aCfg: drained });
   t.x = 2000;
@@ -103,7 +103,7 @@ test('a disc whose ship is gone fizzles out', () =>
     }).includes('fizzle'),
   ));
 
-test('an identity disc bounces off the planet', () => {
+test('a ricochet disc bounces off the planet', () => {
   const { w, s } = duel('grid_lightjet', 'dominion_wedge');
   s.angle = radians(-Math.PI / 2); // straight down at the planet
   w.step([{ primary: true }]);
@@ -289,14 +289,14 @@ for (const [what, id, slot] of WEAPONS) {
   });
 }
 
-test('a holo-field decides once per shot whether it passes', () => {
+test('a mirage field decides once per shot whether it passes', () => {
   const { w, s, t } = duel('iron_swarm', 'wraithsong_corsair');
-  holoField(t, 1);
+  mirageField(t, 1);
   w.useAbility(s, 'primary');
   const shot = w.projectiles[0];
   Object.assign(shot, { x: t.x - t.r, y: t.y });
   w.collide();
-  holoField(t, 0); // it would be hit now if the field were asked again
+  mirageField(t, 0); // it would be hit now if the field were asked again
   Object.assign(shot, { x: t.x, y: t.y });
   w.collide();
   assert.ok(shot.alive);

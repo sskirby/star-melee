@@ -393,7 +393,7 @@ test('a leech that drains nothing lets go at once', () => {
   assert.equal(w.drones.length, 0);
 });
 
-test('an effector turns a leech on its way, but not one that has latched on', () => {
+test('a subverter turns a leech on its way, but not one that has latched on', () => {
   const turned = (on: boolean) => {
     const { w, s, t, d } = latched();
     t.cfg = { ...t.cfg, secondary: byId('polite_disagreement').secondary };
@@ -1019,7 +1019,7 @@ test("limpets are in a world's fingerprint", () => {
   assert.notEqual(hashWorld(copy), hashWorld(w));
 });
 
-test('a limpet an effector turns goes for the ship that sent it', () => {
+test('a limpet a subverter turns goes for the ship that sent it', () => {
   const { w, s, t } = duel('mire_leech', 'polite_disagreement', { rules: weightless });
   w.step([{ secondary: true }]);
   const [d] = w.drones;

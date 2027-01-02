@@ -1,7 +1,6 @@
 {
   "id": "hive_kraken",
   "name": "Hive Kraken",
-  "inspiration": "Warhammer 40,000 (Tyranid bio-ship)",
   "role": "Swarm spawner",
   "description": "A living ship that spits gobs of bio-plasma and births broods of spore creatures that hurl themselves at the enemy.",
   "score": 27,

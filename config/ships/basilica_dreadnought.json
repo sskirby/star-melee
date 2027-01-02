@@ -1,9 +1,8 @@
 {
   "id": "basilica_dreadnought",
   "name": "Basilica Dreadnought",
-  "inspiration": "Warhammer 40,000 (Imperial cathedral battleship)",
   "role": "Gothic broadside brawler",
-  "description": "A flying cathedral: turns side-on to rake with macrocannon broadsides, then lowers its armoured prow and rams.",
+  "description": "A flying cathedral: turns side-on to rake with grand broadsides, then lowers its armoured prow and rams.",
   "score": 25,
   "crew": 40,
   "crewMax": 40,
@@ -24,7 +23,7 @@
     "scale": 1
   },
   "primary": {
-    "name": "Macrocannon Broadside",
+    "name": "Grand Broadside",
     "type": "projectile",
     "energyCost": 7,
     "color": "#ffcf6a",
@@ -56,7 +55,7 @@
   },
   "signature": {
     "name": "Prow guns",
-    "description": "The Macrocannon Broadside fires ahead too",
+    "description": "The Grand Broadside fires ahead too",
     "change": {
       "primary": {
         "type": "projectile",

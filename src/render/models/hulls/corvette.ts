@@ -1,6 +1,6 @@
-// Martian corvette: a lean, practical stack of chamfered hull segments with
+// Corvette: a lean, practical stack of chamfered hull segments with
 // dark necks of plumbing between them, bolted-on armour, torpedo tubes in the
-// wedge of the bow, PDC turrets on every quarter, radiator panels on booms, a
+// wedge of the bow, point-defence turrets on every quarter, radiator panels on booms, a
 // trussed fusion drive, and the keel railgun's coiled barrel running out past
 // the nose.
 
@@ -222,7 +222,7 @@ export const corvette: HullBuilder = (m, k) => {
     k.mesh(new THREE.SphereGeometry(0.042, 20, 14), pale, [-0.575, side * 0.085, 0.0], g);
     k.mesh(new THREE.TorusGeometry(0.043, 0.005, 6, 24), metal, [-0.575, side * 0.085, 0.0], g);
   }
-  // PDC turrets on the corners.
+  // Point-defence turrets on the corners.
   for (const [x, y, z] of [
     [0.52, 0.1, 0.092],
     [-0.13, 0.13, 0.112],

@@ -1,4 +1,4 @@
-// Bird of prey: a hooded head with a torpedo tube in its beak, on a long
+// Hunting bird: a hooded head with a torpedo tube in its beak, on a long
 // ribbed neck; wide down-swept wings laid with three rows of overlapping
 // feather plates, a blood-red bar across each, ending in a heavy cannon; an
 // armoured back with a crest, and a louvred band of green engine light.

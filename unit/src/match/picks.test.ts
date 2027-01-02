@@ -14,7 +14,7 @@ const ships = [
   ship('z', 'Zed Kingdom', 'Sniper', 9),
   ship('a', 'Apex', 'Sniper', 21),
   ship('m', 'Dominion', 'Brawler', 21),
-  ship('c', 'Light-Jet', 'Racer', 9.5, 'Wall'),
+  ship('c', 'Neon-Hare', 'Racer', 9.5, 'Wall'),
 ];
 const list = (sort: (typeof SHIP_SORTS)[number], filter = '') => listShips(ships, { sort, filter });
 
@@ -29,8 +29,8 @@ for (const [name, filter, found] of [
   ['finds a ship by the start of a word of its name, not by the middle of one', 'dom', ['m']], // not the king*dom*, nor ran*dom*
   ['finds a ship by its role, however it is typed', ' SNIP ', ['z', 'a']],
   ['of several words finds only the ships that have them all', 'sniper ap', ['a']],
-  ['finds the second half of a hyphened name', 'jet', ['c']],
-  ['finds a hyphened name typed with its hyphen', 'light-j', ['c']],
+  ['finds the second half of a hyphened name', 'hare', ['c']],
+  ['finds a hyphened name typed with its hyphen', 'neon-h', ['c']],
   ['finds ships by the name of an ability', 'cloak', ['z', 'a', 'm']],
   ['can find Random', 'rand', [RANDOM_SHIP]],
   ['that nothing fits leaves the list empty', 'nothing like it', []],

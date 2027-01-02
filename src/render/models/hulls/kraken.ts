@@ -1,4 +1,4 @@
-// Tyranid hive ship: overlapping chitin carapace plates over a veined, fleshy
+// Living hive ship: overlapping chitin carapace plates over a veined, fleshy
 // body, each plate edged and spined with bone, a crown of suckered tentacles
 // and hooked mandibles round the maw, spore vents, glowing sacs, a row of
 // eyes and a tail of writhing propulsion fronds.

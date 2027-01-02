@@ -20,25 +20,25 @@ import { scrapper } from './scrapper.ts';
 import { wraith } from './wraith.ts';
 import { scythe } from './scythe.ts';
 import { kraken } from './kraken.ts';
-import { covenant } from './covenant.ts';
+import { lantern } from './lantern.ts';
 import { corvette } from './corvette.ts';
-import { heighliner } from './heighliner.ts';
+import { cylinder } from './cylinder.ts';
 import { frigate } from './frigate.ts';
 import { warden } from './warden.ts';
 import { paradox } from './paradox.ts';
 import { battleship } from './battleship.ts';
-import { valkyrie } from './valkyrie.ts';
-import { asgard } from './asgard.ts';
-import { improbable } from './improbable.ts';
-import { thargoid } from './thargoid.ts';
-import { culture } from './culture.ts';
-import { protoss } from './protoss.ts';
-import { reaver } from './reaver.ts';
+import { swingwing } from './swingwing.ts';
+import { hammerhead } from './hammerhead.ts';
+import { egg } from './egg.ts';
+import { petals } from './petals.ts';
+import { pebble } from './pebble.ts';
+import { crest } from './crest.ts';
+import { hulk } from './hulk.ts';
 import { marlin } from './marlin.ts';
 import { droplet } from './droplet.ts';
 import { monitor } from './monitor.ts';
-import { andromeda } from './andromeda.ts';
-import { lightjet } from './lightjet.ts';
+import { rings } from './rings.ts';
+import { neon } from './neon.ts';
 import { flagship } from './flagship.ts';
 import type { HullBuilder } from './kit.ts';
 import type { HullType } from '../../../config/hull-names.ts';
@@ -61,24 +61,24 @@ export const HULLS: Record<HullType, HullBuilder> = {
   wraith,
   scythe,
   kraken,
-  covenant,
+  lantern,
   corvette,
-  heighliner,
+  cylinder,
   frigate,
   warden,
   paradox,
   battleship,
-  valkyrie,
-  asgard,
-  improbable,
-  thargoid,
-  culture,
-  protoss,
-  reaver,
+  swingwing,
+  hammerhead,
+  egg,
+  petals,
+  pebble,
+  crest,
+  hulk,
   marlin,
   droplet,
   monitor,
-  andromeda,
-  lightjet,
+  rings,
+  neon,
   flagship,
 };

@@ -378,7 +378,7 @@ export interface Drone extends Body {
   type: DroneType;
   owner: Ship;
   ab: SummonAbility;
-  /** Who launched it, once an effector has subverted it. Until then that is its owner. */
+  /** Who launched it, once a subverter has subverted it. Until then that is its owner. */
   launcher?: Ship;
   /** Which way a fighter circles its target: 1 or -1. */
   orbitWay: number;
@@ -410,7 +410,7 @@ export interface Projectile extends Body {
   owner: Ship;
   /** The ability that fired it (null for burst shards and drone bolts). */
   ability: ProjectileAbility | null;
-  /** Who launched it, once an effector has subverted it. Until then that is its owner. */
+  /** Who launched it, once a subverter has subverted it. Until then that is its owner. */
   launcher?: Ship;
   angle: Radians;
   damage: number;
@@ -450,7 +450,7 @@ export interface Projectile extends Body {
   /** How many times it can still bounce and turn on the enemy (a bank shot). */
   banks?: number;
   noFriendly: boolean;
-  /** Id of the ship that has already dodged this projectile (holo-field). */
+  /** Id of the ship that has already dodged this projectile (mirage field). */
   missed?: number | null;
   /** Id of the ship a returning disc hit on the way out. */
   hitId?: number;
@@ -514,7 +514,7 @@ export interface Well extends Moving {
 }
 
 /**
- * An area that lingers for a while: a psionic storm, which burns whoever stays in it,
+ * An area that lingers for a while: a psychic storm, which burns whoever stays in it,
  * a flak cloud, which hits each thing that touches it once and shreds
  * enemy projectiles, the fire a hot exhaust leaves, a tear in spacetime, which
  * slows what is in it, or a way back, where a ship can teleport to again (src/sim/field/tear.ts).

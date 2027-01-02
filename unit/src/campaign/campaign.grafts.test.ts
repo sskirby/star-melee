@@ -23,52 +23,52 @@ import {
 } from './campaign.set-up.ts';
 
 const nova = shipById(ships, 'nova_ascendant'),
-  KLAW = 'graft:scrap_krusha';
+  CLAW = 'graft:scrap_krusha';
 
-const klawSpecial = () => shipById(ships, 'scrap_krusha').secondary!;
-/** The Klaw is on offer, and the Chrome Raider saves energy already. */
-function klawOffered() {
-  const c = offered(KLAW);
+const clawSpecial = () => shipById(ships, 'scrap_krusha').secondary!;
+/** The Claw is on offer, and the Chrome Raider saves energy already. */
+function clawOffered() {
+  const c = offered(CLAW);
   c.state.blueprints.push('scrap_krusha');
   c.state.improved = { chrome_raider: ['focus'] };
   return c;
 }
 /** The Chrome Raider got it. */
 function raiderGrafted() {
-  const c = klawOffered();
-  assert.ok(c.improve('chrome_raider', KLAW));
+  const c = clawOffered();
+  assert.ok(c.improve('chrome_raider', CLAW));
   return c;
 }
 
 test("a graft can't go to the ship that it comes from", () => {
-  const c = klawOffered();
+  const c = clawOffered();
   assert.deepEqual(
-    ['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, KLAW)),
+    ['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, CLAW)),
     [true, false],
   );
 });
 
 test('a graft gives a blueprint the special of another in place of its own, and takes room', () => {
   const c = raiderGrafted(),
-    klawed = {
+    clawed = {
       ...raider,
-      secondary: klawSpecial(),
-      description: 'Flies with the special of the Scrap Krusha, in place of its own.',
+      secondary: clawSpecial(),
+      description: 'Flies with the special of the Scrap Crusher, in place of its own.',
     };
   assert.deepEqual(
     [c.builtOf('chrome_raider'), c.roomLeft('chrome_raider')],
-    [improved(klawed, [improvementOf(c, 'focus')]), 0],
+    [improved(clawed, [improvementOf(c, 'focus')]), 0],
   );
 });
 
 test('what else a blueprint has makes its grafted special better', () => {
   const c = raiderGrafted();
-  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, klawSpecial().energyCost! * 0.85);
+  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, clawSpecial().energyCost! * 0.85);
 });
 
 test('a graft is still there after a reload', () => {
   const kept = readUpgraded(raiderGrafted())!;
-  assert.equal(kept.builtOf('chrome_raider').secondary!.name, klawSpecial().name);
+  assert.equal(kept.builtOf('chrome_raider').secondary!.name, clawSpecial().name);
 });
 
 test('a graft changes nothing of the ship that others fly', () => {
@@ -107,7 +107,7 @@ test('a blueprint takes no graft that is too big for its battery', () => {
 
 test('a blueprint takes only one graft', () => {
   const { may } = anyGraft();
-  assert.equal(may(raider.id, KLAW, ['graft:nova_ascendant']), false);
+  assert.equal(may(raider.id, CLAW, ['graft:nova_ascendant']), false);
 });
 
 test('the batteries that a blueprint has count for what graft it can take', () => {
@@ -125,7 +125,7 @@ test('a graft that takes less energy for what a blueprint has fits its battery',
 
 test("a graft can't take the place of a special where there is none", () => {
   const { c } = anyGraft();
-  assert.equal(takes({ ...swarm, secondary: undefined }, [], improvementOf(c, KLAW), 9), false);
+  assert.equal(takes({ ...swarm, secondary: undefined }, [], improvementOf(c, CLAW), 9), false);
 });
 
 // The Talon Interceptor's signature is about its special, the Chrome Raider's about its guns.
@@ -133,9 +133,9 @@ test("a graft can't replace a special that the blueprint's signature needs", () 
   const { may } = anyGraft();
   assert.deepEqual(
     [
-      may('talon_interceptor', KLAW),
-      may('talon_interceptor', KLAW, ['signature:talon_interceptor']),
-      may('chrome_raider', KLAW, ['signature:chrome_raider']),
+      may('talon_interceptor', CLAW),
+      may('talon_interceptor', CLAW, ['signature:talon_interceptor']),
+      may('chrome_raider', CLAW, ['signature:chrome_raider']),
     ],
     [true, false, true],
   );
@@ -145,8 +145,8 @@ test("a signature that needs a special can't follow a graft that replaced it", (
   const { may } = anyGraft();
   assert.deepEqual(
     [
-      may('talon_interceptor', 'signature:talon_interceptor', [KLAW]),
-      may('chrome_raider', 'signature:chrome_raider', [KLAW]),
+      may('talon_interceptor', 'signature:talon_interceptor', [CLAW]),
+      may('chrome_raider', 'signature:chrome_raider', [CLAW]),
     ],
     [false, true],
   );
@@ -156,8 +156,8 @@ test("a signature that needs a special can't follow a graft that replaced it", (
 test('what a signature does to a special that has gone is not done to the new one', () => {
   const { c } = anyGraft();
   const talon = shipById(ships, 'talon_interceptor'),
-    klaw = improvementOf(c, KLAW);
-  assert.deepEqual(improved(talon, [signatureOf(c, talon.id), klaw]).secondary, klaw.graft!.special);
+    claw = improvementOf(c, CLAW);
+  assert.deepEqual(improved(talon, [signatureOf(c, talon.id), claw]).secondary, claw.graft!.special);
 });
 
 test('whether an upgrade is any use goes by the grafted special', () => {
@@ -175,11 +175,11 @@ test('a graft replaces the special and leaves what the signature does to the gun
   const { c } = anyGraft();
   const both = improved(
     raider,
-    ['signature:chrome_raider', KLAW].map((id) => improvementOf(c, id)),
+    ['signature:chrome_raider', CLAW].map((id) => improvementOf(c, id)),
   );
   assert.deepEqual(
     [both.primary, both.secondary!.name],
-    [improved(raider, [signatureOf(c, raider.id)]).primary, 'Grabba Klaw'],
+    [improved(raider, [signatureOf(c, raider.id)]).primary, 'Grabber Claw'],
   );
 });
 
@@ -317,8 +317,8 @@ test('a graft whose ship is gone is kept in the save, and still takes its room',
   );
 });
 
-/** That campaign, where the Grid Lightjet has the graft of the ship that is gone, and its own signature on offer. */
-function lightjetWithGoneGraft() {
+/** That campaign, where the Grid Racer has the graft of the ship that is gone, and its own signature on offer. */
+function racerWithGoneGraft() {
   const jet = {
     ...raiderTakenAway().state,
     blueprints: ['grid_lightjet'],
@@ -329,5 +329,5 @@ function lightjetWithGoneGraft() {
 }
 
 test('a signature does not change the special of a graft that is gone', () => {
-  assert.ok(!lightjetWithGoneGraft().canImprove('grid_lightjet', 'signature:grid_lightjet'));
+  assert.ok(!racerWithGoneGraft().canImprove('grid_lightjet', 'signature:grid_lightjet'));
 });

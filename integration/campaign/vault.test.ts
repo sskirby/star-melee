@@ -33,7 +33,7 @@ test('in the real game, the panel of a vault says what the trial is', async () =
   p.assertStarts('hex-info', 'Quiet Vault');
   p.assertSays(
     'hex-info',
-    'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter',
+    'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Storm Herald',
   );
 });
 
@@ -71,5 +71,5 @@ test('the result of a trial counts no crew lost, as the ship was only lent', asy
   s.game.world!.ships[0].crew--;
   s.p.strike(1);
   s.p.tick(300);
-  s.p.assertSays('over', 'Your fleetYouPsion Arbiter The Quiet Vault');
+  s.p.assertSays('over', 'Your fleetYouStorm Herald The Quiet Vault');
 });

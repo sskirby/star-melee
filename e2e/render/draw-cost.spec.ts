@@ -37,7 +37,7 @@ async function startFight(
 }
 
 /**
- * Give the fight light walls, a beam, a held beam and a klaw's chain, from where the ships are, and draw until
+ * Give the fight light walls, a beam, a held beam and a claw's chain, from where the ships are, and draw until
  * their shaders are built. What each was drawn from is then told by `__drawn`, a list for each, by where the camera was.
  */
 async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy: number }[]): Promise<void> {

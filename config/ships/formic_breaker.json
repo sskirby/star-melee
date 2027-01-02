@@ -1,9 +1,8 @@
 {
   "id": "formic_breaker",
-  "name": "Formic Breaker",
-  "inspiration": "Ender's Game (fleet monitor)",
+  "name": "Chain Breaker",
   "role": "Chain-reaction siege",
-  "description": "Built around a molecular disruptor: rocks, missiles and other solid things its blast destroys blow up in turn. Its flash rifle locks the helm.",
+  "description": "Built around a chain disruptor: rocks, missiles and other solid things its blast destroys blow up in turn. Its flash rifle locks the helm.",
   "score": 21,
   "crew": 28,
   "crewMax": 28,
@@ -39,7 +38,7 @@
     "look": "frost"
   },
   "secondary": {
-    "name": "Molecular Disruptor",
+    "name": "Chain Disruptor",
     "type": "projectile",
     "energyCost": 14,
     "color": "#ff6040",

@@ -1,9 +1,8 @@
 {
   "id": "polite_disagreement",
   "name": "Polite Disagreement",
-  "inspiration": "Iain M. Banks' Culture (general contact unit)",
-  "role": "Knife-missile escort",
-  "description": "Courteous to a fault. Knife missiles circle it like bees, and its effector turns your weapons on you.",
+  "role": "Knife-ringed escort",
+  "description": "Courteous to a fault. Knives circle it like bees, and its subverter turns your weapons on you.",
   "score": 24,
   "crew": 20,
   "crewMax": 20,
@@ -17,14 +16,14 @@
   "maxSpeed": 300,
   "turnRate": 110,
   "model": {
-    "type": "culture",
+    "type": "pebble",
     "color": "#d8d0c0",
     "accent": "#5a8ab8",
     "engine": "#ffc890",
     "scale": 1
   },
   "primary": {
-    "name": "Knife Missiles",
+    "name": "Circling Knives",
     "type": "projectile",
     "energyCost": 6,
     "color": "#e0f0ff",
@@ -51,7 +50,7 @@
     }
   },
   "secondary": {
-    "name": "Effector",
+    "name": "Subverter",
     "type": "area",
     "energyCost": 6,
     "color": "#b890ff",
@@ -62,7 +61,7 @@
   },
   "signature": {
     "name": "Last word",
-    "description": "Setting off the Effector sends every circling knife at the enemy at once, however far away",
+    "description": "Setting off the Subverter sends every circling knife at the enemy at once, however far away",
     "change": {
       "secondary": {
         "type": "area",

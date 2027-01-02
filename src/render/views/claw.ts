@@ -1,5 +1,5 @@
 // The claw on a chain: its jaws gape on the way out and snap shut on whatever it catches. (The chain is the
-// ship's: KlawChain, src/render/fx/beams.ts.)
+// ship's: ClawChain, src/render/fx/beams.ts.)
 
 import { approach } from '../../maths/curves.ts';
 import { CLAW_HEIGHT } from '../models/claw-shape.ts';

@@ -1,9 +1,8 @@
 {
   "id": "tomb_scythe",
   "name": "Tomb Scythe",
-  "inspiration": "Warhammer 40,000 (Necron crescent ship)",
   "role": "Energy denial",
-  "description": "Ancient living metal. Its gauss flayer strips energy along with crew; quantum shielding shrugs off a volley.",
+  "description": "Ancient living metal. Its draining ray strips energy along with crew; quantum shielding shrugs off a volley.",
   "score": 23,
   "crew": 22,
   "crewMax": 22,
@@ -24,7 +23,7 @@
     "scale": 1
   },
   "primary": {
-    "name": "Gauss Flayer",
+    "name": "Draining Ray",
     "type": "beam",
     "energyCost": 3,
     "color": "#5cff7a",
@@ -43,8 +42,8 @@
     "duration": 2
   },
   "signature": {
-    "name": "Hungry flayer",
-    "description": "The Gauss Flayer drains twice the energy",
+    "name": "Hungry ray",
+    "description": "The Draining Ray drains twice the energy",
     "change": {
       "primary": {
         "type": "beam",

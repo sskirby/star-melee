@@ -1,7 +1,6 @@
 {
   "id": "variable_kestrel",
   "name": "Variable Kestrel",
-  "inspiration": "Macross / Robotech (transforming fighter)",
   "role": "Transforming dogfighter",
   "description": "A fast jet that unfolds into a nimble gun platform: speed to get there, guardian mode to fight.",
   "score": 18,
@@ -17,7 +16,7 @@
   "maxSpeed": 380,
   "turnRate": 130,
   "model": {
-    "type": "valkyrie",
+    "type": "swingwing",
     "color": "#e8e8ee",
     "accent": "#2a5ad8",
     "engine": "#7fc0ff",

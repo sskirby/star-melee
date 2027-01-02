@@ -1,9 +1,8 @@
 {
   "id": "teardrop_probe",
   "name": "Teardrop Probe",
-  "inspiration": "The Three-Body Problem (Trisolaran probe)",
   "role": "Unstoppable needle",
-  "description": "A mirror-perfect drop of strong-interaction matter. Its needles go straight through hulls and rocks.",
+  "description": "A mirror-perfect drop of impossibly hard matter. Its needles go straight through hulls and rocks.",
   "score": 24,
   "crew": 16,
   "crewMax": 16,
@@ -40,7 +39,7 @@
     "stoppedByShots": true
   },
   "secondary": {
-    "name": "Strong-Interaction Dive",
+    "name": "Piercing Dive",
     "type": "blink",
     "energyCost": 9,
     "color": "#ffffff",
@@ -50,7 +49,7 @@
   },
   "signature": {
     "name": "Long dive",
-    "description": "The Strong-Interaction Dive goes half as far again",
+    "description": "The Piercing Dive goes half as far again",
     "change": {
       "secondary": {
         "type": "blink",

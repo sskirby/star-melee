@@ -663,8 +663,8 @@ test('only rocks burst into rock: a drone does not', async () => {
   assert.ok(r.pool.live - sparks > 20);
 });
 
-/** A klaw ship facing right in a fight without rocks, with the other ship far away. */
-async function klawAlone() {
+/** A claw ship facing right in a fight without rocks, with the other ship far away. */
+async function clawAlone() {
   const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']);
   const [s, t] = w.ships;
   w.asteroids.length = 0;
@@ -673,16 +673,16 @@ async function klawAlone() {
   return { k, w, r, s };
 }
 /** The same with its claw at home, a frame in. */
-async function klawShip() {
-  const { k, w, r, s } = await klawAlone();
+async function clawShip() {
+  const { k, w, r, s } = await clawAlone();
   play(k, 1);
   const { chain, model } = r.shipView(s.id)!;
   const onCrane = () => model.moving.filter((o) => !o.visible).length;
   return { k, w, r, s, chain, onCrane };
 }
 /** The claw has been out for a quarter of a second, on its way to a rock. */
-async function thrown(home?: Awaited<ReturnType<typeof klawShip>>) {
-  const f = home ?? (await klawShip()),
+async function thrown(home?: Awaited<ReturnType<typeof clawShip>>) {
+  const f = home ?? (await clawShip()),
     { k, w, r, s, chain } = f;
   const rock = w.spawnAsteroid({ x: s.x + 350, y: s.y, r: 14, vx: 0, vy: 0 });
   use(w, s, 'secondary');
@@ -709,8 +709,8 @@ async function whirling() {
   return { ...f, clawView, caught, pointed };
 }
 
-test('a klaw goes out on its chain, which gets longer, and its jaws leave the crane', async () => {
-  const home = await klawShip();
+test('a claw goes out on its chain, which gets longer, and its jaws leave the crane', async () => {
+  const home = await clawShip();
   assert.deepEqual([home.chain.mesh.visible, home.onCrane()], [false, 0]);
   const { k, rock, claw, chain, onCrane, links } = await thrown(home);
   assert.deepEqual([chain.mesh.visible, onCrane()], [true, 1]);
@@ -719,7 +719,7 @@ test('a klaw goes out on its chain, which gets longer, and its jaws leave the cr
   assert.equal(rock.carried!.by, claw.id);
 });
 
-test('a klaw shuts its jaws on the rock it catches, which tumbled until then', async () => {
+test('a claw shuts its jaws on the rock it catches, which tumbled until then', async () => {
   const { k, rock, obj, view, gape, tumbling } = await thrown();
   playUntil(k, () => !!rock.carried, 'the rock is caught');
   assert.ok(obj.quaternion.angleTo(tumbling) > 0.02);
@@ -727,7 +727,7 @@ test('a klaw shuts its jaws on the rock it catches, which tumbled until then', a
   assert.ok(view.open < gape - 0.2, 'shut on the rock');
 });
 
-test('a klaw whirls its catch round the ship, and the rock turns only as the claw does', async () => {
+test('a claw whirls its catch round the ship, and the rock turns only as the claw does', async () => {
   const {
     k,
     claw,
@@ -747,7 +747,7 @@ test('a klaw whirls its catch round the ship, and the rock turns only as the cla
   assert.deepEqual([!!claw.whirl, chain.mesh.visible, onCrane()], [true, true, 1], 'whirling its catch round the ship');
 });
 
-test("a whirled rock's splinters stay at the ship, and at the end the klaw is back on the crane", async () => {
+test("a whirled rock's splinters stay at the ship, and at the end the claw is back on the crane", async () => {
   const { k, r, s, rock, claw, chain, onCrane } = await whirling();
   playUntil(k, () => !rock.alive, 'the rock breaks');
   const { pool } = r.rockChunks,
@@ -791,8 +791,8 @@ test('a power-up is drawn as one that is still arriving until it is whole', asyn
   assert.equal(here.value, 1);
 });
 
-test('a klaw shuts its jaws on a power-up', async () => {
-  const { k, w, r, s } = await klawAlone();
+test('a claw shuts its jaws on a power-up', async () => {
+  const { k, w, r, s } = await clawAlone();
   const p = spawnPowerUp(w)!;
   put(p, s.x + 450, s.y, { presence: 1 });
   use(w, s, 'secondary');

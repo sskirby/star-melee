@@ -1,7 +1,6 @@
 {
   "id": "grid_lightjet",
-  "name": "Grid Light-Jet",
-  "inspiration": "Tron (light jet)",
+  "name": "Grid Racer",
   "role": "Wall racer",
   "description": "A neon racer that throws a disc that bounces and comes back, and walls off the sky behind it.",
   "score": 21,
@@ -17,14 +16,14 @@
   "maxSpeed": 370,
   "turnRate": 170,
   "model": {
-    "type": "lightjet",
+    "type": "neon",
     "color": "#14181e",
     "accent": "#20e8ff",
     "engine": "#20e8ff",
     "scale": 1
   },
   "primary": {
-    "name": "Identity Disc",
+    "name": "Ricochet Disc",
     "type": "projectile",
     "energyCost": 4,
     "color": "#20e8ff",

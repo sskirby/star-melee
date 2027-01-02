@@ -19,30 +19,30 @@ export const HULL_TYPES = [
   'wraith',
   'scythe',
   'kraken',
-  'covenant',
+  'lantern',
   'corvette',
-  'heighliner',
+  'cylinder',
   'frigate',
   'warden',
   'paradox',
   'battleship',
-  'valkyrie',
-  'asgard',
-  'improbable',
-  'thargoid',
-  'culture',
-  'protoss',
-  'reaver',
+  'swingwing',
+  'hammerhead',
+  'egg',
+  'petals',
+  'pebble',
+  'crest',
+  'hulk',
   'marlin',
   'droplet',
   'monitor',
-  'andromeda',
-  'lightjet',
+  'rings',
+  'neon',
   'flagship',
 ] as const;
 export type HullType = (typeof HULL_TYPES)[number];
 export const isHullType = (type: string): type is HullType => (HULL_TYPES as readonly string[]).includes(type);
 /** The hull that shows by its shape which of its two modes a ship is in. */
-export const TRANSFORMING_HULL: HullType = 'valkyrie';
+export const TRANSFORMING_HULL: HullType = 'swingwing';
 /** What a ship gets if its `model.type` is none of these. */
 export const FALLBACK_HULL: HullType = 'fighter';

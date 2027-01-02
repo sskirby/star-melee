@@ -1,4 +1,4 @@
-// Thargoid-style flower: eight ribbed petals breathing open and shut round a
+// Alien flower: eight ribbed petals breathing open and shut round a
 // glowing green heart, which beats inside a cage of claws. The hub is ringed
 // with hexagonal cells, and a second row of spiked sepals shows between the petals.
 
@@ -10,7 +10,7 @@ import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 import { ring } from '../parts.ts';
 
-export const thargoid: HullBuilder = (m, k) => {
+export const petals: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const shell = k.organic('chitin', 0.9, {
     color: new THREE.Color(m.color).multiplyScalar(2.5),

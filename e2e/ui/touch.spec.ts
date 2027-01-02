@@ -159,10 +159,13 @@ const reachOfWords = (button: Locator) =>
   });
 
 test('the longest word on a fire button stays inside its ring', async ({ page }) => {
-  await openGame(page);
+  // (A player's own name: the game's words are all shorter.)
+  await openGame(page, {
+    tweaks: { 'config/ships/golden_improbability.json': { secondary: { name: 'Unpredictable Engine' } } },
+  });
   await startMatch(page, { ships: ['golden_improbability', 'red_marlin'], humans: [true, false], seed: 7 });
   const button = page.locator('#touch-secondary');
-  await expect(button).toHaveText('Improbability Drive');
+  await expect(button).toHaveText('Unpredictable Engine');
   const { reach, inside } = await reachOfWords(button);
   expect(reach).toBeLessThanOrEqual(inside);
 });

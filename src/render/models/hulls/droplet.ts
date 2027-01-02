@@ -1,4 +1,4 @@
-// Strong-interaction droplet: a flawless teardrop of liquid mirror, without a
+// Droplet: a flawless teardrop of liquid mirror, without a
 // seam or a mark. All it shows is what is round it: the sky, bent round its
 // curves. Behind its point hangs the faint halo of the field that drives it.
 

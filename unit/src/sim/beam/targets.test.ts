@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability, near } from '../../../support/helpers.ts';
 import { weightless, byId, duel, run, withAbility, put, crewLost, stillShot, stillAsteroid } from '../arena.ts';
-import { holoField, shotOf } from '../projectile/projectile.set-up.ts';
+import { mirageField, shotOf } from '../projectile/projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Ship } from '../../../../src/sim/world/world.ts';
 import type { Asteroid, Projectile } from '../../../../src/sim/world/entities.ts';
@@ -98,7 +98,7 @@ test('point-defense lasers hurt a ship in front of many shots only once a press'
 test('a ship that dodges one point-defense laser is passed by the others of that press too', () => {
   const { s, t, bolts, fire } = underFire([200, 220, 240].map((x) => ({ x, y: 0 })));
   put(t, s.x + 120, s.y);
-  holoField(t, 1, 5);
+  mirageField(t, 1, 5);
   assert.equal(fire(), 3);
   assert.equal(crewLost(t), 0);
   assert.deepEqual(standing(bolts), [false, false, false]);

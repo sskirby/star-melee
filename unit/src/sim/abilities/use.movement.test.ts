@@ -1,5 +1,5 @@
-// Ways of moving and hiding: cloaks, flips, teleports and blinks, rewind, holo-fields,
-// transforming, dives and the improbability drive.
+// Ways of moving and hiding: cloaks, flips, teleports and blinks, rewind, mirage fields,
+// transforming, dives and the chance engine.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -92,8 +92,8 @@ for (const [event, ship] of [
     assert.ok(eventsOf(w, event).length > 0);
   });
 
-/** The events of 400 steps of fire at a Corsair in its holo-field, both ships held where they are and the Corsair's crew kept up. */
-function fireAtAHoloField() {
+/** The events of 400 steps of fire at a Corsair in its mirage field, both ships held where they are and the Corsair's crew kept up. */
+function fireAtAMirageField() {
   const { w, s, t } = duel('iron_swarm', 'wraithsong_corsair');
   s.cfg = { ...s.cfg, energy: { max: 999, regenPerSecond: 999 } };
   t.buff = { ab: ability(t.cfg, 'secondary', 'buff'), t: 99 };
@@ -106,8 +106,8 @@ function fireAtAHoloField() {
   return { events, t };
 }
 
-test('a holo-field lets some shots pass through', () => {
-  const { events, t } = fireAtAHoloField();
+test('a mirage field lets some shots pass through', () => {
+  const { events, t } = fireAtAMirageField();
   const phased = events.filter((e) => e.type === 'phase').length;
   const hits = events.filter((e) => e.type === 'hit' && e.id === t.id).length;
   // evadeChance 0.6: well over half the shots should pass through.
@@ -157,7 +157,7 @@ test('teleporting with a cloaked enemy does not go to the same place each time',
   assert.equal(new Set(landings).size, 3);
 });
 
-/** The way a shot of the enemy's heads once the effector has subverted it: it was coming up at the Agreement from below. */
+/** The way a shot of the enemy's heads once the subverter has subverted it: it was coming up at the Agreement from below. */
 function headingOfSubvertedShot(cloaked: boolean): number {
   const { w, s, t } = duel('polite_disagreement', 'kharr_raptor');
   t.x = 700;
@@ -169,11 +169,11 @@ function headingOfSubvertedShot(cloaked: boolean): number {
   return shot.angle;
 }
 
-test('a shot subverted by the effector goes at the maker that it can see', () => {
+test('a shot subverted by the subverter goes at the maker that it can see', () => {
   near(headingOfSubvertedShot(false), 0, 0.3, 'at the enemy, to the right');
 });
 
-test('a shot subverted by the effector goes back the way it came if its maker is cloaked', () => {
+test('a shot subverted by the subverter goes back the way it came if its maker is cloaked', () => {
   near(headingOfSubvertedShot(true), Math.PI / 2, 0.1, 'back up');
 });
 
@@ -285,7 +285,7 @@ for (const [from, to, mode, rounds] of [
 
 type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'teleport';
 
-/** An Improbability whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
+/** A Longshot whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
 function improbably(kind: Effect, enemy: string) {
   const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
   const { w, s, t } = duel('golden_improbability', enemy, { aCfg: cfg });
@@ -322,7 +322,7 @@ const OUTCOMES: Record<Effect, (after: ReturnType<typeof driven>) => void> = {
 };
 
 for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOMES)[Effect]][])
-  test(`the improbability drive can ${kind}`, () => {
+  test(`the chance engine can ${kind}`, () => {
     const after = driven(kind);
     assert.deepEqual(
       eventsOf(after.w, 'improbable').map((e) => e.kind),
@@ -333,7 +333,7 @@ for (const [kind, check] of Object.entries(OUTCOMES) as [Effect, (typeof OUTCOME
 
 for (const kind of ['swap', 'petunias', 'whale', 'spin', 'teleport'] as const) {
   const outcome = kind === 'teleport' ? 'teleport' : 'tea';
-  test(`the improbability drive does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
+  test(`the chance engine does not find a cloaked enemy: its ${kind} comes out as ${outcome}`, () => {
     const { w, s, t } = improbably(kind, 'kharr_raptor');
     w.step([{}, { secondary: true }]);
     assert.ok(t.cloak > 0);
@@ -352,7 +352,7 @@ for (const kind of ['swap', 'petunias', 'whale', 'spin', 'teleport'] as const) {
   });
 }
 
-test('a strong-interaction dive hurts what it passes through', () => {
+test('a piercing dive hurts what it passes through', () => {
   const { w, s, t } = duel('teardrop_probe', 'dominion_wedge');
   t.x = 200;
   w.step([{ secondary: true }]);
@@ -398,7 +398,7 @@ function teleportsOf(id: string, slot: Slot, patch: object = {}, input: object =
   return eventsOf(w, 'teleport').map((e) => `${names.get(e.id) ?? '?'}: ${e.by.type}`);
 }
 
-/** An Improbability whose drive can only come out as this. */
+/** A Longshot whose drive can only come out as this. */
 const onlyEffect = (kind: Effect) => ({ effects: [{ kind, weight: 1 }] });
 
 const BLINKS: [string, () => string[], string[]][] = [
@@ -681,7 +681,7 @@ function effectsOf400Uses(w: Fight, s: Ship): string[] {
   }).flat();
 }
 
-test('the improbability drive picks its effects by their weights', () => {
+test('the chance engine picks its effects by their weights', () => {
   const effects = [
     { kind: 'tea', weight: 0 },
     { kind: 'spin', weight: 3 },

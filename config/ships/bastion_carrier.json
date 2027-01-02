@@ -1,7 +1,6 @@
 {
   "id": "bastion_carrier",
   "name": "Bastion Carrier",
-  "inspiration": "Battlestar Galactica (battlestar)",
   "role": "Carrier / area denial",
   "description": "Big, slow and surrounded by flak; its fighters do the chasing.",
   "score": 27,

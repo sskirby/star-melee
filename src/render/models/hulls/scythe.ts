@@ -1,4 +1,4 @@
-// Necron scythe: two hooked blades of layered living metal sweeping back from
+// Scythe: two hooked blades of layered living metal sweeping back from
 // a stepped obelisk of a body, their edges ground bright. Ribs arch over the
 // spine and the green light that runs down it, glyphs are cut in the plates,
 // and a caged core turns above, between four pylons.
