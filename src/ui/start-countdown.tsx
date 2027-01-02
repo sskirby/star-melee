@@ -11,9 +11,10 @@ import { keysFor } from './hud-ui.tsx';
 import { keptClear } from './hud.ts';
 import { placeBesideShip } from './kit/beside-ship.ts';
 import { cx, playerColor } from './kit/ui-kit.tsx';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 type GameProps = { g: Game };
-type PlayerProps = { g: Game; p: number };
+type PlayerProps = { g: Game; p: ShipNumber };
 
 /** How a number of the countdown looks. */
 const LAUNCHED_NUMBER =
@@ -69,7 +70,7 @@ const isRightOf = (one: Spot, other: Spot): boolean =>
  * One player's numbers: each shoots out of their ship, along a beam and with a trail, and fades out where it stops (`at`). With Go! a wave
  * spreads from the ship. Once the player is ready, it says so instead. With reduced motion, until the ship has been drawn, or for nobody's ship (null), they are only there.
  */
-function Launch({ g, p, at }: GameProps & { p: number | null; at: Rest }) {
+function Launch({ g, p, at }: GameProps & { p: ShipNumber | null; at: Rest }) {
   const ready = p !== null && g.readyInCountdown(p),
     text = ready ? 'Ready' : g.countdown,
     box = useRef<HTMLDivElement>(null),
@@ -146,7 +147,7 @@ function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
 }
 
 /** Whether the player of ship p still has their keys by it: until they are ready. (By touch there are none.) */
-const showsKeys = (g: Game, p: number): boolean =>
+const showsKeys = (g: Game, p: ShipNumber): boolean =>
   !g.touchUi && g.startsIn > 0 && !g.readyInCountdown(p) && !!g.launchSpot(p);
 
 /** The keys that fly ship p, as they lie under the fingers, those that fire, and what they do now. placeKeys says where. */
@@ -206,7 +207,7 @@ function placeKeys(g: Game, countdown: HTMLElement): void {
     taken: Box[] = [...keptClear(), ...numbersAtRest(countdown), ...ships.map(boxAround)];
   for (const keys of countdown.querySelectorAll<HTMLElement>('[data-ship-keys]')) {
     const size = { width: keys.offsetWidth, height: keys.offsetHeight },
-      place = placeBesideShip(size, g.launchSpot(Number(keys.dataset.shipKeys))!, overlay, taken);
+      place = placeBesideShip(size, g.launchSpot(shipNumber(Number(keys.dataset.shipKeys)))!, overlay, taken);
     keys.style.left = `${place.left}px`;
     keys.style.top = `${place.top}px`;
     taken.push(place);

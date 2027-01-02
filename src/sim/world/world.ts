@@ -55,7 +55,7 @@ import type {
   TugPlan,
   WardPlan,
 } from './plans.ts';
-import { seatOf } from './seats.ts';
+import { seatOf, shipNumber, type ShipNumber } from './seats.ts';
 import type { Seat, Seated } from './seats.ts';
 import { ownSide, placesInTeam, type Side } from './sides.ts';
 import { rollTheme } from './theme.ts';
@@ -259,7 +259,7 @@ export abstract class World {
     this.bodyChanges = opts.bodyChanges ?? false;
     const { teamFleets } = opts,
       seats = seated.map(seatOf),
-      sides = seats.map(({ side }, i) => side ?? ownSide(i));
+      sides = seats.map(({ side }, i) => side ?? ownSide(shipNumber(i)));
     this.teamed = !!teamFleets;
     this.seats = seats;
     this.late = seats.map(({ empty, arrives = 0, joins }) => !!empty || arrives > 0 || !!joins);
@@ -418,7 +418,7 @@ export abstract class World {
   }
 
   /** The players who won: everyone of the side that did. None in a draw, or while the fight goes on. */
-  winners(): number[] {
+  winners(): ShipNumber[] {
     return this.winner === null ? [] : this.ships.filter((s) => s.side === this.winner).map((s) => s.player);
   }
 

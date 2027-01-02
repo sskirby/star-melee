@@ -6,6 +6,7 @@ import { animateParts, buildDrone, EXHAUST } from '../models/props.ts';
 import type { Limpet, Ship } from '../../sim/world/world.ts';
 import type { ViewHost } from './view.ts';
 import type { HullSeats } from './hull-seats.ts';
+import type { ShipNumber } from '../../sim/world/seats.ts';
 
 /** How far into the hull its feet go, as a share of its size. */
 const SUNK = 0.15;
@@ -15,7 +16,7 @@ const BIGGEST = 0.24;
 interface Clamped {
   obj: THREE.Object3D;
   moving: THREE.Object3D[];
-  player: number;
+  player: ShipNumber;
 }
 
 export class HullLimpets {

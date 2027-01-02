@@ -14,6 +14,7 @@ import { readJson } from '../../unit/support/helpers.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { ControlsConfig, PlayerKeys } from '../../src/config/types.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -324,7 +325,7 @@ test('a replay of a fight that the crew flew has the crate it called for, seen b
 
 /** The third ship of our side is a rebel's, who has no other, and was lost this moment. */
 function rebelJustLost(world: Fight): void {
-  const rebel = world.ships.find((s) => s.side === OURS && s.player === 2)!;
+  const rebel = world.ships.find((s) => s.side === OURS && s.player === shipNumber(2))!;
   world.fleets[rebel.player] = [rebel.cfg];
   Object.assign(rebel, { alive: false, nth: 0, lostFor: 0 });
 }

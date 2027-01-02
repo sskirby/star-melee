@@ -4,7 +4,7 @@
 // two teams of a melee.
 
 import type { GameConfig } from '../../config/types.ts';
-import { isGuest } from './seats.ts';
+import { isGuest, type ShipNumber } from './seats.ts';
 import type { World } from './world.ts';
 
 declare const kind: unique symbol;
@@ -26,11 +26,11 @@ export const BLUE_TEAM = sideNumber(0),
 /** No side: of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy, of a fight that nobody won, and of a wreck that fell. */
 export const NO_SIDE = sideNumber(-1);
 
-/** The side of a player when everyone fights for themselves. */
-export const ownSide = (player: number): Side => sideNumber(player);
+/** The side of a ship when everyone fights for themselves. */
+export const ownSide = (ship: ShipNumber): Side => sideNumber(ship);
 
 /** The other one of two sides. */
-export const otherSide = (side: Side): Side => sideNumber(1 - side);
+export const otherSide = (side: Side): Side => sideNumber(1 - side); // lint-ok bare-number: what the others use instead
 
 /** The teams, by side: their names in the config (match.teamStartPositions, render.teamColors). */
 export const TEAMS = ['blue', 'orange'] as const;

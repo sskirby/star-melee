@@ -20,6 +20,8 @@ import type { World } from '../sim/world/world.ts';
 import type { SimEvent } from '../sim/world/entities.ts';
 import type { Input } from '../config/types.ts';
 import type { Drift } from '../render/between-steps.ts';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
+import { type PlayerNumber } from '../config/players.ts';
 
 /** How much faster or slower than time the guess goes on, to stay with the keys we have scheduled. */
 const PACE = 0.1;
@@ -71,7 +73,7 @@ export class Foresight {
   private shown: Shown[] = [];
   paused: boolean;
   /** Who paused it, or went on, last (HostTicks.pausedBy). */
-  pausedBy: number;
+  pausedBy: PlayerNumber;
   /** From which tick on the world moves (HostTicks.goesAt). */
   goesAt: number;
   /** The fight is over: the host has no more to say of it, and what the guess has is what happens. */
@@ -172,7 +174,7 @@ export class Foresight {
       if (guessing) known = false;
       last = last.map((keys, p) => {
         if (p === me) return told ?? (sent ?? controlsOf(keys)) | asked;
-        return inputs[p].get(t) ?? (guessing ? this.holdsOn(p, keys, t) : keys);
+        return inputs[p].get(t) ?? (guessing ? this.holdsOn(shipNumber(p), keys, t) : keys);
       });
       if (told === undefined) asked = 0;
       yield [t, last];
@@ -180,7 +182,7 @@ export class Foresight {
   }
 
   /** The keys another player probably goes on holding from tick `t`, after `last`. One to fire that was only just pressed is more likely tapped: holding it would show a second shot that never comes. */
-  private holdsOn(player: number, last: number, t: number): number {
+  private holdsOn(player: ShipNumber, last: number, t: number): number {
     let held = controlsOf(last);
     for (let i = 2; i <= TAP && held & FIRE_BITS; i++)
       held &= ~FIRE_BITS | (this.hostTicks.inputs[player].get(t - i) ?? 0);

@@ -4,11 +4,11 @@
 //
 // The room's id is a random number that the host makes up and says in its hello. It is not the room code, which would let others in.
 
-import { SPECTATOR } from './protocol.ts';
 import type { Release } from '../browser/release.ts';
 import { reportError } from '../telemetry/telemetry.ts';
 import { isId, type OnlineStepRow } from '../telemetry/usage-rows.ts';
 import { newId } from '../maths/util.ts';
+import { HOST, type PlayerNumber, SPECTATOR } from '../config/players.ts';
 
 /** A step that has yet to be sent, and when it happened (performance.now()). */
 export interface NotedStep extends Omit<OnlineStepRow, 'seconds_ago'> {
@@ -22,8 +22,8 @@ export const MOST_STEPS_AN_HOUR = 300;
 const HOUR_MS = 3_600_000;
 const NONE = 'not-applicable';
 /** What the steps call the browser of player `me`. */
-export function roleOf(me: number): Role {
-  if (me === 0) return 'host';
+export function roleOf(me: PlayerNumber): Role {
+  if (me === HOST) return 'host';
   return me === SPECTATOR ? 'spectator' : 'guest';
 }
 

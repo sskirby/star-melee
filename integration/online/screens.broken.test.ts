@@ -8,6 +8,7 @@ import { saveWorld } from '../../src/sim/netstate.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import { hosting, joined, dueling } from './screens.set-up.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 /** The page is back in the menu, says so, and still runs. */
 function leftUsable(p: BareGame): void {
@@ -93,7 +94,7 @@ test('a player whose own config asks for too much for an online game leaves it w
     { game } = p;
   game.config.game.asteroids.count = [1100, 1100]; // more than the config checks let in
   game.showMenu();
-  game.connectOnline(muteChannel(), 0, 'TEST');
+  game.connectOnline(muteChannel(), PLAYER_1, 'TEST');
   p.tick();
   leftUsable(p);
   assert.ok(game.world!.thingCount() > 1000);

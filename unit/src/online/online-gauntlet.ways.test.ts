@@ -5,6 +5,7 @@ import '../telemetry/fakes/reports.ts'; // (first: see there)
 import { Room } from './room.ts';
 import { backAgain, addWatcher } from './online-room.ts';
 import { same, inStep, type AnyRoom, atTheFork, odd, onAMap, pickWays } from './online-gauntlet.set-up.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 const progress = (r: AnyRoom) => r.all((g) => [g.state, g.coop.run!.ways, g.coop.run!.path]);
 
@@ -13,9 +14,9 @@ const soundsOf = ({ host }: AnyRoom) => mock.method(host, 'acted', () => {}).moc
 
 test('an upgrade that is taken back makes no sound of one', async () => {
   const r = await onAMap();
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   const acted = soundsOf(r);
-  r.host.coop.choose(0, 0);
+  r.host.coop.choose(PLAYER_1, 0);
   assert.equal(r.host.coop.run!.picked[0], null);
   assert.equal(acted.callCount(), 0);
 });
@@ -70,7 +71,7 @@ test('online the button settles on the way that is highlighted', async () => {
 
 test('looking at another way online takes back the one that was settled on', async () => {
   const r = await atTheFork();
-  r.guest.coop.choose(1, 1);
+  r.guest.coop.choose(PLAYER_2, 1);
   r.settle();
   r.guest.coop.lookAt(0);
   r.settle();
@@ -89,7 +90,7 @@ test("two who can't agree on a way see the same one flown", async () => {
 /** ...where the guest has picked one, and someone has come to watch. */
 async function watcherAtFork(): Promise<Room> {
   const r = await atTheFork();
-  r.guest.coop.choose(1, 1);
+  r.guest.coop.choose(PLAYER_2, 1);
   r.settle();
   await addWatcher(r);
   return r;
@@ -109,7 +110,7 @@ test('someone who comes to watch while the ways are up sees them', async () => {
 
 test('someone who came to watch while the ways were up sees the fight after', async () => {
   const r = await watcherAtFork();
-  r.host.coop.choose(0, 1);
+  r.host.coop.choose(PLAYER_1, 1);
   r.settle();
   assert.deepEqual(
     progress(r),
@@ -136,7 +137,7 @@ test('the computer goes along with the way that the host picks', async () => {
   r.hostLink.drop();
   r.host.online!.gauntlet.carryOn();
   assert.deepEqual(r.host.coop.run!.picked, [null, null], 'and picks none by itself');
-  r.host.coop.choose(0, 1);
+  r.host.coop.choose(PLAYER_1, 1);
   assert.deepEqual([r.host.state, r.host.coop.run!.path], ['playing', [0, 1]]);
 });
 
@@ -144,6 +145,6 @@ test('a guest left alone picks the way for both', async () => {
   const r = await atTheFork();
   r.guestLink.drop();
   r.guest.online!.gauntlet.carryOn();
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   assert.deepEqual([r.guest.state, r.guest.coop.run!.path], ['playing', [0, 0]]);
 });

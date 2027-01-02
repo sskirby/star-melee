@@ -13,6 +13,7 @@ import type { Ship } from '../../../../src/sim/world/entities.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import { signed, both, shot, torn, knives, homeward } from './signatures.set-up.ts';
 import { ownSide } from '../../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 
 const shipped = loadConfig(readJson),
   { ships } = shipped;
@@ -126,7 +127,7 @@ test("Last word: only the ship's own knives go", () => {
 function shotsAsADecoyLaunches(id: string, slot: 'primary' | 'secondary', seat: 0 | 2): boolean[] {
   const others = [byId('red_marlin'), byId('dominion_wedge')],
     cfgs = seat ? [...others, signed(id)] : [signed(id), ...others],
-    w = new Fight(weightless, seated(cfgs, { sides: [0, 1, 2].map(ownSide) }), { seed: 2 });
+    w = new Fight(weightless, seated(cfgs, { sides: [0, 1, 2].map(shipNumber).map(ownSide) }), { seed: 2 });
   const s = w.ships[seat],
     marlin = w.ships.find((x) => x.cfg.id === 'red_marlin')!,
     wedge = w.ships.find((x) => x.cfg.id === 'dominion_wedge')!;

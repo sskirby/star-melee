@@ -8,6 +8,7 @@ import { packInput } from '../../../src/replay/packed-input.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION } from '../../../src/online/protocol.ts';
 import { run, win, countedDown, finishAlone, tell } from './online-gauntlet.set-up.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 const HOST_GONE = {
   lost: (r: Room) => r.guestLink.drop(),
@@ -102,13 +103,13 @@ for (const [how, what, joining, returns] of [
   test(`a guest whose host ${what} goes on to the next fight once they have picked`, async () => {
     const { guest } = await wonAlone();
     assert.deepEqual([guest.state, guest.coop.run!.won, typeof guest.coop.run!.picked[0]], ['between', 2, 'number']);
-    guest.coop.choose(1, 0);
+    guest.coop.choose(PLAYER_2, 0);
     assert.equal(guest.state, 'playing');
   });
 
   test(`a guest whose host ${what} has the computers fly the ships of the next fight too`, async () => {
     const { guest } = await wonAlone();
-    guest.coop.choose(1, 0);
+    guest.coop.choose(PLAYER_2, 0);
     const { world, online } = guest;
     assert.deepEqual(
       online!.gauntlet['pilots'].map((p) => p.world === world && p.ship),
@@ -126,7 +127,7 @@ for (const [how, what, joining, returns] of [
 
   test(`a guest whose host ${what} keeps the run they lose alone, and can leave`, async () => {
     const { guest, session } = await wonAlone();
-    guest.coop.choose(1, 0);
+    guest.coop.choose(PLAYER_2, 0);
     finishAlone(guest, 0, 0);
     assert.deepEqual(
       [guest.state, !!guest.stranded, session.gauntlet.mayCarryOn, guest.coop.bestRuns.map((x) => x.won)],
@@ -140,7 +141,7 @@ for (const [how, what, joining, returns] of [
 test('a guest whose host is gone between two fights can play on alone too', async () => {
   const r = await run();
   win(r, 9, 9);
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
   r.guestLink.drop();
   assert.deepEqual([r.guest.state, !!r.guest.stranded], ['between', true]);
@@ -213,7 +214,7 @@ for (const [what, says] of ROBBERS) {
     says(host);
     assert.deepEqual([host.state, host.online!.closed, host.online!.gauntlet.mayCarryOn], ['between', true, true]);
     host.online!.gauntlet.carryOn();
-    host.coop.choose(0, 0);
+    host.coop.choose(PLAYER_1, 0);
     const { time } = host.world!;
     host.tick(0.1);
     assert.deepEqual([host.state, host.fightNames[1], host.world!.time > time], ['playing', 'Computer wingman', true]);

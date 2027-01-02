@@ -19,6 +19,7 @@ import {
 import { fingersOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
 import { held } from './touch.set-up.ts';
+import type { ShipNumber } from '../../src/sim/world/seats.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -215,7 +216,7 @@ test.describe('on a phone with a notch', () => {
   const shipOutOfView = (page: Page, x: number) =>
     page.evaluate((x) => {
       const g = window.starMelee;
-      g.renderer.outOfView = () => [{ player: 1, way: { x, y: 0 } }];
+      g.renderer.outOfView = () => [{ player: 1 as ShipNumber, way: { x, y: 0 } }];
       g.hud.updatePointers();
     }, x);
 

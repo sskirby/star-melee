@@ -11,6 +11,7 @@ import { buttonName } from './hud.ts';
 import { cx, endedOn, playerColor } from './kit/ui-kit.tsx';
 import type { Game } from '../app/main.ts';
 import type { Input } from '../config/types.ts';
+import type { PlayerNumber } from '../config/players.ts';
 
 /** No text selection, no long-press menu, no page scrolling or zooming under a thumb. */
 const NO_GESTURES = 'touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]';
@@ -19,7 +20,7 @@ const NO_GESTURES = 'touch-none select-none [-webkit-touch-callout:none] [-webki
  * Player `p`'s controls. HudUpdates.updateTouch (src/ui/hud.ts) marks an ability button `aria-disabled` while there isn't the energy for it,
  * and hides or moves the resting stick so that no ship is under it (`data-over-ship`, `style.translate`); React leaves both alone.
  */
-export function TouchControls({ g, p }: { g: Game; p: number }) {
+export function TouchControls({ g, p }: { g: Game; p: PlayerNumber }) {
   const [held, setHeld] = useState<Partial<Input> & Partial<Stick>>({});
   const heldRef = useRef(held);
   const hold = (change: Partial<Input> & Partial<Stick>) => {

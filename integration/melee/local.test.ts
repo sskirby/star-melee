@@ -6,6 +6,7 @@ import { parseLocalChoices } from '../../src/match/choices.ts';
 import { assertStarts } from '../../unit/support/says.ts';
 import { melee } from '../support/melee-game.ts';
 import { budgets } from '../../unit/src/melee/seats.set-up.ts';
+import { BOTH_PLAYERS, PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
 
 /** A melee with player 2 in the second seat, ahead of the two computers. */
 async function withPlayer2() {
@@ -62,7 +63,7 @@ test('a full melee takes no more', async () => {
 
 test('a seat left beside player 2 is only for a computer: one more person at most', async () => {
   const { p, game } = await withPlayer2();
-  game.seating.removeSeat(3);
+  game.seating.removeSeat(playerNumber(3));
   assert.deepEqual(p.buttons('open-seats'), ['Add computer']);
   game.seating.addSeat('player 2');
   assert.deepEqual(seats(p), ['person', 'person', 'normal']);
@@ -71,12 +72,12 @@ test('a seat left beside player 2 is only for a computer: one more person at mos
 test("any seat but player 1's can be emptied, down to two", async () => {
   const { p, game } = await melee();
   assert.doesNotMatch(p.playerColumns()[0], /✕/);
-  game.seating.removeSeat(0);
+  game.seating.removeSeat(PLAYER_1);
   assert.equal(game.seating.crowd.length, 3);
-  game.seating.removeSeat(1);
+  game.seating.removeSeat(PLAYER_2);
   assert.deepEqual(seats(p), ['person', 'normal']);
   assert.doesNotMatch(p.text('players'), /✕/);
-  game.seating.removeSeat(1);
+  game.seating.removeSeat(PLAYER_2);
   assert.equal(game.seating.crowd.length, 2);
 });
 
@@ -126,7 +127,7 @@ test("player 1's keep key keeps a ship of their own team", async () => {
 
 test("nobody keeps a computer's ships", async () => {
   const { game } = await melee();
-  game.seating.toggleKeep(1, 0);
+  game.seating.toggleKeep(PLAYER_2, 0);
   assert.deepEqual(game.seating.keptOf(game.seating.crowd[1]), []);
 });
 
@@ -161,11 +162,11 @@ test('a screen reader hears of every seat in turn', async () => {
 /** A melee with player 2, a hard computer and a changed budget, then a duel with another ship, and the next visit. `left`: the budgets as they were set. */
 async function nextVisit() {
   const { p, game } = await withPlayer2();
-  game.setSkill(2, 'hard');
-  game.seating.stepBudget(3, 1);
+  game.setSkill(playerNumber(2), 'hard');
+  game.seating.stepBudget(playerNumber(3), 1);
   const left = game.seating.crowd.map((s) => s.budget);
   game.setMode('duel');
-  game.choose(0, game.config.ships[5].id); // (the duel's picks are others)
+  game.choose(PLAYER_1, game.config.ships[5].id); // (the duel's picks are others)
   game.setMode('melee');
   return Object.assign(await p.nextVisit(), { left });
 }
@@ -219,7 +220,7 @@ const remembered = (p: BareGame) => parseLocalChoices(p.page.localStorage.all()[
 
 test('a budget nobody changed is not remembered, so that a tweak of the usual one counts', async () => {
   const { p, game } = await withPlayer2();
-  game.setSkill(3, 'hard');
+  game.setSkill(playerNumber(3), 'hard');
   assert.deepEqual(
     remembered(p)!.map((s) => s.budget),
     [undefined, undefined, undefined, undefined],
@@ -228,11 +229,11 @@ test('a budget nobody changed is not remembered, so that a tweak of the usual on
 
 test('the remembered seats are kept by a visit that never looks at them', async () => {
   const { p, game } = await withPlayer2();
-  game.setSkill(3, 'hard');
+  game.setSkill(playerNumber(3), 'hard');
   game.setMode('duel');
   const q = await p.nextVisit();
   assert.equal(q.game.seating.crowd.length, 0);
-  q.game.choosePilot(1, 'human');
+  q.game.choosePilot(PLAYER_2, 'human');
   assert.deepEqual(remembered(q), remembered(p));
 });
 
@@ -271,7 +272,7 @@ test('a target in the duel is no matter to the seats of a melee', async () => {
 /** A fight of player 1, player 2, a computer and an easy one. `teams`: what each seat had before it. */
 async function fourInTheFight() {
   const { p, game } = await withPlayer2();
-  game.setSkill(3, 'easy');
+  game.setSkill(playerNumber(3), 'easy');
   const teams = game.seating.crowd.map((s) => s.team);
   game.startMatch({ seed: 3 });
   game.startsIn = 0; // (past the countdown)
@@ -356,7 +357,7 @@ test('a rematch of a melee has the same teams', async () => {
 
 type Change = (game: BareGame['game']) => void;
 const join: Change = (game) => game.seating.addSeat('player 2'),
-  part: Change = (game) => game.seating.removeSeat(1);
+  part: Change = (game) => game.seating.removeSeat(PLAYER_2);
 const everyoneButPlayer1 = (game: BareGame['game']) => game.seating.crowd.map((_, i) => i).slice(1);
 
 // Who wins is named by their seat, whoever sat there in an earlier fight.
@@ -402,11 +403,11 @@ test("the result of a duel after a melee has no computer's name", async () => {
 test('looking for others online, or playing with them, leaves the teams of the seats as they were', async () => {
   const { p, game } = await melee();
   game.seating.addSeat('player 2');
-  game.seating.toggleKeep(0, 0);
+  game.seating.toggleKeep(PLAYER_1, 0);
   const before = teamsOf(p);
   game.leaveOnline(); // (Cancel in the dialog, before anyone came)
   assert.deepEqual(teamsOf(p), before);
-  for (const me of [0, 1]) {
+  for (const me of BOTH_PLAYERS) {
     p.goOnline(me);
     game.leaveOnline();
     assert.deepEqual([game.mode, ...teamsOf(p)], ['melee', ...before]);
@@ -423,7 +424,7 @@ function toOnlineAndBack(p: BareGame): void {
 
 test('the seats follow a tweak of the usual budget at once, but for a budget that was chosen', async () => {
   const { p, game } = await melee();
-  game.seating.stepBudget(1, 1);
+  game.seating.stepBudget(PLAYER_2, 1);
   const chosen = game.seating.crowd[1].budget;
   teamTweaker(game)({ defaultBudget: 120 });
   assert.deepEqual(budgets(game), [120, chosen, 120]);
@@ -437,7 +438,7 @@ test('the seats follow a tweak of the usual budget at once, but for a budget tha
 
 test('back from online play the seats follow tweaks made there, but for a budget that was chosen', async () => {
   const { p, game } = await melee();
-  game.seating.stepBudget(1, 1);
+  game.seating.stepBudget(PLAYER_2, 1);
   const chosen = game.seating.crowd[1].budget;
   p.goOnline();
   const { teams } = game.ownConfig;
@@ -454,7 +455,7 @@ test('back from online play the seats follow tweaks made there, but for a budget
 test('only a host brings it: a guest whose menu was on it asks for nothing', async () => {
   const { p } = await melee(),
     sent: string[] = [];
-  p.goOnline(1, (m) => sent.push(m.type));
+  p.goOnline(PLAYER_2, (m) => sent.push(m.type));
   assert.ok(!sent.includes('ask-mode'), sent.join());
 });
 
@@ -476,13 +477,13 @@ test('a host who leaves online play has the seats of this keyboard back', async 
 
 test('a guest whose menu was on a melee plays what the host has picked', async () => {
   const { p, game } = await withPlayer2();
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   assert.deepEqual([game.mode, game.seating.crowd.length], ['duel', 0]);
 });
 
 test('a guest has no seats until the host says who sits there', async () => {
   const { p, game } = await withPlayer2();
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   game.setMode('melee', { fromNet: true });
   assert.deepEqual(game.seating.crowd, []);
 });
@@ -490,16 +491,16 @@ test('a guest has no seats until the host says who sits there', async () => {
 test('a guest whose own menu was on two teams joins without any', async () => {
   const { p, game } = await melee();
   game.seating.setSides('teams');
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   assert.equal(game.seating.sides, 'free');
 });
 
 test('a guest who connected again before leaving still has the seats of this keyboard back, with their ships', async () => {
   const { p, game } = await withPlayer2(),
     before = game.seating.crowd.map((s) => s.team);
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   game.online!.close();
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   game.leaveOnline();
   assert.deepEqual(
     game.seating.crowd.map((s) => s.team),
@@ -509,7 +510,7 @@ test('a guest who connected again before leaving still has the seats of this key
 
 test('a guest who leaves finds the seats of this keyboard again', async () => {
   const { p, game } = await withPlayer2();
-  p.goOnline(1);
+  p.goOnline(PLAYER_2);
   game.leaveOnline({ quiet: true });
   game.setMode('melee');
   assert.equal(game.seating.crowd.length, 4);

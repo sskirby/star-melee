@@ -20,6 +20,7 @@ import type { Part, Ship } from '../../../src/sim/world/entities.ts';
 import { together } from '../../../src/sim/world/turns.ts';
 import type { GameConfig, HighlightsConfig, Input, NonNegative, Slot } from '../../../src/config/types.ts';
 import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const TALON = byId('talon_interceptor').name,
   BASTION = byId('bastion_carrier').name;
@@ -59,7 +60,7 @@ const killedBy = (ship: string, distance = 200, id = 1) => ({ id, ship, distance
 const loss = (ship: string, side: Side, at: number, change: Partial<FightLoss> = {}): FightLoss => ({
   ship,
   side,
-  seat: side,
+  seat: shipNumber(side),
   id: id++,
   step: steps(at),
   maxSpeed: 100,

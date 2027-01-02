@@ -8,6 +8,7 @@ import type { CoopRun } from '../../src/gauntlet/coop.ts';
 import { assertStarts } from '../../unit/support/says.ts';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts';
 import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
 
 const TALON = 'talon_interceptor',
   CONCORD = 'concord_explorer';
@@ -33,8 +34,8 @@ async function menu(ways: StopKind[], { mission = 'storm', two = false, touch = 
   });
   game.setMode('gauntlet');
   if (two) game.coop.setTogether(true);
-  game.choose(0, two ? CONCORD : TALON);
-  if (two) game.choose(1, TALON);
+  game.choose(PLAYER_1, two ? CONCORD : TALON);
+  if (two) game.choose(PLAYER_2, TALON);
   return p;
 }
 /** The first fight is won, with something to pick for it. */
@@ -49,8 +50,8 @@ async function onTheWay(ways: StopKind[], options?: Parameters<typeof menu>[1]):
   const p = await wonFirst(ways, options),
     { game } = p;
   if (options?.two) {
-    game.coop.choose(0, 1);
-    game.coop.choose(1, 1);
+    game.coop.choose(PLAYER_1, 1);
+    game.coop.choose(PLAYER_2, 1);
   } else game.gauntlet.choose(1);
   return p;
 }
@@ -309,7 +310,7 @@ test('Enter leaves the way that one of the two has settled on', async (t) => {
   const p = await onTheWay(['ship', 'ace'], { two: true }),
     { coop } = p.game;
   p.tick(70);
-  coop.choose(0, 0);
+  coop.choose(PLAYER_1, 0);
   coop.lookAt(1);
   const taken = picksAsTaken(t, coop.run!);
   p.press('Enter');
@@ -319,7 +320,7 @@ test('Enter leaves the way that one of the two has settled on', async (t) => {
 test('flying both to a dock leaves the way on from there open', async () => {
   const p = await onTheWay(['dock', 'ship'], { two: true }),
     { coop } = p.game;
-  coop.choose(1, 0);
+  coop.choose(PLAYER_2, 0);
   coop.fly();
   assert.deepEqual([p.game.state, coop.run!.path, coop.run!.picked], ['between', [0, 0], [null, null]]);
 });
@@ -408,7 +409,7 @@ async function withWingman(kinds: Parameters<typeof menu>[0] = ['ship', 'ace']):
   game.coop.addWingman();
   game.startMatch({ seed: 5 });
   win(p);
-  for (const i of [0, 1]) game.coop.choose(i, 1);
+  for (const i of [0, 1]) game.coop.choose(playerNumber(i), 1);
   p.tick(70); // (until the fire keys count)
   return p;
 }

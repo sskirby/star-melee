@@ -12,6 +12,7 @@ import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { fireProjectiles } from '../../../src/sim/projectile/volley.ts';
 import type { GameConfig, ShipConfig, SkillLevel, Slot, Skill } from '../../../src/config/types.ts';
+import { OURS, sideNumber } from '../../../src/sim/world/sides.ts';
 
 /** `still` with one level changed. */
 const rules = (easy: Partial<SkillLevel>): GameConfig => {
@@ -72,8 +73,8 @@ function shareWon(skill: Skill, ...ids: [string, string]): number {
   let won = 0;
   for (const id of ids)
     for (let seed = 0; seed < 20; seed++) {
-      const me = seed % 2,
-        w = fight(config, [id, id], me ? ['normal', skill] : [skill, 'normal'], 100 + seed);
+      const me = sideNumber(seed % 2),
+        w = fight(config, [id, id], me === OURS ? [skill, 'normal'] : ['normal', skill], 100 + seed);
       if (w.over && w.winner === me) won++;
     }
   return won / 40;

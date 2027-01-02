@@ -27,6 +27,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { arkAt as arkOn, arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
 import { asInABrowser } from '../support/bare-game.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** As a tweak may have it, every planet has defense platforms and a minefield of its own. */
 function defendEveryPlanet(p: BareGame): void {
@@ -190,7 +191,7 @@ test('Space at a guarded planet begins a fight of the whole fleet against its gu
 test('in a fight the player is "You", and the rest of the fleet are wings', async () => {
   const { p } = await inPlanetFight(),
     { game } = p;
-  assert.deepEqual(game.world!.ships.map((_, i) => game.playerName(i)).slice(0, 4), [
+  assert.deepEqual(game.world!.ships.map((_, i) => game.playerName(shipNumber(i))).slice(0, 4), [
     'You',
     'Wing 2',
     'Wing 3',
@@ -289,7 +290,7 @@ test("the crew flies in the player's place, if they say so", async () => {
   assert.doesNotMatch(p.text('fleet'), /You\b/);
   arkAt(p, c, 'planet');
   p.press('Space');
-  assert.equal(p.game.playerName(0), 'Wing 1');
+  assert.equal(p.game.playerName(shipNumber(0)), 'Wing 1');
   const { x, y } = p.game.world!.ships[0];
   p.tick(120);
   assert.notDeepEqual([p.game.world!.ships[0].x, p.game.world!.ships[0].y], [x, y]);

@@ -11,6 +11,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { OnlineGame } from '../../src/online/online-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { inLine, fighting, run, finish, win, inStep, backAgain } from '../../unit/src/online/online-gauntlet.set-up.ts';
+import { HOST, otherPlayer, PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 type AnyRoom = Room<OnlineGame & { tick(dt: number): void }, OnlineGame & { tick(dt: number): void }>;
 
 /** A run whose host sees it in the real game, drawn. */
@@ -161,7 +162,7 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
   nextFight(
     host,
     (n) => r.run(n),
-    () => host.coop.choose(0, 0),
+    () => host.coop.choose(PLAYER_1, 0),
   );
   assert.deepEqual(
     [game.state, game.fightNames[1], ringed(game)],
@@ -173,8 +174,8 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
     host,
     (n) => r.run(n),
     () => {
-      host.coop.choose(0, 0);
-      r.guest.coop.choose(1, 0);
+      host.coop.choose(PLAYER_1, 0);
+      r.guest.coop.choose(PLAYER_2, 0);
     },
   );
   assert.deepEqual([game.state, ringed(game)], ['playing', [true, true, false, false]]);
@@ -197,8 +198,11 @@ test('the menu online has the gauntlet for two, and no run for one', async () =>
   assert.ok(p.game.coop.isPicked, "player 2's key sends nobody off");
 });
 
-for (const [me, seat] of (['host', 'guest'] as const).entries()) {
-  const them = 1 - me;
+for (const [me, seat] of [
+  [HOST, 'host'],
+  [PLAYER_2, 'guest'],
+] as const) {
+  const them = otherPlayer(me);
   /** The real game in the `seat`, between the first fight and the second. */
   const choosing = async () => {
     const { p, r } = await seated(seat);
@@ -264,7 +268,7 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
 
   test(`the ${seat} sees that the other has picked`, async () => {
     const { p, r } = await choosing();
-    (me ? r.host : r.guest).coop.choose(them, 1);
+    (me === HOST ? r.guest : r.host).coop.choose(them, 1);
     r.settle();
     assert.ok(columns(p)[them].includes('Ready'), columns(p)[them]);
   });
@@ -276,7 +280,7 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
 
   test(`the next fight begins in step for the ${seat} once the other picks too`, async () => {
     const { p, r } = await picked();
-    (me ? r.host : r.guest).coop.choose(them, 0);
+    (me === HOST ? r.guest : r.host).coop.choose(them, 0);
     r.settle();
     assert.equal(p.game.state, 'playing');
     r.run(30);
@@ -395,7 +399,7 @@ test('what a win offers is heard as the player settles on it, and not as the oth
   r.guest.online!.gauntlet.choose(0);
   r.settle();
   assert.equal(acted.callCount(), 0);
-  p.game.coop.choose(0, 0);
+  p.game.coop.choose(PLAYER_1, 0);
   assert.deepEqual(acted.calls[0].arguments, ['upgraded']);
 });
 

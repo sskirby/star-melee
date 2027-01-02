@@ -18,11 +18,11 @@ import {
 } from '../support/fixtures.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { CONFIG_VERSION } from '../../src/config/migrations.ts';
-import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { fakeLink, goOnlineOverFake, keepsSeats, type FakeLink } from '../support/fakes/relay-link.ts';
 import { scriptedPeerJsScript } from '../support/fakes/scripted-peerjs.ts';
+import { type PlayerNumber, SPECTATOR } from '../../src/config/players.ts';
 
 interface Player {
   page: Page;
@@ -616,7 +616,7 @@ const endPairsFight = (p: Player, won: boolean) =>
   p.page.evaluate(
     (crew) => {
       const { coop } = window.starMelee;
-      while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0);
+      while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i as PlayerNumber, 0);
       coop.fightOver({ crew });
     },
     won ? [5, 5, 0, 0] : [0, 0, 5, 5],

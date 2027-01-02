@@ -8,6 +8,7 @@ import type { NetLink } from '../../../src/online/net.ts';
 import { OnlineLobby } from '../../../src/online/online-lobby.ts';
 import { run, win, inStep, finishAlone, odd, tell, watchedRun } from './online-gauntlet.set-up.ts';
 import { assertSays } from '../../support/says.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 /** A run in its second fight, as its host would tell it to a guest that it takes back in, and such a `guest`, who hears it with this change. */
 async function takenBack() {
@@ -44,7 +45,7 @@ test('a run that a guest is sent back into is checked', async () => {
 async function lostBetween(): Promise<Room> {
   const r = await watchedRun();
   win(r, 9, 5);
-  r.guest.coop.choose(1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
   r.hostLink.drop();
   r.settle();
@@ -53,7 +54,7 @@ async function lostBetween(): Promise<Room> {
 /** ...and came back after the host had picked and waited ten minutes. */
 async function backBetween() {
   const r = await lostBetween();
-  r.host.coop.choose(0, 1);
+  r.host.coop.choose(PLAYER_1, 1);
   r.pass(600);
   const back = await backAgain(r);
   return { r, back };
@@ -61,7 +62,7 @@ async function backBetween() {
 /** ...and picked, so the second fight is under way. */
 async function secondFight(): Promise<Room> {
   const { r, back } = await backBetween();
-  back.coop.choose(1, 0);
+  back.coop.choose(PLAYER_2, 0);
   r.settle();
   r.run(40);
   return r;
@@ -80,7 +81,7 @@ test('a guest lost between two fights has its pick open again', async () => {
 
 test('a host waits for a guest lost in a run for as long as it takes', async () => {
   const r = await lostBetween();
-  r.host.coop.choose(0, 1);
+  r.host.coop.choose(PLAYER_1, 1);
   r.pass(600);
   assert.deepEqual([r.host.state, r.host.online!.lostGuest, r.host.online!.givesUpIn], ['between', 'lost', null]);
 });
@@ -102,7 +103,7 @@ test("the fight after a return counts as any other: a pause in it is nobody's re
     [false, false, false],
     'there is nothing to resume between fights',
   );
-  back.coop.choose(1, 0);
+  back.coop.choose(PLAYER_2, 0);
   r.settle();
   pause(r.host);
   r.runUntil(() => allPaused(r), 'all paused');

@@ -7,6 +7,7 @@ import { openGame } from '../support/bare-game.ts';
 import { connection } from '../../unit/src/online/room.ts';
 import { sendVisit } from '../../src/app/usage-sender.ts';
 import type { SentUsage } from '../../src/telemetry/usage-rows.ts';
+import { PLAYER_2 } from '../../src/config/players.ts';
 
 const told: string[] = [];
 globalThis.fetch = (async (_: string, { body }: { body: string }) => {
@@ -18,7 +19,7 @@ Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
 test('that a page closes in the middle of an online game is told as it goes', async () => {
   const p = await openGame();
   sendVisit('game');
-  p.game.connectOnline(connection()[0], 1, 'ABCDEF');
+  p.game.connectOnline(connection()[0], PLAYER_2, 'ABCDEF');
   p.leave();
   assert.ok(told.includes('left'), told.join());
 });

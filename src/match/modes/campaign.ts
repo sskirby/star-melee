@@ -55,7 +55,7 @@ import {
 } from '../../campaign/ark-mods.ts';
 import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
-import { isGuest } from '../../sim/world/seats.ts';
+import { isGuest, NO_SHIP, type ShipNumber, shipNumber, shipOf } from '../../sim/world/seats.ts';
 import { OURS, placesInTeam, type Side, THEIRS } from '../../sim/world/sides.ts';
 import type { World } from '../../sim/world/world.ts';
 import { shipsToCome } from '../../sim/world/fleets.ts';
@@ -67,6 +67,7 @@ import { clamp } from '../../maths/util.ts';
 import { GameMode } from './mode.ts';
 import { newSeed } from '../../maths/chance.ts';
 import { campaignRules, FIRST_START, startsOf } from '../../config/campaign-rules.ts';
+import { PLAYER_1, PLAYER_2, type PlayerNumber } from '../../config/players.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -77,9 +78,9 @@ const SAID_SECONDS = 1;
 
 /** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
 export interface TakeOver {
-  player: number;
-  from: number;
-  seat: number;
+  player: PlayerNumber;
+  from: ShipNumber;
+  seat: ShipNumber;
   since: number;
   until: number | null;
 }
@@ -617,7 +618,8 @@ export class CampaignMode extends GameMode {
     this.crewFlies = crewFlies;
     this.seatPilots();
     const { seats, seed, ...start } = campaign.fight!;
-    const isHuman = (side: Side, i: number) => !crewFlies && (!i || (i === 1 && side === OURS && this.twoFly));
+    const isHuman = (side: Side, i: number) =>
+      !crewFlies && (i === shipOf(PLAYER_1) || (i === shipOf(PLAYER_2) && side === OURS && this.twoFly));
     this.news = null;
     this.foes = foesTitle(campaign);
     const names = namesOnScreen(campaign, seats, isHuman);
@@ -647,7 +649,7 @@ export class CampaignMode extends GameMode {
     isHuman: (side: Side, i: number) => boolean,
   ) {
     return seats.map(({ side, skill }, i) => ({
-      ...this.game.firstChoice(1),
+      ...this.game.firstChoice(PLAYER_2),
       side,
       human: isHuman(side, i),
       skill,
@@ -713,14 +715,14 @@ export class CampaignMode extends GameMode {
   }
 
   /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
-  private nextShip({ ships, seats }: World, side: Side): number | undefined {
+  private nextShip({ ships, seats }: World, side: Side): ShipNumber | undefined {
     const crews = ships.flatMap((s, i) =>
       s.alive &&
       s.side === side &&
       'ai' in this.game.controllers[i] &&
       !isGuest(seats[i]) &&
       !this.takeOvers.some((t) => t.seat === i)
-        ? [i]
+        ? [shipNumber(i)]
         : [],
     );
     return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
@@ -807,7 +809,7 @@ export class CampaignMode extends GameMode {
   people(): number {
     return this.game.playersHere().length;
   }
-  override upgradesOf(seat: number, ship: string): readonly string[] {
+  override upgradesOf(seat: ShipNumber, ship: string): readonly string[] {
     const { sides, seats } = this.game.world!;
     return sides[seat] === THEIRS || seats[seat].turncoat ? [] : (this.run!.state.improved?.[ship] ?? []);
   }
@@ -849,11 +851,11 @@ export class CampaignMode extends GameMode {
     game.playResult(resultCue([1], [0]));
   }
 
-  winners(): number[] {
+  winners(): ShipNumber[] {
     const { over } = this.run!.state,
       { world } = this.game;
-    if (over) return [over === 'won' ? 0 : 1];
-    return world?.ward && !world.decided ? [-1] : (world?.winners() ?? []); // (a ship lost to the rocks is no draw, though nobody else was there)
+    if (over) return [shipNumber(over === 'won' ? 0 : 1)];
+    return world?.ward && !world.decided ? [NO_SHIP] : (world?.winners() ?? []); // (a ship lost to the rocks is no draw, though nobody else was there)
   }
 
   shipsToStart(): ShipConfig[] {
@@ -998,7 +1000,7 @@ const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
 /** Has a player nothing to fly in this seat: their ship is lost, and none is to come in its place? */
-const hasNoShip = (world: World, seat: number): boolean => {
+const hasNoShip = (world: World, seat: ShipNumber): boolean => {
   const s = world.ships[seat];
   return !s.alive && !s.flewOff && !shipsToCome(world, s);
 };

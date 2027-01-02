@@ -8,6 +8,7 @@ import type { Input } from '../config/types.ts';
 import type { SimEvent } from '../sim/world/entities.ts';
 import type { Fight } from '../sim/fight.ts';
 import type { RoomToReopen } from './choices.ts';
+import type { PlayerNumber } from '../config/players.ts';
 
 /** How the host's link to the matchmaking server is doing: down ('lost'), back, or not coming back so the room code is dead ('gone'). */
 export type BrokerState = 'lost' | 'back' | 'gone';
@@ -34,7 +35,7 @@ interface FightTicks {
 export interface OnlineRoom extends SeatingRoom {
   readonly link: Link;
   readonly code: string;
-  readonly flies: number;
+  readonly flies: PlayerNumber;
   readonly melee: (SeatingRoom['melee'] & { readonly seatIds: string[] }) | null;
   readonly gauntlet: {
     readonly alone: boolean;

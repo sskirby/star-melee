@@ -22,6 +22,7 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { CameraConfig } from '../../../../src/config/types.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
 import { edgeMiddles, playerCameras } from './cameras.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 
 /** An arena of the size the game has. */
 const gameArena = () => new Arena(config.arena.width, config.arena.height);
@@ -421,7 +422,7 @@ function crowd(places: Point[], aspect = 16 / 9) {
   const look = (dt: Elapsed = w.dt) => {
     followSight(w.sight, w.arena, w.ships, w.camera, dt);
     followWorld(all, w, w.camera, aspect, dt);
-    own.update({ all, own: followedBy(w, seat) }, w.arena, w.camera, aspect, dt);
+    own.update({ all, own: followedBy(w, shipNumber(seat)) }, w.arena, w.camera, aspect, dt);
   };
   look('at once');
   /** How far this ship is out of the player's view (below 0: in it). */
@@ -549,7 +550,7 @@ function lostAWhileAgo() {
 /** The gate of their next ship has opened. */
 function nextGateOpen() {
   const player = lostAWhileAgo(),
-    gate = { id: 99, kind: 'gate', player: 0, x: 1000, y: -1000, r: 60, t: 1.5 } as const;
+    gate = { id: 99, kind: 'gate', player: shipNumber(0), x: 1000, y: -1000, r: 60, t: 1.5 } as const;
   player.w.gates.push(gate);
   player.watch(2);
   return { ...player, gate };
@@ -569,8 +570,8 @@ test('a while after losing their ship, a player in a crowd sees everyone', () =>
 test('once the gate of their next ship opens, a player in a crowd has it in view, and the view stays with it', () => {
   const { w, out, gate } = nextGateOpen();
   assert.ok(out(gate) < 0);
-  assert.equal(followedBy(w, 0)?.id, 99);
-  assert.equal(followedBy(w, 1)?.id, w.ships[1].id, "another player's view stays with their ship");
+  assert.equal(followedBy(w, shipNumber(0))?.id, 99);
+  assert.equal(followedBy(w, shipNumber(1))?.id, w.ships[1].id, "another player's view stays with their ship");
 });
 
 test("a player's view in a crowd never jumps on the way from their wreck to their next ship's gate", () => {

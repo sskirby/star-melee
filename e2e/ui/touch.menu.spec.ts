@@ -2,6 +2,7 @@
 import { test, expect, goOnline, middleOf, openGame, pickedShip, spill, tick, toEditor } from '../support/fixtures.ts';
 import { fingersOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -11,7 +12,7 @@ const pickTheLastShip = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
     const id = k.config.ships.at(-1)!.id;
-    k.choose(0, id);
+    k.choose(0 as PlayerNumber, id);
     return id;
   });
 
@@ -65,8 +66,8 @@ test('on a phone the link to the pilot arena is in the bar, beside the buttons, 
 const pickTheFirstShipAgain = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
-    k.setFilter(0, '');
-    k.choose(0, k.config.ships[0].id);
+    k.setFilter(0 as PlayerNumber, '');
+    k.choose(0 as PlayerNumber, k.config.ships[0].id);
   });
 
 test("a phone has no room for the filter box and sort, but a tablet's keyboard does not take the box from under it", async ({
@@ -100,7 +101,7 @@ const meleeWithTheSmallestTeam = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
     k.setMode('melee');
-    for (let i = 0; i < 40; i++) k.seating.stepBudget(0, -1);
+    for (let i = 0; i < 40; i++) k.seating.stepBudget(0 as PlayerNumber, -1);
   });
 
 test('on a phone the lists fill the height however little is in them', async ({ page }) => {

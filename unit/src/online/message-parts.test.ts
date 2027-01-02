@@ -12,6 +12,7 @@ import type { NetMessage } from '../../../src/online/protocol.ts';
 import { readJson, randomInputs, wire } from '../../support/helpers.ts';
 import { config, byId } from '../sim/arena.ts';
 import { FakeConn, FakePeer, channelOn } from './fakes/peerjs.ts';
+import { HOST, PLAYER_2, type PlayerNumber } from '../../../src/config/players.ts';
 
 const bytes = (m: unknown) => new TextEncoder().encode(JSON.stringify(m)).byteLength;
 const joinAll = (parts: unknown[], joiner = new PartJoiner()) =>
@@ -182,7 +183,7 @@ function mirrorAfter(steps: number): Fight {
 }
 
 /** This side's ticks of a fight, sent and heard over its link. */
-function ticksOver(link: Awaited<ReturnType<typeof links>>['host'], me: number): HostTicks {
+function ticksOver(link: Awaited<ReturnType<typeof links>>['host'], me: PlayerNumber): HostTicks {
   const hostTicks = new HostTicks({
     world: paradoxMirror(),
     me,
@@ -201,7 +202,8 @@ async function drifted() {
   const { host, guest, deliver } = await links();
   const heard = { parts: 0 };
   guest.onPart = () => heard.parts++;
-  const [h, g] = [host, guest].map(ticksOver);
+  const h = ticksOver(host, HOST),
+    g = ticksOver(guest, PLAYER_2);
   const inputs = [randomInputs(1), randomInputs(2)];
   const run = (frames: number) => {
     for (let f = 0; f < frames; f++) {

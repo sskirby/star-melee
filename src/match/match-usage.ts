@@ -26,6 +26,7 @@ import {
 import { percent } from '../maths/util.ts';
 import { taskedSide, taskFailed } from '../sim/missions/tasks.ts';
 import { NO_SIDE, type Side } from '../sim/world/sides.ts';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 export type SentMatch = NonNullable<SentUsage['match']>;
 /** What the page knows of a match: this browser's settings, and the names of the fields that its player has tweaked. */
@@ -40,7 +41,7 @@ interface Flown {
   ship: Ship;
   /** What it is. (Online, `ship` itself may be emptied by a world that the host sent, `loadWorld`.) */
   cfg: Ship['cfg'];
-  seat: number;
+  seat: ShipNumber;
   /** How many its seat had before it. */
   number: number;
   /** Looks at it, once a second, that found a person flying it, less those that found the computer. */
@@ -96,8 +97,9 @@ class FightUsage {
     const { game, world } = this,
       flies = this.people(),
       mode = game.current!;
-    world.ships.forEach((ship, seat) => {
-      const known = this.flown.get(ship.id);
+    world.ships.forEach((ship, at) => {
+      const seat = shipNumber(at),
+        known = this.flown.get(ship.id);
       if (known) {
         if (ship.alive) known.byPeople += flies.has(seat) ? 1 : -1;
         return;
@@ -133,12 +135,12 @@ class FightUsage {
   }
 
   /** How many ships this seat has had. */
-  private countIn(seat: number): number {
+  private countIn(seat: ShipNumber): number {
     return [...this.flown.values()].filter((f) => f.seat === seat).length;
   }
 
   /** How well the computer flies there, if it does. */
-  private skillAt(seat: number): Flown['skill'] {
+  private skillAt(seat: ShipNumber): Flown['skill'] {
     const { controllers, fightCrowd } = this.game,
       c = controllers[seat];
     return 'ai' in c ? c.ai.skill : (fightCrowd?.[seat]?.skill ?? 'normal'); // (online the host's computer has no controller of its own)
@@ -337,7 +339,7 @@ function peopleIn(game: MatchFlow): number {
 function roleOf({ online }: MatchFlow): MatchRow['browser_role'] {
   if (!online) return 'local';
   if (online.watching) return 'spectator';
-  return online.me === 0 ? 'host' : 'guest';
+  return online.isHost ? 'host' : 'guest';
 }
 
 /** What the reports call each way to play on the menu. (A duel is a melee of two sides there: meleeSidesOf.) */

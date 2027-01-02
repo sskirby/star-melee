@@ -12,14 +12,9 @@ import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import type { Channel } from '../../../src/online/net.ts';
 import { MAX_DELAY_TICKS, type HostTicks } from '../../../src/online/host-ticks.ts';
-import {
-  isReceived,
-  PROTOCOL_VERSION,
-  type NetMessage,
-  type Received,
-  SPECTATOR,
-} from '../../../src/online/protocol.ts';
+import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received } from '../../../src/online/protocol.ts';
 import { RANDOM_SHIP } from '../../../src/config/reserved-ids.ts';
+import { HOST, otherPlayer, PLAYER_1, PLAYER_2, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 
 type Msg = { type: Received['type'] } & Record<string, unknown>;
 /** Whose messages, and who takes them: the host hears its spectators on connections of their own. */
@@ -93,8 +88,8 @@ function eavesdrop(): Record<Way, Msg[]> {
   r.run(60);
   endFight(r.host);
   ends();
-  r.host.coop.choose(0, 0);
-  r.guest.coop.choose(1, 0);
+  r.host.coop.choose(PLAYER_1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.pass(1);
   // The guest is lost, and back.
   const comesBack = () => {
@@ -314,7 +309,9 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
     onSpectator: null as ((ch: Channel) => boolean) | null,
     back: way === 'host to guest',
   });
-  const me = { 'host to guest': 1, 'host to spectator': SPECTATOR, 'guest to host': 0, 'spectator to host': 0 }[way];
+  const me = playerNumber(
+    { 'host to guest': 1, 'host to spectator': SPECTATOR, 'guest to host': 0, 'spectator to host': 0 }[way],
+  );
   g.connectOnline(link, me, 'TEST');
   const hear = (m: Msg) => link.onMessage(m as Received);
   let tell = hear;
@@ -325,7 +322,7 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
     if (place !== 'picker') tell(heard(way, 'hello'));
     if (place !== 'picker' && place !== 'duel') tell(heard(way, 'watch')); // (in the duel, not watching yet)
   }
-  const from: Way = me === 0 ? 'guest to host' : way;
+  const from: Way = me === PLAYER_1 ? 'guest to host' : way;
   hear(heard(from, 'hello'));
   if (place === 'picker') return { g, sent, tell };
 
@@ -342,18 +339,18 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
     hear({ type: 'mode', mode });
     g.pick({ ready: place.startsWith('ready for a ') });
   }
-  if (place.endsWith('another config') && me === 0) hear({ ...heard(from, 'hello'), config: 'old' });
+  if (place.endsWith('another config') && me === PLAYER_1) hear({ ...heard(from, 'hello'), config: 'old' });
   if (place.startsWith('ready for a ')) return { g, sent, tell };
-  if (me === 0) {
+  if (me === PLAYER_1) {
     hear({ ...heard(from, 'pick'), mode, arena: g.arena, ready: true, round: 0 });
     g.online!.setReady();
-  } else if (me === 1) hear(heard(from, 'start', (m) => m.mode === mode));
+  } else if (me === PLAYER_2) hear(heard(from, 'start', (m) => m.mode === mode));
   else hear(heard(from, 'match', (m) => (m.start as Msg).mode === mode));
   assert.equal(g.state, 'playing');
   if (place === 'duel' || place === 'gauntlet') return { g, sent, tell };
 
   const lost = place === 'result of a gauntlet';
-  if (me === 0) winAsHost(g, mode, lost);
+  if (me === PLAYER_1) winAsHost(g, mode, lost);
   else hear(theFightIsOver(from, mode, lost));
   assert.equal(g.state, mode === 'duel' || lost ? 'over' : 'between');
   if (place === 'ready for the next fight' && me !== SPECTATOR) g.coop.choose(me, 0);
@@ -424,7 +421,7 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
   for (const [name, v] of Object.entries(numbers)) assert.ok(v >= 0 && v <= 60_000, `${name} ${v}`);
   assert.equal(world!.ships.length, coop.run ? 4 : 2);
   assert.ok(whole(hostTicks.tick, 0), `tick ${hostTicks.tick}`);
-  const ours = me === 0 ? hostTicks.tick : hostTicks.scheduledTo;
+  const ours = me === PLAYER_1 ? hostTicks.tick : hostTicks.scheduledTo;
   assert.ok(whole(ackedBy(hostTicks), 0, ours), `they have ours to ${ackedBy(hostTicks)} of ${ours}`);
   for (const { lastRemoteTick } of hostTicks.guests)
     assert.ok(Number.isInteger(lastRemoteTick), `they are at ${lastRemoteTick}`);
@@ -435,7 +432,7 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
         `keys ${bits} at ${t}`,
       );
   for (const [t, h] of hostTicks.hostHashes)
-    assert.ok(me !== 0 && hostTicks.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
+    assert.ok(me !== HOST && hostTicks.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
 }
 
 /** What the game was as a message arrived, to hold it against once it has heard it. */
@@ -468,7 +465,7 @@ type Before = ReturnType<typeof asItWas>;
 function sentOnlySense(way: Way, { me, watching }: Before, sent: NetMessage[]) {
   for (const s of sent)
     assert.ok(isReceived(s) && !(s.type === 'pong' && !Number.isFinite(s.ts)), `sent ${JSON.stringify(s)}`);
-  if (me !== 0 || (way === 'spectator to host' && !watching))
+  if (me !== HOST || (way === 'spectator to host' && !watching))
     assert.ok(!sent.some((s) => s.type === 'snap'), 'gave away the world');
 }
 
@@ -500,7 +497,8 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
       [true, session.configHash],
       'the guest is not ready for this game',
     );
-  if (me === 0) assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
+  if (me === PLAYER_1)
+    assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
 }
 
 /** The message began nothing: it went nowhere its type may not, and did nothing to the match under way or its rules. */
@@ -512,7 +510,7 @@ function didNothingOutOfTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
     assert.ok(ackedBy(hostTicks) >= acked, 'they have fewer of our keys than before');
     if (me !== SPECTATOR) {
       assert.deepEqual([...hostTicks.own], keys!.at(-1), `${m.type} changed my keys`);
-      if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== hostTicks.seed)
+      if (m.type !== (me === PLAYER_1 ? 'in' : 'ticks') || m.w !== hostTicks.seed)
         assert.deepEqual(
           hostTicks.inputs.map((k) => [...k]),
           keys!.slice(0, -1),
@@ -533,10 +531,10 @@ function didNothingOutOfTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
 /** The message, which began nothing, chose nothing for me, and had them ready only for the game as it stands. */
 function picksHeld(way: Way, m: Msg, { session, me, matches, picks, watching }: Before, g: FakeGame) {
   const mine = g.picks[me],
-    theirs = g.picks[1 - me];
+    theirs = g.picks[otherPlayer(me)];
   assert.deepEqual({ ...mine, ready: false }, { ...picks[me], ready: false }, `${m.type} changed my pick`);
   assert.ok(!mine.ready || picks[me].ready, `${m.type} said I am ready`);
-  if (theirs.ready && !picks[1 - me].ready)
+  if (theirs.ready && !picks[otherPlayer(me)].ready)
     assert.deepEqual(
       [m.type, m.round, m.mode, checkArena(m.arena)],
       ['pick', matches, g.mode, g.arena],

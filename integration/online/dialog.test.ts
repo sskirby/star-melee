@@ -31,6 +31,7 @@ import {
   letIn,
   LOST,
 } from './dialog.set-up.ts';
+import { PLAYER_2 } from '../../src/config/players.ts';
 
 test('leaving the page while a room waits for its first guest loses something', async () => {
   const p = await hosting();
@@ -112,7 +113,7 @@ test("an invite's code leaves the address once the other player has left the gam
 /** The join gets through to the room of the invite, on a link that the test holds. */
 function joinGetsThrough(p: BareGame): RoomLink {
   const [link] = connection();
-  p.game.lobby.connected(link as unknown as NetLink, 1, 'QWRXYZ');
+  p.game.lobby.connected(link as unknown as NetLink, PLAYER_2, 'QWRXYZ');
   return link;
 }
 

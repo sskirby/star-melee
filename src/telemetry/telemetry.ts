@@ -26,6 +26,7 @@ import { lowDetail } from '../settings/settings.ts';
 import { SENTRY_DSN } from './sentry-dsn.ts';
 import { whenNotKept, type NotKept } from '../browser/storage.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
+import { HOST, PLAYER_2, type PlayerNumber } from '../config/players.ts';
 
 /** GoatCounter's counting address for this site (https://<code>.goatcounter.com/count). */
 const GOATCOUNTER = 'https://star-melee.goatcounter.com/count';
@@ -399,7 +400,7 @@ const HIGH_DELAY_MS = 100;
 const AWAY_MS = 3000;
 
 /** What a HostTicks counts. */
-type FoughtDuel = { me: number; flownTicks: number; resyncs: number; lateTicks: number };
+type FoughtDuel = { me: PlayerNumber; flownTicks: number; resyncs: number; lateTicks: number };
 
 /**
  * How one online match held up for a player: time spent waiting for the other
@@ -440,8 +441,8 @@ export class NetStats {
 
   /** Host: the share of ticks played without the guest's keys, which had not come in time; null for a guest. */
   get lateShare(): number | null {
-    const now = this.duel ?? { me: 1, flownTicks: 0, lateTicks: 0 };
-    return now.me === 0
+    const now = this.duel ?? { me: PLAYER_2, flownTicks: 0, lateTicks: 0 };
+    return now.me === HOST
       ? (this.hosted.lateTicks + now.lateTicks) / Math.max(1, this.hosted.flownTicks + now.flownTicks)
       : null;
   }

@@ -3,9 +3,10 @@
 import { isKeyName, PLAYER_KEYS, GAME_KEYS, type GameKey } from '../config/key-names.ts';
 import { keyLabel } from './key-letters.ts';
 import type { ControlsConfig, KeyCode, PlayerKeys } from '../config/types.ts';
+import { playerNumber, type PlayerNumber } from '../config/players.ts';
 
 /** One use of a key: a player's, or the game's (no `player`). */
-export type KeySlot = { player: number; use: keyof PlayerKeys } | { player?: undefined; use: GameKey };
+export type KeySlot = { player: PlayerNumber; use: keyof PlayerKeys } | { player?: undefined; use: GameKey };
 export const sameSlot = (a: KeySlot | null, b: KeySlot): boolean => a?.player === b.player && a?.use === b.use;
 
 export const USE_NAMES: Readonly<Record<KeySlot['use'], string>> = {
@@ -33,7 +34,7 @@ export const slotOf = (controls: ControlsConfig, code: KeyCode): KeySlot | undef
   slotsOf(controls).find((s) => keyAt(controls, s) === code);
 
 const slotsOf = ({ players }: ControlsConfig): KeySlot[] => [
-  ...players.flatMap((_, player) => PLAYER_KEYS.map((use) => ({ player, use }))),
+  ...players.flatMap((_, player) => PLAYER_KEYS.map((use) => ({ player: playerNumber(player), use }))),
   ...GAME_KEYS.map((use) => ({ use })),
 ];
 

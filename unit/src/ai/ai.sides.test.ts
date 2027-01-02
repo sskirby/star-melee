@@ -12,6 +12,7 @@ import { ability } from '../../support/helpers.ts';
 import { byId, game, ships, seated } from '../sim/arena.ts';
 import { allies, launched } from '../sim/world/sides.set-up.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 /** A fight between this ship and two others, the first two on one side. */
 function threeShips(i: number): Fight {
@@ -24,7 +25,7 @@ function threeShips(i: number): Fight {
 /** The same, each ship's player number the same as its side's, not its own. */
 function playersLikeSides(i: number): Fight {
   const w = threeShips(i);
-  for (const s of w.ships) s.player = s.side;
+  for (const s of w.ships) s.player = shipNumber(s.side);
   return w;
 }
 

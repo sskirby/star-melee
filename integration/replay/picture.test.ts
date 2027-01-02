@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { AsteroidView } from '../../src/render/views/asteroid.ts';
+import { playerNumber } from '../../src/config/players.ts';
 
 /** The replay of this fight against the computer, as it starts, with its scene kept. Player 1 holds the special key for `held` frames, 3 seconds in. */
 async function replaying(match: { ships: string[]; seed: number }, held: number, hazards = 'normal') {
@@ -152,7 +153,7 @@ async function midChange() {
   const p = await openGame(),
     { game: k } = p;
   k.setMode('melee');
-  while (k.seating.crowd.length > 2) k.seating.removeSeat(k.seating.crowd.length - 1);
+  while (k.seating.crowd.length > 2) k.seating.removeSeat(playerNumber(k.seating.crowd.length - 1));
   for (const c of k.seating.crowd) c.human = false;
   // (Teams left as drawn would make another fight in every run.)
   k.seating.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];

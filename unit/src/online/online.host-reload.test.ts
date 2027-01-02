@@ -5,7 +5,7 @@ import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser, room, type Room } from './room.ts';
 import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { PROTOCOL_VERSION, SPECTATOR } from '../../../src/online/protocol.ts';
+import { PROTOCOL_VERSION } from '../../../src/online/protocol.ts';
 import { newPage } from '../../support/fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import {
@@ -23,6 +23,7 @@ import {
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { budgets } from '../melee/seats.set-up.ts';
 import { sideNumber } from '../../../src/sim/world/sides.ts';
+import { PLAYER_1, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 
 beforeEach(() => {
   newPage();
@@ -322,7 +323,7 @@ test('a gauntlet reloaded between two fights goes on with the next, once both ha
 
 test('what the host has settled on between two fights outlasts the reload', async () => {
   const r = await betweenFights();
-  r.host.coop.choose(0, 1);
+  r.host.coop.choose(PLAYER_1, 1);
   await everyoneBack(r);
   assert.deepEqual(
     r.all((g) => g.coop.run!.picked),
@@ -462,7 +463,7 @@ test("the running score of a melee outlasts the host's reload", async () => {
 /** The host of a melee, back from a reload in it. The third player's team may cost more than the others'. */
 async function dearerThird(): Promise<Room> {
   const r = await meleePicker();
-  r.host.seating.stepBudget(2, 1);
+  r.host.seating.stepBudget(playerNumber(2), 1);
   r.settle();
   r.ready();
   r.watchers[0].online!.setReady();

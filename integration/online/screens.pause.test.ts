@@ -154,7 +154,7 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     p.press('Enter');
     r.run(20);
     hostWins(r);
-    p.assertSays('over', me ? 'You lose' : 'You win!');
+    p.assertSays('over', seat === 'host' ? 'You win!' : 'You lose');
     assert.equal(p.game.online!.hostTicks!.resyncs, 0);
   });
 }

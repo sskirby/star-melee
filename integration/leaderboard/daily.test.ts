@@ -12,6 +12,7 @@ import { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import type { SentMatch } from '../../src/match/match-usage.ts';
 import { asSentRun, type SentRun, type ShownRun } from '../../src/leaderboard/sent-run.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 const DAY = 20811,
   HOUR = 60 * 60_000;
@@ -138,7 +139,7 @@ test('the menu shows the ship and the map that everyone flies today', async () =
 /** Another ship was picked while today's run was, and the fight started. */
 async function flyingToday(): Promise<BareGame> {
   const p = await openToday();
-  p.game.choose(0, 'red_marlin');
+  p.game.choose(PLAYER_1, 'red_marlin');
   p.game.startMatch();
   return p;
 }

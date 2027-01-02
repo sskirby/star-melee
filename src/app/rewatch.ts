@@ -6,6 +6,7 @@ import { Replay } from '../replay/replay.ts';
 import { settings } from '../settings/settings.ts';
 import { countEvent } from '../telemetry/telemetry.ts';
 import type { Game } from './main.ts';
+import type { ShipNumber } from '../sim/world/seats.ts';
 
 /** How long a frame may spend getting a replay to the part it shows, in milliseconds. */
 const REPLAY_CATCH_UP_MS = 40;
@@ -88,7 +89,7 @@ export class Rewatch {
   }
 
   /** Whose ship the camera stays with in it: that of the moment to come, or else of the last. */
-  get seat(): number | null {
+  get seat(): ShipNumber | null {
     const moments = this.highlight?.moments;
     if (!moments) return null;
     const next = moments.find((m) => m.at + HIGHLIGHT_LINGER_STEPS > this.replay!.at) ?? moments.at(-1);

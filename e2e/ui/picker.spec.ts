@@ -21,6 +21,7 @@ import {
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 const WIDE = { width: 1366, height: 650 },
   NARROW = { width: 940, height: 720 };
@@ -32,7 +33,7 @@ const ship = (page: Page, i: number) =>
     return { id, name: k.shipById(id)?.name ?? '' };
   }, i);
 const choose = (page: Page, ...ids: string[]) =>
-  page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i, id)), ids);
+  page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i as PlayerNumber, id)), ids);
 const card = (page: Page, i: number) => page.locator(`.picked-sheet.p${i}`);
 const row = (page: Page, i: number, id: string) => column(page, i).locator(`.ships li[data-id="${id}"]`);
 const listed = (page: Page, i: number) =>
@@ -109,7 +110,7 @@ const faultsOfEveryCard = (page: Page) =>
       return faults;
     };
     for (const s of k.config.ships) {
-      for (const i of [0, 1]) k.choose(i, s.id);
+      for (const i of [0, 1]) k.choose(i as PlayerNumber, s.id);
       for (const i of [0, 1]) {
         const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!,
           c = el.getBoundingClientRect();
@@ -173,7 +174,7 @@ const cards = (page: Page) =>
       off: number[] = [],
       column = document.querySelector('.player')!.getBoundingClientRect().top;
     for (const { id } of k.config.ships) {
-      k.choose(0, id);
+      k.choose(0 as PlayerNumber, id);
       const el = document.querySelector<HTMLElement>('.picked-sheet.p0')!,
         { top } = el.getBoundingClientRect();
       if ('brief' in el.dataset || 'bare' in el.dataset || el.scrollHeight > el.clientHeight) less.push(id);
@@ -205,7 +206,7 @@ test('a card leaves out no more where scroll bars take room', async ({ page, pla
     await openGame(page);
     return page.evaluate(() =>
       window.starMelee.config.ships.map(({ id }) => {
-        window.starMelee.choose(0, id);
+        window.starMelee.choose(0 as PlayerNumber, id);
         return [id, ...Object.keys(document.querySelector<HTMLElement>('.picked-sheet.p0')!.dataset)].join(' ');
       }),
     );
@@ -281,8 +282,8 @@ async function passOverShips(page: Page) {
       (window as unknown as { asked: Set<string> }).asked.add(cfg.id);
       return ship(cfg);
     };
-    for (const id of ['talon_interceptor', 'iron_swarm', 'singularity_frigate']) k.choose(0, id);
-    k.choose(1, 'singularity_frigate');
+    for (const id of ['talon_interceptor', 'iron_swarm', 'singularity_frigate']) k.choose(0 as PlayerNumber, id);
+    k.choose(1 as PlayerNumber, 'singularity_frigate');
     k.setRendering(true);
   });
   return () => page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked]);
@@ -468,7 +469,7 @@ async function goOnlineAndCountPicks(page: Page) {
         },
         close() {},
       } as unknown as NetLink,
-      0,
+      0 as PlayerNumber,
       'TEST',
     );
     window.starMelee.setRendering(false);
@@ -555,7 +556,7 @@ test('the cards keep to their columns as the window changes and the menu scrolls
   await page.setViewportSize({ width: 1500, height: 450 });
   await choose(page, 'iron_swarm', 'iron_swarm');
   await scrollTo(page.locator('#menu'), 0);
-  await page.evaluate(() => window.starMelee.setSort(0, 'name'));
+  await page.evaluate(() => window.starMelee.setSort(0 as PlayerNumber, 'name'));
   expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
   const before = await tops();
   await scrollTo(page.locator('#menu'), 1000);

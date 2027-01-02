@@ -17,6 +17,7 @@ import {
 } from '../support/fixtures.ts';
 import { fingersOn } from '../support/fingers.ts';
 import type { Page } from '@playwright/test';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 const soundReady = (page: Page) => page.waitForFunction(() => window.starMelee.sound.ready);
 
@@ -814,7 +815,7 @@ const startMeleeOnItsLastShip = (page: Page) =>
     k.showMenu();
     k.setMode('melee');
     k.seating.setSides('teams');
-    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2 as PlayerNumber);
     k.startMatch({ seed: 1 });
     const w = k.world!;
     (w.fleets as unknown as unknown[][])[0].length = 1;

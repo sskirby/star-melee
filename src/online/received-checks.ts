@@ -3,7 +3,7 @@
 // What isn't only sent but also kept or picked is checked where it is defined: src/fight-setup/teams.ts, src/melee/goals.ts, src/match/tally.ts...
 
 import { MAX_DELAY_TICKS } from './host-ticks.ts';
-import { SPECTATOR, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
+import { type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
 import { isSkill } from '../config/skill.ts';
 import type { DayRun } from '../leaderboard/day.ts';
 import { checkArena } from '../melee/arena-choice.ts';
@@ -20,6 +20,7 @@ import { MELEE_SEATS } from '../melee/melee-seating.ts';
 import type { SideFleet } from '../melee/fleets.ts';
 import type { DelayTuning, NetConfig } from '../config/types.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
+import { HOST, playerNumber, type PlayerNumber, SPECTATOR } from '../config/players.ts';
 
 /** Which side each player of a melee is on, as the host sent it: one of the two teams, with someone on each and a ship of these teams' for everyone. Null if not. */
 export const checkSides = (sent: unknown, teams: readonly string[][]): Side[] | null =>
@@ -58,7 +59,7 @@ export function checkFleetView(g: OnlineGame, sent: unknown, teams: number): Sid
 export interface MeleeView {
   picks: SentView[];
   /** Our own seat, or SPECTATOR. */
-  you: number;
+  you: PlayerNumber;
   round: number;
   heard: number;
   /** What a melee of other sides than everyone for themselves has: its mission or its goal, the ships of the teams, and who is on which. */
@@ -72,7 +73,7 @@ export interface MeleeView {
 export function checkMeleeView(g: OnlineGame, msg: Extract<Received, { type: 'view' }>): MeleeView | null {
   const { picks, you, round, heard } = msg;
   if (!Array.isArray(picks) || !picks.length || picks.length > MELEE_SEATS) return null;
-  if (!isInt(you) || you === 0 || you < SPECTATOR || you >= picks.length) return null;
+  if (!isInt(you) || you === HOST || you < SPECTATOR || you >= picks.length) return null;
   if (!isInt(round) || !isInt(heard)) return null;
   const mission = msg.mission === undefined ? null : checkMission(g.config.missions, msg.mission);
   if (msg.mission !== undefined && !mission) return null;
@@ -86,7 +87,16 @@ export function checkMeleeView(g: OnlineGame, msg: Extract<Received, { type: 'vi
   if ((mission || msg.fleets !== undefined) && !sides) return null;
   const goal = msg.goal === undefined ? LAST_TEAM : checkGoal(msg.goal);
   if (!goal) return null;
-  return { picks: picks.map((p: SentView | null) => p ?? {}), you, round, heard, mission, goal, fleets, sides };
+  return {
+    picks: picks.map((p: SentView | null) => p ?? {}),
+    you: playerNumber(you),
+    round,
+    heard,
+    mission,
+    goal,
+    fleets,
+    sides,
+  };
 }
 
 /** What makes sense of a pick that another browser sent. */
@@ -223,8 +233,8 @@ export const takesOffers = (run: CoopRun, picks: unknown): boolean =>
   Array.isArray(picks) &&
   picks.length === 2 &&
   picks.every(isInt) &&
-  picks.every((index, i) => index >= 0 && index < run.choices(i)) &&
-  picks.every((index, i) => run.settle(i, index));
+  picks.every((index, i) => index >= 0 && index < run.choices(playerNumber(i))) &&
+  picks.every((index, i) => run.settle(playerNumber(i), index));
 
 /** The highest number the guest takes for an input delay setting. */
 const MAX_TUNING = 60_000;

@@ -125,7 +125,7 @@ export function reportAndStopMeasuring(g: Game, how: 'finished' | 'quit'): void 
 /** What only the page knows of how a match is played, for the usage service. */
 export function usageFromPage(g: Game): FromPage {
   const { volume, muted } = g.sound,
-    files = g.online?.me ? ownFiles(g.tweaks.files) : g.tweaks.files;
+    files = g.online && !g.online.isHost ? ownFiles(g.tweaks.files) : g.tweaks.files;
   return {
     changed_settings_json: {
       ...changedSettings(),

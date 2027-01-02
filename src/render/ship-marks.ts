@@ -3,6 +3,7 @@
 // every screen of an online match and stays with a player's later ships. None is a circle or a diamond, which the player rings are.
 
 import { FULL_TURN } from '../maths/angles.ts';
+import type { ShipNumber } from '../sim/world/seats.ts';
 
 export type MarkPoint = readonly [x: number, y: number];
 
@@ -111,7 +112,7 @@ export const SHIP_MARKS: readonly ShipMark[] = [
 ];
 
 /** The mark of the player in this seat. */
-export const shipMark = (player: number): ShipMark => SHIP_MARKS[player % SHIP_MARKS.length];
+export const shipMark = (ship: ShipNumber): ShipMark => SHIP_MARKS[ship % SHIP_MARKS.length];
 
 /** The same as an SVG path, where y goes down. */
 export const markPath = ({ parts }: ShipMark): string =>

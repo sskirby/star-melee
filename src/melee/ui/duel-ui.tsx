@@ -6,6 +6,8 @@ import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
 import { MeleeOptions, pickedSides } from './melee-ui.tsx';
 import { Button, cx, KeyButton, KeyOf } from '../../ui/kit/ui-kit.tsx';
+import type { ShipNumber } from '../../sim/world/seats.ts';
+import { playerNumber } from '../../config/players.ts';
 
 type GameProps = { g: Game };
 
@@ -22,7 +24,7 @@ function duelResult(g: Game): Result | null {
 }
 
 /** Player w won. */
-function winnersTitle(g: Game, w: number): string {
+function winnersTitle(g: Game, w: ShipNumber): string {
   if (w === g.you) return 'You win!';
   return g.you === null || othersName(g, w) ? `${g.playerName(w)} wins!` : 'You lose';
 }
@@ -66,7 +68,7 @@ export const DUEL_SCREENS: ModeScreens = {
   intro: () => 'One ship each, one fight. Each player picks a ship; the number on each ship is its balance score.',
   Options: MeleeOptions,
   picked: pickedSides,
-  columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} />),
+  columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={playerNumber(i)} />),
   menuNews: playersNews,
   cards: pickedShips,
   tapHint: () => SHIP_TAP_HINT,

@@ -10,6 +10,7 @@ import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
 import { pve, toTheEnd } from '../support/melee-game.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
 import { BLUE_TEAM, ORANGE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1, PLAYER_2, playerNumber } from '../../src/config/players.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -58,7 +59,7 @@ test('PvE has everyone on one team, beside the missions', async () => {
 test('nobody can change sides in PvE', async () => {
   const { p, game } = await pve();
   p.assertNeverSays('menu', 'other team');
-  assert.equal(game.seating.maySwitchSide(0), false);
+  assert.equal(game.seating.maySwitchSide(PLAYER_1), false);
 });
 
 test('the flagship is picked to start with', async () => {
@@ -88,8 +89,8 @@ test('how hard it is stays when another mission is picked', async () => {
 
 /** The two computers leave. */
 function flyAlone({ seating }: MatchFlow): void {
-  seating.removeSeat(2);
-  seating.removeSeat(1);
+  seating.removeSeat(playerNumber(2));
+  seating.removeSeat(PLAYER_2);
 }
 
 test('a mission can be flown alone', async () => {
@@ -113,9 +114,9 @@ async function twoTeams() {
     { game } = p;
   game.setMode('melee');
   game.seating.addSeat('computer');
-  game.choosePilot(1, 'human');
+  game.choosePilot(PLAYER_2, 'human');
   game.seating.setSides('teams');
-  if (game.seating.crowd[1].side === BLUE_TEAM) game.seating.switchSide(1);
+  if (game.seating.crowd[1].side === BLUE_TEAM) game.seating.switchSide(PLAYER_2);
   game.seating.stepSideBudget(ORANGE_TEAM, 1);
   return { p, game };
 }

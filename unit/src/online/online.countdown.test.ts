@@ -9,6 +9,8 @@ import { calm, ships } from '../sim/arena.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Input } from '../../../src/config/types.ts';
 import { packInput, READY_BIT, START_BIT } from '../../../src/replay/packed-input.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const NONE: Input = { thrust: false, left: false, right: false, primary: false, secondary: false },
   ONE_OF_EACH: Input = { ...NONE, left: true, primary: true };
@@ -45,7 +47,7 @@ for (const who of ['host', 'guest'] as const)
     const r = await countingDown();
     skip(r[who]);
     r.run(60);
-    assert.ok(r[who].readyInCountdown(r[who].online!.flies));
+    assert.ok(r[who].readyInCountdown(shipNumber(r[who].online!.flies)));
     assert.equal(Math.max(...times(r)), 0);
   });
 
@@ -97,7 +99,7 @@ test('a guest cannot say who is ready, or that everyone is', async () => {
 test('the host waits for no computer to skip the countdown', () => {
   const host = new HostTicks({
     world: new Fight(calm, [ships[2], ships[5]], { seed: 7 }),
-    me: 0,
+    me: PLAYER_1,
     delayTicks: 1,
     hashEvery: 60,
     send: () => {},
@@ -113,7 +115,7 @@ test('the host waits for no computer to skip the countdown', () => {
 function hostOfThree() {
   const host = new HostTicks({
     world: new Fight(calm, [ships[2], ships[5], ships[7]], { seed: 7 }),
-    me: 0,
+    me: PLAYER_1,
     delayTicks: 1,
     hashEvery: 60,
     send: () => {},
@@ -146,8 +148,8 @@ test('a player who left and is back in the same countdown is no longer ready', (
   const { host, hold } = hostOfThree();
   hold(1);
   hold();
-  host.cover(1);
-  host.rejoin(1);
+  host.cover(PLAYER_2);
+  host.rejoin(PLAYER_2);
   hold(0, 2);
   hold(0, 2);
   assert.ok(host.goesAt > host.tick);
@@ -165,7 +167,7 @@ test('a guest who pressed a key with each hand while their screen still showed t
     r.guest.held = since > 5 && since < 16 ? ONE_OF_EACH : NONE;
   });
   assert.ok(r.host.online!.hostTicks!.ready.has(1));
-  assert.ok(r.guest.readyInCountdown(1));
+  assert.ok(r.guest.readyInCountdown(shipNumber(1)));
 });
 
 test('a guest who was ready before a pause is no longer ready in the countdown after it', async () => {
@@ -177,7 +179,7 @@ test('a guest who was ready before a pause is no longer ready in the countdown a
   r.run(20);
   resume(r.host);
   r.run(20);
-  assert.equal(r.guest.readyInCountdown(1), false);
+  assert.equal(r.guest.readyInCountdown(shipNumber(1)), false);
 });
 
 test('keys held since before an online fight do not skip its countdown', async () => {
@@ -186,7 +188,10 @@ test('keys held since before an online fight do not skip its countdown', async (
   skip(r.guest);
   r.ready();
   r.run(60);
-  assert.deepEqual([Math.max(...times(r)), r.host.readyInCountdown(0), r.guest.readyInCountdown(1)], [0, false, false]);
+  assert.deepEqual(
+    [Math.max(...times(r)), r.host.readyInCountdown(shipNumber(0)), r.guest.readyInCountdown(shipNumber(1))],
+    [0, false, false],
+  );
 });
 
 test('a guest who pauses and goes on at once is shown as ready only if the host has them so', async () => {
@@ -200,14 +205,14 @@ test('a guest who pauses and goes on at once is shown as ready only if the host 
   resume(r.guest);
   r.play(1, 60, 0.1);
   assert.ok(r.host.startsIn > 0);
-  assert.deepEqual([r.guest.readyInCountdown(1), r.host.online!.hostTicks!.ready.has(1)], [false, false]);
+  assert.deepEqual([r.guest.readyInCountdown(shipNumber(1)), r.host.online!.hostTicks!.ready.has(1)], [false, false]);
 });
 
 test('nobody is ready once the match is paused', () => {
   const { host, hold } = hostOfThree();
   hold(1);
   assert.deepEqual([...host.ready], [1]);
-  host.pauseFor(0);
+  host.pauseFor(PLAYER_1);
   assert.deepEqual([...host.ready], []);
 });
 
@@ -217,6 +222,6 @@ test('a guest makes its guess afresh once as a player gets ready, not in every t
     { revisions } = ahead;
   skip(r.guest);
   r.run(60);
-  assert.ok(r.guest.readyInCountdown(1));
+  assert.ok(r.guest.readyInCountdown(shipNumber(1)));
   assert.ok(ahead.revisions - revisions < 5, `${ahead.revisions - revisions} times`);
 });

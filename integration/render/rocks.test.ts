@@ -35,6 +35,7 @@ import {
 } from '../support/scene-game.ts';
 import type { Renderer } from '../../src/render/render.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const { LIMPET, EXHAUST } = await import('../../src/render/models/props.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 type World = NonNullable<Game['world']>;
@@ -113,7 +114,7 @@ const limpetOn = (id: number, x: number, y: number, r = 8): Limpet => ({
   x,
   y,
   r,
-  player: 0,
+  player: shipNumber(0),
   hull: '#ffffff',
 });
 

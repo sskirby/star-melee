@@ -9,6 +9,7 @@ import type { Game } from '../app/main.ts';
 import { clock } from '../maths/util.ts';
 import { cx, KeyButton, Note, Overlay, Slider, Sub, Title } from './kit/ui-kit.tsx';
 import { SEAT_IS_FREE, TakeSeat } from './watching-ui.tsx';
+import { otherPlayer } from '../config/players.ts';
 
 type GameProps = { g: Game };
 
@@ -19,14 +20,14 @@ export function rematchNote(g: Game): string {
   if (o.inMelee) return rematchCrowdNote(g);
   if (o.watching) return o.waiting ? SEAT_IS_FREE : 'Waiting for the players to start the next match...';
   if (g.picks[o.me].ready) return waitingForThem(o);
-  if (!o.matches && o.me) return `${o.opponent} is back, and is in the picker.`; // the host has reloaded
-  if (!o.matches) return `${o.names[1 - o.me] || 'Someone else'} has joined, and is in the picker.`;
+  if (!o.matches && !o.isHost) return `${o.opponent} is back, and is in the picker.`; // the host has reloaded
+  if (!o.matches) return `${o.names[otherPlayer(o.me)] || 'Someone else'} has joined, and is in the picker.`;
   // (After a melee it may have been someone who only watches now.)
   if (!o.sameAgain)
     return o.themInPicker
       ? `${o.opponent} is back in the picker, and has changed the next match.`
       : 'Another player has changed the next match.';
-  if (g.picks[1 - o.me].ready) return `${o.opponent} wants ${g.coop.run ? 'another run' : 'a rematch'}.`;
+  if (g.picks[otherPlayer(o.me)].ready) return `${o.opponent} wants ${g.coop.run ? 'another run' : 'a rematch'}.`;
   if (o.theirAway) return `${o.opponent} switched away.`;
   return o.themInPicker ? `${o.opponent} is back in the picker.` : '';
 }

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
+import { PLAYER_2 } from '../../src/config/players.ts';
 
 const CONCORD = 'concord_explorer',
   TALON = 'talon_interceptor';
@@ -34,7 +35,7 @@ test("a new player's first opponent has another ship than theirs", async () => {
 
 test('the opponent stays as good as the player last picked', async () => {
   const p = await openGame();
-  p.game.setSkill(1, 'normal');
+  p.game.setSkill(PLAYER_2, 'normal');
   const { game } = await p.nextVisit();
   assert.equal(game.picks[1].skill, 'normal');
 });

@@ -29,7 +29,7 @@ import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import { fight, firstIn, stop } from './convoy.set-up.ts';
-import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { otherSide, OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -171,7 +171,7 @@ function swarmed(side: Side) {
   run(w, 0.1);
   const [t] = w.transports,
     me = w.ships[side],
-    other = w.ships[1 - side],
+    other = w.ships[otherSide(side)],
     slot = summonSlot(hive);
   w.arena.place(me, t.x, t.y - 250);
   w.arena.place(other, t.x + 2000, -t.y);

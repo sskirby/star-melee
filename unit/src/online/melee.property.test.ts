@@ -8,7 +8,6 @@ import { check } from '../../support/property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import { outOfShips } from '../sim/arena.ts';
-import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { teamFits } from '../../../src/fight-setup/teams.ts';
 import { sideSizes } from '../../../src/melee/fleets.ts';
@@ -16,6 +15,7 @@ import { GOAL_KINDS } from '../../../src/melee/goals.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { OURS, sideNumber } from '../../../src/sim/world/sides.ts';
+import { playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 
 /** (Fewer ships: each case makes new games.) */
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 12) };
@@ -209,7 +209,8 @@ class Party {
         if (host.state === 'menu') host.online!.melee?.addComputer();
         break;
       case 'remove a computer':
-        if (host.state === 'menu') host.online!.melee?.removeComputer(host.seating.crowd.findIndex((p) => !p.human));
+        if (host.state === 'menu')
+          host.online!.melee?.removeComputer(playerNumber(host.seating.crowd.findIndex((p) => !p.human)));
         break;
       case 'other sides':
         if (g.state === 'menu') g.seating.setSides(MELEE_SIDES[(arrive + frames) % 3]);
@@ -269,7 +270,7 @@ class Party {
   /** The host steps the budget of a seat, and of a side if there are sides. */
   private stepBudgets(who: number): void {
     const { host } = this.room;
-    host.seating.stepBudget(who % host.picks.length, who % 2 ? 1 : -1);
+    host.seating.stepBudget(playerNumber(who % host.picks.length), who % 2 ? 1 : -1);
     if (host.seating.fleets.length)
       host.seating.stepSideBudget(sideNumber(who % host.seating.fleets.length), who % 3 ? 1 : -1);
   }
@@ -366,7 +367,7 @@ function assertSamePicker({ here, room: { host } }: Party): void {
         x.seating.fleets.map((f) => [f.team.join(), f.budget, x.seating.keptOf(f).join()]),
       ];
     assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
-    if (g.online!.me >= 0) assert.equal(g.seating.crowd[g.online!.me].name, g.myName);
+    if (g.online!.me !== SPECTATOR) assert.equal(g.seating.crowd[g.online!.me].name, g.myName);
   }
 }
 

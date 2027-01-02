@@ -11,6 +11,9 @@ import { makeRng } from '../../src/maths/util.ts';
 import type { World } from '../../src/sim/world/world.ts';
 import type { Input, Skill } from '../../src/config/types.ts';
 import { RELEASE } from './gauntlet-player.ts';
+import { isPlayer } from '../../src/online/protocol.ts';
+import { BOTH_PLAYERS, PLAYER_2, type PlayerNumber, playerNumber } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const SHIPS = ['nova_ascendant', 'concord_explorer'] as const;
 const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
@@ -42,9 +45,9 @@ export async function openForTwo(wins: number): Promise<BareGame> {
   game.release = { id: RELEASE, at: 1, rules: rulesHash(game.config) };
   game.setMode('gauntlet');
   game.coop.setTogether(true);
-  SHIPS.forEach((ship, i) => game.choose(i, ship));
+  SHIPS.forEach((ship, i) => game.choose(playerNumber(i), ship));
   const keys = keysOf(game, wins);
-  game.humanInput = (_who: number, _both?: unknown, i = 0) => keys(i);
+  game.humanInput = (_who: number, _both?: unknown, i = shipNumber(0)) => keys(i);
   return p;
 }
 
@@ -52,14 +55,14 @@ export async function openForTwo(wins: number): Promise<BareGame> {
 export async function openWithWingman(wins: number, skill: Skill): Promise<BareGame> {
   const p = await openForTwo(wins);
   p.game.coop.addWingman();
-  p.game.setSkill(1, skill);
+  p.game.setSkill(PLAYER_2, skill);
   return p;
 }
 
 type Player = Room<BareGame['game']>['host' | 'guest'];
 
 /** Player `i` takes an offer, unless they have. (Of two ways the two pick different ones, and chance decides.) */
-function takeAnOffer({ coop }: Player, i: 0 | 1): void {
+function takeAnOffer({ coop }: Player, i: PlayerNumber): void {
   const run = coop.run!;
   if (run.picked[i] === null) coop.choose(i, (run.won + i) % run.choices(i));
 }
@@ -68,7 +71,7 @@ function takeAnOffer({ coop }: Player, i: 0 | 1): void {
 function takeOffersOnline(games: Player[]): void {
   for (const g of games) {
     const me = g.online?.me;
-    if (g.coop.run && g.state === 'between' && (me === 0 || me === 1)) takeAnOffer(g, me);
+    if (g.coop.run && g.state === 'between' && isPlayer(me)) takeAnOffer(g, me);
   }
 }
 
@@ -85,7 +88,7 @@ export function flyCoopRunFrom({ game }: BareGame, seed: number): void {
   game.startMatch({ seed });
   for (let frames = 0; game.state !== 'over'; frames++) {
     assert.ok(frames < 200_000, 'the run ends');
-    if (game.state === 'between') for (const i of [0, 1] as const) takeAnOffer(game, i);
+    if (game.state === 'between') for (const i of BOTH_PLAYERS) takeAnOffer(game, i);
     game.tick(1 / 60);
   }
 }

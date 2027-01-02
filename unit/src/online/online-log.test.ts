@@ -5,13 +5,14 @@ import { clearReports, counted, errors } from '../telemetry/fakes/reports.ts'; /
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
-import { SPECTATOR, type NetMessage } from '../../../src/online/protocol.ts';
+import { type NetMessage } from '../../../src/online/protocol.ts';
 import { MOST_STEPS_AN_HOUR, OnlineLog, roleOf, type NotedStep } from '../../../src/online/online-log.ts';
 import { ONLINE_STEP } from '../../../src/telemetry/usage-rows.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { browser, meet, Room, room, wait, type RoomLink } from './room.ts';
 import { newId } from '../../../src/maths/util.ts';
 import { addWatcher } from './online-room.ts';
+import { HOST, PLAYER_2, SPECTATOR } from '../../../src/config/players.ts';
 
 beforeEach(clearReports);
 
@@ -465,8 +466,8 @@ test('a guest does not judge that no match begins, as only the host can begin on
 });
 
 for (const [me, role] of [
-  [0, 'host'],
-  [1, 'guest'],
+  [HOST, 'host'],
+  [PLAYER_2, 'guest'],
   [SPECTATOR, 'spectator'],
 ] as const)
   test(`player ${me} is told of as ${role}`, () => assert.equal(roleOf(me), role));

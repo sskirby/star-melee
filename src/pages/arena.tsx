@@ -20,6 +20,7 @@ import type { Config } from '../config/types.ts';
 import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from '../ui/kit/ui-kit.tsx';
 import { clock } from '../maths/util.ts';
 import { PROTOCOL_VERSION } from '../online/protocol.ts';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 declare global {
   /** What plays the fights, for the browser tests. */
@@ -219,7 +220,7 @@ function Page({
     if (id !== pair[side]) watch(pairWith(pair, side, id));
   };
   const { playerColors } = config.game.render,
-    seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
+    seatOf = (side: number) => shipNumber(fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
   const ship = config.ships.find((s) => s.id === fight.ship)!;
   return (
@@ -352,7 +353,7 @@ const Stage = ({
   fight: SavedFight;
   pair: Pair;
   ship: string;
-  seatOf: (side: number) => number;
+  seatOf: (side: number) => ShipNumber;
   colors: string[];
   refs: Pick<PlayedIn, 'canvas' | 'stage'>;
 }) => (
@@ -392,7 +393,7 @@ function outcome(winner: ArenaPlayer['winner'], fight: SavedFight): string {
 }
 
 /** Over the arena, the name of a pilot and how their ship does. `seat`: theirs in the fight. */
-const PilotCard = ({ id, side, seat, color }: { id: string; side: number; seat: number; color: string }) => (
+const PilotCard = ({ id, side, seat, color }: { id: string; side: number; seat: ShipNumber; color: string }) => (
   <div
     className={cx(
       `side${side}`,

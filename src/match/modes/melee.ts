@@ -5,7 +5,7 @@ import type { PlayerPick } from '../../melee/player-pick.ts';
 import { goalFight, GOALS, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, type MissionChoice } from '../../fight-setup/missions.ts';
 import type { World } from '../../sim/world/world.ts';
-import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/world/seats.ts';
+import { NO_SHIP, playerIds, type Seat, seatNames, type ShipNumber, teamSeats } from '../../sim/world/seats.ts';
 import { OURS, type Side, starters, TEAMS } from '../../sim/world/sides.ts';
 import { isOut } from '../../sim/gates/gates.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
@@ -15,6 +15,7 @@ import { act, type KeyUse } from '../screen-keys.ts';
 import { GameMode } from './mode.ts';
 import { DIALOG_GRACE_SECONDS } from '../online-room.ts';
 import { newSeed } from '../../maths/chance.ts';
+import { PLAYER_2, type PlayerNumber } from '../../config/players.ts';
 
 /** What a fight goes by besides its ships and pilots: each player's side, if there are teams, and what the two fight about, or their mission. */
 interface MeleeFight {
@@ -93,7 +94,7 @@ export class MeleeMode extends GameMode {
       fight,
     );
     this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({
-      ...game.firstChoice(1),
+      ...game.firstChoice(PLAYER_2),
       side,
       human: false,
       skill,
@@ -103,7 +104,7 @@ export class MeleeMode extends GameMode {
   }
 
   /** The players at this screen who have no ship left in a fight that is still to be decided. */
-  get out(): number[] {
+  get out(): ShipNumber[] {
     const { game } = this,
       { world } = game;
     if (!this.on || game.state !== 'playing' || !world || world.endTimer !== null) return [];
@@ -163,7 +164,7 @@ export class MeleeMode extends GameMode {
       : ids;
   }
 
-  override placeOf(player: number): number {
+  override placeOf(player: ShipNumber): number {
     const { teamed, sides } = this.game.world!;
     return teamed ? sides[player] : player;
   }
@@ -177,7 +178,7 @@ export class MeleeMode extends GameMode {
     const { game } = this,
       { online } = game,
       world = game.world!;
-    if (!online || online.me === 0) this.countEnding(world); // (once for everyone who plays online)
+    if (game.decides) this.countEnding(world); // (once for everyone who plays online)
     super.fightOver(result);
     // (Enter was offered to go to this result: one meant for that may come just after, or once too often.)
     if (!online && this.haveAllLost(world)) game.resultGrace = DIALOG_GRACE_SECONDS;
@@ -198,9 +199,9 @@ export class MeleeMode extends GameMode {
   }
 
   /** (A mission that failed has no winner, whoever is left.) */
-  winners(): number[] {
+  winners(): ShipNumber[] {
     const { world } = this.game;
-    return this.mission && world?.winner !== null && !isDone(world!) ? [-1] : super.winners();
+    return this.mission && world?.winner !== null && !isDone(world!) ? [NO_SHIP] : super.winners();
   }
 
   /** (A guest may still be waiting for the host's fleets.) */
@@ -215,7 +216,7 @@ export class MeleeMode extends GameMode {
   }
 
   /** (A computer's team is rolled with the mouse.) */
-  override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
+  override columnKeys(i: PlayerNumber, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
     if (!pick.human) return false;
     const changed = game.pickKeys(pick, k);

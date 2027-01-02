@@ -2,11 +2,12 @@
 import { test, expect, destroy, gameState, openGame, pickedShip, startMatch, tick } from '../support/fixtures.ts';
 import { fingersOn, penOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-const pickRandom = (page: Page) => page.evaluate(() => window.starMelee.choose(0, 'random'));
+const pickRandom = (page: Page) => page.evaluate(() => window.starMelee.choose(0 as PlayerNumber, 'random'));
 const isInside = ({ x, y }: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }) =>
   x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
 

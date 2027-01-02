@@ -5,10 +5,11 @@ import { test, expect, frames, hold, openGame, waitForGame, noPixels, TWEAKS_KEY
 import type { Page } from '@playwright/test';
 import type { Peer as PeerType } from 'peerjs';
 import { exportTweaks } from '../../src/config/tweaks.ts';
-import { PROTOCOL_VERSION, SPECTATOR } from '../../src/online/protocol.ts';
+import { PROTOCOL_VERSION } from '../../src/online/protocol.ts';
 import { fakeLink, goOnlineOverFake, keepsSeats } from '../support/fakes/relay-link.ts';
 import { scriptedPeerJsScript } from '../support/fakes/scripted-peerjs.ts';
 import { errorsSent, expectSent, goatCounterHits, logsSent, sentryBodies } from '../support/sentry-reports.ts';
+import { SPECTATOR } from '../../src/config/players.ts';
 
 /** Every NetLink the dialog makes loads the scripted stand-in for PeerJS (e2e/support/fakes/scripted-peerjs.ts). */
 async function fakePeerJs(page: Page) {

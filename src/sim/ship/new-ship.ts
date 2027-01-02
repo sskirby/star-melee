@@ -8,12 +8,13 @@ import type { EveryField, Ship } from '../world/entities.ts';
 import { ownSide, TEAMS } from '../world/sides.ts';
 import type { World } from '../world/world.ts';
 import { startClearOfBelt } from '../asteroid/supply.ts';
+import type { ShipNumber } from '../world/seats.ts';
 
 /** A new ship for this player, moving as ships start. `biggestHull`: the radius of the largest ship that starts with it, for which there has to be room as well. */
 export function makeShip(
   world: World,
   cfg: FittedShip,
-  player: number,
+  player: ShipNumber,
   biggestHull = cfg.radius,
   side = ownSide(player),
 ): Ship {

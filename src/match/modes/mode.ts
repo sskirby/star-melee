@@ -9,6 +9,8 @@ import type { World } from '../../sim/world/world.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import type { FightRow } from '../../telemetry/usage-rows.ts';
+import type { PlayerNumber } from '../../config/players.ts';
+import type { ShipNumber } from '../../sim/world/seats.ts';
 
 /** The ways to play. (On the menu some share a tab: src/config/modes.ts.) Its screens go by this: src/ui/mode-screens.ts. */
 export type ModeId = 'duel' | 'practice' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
@@ -29,7 +31,7 @@ export abstract class GameMode {
   // ---------------------------------------------------------------- menu
 
   /** The keys of player i's column of the menu, for a player at this keyboard. Returns whether they changed anything. */
-  columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
+  columnKeys(i: PlayerNumber, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this,
       changed = game.pickKeys(pick, k);
     if (!game.keys.consume(k.secondary)) return changed;
@@ -89,7 +91,7 @@ export abstract class GameMode {
   held(_action: HeldAction): void {}
 
   /** The players who won the match, now that it is over. */
-  winners(): number[] {
+  winners(): ShipNumber[] {
     return this.game.world?.winners() ?? [];
   }
 
@@ -99,7 +101,7 @@ export abstract class GameMode {
   }
 
   /** ...and the place of the one that a player who won has there. */
-  placeOf(player: number): number {
+  placeOf(player: ShipNumber): number {
     return player;
   }
 
@@ -135,7 +137,7 @@ export abstract class GameMode {
   followFight(): void {}
 
   /** The ship that seat i flies, for the panels. */
-  flown(world: World, i: number): ShipConfig | undefined {
+  flown(world: World, i: ShipNumber): ShipConfig | undefined {
     return world.ships[i]?.cfg;
   }
 
@@ -146,7 +148,7 @@ export abstract class GameMode {
   played(_inputs: readonly Input[]): void {}
 
   /** The upgrades that the ship in seat i of the fight that is on has (ids), for the usage service (src/match/match-usage.ts)... */
-  upgradesOf(_seat: number, _ship: string): readonly string[] {
+  upgradesOf(_seat: ShipNumber, _ship: string): readonly string[] {
     return [];
   }
 

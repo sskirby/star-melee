@@ -7,7 +7,7 @@ import { openGame, type BareGame } from '../support/bare-game.ts';
 import { connection, wait, type RoomLink } from '../../unit/src/online/room.ts';
 import { FakeConn } from '../../unit/src/online/fakes/peerjs.ts';
 import { GOODBYE_MS } from '../../src/online/net.ts';
-import { type NetMessage, SPECTATOR } from '../../src/online/protocol.ts';
+import { type NetMessage } from '../../src/online/protocol.ts';
 import {
   settle,
   later,
@@ -26,6 +26,7 @@ import {
   connected,
   stepsOf,
 } from './dialog.set-up.ts';
+import { SPECTATOR } from '../../src/config/players.ts';
 
 const onlineAs = ({ game }: BareGame) => game.online && (game.online.waiting ? 'waiting' : 'playing');
 

@@ -9,13 +9,13 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { GOODBYE_MS, type Channel } from '../../../src/online/net.ts';
 import type { BrokerState } from '../../../src/match/online-room.ts';
-import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { FakeGame } from './fakes/game.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { NetMessage, Received } from '../../../src/online/protocol.ts';
 import type { RoomToReopen } from '../../../src/match/choices.ts';
 import type { OnlineGame } from '../../../src/online/online-game.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
+import { PLAYER_1, PLAYER_2, SPECTATOR } from '../../../src/config/players.ts';
 
 let now = 1;
 performance.now = () => now; // (not mock.method, which would remember every call)
@@ -206,8 +206,8 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
   connect(): void {
     [this.hostLink, this.guestLink] = connection();
     this.links.push(this.hostLink, this.guestLink);
-    this.host.connectOnline(this.hostLink, 0, 'TEST');
-    this.guest.connectOnline(this.guestLink, 1, 'TEST');
+    this.host.connectOnline(this.hostLink, PLAYER_1, 'TEST');
+    this.guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /** Someone takes the free seat in the host's room. */
@@ -218,8 +218,8 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.other = this.guestLink;
     this.hostLink.closed = this.hostLink.seatFree = false;
     this.links.push(this.guestLink);
-    this.host.connectOnline(this.hostLink, 0, 'TEST');
-    guest.connectOnline(this.guestLink, 1, 'TEST');
+    this.host.connectOnline(this.hostLink, PLAYER_1, 'TEST');
+    guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /** The guest, lost in the middle of a match, takes its seat again: from a page of its own, `guest`. */
@@ -234,7 +234,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.closed = this.hostLink.kept = false;
     this.links.push(this.guestLink);
     this.host.online!.guestBack();
-    guest.connectOnline(this.guestLink, 1, 'TEST');
+    guest.connectOnline(this.guestLink, PLAYER_2, 'TEST');
   }
 
   /**

@@ -7,6 +7,7 @@ import type { ControlsConfig } from '../../src/config/types.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { RANDOM_SHIP } from '../../src/config/reserved-ids.ts';
 import { muteChannel } from '../../unit/src/online/room.ts';
+import { PLAYER_1, PLAYER_2 } from '../../src/config/players.ts';
 
 beforeEach(clearReports);
 
@@ -31,8 +32,8 @@ async function onTheRange(
 ) {
   const p = await openGame(open),
     { game } = p;
-  game.choose(0, ship);
-  game.choose(1, target);
+  game.choose(PLAYER_1, ship);
+  game.choose(PLAYER_2, target);
   game.setTarget();
   if (seed === undefined) p.press('Enter');
   else {
@@ -74,7 +75,7 @@ test('a target is announced', async () => {
 
 test('choosing the target makes player 1 a person', async () => {
   const p = await openGame();
-  p.game.choosePilot(0, 'computer');
+  p.game.choosePilot(PLAYER_1, 'computer');
   p.game.setTarget();
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
@@ -87,7 +88,7 @@ test('the target goes when the computer flies for player 1', async () => {
 
 test('a click on Computer takes the target away', async () => {
   const p = await targetPicked();
-  p.game.choosePilot(1, 'computer');
+  p.game.choosePilot(PLAYER_2, 'computer');
   assert.deepEqual(pilots(p), ['human', 'computer']);
 });
 
@@ -146,7 +147,7 @@ test('there is no target in the gauntlet: the computer flies against the player'
 /** Online, as the host, with a target picked before. */
 async function onlineAfterTarget(): Promise<BareGame> {
   const p = await targetPicked();
-  p.game.connectOnline(muteChannel(), 0, 'ABCDE');
+  p.game.connectOnline(muteChannel(), PLAYER_1, 'ABCDE');
   return p;
 }
 
@@ -235,7 +236,7 @@ test('a duel after practising is an ordinary one', async () => {
   const p = await onTheRange(),
     { game } = p;
   game.showMenu();
-  game.choosePilot(1, 'computer');
+  game.choosePilot(PLAYER_2, 'computer');
   p.press('Enter');
   assert.equal(p.shows('practice-bar'), false);
   p.destroy(1);
@@ -248,8 +249,8 @@ async function sortedByName() {
   const p = await onTheRange(),
     { game } = p;
   game.showMenu();
-  game.setSort(0, 'name');
-  game.setFilter(0, 'marlin');
+  game.setSort(PLAYER_1, 'name');
+  game.setFilter(PLAYER_1, 'marlin');
   p.press('Enter');
   const ids = game.duelChoices({ ...game.picks[0], filter: '' }).filter((id) => id !== RANDOM_SHIP);
   return { p, game, ids, at: ids.indexOf('red_marlin') };

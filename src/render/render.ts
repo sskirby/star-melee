@@ -79,6 +79,7 @@ import { zoomed } from '../browser/screen.ts';
 import type { Box } from '../browser/element.ts';
 import { hot } from './fx/shaders.ts';
 import { sameJson } from '../config/merge-patch.ts';
+import type { ShipNumber } from '../sim/world/seats.ts';
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {
@@ -121,7 +122,7 @@ type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
 
 /** What an arrow at the edge of the screen points to: one of these. */
 interface Pointed {
-  player?: number;
+  player?: ShipNumber;
   what?: PowerUpKind;
   transport?: Color;
   wayOut?: number;
@@ -183,7 +184,7 @@ export class Renderer {
   /** The players flying from this screen: an ability refused for want of energy shows on their ships. */
   ownSeats: ReadonlySet<number> = new Set();
   /** The one whose ship stays in view, if a single player flies from this screen. */
-  followed: number | null = null;
+  followed: ShipNumber | null = null;
   /** The players that people fly (see ViewHost). */
   people: ReadonlySet<number> = new Set();
   /** Whether two or more people fly in the fight (see ViewHost). */

@@ -7,6 +7,7 @@
 import { KeyTiming } from './host-ticks.ts';
 import { drain } from '../maths/curves.ts';
 import { clamp } from '../maths/util.ts';
+import { HOST, type PlayerNumber } from '../config/players.ts';
 
 /** With no tick to play for this long, a match is stalled, rather than playing each only just in time (dropOwed). */
 const STALL_SECONDS = 0.1;
@@ -99,13 +100,13 @@ export class Pacing {
   }
 
   /** A frame of `dt` seconds begins, in a match of ticks of `step` seconds. `window`: the seconds a guest's delay goes by. Gives the seconds our page stood still for before it. */
-  begin(dt: number, step: number, me: number, window: number): number {
+  begin(dt: number, step: number, me: PlayerNumber, window: number): number {
     const clock = this.#clock,
       { asleep } = this;
     this.#began = { asleep, owed: clock.acc + this.#missed };
     // Don't bank more than this while waiting, or we'd fast-forward in a burst.
     clock.acc = Math.min(clock.acc + dt, OWED_SECONDS);
-    this.#missed = me === 0 ? 0 : Math.min(this.#missed + asleep, MISSED_SECONDS);
+    this.#missed = me === HOST ? 0 : Math.min(this.#missed + asleep, MISSED_SECONDS);
     this.asleep = 0;
     if (asleep) this.#hiccup = !this.#slept;
     this.#slept = asleep > 0;
@@ -178,7 +179,7 @@ export class Pacing {
    * the second.) If ticks still come too late now and then, we play a little slower until we have enough in hand.
    * A slow screen lets go of nothing: it cannot show smooth motion, and its keys would only reach the other side later still.
    */
-  #dropOwed(step: number, dt: number, me: number, window: number): void {
+  #dropOwed(step: number, dt: number, me: PlayerNumber, window: number): void {
     const o = this.#owed;
     // Nothing has come for a while: that is a stall, and what is owed for it is played once it ends.
     if (this.stalled > STALL_SECONDS) {
@@ -189,7 +190,7 @@ export class Pacing {
     o.seconds += dt;
     if (o.seconds < 1) return;
     this.#hurry = 0;
-    if (me >= 1) this.#takeUpSlack(step, window);
+    if (me > HOST) this.#takeUpSlack(step, window);
     const slowScreen = o.seconds > o.frames * SLOW_FRAME;
     if (!slowScreen) {
       if (o.least >= step) this.#clock.acc -= o.least;

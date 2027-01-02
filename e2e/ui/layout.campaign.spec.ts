@@ -6,6 +6,8 @@ import { expect, test, WELL_EQUIPPED } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import { showConvoy } from '../support/missions.ts';
 import { onEachDevice, open } from './layout.set-up.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
+import type { ShipNumber } from '../../src/sim/world/seats.ts';
 
 onEachDevice(({ device, look, soundOn }) => {
   /** A campaign on its map with the most on the bar over it. */
@@ -191,7 +193,9 @@ onEachDevice(({ device, look, soundOn }) => {
   const takeOverShip = (page: Page) =>
     page.evaluate(() => {
       const g = window.starMelee;
-      g.campaign.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }];
+      g.campaign.takeOvers = [
+        { player: 0 as PlayerNumber, from: 0 as ShipNumber, seat: 0 as ShipNumber, since: 0, until: 999 },
+      ];
       g.render();
     });
   /** A convoy, and nothing of the clocks before it. */

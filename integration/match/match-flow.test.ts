@@ -8,20 +8,22 @@ import { campaign, inPlanetFight } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy } from '../../unit/src/sim/arena.ts';
 import type { Point } from '../../src/sim/space/motion.ts';
+import { BOTH_PLAYERS, HOST, PLAYER_1, PLAYER_2, type PlayerNumber } from '../../src/config/players.ts';
+import { RANDOM_SHIP } from '../../src/config/reserved-ids.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
-const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => {
+const clickPilot = (p: BareGame, i: PlayerNumber, name: 'Human' | 'Computer') => {
   p.game.choosePilot(i, name === 'Human' ? 'human' : 'computer');
   p.tick();
 };
-const clickShip = (p: BareGame, i: number, id: string) => p.game.choose(i, id);
+const clickShip = (p: BareGame, i: PlayerNumber, id: string) => p.game.choose(i, id);
 
 /** The menu in this mode, with two people flying. */
 async function twoAtTheMenu(mode: 'duel' | 'melee' | 'gauntlet') {
   const p = await openGame();
   p.game.setMode(mode);
   if (mode === 'melee') p.game.seating.addSeat('player 2');
-  else clickPilot(p, 1, 'Human');
+  else clickPilot(p, PLAYER_2, 'Human');
   return p;
 }
 
@@ -200,7 +202,7 @@ test("player 2's special key makes them human", async () => {
 test('a fire key pressed while two play leaves no "ready" that starts the match once player 2 is a computer', async () => {
   const p = await bothHuman();
   p.press('KeyF');
-  clickPilot(p, 1, 'Computer');
+  clickPilot(p, PLAYER_2, 'Computer');
   assert.equal(p.game.state, 'menu');
 });
 
@@ -213,10 +215,10 @@ test('choosing who flies by key starts nothing', async () => {
 
 test('choosing who flies by click starts nothing', async () => {
   const p = await bothHuman();
-  clickPilot(p, 0, 'Computer');
-  clickPilot(p, 1, 'Computer');
+  clickPilot(p, PLAYER_1, 'Computer');
+  clickPilot(p, PLAYER_2, 'Computer');
   assert.deepEqual(humans(p), [false, false]);
-  clickPilot(p, 0, 'Human');
+  clickPilot(p, PLAYER_1, 'Human');
   assert.deepEqual(humans(p), [true, false]);
   assert.equal(p.game.state, 'menu');
 });
@@ -506,7 +508,7 @@ function shipsDrawn(game: BareGame['game'], matches: number): string[][] {
 test('Random draws different ships from match to match, and stays the pick', async () => {
   const p = await openGame(),
     { game } = p;
-  for (const i of [0, 1]) clickShip(p, i, 'random');
+  for (const i of BOTH_PLAYERS) clickShip(p, i, 'random');
   const seen = shipsDrawn(game, 12);
   // 12 draws out of 36 ships: all the same by chance once in 10^17.
   for (const ids of seen) assert.ok(new Set(ids).size > 1);
@@ -697,8 +699,8 @@ test('nobody waits for a player whose ship is lost to skip the countdown after a
   assert.ok(game.world!.time > time);
 });
 
-for (const me of [0, 1]) {
-  const alone = () => duel([me === 0, me === 1]);
+for (const me of BOTH_PLAYERS) {
+  const alone = () => duel([me === PLAYER_1, me === PLAYER_2]);
 
   test(`player ${me + 1} against the computer is counted in alone`, async () => {
     assertCountsDown(await alone(), [me]);
@@ -728,7 +730,7 @@ for (const [fight, set, players] of [
     'a melee against computers',
     (game) => {
       game.setMode('melee');
-      game.choosePilot(1, 'computer');
+      game.choosePilot(PLAYER_2, 'computer');
     },
     [0],
   ],
@@ -767,7 +769,7 @@ async function between() {
     { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
-  game.choose(0, 'talon_interceptor'); // (it fires shots)
+  game.choose(PLAYER_1, 'talon_interceptor'); // (it fires shots)
   game.startMatch({ seed: 1 });
   p.destroy(1);
   p.tick(60);
@@ -948,10 +950,16 @@ test('keys held as the window loses focus are let go', async () => {
   assert.equal(game.state, 'playing');
   p.down('KeyW');
   p.down('KeyF');
-  const { thrust, primary } = game.humanInput(0);
+  const { thrust, primary } = game.humanInput(PLAYER_1);
   assert.deepEqual({ thrust, primary }, { thrust: true, primary: true });
   p.blur();
-  assert.deepEqual(game.humanInput(0), { thrust: false, left: false, right: false, primary: false, secondary: false });
+  assert.deepEqual(game.humanInput(PLAYER_1), {
+    thrust: false,
+    left: false,
+    right: false,
+    primary: false,
+    secondary: false,
+  });
 });
 
 test('fire held between two fights still fires as the next one starts', async () => {
@@ -1141,4 +1149,15 @@ for (const [where, get, loses] of LEAVING)
   test(`leaving the page ${loses ? 'loses something' : 'loses nothing'} ${where}`, async () => {
     const { p } = await get();
     assert.equal(p.game.leavingLoses, loses);
+  });
+
+for (const [who, me, coming] of [
+  ['the host knows both ships, and has drawn for Random', HOST, 2],
+  ["a guest doesn't know which ship Random will be", PLAYER_2, 1],
+] as const)
+  test(`before an online duel ${who}`, async () => {
+    const p = await openGame();
+    p.goOnline(me);
+    p.game.choose(me, RANDOM_SHIP);
+    assert.equal(p.game.nextShips().length, coming);
   });

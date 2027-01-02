@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { useAgain } from '../../unit/src/sim/arena.ts';
 import type { Drone, Ship } from '../../src/sim/world/entities.ts';
+import { PLAYER_2 } from '../../src/config/players.ts';
 
 /** Start a duel between the first two ships. */
 const duel = ({ game }: BareGame, humans: boolean[]) =>
@@ -38,7 +39,7 @@ async function twoOneAndADraw() {
   const p = await oneAllAndADraw(),
     { game } = p;
   game.showMenu();
-  game.choose(1, game.config.ships[5].id);
+  game.choose(PLAYER_2, game.config.ships[5].id);
   game.startMatch();
   p.destroy(1);
   return p;
@@ -83,7 +84,7 @@ test("a friend in the computer's seat is someone else to play, with a score of t
   const p = await twoOneAndADraw(),
     { game } = p;
   game.showMenu();
-  game.choosePilot(1, 'human');
+  game.choosePilot(PLAYER_2, 'human');
   game.startMatch();
   p.destroy(0);
   assert.deepEqual(result(p), ['Player 2 wins!', 'Player 1 0 – 1 Player 2']);

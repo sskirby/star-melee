@@ -123,9 +123,9 @@ export function replay(fight: string, rules: Rules): string {
 
 /** Have the code in this folder play it, for no longer than it may take: a forged fight could go on for days. */
 export function playedBy(folder: string, fight: string, seconds = MOST_SECONDS): string {
-  const player = PLACES.map((place) => path.join(folder, place)).find((place) => existsSync(place));
-  if (!player) throw new Error('That release is from before fights were sent.');
-  const { status, stdout, stderr, error } = spawnSync(process.execPath, [player, '--play'], {
+  const script = PLACES.map((place) => path.join(folder, place)).find((place) => existsSync(place));
+  if (!script) throw new Error('That release is from before fights were sent.');
+  const { status, stdout, stderr, error } = spawnSync(process.execPath, [script, '--play'], {
     input: fight,
     encoding: 'utf8',
     timeout: seconds * 1000,

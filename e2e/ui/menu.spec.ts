@@ -15,6 +15,7 @@ import {
 } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import { BLUE_TEAM } from '../../src/sim/world/sides.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -568,7 +569,7 @@ test('the ship lists of two players are side by side in every mode, however long
       },
     },
   });
-  await page.evaluate(() => window.starMelee.choosePilot(1, 'human'));
+  await page.evaluate(() => window.starMelee.choosePilot(1 as PlayerNumber, 'human'));
   const tops = () => topsOf(page, '#players .player > :last-child');
   const duel = await tops();
   expect(duel[0]).toBe(duel[1]);
@@ -618,7 +619,7 @@ test('each computer player has its own skill, which reaches its pilot and is rem
   const lists = () => topsOf(page, '#players .ships');
   const before = await lists();
   expect(before[0]).toBe(before[1]);
-  await page.evaluate(() => window.starMelee.choosePilot(0, 'computer'));
+  await page.evaluate(() => window.starMelee.choosePilot(0 as PlayerNumber, 'computer'));
   expect(await lists(), 'the switch takes the place of the flight keys').toEqual(before);
   await skill(0).getByRole('button', { name: 'Hard' }).click();
   await skill(1).getByRole('button', { name: 'Normal' }).click();
@@ -672,7 +673,7 @@ test('a visit without tweaks does not forget what was picked with them', async (
   await page.evaluate((p) => localStorage.setItem('starMelee.picks', p), picks);
   await page.reload();
   await waitForGame(page);
-  await page.evaluate(() => window.starMelee.choosePilot(1, 'human'));
+  await page.evaluate(() => window.starMelee.choosePilot(1 as PlayerNumber, 'human'));
   expect(await page.evaluate(() => localStorage.getItem('starMelee.picks'))).toBe(picks);
 });
 
@@ -813,7 +814,7 @@ for (const [what, use] of [
         topOfTeam = async () => (await column(page, 1).locator('.team-list').boundingBox())!.y;
       await expect(remove).toBeVisible();
       const before = await topOfTeam();
-      await page.evaluate(() => window.starMelee.seating.removeSeat(2));
+      await page.evaluate(() => window.starMelee.seating.removeSeat(2 as PlayerNumber));
       await expect(remove).toHaveCount(0); // (as two are the fewest)
       expect(await topOfTeam()).toBe(before);
     });

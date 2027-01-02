@@ -8,16 +8,17 @@ import { makeShip } from '../ship/new-ship.ts';
 import { dropFriends } from '../drone/drone.ts';
 import { everyCargo } from '../claw/cargo.ts';
 import type { Side } from '../world/sides.ts';
+import { shipNumber, type ShipNumber } from '../world/seats.ts';
 
 /** The colour of the flash. */
 const COLOR = '#ffd27a';
 
 /** The seat for one that comes over to this side, while nobody has it. */
-export const turncoatSeat = (world: World, side: Side): number =>
-  world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
+export const turncoatSeat = (world: World, side: Side): ShipNumber =>
+  shipNumber(world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat));
 
 /** This ship fights for the other side from now on, whose `seat` it takes. */
-export function turnCoat(world: World, s: Ship, seat: number): void {
+export function turnCoat(world: World, s: Ship, seat: ShipNumber): void {
   const { player: was, x, y } = s;
   const gone = leftBehind(world, s);
   // It lets go of everything but the asteroids on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)

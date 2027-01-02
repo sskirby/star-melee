@@ -13,6 +13,7 @@ import { NetLink } from '../../src/online/net.ts';
 import { PROTOCOL_VERSION, type NetMessage, type StartInfo } from '../../src/online/protocol.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { NotedStep } from '../../src/online/online-log.ts';
+import type { PlayerNumber } from '../../src/config/players.ts';
 
 NetLink.prototype.load = async function (this: NetLink) {
   this.onStage('library');
@@ -167,8 +168,8 @@ export function start({ config: { ships, net } }: Game): StartInfo {
   };
 }
 
-/** This player in an online game (as 0 the host, 1 the guest, 2 a spectator), and the other end of the connection. */
-export function connected(p: BareGame, me: number, code = 'ABCDEF') {
+/** This player in an online game (as HOST, as PLAYER_2, who is the guest, or as SPECTATOR), and the other end of the connection. */
+export function connected(p: BareGame, me: PlayerNumber, code = 'ABCDEF') {
   const [link, other] = connection();
   p.game.connectOnline(link, me, code);
   return {

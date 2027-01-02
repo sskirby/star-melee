@@ -17,6 +17,7 @@ import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { fight, beside, atGate, towedByEnemy } from './tug.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
 import { NO_SIDE, OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../../src/sim/world/seats.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -218,7 +219,7 @@ function aboutToComeIn() {
       [B, A, B],
     ],
   });
-  const incoming = () => w.gates.find((g) => g.player === 2 && !g.goal);
+  const incoming = () => w.gates.find((g) => g.player === shipNumber(2) && !g.goal);
   lose(w, 2);
   while (!incoming()) w.step();
   incoming()!.t = 1e-6;

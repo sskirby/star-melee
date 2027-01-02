@@ -15,6 +15,8 @@ import type { FakeGame } from './fakes/game.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { onNextStep, whereShipsAre } from './steps.set-up.ts';
 import { keys } from './host-ticks.set-up.ts';
+import { shipNumber, type ShipNumber } from '../../../src/sim/world/seats.ts';
+import { PLAYER_2 } from '../../../src/config/players.ts';
 
 const WAY = 0.075; // seconds one way
 
@@ -492,13 +494,13 @@ const stepOf = (w: Fight) => Math.round(w.time / w.dt);
 test("a ship that comes through its gate somewhere else than the guest foresaw is heard once, and another player's as well", async () => {
   const { r, ahead } = await flying(),
     arrivals = events(r.guest, 'gate');
-  const arrival = (player: number, x: number) => ({ type: 'gate', player, x, y: 0 }) as const;
-  onNextStep(ahead.world, (w) => w.emit(arrival(0, 0)));
+  const arrival = (player: ShipNumber, x: number) => ({ type: 'gate', player, x, y: 0 }) as const;
+  onNextStep(ahead.world, (w) => w.emit(arrival(shipNumber(0), 0)));
   r.play(1 / 30, 60, WAY);
   assert.equal(arrivals.length, 1);
-  ahead.confirmed(arrival(1, 0));
+  ahead.confirmed(arrival(shipNumber(1), 0));
   assert.equal(arrivals.length, 2);
-  ahead.confirmed(arrival(0, 900));
+  ahead.confirmed(arrival(shipNumber(0), 900));
   assert.equal(arrivals.length, 2);
 });
 
@@ -663,7 +665,7 @@ test("a shot that ran out in silence in the guest's guess is heard after all if 
 
 /** For Room.play: the guest's page stands still from `from` seconds on, for `long` seconds. */
 const guestStandsStill = (from: number, long: number) => (at: number, player: number) =>
-  player === 1 && at > from && at < from + long;
+  player === PLAYER_2 && at > from && at < from + long;
 
 test("what happened while the guest's page stood still is shown all the same", async () => {
   for (const still of [0.3, 0.6]) {

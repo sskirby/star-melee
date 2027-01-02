@@ -32,6 +32,7 @@ import type { Drone, Hazard } from '../../../src/sim/world/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../../../src/config/types.ts';
 import type { Voice } from '../../../src/config/sound-recipe.ts';
 import { OURS } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const { sound: shipped } = loadConfig(readJson);
 
@@ -115,7 +116,7 @@ test('each kind of event plays its sound', () => {
       [{ type: 'powerUp', phase: 'gone', ...at }, ['fizzle']],
       [{ type: 'powerUp', phase: 'taken', ...ship }, ['powerUpTake']],
     ],
-    gate: [[{ type: 'gate', player: 0, x: 0, y: 0 }, ['gateArrive']]],
+    gate: [[{ type: 'gate', player: shipNumber(0), x: 0, y: 0 }, ['gateArrive']]],
     dock: [[{ type: 'dock', crew: 1, ...ship }, ['heal']]],
     transform: [[{ type: 'transform', mode: 1, ...ship }, []]], // heard through the ability that did it
     spool: [[{ type: 'spool', time: 1, ...ship }, []]],

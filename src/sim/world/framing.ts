@@ -13,6 +13,7 @@ import { clamp } from '../../maths/util.ts';
 import type { Arena } from '../space/arena.ts';
 import type { Point } from '../space/motion.ts';
 import type { World } from './world.ts';
+import type { ShipNumber } from './seats.ts';
 
 /**
  * A box on the arena: the middle of the ships in it, its full height, how far off that middle its centre is
@@ -440,7 +441,7 @@ function shiftToShow(arena: Arena, all: Point, own: Point, room: Point, at: Poin
 export const isCrowd = (world: Pick<World, 'ships'>): boolean => world.ships.length > 2;
 
 /** What the camera of whoever flies for `seat` stays with: their ship while the camera has it in view (framed), or the gate their next one comes through. */
-export function followedBy(world: FramedWorld, seat: number): Framed | undefined {
+export function followedBy(world: FramedWorld, seat: ShipNumber): Framed | undefined {
   const ship = world.ships.find((s) => s.player === seat),
     gate = world.gates.find((g) => g.player === seat && g.t > 0 && !g.exit);
   return framed(world).find((f) => f.id === ship?.id || f.id === gate?.id);

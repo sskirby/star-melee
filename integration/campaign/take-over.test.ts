@@ -26,6 +26,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import type { Controller } from '../../src/match/match-flow.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { OURS } from '../../src/sim/world/sides.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
@@ -224,7 +225,7 @@ test('with two flying, the fight shows which ship is whose', async () => {
   const { p } = await fight();
   p.assertSays('hud', 'P1', 'Starwing Brawler', 'P2', 'Chrome Raider', 'Wing 3');
   assert.deepEqual(
-    [0, 1, 2].map((i) => p.game.playerName(i)),
+    [0, 1, 2].map((i) => p.game.playerName(shipNumber(i))),
     ['Player 1', 'Player 2', 'Wing 3'],
   );
 });
@@ -309,7 +310,7 @@ test('who loses a ship gets the next of the reserve, as ever', async () => {
 for (const who of ['one', 'two'] as const) {
   const flying = `(${who} flying)`,
     seat = who === 'two' ? 'P2' : 'P1',
-    lost = who === 'two' ? 1 : 0;
+    lost = shipNumber(who === 'two' ? 1 : 0);
 
   /** The player's ship has just been lost, with none in reserve. The crew's ships are in danger until `safe` is called. */
   const shipLost = async (t: TestContext) => {
@@ -390,7 +391,7 @@ for (const who of ['one', 'two'] as const) {
 
   test(`a ship that was taken over is named after the player, and the lost one as a wing ${flying}`, async (t) => {
     const { p } = await flyingIt(t);
-    assert.equal(p.game.playerName(2), who === 'two' ? 'Player 2' : 'You');
+    assert.equal(p.game.playerName(shipNumber(2)), who === 'two' ? 'Player 2' : 'You');
     assert.equal(p.game.playerName(lost), `Wing ${lost + 1}`);
   });
 }
@@ -505,7 +506,7 @@ test('the ark helps the ship that the player flies now', async (t) => {
   noneInDanger(t);
   const { p, world } = await fight({ who: 'one' });
   loseShipForTheThird(world);
-  p.tickUntil(() => p.game.playersHere()[0] === 2, 300);
+  p.tickUntil(() => p.game.playersHere()[0] === shipNumber(2), 300);
   p.tick(5);
   sendForCrate(p);
   assertCrateByTheThird(world);
@@ -524,7 +525,7 @@ test('a replay of a fight with a take-over goes as the fight did, also after a j
   const { p, world } = await fight({ who: 'one' }),
     { left, thrust, primary } = p.game.config.controls.players[0];
   loseShipForTheThird(world);
-  p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
+  p.tickUntil(() => p.game.playersHere()[0] === shipNumber(2), 600);
   sendForCrate(p); // (for the ship that they fly now)
   for (const key of [left, thrust, primary]) p.holdFor(key, 40);
   p.tick(120);
@@ -538,9 +539,9 @@ test('a replay of a fight with a take-over goes as the fight did, also after a j
 /** The start of the replay of a fight in which player 1 lost their ship, took over the third, and later won. `names`: what each ship's player is called now. */
 async function replayOfTakeOver() {
   const { p, world } = await fight({ who: 'one' }),
-    names = () => [0, 1, 2].map((i) => p.game.playerName(i));
+    names = () => [0, 1, 2].map((i) => p.game.playerName(shipNumber(i)));
   loseShipForTheThird(world);
-  p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
+  p.tickUntil(() => p.game.playersHere()[0] === shipNumber(2), 600);
   p.tick(300);
   p.strike(...theirSeats(p));
   p.tickUntil(() => p.game.state === 'over', 600);
@@ -602,7 +603,10 @@ test('a player who takes over a ship plays from its seat', async (t) => {
 
 test('with the players in other seats, each keeps their own name at the pointer, and touch stays with player 1', async (t) => {
   const { game } = await otherSeats(t);
-  assert.deepEqual([game.hud.pointerName(2), game.hud.pointerName(1), game.touchPlayer()], ['P1', 'P2', 0]);
+  assert.deepEqual(
+    [game.hud.pointerName(shipNumber(2)), game.hud.pointerName(shipNumber(1)), game.touchPlayer()],
+    ['P1', 'P2', 0],
+  );
 });
 
 test('the crowd of the fight knows which seats have people after a take-over', async (t) => {
@@ -667,7 +671,10 @@ test('the camera stays with the new ship if the drawing detail changes while the
   const { p, renderer } = await watchingNext(t);
   p.game.changeSetting('detail', 'low');
   assert.ok(
-    renderer.followed === 2 && renderer.ownSeats.has(2) && renderer.people.has(2) && renderer.pointedOut!.has(2),
+    renderer.followed === shipNumber(2) &&
+      renderer.ownSeats.has(2) &&
+      renderer.people.has(2) &&
+      renderer.pointedOut!.has(2),
   );
 });
 
@@ -685,7 +692,7 @@ test('nobody takes over anything once the fight is decided', async (t) => {
   assert.ok(world.endTimer !== null);
   safe();
   p.tick(2);
-  assert.ok(!p.shows('taking-over') && p.game.playersHere()[0] === 0);
+  assert.ok(!p.shows('taking-over') && p.game.playersHere()[0] === shipNumber(0));
 });
 
 /** Player 2 has lost their ship and waits for one of the crew's. `holds` is what the sound is told to hold from here on. */

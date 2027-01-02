@@ -11,6 +11,7 @@ import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
 import { fight, towedByEnemy } from '../sim/missions/tug.set-up.ts';
 import { otherSide, OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -295,7 +296,15 @@ test('a computer fetches the wreck when a person who is nearer flies past it', (
 test('a computer leaves the wreck to a person who flies there slowly, with limpets on their hull', () => {
   const { partner, flies, fetches } = partnerNearer(500),
     does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
-  partner.limpets = Array.from({ length: 5 }, (_, id) => ({ id, does, x: 0, y: 0, r: 8, player: 2, hull: '#ffffff' }));
+  partner.limpets = Array.from({ length: 5 }, (_, id) => ({
+    id,
+    does,
+    x: 0,
+    y: 0,
+    r: 8,
+    player: shipNumber(2),
+    hull: '#ffffff',
+  }));
   flies(0.25);
   assert.equal(fetches(), false);
 });

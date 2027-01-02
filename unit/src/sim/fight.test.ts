@@ -33,6 +33,7 @@ import { radians } from '../../../src/maths/angles.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { NO_SIDE, ownSide, sideNumber } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -87,7 +88,7 @@ test('crew reaching zero destroys the ship and ends the match', () => {
   assert.equal(w.ships[1].alive, false);
   run(w, game.match.endDelay + 0.5, []);
   assert.equal(w.over, true);
-  assert.equal(w.winner, ownSide(0));
+  assert.equal(w.winner, ownSide(shipNumber(0)));
 });
 
 /** Destroys player 1's ship at once and player 2's `later` seconds after (null = never), and steps until the match ends. */
@@ -579,7 +580,7 @@ function boardings(first: 0 | 1) {
   /** This one is on the enemy's hull, about to kill one more of its crew. */
   const board = (d: Drone) =>
     Object.assign(d, {
-      attached: w.ships[1 - d.owner.player],
+      attached: w.ships.find((s) => s !== d.owner),
       offX: 0,
       offY: 30,
       acc: 1 - (d.ab.crewPerSecond * w.dt) / 2,
@@ -736,7 +737,7 @@ test('a teleport behind an enemy that cloaks in the step it finishes still finds
     byId('fold_navigator'),
     byId('kharr_raptor'),
     [{}, { secondary: true }],
-    (s, w) => Math.round(w.arena.distance(s, w.ships[1 - s.player])),
+    (s, w) => Math.round(w.arena.distance(s, w.ships.find((other) => other !== s)!)),
     (a, _, w) => {
       const ab = ability(a.cfg, 'secondary', 'teleport');
       a.spool = { ab, t: w.dt / 2 }; // it finishes in this step
@@ -788,7 +789,7 @@ test('a ship that dies after the match is over does not change who won', () => {
   run(w, game.match.endDelay + 0.1);
   destroy(w, w.ships[1]);
   run(w, game.match.endDelay + 0.1);
-  assert.equal(w.winner, ownSide(1));
+  assert.equal(w.winner, ownSide(shipNumber(1)));
 });
 
 test('a ramming prow deals its ram damage and takes none', () => {

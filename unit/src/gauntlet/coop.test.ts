@@ -7,6 +7,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { inALine, readJson, shipById } from '../../support/helpers.ts';
 import type { GauntletConfig, Skill } from '../../../src/config/types.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { BOTH_PLAYERS, PLAYER_1, PLAYER_2, type PlayerNumber } from '../../../src/config/players.ts';
 
 const config = inALine(loadConfig(readJson)),
   { ships, gauntlet } = config;
@@ -17,10 +18,10 @@ const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, t
   new CoopRun(pair, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
 /** Both take the offers at these places. */
 const take = (run: CoopRun, a = 0, b = 0) => {
-  run.pick(0, a);
-  return run.pick(1, b);
+  run.pick(PLAYER_1, a);
+  return run.pick(PLAYER_2, b);
 };
-const names = (run: CoopRun, i: number) => run.offers(i).map((o) => ('repair' in o ? 'repair' : o.upgrade.id));
+const names = (run: CoopRun, i: PlayerNumber) => run.offers(i).map((o) => ('repair' in o ? 'repair' : o.upgrade.id));
 
 test("each fight brings two ships with scores in the range of a run for one, none twice, and neither player's own", () => {
   for (let seed = 0; seed < 30; seed++) {
@@ -187,34 +188,34 @@ function choosing() {
 /** Both have picked, player 2 after changing their mind, so what they took counts. `second`: player 2's last pick. */
 function bothPicked() {
   const run = choosing(),
-    second = names(run, 1)[2];
-  run.pick(1, 0);
-  run.pick(1, 2);
-  assert.equal(run.pick(0, 0), true, 'the second pick starts the fight');
+    second = names(run, PLAYER_2)[2];
+  run.pick(PLAYER_2, 0);
+  run.pick(PLAYER_2, 2);
+  assert.equal(run.pick(PLAYER_1, 0), true, 'the second pick starts the fight');
   return { run, second };
 }
 
 test('the two are not offered the same', () => {
   const run = choosing();
-  assert.notDeepEqual(names(run, 0), names(run, 1));
+  assert.notDeepEqual(names(run, PLAYER_1), names(run, PLAYER_2));
 });
 
 test('the fight waits for both to pick', () => {
   const run = choosing();
-  assert.equal(run.pick(0, 1), false);
+  assert.equal(run.pick(PLAYER_1, 1), false);
   assert.deepEqual(run.picked, [1, null]);
 });
 
 test('an offer picked again is taken back', () => {
   const run = choosing();
-  run.pick(0, 1);
-  assert.equal(run.pick(0, 1), false);
+  run.pick(PLAYER_1, 1);
+  assert.equal(run.pick(PLAYER_1, 1), false);
   assert.deepEqual(run.picked, [null, null]);
 });
 
 test('an offer that is not there cannot be picked', () => {
   const run = choosing();
-  assert.equal(run.pick(1, 9), false);
+  assert.equal(run.pick(PLAYER_2, 9), false);
   assert.deepEqual(run.picked, [null, null]);
 });
 
@@ -226,7 +227,7 @@ test('once both have picked, each gets what they picked last', () => {
 
 test('should the next fight fail to start, both can only say again that they are ready', () => {
   const { run } = bothPicked();
-  assert.deepEqual([names(run, 0), names(run, 1)], [['repair'], ['repair']]);
+  assert.deepEqual([names(run, PLAYER_1), names(run, PLAYER_2)], [['repair'], ['repair']]);
   assert.equal(take(run), true);
   assert.equal(run.runs[0].repairs, 1, 'nothing more is repaired');
 });
@@ -236,7 +237,7 @@ test('each is offered their own signature, and the special of their ship of the 
     beaten = run.fight.ships;
   run.finishFight([20, 12]);
   assert.deepEqual(
-    [0, 1].map((i) => names(run, i).filter((id) => id !== 'repair')),
+    BOTH_PLAYERS.map((i) => names(run, i).filter((id) => id !== 'repair')),
     [
       [`signature:${concord.id}`, `graft:${beaten[0].id}`],
       [`signature:${talon.id}`, `graft:${beaten[1].id}`],
@@ -247,8 +248,8 @@ test('each is offered their own signature, and the special of their ship of the 
 test('the computer that flies for a player never takes a graft for them', () => {
   const run = start({ signature: 0, graft: 1, upgrades: [] }, 6);
   run.finishFight([20, 12]);
-  assert.ok(names(run, 1)[1].startsWith('graft:'));
-  assert.equal(run.computersPick(1), 0);
+  assert.ok(names(run, PLAYER_2)[1].startsWith('graft:'));
+  assert.equal(run.computersPick(PLAYER_2), 0);
 });
 
 /** All that a run with this seed shows, played through in one way. */
@@ -261,8 +262,8 @@ function playedThrough(seed: number): unknown[] {
     told.push(
       fight.ships.map((s) => s.id),
       fight.seed,
-      names(run, 0),
-      names(run, 1),
+      names(run, PLAYER_1),
+      names(run, PLAYER_2),
       run.points,
     );
     if (!run.over) take(run, 1, 1);
@@ -368,7 +369,10 @@ test('a wingman changes nothing of who comes, or of what is offered', () => {
   const [alone, together] = [withWingman(), start()];
   assert.deepEqual(alone.fight.ships, together.fight.ships);
   for (const run of [alone, together]) run.finishFight([7, 5]);
-  assert.deepEqual([names(alone, 0), names(alone, 1)], [names(together, 0), names(together, 1)]);
+  assert.deepEqual(
+    [names(alone, PLAYER_1), names(alone, PLAYER_2)],
+    [names(together, PLAYER_1), names(together, PLAYER_2)],
+  );
 });
 
 test('the best runs say how well the wingman flew', () => {

@@ -18,6 +18,7 @@ import {
   storeCampaign,
 } from '../support/campaign-game.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
 
 /** A campaign that was set off on from the menu, and left for the menu again. */
 async function backOnTheMenu(): Promise<BareGame> {
@@ -220,7 +221,7 @@ async function online() {
   const { p } = await campaign(),
     { game } = p;
   game.showMenu();
-  game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
+  game.connectOnline({ send() {}, close() {} } as unknown as NetLink, PLAYER_1, 'TEST');
   return { p, game };
 }
 

@@ -9,7 +9,7 @@ import { othersName } from './kit/between-ui.tsx';
 import { RunLine } from '../gauntlet/ui/gauntlet-between.tsx';
 import { energyPrice, SLOTS } from '../config/abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from '../melee/ui/melee-ui.tsx';
-import { isGuest } from '../sim/world/seats.ts';
+import { isGuest, type ShipNumber, shipNumber, shipOf } from '../sim/world/seats.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
 import { abilityName, practiceName } from './hud.ts';
 import { cx, playerColor } from './kit/ui-kit.tsx';
@@ -17,23 +17,23 @@ import type { Game } from '../app/main.ts';
 import type { Color, PlayerKeys, ShipConfig, Slot } from '../config/types.ts';
 
 type GameProps = { g: Game };
-type PlayerProps = { g: Game; i: number };
+type PlayerProps = { g: Game; i: ShipNumber };
 
 /** The labels of the keys that do `action` for player i's ship. Online, either set of keys flies your own ship; offline, each player has their own. */
-export function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
+export function keysFor(g: Game, i: ShipNumber, action: keyof PlayerKeys): string[] {
   const { players } = g.config.controls;
   const codes = (g.online ? players : [players[g.playerAt(i)]]).map((k) => k[action]).filter((c): c is string => !!c);
   return [...new Set(codes)].map(keyLabel);
 }
 
 /** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
-export function playerTag(g: Game, i: number) {
+export function playerTag(g: Game, i: ShipNumber) {
   const seat = g.fightCrowd?.[i];
   if (seat) return crowdTag(g, seat, i);
   const c = g.controllers[i];
   if (c && 'ai' in c) return ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})`;
   if (!g.online || g.spectating) return '';
-  return i === g.online.me ? ' (you)' : ' (online)';
+  return i === shipOf(g.online.me) ? ' (you)' : ' (online)';
 }
 
 /** The tag of a player in a melee's crowd. */
@@ -65,7 +65,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
       )}
       hidden={hidden}
     >
-      {[0, 1].map((i) => {
+      {[0, 1].map(shipNumber).map((i) => {
         const ship = g.world?.ships[i];
         const tag = ship ? playerTag(g, i) : '';
         return (
@@ -105,10 +105,10 @@ const besideArk = (g: Game) =>
   'phone:[--least:130px] phone:[--widest:max(130px,min(calc(50*var(--vw))-10rem,11rem))]';
 
 /** The boxes of a melee: those of whoever flies from this screen as in a duel, the others small under one another on the right. A spectator has two small ones on each side. */
-function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
+function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: ShipNumber[] }) {
   const own = g.playersHere(),
     [left, right] = sidesOfHud(g, own);
-  const box = (i: number, nth: number, { onRight }: { onRight: boolean }) => (
+  const box = (i: ShipNumber, nth: number, { onRight }: { onRight: boolean }) => (
     <CrowdPanel
       key={i}
       g={g}

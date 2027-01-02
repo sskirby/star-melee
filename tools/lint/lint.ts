@@ -3,7 +3,8 @@
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
 // aren't named after a file. And files that are too long, words that have given way to another (tools/lint/retired-words.ts),
-// functions above their only caller (tools/lint/callers-first.ts), a bare true or false among arguments (tools/lint/bare-flags.ts), and what Biome's linter finds (tools/lint/biome.ts).
+// functions above their only caller (tools/lint/callers-first.ts), a bare true or false among arguments (tools/lint/bare-flags.ts),
+// a side or a player compared with a bare number (tools/lint/bare-numbers.ts), and what Biome's linter finds (tools/lint/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint/lint.ts                  # everything
@@ -29,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
 import { bareFlagsIn } from './bare-flags.ts';
+import { bareNumbersIn } from './bare-numbers.ts';
 import { biomeFaults } from './biome.ts';
 import { earlySteps, withStepsMoved } from './callers-first.ts';
 import { retiredWordsIn } from './retired-words.ts';
@@ -125,6 +127,7 @@ export const RULES = {
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
   'bare-flag': 'say what it means: a named option, or two functions',
+  'bare-number': 'write the name of the side or the player (src/sim/world/sides.ts, src/config/players.ts)',
   'callers-first': 'put it below its only caller, so that the file reads from the top down',
   'retired-word': 'write the word that took its place (.claude/rules/words.md)',
   color:
@@ -346,6 +349,7 @@ export function lint(file: string, source: string, colors: Map<string, string>):
         ? [
             ...earlyStepFindings(file, program),
             ...bareFlagFindings(file, program),
+            ...bareNumberFindings(file, program),
             ...retiredWordFindings(file, program, comments),
           ]
         : []),
@@ -785,6 +789,12 @@ function earlyStepFindings(file: string, program: Node): Finding[] {
 function bareFlagFindings(file: string, program: Node): Finding[] {
   if (TESTS.test(file) || LEFT_ALONE.includes(file)) return [];
   return bareFlagsIn(nodesOf(program)).map((flag) => ({ rule: 'bare-flag', ...flag }));
+}
+
+/** In a browser test some of it runs inside the page, where the names aren't. */
+function bareNumberFindings(file: string, program: Node): Finding[] {
+  if (BROWSER_TESTS.test(file) || LEFT_ALONE.includes(file)) return [];
+  return bareNumbersIn(file, nodesOf(program)).map((number) => ({ rule: 'bare-number', ...number }));
 }
 
 /** Comments that let something be aren't looked at, as their reason may have to say the word. */

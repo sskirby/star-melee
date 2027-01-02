@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
 import { TweakStore } from '../../src/config/tweaks.ts';
+import { PLAYER_2 } from '../../src/config/players.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 
@@ -34,7 +35,7 @@ test('a copied ship is picked for player 1 once the page has loaded afresh', asy
 test('the rest of the menu stays as it was', async () => {
   const p = await openGame();
   p.game.picks[0].skill = 'hard';
-  p.game.choose(1, 'dominion_wedge');
+  p.game.choose(PLAYER_2, 'dominion_wedge');
   const { players, ...rest } = keptChoices(p);
   saveCopy(p);
   const after = keptChoices(p);

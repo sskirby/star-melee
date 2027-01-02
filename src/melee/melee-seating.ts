@@ -23,6 +23,7 @@ import { teamFits } from '../fight-setup/teams.ts';
 import type { Config, PlayerKeys, ShipConfig } from '../config/types.ts';
 import type { Mode } from '../config/modes.ts';
 import type { Keyboard } from '../settings/input.ts';
+import { HOST, PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber } from '../config/players.ts';
 
 /** The most players of a melee. */
 export const MELEE_SEATS = 4;
@@ -58,7 +59,8 @@ export interface MeleeChoices {
 
 /** The online game that a melee may be set up in. What each of these is: OnlineSession (src/online/online.ts). */
 export interface SeatingRoom {
-  readonly me: number;
+  readonly me: PlayerNumber;
+  readonly isHost: boolean;
   readonly watching: boolean;
   readonly melee: { addComputer(): void; removeComputer(i: number): void } | null;
   askMode(mode: Mode, melee?: { sides?: MeleeSides; mission?: MissionChoice; goal?: GoalChoice }): void;
@@ -75,9 +77,9 @@ export interface SeatingMenu {
   readonly localChoices: MeleeChoices;
   readonly keys: Pick<Keyboard, 'consume' | 'consumeRepeating'>;
   readonly touchOnly: boolean;
-  firstChoice(i: number): Omit<PlayerPick, 'team' | 'filter'>;
+  firstChoice(i: PlayerNumber): Omit<PlayerPick, 'team' | 'filter'>;
   shipById(id: string): ShipConfig | undefined;
-  mayPick(i: number): boolean;
+  mayPick(i: PlayerNumber): boolean;
   readonly mayPickMode: boolean;
   pickChanged(pick: PlayerPick): void;
   rememberChoices(): void;
@@ -115,7 +117,7 @@ export class MeleeSeating {
   /** The room that we are in as a guest: what is shared there is its host's to change, so we ask. */
   private get hostToAsk(): SeatingRoom | null {
     const { online } = this.game;
-    return online && online.me !== 0 ? online : null;
+    return online && !online.isHost ? online : null;
   }
 
   // ---------------------------------------------------------------- what is kept, and put back
@@ -169,12 +171,12 @@ export class MeleeSeating {
   }
 
   /** Playing online begins, as player `me`: the seats are the room's from now on. Those of this keyboard are kept for `bringBack`, unless it is another room after one. */
-  goOnline(me: number): void {
+  goOnline(me: PlayerNumber): void {
     if (!this.game.online) this.seatsHere = { crowd: this.crowd, fleets: this.fleets, lastFleets: this.lastFleets };
     this.lastFleets = {};
     this.crowd = [];
     this.fleets = [];
-    if (me !== 0) this.sides = 'free'; // (the host says)
+    if (me !== HOST) this.sides = 'free'; // (the host says)
   }
 
   /** ...and is over. */
@@ -200,7 +202,7 @@ export class MeleeSeating {
   }
 
   /** The ships that player i brings to the next match, with their partners if they have any. */
-  fleetOf(i: number): Fleet {
+  fleetOf(i: PlayerNumber): Fleet {
     const pick = this.game.picks[i];
     return (this.inTeams && this.fleets[pick.side!]) || pick;
   }
@@ -284,7 +286,7 @@ export class MeleeSeating {
   // ---------------------------------------------------------------- what this browser may change
 
   /** Whether it is this browser's to say which of player i's ships stay when they roll a new team (as MatchFlow.mayPick): that is only for a player, not for the computers of a melee. */
-  mayKeep(i: number): boolean {
+  mayKeep(i: PlayerNumber): boolean {
     return this.game.online ? i === this.game.online.me : this.game.picks[i].human;
   }
 
@@ -296,7 +298,7 @@ export class MeleeSeating {
   /** Whether this side's ships are this browser's to roll: online its own side's, and the host's also those of a team of computers... */
   mayRoll(side: Side): boolean {
     const o = this.game.online;
-    return !o || (!o.watching && (this.crowd[o.me]?.side === side || (o.me === 0 && !this.hasPeople(side))));
+    return !o || (!o.watching && (this.crowd[o.me]?.side === side || (o.isHost && !this.hasPeople(side))));
   }
 
   /** ...or to keep: only for people, as with a computer's in a melee without teams. */
@@ -309,13 +311,13 @@ export class MeleeSeating {
   }
 
   /** Whether player i's side is this browser's to change, as mayPick, and there is someone left for the team they would leave. */
-  maySwitchSide(i: number): boolean {
+  maySwitchSide(i: PlayerNumber): boolean {
     return this.game.mayPick(i) && !this.inMission && sideSizes(this.crowd)[this.crowd[i].side!] > 1;
   }
 
   // ---------------------------------------------------------------- budgets
 
-  stepBudget(i: number, dir: number): void {
+  stepBudget(i: PlayerNumber, dir: number): void {
     if (!this.mayBudget) return;
     if (this.changeBudget(this.game.picks[i], dir)) this.game.pickChanged(this.game.picks[i]);
   }
@@ -382,7 +384,7 @@ export class MeleeSeating {
   }
 
   /** Player i goes over to the other team. */
-  switchSide(i: number): void {
+  switchSide(i: PlayerNumber): void {
     if (!this.inTeams || !this.crowd[i] || !this.maySwitchSide(i)) return;
     if (this.hostToAsk) {
       this.hostToAsk.askFleet('switch');
@@ -401,7 +403,7 @@ export class MeleeSeating {
     toggleKept(this.fleets[side], at, keep);
     this.fleetsChanged();
   }
-  changeSide(i: number): void {
+  changeSide(i: PlayerNumber): void {
     const pick = this.crowd[i];
     if (this.inMission || sideSizes(this.crowd)[pick.side!] < 2) return;
     pick.side = otherSide(pick.side!);
@@ -466,7 +468,7 @@ export class MeleeSeating {
 
   // ---------------------------------------------------------------- a player's own ships
 
-  reroll(i: number): void {
+  reroll(i: PlayerNumber): void {
     if (!this.game.mayPick(i)) return;
     this.rerollPick(this.game.picks[i]);
     this.game.pickChanged(this.game.picks[i]);
@@ -494,7 +496,7 @@ export class MeleeSeating {
   }
 
   /** Keep the ship at place `at` of player i's team when a new one is rolled, or let go of it again. */
-  toggleKeep(i: number, at: number): void {
+  toggleKeep(i: PlayerNumber, at: number): void {
     if (!this.mayKeep(i)) return;
     const pick = this.game.picks[i];
     if (!(at in pick.team)) return;
@@ -511,7 +513,7 @@ export class MeleeSeating {
   ): PlayerPick {
     const human = pilot === 'human';
     const pick: PlayerPick = {
-      ...this.game.firstChoice(human ? 0 : 1),
+      ...this.game.firstChoice(human ? PLAYER_1 : PLAYER_2),
       human,
       skill,
       side,
@@ -529,7 +531,10 @@ export class MeleeSeating {
     const seats: Partial<SeatChoice>[] = (this.game.localChoices.crowd ?? [{}, {}, {}]).slice(0, MELEE_SEATS);
     while (seats.length < (this.sides === 'pve' ? 1 : LEAST_SEATS)) seats.push({});
     this.crowd = seats.map((seat, i) =>
-      this.newcomer(i === 0 || (i === 1 && !!seat.human && !this.game.touchOnly) ? 'human' : 'computer', seat),
+      this.newcomer(
+        i === PLAYER_1 || (i === PLAYER_2 && !!seat.human && !this.game.touchOnly) ? 'human' : 'computer',
+        seat,
+      ),
     );
     if (this.sides === 'pve') for (const p of this.crowd) p.sideBefore = p.side;
   }
@@ -553,13 +558,13 @@ export class MeleeSeating {
   }
 
   /** Whether seat i is this browser's to empty: online a computer's, by the host, and offline any but player 1's, as long as two are left. */
-  mayRemoveSeat(i: number): boolean {
+  mayRemoveSeat(i: PlayerNumber): boolean {
     return this.game.online
-      ? this.game.online.me === 0 && !this.crowd[i].human
-      : i > 0 && this.crowd.length > this.leastSeats;
+      ? this.game.online.isHost && !this.crowd[i].human
+      : i !== PLAYER_1 && this.crowd.length > this.leastSeats;
   }
 
-  removeSeat(i: number): void {
+  removeSeat(i: PlayerNumber): void {
     if (this.game.mode !== 'melee' || !this.crowd[i] || !this.mayRemoveSeat(i)) return;
     if (this.game.online) {
       this.game.online.melee?.removeComputer(i);
@@ -579,7 +584,7 @@ export class MeleeSeating {
 
   /** The row of a player's column that their keys are on in a melee: 0 the budget, 1 the first ship, ... */
   teamRow(pick: PlayerPick): number {
-    return Math.min(pick.row ?? 1, this.fleetOf(this.game.picks.indexOf(pick)).team.length);
+    return Math.min(pick.row ?? 1, this.fleetOf(playerNumber(this.game.picks.indexOf(pick))).team.length);
   }
 
   /** The first row that they can be on: a budget that isn't theirs to change is passed over. */
@@ -601,13 +606,13 @@ export class MeleeSeating {
     const { keys, picks } = this.game;
     if (keys.consumeRepeating(k.thrust)) {
       const atTop = this.teamRow(pick) <= this.firstRow;
-      this.moveRow(pick, atTop && !k.down ? this.fleetOf(picks.indexOf(pick)).team.length : -1);
+      this.moveRow(pick, atTop && !k.down ? this.fleetOf(playerNumber(picks.indexOf(pick))).team.length : -1);
     }
     if (keys.consumeRepeating(k.down)) this.moveRow(pick, 1);
   }
 
   private moveRow(pick: PlayerPick, by: number): void {
-    const last = this.fleetOf(this.game.picks.indexOf(pick)).team.length,
+    const last = this.fleetOf(playerNumber(this.game.picks.indexOf(pick))).team.length,
       before = this.teamRow(pick),
       row = Math.max(this.firstRow, Math.min(last, before + by));
     if (row === before) return;
@@ -649,6 +654,6 @@ export class MeleeSeating {
 
   private keepByKey(pick: PlayerPick, at: number): void {
     if (this.inTeams) this.toggleKeepIn(pick.side!, at);
-    else this.toggleKeep(this.game.picks.indexOf(pick), at);
+    else this.toggleKeep(playerNumber(this.game.picks.indexOf(pick)), at);
   }
 }

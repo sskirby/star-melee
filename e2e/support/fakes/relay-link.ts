@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../../../src/online/net.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
+import type { PlayerNumber } from '../../../src/config/players.ts';
 
 /** The stand-in for a NetLink: messages go through the test (window.__relay) to the other page's deliver(). */
 export interface FakeLink {
@@ -61,12 +62,12 @@ export const fakeLink = (page: Page, name: '__link' | SpecName, relay: '__relay'
     [name, relay] as const,
   );
 
-/** This page's game is online over its fake link (fakeLink). `me`: this player's place, or SPECTATOR (src/online/protocol.ts). */
+/** This page's game is online over its fake link (fakeLink). `me`: this player's place, or SPECTATOR (src/config/players.ts). */
 export const goOnlineOverFake = (page: Page, me: number, code: string) =>
-  page.evaluate(([me, code]) => window.starMelee.connectOnline(window.__link as unknown as NetLink, me, code), [
-    me,
-    code,
-  ] as const);
+  page.evaluate(
+    ([me, code]) => window.starMelee.connectOnline(window.__link as unknown as NetLink, me as PlayerNumber, code),
+    [me, code] as const,
+  );
 
 /** This page's fake link keeps the seat of a player who drops, for them to come back to. */
 export const keepsSeats = (page: Page) =>

@@ -20,6 +20,7 @@ import type { ShipConfig, Slot, StatusKind } from '../config/types.ts';
 import type { Game } from '../app/main.ts';
 import type { Box } from '../browser/element.ts';
 import type { Hud } from '../app/screens.ts';
+import { shipNumber, type ShipNumber } from '../sim/world/seats.ts';
 
 type OutOfView = ReturnType<Game['renderer']['outOfView']>;
 /** A pointer that shows, and which way it is to point. */
@@ -215,7 +216,7 @@ export class HudUpdates implements Hud {
         `ship-pointer-${i}`,
         out.find((p) => p.player === i),
         this.g.colors[i],
-        this.pointerName(i),
+        this.pointerName(shipNumber(i)),
       ),
     );
     if (pointers.length) movePointers(pointers);
@@ -246,7 +247,7 @@ export class HudUpdates implements Hud {
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
-  pointerName(i: number): string {
+  pointerName(i: ShipNumber): string {
     return practiceName(this.g, i) || (i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`);
   }
 

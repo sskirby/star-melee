@@ -15,6 +15,7 @@ import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
 import { endFight, WON, LOST, DRAWN } from '../../unit/src/campaign/fight-result.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** At a call for this quest, which the ark has not answered. `emptyAround`: with no terrain, which would be told too. */
 async function atCall(
@@ -169,7 +170,7 @@ test('a Kraken that catches the ark has its name in the news', async () => {
 test('the fight with a Kraken calls it by its name', async () => {
   const { p, kraken } = await fightingTheKraken();
   assert.deepEqual(
-    p.game.world!.ships.map((_, i) => p.game.playerName(i)),
+    p.game.world!.ships.map((_, i) => p.game.playerName(shipNumber(i))),
     ['You', 'Wing 2', 'Wing 3', kraken.name],
   );
 });

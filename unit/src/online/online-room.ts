@@ -5,6 +5,7 @@ import type { FakeGame } from './fakes/game.ts';
 import type { GameState } from '../../../src/match/match-flow.ts';
 import type { Received } from '../../../src/online/protocol.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
+import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
 
 export const TALON = 'config/ships/talon_interceptor.json';
 export const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { width } } });
@@ -240,7 +241,7 @@ export function tickUntil(g: FakeGame, done: () => boolean, what: string, each: 
 
 /** Both take the first thing that they are offered. */
 export function bothTakeFirst(r: Pick<Room, 'settle'> & Record<'host' | 'guest', Pick<FakeGame, 'coop'>>): void {
-  r.host.coop.choose(0, 0);
-  r.guest.coop.choose(1, 0);
+  r.host.coop.choose(PLAYER_1, 0);
+  r.guest.coop.choose(PLAYER_2, 0);
   r.settle();
 }

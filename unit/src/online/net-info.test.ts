@@ -4,8 +4,8 @@ import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { netInfoText } from '../../../src/online/net-info.ts';
-import { SPECTATOR } from '../../../src/online/protocol.ts';
 import type { OnlineSession } from '../../../src/online/online.ts';
+import { SPECTATOR } from '../../../src/config/players.ts';
 
 /** The line for a guest in a room, with nothing else to tell but this. */
 const line = (more: object = {}) =>

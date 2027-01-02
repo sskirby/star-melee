@@ -19,6 +19,7 @@ import { readJson } from '../../support/read-json.ts';
 import type { Killer } from '../../../src/sim/ship/hull.ts';
 import { scoreAt } from '../../../src/pages/shared/score-line.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const simulate = (...args: string[]) =>
   spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/fights/simulate.ts', import.meta.url)), ...args], {
@@ -200,16 +201,16 @@ test('a flown fight reports who won, from either side, and that the loser died f
     weak = ship('iron_swarm', { crew: 1 });
   const [first, second] = [fly(calm, strong, weak, 1), fly(calm, weak, strong, 1)];
   for (const [f, winner] of [
-    [first, 0],
-    [second, 1],
+    [first, OURS],
+    [second, THEIRS],
   ] as const) {
     assert.deepEqual(
       f.sides.map((s) => s.won),
-      [winner === 0, winner === 1],
+      [winner === OURS, winner === THEIRS],
     );
     assert.deepEqual(
       f.sides.map((s) => s.killer),
-      winner ? ['combat', null] : [null, 'combat'],
+      winner === OURS ? [null, 'combat'] : ['combat', null],
     );
   }
   assert.equal(first.body, 'planet');

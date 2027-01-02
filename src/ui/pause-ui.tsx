@@ -22,6 +22,8 @@ import {
 } from './kit/ui-kit.tsx';
 import { NetWait } from './net-wait.tsx';
 import { FullScreenButton, HomeScreenHint } from './menu-ui.tsx';
+import { PLAYER_2, playerNumber } from '../config/players.ts';
+import { shipNumber } from '../sim/world/seats.ts';
 
 type GameProps = { g: Game };
 
@@ -64,10 +66,10 @@ export function Pause({ g }: GameProps) {
                 )}
               >
                 <div className="mb-1 text-2xs font-bold tracking-wide text-(--pc) uppercase">
-                  {practiceName(g, i) || othersName(g, i) || `Player ${g.playerAt(i) + 1}`}
-                  {playerTag(g, i)}
+                  {practiceName(g, i) || othersName(g, i) || `Player ${g.playerAt(shipNumber(i)) + 1}`}
+                  {playerTag(g, shipNumber(i))}
                 </div>
-                <ShipSheet g={g} s={g.flownBy(i) ?? s.cfg} />
+                <ShipSheet g={g} s={g.flownBy(shipNumber(i)) ?? s.cfg} />
               </SheetBox>
             ),
         )}
@@ -93,11 +95,13 @@ export function pauseNote(g: Game): string {
   if (!o?.hostTicks || by === undefined) return '';
   const what = o.wentAway[by] ? 'switched away, so the game is paused.' : 'paused the game.';
   if (o.watching)
-    return o.resumed ? `${o.nameOf(1)} is back. The game goes on once a player resumes it.` : `${o.nameOf(by)} ${what}`;
+    return o.resumed
+      ? `${o.nameOf(PLAYER_2)} is back. The game goes on once a player resumes it.`
+      : `${o.nameOf(playerNumber(by))} ${what}`;
   if (o.theirAway) return `${o.opponent} switched away. You can go on once they are back.`;
-  if (o.inMelee) return `${by === o.me ? 'You' : o.nameOf(by)} ${what} Any player can resume.`;
+  if (o.inMelee) return `${by === o.me ? 'You' : o.nameOf(playerNumber(by))} ${what} Any player can resume.`;
   if (o.resumed)
-    return `${o.me === 0 ? `${o.opponent} is back.` : 'You are back in the fight.'} Either of you can resume.`;
+    return `${o.isHost ? `${o.opponent} is back.` : 'You are back in the fight.'} Either of you can resume.`;
   return `${by === o.me ? 'You' : o.opponent} ${what} Either of you can resume.`;
 }
 

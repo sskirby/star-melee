@@ -16,6 +16,7 @@ import { parseList } from '../browser/saved-list.ts';
 import { isSkill } from '../config/skill.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
+import { PLAYER_2, type PlayerNumber } from '../config/players.ts';
 
 /** Which side each ship is on (src/sim/world/sides.ts) in a fight of two against two: the players', then the computer's. */
 export const COOP_SIDES: readonly Side[] = [OURS, OURS, THEIRS, THEIRS];
@@ -154,7 +155,9 @@ export class CoopRun {
     return skill
       ? {
           ...start,
-          seats: start.seats.map((seat, i) => (i === 1 ? { ...seat, human: false, skill, name: 'Wingman' } : seat)),
+          seats: start.seats.map((seat, i) =>
+            i === PLAYER_2 ? { ...seat, human: false, skill, name: 'Wingman' } : seat,
+          ),
         }
       : start;
   }
@@ -178,31 +181,31 @@ export class CoopRun {
   }
 
   /** What player i can pick from, if it isn't the way. (If the next fight failed to start, the picks are made and only that is left to try again.) */
-  offers(i: number): readonly Offer[] {
+  offers(i: PlayerNumber): readonly Offer[] {
     if (this.ways.length) return [];
     const { offers } = this.runs[i];
     return offers.length ? offers : [{ repair: 0 }];
   }
 
   /** How many things player i can pick from now: offers or ways. */
-  choices(i: number): number {
+  choices(i: PlayerNumber): number {
     return this.ways.length || this.offers(i).length;
   }
 
   /** Player i settles on one of them, or takes that back by picking it again. Returns whether both have settled: then each gets theirs, and it goes on. */
-  pick(i: number, index: number): boolean {
+  pick(i: PlayerNumber, index: number): boolean {
     return this.settle(i, this.picked[i] === index ? null : index) && this.take() !== null;
   }
 
   /** Player i settles on this one, or on none yet. False if there is no such thing. */
-  settle(i: number, index: number | null): boolean {
+  settle(i: PlayerNumber, index: number | null): boolean {
     if (index !== null && !(Number.isInteger(index) && index >= 0 && index < this.choices(i))) return false;
     this.picked[i] = index;
     return true;
   }
 
   /** Player i has settled on none of them yet. */
-  unsettle(i: number): void {
+  unsettle(i: PlayerNumber): void {
     this.picked[i] = null;
   }
 
@@ -225,7 +228,7 @@ export class CoopRun {
   }
 
   /** What a computer flying for player i settles on, of what a win offers: repairs with less than half its crew left, else any of the rest. Never a graft: it may be flying for somebody who comes back, and wants their own special. */
-  computersPick(i: number): number {
+  computersPick(i: PlayerNumber): number {
     const { crew, ship, seed, won } = this.runs[i],
       offers = this.offers(i),
       repairs = offers.findIndex((o) => 'repair' in o);

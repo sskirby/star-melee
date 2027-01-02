@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
 import { backAgain, addWatcher } from '../../unit/src/online/online-room.ts';
-import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
+import { HOST, PLAYER_2, SPECTATOR } from '../../src/config/players.ts';
 
 for (const [me, who] of [
-  [0, 'the host'],
-  [1, 'the guest'],
+  [HOST, 'the host'],
+  [PLAYER_2, 'the guest'],
   [SPECTATOR, 'a spectator'],
 ] as const) {
   /** An online duel that has just been started, on this screen, with the host's countdown of 3 s. */
@@ -19,9 +19,11 @@ for (const [me, who] of [
     const host = { 'config/campaign.json': { countdown: 3 } };
     const p = await openGame(),
       { game } = p; // (with none of its own: the host's counts)
-    if (me === 0) game.config.campaign.countdown = 3;
+    if (me === HOST) game.config.campaign.countdown = 3;
     const r =
-      me === 0 ? await meet(game, await browser()) : await meet(await browser(host), me === 1 ? game : await browser());
+      me === HOST
+        ? await meet(game, await browser())
+        : await meet(await browser(host), me === PLAYER_2 ? game : await browser());
     if (me === SPECTATOR) {
       r.watch(game as Game & FakeGame);
       r.settle();
@@ -178,7 +180,7 @@ function assertStandStill(r: Room, time: number, when: string): void {
 /** Play 1.6 s, for the first 0.6 of which the guest's page stalls. `seen` is told the number of each frame. */
 function playAsTheGuestStalls(r: Room, seen: (frame: number) => void): void {
   let frame = 0;
-  const stalls = (when: number, player: number) => player === 1 && when < 0.6;
+  const stalls = (when: number, player: number) => player === PLAYER_2 && when < 0.6;
   r.play(1.6, 60, 0.05, () => seen(frame++), { stands: stalls });
 }
 

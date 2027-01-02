@@ -39,13 +39,15 @@ import {
   pauseFlip,
   unpackInput,
 } from '../replay/packed-input.ts';
-import { SPECTATOR, type NetMessage, type Came, type Received } from './protocol.ts';
+import { type NetMessage, type Came, type Received } from './protocol.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { DelayTuning, Input } from '../config/types.ts';
 import { isInt } from '../maths/util.ts';
+import { HOST, NO_PLAYER, PLAYER_2, playerNumber, type PlayerNumber, SPECTATOR } from '../config/players.ts';
+import { shipNumber, shipOf } from '../sim/world/seats.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
-type Send = (msg: NetMessage, to?: number) => void;
+type Send = (msg: NetMessage, to?: PlayerNumber) => void;
 /** How what a player asks for goes along with their keys. */
 const REQUEST_BITS = { pause: PAUSE_BIT, resume: RESUME_BIT };
 type Snapshot = { n: number; s: WorldState; p?: unknown; by?: unknown; goes?: unknown };
@@ -168,7 +170,7 @@ const atMost = (ticks: readonly number[], share: number) =>
 /** What the host keeps of each guest: how far the two have heard each other, and how the guest's keys fare. */
 class Guest {
   /** The player it is: 1, 2... */
-  readonly player: number;
+  readonly player: PlayerNumber;
   /** The first tick it hasn't said it has: every 'ticks' to it sends from here on. */
   acked = 0;
   /** The first of its ticks whose keys haven't come yet. */
@@ -204,7 +206,7 @@ class Guest {
   /** Nobody is there at all: the seat is the computer's for the whole match. */
   readonly computer: boolean;
 
-  constructor(player: number, computer: boolean) {
+  constructor(player: PlayerNumber, computer: boolean) {
     this.player = player;
     this.computer = this.covered = computer;
   }
@@ -226,8 +228,8 @@ class Guest {
 export class HostTicks {
   /** The match, freshly built from the shared seed. */
   world: Fight;
-  /** 0 = host (player 1), 1 and up = a guest (player 2 and up), SPECTATOR = watching only. */
-  me: number;
+  /** HOST, a guest (PLAYER_2 and up), or SPECTATOR. */
+  me: PlayerNumber;
   /** How many play. */
   readonly players: number;
   /** Host: the guests, player 2 first. */
@@ -290,7 +292,7 @@ export class HostTicks {
    */
   paused = false;
   /** Who paused or resumed last: 0 host, 1 and up a guest, -1 nobody yet. */
-  pausedBy = -1;
+  pausedBy = NO_PLAYER;
   /** How many ticks are counted down as the match begins, and each time it goes on after a pause. The host says (StartInfo.countdown). */
   readonly countdown: number;
   /** The first tick in which the world moves again. Until then it stands still as in a pause, on every side alike. */
@@ -310,9 +312,9 @@ export class HostTicks {
   /** Called with every player's packed inputs as each tick is played (not during a resync replay), once it is known whether the match is paused. */
   onTick?: (t: number, ...keys: number[]) => void;
   /** Host: called after a tick before which a guest was left so far behind that the others play on without it (see cover). In a long pause too, for a guest whose page is out of sight. */
-  onLeftBehind: (player: number) => void = () => {};
+  onLeftBehind: (player: PlayerNumber) => void = () => {};
   /** Host: who flies for a player that has left, or was never there (a computer's seat): its keys for the tick about to be played. Without one, that ship holds none. */
-  autopilot: ((player: number) => Input) | null = null;
+  autopilot: ((player: PlayerNumber) => Input) | null = null;
   /** Guest or spectator: the tick after the last one the host has told us of. */
   fed = 0;
 
@@ -327,7 +329,7 @@ export class HostTicks {
     countdown = 0,
   }: {
     world: Fight;
-    me: number;
+    me: PlayerNumber;
     delayTicks: number;
     hashEvery: number;
     send: Send;
@@ -340,12 +342,17 @@ export class HostTicks {
     this.me = me;
     this.players = world.ships.length;
     this.inputs = world.ships.map(() => new Map());
-    if (me === 0) for (let p = 1; p < this.players; p++) this.guests.push(new Guest(p, computers.includes(p)));
+    if (me === HOST)
+      for (let p = 1; p < this.players; p++) this.guests.push(new Guest(playerNumber(p), computers.includes(p)));
     this.several = this.guests.filter((g) => !g.computer).length > 1;
     this.delayTicks = Math.max(1, delayTicks);
     this.hashEvery = Math.max(1, hashEvery);
     this.send = send;
-    this.own = me === 0 ? this.inputs[0] : new Map();
+    this.own = me === HOST ? this.inputs[0] : new Map();
+  }
+
+  get isHost(): boolean {
+    return this.me === HOST;
   }
 
   get watching(): boolean {
@@ -373,8 +380,8 @@ export class HostTicks {
   }
 
   /** A player of this match, or -1: nobody. */
-  private playerOf(v: unknown): number {
-    return isInt(v) && v >= 0 && v < this.players ? v : -1;
+  private playerOf(v: unknown): PlayerNumber {
+    return isInt(v) && v >= 0 && v < this.players ? playerNumber(v) : NO_PLAYER;
   }
 
   /**
@@ -397,17 +404,17 @@ export class HostTicks {
   }
 
   /** Host: this player's keys are not (or no more) its own: it has left, or a computer has its seat. */
-  isCovered(player: number): boolean {
+  isCovered(player: PlayerNumber): boolean {
     return !!this.guests[player - 1]?.covered;
   }
 
   /** Host: the guests who hold up the match when it stands still: they are still to say their first word in it, or have long said nothing. */
-  get unheard(): number[] {
+  get unheard(): PlayerNumber[] {
     return this.guests.filter((g) => !g.covered && (!g.begun || this.silent(g))).map((g) => g.player);
   }
 
   /** Host: play on without this guest, whose ship lets go of its keys (or goes to the `autopilot`). It is sent no more ticks, and what it still says is ignored. */
-  cover(player: number): void {
+  cover(player: PlayerNumber): void {
     const g = this.guests[player - 1];
     g.startAt(this.tick);
     g.covered = true;
@@ -415,15 +422,15 @@ export class HostTicks {
   }
 
   /** Host: a guest who had left is back, on a new connection, and was sent the world as it is now: it goes on from here. The others never stopped. */
-  rejoin(player: number): void {
+  rejoin(player: PlayerNumber): void {
     this.guests[player - 1].startAt(this.tick);
     this.guests[player - 1].begun = true; // (nobody waits for its first word)
     this.forgetKeys(player);
   }
 
   /** What a player had scheduled is not played. */
-  private forgetKeys(player: number): void {
-    this.readyKeys.forget(player);
+  private forgetKeys(player: PlayerNumber): void {
+    this.readyKeys.forget(shipOf(player));
     this.ready.delete(player);
     for (const t of this.inputs[player].keys()) if (t >= this.tick) this.inputs[player].delete(t);
   }
@@ -472,7 +479,7 @@ export class HostTicks {
 
   /** Try to simulate one tick. `local` is this player's input right now. Returns false if it can't be yet: the host has not said how it went, or waits as every guest has gone silent. */
   advance(local: Input): boolean {
-    if (this.me === 0) {
+    if (this.isHost) {
       if (!this.accompanied) {
         for (const g of this.guests) g.owesAck = true;
         return false;
@@ -505,7 +512,7 @@ export class HostTicks {
     // (With none held before, those held now if nothing moves yet: for who is ready, they were held all along.)
     const held = (this.own.get(next - 1) ?? (t < this.goesAt ? bits : 0)) & CONTROL_BITS;
     for (; next < t; next++) this.schedule(next, held, now);
-    this.schedule(t, bits | this.waiting | (this.me === 0 ? 0 : this.takeRequest()), now);
+    this.schedule(t, bits | this.waiting | (this.isHost ? 0 : this.takeRequest()), now);
     this.waiting = 0;
   }
 
@@ -521,10 +528,10 @@ export class HostTicks {
    * key held. The host's is there at once.
    */
   pauseNow(): void {
-    if (this.watching || (this.me === 0 && this.paused)) return;
+    if (this.watching || (this.isHost && this.paused)) return;
     this.request = 'pause';
     for (const g of this.guests) g.pauseFrom = 0;
-    if (this.me === 0) this.stepOnce();
+    if (this.isHost) this.stepOnce();
     // (Not once more if the last thing we said was that, or a page that comes and goes would get ever further ahead.)
     else if ((this.own.get(this.scheduledTo - 1) ?? 0) & PAUSE_BIT) this.request = null;
     else this.schedule(this.scheduledTo, this.takeRequest(), this.tick);
@@ -532,7 +539,7 @@ export class HostTicks {
   }
 
   /** Host: pause the match as if player `p` had asked for it now, if it isn't. */
-  pauseFor(p: number): void {
+  pauseFor(p: PlayerNumber): void {
     if (this.paused) return;
     this.stepOnce(p);
   }
@@ -555,7 +562,7 @@ export class HostTicks {
 
   schedule(t: number, bits: number, now: number): void {
     this.own.set(t, bits);
-    if (this.me !== 0 && !this.timing?.catchingUp) this.scheduledAt.set(t, now + (this.timing?.behind ?? 0));
+    if (!this.isHost && !this.timing?.catchingUp) this.scheduledAt.set(t, now + (this.timing?.behind ?? 0));
     this.scheduledTo = t + 1;
   }
 
@@ -583,7 +590,7 @@ export class HostTicks {
     const behind = this.several ? this.guests.filter((g) => !g.covered && this.tooFar(g)) : [];
     for (const g of behind) this.cover(g.player);
     if (pausedFor !== undefined) this.inputs[pausedFor].set(t, PAUSE_BIT);
-    if (this.me === 0) this.settle();
+    if (this.isHost) this.settle();
     this.pauseOrGoOn();
     if (this.still && !this.paused) this.endCountdownIfReady();
     this.flyForThem();
@@ -658,7 +665,7 @@ export class HostTicks {
 
   /** While the match counts down: take down who is ready, by the host's word, and end the countdown with this tick if everyone is. */
   private endCountdownIfReady(): void {
-    if (this.me === 0) this.sayWhoIsReady();
+    if (this.isHost) this.sayWhoIsReady();
     const keys = this.inputs.map((keys) => keys.get(this.tick)!);
     for (const [p, packed] of keys.entries()) if (packed & READY_BIT) this.ready.add(p);
     if (endsCountdown(keys)) this.goesAt = this.tick;
@@ -667,7 +674,7 @@ export class HostTicks {
   /** Host: add to this tick's inputs who has got ready of those who have a ship to fly, and whether all of them are. */
   private sayWhoIsReady(): void {
     const t = this.tick,
-      flying = this.world.ships.flatMap((s, p) => (s.alive && !this.isCovered(p) ? [p] : []));
+      flying = this.world.ships.flatMap((s, p) => (s.alive && !this.isCovered(playerNumber(p)) ? [shipNumber(p)] : []));
     for (const p of flying) {
       const keys = this.inputs[p],
         packed = keys.get(t)!;
@@ -689,7 +696,7 @@ export class HostTicks {
   /** Every so often: the host tells the others the fingerprint of its world, and they look if theirs is the same. */
   private compareWorlds(): void {
     const h = hashWorld(this.world);
-    if (this.me === 0) this.send({ type: 'hash', t: this.tick, h });
+    if (this.isHost) this.send({ type: 'hash', t: this.tick, h });
     else {
       this.myHashes.set(this.tick, { h, step: this.flownTicks });
       this.compareHashes(this.tick);
@@ -718,7 +725,7 @@ export class HostTicks {
    */
   flush(): void {
     if (this.watching) return;
-    if (this.me === 0) this.sendTicks();
+    if (this.isHost) this.sendTicks();
     else this.sendKeys();
   }
 
@@ -751,7 +758,7 @@ export class HostTicks {
   }
 
   /** Act on one of these messages, at the host from guest `from`; false if it is not one. */
-  receive(msg: Received, from = 1): boolean {
+  receive(msg: Received, from = PLAYER_2): boolean {
     switch (msg.type) {
       case 'in':
         this.keysCame(msg, from);
@@ -777,7 +784,7 @@ export class HostTicks {
   }
 
   /** Host: a guest's keys, and how far it has our ticks. */
-  private keysCame(msg: Came<'in'>, from: number): void {
+  private keysCame(msg: Came<'in'>, from: PlayerNumber): void {
     // Only whole tick numbers and input bit masks are taken from the other side.
     const { t, b, ack, at } = msg,
       g = this.guests[from - 1];
@@ -804,7 +811,7 @@ export class HostTicks {
   private ticksCame(msg: Came<'ticks'>): void {
     const { t, b, ack, came } = msg,
       n = this.players;
-    if (this.me === 0 || this.watching) return;
+    if (this.isHost || this.watching) return;
     if (!isInt(t) || !Array.isArray(b) || b.length % n || !isInt(ack) || !isInt(came)) return;
     const to = t + b.length / n;
     if (msg.w !== this.seed || ack > this.scheduledTo || t > this.fed || to > this.tick + HISTORY_TICKS) return;
@@ -853,13 +860,13 @@ export class HostTicks {
   /** Guest or spectator: the fingerprint of the host's world. */
   private hashCame({ t, h }: Came<'hash'>): void {
     // Only the host sends fingerprints, for ticks near the guest's (or a spectator's).
-    if (this.me === 0 || !this.nearTick(t) || !isInt(h)) return;
+    if (this.isHost || !this.nearTick(t) || !isInt(h)) return;
     this.hostHashes.set(t, h);
     this.compareHashes(t);
   }
 
   /** Host: a guest asks for our world, as its own is no longer the same. */
-  private sendWorld(to: number): void {
+  private sendWorld(to: PlayerNumber): void {
     if (this.guests[to - 1]?.covered !== false) return;
     this.flush();
     this.send(this.snapshot(), to);
@@ -880,7 +887,7 @@ export class HostTicks {
   /** Guest or spectator: the host's world. Only the one asked for after a mismatch is taken. */
   private worldCame(msg: Came<'snap'>): void {
     const { n, s } = msg;
-    if (this.me === 0 || !this.awaitingSnapshot || this.pendingSnapshot || !s || typeof s !== 'object') return;
+    if (this.isHost || !this.awaitingSnapshot || this.pendingSnapshot || !s || typeof s !== 'object') return;
     if (!isInt(n)) return;
     // Never older than our input history, which the replay on top of it needs. The keys travel
     // on a channel of their own, so they can run on ahead of a snapshot held up on the way:

@@ -22,6 +22,7 @@ import { SIZE } from '../gates/gates.ts';
 import { endHoldOut, holdOutTask } from './hold-out.ts';
 import type { Task } from './task.ts';
 import { NO_SIDE } from '../world/sides.ts';
+import { shipNumber } from '../world/seats.ts';
 
 /** How far round the central body it is from where its side starts. */
 const ASIDE = 0.35;
@@ -107,7 +108,7 @@ function strike(world: World, w: Ward, a: Asteroid): void {
 /** Its drive is ready. */
 function jump(world: World, w: Ward): void {
   w.alive = false;
-  const player = Math.max(0, world.sides.indexOf(w.side));
+  const player = shipNumber(Math.max(0, world.sides.indexOf(w.side)));
   world.add(world.gates, { id: world.nextId++, kind: 'gate', player, x: w.x, y: w.y, r: w.r * SIZE, t: 0 });
   world.emit({ type: 'gate', player, x: w.x, y: w.y });
 }

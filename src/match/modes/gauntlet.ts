@@ -26,6 +26,8 @@ import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import { act, type KeyUse } from '../screen-keys.ts';
 import { RunMode } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
+import { PLAYER_1, type PlayerNumber } from '../../config/players.ts';
+import { type ShipNumber, shipNumber, shipOf } from '../../sim/world/seats.ts';
 
 /** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
 const LOOK_MS = 30_000,
@@ -92,10 +94,10 @@ export class GauntletMode extends RunMode<GauntletRun> {
     return [{ key: this.game.config.controls.players[1].secondary, act: this.addPlayer }];
   }
 
-  override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
+  override columnKeys(i: PlayerNumber, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this,
       { keys } = game;
-    if (i) return false;
+    if (i !== PLAYER_1) return false;
     const changed = !this.today && game.pickKeys(pick, k);
     if (!keys.consume(k.secondary)) return changed;
     this.todayPicked = !this.todayPicked;
@@ -109,7 +111,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   shipsToStart(): ShipConfig[] {
     const { game, todays } = this;
     if (this.today) return todays ? [...todays.ships, todays.opponents[0]] : [];
-    return [game.ship(game.upcoming(0))]; // (who comes is drawn as the run starts)
+    return [game.ship(game.upcoming(PLAYER_1))]; // (who comes is drawn as the run starts)
   }
 
   // ---------------------------------------------------------------- a run
@@ -209,12 +211,12 @@ export class GauntletMode extends RunMode<GauntletRun> {
     else this.startFight(run);
   }
 
-  winners(): number[] {
-    return [this.run!.cleared ? 0 : 1];
+  winners(): ShipNumber[] {
+    return [shipNumber(this.run!.cleared ? 0 : 1)];
   }
 
-  override upgradesOf(seat: number): string[] {
-    return seat ? [] : this.run!.fitted.map((u) => u.id);
+  override upgradesOf(seat: ShipNumber): string[] {
+    return seat === shipOf(PLAYER_1) ? this.run!.fitted.map((u) => u.id) : [];
   }
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */

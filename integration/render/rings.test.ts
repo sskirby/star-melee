@@ -9,6 +9,8 @@ import type { Game } from '../../src/app/main.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { attackFlagship, near, play, playUntil, replayShows, shared } from '../support/scene-game.ts';
 import { BLUE_TEAM, ORANGE_TEAM, OURS } from '../../src/sim/world/sides.ts';
+import { PLAYER_1 } from '../../src/config/players.ts';
+import { shipNumber } from '../../src/sim/world/seats.ts';
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
 function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
@@ -135,7 +137,7 @@ test("the start ring is on the ships that people fly, not on the computer's", as
 
 test('a target to practise on has no start ring', async () => {
   const { game: k } = await openGame();
-  k.choosePilot(0, 'human');
+  k.choosePilot(PLAYER_1, 'human');
   k.setTarget();
   k.startMatch();
   assert.ok(k.practice.on);
@@ -245,7 +247,7 @@ const fightCountingDown = shared(countingDown);
 test("while a fight of a campaign counts down, the bright ring pulses and the numbers come out of the player's ship", async () => {
   const { p, k, pulses } = await fightCountingDown();
   assert.ok(Math.max(...pulses) - Math.min(...pulses) > 0.2, 'the bright ring pulses meanwhile');
-  assert.deepEqual(k.launchSpot(0), k.renderer.shipSpots(k.world!)[0]);
+  assert.deepEqual(k.launchSpot(shipNumber(0)), k.renderer.shipSpots(k.world!)[0]);
   assert.ok(launches3(p.html('id="countdown"')));
 });
 
@@ -372,7 +374,7 @@ test('once the countdown after a pause is over, the fight, its sound and its pic
   assert.ok(world.time > time && seen.steps > 0);
   assert.deepEqual([seen.held, ring().visible], [false, false]);
   world.damageShip(world.ships[0], 999);
-  assert.equal(k.launchSpot(0), null, 'no numbers come out of a ship that is lost');
+  assert.equal(k.launchSpot(shipNumber(0)), null, 'no numbers come out of a ship that is lost');
 });
 
 test("without a countdown the rings don't come again after a pause: the fight goes on at once", async () => {
@@ -409,7 +411,7 @@ const twoCountingDown = shared(countdownForTwo);
 test('the numbers of a countdown for two come out of both ships', async () => {
   const { k } = await twoCountingDown(),
     [one, two] = k.renderer.shipSpots(k.world!);
-  assert.deepEqual([k.launchSpot(0), k.launchSpot(1)], [one, two]);
+  assert.deepEqual([k.launchSpot(shipNumber(0)), k.launchSpot(shipNumber(1))], [one, two]);
   assert.ok(Math.hypot(one.x - two.x, one.y - two.y) > 100);
 });
 
@@ -456,7 +458,7 @@ test('with player 1 on the orange team, which starts on the right, their number 
     resizeWindow(k, width, height);
     k.startMatch({ seed: 5 });
     play(k, 2);
-    assert.ok(k.launchSpot(0)!.x > k.launchSpot(1)!.x);
+    assert.ok(k.launchSpot(shipNumber(0))!.x > k.launchSpot(shipNumber(1))!.x);
     assert.deepEqual(sides(), [[1], [0]], `each on the side of their ship at ${width} x ${height}`);
   }
 });

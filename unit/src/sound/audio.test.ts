@@ -11,6 +11,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut } from '../../../src/sim/gates/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../../../src/config/types.ts';
 import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
+import { shipNumber } from '../../../src/sim/world/seats.ts';
 
 for (const [what, event, shot, sound] of [
   ['a hit by nothing in particular', 'hit', undefined, 'thud'],
@@ -199,7 +200,7 @@ test('a gate that goes back to closed once the fight is decided falls silent', (
     lose(seat);
   }
   play(0.05);
-  assert.ok(w.endTimer !== null && w.gates.some((g) => g.player === 1), 'its gate goes back to closed');
+  assert.ok(w.endTimer !== null && w.gates.some((g) => g.player === shipNumber(1)), 'its gate goes back to closed');
   assert.equal(synth.sounding().length, 0);
 });
 
