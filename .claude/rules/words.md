@@ -24,7 +24,7 @@ Only the owner decides to rename one all the same, as with what is now a telepor
 | side | Who fights together (`Side`, `src/sim/world/sides.ts`). Against what the game sends they are `OURS` and `THEIRS`, in a melee the `BLUE_TEAM` and the `ORANGE_TEAM`, and nobody's is `NO_SIDE` | a bare 0, 1 or -1 |
 | roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
 | gamble | The ability that does one of several things by chance (the Chance Engine), its event and its sound | improbability, but in the campaign's "Improbable cargo" |
-| vanish, asteroid, refill | What a gamble can do: the enemy's shots are gone, a big asteroid comes at the enemy, the battery is full again | petunias, whale, tea |
+| vanish, asteroid, refill | What a gamble can do: the enemy's projectiles are gone, a big asteroid comes at the enemy, the battery is full again | petunias, whale, tea |
 | subverter, sheathed, claw, psychic | The ability that subverts, the beam in a thick sheath, what the Grabber Claw throws, the Storm Herald's arcs and storm | effector, phaser, klaw, psionic: other universes' names |
 
 ## The simulation (`src/sim/`)
