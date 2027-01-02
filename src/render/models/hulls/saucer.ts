@@ -44,6 +44,9 @@ const hullRadius = (x: number) => {
 /** The window in its brow, from the front edge to the back, and how far round it goes to either side. */
 const WINDOW = { front: 0.36, back: 0.24, round: 1.2 };
 
+/** How far out the middle of a ring engine is: the corner of the triangle just reaches into its wall. */
+const RING_Y = 0.85;
+
 export const saucer: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const color = new THREE.Color(m.color),
@@ -78,26 +81,32 @@ export const saucer: HullBuilder = (m, k) => {
   loop(k, g, LOWER, 0.8, 0.005, seam);
   lights(k, g, LOWER, 0.9, 90, lit);
   loop(k, g, UPPER, 1, 0.011, bronze, -0.01);
-  loop(k, g, UPPER, 0.62, 0.005, blue);
   lights(k, g, UPPER, 0.85, 50, lit);
 
   // A ring engine on each rear corner, its core held by three vanes.
   for (const side of [1, -1]) {
     const engine = new THREE.Group();
-    engine.position.set(-0.22, side * 0.74, 0.02);
+    engine.position.set(-0.22, side * RING_Y, 0.02);
     g.add(engine);
     k.mesh(
       k.lathe(
         [
-          [-0.14, 0.17],
-          [-0.12, 0.2],
-          [0.1, 0.2],
-          [0.14, 0.175],
+          [-0.14, 0.172],
+          [-0.135, 0.184],
+          [-0.12, 0.194],
+          [-0.09, 0.2],
+          [0.08, 0.2],
+          [0.115, 0.196],
+          [0.135, 0.186],
+          [0.14, 0.174],
+          [0.135, 0.165],
           [0.12, 0.16],
-          [-0.12, 0.155],
-          [-0.14, 0.17],
+          [0, 0.156],
+          [-0.12, 0.158],
+          [-0.135, 0.163],
+          [-0.14, 0.172],
         ],
-        40,
+        64,
       ),
       H,
       [0, 0, 0],
@@ -128,8 +137,8 @@ export const saucer: HullBuilder = (m, k) => {
       },
       0.25,
     );
-    k.mesh(k.rbox(0.17, 0.16, 0.05, 0.015), H, [-0.19, side * 0.54, 0], g);
-    k.navLight(g, [-0.18, side * 0.95, 0.02], NAV(side), side > 0 ? 0 : 0.5);
+    k.mesh(k.rbox(0.17, 0.11, 0.06, 0.02), H, [-0.17, side * 0.61, 0], g);
+    k.navLight(g, [-0.18, side * (RING_Y + 0.205), 0.02], NAV(side), side > 0 ? 0 : 0.5);
   }
 
   // The long hull, its window, and the lines along it.
@@ -139,10 +148,7 @@ export const saucer: HullBuilder = (m, k) => {
       : HULL.widest + (HULL.nose - HULL.widest) * Math.sin(((i - 20) / 34) * (PI / 2)),
   );
   k.mesh(
-    k.lathe(
-      along.map((x) => [x, hullRadius(x)]),
-      48,
-    ),
+    k.lathe([[HULL.tail, 0], ...along.map((x): [number, number] => [x, hullRadius(x)])], 48),
     H,
     [0, 0, HULL.z],
     g,
@@ -189,7 +195,7 @@ export const saucer: HullBuilder = (m, k) => {
 
   return {
     group: g,
-    engines: [[-0.36, 0.74, 0.02, 0.1], [-0.36, -0.74, 0.02, 0.1], k.nozzle(g, -0.76, 0, HULL.z, 0.055)],
+    engines: [[-0.36, RING_Y, 0.02, 0.1], [-0.36, -RING_Y, 0.02, 0.1], k.nozzle(g, -0.76, 0, HULL.z, 0.055)],
   };
 };
 

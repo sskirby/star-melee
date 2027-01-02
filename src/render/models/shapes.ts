@@ -67,6 +67,42 @@ export function slopedBlock(
   return geo;
 }
 
+/**
+ * An outline with each side moved inwards by its own distance: the first is for the side from the first corner to the second. Sides stay
+ * parallel, so that a slopedBlock between the two has flat faces. One with no length left ends in a point (but not two in a row). A distance below zero moves it out.
+ */
+export function drawnIn(outline: [number, number][], by: number[]): [number, number][] {
+  const n = outline.length,
+    inwards = THREE.ShapeUtils.isClockWise(outline.map(([x, y]) => new THREE.Vector2(x, y))) ? -1 : 1;
+  const sides = outline.map(([x, y], i) => {
+    const [nx, ny] = outline[(i + 1) % n],
+      long = Math.hypot(nx - x, ny - y),
+      dx = (nx - x) / long,
+      dy = (ny - y) / long;
+    return { x: x - dy * inwards * by[i], y: y + dx * inwards * by[i], dx, dy };
+  });
+  const meet = (a: number, b: number): [number, number] => {
+    const p = sides[(a + n) % n],
+      q = sides[b % n],
+      across = p.dx * q.dy - p.dy * q.dx;
+    if (Math.abs(across) < 1e-6) return [q.x, q.y];
+    const far = ((q.x - p.x) * q.dy - (q.y - p.y) * q.dx) / across;
+    return [p.x + p.dx * far, p.y + p.dy * far];
+  };
+  const corners = outline.map((_, i) => meet(i - 1, i));
+  sides.forEach(({ dx, dy }, i) => {
+    const next = (i + 1) % n,
+      left = (corners[next][0] - corners[i][0]) * dx + (corners[next][1] - corners[i][1]) * dy;
+    if (left < 0) corners[i] = corners[next] = meet(i - 1, i + 1);
+  });
+  return corners;
+}
+
+/** Turns what lies flat so that it lies on a slope that falls by `height` over `run` towards `out`: its x then points down the slope. */
+export function leanOut(o: THREE.Object3D, [x, y]: [number, number], height: number, run: number): void {
+  o.rotation.set(0, Math.atan2(height, run), Math.atan2(y, x), 'ZYX');
+}
+
 /** An outline over both halves of a ship, from its port half, which runs from nose to tail. */
 export const bothHalves = (half: [number, number][]): [number, number][] => [
   ...half,

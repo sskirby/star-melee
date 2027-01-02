@@ -4,7 +4,7 @@ import '../../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { bothHalves, slopedBlock } from '../../../../src/render/models/shapes.ts';
+import { bothHalves, drawnIn, leanOut, slopedBlock } from '../../../../src/render/models/shapes.ts';
 
 /** How much is inside a closed shape: below zero if its faces point inwards. */
 function volume(geo: THREE.BufferGeometry): number {
@@ -48,4 +48,44 @@ test('the other half of an outline is its mirror image, and points on the middle
       [1, -1],
     ],
   );
+});
+
+/** Corners rounded off, as sums of fractions are never quite round. */
+const rounded = (line: [number, number][]) => line.map((p) => p.map((v) => Math.round(v * 1e6) / 1e6 + 0));
+
+test('each side of an outline is drawn in by its own distance', () => {
+  assert.deepEqual(rounded(drawnIn(SQUARE, [0, 0.5, 0, 0.25])), [
+    [0.75, 1],
+    [-0.5, 1],
+    [-0.5, -1],
+    [0.75, -1],
+  ]);
+});
+
+test('an outline is drawn in, not out, if it goes round the other way', () => {
+  assert.deepEqual(rounded(drawnIn([...SQUARE].reverse(), [0.5, 0.5, 0.5, 0.5])), [
+    [0.5, -0.5],
+    [-0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, 0.5],
+  ]);
+});
+
+test('a side with no length left ends in a point', () => {
+  const bluntNose: [number, number][] = [
+    [3, 0.5],
+    [0, 2],
+    [0, -2],
+    [3, -0.5],
+  ];
+  const [port, , , starboard] = rounded(drawnIn(bluntNose, [1, 0, 1, 0]));
+  assert.deepEqual(port, starboard);
+  assert.equal(port[1], 0);
+});
+
+test('what leans out on a slope faces away from it', () => {
+  const lid = new THREE.Object3D();
+  leanOut(lid, [0, -1], 1, 1);
+  const up = new THREE.Vector3(0, 0, 1).applyEuler(lid.rotation);
+  assert.ok(up.distanceTo(new THREE.Vector3(0, -Math.SQRT1_2, Math.SQRT1_2)) < 1e-6);
 });

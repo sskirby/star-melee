@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder, Toolkit } from './kit.ts';
-import { blocks, hatch, mast, plate, row, steel } from '../parts.ts';
-import { bothHalves, slopedBlock } from '../shapes.ts';
+import { hatch, mast, plate, row, steel } from '../parts.ts';
+import { bothHalves, drawnIn, leanOut, slopedBlock } from '../shapes.ts';
 import { clamp01, lerp } from '../../../maths/curves.ts';
 
 type Line = [number, number][];
 
-/** Heights: the keel, the lip that the windows are in, the deck and the step on it that carries the turrets. */
+/** Heights: the keel, the lip that the windows are in, the deck and the step on it that carries the stern turrets. */
 const KEEL = -0.1,
   LIP = -0.03,
   DECK = 0.07,
@@ -19,36 +19,24 @@ const KEEL = -0.1,
 /** How high the visor is over the deck. */
 const VISOR = 0.1;
 /** How far in the flanks come between the lip and the deck. */
-const SLOPE = 0.235;
+const SLOPE = 0.16;
 
-/** The bridge, from above, on its port side: its foot on the deck, the line of its visor, and its roof. */
-const FOOT: Line = [
-    [0.0, 0],
-    [-0.03, 0.09],
-    [-0.15, 0.25],
-    [-0.21, 0.26],
-    [-0.34, 0.17],
-    [-0.8, 0.13],
-    [-0.8, 0],
-  ],
-  BROW: Line = [
-    [0.12, 0],
-    [0.08, 0.14],
-    [-0.08, 0.41],
-    [-0.2, 0.42],
-    [-0.34, 0.2],
-    [-0.8, 0.13],
-    [-0.8, 0],
-  ],
-  ROOF: Line = [
-    [0.03, 0],
-    [0.0, 0.12],
-    [-0.13, 0.35],
-    [-0.18, 0.35],
-    [-0.3, 0.15],
-    [-0.78, 0.06],
-    [-0.78, 0],
-  ];
+/** The port half: out round the nose, back along the edge, across the stern to the middle line, and forward again along the cleft. */
+const HALF: Line = [
+  [1.0, 0.16],
+  [0.94, 0.25],
+  [-0.3, 0.68],
+  [-0.8, 0.7],
+  [-0.88, 0.62],
+  [-0.88, 0],
+  [0.09, 0],
+  [0.2, 0.115],
+];
+/** How far out the edge is, and the cleft, this far along the ship. */
+const edgeAt = (x: number) => lerp(0.25, 0.68, clamp01((0.94 - x) / 1.24)),
+  cleftAt = (x: number) => lerp(0.115, 0.16, (x - 0.2) / 0.8);
+/** Which way the long flank faces. */
+const OUT: [number, number] = [0.328, 0.945];
 
 export const cruiser: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -59,99 +47,80 @@ export const cruiser: HullBuilder = (m, k) => {
     deep = shade(0.34),
     A = k.hull(m.accent),
     metal = steel(k);
-  const block = (foot: Line, top: Line, z0: number, z1: number, material: THREE.Material) =>
-    k.mesh(slopedBlock(foot, top, z0, z1), material, [0, 0, 0], g);
 
   for (const side of [1, -1]) {
     const on = (line: Line): Line => line.map(([x, y]) => [x, side * y]);
-    const lip = on(halfDrawnIn(0));
-    block(on(halfDrawnIn(SLOPE * 0.7)), lip, KEEL, LIP, deep);
-    block(lip, lip, LIP, 0, worn);
-    block(lip, on(halfDrawnIn(SLOPE)), 0, DECK, H);
-    // The step that carries the turrets, and red along the cleft.
-    block(
-      on([
-        [0.84, 0.17],
-        [0.8, 0.19],
-        [-0.3, 0.42],
-        [-0.78, 0.435],
-        [-0.78, 0.27],
-        [0.2, 0.27],
-        [0.34, 0.17],
-      ]),
-      on([
-        [0.8, 0.18],
-        [0.76, 0.182],
-        [-0.3, 0.38],
-        [-0.74, 0.395],
-        [-0.74, 0.3],
-        [0.22, 0.3],
-        [0.36, 0.18],
-      ]),
-      DECK,
-      STEP,
-      pale,
-    );
-    const red = (line: Line, z: number, thick: number) => plate(k, g, on(line), z, thick, A, { mirror: false });
+    const block = (foot: Line, top: Line, z0: number, z1: number, material: THREE.Material) =>
+      k.mesh(slopedBlock(on(foot), on(top), z0, z1), material, [0, 0, 0], g);
+    block(flanksIn(SLOPE * 0.8), HALF, KEEL, LIP, deep);
+    block(HALF, HALF, LIP, 0, worn);
+    block(HALF, flanksIn(SLOPE), 0, DECK, H);
+    // The step that carries the stern turrets, and red along the cleft.
+    const step: Line = [
+      [-0.22, 0.3],
+      [-0.22, 0.47],
+      [-0.74, 0.49],
+      [-0.74, 0.3],
+    ];
+    block(step, drawnIn(step, [0.024, 0.024, 0.024, 0.024]), DECK, STEP, pale);
+    const red = (line: Line, z: number) => plate(k, g, on(line), z, 0.012, A, { mirror: false });
     red(
       [
-        [0.92, 0.155],
-        [0.84, 0.165],
-        [0.28, 0.15],
-        [0.24, 0.13],
+        [0.72, cleftAt(0.72) + 0.006],
+        [0.66, cleftAt(0.66) + 0.024],
+        [0.28, cleftAt(0.28) + 0.024],
+        [0.24, cleftAt(0.24) + 0.006],
       ],
-      DECK + 0.008,
-      0.018,
+      DECK + 0.004,
     );
     red(
       [
-        [-0.44, 0.32],
-        [-0.44, 0.37],
-        [-0.54, 0.375],
-        [-0.54, 0.32],
+        [-0.45, 0.34],
+        [-0.45, 0.43],
+        [-0.52, 0.43],
+        [-0.52, 0.34],
       ],
-      STEP,
-      0.012,
+      STEP + 0.002,
     );
     // Turrets, aimed out over the flank: abeam behind the bridge, and a little ahead on the nose.
-    for (const [x, y, size, aim] of [
-      [0.62, 0.205, 0.034, 0.55],
-      [0.36, 0.245, 0.038, 0.55],
-      [-0.36, 0.36, 0.05, 1.15],
-      [-0.62, 0.35, 0.055, 1.15],
+    for (const [x, y, z, size, aim] of [
+      [0.52, 0.195, DECK, 0.027, 0.55],
+      [0.3, 0.225, DECK, 0.036, 0.55],
+      [-0.34, 0.385, STEP, 0.05, 1.15],
+      [-0.63, 0.395, STEP, 0.055, 1.15],
     ])
-      k.turret(g, [x, side * y, STEP], size, side * aim);
-    for (const x of [0.45, 0.1, -0.45, -0.66])
-      hatch(k, g, [x, side * (edgeAt(x) - SLOPE * 0.38), DECK * 0.62], 0.026, pale);
+      k.turret(g, [x, side * y, z], size, side * aim);
+    for (const x of [0.5, 0.2, -0.1]) {
+      const lid = hatch(
+        k,
+        g,
+        [x - OUT[0] * SLOPE * 0.5, side * (edgeAt(x) - OUT[1] * SLOPE * 0.5), DECK / 2],
+        0.024,
+        pale,
+      );
+      leanOut(lid, [OUT[0], side * OUT[1]], DECK, SLOPE);
+    }
     // Lit windows along the lip, here and there dark, and the clamps of the tractor emitter in the cleft.
     const light = k.glow(m.windows ?? '#ffe6b0', 1.2);
     for (let i = 0; i < 34; i++) {
       const x = lerp(0.9, -0.28, i / 33);
       if (k.rng() < 0.75)
-        k.mesh(new THREE.BoxGeometry(0.012, 0.008, 0.009), light, [x, side * (edgeAt(x) + 0.002), LIP / 2], g);
+        k.mesh(new THREE.BoxGeometry(0.012, 0.006, 0.009), light, [x, side * edgeAt(x), LIP / 2], g).rotation.z =
+          -side * 0.334;
     }
-    row(k, g, [0.74, side * 0.13, 0], [0.28, side * 0.12, 0], 7, [0.03, 0.05, 0.07], metal);
-    k.navLight(g, [-0.84, side * 0.71, 0], NAV(side), side > 0 ? 0 : 0.5);
+    row(
+      k,
+      g,
+      [0.74, side * (cleftAt(0.74) + 0.012), -0.01],
+      [0.3, side * (cleftAt(0.3) + 0.012), -0.01],
+      7,
+      [0.03, 0.05, 0.07],
+      metal,
+      side * 0.056,
+    );
+    k.navLight(g, [-0.8, side * 0.7, -0.01], NAV(side), side > 0 ? 0 : 0.5);
   }
 
-  // What joins the halves: a dark hull under decks of machinery.
-  const middle = bothHalves([
-    [0.0, 0.3],
-    [-0.84, 0.3],
-  ]);
-  block(middle, middle, -0.08, DECK - 0.03, deep);
-  blocks(
-    k,
-    g,
-    [
-      [-0.02, 0],
-      [-0.02, 0.24],
-      [-0.82, 0.24],
-      [-0.82, 0],
-    ],
-    DECK - 0.03,
-    { cell: 0.05, height: 0.04, material: H },
-  );
   k.mesh(new THREE.SphereGeometry(0.085, 24, 12), k.glow('#9fe0ff', 1.3, 0.8), [0.17, 0, 0], g).scale.set(
     0.8,
     0.7,
@@ -161,38 +130,33 @@ export const cruiser: HullBuilder = (m, k) => {
     [0.14, 0.064],
     [0.24, 0.056],
   ])
-    k.mesh(new THREE.TorusGeometry(r, 0.02, 8, 32).rotateY(PI / 2), metal, [x, 0, 0], g);
+    k.mesh(new THREE.TorusGeometry(r, 0.02, 10, 40).rotateY(PI / 2), metal, [x, 0, 0], g);
 
   visorBridge(k, g, DECK, { H, pale, worn, A, metal });
 
-  return { group: g, engines: [-0.5, -0.17, 0.17, 0.5].map((y) => k.nozzle(g, -0.86, y, -0.01, 0.07)) };
+  return { group: g, engines: [-0.5, -0.17, 0.17, 0.5].map((y) => k.nozzle(g, -0.87, y, -0.015, 0.068)) };
 };
 
-/** The outer edge of the port half, from nose to stern, and its inner edge, back again along the cleft. */
-const EDGE: Line = [
-    [1.0, 0.16],
-    [0.94, 0.25],
-    [-0.3, 0.68],
-    [-0.84, 0.7],
-    [-0.88, 0.6],
-  ],
-  CLEFT: Line = [
-    [-0.88, 0.04],
-    [0.02, 0.05],
-    [0.2, 0.115],
-  ];
-/** The port half with its outer edge drawn in by this much: less at the nose, which is narrow. */
-function halfDrawnIn(by: number): Line {
-  const share = [0.1, 0.45, 1, 1, 1],
-    back = [-0.5, -0.5, 0, 0.25, 0.25];
-  return [
-    ...EDGE.map(([x, y], i): [number, number] => [x + by * back[i], Math.max(0.14, y - by * share[i])]), //
-    ...CLEFT,
-  ];
-}
+/** The same with its flanks drawn in by this much. The nose runs out into a point. */
+const flanksIn = (by: number) => drawnIn(HALF, [0, by, by, by / 2, 0, 0, 0, 0]);
 
-/** How far out the edge is, this far along the ship. */
-const edgeAt = (x: number) => lerp(0.25, 0.68, clamp01((0.94 - x) / 1.24));
+/** The bridge from above, on its port side: the line of its visor, back to where its wings end. */
+const BROW: Line = [
+  [0.12, 0],
+  [0.08, 0.14],
+  [-0.08, 0.41],
+  [-0.2, 0.42],
+  [-0.3, 0.2],
+  [-0.3, 0],
+];
+/** What lies behind it, as high as the visor. */
+const SPINE: Line = [
+  [-0.2, 0],
+  [-0.2, 0.17],
+  [-0.38, 0.17],
+  [-0.8, 0.13],
+  [-0.8, 0],
+];
 
 /** What the bridge is painted with. */
 interface BridgePaint {
@@ -202,7 +166,7 @@ interface BridgePaint {
   A: THREE.Material;
   metal: THREE.Material;
 }
-/** The bridge on a deck at height `z`: in at its foot, out to the visor, and in again to its roof. Gives its group, to size and place. */
+/** The bridge on a deck at height `z`: in at its foot, out to the visor, in again to its roof, and a low spine behind. Gives its group, to size and place. */
 export function visorBridge(
   k: Toolkit,
   g: THREE.Object3D,
@@ -212,58 +176,45 @@ export function visorBridge(
   const bridge = new THREE.Group();
   bridge.position.z = z;
   g.add(bridge);
-  k.mesh(slopedBlock(bothHalves(FOOT), bothHalves(BROW), -0.03, VISOR), H, [0, 0, 0], bridge);
-  const inside = BROW.map(([x, y]): [number, number] => [x - 0.006, y * 0.985]);
-  k.mesh(slopedBlock(bothHalves(inside), bothHalves(inside), VISOR, VISOR + 0.022), worn, [0, 0, 0], bridge);
+  const block = (foot: Line, top: Line, z0: number, z1: number, material: THREE.Material) =>
+    k.mesh(slopedBlock(bothHalves(foot), bothHalves(top), z0, z1), material, [0, 0, 0], bridge);
+
+  // The spine behind it: sides that stand up, then lean in to a flat roof with machinery on it.
+  const shoulder = 0.055,
+    roof = drawnIn(SPINE, [0, 0.05, 0.05, 0.06, 0]);
+  block(SPINE, SPINE, -0.01, shoulder, H);
+  block(SPINE, roof, shoulder, VISOR, pale);
+  const tray: Line = [
+    [-0.36, 0],
+    [-0.38, 0.09],
+    [-0.7, 0.055],
+    [-0.7, 0],
+  ];
+  plate(k, bridge, bothHalves(tray), VISOR + 0.002, 0.01, worn, { mirror: false });
+  for (const x of [-0.44, -0.54, -0.64])
+    k.mesh(k.rbox(0.05, 0.075, 0.016, 0.005), metal, [x, 0, VISOR + 0.011], bridge);
+
+  // The bridge itself: out from its foot to the visor, and in again over it.
+  const sill = drawnIn(BROW, [0.13, 0.13, 0.13, 0.02, 0, 0]),
+    lintel = VISOR + 0.022;
+  block(sill, BROW, -0.01, VISOR, H);
+  block(BROW, BROW, VISOR, lintel, worn);
+  block(BROW, drawnIn(BROW, [0.09, 0.09, 0.07, 0.06, 0.06, 0]), lintel, VISOR + 0.075, pale);
   k.mesh(
-    k.slab(
-      k.mirrored([
-        [0.124, 0],
-        [0.084, 0.14],
-        [-0.07, 0.4],
-        [-0.1, 0.4],
-        [0.05, 0.14],
-        [0.09, 0],
-      ]),
-      0.02,
-      0.001,
-    ),
+    k.slab(k.mirrored(alongBrow(-0.005, 0.02)), 0.016, 0),
     k.glow('#bfe8ff', 1.6, 1),
     [0, 0, VISOR + 0.011],
     bridge,
   );
-  k.mesh(slopedBlock(bothHalves(BROW), bothHalves(ROOF), VISOR + 0.022, VISOR + 0.075), pale, [0, 0, 0], bridge);
-  plate(
-    k,
-    bridge,
-    [
-      [-0.0, 0],
-      [-0.025, 0.1],
-      [-0.13, 0.31],
-      [-0.17, 0.3],
-      [-0.09, 0.1],
-      [-0.07, 0],
-    ],
-    VISOR + 0.08,
-    0.012,
-    A,
-  );
-  plate(
-    k,
-    bridge,
-    [
-      [-0.32, 0],
-      [-0.33, 0.1],
-      [-0.72, 0.045],
-      [-0.72, 0],
-    ],
-    VISOR + 0.08,
-    0.012,
-    worn,
-  );
-  for (const x of [-0.4, -0.52, -0.64]) k.mesh(k.rbox(0.05, 0.08, 0.02, 0.005), metal, [x, 0, VISOR + 0.093], bridge);
+  plate(k, bridge, bothHalves(alongBrow(0.115, 0.165)), VISOR + 0.077, 0.01, A, { mirror: false });
   for (const side of [1, -1])
-    k.mesh(new THREE.SphereGeometry(0.03, 14, 8), metal, [-0.2, side * 0.24, VISOR + 0.075], bridge);
-  mast(k, bridge, [-0.24, 0, VISOR + 0.085], 0.06, 2);
+    k.mesh(new THREE.SphereGeometry(0.026, 18, 10), metal, [-0.2, side * 0.2, VISOR + 0.075], bridge);
+  mast(k, bridge, [-0.17, 0, VISOR + 0.073], 0.06, 2);
   return bridge;
 }
+
+/** A strip over both halves of the bridge along its front, from one distance inside the brow to another. */
+const alongBrow = (from: number, to: number): Line => {
+  const front = (by: number) => drawnIn(BROW, [by, by, Math.max(0, by), by, 0, 0]).slice(0, 3);
+  return [...front(from), ...front(to).reverse()];
+};

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { NAV, PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { dish, hatch, pipe, plate, row, steel, vent } from '../parts.ts';
-import { slopedBlock } from '../shapes.ts';
+import { drawnIn, leanOut, slopedBlock } from '../shapes.ts';
 import { visorBridge } from './cruiser.ts';
 import { HULL_REACH } from '../../../sim/ship/flagship-hull.ts';
 import { PART_NAMES, type PartName } from '../../../sim/world/parts.ts';
@@ -22,7 +22,7 @@ const TIP = HULL_REACH - 0.04,
   TIP_HALF = 0.15,
   HALF = 0.7;
 /** How far the hull's slopes come in, from its edge up to the deck. */
-const SLOPE = 0.15;
+const SLOPE = 0.11;
 /** Heights: the keel, the lip that the windows are in, and the deck. */
 const KEEL = -0.085,
   LIP = -0.03,
@@ -33,14 +33,14 @@ const halfAt = (x: number) => lerp(HALF, TIP_HALF, (x - STERN) / (TIP - STERN));
 const edge = (x: number, inset = 0): [number, number] => [x, Math.max(0, halfAt(x) - inset)];
 
 /** Where the hull comes apart, on its left side: each from the middle line or the inside out. */
-const NOSE: Line = [[TIP, 0.075], edge(TIP), edge(0.6), [0.6, 0], [0.94, 0], [0.96, 0.05]];
-const HANGAR: Line = [[0.58, 0], edge(0.58), edge(0.27), [0.27, 0]];
-const MIDDLE: Line = [[0.25, 0], edge(0.25), edge(-0.14), [-0.2, 0.24], [-0.5, 0.24], [-0.5, 0]];
-const CORNER: Line = [edge(-0.16), edge(STERN), [STERN, 0.3], [-0.52, 0.3], [-0.52, 0.26], [-0.22, 0.26]];
+const NOSE: Line = [[TIP, 0.075], edge(TIP), edge(0.592), [0.592, 0], [0.94, 0], [0.96, 0.05]];
+const HANGAR: Line = [[0.588, 0], edge(0.588), edge(0.262), [0.262, 0]];
+const MIDDLE: Line = [[0.258, 0], edge(0.258), edge(-0.147), [-0.2, 0.248], [-0.508, 0.248], [-0.508, 0]];
+const CORNER: Line = [edge(-0.152), edge(STERN), [STERN, 0.292], [-0.512, 0.292], [-0.512, 0.252], [-0.205, 0.252]];
 const ENGINES: Line = [
-  [-0.52, 0],
-  [-0.52, 0.28],
-  [STERN, 0.28],
+  [-0.512, 0],
+  [-0.512, 0.288],
+  [STERN, 0.288],
   [STERN, 0],
 ];
 
@@ -74,7 +74,7 @@ export const flagship: HullBuilder = (m, k) => {
         k.mesh(slopedBlock(on(foot), on(top), z0, z1), material, [0, 0, 0], to);
       }
     };
-    block(slopedIn(line, SLOPE * 0.7), line, KEEL, LIP, dark);
+    block(slopedIn(line, SLOPE * 0.9), line, KEEL, LIP, dark);
     block(line, line, LIP, 0, worn);
     block(line, slopedIn(line, SLOPE), 0, DECK, H);
   };
@@ -147,10 +147,10 @@ export const flagship: HullBuilder = (m, k) => {
       k,
       nose,
       [
-        [TIP - 0.05, side * 0.082],
-        [TIP - 0.07, side * 0.098],
-        [0.9, side * 0.085],
-        [0.94, side * 0.062],
+        [1.07, side * 0.067],
+        [1.0, side * 0.088],
+        [0.88, side * 0.088],
+        [0.92, side * 0.06],
       ],
       DECK + 0.002,
       0.014,
@@ -187,13 +187,13 @@ export const flagship: HullBuilder = (m, k) => {
   }
   for (const side of [1, -1]) {
     rim(hangar, 0.56, 0.29, side);
-    const [x, y] = edge(0.42, 0.016);
-    k.mesh(
-      new THREE.BoxGeometry(0.17, 0.03, 0.045),
-      k.glow('#8fc4ff', 1, 0.8),
-      [x, side * y, 0.012],
-      hangar,
-    ).rotation.z = -side * Math.atan2(HALF - TIP_HALF, TIP - STERN);
+    const [x, y] = edge(0.42, SLOPE * 0.55),
+      bay = new THREE.Group();
+    bay.position.set(x, side * y, DECK * 0.5);
+    leanOut(bay, [(HALF - TIP_HALF) / (TIP - STERN), side], DECK, SLOPE);
+    hangar.add(bay);
+    k.mesh(k.rbox(0.075, 0.2, 0.012, 0.004), metal, [0, 0, 0], bay);
+    k.mesh(new THREE.BoxGeometry(0.05, 0.175, 0.008), k.glow('#8fc4ff', 1, 1), [0, 0, 0.004], bay);
     hatch(k, hangar, [0.34, side * 0.17, DECK], 0.022);
     torn(wounds.hangar, [0.25, side * 0.01], [0.25, side * (halfAt(0.25) - 0.02)], [1, 0]);
   }
@@ -227,7 +227,7 @@ export const flagship: HullBuilder = (m, k) => {
     plate(
       k,
       corner,
-      at([edge(-0.68, SLOPE + 0.01), edge(-0.73, SLOPE + 0.01), [-0.73, 0.33], [-0.68, 0.33]]),
+      at([edge(-0.68, SLOPE + 0.03), edge(-0.73, SLOPE + 0.03), [-0.73, 0.33], [-0.68, 0.33]]),
       DECK,
       0.016,
       A,
@@ -236,12 +236,7 @@ export const flagship: HullBuilder = (m, k) => {
       },
     );
     for (let i = 0; i < 4; i++)
-      k.turret(
-        corner,
-        [-0.3 - i * 0.12, side * (halfAt(-0.3 - i * 0.12) - SLOPE * 0.55), DECK * 0.5],
-        0.015,
-        side * 1.25,
-      );
+      k.turret(corner, [-0.26 - i * 0.11, side * (halfAt(-0.26 - i * 0.11) - SLOPE - 0.03), DECK], 0.015, side * 1.25);
     vent(k, corner, [-0.6, side * 0.315, DECK + 0.002], 0.08, 0.03, 6);
     k.navLight(corner, [STERN + 0.03, side * HALF, 0.02], NAV(side), side > 0 ? 0 : 0.5);
     torn(wounds[name], [-0.14, side * (halfAt(-0.14) - 0.02)], [-0.2, side * 0.25], [-0.5, side * 0.85]);
@@ -279,6 +274,10 @@ export const flagship: HullBuilder = (m, k) => {
   };
 };
 
-/** The same outline with its corners on the outer edge drawn in, at most halfway to the middle line. */
+/** The same outline with the sides that lie on the ship's outer edge drawn in. */
 const slopedIn = (line: Line, by: number): Line =>
-  line.map(([x, y]) => (Math.abs(y - halfAt(x)) < 1e-6 ? [x, y - Math.min(by, y * 0.42)] : [x, y]));
+  drawnIn(
+    line,
+    line.map((from, i) => (isOnEdge(from) && isOnEdge(line[(i + 1) % line.length]) ? by : 0)),
+  );
+const isOnEdge = ([x, y]: [number, number]) => Math.abs(y - halfAt(x)) < 1e-6;

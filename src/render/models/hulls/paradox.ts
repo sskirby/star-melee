@@ -47,9 +47,9 @@ export const paradox: HullBuilder = (m, k) => {
   const cast: Cast = (geo, tone, at, to) => k.mesh(paint(geo, tone), metal, at, to);
 
   // Behind the works: a dark heart that no light comes through, and the slim frame round them.
-  cast(new THREE.BoxGeometry(0.53, 0.53, 0.53), warm(0.2), [0, 0, 0], g);
-  frame(cast, g, 0.3, 0.03, warm(0.2));
-  frame(cast, g, HALF, 0.016, plain());
+  cast(new THREE.BoxGeometry(0.584, 0.584, 0.584), warm(0.2), [0, 0, 0], g);
+  frame(cast, g, 0.315, 0.02, warm(0.45));
+  frame(cast, g, HALF, 0.02, plain());
 
   const movers: Mover[] = [];
   SIDES.forEach(({ out, turn, turning, hands }, i) => {
@@ -276,8 +276,11 @@ function clockHands(k: Toolkit, side: THREE.Object3D, light: THREE.Color, dark: 
   };
   const hour = hand(0.19, 0.019, 0.05),
     minute = hand(0.3, 0.013, 0.066);
-  const cap = new THREE.CylinderGeometry(0.026, 0.026, 0.012, 20).rotateX(PI / 2);
-  k.mesh(paint(cap, dark), painted, [0, 0, 0.014], minute);
+  for (const [r, z, tone] of [
+    [0.034, 0.012, dark],
+    [0.024, 0.018, light],
+  ] as const)
+    k.mesh(paint(new THREE.CylinderGeometry(r, r, 0.012, 28).rotateX(PI / 2), tone), painted, [0, 0, z], minute);
   const start = n * 1.3;
   return (t) => {
     minute.rotation.z = start * 2.3 - t * 0.9;
