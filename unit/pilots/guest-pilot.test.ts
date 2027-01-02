@@ -406,8 +406,3 @@ test('the guide for pilots names every field they are given', async () => {
   const missing = fieldsGiven(world).filter((n) => !new RegExp(`\\b${n}\\b`).test(code));
   assert.deepEqual(missing, []);
 });
-
-test('a pilot is told of a gamble by the name that it had when the first pilots were written', () => {
-  const { ship } = matchInfo(duelOf('golden_longshot'), 0, { stepsPerDecision: 12, seconds: 180 });
-  assert.equal(ship.secondary?.type, 'improbability');
-});

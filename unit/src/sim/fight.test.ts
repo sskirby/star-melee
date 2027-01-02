@@ -631,12 +631,12 @@ test('stolen crew does not save the thief from a bomb that goes off in the same 
   assert.deepEqual(crew, same(0));
 });
 
-const drive = (kind: 'swap' | 'spin' | 'whale') =>
+const drive = (kind: 'swap' | 'spin' | 'asteroid') =>
   withAbility('golden_longshot', 'secondary', { effects: [{ kind, weight: 1 }] });
 const SECOND = { secondary: true };
 
-test('a drive that swaps and one that spins or whales do the same whichever player is first', () => {
-  for (const kind of ['spin', 'whale'] as const) {
+test('a drive that swaps and one that spins or sends an asteroid do the same whichever player is first', () => {
+  for (const kind of ['spin', 'asteroid'] as const) {
     const [one, two] = bothWays(
       drive('swap'),
       drive(kind),

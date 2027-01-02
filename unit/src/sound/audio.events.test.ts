@@ -120,7 +120,7 @@ test('each kind of event plays its sound', () => {
     dock: [[{ type: 'dock', crew: 1, ...ship }, ['heal']]],
     transform: [[{ type: 'transform', mode: 1, ...ship }, []]], // heard through the ability that did it
     spool: [[{ type: 'spool', time: 1, ...ship }, []]],
-    gamble: [[{ type: 'gamble', kind: 'tea', ...ship }, ['gamble']]],
+    gamble: [[{ type: 'gamble', kind: 'refill', ...ship }, ['gamble']]],
     teleport: [[{ type: 'teleport', fromX: 0, fromY: 0, by: blink, ...ship }, ['teleport']]],
     impact: [
       [{ type: 'impact', ...at }, ['impact']],

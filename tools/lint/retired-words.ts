@@ -36,6 +36,7 @@ const RETIRED: Retired[] = [
     psionic: 'psychic',
   }).map(([word, instead]) => ({ word, instead, where: GAME })),
   { word: 'improbability', instead: 'gamble', where: GAME, except: ['src/online/protocol.ts'] },
+  { word: 'petunias', instead: 'vanish', where: GAME, except: ['src/online/protocol.ts'] },
   { word: 'parted', instead: 'stranded', where: ONLINE },
 ];
 

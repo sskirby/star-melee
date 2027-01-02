@@ -245,7 +245,7 @@ test('a teleport draws its burst even when the ship is firing as it lands', asyn
 test('sparks fly where a ship gambles', async (t) => {
   const { w, r, s } = await ailing();
   const { mock } = t.mock.method(r, 'spawnParticles');
-  r.handleEvents([{ type: 'gamble', x: 300, y: 200, kind: 'tea', color: '#ffffff', id: s.id }], w);
+  r.handleEvents([{ type: 'gamble', x: 300, y: 200, kind: 'refill', color: '#ffffff', id: s.id }], w);
   assert.deepEqual(
     mock.calls.map(({ arguments: [at] }) => [at.x, at.y]),
     [[300, 200]],

@@ -81,7 +81,7 @@ function analyzeAb(a){
   else if(t==='cloak'){o.def=true;if((a.firstShotMultiplier||1)>1.2)o.off=true;}
   else if(t==='maneuver'){o.mob=true;o.def=!!a.tear||a.velocity==='reverse'||a.velocity==='stop';}
   else if(t==='transform'){o.mob=true;o.off=(a.damageMultiplier||1)!==1||(a.lifetimeMultiplier||1)!==1;o.def=!!a.sideShield;}
-  else if(t==='improbability'){o.def=true;o.off=true;}
+  else if(t==='gamble'){o.def=true;o.off=true;}
   return o;
 }
 
@@ -858,7 +858,7 @@ function think(view){
       const dM=r.damageMultiplier||1,lM=r.lifetimeMultiplier||1,tM=r.thrustMultiplier||1;
       const w1=(!!r.sideShield&&(urgShot||threats.length>=2))||((dM>=1.2||lM>=1.2)&&enemy&&eDist<pri.range*lM*0.9&&!emerg)||(tM>=1.25&&(emerg||(enemy&&eDist>pri.range*1.1)));
       if((w1&&me.mode===0)||(!w1&&me.mode===1))useS=true;
-    }else if(t==='improbability'){
+    }else if(t==='gamble'){
       if(lethal||(me.energy>=(S.energy?S.energy.max*0.85:15)&&enemy))useS=true;
     }
     if(useS)st.sUse++;

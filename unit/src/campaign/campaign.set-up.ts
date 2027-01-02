@@ -29,7 +29,7 @@ const PLAIN: Record<string, ShipSignature> = {
     change: { primary: { type: 'projectile', damage: 2 } },
   },
   golden_longshot: {
-    name: 'Infinite tea',
+    name: 'Infinite luck',
     description: 'The Chance Engine takes half the energy',
     change: { secondary: { type: 'gamble', energyCost: 5 } },
   },

@@ -82,6 +82,9 @@ const RENAMED = [
   ['"roasts":', '"jokes":'],
   ['"kind": "jump"', '"kind": "teleport"'],
   ['"look": "phaser"', '"look": "sheathed"'],
+  ['"kind": "petunias"', '"kind": "vanish"'],
+  ['"kind": "whale"', '"kind": "asteroid"'],
+  ['"kind": "tea"', '"kind": "refill"'],
 ];
 
 /** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */

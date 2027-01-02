@@ -48,15 +48,15 @@
         "weight": 2
       },
       {
-        "kind": "petunias",
+        "kind": "vanish",
         "weight": 2
       },
       {
-        "kind": "whale",
+        "kind": "asteroid",
         "weight": 2
       },
       {
-        "kind": "tea",
+        "kind": "refill",
         "weight": 1
       },
       {

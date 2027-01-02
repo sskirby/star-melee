@@ -111,6 +111,14 @@ test('a beam look that only got a new name is no change of the balance', () => {
   assert.equal(adds(looking('sheathed')), 0);
 });
 
+test('effects of a gamble that only got new names are no change of the balance', () => {
+  const gambling = (...kinds: string[]) => ({
+    'config/ships/gambler.json': `{ "effects": [${kinds.map((kind) => `{ "kind": "${kind}" }`).join(', ')}] }`,
+  });
+  assert.equal(adds(gambling('petunias', 'whale', 'tea')), 1, 'there are effects to rename');
+  assert.equal(adds(gambling('vanish', 'asteroid', 'refill')), 0);
+});
+
 // One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
   const campaign = (damage: number, rest = 1) => ({

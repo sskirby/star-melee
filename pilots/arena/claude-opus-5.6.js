@@ -1,5 +1,5 @@
 const TAU = Math.PI * 2, RAD = Math.PI / 180, H = 0.05, NS = 20, NP = 90, NB = 100, BIN = 20;
-const COST = { projectile: 1, beam: 2, channel: 0, shield: 6, blink: 6, teleport: 10, rewind: 10, summon: 10, buff: 5, area: 8, cloak: 6, maneuver: 2, transform: 4, improbability: 10 };
+const COST = { projectile: 1, beam: 2, channel: 0, shield: 6, blink: 6, teleport: 10, rewind: 10, summon: 10, buff: 5, area: 8, cloak: 6, maneuver: 2, transform: 4, gamble: 10 };
 let M, S, AW, AH, soft2, sling, weps, errs = 0, absMax = 900;
 const effT = new Float64Array(NB), capT = new Float64Array(NB), tolT = new Float64Array(NB), tofT = new Float64Array(NB), inhT = new Float64Array(NB), widT = new Int32Array(NB);
 let maxEff = 0.0001, Rmax = 300, Ropt = 200, Rout = 400, hasCloak = false, beamShip = false, curMode = 0;
@@ -997,7 +997,7 @@ function utility(w, dist, view, trouble) {
       if (want !== ME.mode && (dist < Rmax * 1.3 || dist > Rmax * 1.9 || f > 0.8)) { w.st.last = T; return true; }
       return false;
     }
-    case 'improbability':
+    case 'gamble':
       return live && (f > 0.92 || trouble > 0.3 * ME.crew);
     case 'area': {
       if (!live) return false;

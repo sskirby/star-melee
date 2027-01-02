@@ -350,9 +350,9 @@ One random effect per use, picked by weight.
 | `energyCost` | `10` | Energy each use takes. A use that would leave less than zero does nothing. |
 | `color` | `"#ffffff"` | Main colour of its shots, beams and effects (#hex). |
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
-| `effects` | `[{"kind":"swap","weight":1},{"kind":"tea","weight":1}]` | The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "petunias" turns every enemy shot into flowers (gone), "whale" drops a whale (an asteroid) in the enemy's path, "tea" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "tea" while it is cloaked. |
-| `whaleRadius` | `40` | "whale": how big the whale is. |
-| `whaleDistance` | `260` | "whale": how far ahead of the enemy it appears. |
+| `effects` | `[{"kind":"swap","weight":1},{"kind":"refill","weight":1}]` | The effects it picks from, as [{ kind, weight }]: "swap" swaps places with the enemy, "vanish" makes every enemy shot vanish, "asteroid" sends a big asteroid at the enemy, "refill" refills energy, "spin" turns the enemy round and reverses its course, "teleport" teleports the ship away. The ones that need an enemy become "refill" while it is cloaked. |
+| `asteroidRadius` | `40` | "asteroid": its radius. |
+| `asteroidDistance` | `260` | "asteroid": how far ahead of the enemy it appears. |
 | `teleportDistance` | `600` | "teleport": the least distance from the enemy it lands, unless the enemy is cloaked. |
 
 ## `config/game.json`

@@ -123,9 +123,9 @@ const start = fc.record({
   ship,
   effect: fc.constantFrom<GambleAbility['effects'][number]['kind']>(
     'swap',
-    'petunias',
-    'whale',
-    'tea',
+    'vanish',
+    'asteroid',
+    'refill',
     'spin',
     'teleport',
   ),

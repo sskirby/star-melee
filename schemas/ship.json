@@ -1676,10 +1676,10 @@
       }
      }
     },
-    "whaleRadius": {
+    "asteroidRadius": {
      "$ref": "#/definitions/NonNegative"
     },
-    "whaleDistance": {
+    "asteroidDistance": {
      "$ref": "#/definitions/NonNegative"
     },
     "teleportDistance": {
@@ -1698,9 +1698,9 @@
    "type": "string",
    "enum": [
     "swap",
-    "petunias",
-    "whale",
-    "tea",
+    "vanish",
+    "asteroid",
+    "refill",
     "spin",
     "teleport"
    ]
