@@ -372,6 +372,10 @@ There is no need to rebase just to keep up with `main`: the merge queue does tha
 Never stamp a commit (`tools/pull-requests/stamp.ts`) for work that wasn't done on it. Merge with the `/merge` skill (`.claude/skills/merge/SKILL.md`), never by hand: it says
 when a PR is ready, and what to do after the merge, when the live site fails its check or players meet new errors.
 
+## Patrols
+
+Agents that run every night or week, each by its skill in `.claude/skills/patrol-*/`. `patrols/README.md` lists them, has the rules they share and says how to change one. A change to what one may do or does waits for the owner, unless they asked for it. Move a file whose path a skill names, and the skill changes too (`unit/patrols/README.test.ts`).
+
 ## Trying the game in a browser
 
 Several branches are often being tested at once, each in its own git worktree,
