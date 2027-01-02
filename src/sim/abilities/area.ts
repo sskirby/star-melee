@@ -4,7 +4,7 @@ import type { AreaAbility } from '../../config/types.ts';
 import { HALF_TURN, turned } from '../../maths/angles.ts';
 import { cos, hypot, sin } from '../../maths/trig.ts';
 import { courseOf, kick } from '../space/motion.ts';
-import { isExposed, isLoose } from '../world/bodies.ts';
+import { circlesItsShip, canBeHitBy, isLoose } from '../world/bodies.ts';
 import type { Body, Drone, Projectile, Ship } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
@@ -37,8 +37,8 @@ function sweepAway(world: World, s: Ship, ab: AreaAbility): void {
   for (const t of world.ships)
     if (t.alive && t.side !== s.side && shove(world, s, t, ab)) applyStatus(world, t, ab.status, ab.color);
   for (const a of world.solidAsteroids()) shove(world, s, a, ab, 0.5);
-  const drones = world.drones.filter((d) => isExposed(d) && d.owner.side !== s.side),
-    projectiles = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
+  const drones = world.drones.filter((d) => canBeHitBy(d, s.side)),
+    projectiles = world.projectiles.filter((p) => canBeHitBy(p, s.side));
   if (ab.subvert) {
     subvertCaught(world, s, drones, projectiles, ab);
     return;
@@ -79,7 +79,7 @@ export function subvertProjectile(world: World, s: Ship, p: Projectile, ab: Area
   p.owner = s;
   p.noFriendly = true;
   p.missed = null;
-  if (p.orbit && !p.launched) p.launched = true;
+  if (circlesItsShip(p)) p.launched = true;
   p.returning = false;
   p.returns = null;
   sendBack(world, s, p);

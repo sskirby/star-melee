@@ -52,6 +52,7 @@
 // plays it to its end, if protocol and config are the same, as a reload of the host's would lose it: the host's
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
+import { clearReady } from '../melee/player-pick.ts';
 import { playerByNumber } from '../match/flyers.ts';
 import { loadConfig } from '../config/config.ts';
 import { unpackInput } from '../replay/packed-input.ts';
@@ -1520,7 +1521,7 @@ export class OnlineSession {
     const before = this.ruleset;
     this.ruleset = g.ruleset; // (whoever comes from now on gets its files, also if the fingerprint is the same)
     if (sameRules(before, this.ruleset)) return;
-    for (const p of g.picks) p.ready = false;
+    clearReady(g.picks);
     this.other.sendNewTweaks(this.ruleset);
     this.sendPick();
     for (const sp of this.spectators) {
@@ -1851,11 +1852,7 @@ export class OnlineSession {
     Object.assign(pick, { ship, ready: !!msg.ready && this.isForThisGame(msg) });
     this.noteReady(wasReady);
     this.themInPicker = msg.menu === true;
-    const mine = g.picks[this.me];
-    if (changed && mine.ready) {
-      mine.ready = false;
-      this.sendPick();
-    }
+    if (changed) this.unready();
     g.render();
     this.syncView();
     this.maybeStart();
@@ -2503,7 +2500,7 @@ export class OnlineSession {
     this.maybeStart();
   }
 
-  /** What this player was ready for is not what would come now. */
+  /** This player isn't ready after all, and the others hear of it: something else would come than what they said it for, or they are reading. */
   unready(): void {
     if (this.watching || !this.game.picks[this.me].ready) return;
     this.game.picks[this.me].ready = false;
@@ -2681,7 +2678,7 @@ export class OnlineSession {
       if (picks[i].ship !== RANDOM_SHIP && !daily) picks[i].ship = id; // (nobody picked the day's)
       picks[i].human = true;
     });
-    for (const p of picks) p.ready = false;
+    clearReady(picks);
   }
 
   /** ...a melee: every player's whole team in one fight, ship after ship. `again`: we have been in it before. */

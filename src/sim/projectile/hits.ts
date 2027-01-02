@@ -1,30 +1,38 @@
 // What a projectile does to what it hits besides its damage, and what happens to the projectile.
 
 import { kick } from '../space/motion.ts';
-import type { Body, HitBy, Projectile, Ship } from '../world/entities.ts';
+import type { Point } from '../space/motion.ts';
+import type { Body, Hit, HitBy, Projectile, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { isGuarded } from '../ship/hull.ts';
 import { applyStatus } from '../ship/status.ts';
-import { goOff } from './bomb.ts';
+import { goesOff, goOff } from './bomb.ts';
 import { endProjectile } from './projectile.ts';
 
 /** A projectile, as the sound tells hits apart. */
 export const hitByProjectile = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
 
+/** What is known of a projectile's hit, for whoever takes the damage. */
+export const hitOf = (p: Projectile): Hit => ({ at: p, by: hitByProjectile(p), from: p.owner });
+
+/** A spark in the colour of this projectile, with the sound of its hit: where it is, unless it was met elsewhere. */
+export const emitSpark = (world: World, p: Projectile, { x, y }: Point = p): void =>
+  world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
+
 /** Another weapon hits a projectile, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
 export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
   if (!p.alive) return;
   if (--p.hitPoints > 0) {
-    world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
+    emitSpark(world, p, { x, y });
     return;
   }
   p.alive = false;
-  if (p.explode || p.flak) {
+  if (goesOff(p)) {
     goOff(world, p);
     return;
   }
   world.turns?.destroyed.add(p);
-  world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
+  emitSpark(world, p, { x, y });
 }
 
 /** Corrosion and status effects a projectile leaves on the ship it hit. */
@@ -47,7 +55,7 @@ export function spendOnProjectile(world: World, p: Projectile, on: Projectile): 
   if (!p.alive || p.pierces || p.destroysProjectiles || p.triggerRadius || p.fuse) return;
   if (!on.alive && !p.explode && !p.returns && (on.explode || (on.flak && !p.flak)))
     p.alive = false; // the bomb or shell it set off takes it along
-  else if (p.explode || p.flak) goOff(world, p);
+  else if (goesOff(p)) goOff(world, p);
   else if (p.returns) p.returning = true;
   else endProjectile(world, p);
 }

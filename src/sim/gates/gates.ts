@@ -5,6 +5,7 @@
 // Also swapping a ship for another in flight, on the practice range.
 // The wait and the rest are in game.json (match.gate).
 
+import { isDecidedOrEnding } from '../world/task.ts';
 import type { ShipConfig } from '../../config/types.ts';
 import { FULL_TURN, QUARTER_TURN, normAngle, radians, turned } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
@@ -81,7 +82,7 @@ export const stands = (g: Gate): boolean => !!(g.exit || g.goal);
 
 /** One step of the gates: open them for the ships that were lost, send the next ones through, and close them. */
 export function advanceGates(world: World): void {
-  const over = world.decided || world.endTimer !== null;
+  const over = isDecidedOrEnding(world);
   runGateClocks(world, over);
   leaveByWayOut(world);
   markReturning(world);

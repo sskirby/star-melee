@@ -7,7 +7,7 @@ import { wantGuard } from '../../../src/ai/summon.ts';
 import { beamOnMe } from '../../../src/ai/threats.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { byId, duel, put, run, stillAsteroid, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, decoyAt, duel, put, run, stillAsteroid, weightless, withAbility, seated } from '../sim/arena.ts';
 import { mineAt, transportAt } from './ai.set-up.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { type WorldOptions } from '../../../src/sim/world/world.ts';
@@ -421,10 +421,26 @@ test('Fighter screen: the computer calls them back with a missile near as it lau
 test('Fighter screen: the computer calls them back for drones', () => {
   assert.equal(
     calls((at) => {
-      at.w.drones.push({ ...at.w.drones[0], id: 999, owner: at.t, x: at.s.x + 300, y: at.s.y });
+      enemyDrone(at, 300);
     }),
     true,
   );
+});
+
+/** A drone of the enemy's like the Bastion's own, this far from it. */
+const enemyDrone = ({ w, s, t }: ReturnType<typeof launched>, distance: number) =>
+  w.drones.push({ ...w.drones[0], id: 999, owner: t, x: s.x + distance, y: s.y });
+
+test('Fighter screen: the computer leaves them out for drones that are far away', () => {
+  const at = launched();
+  enemyDrone(at, 500);
+  assert.equal(wantGuard(new AIPilot(at.w, at.s)), false);
+});
+
+test('Fighter screen: the computer leaves them out for a decoy', () => {
+  const { w, s, t } = launched();
+  decoyAt(w, t, { x: s.x + 300, y: s.y });
+  assert.equal(wantGuard(new AIPilot(w, s)), false);
 });
 
 test('Fighter screen: the computer calls them back through a shield', () => {

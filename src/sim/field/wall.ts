@@ -1,7 +1,7 @@
 // Light walls, and what breaks on them.
 
 import type { Point } from '../space/motion.ts';
-import { isExposed, isLoose, structures } from '../world/bodies.ts';
+import { canBeHitBy, structures } from '../world/bodies.ts';
 import type { Wall } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip } from '../ship/hull.ts';
@@ -48,7 +48,7 @@ function breakOnShip(world: World, w: Wall): void {
 
 function breakOnProjectile(world: World, w: Wall): void {
   for (const p of world.projectiles) {
-    if (!isLoose(p) || p.owner.side === w.owner.side || wallDist(world, w, p) > p.r + 2) continue;
+    if (!canBeHitBy(p, w.owner.side) || wallDist(world, w, p) > p.r + 2) continue;
     w.alive = false;
     shootDown(world, p);
     return;
@@ -57,7 +57,7 @@ function breakOnProjectile(world: World, w: Wall): void {
 
 function breakOnDrone(world: World, w: Wall): void {
   for (const d of world.drones) {
-    if (!isExposed(d) || d.owner.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
+    if (!canBeHitBy(d, w.owner.side) || wallDist(world, w, d) > d.r) continue;
     w.alive = false;
     world.damage(d, w.damage, { from: w.owner });
     return;

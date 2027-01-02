@@ -4,7 +4,7 @@ import { proximityOf } from '../../config/abilities/projectile.ts';
 import { rampDown } from '../../maths/curves.ts';
 import { hypot } from '../../maths/trig.ts';
 import { kick } from '../space/motion.ts';
-import { hullId, isExposed, isLoose, oncePerHull, structures } from '../world/bodies.ts';
+import { canBeHitBy, hullId, oncePerHull, structures } from '../world/bodies.ts';
 import type { Blast, Body, HitBy, Part, Projectile, Ship } from '../world/entities.ts';
 import { onceAllHaveActed, together } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
@@ -28,6 +28,9 @@ export function sparesOwnerYet(world: World, p: Projectile): boolean {
     !!p.explode?.hurtsOwner && p.owner.alive && inBlast(world, { x: p.x, y: p.y, radius: p.explode.radius }, p.owner)
   );
 }
+
+/** Does this go off when it hits something or its flight ends, rather than strike it or stop? */
+export const goesOff = (p: Projectile): boolean => !!(p.explode || p.flak);
 
 /** A bomb or a flak shell goes off. (Two that do so in the same step both do, though each is in the other's blast.) */
 export function goOff(world: World, p: Projectile): void {
@@ -88,7 +91,7 @@ function blastShips(world: World, p: Projectile, at: Blast, hurt: Set<number>, c
 
 function blastDrones(world: World, p: Projectile, at: Blast, hurt: Set<number>): void {
   for (const d of world.drones) {
-    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== p.owner.side && inBlast(world, at, d)) {
+    if (canBeHitBy(d, p.owner.side) && !hurt.has(d.id) && inBlast(world, at, d)) {
       hurt.add(d.id);
       world.damage(d, blastDamage(p), { by: BLAST, from: p.owner });
     }
@@ -119,7 +122,7 @@ function blastStructures(
 
 function wipeOutProjectiles(world: World, p: Projectile, at: Blast): void {
   for (const q of world.projectiles) {
-    if (!isLoose(q) || q === p || q.owner.side === p.owner.side || !inBlast(world, at, q)) continue;
+    if (!canBeHitBy(q, p.owner.side) || !inBlast(world, at, q)) continue;
     q.alive = false;
     world.turns?.destroyed.add(q);
     world.emit({ type: 'fizzle', x: q.x, y: q.y, color: q.color });

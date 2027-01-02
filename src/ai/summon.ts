@@ -3,7 +3,7 @@
 import type { Ship } from '../sim/world/world.ts';
 import type { SummonAbility } from '../config/types.ts';
 import { canRecall } from '../sim/abilities/summon.ts';
-import { isExposed, isLoose } from '../sim/world/bodies.ts';
+import { circlesItsShip, canBeHitBy } from '../sim/world/bodies.ts';
 import type { AbilityRules } from './rule.ts';
 import { beingSought } from './threats.ts';
 import type { AIPilot } from './ai.ts';
@@ -60,15 +60,11 @@ export function wantGuard(pilot: AIPilot): boolean {
   return (
     w.projectiles.some(
       (p) =>
-        isLoose(p) &&
-        p.owner.side !== s.side &&
+        canBeHitBy(p, s.side) &&
         (p.shootable || p.stoppedByShots) &&
-        !(p.orbit && !p.launched) &&
+        !circlesItsShip(p) &&
         w.arena.distance(s, p) < reach,
     ) ||
-    w.drones.some(
-      (d) =>
-        isExposed(d) && d.owner.side !== s.side && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach,
-    )
+    w.drones.some((d) => canBeHitBy(d, s.side) && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach)
   );
 }

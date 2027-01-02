@@ -1,12 +1,12 @@
 // What a projectile leaves where it ends: more projectiles, a storm, a cloud of flak (and what that does, as it does it at once), a singularity.
 
 import { FULL_TURN, radians } from '../../maths/angles.ts';
-import { hullId, isLoose, oncePerHull } from '../world/bodies.ts';
+import { canBeHitBy, hullId, oncePerHull } from '../world/bodies.ts';
 import type { HitBy, Projectile, Target, Zone } from '../world/entities.ts';
 import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
-import { shootDown, hitByProjectile } from './hits.ts';
+import { shootDown, emitSpark } from './hits.ts';
 import { spawnProjectile } from './projectile.ts';
 
 export const FLAK: HitBy = { look: 'flak', kinetic: true };
@@ -38,15 +38,14 @@ export function flakHits(world: World, z: Zone): void {
   }
   if (z.shredsProjectiles) {
     for (const q of world.projectiles) {
-      if (isLoose(q) && q.owner.side !== z.owner.side && world.arena.distance(z, q) <= z.radius + q.r)
-        shootDown(world, q);
+      if (canBeHitBy(q, z.owner.side) && world.arena.distance(z, q) <= z.radius + q.r) shootDown(world, q);
     }
   }
 }
 
 export function burst(world: World, p: Projectile): void {
   const b = p.burst!;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+  emitSpark(world, p);
   for (let i = 0; i < b.count; i++) {
     const a = radians((i * FULL_TURN) / b.count + p.angle);
     spawnProjectile(world, p.owner, {

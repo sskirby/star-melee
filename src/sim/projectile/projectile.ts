@@ -1,17 +1,17 @@
 // Projectiles: how one is launched, its step, and how it ends. Each way for one to behave is in a file of its own here, and a projectile can have several.
 
+import { emitSpark } from './hits.ts';
 import type { ProjectileAbility } from '../../config/types.ts';
 import { radians } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { courseOf } from '../space/motion.ts';
-import { paceOf } from '../world/bodies.ts';
+import { circlesItsShip, paceOf } from '../world/bodies.ts';
 import type { EveryField, Projectile, Ship, ProjectileSpec } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { canBank } from '../ship/gear.ts';
-import { goOff, proximityTripped } from './bomb.ts';
+import { goesOff, goOff, proximityTripped } from './bomb.ts';
 import { goesRound, orbitProjectile } from './circling.ts';
-import { hitByProjectile } from './hits.ts';
 import { driftToEnemy, homeIn } from './homing.ts';
 import { enemyTrips, isArmedMine, setOffMine } from './laid-mine.ts';
 import { burst, openWell, openZone } from './payloads.ts';
@@ -26,7 +26,7 @@ export function advanceProjectile(world: World, p: Projectile): void {
 
 /** A projectile whose time isn't up goes on, by whatever steers it, and goes off if it meets what sets it off. */
 export function flyProjectile(world: World, p: Projectile): void {
-  if (p.orbit && !p.launched) {
+  if (circlesItsShip(p)) {
     orbitProjectile(world, p);
     return;
   }
@@ -67,7 +67,7 @@ export function runOut(world: World, p: Projectile): void {
   p.alive = false;
   if (p.burst) burst(world, p);
   else if (p.well) openWell(world, p);
-  else if (p.explode || p.flak) goOff(world, p);
+  else if (goesOff(p)) goOff(world, p);
   else if (p.zone) openZone(world, p);
   else world.emit({ type: 'fizzle', spent: true, x: p.x, y: p.y, color: p.color });
 }
@@ -138,11 +138,11 @@ export function spawnProjectile(world: World, owner: Ship, o: ProjectileLaunch):
 
 /** A projectile that stops against the central body or a singularity: bombs blow, storms open, flak bursts, the rest just stop. */
 export function stopProjectile(world: World, p: Projectile): void {
-  if (p.explode || p.flak) {
+  if (goesOff(p)) {
     goOff(world, p);
     return;
   }
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+  emitSpark(world, p);
   endProjectile(world, p);
 }
 

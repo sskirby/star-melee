@@ -6,7 +6,7 @@
 import { counted } from '../maths/util.ts';
 import { forPlayers } from '../fight-setup/missions.ts';
 import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side, TEAM_NAMES } from '../sim/world/sides.ts';
-import { toGetAway } from '../sim/world/task.ts';
+import { isDecidedOrEnding, toGetAway } from '../sim/world/task.ts';
 import { taskKindOf, type TaskKind } from '../sim/tasks/tasks.ts';
 import { towedIn, towerOf } from '../sim/tasks/wreck.ts';
 import type { World, WorldOptions } from '../sim/world/world.ts';
@@ -138,7 +138,7 @@ interface TaskTold {
 
 /** How the goal stands, for whoever is on side `own` with the ships `here` (TaskTold). '' once it is decided. */
 export const goalText = (world: World, own: Side | null, here: readonly number[]): string =>
-  world.decided || world.endTimer !== null ? '' : (toldOf(world)?.stands(world, own, here) ?? '');
+  isDecidedOrEnding(world) ? '' : (toldOf(world)?.stands(world, own, here) ?? '');
 
 /** Why the fight ended as it did, if it was the goal that decided it. */
 export const goalResult = (world: World): string | null =>

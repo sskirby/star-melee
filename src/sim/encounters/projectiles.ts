@@ -1,15 +1,24 @@
 // Projectiles that hit something: ships, drones, asteroids, and each other.
 
-import { hullId, isExposed, isLoose, isSolidAsteroid, paceOf, structures } from '../world/bodies.ts';
+import {
+  circlesItsShip,
+  canBeHitBy,
+  hullId,
+  isExposed,
+  isLoose,
+  isSolidAsteroid,
+  paceOf,
+  structures,
+} from '../world/bodies.ts';
 import type { solidStructures } from '../world/bodies.ts';
 import type { Asteroid, Body, Drone, Projectile, Ship, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { touchesHull } from '../ship/flagship-hull.ts';
 import { damageShip, evades, isSoaked } from '../ship/hull.ts';
-import { goOff } from '../projectile/bomb.ts';
+import { goesOff, goOff } from '../projectile/bomb.ts';
 import { banks, ricochet } from '../projectile/bouncing.ts';
-import { afflict, push, shootDown, hitByProjectile, spendOnProjectile } from '../projectile/hits.ts';
+import { emitSpark, hitOf, afflict, push, shootDown, spendOnProjectile } from '../projectile/hits.ts';
 import { isArmedMine, setOffMine } from '../projectile/laid-mine.ts';
 import { endProjectile, stopProjectile } from '../projectile/projectile.ts';
 import { clampOn, latchTo } from '../drone/boarding.ts';
@@ -61,7 +70,7 @@ export function projectilesHitProjectiles(world: World): void {
     if (!isLoose(a) || a.tether) continue; // (a claw destroys them all: clawsCatch)
     for (let j = i + 1; j < projectiles.length; j++) {
       const b = projectiles[j];
-      if (!isLoose(b) || b.tether || a.owner.side === b.owner.side) continue;
+      if (!canBeHitBy(b, a.owner.side) || b.tether) continue;
       if (!destroys(a, b) && !destroys(b, a)) continue;
       if (a.struckBy?.has(b.id) || b.struckBy?.has(a.id)) continue; // (they have hit each other, and are still passing)
       if (metInStep(world, a, b, PROJECTILE_ROOM)) {
@@ -123,7 +132,7 @@ function hitSolidBody(world: World, p: Projectile, solid: SolidBody[]): boolean 
 
 /** An armed mine goes off against an asteroid that its own side's claw isn't holding. Says if it did. */
 function goOffAtAsteroid(world: World, p: Projectile): boolean {
-  if (!isArmedMine(world, p) || p.piercesRocks || (p.orbit && !p.launched) || world.endTimer !== null) return false;
+  if (!isArmedMine(world, p) || p.piercesRocks || circlesItsShip(p) || world.endTimer !== null) return false;
   const a = world.solidAsteroids().find((a) => a.carried?.side !== p.owner.side && world.arena.touching(p, a));
   if (!a) return false;
   setOffMine(world, p);
@@ -137,7 +146,7 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
     if (p.hits?.has(s.id) || (p.returning && p.hitId === s.id)) continue;
     if (!world.arena.touching(p, s)) continue;
     if (rollToEvade(world, p, s)) continue;
-    if (p.explode || p.flak) {
+    if (goesOff(p)) {
       goOff(world, p);
       break;
     }
@@ -178,19 +187,19 @@ function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
 function strikeShip(world: World, p: Projectile, s: Ship): void {
   push(p, s);
   const soaked = isSoaked(world, s, p.damage, p.x, p.y);
-  damageShip(world, s, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
+  damageShip(world, s, p.damage, hitOf(p));
   if (s !== p.owner && !soaked) afflict(world, p, s);
 }
 
 function hitDrones(world: World, p: Projectile): void {
   for (const d of world.drones) {
-    if (!isExposed(d) || d.owner.side === p.owner.side || p.hits?.has(d.id)) continue;
+    if (!canBeHitBy(d, p.owner.side) || p.hits?.has(d.id)) continue;
     if (world.arena.touching(p, d)) {
-      if (p.explode || p.flak) {
+      if (goesOff(p)) {
         goOff(world, p);
         break;
       }
-      world.damage(d, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
+      world.damage(d, p.damage, hitOf(p));
       if (p.pierces) {
         p.hits!.add(d.id);
         continue;
@@ -209,11 +218,11 @@ function hitDrones(world: World, p: Projectile): void {
 function hitStructures(world: World, p: Projectile): void {
   for (const d of structures(world)) {
     if (!d.alive || d.side === p.owner.side || p.hits?.has(hullId(d)!) || !world.arena.touching(p, d)) continue;
-    if (p.explode || p.flak) {
+    if (goesOff(p)) {
       goOff(world, p);
       break;
     }
-    world.damage(d, p.damage, { at: p, by: hitByProjectile(p), from: p.owner });
+    world.damage(d, p.damage, hitOf(p));
     if (d.kind === 'part') afflict(world, p, d.owner);
     if (p.pierces) {
       p.hits!.add(hullId(d)!);
@@ -236,7 +245,7 @@ function hitAsteroids(world: World, p: Projectile): void {
     const a = asteroids[i];
     if (!isSolidAsteroid(a) || p.hits?.has(a.id) || a.carried?.side === p.owner.side) continue; // (nobody shoots what their own claw holds)
     if (world.arena.touching(p, a)) {
-      if ((p.explode || p.flak) && !banks(p, a) && !p.piercesRocks) {
+      if (goesOff(p) && !banks(p, a) && !p.piercesRocks) {
         goOff(world, p);
         break;
       }
@@ -246,7 +255,7 @@ function hitAsteroids(world: World, p: Projectile): void {
         break;
       }
       push(p, a);
-      world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+      emitSpark(world, p);
       damageAsteroid(world, a, p.damage);
       if (p.pierces || p.piercesRocks) {
         p.hits!.add(a.id);

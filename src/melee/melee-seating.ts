@@ -3,6 +3,7 @@
 // Online the host's word goes on all that is shared: a guest's page asks for a change to it (OnlineSession.askMode, askFleet) and shows what it is told.
 // How the fight starts from it: src/match/modes/melee.ts, and online src/online/online.ts (maybeStart, beginMatch). The menu's columns: src/melee/ui/melee-ui.tsx. How fleets are rolled and priced: src/melee/fleets.ts.
 
+import { clearReady } from './player-pick.ts';
 import {
   rollFleet,
   fitFleets,
@@ -414,7 +415,7 @@ export class MeleeSeating {
 
   /** What they fly, or against whom, has changed: those of this side, or all, have to say again that they are ready. */
   private unready(side?: Side): void {
-    for (const p of this.crowd) if (side === undefined || p.side === side) p.ready = false;
+    clearReady(side === undefined ? this.crowd : this.crowd.filter((p) => p.side === side));
   }
 
   /** Everyone in a melee of teams has a side, and each side ships that fit. The host's to say, and nobody's to change in a match. */

@@ -12,7 +12,7 @@ import type { Rng } from '../../maths/util.ts';
 import { Arena } from '../space/arena.ts';
 import { kick, limitSpeed, pullPerDistance } from '../space/motion.ts';
 import type { Moving, Point } from '../space/motion.ts';
-import { isBehindEscorts, isExposed, isSolidAsteroid, paceOf, structures } from './bodies.ts';
+import { canBeHitBy, isBehindEscorts, isSolidAsteroid, paceOf, structures } from './bodies.ts';
 import type {
   Asteroid,
   CentralBody,
@@ -412,7 +412,7 @@ export abstract class World {
   hostileTargets(owner: { side: Side }): Target[] {
     const out: Target[] = [];
     for (const s of this.ships) if (s.alive && s.side !== owner.side) out.push(s);
-    for (const d of this.drones) if (isExposed(d) && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
+    for (const d of this.drones) if (canBeHitBy(d, owner.side) && !isNew(this, d)) out.push(d);
     for (const p of structures(this)) if (p.alive && p.side !== owner.side) out.push(p);
     return out;
   }

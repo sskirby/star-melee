@@ -1,11 +1,12 @@
 // Projectiles that bounce: discs off whatever they hit, and bank shots off asteroids and the central body.
 
+import { emitSpark } from './hits.ts';
+import { circlesItsShip } from '../world/bodies.ts';
 import { hypot } from '../../maths/trig.ts';
 import { kick, setCourse, speedAlong, speedOf } from '../space/motion.ts';
 import type { Asteroid, Body, Projectile, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { bankCourse, hardnessOf } from '../ship/gear.ts';
-import { hitByProjectile } from './hits.ts';
 
 /**
  * Whether a projectile banks off this body. What goes through asteroids still does, as does breaking them with a bomb made for that:
@@ -13,7 +14,7 @@ import { hitByProjectile } from './hits.ts';
  */
 export const banks = (p: Projectile, body: Body | SolidBody): boolean =>
   !!p.banks &&
-  !(p.orbit && !p.launched) &&
+  !circlesItsShip(p) &&
   (body.kind === 'centralBody' || body.kind === 'well' || !(p.pierces || p.piercesRocks || p.explode?.chain));
 
 /** Bounce a projectile off a round body (central body, singularity or asteroid), mirror-like. */
@@ -23,7 +24,7 @@ export function ricochet(world: World, p: Projectile, body: Body | SolidBody): v
     p.banks!--;
     bankOff(world, p, body);
   } else if (p.bounces > 0) p.bounces--;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
+  emitSpark(world, p);
 }
 
 /** A projectile has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder from its first bounce on, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */

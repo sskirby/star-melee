@@ -701,7 +701,7 @@ export class Game extends MatchFlow {
 
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
   holdSound(): void {
-    this.sound.hold(this.state === 'paused' || this.onlinePaused || this.resuming || this.replayStands);
+    this.sound.hold(this.isPaused || this.resuming || this.replayStands);
   }
 
   /** A replay is watched, and stands still: paused, or behind the settings. */
@@ -779,7 +779,7 @@ export class Game extends MatchFlow {
 
   /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.onItsOwn). */
   steerHighlight(): boolean {
-    if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
+    if (this.isPaused || this.waitMenu) this.pauseKeys();
     if (this.state === 'menu') this.menuKeys();
     return this.choosing && !this.stranded && !!this.current?.choosingKeys();
   }
@@ -1304,7 +1304,7 @@ export class Game extends MatchFlow {
       this.skipping,
       this.newRule?.id,
       this.onlinePaused,
-      (this.state === 'paused' || this.onlinePaused) && this.pace.still,
+      this.isPaused && this.pace.still,
       this.hold && this.holdProgress(this.hold.action),
       this.state === 'between' && this.online?.lostGuest && this.online.givesUpIn,
       this.online && netInfoText(this.online),

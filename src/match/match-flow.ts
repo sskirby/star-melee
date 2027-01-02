@@ -6,6 +6,7 @@
 // A rule about what may happen, or what it changes, goes here. What only a player sees or hears of it goes in
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
+import { clearReady } from '../melee/player-pick.ts';
 import { AIPilot } from '../ai/ai.ts';
 import { leaveTrail, reportError } from '../telemetry/telemetry.ts';
 import {
@@ -415,6 +416,11 @@ export abstract class MatchFlow {
     this.severalFly = this.people().filter((i) => i !== this.online?.gauntlet.wingman).length > 1;
   }
 
+  /** The fight is paused, here or online. */
+  get isPaused(): boolean {
+    return this.state === 'paused' || this.onlinePaused;
+  }
+
   /** An online match paused by either player. */
   get onlinePaused(): boolean {
     return !!this.online?.paused && this.state === 'playing';
@@ -602,7 +608,7 @@ export abstract class MatchFlow {
     if (mode === 'melee') this.seating.open();
     if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
     this.closeBoard();
-    for (const p of this.picks) p.ready = false;
+    clearReady(this.picks);
   }
 
   /** The tabs there are to pick from here. */
@@ -667,7 +673,7 @@ export abstract class MatchFlow {
     if (!sameArena(arena, this.arena)) {
       const was = this.arena;
       this.showArena(arena);
-      for (const p of this.picks) p.ready = false;
+      clearReady(this.picks);
       if (!fromNet) {
         this.rememberArena(was, arena);
         this.online?.settingChanged('arena');
@@ -917,11 +923,8 @@ export abstract class MatchFlow {
 
   /** Online, this player isn't ready after all, nor settled on a choice between two fights. */
   private takeBackReady(): void {
+    this.online?.unready();
     const mine = this.online && this.picks[this.online.me]; // (a spectator has none)
-    if (mine?.ready) {
-      mine.ready = false;
-      this.online!.sendPick();
-    }
     const settledOn = this.choosing && mine ? this.coop.run?.picked[this.online!.me] : null;
     if (settledOn != null) this.online!.gauntlet.choose(settledOn); // (takes it back)
   }
@@ -1052,7 +1055,7 @@ export abstract class MatchFlow {
     }
     if (ships) this.pickDuel(ships, humans, skills);
     if (!this.picked.mayStart()) return;
-    for (const p of this.picks) p.ready = false;
+    clearReady(this.picks);
     this.enter(null);
     this.picked.start(seed);
   }
@@ -1483,7 +1486,7 @@ export abstract class MatchFlow {
     this.online = room;
     this.notify(null);
     this.showArena(loadArena().arena); // as on leaving
-    for (const p of this.picks) p.ready = false;
+    clearReady(this.picks);
     this.lobby.reopen(room.link, room.code, reason, broker);
     if (stay) {
       this.stayBehind(reason);

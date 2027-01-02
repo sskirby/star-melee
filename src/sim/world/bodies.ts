@@ -51,6 +51,13 @@ export function countActive(world: World, s: Ship, ab: Ability): number {
 /** Whether a projectile flies free: nothing touches a claw that holds on to a ship. */
 export const isLoose = (p: Projectile): boolean => p.alive && !p.grip;
 
+/** Is this a projectile or drone that a weapon of this side can hit: an enemy's, and not holding on to a ship? */
+export const canBeHitBy = (e: Projectile | Drone, side: Side): boolean =>
+  e.owner.side !== side && (e.kind === 'drone' ? isExposed(e) : isLoose(e));
+
+/** Does this projectile still circle the ship that launched it, and not fly anywhere yet? */
+export const circlesItsShip = (p: Projectile): boolean => !!p.orbit && !p.launched;
+
 /** Is something all there, and not on its way in or out? Nothing touches it until then. */
 export const isWhole = ({ presence }: { presence: number }): boolean => presence >= 1;
 
