@@ -12,6 +12,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { into } from '../../unit/src/sim/gates/way-out.set-up.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -42,7 +43,7 @@ async function gotAway() {
   p.tick(60 * openSeconds);
   assert.equal(p.game.state, 'playing');
   // (One of them doesn't make it.)
-  const mine = world.ships.filter((s) => s.side === 0 && s.alive);
+  const mine = world.ships.filter((s) => s.side === OURS && s.alive);
   destroy(world, mine[1]);
   into(world, ...mine.filter((s) => s.alive));
   p.tick(60 * 4);
@@ -70,12 +71,12 @@ test('after a tap, holding the retreat key still calls the way out', async () =>
   const { p, world } = await flown();
   tapRetreat(p);
   p.holdFor('KeyQ', 70);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
 });
 
 test('holding the retreat key calls the way out, and the screen counts down to the gate', async () => {
   const { p, world } = await retreating();
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   assert.match(p.text('hold-clock'), /^Gate opens in \d s$/);
 });
 
@@ -105,7 +106,7 @@ test("after a retreat the fleet has lost what didn't get away, and the ark has l
 async function gateOpen() {
   const s = await flown();
   s.p.game.campaign.retreat();
-  wayOutOf(s.world, 0)!.t = 0;
+  wayOutOf(s.world, OURS)!.t = 0;
   return s;
 }
 /** Shoot down the ships in these seats. */
@@ -124,7 +125,16 @@ test('those that stay can win it, and then it is no retreat', async () => {
 
 /** All three transports of a convoy of theirs have got through. */
 function convoyGotThrough(world: Fight): void {
-  const convoy = { id: 9001, kind: 'convoy', side: 1, spec: campaign.convoys, x: 0, y: 1300, angle: 0, length: 3400 };
+  const convoy = {
+    id: 9001,
+    kind: 'convoy',
+    side: THEIRS,
+    spec: campaign.convoys,
+    x: 0,
+    y: 1300,
+    angle: 0,
+    length: 3400,
+  };
   Object.assign(world, { convoys: [{ ...convoy, count: 3, sent: 3, caught: 0, away: 3, t: 0 }] });
 }
 
@@ -143,7 +153,7 @@ test('a rebel who gets out when the fleet is lost makes it no retreat', async ()
     [rebel] = world.ships;
   makeRebel(world, 0);
   p.game.campaign.retreat();
-  wayOutOf(world, 0)!.t = 0;
+  wayOutOf(world, OURS)!.t = 0;
   shootDown(world, ourSeats(p).slice(1));
   into(world, rebel);
   p.tick(60 * 4);
@@ -159,7 +169,7 @@ test("the key works with the ark's list open, which goes as it is in the place o
   p.tick(20);
   assert.ok(p.shows('btn-retreat'));
   p.tick(60);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   p.up('KeyQ');
   p.press('KeyE');
   assert.doesNotMatch(p.text('ark-bar'), /No reserve left/);
@@ -206,7 +216,7 @@ test('a crew that flies can be called back, by the button too, and flies there b
   assert.ok(p.shows('btn-retreat') && !p.shows('btn-ark'));
   assert.ok(p.game.holdButton('retreat'));
   p.tick(70);
-  assert.equal(world.leaving, 0);
+  assert.equal(world.leaving, OURS);
   p.tick(60 * 40);
   assert.match(p.text('over'), /You got away/);
 });

@@ -12,12 +12,13 @@ import { wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight } from '../sim/gates/way-out.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
-  SIDES = [0, 0, 1, 1];
+  SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 /** A fight that was recorded, with the way out called after a second and a half. */
 function recorded() {
@@ -51,14 +52,14 @@ test('a replay calls the way out at the same moment', () => {
     replay = new Replay(recording);
   for (let i = 0; i < 600; i++) replay.advance();
   assert.equal(hashWorld(replay.world), hashWorld(world));
-  assert.equal(replay.world.leaving, 0);
+  assert.equal(replay.world.leaving, OURS);
 });
 
 test('a snapshot has the way out', () => {
   const { world } = recorded(),
     other = fight();
   sendWorld(world, other);
-  assert.deepEqual([other.leaving, wayOutOf(other, 0)], [0, wayOutOf(world, 0)]);
+  assert.deepEqual([other.leaving, wayOutOf(other, OURS)], [OURS, wayOutOf(world, OURS)]);
 });
 
 test('a snapshot with a side that cannot be leaving is refused', () => {

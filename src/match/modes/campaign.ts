@@ -56,7 +56,7 @@ import {
 import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
 import { isGuest } from '../../sim/world/seats.ts';
-import { placesInTeam } from '../../sim/world/sides.ts';
+import { OURS, placesInTeam, type Side, THEIRS } from '../../sim/world/sides.ts';
 import type { World } from '../../sim/world/world.ts';
 import { shipsToCome } from '../../sim/world/fleets.ts';
 import { canLeave } from '../../sim/gates/way-out.ts';
@@ -617,7 +617,7 @@ export class CampaignMode extends GameMode {
     this.crewFlies = crewFlies;
     this.seatPilots();
     const { seats, seed, ...start } = campaign.fight!;
-    const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
+    const isHuman = (side: Side, i: number) => !crewFlies && (!i || (i === 1 && side === OURS && this.twoFly));
     this.news = null;
     this.foes = foesTitle(campaign);
     const names = namesOnScreen(campaign, seats, isHuman);
@@ -644,7 +644,7 @@ export class CampaignMode extends GameMode {
   private columnsOf(
     seats: CampaignFight['seats'],
     teamFleets: CampaignFight['teamFleets'],
-    isHuman: (side: number, i: number) => boolean,
+    isHuman: (side: Side, i: number) => boolean,
   ) {
     return seats.map(({ side, skill }, i) => ({
       ...this.game.firstChoice(1),
@@ -690,7 +690,7 @@ export class CampaignMode extends GameMode {
     return (
       here.find((i) => this.game.world!.ships[i].alive) ??
       this.takeOvers[0]?.seat ??
-      (here.length ? this.nextShip(this.game.world!, 0) : undefined)
+      (here.length ? this.nextShip(this.game.world!, OURS) : undefined)
     );
   }
 
@@ -701,7 +701,7 @@ export class CampaignMode extends GameMode {
       this.game.state === 'playing' &&
       !(this.game.startsIn > 0) &&
       !!this.game.world &&
-      canLeave(this.game.world, 0)
+      canLeave(this.game.world, OURS)
     );
   }
 
@@ -713,7 +713,7 @@ export class CampaignMode extends GameMode {
   }
 
   /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
-  private nextShip({ ships, seats }: World, side: number): number | undefined {
+  private nextShip({ ships, seats }: World, side: Side): number | undefined {
     const crews = ships.flatMap((s, i) =>
       s.alive &&
       s.side === side &&
@@ -809,7 +809,7 @@ export class CampaignMode extends GameMode {
   }
   override upgradesOf(seat: number, ship: string): readonly string[] {
     const { sides, seats } = this.game.world!;
-    return sides[seat] || seats[seat].turncoat ? [] : (this.run!.state.improved?.[ship] ?? []);
+    return sides[seat] === THEIRS || seats[seat].turncoat ? [] : (this.run!.state.improved?.[ship] ?? []);
   }
 
   fightOver(): void {
@@ -975,17 +975,17 @@ function foesTitle(campaign: Campaign): string {
 function namesOnScreen(
   campaign: Campaign,
   seats: CampaignFight['seats'],
-  isHuman: (side: number, i: number) => boolean,
+  isHuman: (side: Side, i: number) => boolean,
 ): string[] {
   const name = foeName(campaign),
     foe = name === true ? 'Dominion' : name,
-    alone = name !== true && seats.filter((s) => s.side).length === 1,
+    alone = name !== true && seats.filter((s) => s.side === THEIRS).length === 1,
     places = placesInTeam(seats.map((s) => s.side));
   return seats.map(({ side, joins, turncoat }, i) => {
-    if (side) return alone ? foe : `${foe} ${places[i] + 1}`;
+    if (side === THEIRS) return alone ? foe : `${foe} ${places[i] + 1}`;
     if (joins) return 'Rebel';
     if (turncoat) return 'Turncoat';
-    return isHuman(0, i) ? '' : `Wing ${places[i] + 1}`;
+    return isHuman(OURS, i) ? '' : `Wing ${places[i] + 1}`;
   });
 }
 

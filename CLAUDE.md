@@ -203,6 +203,7 @@ in class names. It says what to write instead, and `--fix` does the simple ones.
 
 - **Angles** (`src/maths/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
 - **Moving bodies** (`src/sim/space/motion.ts`): `turnToward`, `kick`...
+- **The side of a ship or of anything else** (`src/sim/world/sides.ts`): a `Side`, compared with `OURS`, `THEIRS`, `BLUE_TEAM`, `ORANGE_TEAM` or `NO_SIDE`, never with 0, 1 or -1, and never by its truth (`if (side)`).
 - **Distances and positions** (`world.arena`, `src/sim/space/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**

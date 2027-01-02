@@ -6,6 +6,7 @@ import { BEST_RUNS, GauntletRun } from '../../../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { inALine, readJson, shipById } from '../../support/helpers.ts';
 import type { GauntletConfig, Skill } from '../../../src/config/types.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const config = inALine(loadConfig(readJson)),
   { ships, gauntlet } = config;
@@ -60,7 +61,7 @@ test("a fight starts with the two players' ships on one side and the pair on the
   assert.deepEqual(teamFleets, [flown.slice(0, 2), flown.slice(2)]);
   assert.deepEqual(
     seats.map((s) => s.side),
-    [0, 0, 1, 1],
+    [OURS, OURS, THEIRS, THEIRS],
   );
 });
 

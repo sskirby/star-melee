@@ -17,7 +17,7 @@ import type { PlatformGuard } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { shootAlong, fromNose } from '../beam/beam.ts';
 import { placeInOrbit } from './launch.ts';
-import { NOBODY } from './mine.ts';
+import { NO_SIDE } from '../world/sides.ts';
 
 /** The gun starts to aim once it points this close to its target. */
 const ON_TARGET = fromDegrees(8);
@@ -99,11 +99,11 @@ export function placeDefenses(world: World, seed = world.seed): void {
   const { perPlanet, ...spec } = cfg,
     roll = makeRng((seed ^ PLATFORM_SEED) >>> 0),
     count = Math.floor(perPlanet + roll());
-  if (count) placePlatforms(world, { side: NOBODY, count, spec }, roll);
+  if (count) placePlatforms(world, { side: NO_SIDE, count, spec }, roll);
 }
 
 /** Does it belong to no player, and so fire at everyone? */
-export const isNeutral = (p: Platform): boolean => p.side === NOBODY;
+export const isNeutral = (p: Platform): boolean => p.side === NO_SIDE;
 
 /** The line its beam would go along now, from the muzzle. */
 export const aimingLine = (world: World, p: Platform): Ray => fromNose(world, p, p.angle);

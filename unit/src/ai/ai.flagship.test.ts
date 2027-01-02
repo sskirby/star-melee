@@ -7,6 +7,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { type Point } from '../../../src/sim/space/motion.ts';
 import { byId, put, weightless, seated } from '../sim/arena.ts';
 import { bigShip, beat } from '../sim/turn/flagship.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const shipped = bigShip();
 
@@ -14,7 +15,7 @@ const shipped = bigShip();
 function fightStarts() {
   const w = new Fight(
       weightless,
-      seated([byId('concord_explorer'), shipped, byId('chrome_raider')], { sides: [0, 1, 1] }),
+      seated([byId('concord_explorer'), shipped, byId('chrome_raider')], { sides: [OURS, THEIRS, THEIRS] }),
       { seed: 2 },
     ),
     [s, b, escort] = w.ships;

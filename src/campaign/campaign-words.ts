@@ -78,6 +78,7 @@ import type {
   ConvoyGift,
 } from '../config/campaign-types.ts';
 import type { ShipConfig, Skill } from '../config/types.ts';
+import { OURS, type Side, THEIRS } from '../sim/world/sides.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -513,11 +514,11 @@ function fightShips(
   if (!fight || c.state.fight === 'flagship') return undefined;
   const theirs = fight.teamFleets[1],
     seats = fight.seats.filter((s) => !s.empty),
-    fly = (side: number) => seats.filter((s) => s.side === side).length;
+    fly = (side: Side) => seats.filter((s) => s.side === side).length;
   return {
     ships: theirs.flatMap((s) => shipById(s.id) ?? []),
     atOnce: undefined,
-    ...atOnce(c, c.state.ark, theirs.length, fly(1), fly(0)),
+    ...atOnce(c, c.state.ark, theirs.length, fly(THEIRS), fly(OURS)),
   };
 }
 

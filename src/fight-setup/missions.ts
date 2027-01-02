@@ -6,7 +6,7 @@
 import { lookOf } from '../sim/missions/ward.ts';
 import { SKILLS } from '../config/skill.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
-import { placesInTeam } from '../sim/world/sides.ts';
+import { OURS, placesInTeam, type Side, THEIRS } from '../sim/world/sides.ts';
 import type { WardPlan } from '../sim/world/plans.ts';
 import type { World, WorldOptions } from '../sim/world/world.ts';
 import type { Config, FittedShip, ShipConfig, Skill } from '../config/types.ts';
@@ -23,14 +23,10 @@ export interface MissionChoice {
 
 /** A mission's fight: who is in it, from the players on, and what it is about. */
 export interface MissionFight extends Pick<WorldOptions, 'holdOut' | 'ward'> {
-  seats: (Seat & { side: number })[];
+  seats: (Seat & { side: Side })[];
   teamFleets: FittedShip[][];
   setting?: FightSetting;
 }
-
-/** The side that the players are on, and that of whatever they are up against. */
-export const OURS = 0,
-  THEIRS = 1;
 
 type MissionRules = Pick<MissionsConfig, 'list' | 'wards'> & Pick<Config['campaign'], 'flagship'>;
 
@@ -154,7 +150,7 @@ function missionSeats(
   teamFleets: FittedShip[][],
   { players, atOnce }: { players: number; atOnce: number },
 ): MissionFight['seats'] {
-  const sides = [...Array<number>(players).fill(OURS), ...Array<number>(atOnce).fill(THEIRS)],
+  const sides = [...Array<Side>(players).fill(OURS), ...Array<Side>(atOnce).fill(THEIRS)],
     places = placesInTeam(sides);
   const nameOf = (place: number) => (boss && !place ? boss.name : `${foe} ${place + (boss ? 0 : 1)}`);
   return teamSeats(teamFleets, sides).map((seat, i) =>

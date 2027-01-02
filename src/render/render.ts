@@ -64,7 +64,7 @@ import {
   type View,
 } from '../sim/world/framing.ts';
 import { FULL_TURN, fromDegrees } from '../maths/angles.ts';
-import { fightColors } from '../sim/world/sides.ts';
+import { fightColors, type Side } from '../sim/world/sides.ts';
 import { towerOf } from '../sim/missions/tug.ts';
 import type { Ship, SimEvent, World } from '../sim/world/world.ts';
 import type { BeamLine, HitBy } from '../sim/world/entities.ts';
@@ -1357,7 +1357,7 @@ function pointToExits(pointed: Pointable[], world: World): void {
 }
 
 /** The gates to which this side is to tow a wreck. */
-function pointToGoals(pointed: Pointable[], world: World, side: number): void {
+function pointToGoals(pointed: Pointable[], world: World, side: Side): void {
   for (const g of world.gates) if (g.goal && world.sides[g.player] === side) pointed.push({ goal: g.player, thing: g });
 }
 

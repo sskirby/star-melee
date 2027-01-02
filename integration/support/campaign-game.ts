@@ -11,6 +11,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 export const KEPT = 'starMelee.campaign';
 
@@ -193,9 +194,10 @@ export function tickUnhurt(p: BareGame, done: () => boolean, most: number): void
 }
 
 /** The seats of the other side's ships in the fight. */
-export const theirSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side ? [i] : []));
+export const theirSeats = (p: BareGame): number[] =>
+  p.game.world!.sides.flatMap((side, i) => (side === THEIRS ? [i] : []));
 /** The seats of the ark's ships in the fight, and of those who are on its side. */
-export const ourSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side ? [] : [i]));
+export const ourSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side === OURS ? [i] : []));
 /** This ship has flown out of the fight. */
 export const gotOut = (ship: Ship): void => void Object.assign(ship, { alive: false, flewOff: true });
 /** The ship in this seat is a rebel's, who joins in, and no ship of the fleet. */

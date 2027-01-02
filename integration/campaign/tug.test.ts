@@ -8,6 +8,7 @@ import { fightAt, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { atGate } from '../../unit/src/sim/missions/tug.set-up.ts';
 import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
+import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 
 /** The real game on the map of a campaign that has a tow job. */
 async function withATowJob() {
@@ -16,7 +17,7 @@ async function withATowJob() {
   return { p, c, g: p.game };
 }
 /** Put the wreck that is fought over just outside the gate of a side, on its way in. */
-function wreckAtGate(world: Fight, side: number): void {
+function wreckAtGate(world: Fight, side: Side): void {
   const w = world as Fight & { wreck: Wreck };
   w.wreck = w.wrecks[0];
   atGate(w, side);
@@ -33,8 +34,8 @@ function playToTheResult(p: BareGame): void {
 }
 
 for (const [side, what, says] of [
-  [0, 'the wreck that is brought home', /Towed away/],
-  [1, 'a wreck that they tow away', /They got the wreck/],
+  [OURS, 'the wreck that is brought home', /Towed away/],
+  [THEIRS, 'a wreck that they tow away', /They got the wreck/],
 ] as const) {
   test(`in the game: ${what} is gone from the map`, async () => {
     const { p, c, g } = await withATowJob(),
@@ -42,7 +43,7 @@ for (const [side, what, says] of [
     wreckAtGate(world, side);
     playToTheResult(p);
     assert.match(p.text('over'), says);
-    assert.equal('towedOff' in g.campaign.news!, side === 1);
+    assert.equal('towedOff' in g.campaign.news!, side === THEIRS);
     assert.ok(!c.state.places.includes(at));
   });
 }

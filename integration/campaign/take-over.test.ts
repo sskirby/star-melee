@@ -25,6 +25,7 @@ import type { Campaign } from '../../src/campaign/campaign.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { Controller } from '../../src/match/match-flow.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
@@ -234,7 +235,7 @@ test('a player with one ship flies alone, whoever else would', async () => {
 });
 
 /** How many of the ships in the fight are the player's side. */
-const ourShips = (p: BareGame) => p.game.world!.ships.filter((s) => !s.side).length;
+const ourShips = (p: BareGame) => p.game.world!.ships.filter((s) => s.side === OURS).length;
 
 for (const [who, ours, what] of [
   ['two', 2, 'each of two players has a ship'],

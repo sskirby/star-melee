@@ -10,6 +10,7 @@ import type { GameConfig } from '../../../../src/config/types.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { byId, calm } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
+import { OURS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -44,12 +45,12 @@ export function fight({
 }: WorldOptions & { fleet?: typeof ships; change?: object; seconds?: number } = {}): Fight {
   return new Fight(
     calm,
-    fleet.map((s) => ({ ship: s, side: 0 })),
+    fleet.map((s) => ({ ship: s, side: OURS })),
     {
       seed,
       theme: shower(calm, 'low', seed),
-      holdOut: { side: 0, seconds, toTheEnd: true },
-      ward: { side: 0, spec: { ...spec, ...change }, look: lookOf(A) },
+      holdOut: { side: OURS, seconds, toTheEnd: true },
+      ward: { side: OURS, spec: { ...spec, ...change }, look: lookOf(A) },
       ...more,
     },
   );

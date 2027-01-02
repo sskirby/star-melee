@@ -31,6 +31,7 @@ import type { ConvoyConfig, MineConfig, PlatformConfig, TugConfig, WardConfig } 
 import type { Radians } from '../../maths/angles.ts';
 import type { Moving, Point } from '../space/motion.ts';
 import type { PartName } from './parts.ts';
+import type { Side } from './sides.ts';
 
 /** A round body that collides. */
 export interface Body extends Moving {
@@ -82,7 +83,7 @@ export interface Asteroid extends Body {
 /** An armed platform that circles the central body (src/sim/hazards/platform.ts). Its `mass` is 0: nothing moves it. */
 export interface Platform extends Body {
   kind: 'platform';
-  side: number;
+  side: Side;
   spec: PlatformConfig;
   /** Where on its way round it is, seen from the central body. */
   orbit: Radians;
@@ -105,7 +106,7 @@ export interface Platform extends Body {
 /** A mine of a field that circles the central body (src/sim/hazards/mine.ts). Its `side` is nobody's, and its `mass` 0: nothing moves it. */
 export interface Mine extends Body {
   kind: 'mine';
-  side: number;
+  side: Side;
   spec: MineConfig;
   /** Where on its way round it is, and how far from the middle of the central body. */
   orbit: Radians;
@@ -121,7 +122,7 @@ export interface Mine extends Body {
 /** An unarmed ship of a convoy, which nobody flies (src/sim/missions/convoy.ts). Its `mass` is 0: nothing moves it off its way. */
 export interface Transport extends Body {
   kind: 'transport';
-  side: number;
+  side: Side;
   spec: ConvoyConfig;
   angle: Radians;
   hp: number;
@@ -134,7 +135,7 @@ export interface Transport extends Body {
 export interface Convoy extends Point {
   id: number;
   kind: 'convoy';
-  side: number;
+  side: Side;
   spec: ConvoyConfig;
   /** From the first gate to the last: which way, and how far. */
   angle: Radians;
@@ -163,7 +164,7 @@ export interface Wreck extends Body {
 /** A ship to protect from asteroids until its jump drive is ready, which nobody flies (src/sim/missions/ward.ts). Its `mass` is 0: nothing moves it. */
 export interface Ward extends Body {
   kind: 'ward';
-  side: number;
+  side: Side;
   spec: WardConfig;
   /** What it looks like: that of a ship. */
   look: Pick<ShipConfig, 'id' | 'model' | 'radius'>;
@@ -178,7 +179,7 @@ export interface Ward extends Body {
 export interface Part extends Body {
   kind: 'part';
   name: PartName;
-  side: number;
+  side: Side;
   owner: Ship;
   /** Which way its gun points, if it has one. */
   angle: Radians;
@@ -255,7 +256,7 @@ export interface Ship extends Body {
   /** Which of its player's ships it is (World.fleets): 0 for the one that player started with, but for partners who share theirs. */
   nth: number;
   /** Which side it fights for. Ships on one side are allies: their weapons, drones and computer pilots leave each other alone. */
-  side: number;
+  side: Side;
   cfg: FittedShip;
   /** For a ship with gear: seconds until it can lay its next mine and its next bit of fire (src/sim/abilities/gear.ts), and how many volleys its swinging gun has fired (src/sim/ship/gear.ts). */
   gear?: { mine: number; fire: number; shots: number };
@@ -568,7 +569,7 @@ export interface Hazard extends Point {
 /** An asteroid or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
 export interface Carried {
   by: number;
-  side: number;
+  side: Side;
   x: number;
   y: number;
   firm?: boolean;
@@ -719,4 +720,4 @@ export type SimEvent =
   | { type: 'deflect'; id: number; x: number; y: number; by?: HitBy }
   | { type: 'hit'; id: number; x: number; y: number; amount: number; by?: HitBy }
   | { type: 'bump'; x: number; y: number; speed: number; asteroids?: boolean }
-  | { type: 'over'; winner: number | null };
+  | { type: 'over'; winner: Side | null };

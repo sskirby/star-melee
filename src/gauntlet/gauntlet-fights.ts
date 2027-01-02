@@ -4,7 +4,7 @@
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
 import type { Stop } from './gauntlet-map.ts';
-import { forPlayers, missionFight, missionRules, OURS, THEIRS } from '../fight-setup/missions.ts';
+import { forPlayers, missionFight, missionRules } from '../fight-setup/missions.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
 import { type WorldOptions } from '../sim/world/world.ts';
@@ -13,6 +13,7 @@ import type { Config, FittedShip, GauntletMission, ShipConfig, HazardLevel, Skil
 import type { MissionConfig } from '../config/mission-types.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
 import { RAID, TUG, type OwnMission } from '../config/reserved-ids.ts';
+import { OURS, THEIRS } from '../sim/world/sides.ts';
 
 export type StopRules = Pick<Config, 'ships' | 'gauntlet' | 'campaign' | 'missions'>;
 

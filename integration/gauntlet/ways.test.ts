@@ -7,6 +7,7 @@ import type { StopKind } from '../../src/config/types.ts';
 import type { CoopRun } from '../../src/gauntlet/coop.ts';
 import { assertStarts } from '../../unit/support/says.ts';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts';
+import { OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 
 const TALON = 'talon_interceptor',
   CONCORD = 'concord_explorer';
@@ -54,10 +55,10 @@ async function onTheWay(ways: StopKind[], options?: Parameters<typeof menu>[1]):
   return p;
 }
 /** The fight is over, and this is how. */
-function end(p: BareGame, winner: number, crew = 5): void {
+function end(p: BareGame, winner: Side, crew = 5): void {
   const world = p.game.world!;
   for (const s of world.ships)
-    if (s.side) s.alive = false;
+    if (s.side === THEIRS) s.alive = false;
     else Object.assign(s, { crew, invuln: 99 });
   world.endTimer = 0.5 * world.dt;
   const { step } = world;
@@ -67,8 +68,8 @@ function end(p: BareGame, winner: number, crew = 5): void {
   };
   p.tick(2);
 }
-const win = (p: BareGame, crew?: number) => end(p, 0, crew);
-const fail = (p: BareGame, crew?: number) => end(p, 1, crew);
+const win = (p: BareGame, crew?: number) => end(p, OURS, crew);
+const fail = (p: BareGame, crew?: number) => end(p, THEIRS, crew);
 
 // ---------------------------------------------------------------- what is on the screen
 

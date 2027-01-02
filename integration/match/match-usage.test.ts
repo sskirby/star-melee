@@ -15,6 +15,7 @@ import { graftOf } from '../../src/fight-setup/improvements.ts';
 import { wrongInUsage, type FightShipRow } from '../../src/telemetry/usage-rows.ts';
 import { setOwnShips } from '../../src/telemetry/telemetry.ts';
 import type { SentMatch } from '../../src/match/match-usage.ts';
+import { BLUE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 // ---------------------------------------------------------------- situations
 
@@ -453,7 +454,7 @@ test('a wingman in the gauntlet is told of, with how well it flies', async () =>
 });
 
 test('extra points of a team are told of', async () => {
-  const m = quit(await melee('teams', (p) => p.game.seating.stepSideBudget(0, 1)));
+  const m = quit(await melee('teams', (p) => p.game.seating.stepSideBudget(BLUE_TEAM, 1)));
   const { extraPoints } = m.other_changed_options_json as { extraPoints: number[] };
   assert.ok(extraPoints[0] > 0 && !extraPoints[1], `${extraPoints}`);
 });
@@ -744,7 +745,7 @@ async function backAtTheKeys() {
   equip(c, { codes: 1 });
   p.press('Space');
   const world = p.game.world!,
-    enemy = world.ships.find((s) => s.side)!;
+    enemy = world.ships.find((s) => s.side === THEIRS)!;
   p.game.startsIn = 0;
   unhurt(world.ships);
   tickWithNobodyThere(p, 300);
@@ -756,7 +757,7 @@ async function quitAfterTurncoat() {
   const { p, sent, enemy, theirs } = await backAtTheKeys();
   p.press('KeyE');
   p.press('Digit4');
-  assert.equal(enemy.side, 0);
+  assert.equal(enemy.side, OURS);
   p.tick(60);
   enemy.crew = 1;
   p.game.quitMatch();

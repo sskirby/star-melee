@@ -11,6 +11,7 @@ import { structures } from '../world/bodies.ts';
 import type { Gate, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { endAll } from '../ship/hull.ts';
+import type { Side } from '../world/sides.ts';
 
 /** How many ways to try from the ship, all round. */
 const WAYS = 32;
@@ -20,19 +21,19 @@ const FROM_THINGS = 60;
 const PAST_BODY = 120;
 
 /** The gate that this side leaves through, once it is called for. */
-export const wayOutOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined =>
+export const wayOutOf = (world: Pick<World, 'gates' | 'sides'>, side: Side): Gate | undefined =>
   world.gates.find((g) => g.exit && world.sides[g.player] === side);
 
 /** The first ship of its own that this side has in the fight. (One that came over leaves nobody a way home.) */
-const firstOf = (world: World, side: number): Ship | undefined =>
+const firstOf = (world: World, side: Side): Ship | undefined =>
   world.ships.find((s) => s.alive && s.side === side && !world.seats[s.player].turncoat);
 
 /** Can this side call for a way out now? Once in a fight, while it has a ship there and nothing is decided. */
-export const canLeave = (world: World, side: number): boolean =>
+export const canLeave = (world: World, side: Side): boolean =>
   !!world.wayOut && world.leaving === null && world.endTimer === null && !!firstOf(world, side);
 
 /** This side calls for a way out. Returns whether it could. */
-export function callWayOut(world: World, side: number): boolean {
+export function callWayOut(world: World, side: Side): boolean {
   if (!canLeave(world, side)) return false;
   const first = firstOf(world, side)!,
     { radius, openSeconds } = world.wayOut!;

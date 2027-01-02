@@ -6,6 +6,7 @@
 import type { Ship, World } from '../sim/world/world.ts';
 import type { TeamsConfig } from '../config/types.ts';
 import { chance } from '../maths/chance.ts';
+import { OURS } from '../sim/world/sides.ts';
 
 /** What rolling a team needs to know about a ship. */
 export interface Scored {
@@ -178,7 +179,7 @@ export function teamScore(team: string[], shipById: (id: string) => Scored | und
 /** A sum of scores, as shown: decimal scores add up with rounding noise (20.1 + 21.2 + 19.3 is 60.599999999999994). */
 export const scoreText = (score: number): string => String(Number(score.toPrecision(12)));
 
-/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
+/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players didn't do what their mission was, though they still have a ship. */
 export interface DuelResult {
   crew: number[];
   failed?: true;
@@ -191,7 +192,7 @@ export interface DuelResult {
  */
 export function resultOf(world: World): DuelResult {
   const crew = world.ships.map((s) => crewLeft(world, s));
-  const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
+  const failed = world.winner !== OURS && world.ships.some((s, i) => s.side === OURS && crew[i] > 0);
   return { crew, ...(failed && { failed }) };
 }
 

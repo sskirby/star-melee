@@ -11,6 +11,7 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { addWatcher } from '../../unit/src/online/online-room.ts';
 import { all } from '../../unit/src/online/melee.set-up.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
+import { BLUE_TEAM, ORANGE_TEAM } from '../../src/sim/world/sides.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
 function loseAll(w: Fight, ...who: number[]): void {
@@ -50,7 +51,7 @@ async function blueAhead(): Promise<BareGame> {
   const p = await menu({ teams: true });
   assert.deepEqual(
     p.game.seating.crowd.map((s) => s.side),
-    [0, 1, 0],
+    [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM],
   );
   play(p, 1);
   play(p, 1);
@@ -109,7 +110,7 @@ test('a team in the score has its own colour, whoever of the players is in it', 
   p.game.seating.switchSide(1);
   assert.deepEqual(
     p.game.seating.crowd.map((s) => s.side),
-    [0, 0, 1],
+    [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM],
   );
   play(p, 2);
   assert.deepEqual(colours(p), [blue[0], orange[0]]);
@@ -255,7 +256,7 @@ test('online whoever watches has the score of a melee too', async () => {
 
 test('online two teams have a score each', async () => {
   const r = await online(4, { teams: true });
-  assert.deepEqual(sides(r.host), [0, 1, 0, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, BLUE_TEAM, ORANGE_TEAM]);
   match(r, 1, 3);
   match(r, 1, 3);
   match(r, 0, 2);
@@ -321,7 +322,7 @@ test('online the score of two teams goes on when the players of one sit in anoth
   await reload(r);
   r.watchers[1].seating.switchSide(3);
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 1, 1, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
@@ -352,7 +353,7 @@ test('online the score of two teams starts again when a player changes sides', a
   match(r, 1);
   r.watchers[0].seating.switchSide(2);
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 1, 1]);
+  assert.deepEqual(sides(r.host), [BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });

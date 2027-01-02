@@ -18,6 +18,7 @@ import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied } from './campaign.set-up.ts';
+import { OURS, type Side, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -61,7 +62,7 @@ function begun(col = 1, guards = 3, over: Partial<CampaignRules> = {}): Campaign
   Object.assign(c.state, { metal: 500, fleet: Array.from({ length: 4 }, () => ({ ...first })) });
   return c;
 }
-const sides = (c: Campaign): number[] => c.fight!.seats.filter((s) => !s.empty).map((s) => s.side);
+const sides = (c: Campaign): Side[] => c.fight!.seats.filter((s) => !s.empty).map((s) => s.side);
 
 for (const [level, ours] of [
   [0, 1],
@@ -74,7 +75,7 @@ for (const [level, ours] of [
     if (level) equip(c, { bays: level });
     c.act(0);
     assert.deepEqual(
-      [c.launches, c.wing.length, sides(c).filter((s) => !s).length, c.fight!.teamFleets[0].length],
+      [c.launches, c.wing.length, sides(c).filter((s) => s === OURS).length, c.fight!.teamFleets[0].length],
       [ours, ours, ours, 4],
     );
   });
@@ -84,9 +85,9 @@ test('two players have a ship each without launch bays too, and no more than oth
   const c = begun();
   c.pilots = 2;
   c.act(0);
-  assert.deepEqual(sides(c), [0, 0, 1]);
+  assert.deepEqual(sides(c), [OURS, OURS, THEIRS]);
   equip(c, { bays: 2 });
-  assert.deepEqual(sides(c), [0, 0, 0, 1]);
+  assert.deepEqual(sides(c), [OURS, OURS, OURS, THEIRS]);
 });
 
 test('never a fourth ship is launched, whatever bays the ark has', () => {
@@ -107,7 +108,7 @@ for (const [col, theirs, says] of [
     const c = begun(col);
     assert.ok(fightAt(c).endsWith(says), fightAt(c));
     c.act(0);
-    assert.deepEqual(sides(c), [0, ...Array(theirs).fill(1)]);
+    assert.deepEqual(sides(c), [OURS, ...Array(theirs).fill(THEIRS)]);
   });
 }
 
@@ -866,12 +867,12 @@ test('a ship that never came in has not won: the next one of the fleet takes a w
   const c = guarded();
   c.state.fleet = swarms(4, { wins: 2 });
   const w = worldOf(game, inFight(c).fight!);
-  assert.equal(flewIn(w, 0), 3);
+  assert.equal(flewIn(w, OURS), 3);
   destroy(w, w.ships[2]);
   run(w, 0.5);
-  assert.equal(flewIn(w, 0), 3, 'half a second later it is still on its way');
+  assert.equal(flewIn(w, OURS), 3, 'half a second later it is still on its way');
   run(w, 3.4);
-  assert.equal(flewIn(w, 0), 4);
+  assert.equal(flewIn(w, OURS), 4);
   win(c, [8, 8, 0, 8], 3);
   assert.deepEqual(
     c.state.fleet.map((s) => [s.wins, !!s.name]),

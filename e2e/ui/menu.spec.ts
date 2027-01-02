@@ -14,6 +14,7 @@ import {
   scrollTo,
 } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
+import { BLUE_TEAM } from '../../src/sim/world/sides.ts';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -682,9 +683,12 @@ async function pressAndPlay(page: Page, key: string) {
 }
 
 const raiseFirstSideBudget = (page: Page, steps: number) =>
-  page.evaluate((steps) => {
-    for (let i = 0; i < steps; i++) window.starMelee.seating.stepSideBudget(0, 1);
-  }, steps);
+  page.evaluate(
+    ({ steps, side }) => {
+      for (let i = 0; i < steps; i++) window.starMelee.seating.stepSideBudget(side, 1);
+    },
+    { steps, side: BLUE_TEAM },
+  );
 
 /** Is this row of the first team's list all in sight? */
 const rowInSight = (page: Page, row: number) =>

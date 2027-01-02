@@ -52,6 +52,7 @@ import {
   SHIP_TAP_HINT,
 } from '../../ui/kit/picker-ui.tsx';
 import { COOP_DAILY_HELP, coopHelp } from '../gauntlet-words.ts';
+import { NO_SIDE } from '../../sim/world/sides.ts';
 
 type GameProps = { g: Game };
 
@@ -443,7 +444,7 @@ function coopResult(g: Game): Result | null {
     title: 'Run over',
     color: g.colors[2],
     sub:
-      g.world?.winner === -1
+      g.world?.winner === NO_SIDE
         ? `All four ships were lost at ${where}`
         : `${kind === 'ace' ? 'The aces in the ' : ''}${ships.map((s) => s.name).join(' and ')} (${SKILL_NAMES[skill]}) won at ${where}`,
   };

@@ -14,6 +14,7 @@ import { all, ready } from './melee.set-up.ts';
 import { outOfShips } from '../sim/arena.ts';
 import { addWatcher, playOnly } from './online-room.ts';
 import { budgets } from '../melee/seats.set-up.ts';
+import { ownSide } from '../../../src/sim/world/sides.ts';
 
 /** A room with this many people, where the host has just picked a melee. */
 async function melee(
@@ -401,7 +402,7 @@ test("everyone sees the host's result, and a rematch starts once all are ready a
   finish(r);
   assert.deepEqual(
     r.all((g) => g.world!.winner),
-    [0, 0, 0, 0],
+    Array(4).fill(ownSide(0)),
   );
   assert.deepEqual(seats(r), [0, 1, 2, 3]);
   ready(r, [r.host, r.guest]);
@@ -657,7 +658,7 @@ test('a player who is still gone when the melee ends has lost their seat, and th
   assert.equal(r.watchers[0].online!.flies, 3);
   assert.deepEqual(
     r.all((g) => g.world!.winner),
-    [0, 0, 0],
+    Array(3).fill(ownSide(0)),
   );
 });
 

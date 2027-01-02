@@ -15,6 +15,7 @@ import type { Ship } from '../../../src/sim/world/entities.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { fight } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from './turncoat.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   help: ArkHelp = { ...campaignRules(loaded).help, calls: { turncoat: 1 } };
@@ -48,7 +49,7 @@ test("the nearest enemy ship fights for the ark's side from then on", () => {
   Object.assign(near, { x: ours.x + 300, y: ours.y });
   assert.ok(sendHelp(w, 'turncoat', help));
   assert.equal(w.ships[TURNED], near);
-  assert.deepEqual([near.side, near.player, near.alive], [0, TURNED, true]);
+  assert.deepEqual([near.side, near.player, near.alive], [OURS, TURNED, true]);
 });
 
 test('it goes on where it is, with the crew it has left', () => {
@@ -61,7 +62,7 @@ test('it goes on where it is, with the crew it has left', () => {
 
 test("its new friends don't shoot at it, nor it at them", () => {
   const { w, turned: s } = turned();
-  assert.deepEqual([w.enemyOf(s)?.side, w.enemyOf(w.ships[0])?.side], [1, 1]);
+  assert.deepEqual([w.enemyOf(s)?.side, w.enemyOf(w.ships[0])?.side], [THEIRS, THEIRS]);
 });
 
 test("a cloaked ship doesn't hear the codes: the next one does", () => {
@@ -80,7 +81,7 @@ test("the enemy's next ship comes in, as if it had lost the one that came over",
   const { w } = turned(),
     { waitSeconds } = w.game.match.gate;
   run(w, waitSeconds + 1);
-  assert.deepEqual([w.ships[2].alive, w.ships[2].side, w.ships[2].nth], [true, 1, 2]);
+  assert.deepEqual([w.ships[2].alive, w.ships[2].side, w.ships[2].nth], [true, THEIRS, 2]);
 });
 
 test('nobody comes in for it once it is lost', () => {
@@ -94,7 +95,7 @@ test('a fight is won once the last enemy comes over', () => {
   const w = fight([B, C]);
   lost(w.ships[3]);
   turned(w);
-  assert.deepEqual(w.sidesLeft(), [0]);
+  assert.deepEqual(w.sidesLeft(), [OURS]);
 });
 
 test('its seat is no place for a ship of the reserve', () => {
@@ -104,12 +105,12 @@ test('its seat is no place for a ship of the reserve', () => {
 test('a side with nobody but one that came over has lost', () => {
   const { w } = turned();
   lost(...w.ships.slice(0, 2));
-  assert.deepEqual(w.sidesLeft(), [1]);
+  assert.deepEqual(w.sidesLeft(), [THEIRS]);
 });
 
 test("it doesn't get out for a fleet that has to reach its gate", () => {
   const { w, turned: s } = turned();
-  Object.assign(w, { holdOut: { side: 0, seconds: 10, exit: true } });
+  Object.assign(w, { holdOut: { side: OURS, seconds: 10, exit: true } });
   Object.assign(s, { alive: false, flewOff: true });
   assert.ok(!gotOut(w));
 });
@@ -174,14 +175,14 @@ for (const [who, by] of [
 test('rocks on its chain are for its new side', () => {
   const w = fight(),
     claw = clawOf(w, w.ships[2]),
-    rock = { alive: true, carried: { by: claw.id, side: 1, x: 0, y: 0 } };
+    rock = { alive: true, carried: { by: claw.id, side: THEIRS, x: 0, y: 0 } };
   w.asteroids.push(rock as unknown as Fight['asteroids'][number]);
   turned(w);
-  assert.equal(rock.carried.side, 0);
+  assert.equal(rock.carried.side, OURS);
 });
 
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
-  const w = fight([B, C, B], { tug: { side: 0, spec: campaignRules(loaded).tugs } }),
+  const w = fight([B, C, B], { tug: { side: OURS, spec: campaignRules(loaded).tugs } }),
     [, , near] = w.ships,
     [wreck] = w.wrecks;
   Object.assign(wreck, { x: near.x + 40, y: near.y, vx: 0, vy: 0 });
@@ -215,7 +216,7 @@ function heldByDrone(crewFromShip: boolean) {
     teamFleets = [[raider], [B]];
   const w = new Fight(
       weightless,
-      [...teamSeats(teamFleets, [0, 1]), { ship: B, side: 0, empty: true, turncoat: true }],
+      [...teamSeats(teamFleets, [OURS, THEIRS]), { ship: B, side: OURS, empty: true, turncoat: true }],
       { seed: 2, teamFleets },
     ),
     [ours, near] = w.ships;

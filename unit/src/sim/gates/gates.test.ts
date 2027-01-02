@@ -15,6 +15,7 @@ import { ability, near, wire } from '../../../support/helpers.ts';
 import { byId, calm, config, eventsOf, put, run, sendWorld, ships, until, weightless, seated, lose } from '../arena.ts';
 import { four, MARLIN, RAIDER, TALON } from './gates.set-up.ts';
 import { open as openSingularity } from '../field/singularity.set-up.ts';
+import { OURS, ownSide, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
 
@@ -68,7 +69,7 @@ test("the player's next ship comes out of the gate, fresh", () => {
   const { s, x, y } = shotOut();
   assert.deepEqual(
     [s.x, s.y, s.cfg, s.nth, s.player, s.side, s.alive, s.crew],
-    [x, y, MARLIN, 1, 1, 1, true, MARLIN.crew],
+    [x, y, MARLIN, 1, 1, ownSide(1), true, MARLIN.crew],
   );
 });
 
@@ -329,24 +330,24 @@ test("corrosion doesn't stick to a new ship until that moment is over", () => {
 });
 
 test("a player's next ship fights for the same side", () => {
-  const w = four(undefined, weightless, { sides: [0, 0, 1, 1] });
+  const w = four(undefined, weightless, { sides: [OURS, OURS, THEIRS, THEIRS] });
   lose(w, 1);
   lose(w, 2);
   run(w, waitSeconds + 0.1);
   assert.deepEqual(
     w.ships.map((s) => [s.nth, s.side]),
     [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
+      [0, OURS],
+      [1, OURS],
+      [1, THEIRS],
+      [0, THEIRS],
     ],
   );
 });
 
 /** One against three, with only the one having a second ship, and the first just lost. */
 function lostWithASpare() {
-  const w = four([[MARLIN], [], [], []], weightless, { sides: [0, 1, 1, 1] });
+  const w = four([[MARLIN], [], [], []], weightless, { sides: [OURS, THEIRS, THEIRS, THEIRS] });
   lose(w, 0);
   return w;
 }
@@ -359,7 +360,7 @@ function oneAgainstThree() {
 
 test('a side with a ship still to come is not out', () => {
   const w = lostWithASpare();
-  assert.deepEqual(w.sidesLeft(), [0, 1]);
+  assert.deepEqual(w.sidesLeft(), [OURS, THEIRS]);
   run(w, waitSeconds + 0.1);
   assert.equal(w.endTimer, null);
 });
@@ -376,12 +377,12 @@ test('a side is out once its last ship is lost', () => {
   const w = oneAgainstThree();
   lose(w, 0);
   run(w, w.game.match.endDelay + 0.1);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });
 
 /** A fight just won while the gate for another of the winners' ships was open, with how far that had got. */
 function wonWithAGateOpen() {
-  const w = four([[MARLIN], [MARLIN], [], []], weightless, { sides: [0, 1, 1, 1] });
+  const w = four([[MARLIN], [MARLIN], [], []], weightless, { sides: [OURS, THEIRS, THEIRS, THEIRS] });
   lose(w, 0);
   run(w, waitSeconds + 0.1);
   lose(w, 1);
@@ -409,7 +410,7 @@ test('the camera lets go of a gate that was open when the fight was won', () => 
 test('nobody comes through a gate after the fight is over', () => {
   const { w } = wonWithAGateOpen();
   run(w, 5);
-  assert.deepEqual([w.over, w.winner, w.ships[1].alive, w.gates.length], [true, 1, false, 0]);
+  assert.deepEqual([w.over, w.winner, w.ships[1].alive, w.gates.length], [true, THEIRS, false, 0]);
 });
 
 test('without more ships, a fight is what it was', () => {
@@ -418,7 +419,7 @@ test('without more ships, a fight is what it was', () => {
   run(w, 0.02);
   assert.equal(w.endTimer !== null, true);
   run(w, 5);
-  assert.deepEqual([w.gates, w.ships[1].alive, w.winner], [[], false, 0]);
+  assert.deepEqual([w.gates, w.ships[1].alive, w.winner], [[], false, ownSide(0)]);
 });
 
 /** A shot of `owner`'s that hangs where it is for half a minute, homing on nobody. */

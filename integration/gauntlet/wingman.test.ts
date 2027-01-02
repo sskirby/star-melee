@@ -7,6 +7,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { htmlOf } from '../support/react.ts';
 import type { NetLink } from '../../src/online/net.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const { RunList } = await import('../../src/gauntlet/ui/run-lists.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -193,7 +194,7 @@ test('by touch alone the wingman is remembered', async () => {
 test('only player 1 flies, and the computer flies beside them', async () => {
   const p = await firstFight();
   assert.deepEqual(p.game.playersHere(), [0]);
-  assert.deepEqual(p.game.world!.sides, [0, 0, 1, 1]);
+  assert.deepEqual(p.game.world!.sides, [OURS, OURS, THEIRS, THEIRS]);
   p.assertSays('hud', 'Concord Explorer', 'Wingman', 'Talon Interceptor');
 });
 

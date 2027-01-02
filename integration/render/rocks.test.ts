@@ -34,6 +34,7 @@ import {
   use,
 } from '../support/scene-game.ts';
 import type { Renderer } from '../../src/render/render.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 const { LIMPET, EXHAUST } = await import('../../src/render/models/props.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 type World = NonNullable<Game['world']>;
@@ -764,7 +765,7 @@ test('a rock that is let go and caught again, by a claw that has turned meanwhil
   use(w, w.ships[0], 'secondary');
   const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number },
     rock = w.asteroids[0],
-    held = { by: claw.id, side: 0, x: 0, y: 0 };
+    held = { by: claw.id, side: OURS, x: 0, y: 0 };
   rock.carried = held;
   r.render(w, 0);
   delete rock.carried;

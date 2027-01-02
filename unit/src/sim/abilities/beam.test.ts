@@ -27,6 +27,7 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Input, ProjectileAbility } from '../../../../src/config/types.ts';
 import { spawnProjectile } from '../../../../src/sim/projectile/projectile.ts';
 import { degrees, radians, toRadians } from '../../../../src/maths/angles.ts';
+import { OURS, ownSide, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 /** A Veiled Crescent, weightless, with an enemy 250 ahead, holding its key down for as long as `holds` says. */
 const lance = (options: Parameters<typeof duel>[2] = {}) => {
@@ -436,7 +437,9 @@ const BOTH_HELD = [HELD, HELD];
 function twoGlows() {
   const w = new Fight(
       weightless,
-      seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }),
+      seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), {
+        sides: [0, 1, 2].map(ownSide),
+      }),
       { seed: 2 },
     ),
     [a, b, enemy] = w.ships;
@@ -485,7 +488,7 @@ test('a shot stopped in the middle of the charge can use up what the rest of it 
 function lanceAtTheEdge() {
   const w = new Fight(
       weightless,
-      seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [0, 0, 1] }),
+      seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [OURS, OURS, THEIRS] }),
       { seed: 2 },
     ),
     [s, ally, enemy] = w.ships;

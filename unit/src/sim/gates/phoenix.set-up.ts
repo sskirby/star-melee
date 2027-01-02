@@ -2,6 +2,7 @@
 import { teamSeats } from '../../../../src/sim/world/seats.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, run, weightless } from '../arena.ts';
+import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
@@ -10,13 +11,13 @@ const A = byId('iron_swarm'),
 /** Ships of a side with a phoenix core, `wing` of them at once, against two that nothing hurts. */
 export function fight(ours = [A, C, C], wing = 1): Fight {
   const teamFleets = [ours, [B, B]],
-    w = new Fight(weightless, teamSeats(teamFleets, [...Array<number>(wing).fill(0), 1]), {
+    w = new Fight(weightless, teamSeats(teamFleets, [...Array<Side>(wing).fill(OURS), THEIRS]), {
       seed: 2,
       teamFleets,
-      phoenix: { side: 0, crewShare: 0.5 },
+      phoenix: { side: OURS, crewShare: 0.5 },
     });
   w.asteroids.length = 0;
-  for (const s of w.ships) s.invuln = s.side ? 999 : 0;
+  for (const s of w.ships) s.invuln = s.side === THEIRS ? 999 : 0;
   return w;
 }
 export const lose = (w: Fight, seat = 0) => {

@@ -16,6 +16,7 @@ import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
 import { sendOthersOff, decideFor, type Task } from './task.ts';
+import { NO_SIDE, type Side } from '../world/sides.ts';
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -31,12 +32,12 @@ export const wreckTask: Task = {
   mustBeDone: ({ tug }) => !!tug!.falls && !tug!.burns,
   wonBy: (world) => {
     if (world.towedBy === null) return undefined;
-    return world.towedBy < 0 ? opposingSide(world) : world.towedBy;
+    return world.towedBy === NO_SIDE ? opposingSide(world) : world.towedBy;
   },
 };
 
 /** The side up against the one that is to save a wreck that falls. */
-const opposingSide = (world: World): number => world.sides.find((side) => side !== world.tug!.side) ?? -1;
+const opposingSide = (world: World): Side => world.sides.find((side) => side !== world.tug!.side) ?? NO_SIDE;
 
 export function placeTug(world: World, plan: TugPlan): void {
   const { side, spec, falls } = plan;
@@ -45,7 +46,7 @@ export function placeTug(world: World, plan: TugPlan): void {
 }
 
 /** This side's own gate, at the end of the arena where its first ship starts. */
-function placeGoal(world: World, side: number, r: number): void {
+function placeGoal(world: World, side: Side, r: number): void {
   const { arena, centralBody: body } = world,
     player = world.sides.indexOf(side),
     left = arena.dx(body, world.ships[player]) < 0;
@@ -84,11 +85,11 @@ function placeWreck(world: World, { spec, falls }: TugPlan): void {
 }
 
 /** How many wrecks this side has brought in, or, if it is there to stop that, how many have burned up. */
-export const towedIn = ({ towed }: Pick<World, 'towed'>, side: number): number =>
+export const towedIn = ({ towed }: Pick<World, 'towed'>, side: Side): number =>
   towed.filter((one) => one === side).length;
 
 /** The gate that this side has to tow the wreck to. */
-export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined =>
+export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: Side): Gate | undefined =>
   world.gates.find((g) => g.goal && world.sides[g.player] === side);
 
 /** The ship that has the wreck on its line. */
@@ -174,7 +175,7 @@ function bringIn(world: World, h: Wreck, gate: Gate): void {
 }
 
 /** One more wreck counts for this side: has it won by that? If it takes more of them (`least`), the next one is there. */
-function scored(world: World, side: number, least = 1): boolean {
+function scored(world: World, side: Side, least = 1): boolean {
   world.towed.push(side);
   if (!world.sidesLeft().includes(side)) return false; // (its last ship was lost just now, and with that the fight)
   if (towedIn(world, side) >= least) return true;
@@ -191,7 +192,7 @@ function burnUp(world: World, h: Wreck): void {
   const { burns } = world.tug!,
     side = opposingSide(world);
   if (!burns) {
-    world.towedBy = -1;
+    world.towedBy = NO_SIDE;
     sendOthersOff(world, side);
   } else if (scored(world, side, burns)) {
     world.towedBy = side;

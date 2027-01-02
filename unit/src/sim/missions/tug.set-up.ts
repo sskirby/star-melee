@@ -9,6 +9,7 @@ import type { Wreck, Ship } from '../../../../src/sim/world/entities.ts';
 import type { GameConfig, ShipConfig } from '../../../../src/config/types.ts';
 import { byId, run, unhurt, weightless } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
+import { OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded,
@@ -16,7 +17,7 @@ const loaded = loadConfig(readJson),
   spec = campaign.tugs;
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
-  SIDES = [0, 0, 1, 1];
+  SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 /** Two against two with a wreck between them. Nobody is hurt, unless they are to be. `people`: the seats that aren't computers. */
 export function fight({
@@ -38,7 +39,7 @@ export function fight({
   const w = new Fight(
     rules,
     teamSeats(teamFleets, SIDES).map((seat, i) => ({ ...seat, human: people.includes(i) })),
-    { seed, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more },
+    { seed, teamFleets, tug: { side: OURS, spec, ...(falls ? { falls } : {}) }, ...more },
   );
   unhurt(w.ships);
   return Object.assign(w, { wreck: w.wrecks[0] });
@@ -50,7 +51,7 @@ export function beside(w: Fight & { wreck: Wreck }, s: Ship, off = 80): void {
   Object.assign(w.wreck, { vx: 0, vy: 0 });
 }
 /** Put the wreck just outside the gate of a side, on its way in. */
-export function atGate(w: Fight & { wreck: Wreck }, side: number): void {
+export function atGate(w: Fight & { wreck: Wreck }, side: Side): void {
   const g = goalOf(w, side)!;
   w.arena.place(w.wreck, g.x, g.y - g.r - 5);
   Object.assign(w.wreck, { vx: 0, vy: 200 });

@@ -16,6 +16,7 @@ import { near, readJson } from '../../../support/helpers.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
 import { fight, beside, atGate, towedByEnemy } from './tug.set-up.ts';
 import { into } from '../gates/way-out.set-up.ts';
+import { NO_SIDE, OURS, type Side, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -23,11 +24,11 @@ const loaded = loadConfig(readJson),
   spec = campaign.tugs;
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
-  SIDES = [0, 0, 1, 1],
+  SIDES = [OURS, OURS, THEIRS, THEIRS],
   GO = { thrust: true },
   ALL_GO = [GO, GO, GO, GO];
 /** The gates that the two sides tow to. */
-const goals = (w: Fight) => [0, 1].map((side) => goalOf(w, side)!);
+const goals = (w: Fight) => [OURS, THEIRS].map((side) => goalOf(w, side)!);
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
 const starting = (seed: number) => fight({ seed, rules: calm });
@@ -178,14 +179,14 @@ test('of two that come close at once the nearer one has it', () => {
 });
 
 /** The wreck has just gone through the gate of this side. */
-function through(side: number) {
+function through(side: Side) {
   const w = fight();
   atGate(w, side);
   run(w, 0.1);
   return w;
 }
 
-for (const side of [0, 1]) {
+for (const side of [OURS, THEIRS]) {
   test(`the wreck is side ${side}'s once it goes through its gate, whoever tows it`, () => {
     const w = through(side);
     assert.deepEqual([w.towedBy, w.wrecks.length, w.decided], [side, 0, true]);
@@ -202,7 +203,7 @@ for (const side of [0, 1]) {
 
   test(`nothing can take the wreck, or a ship, from side ${side} once it is through its gate`, () => {
     const w = through(side),
-      mine = side ? [2, 3] : [0, 1];
+      mine = side === THEIRS ? [2, 3] : [0, 1];
     lose(w, ...mine);
     playOut(w);
     assert.deepEqual([w.winner, mine.map((i) => w.ships[i].alive)], [side, [true, true]]);
@@ -226,10 +227,10 @@ function aboutToComeIn() {
 
 test('nobody comes in for the others any more in the step in which the wreck goes through', () => {
   const w = aboutToComeIn(),
-    g = goalOf(w, 0)!;
+    g = goalOf(w, OURS)!;
   w.arena.place(w.wreck, g.x, g.y);
   w.step();
-  assert.equal(w.towedBy, 0);
+  assert.equal(w.towedBy, OURS);
   playOut(w);
   assert.ok(!w.ships[2].alive);
 });
@@ -249,14 +250,14 @@ test('a wreck that burns once the fight is decided is no news', () => {
 function wayOutFrom(w: Fight, { x, y }: Point, angle: number) {
   const { away } = campaign.retreat;
   w.arena.place(w.ships[0], x + Math.cos(angle) * away, y + Math.sin(angle) * away);
-  callWayOut(w, 0);
-  return wayOutOf(w, 0)!;
+  callWayOut(w, OURS);
+  return wayOutOf(w, OURS)!;
 }
 
 test('the way out keeps away from the gates for the wreck', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const w = fight({ rules: calm, seed, wayOut: campaign.retreat }),
-      out = wayOutFrom(w, goalOf(w, 0)!, (seed / 60) * FULL_TURN);
+      out = wayOutFrom(w, goalOf(w, OURS)!, (seed / 60) * FULL_TURN);
     for (const one of goals(w)) assert.ok(w.arena.distance(out, one) > out.r + one.r, `seed ${seed}`);
   }
 });
@@ -321,21 +322,21 @@ function fallen(seed: number) {
 test('only the side that tows it home has a gate for a wreck that falls', () => {
   for (const seed of SIX_SEEDS) {
     const w = fight({ falls: true, rules: calm, seed });
-    assert.deepEqual([!!goalOf(w, 0), !!goalOf(w, 1)], [true, false]);
+    assert.deepEqual([!!goalOf(w, OURS), !!goalOf(w, THEIRS)], [true, false]);
   }
 });
 
 test('one that falls spirals down in a while and burns up', () => {
   for (const w of SIX_SEEDS.map(fallen)) {
     assert.ok(w.time > 20 && w.time < 60, `down after ${w.time} s`);
-    assert.equal(w.towedBy, -1);
+    assert.equal(w.towedBy, NO_SIDE);
   }
 });
 
 test('once a wreck has burned up, the others have won', () => {
   for (const w of SIX_SEEDS.map(fallen)) {
     playOut(w);
-    assert.deepEqual([w.over, w.winner], [true, 1]);
+    assert.deepEqual([w.over, w.winner], [true, THEIRS]);
   }
 });
 
@@ -371,28 +372,28 @@ test('a wreck that falls is saved by hooking it and towing it home, also with th
   beside(w, a);
   run(w, 0.1);
   assert.equal(w.wreck.by, a.id);
-  atGate(w, 0);
+  atGate(w, OURS);
   w.arena.place(a, w.wreck.x, w.wreck.y + 60);
   run(w, 0.1);
   playOut(w);
-  assert.deepEqual([w.towedBy, w.winner], [0, 0]);
+  assert.deepEqual([w.towedBy, w.winner], [OURS, OURS]);
 });
 
 test('a wreck that falls is lost with nobody left to save it', () => {
   const w = fight({ falls: true });
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });
 
 test('a wreck that falls is not saved by leaving the fight', () => {
   const w = fight({ falls: true, wayOut: campaign.retreat });
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   run(w, campaign.retreat.openSeconds + 0.1);
   into(w, ...w.ships.slice(0, 2));
   lose(w, 2, 3);
   playOut(w);
-  assert.notEqual(w.winner, 0);
+  assert.notEqual(w.winner, OURS);
 });
 
 test('a gate to tow to is no gate that a ship comes through', () => {
@@ -408,8 +409,8 @@ test('a gate to tow to is no gate that a ship comes through', () => {
   assert.ok(!w.ships[0].alive);
   run(w, waitSeconds / 2 + 0.2);
   assert.ok(w.ships[0].alive);
-  assert.ok(w.arena.distance(w.ships[0], goalOf(w, 0)!) > 200);
-  assert.ok(goalOf(w, 0) && goalOf(w, 1));
+  assert.ok(w.arena.distance(w.ships[0], goalOf(w, OURS)!) > 200);
+  assert.ok(goalOf(w, OURS) && goalOf(w, THEIRS));
 });
 
 /** A second of a fight with the wreck on a line, and another that has loaded what the first one saved. */

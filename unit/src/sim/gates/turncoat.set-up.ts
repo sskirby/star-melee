@@ -3,6 +3,7 @@ import { teamSeats, type Seat } from '../../../../src/sim/world/seats.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, put, weightless } from '../arena.ts';
 import type { FittedShip } from '../../../../src/config/types.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
@@ -14,7 +15,10 @@ export function fight(
   more: Partial<ConstructorParameters<typeof Fight>[2]> = {},
 ): Fight {
   const teamFleets = [[A, A], theirs],
-    seats: Seat[] = [...teamSeats(teamFleets, [0, 0, 1, 1]), { ship: theirs[0], side: 0, empty: true, turncoat: true }];
+    seats: Seat[] = [
+      ...teamSeats(teamFleets, [OURS, OURS, THEIRS, THEIRS]),
+      { ship: theirs[0], side: OURS, empty: true, turncoat: true },
+    ];
   const w = new Fight(weightless, seats, { seed: 2, teamFleets, ...more });
   w.asteroids.length = 0;
   const places = [

@@ -5,7 +5,7 @@ import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
-import { starters } from '../../../../src/sim/world/sides.ts';
+import { OURS, starters, THEIRS } from '../../../../src/sim/world/sides.ts';
 import { byId, calm, destroy, run, unhurt, weightless, seated, sendWorld } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 
@@ -14,7 +14,7 @@ const loaded = loadConfig(readJson),
   spec = campaign.ambushes;
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
-  SIDES = [0, 0, 1, 1];
+  SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */
 function fight(seed = 1, rules = weightless): Fight {
@@ -24,8 +24,11 @@ function fight(seed = 1, rules = weightless): Fight {
     ],
     w = new Fight(
       rules,
-      seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals: SIDES.map((s) => (s ? spec.after : 0)) }),
-      { seed, teamFleets, ambush: { side: 1, spec } },
+      seated(starters(teamFleets, SIDES), {
+        sides: SIDES,
+        arrivals: SIDES.map((s) => (s === THEIRS ? spec.after : 0)),
+      }),
+      { seed, teamFleets, ambush: { side: THEIRS, spec } },
     );
   unhurt(w.ships);
   return w;

@@ -18,7 +18,7 @@ import type { DayRun } from '../../leaderboard/day.ts';
 import { coopRecord, CoopRun, type CoopRecord } from '../../gauntlet/coop.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import type { Seat } from '../../sim/world/seats.ts';
-import { placesInTeam } from '../../sim/world/sides.ts';
+import { placesInTeam, THEIRS } from '../../sim/world/sides.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { packInput } from '../../replay/packed-input.ts';
 import { KeyLog } from '../../replay/run-keys.ts';
@@ -509,6 +509,6 @@ function namedSeats(seats: readonly Seat[], names?: readonly string[]): Seat[] {
   return seats.map((seat, i) => ({
     ...seat,
     human: !!names || !!seat.human,
-    name: seat.side ? foe(seat, i) : player(seat, i),
+    name: seat.side === THEIRS ? foe(seat, i) : player(seat, i),
   }));
 }

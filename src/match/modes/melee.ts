@@ -3,10 +3,10 @@
 
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { goalFight, GOALS, type GoalChoice } from '../../melee/goals.ts';
-import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../../fight-setup/missions.ts';
+import { isDone, missionFight, missionOf, missionRules, type MissionChoice } from '../../fight-setup/missions.ts';
 import type { World } from '../../sim/world/world.ts';
 import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/world/seats.ts';
-import { starters, TEAMS } from '../../sim/world/sides.ts';
+import { OURS, type Side, starters, TEAMS } from '../../sim/world/sides.ts';
 import { isOut } from '../../sim/gates/gates.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
@@ -18,7 +18,7 @@ import { newSeed } from '../../maths/chance.ts';
 
 /** What a fight goes by besides its ships and pilots: each player's side, if there are teams, and what the two fight about, or their mission. */
 interface MeleeFight {
-  sides?: number[];
+  sides?: Side[];
   goal?: GoalChoice;
   mission?: MissionChoice;
   seed?: number;

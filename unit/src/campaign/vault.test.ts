@@ -14,6 +14,7 @@ import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told, infoAt } from './words.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -80,7 +81,7 @@ test('the player is lent the same ship as the enemy flies, whatever the ark has'
       help,
     },
   } = onTrial();
-  assert.deepEqual([ours, seats.map((s) => s.side), help], [theirs, [0, 1], undefined]);
+  assert.deepEqual([ours, seats.map((s) => s.side), help], [theirs, [OURS, THEIRS], undefined]);
   assert.deepEqual(ours, [sized(c.rules, shipById(id)!)]);
 });
 

@@ -16,6 +16,7 @@ import { openWell } from '../../../src/sim/projectile/payloads.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson, near } from '../../support/helpers.ts';
 import { fight, reserveWaiting, reserveIn } from './ark-help.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -108,7 +109,7 @@ test('a volley for another ship comes from behind that one', () => {
 test('a ship in reserve does not come by itself', () => {
   const { w, spare } = reserveWaiting();
   assert.ok(!spare.alive);
-  assert.deepEqual(w.sidesLeft(), [0, 1]);
+  assert.deepEqual(w.sidesLeft(), [OURS, THEIRS]);
 });
 
 test('there is only one seat to call a ship into', () => {
@@ -140,7 +141,7 @@ function allLostButTheReserve() {
 }
 
 test('the empty seat keeps no fight going: without the others and a reserve, it is lost', () => {
-  assert.deepEqual(allLostButTheReserve().sidesLeft(), [1]);
+  assert.deepEqual(allLostButTheReserve().sidesLeft(), [THEIRS]);
 });
 
 test('the camera does not look at the empty seat', () => {
@@ -213,7 +214,7 @@ test('the crew calls for nothing while a ship that was sent is on its way', () =
 /** The same, with one of the enemies still to come. */
 function enemyToCome(): Fight {
   const w = nearlyLost();
-  w.ships.find((s) => s.side)!.onCall = 'called';
+  w.ships.find((s) => s.side === THEIRS)!.onCall = 'called';
   return w;
 }
 
@@ -411,11 +412,11 @@ test("a repair crate doesn't appear on a singularity", () => {
 
 test("with the best repair crates a call fills the energy of all the ark's ships", () => {
   const w = fight([A, B, C, C]),
-    own = w.ships.filter((s) => s.side === 0 && s.alive);
+    own = w.ships.filter((s) => s.side === OURS && s.alive);
   for (const s of w.ships) s.energy = 0;
   assert.ok(sendHelp(w, 'crate', { ...help, energy: true }));
   assert.ok(own.length > 0 && own.every((s) => s.energy === s.cfg.energy.max));
-  assert.ok(w.ships.filter((s) => s.side).every((s) => s.energy === 0));
+  assert.ok(w.ships.filter((s) => s.side === THEIRS).every((s) => s.energy === 0));
 });
 
 test("an ordinary crate fills nobody's energy", () => {

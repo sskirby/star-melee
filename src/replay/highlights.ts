@@ -9,6 +9,7 @@ import { shipsToCome } from '../sim/world/fleets.ts';
 import { bareName, earnsJoke, filled, joke, lossOf, pickLine, type Loss } from './joke.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import type { GameConfig, HighlightsConfig, JokesConfig } from '../config/types.ts';
+import type { Side } from '../sim/world/sides.ts';
 
 /** The ship that struck the last blow, and from how far away. */
 interface Killer {
@@ -22,7 +23,7 @@ export interface FightLoss extends Loss {
   seat: number;
   step: number;
   id: number;
-  side: number;
+  side: Side;
   crewMax: number;
   killer: Killer | null;
   dealt: number;

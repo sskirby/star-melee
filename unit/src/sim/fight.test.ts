@@ -32,6 +32,7 @@ import type { Input, ShipConfig } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { NO_SIDE, ownSide, sideNumber } from '../../../src/sim/world/sides.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -70,7 +71,7 @@ test('a shot flies at the speed it is made for, and what its ship adds to that t
 
 test('a ship by itself is a seat, whatever a mod has put in it', () => {
   const s = { ...ships[0], ship: 'a note' },
-    w = new Fight(calm, [s, { ship: s, side: 7 }], { seed: 1 });
+    w = new Fight(calm, [s, { ship: s, side: sideNumber(7) }], { seed: 1 });
   assert.deepEqual(
     w.ships.map(({ cfg, side }) => [cfg, side]),
     [
@@ -86,7 +87,7 @@ test('crew reaching zero destroys the ship and ends the match', () => {
   assert.equal(w.ships[1].alive, false);
   run(w, game.match.endDelay + 0.5, []);
   assert.equal(w.over, true);
-  assert.equal(w.winner, 0);
+  assert.equal(w.winner, ownSide(0));
 });
 
 /** Destroys player 1's ship at once and player 2's `later` seconds after (null = never), and steps until the match ends. */
@@ -195,7 +196,7 @@ test('ships that destroy each other with beams in the same step both blow up, on
     for (const w of new Set(worlds)) {
       assert.equal(explosions(w, 'ship').length, 2);
       run(w, w.game.match.endDelay + 0.1);
-      assert.equal(w.winner, -1);
+      assert.equal(w.winner, NO_SIDE);
     }
   }
 });
@@ -472,7 +473,7 @@ test("bombs and flak whose time is up in the same step all go off, each in the o
     w.step([]);
     assert.deepEqual([s.alive, t.alive], [false, false], id);
     run(w, w.game.match.endDelay + 0.1);
-    assert.equal(w.winner, -1, id);
+    assert.equal(w.winner, NO_SIDE, id);
   }
 });
 
@@ -597,7 +598,7 @@ test('boarding parties that destroy both ships in the same step make a draw, whi
       [false, false],
     );
     run(w, w.game.match.endDelay + 0.1);
-    assert.equal(w.winner, -1);
+    assert.equal(w.winner, NO_SIDE);
   }
 });
 
@@ -787,7 +788,7 @@ test('a ship that dies after the match is over does not change who won', () => {
   run(w, game.match.endDelay + 0.1);
   destroy(w, w.ships[1]);
   run(w, game.match.endDelay + 0.1);
-  assert.equal(w.winner, 1);
+  assert.equal(w.winner, ownSide(1));
 });
 
 test('a ramming prow deals its ram damage and takes none', () => {

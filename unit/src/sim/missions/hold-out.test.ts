@@ -1,7 +1,7 @@
 // Fights that are won by lasting (src/sim/missions/hold-out.ts): ships that keep coming in through gates, the clock, and who has won.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { starters } from '../../../../src/sim/world/sides.ts';
+import { NO_SIDE, OURS, starters, THEIRS } from '../../../../src/sim/world/sides.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, eventsOf, run, seated, unhurt, weightless, lose, playOut } from '../arena.ts';
 import { near } from '../../../support/helpers.ts';
@@ -18,7 +18,7 @@ test('a ship that is to arrive later is not there at the start', () => {
 });
 
 test('a side whose ships are all still to come is still in the fight', () => {
-  assert.deepEqual(fight({ arrivals: STILL_TO_COME }).sidesLeft(), [0, 1]);
+  assert.deepEqual(fight({ arrivals: STILL_TO_COME }).sidesLeft(), [OURS, THEIRS]);
 });
 
 /** Runs the fight up to `until` seconds, and says when each of these seats' ships was first there (to a tenth of a second). */
@@ -50,21 +50,21 @@ test('ships come in through gates, each at its own time', () => {
  * theirs were there than ever before, and how many.
  */
 function reinforcements(extra: number): [number, number][] {
-  const SIX = [0, 0, 0, 1, 1, 1],
+  const SIX = [OURS, OURS, OURS, THEIRS, THEIRS, THEIRS],
     arrivals = [0, 0, 0, 0, 6, 12],
     teamFleets = [[A, A, A], [A, B, C, A].slice(0, 3 + extra)],
     came: [number, number][] = [];
   const w = new Fight(weightless, seated(starters(teamFleets, SIX), { sides: SIX, arrivals }), {
     seed: 2,
     teamFleets,
-    holdOut: { side: 0, seconds: 30 },
+    holdOut: { side: OURS, seconds: 30 },
   });
   unhurt(w.ships);
   run(w, 1);
   lose(w, 3);
   for (let there = 0; w.time < 20; ) {
     run(w, 0.1);
-    const now = w.ships.filter((s) => s.side === 1 && s.alive).length;
+    const now = w.ships.filter((s) => s.side === THEIRS && s.alive).length;
     if (now > there) came.push([Math.round(w.time), now]);
     there = now;
   }
@@ -110,18 +110,18 @@ test('each enemy who flies off goes through a gate, which can be heard', () => {
 
 test('a fight that lasted until the time was up is won', () => {
   const w = heldOut();
-  assert.deepEqual([w.over, w.winner], [true, 0]);
+  assert.deepEqual([w.over, w.winner], [true, OURS]);
 });
 
 test("either side can be the one that has to last, with more ships of the other's still to come", () => {
   const w = new Fight(weightless, seated([A, A], { reserves: [[A], []] }), {
     seed: 2,
-    holdOut: { side: 1, seconds: 2 },
+    holdOut: { side: THEIRS, seconds: 2 },
   });
   unhurt(w.ships);
   run(w, 2.1);
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, true, 1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, true, THEIRS]);
 });
 
 for (const [toTheEnd, rule] of [
@@ -135,7 +135,7 @@ for (const [toTheEnd, rule] of [
     playOut(w);
     assert.deepEqual([w.over, w.decided], [!toTheEnd, false]);
     run(w, 10);
-    assert.deepEqual([w.over, w.decided, w.winner], [true, toTheEnd, 0]);
+    assert.deepEqual([w.over, w.decided, w.winner], [true, toTheEnd, OURS]);
   });
 
 test('nobody of the side that has lasted is lost in the last moments', () => {
@@ -144,7 +144,7 @@ test('nobody of the side that has lasted is lost in the last moments', () => {
   assert.ok(w.decided && !w.over);
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.winner, alive(w).slice(0, 2)], [0, [true, true]]);
+  assert.deepEqual([w.winner, alive(w).slice(0, 2)], [OURS, [true, true]]);
 });
 
 /** The fight, one step before the time runs out. */
@@ -161,7 +161,7 @@ test('a last ship that is lost in the very step the time runs out has not lasted
   w.step([]);
   assert.ok(w.time >= 10);
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, false, 1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, THEIRS]);
 });
 
 test('beating those who are there is not enough while more are to come', () => {
@@ -178,7 +178,7 @@ for (const toTheEnd of [false, true])
     run(w, 1);
     lose(w, 0, 1);
     run(w, 11 + w.game.match.endDelay);
-    assert.deepEqual([w.over, w.decided, w.winner], [true, false, 1]);
+    assert.deepEqual([w.over, w.decided, w.winner], [true, false, THEIRS]);
   });
 
 test('a last ship that is lost with the last enemy is no win, though it had to go on to the end', () => {
@@ -186,7 +186,7 @@ test('a last ship that is lost with the last enemy is no win, though it had to g
   run(w, 1);
   lose(w, 0, 1, 2, 3);
   playOut(w);
-  assert.deepEqual([w.over, w.decided, w.winner], [true, false, -1]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, NO_SIDE]);
 });
 
 test('with a way out to reach, the enemies stay when the time is up, and a gate opens', () => {
@@ -199,5 +199,5 @@ test('whoever is beaten before the way out has lost, though they lasted', () => 
   const w = wayOutOpen();
   lose(w, 0, 1);
   playOut(w);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });

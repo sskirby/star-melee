@@ -28,6 +28,7 @@ import type { GoalKind } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { NetMessage, StartInfo } from '../../src/online/protocol.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, type Side, THEIRS } from '../../src/sim/world/sides.ts';
 
 // As src/pages/index.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
@@ -124,7 +125,7 @@ async function flownMission(won: boolean) {
   game.seating.setSides('pve');
   game.seating.setMission({ id: 'kraken', level: 'hard' });
   game.startMatch({ seed: 1 });
-  lose(game.world!, won ? 1 : 0); // (side 1 is the Kraken's)
+  lose(game.world!, won ? THEIRS : OURS);
   p.tickUntil(() => game.state === 'over', 600);
 }
 
@@ -175,7 +176,7 @@ const stopTheConvoy = (w: Fight): void => {
   w.convoys[0].caught = 3;
 };
 /** This side has brought the wreck that is its to bring home all the way there. */
-function towedHome(w: Fight, side: number): void {
+function towedHome(w: Fight, side: Side): void {
   w.towed = [side];
   const [wreck] = w.wrecks,
     goal = goalOf(w, side)!;
@@ -183,7 +184,7 @@ function towedHome(w: Fight, side: number): void {
 }
 /** A wreck is towed into the central body. */
 function towedIntoTheBody(w: Fight): void {
-  w.towed = [0];
+  w.towed = [BLUE_TEAM];
   w.arena.place(w.wrecks[0], w.centralBody.x, w.centralBody.y);
 }
 const ENDS: [GoalKind, string, (w: Fight) => void][] = [
@@ -195,10 +196,10 @@ const ENDS: [GoalKind, string, (w: Fight) => void][] = [
       w.convoys[0].away = 3;
     },
   ],
-  ['tow', 'saved', (w) => towedHome(w, 1)],
+  ['tow', 'saved', (w) => towedHome(w, ORANGE_TEAM)],
   ['tow', 'burned', towedIntoTheBody],
-  ['tug', 'towed', (w) => towedHome(w, 0)],
-  ['tug', 'fleet-lost', (w) => lose(w, 1)],
+  ['tug', 'towed', (w) => towedHome(w, BLUE_TEAM)],
+  ['tug', 'fleet-lost', (w) => lose(w, ORANGE_TEAM)],
 ];
 for (const [kind, how, ends] of ENDS)
   test(`a ${kind} of two teams is counted by what it is about, and once by how it ended: ${how}`, async () => {
@@ -211,7 +212,7 @@ for (const [kind, how, ends] of ENDS)
   });
 
 test('a tug of war that the second team wins is counted like one that the first wins', async () => {
-  await flownGoal('tug', (w) => towedHome(w, 1));
+  await flownGoal('tug', (w) => towedHome(w, ORANGE_TEAM));
   assert.deepEqual(
     counted.filter((x) => x.startsWith('goal/')),
     ['goal/tug/towed'],
@@ -256,7 +257,7 @@ test('how a mission ended is counted once for everyone who plays online', async 
       host.seating.setSides('pve');
       host.seating.setMission({ id: 'kraken' });
     },
-    (w) => lose(w, 1),
+    (w) => lose(w, THEIRS),
   );
   assert.deepEqual(
     counted.filter((x) => x.startsWith('mission/')),

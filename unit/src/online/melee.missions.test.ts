@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, shipped, browser, type Room } from './room.ts';
-import { isDone, THEIRS } from '../../../src/fight-setup/missions.ts';
+import { isDone } from '../../../src/fight-setup/missions.ts';
 import type { MatchFlow } from '../../../src/match/match-flow.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
@@ -11,6 +11,7 @@ import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
 import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
 import { sides } from '../melee/seats.set-up.ts';
+import { ORANGE_TEAM, OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },
@@ -85,7 +86,7 @@ test('online the other team keeps its extra budget while the room looks at PvE',
   const r = await room();
   r.host.setMode('melee');
   r.host.seating.setSides('teams');
-  r.host.seating.stepSideBudget(1, 1);
+  r.host.seating.stepSideBudget(ORANGE_TEAM, 1);
   const before = r.host.seating.fleets.map((f) => f.budget);
   r.host.seating.setSides('pve');
   r.host.seating.setSides('teams');
@@ -118,7 +119,7 @@ test('online everyone sees the team and the mission that the host picked', async
   const r = await online(3);
   r.host.seating.setMission({ id: 'storm', level: 'easy' });
   r.settle();
-  assert.deepEqual(sides(r.host), [0, 0, 0]);
+  assert.deepEqual(sides(r.host), [OURS, OURS, OURS]);
   alike(r);
 });
 

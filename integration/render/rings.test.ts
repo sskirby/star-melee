@@ -8,6 +8,7 @@ import { openGame } from '../support/bare-game.ts';
 import type { Game } from '../../src/app/main.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { attackFlagship, near, play, playUntil, replayShows, shared } from '../support/scene-game.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS } from '../../src/sim/world/sides.ts';
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
 function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
@@ -192,7 +193,7 @@ const takenOver = shared(async () => {
   playUntil(k, () => k.startsIn > 0, 'its countdown begins', 600);
   play(k, 6);
   const [mine] = k.playersHere();
-  assert.ok(mine > 0 && k.world!.ships[mine].side === 0);
+  assert.ok(mine > 0 && k.world!.ships[mine].side === OURS);
   return { ...fight, mine, before };
 });
 
@@ -433,7 +434,7 @@ function seatPlayerOneOnOrange(k: Game): void {
   k.seating.setSides('teams');
   k.seating.addSeat('player 2');
   k.seating.crowd.forEach((s, i) => {
-    s.side = i ? 0 : 1;
+    s.side = i ? BLUE_TEAM : ORANGE_TEAM;
   });
 }
 /** Go on in a window of this size, on the menu. */

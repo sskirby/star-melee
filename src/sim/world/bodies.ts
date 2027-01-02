@@ -21,6 +21,7 @@ import type {
 } from './entities.ts';
 import { lastFlown } from './fleets.ts';
 import type { World } from './world.ts';
+import type { Side } from './sides.ts';
 
 /** Can an enemy's weapon touch this drone? Not once it has latched on to a hull: what is fired at it from then on hits the ship, or nothing. (Only a flare, a jet or an asteroid still gets it off.) */
 export const isExposed = (d: Drone): boolean => d.alive && !d.attached;
@@ -92,7 +93,7 @@ export function bounce(world: World, a: Body, b: Body | SolidBody, restitution: 
 }
 
 /** The side that is after the convoy. */
-export const huntersOf = (world: World, { side }: Convoy): number | undefined => world.sides.find((s) => s !== side);
+export const huntersOf = (world: World, { side }: Convoy): Side | undefined => world.sides.find((s) => s !== side);
 
 /** What share of its speed a body moves at: less than 1 for a ship, projectile or drone in an enemy's tear. Two tears in one place slow it no more than the slower. */
 export function paceOf(world: World, e: Moving & { kind?: string }): number {

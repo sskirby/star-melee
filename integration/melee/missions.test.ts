@@ -2,13 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
-import { OURS, THEIRS, type MissionChoice } from '../../src/fight-setup/missions.ts';
+import { type MissionChoice } from '../../src/fight-setup/missions.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-hazards.ts';
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
 import { pve, toTheEnd } from '../support/melee-game.ts';
 import { sides } from '../../unit/src/melee/seats.set-up.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -38,7 +39,7 @@ const picked = (p: BareGame) =>
 
 test('PvE has everyone on one team, beside the missions', async () => {
   const { p, game } = await pve();
-  assert.deepEqual(sides(game), [0, 0, 0]);
+  assert.deepEqual(sides(game), [OURS, OURS, OURS]);
   assert.equal(teamBoxes(p).length, 1);
   p.assertSays(
     'mission',
@@ -102,7 +103,7 @@ test('someone alone in PvE gets an opponent for a melee without it', async () =>
   const { game } = await pve();
   flyAlone(game);
   game.seating.setSides('teams');
-  assert.deepEqual(sides(game), [0, 1]);
+  assert.deepEqual(sides(game), [BLUE_TEAM, ORANGE_TEAM]);
   assert.equal(game.seating.fleets.length, 2);
 });
 
@@ -114,8 +115,8 @@ async function twoTeams() {
   game.seating.addSeat('computer');
   game.choosePilot(1, 'human');
   game.seating.setSides('teams');
-  if (game.seating.crowd[1].side === 0) game.seating.switchSide(1);
-  game.seating.stepSideBudget(1, 1);
+  if (game.seating.crowd[1].side === BLUE_TEAM) game.seating.switchSide(1);
+  game.seating.stepSideBudget(ORANGE_TEAM, 1);
   return { p, game };
 }
 const teamsOf = (g: MatchFlow) => [sides(g), g.seating.fleets.map((f) => [f.budget, f.team])];
@@ -124,7 +125,7 @@ test('after a look at PvE the two teams are as they were', async () => {
   const { game } = await twoTeams(),
     before = teamsOf(game);
   game.seating.setSides('pve');
-  assert.deepEqual(sides(game), [0, 0, 0, 0]);
+  assert.deepEqual(sides(game), [OURS, OURS, OURS, OURS]);
   game.seating.setSides('teams');
   assert.deepEqual(teamsOf(game), before);
 });
@@ -133,7 +134,7 @@ test('four who began with PvE are two against two in a melee of two teams', asyn
   const { game } = await pve();
   game.seating.addSeat('computer');
   game.seating.setSides('teams');
-  assert.deepEqual(sides(game).toSorted(), [0, 0, 1, 1]);
+  assert.deepEqual(sides(game).toSorted(), [BLUE_TEAM, BLUE_TEAM, ORANGE_TEAM, ORANGE_TEAM]);
 });
 
 test('what a team with a mission may spend is no handicap for two teams, on the next visit either', async () => {
@@ -141,13 +142,13 @@ test('what a team with a mission may spend is no handicap for two teams, on the 
     { extra } = game.seating.fleets[1];
   assert.ok(extra > 0);
   game.seating.setSides('pve');
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(OURS, 1);
   assert.deepEqual(game.localChoices.extras, [0, extra]);
 });
 
 test('more to spend in a mission is not for the blue team, though there were no teams before', async () => {
   const { game } = await pve();
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(OURS, 1);
   game.seating.setSides('teams');
   assert.deepEqual(
     game.seating.fleets.map((f) => f.extra),
@@ -157,7 +158,7 @@ test('more to spend in a mission is not for the blue team, though there were no 
 
 test('the handicap of the blue team is not for a team with a mission', async () => {
   const { game } = await twoTeams();
-  game.seating.stepSideBudget(0, 1);
+  game.seating.stepSideBudget(BLUE_TEAM, 1);
   game.seating.setSides('pve');
   assert.equal(game.seating.fleets[0].extra, 0);
 });
@@ -170,7 +171,7 @@ for (const mode of ['melee', 'duel'] as const)
     game.setMode(mode);
     const { game: again } = await p.nextVisit();
     again.setMode('melee');
-    assert.deepEqual([again.seating.sides, sides(again)], ['pve', [0, 0, 0, 0]]);
+    assert.deepEqual([again.seating.sides, sides(again)], ['pve', [OURS, OURS, OURS, OURS]]);
     again.seating.setSides('teams');
     assert.deepEqual(sides(again), before);
   });
@@ -209,7 +210,7 @@ const shipsListed = (p: BareGame) => p.all('data-tip-ship="');
 
 test("the players come first in a mission, and its enemies are the computer's", async () => {
   const { game, w } = await flown('kraken');
-  assert.deepEqual(w.sides, [0, 0, 0, 1]);
+  assert.deepEqual(w.sides, [OURS, OURS, OURS, THEIRS]);
   assert.deepEqual(
     game.controllers.map((c) => 'human' in c),
     [true, false, false, false],

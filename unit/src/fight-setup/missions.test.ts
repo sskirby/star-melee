@@ -1,15 +1,8 @@
 // The missions of a melee with PvE picked (src/fight-setup/missions.ts): what a fight of each has in it, and how they end.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  checkMission,
-  missionFight,
-  missionOf,
-  missionRules,
-  OURS,
-  THEIRS,
-} from '../../../src/fight-setup/missions.ts';
-import { teamColors } from '../../../src/sim/world/sides.ts';
+import { checkMission, missionFight, missionOf, missionRules } from '../../../src/fight-setup/missions.ts';
+import { OURS, teamColors, THEIRS } from '../../../src/sim/world/sides.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';

@@ -7,13 +7,13 @@ import { SPECTATOR, type FleetView, type PickView, type PilotInfo, type Received
 import { isSkill } from '../config/skill.ts';
 import type { DayRun } from '../leaderboard/day.ts';
 import { checkArena } from '../melee/arena-choice.ts';
-import { starters } from '../sim/world/sides.ts';
+import { BLUE_TEAM, ORANGE_TEAM, OURS, type Side, starters, THEIRS } from '../sim/world/sides.ts';
 import { checkTeam } from '../fight-setup/teams.ts';
 import { clamp, isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';
 import type { CoopRun } from '../gauntlet/coop.ts';
 import { checkGoal, LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
-import { checkMission, OURS, type MissionChoice } from '../fight-setup/missions.ts';
+import { checkMission, type MissionChoice } from '../fight-setup/missions.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { MELEE_SEATS } from '../melee/melee-seating.ts';
@@ -21,10 +21,10 @@ import type { SideFleet } from '../melee/fleets.ts';
 import type { DelayTuning, NetConfig } from '../config/types.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
 
-/** Which side each player of a melee is on, as the host sent it: 0 or 1, with someone on each and a ship of these teams' for everyone. Null if not. */
-export const checkSides = (sent: unknown, teams: readonly string[][]): number[] | null =>
+/** Which side each player of a melee is on, as the host sent it: one of the two teams, with someone on each and a ship of these teams' for everyone. Null if not. */
+export const checkSides = (sent: unknown, teams: readonly string[][]): Side[] | null =>
   Array.isArray(sent) &&
-  sent.every((s) => s === 0 || s === 1) &&
+  sent.every((s) => s === BLUE_TEAM || s === ORANGE_TEAM) &&
   teams.every((team, side) => {
     const n = sent.filter((s) => s === side).length;
     return n > 0 && n <= team.length;
@@ -65,7 +65,7 @@ export interface MeleeView {
   mission: MissionChoice | null;
   goal: GoalChoice;
   fleets: SideFleet[] | null;
-  sides: number[] | null;
+  sides: Side[] | null;
 }
 
 /** Guest or spectator: the host's picker in a melee, or null if it makes no sense. */
@@ -213,7 +213,7 @@ function checkDay(sent: unknown, g: OnlineGame): DayRun | null {
 /** The most that each ship in this run's next fight can have left of its crew, whichever of its side's it is by then. */
 export function limitsOf({ start: { seats, teamFleets } }: CoopRun): { crewMax: number }[] {
   return seats.map(({ ship, side }) => {
-    const flown = side && teamFleets ? teamFleets[side] : [ship];
+    const flown = side === THEIRS && teamFleets ? teamFleets[side] : [ship];
     return { crewMax: Math.max(...flown.map((s) => s.crewMax ?? s.crew)) };
   });
 }

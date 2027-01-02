@@ -3,7 +3,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
-import { NOBODY } from '../../src/sim/hazards/mine.ts';
+import { NO_SIDE } from '../../src/sim/world/sides.ts';
 import type { Hex } from '../../src/maths/hex.ts';
 import {
   arkAt,
@@ -41,7 +41,7 @@ for (const what of ['platforms', 'mines'] as const) {
     const w = fightTheFlagship(p, c);
     assert.equal(w.theme.centralBody.kind, 'planet');
     assert.deepEqual(
-      w[what].filter((x) => x.side === NOBODY),
+      w[what].filter((x) => x.side === NO_SIDE),
       [],
     );
   });

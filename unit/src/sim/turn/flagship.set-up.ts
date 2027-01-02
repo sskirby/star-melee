@@ -10,6 +10,7 @@ import { byId, put, weightless, seated, standStill } from '../arena.ts';
 import { readJson } from '../../../support/helpers.ts';
 import type { FittedShip, ShipConfig } from '../../../../src/config/types.ts';
 import type { FlagshipFit } from '../../../../src/config/mission-types.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -61,7 +62,9 @@ export function facing({
   } as unknown as FittedShip;
   const w = new Fight(
       weightless,
-      seated([mine, boss, ...(escort ? [byId('chrome_raider')] : [])], { sides: [0, 1, ...(escort ? [1] : [])] }),
+      seated([mine, boss, ...(escort ? [byId('chrome_raider')] : [])], {
+        sides: [OURS, THEIRS, ...(escort ? [THEIRS] : [])],
+      }),
       { seed: 2 },
     ),
     [s, b, e] = w.ships;

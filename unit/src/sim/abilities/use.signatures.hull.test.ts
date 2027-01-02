@@ -25,6 +25,7 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import { fromDegrees, radians } from '../../../../src/maths/angles.ts';
 import { signed, both, shot, guardian } from './signatures.set-up.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 /** A ship with this much crew rams an enemy. Returns whether it lives, and the crew the enemy lost. */
 function crash(aCfg: ReturnType<typeof signed>, crew: number, { shield = 0, side = 1 } = {}) {
@@ -81,7 +82,7 @@ test('Kamikaze: it works whoever is player 1', () => {
 test('Kamikaze: only one of two ships that ram it takes it', () => {
   const w = new Fight(
       weightless,
-      seated([signed('iron_swarm'), byId('dominion_wedge'), byId('dominion_wedge')], { sides: [0, 1, 1] }),
+      seated([signed('iron_swarm'), byId('dominion_wedge'), byId('dominion_wedge')], { sides: [OURS, THEIRS, THEIRS] }),
       { seed: 2 },
     ),
     [s, ...wedges] = w.ships;

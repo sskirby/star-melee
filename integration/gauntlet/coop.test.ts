@@ -7,6 +7,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import type { NetLink } from '../../src/online/net.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 const CONCORD = 'concord_explorer',
   TALON = 'talon_interceptor';
@@ -293,7 +294,7 @@ test('Enter starts a run for two, played by both at this keyboard', async () => 
 
 test('the two fight on one side, in the ships they picked', async () => {
   const { sides, ships } = (await firstFight()).game.world!;
-  assert.deepEqual(sides, [0, 0, 1, 1]);
+  assert.deepEqual(sides, [OURS, OURS, THEIRS, THEIRS]);
   assert.deepEqual(
     ships.slice(0, 2).map((s) => s.cfg.id),
     [CONCORD, TALON],

@@ -29,6 +29,7 @@ import type {
   Skill,
 } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
+import type { Side } from '../../../src/sim/world/sides.ts';
 
 export const { game: config, ships } = loadConfig(readJson);
 /** `game` with the same central body every match: only the given type from variety.centralBodyTypes, at size 1. */
@@ -88,7 +89,7 @@ export const weightless = { ...still, physics: { ...still.physics, gravitational
 interface PerSeat {
   humans?: readonly boolean[];
   skills?: readonly Skill[];
-  sides?: readonly number[];
+  sides?: readonly Side[];
   crew?: readonly (number | null)[];
   reserves?: readonly (readonly ShipConfig[])[];
   arrivals?: readonly number[];

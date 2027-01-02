@@ -35,6 +35,7 @@ import {
   addWatcher,
 } from './online-room.ts';
 import { assertStarts } from '../../support/says.ts';
+import { ownSide } from '../../../src/sim/world/sides.ts';
 
 test("a spectator who heard the host's hello before its own session began still gets the view (as when its welcome was lost and came again)", async () => {
   const r = await room();
@@ -420,7 +421,7 @@ for (const [even, drift] of [
     drift(r.guest);
     drift(r.watchers[0]);
     r.runUntil(() => states(r).every((s) => s === 'over'), 'the match is over for everyone');
-    assert.equal(r.host.endings[0].winner, 0);
+    assert.equal(r.host.endings[0].winner, ownSide(0));
     for (const g of [r.guest, ...r.watchers]) assert.deepEqual(g.endings, r.host.endings);
   });
 }

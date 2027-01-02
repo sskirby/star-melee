@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, openGame, noPixels } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import { consoleErrors } from './render.set-up.ts';
+import { OURS } from '../../src/sim/world/sides.ts';
 
 // Tiny: nothing is looked at, and software GL pays per pixel. (The shaders are still compiled.)
 test.use({ viewport: { width: 320, height: 200 } });
@@ -221,29 +222,32 @@ test('another volley of flak needs no shape of its own', async ({ page }) => {
  * `height`: how many units of the arena the window is high.
  */
 const drawARockComing = (page: Page, height: number) =>
-  page.evaluate((h) => {
-    const k = window.starMelee,
-      { game, missions, ships } = k.config,
-      spec = missions.wards,
-      look = ships.find((s) => s.id === spec.ship)!;
-    k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
-    k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
-    k.newWorld([{ ship: ships[0], side: 0 }], 4, {
-      holdOut: { side: 0, seconds: 60, toTheEnd: true },
-      ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
-    });
-    const w = k.world!,
-      [e] = w.wards,
-      out = w.arena.bearing(w.centralBody, e),
-      at = w.arena.pointFrom(e, out, 600);
-    w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
-    k.render();
-    k.setRendering(true);
-    k.tick(1 / 60);
-    Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
-    k.hud.updateRocks();
-    k.setRendering(false);
-  }, height);
+  page.evaluate(
+    ([h, side]) => {
+      const k = window.starMelee,
+        { game, missions, ships } = k.config,
+        spec = missions.wards,
+        look = ships.find((s) => s.id === spec.ship)!;
+      k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
+      k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
+      k.newWorld([{ ship: ships[0], side }], 4, {
+        holdOut: { side, seconds: 60, toTheEnd: true },
+        ward: { side, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
+      });
+      const w = k.world!,
+        [e] = w.wards,
+        out = w.arena.bearing(w.centralBody, e),
+        at = w.arena.pointFrom(e, out, 600);
+      w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
+      k.render();
+      k.setRendering(true);
+      k.tick(1 / 60);
+      Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
+      k.hud.updateRocks();
+      k.setRendering(false);
+    },
+    [height, OURS] as const,
+  );
 
 test('a ship to protect is drawn with the paths of the rocks that will hit it, and the seconds stand on the page', async ({
   page,

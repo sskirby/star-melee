@@ -7,6 +7,7 @@ import { holdOutTask } from './hold-out.ts';
 import type { Task } from './task.ts';
 import { wreckTask } from './tug.ts';
 import { wardTask } from './ward.ts';
+import { NO_SIDE, type Side } from '../world/sides.ts';
 
 export type TaskKind = 'ward' | 'wreck' | 'convoy' | 'holdOut';
 
@@ -29,12 +30,12 @@ export function isDecided(world: World): boolean {
   return taskOf(world)?.mustBeDone(world) ? !left.includes(taskedSide(world)!) : left.length <= 1;
 }
 
-/** The side that has won the fight, now that it is over, or -1 if none has. */
-export const wonBy = (world: World): number =>
-  taskOf(world)?.wonBy(world) ?? world.sidesLeft()[0] ?? escapedSide(world) ?? -1;
+/** The side that has won the fight, now that it is over, or `NO_SIDE` if none has. */
+export const wonBy = (world: World): Side =>
+  taskOf(world)?.wonBy(world) ?? world.sidesLeft()[0] ?? escapedSide(world) ?? NO_SIDE;
 
 /** With nobody left in the fight, those who flew out of it have outlived the others, and win unless there was a task that must be done. */
-const escapedSide = (world: World): number | undefined =>
+const escapedSide = (world: World): Side | undefined =>
   world.leaving !== null && !taskOf(world)?.mustBeDone(world) && world.ships.some((s) => s.flewOff)
     ? world.leaving
     : undefined;
@@ -43,7 +44,7 @@ const escapedSide = (world: World): number | undefined =>
 export const taskFailed = (world: World): boolean => !!taskOf(world)?.hasFailed?.(world);
 
 /** The side that has something else to do than beat the others. */
-export const taskedSide = (world: World): number | undefined => taskOf(world)?.side(world);
+export const taskedSide = (world: World): Side | undefined => taskOf(world)?.side(world);
 
 function taskOf(world: World): Task | undefined {
   const kind = taskKindOf(world);

@@ -35,6 +35,7 @@ import type { Ship } from '../../../../src/sim/world/world.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Projectile } from '../../../../src/sim/world/entities.ts';
 import { thrown } from './claw.set-up.ts';
+import { OURS, sideNumber, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 const asteroidAhead = (w: Fight, s: Ship, x: number, y = 0, r = 14) => stillAsteroid(w, s.x + x, s.y + y, r);
 
@@ -325,7 +326,7 @@ for (const leg of legs) {
 function claimedSides() {
   const w = new Fight(
       weightless,
-      seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }),
+      seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [OURS, THEIRS, OURS] }),
       { seed: 2 },
     ),
     [s, t, partner] = w.ships;
@@ -772,7 +773,7 @@ test('light walls leave alone the claw that holds a ship', () => {
   const d = thrown('zealot_lantern'),
     { w, s, t, claw } = d;
   hook(d);
-  wallAt(w, { ...t, side: 8 } as Ship, claw);
+  wallAt(w, { ...t, side: sideNumber(8) } as Ship, claw);
   s.alive = t.alive = false; // no ship to run into it instead
   w.collide();
   assert.deepEqual([claw.alive, w.walls[0].alive], [true, true]);

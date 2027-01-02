@@ -11,6 +11,7 @@ import { readJson } from '../../support/helpers.ts';
 import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { arkAt } from './ark.set-up.ts';
 import { onlyPlace } from './state.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -57,7 +58,7 @@ for (const [id, terrain, waits] of [
     if (waits)
       assert.deepEqual(
         b.seats.map((s) => s.arrives),
-        b.seats.map((s) => (s.side ? spec.after : undefined)),
+        b.seats.map((s) => (s.side === THEIRS ? spec.after : undefined)),
       );
     assert.ok(!('ambush' in (b.setting ?? {})));
   });

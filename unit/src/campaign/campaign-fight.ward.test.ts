@@ -14,6 +14,7 @@ import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
+import { NO_SIDE, OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -31,7 +32,7 @@ test('when its drive is ready it jumps away and the fight is won, also with nobo
   w.step();
   assert.deepEqual([w.wards.length, wardLost(w), gone.includes('gate'), holdText(w)], [0, false, true, '']);
   until(w, () => w.over);
-  assert.equal(w.winner, 0);
+  assert.equal(w.winner, OURS);
   assert.deepEqual(fightResultOf(w), {
     crew: { ours: [A.crew], theirs: [] },
     flew: 1,
@@ -49,7 +50,7 @@ test('if it is destroyed the fight is lost, though our ships are there and the t
   assert.ok(wardLost(w));
   assert.deepEqual(incoming(w), []);
   until(w, () => w.over);
-  assert.deepEqual([w.winner, w.decided], [-1, false]);
+  assert.deepEqual([w.winner, w.decided], [NO_SIDE, false]);
   const { winner, task } = fightResultOf(w);
   assert.deepEqual([winner, task], ['them', { kind: 'ward', safe: false }]);
 });
@@ -67,8 +68,8 @@ function coldStart() {
 test('the quest is a fight with nobody but us, round a planet', () => {
   const { ward, holdOut, setting, seats } = coldStart().c.fight!;
   assert.deepEqual(
-    [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => !s.side)],
-    [spec, spec.ship, { side: 0, seconds: 60, toTheEnd: true }, 'planet', true],
+    [ward!.spec, ward!.look.id, holdOut, setting!.body, seats.every((s) => s.side === OURS)],
+    [spec, spec.ship, { side: OURS, seconds: 60, toTheEnd: true }, 'planet', true],
   );
 });
 

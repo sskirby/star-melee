@@ -12,6 +12,7 @@ import type { Wreck, World } from '../sim/world/world.ts';
 import type { Campaign } from './campaign.ts';
 import { shipsLeft } from './campaign-words.ts';
 import type { CrewLoss, FightResult, TaskResult, Who } from './fight-result.ts';
+import { OURS } from '../sim/world/sides.ts';
 
 /** What stands over a fight that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. `here`: who plays on this screen. */
 export const holdText = (world: World | null | undefined, here: readonly number[] = [0]): string =>
@@ -59,7 +60,7 @@ const convoyText = (convoy: World['convoys'][number]): string =>
 function tugText(world: World, h: Wreck, here: readonly number[]): string {
   const tower = towerOf(world, h);
   if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
-  if (tower.side !== 0) return 'They have the wreck: stop them';
+  if (tower.side !== OURS) return 'They have the wreck: stop them';
   return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
 }
 

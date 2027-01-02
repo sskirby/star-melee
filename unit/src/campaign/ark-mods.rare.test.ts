@@ -16,6 +16,7 @@ import { equip, fullCrews, peopleOf } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/campaign-types.ts';
 import { told } from './words.set-up.ts';
 import { quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
+import { OURS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -175,7 +176,7 @@ test('the player reads what a rare mod is good with', () => {
 test('with a phoenix core the first ship that is lost comes back with half its crew', () => {
   const c = at({ phoenix: 1 });
   c.act(0);
-  assert.deepEqual(c.fight!.phoenix, { side: 0, crewShare: 0.5 });
+  assert.deepEqual(c.fight!.phoenix, { side: OURS, crewShare: 0.5 });
 });
 
 test('a duel has no phoenix', () => {
@@ -199,7 +200,7 @@ test('one that comes over flies as well as before', () => {
 test('the codes have a seat of their own', () => {
   const c = at({ codes: 1 });
   c.act(0);
-  assert.equal(c.fight!.seats.filter((s) => s.turncoat && s.empty && s.side === 0).length, 1);
+  assert.equal(c.fight!.seats.filter((s) => s.turncoat && s.empty && s.side === OURS).length, 1);
 });
 
 /** The ark's mods as a tweak has them that lets the turncoat codes be called twice. */

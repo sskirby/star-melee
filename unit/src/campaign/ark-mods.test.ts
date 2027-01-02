@@ -46,6 +46,7 @@ import type { FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 import { told, infoAt } from './words.set-up.ts';
 import { quiet, quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -490,7 +491,7 @@ function foesAtOnce(sensors: number, probed: boolean): number {
   const c = guarded({ sensors });
   if (probed) c.state.probed = [hexIndex(c, c.state.ark)];
   c.act(0);
-  return c.fight!.seats.filter((s) => s.side).length;
+  return c.fight!.seats.filter((s) => s.side === THEIRS).length;
 }
 
 test('with the best sensors, one enemy fewer fights at a time where a probe has been', () => {
@@ -549,14 +550,14 @@ test('main guns hit half again as hard from their second level on', () => {
 });
 
 test('a seat is kept for each ship that a scramble may send', () => {
-  const kept = (scramble: number) => helpWith({ scramble }).seats.filter((s) => s.empty && !s.side).length;
+  const kept = (scramble: number) => helpWith({ scramble }).seats.filter((s) => s.empty && s.side === OURS).length;
   assert.deepEqual([kept(1), kept(2)], [1, 2]);
 });
 
 /** How long after the first ship of a fight is lost the next is there, in seconds, and how long nothing hurts it. */
 function comesIn(mods: Record<string, number>): { after: number; safe: number } {
   const w = worldOf(game, helpWith(mods));
-  unhurt(w.ships.filter((s) => s.side));
+  unhurt(w.ships.filter((s) => s.side === THEIRS));
   destroy(w, w.ships[0]);
   w.step();
   const from = w.time;
@@ -571,7 +572,7 @@ test('with the best launch bays the next ship comes in as soon as its gate is op
 });
 
 test('that is so for a ship that is called, too', () => {
-  const called = helpWith({ scramble: 3 }).seats.find((s) => s.empty && !s.side)!;
+  const called = helpWith({ scramble: 3 }).seats.find((s) => s.empty && s.side === OURS)!;
   assert.equal(called.guardSeconds, 5);
 });
 

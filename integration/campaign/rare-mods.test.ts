@@ -25,6 +25,7 @@ import {
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
+import { OURS, THEIRS } from '../../src/sim/world/sides.ts';
 
 /** The fight for a planet is on, for an ark with these mods. */
 async function fightWith(mods: Record<string, number>) {
@@ -94,7 +95,7 @@ test('4 has an enemy ship fight for the player, under a name that says so', asyn
     seat = world.seats.findIndex((s) => s.turncoat);
   callTheCodes(p, world);
   assert.ok(world.ships[seat].alive);
-  assert.equal(world.ships[seat].side, 0);
+  assert.equal(world.ships[seat].side, OURS);
   assert.equal(p.game.fightNames[seat], 'Turncoat');
 });
 
@@ -138,7 +139,8 @@ test('nobody got away if only the one that came over did', async () => {
 });
 
 /** The seats of the flagship's escorts that are in the fight. */
-const escortSeats = (world: Fight) => world.ships.flatMap((s, i) => (s.side && s.alive && !s.flagship ? [i] : []));
+const escortSeats = (world: Fight) =>
+  world.ships.flatMap((s, i) => (s.side === THEIRS && s.alive && !s.flagship ? [i] : []));
 
 test("the ark can't be called for its codes once only the flagship is left", async () => {
   const { p, c } = await campaign();

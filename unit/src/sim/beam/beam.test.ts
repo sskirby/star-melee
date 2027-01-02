@@ -29,6 +29,7 @@ import { arcsOnTo, trackedTarget } from '../../../../src/sim/beam/targets.ts';
 import type { Asteroid, Drone, Projectile, Ship, Wall } from '../../../../src/sim/world/entities.ts';
 import type { Ability, Input } from '../../../../src/config/types.ts';
 import { radians, degrees, fromDegrees, toRadians } from '../../../../src/maths/angles.ts';
+import { OURS, THEIRS } from '../../../../src/sim/world/sides.ts';
 
 type Duel = ReturnType<typeof duel>;
 
@@ -260,7 +261,7 @@ function tracking(...enemies: { id?: string; at: number; degreesOff: number; clo
   const w = new Fight(
     weightless,
     seated([byId('concord_explorer'), ...enemies.map((f) => byId(f.id ?? 'dominion_wedge'))], {
-      sides: [0, ...enemies.map(() => 1)],
+      sides: [OURS, ...enemies.map(() => THEIRS)],
     }),
     { seed: 2 },
   );

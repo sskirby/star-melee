@@ -6,16 +6,17 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, put } from '../sim/arena.ts';
 import { fight } from '../sim/gates/way-out.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
 test('computer pilots of that side fly to it, and those of the other go on fighting', () => {
   const w = fight({}, calm),
     pilots = w.ships.map((s) => new AIPilot(w, s));
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   for (const s of w.ships) s.invuln = 99;
   while (!w.over && w.time < 40) w.step(pilots.map((p) => p.update()));
-  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.flewOff)], [true, 1, [true, true, false, false]]);
+  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.flewOff)], [true, THEIRS, [true, true, false, false]]);
 });
 
 /**
@@ -30,8 +31,8 @@ function fleeing() {
       ],
     }),
     [d, f, foe] = w.ships;
-  callWayOut(w, 0);
-  const gate = wayOutOf(w, 0)!;
+  callWayOut(w, OURS);
+  const gate = wayOutOf(w, OURS)!;
   for (const s of [d, f]) {
     const at = w.arena.pointFrom(gate, radians(0), 900 + s.player * 300);
     w.arena.place(s, at.x, at.y);
@@ -89,6 +90,6 @@ test('a pilot teleports to behind an enemy that looks away', () => {
 
 test('a pilot that is leaving does not teleport to behind an enemy that looks away', () => {
   const w = navigatorAgainstOne();
-  callWayOut(w, 0);
+  callWayOut(w, OURS);
   assert.equal(teleports(w), false);
 });

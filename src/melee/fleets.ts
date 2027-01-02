@@ -2,7 +2,7 @@
 // take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
 import { rerollTeam, teamFits, type KeptTeam } from '../fight-setup/teams.ts';
-import { TEAMS } from '../sim/world/sides.ts';
+import { BLUE_TEAM, ORANGE_TEAM, otherSide, type Side, sideNumber, TEAMS } from '../sim/world/sides.ts';
 import type { ShipConfig, TeamsConfig } from '../config/types.ts';
 import { isInt, isNum } from '../maths/util.ts';
 
@@ -22,7 +22,7 @@ export interface SideFleet extends Fleet {
 /** One who has a seat, and their side once they have one. */
 interface Seated {
   human: boolean;
-  side?: number;
+  side?: Side;
 }
 
 /** The places in this team of the ships that stay when it is rolled again, lowest first. */
@@ -57,12 +57,12 @@ export function takeSides(crowd: Seated[], together: boolean): void {
 
 /** A side for everyone who has none. Returns whether there was anyone. */
 function seatLatecomers(crowd: Seated[], together: boolean): boolean {
-  const partners = crowd.find((p) => p.human && p.side !== undefined)?.side ?? 0;
+  const partners = crowd.find((p) => p.human && p.side !== undefined)?.side ?? BLUE_TEAM;
   let joined = false;
   for (const p of crowd) {
     if (p.side !== undefined) continue;
     const [blue, orange] = sideSizes(crowd),
-      smaller = orange < blue ? 1 : 0;
+      smaller = orange < blue ? ORANGE_TEAM : BLUE_TEAM;
     p.side = together && p.human ? partners : smaller;
     joined = true;
   }
@@ -72,11 +72,11 @@ function seatLatecomers(crowd: Seated[], together: boolean): boolean {
 /** Somebody changes sides if a team is empty, or two players short because someone has just `joined`: a computer if there is one. */
 function evenOut(crowd: Seated[], joined: boolean): void {
   const [blue, orange] = sideSizes(crowd),
-    larger = orange > blue ? 1 : 0,
+    larger = orange > blue ? ORANGE_TEAM : BLUE_TEAM,
     more = Math.abs(blue - orange);
   if (crowd.length < 2 || (blue && orange && !(joined && more > 1))) return;
   const mover = crowd.findLast((p) => p.side === larger && !p.human) ?? (blue && orange ? undefined : crowd.at(-1));
-  if (mover) mover.side = 1 - larger;
+  if (mover) mover.side = otherSide(larger);
 }
 
 /** What both sides may spend: as much as the players of the larger one would in a melee without teams, if that is allowed. */
@@ -84,7 +84,7 @@ export const usualBudget = (crowd: readonly Seated[], { defaultBudget, maxBudget
   Math.min(maxBudget, defaultBudget * Math.max(...sideSizes(crowd)));
 
 /** ...and one of them with this much extra, within the limits: at least what a player alone has to for each of its players. */
-export const sideBudget = (crowd: readonly Seated[], side: number, extra: number, rules: TeamsConfig): number =>
+export const sideBudget = (crowd: readonly Seated[], side: Side, extra: number, rules: TeamsConfig): number =>
   Math.max(
     rules.minBudget * Math.max(1, sideSizes(crowd)[side]),
     Math.min(rules.maxBudget, usualBudget(crowd, rules) + extra),
@@ -100,7 +100,7 @@ export function fitFleets(
   const sizes = sideSizes(crowd);
   return fleets.map((old, side) => {
     const { extra } = old,
-      budget = sideBudget(crowd, side, extra, rules);
+      budget = sideBudget(crowd, sideNumber(side), extra, rules);
     if (budget === old.budget && teamFits(old.team, budget, ships, rules, sizes[side])) return old;
     const fleet: SideFleet = { team: old.team, keep: old.keep, extra, budget };
     rollFleet(fleet, ships, rules, sizes[side]);

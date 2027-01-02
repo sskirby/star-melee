@@ -12,6 +12,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId, config } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -29,8 +30,12 @@ function helped(kind: (typeof HELP_KINDS)[number]) {
       ],
     },
     seats: Seat[] = [
-      ...teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 })),
-      { ship: B, side: 0, empty: true, turncoat: true },
+      ...teamSeats(options.teamFleets, [OURS, OURS, OURS, THEIRS, THEIRS, OURS]).map((s, i) => ({
+        ...s,
+        human: !i,
+        empty: i === 5,
+      })),
+      { ship: B, side: OURS, empty: true, turncoat: true },
     ];
   const setup = { game: config, seats, options, help };
   const world = new Fight(config, seats, { ...options, seed: 7 }),

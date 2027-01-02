@@ -21,6 +21,7 @@ import {
   there,
   turnNews,
 } from './campaign.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 /** A fight against two guards, with the second ship of the fleet down to 5 crew. */
 function fighting() {
@@ -76,7 +77,7 @@ test('in a duel the first ship of the fleet fights alone, without help from the 
   const { teamFleets, seats, help } = c.fight!;
   assert.deepEqual(
     [teamFleets.map((f) => f.map((s) => s.id)), seats.map((s) => s.side), help],
-    [[['iron_swarm'], ['iron_swarm']], [0, 1], undefined],
+    [[['iron_swarm'], ['iron_swarm']], [OURS, THEIRS], undefined],
   );
   endFight(c, { ours: [0], theirs: [5] });
   assert.deepEqual(c.state.fleet, [{ id: 'chrome_raider', crew: raider.crew }], 'the others are as they were');
@@ -115,7 +116,7 @@ test('raiders who took back a place that was won in a duel are fought by the who
   );
   arkAt(c, post);
   assert.equal(c.act(1), 'fight');
-  assert.deepEqual([c.fight!.seats.map((s) => s.side), !!c.fight!.help], [[0, 0, 1, 1], true]);
+  assert.deepEqual([c.fight!.seats.map((s) => s.side), !!c.fight!.help], [[OURS, OURS, THEIRS, THEIRS], true]);
 });
 
 test('a convoy that got away uncovers nothing and slows nobody', () => {
@@ -191,7 +192,10 @@ test('at most three of a side fight at once', () => {
     start: { ...shipped.start, metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') },
   });
   c.act(0);
-  assert.deepEqual([c.fight!.seats.map((s) => s.side), c.fight!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
+  assert.deepEqual(
+    [c.fight!.seats.map((s) => s.side), c.fight!.teamFleets[0].length],
+    [[OURS, OURS, OURS, THEIRS, THEIRS, OURS], 5],
+  );
   assert.deepEqual(
     c.fight!.seats.map((s) => !!s.empty),
     [false, false, false, false, false, true],
@@ -245,11 +249,11 @@ test('crew taken from others goes to the ark if the ship has no place for them',
 
 test('ships that come from reserve have the crew they had left too', () => {
   const fleet = [swarm, { ...raider, aboard: 3 }],
-    w = new Fight(calm, seated([swarm, swarm], { sides: [0, 1] }), { seed: 1, teamFleets: [fleet, [swarm]] });
-  assert.deepEqual([crewLeft(w, 0), crewLeft(w, 1)], [[8, 3], [8]], 'nobody has flown but the first');
+    w = new Fight(calm, seated([swarm, swarm], { sides: [OURS, THEIRS] }), { seed: 1, teamFleets: [fleet, [swarm]] });
+  assert.deepEqual([crewLeft(w, OURS), crewLeft(w, THEIRS)], [[8, 3], [8]], 'nobody has flown but the first');
   destroy(w, w.ships[0]);
-  assert.deepEqual(crewLeft(w, 0), [0, 3], 'the next is still on its way');
+  assert.deepEqual(crewLeft(w, OURS), [0, 3], 'the next is still on its way');
   run(w, calm.match.gate.waitSeconds + 0.5);
   assert.deepEqual([w.ships[0].cfg.id, w.ships[0].crew, w.ships[0].crewMax], ['chrome_raider', 3, 12]);
-  assert.deepEqual(crewLeft(w, 0), [0, 3]);
+  assert.deepEqual(crewLeft(w, OURS), [0, 3]);
 });

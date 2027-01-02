@@ -7,6 +7,7 @@ import { browser, Room } from './room.ts';
 import { backAgain, addWatcher, bothTakeFirst } from './online-room.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { win, runs, same, inStep, aceBeaten, pickWays, tell } from './online-gauntlet.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 test('after an ace both pick twice, and then the next fight begins', async () => {
   const r = await aceBeaten();
@@ -152,7 +153,7 @@ test('someone who comes to watch after a failed mission sees the run as it stand
 
 /** This page missed that a bigger ship had come to the other side: there it is still a tiny one. Returns its place among the ships. */
 function missedBiggerShip(g: FakeGame): number {
-  const seat = g.world!.ships.findIndex((s) => s.side === 1);
+  const seat = g.world!.ships.findIndex((s) => s.side === THEIRS);
   g.world!.ships[seat].crewMax = 1;
   return seat;
 }

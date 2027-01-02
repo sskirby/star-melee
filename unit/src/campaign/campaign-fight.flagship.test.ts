@@ -22,6 +22,7 @@ import { arkAt } from './ark.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { foretell } from './quests.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -55,10 +56,14 @@ test("once the last escort is beaten, the flagship's shield is down", () => {
 function escortsInReserve() {
   const escorts = [byId('chrome_raider'), byId('iron_swarm')],
     teamFleets = [[byId('concord_explorer')], [shipped, ...escorts]];
-  const w = new Fight(weightless, seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [0, 1, 1] }), {
-      seed: 2,
-      teamFleets,
-    }),
+  const w = new Fight(
+      weightless,
+      seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [OURS, THEIRS, THEIRS] }),
+      {
+        seed: 2,
+        teamFleets,
+      },
+    ),
     [, b, e] = w.ships;
   w.step([{}]);
   return { w, b, e };
@@ -107,7 +112,7 @@ function oneShipASide() {
   arkAt(c, c.state.flagship);
   c.attackFlagship();
   const { seats, ...fight } = c.fight!,
-    theirs = seats.findIndex((s) => s.side);
+    theirs = seats.findIndex((s) => s.side === THEIRS);
   const w = worldOf(game, { ...fight, seats: seats.slice(0, theirs + 1) }),
     b = w.ships.find((s) => s.flagship)!;
   return { w, b };
@@ -365,7 +370,7 @@ function rebelFight() {
       run(w, seconds);
     };
   /** Shoots down every ship of the other side's that is there, but for the flagship. */
-  const beatAll = () => destroy(w, ...w.ships.filter((s) => s.side === 1 && s !== b && s.alive));
+  const beatAll = () => destroy(w, ...w.ships.filter((s) => s.side === THEIRS && s !== b && s.alive));
   /** Shoots down the ship in this seat. */
   const lose = (i: number) => destroy(w, w.ships[i]);
   return { c, fight, w, b, here, wait, beatAll, lose };
@@ -443,14 +448,14 @@ test('beside the rebels the ark can still send its own ship early', () => {
 
 test('a ship that the ark sends early brings in no rebel', () => {
   const { c, w, here } = reserveSent();
-  assert.deepEqual([here(), flewIn(w, 0), crewLeft(w, 0).length], [c.rebels[0], 4, 4]);
+  assert.deepEqual([here(), flewIn(w, OURS), crewLeft(w, OURS).length], [c.rebels[0], 4, 4]);
 });
 
 test('the crew of a rebel is not counted as that of a ship of the fleet', () => {
   const { w, lose } = reserveSent();
   lose(0);
   assert.deepEqual(
-    crewLeft(w, 0).map((n) => n > 0),
+    crewLeft(w, OURS).map((n) => n > 0),
     [false, true, true, true],
   );
 });
@@ -502,5 +507,5 @@ test('the fight is lost with the last ship of the fleet and of the rebels', () =
     destroy(w, w.ships[rebel]);
   }
   run(w, game.match.endDelay + 0.5);
-  assert.deepEqual([w.over, w.winner], [true, 1]);
+  assert.deepEqual([w.over, w.winner], [true, THEIRS]);
 });

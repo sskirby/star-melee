@@ -8,7 +8,8 @@ import type { GoalChoice } from '../../../src/melee/goals.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { checkStart } from '../../../src/online/received-checks.ts';
 import { watchedRoom } from './online-room.ts';
-const TUG: GoalChoice = { kind: 'tug', attackers: 0 };
+import { BLUE_TEAM, ORANGE_TEAM } from '../../../src/sim/world/sides.ts';
+const TUG: GoalChoice = { kind: 'tug', attackers: BLUE_TEAM };
 
 // ---------------------------------------------------------------- online
 
@@ -25,7 +26,7 @@ const goals = (r: Room) => all(r).map((g) => g.seating.goal);
 
 test('online everyone sees the goal that the host picked', async () => {
   const r = await twoTeams();
-  r.host.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  r.host.seating.setGoal({ kind: 'convoy', attackers: ORANGE_TEAM });
   r.settle();
   assert.deepEqual(
     goals(r),
@@ -72,7 +73,7 @@ for (const kind of ['tug', 'convoy', 'tow'] as const)
 
 test('online a guest who picks the convoy again keeps who the host had attack it', async () => {
   const r = await twoTeams();
-  r.host.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  r.host.seating.setGoal({ kind: 'convoy', attackers: ORANGE_TEAM });
   r.host.seating.setGoal({ kind: 'last' });
   r.settle();
   r.guest.seating.setGoal({ kind: 'convoy' });
@@ -117,7 +118,7 @@ test("online the goal that is picked already takes nobody's ready back", async (
 test('online another goal is no rematch', async () => {
   const r = await twoTeams();
   ready(r);
-  for (const g of all(r)) lose(g.world!, 1);
+  for (const g of all(r)) lose(g.world!, ORANGE_TEAM);
   playToTheEnd(r);
   assert.equal(r.host.online!.sameAgain, true);
   r.host.seating.goal = TUG;

@@ -3,6 +3,7 @@
 import type { Skill } from '../config/types.ts';
 import type { ShipSort } from './ship-sort.ts';
 import type { Fleet } from './fleets.ts';
+import type { Side } from '../sim/world/sides.ts';
 
 /** One player's column of the menu. */
 export interface PlayerPick extends Fleet {
@@ -14,9 +15,9 @@ export interface PlayerPick extends Fleet {
   /** The budget this player chose at this keyboard; without one theirs is the usual one, however that is tweaked. `budget` is this within the limits. Never sent online. */
   chosen?: number;
   /** Melees between two teams: which one this player is in (src/sim/world/sides.ts). They fly its ships then (MeleeSeating.fleets), not those of `team`. */
-  side?: number;
+  side?: Side;
   /** ...and which one that was before everyone was on one team with a mission, for when there are two again. Never sent online. */
-  sideBefore?: number;
+  sideBefore?: Side;
   /** Melees: the row of the column that this player's keys are on: 0 the budget, 1 the first ship, ... (teamRow). Never sent online. */
   row?: number;
   /** Melees: what they call themselves, whether their page is out of sight, and whether the computer flies for them meanwhile. */

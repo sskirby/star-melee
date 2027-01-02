@@ -22,6 +22,7 @@ import {
 } from './online-room.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { budgets } from '../melee/seats.set-up.ts';
+import { sideNumber } from '../../../src/sim/world/sides.ts';
 
 beforeEach(() => {
   newPage();
@@ -485,8 +486,9 @@ test("what each player's team may cost also outlasts other rules that the host b
 async function teamMelee(sides: 'teams' | 'pve'): Promise<Room> {
   const r = await meleePicker();
   r.host.seating.setSides(sides);
-  r.host.seating.stepSideBudget(0, 1);
-  r.host.seating.toggleKeepIn(0, 1);
+  const firstSide = sideNumber(0);
+  r.host.seating.stepSideBudget(firstSide, 1);
+  r.host.seating.toggleKeepIn(firstSide, 1);
   r.settle();
   everyoneReadies(r);
   r.run(30);

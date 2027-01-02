@@ -10,6 +10,7 @@ import { byId, outOfShips } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from '../fight-setup/turncoat.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson);
 const B = byId('chrome_raider'),
@@ -25,10 +26,10 @@ test("the flagship doesn't listen", () => {
 
 test("for the enemy's fleet it is lost", () => {
   const { w } = turned();
-  assert.deepEqual(crewLeft(w, 1), [0, w.ships[3].crew, B.crew]);
+  assert.deepEqual(crewLeft(w, THEIRS), [0, w.ships[3].crew, B.crew]);
 });
 
 test("it is none of the ark's fleet", () => {
   const { w } = turned();
-  assert.deepEqual([flewIn(w, 0), crewLeft(w, 0).length], [2, 2]);
+  assert.deepEqual([flewIn(w, OURS), crewLeft(w, OURS).length], [2, 2]);
 });

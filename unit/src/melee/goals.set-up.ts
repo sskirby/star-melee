@@ -2,8 +2,9 @@
 import { run } from '../sim/arena.ts';
 import { goalOf } from '../../../src/sim/missions/tug.ts';
 import { Fight } from '../../../src/sim/fight.ts';
+import type { Side } from '../../../src/sim/world/sides.ts';
 /** The wreck goes through the gate of this side. */
-export function towIn(w: Fight, side: number): void {
+export function towIn(w: Fight, side: Side): void {
   const [h] = w.wrecks,
     g = goalOf(w, side)!;
   w.arena.place(h, g.x, g.y);

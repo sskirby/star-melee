@@ -18,6 +18,7 @@ import { byId, put, run, still, stillAsteroid, unhurt, weightless, withAbility, 
 import { ability, readJson } from '../../support/helpers.ts';
 import { firstIn } from '../sim/missions/convoy.set-up.ts';
 import { tearAt } from './ai.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -26,13 +27,13 @@ const B = byId('chrome_raider'),
   spec = campaign.convoys;
 
 /**
- * This ship and its like, one from each side, with a transport of side 1: the one of `side` is just below it, nose on it, the
+ * This ship and its like, one from each side, with a transport of theirs: the one of `side` is just below it, nose on it, the
  * other far away.
  */
 function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {
-  const w = new Fight(weightless, seated([cfg, cfg], { sides: [0, 1] }), {
+  const w = new Fight(weightless, seated([cfg, cfg], { sides: [OURS, THEIRS] }), {
     seed: 1,
-    convoy: { side: 1, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } },
+    convoy: { side: THEIRS, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } },
   });
   run(w, 0.1);
   const [t] = w.transports,
@@ -70,9 +71,9 @@ for (const cfg of ships) {
 
 /** A computer Basilica Dreadnought at rest here, its prow on a transport that flies to the right this fast. */
 function facingTransport(x: number, y: number, speed: number): { w: Fight; me: Ship; rams: () => boolean } {
-  const w = new Fight(still, seated([byId('basilica_dreadnought'), B], { sides: [0, 1] }), {
+  const w = new Fight(still, seated([byId('basilica_dreadnought'), B], { sides: [OURS, THEIRS] }), {
       seed: 2,
-      convoy: { side: 1, count: 1, spec: { ...spec, hp: 1e6, first: 0 } },
+      convoy: { side: THEIRS, count: 1, spec: { ...spec, hp: 1e6, first: 0 } },
     }),
     [me, escort] = w.ships;
   run(w, 0.1);
@@ -224,9 +225,9 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
 /** A Nova Ascendant with a bomb that doesn't fall, and a transport straight ahead of it, where gravity is enormous. */
 function bombBeforeTransport() {
   const rules = { ...weightless, physics: { ...weightless.physics, gravitationalConstant: 1e9 } },
-    w = new Fight(rules, seated([byId('nova_ascendant'), B], { sides: [0, 1] }), {
+    w = new Fight(rules, seated([byId('nova_ascendant'), B], { sides: [OURS, THEIRS] }), {
       seed: 1,
-      convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1 } },
+      convoy: { side: THEIRS, count: 1, spec: { ...spec, first: 0, speed: 1 } },
     });
   run(w, 0.1);
   const [t] = w.transports,

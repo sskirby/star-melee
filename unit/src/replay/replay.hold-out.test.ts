@@ -7,11 +7,12 @@ import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm } from '../sim/arena.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
-const SIDES = [0, 0, 1, 1];
+const SIDES = [OURS, OURS, THEIRS, THEIRS];
 
 /** A fight that is won by lasting eight seconds, flown and recorded, with the world's fingerprint after every step. */
 function recordedHoldOut() {
@@ -20,7 +21,7 @@ function recordedHoldOut() {
       [A, B],
       [B, C],
     ],
-    holdOut: { side: 0, seconds: 8 },
+    holdOut: { side: OURS, seconds: 8 },
   };
   const setup = {
     game: calm,

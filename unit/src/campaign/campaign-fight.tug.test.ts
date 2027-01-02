@@ -13,6 +13,7 @@ import { flyFight, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, beside, atGate } from '../sim/missions/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
+import { OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -38,9 +39,9 @@ test('beating the others wins too, and once it is decided the wreck changes noth
   lose(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '');
-  atGate(w, 1);
+  atGate(w, THEIRS);
   playOut(w);
-  assert.deepEqual([w.over, w.winner, w.towedBy], [true, 0, null]);
+  assert.deepEqual([w.over, w.winner, w.towedBy], [true, OURS, null]);
 });
 
 /** The ark's ships have won the tug of war over the wreck. `metal` and `count` (of the fleet): what the ark had before. */
@@ -56,7 +57,7 @@ function wonTug() {
 test('going for a wreck on the map begins a tug of war', () => {
   const { c } = atWreck();
   assert.ok(c.act(0));
-  assert.deepEqual(c.fight!.tug, { side: 0, spec });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec });
 });
 
 test('whoever tows a wreck away has what it holds', () => {
@@ -105,7 +106,7 @@ function wreckInAmbushTerrain() {
 }
 
 test('at a place no wreck falls', () => {
-  assert.deepEqual(wreckInAmbushTerrain().tug, { side: 0, spec });
+  assert.deepEqual(wreckInAmbushTerrain().tug, { side: OURS, spec });
 });
 
 test('what lies in wait in the terrain leaves a tug of war alone', () => {
@@ -140,7 +141,7 @@ test('the fight of the tow job is a tug of war over a wreck that falls', () => {
   const { c, q } = atTowJob();
   assert.ok(stepOf(c, q).fight!.guards.tug!.falls);
   assert.ok(c.fightFor(q));
-  assert.deepEqual(c.fight!.tug, { side: 0, spec, falls: true });
+  assert.deepEqual(c.fight!.tug, { side: OURS, spec, falls: true });
 });
 
 for (const [saved, task, what] of [

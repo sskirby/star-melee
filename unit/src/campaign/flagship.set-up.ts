@@ -9,6 +9,7 @@ import { readJson } from '../../support/helpers.ts';
 import { wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
 import { infoAt } from './words.set-up.ts';
+import { THEIRS } from '../../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -25,7 +26,7 @@ export function inFinalFight() {
   assert.ok(c.attackFlagship());
   const w = worldOf(game, c.fight!);
   w.step([{}]);
-  const [b, ...escorts] = w.ships.filter((s) => s.side === 1);
+  const [b, ...escorts] = w.ships.filter((s) => s.side === THEIRS);
   return { c, w, b, escorts };
 }
 

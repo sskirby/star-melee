@@ -10,6 +10,7 @@ import type { BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
+import { THEIRS } from '../../src/sim/world/sides.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -43,7 +44,7 @@ test('the clock counts down over the fight, and the result strikes out only the 
   safely(() => world.time > 30);
   p.game.render();
   assert.equal(p.text('hold-clock'), 'Hold out: 30 s');
-  p.strike(world.ships.findIndex((s) => s.side === 1));
+  p.strike(world.ships.findIndex((s) => s.side === THEIRS));
   safely(() => p.shows('over'));
   p.assertSays('over', 'You held out');
   assert.deepEqual(struckOut(p), [A.name]);
@@ -73,7 +74,7 @@ async function shower(theirs: number) {
 for (const theirs of [1, 2]) {
   test(`where nobody of theirs is there at the start, ${theirs - 1} of their ${theirs} have a dot once the first is`, async () => {
     const { p, world, safely } = await shower(theirs);
-    safely(() => world.ships.some((s) => s.side === 1 && s.alive));
+    safely(() => world.ships.some((s) => s.side === THEIRS && s.alive));
     p.game.render();
     assert.equal(dotsOfShipsLeft(p), theirs - 1);
   });

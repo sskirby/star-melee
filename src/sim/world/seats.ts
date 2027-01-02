@@ -4,7 +4,7 @@
 // No DOM, so the tests and tools run it in Node.
 
 import type { FittedShip, Skill } from '../../config/types.ts';
-import { starters } from './sides.ts';
+import { type Side, starters } from './sides.ts';
 
 export interface Seat {
   /** The ship that starts here: the first of several, with `reserves` or a team's fleet (WorldOptions.teamFleets). */
@@ -18,7 +18,7 @@ export interface Seat {
   /** What its player is called (default: nothing of their own). */
   name?: string;
   /** Which side it fights for (default: one of its own, whose number is its place in the list). Either every seat says so or none. */
-  side?: number;
+  side?: Side;
   /** The crew it starts with (null or missing = full), as a ship that carries damage over from the last fight has. */
   crew?: number | null;
   /** The ships that its player has after the first, which come through a gate one by one as they lose them (default: none). */
@@ -54,8 +54,8 @@ const isSeat = (s: Seated): s is Seat => !('id' in s);
 /** The seats of teams that share their ships: each player starts in the first of their side's fleet, in the order of its players. */
 export function teamSeats(
   fleets: readonly (readonly FittedShip[])[],
-  sides: readonly number[],
-): (Seat & { side: number })[] {
+  sides: readonly Side[],
+): (Seat & { side: Side })[] {
   return starters(fleets, sides).map((ship, i) => ({ ship, side: sides[i] }));
 }
 
