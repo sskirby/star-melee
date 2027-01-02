@@ -90,7 +90,7 @@ export function putWreck(
 }
 
 /** What there is to save for this option of a place. Null if it is not about that, or there is nothing (any more) that the ark hasn't. */
-export function leftAt(c: Campaign, place: Place, option: number): Left | null {
+export function leftInLastArk(c: Campaign, place: Place, option: number): Left | null {
   const { lastArk, blueprints } = c.state,
     { left } = c.kindOf(place).options[option];
   if (!lastArk) return null;
@@ -107,10 +107,12 @@ export function leftAt(c: Campaign, place: Place, option: number): Left | null {
 }
 
 /** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
-export function nothingLeft(c: Campaign, place: Place, option: number): boolean {
+export function nothingLeftInLastArk(c: Campaign, place: Place, option: number): boolean {
   const { options } = c.kindOf(place),
     { left } = options[option];
-  return left === 'scrap' ? options.some((_, i) => leftAt(c, place, i)) : !!left && !leftAt(c, place, option);
+  return left === 'scrap'
+    ? options.some((_, i) => leftInLastArk(c, place, i))
+    : !!left && !leftInLastArk(c, place, option);
 }
 
 /** Save it. */
@@ -126,12 +128,12 @@ export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
   saveAce(c, ace!);
   return { ...nothing(), found: ace!.name };
 }
-/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`Campaign.board`). */
+/** An ace from the wreck has the wins it takes to be one, and waits for a ship (`Campaign.boardWaitingAces`). */
 function saveAce(c: Campaign, ace: Pilot): void {
   const wins = c.winsForAce,
     [any] = c.perks,
     perk = c.perks.find((p) => p.id === ace.perk)?.id;
-  // (One who never got to choose a perk, or whose perk is no more, does so now: `board` rolls them anew.)
+  // (One who never got to choose a perk, or whose perk is no more, does so now: `boardWaitingAces` rolls them anew.)
   const toChoose = any ? { perks: [any.id] } : {};
   (c.state.waiting ??= []).push({ name: ace.name, wins, winsElsewhere: wins, ...(perk ? { perk } : toChoose) });
 }

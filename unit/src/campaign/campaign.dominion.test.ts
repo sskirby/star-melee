@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
+import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { raidersOf, turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
@@ -209,7 +209,7 @@ test('a patrol that runs into the ark begins a fight', () => {
   assert.equal(turnNews(c).caught, false);
   assert.equal(turnNews(c).caught, true);
   assert.deepEqual(
-    [caughtBy(c), c.fight!.teamFleets[1].map((s) => s.id), c.movesLeft, c.endTurn()],
+    [patrolThatCaught(c), c.fight!.teamFleets[1].map((s) => s.id), c.movesLeft, c.endTurn()],
     [c.state.places[0], ['iron_swarm'], 0, false],
   );
 });
@@ -286,9 +286,9 @@ test('two patrols that reach the ark in one turn are fought one at a time', () =
     ]),
     [first, second] = c.state.places;
   c.endTurn();
-  assert.equal(caughtBy(c), first);
+  assert.equal(patrolThatCaught(c), first);
   endFight(c, { theirs: [0] });
-  assert.deepEqual([c.state.places, caughtBy(c)], [[second], null]);
+  assert.deepEqual([c.state.places, patrolThatCaught(c)], [[second], null]);
 });
 
 test('ships that are where the ark is catch it once it has a fleet again', () => {
@@ -324,7 +324,7 @@ test('nothing gets past ships of the Dominion without an attack, unless the ark 
 test('moving onto ships of the Dominion is an attack on them', () => {
   const c = attacking();
   assert.deepEqual(
-    [c.state.fight, caughtBy(c), c.state.acted, c.fight!.teamFleets[1].map((s) => s.id)],
+    [c.state.fight, patrolThatCaught(c), c.state.acted, c.fight!.teamFleets[1].map((s) => s.id)],
     [{ option: 0 }, null, true, ['iron_swarm']],
   );
 });

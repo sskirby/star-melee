@@ -8,7 +8,7 @@ import { makeRng, clamp, type Rng } from '../../maths/util.ts';
 import { approach, lerp } from '../../maths/curves.ts';
 import { FULL_TURN, QUARTER_TURN, angleOf, turned, type Radians } from '../../maths/angles.ts';
 import { hexCentre, hexDistance, hexesOf, sameHex, WAY_COUNT, type Hex } from '../../maths/hex.ts';
-import { factOf, guardsOf } from '../campaign-words.ts';
+import { factOf, sureGuardsOf } from '../campaign-words.ts';
 import { brokenShip, glow, GOODS, picture } from './campaign-pictures.ts';
 import { cardOf, couldBe, hasSpot, questsOf, type QuestState } from '../quests.ts';
 import { factionCard, factionsOf, type FactionState, ownerOf, SIZES } from '../factions.ts';
@@ -640,7 +640,7 @@ export class MapPainter {
   /** The six ways a probe can go, and the one that is picked. */
   private paintWays(g: CanvasRenderingContext2D): void {
     const { campaign: c, cursor } = this.view!,
-      picked = c.probeTo(cursor);
+      picked = c.probeWayToward(cursor);
     for (let way = 0; way < WAY_COUNT; way++) {
       for (const h of c.probeWay(way)) {
         outline(g, h, this.size, 0.8);
@@ -799,7 +799,7 @@ export class MapPainter {
   private paintCaptain(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { x, hex: s } = spot,
       y = spot.y - s * HOVER,
-      [id] = guardsOf(this.view!.campaign, place);
+      [id] = sureGuardsOf(this.view!.campaign, place);
     g.save();
     g.translate(x, y);
     glow(g, s * 0.8, 'rgba(255,215,106,0.35)');
@@ -823,7 +823,7 @@ export class MapPainter {
   private paintGuards(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { x, hex: s } = spot,
       y = spot.y - s * HOVER;
-    guardsOf(this.view!.campaign, place)
+    sureGuardsOf(this.view!.campaign, place)
       .slice(0, 2)
       .forEach((id, k) =>
         picture(
@@ -840,7 +840,7 @@ export class MapPainter {
   private paintBeast(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { x, hex: s } = spot,
       y = spot.y - s * HOVER,
-      [id] = guardsOf(this.view!.campaign, place);
+      [id] = sureGuardsOf(this.view!.campaign, place);
     if (id) picture(g, this.shipPicture(id), x, y - s * 0.1, s * 1.25, -QUARTER_TURN * 0.6);
   }
 }

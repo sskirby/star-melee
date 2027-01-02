@@ -33,13 +33,13 @@ import {
   takeOn,
   winQuest,
 } from './quests.ts';
-import { type FactionState, freed, localShips, patronOf, sized, sizeOf, type TrustNews } from './factions.ts';
+import { type FactionState, freedHome, localShips, patronOf, sized, sizeOf, type TrustNews } from './factions.ts';
 import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
 import type { FightResult } from './fight-result.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
-import { bestOf, type LastArk, leftAt, nothingLeft, save } from './last-ark.ts';
+import { bestOf, type LastArk, leftInLastArk, nothingLeftInLastArk, save } from './last-ark.ts';
 import { type FittedMod, offerMods, powersOf } from './ark-mods.ts';
 import type { ArkAdds, ArkPowers } from './ark-powers.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
@@ -813,7 +813,7 @@ export class Campaign {
     );
   }
   /** Which way goes closest to a hex, of those that a probe can take: at the edge of the map not all do. */
-  probeTo(at: Hex): number {
+  probeWayToward(at: Hex): number {
     return wayTo(this.state.ark, at, (way) => this.probeWay(way).length > 0);
   }
 
@@ -880,7 +880,7 @@ export class Campaign {
   act(option: number): Outcome | 'fight' | null {
     if (!this.options[option] || this.needsShips(option)) return null;
     if (this.options[option].market || this.options[option].trades) return null; // (src/campaign/market.ts, src/campaign/rival.ts)
-    if (nothingLeft(this, this.here!, option)) return null;
+    if (nothingLeftInLastArk(this, this.here!, option)) return null;
     if (this.options[option].quest) return this.answer(this.here!);
     if (this.here!.guards[option].length) {
       this.state.acted = true;
@@ -897,7 +897,7 @@ export class Campaign {
     this.remove(place);
     this.state.busy = true;
     takeOn(this, place.quest, place);
-    this.alert(this.kindOf(place).alarm);
+    this.changeAlarm(this.kindOf(place).alarm);
     const chasers = sendChasers(this, place.quest.id);
     return { ...nothing(), quests: [{ id: place.quest.id, how: 'taken' }], ...(chasers.length ? { chasers } : {}) };
   }
@@ -949,8 +949,8 @@ export class Campaign {
   /** What an option brings, once nobody is in the way. `beaten`: the ships that were. `stopped`: how many transports were, if it is a convoy, each of which brings that. */
   applyOption(place: Place, option: number, beaten: string[], stopped?: number): Outcome {
     // (Scans of those who were beaten there may have made it the ark's already. The rest of the wreck is still there.)
-    if (nothingLeft(this, place, option)) return nothing();
-    const left = leftAt(this, place, option),
+    if (nothingLeftInLastArk(this, place, option)) return nothing();
+    const left = leftInLastArk(this, place, option),
       saved = left && save(this, left);
     const { state } = this,
       kind = this.kindOf(place),
@@ -964,7 +964,7 @@ export class Campaign {
     if (slows) state.slowed = { moves: slows.moves, until: state.turn + slows.turns };
     const given = this.give({ ...broughtBy(what, stopped), alarm: kind.alarm }, beaten),
       calmed = Math.min(calms, state.alarm);
-    this.alert(-calmed);
+    this.changeAlarm(-calmed);
     const came = {
       ...given,
       ...(calmed ? { calmed } : {}),
@@ -979,7 +979,7 @@ export class Campaign {
       return both(saved, came)!;
     }
     place.ours = true;
-    return both(both(saved, came), freed(this, place))!;
+    return both(both(saved, came), freedHome(this, place))!;
   }
 
   /** Bring this to the ark. Blueprints are of these ships first, and there are `more` than it says. */
@@ -997,7 +997,7 @@ export class Campaign {
     ships: string[],
     more = 0,
   ): Outcome {
-    this.alert(alarm);
+    this.changeAlarm(alarm);
     const { state } = this,
       blueprints = this.learn(count + more, ships);
     state.metal += metal;
@@ -1028,7 +1028,7 @@ export class Campaign {
     const { alarm } = this.kindOf(place);
     this.remove(place);
     if (alarm) this.spot();
-    this.alert(alarm);
+    this.changeAlarm(alarm);
     return nothing();
   }
 
@@ -1115,8 +1115,8 @@ export class Campaign {
       : { id, has: lookUp(this.state.scans ?? {}, id) ?? 0, needs: this.rules.blueprints.scans };
   }
 
-  /** The alarm rises, or falls. */
-  private alert(by: number): void {
+  /** The alarm rises by this much, or falls if it is less than 0. */
+  private changeAlarm(by: number): void {
     this.state.alarm = clamp(Math.round((this.state.alarm + by) * 1000) / 1000, 0, this.rules.alarm.max);
   } // (ten times 0.3 is a little less than 3, which would show as 2)
   /** The Dominion knows where the ark is now. */
@@ -1199,7 +1199,7 @@ export class Campaign {
   settle(result: FightResult): Outcome {
     const { state } = this,
       before = this.takeBackWait === null ? structuredClone(state) : undefined;
-    const came = both(settled(this, result), this.board())!; // (once all that came of it is in the fleet)
+    const came = both(settled(this, result), this.boardWaitingAces())!; // (once all that came of it is in the fleet)
     if (came.lostFight && before) state.before = before;
     this.allSettleIn();
     return came;
@@ -1224,7 +1224,7 @@ export class Campaign {
     return true;
   }
   /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
-  board(): Outcome | null {
+  boardWaitingAces(): Outcome | null {
     const { state } = this,
       free = state.over ? [] : this.shipsToBoard;
     for (const ship of free) {
@@ -1327,7 +1327,7 @@ export class Campaign {
     return true;
   }
   /** Change the ark's mods. Its ships, probes, aces and what it sees go by the new ones from then on. */
-  remake(change: () => void): Outcome | null {
+  changeMods(change: () => void): Outcome | null {
     const { state } = this,
       had = this.ark.probes;
     this.rebuild(this.allShips, change);
@@ -1687,13 +1687,13 @@ export class Campaign {
     this.takeIncome();
     this.beginTurn();
     this.readyProbe();
-    if (calms) this.alert(-calms);
+    if (calms) this.changeAlarm(-calms);
     const odd = hasOdd(this);
-    if (!calms) this.alert(this.alarmEachTurn);
+    if (!calms) this.changeAlarm(this.alarmEachTurn);
     const came = nextTurn(this);
     openStalls(this);
     const news = dominionMoves(this),
-      all = both(both(came, news.came ?? null), this.board());
+      all = both(both(came, news.came ?? null), this.boardWaitingAces());
     if (state.fight && odd) state.odd = true; // (as the player was told)
     return { ...news, ...(all ? { came: all } : {}) };
   }

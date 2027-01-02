@@ -246,7 +246,7 @@ export const helped = (c: Campaign, id: string | undefined): Outcome | null =>
   );
 
 /** A place is the ark's now. If that frees a homeworld, that is worth most the first time, and later no more than a fight, so that nobody gains by losing it. */
-export function freed(c: Campaign, place: Place): Outcome | null {
+export function freedHome(c: Campaign, place: Place): Outcome | null {
   const f = isHome(c, place) && factionsOf(c).find((one) => sameHex(one.home, place)),
     { home, fight } = c.rules.factions.trust;
   if (!f) return null;

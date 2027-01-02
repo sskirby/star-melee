@@ -21,7 +21,7 @@ import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
 import { gamble } from './gamble.ts';
 import { maneuver } from './maneuver.ts';
-import { fireGun, flakAtHome, hasTarget } from './projectile.ts';
+import { fireGun, flakAtHome, hasTargetIfNeeded } from './projectile.ts';
 import { rewind } from './rewind.ts';
 import { hasMaxActive, canRecall, recall, shortOfHands, summon } from './summon.ts';
 import { spoolBack, spoolUp } from './teleport.ts';
@@ -89,7 +89,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (other) return other === 'used';
   if (needsNewPress(ab) && !pressed) return false;
   if (canLaunchNoMore(world, s, ab)) return false;
-  if (ab.type === 'projectile' && !hasTarget(world, s, ab)) return pressed && flakAtHome(world, s, slot, ab);
+  if (ab.type === 'projectile' && !hasTargetIfNeeded(world, s, ab)) return pressed && flakAtHome(world, s, slot, ab);
   const aims = ab.type === 'beam' && ab.autoAim ? autoTargets(world, s, ab) : null;
   if (aims?.length === 0) return false; // (it wastes no energy without a target)
 

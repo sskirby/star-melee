@@ -10,7 +10,7 @@ import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '..
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
 import { keptCampaignNews } from '../../src/campaign/ui/campaign-news.ts';
 import type { QuestState } from '../../src/campaign/quests.ts';
-import { caughtBy } from '../../src/campaign/campaign-fight.ts';
+import { patrolThatCaught } from '../../src/campaign/campaign-fight.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
@@ -270,7 +270,7 @@ async function ranIntoAPatrol() {
 
 test('who runs into ships unseen reads the odd rule too', async () => {
   const { p, c } = await ranIntoAPatrol();
-  assert.ok(c.state.fight && !caughtBy(c));
+  assert.ok(c.state.fight && !patrolThatCaught(c));
   p.assertStarts('hex-info', 'Patrol');
   p.assertSays('hex-info', 'Patrol', `Odd rule${oddityOf(c)!.name}`);
 });

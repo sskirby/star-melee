@@ -62,7 +62,7 @@ export function carry(world: World, p: Projectile, c: Cargo): void {
 }
 
 /** Has the claw got this to its ship, with no spins still to come? */
-export const isHome = (world: World, p: Projectile, c: Cargo): boolean =>
+export const hasReachedShip = (world: World, p: Projectile, c: Cargo): boolean =>
   !!p.returning && !p.grip && !p.whirl && (p.spun || !p.tether!.spin) && world.arena.touching(c, p.owner);
 
 /** Its claw is gone: an asteroid flies on as it was going, and a power-up circles again. */

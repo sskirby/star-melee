@@ -1,7 +1,7 @@
 // The flagship of a campaign hunting the ark (src/campaign/campaign.ts and dominion.ts), once the alarm is full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
+import { patrolThatCaught } from '../../../src/campaign/campaign-fight.ts';
 import { turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import { endFight } from './fight-result.set-up.ts';
@@ -151,7 +151,7 @@ test('the flagship passes an ark that is hidden', () => {
 test('the flagship waits while another fight is on', () => {
   const c = galaxy([{ row: 4, col: 1, goal: { row: 4, col: 2 } }], huntingBeside());
   c.endTurn();
-  assert.deepEqual([caughtBy(c), spot(c.state.flagship)], [c.state.places[0], [4, 3]]);
+  assert.deepEqual([patrolThatCaught(c), spot(c.state.flagship)], [c.state.places[0], [4, 3]]);
 });
 
 for (const [where, flagship] of [

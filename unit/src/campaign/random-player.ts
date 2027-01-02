@@ -53,7 +53,7 @@ export function begin({ seed, from, difficulty, rare }: CampaignToPlay): Campaig
   const c = Campaign.start(shipped, shippedShips, seed, upgrades, { from, difficulty });
   Object.assign(c.state, { metal: 300, crew: 150 });
   if (rare) {
-    c.remake(() => c.state.mods!.push({ id: rare, level: 1 }));
+    c.changeMods(() => c.state.mods!.push({ id: rare, level: 1 }));
     c.state.rareOffered = true; // (a campaign has one at most)
   }
   return c;
@@ -65,7 +65,7 @@ export function doOne(c: Campaign, [kind, one]: Choice): string | undefined {
   if (!kinds.length) return undefined;
   const [name, all] = kinds[kind % kinds.length];
   all[one % all.length]();
-  if (!c.fight) c.board(); // (as the game does after each)
+  if (!c.fight) c.boardWaitingAces(); // (as the game does after each)
   return name;
 }
 

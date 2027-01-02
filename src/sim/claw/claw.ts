@@ -16,7 +16,7 @@ import {
   carry,
   dropCargo,
   everyCargo,
-  isHome,
+  hasReachedShip,
   placeInRow,
   rowsOf,
   swingBehind,
@@ -115,7 +115,7 @@ export function moveClaws(world: World): void {
     // What it met on the way home swings out behind the claw, clear of the ship, one thing beside the other.
     if (!c.carried!.firm && !p.grip) swingBehind(c, placeInRow(rows, p.id, c.r), SETTLE * world.dt);
     carry(world, p, c);
-    if (isHome(world, p, c)) bringIn(world, p, c);
+    if (hasReachedShip(world, p, c)) bringIn(world, p, c);
   }
 }
 

@@ -83,7 +83,7 @@ export function summon(world: World, s: Ship, ab: SummonAbility): void {
     };
     setCourse(d, way, ab.speed); // (from a standstill it would set off to the right of the arena, whichever way that is)
     if (ab.crewFromShip) s.crew -= ab.droneCrew;
-    if (ab.drone === 'decoy') passForShip(d, s, ab.speed);
+    if (ab.drone === 'decoy') launchAsDecoy(d, s, ab.speed);
     world.add(world.drones, d);
   }
   world.emit({ type: 'impact', x: s.x, y: s.y, color: ab.color });
@@ -102,7 +102,7 @@ const asideBy = ({ sides }: SummonAbility, i: number): number =>
   sides ? Math.floor(i / sides.length) * 0.4 : 0.6 + i * 0.2;
 
 /** A decoy looks just like the ship and flies off ahead of it. */
-function passForShip(d: Drone, s: Ship, speed: number): void {
+function launchAsDecoy(d: Drone, s: Ship, speed: number): void {
   Object.assign(d, {
     x: s.x,
     y: s.y,

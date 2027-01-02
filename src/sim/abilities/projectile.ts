@@ -46,7 +46,7 @@ function feedCharge(world: World, s: Ship, ch: NonNullable<Ship['holdCharge']>, 
 function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, charged: number): void {
   const hc = ab.holdCharge!;
   s.holdCharge = null;
-  if (!hasTarget(world, s, ab)) {
+  if (!hasTargetIfNeeded(world, s, ab)) {
     world.emit({ type: 'fizzle', x: s.x, y: s.y, color: ab.color });
     return;
   }
@@ -64,7 +64,13 @@ function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, c
 
 /** The key went down: the press is paid for, and the projectile starts to charge, if the ship can fire it now. */
 function startCharge(world: World, s: Ship, ab: ProjectileAbility, slot: Slot): void {
-  if (s.heldProjectile[slot] || isBusy(s) || s.salvo[slot] || hasMaxActive(world, s, ab) || !hasTarget(world, s, ab))
+  if (
+    s.heldProjectile[slot] ||
+    isBusy(s) ||
+    s.salvo[slot] ||
+    hasMaxActive(world, s, ab) ||
+    !hasTargetIfNeeded(world, s, ab)
+  )
     return;
   if (!tryPay(world, s, slot, ab)) return;
   s.heldProjectile[slot] = true; // (A cloak stays on while it charges: letting go is the attack.)
@@ -72,8 +78,8 @@ function startCharge(world: World, s: Ship, ab: ProjectileAbility, slot: Slot): 
   world.emit({ type: 'charge', id: s.id, slot, time: ab.holdCharge!.maxTime, color: ab.color });
 }
 
-/** Whether there is an enemy to beam this projectile in beside, for one that needs that. */
-export function hasTarget(world: World, s: Ship, ab: ProjectileAbility): boolean {
+/** Whether there is an enemy in range to beam this projectile in beside. True for one that needs none. */
+export function hasTargetIfNeeded(world: World, s: Ship, ab: ProjectileAbility): boolean {
   return ab.spawnAt !== 'enemy' || inRange(world, s, world.enemyOf(s), ab.range ?? 0);
 }
 
@@ -101,7 +107,7 @@ export function continueSalvo(world: World, s: Ship, slot: Slot): void {
   const { ab } = salvo;
   salvo.t -= world.dt;
   while (salvo.left > 0 && salvo.t <= 0) {
-    if (hasMaxActive(world, s, ab) || !hasTarget(world, s, ab)) {
+    if (hasMaxActive(world, s, ab) || !hasTargetIfNeeded(world, s, ab)) {
       salvo.left = 0;
       break;
     }

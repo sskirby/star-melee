@@ -527,7 +527,7 @@ for (const [what, waiting] of [
 }
 
 test('an ace who waits boards nothing while there is no ship', () => {
-  assert.equal(reload(noShipLeft().c)!.board(), null);
+  assert.equal(reload(noShipLeft().c)!.boardWaitingAces(), null);
 });
 
 test('an ace who waits boards the next ship that is built', () => {
@@ -595,7 +595,7 @@ function boarded(): Campaign {
   const c = begun(1, 1, { aces: { ...shipped.aces, perks: ['bunks', 'swing', 'engine'] } });
   c.state.fleet = [{ id: concord.id, crew: 5 }];
   c.state.waiting = [{ name: 'Plan B', wins: 6, perk: 'bunks', perks: ['swing'] }];
-  c.board();
+  c.boardWaitingAces();
   return c;
 }
 const thin = upgrades.find((u) => u.id === 'stripped')!;
@@ -606,7 +606,7 @@ function thinned() {
   c.state.fleet = [c.state.fleet[0]];
   const had = c.state.fleet[0].crew;
   c.state.waiting = [{ name: 'Plan B', wins: 6, perk: thin.id, perks: [thin.id] }];
-  c.board();
+  c.boardWaitingAces();
   return { c, before, had };
 }
 
@@ -635,7 +635,7 @@ test('nobody boards once the campaign is over', () => {
   const { c } = thinned();
   c.state.fleet.push({ id: concord.id, crew: 5 });
   Object.assign(c.state, { over: 'won', waiting: [{ name: 'Late', wins: 3 }] });
-  assert.equal(c.board(), null);
+  assert.equal(c.boardWaitingAces(), null);
 });
 
 test('a perk that the ship has no use for changes nothing about its gun', () => {
