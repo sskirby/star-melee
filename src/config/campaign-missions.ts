@@ -4,6 +4,7 @@
 import type { CampaignConfig, CampaignGuards } from './campaign-types.ts';
 import type { CampaignRules } from './campaign-rules.ts';
 import { changedTasks } from './mission-rules.ts';
+import { lookUp } from '../maths/util.ts';
 import type { MissionArena, MissionTasks } from './mission-types.ts';
 
 /** Where guards are met: at a place of the map, or in a quest. */
@@ -75,7 +76,7 @@ export const hasTask = (mission: CampaignMission | null): mission is CampaignMis
 /** Does a campaign go by this number of a mission's task (`tasks.convoy.stop`)? */
 export function countsInCampaign(field: string): boolean {
   const [, task, number] = field.split('.');
-  return !(NOT_IN_CAMPAIGN[task as TaskName] as readonly string[] | undefined)?.includes(number);
+  return !(lookUp(NOT_IN_CAMPAIGN, task) as readonly string[] | undefined)?.includes(number);
 }
 
 /** The ids of the missions that a campaign has. */

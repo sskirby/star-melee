@@ -116,10 +116,23 @@ const shipped = load({});
     'a ward that is not held out for to the end',
     { quests: { list: withGuards(list, 'cold-start', (guards) => ({ ...guards, mission: beaten })) } },
     `quests.list[${cold}].steps[1].fight.guards.mission.tasks.ward needs holdOut with toTheEnd, or it is never said when the ship is safe`,
+    `quests.list[${cold}].steps[1].fight.guards.ships brings nobody, and there is no ship to protect, so the quest is won without a fight`,
   );
   test('an ambush on top of a mission without a task is no contradiction', () => {
     const told = harmless({ [CAMPAIGN]: { quests: { list }, ...alone({ mission: { id: 'kraken' }, ambush: true }) } });
     assert.ok(!told.includes('guards.ambush'), told);
+  });
+  test('a quest left with nobody to fight and nothing to protect is pointed out', () => {
+    const told = harmless({
+      'config/missions.json': { list: { entries: { 'jump-ship': { tasks: { ward: null } } } } },
+    });
+    assert.ok(told.includes('the quest is won without a fight'), told);
+  });
+  test("a task named like something that every object has doesn't stop the game", () => {
+    const told = harmless({
+      [CAMPAIGN]: { quests: { list }, ...alone({ mission: { id: 'tug', tasks: { constructor: { a: 1 } } } }) },
+    });
+    assert.ok(told.includes('constructor'), told);
   });
   test('a misspelt task of a mission that the campaign has is pointed out', () => {
     const told = harmless({ 'config/missions.json': { list: { entries: { tug: { tasks: { tugofwar: {} } } } } } });

@@ -676,10 +676,14 @@ function checkStep(config: Config, step: CampaignStep, say: Say): void {
   if (step.fight) checkQuestFight(config, step.fight, say);
 }
 
-function checkQuestFight(config: Config, { rounds, fly, guards }: NonNullable<CampaignStep['fight']>, say: Say): void {
+function checkQuestFight(config: Config, fight: NonNullable<CampaignStep['fight']>, say: Say): void {
+  const { rounds, fly, guards } = fight,
+    mission = missionInQuest(campaignRules(config), guards);
   if (rounds && fly !== 'first') say('.fight.rounds', 'needs fly to be "first", so the quest never comes up');
   checkGuardsMission(config, guards, 'quest', (field, message) => say(`.fight.guards.${field}`, message));
-  if (guards.ambush && hasTask(missionInQuest(campaignRules(config), guards)))
+  if (!guards.ships[1] && !fight.ship && !mission?.tasks.ward)
+    say('.fight.guards.ships', 'brings nobody, and there is no ship to protect, so the quest is won without a fight');
+  if (guards.ambush && hasTask(mission))
     say('.fight.guards.ambush', 'does nothing with mission: a fight has one twist at a time');
 }
 
