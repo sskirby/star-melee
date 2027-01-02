@@ -56,7 +56,8 @@ export function forecast(
 export const willHit = (world: World, asteroid: Asteroid): boolean => !!arrival(world, asteroid);
 export function arrival(world: World, asteroid: Asteroid): Incoming | null {
   const [w] = world.wards;
-  if (!w || world.held || world.endTimer !== null || !asteroid.alive || asteroid.leaving || asteroid.held) return null;
+  if (!w || world.decided || world.endTimer !== null || !asteroid.alive || asteroid.leaving || asteroid.carried)
+    return null;
   const found = foreseen(world, asteroid, w);
   return found && found.seconds < (secondsToHold(world) ?? Infinity) ? found : null;
 }

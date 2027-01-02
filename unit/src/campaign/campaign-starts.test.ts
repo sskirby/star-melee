@@ -257,7 +257,7 @@ const DO: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign, n: num
       .filter((p) => isWorld(c, p))
       .slice(0, n)
       .forEach((p) => {
-        p.held = true;
+        p.ours = true;
       });
   },
 };
@@ -302,7 +302,7 @@ function greatShipWaits(id: string): Campaign {
   const c = trustedBy(id, 2),
     [f] = c.state.factions!;
   f.trust = rules.factions.steps.great;
-  c.placeAt(f.home)!.held = true;
+  c.placeAt(f.home)!.ours = true;
   c.state.over = 'won';
   return c;
 }
@@ -313,7 +313,7 @@ for (const { id, name, patron } of patronStarts) {
 
 test('the third step takes the homeworld, too, however much they trust the ark', () => {
   const c = greatShipWaits('alliance');
-  c.placeAt(c.state.factions![0].home)!.held = false;
+  c.placeAt(c.state.factions![0].home)!.ours = false;
   assert.ok(!opened(c).includes('with-alliance'));
 });
 
@@ -345,7 +345,7 @@ test('an ace who waits for a ship counts as one', () => {
 
 test("places that are no Dominion worlds don't count as freed", () => {
   const c = begin();
-  for (const p of c.state.places) p.held = !isWorld(c, p);
+  for (const p of c.state.places) p.ours = !isWorld(c, p);
   assert.equal(withCampaign(NO_RECORD, c).best.worlds, 0);
 });
 

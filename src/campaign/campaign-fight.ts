@@ -560,7 +560,7 @@ function winPlace(
     gained = c.applyOption(place, option, guards, convoy?.stopped),
     retreat = convoy && !convoy.over ? withdraw(c, at) : null; // (what they stopped is won, though nobody came home)
   clearWayToQuest(c, place);
-  const hasCounted = place.held && isHome(c, place),
+  const hasCounted = place.ours && isHome(c, place),
     trust = hasCounted || gotAway ? null : wonAt(c, place);
   return both(
     {

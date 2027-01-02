@@ -1,15 +1,15 @@
 // What a melee's players and spectators read when the computer takes over somebody's ship, and when that player is back.
-// The host's page decides what is news (MeleeRoom), and sends it to the others with 'away'.
+// The host's page decides what is news (MeleeRoom), and sends it to the others with 'covered'.
 
 import { isOut } from '../sim/gates/gates.ts';
 import type { World } from '../sim/world/world.ts';
 
-/** How a player lost touch with a melee. `behind`: their page is there, but plays too slowly, or not at all. */
-export type WhyGone = 'left' | 'lost' | 'away' | 'behind';
-export type TakeoverNews = WhyGone | 'back';
+/** Why the computer flies for a player of a melee. `behind`: their page is there, but plays too slowly, or not at all. */
+export type WhyCovered = 'quit' | 'lost' | 'away' | 'behind';
+export type TakeoverNews = WhyCovered | 'back';
 
 const WORDS: Record<TakeoverNews, string> = {
-  left: 'left',
+  quit: 'left',
   lost: 'lost the connection',
   away: 'is away',
   behind: "isn't keeping up",
@@ -25,5 +25,5 @@ export function newsLine(world: World, who: number, name: string, news: Takeover
     hasShip = !isOut(world, world.ships[who]);
   if (news === 'back') return hasShip ? `${line}.` : null;
   if (hasShip) return `${line}, so the computer flies their ship.`;
-  return news === 'left' || news === 'lost' ? `${line}.` : null;
+  return news === 'quit' || news === 'lost' ? `${line}.` : null;
 }

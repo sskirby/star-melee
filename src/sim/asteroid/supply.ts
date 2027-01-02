@@ -56,7 +56,7 @@ export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: '
     hp,
     maxHp: hp,
     alive: true,
-    held: undefined,
+    carried: undefined,
     presence: 1,
     bending: undefined,
     sent: undefined,

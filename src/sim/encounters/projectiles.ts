@@ -124,7 +124,7 @@ function hitSolidBody(world: World, p: Projectile, solid: SolidBody[]): boolean 
 /** An armed mine goes off against an asteroid that its own side's claw isn't holding. Says if it did. */
 function goOffAtAsteroid(world: World, p: Projectile): boolean {
   if (!isArmedMine(world, p) || p.piercesRocks || (p.orbit && !p.launched) || world.endTimer !== null) return false;
-  const a = world.solidAsteroids().find((a) => a.held?.side !== p.owner.side && world.arena.touching(p, a));
+  const a = world.solidAsteroids().find((a) => a.carried?.side !== p.owner.side && world.arena.touching(p, a));
   if (!a) return false;
   setOffMine(world, p);
   damageAsteroid(world, a, p.damage);
@@ -234,7 +234,7 @@ function hitAsteroids(world: World, p: Projectile): void {
     many = asteroids.length; // (not the pieces that it breaks off them)
   for (let i = 0; i < many; i++) {
     const a = asteroids[i];
-    if (!isSolidAsteroid(a) || p.hits?.has(a.id) || a.held?.side === p.owner.side) continue; // (nobody shoots what their own claw holds)
+    if (!isSolidAsteroid(a) || p.hits?.has(a.id) || a.carried?.side === p.owner.side) continue; // (nobody shoots what their own claw holds)
     if (world.arena.touching(p, a)) {
       if ((p.explode || p.flak) && !banks(p, a) && !p.piercesRocks) {
         goOff(world, p);

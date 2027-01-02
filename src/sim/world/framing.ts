@@ -330,7 +330,7 @@ export class OwnView implements View {
   y = 0;
   h = 0;
   /** The ship it moved along with in the last frame (nothing: it did with the view of everyone), and where that was. */
-  private held: number | undefined;
+  private followed: number | undefined;
   private was: View = { x: 0, y: 0, h: 0 };
   /** The player's own ship in a duel: where it was, and whether it has teleported out of view and the view is still catching up with it. */
   private mine: (Place & { teleported: boolean }) | undefined;
@@ -351,7 +351,7 @@ export class OwnView implements View {
       snap = dt === 'at once',
       k = shareMoved(cam, dt),
       height = ship ? Math.min(all.h, cam.maxViewHeight) : all.h;
-    const same = !snap && ship?.id === this.held;
+    const same = !snap && ship?.id === this.followed;
     if (snap || !this.h) this.h = height;
     // The view of everyone zooms as it should already: whoever sees that keeps up with it.
     else
@@ -382,7 +382,7 @@ export class OwnView implements View {
       step = snap ? past : atMost(fastest * dt, past);
     this.x = arena.shortX(from.x + at.x + step.x);
     this.y = arena.shortY(from.y + at.y + step.y);
-    this.held = ship?.id;
+    this.followed = ship?.id;
     this.was = { x: from.x, y: from.y, h: height };
   }
 
@@ -440,7 +440,7 @@ function shiftToShow(arena: Arena, all: Point, own: Point, room: Point, at: Poin
 export const isCrowd = (world: Pick<World, 'ships'>): boolean => world.ships.length > 2;
 
 /** What the camera of whoever flies for `seat` stays with: their ship while the camera has it in view (framed), or the gate their next one comes through. */
-export function heldBy(world: FramedWorld, seat: number): Framed | undefined {
+export function followedBy(world: FramedWorld, seat: number): Framed | undefined {
   const ship = world.ships.find((s) => s.player === seat),
     gate = world.gates.find((g) => g.player === seat && g.t > 0 && !g.exit);
   return framed(world).find((f) => f.id === ship?.id || f.id === gate?.id);

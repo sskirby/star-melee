@@ -19,7 +19,7 @@ import { kick, pointAheadAndLeft } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
 import { countActive } from '../world/bodies.ts';
 import type { Projectile, Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { swing } from '../ship/gear.ts';
 import { visibleHomingTarget } from '../ship/targets.ts';
@@ -225,7 +225,7 @@ function recoil(world: World, s: Ship, projectiles: readonly Projectile[], ab: P
     y += sin(angle);
   }
   const push = (ab.recoil! * ab.mass! * ab.speed) / s.mass;
-  afterTurns(world, () => kick(s, x, y, -push));
+  onceAllHaveActed(world, () => kick(s, x, y, -push));
 }
 
 /** Transporter: the projectile appears right next to the enemy, drifting along with it. */

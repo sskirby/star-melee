@@ -58,7 +58,7 @@ async function everyoneBack(r: Room) {
   assert.equal(m.back, true);
   r.rejoin(await browser());
   r.watch(await browser());
-  r.settleTo(() => r.host.online!.absence === null && r.watchers[0].state === r.host.state, 'both have the match');
+  r.settleTo(() => r.host.online!.lostGuest === null && r.watchers[0].state === r.host.state, 'both have the match');
   return m;
 }
 /** Everyone's match goes on, the same on every screen. */
@@ -95,8 +95,8 @@ test("a host back from a reload keeps the guest's seat, and waits for them by na
   const { r } = await reloaded(await playing()),
     o = r.host.online!;
   assert.deepEqual(
-    [o.absence, r.hostLink.token, r.hostLink.kept, o.opponent, o.givesUpIn],
-    ['gone', 'secret', true, 'Sam', 30],
+    [o.lostGuest, r.hostLink.token, r.hostLink.kept, o.opponent, o.givesUpIn],
+    ['lost', 'secret', true, 'Sam', 30],
   );
 });
 
@@ -229,7 +229,7 @@ test("whoever reads a result as the host's page closes goes on reading, and join
   const r = await playing();
   hostWins(r, [1], 'over');
   const { guest, watcher } = await reloaded(r);
-  for (const g of [guest, watcher]) assert.deepEqual([g.state, g.joining, g.parted!.returns], ['over', 'TEST', true]);
+  for (const g of [guest, watcher]) assert.deepEqual([g.state, g.joining, g.stranded!.returns], ['over', 'TEST', true]);
 });
 
 test("a guest who has the host's ending, but has not played up to it, reads the result as the host's page closes", async () => {
@@ -248,7 +248,7 @@ test('a guest who is back while they read the result goes on reading, and can pl
   const { guest } = await reloaded(r);
   r.join(guest);
   r.settle();
-  assert.deepEqual([guest.state, guest.parted], ['over', null]);
+  assert.deepEqual([guest.state, guest.stranded], ['over', null]);
   r.ready();
   assert.deepEqual([r.host.state, guest.state], ['playing', 'playing']);
 });
@@ -406,7 +406,7 @@ async function meleeBack(r: Room): Promise<FakeGame[]> {
   return here;
 }
 /** Which seats of the melee the computer flies, as their players are lost. */
-const lost = (g: FakeGame) => g.seating.crowd.map((p) => !!p.lost);
+const lost = (g: FakeGame) => g.seating.crowd.map((p) => !!p.covered);
 
 test('a host whose page reloads in a melee has it as it stood, paused, with the computer flying for the others', async () => {
   const { r, back, before } = await reloaded(await melee());

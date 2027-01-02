@@ -190,6 +190,6 @@ test('while the ark holds a place that hears them, it knows of every ship that g
   assert.ok(!c.isNoticed(patrol));
   c.act(0);
   assert.ok(c.isNoticed(patrol) && !c.isSeen(patrol));
-  c.state.places[0].held = false;
+  c.state.places[0].ours = false;
   assert.ok(!c.isNoticed(patrol), 'not once it is lost');
 });

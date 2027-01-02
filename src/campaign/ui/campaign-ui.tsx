@@ -139,8 +139,8 @@ export function keptCampaignNews(g: Game): string {
   if (!c || c.state.over) return 'No campaign is under way.';
   const { turn, places, metal, crew, alarm, difficulty } = c.state,
     ships = shipsLeft(c),
-    held = places.filter((p) => p.held).length;
-  return `${difficulty ? `On ${SKILL_NAMES[difficulty]}. ` : ''}Turn ${turn}. ${counted(ships, 'ship')}, ${Math.floor(metal)} metal, ${Math.floor(crew)} crew, ${counted(held, 'place')} held. Alarm ${Math.floor(alarm)} of ${c.rules.alarm.max}.`;
+    ours = places.filter((p) => p.ours).length;
+  return `${difficulty ? `On ${SKILL_NAMES[difficulty]}. ` : ''}Turn ${turn}. ${counted(ships, 'ship')}, ${Math.floor(metal)} metal, ${Math.floor(crew)} crew, ${counted(ours, 'place')} held. Alarm ${Math.floor(alarm)} of ${c.rules.alarm.max}.`;
 }
 
 /** The way back into the fight that was just lost, for an ark that can take it back. */
@@ -1029,9 +1029,9 @@ function QuestList({ g, c }: MapProps) {
 }
 
 function QuestCard({ g, c, q }: MapProps & { q: QuestState }) {
-  const left = (q.lent?.back ?? q.held ?? q.until) - c.state.turn,
+  const left = (q.lent?.back ?? q.keepUntil ?? q.until) - c.state.turn,
     lent = q.lent && g.shipById(q.lent.id)!.name,
-    isUrgent = !lent && q.held === undefined && left < 2,
+    isUrgent = !lent && q.keepUntil === undefined && left < 2,
     { name, odd } = cardOf(c, q.id);
   return (
     <Button

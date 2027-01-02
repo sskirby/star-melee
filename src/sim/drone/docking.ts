@@ -4,7 +4,7 @@ import { turnIn } from '../../maths/angles.ts';
 import { hypot } from '../../maths/trig.ts';
 import { courseOf, setCourse, speedOf, turnToward } from '../space/motion.ts';
 import type { Drone } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { HOME_SPEED } from './fighting.ts';
 import { clearOfSolidBody, roundSolidBodies } from './flying.ts';
@@ -17,7 +17,7 @@ export function flyHome(world: World, d: Drone): void {
     ty = world.arena.dy(d, home);
   if (hypot(tx, ty) < d.r + home.r + 4) {
     // Too late for a ship that boarders destroy in the same step, whichever of them were launched first.
-    afterTurns(
+    onceAllHaveActed(
       world,
       () => {
         if (home.alive) dock(world, d);

@@ -15,7 +15,7 @@ test('the text over the fight counts the transports, until it is over', () => {
   assert.equal(holdText(w), '2 to stop, 1 stopped');
   until(w, () => w.convoys[0].away === 1, 120);
   assert.equal(holdText(w), '1 to stop, 1 stopped, 1 got away');
-  until(w, () => w.held, 120);
+  until(w, () => w.decided, 120);
   assert.equal(holdText(w), '');
 });
 

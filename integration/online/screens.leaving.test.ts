@@ -31,7 +31,7 @@ test('a guest whose tab closes is out of the online game at once, though the bro
 test('the host hears at once that the guest has closed the tab', async () => {
   const { r, them } = await guestClosedTab();
   r.settle();
-  const { reason } = them.parted!;
+  const { reason } = them.stranded!;
   assert.ok(reason.includes('Your opponent left the game.'), reason);
 });
 
@@ -222,7 +222,7 @@ test('that result offers only the menu, with nothing left of the connection', as
 
 test('a guest moves on from that result to the menu', async () => {
   const { p } = await hostLeftResult();
-  p.game.leaveParted();
+  p.game.leaveStranded();
   assert.equal(p.shows('menu'), true);
   assert.equal(p.game.online, null);
 });

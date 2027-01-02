@@ -154,7 +154,7 @@ export abstract class RunMode<R extends AnyRun = AnyRun, K extends RunRecord = R
     game.showResult();
     if (!run) return;
     if (game.myName) this.send(true);
-    else game.gauntlet.leaderboard.hold(run, this.partner);
+    else game.gauntlet.leaderboard.keep(run, this.partner);
     void this.lookUp(run);
   }
 

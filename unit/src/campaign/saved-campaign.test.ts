@@ -9,7 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { Campaign, parseCampaign, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import type { QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignFight } from '../../../src/campaign/campaign-fight.ts';
 import { type FightResult, fightResultOf } from '../../../src/campaign/fight-result.ts';
@@ -239,6 +240,7 @@ function lostOf(saved: CampaignState): string[] {
   allowScansUsed(was, now);
   asMods(was);
   asFights(was);
+  asOurs(was);
   return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
 }
 
@@ -250,6 +252,19 @@ function allowOtherCrews(was: CampaignState, now: CampaignState, c: Campaign): v
     const { crew } = shipsOf(now)[i];
     if (was.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
   }
+}
+
+/** Places that were held are ours, and a quest's `held` is its `keepUntil`, also in what there is to go back to. */
+function asOurs(was: CampaignState): void {
+  for (const place of was.places as (Place & { held?: boolean })[]) renameField(place, 'held', 'ours');
+  for (const q of (was.quests ?? []) as (QuestState & { held?: number })[]) renameField(q, 'held', 'keepUntil');
+  if (was.before) asOurs(was.before);
+}
+
+function renameField<T extends object>(of: T, from: keyof T, to: keyof T): void {
+  if (!(from in of)) return;
+  of[to] = of[from];
+  delete of[from];
 }
 
 /** Scans that are enough by now have become a blueprint. */

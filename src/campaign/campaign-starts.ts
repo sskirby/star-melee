@@ -48,7 +48,7 @@ const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => 
   wins: (c) => Math.max(0, ...c.allShips.map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
   aces: (c) => c.allShips.filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
   quests: (c) => c.state.questsDone ?? 0,
-  worlds: (c) => c.state.places.filter((p) => p.held && (c.kindOf(p).weakens || c.kindOf(p).finalFight)).length,
+  worlds: (c) => c.state.places.filter((p) => p.ours && (c.kindOf(p).weakens || c.kindOf(p).finalFight)).length,
 };
 
 /** What the player has done, once this campaign counts too as it stands now. */

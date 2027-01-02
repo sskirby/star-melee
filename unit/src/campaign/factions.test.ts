@@ -71,7 +71,7 @@ function attack(c: Campaign, at: Hex): void {
 }
 /** A mine of the Dominion's there, with one ship to guard it. */
 function addMine(c: Campaign, at: Hex): void {
-  c.state.places.push({ ...at, kind: 'mine', name: 'Pit', held: false, guards: [['iron_swarm']] });
+  c.state.places.push({ ...at, kind: 'mine', name: 'Pit', ours: false, guards: [['iron_swarm']] });
 }
 /** A mine in a faction's space, whoever's it was. */
 function mineOf(c: Campaign, f: FactionState): Hex {
@@ -230,7 +230,7 @@ function homeTakenBack() {
     ...beside,
     kind: 'raiders',
     name: 'Raiders',
-    held: false,
+    ours: false,
     raid: true,
     goal: f.home,
     guards: [['iron_swarm']],

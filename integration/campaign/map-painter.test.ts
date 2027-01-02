@@ -157,7 +157,7 @@ async function withPlace(look: PlaceLook, guard?: string): Promise<Map> {
     { rules, state } = map.c,
     kind = rules.places.find((k) => k.look === look)!;
   state.places = [
-    { kind: kind.id, ...THERE, name: 'It', guards: kind.options.map(() => (guard ? [guard] : [])), held: false },
+    { kind: kind.id, ...THERE, name: 'It', guards: kind.options.map(() => (guard ? [guard] : [])), ours: false },
   ];
   return map;
 }

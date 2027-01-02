@@ -10,7 +10,7 @@ const ROLE_NAMES = { host: 'Host', guest: 'Guest', spectator: 'Spectator' };
 
 /** Which room you are in, and as what. */
 export const roomText = (o: OnlineSession): string =>
-  `${ROLE_NAMES[roleOf(o.me)]}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
+  `${ROLE_NAMES[roleOf(o.me)]}${o.code && !(o.melee && o.codeDead) ? ` · room ${o.code}` : ''}`;
 
 /** How the connection is, and who else is there. */
 export function connectionText(o: OnlineSession): string {

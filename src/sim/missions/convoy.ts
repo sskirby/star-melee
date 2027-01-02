@@ -14,7 +14,7 @@ import type { ConvoyPlan } from '../world/plans.ts';
 import { convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
-import { holdFor, type Task } from './task.ts';
+import { decideFor, type Task } from './task.ts';
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */
 const ACROSS = 0.72;
@@ -25,7 +25,7 @@ export const convoyTask: Task = {
   isIn: ({ convoys }) => convoys.length > 0,
   side: (world) => huntersOf(world, world.convoys[0]),
   mustBeDone: ({ convoys: [c] }) => !c.wins,
-  wonBy: (world) => (world.held ? wonByConvoy(world, world.convoys[0]) : undefined),
+  wonBy: (world) => (world.decided ? wonByConvoy(world, world.convoys[0]) : undefined),
   advance: endConvoy,
 };
 
@@ -138,9 +138,9 @@ function wonByConvoy(world: World, c: Convoy): number | undefined {
 /** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. Between two teams, whoever has lost does. */
 function endConvoy(world: World): void {
   const [c] = world.convoys;
-  if (world.held || world.endTimer !== null) return;
+  if (world.decided || world.endTimer !== null) return;
   const stays = whoStays(world, c);
-  if (stays !== undefined && world.sidesLeft().includes(stays)) holdFor(world, stays);
+  if (stays !== undefined && world.sidesLeft().includes(stays)) decideFor(world, stays);
 }
 
 /** The side that stays now that the convoy is done with, or undefined while it isn't: between two teams the one that won, else those who were after it. */

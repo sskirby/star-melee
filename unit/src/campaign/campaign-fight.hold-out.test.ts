@@ -40,7 +40,7 @@ test('a fight that is decided just before the time is up is not one that was hel
   run(w, 0.1);
   assert.equal(holdText(w), '', 'and the clock is gone');
   playOut(w);
-  assert.deepEqual([w.over, w.held, w.winner], [true, false, 0]);
+  assert.deepEqual([w.over, w.decided, w.winner], [true, false, 0]);
 });
 
 test('a fight that nobody has to last ends as ever, whoever comes in late', () => {
@@ -49,7 +49,7 @@ test('a fight that nobody has to last ends as ever, whoever comes in late', () =
       [B, C],
     ],
     w = new Fight(calm, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets });
-  assert.deepEqual([w.held, w.late, holdText(w)], [false, [false, false, false, false], '']);
+  assert.deepEqual([w.decided, w.late, holdText(w)], [false, [false, false, false, false], '']);
 });
 
 // ---------------------------------------------------------------- in the campaign

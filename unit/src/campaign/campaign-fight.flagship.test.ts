@@ -157,7 +157,7 @@ test('an escort that was beaten is gone for good, and its shield is not spoken o
 
 test('the escorts that stayed away are back once the shipyard world is lost', () => {
   const { c, all } = escortFought();
-  for (const p of c.state.places) p.held = false;
+  for (const p of c.state.places) p.ours = false;
   assert.deepEqual(c.escorts, all.slice(1));
 });
 
@@ -326,7 +326,7 @@ test('in the next fight the rebel ship that is left has the seat', () => {
 
 test('there are no rebels while the Dominion has their world', () => {
   const { again } = attackedAgain();
-  for (const p of again.state.places) p.held = false;
+  for (const p of again.state.places) p.ours = false;
   assert.deepEqual(again.rebels, []);
 });
 

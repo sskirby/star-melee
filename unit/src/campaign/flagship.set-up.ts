@@ -32,7 +32,7 @@ export function inFinalFight() {
 /** A campaign just before the final fight, with a fleet of so many, that holds these worlds. */
 export function beforeFinalFight(held: string[], fleet = 3) {
   const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
-  for (const p of c.state.places) p.held = held.includes(p.kind);
+  for (const p of c.state.places) p.ours = held.includes(p.kind);
   c.state.fleet = Array.from({ length: fleet }, () => ({
     id: 'concord_explorer',
     crew: byId('concord_explorer').crew,

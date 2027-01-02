@@ -839,7 +839,7 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     for (const a of [...w.solidAsteroids(), ...structures(w)]) {
-      if (a.kind === 'asteroid' && a.held) continue; // on a claw: it bumps into nothing
+      if (a.kind === 'asteroid' && a.carried) continue; // on a claw: it bumps into nothing
       const t = this.timeToHit(a);
       if (t === null) continue;
       if (a.kind === 'asteroid' && bites(w, s, a)) continue; // (it does us good)
@@ -1092,7 +1092,7 @@ export class AIPilot {
       soonest = this.isFighting(this.visibleEnemy()) ? FETCH_TIME_FIGHTING : ROCK_TIME;
     for (const a of w.solidAsteroids()) {
       const time = Math.max(0, w.arena.distance(s, a) - s.r - a.r) / speed;
-      if (a.held || time > soonest) continue;
+      if (a.carried || time > soonest) continue;
       const meet = { x: a.x, y: a.y };
       w.arena.shift(meet, a.vx * time, a.vy * time);
       if (!w.clearOfSolidBodies(meet, s.r + ROCK_ROOM)) continue;
@@ -1120,7 +1120,7 @@ export class AIPilot {
   private whereToFetch(p: PowerUp): Point | null {
     const w = this.world,
       s = this.ship;
-    if (p.held || !this.wantsPowerUp(p.what)) return null;
+    if (p.carried || !this.wantsPowerUp(p.what)) return null;
     const speed = fetchSpeed(s);
     let meet: Point = p,
       time = 0;

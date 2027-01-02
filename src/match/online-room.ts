@@ -52,10 +52,10 @@ export interface OnlineRoom extends SeatingRoom {
   readonly sameAgain: boolean;
   readonly paused: boolean;
   readonly theirAway: boolean;
-  readonly awaited: 'gone' | 'back' | null;
+  readonly awaited: 'lost' | 'back' | null;
   readonly restoring: boolean;
   readonly waiting: boolean;
-  readonly gone: boolean;
+  readonly isOver: boolean;
   readonly closed: boolean;
   hostTicks: FightTicks | null;
   ahead: {

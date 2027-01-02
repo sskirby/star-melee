@@ -124,7 +124,7 @@ class FightUsage {
     return new Set(
       this.game
         .people()
-        .filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.lost)),
+        .filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.covered)),
     );
   }
 

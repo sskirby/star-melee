@@ -573,7 +573,7 @@ for (const way of WAYS) {
           tell(m);
           wait(100); // (a spectator may draw the picker a moment later)
           sentOnlySense(way, was, sent);
-          if (!g.online || g.parted) {
+          if (!g.online || g.stranded) {
             assert.ok(LEAVES[way].includes(m.type), `${m.type} ended the game`);
             return;
           }

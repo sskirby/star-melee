@@ -38,8 +38,8 @@ export class ScreenKeys {
   readonly stopWaiting = heldAct('stopWaiting');
   readonly carryOn = act(() => this.g.online?.gauntlet.carryOn());
   readonly waitForNext = act(() => this.g.waitForNext());
-  readonly rejoin = act(() => this.g.rejoinParted());
-  readonly leaveParted = act(() => this.g.leaveParted());
+  readonly rejoin = act(() => this.g.rejoinStranded());
+  readonly leaveStranded = act(() => this.g.leaveStranded());
   readonly watchReplay = act(() => this.g.rewatch.watch());
   readonly watchHighlights = act(() => this.g.rewatch.watchHighlights());
   readonly skipHighlights = act(() => this.g.rewatch.skip());
@@ -157,13 +157,13 @@ export class ScreenKeys {
   private get screen(): KeyUse[] {
     const { g } = this,
       { current, rewatch } = g,
-      choosing = current && g.choosing && !g.parted ? current : null;
+      choosing = current && g.choosing && !g.stranded ? current : null;
     return [
       // (Before the keys of controls.json, which may be the same: the buttons of a replay and of the campaign's map name these.)
       ...(rewatch.replay ? this.inReplay : []),
       ...(choosing?.keysFirst ? choosing.choosingUses() : []),
-      ...(g.parted && !rewatch.replay ? this.onceParted : []), // (in a replay, Esc goes back to the result first)
-      ...(g.enterCarriesOn && !g.parted && !g.waitMenu
+      ...(g.stranded && !rewatch.replay ? this.onceStranded : []), // (in a replay, Esc goes back to the result first)
+      ...(g.enterCarriesOn && !g.stranded && !g.waitMenu
         ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.dialogGrace > 0 }]
         : []),
       ...this.escape,
@@ -249,20 +249,20 @@ export class ScreenKeys {
   }
 
   /** The other side is gone: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
-  private get onceParted(): KeyUse[] {
+  private get onceStranded(): KeyUse[] {
     const tooSoon = this.g.dialogGrace > 0;
     return [
       { key: 'Enter', act: this.goOnOnceParted, tooSoon },
-      { key: 'Escape', act: this.leaveParted, tooSoon },
+      { key: 'Escape', act: this.leaveStranded, tooSoon },
     ];
   }
 
   /** What Enter does once the other side has gone: carry on, wait for the next, go back to the room or leave. */
   private get goOnOnceParted(): Act {
-    const { online, parted } = this.g;
+    const { online, stranded } = this.g;
     if (online?.gauntlet.mayCarryOn) return this.carryOn;
     if (online?.waiting) return this.waitForNext;
-    return parted?.rejoin ? this.rejoin : this.leaveParted;
+    return stranded?.rejoin ? this.rejoin : this.leaveStranded;
   }
 
   /** Esc, where neither a replay's end nor the other side's leaving comes first. */

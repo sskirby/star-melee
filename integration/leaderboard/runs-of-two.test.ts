@@ -654,9 +654,9 @@ test("a run that is only held doesn't count as sent", async () => {
 
 test("a held run has player 2's name after another tab deleted the runs", async () => {
   const p = await heldWithBen(),
-    { sent: secrets, held } = p.game.gauntlet.leaderboard;
+    { sent: secrets, kept } = p.game.gauntlet.leaderboard;
   secrets.write([]);
-  held.write([]);
+  kept.write([]);
   p.game.setMyName('Sean');
   p.game.coop.send();
   await settled(p);

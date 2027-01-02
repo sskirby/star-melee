@@ -12,7 +12,7 @@ import { makeRng } from '../../maths/util.ts';
 import { isExposed, isWhole } from '../world/bodies.ts';
 import type { EveryField, Mine } from '../world/entities.ts';
 import type { Minefield } from '../world/plans.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { placeInOrbit } from './launch.ts';
@@ -117,7 +117,7 @@ function blowUp(world: World, m: Mine): void {
   m.alive = false;
   world.emit({ type: 'explosion', x, y, size: blast, color, debris: true, what: 'mine' });
   // (With the projectiles of the step, so that two ships in the same blast both feel it.)
-  afterTurns(world, () => hurtByBlast(world, m));
+  onceAllHaveActed(world, () => hurtByBlast(world, m));
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
   lightMinesNear(world, m);
 }

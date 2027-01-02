@@ -171,7 +171,7 @@ for (const stopped of [0, 1]) {
     const c = modded({ crew: 1 }, {}, { holds: true }),
       [p] = c.state.places;
     winFight(c, stopped);
-    assert.equal(!!p.held, stopped > 0);
+    assert.equal(!!p.ours, stopped > 0);
   });
 }
 

@@ -174,10 +174,10 @@ for (const [who, by] of [
 test('rocks on its chain are for its new side', () => {
   const w = fight(),
     claw = clawOf(w, w.ships[2]),
-    rock = { alive: true, held: { by: claw.id, side: 1, x: 0, y: 0 } };
+    rock = { alive: true, carried: { by: claw.id, side: 1, x: 0, y: 0 } };
   w.asteroids.push(rock as unknown as Fight['asteroids'][number]);
   turned(w);
-  assert.equal(rock.held.side, 0);
+  assert.equal(rock.carried.side, 0);
 });
 
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {

@@ -6,7 +6,7 @@ import { hypot } from '../../maths/trig.ts';
 import type { Point } from '../space/motion.ts';
 import { hullId, isCloaked } from '../world/bodies.ts';
 import type { Asteroid, Projectile, Ship, Target } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { evades } from '../ship/hull.ts';
@@ -65,7 +65,7 @@ function showArc(world: World, s: Ship, from: Point, to: Point, ab: BeamSpec): v
 /** What an arc does to what it leapt to. */
 function strikeByArc(world: World, s: Ship, hit: Target | Asteroid | Projectile, ab: BeamSpec, dmg: number): void {
   const { x, y } = hit;
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     if (hit.kind === 'projectile') shootDown(world, hit, x, y);
     else if (hit.kind === 'drone') {
       if (hit.alive) destroyDrone(world, hit);
@@ -93,7 +93,7 @@ export function* arcs(
       nd = Infinity;
     const pool: (Target | Asteroid | Projectile)[] = [
       ...world.hostileTargets(s),
-      ...world.solidAsteroids().filter((a) => a.held?.side !== s.side),
+      ...world.solidAsteroids().filter((a) => a.carried?.side !== s.side),
       ...hostileProjectiles(world, s),
     ];
     for (const t of pool) {

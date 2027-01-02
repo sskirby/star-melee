@@ -285,7 +285,7 @@ test('a sleeping phone is waited for longer than a silent player', async () => {
   const r = await phoneAsleep();
   const { awaySeconds, connectTimeoutSeconds } = r.host.config.net;
   r.pass(connectTimeoutSeconds);
-  assert.ok(!r.host.parted);
+  assert.ok(!r.host.stranded);
   assert.ok(r.host.online!.givesUpIn! > awaySeconds - connectTimeoutSeconds - 2, `${r.host.online!.givesUpIn}`);
 });
 
@@ -294,7 +294,7 @@ test('a phone that wakes does not take the others for gone, and is then given th
   const { connectTimeoutSeconds } = r.host.config.net;
   r.pass(connectTimeoutSeconds);
   wakesAfter(r.guest, connectTimeoutSeconds);
-  assert.ok(!r.guest.parted);
+  assert.ok(!r.guest.stranded);
   r.guestLink.loses = () => false;
   r.guest.hide(false);
   r.pass(2);

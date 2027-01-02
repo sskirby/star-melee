@@ -55,7 +55,7 @@ export interface CentralBody extends Moving {
 export type SolidBody = CentralBody | Well;
 
 /**
- * A new thing with every one of its fields named, also those it doesn't have yet (`held: undefined`), so that all things of a kind have
+ * A new thing with every one of its fields named, also those it doesn't have yet (`carried: undefined`), so that all things of a kind have
  * the same fields in the same order for as long as they live. The JavaScript engine then knows where each field is, and doesn't have to
  * look it up. For the same reason, clear a field with `= undefined`, not `delete`.
  */
@@ -66,7 +66,7 @@ export interface Asteroid extends Body {
   hp: number;
   maxHp: number;
   /** Hanging on to a claw (src/sim/claw/cargo.ts). */
-  held?: Hold;
+  carried?: Carried;
   /**
    * How much of an asteroid is there, 0 to 1: a new asteroid grows
    * in, and a shower asteroid shrinks away once it has wrapped and is out of sight.
@@ -570,7 +570,7 @@ export interface Hazard extends Point {
 }
 
 /** An asteroid or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
-export interface Hold {
+export interface Carried {
   by: number;
   side: number;
   x: number;
@@ -592,7 +592,7 @@ export interface PowerUp extends Moving {
   duration: number;
   alive: boolean;
   /** Hanging on to a claw (src/sim/claw/cargo.ts). */
-  held?: Hold;
+  carried?: Carried;
   /** Somebody sent it (src/fight-setup/ark-help.ts): it is none of those that come by themselves, and doesn't keep them away. */
   sent?: boolean;
 }

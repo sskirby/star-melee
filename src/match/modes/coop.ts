@@ -442,7 +442,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   choose(i: number, index: number): void {
     const { game, run } = this,
       { online } = game;
-    if (game.state !== 'between' || !run || index >= run.choices(i) || game.parted) return;
+    if (game.state !== 'between' || !run || index >= run.choices(i) || game.stranded) return;
     if (online && i !== online.me) return;
     this.choice[i] = index;
     if (online) {

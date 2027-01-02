@@ -132,11 +132,11 @@ interface TaskTold {
 
 /** How the goal stands, for whoever is on side `own` with the ships `here` (TaskTold). '' once it is decided. */
 export const goalText = (world: World, own: number | null, here: readonly number[]): string =>
-  world.held || world.endTimer !== null ? '' : (toldOf(world)?.stands(world, own, here) ?? '');
+  world.decided || world.endTimer !== null ? '' : (toldOf(world)?.stands(world, own, here) ?? '');
 
 /** Why the fight ended as it did, if it was the goal that decided it. */
 export const goalResult = (world: World): string | null =>
-  world.held && world.winner !== null ? (toldOf(world)?.result(world, world.winner) ?? null) : null;
+  world.decided && world.winner !== null ? (toldOf(world)?.result(world, world.winner) ?? null) : null;
 
 function toldOf(world: World): TaskTold | null {
   const kind = taskKindOf(world);

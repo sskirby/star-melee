@@ -71,7 +71,7 @@ test('a destroyed transport is gone from the scene, its bar is freed, and nothin
   damageTransport(w, t, 999);
   play(k, 3);
   assert.deepEqual([k.renderer.views.has(t.id), freed], [false, 1]);
-  assert.ok(w.held);
+  assert.ok(w.decided);
   assert.ok(k.renderer.scene.children.length <= before + 3);
 });
 

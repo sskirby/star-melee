@@ -73,7 +73,7 @@ test('the first wreck that is towed in decides nothing, and the next one drifts 
   const w = fight(TUG),
     [first] = w.wrecks;
   towIn(w, 1);
-  assert.deepEqual([w.held, w.towed, w.wrecks.length], [false, [1], 1]);
+  assert.deepEqual([w.decided, w.towed, w.wrecks.length], [false, [1], 1]);
   assert.notEqual(w.wrecks[0].id, first.id);
 });
 
@@ -81,7 +81,7 @@ test('a wreck for each team is no win for either', () => {
   const w = fight(TUG);
   towIn(w, 0);
   towIn(w, 1);
-  assert.equal(w.held, false);
+  assert.equal(w.decided, false);
 });
 
 for (const side of [0, 1])
@@ -147,7 +147,7 @@ for (const attackers of [0, 1]) {
       stopOne(w);
       letThrough(w);
     }
-    assert.equal(w.held, false);
+    assert.equal(w.decided, false);
     stopOne(w);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, attackers]);
@@ -159,7 +159,7 @@ for (const attackers of [0, 1]) {
       letThrough(w);
       stopOne(w);
     }
-    assert.equal(w.held, false);
+    assert.equal(w.decided, false);
     letThrough(w);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, 1 - attackers]);
@@ -192,7 +192,7 @@ for (const attackers of [0, 1]) {
     const w = fight({ kind: 'tow', attackers });
     burn(w);
     towIn(w, 1 - attackers);
-    assert.equal(w.held, false);
+    assert.equal(w.decided, false);
     towIn(w, 1 - attackers);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, 1 - attackers]);
@@ -202,7 +202,7 @@ for (const attackers of [0, 1]) {
     const w = fight({ kind: 'tow', attackers });
     burn(w);
     towIn(w, 1 - attackers);
-    assert.equal(w.held, false);
+    assert.equal(w.decided, false);
     burn(w);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, attackers]);

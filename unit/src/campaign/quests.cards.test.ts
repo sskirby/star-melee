@@ -132,14 +132,14 @@ test('only cards that say so make fights odd', () => {
 
 test("a kept campaign that holds on to a quest until a turn that can't be is refused", () => {
   const { q, parse } = holding();
-  q.held = -1;
+  q.keepUntil = -1;
   assert.equal(parse(), null);
 });
 
 test('once a quest was held on to, the next step has nothing to hold, and can be seen to', () => {
   const { c, q, parse } = heldOn();
   assert.ok(parse());
-  assert.deepEqual([q.held, questsHere(c)], [undefined, [q]]);
+  assert.deepEqual([q.keepUntil, questsHere(c)], [undefined, [q]]);
 });
 
 test('the step after holding on has turns of its own', () => {
@@ -153,6 +153,6 @@ test('a kept campaign that holds on at a step with nothing to hold is refused', 
   const { c, q, parse } = heldOn();
   c.endTurn();
   c.endTurn();
-  q.held = 3;
+  q.keepUntil = 3;
   assert.equal(parse(), null);
 });

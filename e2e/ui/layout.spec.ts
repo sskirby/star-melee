@@ -1130,7 +1130,7 @@ for (const device of ['computer', 'touch'] as const)
         window.setOut(7);
         const { state } = g.campaign.run!;
         Object.assign(state, { metal: 999, crew: 999, turn: 40 });
-        for (const p of state.places) p.held = true; // (which bring something every turn)
+        for (const p of state.places) p.ours = true; // (which bring something every turn)
       });
     /** How high the bar over the map is, at each of these alarms. */
     const barHeights = (page: Page, alarms: number[]) =>
@@ -1580,12 +1580,12 @@ for (const device of ['computer', 'touch'] as const)
     const loseTheOther = (page: Page) =>
       page.evaluate(() => {
         const g = window.starMelee;
-        Object.assign(g.online!, { absent: true });
+        Object.assign(g.online!, { guestLost: true });
         g.render();
       });
     const findTheOther = (page: Page) =>
       page.evaluate(() => {
-        Object.assign(window.starMelee.online!, { absent: false });
+        Object.assign(window.starMelee.online!, { guestLost: false });
       });
     const lookAtLostInPause = async (page: Page, who: string) => {
       await loseTheOther(page);
@@ -1829,7 +1829,7 @@ for (const device of ['computer', 'touch'] as const)
           .replace('{ship}', longest.name)
           .replace('{other}', longest.name)
           .replace('{killer}', longest.name);
-        g.parted = { reason: 'The other player left the game. The room is closed.' };
+        g.stranded = { reason: 'The other player left the game. The room is closed.' };
         g.render();
       });
     /** The sound is off, and the key that turns it on has the longest name. */

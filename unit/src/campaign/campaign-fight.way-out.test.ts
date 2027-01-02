@@ -101,7 +101,7 @@ function leftMine() {
 
 test('the ark falls back from a fight that was left', () => {
   const { c, p, from } = leftMine();
-  assert.deepEqual([c.state.ark, p.held], [from, false]);
+  assert.deepEqual([c.state.ark, p.ours], [from, false]);
 });
 
 test('ships that left a fight keep the crew they had', () => {

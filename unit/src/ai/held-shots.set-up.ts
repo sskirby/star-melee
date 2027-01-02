@@ -44,7 +44,7 @@ export function whirlingRock(degreesOff: number): Setup {
       returning: true,
       spun: true,
     });
-    rock.held = { by: w.projectiles[0].id, side: s.side, x: 30, y: 0 };
+    rock.carried = { by: w.projectiles[0].id, side: s.side, x: 30, y: 0 };
     const speed = 120 * toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond),
       off = toRadians(degrees(degreesOff));
     Object.assign(rock, { vx: -speed * sin(off), vy: speed * cos(off) });

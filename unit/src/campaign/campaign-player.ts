@@ -173,7 +173,7 @@ function goalOf(c: Campaign, ready: boolean): Hex {
 function placesWorthTaking(c: Campaign, crew: number): Hex[] {
   return c.state.places.filter(
     (p) =>
-      !p.held && !c.kindOf(p).gate /* which bring nothing */ && c.isNoticed(p) && (crew > 25 || !p.guards[0].length),
+      !p.ours && !c.kindOf(p).gate /* which bring nothing */ && c.isNoticed(p) && (crew > 25 || !p.guards[0].length),
   );
 }
 

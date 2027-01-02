@@ -6,7 +6,7 @@ import type { Ability, Input, Slot } from '../../config/types.ts';
 import { degrees, normAngle, times, toRadians, turnIn, turned } from '../../maths/angles.ts';
 import { drain, rampUp } from '../../maths/curves.ts';
 import type { Ship } from '../world/entities.ts';
-import { afterTurns, newTurns, settle } from '../world/turns.ts';
+import { onceAllHaveActed, newTurns, settle } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { burnEngine, flyOn, statMultiplier } from '../ship/engine.ts';
 import { EMPTY_INPUT, TRAIL_STEP } from '../ship/new-ship.ts';
@@ -212,7 +212,7 @@ function letGoOfKey(world: World, s: Ship, slot: Slot, input: Keys, pressing: Ke
 
 /** What waited for the ship's own shot is used after it. (Unless a hit destroys the ship or shuts it down first.) */
 function useAfterShot(world: World, s: Ship, slot: Slot, pressed: boolean): void {
-  afterTurns(
+  onceAllHaveActed(
     world,
     () => {
       if (s.alive && s.status.shutdown <= 0) useAbility(world, s, slot, pressed);

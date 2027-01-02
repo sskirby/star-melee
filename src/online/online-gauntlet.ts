@@ -36,7 +36,7 @@ export class OnlineGauntlet {
   /** Whoever flies the ships of this page's fight but its player, by ship. */
   private pilots: AIPilot[] = [];
   /** Alone: how the other player went. */
-  private goneFor = '';
+  private whyAlone = '';
   /** What both took, each time there was something to pick: offers, and ways. */
   taken: [number, number][] = [];
   /** How many of those there were as the last fight began. */
@@ -75,7 +75,7 @@ export class OnlineGauntlet {
    */
   get mayCarryOn(): boolean {
     return (
-      this.inRun && (!!this.game.parted || (!this.covered && (!!this.session.absence || this.session.longStalled)))
+      this.inRun && (!!this.game.stranded || (!this.covered && (!!this.session.lostGuest || this.session.longStalled)))
     );
   }
 
@@ -125,7 +125,7 @@ export class OnlineGauntlet {
   flyComputers(hostTicks: HostTicks, run: CoopRun): void {
     this.pilots = pilotsApart(hostTicks.world, run.start);
     hostTicks.autopilot = (p) => this.pilots[p].update();
-    if (this.covered) hostTicks.leave(1);
+    if (this.covered) hostTicks.cover(1);
   }
 
   /** Host: this fight is over, on our screen. The others are told how it ended (the guest's world could be a hair off). */
@@ -158,10 +158,10 @@ export class OnlineGauntlet {
       this.flyAlone();
       return;
     }
-    const back = this.session.absence ? undefined : this.session.unseenReturn;
-    if (!this.session.absence) this.session.waitForReturn(); // (they had only gone quiet)
+    const back = this.session.lostGuest ? undefined : this.session.unseenReturn;
+    if (!this.session.lostGuest) this.session.waitForReturn(); // (they had only gone quiet)
     this.setCovered(true);
-    this.session.broadcast({ type: 'absent', absent: false, covered: true });
+    this.session.broadcast({ type: 'lost', lost: false, covered: true });
     this.session.pace.goOn();
     if (hostTicks) this.flyOnInFight(hostTicks);
     g.waitMenu = false;
@@ -172,7 +172,7 @@ export class OnlineGauntlet {
 
   /** Host: the computer takes the guest's ship in the fight that is on, which goes on if it stood still. */
   private flyOnInFight(hostTicks: HostTicks): void {
-    hostTicks.leave(1);
+    hostTicks.cover(1);
     if (hostTicks.countdown) hostTicks.pauseFor(0); // (so that it counts down first, for those who watch too)
     if (hostTicks.paused) hostTicks.request = 'resume';
   }
@@ -183,7 +183,7 @@ export class OnlineGauntlet {
     this.session.close();
     g.lobby.cancel();
     g.coop.forgetKeys(); // (new pilots take over, maybe in the middle of a fight)
-    this.goneFor = g.parted?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
+    this.whyAlone = g.stranded?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
     this.alone = true;
     this.waitForNobody();
     this.setCovered(true);
@@ -200,7 +200,7 @@ export class OnlineGauntlet {
     session.away = [false, false];
     session.pace.goOn();
     session.resumed = g.waitMenu = false;
-    g.parted = null;
+    g.stranded = null;
   }
 
   /** The fight that is on goes on, with pilots of this page's own. */
@@ -246,10 +246,10 @@ export class OnlineGauntlet {
   fightOver(run: CoopRun): void {
     if (!this.covered || this.session.watching) return;
     if (!run.over) this.coverPick();
-    else if (this.alone) this.game.stayBehind(this.goneFor);
+    else if (this.alone) this.game.stayBehind(this.whyAlone);
     else
-      this.session.guestLeft(
-        this.session.seat?.goneFor || `${this.session.opponent} lost the connection and did not come back.`,
+      this.session.freeTheSeat(
+        this.session.seat?.whyQuit || `${this.session.opponent} lost the connection and did not come back.`,
       );
   }
 
@@ -267,7 +267,7 @@ export class OnlineGauntlet {
     const { me } = this.session,
       run = this.run!;
     if (
-      (this.session.gone && !this.alone) ||
+      (this.session.isOver && !this.alone) ||
       this.session.watching ||
       !run.settle(me, run.picked[me] === index ? null : index)
     )
@@ -331,8 +331,8 @@ export class OnlineGauntlet {
 
   /** Host: the name, if they gave one, of the guest who is there and flew this run to its end, not a computer in their place. */
   get guestName(): string {
-    const { me, gone, absence, names } = this.session;
-    return me === 0 && !this.covered && !gone && !absence ? names[1] : '';
+    const { me, isOver, lostGuest, names } = this.session;
+    return me === 0 && !this.covered && !isOver && !lostGuest ? names[1] : '';
   }
 
   /** Host: the finished run goes to the leaderboard with this secret, which the guest gets too. Does their page say that it has it? */

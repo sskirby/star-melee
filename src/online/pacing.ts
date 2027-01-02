@@ -58,9 +58,9 @@ export class Pacing {
   /** Those of the seconds asleep that we have yet to make up for: the host played on, so a guest or spectator plays them at once. */
   #missed = 0;
   /** Guest: seconds since we last stood still for longer than we catch up on by ourselves (OWED_SECONDS)... */
-  #sinceHeldUp = Infinity;
+  #sinceStall = Infinity;
   /** ...and whether it was the first time in a while, and is still to be made up for (takeUpSlack). */
-  #heldUp = false;
+  #stalled = false;
   /** How much faster than time (or slower: below 0) we play for the moment (dropOwed, takeUpSlack). */
   #hurry = 0;
   /** Guest: the fewest ticks it had in hand in each of the last seconds. */
@@ -83,8 +83,8 @@ export class Pacing {
     this.#hurry = this.#missed = this.asleep = 0;
     this.#owed = nothingOwed();
     this.#spares = [];
-    this.#sinceHeldUp = Infinity;
-    this.#heldUp = false;
+    this.#sinceStall = Infinity;
+    this.#stalled = false;
   }
 
   /** The wait for the other side is over. */
@@ -118,12 +118,12 @@ export class Pacing {
   /** Whether we stand still for longer than we catch up on by ourselves, or have lately: #heldUp. */
   #noteHoldUps(dt: number, asleep: number): void {
     if (Math.max(this.stalled, asleep + dt) >= OWED_SECONDS) {
-      if (this.#sinceHeldUp > CALM_SECONDS) this.#heldUp = true;
-      else if (this.#sinceHeldUp > 1) this.#heldUp = false; // (sooner, it is still the same one)
-      this.#sinceHeldUp = 0;
+      if (this.#sinceStall > CALM_SECONDS) this.#stalled = true;
+      else if (this.#sinceStall > 1) this.#stalled = false; // (sooner, it is still the same one)
+      this.#sinceStall = 0;
     } else {
-      this.#sinceHeldUp += dt;
-      if (this.#sinceHeldUp > SPARE_SECONDS) this.#heldUp = false;
+      this.#sinceStall += dt;
+      if (this.#sinceStall > SPARE_SECONDS) this.#stalled = false;
     }
   }
 
@@ -216,7 +216,7 @@ export class Pacing {
     const { spare, seconds, frames } = this.#owed,
       slip = this.#spares.length ? spare - Math.max(...this.#spares) : 0;
     // (On a slow screen it goes up and down by as much as a frame.)
-    if (this.#heldUp && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
+    if (this.#stalled && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
       this.#missed = Math.min(slip * step, MISSED_SECONDS);
       this.#hiccup = true;
       return;

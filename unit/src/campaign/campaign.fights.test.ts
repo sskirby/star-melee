@@ -209,7 +209,7 @@ test('a fight that is won gives what the place has, and the ships keep the crew 
     lost: ['iron_swarm'],
   });
   assert.deepEqual(c.state.fleet, [{ id: 'chrome_raider', crew: 4, wins: 1 }]);
-  assert.ok(c.state.places[0].held);
+  assert.ok(c.state.places[0].ours);
   assert.throws(() => endFight(c, { ours: [1], theirs: [0] }), /no fight/);
 });
 
@@ -219,7 +219,7 @@ test('after a fight that is not won the ark falls back, and the guards who are l
   c.act(0);
   endFight(c, { ours: [0, 0], theirs: [3, 0] });
   assert.deepEqual([c.state.ark, c.state.fleet, c.state.over], [from, [], null]);
-  assert.ok(!c.state.places[0].held);
+  assert.ok(!c.state.places[0].ours);
   assert.equal(c.state.places[0].guards[0].length, 1);
   c.endTurn();
   arkAt(c, c.state.places[0]);
@@ -230,7 +230,7 @@ test('if both sides are gone nobody guards the place any more', () => {
   const c = there({ places: [guarded()] });
   c.act(0);
   endFight(c, { ours: [0, 0], theirs: [0, 0] });
-  assert.ok(!c.state.places[0].held);
+  assert.ok(!c.state.places[0].ours);
   c.endTurn();
   arkAt(c, c.state.places[0]);
   assert.deepEqual(c.act(0), { metal: 7, crew: 0, blueprints: [], lost: [] });

@@ -567,8 +567,8 @@ test('a guest who was still there after all hears that the host stopped waiting,
   tickUntil(r.host, () => r.host.online!.mayStopWaiting, 'the host may stop waiting');
   r.host.online!.stopWaiting();
   r.settle();
-  assertStarts(r.guest.parted!.reason, 'The host stopped waiting for you. Join again with the same code');
-  assert.equal(r.guest.parted!.keepInvite, true);
+  assertStarts(r.guest.stranded!.reason, 'The host stopped waiting for you. Join again with the same code');
+  assert.equal(r.guest.stranded!.keepInvite, true);
 });
 
 /** A duel with a spectator is over, and the guest has left. */
@@ -607,7 +607,7 @@ const LEFT_GAME = 'Your opponent left the game.';
 test("a result stays on screen when the other player leaves, and the host's room is open again", async () => {
   const { r } = await leftAtResult();
   assert.deepEqual(
-    [r.host.state, r.host.parted, r.host.online!.waiting],
+    [r.host.state, r.host.stranded, r.host.online!.waiting],
     ['over', { reason: LEFT_GAME, keepInvite: undefined }, true],
   );
 });
@@ -620,7 +620,7 @@ test('a spectator reads the result on too when a player leaves, without a word o
 
 test('a host still reading a result when someone joins goes on reading', async () => {
   const { r, next, watcher } = await joinedAtResult();
-  assert.deepEqual([r.host.state, r.host.parted, next.state], ['over', null, 'menu']);
+  assert.deepEqual([r.host.state, r.host.stranded, next.state], ['over', null, 'menu']);
   assert.equal(watcher.online!.waiting, false);
 });
 
@@ -639,7 +639,7 @@ test('a host and the next guest play once the host is back in the picker', async
 
 test('the guest and spectators read the result on when the host leaves', async () => {
   const { next, watcher, host } = await hostLeftAtResult();
-  assert.deepEqual([next.state, next.parted], ['over', { reason: LEFT_GAME, keepInvite: undefined }]);
+  assert.deepEqual([next.state, next.stranded], ['over', { reason: LEFT_GAME, keepInvite: undefined }]);
   assert.equal(watcher.state, 'over');
   assert.ok(host.closed);
 });
@@ -673,7 +673,7 @@ for (const [how, hangUp] of [
     hangUp(r);
     r.settle();
     assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [0]]);
-    assert.ok(r.guest.parted);
+    assert.ok(r.guest.stranded);
   });
 }
 

@@ -90,7 +90,7 @@ function keepOrbits(world: World, was: number): void {
     p.vx *= faster;
     p.vy *= faster;
     const lowest = body.r + ABOVE * p.r;
-    if (p.held || arena.distance(body, p) >= lowest) continue;
+    if (p.carried || arena.distance(body, p) >= lowest) continue;
     arena.placeFrom(p, body, arena.bearing(body, p), lowest);
     Object.assign(p, orbitVelocity(world, p));
   }

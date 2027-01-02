@@ -102,7 +102,7 @@ export class RoomLink implements Channel {
   kept = false;
   /** Guest: back in it. */
   back = false;
-  holdSeat(token = this.token): BrokerState {
+  keepSeat(token = this.token): BrokerState {
     const state = this.freeSeat();
     this.token = token;
     this.seatFree = false;

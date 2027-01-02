@@ -57,8 +57,8 @@ export interface QuestState extends Call {
   signal?: Hex;
   readings?: Reading[];
   tried?: Hex[];
-  /** The turn in which it has been held on to for long enough. */
-  held?: number;
+  /** The turn until which what was found has to be kept. */
+  keepUntil?: number;
 }
 
 /** How many hexes away a signal comes from, as heard from this hex. */
@@ -98,13 +98,13 @@ export const handsFull = (c: Campaign): boolean => questsOf(c).length >= c.rules
 export const questsHere = (c: Campaign): QuestState[] =>
   questsOf(c).filter((q) => hasSpot(q) && !stepOf(c, q).go && sameHex(q.at, c.state.ark));
 /** Is there a hex on the map where it goes on? Not while a ship is away for it, while it is only a matter of time, or while nobody knows where. */
-export const hasSpot = (q: QuestState): boolean => !q.lent && q.held === undefined && !q.signal;
+export const hasSpot = (q: QuestState): boolean => !q.lent && q.keepUntil === undefined && !q.signal;
 
 /** What to look at on the map for a quest: the hex where it goes on, also while a ship is away for it, or the ark, for what is aboard. For a signal, the nearest hex that it could come from. */
 export function lookAt(c: Campaign, q: QuestState): Hex {
   const { ark } = c.state;
   if (q.signal) return couldBe(c, q).sort((a, b) => hexDistance(a, ark) - hexDistance(b, ark))[0];
-  return q.held === undefined ? q.at : ark;
+  return q.keepUntil === undefined ? q.at : ark;
 }
 
 /** Does one of the quests make fights odd? */
@@ -118,9 +118,9 @@ export function oddityOf(c: Campaign): CampaignOddity | null {
   return shuffled(oddities, makeRng((seed ^ ODD_SEED) >>> 0))[(fight ? fights - 1 : fights) % oddities.length];
 }
 
-/** Could a quest weaken this place: can it be held, and does it still have guards? */
+/** Could a quest weaken this place: can it be taken, and does it still have guards? */
 const canWeaken = (c: Campaign, p: Place): boolean =>
-  !p.held && !p.weak && c.kindOf(p).options.some((o, i) => o.holds && p.guards[i].length > 0);
+  !p.ours && !p.weak && c.kindOf(p).options.some((o, i) => o.holds && p.guards[i].length > 0);
 
 /** The place that a quest can weaken: the nearest there is. */
 function targetOf(c: Campaign): Place | undefined {
@@ -232,7 +232,7 @@ export function takeOn(c: Campaign, call: Call, { row, col }: Hex): void {
 function begin(c: Campaign, q: QuestState): void {
   const { go, track, fight, hold } = stepOf(c, q);
   if (hold) {
-    q.held = c.state.turn + hold;
+    q.keepUntil = c.state.turn + hold;
     q.until += hold; // (the steps after it have the time that was left)
   }
   if (go) {
@@ -351,7 +351,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
 /** Forget what was only for the step that is done. */
 function finishStep(q: QuestState): void {
   delete q.guards;
-  delete q.held;
+  delete q.keepUntil;
   delete q.won;
   if (q.signal) q.at = q.signal; // (what comes next is where it was found)
   delete q.signal;
@@ -443,7 +443,7 @@ export function nextTurn(c: Campaign): Outcome | null {
     .map((q): Outcome | null => {
       if (!questsOf(c).includes(q)) return null; // (called off by what another has brought)
       if (q.lent) return turn < q.lent.back ? null : endLoan(c, q);
-      if (q.held !== undefined && turn >= q.held) return advance(c, q) ?? onToNext(q);
+      if (q.keepUntil !== undefined && turn >= q.keepUntil) return advance(c, q) ?? onToNext(q);
       return turn > q.until ? { ...nothing(), quests: [fail(c, q)] } : null;
     })
     .reduce(both, null);
@@ -488,7 +488,7 @@ function sendAfter(c: Campaign, q: QuestState): string | undefined {
     kind: kind.id,
     name,
     guards,
-    held: false,
+    ours: false,
     after: q.id,
     goal: { ...state.ark },
   });
@@ -633,8 +633,8 @@ function questFits(q: QuestState, list: readonly CampaignQuest[], is: Checks): b
     shipIds(q.guards ?? []) &&
     (q.crew === undefined || (amount(q.crew) && q.crew > 0)) &&
     !!step.fight === !!q.guards &&
-    !!step.hold === (q.held !== undefined) &&
-    (q.held === undefined || count(q.held)) &&
+    !!step.hold === (q.keepUntil !== undefined) &&
+    (q.keepUntil === undefined || count(q.keepUntil)) &&
     (step.track ? signalFits(q, is) : !q.signal && !q.readings && !q.tried) &&
     roundsFit(q, step, is) &&
     (!q.lent || (!!step.lend && shipFits(q.lent, is) && count(q.lent.back)))

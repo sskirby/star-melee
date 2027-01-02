@@ -18,8 +18,8 @@ export function convoyWonBy(world: World): number | undefined {
 /** How many seconds there are still to last, or null if that is not what the fight is about, or it is over. */
 export const secondsToHold = ({
   holdOut,
-  held,
+  decided,
   time,
   endTimer,
-}: Pick<World, 'holdOut' | 'held' | 'time' | 'endTimer'>): number | null =>
-  !holdOut || held || endTimer !== null ? null : Math.max(0, holdOut.seconds - time);
+}: Pick<World, 'holdOut' | 'decided' | 'time' | 'endTimer'>): number | null =>
+  !holdOut || decided || endTimer !== null ? null : Math.max(0, holdOut.seconds - time);

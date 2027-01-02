@@ -17,7 +17,7 @@ test('no pilot goes after a power-up that hangs on a claw', () => {
   Object.assign(t, { x: s.x + 200, y: s.y + 150 });
   const fetching = () => new AIPilot(w, t).powerUpToFetch();
   assert.ok(fetching(), 'loose, it is worth having');
-  p.held = { by: claw.id, side: s.side, x: 0, y: 0 };
+  p.carried = { by: claw.id, side: s.side, x: 0, y: 0 };
   assert.equal(fetching(), null);
 });
 

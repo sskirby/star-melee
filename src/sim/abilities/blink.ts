@@ -4,7 +4,7 @@ import type { BlinkAbility } from '../../config/types.ts';
 import { Ray } from '../space/ray.ts';
 import { hullId, isLoose } from '../world/bodies.ts';
 import type { Asteroid, Projectile, Ship, Target } from '../world/entities.ts';
-import { afterTurns, withAttacks } from '../world/turns.ts';
+import { onceAllHaveActed, withAttacks } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { shootDown } from '../projectile/hits.ts';
@@ -49,7 +49,7 @@ function dive(world: World, s: Ship, ab: BlinkAbility, path: Ray, distance: numb
     // (Of a flagship, what it comes to first.)
     if (isHullMetSooner(met, t, entry)) continue;
     const { x: hx, y: hy } = path.pointAt(entry);
-    afterTurns(world, () => {
+    onceAllHaveActed(world, () => {
       if (t.kind === 'projectile') shootDown(world, t, hx, hy);
       else if (t.kind === 'asteroid') damageAsteroid(world, t, ab.pathDamage);
       else world.damage(t, ab.pathDamage, { at: { x: hx, y: hy }, from: s });

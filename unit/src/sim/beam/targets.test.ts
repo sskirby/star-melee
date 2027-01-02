@@ -200,7 +200,7 @@ for (const [what, mine] of [
   test(`point-defense lasers ${what}`, () => {
     const { w, s, t } = underFire([]);
     const [asteroid] = asteroidsAt(w, s, [[150, 0]]);
-    asteroid.held = { side: (mine ? s : t).side } as Asteroid['held'];
+    asteroid.carried = { side: (mine ? s : t).side } as Asteroid['carried'];
     assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), mine ? [] : [asteroid]);
   });
 }

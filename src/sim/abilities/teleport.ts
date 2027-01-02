@@ -4,7 +4,7 @@ import type { Color, ImprobabilityAbility, Slot, TeleportAbility } from '../../c
 import type { Radians } from '../../maths/angles.ts';
 import type { Point } from '../space/motion.ts';
 import type { Ship, Zone } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { endSalvos } from '../ship/status.ts';
 import { enemyToSeek } from '../ship/targets.ts';
@@ -34,7 +34,7 @@ function land(
   by: TeleportAbility | ImprobabilityAbility,
   { open = true }: { open?: boolean } = {},
 ): void {
-  afterTurns(world, () => {
+  onceAllHaveActed(world, () => {
     const { x: fromX, y: fromY } = s;
     if (by.type === 'teleport' && by.wayBack > 0 && open) openWayBack(world, s, s, by);
     teleportTo(s, to);

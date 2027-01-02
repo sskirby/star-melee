@@ -15,7 +15,7 @@ import {
 } from './sent-run.ts';
 import { BALANCE, RELEASE } from '../browser/release.ts';
 import { firstKept } from './day.ts';
-import { HeldRuns } from './held-runs.ts';
+import { KeptRuns } from './kept-runs.ts';
 import { namesIn, SentRuns, type SecretOfRun } from './sent-runs.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 import { sameRun, UnsentRuns, type Over, type UnsentRun } from './unsent-runs.ts';
@@ -152,7 +152,7 @@ export class Leaderboard {
   private onScreen: SentRun | null = null;
   readonly unsent = new UnsentRuns();
   /** Finished with no name to send them under. */
-  readonly held = new HeldRuns();
+  readonly kept = new KeptRuns();
   /** The runs sent from this browser, those that haven't arrived too. */
   readonly sent = new SentRuns();
   deleting: Deleting = null;
@@ -385,13 +385,13 @@ export class Leaderboard {
   }
 
   /** Keep a run that there is no name to send under. `partner`: as for `send`. */
-  hold(run: SentRun, partner?: string): void {
-    this.held.add(run, partner);
+  keep(run: SentRun, partner?: string): void {
+    this.kept.add(run, partner);
   }
 
   /** What was held is now to be sent under this name, with the other unsent runs. Was there any? */
   private unhold(name: string): boolean {
-    const held = this.held.take();
+    const held = this.kept.take();
     for (const { run, at, partner } of held) {
       if (partner) this.sent.secretOf(run, partner); // (which has their name from now on)
       this.unsent.add(run, name, at); // (at: from when it may be too old)
@@ -400,7 +400,7 @@ export class Leaderboard {
   }
 
   /** The player has given a name, and is done typing it: send what waited for one. */
-  sendHeld(name: string): void {
+  sendKept(name: string): void {
     if (name && this.unhold(name)) this.soon(); // (with none, the waits between tries stay as they are)
   }
 
@@ -494,7 +494,7 @@ export class Leaderboard {
     this.tell(false);
     this.someDeleted = true;
     this.unsent.write([]);
-    this.held.write([]);
+    this.kept.write([]);
     this.changed();
     const secrets = this.sent.read().map((s) => s.secret); // (not those of runs that are sent from now on)
     await Promise.all(this.underWay.values()); // (one that arrives after its deletion would stay)

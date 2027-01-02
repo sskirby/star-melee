@@ -126,7 +126,7 @@ test('an asteroid hits when and where the forecast said', () => {
 /** What takes an asteroid off the list of those that will hit. */
 const OFF_COURSE: Record<string, (a: Asteroid) => void> = {
   'knocked off its course': (a) => Object.assign(a, { vx: a.vx - a.vy * 0.5, vy: a.vy + a.vx * 0.5 }),
-  'on a claw': (a) => Object.assign(a, { held: { side: 0 } }),
+  'on a claw': (a) => Object.assign(a, { carried: { side: 0 } }),
   shot: (a) => Object.assign(a, { alive: false }),
 };
 
@@ -198,7 +198,7 @@ test('with all of our ships lost it is lost too', () => {
   const w = fight({ change: NO_ASTEROIDS });
   destroy(w, w.ships[0]);
   until(w, () => w.over);
-  assert.deepEqual([w.winner, w.held], [-1, false]);
+  assert.deepEqual([w.winner, w.decided], [-1, false]);
 });
 
 const heavyShower = () => fight({ theme: shower(config, 'high', 4, 3) });
@@ -272,7 +272,7 @@ test('destroyed in the very step that the time is up, it is lost', () => {
   asteroidAt(w, spec.radius + 25);
   w.time = 60 - w.dt / 2;
   w.step();
-  assert.deepEqual([w.wards.length, w.held, wardLost(w)], [0, false, true]);
+  assert.deepEqual([w.wards.length, w.decided, wardLost(w)], [0, false, true]);
 });
 
 /** Eight steps in which an asteroid has been sent at the ship at each. */

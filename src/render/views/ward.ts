@@ -240,7 +240,7 @@ export class WardView implements EntityView<Ward> {
 
   /** The ring closes as the jump drive powers up. */
   private closeRing(world: World): void {
-    const done = world.held || !world.holdOut ? 1 : clamp01(world.time / world.holdOut.seconds);
+    const done = world.decided || !world.holdOut ? 1 : clamp01(world.time / world.holdOut.seconds);
     this.ring.geometry.setDrawRange(0, Math.round(RING.pieces * done) * 6);
   }
 

@@ -1,4 +1,4 @@
-// What each kind of task answers about its fights (src/sim/missions/tasks.ts has them all), and how a fight is held once one is over with.
+// What each kind of task answers about its fights (src/sim/missions/tasks.ts has them all), and how a fight is decided once one is over with.
 
 import type { World } from '../world/world.ts';
 import { SIZE } from '../gates/gates.ts';
@@ -14,19 +14,19 @@ export interface Task {
   wonBy(world: World): number | undefined;
   /** Can it not be done any more, whoever is left? (Without this: that never happens, or ends the fight by itself.) */
   hasFailed?(world: World): boolean;
-  /** One step of it: once its time has come, hold the fight (`holdFor`), or open a way out. (Without this, it does so in its own turn.) */
+  /** One step of it: once its time has come, decide the fight (`decideFor`), or open a way out. (Without this, it does so in its own turn.) */
   advance?(world: World): void;
 }
 
-/** The fight is held for this side, as it has done its task or there is nothing left to do: its ships stay, and nothing destroys them any more. */
-export function holdFor(world: World, side: number): void {
+/** The fight is decided for this side, as it has done its task or there is nothing left to do: its ships stay, and nothing destroys them any more. */
+export function decideFor(world: World, side: number): void {
   world.safeSide = side;
   sendOthersOff(world, side);
 }
 
-/** The fight is held as it is, with only this side's ships still there: the others fly off, each through a gate that closes behind it. */
+/** The fight is decided as it is, with only this side's ships still there: the others fly off, each through a gate that closes behind it. */
 export function sendOthersOff(world: World, side: number): void {
-  world.held = true;
+  world.decided = true;
   for (const s of world.ships) {
     if (!s.alive || s.side === side) continue;
     s.alive = false;

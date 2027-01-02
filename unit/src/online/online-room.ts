@@ -162,7 +162,7 @@ export async function backAgain(r: Room, files: TweakFiles = {}, name = ''): Pro
   const guest = await browser(files);
   guest.myName = name;
   r.rejoin(guest);
-  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.lostGuest === null, 'the guest has the match');
   r.settle();
   return guest;
 }
@@ -184,7 +184,7 @@ export function standsStill(
   { waiting = false, keepInvite }: { waiting?: boolean; keepInvite?: boolean } = {},
 ) {
   assert.deepEqual(
-    [g.state, g.parted, g.left, g.online!.waiting, g.online!.closed],
+    [g.state, g.stranded, g.left, g.online!.waiting, g.online!.closed],
     ['stopped', { reason, keepInvite }, null, waiting, !waiting],
   );
   assert.ok(g.world, 'the fight is still there');

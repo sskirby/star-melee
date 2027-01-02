@@ -15,7 +15,7 @@ export function collide(world: World): void {
     solid = world.solidBodies();
   for (const body of solid) thingsHitSolidBody(world, body, ships);
   shipsBump(world, ships);
-  const asteroids = world.solidAsteroids().filter((a) => !a.held); // (what a claw carries bumps into nothing)
+  const asteroids = world.solidAsteroids().filter((a) => !a.carried); // (what a claw carries bumps into nothing)
   asteroidsBump(world, ships, asteroids);
   dronesBump(world, asteroids);
   structuresBump(world, ships, asteroids);

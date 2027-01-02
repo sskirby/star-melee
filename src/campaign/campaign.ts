@@ -121,7 +121,7 @@ export interface Place extends Hex {
   /** The ships (ids) that guard each of its options. */
   guards: string[][];
   /** The ark's people hold it. */
-  held: boolean;
+  ours: boolean;
   /** The ark has been there, so the player knows what it gives. */
   visited?: boolean;
   /** Where it is headed, if it is ships that go about. */
@@ -517,11 +517,11 @@ export class Campaign {
   }
   /** The ark holds a place that hears ships wherever they go. */
   private get hears(): boolean {
-    return this.state.places.some((p) => p.held && this.kindOf(p).hears);
+    return this.state.places.some((p) => p.ours && this.kindOf(p).hears);
   }
   /** Does the player know what a place gives? Only once the ark has been there: finding out is what exploring is for. */
   isKnown(place: Place): boolean {
-    return !!place.visited || place.held || sameHex(place, this.state.ark);
+    return !!place.visited || place.ours || sameHex(place, this.state.ark);
   }
   /** What the ark can do, with all that makes it better. */
   get ark(): Required<NonNullable<ArkModLevel['adds']>> {
@@ -853,7 +853,7 @@ export class Campaign {
       here = this.placeAt(ark);
     if (hole) return { to: hole, through: 'hole' };
     const gate =
-      here?.held && this.kindOf(here).gate ? places.find((p) => p !== here && this.kindOf(p).gate) : undefined;
+      here?.ours && this.kindOf(here).gate ? places.find((p) => p !== here && this.kindOf(p).gate) : undefined;
     return gate ? { to: gate, through: 'gate' } : null;
   }
 
@@ -939,7 +939,7 @@ export class Campaign {
   /** The place that the ark is on, while there is still something to do there. */
   get here(): Place | undefined {
     const place = this.placeAt(this.state.ark);
-    return place?.held ? undefined : place;
+    return place?.ours ? undefined : place;
   }
 
   /** What the ark can do where it is now. */
@@ -1057,7 +1057,7 @@ export class Campaign {
       this.remove(place);
       return both(saved, came)!;
     }
-    place.held = true;
+    place.ours = true;
     return both(both(saved, came), freed(this, place))!;
   }
 
@@ -1209,12 +1209,12 @@ export class Campaign {
   weakens(place: Place): boolean {
     return weakensFlagship(this.kindOf(place));
   }
-  /** What the places held change in the fight against it. */
+  /** What the places that are ours change in the fight against it. */
   get changes(): NonNullable<CampaignPlace['finalFight']>[] {
-    return this.state.places.flatMap((p) => (p.held ? (this.kindOf(p).finalFight ?? []) : []));
+    return this.state.places.flatMap((p) => (p.ours ? (this.kindOf(p).finalFight ?? []) : []));
   }
 
-  /** Who flies with the flagship now (ids): without those that the places held keep away. */
+  /** Who flies with the flagship now (ids): without those that the places that are ours keep away. */
   get escorts(): string[] {
     const { escorts } = this.state;
     return escorts.slice(0, Math.max(0, escorts.length - this.changes.reduce((n, c) => n + (c.fewerEscorts ?? 0), 0)));
@@ -1234,11 +1234,11 @@ export class Campaign {
     return Array.from({ length: REBELS }, (_, i) => drawn[i % drawn.length].id);
   }
 
-  /** The flagship as it is now, weaker for every place held that keeps it strong. */
+  /** The flagship as it is now, weaker for every place of ours that kept it strong. */
   get flagship(): FittedShip {
     const { name, ship, fit, multiply } = this.rules.flagship,
       of = this.shipOf(ship) ?? cheapest(this.ships);
-    const weaker = this.state.places.flatMap((p) => (p.held ? (this.kindOf(p).weakens ?? []) : []));
+    const weaker = this.state.places.flatMap((p) => (p.ours ? (this.kindOf(p).weakens ?? []) : []));
     const huge = {
       ...of,
       name,
@@ -1739,7 +1739,7 @@ export class Campaign {
 
   /** Raiders take back a place, and stay to guard it. */
   retake(place: Place, raiders: Place): void {
-    place.held = false;
+    place.ours = false;
     const option = this.kindOf(place).options.findIndex((o) => o.holds && o.guards);
     if (option >= 0) {
       place.guards[option] = raiders.guards[fightOf(raiders)];
@@ -1750,15 +1750,15 @@ export class Campaign {
 
   // -------------------------------------------------------------- turns
 
-  /** What comes in each turn: from the ark itself, and from the places that are held. Nothing while it lies low: no word of it gets out, and nobody finds it. */
+  /** What comes in each turn: from the ark itself, and from the places that are ours. Nothing while it lies low: no word of it gets out, and nobody finds it. */
   get income(): Required<CampaignGoods> {
     if (this.calms) return { metal: 0, crew: 0 };
     const { metal } = this.ark,
       { crew } = this.rules.ark.eachTurn,
-      held = this.state.places.filter((p) => p.held).map((p) => this.kindOf(p).eachTurn ?? {});
+      ours = this.state.places.filter((p) => p.ours).map((p) => this.kindOf(p).eachTurn ?? {});
     return {
-      metal: held.reduce((sum, g) => sum + (g.metal ?? 0), metal),
-      crew: held.reduce((sum, g) => sum + (g.crew ?? 0), crew),
+      metal: ours.reduce((sum, g) => sum + (g.metal ?? 0), metal),
+      crew: ours.reduce((sum, g) => sum + (g.crew ?? 0), crew),
     };
   }
 
@@ -1948,7 +1948,7 @@ function rollPlaces(
         col: at.col,
         kind: kind.id,
         name: names[i % names.length],
-        held: false,
+        ours: false,
         guards: guardsFor(kind, at.along, rules, ships, rng),
       });
       for (const h of spots) h.room = Math.min(h.room, hexDistance(h, at)); // (kept up to date, as working it out anew for each place is slow)
@@ -2042,7 +2042,7 @@ function readState(
   upgrades: readonly GauntletUpgrade[],
 ): CampaignState | null {
   try {
-    const s = withFights(JSON.parse(text ?? 'null'));
+    const s = withOurs(withFights(JSON.parse(text ?? 'null')));
     return fits(s, rules, ships, upgrades) ? s : null;
   } catch {
     return null;
@@ -2058,6 +2058,26 @@ function withFights(kept: CampaignState | WithBattles): CampaignState {
   if (!kept || !('battle' in kept)) return kept;
   const { battle, battles, ...others } = kept;
   return { ...others, fight: battle, fights: battles };
+}
+
+/** What older releases kept of a place and of a quest, under another name: whether it is ours, and until which turn to keep hold of what was found. */
+type WithHeldPlace = Omit<Place, 'ours'> & { held: boolean };
+type WithHeldQuest = Omit<QuestState, 'keepUntil'> & { held: number };
+
+/** A campaign kept by any release, with its places and quests under the names of now. */
+function withOurs(kept: CampaignState): CampaignState {
+  if (!kept) return kept;
+  const placeOfNow = (p: Place | WithHeldPlace): Place => {
+    if (!('held' in p)) return p;
+    const { held, ...others } = p;
+    return { ...others, ours: held };
+  };
+  const questOfNow = (q: QuestState | WithHeldQuest): QuestState => {
+    if (!('held' in q)) return q;
+    const { held, ...others } = q;
+    return { ...others, keepUntil: held };
+  };
+  return { ...kept, places: kept.places.map(placeOfNow), ...(kept.quests && { quests: kept.quests.map(questOfNow) }) };
 }
 
 /** In a campaign kept by a release that didn't keep track of where the ark has been, it has at least been where it is. */
@@ -2262,7 +2282,7 @@ function placeFits(p: Place, quests: readonly QuestState[], rules: CampaignConfi
   return (
     onMap(p) &&
     typeof p.name === 'string' &&
-    typeof p.held === 'boolean' &&
+    typeof p.ours === 'boolean' &&
     [undefined, true, false].includes(p.visited) &&
     options?.length === p.guards.length &&
     p.guards.every(shipIds) &&
@@ -2286,7 +2306,7 @@ function fightFits(s: CampaignState, cause: Cause, rules: CampaignConfig): boole
     return fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p).moves && fightOf(p) >= 0);
   const here = s.places.find((p) => sameHex(p, s.ark)),
     guards = here?.guards[cause.option] ?? [];
-  if (!here || here.held || !guards.length) return false;
+  if (!here || here.ours || !guards.length) return false;
   return fleet || (guards.length === 1 && isTrial(kind(here), cause.option));
 }
 /** The same for the fight of this quest (id). */

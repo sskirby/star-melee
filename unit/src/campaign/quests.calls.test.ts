@@ -89,7 +89,7 @@ for (const [what, comes, id, over, change] of [
     'trojan-freighter',
     {},
     (c: Campaign) => {
-      for (const p of c.state.places) p.held = p.kind !== 'call';
+      for (const p of c.state.places) p.ours = p.kind !== 'call';
     },
   ],
   [
@@ -168,7 +168,7 @@ const callAt = ({ row, col }: Hex, quest: Call) => ({
   kind: 'call',
   name: '',
   guards: [[]],
-  held: false,
+  ours: false,
   quest,
 });
 
@@ -242,7 +242,7 @@ test('what somebody calls for is another quest once the player has done without 
   assert.deepEqual(heard(trojan), trojan);
   assert.notDeepEqual(
     heard(trojan, (c) => {
-      c.placeAt(target)!.held = true;
+      c.placeAt(target)!.ours = true;
     }),
     trojan,
   );
@@ -305,7 +305,7 @@ function farAndNear(c: Campaign) {
   const [a, b] = otherPlaces(c),
     { row, col } = callOf(c);
   Object.assign(a, { row, col: col + 6 });
-  Object.assign(b, { row, col: col + 2, held: false });
+  Object.assign(b, { row, col: col + 2, ours: false });
   return [a, b];
 }
 

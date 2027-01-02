@@ -6,7 +6,7 @@ import { TRANSFORMING_HULL } from '../../config/hull-names.ts';
 import type { Ability, AbilityType, Slot } from '../../config/types.ts';
 import { countActive, isLoose, isOwn } from '../world/bodies.ts';
 import type { Body, Ship } from '../world/entities.ts';
-import { afterTurns } from '../world/turns.ts';
+import { onceAllHaveActed } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { hasEnergyFor, paysWhileCharging, refuse } from '../ship/energy.ts';
 import { runOut } from '../projectile/projectile.ts';
@@ -128,7 +128,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   const use = () => {
     doAbility(world, s, aims, slot, ab, mult);
   };
-  if (changesShip(ab) && ab.type !== 'improbability') afterTurns(world, use);
+  if (changesShip(ab) && ab.type !== 'improbability') onceAllHaveActed(world, use);
   else use();
   return true;
 }
@@ -221,7 +221,7 @@ export function release(world: World, s: Ship, slot: Slot): void {
   if (ab?.type === 'projectile' && endsOnRelease(ab)) {
     // (They burst, or open what they carry, even if they are shot down in the same step.)
     const out = world.projectiles.filter((p) => isLoose(p) && isOwn(p, s, ab));
-    afterTurns(world, () => {
+    onceAllHaveActed(world, () => {
       for (const p of out) runOut(world, p);
     });
   }

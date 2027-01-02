@@ -254,7 +254,7 @@ async function patrolsInSight() {
 async function raided() {
   const s = await patrolsInSight(),
     { c, mine, other } = s;
-  Object.assign(mine, { held: true, guards: [[]] });
+  Object.assign(mine, { ours: true, guards: [[]] });
   Object.assign(other, { raid: true, goal: { row: mine.row, col: mine.col } });
   return { ...s, n: turnsOf(c, other) };
 }
@@ -455,7 +455,7 @@ test('only the first ship of the fleet fights for a listening post, without help
 test('winning a listening post holds it, uncovers what lies around it and leaves the rest of the fleet', async () => {
   const { p, c, post } = await postWon();
   p.assertSays('fight-news', 'What lies around here is on the map now.');
-  assert.ok(post.held);
+  assert.ok(post.ours);
   assert.equal(c.state.fleet.length, 3);
 });
 
@@ -467,7 +467,7 @@ test('a post that the ark holds says what it hears', async () => {
 
 test('against more than one ship there is no duel, once raiders took a post back', async () => {
   const { p, post } = await postHeld();
-  Object.assign(post, { held: false, guards: [['iron_swarm', 'iron_swarm']] });
+  Object.assign(post, { ours: false, guards: [['iron_swarm', 'iron_swarm']] });
   p.game.render();
   p.assertNeverSays('hex-info', 'A duel');
 });
@@ -476,7 +476,7 @@ test('a duel for a place that neither ship comes home from has still won it, and
   const { p, post } = await atAPost();
   duel(p);
   p.destroy(0, 1);
-  assert.ok(post.held);
+  assert.ok(post.ours);
   p.assertStarts('over', 'Neither came home2 ships left.');
 });
 
@@ -628,6 +628,6 @@ test('a place in two storms says so once', async () => {
 test("a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don't meet", async () => {
   const { c } = await campaign(),
     colony = placeOf(c, 'colony');
-  colony.held = true;
+  colony.ours = true;
   assert.deepEqual(factOf(c, colony), { text: '+2 metal', tone: 'ours' });
 });

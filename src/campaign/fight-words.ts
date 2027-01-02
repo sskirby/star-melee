@@ -38,7 +38,7 @@ const TO_DO: Readonly<Record<TaskKind, (world: World, here: readonly number[]) =
     return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   },
   wreck: (world, here) => (world.wrecks.length && world.endTimer === null ? tugText(world, world.wrecks[0], here) : ''),
-  convoy: ({ convoys: [convoy], held, endTimer }) => (held || endTimer !== null ? '' : convoyText(convoy)),
+  convoy: ({ convoys: [convoy], decided, endTimer }) => (decided || endTimer !== null ? '' : convoyText(convoy)),
   holdOut: (world) => {
     const left = secondsToHold(world);
     return left === null || (left === 0 && world.holdOut!.exit) ? '' : `Hold out: ${Math.ceil(left)} s`;

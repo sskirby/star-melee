@@ -107,7 +107,7 @@ function winnerOf({ winner, ward }: World): Who {
 
 /** (Once the task is done, it is the ships of the others that were sent off.) */
 const ownShipsGotAway = (world: World): boolean =>
-  !world.held && world.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
+  !world.decided && world.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
 
 function taskResultOf(world: World): TaskResult {
   const kind = taskKindOf(world);
@@ -116,10 +116,10 @@ function taskResultOf(world: World): TaskResult {
 
 /** What became of each kind of task, or null if the fight was decided without it. */
 const TASK_RESULTS: Readonly<Record<TaskKind, (world: World) => TaskResult | null>> = {
-  ward: (world) => (world.held || wardLost(world) ? { kind: 'ward', safe: world.held } : null),
+  ward: (world) => (world.decided || wardLost(world) ? { kind: 'ward', safe: world.decided } : null),
   wreck: ({ towedBy }) => (towedBy === null ? null : { kind: 'wreck', to: whoGotIt(towedBy) }),
-  convoy: ({ convoys: [{ caught }], held }) => ({ kind: 'convoy', stopped: caught, over: held }),
-  holdOut: ({ held }) => (held ? { kind: 'lasted' } : null),
+  convoy: ({ convoys: [{ caught }], decided }) => ({ kind: 'convoy', stopped: caught, over: decided }),
+  holdOut: ({ decided }) => (decided ? { kind: 'lasted' } : null),
 };
 
 /** Who a wreck went to, by `World.towedBy`. */

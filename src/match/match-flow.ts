@@ -222,10 +222,10 @@ export abstract class MatchFlow {
   howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
   abstract online: OnlineRoom | null;
-  /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `parted`. The dialog takes no focus then either. */
+  /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `stranded`. The dialog takes no focus then either. */
   dialogGrace = 0;
   /** Online, the other side is gone (`reason`) but the fight, or its result, stays on screen until the player moves on. */
-  parted: ({ reason: string } & Leaving) | null = null;
+  stranded: ({ reason: string } & Leaving) | null = null;
   /** Online, while the match stands still: Esc has opened the box to leave from. */
   waitMenu = false;
   /** The highlighted pause-menu button: 0 Resume, 1 Quit to menu (or Leave online game). */
@@ -866,7 +866,7 @@ export abstract class MatchFlow {
   showMenu() {
     if (this.state !== 'menu') for (const p of this.picks) p.filter = ''; // back from a fight: every ship is listed again
     this.endTracking('quit');
-    this.parted = null;
+    this.stranded = null;
     this.waitMenu = false;
     this.enter(null);
     // Online, only this player goes back to the picker: the other may be ready already, and still is.
@@ -1452,10 +1452,10 @@ export abstract class MatchFlow {
     this.lastFight = 'duel'; // (the same for everyone, also for a host who was waiting for this one)
     const session = this.online!;
     session.meleeNext = false;
-    const reading = this.state === 'over' && !!this.parted;
-    if (reading) this.parted = null;
+    const reading = this.state === 'over' && !!this.stranded;
+    if (reading) this.stranded = null;
     session.begin();
-    if (session.gone) return; // they have left already
+    if (session.isOver) return; // they have left already
     // A host still reading the last result goes on with that: it says that someone is in the picker.
     if (reading) {
       session.sendPick();
@@ -1541,7 +1541,7 @@ export abstract class MatchFlow {
     this.endTracking('quit');
     this.notify(null);
     if (!may.keepInvite) this.dropInvite();
-    this.parted = { reason, keepInvite: may.keepInvite, ...may };
+    this.stranded = { reason, keepInvite: may.keepInvite, ...may };
     this.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, as above
     this.hold = null;
     this.waitMenu = false;
@@ -1556,18 +1556,18 @@ export abstract class MatchFlow {
   /** Host, still looking at the last match: nobody can join any more. Tell the spectators, and say so. */
   roomLost(why: string): void {
     this.online?.close();
-    if (this.parted) this.parted.reason += ` ${why}`;
+    if (this.stranded) this.stranded.reason += ` ${why}`;
     this.render();
   }
 
   /** Leave online play; from what was left on screen when the other side went, the invite stays if it still leads there. */
-  leaveParted(): void {
-    this.leaveOnline({ keepInvite: this.parted?.keepInvite });
+  leaveStranded(): void {
+    this.leaveOnline({ keepInvite: this.stranded?.keepInvite });
   }
 
   /** From what was left on screen: wait for the host, who has to reload, and join them again. */
-  rejoinParted(): void {
-    const { reason, keepInvite, rejoin } = this.parted!;
+  rejoinStranded(): void {
+    const { reason, keepInvite, rejoin } = this.stranded!;
     this.leaveOnline({ reason, keepInvite, rejoin });
   }
 

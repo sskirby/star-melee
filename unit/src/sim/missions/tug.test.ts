@@ -188,7 +188,7 @@ function through(side: number) {
 for (const side of [0, 1]) {
   test(`the wreck is side ${side}'s once it goes through its gate, whoever tows it`, () => {
     const w = through(side);
-    assert.deepEqual([w.towedBy, w.wrecks.length, w.held], [side, 0, true]);
+    assert.deepEqual([w.towedBy, w.wrecks.length, w.decided], [side, 0, true]);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, side]);
   });

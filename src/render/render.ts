@@ -53,7 +53,7 @@ import { MARK_REACH } from './fx/ship-mark.ts';
 import {
   follow,
   followWorld,
-  heldBy,
+  followedBy,
   isCrowd,
   maxViewHeight,
   OwnView,
@@ -551,7 +551,7 @@ export class Renderer {
     this.own.update(
       {
         all: this.everyone,
-        own: this.followed === null ? undefined : heldBy(world, this.followed),
+        own: this.followed === null ? undefined : followedBy(world, this.followed),
         crowd: isCrowd(world),
       },
       this.arena,

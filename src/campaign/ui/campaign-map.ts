@@ -732,7 +732,7 @@ export class MapPainter {
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { campaign: c } = this.view!,
       { x, hex: s } = spot;
-    if (place.held) ring(g, spot, 0.74, OURS, 2);
+    if (place.ours) ring(g, spot, 0.74, OURS, 2);
     shadow(g, spot, 0.5);
     if (sameHex(place, c.state.ark)) g.globalAlpha = 0.55; // the ark is over it
     this.paintLook(g, place, spot);
@@ -748,7 +748,7 @@ export class MapPainter {
       g,
       place.name,
       { x, y: spot.y + s * 0.82 },
-      { size: s * 0.3, color: place.held ? OURS : INK, within: s * 1.75 },
+      { size: s * 0.3, color: place.ours ? OURS : INK, within: s * 1.75 },
     );
   }
 

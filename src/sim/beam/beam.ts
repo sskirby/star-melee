@@ -22,7 +22,7 @@ import type {
   Target,
   Transport,
 } from '../world/entities.ts';
-import { afterTurns, isNew, together } from '../world/turns.ts';
+import { onceAllHaveActed, isNew, together } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
 import { bankCourse, hardnessOf } from '../ship/gear.ts';
@@ -208,7 +208,8 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     met.add(id);
     // (A held beam does no damage between its ticks, but still destroys what it burns up.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
-    if (burnsUp(t) || dmg > 0) afterTurns(world, () => strike(world, s, t, ab, { mult, at: { x: hx, y: hy }, line }));
+    if (burnsUp(t) || dmg > 0)
+      onceAllHaveActed(world, () => strike(world, s, t, ab, { mult, at: { x: hx, y: hy }, line }));
     first ??= t;
     if (!ab.pierces) return { end: h, first };
   }
@@ -303,7 +304,7 @@ function strike(
 
 /** Crew stolen, from a ship it destroys too, comes too late to save the thief from a projectile, beam or bomb in the same step. */
 function stealCrew(world: World, thief: Ship, crew: number, color: string): void {
-  afterTurns(
+  onceAllHaveActed(
     world,
     () => {
       if (!thief.alive || thief.crew >= thief.crewMax) return;
@@ -324,7 +325,7 @@ export function beamHits(world: World, s: { side: number }, ab: BeamSpec, ray: R
   const targets: BeamTarget[] = [
     ...world.solidBodies(),
     ...world.hostileTargets(s),
-    ...world.solidAsteroids().filter((a) => a.held?.side !== s.side),
+    ...world.solidAsteroids().filter((a) => a.carried?.side !== s.side),
     ...hostileProjectiles(world, s),
   ];
   for (const t of targets) {
@@ -365,7 +366,7 @@ export function solidBodyBetween(world: World, from: Point, to: Point): boolean 
 
 /** Whose side this is on: an asteroid's is that of the claw that holds it, if any. */
 export function sideOf(t: Projectile | Target | Asteroid): number | undefined {
-  if (t.kind === 'asteroid') return t.held?.side;
+  if (t.kind === 'asteroid') return t.carried?.side;
   return 'side' in t ? t.side : t.owner.side;
 }
 

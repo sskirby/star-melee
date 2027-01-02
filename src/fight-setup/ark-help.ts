@@ -167,7 +167,7 @@ function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: C
     t: seconds,
     duration: seconds,
     alive: true,
-    held: undefined,
+    carried: undefined,
     sent: true,
   };
   world.add(world.powerUps, crate);

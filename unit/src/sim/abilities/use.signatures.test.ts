@@ -31,7 +31,7 @@ import { advanceDrone } from '../../../../src/sim/drone/drone.ts';
 import { collideWalls } from '../../../../src/sim/field/wall.ts';
 import { openWayBack, TEAR_CLOSES } from '../../../../src/sim/field/tear.ts';
 import { paceOf } from '../../../../src/sim/world/bodies.ts';
-import { afterTurns } from '../../../../src/sim/world/turns.ts';
+import { onceAllHaveActed } from '../../../../src/sim/world/turns.ts';
 import { flyOn } from '../../../../src/sim/ship/engine.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
@@ -1501,7 +1501,7 @@ function chargeInACrowdedStep() {
   });
   w.turns = newTurns(w);
   useAbility(w, s, 'secondary');
-  afterTurns(w, () => runOut(w, crystal)); // (its key is let go in the same step)
+  onceAllHaveActed(w, () => runOut(w, crystal)); // (its key is let go in the same step)
   settle(w.turns);
   w.turns = null;
   return { w, s, t, claw };

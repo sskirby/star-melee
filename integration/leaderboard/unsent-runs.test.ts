@@ -5,7 +5,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { openReleased } from '../support/gauntlet-player.ts';
-import { MAX_HELD } from '../../src/leaderboard/held-runs.ts';
+import { MAX_KEPT } from '../../src/leaderboard/kept-runs.ts';
 import { parseUnsent } from '../../src/leaderboard/unsent-runs.ts';
 import type { SentRun } from '../../src/leaderboard/sent-run.ts';
 
@@ -1091,28 +1091,28 @@ test('leaving the settings for the config editor sends a run that waited for a n
  * The next visit after a run was finished with no name, with the service there. (The name may be half of one, the page
  * closed as it was typed.)
  */
-async function nextVisitWithHeldRun() {
+async function nextVisitWithKeptRun() {
   const { p, mine } = await nameless();
   answer = taken;
   return { next: await menu(p.page.localStorage.all()), mine };
 }
 
 test('held runs do not go just because the page opens', async () => {
-  const { next } = await nextVisitWithHeldRun();
+  const { next } = await nextVisitWithKeptRun();
   next.game.gauntlet.leaderboard.resume();
   await pass(1000);
   assert.equal(asked.length, 0);
 });
 
 test('held runs go as the next run starts', async () => {
-  const { next, mine } = await nextVisitWithHeldRun();
+  const { next, mine } = await nextVisitWithKeptRun();
   next.game.startMatch({ seed: 3 });
   await pass(3);
   assert.deepEqual(asked, [[mine.seed, 'Ann']]);
 });
 
 test('held runs go along with a run that is sent', async () => {
-  const { next, mine } = await nextVisitWithHeldRun();
+  const { next, mine } = await nextVisitWithKeptRun();
   await next.game.gauntlet.leaderboard.send(run(99), 'Ann');
   await pass(10);
   assert.deepEqual(
@@ -1182,21 +1182,21 @@ test('a held run that is not too old goes once a name is given', async () => {
 async function holdingTooMany() {
   const p = await menu(saved()),
     { leaderboard } = p.game.gauntlet;
-  for (let seed = 1; seed <= MAX_HELD + 2; seed++) leaderboard.hold(run(seed));
+  for (let seed = 1; seed <= MAX_KEPT + 2; seed++) leaderboard.keep(run(seed));
   return leaderboard;
 }
 
 test('only the newest held runs are kept', async () => {
   assert.deepEqual(
-    (await holdingTooMany()).held.all.map((h) => h.run.seed),
-    Array.from({ length: MAX_HELD }, (_, i) => i + 3),
+    (await holdingTooMany()).kept.all.map((h) => h.run.seed),
+    Array.from({ length: MAX_KEPT }, (_, i) => i + 3),
   );
 });
 
 test('deleting drops the held runs', async () => {
   const leaderboard = await holdingTooMany();
   await leaderboard.deleteSent();
-  assert.deepEqual(leaderboard.held.all, []);
+  assert.deepEqual(leaderboard.kept.all, []);
 });
 
 test('a held run released while others are being sent follows them shortly', async () => {
@@ -1206,7 +1206,7 @@ test('a held run released while others are being sent follows them shortly', asy
   game.gauntlet.leaderboard.unsent.add(run(1), 'Ann');
   game.gauntlet.leaderboard.resume();
   await pass(3);
-  game.gauntlet.leaderboard.hold(run(2));
+  game.gauntlet.leaderboard.keep(run(2));
   game.gauntlet.nameGiven();
   answer = taken;
   reply(taken());

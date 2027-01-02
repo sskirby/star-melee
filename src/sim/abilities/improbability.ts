@@ -7,7 +7,7 @@ import { rollByWeight } from '../../maths/util.ts';
 import { courseOf, speedOf } from '../space/motion.ts';
 import { isLoose } from '../world/bodies.ts';
 import type { Ship } from '../world/entities.ts';
-import { afterTurns, withAttacks } from '../world/turns.ts';
+import { onceAllHaveActed, withAttacks } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { spawnAsteroid } from '../asteroid/supply.ts';
 import { enemyToSeek } from '../ship/targets.ts';
@@ -33,7 +33,7 @@ export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): voi
   if (!turns || (!soon && (kind === 'teleport' || kind === 'tea'))) happen(world, s, ab, kind);
   else
     withAttacks(world, () =>
-      afterTurns(
+      onceAllHaveActed(
         world,
         () => {
           if (s.alive) happen(world, s, ab, kind);
@@ -74,7 +74,7 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improba
       s.energy = s.cfg.energy.max;
   }
   // (A teleport has landed by then: it is shown where the ship is now.)
-  afterTurns(world, () =>
+  onceAllHaveActed(world, () =>
     world.emit({ type: 'improbable', id: s.id, kind, x: (t ?? s).x, y: (t ?? s).y, color: ab.color }),
   );
 }

@@ -6,7 +6,7 @@ import { hypot } from '../../maths/trig.ts';
 import { kick } from '../space/motion.ts';
 import { hullId, isExposed, isLoose, oncePerHull, structures } from '../world/bodies.ts';
 import type { Blast, Body, HitBy, Part, Projectile, Ship } from '../world/entities.ts';
-import { afterTurns, together } from '../world/turns.ts';
+import { onceAllHaveActed, together } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid, destroyAsteroid } from '../asteroid/breaking.ts';
 import { damageShip } from '../ship/hull.ts';
@@ -32,9 +32,9 @@ export function sparesOwnerYet(world: World, p: Projectile): boolean {
 /** A bomb or a flak shell goes off. (Two that do so in the same step both do, though each is in the other's blast.) */
 export function goOff(world: World, p: Projectile): void {
   p.alive = false;
-  if (!p.explode) afterTurns(world, () => burstFlak(world, p));
+  if (!p.explode) onceAllHaveActed(world, () => burstFlak(world, p));
   else if (!p.explode.chain)
-    afterTurns(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
+    onceAllHaveActed(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
   else if (world.turns) startChain(world, p, world.turns);
   else together(world, () => startChain(world, p, world.turns!));
 }

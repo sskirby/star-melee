@@ -254,13 +254,13 @@ test('the ark starts with three slots', () => {
 
 test('a Dominion world that is free opens another slot', () => {
   const { c, world } = worldly();
-  world.held = true;
+  world.ours = true;
   assert.equal(slotsOf(c), 4);
 });
 
 test('no more slots open than there may be', () => {
   const { c, world } = worldly();
-  for (let i = 0; i < 4; i++) c.state.places.push({ ...world, held: true });
+  for (let i = 0; i < 4; i++) c.state.places.push({ ...world, ours: true });
   assert.equal(slotsOf(c), arkMods.slots.most);
 });
 

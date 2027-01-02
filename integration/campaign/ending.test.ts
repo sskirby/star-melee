@@ -43,7 +43,7 @@ test('it says how the ark set off, and how hard it was', async () => {
 test("it counts the Dominion's worlds that are free, and no other places", async () => {
   const { c } = await over(),
     worlds = c.state.places.filter((p) => c.kindOf(p).weakens || c.kindOf(p).finalFight);
-  worlds[0].held = c.state.places.find((p) => c.kindOf(p).look === 'mine')!.held = true;
+  worlds[0].ours = c.state.places.find((p) => c.kindOf(p).look === 'mine')!.ours = true;
   assert.equal(say(c, 'Dominion worlds freed'), `1 of ${worlds.length}`);
 });
 

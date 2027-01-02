@@ -276,7 +276,7 @@ test('there is nothing to bend without asteroids', () => {
 test('an asteroid that a claw has caught is steered no more, so that it flies where it is thrown', () => {
   const w = changing('belt', 'shower'),
     [a] = w.asteroids;
-  a.held = { by: -1, side: 0, x: 0, y: 0 };
+  a.carried = { by: -1, side: 0, x: 0, y: 0 };
   bendAsteroids(w);
   assert.equal(a.bending, undefined);
 });

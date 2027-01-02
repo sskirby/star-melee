@@ -327,7 +327,7 @@ async function meleeOfThree({ hears = true } = {}): Promise<{ r: Room; third: Ro
 test('a melee in which the computer takes over from a player never heard from is not stuck for the others', async () => {
   const { r } = await meleeOfThree({ hears: false });
   play(r, 25);
-  assert.equal(r.host.seating.crowd[2].lost, true);
+  assert.equal(r.host.seating.crowd[2].covered, true);
   assert.deepEqual([steps(r.host), steps(r.guest)], [[], []]);
 });
 

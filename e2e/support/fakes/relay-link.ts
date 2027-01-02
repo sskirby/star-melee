@@ -71,5 +71,5 @@ export const goOnlineOverFake = (page: Page, me: number, code: string) =>
 /** This page's fake link keeps the seat of a player who drops, for them to come back to. */
 export const keepsSeats = (page: Page) =>
   page.evaluate(() => {
-    Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
+    Object.assign(window.__link, { token: 'secret', keepSeat: () => 'back' });
   });

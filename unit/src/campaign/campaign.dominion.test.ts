@@ -100,7 +100,7 @@ for (const [col, what, taken] of [
     const c = galaxy(
         [
           { row: 4, col, goal: taken },
-          { kind: 'mine', row: 4, col: 8, held: true, guards: [[]] },
+          { kind: 'mine', row: 4, col: 8, ours: true, guards: [[]] },
         ],
         { ark: { row: 0, col: 0 }, alarm: 13, trail: taken },
       ),
@@ -494,7 +494,7 @@ test('of two ways as short the ark takes the one without a signal on it', () => 
 // ---------------------------------------------------------------- raiders
 
 /** A mine that the ark holds, with nobody guarding it. (Made anew for each campaign, which may change it.) */
-const heldMine = (col = 8) => ({ kind: 'mine', name: 'Mine', row: 4, col, held: true, guards: [[]] });
+const heldMine = (col = 8) => ({ kind: 'mine', name: 'Mine', row: 4, col, ours: true, guards: [[]] });
 
 /** The alarm is high and the ark holds a mine: raiders set out for it at the end of the second turn from now. */
 function holdingMine() {
@@ -520,11 +520,11 @@ test('raiders take back the place that they set out for, and guard it', () => {
     income = c.income.metal;
   let taken: string[] = [];
   for (let i = 0; i < raid.turns; i++) {
-    assert.ok(held.held);
+    assert.ok(held.ours);
     taken = turnNews(c).taken;
   }
   assert.deepEqual(
-    [taken, held.held, held.guards[0], c.state.places.length, c.income.metal],
+    [taken, held.ours, held.guards[0], c.state.places.length, c.income.metal],
     [['Mine'], false, force, 1, income - 4],
   );
 });
@@ -540,7 +540,7 @@ test('no raiders come before the alarm is high enough', () => {
 });
 
 test('no raiders come for a place that is not held', () => {
-  assert.equal(patrolsAfterATurn(galaxy([{ ...heldMine(6), held: false }], { alarm: 8, turn: 3 })), 0);
+  assert.equal(patrolsAfterATurn(galaxy([{ ...heldMine(6), ours: false }], { alarm: 8, turn: 3 })), 0);
 });
 
 test('no more raiders come for a place that others are on the way to', () => {
@@ -559,7 +559,7 @@ test('an ark that waits at a place with its fleet meets the raiders there', () =
   assert.equal(turnNews(c).caught, true);
   endFight(c, { theirs: [0] });
   assert.deepEqual(
-    c.state.places.map((p) => [p.name, p.held]),
+    c.state.places.map((p) => [p.name, p.ours]),
     [['Mine', true]],
   );
 });
@@ -576,7 +576,7 @@ test('raiders whose place is lost already go about like any patrol', () => {
 
 /** The ark holds two mines, one of them near the flagship, and it is time for raiders. Returns how the turn went. */
 function raidDue(alarm: number, ark?: Hex) {
-  const far = { kind: 'mine', name: 'Far', row: 8, col: 1, held: true, guards: [[]] },
+  const far = { kind: 'mine', name: 'Far', row: 8, col: 1, ours: true, guards: [[]] },
     near = { ...far, name: 'Near', row: 0, col: 9 },
     more = {
       ...raiders,
@@ -612,7 +612,7 @@ test("raiders don't set out from the hex that the ark is on", () => {
 });
 
 test('raiders that have no way to a place are not said to get there', () => {
-  const mine = { kind: 'mine', name: 'Mine', held: true, guards: [[]] },
+  const mine = { kind: 'mine', name: 'Mine', ours: true, guards: [[]] },
     c = galaxy([
       { ...mine, row: 0, col: 0 },
       { ...mine, row: 0, col: 1 },
@@ -623,6 +623,6 @@ test('raiders that have no way to a place are not said to get there', () => {
   assert.deepEqual([turnsOf(c, c.state.places[3]), raidersOf(c, c.state.places[0])], [0, []]);
   c.state.places.splice(3);
   Object.assign(c.state, { alarm: 8, turn: 3 });
-  c.state.places[1].held = c.state.places[2].held = false;
+  c.state.places[1].ours = c.state.places[2].ours = false;
   assert.deepEqual([turnNews(c).raids, c.patrols.length], [[], 1]);
 });

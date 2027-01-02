@@ -199,7 +199,7 @@ async function improbableCargo() {
 /** The cargo only has to be held for one more turn. */
 async function cargoHeld() {
   const s = await improbableCargo();
-  s.cargo.held = s.c.state.turn + 1;
+  s.cargo.keepUntil = s.c.state.turn + 1;
   s.p.game.render();
   return s;
 }
@@ -255,7 +255,7 @@ async function ranIntoAPatrol() {
     { p, c, cargo, patrol, row, col } = s;
   endFight(c, { theirs: [1] });
   Object.assign(c.state, {
-    quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }],
+    quests: [{ ...cargo, step: 0, keepUntil: c.state.turn + 2 }],
     seen: [],
     noticed: [],
     moved: 0,

@@ -27,7 +27,7 @@ test('when its drive is ready it jumps away and the fight is won, also with nobo
     gone: string[] = [];
   w.onEvent = (ev) => gone.push(ev.type);
   assert.match(holdText(w), /^Jump drive ready in 5 s$/);
-  until(w, () => w.held);
+  until(w, () => w.decided);
   w.step();
   assert.deepEqual([w.wards.length, wardLost(w), gone.includes('gate'), holdText(w)], [0, false, true, '']);
   until(w, () => w.over);
@@ -49,7 +49,7 @@ test('if it is destroyed the fight is lost, though our ships are there and the t
   assert.ok(wardLost(w));
   assert.deepEqual(incoming(w), []);
   until(w, () => w.over);
-  assert.deepEqual([w.winner, w.held], [-1, false]);
+  assert.deepEqual([w.winner, w.decided], [-1, false]);
   const { winner, task } = fightResultOf(w);
   assert.deepEqual([winner, task], ['them', { kind: 'ward', safe: false }]);
 });

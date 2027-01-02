@@ -697,7 +697,7 @@ async function thrown(home?: Awaited<ReturnType<typeof klawShip>>) {
 async function whirling() {
   const f = await thrown(),
     { k, r, rock, claw, obj } = f;
-  playUntil(k, () => !!rock.held, 'the rock is caught');
+  playUntil(k, () => !!rock.carried, 'the rock is caught');
   k.tick(1 / 60);
   const clawView = r.views.get(claw.id)!.obj as SolidMesh,
     caught = obj.quaternion.clone(),
@@ -712,14 +712,14 @@ test('a klaw goes out on its chain, which gets longer, and its jaws leave the cr
   assert.deepEqual([home.chain.mesh.visible, home.onCrane()], [false, 0]);
   const { k, rock, claw, chain, onCrane, links } = await thrown(home);
   assert.deepEqual([chain.mesh.visible, onCrane()], [true, 1]);
-  playUntil(k, () => !!rock.held, 'the rock is caught');
+  playUntil(k, () => !!rock.carried, 'the rock is caught');
   assert.ok(chain.mesh.count > links, 'a longer chain');
-  assert.equal(rock.held!.by, claw.id);
+  assert.equal(rock.carried!.by, claw.id);
 });
 
 test('a klaw shuts its jaws on the rock it catches, which tumbled until then', async () => {
   const { k, rock, obj, view, gape, tumbling } = await thrown();
-  playUntil(k, () => !!rock.held, 'the rock is caught');
+  playUntil(k, () => !!rock.carried, 'the rock is caught');
   assert.ok(obj.quaternion.angleTo(tumbling) > 0.02);
   play(k, 11);
   assert.ok(view.open < gape - 0.2, 'shut on the rock');
@@ -765,14 +765,14 @@ test('a rock that is let go and caught again, by a claw that has turned meanwhil
   const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number },
     rock = w.asteroids[0],
     held = { by: claw.id, side: 0, x: 0, y: 0 };
-  rock.held = held;
+  rock.carried = held;
   r.render(w, 0);
-  delete rock.held;
+  delete rock.carried;
   r.render(w, 0);
   const { quaternion } = rockOf(k, rock.id).obj,
     was = quaternion.clone();
   claw.angle += 2;
-  rock.held = held;
+  rock.carried = held;
   r.render(w, 0);
   assert.ok(quaternion.angleTo(was) < 1e-6);
 });
@@ -794,9 +794,9 @@ test('a klaw shuts its jaws on a power-up', async () => {
   const p = spawnPowerUp(w)!;
   put(p, s.x + 450, s.y, { presence: 1 });
   use(w, s, 'secondary');
-  playUntil(k, () => !!p.held, 'the power-up is caught');
+  playUntil(k, () => !!p.carried, 'the power-up is caught');
   play(k, 12);
-  assert.ok(p.held);
+  assert.ok(p.carried);
   near((r.views.get(w.projectiles[0].id) as unknown as { open: number }).open, 0.12, 0.03); // not shut as far as when it comes home empty
 });
 

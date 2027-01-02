@@ -22,7 +22,7 @@ export interface PlayerPick extends Fleet {
   /** Melees: what they call themselves, whether their page is out of sight, and whether they were lost in the middle of the match, so that the computer flies for them. */
   name?: string;
   away?: boolean;
-  lost?: boolean;
+  covered?: boolean;
   /** Online: this player waits for the match to start. (A local one starts at once, for everyone.) */
   ready?: boolean;
   /** How this column's ship list is sorted, and what was typed to filter it. Only this browser's view of it: never sent online. */

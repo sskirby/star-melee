@@ -67,14 +67,14 @@ test('a host whose guest is lost mid-match sees how long it waits, and can stop 
 test("while a guest's seat is kept, a stranger only gets to watch", async () => {
   const { online } = await lostGuest();
   assert.deepEqual((await knock('other')).sent[0], { type: 'welcome', role: 'watch' });
-  assert.equal(online.absence, 'gone');
+  assert.equal(online.lostGuest, 'lost');
 });
 
 test('a guest who comes back with their token gets their seat and the match', async () => {
   const { game, online } = await lostGuest();
   await knock('other');
   const again = await knock('secret');
-  assert.equal(online.absence, 'back');
+  assert.equal(online.lostGuest, 'back');
   again.emit('data', hello(game));
   assert.deepEqual(types(again).slice(0, 4), ['welcome', 'hello', 'name', 'part']); // (the match, with the world in it)
 });
@@ -310,7 +310,7 @@ test("with no time to come back, a guest whose host's page closes is out of the 
   game.config.net.rejoinSeconds = 0;
   await hostSays({ type: 'bye', closing: true });
   assert.equal(game.lobby.back, null);
-  assert.ok(game.parted!.reason.startsWith("Your opponent's page closed."), game.parted!.reason);
+  assert.ok(game.stranded!.reason.startsWith("Your opponent's page closed."), game.stranded!.reason);
 });
 
 // The page closes, which may be a reload.

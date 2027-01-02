@@ -280,7 +280,7 @@ test('a fight that nobody survives says so, and the way is clear', async () => {
   const { p, c, planet } = await inPlanetFight();
   lose(p, ...p.game.world!.ships.keys());
   p.assertStarts('over', 'Nobody is leftThe ark falls back, without a ship left. Build more.');
-  assert.deepEqual([c.state.fleet, planet.guards[0], planet.held], [[], [], false]);
+  assert.deepEqual([c.state.fleet, planet.guards[0], planet.ours], [[], [], false]);
 });
 
 test("the crew flies in the player's place, if they say so", async () => {
@@ -633,7 +633,7 @@ test('ships that have caught the ark are fought from the map', async () => {
 /** The ark holds a world whose rebels join in against the flagship. */
 function holdARebelWorld(c: Campaign): void {
   const kind = c.rules.places.find((k) => k.finalFight?.rebels)!;
-  c.state.places.push({ row: 0, col: 0, kind: kind.id, name: 'Ember', held: true, visited: true, guards: [[]] });
+  c.state.places.push({ row: 0, col: 0, kind: kind.id, name: 'Ember', ours: true, visited: true, guards: [[]] });
 }
 /** The final fight, flown by the player, with rebels to come. `seat` is the first one's, `first` their name and `others` the ships of the rest. */
 async function finalFight() {

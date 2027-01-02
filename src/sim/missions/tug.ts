@@ -15,7 +15,7 @@ import type { Gate, Wreck, Ship } from '../world/entities.ts';
 import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
-import { sendOthersOff, holdFor, type Task } from './task.ts';
+import { sendOthersOff, decideFor, type Task } from './task.ts';
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -170,7 +170,7 @@ function bringIn(world: World, h: Wreck, gate: Gate): void {
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
   if (!scored(world, side, world.tug!.wins)) return;
   world.towedBy = side;
-  holdFor(world, side);
+  decideFor(world, side);
 }
 
 /** One more wreck counts for this side: has it won by that? If it takes more of them (`least`), the next one is there. */
@@ -195,6 +195,6 @@ function burnUp(world: World, h: Wreck): void {
     sendOthersOff(world, side);
   } else if (scored(world, side, burns)) {
     world.towedBy = side;
-    holdFor(world, side);
+    decideFor(world, side);
   }
 }

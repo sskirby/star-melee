@@ -163,7 +163,7 @@ export function galaxy(
       name: 'Patrol',
       row: 0,
       col: 0,
-      held: false,
+      ours: false,
       guards: [['iron_swarm']],
       ...p,
     })),
