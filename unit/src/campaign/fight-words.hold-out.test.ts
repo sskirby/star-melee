@@ -4,17 +4,17 @@ import assert from 'node:assert/strict';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
 import { run } from '../sim/arena.ts';
 import { fight } from '../sim/missions/hold-out.set-up.ts';
-import { heldStation } from './hold-out.set-up.ts';
+import { ourStation } from './hold-out.set-up.ts';
 import { WON } from './fight-result.set-up.ts';
 
 test('the result says whether you held out or beat them all', () => {
-  const { c } = heldStation();
+  const { c } = ourStation();
   assert.equal(fightHeadline(c, { ...WON, task: { kind: 'lasted' } }).title, 'You held out');
   assert.equal(fightHeadline(c, WON).title, 'Fight won');
 });
 
 test('the result says how many ships are left of those that held out', () => {
-  const { c } = heldStation();
+  const { c } = ourStation();
   assert.equal(fightHeadline(c, { ...WON, task: { kind: 'lasted' } }).sub, `${c.state.fleet.length} ships left.`);
 });
 

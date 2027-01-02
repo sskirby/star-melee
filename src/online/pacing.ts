@@ -92,7 +92,7 @@ export class Pacing {
     this.stalled = this.waitShown = 0;
   }
 
-  /** A frame of `dt` seconds in which the match waits for a guest who is gone. */
+  /** A frame of `dt` seconds in which the match waits for a guest who is lost. */
   standStill(dt: number, notice: number): void {
     this.stalled += dt;
     this.waitShown = Math.max(notice, dt);

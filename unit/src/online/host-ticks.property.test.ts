@@ -277,7 +277,7 @@ test('any mix of loss, delay, reordering, stalls, pauses, retunes and drift ends
 
 test('a guest who is left behind by the others, and comes back, ends in the same fight too', () => {
   // Two or three play on, while one of them stands still for a while.
-  const absent = fc.record({
+  const lost = fc.record({
     players: fc.constantFrom(3, 4),
     delay: fc.integer({ min: 1, max: 14 }),
     hashEvery: fc.integer({ min: 1, max: 40 }),
@@ -287,7 +287,7 @@ test('a guest who is left behind by the others, and comes back, ends in the same
     who: fc.nat(2),
   });
   const on = (who: number): Frame => ({ who, ticks: 30, keys: (who * 5) % 32, lose: false, late: 0 });
-  return check(absent, ({ before, after, who, ...m }) => {
+  return check(lost, ({ before, after, who, ...m }) => {
     const gone = 1 + (who % (m.players - 1)),
       here = Array.from({ length: m.players }, (_, i) => i).filter((p) => p !== gone);
     const started = Array.from({ length: 4 }, () => [...here, gone].map(on)).flat(),

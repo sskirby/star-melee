@@ -12,6 +12,9 @@ interface Retired {
   /** Files about the time when the word was still used: saves, tweaks and messages of older releases. */
   except?: string[];
 }
+/** Online play, and the directories that show it or act on it. */
+const ONLINE = /^((unit\/)?src|integration|e2e)\/(online|match|app|ui|gauntlet|melee)\//;
+
 const RETIRED: Retired[] = [
   {
     word: 'battle',
@@ -22,10 +25,13 @@ const RETIRED: Retired[] = [
   { word: 'rock', instead: 'asteroid', where: /^(unit\/)?src\/sim\// },
   { word: 'foe', instead: 'enemy', where: /^(unit\/)?src\/sim\// },
   { word: 'hulk', instead: 'wreck', where: /^(unit\/)?src\/sim\// },
+  { word: 'fold', instead: 'teleport', where: /^(unit\/)?src\/(sim|ai)\// },
+  { word: 'absent', instead: 'lost', where: ONLINE, except: ['src/online/protocol.ts'] },
+  { word: 'parted', instead: 'stranded', where: ONLINE },
 ];
 
 /** Of ships and upgrades. */
-const NAMES = /ravager[ _]hulk|rock (drill|eater)/gi;
+const NAMES = /ravager[ _]hulk|fold[ _]navigator|rock (drill|eater)/gi;
 
 interface RetiredUse {
   start: number;

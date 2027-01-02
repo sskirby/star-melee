@@ -13,7 +13,7 @@ import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, heldOut } from '../sim/missions/hold-out.set-up.ts';
 import { crews, endFight, noneLeft } from './fight-result.set-up.ts';
-import { there, heldStation } from './hold-out.set-up.ts';
+import { there, ourStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,
@@ -81,19 +81,19 @@ test("at a station the clock is for the ark's side", () => {
 
 test('after holding out, only the enemy ships that were beaten give a scan', () => {
   assert.deepEqual(
-    heldStation().came.scanned?.map((s) => s.id),
+    ourStation().came.scanned?.map((s) => s.id),
     [C.id],
   );
 });
 
 test('holding out wins what the station has, and empties it', () => {
-  const { c } = heldStation();
+  const { c } = ourStation();
   assert.ok(c.choices.length > 0, 'the scientists are aboard');
   assert.equal(c.state.places.length, 0);
 });
 
 test('a fight that was held counts towards an ace for those who flew', () => {
-  const { c } = heldStation();
+  const { c } = ourStation();
   assert.ok(c.state.fleet.every((s, i) => (s.wins ?? 0) === (i < 2 ? 1 : 0)));
 });
 

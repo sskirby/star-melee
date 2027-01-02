@@ -37,7 +37,7 @@
 // plays from what a spectator gets: the picker ('view', which says whose seat is whose) and each match ('match'). Nobody is waited for,
 // so none of what is said above about lost guests, or pages out of sight but the host's, goes for them.
 //
-// Gauntlets for two (src/gauntlet/coop.ts), and what happens in them when a player is gone: src/online/online-gauntlet.ts.
+// Gauntlets for two (src/gauntlet/coop.ts), and what happens in them when a player is lost: src/online/online-gauntlet.ts.
 //
 // Config: the host's tweaks are the session's. Whoever's config differs gets
 // them on arrival ('tweaks'), and everyone gets them again whenever the host
@@ -250,7 +250,7 @@ export class OnlineSession {
   private expected = '';
   /** Host: we are going back to a match from before a reload, which has been counted. */
   restoring = false;
-  /** Host, in a melee: whoever was at the other end of `link` has gone. The room goes on without them. */
+  /** Host, in a melee: whoever was at the other end of `link` is lost, or has quit. The room goes on without them. */
   linkLost = false;
   /** In a melee, a guest's page: the picker as it is since the match we still play was over for the host. */
   nextView: Came<'view'> | null = null;
@@ -302,7 +302,7 @@ export class OnlineSession {
   spectators: Spectator[] = [];
   /** Host and spectators: the other player left, and the host waits for someone else to take the seat. */
   waiting = false;
-  /** Spectator: we have seen the host's picker before, so somebody who is gone now has left since. */
+  /** Spectator: we have seen the host's picker before, so somebody who isn't there now has quit since. */
   viewed = false;
   /** Host: performance.now() when the free seat was last offered to a spectator. */
   seatOffered = -Infinity;
@@ -592,7 +592,7 @@ export class OnlineSession {
     );
   }
 
-  /** Milliseconds of silence after which someone is taken to be gone. */
+  /** Milliseconds of silence after which someone is taken to be lost. */
   get patience(): number {
     return this.melee ? this.patienceFor(this.link) : this.patienceWith(this.theirAway);
   }
@@ -623,7 +623,7 @@ export class OnlineSession {
     return performance.now() - this.heardFrom(ch) >= SILENT_SECONDS * 1000;
   }
 
-  /** Seconds until we take the other side to be gone, or the host gives up on a guest who is; null while we hear from them. */
+  /** Seconds until we take the other side to be lost, or the host gives up on a guest who is; null while we hear from them. */
   get givesUpIn(): number | null {
     if (this.game.coop.run) return null; // (it waits for as long as the other player likes)
     if (this.seat?.guest === 'lost') return this.seat.secondsLeft;
@@ -805,7 +805,7 @@ export class OnlineSession {
     this.freeTheSeat(`${this.opponent} lost the connection and did not come back.`);
   }
 
-  /** Host: spectators ping us; one that has gone quiet has gone. */
+  /** Host: spectators ping us; one that has gone quiet is lost. */
   private dropSilentSpectators(now: number): void {
     for (const sp of this.spectators.slice())
       if (now - sp.heard > this.patienceFor(sp.ch)) {
@@ -815,7 +815,7 @@ export class OnlineSession {
   }
 
   /**
-   * The other side is gone without a goodbye (or the host won't wait to be sure of it, with `stay` false): in the
+   * The other side is lost: gone without a goodbye (or the host won't wait to be sure of it, with `stay` false): in the
    * middle of a match the host waits for the guest to come back, and the guest tries to. A spectator always does. Else the host keeps
    * its room open, and the guest leaves (and may come back to it).
    */
@@ -1106,7 +1106,7 @@ export class OnlineSession {
   }
 
   /**
-   * Host: the other player is gone. Keep the room open for whoever joins next, with its code and
+   * Host: the other player has quit, or is given up on. Keep the room open for whoever joins next, with its code and
    * spectators, unless the code has stopped working. `stay`: a fight or its result stays on screen.
    */
   freeTheSeat(reason: string, { stay = true } = {}): void {
@@ -1193,7 +1193,7 @@ export class OnlineSession {
     game.seating.crowd = [];
   }
 
-  /** Host: whoever joined first has gone. Those left came to watch, as far as their connections go: the first of them, called `who`, joins again to play. */
+  /** Host: whoever joined first has quit, or is lost. Those left came to watch, as far as their connections go: the first of them, called `who`, joins again to play. */
   private nextToPlay(first: Spectator | undefined, who: string): void {
     this.linkLost = false;
     const next = this.codeDead ? 'Whoever joined first has left.' : `${who} joins again to play against you.`;
@@ -1213,7 +1213,7 @@ export class OnlineSession {
     this.sendWatchers();
   }
 
-  /** Host: go on with the room, and the spectators, of a session whose guest has gone. */
+  /** Host: go on with the room, and the spectators, of a session whose guest has quit. */
   takeOver(last: OnlineSession): void {
     this.waiting = true;
     this.names[0] = last.names[0]; // as they know it
@@ -1442,7 +1442,7 @@ export class OnlineSession {
     sp.ch.onClose = () => this.dropSpectator(sp);
   }
 
-  /** Host: a spectator, or a player of a melee who is not the first guest, is gone. */
+  /** Host: a spectator, or a player of a melee who is not the first guest, is lost, or has quit. */
   dropSpectator(sp: Spectator, how: 'closed' | 'silent' | 'left' | 'page-closed' | 'flooded' = 'closed'): void {
     const i = this.spectators.indexOf(sp),
       hasQuit = how === 'left' || how === 'flooded'; // (a page that closes may only be reloading)
@@ -3031,7 +3031,7 @@ export class OnlineSession {
     else if (!still && this.stuck === 'fight') this.noteStuck(null);
   }
 
-  /** The other player is known to be gone, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
+  /** The other player is known to be lost, silent or looking elsewhere, so a fight that stands still is no fault of ours. */
   private get somebodyIsAway(): boolean {
     return (
       (!this.linkLost && this.quiet(this.link)) ||

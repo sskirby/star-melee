@@ -34,7 +34,7 @@ export interface Channel {
   /** Host: someone joined after the other player. Return false to turn them away. */
   onSpectator?: ((ch: Channel) => boolean) | null;
   /**
-   * Host: the other player is gone, so hang up on them and give the seat to whoever joins next. Says whether
+   * Host: the other player has quit, or is given up on, so hang up on them and give the seat to whoever joins next. Says whether
    * they can: the state of our link to the matchmaking server, which the room code lives on.
    */
   freeSeat?: () => BrokerState;

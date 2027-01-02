@@ -267,7 +267,7 @@ export class OnlineLobby {
     return this.serverLost ? SERVER_LOST : 'Your room is still open.';
   }
 
-  /** Host: the other player is gone (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
+  /** Host: the other player has quit (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
   reopen(link: NetLink, code: string, reason: string, broker: BrokerState): void {
     Object.assign(this, { pending: link, role: 'host', stage: null, serverLost: broker === 'lost' });
     this.showCode(code);

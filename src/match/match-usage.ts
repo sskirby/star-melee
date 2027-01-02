@@ -118,7 +118,7 @@ class FightUsage {
     });
   }
 
-  /** The seats whose ships people fly, without those of whoever is gone, as the computer flies on for them. */
+  /** The seats whose ships people fly, without those of whoever is lost, as the computer flies on for them. */
   private people(): Set<number> {
     const { online, mode, seating } = this.game;
     return new Set(

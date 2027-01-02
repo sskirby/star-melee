@@ -60,7 +60,7 @@ const HISTORY_TICKS = 1200;
 export const MAX_DELAY_TICKS = 600;
 /**
  * How many seconds the host plays on without a sign of the guest's getting on with the match. After that it
- * waits, or a guest who is gone would lose the fight before anyone knew. Far below HISTORY_TICKS, which bounds
+ * waits, or a guest who is lost would lose the fight before anyone knew. Far below HISTORY_TICKS, which bounds
  * how old a tick either side may still need.
  */
 const ALONE_SECONDS = 1;

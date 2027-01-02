@@ -46,6 +46,7 @@ for (const source of [
   '// The Rock drill goes through.',
   '// The Rock eater grows.',
   '// A Ravager Hulk fires.',
+  '// A Fold Navigator fires.',
   "import { rock } from './a.ts';",
 ])
   test(`the linter leaves ${source}`, () => assert.deepEqual(said(source), []));
@@ -55,6 +56,17 @@ for (const [source, message] of [
   ['const hulk = f();', 'write wreck, not hulk (.claude/rules/words.md)'],
 ])
   test(`the linter says what to write instead in ${source}`, () => assert.deepEqual(said(source), [message]));
+
+for (const [source, file, message] of [
+  ['const foldSpot = f();', 'src/ai/x.ts', 'write teleport, not fold (.claude/rules/words.md)'],
+  ['// The guest is absent.', 'src/online/x.ts', 'write lost, not absent (.claude/rules/words.md)'],
+  ['function partedNote() {}', 'src/ui/kit/x.ts', 'write stranded, not parted (.claude/rules/words.md)'],
+])
+  test(`the linter says what to write instead in ${source}, in ${file}`, () =>
+    assert.deepEqual(said(source, file), [message]));
+
+test('what players read elsewhere may say fold, for flavour', () =>
+  assert.deepEqual(said("f('Folds behind the enemy');", 'src/ui/x.ts'), []));
 
 for (const source of ['/* One\n two\n rocks */', 'f(`${n} of\n ${many}\n rocks`);'])
   test(`a word on a later line is found there: ${source}`, () =>

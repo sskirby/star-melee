@@ -30,7 +30,7 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | thing | Anything in the world (`thingCount`) | body |
 | body | Anything round that collides (`Body`) | |
 | solid body | The central body or a singularity: what stops ships and projectiles. An asteroid isn't one. "The body" alone is fine where only the central body can be meant | body, for either of the two |
-| zone | A round area that lingers (`Zone`): a storm, a flak cloud, fire, a tear, a fold. A light wall isn't one | field, for a zone. (There are an asteroid field, a mine field, a holo-field, and the directory for zones, walls and singularities) |
+| zone | A round area that lingers (`Zone`): a storm, a flak cloud, fire, a tear, the way back from a teleport. A light wall isn't one | field, for a zone. (There are an asteroid field, a mine field, a holo-field, and the directory for zones, walls and singularities) |
 | wreck | A ship that is lost, or that is towed | hulk |
 | task | What a fight is about besides beating the others (`Task`): a convoy, a wreck, a ship to protect, a time to hold out | mission, which is a fight that is picked or met, with or without a task |
 | enemy | Whoever is on another side | foe |
@@ -42,6 +42,32 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | run out | For its time to be up | spend, for a drone |
 | subvert | To take over an enemy's projectiles and drones | turn |
 | half width | How wide a beam is to each side | reach, which is how far it gets |
+
+| teleport | To be suddenly somewhere else, whoever does it, and however (`TELEPORT_WARNING`, the event `teleport`). An ability of type `blink` is one to straight ahead, at once | jump, fold, blink. (The ark's jump, a protected ship's jump drive, and lightning that jumps on are something else) |
+| spool | What a teleport drive does before it goes, for `spoolTime` seconds | |
+| way back | The zone where a ship that teleported may go back to (`wayBack`) | fold |
+| held | Of a key that is down, and of what goes on while it is: a held beam | For a fight: **decided** (`World.decided`). For an asteroid or power-up on a claw: **carried** |
+
+What players read about a ship may say jump or fold, for flavour.
+
+## Online play (`src/online/`, and what the other directories say of it)
+
+| Write | For | Not |
+|---|---|---|
+| away | Their page is out of sight, or they look elsewhere | |
+| lost | Their connection is, without a goodbye: they may come back | absent, gone |
+| quit | They have left on purpose, and won't come back (`hasQuit`, `whyQuit`). Players read "left" | left, in names |
+| covered | The computer flies for them meanwhile | lost, gone |
+| stranded | What a player is whose other side is lost or has quit, with the fight or its result still on screen | parted |
+| kept | Of a seat that waits for a guest who was lost (`KeptSeat`), and of a run that waits for its player's name (`KeptRuns`) | held |
+
+What the matchmaking server is (`BrokerState`), and the names under which events are counted (`online/held`, `online/dropped`), keep their words.
+
+## The campaign (`src/campaign/`)
+
+| Write | For | Not |
+|---|---|---|
+| ours | Of a place that the player has taken (`place.ours`) | held, but in what players read |
 
 ## Drawing (`src/render/`)
 

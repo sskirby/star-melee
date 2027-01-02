@@ -1,12 +1,12 @@
 // A gauntlet for two in an online game (OnlineSession.gauntlet), on every screen: whose word goes for how a fight ended and what comes next,
-// what both have picked, and the computer that flies on for a player who is gone. How a run goes: src/gauntlet/coop.ts. The mode it is part of: src/match/modes/coop.ts. Its screens: src/gauntlet/ui/coop-ui.tsx.
+// what both have picked, and the computer that flies on for a player who is lost. How a run goes: src/gauntlet/coop.ts. The mode it is part of: src/match/modes/coop.ts. Its screens: src/gauntlet/ui/coop-ui.tsx.
 //
 // The guest flies beside the host, whose page flies the computers' ships and sends their keys with its
 // own. Each fight ends by the host's word ('duel'). In between each player says what they have settled on
 // ('choose'), and once the host has both it says so ('fight') and the next begins, on whatever that names: a guest who takes theirs back
 // just then is too late, on both screens. Whoever is left when the other goes, for a while or for good, is not made to give up the run: it waits
 // for as long as they like, and they can have the computer fly on in the other's place (carryOn). A guest who comes back to the host gets their ship back;
-// a guest whose host is gone plays on alone, as the match lives with the host's page.
+// a guest whose host is lost plays on alone, as the match lives with the host's page.
 
 import type { AIPilot } from '../ai/ai.ts';
 import { pilotsApart, WINGMAN, type CoopRun } from '../gauntlet/coop.ts';
@@ -29,7 +29,7 @@ const SHARE_MS = 3_000;
 /** Each session has one, though it may never play a gauntlet. */
 export class OnlineGauntlet {
   private readonly session: OnlineSession;
-  /** The other player (to a spectator, the guest) is gone, and the computer flies in their place. */
+  /** The other player (to a spectator, the guest) is lost, and the computer flies in their place. */
   covered = false;
   /** ...and this page plays the run by itself, as nobody is at the other end any more. */
   alone = false;
@@ -70,7 +70,7 @@ export class OnlineGauntlet {
   }
 
   /**
-   * The other player is gone, or has long said nothing, so this one may have the computer fly on for them. (Also a host
+   * The other player is lost, or has long said nothing, so this one may have the computer fly on for them. (Also a host
    * it flew for already, once their room is closed: the guest came back with a newer game.)
    */
   get mayCarryOn(): boolean {
@@ -84,7 +84,7 @@ export class OnlineGauntlet {
     return this.session.names.map((name, i) => (i === this.wingman ? WINGMAN : name));
   }
 
-  /** The player who is gone, for whom the computer flies on. */
+  /** The player who is lost, for whom the computer flies on. */
   get wingman(): number | null {
     if (!this.covered || !this.run) return null;
     return this.session.me === 1 ? 0 : 1;
@@ -146,7 +146,7 @@ export class OnlineGauntlet {
     session.duelOver(r);
   }
 
-  // ------------------------------------------------------------ a player who is gone
+  // ------------------------------------------------------------ a player who is lost
 
   /** This player won't wait for the other, but plays on with the computer in their place. */
   carryOn(): void {

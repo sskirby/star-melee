@@ -252,13 +252,13 @@ export class ScreenKeys {
   private get onceStranded(): KeyUse[] {
     const tooSoon = this.g.dialogGrace > 0;
     return [
-      { key: 'Enter', act: this.goOnOnceParted, tooSoon },
+      { key: 'Enter', act: this.goOnOnceStranded, tooSoon },
       { key: 'Escape', act: this.leaveStranded, tooSoon },
     ];
   }
 
   /** What Enter does once the other side has gone: carry on, wait for the next, go back to the room or leave. */
-  private get goOnOnceParted(): Act {
+  private get goOnOnceStranded(): Act {
     const { online, stranded } = this.g;
     if (online?.gauntlet.mayCarryOn) return this.carryOn;
     if (online?.waiting) return this.waitForNext;

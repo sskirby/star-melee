@@ -53,7 +53,7 @@ function whoIsAwaited({ online: o, mode }: Game): string | undefined {
   return o?.names[o.across] || (mode === 'melee' ? 'the host' : o?.otherIs);
 }
 
-/** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
+/** Gauntlets, with the other player lost: this one flies on with a computer in their place. */
 export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) =>
   g.online?.gauntlet.mayCarryOn ? (
     <KeyButton id="btn-carry-on" {...props} g={g} act={g.acts.carryOn}>
@@ -64,7 +64,7 @@ export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?:
 /** What giving up on the other player comes to. */
 export const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
 
-/** Why the other side is gone, and whether someone else can still come. */
+/** Why the player is stranded, and whether someone else can still come. */
 export function strandedNote(g: Game): string {
   const reason = g.stranded?.reason ?? '';
   if (g.online?.waiting) return `${reason} ${g.lobby.roomNote}`;
@@ -75,7 +75,7 @@ export function strandedNote(g: Game): string {
 export const waitingForThem = (o: OnlineSession): string =>
   `Waiting for ${o.theOpponent}${o.theirAway ? ', who switched away' : ''}...`;
 
-/** What to do once the other side is gone: a host's room is open for someone else. `why`: say first that they are gone, and how. */
+/** What to do once the player is stranded: a host's room is open for someone else. `why`: say first that the other side is gone, and how. */
 export function StrandedButtons({ g, why }: GameProps & { why?: boolean }) {
   const open = !!g.online?.waiting,
     run = !!g.online?.gauntlet.mayCarryOn;

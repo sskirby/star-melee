@@ -224,7 +224,7 @@ export abstract class MatchFlow {
   abstract online: OnlineRoom | null;
   /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `stranded`. The dialog takes no focus then either. */
   dialogGrace = 0;
-  /** Online, the other side is gone (`reason`) but the fight, or its result, stays on screen until the player moves on. */
+  /** Online, the other side is lost or has quit (`reason`) but the fight, or its result, stays on screen until the player moves on. */
   stranded: ({ reason: string } & Leaving) | null = null;
   /** Online, while the match stands still: Esc has opened the box to leave from. */
   waitMenu = false;
@@ -398,7 +398,7 @@ export abstract class MatchFlow {
     return c && 'human' in c ? c.human : i;
   }
 
-  /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is gone from an online gauntlet counts, though the computer flies on for them (OnlineGauntlet.wingman). */
+  /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is lost from an online gauntlet counts, though the computer flies on for them (OnlineGauntlet.wingman). */
   people(): number[] {
     // (Online the computers' ships take their keys as people's do, from the host.)
     const pilots = this.online?.start?.pilots;
@@ -411,7 +411,7 @@ export abstract class MatchFlow {
     );
   }
 
-  /** Counts again who flies in this fight (`severalFly`): as it starts, and when the computer takes over from someone who is gone, or gives the ship back (OnlineGauntlet.wingman). */
+  /** Counts again who flies in this fight (`severalFly`): as it starts, and when the computer takes over from someone who is lost, or gives the ship back (OnlineGauntlet.wingman). */
   countPeople(): void {
     this.severalFly = this.people().filter((i) => i !== this.online?.gauntlet.wingman).length > 1;
   }
@@ -1509,7 +1509,7 @@ export abstract class MatchFlow {
   }
 
   /**
-   * Host: the other player has gone (`reason`). `room` is the session for the next one, who can join with the
+   * Host: the other player has quit (`reason`). `room` is the session for the next one, who can join with the
    * same code. Wait for them in the online dialog, or `stay` with the fight or result on screen until the host moves on.
    */
   keepRoom(room: OnlineRoom, reason: string, broker: BrokerState, stay: boolean): void {
