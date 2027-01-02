@@ -27,8 +27,8 @@ const SLOPE = 0.11;
 const KEEL = -0.085,
   LIP = -0.03,
   DECK = 0.115;
-/** How high the guns' rings begin (src/render/views/part.ts). */
-const GUN_FOOT = 0.15;
+/** How high the ring of the nose gun begins (src/render/views/part.ts), and those of the batteries a hair lower. */
+const GUN_FOOT = 0.155;
 /** Half the width of the hull this far along. */
 const halfAt = (x: number) => lerp(HALF, TIP_HALF, (x - STERN) / (TIP - STERN));
 /** Along the edge, `inset` from it. */
@@ -166,7 +166,7 @@ export const flagship: HullBuilder = (m, k) => {
   for (const side of [1, -1]) {
     rim(nose, TIP - 0.02, 0.62, side);
     row(k, nose, [TIP - 0.03, side * 0.05, 0.02], [1.0, side * 0.042, 0.02], 6, [0.018, 0.02, 0.07], metal);
-    k.mesh(k.rbox(0.06, 0.16, 0.016, 0.004), A, [0, 0, 0], onSlope(nose, 1.0, side));
+    k.mesh(k.rbox(0.06, 0.14, 0.016, 0.004), A, [0, 0, 0], onSlope(nose, 0.955, side));
     plate(
       k,
       nose,
@@ -241,7 +241,7 @@ export const flagship: HullBuilder = (m, k) => {
         mirror: false,
       },
     );
-    barbette(corner, name, 0.108);
+    barbette(corner, name, 0.106);
     for (const x of [-0.21, -0.28, -0.35, -0.62])
       k.turret(corner, [x, side * (halfAt(x) - SLOPE - 0.03), DECK], 0.015, side * 1.25);
     vent(k, corner, [-0.6, side * 0.315, DECK + 0.002], 0.08, 0.03, 6);

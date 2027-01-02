@@ -12,7 +12,7 @@ import type { PartName } from '../world/parts.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, isGuarded } from './hull.ts';
 
-/** How far the hull reaches from its middle, as a share of its `size`: to the tip of the nose. */
+/** How far the hull reaches from its middle, as a share of its `size`: a little past the tips of the nose. */
 export const HULL_REACH = 1.25;
 
 /** Seconds between two rams that hurt: the hull has many places to bump into. */
