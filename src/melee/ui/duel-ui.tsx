@@ -1,6 +1,7 @@
 // The screens of a duel and of the practice range (src/match/modes/duel.ts).
 
-import { othersName, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
+import { flyerInWords, othersName } from '../../match/flyers.ts';
+import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { Game } from '../../app/main.ts';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
@@ -26,7 +27,7 @@ function duelResult(g: Game): Result | null {
 /** Player w won. */
 function winnersTitle(g: Game, w: ShipNumber): string {
   if (w === g.you) return 'You win!';
-  return g.you === null || othersName(g, w) ? `${g.playerName(w)} wins!` : 'You lose';
+  return g.you === null || othersName(g, w) ? `${flyerInWords(g, w)} wins!` : 'You lose';
 }
 
 /** On the practice range: fly another ship, in the order of the menu's list. By touch it is under the pause button, away from both thumbs. */

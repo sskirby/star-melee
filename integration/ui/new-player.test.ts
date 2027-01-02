@@ -23,7 +23,7 @@ test('a new player flies the Concord Explorer in the gauntlet too', async () => 
 test("a new player's first opponent is an easy computer", async () => {
   const p = await openGame();
   p.press('Enter');
-  const [, opponent] = p.game.controllers;
+  const [, opponent] = p.game.flyers.controllers;
   assert.ok('ai' in opponent);
   assert.equal(opponent.ai.skill, 'easy');
 });

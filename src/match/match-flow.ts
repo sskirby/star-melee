@@ -63,6 +63,7 @@ import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { ActionCue } from '../sound/audio.ts';
 import type { Keyboard } from '../settings/input.ts';
 import { boundKeys } from '../config/key-names.ts';
+import { type Controller, type Flyers, NOBODY, playerOf } from './flyers.ts';
 import { cleanName, NO_NAMES } from '../settings/player-name.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type {
@@ -137,9 +138,6 @@ export interface Leaving {
   returns?: boolean;
 }
 
-/** Who flies a ship: the person with the keys of player `human`, or the computer. A target is flown by nobody, and neither is a ship that a player lost and won't get another for. */
-export type Controller = { human: PlayerNumber } | { ai: AIPilot } | { target: true };
-
 /** What else a fight starts with than who sits where. */
 export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxThings'> {
   /** (Default: as the menu has them, with its special rule.) */
@@ -147,6 +145,8 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   /** What is special about the arena, in a fight of the campaign, and what the ark's help does. */
   setting?: FightSetting;
   help?: ArkHelp;
+  /** Who picked what, if it is a melee or between teams. */
+  crowd?: readonly PlayerPick[] | null;
   /** The practice range: it never ends, and whoever isn't a person is a target. */
   practice?: boolean;
 }
@@ -175,15 +175,12 @@ export abstract class MatchFlow {
   ownRuleset: Ruleset;
   state: GameState = 'menu';
   world: Fight | null = null;
-  controllers: Controller[] = [];
   /** Whether two or more people fly in this fight, here or online. It is kept for the result and the replay, when the online session may be over. */
   severalFly = false;
   /** Seconds that have passed but are not played yet: less than a step. */
   acc = 0;
   /** The two columns of the menu. */
   readonly pair: PlayerPick[];
-  /** Those who fly in the melee on screen, or flew in it: the room may have changed since. Null if it is another kind of fight. */
-  fightCrowd: PlayerPick[] | null = null;
   /** What the menu was last set to for local play: remembered in this browser, and put back after playing online. */
   localChoices: LocalChoices = loadLocalChoices();
   /** The ship each player gets next if they picked Random, drawn ahead so that it can be built ahead too. */
@@ -211,7 +208,7 @@ export abstract class MatchFlow {
   /** ...and the one that is on, or whose result is on screen: null for the menu. */
   current: GameMode | null = null;
   /** Who flew what in this fight, from each step on that a player took over a ship: a replay shows it as it was then. */
-  private hands: ({ step: number } & Pick<MatchFlow, 'controllers' | 'fightNames' | 'fightCrowd'>)[] = [];
+  private hands: { step: number; flyers: Flyers }[] = [];
   /** The screen that is up. */
   overlay: Overlay = 'menu';
   /** This is up in place of whichever screen that is (`overlay` stays as it was). */
@@ -236,8 +233,8 @@ export abstract class MatchFlow {
   tally: Tally = NO_TALLY;
   /** What this browser's player calls themselves ('' if nothing): shown to the others in online play. Two at one keyboard are Player 1 and Player 2. */
   myName = loadName();
-  /** The names of the players of the online match on screen, '' for one who has none. Kept with its result, even once someone else has the seat. */
-  fightNames: readonly string[] = NO_NAMES;
+  /** Who flies in the fight on screen, or flew in the one whose result is. */
+  flyers: Flyers = NOBODY;
   /** Seconds until the fight on screen begins, or goes on after a pause. The ships stand still until then. For GO_SECONDS after that it goes on below 0, for the "Go!". */
   startsIn = -GO_SECONDS;
   /** Seconds counted down so far, less those that the fight had gone on for before: with its own clock, how long it is since the countdown started. */
@@ -383,24 +380,29 @@ export abstract class MatchFlow {
 
   /** The players flying from this screen: every human offline, only you online, nobody for a spectator or in the menu's demo. */
   playersHere(): ShipNumber[] {
-    return this.controllers
+    return this.flyers.controllers
       .flatMap((c, i) =>
         'human' in c && (!this.online || (!this.spectating && i === this.online.flies)) ? [shipNumber(i)] : [],
       )
       .sort((a, b) => this.playerAt(a) - this.playerAt(b));
   }
 
-  /** Which player flies ship i, and so has the keys and the name: number i, but for one who has taken over a ship in a campaign. */
+  /** The player to speak to as "you": the only one flying from this screen. Null if two do, or nobody. */
+  get you(): ShipNumber | null {
+    const here = this.playersHere();
+    return here.length === 1 ? here[0] : null;
+  }
+
+  /** Which player flies ship i, and so has the keys and the name. */
   playerAt(i: ShipNumber): PlayerNumber {
-    const c = this.controllers[i];
-    return c && 'human' in c ? c.human : playerNumber(i);
+    return playerOf(this.flyers, i);
   }
 
   /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is lost from an online gauntlet counts, though the computer flies on for them (OnlineGauntlet.wingman). */
   people(): ShipNumber[] {
     // (Online the computers' ships take their keys as people's do, from the host.)
     const pilots = this.online?.match?.start.pilots;
-    return this.controllers.flatMap((c, i) =>
+    return this.flyers.controllers.flatMap((c, i) =>
       'human' in c &&
       !((this.coop.run && i > 1) /* (online its computers' keys come from the host) */) &&
       (!pilots || !!pilots[i]?.human)
@@ -952,16 +954,18 @@ export abstract class MatchFlow {
 
   // ---------------------------------------------------------------- matches
 
-  newWorld(seats: Seat[], seed = newSeed(), start: FightStart = {}): void {
+  newWorld(seats: Seat[], seed = newSeed(), { crowd = null, ...start }: FightStart = {}): void {
     const { practice = false } = start;
-    this.fightNames = seats.map((s) => s.name ?? '');
-    this.fightCrowd = null; // (a mode with more than two in it sets it)
     this.fightRule = start.hazards === undefined ? this.pickedRule(seed) : null;
     const setup = this.setUpFight(seats, seed, start),
       world = new Fight(setup.game, setup.seats, { ...setup.options, seed });
     this.takeUp(world, setup, practice);
     world.onEvent = (ev, w) => this.tellOf(ev, w);
-    this.controllers = world.ships.map((ship, i) => this.pilotOf(world, ship, shipNumber(i), practice));
+    this.flyers = {
+      controllers: world.ships.map((ship, i) => this.pilotOf(world, ship, shipNumber(i), practice)),
+      names: seats.map((s) => s.name ?? ''),
+      crowd: crowd && [...crowd], // (somebody may leave the room's)
+    };
     this.countPeople();
     this.acc = 0;
     this.fightReady(world);
@@ -1188,21 +1192,17 @@ export abstract class MatchFlow {
   }
 
   /** From the next step of this fight on, others fly its ships. */
-  changeHands(to: Pick<MatchFlow, 'controllers' | 'fightNames' | 'fightCrowd'>): void {
-    const keep = (step: number) => {
-      const { controllers, fightNames, fightCrowd } = this;
-      this.hands.push({ step, controllers, fightNames, fightCrowd });
-    };
-    if (!this.hands.length) keep(0);
-    ({ controllers: this.controllers, fightNames: this.fightNames, fightCrowd: this.fightCrowd } = to);
-    keep(this.recording!.steps);
+  changeHands(to: Flyers): void {
+    if (!this.hands.length) this.hands.push({ step: 0, flyers: this.flyers });
+    this.flyers = to;
+    this.hands.push({ step: this.recording!.steps, flyers: to });
   }
 
   /** The fight on screen is a replay, at this step (Infinity: it is the real one again): show who flew what then. */
   showHands(step: number): void {
     const then = this.hands.findLast((h) => h.step <= step);
-    if (!then || then.controllers === this.controllers) return;
-    ({ controllers: this.controllers, fightNames: this.fightNames, fightCrowd: this.fightCrowd } = then);
+    if (!then || then.flyers === this.flyers) return;
+    this.flyers = then.flyers;
     this.render();
   }
 
@@ -1358,7 +1358,7 @@ export abstract class MatchFlow {
     if (online?.gauntlet.alone && state === 'playing') return online.gauntlet.inputsAlone();
     // After an online duel ends the ships just drift; nobody steers them any more.
     if (online && state !== 'menu') return [];
-    return this.controllers.map((c, i) => {
+    return this.flyers.controllers.map((c, i) => {
       if ('ai' in c) return c.ai.update();
       return 'human' in c ? this.humanInput(c.human, undefined, shipNumber(i)) : {};
     });
@@ -1565,7 +1565,7 @@ export abstract class MatchFlow {
     this.online = null;
     o?.close();
     if (o) this.forgetRoom();
-    this.fightCrowd = null;
+    this.flyers = { ...this.flyers, crowd: null };
     this.showArena(loadArena().arena); // the other player's pick was only for playing together
     if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
     if (this.ruleset !== this.ownRuleset) {
@@ -1587,7 +1587,7 @@ export abstract class MatchFlow {
     if (this.mode === 'melee') this.mode = 'duel'; // (what the menu was set to comes back with restoreChoices)
     this.seating.bringBack();
     this.tally = NO_TALLY;
-    this.fightNames = NO_NAMES;
+    this.flyers = { ...this.flyers, names: NO_NAMES };
   }
 
   /** Tell the player why the online game has ended, with what they may do about it. */

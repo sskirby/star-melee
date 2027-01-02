@@ -232,8 +232,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
     const { game } = this,
       { start } = run,
       { seats, seed, ...rules } = start;
-    game.newWorld(namedSeats(seats, names), seed, rules);
-    game.fightCrowd = this.crowdOf(start);
+    game.newWorld(namedSeats(seats, names), seed, { ...rules, crowd: this.crowdOf(start) });
   }
 
   /** Offer both something for a win, or show how the run went. */

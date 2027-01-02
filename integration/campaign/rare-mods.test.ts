@@ -96,7 +96,7 @@ test('4 has an enemy ship fight for the player, under a name that says so', asyn
   callTheCodes(p, world);
   assert.ok(world.ships[seat].alive);
   assert.equal(world.ships[seat].side, OURS);
-  assert.equal(p.game.fightNames[seat], 'Turncoat');
+  assert.equal(p.game.flyers.names[seat], 'Turncoat');
 });
 
 /** The player had as many ships as could fly against these (one without launch bays), and has called the codes: the first of them came over, to `seat`. Nothing hurts anyone. */

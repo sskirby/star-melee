@@ -83,7 +83,7 @@ export class MeleeRoom {
   /** By their place in MeleeSeating.crowd. */
   readonly seats: Seat[] = [];
   /** Who flies each ship of the last match that began, if they are still there. (When it is over, those in the room may move up.) */
-  private flyers: (Channel | null)[] = [];
+  private flyerChannels: (Channel | null)[] = [];
   /** ...and the computer, for whoever isn't. */
   pilots: (AIPilot | null)[] = [];
   private rng: Rng = makeRng(0);
@@ -273,7 +273,7 @@ export class MeleeRoom {
       return;
     }
     this.cover(i); // (their page was lost, though nobody had noticed)
-    this.flyers[i] = ch;
+    this.flyerChannels[i] = ch;
     ch.send(session.view(ch));
     this.giveBack(i);
     this.countWatchers();
@@ -287,7 +287,7 @@ export class MeleeRoom {
     const seat = this.seats[i],
       name = session.nameOf(i);
     seat.ch = null;
-    this.flyers = this.flyers.map((c) => (c === ch ? null : c));
+    this.flyerChannels = this.flyerChannels.map((c) => (c === ch ? null : c));
     // They may be here already, let in to watch as we had yet to notice.
     const back = [...this.everyone()].find((c) => this.seatOf(c) < 0 && !!c.token && c.token === seat.token);
     if (back) {
@@ -360,7 +360,7 @@ export class MeleeRoom {
   /** Keys for the ship that whoever is at the other end of `ch`, in seat i, flies in this match. */
   private keysCame(ch: Channel, i: PlayerNumber, msg: Extract<Received, { type: 'in' }>): void {
     const { hostTicks } = this.session,
-      ship = playerNumber(this.flyers.indexOf(ch));
+      ship = playerNumber(this.flyerChannels.indexOf(ch));
     if (ship < 0 || !hostTicks) return;
     if (!hostTicks.isCovered(ship)) hostTicks.receive(msg, ship);
     // Their page plays again after all, though the match has long gone on without them.
@@ -371,7 +371,7 @@ export class MeleeRoom {
   /** Someone needs the world as it is. Returns false if that is for the session to see to. */
   private askedForWorld(ch: Channel, msg: Extract<Received, { type: 'resync' }>): boolean {
     const { session } = this;
-    if (this.flyers.includes(ch)) session.hostTicks?.receive(msg, playerNumber(this.flyers.indexOf(ch)));
+    if (this.flyerChannels.includes(ch)) session.hostTicks?.receive(msg, playerNumber(this.flyerChannels.indexOf(ch)));
     else if (ch !== session.link)
       return false; // (a spectator's)
     else if (session.hostTicks && this.playing) session.sendWorld(ch);
@@ -477,7 +477,7 @@ export class MeleeRoom {
   /** A match begins, whose ticks these are: tell everyone. */
   begin(hostTicks: HostTicks): void {
     this.pilots = hostTicks.world.ships.map(() => null);
-    this.flyers = this.seats.map((s) => s.ch);
+    this.flyerChannels = this.seats.map((s) => s.ch);
     this.rng = makeRng(hostTicks.seed); // (of its own: the world's is the same on every screen, where no computer flies)
     hostTicks.autopilot = (p) => this.pilotOf(p, hostTicks).update();
     hostTicks.onLeftBehind = (p) => this.cover(p, 'behind');
@@ -595,7 +595,7 @@ export class MeleeRoom {
   /** Something for one of the players of the match, or for everyone. */
   send(msg: NetMessage, to?: PlayerNumber): void {
     if (to === undefined) for (const ch of this.everyone()) ch.send(msg);
-    else this.flyers[to]?.send(msg);
+    else this.flyerChannels[to]?.send(msg);
   }
 
   /** ...or for those who only watch it. */

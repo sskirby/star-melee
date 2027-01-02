@@ -627,7 +627,7 @@ test('each computer player has its own skill, which reaches its pilot and is rem
   await waitForGame(page);
   await expect(pressed(0)).toHaveText('Hard');
   await expect(pressed(1)).toHaveText('Normal');
-  const pilots = () => page.evaluate(() => window.starMelee.controllers.map((c) => 'ai' in c && c.ai.skill));
+  const pilots = () => page.evaluate(() => window.starMelee.flyers.controllers.map((c) => 'ai' in c && c.ai.skill));
   expect(await pilots(), 'the demo behind the menu').toEqual(['normal', 'normal']);
   await page.locator('#btn-fight').click();
   expect(await pilots()).toEqual(['hard', 'normal']);

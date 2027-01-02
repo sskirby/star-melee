@@ -283,7 +283,7 @@ const isMirrored = (p: BareGame, i: number) =>
   /<[^>]*data-slot="primary"[^>]*>/.exec(p.hudBox(i))![0].includes('flex-row-reverse');
 /** Who flies each ship of the fight: the number of a player's keys, or how well the computer does. */
 const pilotsOf = (game: BareGame['game']) =>
-  game.controllers.map((c) => {
+  game.flyers.controllers.map((c) => {
     if ('human' in c) return c.human;
     return 'ai' in c ? c.ai.skill : '';
   });
@@ -390,7 +390,7 @@ async function duelAfterMelee() {
 
 test("a duel after a melee has no crowd, nor a computer's name in the fight", async () => {
   const { p, game } = await duelAfterMelee();
-  assert.equal(game.fightCrowd, null);
+  assert.equal(game.flyers.crowd, null);
   p.assertNeverSays('hud', 'Computer');
 });
 
@@ -514,4 +514,20 @@ test('a guest who leaves finds the seats of this keyboard again', async () => {
   game.leaveOnline({ quiet: true });
   game.setMode('melee');
   assert.equal(game.seating.crowd.length, 4);
+});
+
+test('over a melee at one keyboard, each ship says who flies it', async () => {
+  const { p, game } = await melee();
+  game.setSkill(playerNumber(2), 'hard');
+  game.startMatch({ seed: 3 });
+  p.assertSays('hud', 'P1', '(you)', 'Computer 2', 'Computer 3', '(Hard)');
+  p.assertNeverSays('hud', '(CPU)');
+});
+
+test('the result of a melee calls two at one keyboard by their numbers', async () => {
+  const { p, game } = await withPlayer2();
+  game.startMatch({ seed: 3 });
+  const [first, second] = game.world!.fleets.map(([ship]) => ship.name);
+  lose(p, 1, 2, 3);
+  p.assertSays('over', `Player 1${first}`, `Player 2${second}`, 'Computer 3');
 });

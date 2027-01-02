@@ -2,9 +2,9 @@
 
 import { useLayoutEffect, useState, useEffect } from 'react';
 import { keyLabel } from '../settings/key-letters.ts';
-import { offlineOnline, othersName, whoIsAway, whoIsLost } from './kit/between-ui.tsx';
+import { offlineOnline, whoIsAway, whoIsLost } from './kit/between-ui.tsx';
 import { playerTag } from './hud-ui.tsx';
-import { practiceName } from './hud.ts';
+import { flyerLabel } from '../match/flyers.ts';
 import { fitPauseSheets, ShipSheet } from './ship-cards.tsx';
 import { matchScreens } from './mode-screens.ts';
 import type { Game } from '../app/main.ts';
@@ -66,7 +66,7 @@ export function Pause({ g }: GameProps) {
                 )}
               >
                 <div className="mb-1 text-2xs font-bold tracking-wide text-(--pc) uppercase">
-                  {practiceName(g, i) || othersName(g, i) || `Player ${g.playerAt(shipNumber(i)) + 1}`}
+                  {flyerLabel(g, shipNumber(i), 'long')}
                   {playerTag(g, shipNumber(i))}
                 </div>
                 <ShipSheet g={g} s={g.flownBy(shipNumber(i)) ?? s.cfg} />

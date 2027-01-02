@@ -13,6 +13,7 @@
 // HudUpdates (hud.ts) writes directly (the HUD bars, and what dims the HUD's
 // ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its buttons to hold.
 
+import { playerByNumber } from '../match/flyers.ts';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
@@ -459,7 +460,7 @@ const TakingOver = ({ g }: GameProps) => (
 );
 function takeOverText(g: Game, { player, seat, until }: TakeOver): string {
   const { name } = g.world!.ships[seat].cfg,
-    who = g.playersHere().length > 1 ? `Player ${player + 1}` : null;
+    who = g.playersHere().length > 1 ? playerByNumber(player, 'long') : null;
   return until === null
     ? `Get ready: ${who ? `${who} takes` : 'you take'} over the ${name}`
     : `${who ? `${who} flies` : 'You fly'} the ${name} now`;

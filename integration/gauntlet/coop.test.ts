@@ -703,7 +703,7 @@ test('after a run for two, one for a single player has nothing of it', async () 
   game.startMatch({ seed: 5 });
   assert.ok(game.gauntlet.run);
   assert.ok(!game.coop.run);
-  assert.ok(!game.fightCrowd);
+  assert.ok(!game.flyers.crowd);
 });
 
 test("after a run for two, a duel has player 2's ship and usual colour", async () => {

@@ -7,15 +7,13 @@ import type { OnlineSession } from '../../online/online.ts';
 import { TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
 import { matchesIn } from '../../match/tally.ts';
 import type { Color } from '../../config/types.ts';
+import { flyerInWords } from '../../match/flyers.ts';
 import { Button, cx, HoldButton, KeyButton, Note } from './ui-kit.tsx';
 import { listed, counted } from '../../maths/util.ts';
 import { PLAYER_2, playerNumber } from '../../config/players.ts';
 import { shipNumber } from '../../sim/world/seats.ts';
 
 type GameProps = { g: Game };
-
-/** Online, what the other player of this fight, or either one to a spectator, calls themselves; '' if nothing, or if it is this one. */
-export const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.fightNames[i]);
 
 /** Leave online play, or go back to the menu offline: what Quit means on every screen. */
 export const offlineOnline = <T,>(g: Game, offline: T, online: T): T =>
@@ -159,7 +157,7 @@ const drawsNote = (draws: number): string => (draws ? `, ${counted(draws, 'draw'
 function contenders(g: Game): { name: string; color: Color }[] {
   if (g.world?.teamed)
     return TEAM_NAMES.map((name, side) => ({ name, color: g.config.game.render.teamColors[TEAMS[side]][0] }));
-  return g.tally.wins.map((_, i) => ({ name: g.playerName(shipNumber(i)), color: g.colors[i] }));
+  return g.tally.wins.map((_, i) => ({ name: flyerInWords(g, shipNumber(i)), color: g.colors[i] }));
 }
 
 /** The running score of the match on the result screen, if there is one: someone else may have taken a seat since the last. */

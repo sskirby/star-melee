@@ -39,7 +39,7 @@ test('in the real game, the panel of a vault says what the trial is', async () =
 
 test("in the real game, the trial is fought by the vault's own name", async () => {
   const { game } = await trialOn();
-  assert.deepEqual([game.campaign.foes, game.fightNames[1]], ['The Quiet Vault', 'Quiet Vault']);
+  assert.deepEqual([game.campaign.foes, game.flyers.names[1]], ['The Quiet Vault', 'Quiet Vault']);
 });
 
 test('in the real game, both sides of the trial fly the ship of the vault', async () => {

@@ -207,7 +207,7 @@ test('the wingman flies as well as was picked', async () => {
   const { game } = await menu();
   game.setSkill(PLAYER_2, 'hard');
   game.startMatch({ seed: 5 });
-  const [, wingman] = game.controllers;
+  const [, wingman] = game.flyers.controllers;
   assert.ok('ai' in wingman);
   assert.equal(wingman.ai.skill, 'hard');
 });

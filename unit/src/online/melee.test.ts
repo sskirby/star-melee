@@ -380,7 +380,7 @@ test('a melee starts once everyone is ready, and all four fly in the same fight'
       g.world!.fleets.map((f) => f.map((s) => s.id).join()),
       start,
     );
-    assert.deepEqual(g.fightNames, ['A', 'B', 'C', 'D']);
+    assert.deepEqual(g.flyers.names, ['A', 'B', 'C', 'D']);
     assert.ok(g.world!.ships.every((s, i) => s.thrusting === (i % 2 === 0) || !s.alive));
   }
   assert.deepEqual(

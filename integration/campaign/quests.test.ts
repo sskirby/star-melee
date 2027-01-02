@@ -1,5 +1,6 @@
 // The quests of a campaign as its map tells them.
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.*.spec.ts.
+import { flyerInWords } from '../../src/match/flyers.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { outcomeText } from '../../src/campaign/campaign-words.ts';
@@ -170,7 +171,7 @@ test('a Kraken that catches the ark has its name in the news', async () => {
 test('the fight with a Kraken calls it by its name', async () => {
   const { p, kraken } = await fightingTheKraken();
   assert.deepEqual(
-    p.game.world!.ships.map((_, i) => p.game.playerName(shipNumber(i))),
+    p.game.world!.ships.map((_, i) => flyerInWords(p.game, shipNumber(i))),
     ['You', 'Wing 2', 'Wing 3', kraken.name],
   );
 });

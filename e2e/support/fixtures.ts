@@ -335,7 +335,7 @@ export const startCrowd = (page: Page, count: number, seed = 5): Promise<void> =
         k.config.ships.slice(0, count).map((ship, i) => ({ ship, human: !i })),
         seed,
       );
-      k.fightCrowd = Array.from({ length: count }, () => ({ ...k.pair[0] }));
+      k.flyers = { ...k.flyers, crowd: Array.from({ length: count }, () => ({ ...k.pair[0] })) };
       k.beginPlaying();
     },
     [count, seed] as const,

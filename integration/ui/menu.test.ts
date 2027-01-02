@@ -644,7 +644,7 @@ test('a first press of Enter starts the match as the menu shows it, with one hum
   const p = await touchVisit();
   p.press('Enter');
   assert.deepEqual(
-    p.game.controllers.map((c) => 'human' in c),
+    p.game.flyers.controllers.map((c) => 'human' in c),
     [true, false],
   );
 });

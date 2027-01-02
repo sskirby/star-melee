@@ -22,6 +22,8 @@ interface MeleeFight {
   sides?: Side[];
   goal?: GoalChoice;
   mission?: MissionChoice;
+  /** Who picked what of the players, without a mission's enemies. */
+  crowd: readonly PlayerPick[];
   seed?: number;
 }
 
@@ -34,8 +36,6 @@ export class MeleeMode extends GameMode {
   mission: MissionChoice | null = null;
   /** What two teams fight about in it, besides being the last one flying. */
   goal: GoalChoice | null = null;
-  /** ...and whom the computer flies against it, after the players. */
-  enemies: PlayerPick[] = [];
 
   start(seed?: number): void {
     const { game } = this,
@@ -50,21 +50,20 @@ export class MeleeMode extends GameMode {
       sides: inTeams ? crowd.map((p) => p.side!) : undefined,
       goal: game.seating.hasGoal ? game.seating.goal : undefined,
       mission: this.mission ?? undefined,
+      crowd: crowd.map((p) => ({ ...p })),
       seed,
     });
-    game.fightCrowd = [...crowd.map((p) => ({ ...p })), ...this.enemies];
     game.beginPlaying();
   }
 
   /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
-  newFight(teams: string[][], pilots: Pilot[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
+  newFight(teams: string[][], pilots: Pilot[], { sides, goal, mission, crowd, seed = newSeed() }: MeleeFight): void {
     const { game } = this,
       fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
     this.goal = goal && goal.kind !== 'last' ? goal : null;
-    this.enemies = [];
     if (mission) {
-      this.flyMission(mission, fleets[OURS], pilots, seed);
+      this.flyMission(mission, fleets[OURS], pilots, crowd, seed);
       return;
     }
     const bodyChanges = !this.goal && !!game.arena.changing;
@@ -72,28 +71,29 @@ export class MeleeMode extends GameMode {
       game.newWorld(
         teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })),
         seed,
-        { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)), bodyChanges },
+        { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)), bodyChanges, crowd },
       );
     else
       game.newWorld(
         fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })),
         seed,
-        { bodyChanges },
+        { bodyChanges, crowd },
       );
   }
 
   /** The same for a mission, with this fleet. */
-  private flyMission(mission: MissionChoice, fleet: ShipConfig[], pilots: readonly Pilot[], seed: number): void {
+  private flyMission(
+    mission: MissionChoice,
+    fleet: ShipConfig[],
+    pilots: readonly Pilot[],
+    crowd: readonly PlayerPick[],
+    seed: number,
+  ): void {
     const { game } = this,
       { config } = game,
       online = !!game.online;
     const { seats, ...fight } = missionFight(missionRules(config), config.ships, mission, fleet, pilots.length, seed);
-    game.newWorld(
-      seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })),
-      seed,
-      fight,
-    );
-    this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({
+    const enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({
       ...game.firstChoice(PLAYER_2),
       side,
       human: false,
@@ -101,6 +101,11 @@ export class MeleeMode extends GameMode {
       team: fight.teamFleets[side].map((s) => s.id),
       filter: '',
     }));
+    game.newWorld(
+      seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })),
+      seed,
+      { ...fight, crowd: [...crowd, ...enemies] },
+    );
   }
 
   /** The players at this screen who have no ship left in a fight that is still to be decided. */
@@ -171,7 +176,6 @@ export class MeleeMode extends GameMode {
 
   clear(): void {
     this.mission = this.goal = null;
-    this.enemies = [];
   }
 
   fightOver(result: DuelResult): void {
