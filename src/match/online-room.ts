@@ -47,8 +47,8 @@ export interface OnlineRoom extends SeatingRoom {
   };
   readonly work: { run<T>(part: () => T): T; check(): void };
   readonly pace: { readonly waitShown: number };
+  readonly flies: PlayerNumber;
   readonly match: {
-    readonly flies: PlayerNumber;
     readonly start: { readonly countdown: number; readonly pilots?: readonly { readonly human: boolean }[] };
   } | null;
   readonly sharedMatchId: string | null;

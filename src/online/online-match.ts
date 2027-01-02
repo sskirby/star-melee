@@ -35,7 +35,7 @@ export class OnlineMatch {
 
   constructor(
     start: StartInfo,
-    { flies, results = [], samePlayers }: { flies: PlayerNumber; results?: DuelResult[]; samePlayers: boolean },
+    { flies, results, samePlayers }: { flies: PlayerNumber; results: readonly DuelResult[]; samePlayers: boolean },
   ) {
     this.start = start;
     this.flies = flies;
@@ -48,8 +48,8 @@ export class OnlineMatch {
     return String(this.start.seed);
   }
 
-  /** A player's page has gone out of sight. */
-  pageHidden(who: PlayerNumber): void {
+  /** This player looks elsewhere, which counts until the match next goes on. */
+  noteAway(who: PlayerNumber): void {
     this.wentAway[who] = true;
   }
 

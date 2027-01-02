@@ -5,7 +5,8 @@ import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { inPlanetFight } from '../support/campaign-game.ts';
-import { duelUnderway } from '../../unit/src/online/online-room.ts';
+import { ready } from '../../unit/src/online/melee.set-up.ts';
+import { duelUnderway, roomOf } from '../../unit/src/online/online-room.ts';
 import { room } from '../../unit/src/online/room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
@@ -309,6 +310,28 @@ test('worlds that differ time and again are reported once a match', async () => 
   const r = await drifted();
   nudge(r.guest);
   r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, "the guest has the host's world again");
+  assert.equal(errors.length, 1);
+});
+
+test('worlds that differ again once a player of a melee is back from looking elsewhere are no second report', async () => {
+  const r = await roomOf(3),
+    { guest } = r,
+    differ = (times: number) => {
+      nudge(guest);
+      r.runUntil(() => guest.online!.hostTicks!.resyncs >= times, "the guest has the host's world");
+    };
+  r.host.setMode('melee');
+  r.settle();
+  ready(r);
+  r.run(90);
+  differ(1);
+  const { match } = guest.online!;
+  guest.hide();
+  r.run(120);
+  guest.hide(false);
+  r.run(60);
+  assert.notEqual(guest.online!.match, match, 'the host has sent the match again');
+  differ(1);
   assert.equal(errors.length, 1);
 });
 

@@ -384,7 +384,7 @@ export abstract class MatchFlow {
   playersHere(): ShipNumber[] {
     return this.controllers
       .flatMap((c, i) =>
-        'human' in c && (!this.online || (!this.spectating && i === this.online.match?.flies)) ? [shipNumber(i)] : [],
+        'human' in c && (!this.online || (!this.spectating && i === this.online.flies)) ? [shipNumber(i)] : [],
       )
       .sort((a, b) => this.playerAt(a) - this.playerAt(b));
   }

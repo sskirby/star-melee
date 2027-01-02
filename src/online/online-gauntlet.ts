@@ -257,7 +257,7 @@ export class OnlineGauntlet {
   /** Alone: what each ship does in the next step. */
   inputsAlone(): Input[] {
     return this.game.world!.ships.map((_, i) =>
-      i === this.session.match!.flies ? this.session.localInput() : this.pilots[i].update(),
+      i === this.session.flies ? this.session.localInput() : this.pilots[i].update(),
     );
   }
 

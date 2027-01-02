@@ -619,6 +619,16 @@ test("the result of a gauntlet's fight means nothing in a duel, numbered or not"
   );
 });
 
+test('someone who comes to watch once the players are back in the picker sees that', async () => {
+  const r = await room();
+  r.ready();
+  destroy(r.host, 1);
+  r.runUntil(() => r.guest.state === 'over', 'the duel is over');
+  for (const g of [r.host, r.guest]) g.showMenu();
+  r.settle();
+  assert.equal((await addWatcher(r)).state, 'menu');
+});
+
 test('someone who comes to watch once a duel is over sees how it ended', async () => {
   const duel = await duelUnderway();
   finish(duel);

@@ -5,7 +5,8 @@ import { OnlineMatch } from '../../../src/online/online-match.ts';
 import type { StartInfo } from '../../../src/online/protocol.ts';
 
 /** A match between two that has just begun. */
-const begun = (): OnlineMatch => new OnlineMatch({ seed: 7 } as StartInfo, { flies: PLAYER_1, samePlayers: true });
+const begun = (): OnlineMatch =>
+  new OnlineMatch({ seed: 7 } as StartInfo, { flies: PLAYER_1, results: [], samePlayers: true });
 
 test('there is nothing to send to spectators before the first tick is played', () => {
   assert.equal(begun().takeFeed(), null);

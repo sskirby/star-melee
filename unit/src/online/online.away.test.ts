@@ -176,6 +176,20 @@ function readyAndThen(q: Room, next: FakeGame, change: () => void) {
   q.settle();
 }
 
+test('a match that begins while the host looks elsewhere is paused for that', async () => {
+  const q = await readyUnseen();
+  q.host.online!.setReady();
+  q.settle();
+  q.run(5);
+  assert.deepEqual(
+    q.all((g) => g.online!.match!.wentAway),
+    [
+      [true, false],
+      [true, false],
+    ],
+  );
+});
+
 test('the tab of a player who looks elsewhere says that the other is ready in the picker', async () => {
   const q = await readyUnseen();
   assert.deepEqual(q.host.notices, ['Opponent is ready']);

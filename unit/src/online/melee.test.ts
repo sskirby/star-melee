@@ -14,7 +14,7 @@ import { outOfShips } from '../sim/arena.ts';
 import { addWatcher, playOnly } from './online-room.ts';
 import { budgets } from '../melee/seats.set-up.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
-import { PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
+import { HOST, PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 import { rulesetOf } from '../../../src/match/ruleset.ts';
 
@@ -594,7 +594,7 @@ test('the computer flies for a player who leaves too', async () => {
 
 test('a player who is back after losing the connection has the same seat', async () => {
   const { r, back } = await thirdBack();
-  assert.deepEqual([back.online!.me, back.state, back.online!.match!.flies], [2, 'playing', 2]);
+  assert.deepEqual([back.online!.me, back.state, back.online!.flies], [2, 'playing', 2]);
   assert.ok(!r.host.seating.crowd[2].covered);
 });
 
@@ -657,7 +657,7 @@ test('a player who is still gone when the melee ends has lost their seat, and th
   finish(r);
   assert.equal(names(r.host), 'ABD');
   assert.equal(r.watchers[0].online!.me, 2);
-  assert.equal(r.watchers[0].online!.match!.flies, 3);
+  assert.equal(r.watchers[0].online!.flies, 3);
   assert.deepEqual(
     r.all((g) => g.world!.winner),
     Array(3).fill(ownSide(shipNumber(0))),
@@ -694,6 +694,18 @@ test('the host looking elsewhere pauses the melee for everyone, as its page play
   r.watchers[0].togglePause();
   r.run(30);
   assert.ok(!r.host.onlinePaused, 'anyone can go on');
+});
+
+test('everyone in a melee knows that it is paused because the host looked elsewhere', async () => {
+  const r = await melee(3);
+  ready(r);
+  r.run(60);
+  r.host.hide();
+  r.settle();
+  assert.deepEqual(
+    r.all((g) => g.online!.match!.wentAway[HOST]),
+    [true, true, true],
+  );
 });
 
 /** This player's page plays no more frames, though it answers still, until what is returned is called. */

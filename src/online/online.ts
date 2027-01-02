@@ -380,6 +380,11 @@ export class OnlineSession {
     return this.closed || this.game.online !== this;
   }
 
+  /** Who we are in the match on screen: our seat as it began. Before the first, as we are on a result that a room before this one left: our seat here. */
+  get flies(): PlayerNumber {
+    return this.match?.flies ?? this.me;
+  }
+
   /** What the usage service calls the match, in every browser. */
   get sharedMatchId(): string | null {
     return this.match?.sharedId ?? null;
@@ -675,7 +680,7 @@ export class OnlineSession {
 
   setAway(who: PlayerNumber, { away }: { away: boolean }): void {
     this.away[who] = away;
-    if (away) this.match?.pageHidden(who);
+    if (away) this.match?.noteAway(who);
     if (this.isHost) this.broadcast({ type: 'away', who, away });
     this.game.render();
   }
@@ -897,14 +902,14 @@ export class OnlineSession {
         tally,
       } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
     if (!kept || typeof kept !== 'object' || v !== PROTOCOL_VERSION || config !== this.fingerprint) return false;
-    const match = kept as Came<'match'>;
+    const message = kept as Came<'match'>;
     if (seats !== undefined && !this.restoreMelee(seats, fleets)) return false;
     this.names = [g.myName, cleanName(Array.isArray(names) ? names[1] : '')];
-    this.watchMatch(match);
+    this.watchMatch(message);
     const start = this.match?.start;
     if (!start || (start.mode === 'melee') !== !!this.melee) return false; // it made no sense
     if (start.mission) g.tally = checkTally(tally);
-    if (match.ended === true) {
+    if (message.ended === true) {
       if (!this.gauntlet.restore(last, since, pick)) return false;
     }
     this.openRoom();
@@ -1604,12 +1609,12 @@ export class OnlineSession {
     if (!this.match || !world || (g.state !== 'between' && g.state !== 'over')) return;
     const { results } = this.match,
       last = results.at(-1),
-      match = this.endedMatch(world);
-    ch.send(match);
+      message = this.endedMatch(world);
+    ch.send(message);
     ch.send(
       last
         ? { type: 'duel', k: results.length - 1, crew: last.crew, ...(last.failed && { failed: true }) }
-        : { type: 'over', n: match.n, s: match.s! },
+        : { type: 'over', n: message.n, s: message.s! },
     );
     this.gauntlet.sendPicks(ch);
   }
@@ -1962,7 +1967,7 @@ export class OnlineSession {
     const [host] = this.game.seating.crowd;
     if (!host || typeof away !== 'boolean') return;
     this.away[0] = host.away = away;
-    if (away) this.match?.pageHidden(HOST);
+    if (away) this.match?.noteAway(HOST);
     this.game.render();
   }
 
@@ -2634,10 +2639,7 @@ export class OnlineSession {
       return;
     }
     this.seatPair(start);
-    this.matches++;
-    this.pace.newMatch();
-    const match = new OnlineMatch(start, { flies: this.me, results, samePlayers: true });
-    this.match = match;
+    const match = this.nextMatch(start, { results, samePlayers: true });
     match.tallyBefore = g.tally = forThese(tally, contendersOf(start));
     this.gauntlet.covered = false;
     g.mode = mode === 'gauntlet' ? mode : 'duel';
@@ -2655,6 +2657,16 @@ export class OnlineSession {
       seed,
     );
     this.beginHostTicks(back);
+  }
+
+  /** Another match takes the place of the last one: or the same one again, as the host sends it to somebody who is back in it. */
+  private nextMatch(start: StartInfo, of: { results: readonly DuelResult[]; samePlayers: boolean }): OnlineMatch {
+    const match = new OnlineMatch(start, { flies: this.me, ...of });
+    if (this.match?.sharedId === match.sharedId) match.differed = this.match.differed;
+    this.match = match;
+    this.matches++;
+    this.pace.newMatch();
+    return match;
   }
 
   /** Both of a match for two are people, in the ships that it begins with. */
@@ -2678,11 +2690,8 @@ export class OnlineSession {
     if (mission) g.seating.mission = mission;
     else if (sides) g.seating.goal = goal ?? LAST_TEAM;
     this.seatPilots(start, sides);
-    this.matches++;
-    this.pace.newMatch();
     this.nextView = null;
-    const match = new OnlineMatch(start, { flies: this.me, samePlayers: false });
-    this.match = match;
+    const match = this.nextMatch(start, { results: [], samePlayers: false });
     this.names = seatNames(g.seating.crowd);
     match.terms = this.termsNow();
     if (!again) g.trackMatch();
@@ -2730,7 +2739,7 @@ export class OnlineSession {
       { hashEvery, countdown } = match.start;
     const hostTicks = new HostTicks({
       world,
-      me: match.flies,
+      me: this.flies,
       delayTicks: this.firstDelay(),
       hashEvery,
       countdown,
@@ -2874,12 +2883,7 @@ export class OnlineSession {
     };
     // The touch stick drives player 1's slot (Game.touchPlayer) but steers our own ship.
     if (this.watching) return both; // a spectator's input goes nowhere
-    return this.game.humanInput(
-      PLAYER_1,
-      both,
-      shipOf(this.match!.flies),
-      this.hostTicks?.queuedTurns(this.ahead?.tick) ?? 0,
-    );
+    return this.game.humanInput(PLAYER_1, both, shipOf(this.flies), this.hostTicks?.queuedTurns(this.ahead?.tick) ?? 0);
   }
 
   /** Say on screen how long it is until the match moves. */
