@@ -158,7 +158,7 @@ export class MeleeRoom {
   /** The host looks elsewhere, or is back: in a match, which stands still meanwhile, everyone is told at once. */
   hostAway(away: boolean): void {
     this.session.away[0] = this.crowd[0].away = away;
-    if (away) this.session.wentAway[0] = true;
+    if (away) this.session.match?.noteAway(HOST);
     if (this.playing) this.send({ type: 'away', who: HOST, away });
     else this.tell();
   }

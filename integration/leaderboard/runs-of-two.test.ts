@@ -1212,8 +1212,8 @@ async function takes(change: Partial<DayRun>): Promise<boolean> {
   for (const { coop } of [p.game, other]) await coop.daily.loadToday();
   r.ready();
   r.run(30);
-  const { start } = p.game.online as OnlineSession;
-  return !!checkStart(p.game as never, { type: 'start', ...start!, daily: { ...start!.daily!, ...change } });
+  const { start } = (p.game.online as OnlineSession).match!;
+  return !!checkStart(p.game as never, { type: 'start', ...start, daily: { ...start.daily!, ...change } });
 }
 const TAKEN: [string, Partial<DayRun>][] = [
   ['the day that has just begun', { day: DAY + 1 }],

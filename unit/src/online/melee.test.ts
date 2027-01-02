@@ -14,7 +14,7 @@ import { outOfShips } from '../sim/arena.ts';
 import { addWatcher, playOnly } from './online-room.ts';
 import { budgets } from '../melee/seats.set-up.ts';
 import { ownSide } from '../../../src/sim/world/sides.ts';
-import { PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
+import { HOST, PLAYER_1, PLAYER_2, type PlayerNumber, playerNumber, SPECTATOR } from '../../../src/config/players.ts';
 import { shipNumber } from '../../../src/sim/world/seats.ts';
 import { rulesetOf } from '../../../src/match/ruleset.ts';
 
@@ -696,6 +696,18 @@ test('the host looking elsewhere pauses the melee for everyone, as its page play
   assert.ok(!r.host.onlinePaused, 'anyone can go on');
 });
 
+test('everyone in a melee knows that it is paused because the host looked elsewhere', async () => {
+  const r = await melee(3);
+  ready(r);
+  r.run(60);
+  r.host.hide();
+  r.settle();
+  assert.deepEqual(
+    r.all((g) => g.online!.match!.wentAway[HOST]),
+    [true, true, true],
+  );
+});
+
 /** This player's page plays no more frames, though it answers still, until what is returned is called. */
 function standStill(g: FakeGame): () => void {
   const { tick } = g;
@@ -930,7 +942,7 @@ test("guests know that the host looks elsewhere: they wait for it longer, and ca
   r.settle();
   r.run(10);
   for (const g of [r.guest, third]) {
-    assert.deepEqual([g.online!.theirAway, g.online!.wentAway[0], g.online!.patience], [true, true, 60_000]);
+    assert.deepEqual([g.online!.theirAway, g.online!.match!.wentAway[0], g.online!.patience], [true, true, 60_000]);
     g.togglePause();
   }
   r.settle();

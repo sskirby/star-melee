@@ -164,6 +164,6 @@ test('whoever watches hears how a mission ended, even if their page missed that 
     [watcher] = r.watchers,
     seat = missedBiggerShip(watcher);
   const crew = watcher.world!.ships.map((_, i) => (i === seat ? 5 : 0));
-  tell(watcher, { type: 'duel', k: watcher.online!.results.length, crew, energy: crew.map(() => 0) });
+  tell(watcher, { type: 'duel', k: watcher.online!.match!.results.length, crew, energy: crew.map(() => 0) });
   assert.equal(watcher.state, 'over');
 });

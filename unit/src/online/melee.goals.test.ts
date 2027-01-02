@@ -163,7 +163,7 @@ test('online a view with a goal that makes no sense changes nothing', async () =
 test('online a start with a goal that makes no sense is refused', async () => {
   const r = await twoTeams();
   ready(r);
-  const start = r.host.online!.start!;
+  const start = r.host.online!.match!.start;
   assert.ok(checkStart(r.guest, { type: 'start', ...start } as never));
   assert.equal(checkStart(r.guest, { type: 'start', ...start, goal: { kind: 'mad', attackers: 0 } } as never), null);
 });

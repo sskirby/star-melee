@@ -10,6 +10,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
 import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
+import { outOfShips } from '../sim/arena.ts';
 import { sides } from '../melee/seats.set-up.ts';
 import { ORANGE_TEAM, OURS, THEIRS } from '../../../src/sim/world/sides.ts';
 import { PLAYER_2, playerNumber } from '../../../src/config/players.ts';
@@ -252,6 +253,24 @@ test('online who comes in the middle of a mission sees it as it is', async () =>
     [g.state, g.seating.sides, g.melee.mission?.id, g.world!.sides.join()],
     ['playing', 'pve', 'kraken', r.host.world!.sides.join()],
   );
+});
+
+test('online who comes in the middle of a mission sees it after a melee that somebody won, too', async () => {
+  const r = await online(3);
+  r.host.seating.setSides('free');
+  r.settle();
+  ready(r);
+  r.run(20);
+  for (const { world } of all(r)) outOfShips(world!, ...world!.ships.slice(1));
+  playToTheEnd(r);
+  r.host.seating.setSides('pve');
+  r.settle();
+  ready(r);
+  r.run(60);
+  const late = await browser();
+  r.watch(late);
+  r.settle();
+  assert.equal(late.state, 'playing');
 });
 
 test('online a mission that was won is so for everyone, and they can go again', async () => {

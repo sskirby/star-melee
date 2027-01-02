@@ -22,7 +22,7 @@ async function takenBack() {
     const m = JSON.parse(JSON.stringify(r.host.online!.matchMessage({ withWorld: true })));
     tell(s.guest, { ...m, ...change });
   };
-  return { guest: s.guest, start: r.host.online!.start, send };
+  return { guest: s.guest, start: r.host.online!.match!.start, send };
 }
 
 test('a run that a guest is sent back into is checked', async () => {
@@ -99,7 +99,7 @@ test('a guest back between two fights picks, and the next fight is in step', asy
 test("the fight after a return counts as any other: a pause in it is nobody's return", async () => {
   const { r, back } = await backBetween();
   assert.deepEqual(
-    r.all((g) => g.online!.resumed),
+    r.all((g) => g.online!.match!.resumed),
     [false, false, false],
     'there is nothing to resume between fights',
   );
@@ -108,7 +108,7 @@ test("the fight after a return counts as any other: a pause in it is nobody's re
   pause(r.host);
   r.runUntil(() => allPaused(r), 'all paused');
   assert.deepEqual(
-    r.all((g) => g.online!.resumed),
+    r.all((g) => g.online!.match!.resumed),
     [false, false, false],
   );
 });

@@ -399,7 +399,7 @@ for (const [when, happens, id, message] of [
     (h) => {
       pausedAway(h);
       h.hears({ type: 'away', who: 1, away: false });
-      h.o.resumed = true;
+      h.o.match!.resumed = true;
       h.game.render();
     },
     'pause',
@@ -457,7 +457,7 @@ test('a spectator is told by name who paused', async () => {
 
 test('a spectator is told that the game goes on once a player is back', async () => {
   const { p, game, o } = await watchingPause();
-  o.resumed = true;
+  o.match!.resumed = true;
   game.render();
   p.assertSays('pause', 'Sean is back. The game goes on');
 });

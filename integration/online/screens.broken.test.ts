@@ -61,7 +61,7 @@ test('an ending that cannot be shown leaves the page usable', async (t) => {
   t.mock.method(game, 'showResult', () => {
     throw new Error('no such ship');
   });
-  o.final = { n: o.hostTicks!.tick, s: saveWorld(game.world!) };
+  o.match!.final = { n: o.hostTicks!.tick, s: saveWorld(game.world!) };
   game.tick(0.001); // reached from a step, not from a message
   leftUsable(p);
 });
