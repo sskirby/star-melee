@@ -53,6 +53,7 @@ for (const [what, ships] of [
   ['an order that is no list', { order: 'talon_interceptor' }],
   ['nothing in it', {}],
   ['null for its entries', { entries: null }],
+  ['null for its order', { entries: {}, order: null }],
 ] as const) {
   test(`a tweak to a list with ${what} is refused`, () => {
     assertFails(() => loadTweaked({ [SHIP_LIST]: { ships } }), 'ships must be a list, not an object');

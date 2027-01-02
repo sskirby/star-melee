@@ -88,9 +88,11 @@ function entriesInOrder(shipped: Json[], edited: Json[], nameField: string): Lis
   return sameJson(unmoved, order) ? { entries } : { entries, order };
 }
 
-/** The config file at `path` with its lists as the game reads them. What doesn't say what to do to a list stays, for the checks to refuse if it's no list either. */
-export const withPlainLists = (path: string, file: Json): Json =>
-  replaceLists(path, file, (list, nameField) => (isListChange(list) ? plainList(list, nameField) : list));
+/** The config file at `path`, with this tweak merged into it, with its lists as the game reads them. What the tweak has in place of a list that doesn't say what to do to it stays, for the checks to refuse if it's no list either. */
+export const withPlainLists = (path: string, file: Json, tweak: Json): Json =>
+  replaceLists(path, file, (list, nameField, at) =>
+    isListChange(valueAt(tweak, at)) ? plainList(list, nameField) : list,
+  );
 
 /** The entries that a tweak changes or takes out though the game has none of that name, such as `upgrades: reactorr`. They do nothing. */
 export const unknownEntries = (path: string, shipped: Json, tweak: Json): string[] =>
@@ -144,6 +146,6 @@ function plainList({ entries = {}, order = [] }: ListChange, nameField: string):
     .map(([, entry]) => entry);
 }
 
-/** What a tweak changed in an entry that the game doesn't have (any more)? Only an entry of the player's own says its name, as a change leaves that as it was. */
+/** What a tweak changed in an entry that the game doesn't have (any more)? An entry of the player's own says its name, which a change needn't. */
 const isLeftover = (entry: Json, nameField: string): boolean =>
   isObject(entry) && !(nameField && Object.hasOwn(entry, nameField));

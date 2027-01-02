@@ -30,7 +30,7 @@ export const SHIP_LIST = 'config/ships/index.json';
 /** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path),
-    file = withPlainLists(path, mergePatch(withChangedListsByName(path, base, patch), patch));
+    file = withPlainLists(path, mergePatch(withChangedListsByName(path, base, patch), patch), patch);
   return kind ? fillIn(kind, file, base) : file;
 }
 
