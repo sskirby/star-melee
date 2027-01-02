@@ -60,7 +60,7 @@ export class Pacing {
   /** Guest: seconds since we last stood still for longer than we catch up on by ourselves (OWED_SECONDS)... */
   #sinceStall = Infinity;
   /** ...and whether it was the first time in a while, and is still to be made up for (takeUpSlack). */
-  #stalled = false;
+  #stallToMakeUp = false;
   /** How much faster than time (or slower: below 0) we play for the moment (dropOwed, takeUpSlack). */
   #hurry = 0;
   /** Guest: the fewest ticks it had in hand in each of the last seconds. */
@@ -84,7 +84,7 @@ export class Pacing {
     this.#owed = nothingOwed();
     this.#spares = [];
     this.#sinceStall = Infinity;
-    this.#stalled = false;
+    this.#stallToMakeUp = false;
   }
 
   /** The wait for the other side is over. */
@@ -115,15 +115,15 @@ export class Pacing {
     return asleep;
   }
 
-  /** Whether we stand still for longer than we catch up on by ourselves, or have lately: #heldUp. */
+  /** Whether we stand still for longer than we catch up on by ourselves, or have lately: #stallToMakeUp. */
   #noteHoldUps(dt: number, asleep: number): void {
     if (Math.max(this.stalled, asleep + dt) >= OWED_SECONDS) {
-      if (this.#sinceStall > CALM_SECONDS) this.#stalled = true;
-      else if (this.#sinceStall > 1) this.#stalled = false; // (sooner, it is still the same one)
+      if (this.#sinceStall > CALM_SECONDS) this.#stallToMakeUp = true;
+      else if (this.#sinceStall > 1) this.#stallToMakeUp = false; // (sooner, it is still the same one)
       this.#sinceStall = 0;
     } else {
       this.#sinceStall += dt;
-      if (this.#sinceStall > SPARE_SECONDS) this.#stalled = false;
+      if (this.#sinceStall > SPARE_SECONDS) this.#stallToMakeUp = false;
     }
   }
 
@@ -216,7 +216,7 @@ export class Pacing {
     const { spare, seconds, frames } = this.#owed,
       slip = this.#spares.length ? spare - Math.max(...this.#spares) : 0;
     // (On a slow screen it goes up and down by as much as a frame.)
-    if (this.#stalled && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
+    if (this.#stallToMakeUp && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
       this.#missed = Math.min(slip * step, MISSED_SECONDS);
       this.#hiccup = true;
       return;

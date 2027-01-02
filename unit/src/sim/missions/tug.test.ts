@@ -445,7 +445,7 @@ test('a snapshot with a made-up side for the wreck is refused', () => {
 
 test('a snapshot of a fight held for a made-up side is refused', () => {
   const { copy, saved } = copied();
-  assert.throws(() => loadWorld(copy, { ...saved, safeSide: 7 }), /held for nobody/);
+  assert.throws(() => loadWorld(copy, { ...saved, safeSide: 7 }), /decided for nobody/);
 });
 
 test('the wreck counts among the things in the world', () => {

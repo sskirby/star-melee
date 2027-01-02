@@ -169,7 +169,7 @@ test('the ghost of a reversed ship rolls over', async () => {
   assert.notEqual(roll(), roll());
 });
 
-test('the torn copies of a scrambled ship teleport about', async () => {
+test('the torn copies of a scrambled ship jump about', async () => {
   const { k, r, s } = await ailing();
   s.status.scramble = 2;
   const place = () => {
@@ -393,7 +393,7 @@ test('there is no arrow while the ship is cloaked, or once it is out of the well
   assert.equal(later()[0], null);
 });
 
-test('the arrow goes at once when the picture teleports, and comes again', async () => {
+test('the arrow goes at once when the picture jumps, and comes again', async () => {
   const { k, s, now, later } = await sinking();
   assert.ok(later()[0]);
   k.renderer.views.get(s.id)!.cut!();

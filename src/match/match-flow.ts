@@ -98,7 +98,7 @@ export type HeldAction =
   | `build ${string}`
   | `take out ${string}`;
 
-/** 'stopped': an online fight that stands still for good, as the other side has gone. */
+/** 'stopped': an online fight that stands still for good, as the other side is lost. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
 export type Overlay =
   | 'menu'
@@ -224,7 +224,7 @@ export abstract class MatchFlow {
   abstract online: OnlineRoom | null;
   /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `stranded`. The dialog takes no focus then either. */
   dialogGrace = 0;
-  /** Online, the other side is lost or has quit (`reason`) but the fight, or its result, stays on screen until the player moves on. */
+  /** Online, the other side is lost (`reason`) but the fight, or its result, stays on screen until the player moves on. */
   stranded: ({ reason: string } & Leaving) | null = null;
   /** Online, while the match stands still: Esc has opened the box to leave from. */
   waitMenu = false;
@@ -1509,7 +1509,7 @@ export abstract class MatchFlow {
   }
 
   /**
-   * Host: the other player has quit (`reason`). `room` is the session for the next one, who can join with the
+   * Host: the other player is lost for good (`reason`). `room` is the session for the next one, who can join with the
    * same code. Wait for them in the online dialog, or `stay` with the fight or result on screen until the host moves on.
    */
   keepRoom(room: OnlineRoom, reason: string, broker: BrokerState, stay: boolean): void {
@@ -1536,7 +1536,7 @@ export abstract class MatchFlow {
     if (room && this.online === room) this.setOverlay('online'); // (else the demo behind the menu could not be played, and we left)
   }
 
-  /** The other side is gone (`reason`) while a fight or its result is on screen: leave it there, the fight at a standstill. */
+  /** The other side is lost (`reason`) while a fight or its result is on screen: leave it there, the fight at a standstill. */
   stayBehind(reason: string, may: Leaving = {}): void {
     this.endTracking('quit');
     this.notify(null);

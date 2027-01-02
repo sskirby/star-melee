@@ -43,13 +43,20 @@ const ABILITIES_OF_A_SHIP = ['primary', 'secondary', 'signature.change.primary',
 const withTeleports = (effects: Json): Json =>
   Array.isArray(effects) ? effects.map((e) => (e?.kind === 'jump' ? { ...e, kind: 'teleport' } : e)) : effects;
 
-/** What each event plays, where the sound "blink" has become "teleport". */
-const playingTeleport = (events: Json): Json =>
-  isObj(events)
-    ? Object.fromEntries(
-        Object.entries(events).map(([event, sound]) => [event, sound === 'blink' ? 'teleport' : sound]),
-      )
-    : events;
+/** Give a sound another name, also wherever a tweak plays it: at an event, by an ability, and as the start of a loop. */
+function renameSound(m: Migrator, from: string, to: string): void {
+  const renamed = (sound: Json): Json => (sound === from ? to : sound);
+  const ofEach = (change: (value: Json) => Json) => (all: Json) =>
+    isObj(all) ? Object.fromEntries(Object.entries(all).map(([key, value]) => [key, change(value)])) : all;
+  m.rename('config/sound.json', `sounds.${from}`, `sounds.${to}`);
+  m.transform('config/sound.json', 'events', ofEach(renamed));
+  m.transform(
+    'config/sound.json',
+    'sounds',
+    ofEach((recipe) => (isObj(recipe) && recipe.start ? { ...recipe, start: renamed(recipe.start) } : recipe)),
+  );
+  for (const ability of ABILITIES_OF_A_SHIP) m.transform('config/ships/*.json', `${ability}.sound`, renamed);
+}
 
 export const MIGRATIONS: Migration[] = [
   // FIRST_VERSION is the format of 1 January 2027, after 56 changes. Add migrations below this line.
@@ -61,8 +68,8 @@ export const MIGRATIONS: Migration[] = [
         m.transform('config/ships/*.json', `${ability}.effects`, withTeleports);
       }
       m.rename('config/sound.json', 'events.blink', 'events.teleport');
-      m.rename('config/sound.json', 'sounds.blink', 'sounds.teleport');
-      m.transform('config/sound.json', 'events', playingTeleport);
+      renameSound(m, 'teleport', 'my_teleport'); // (one of the player's own: the game had none by that name)
+      renameSound(m, 'blink', 'teleport');
     },
   },
 ];

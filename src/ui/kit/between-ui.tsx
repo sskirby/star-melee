@@ -75,7 +75,7 @@ export function strandedNote(g: Game): string {
 export const waitingForThem = (o: OnlineSession): string =>
   `Waiting for ${o.theOpponent}${o.theirAway ? ', who switched away' : ''}...`;
 
-/** What to do once the player is stranded: a host's room is open for someone else. `why`: say first that the other side is gone, and how. */
+/** What to do once the player is stranded: a host's room is open for someone else. `why`: say first that the other side is lost, and how. */
 export function StrandedButtons({ g, why }: GameProps & { why?: boolean }) {
   const open = !!g.online?.waiting,
     run = !!g.online?.gauntlet.mayCarryOn;

@@ -1050,7 +1050,7 @@ test('a run finished with no name goes once one is given on the menu', async () 
   assert.equal(p.page.localStorage.getItem(HELD), null);
 });
 
-test('a held run goes only once, however often the name is given', async () => {
+test('a kept run goes only once, however often the name is given', async () => {
   const { p } = await namedOnTheMenu();
   p.game.gauntlet.nameGiven();
   await pass(1000);
@@ -1097,21 +1097,21 @@ async function nextVisitWithKeptRun() {
   return { next: await menu(p.page.localStorage.all()), mine };
 }
 
-test('held runs do not go just because the page opens', async () => {
+test('kept runs do not go just because the page opens', async () => {
   const { next } = await nextVisitWithKeptRun();
   next.game.gauntlet.leaderboard.resume();
   await pass(1000);
   assert.equal(asked.length, 0);
 });
 
-test('held runs go as the next run starts', async () => {
+test('kept runs go as the next run starts', async () => {
   const { next, mine } = await nextVisitWithKeptRun();
   next.game.startMatch({ seed: 3 });
   await pass(3);
   assert.deepEqual(asked, [[mine.seed, 'Ann']]);
 });
 
-test('held runs go along with a run that is sent', async () => {
+test('kept runs go along with a run that is sent', async () => {
   const { next, mine } = await nextVisitWithKeptRun();
   await next.game.gauntlet.leaderboard.send(run(99), 'Ann');
   await pass(10);
@@ -1121,7 +1121,7 @@ test('held runs go along with a run that is sent', async () => {
   );
 });
 
-test('leaving the name box with nothing held does not hurry the runs that are unsent', async () => {
+test('leaving the name box with nothing kept does not hurry the runs that are unsent', async () => {
   const p = await menu(),
     { game } = p;
   await game.gauntlet.leaderboard.send(run(1), 'Ann');
@@ -1138,7 +1138,7 @@ test('leaving the name box with nothing held does not hurry the runs that are un
   assert.equal(asked.length, 2);
 });
 
-test('sending the held run on screen sends it once', async () => {
+test('sending the kept run on screen sends it once', async () => {
   const { p, mine } = await nameless(),
     { game } = p;
   answer = taken;
@@ -1150,8 +1150,8 @@ test('sending the held run on screen sends it once', async () => {
   assert.deepEqual(asked, [[mine.seed, 'Ann']]);
 });
 
-/** A run that was held eight days ago and one six days ago, after a name was given. */
-async function held() {
+/** A run that was kept eight days ago and one six days ago, after a name was given. */
+async function keptRuns() {
   const p = await menu(saved());
   p.page.localStorage.setItem(
     HELD,
@@ -1164,21 +1164,21 @@ async function held() {
   return p;
 }
 
-test('held runs are dropped after a week, and the others are as old as they were', async () => {
+test('kept runs are dropped after a week, and the others are as old as they were', async () => {
   assert.deepEqual(
-    inBrowser(await held()).map((u) => [u.run.seed, u.at]),
+    inBrowser(await keptRuns()).map((u) => [u.run.seed, u.at]),
     [[2, AT - 6 * DAY]],
   );
 });
 
-test('a held run that is not too old goes once a name is given', async () => {
-  await held();
+test('a kept run that is not too old goes once a name is given', async () => {
+  await keptRuns();
   answer = taken;
   await pass(3);
   assert.deepEqual(asked, [[2, 'Ann']]);
 });
 
-/** More runs held than are kept. */
+/** More runs than are kept. */
 async function holdingTooMany() {
   const p = await menu(saved()),
     { leaderboard } = p.game.gauntlet;
@@ -1186,20 +1186,20 @@ async function holdingTooMany() {
   return leaderboard;
 }
 
-test('only the newest held runs are kept', async () => {
+test('only the newest runs are kept', async () => {
   assert.deepEqual(
-    (await holdingTooMany()).kept.all.map((h) => h.run.seed),
+    (await holdingTooMany()).unnamed.all.map((h) => h.run.seed),
     Array.from({ length: MAX_KEPT }, (_, i) => i + 3),
   );
 });
 
-test('deleting drops the held runs', async () => {
+test('deleting drops the kept runs', async () => {
   const leaderboard = await holdingTooMany();
   await leaderboard.deleteSent();
-  assert.deepEqual(leaderboard.kept.all, []);
+  assert.deepEqual(leaderboard.unnamed.all, []);
 });
 
-test('a held run released while others are being sent follows them shortly', async () => {
+test('a kept run released while others are being sent follows them shortly', async () => {
   const p = await menu(),
     { game } = p,
     reply = holdAnswers();

@@ -366,7 +366,7 @@ Reload ==
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
   /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, opens, levels, undone>>
 
-(* The host notices, and keeps the seat for the guest (OnlineSession.hold). *)
+(* The host notices, and keeps the seat for the guest (OnlineSession.waitForReturn). *)
 Hold ==
   /\ link = "down" /\ st[H] \in {"playing", "between"}
   /\ link' = "kept"

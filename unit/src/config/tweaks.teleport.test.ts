@@ -43,6 +43,33 @@ test('another event that plays the sound "blink" now plays "teleport"', () => {
   assert.deepEqual(now({ [SOUND]: { events: { cloak: 'blink' } } }), { [SOUND]: { events: { cloak: 'teleport' } } });
 });
 
+for (const ability of ['primary', 'secondary'])
+  test(`a ${ability} ability that plays the sound "blink" now plays "teleport"`, () => {
+    const playing = (sound: string) => ({
+      [SHIP]: { [ability]: { sound }, signature: { change: { [ability]: { sound } } } },
+    });
+    assert.deepEqual(now(playing('blink')), playing('teleport'));
+  });
+
+test('a loop that starts with the sound "blink" now starts with "teleport"', () => {
+  const startingWith = (start: string) => ({ [SOUND]: { sounds: { hum: { loop: true, start } } } });
+  assert.deepEqual(now(startingWith('blink')), startingWith('teleport'));
+});
+
+test('a sound of their own called "teleport" gets another name, wherever it is played', () => {
+  const own = (name: string) => ({
+    [SOUND]: { sounds: { [name]: { freq: 300 } }, events: { cloak: name } },
+    [SHIP]: { secondary: { sound: name } },
+  });
+  assert.deepEqual(now(own('teleport')), own('my_teleport'));
+});
+
+test('their own sound "teleport" and a changed "blink" are both kept', () => {
+  assert.deepEqual(now({ [SOUND]: { sounds: { teleport: { freq: 300 }, blink: { reverb: 1 } } } }), {
+    [SOUND]: { sounds: { my_teleport: { freq: 300 }, teleport: { reverb: 1 } } },
+  });
+});
+
 test('the game still plays with such tweaks once they are brought up to date', () => {
   const tweaks = {
     [SHIP]: { secondary: { jumpDistance: 300, effects: [{ kind: 'jump' }] } },

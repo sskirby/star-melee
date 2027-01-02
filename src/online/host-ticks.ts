@@ -199,7 +199,7 @@ class Guest {
   expired = 0;
   /** Flushes since it was last sent ticks. */
   unsent = 0;
-  /** It was lost, or left too far behind, and the others play on without it (HostTicks.leave). */
+  /** It was lost, or left too far behind, and the others play on without it (HostTicks.cover). */
   covered: boolean;
   /** Nobody is there at all: the seat is the computer's for the whole match. */
   readonly computer: boolean;
@@ -221,7 +221,7 @@ class Guest {
 /**
  * The host plays the match with one guest, or with several (as many players as the world has ships), at its own pace.
  * Once every guest has begun the match it never waits for one while another is with it. (Whoever runs it has to give up,
- * with `leave`, on a guest who never begins: until then there are no ticks to tell the time by.)
+ * with `cover`, on a guest who never begins: until then there are no ticks to tell the time by.)
  */
 export class HostTicks {
   /** The match, freshly built from the shared seed. */
@@ -309,7 +309,7 @@ export class HostTicks {
   onPause: () => void = () => {};
   /** Called with every player's packed inputs as each tick is played (not during a resync replay), once it is known whether the match is paused. */
   onTick?: (t: number, ...keys: number[]) => void;
-  /** Host: called after a tick before which a guest was left so far behind that the others play on without it (see leave). In a long pause too, for a guest whose page is out of sight. */
+  /** Host: called after a tick before which a guest was left so far behind that the others play on without it (see cover). In a long pause too, for a guest whose page is out of sight. */
   onLeftBehind: (player: number) => void = () => {};
   /** Host: who flies for a player that has left, or was never there (a computer's seat): its keys for the tick about to be played. Without one, that ship holds none. */
   autopilot: ((player: number) => Input) | null = null;

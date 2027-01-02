@@ -152,7 +152,7 @@ export class Leaderboard {
   private onScreen: SentRun | null = null;
   readonly unsent = new UnsentRuns();
   /** Finished with no name to send them under. */
-  readonly kept = new KeptRuns();
+  readonly unnamed = new KeptRuns();
   /** The runs sent from this browser, those that haven't arrived too. */
   readonly sent = new SentRuns();
   deleting: Deleting = null;
@@ -386,22 +386,22 @@ export class Leaderboard {
 
   /** Keep a run that there is no name to send under. `partner`: as for `send`. */
   keep(run: SentRun, partner?: string): void {
-    this.kept.add(run, partner);
+    this.unnamed.add(run, partner);
   }
 
-  /** What was held is now to be sent under this name, with the other unsent runs. Was there any? */
-  private unhold(name: string): boolean {
-    const held = this.kept.take();
-    for (const { run, at, partner } of held) {
+  /** What was kept is now to be sent under this name, with the other unsent runs. Was there any? */
+  private queueUnnamed(name: string): boolean {
+    const kept = this.unnamed.take();
+    for (const { run, at, partner } of kept) {
       if (partner) this.sent.secretOf(run, partner); // (which has their name from now on)
       this.unsent.add(run, name, at); // (at: from when it may be too old)
     }
-    return held.length > 0;
+    return kept.length > 0;
   }
 
   /** The player has given a name, and is done typing it: send what waited for one. */
   sendKept(name: string): void {
-    if (name && this.unhold(name)) this.soon(); // (with none, the waits between tries stay as they are)
+    if (name && this.queueUnnamed(name)) this.soon(); // (with none, the waits between tries stay as they are)
   }
 
   /** Go through the unsent runs shortly, or again shortly after the round that is under way. */
@@ -421,7 +421,7 @@ export class Leaderboard {
     this.onScreen = run;
     this.sending = name ? 'sending' : 'nameless';
     if (name) this.sent.secretOf(run, partner);
-    if (name) this.unhold(name); // (those that waited for one go too)
+    if (name) this.queueUnnamed(name); // (those that waited for one go too)
     const unsent = name && this.unsent.add(run, name); // (first of all: the page may close at any time)
     this.changed();
     if (!unsent) return;
@@ -494,7 +494,7 @@ export class Leaderboard {
     this.tell(false);
     this.someDeleted = true;
     this.unsent.write([]);
-    this.kept.write([]);
+    this.unnamed.write([]);
     this.changed();
     const secrets = this.sent.read().map((s) => s.secret); // (not those of runs that are sent from now on)
     await Promise.all(this.underWay.values()); // (one that arrives after its deletion would stay)

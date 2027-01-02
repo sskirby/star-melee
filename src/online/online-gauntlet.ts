@@ -248,7 +248,7 @@ export class OnlineGauntlet {
     if (!run.over) this.coverPick();
     else if (this.alone) this.game.stayBehind(this.whyAlone);
     else
-      this.session.freeTheSeat(
+      this.session.loseGuestForGood(
         this.session.seat?.whyQuit || `${this.session.opponent} lost the connection and did not come back.`,
       );
   }

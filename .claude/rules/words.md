@@ -13,6 +13,7 @@ Never tell two concepts apart by two words that mean the same (a "battle" beside
 
 Words that stay as they are, also where the lists say otherwise: fields of `config/`, as players' tweaks name them (`everyShot`, `piercesRocks`), what copies such a field, the kinds of
 events that the config is looked up by (`explosion.shot`), and what pilots written by others see (`pilots/PILOTS.md`).
+Only the owner decides to rename one all the same, as with what is now a teleport: that takes a migration (`src/config/migrations.ts`).
 
 ## Everywhere
 
@@ -42,7 +43,6 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | run out | For its time to be up | spend, for a drone |
 | subvert | To take over an enemy's projectiles and drones | turn |
 | half width | How wide a beam is to each side | reach, which is how far it gets |
-
 | teleport | To be suddenly somewhere else, whoever does it, and however (`TELEPORT_WARNING`, the event `teleport`). An ability of type `blink` is one to straight ahead, at once | jump, fold, blink. (The ark's jump, a protected ship's jump drive, and lightning that jumps on are something else) |
 | spool | What a teleport drive does before it goes, for `spoolTime` seconds | |
 | way back | The zone where a ship that teleported may go back to (`wayBack`) | fold |
@@ -55,11 +55,11 @@ What players read about a ship may say jump or fold, for flavour.
 | Write | For | Not |
 |---|---|---|
 | away | Their page is out of sight, or they look elsewhere | |
-| lost | Their connection is, without a goodbye: they may come back | absent, gone |
-| quit | They have left on purpose, and won't come back (`hasQuit`, `whyQuit`). Players read "left" | left, in names |
+| lost | They are no longer connected, whatever the reason: they may come back, or have quit | absent, gone |
+| quit | Lost for good: they left, or were put out of the room (`hasQuit`, `whyQuit`). Players read "left" | left, in names |
 | covered | The computer flies for them meanwhile | lost, gone |
 | stranded | What a player is whose other side is lost or has quit, with the fight or its result still on screen | parted |
-| kept | Of a seat that waits for a guest who was lost (`KeptSeat`), and of a run that waits for its player's name (`KeptRuns`) | held |
+| kept | Of a seat that waits for a guest who is lost (`KeptSeat`), and of a run that waits for its player's name (`KeptRuns`) | held |
 
 What the matchmaking server is (`BrokerState`), and the names under which events are counted (`online/held`, `online/dropped`), keep their words.
 

@@ -197,7 +197,7 @@ const holdingARun = async (page: Page) => {
       points: 9,
     }),
   );
-  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.kept.read().length);
+  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.unnamed.read().length);
 };
 
 test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {

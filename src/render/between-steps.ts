@@ -12,7 +12,7 @@ import { lerp } from '../maths/curves.ts';
 import { thingsIn } from '../sim/world/things.ts';
 import type { World } from '../sim/world/world.ts';
 
-/** How far something can be pushed or carried in one step on top of its own speed, in arena units. What goes further has jumped (a blink), and is drawn where it is now. */
+/** How far something can be pushed or carried in one step on top of its own speed, in arena units. What goes further has teleported, and is drawn where it is now. */
 const PUSH = 15;
 /** The same for turning, in radians a step: past this it is a flip or a bounce, not steering. */
 const FLIP = 0.5;

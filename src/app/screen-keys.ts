@@ -248,7 +248,7 @@ export class ScreenKeys {
     ];
   }
 
-  /** The other side is gone: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
+  /** The other side is lost: Enter goes on (for a host whose room is open, to wait for someone else), Esc to the menu. */
   private get onceStranded(): KeyUse[] {
     const tooSoon = this.g.dialogGrace > 0;
     return [
@@ -257,7 +257,7 @@ export class ScreenKeys {
     ];
   }
 
-  /** What Enter does once the other side has gone: carry on, wait for the next, go back to the room or leave. */
+  /** What Enter does once the other side is lost: carry on, wait for the next, go back to the room or leave. */
   private get goOnOnceStranded(): Act {
     const { online, stranded } = this.g;
     if (online?.gauntlet.mayCarryOn) return this.carryOn;

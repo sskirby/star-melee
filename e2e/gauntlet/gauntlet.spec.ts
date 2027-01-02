@@ -711,7 +711,7 @@ const heldRun = (page: Page, seed: number) =>
     g.showMenu();
   }, aRun(seed));
 
-const dropKeptRuns = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.kept.write([]));
+const dropKeptRuns = (page: Page) => page.evaluate(() => window.starMelee.gauntlet.leaderboard.unnamed.write([]));
 
 const savedKeptRuns = (page: Page) => page.evaluate(() => localStorage.getItem('starMelee.heldRuns'));
 
