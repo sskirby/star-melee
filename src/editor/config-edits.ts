@@ -616,6 +616,7 @@ export class ConfigEdits {
   private ask(waiting: WaitingImport): void {
     this.waiting = waiting;
     this.view.showConflicts(waiting);
+    this.listFiles(); // (the game hears by that what closing the editor would lose)
   }
 
   private dropImport(): void {
@@ -658,6 +659,7 @@ export class ConfigEdits {
 
   cancelImport(): void {
     this.dropImport();
+    this.listFiles(); // (see `ask`)
     this.status('The import was cancelled. Nothing from the file was added.');
   }
 

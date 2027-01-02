@@ -80,6 +80,18 @@ test('a field that one took out and the other changed is a conflict', () => {
   assert.deepEqual(conflicts, [{ path: TALON, field: 'signature', shipped: {}, mine: null, theirs: { name: 'Mine' } }]);
 });
 
+test('a field that one changed and the other took out is a conflict', () => {
+  const { conflicts } = add({ [TALON]: { primary: { damage: 3 } } }, { [TALON]: { primary: null } });
+  assert.deepEqual(
+    conflicts.map(({ field, theirs }) => [field, theirs]),
+    [['primary', null]],
+  );
+});
+
+test('a field that both took out is no conflict', () => {
+  assert.deepEqual(add({ [TALON]: { crew: null } }, { [TALON]: { crew: null } }).conflicts, []);
+});
+
 test('two different lists are a conflict, and are never mixed', () => {
   const { files, conflicts } = add({ [GAME]: { list: [1, 2] } }, { [GAME]: { list: [3] } }, 'theirs');
   assert.equal(conflicts.length, 1);

@@ -69,9 +69,9 @@ function mix({ path, field, mine, theirs }: Versions, shipped: Json, settling: S
   return both;
 }
 
-/** What a side's version comes to, put into what the game has there. Undefined if it takes that out. */
+/** What a side's version comes to, put into what the game has there. Null if it takes that out. */
 export const outcome = ({ shipped, ...versions }: Conflict, side: Side): Json =>
-  versions[side] === null ? undefined : mergePatch(shipped, versions[side]);
+  versions[side] === null ? null : mergePatch(shipped, versions[side]);
 
 /** The version of the side that counts. That is a conflict, unless they come to the same (but for the order of their fields). */
 function pickAndNoteConflict(conflict: Conflict, { sideIn, conflicts }: Settling): Json {

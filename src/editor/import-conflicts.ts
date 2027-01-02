@@ -101,4 +101,4 @@ function differences(field: string, mine: Json, theirs: Json): Difference[] {
 
 const ownValue = (object: Json, key: string): Json => (Object.hasOwn(object, key) ? object[key] : undefined);
 
-const inFull = (value: Json): string => (value === undefined ? 'not set' : JSON.stringify(value));
+const inFull = (value: Json): string => ((value ?? null) === null ? 'not set' : JSON.stringify(value));

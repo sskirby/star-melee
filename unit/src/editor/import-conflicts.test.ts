@@ -87,6 +87,12 @@ test('a field that one side does not have is listed as not set', () => {
   ]);
 });
 
+test('a version that takes the whole out is listed as not set', () => {
+  assert.deepEqual(differencesIn(conflict({ a: 1 }, { a: 2 }, null)), [
+    { field: '', mine: '{"a":2}', theirs: 'not set' },
+  ]);
+});
+
 test('two lists are listed in full', () => {
   assert.deepEqual(differencesIn(conflict([1], [1, 2], [3])), [{ field: '', mine: '[1,2]', theirs: '[3]' }]);
 });

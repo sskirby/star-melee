@@ -344,6 +344,14 @@ test("the dialog about an import says which file each conflict is in, and the ga
   await expect(dialog.locator('.default')).toHaveText([`Game default: ${crew}`, `Game default: ${mass}`]);
 });
 
+test('Close has to be held while an import waits, and no longer once it is cancelled', async ({ page }) => {
+  const dialog = await importConflicting(page),
+    close = page.locator('#tweaks .btn-close');
+  await expect(close).toContainText('hold');
+  await dialog.getByRole('button', { name: 'Cancel import' }).click();
+  await expect(close).not.toContainText('hold');
+});
+
 test('the way back of a phone cancels an import with conflicts', async ({ page }) => {
   const dialog = await importConflicting(page);
   await dialog.evaluate((el) => el.dispatchEvent(new Event('cancel', { cancelable: true }))); // (as its browser does)
@@ -390,8 +398,9 @@ test('Enter held on "Cancel import" does not ask for another file', async ({ pag
 test('an online host is told that an import is applied, and no longer once the room has ended', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
   await openEditor(page);
-  await page.evaluate(() => window.starMelee.editor!.saveFor(true));
   await importFile(page, tweaksFile({ [TALON]: { crew: 31 } }));
+  await expect(page.locator('#tweaks .conflicts')).toBeVisible();
+  await page.evaluate(() => window.starMelee.editor!.saveFor(true));
   await expect(page.locator('#tweaks .btn-finish')).toHaveText('Import & apply');
   await page.evaluate(() => window.starMelee.editor!.saveFor(false));
   await expect(page.locator('#tweaks .btn-finish')).toHaveText('Import & reload');
