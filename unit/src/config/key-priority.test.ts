@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFreeFor, keyOf } from '../../../src/config/key-priority.ts';
+import { isFlownWith, isFreeFor, keyOf } from '../../../src/config/key-priority.ts';
 import type { ControlsConfig } from '../../../src/config/types.ts';
 import '../../support/no-network.ts';
 
@@ -32,14 +32,12 @@ test('what a player flies with comes before anything else', () => {
   assert.equal(keyOf(keys({ replay: 'KeyP' }), 'replay'), undefined);
 });
 
-test('but for what does nothing where the other use is', () => {
-  assert.equal(keyOf(keys({ mode: 'KeyF' }), 'mode', ['primary']), 'KeyF');
+test('a player does not fly with a key that is only for what does nothing here', () => {
+  assert.deepEqual([isFlownWith(keys({}), 'KeyF'), isFlownWith(keys({}), 'KeyF', ['primary'])], [true, false]);
 });
 
 // Of two uses with one key, the first has it.
 for (const [first, second] of [
-  ['mode', 'replay'],
-  ['mode', 'ark'],
   ['replay', 'settings'],
   ['ark', 'retreat'],
 ] as const) {
@@ -49,15 +47,11 @@ for (const [first, second] of [
   });
 }
 
-for (const first of ['pause', 'mute'] as const) {
+for (const first of ['pause', 'mute', 'mode'] as const) {
   test(`the replay gives way to the key that does this: ${first}`, () => {
     assert.equal(keyOf(keys({ [first]: 'F4' }), 'replay'), undefined);
   });
 }
-
-test('the key for the next mode is for that on the menu, also if it mutes', () => {
-  assert.equal(keyOf(keys({ mute: 'F3' }), 'mode'), 'F3');
-});
 
 // These never meet: one is for a fight of the campaign.
 for (const [one, other] of [
@@ -73,7 +67,7 @@ for (const [one, other] of [
 }
 
 test('H is for the highlights unless it opens the settings', () => {
-  assert.equal(isFreeFor(keys({}), 'highlights', 'KeyH'), true);
+  assert.equal(isFreeFor(keys({ ark: 'KeyH' }), 'highlights', 'KeyH'), true);
   assert.equal(isFreeFor(keys({ settings: 'KeyH' }), 'highlights', 'KeyH'), false);
 });
 

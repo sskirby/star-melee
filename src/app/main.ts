@@ -43,7 +43,7 @@ import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
 import { describeDevice, leaveTrail, reportError, reportPlayerProblem, tellOfGame } from '../telemetry/telemetry.ts';
 import { drawnAs, reportAndStopMeasuring, nowIn, countAndStartMeasuring, usageFromPage } from './match-reports.ts';
 import { Rewatch } from './rewatch.ts';
-import { isFreeFor, keyOf, keysInUse } from '../config/key-priority.ts';
+import { isFlownWith, isFreeFor, keyOf, keysInUse } from '../config/key-priority.ts';
 import { ScreenKeys } from './screen-keys.ts';
 import { Updates } from './updates.ts';
 import { rulesetOf } from '../match/ruleset.ts';
@@ -322,7 +322,9 @@ export class Game extends MatchFlow {
 
   /** The key that switches between the modes: none if a player's key does something else here. (Their primary ability's does nothing, but for keeping a ship of their team.) */
   get modeKey(): string | undefined {
-    return keyOf(this.config.controls, 'mode', this.mode === 'melee' ? [] : ['primary']);
+    const { controls } = this.config,
+      { mode } = controls;
+    return mode && !isFlownWith(controls, mode, this.mode === 'melee' ? [] : ['primary']) ? mode : undefined;
   }
 
   /** The key that starts the result screen's replay, if it has one. (Not if a player flies with it, as they may still be pressing it when the fight ends.) */

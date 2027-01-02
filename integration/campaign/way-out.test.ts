@@ -237,6 +237,10 @@ test('Settings can have the same key, as that works on every screen but a fight'
   assert.deepEqual(complaintsWith({ settings: 'KeyQ' }), [], 'and nobody is told off');
 });
 
+test("the key of the settings can be the ark's too, and nobody is told off", () => {
+  assert.deepEqual(complaintsWith({ settings: 'KeyE' }), []);
+});
+
 test('its key gives way to a player who flies with it, and the button then names none', async () => {
   const { p } = await flown(),
     [one, ...others] = p.game.config.controls.players;

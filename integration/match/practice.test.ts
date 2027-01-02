@@ -275,6 +275,15 @@ test('B takes the previous ship', async () => {
   assert.equal(flown(p), ids[at - 1]);
 });
 
+test('B takes the previous ship also if player 2, who is not there, flies with it', async () => {
+  const { p, game, ids, at } = await sortedByName(),
+    { controls } = game.config,
+    [one, two] = controls.players;
+  Object.assign(controls, { players: [one, { ...two, primary: 'KeyB' }] });
+  p.press('KeyB');
+  assert.equal(flown(p), ids[at - 1]);
+});
+
 test('the button for the next ship does what N does', async () => {
   const { p, game } = await sortedByName();
   p.press('KeyB');
