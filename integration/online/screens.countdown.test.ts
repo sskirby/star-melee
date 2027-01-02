@@ -51,7 +51,7 @@ for (const [me, who] of [
       assert.ok(Math.abs(stood / 60 - 3) < 0.25, `${stood / 60} s`); // (a guest begins a little later, and catches up)
       assert.ok(Math.min(...times()) > before + 0.5, 'then it goes on');
       assert.deepEqual(
-        r.all((g) => g.online!.hostTicks!.resyncs),
+        r.all((g) => g.online!.fight.hostTicks!.resyncs),
         r.all(() => 0),
       );
     };
@@ -107,7 +107,7 @@ test('someone who comes to watch while an online fight counts down sees the rest
 /** A room whose fights count down for 3 seconds, or `countdown`, in a duel that has just begun. */
 async function countingDown(countdown = 3, files: TweakFiles = {}) {
   const r = await meet(await browser({ ...files, 'config/campaign.json': { countdown } }), await browser());
-  r.settleTo(() => r.guest.online!.settled, 'the guest has the config');
+  r.settleTo(() => r.guest.online!.sameGame.settled, 'the guest has the config');
   r.hostLink.token = r.guestLink.token = 'secret';
   r.ready();
   r.run(1);
@@ -193,10 +193,10 @@ test("a guest whose page stalls as the match goes on, and a spectator who takes 
   const { time } = r.host.world!;
   playAsTheGuestStalls(r, (frame) => {
     if (frame === 7) r.host.togglePause(); // (as the guest's page has just stopped)
-    if (frame === 70) watcher.online!.hostTicks!.askForSnapshot();
+    if (frame === 70) watcher.online!.fight.hostTicks!.askForSnapshot();
     assertStandStill(r, time, `at ${frame + 1}`);
   });
-  assert.equal(watcher.online!.hostTicks!.resyncs, 1);
+  assert.equal(watcher.online!.fight.hostTicks!.resyncs, 1);
   assert.deepEqual(
     r.all((g) => g.countdown),
     ['2', '2', '2'],

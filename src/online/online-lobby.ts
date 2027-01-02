@@ -209,7 +209,7 @@ export class OnlineLobby {
     try {
       const code = await link.host(() => {
         const { online } = this.game;
-        if (online?.link === link && online.lostGuest) online.guestBack();
+        if (online?.link === link && online.lostGuest) online.guestSeat.guestBack();
         else if (this.pending === link) this.connected(link, HOST, code); // (not if the host closed the room as they came in)
       }, again ?? undefined);
       if (this.pending !== link) return;
@@ -446,8 +446,8 @@ export class OnlineLobby {
     const { online } = this.game;
     if (state === 'gone' && online?.link === link) {
       if (online.melee) this.game.toast('Your room code has stopped working, so nobody else can join.');
-      else online.codeDied();
-    } else if (state === 'back' && online?.link === link) online.codeBack();
+      else online.guestSeat.codeDied();
+    } else if (state === 'back' && online?.link === link) online.guestSeat.codeBack();
     if (this.pending !== link || this.code === null) return;
     this.serverLost = state === 'lost';
     if (state === 'lost') this.setStatus(SERVER_LOST, { isError: true });

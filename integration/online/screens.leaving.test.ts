@@ -203,7 +203,7 @@ async function nextGuestLeftInPause() {
   alone(p, 1.1);
   p.press('Enter');
   r.join(await browser());
-  r.settleTo(() => r.host.online!.otherHasOurRules, 'the next guest is there');
+  r.settleTo(() => r.host.online!.sameGame.otherHasOurRules, 'the next guest is there');
   r.ready();
   r.run(5);
   pressAndDeliver(p, r, 'Escape');

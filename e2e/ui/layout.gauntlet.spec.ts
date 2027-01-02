@@ -251,7 +251,7 @@ onEachDevice(({ device, look, soundOn }) => {
       const g = window.starMelee,
         room = g.online as OnlineSession;
       room.names = ['W'.repeat(16), 'W'.repeat(16)];
-      room.other.helloCame({ type: 'hello', config: room.fingerprint, n: 0 });
+      room.other.helloCame({ type: 'hello', config: room.sameGame.fingerprint, n: 0 });
       for (const p of g.picks) p.ready = true;
       room.maybeStart();
     });

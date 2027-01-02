@@ -222,7 +222,7 @@ export const MenuNetInfo = ({ g }: GameProps) =>
  */
 export function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (!g.online) return null;
-  const { rtt } = g.online;
+  const { rtt } = g.online.inTouch;
   if (flying)
     return rtt == null ? null : (
       <Float id="net-info" at="bottom" className="border-line bg-space/65 px-2.5 py-1 text-xs">

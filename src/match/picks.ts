@@ -1,6 +1,6 @@
 // What the duel picker lists: Random and every ship, in the order and with the filter a player chose
-// for their list. It has a file of its own because online.ts needs it as well as the menu, and that
-// also runs in Node, for its unit tests, where the menu (menu-ui.tsx) can't. No DOM in here.
+// for their list. It has a file of its own because the MatchFlow needs it as well as the menu, and that
+// also runs in Node, in tests, where the menu (menu-ui.tsx) can't. No DOM in here.
 //
 // Only a list on screen is sorted, never `config.ships`: online play, replays and mods go by that order.
 

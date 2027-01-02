@@ -23,7 +23,7 @@ import type { Game } from './main.ts';
 export function nowIn(g: Game): GameNow {
   const { online, world, matchStats, matchId } = g,
     fight = world !== g.demo,
-    differs = online?.differsIn(g.recording);
+    differs = online?.fight.differsIn(g.recording);
   return {
     tags: {
       mode: g.mode,
@@ -47,8 +47,10 @@ export function nowIn(g: Game): GameNow {
       }),
       ...(g.rewatch.replay && { watching: 'a replay' }),
       ...(online && {
-        paused: online.hostTicks?.paused ? 'yes' : 'no',
-        other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same',
+        paused: online.fight.hostTicks?.paused ? 'yes' : 'no',
+        other_release: online.sameGame.mixed
+          ? String((online.sameGame.mixed as Partial<Release>).id).slice(0, 40)
+          : 'the same',
       }),
       ...(differs && {
         differs_after_steps: differs.step,

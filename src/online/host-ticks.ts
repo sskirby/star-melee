@@ -495,7 +495,7 @@ export class HostTicks {
 
   /**
    * Schedule the input that goes with tick `now`, unless it already is. (The guest goes on by its own clock while the
-   * host's word on some ticks is late: OnlineSession.scheduleWhileWaiting.)
+   * host's word on some ticks is late: OnlineFight.scheduleWhileWaiting.)
    */
   scheduleNext(local: Input, now = this.tick): void {
     if (this.watching) return;

@@ -52,7 +52,7 @@ function company(players: number, way: (guest: number) => number = () => 2) {
         mail[me] = mail[me].filter((letter) => letter.at > frame);
         for (const { m, from } of due) side.receive(m, playerNumber(from));
         for (let i = 0; i < 2; i++) side.advance(held[me]);
-        while (me !== HOST && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineSession.step
+        while (me !== HOST && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineFight.step
         side.flush();
       });
   };

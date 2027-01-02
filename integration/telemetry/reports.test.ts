@@ -366,7 +366,7 @@ test('online, the config in use says whether a fight is tweaked, whatever its pl
     [own, 'yes'],
     [{ 'config/controls.json': { mute: 'KeyN' } }, 'no'],
   ] as const) {
-    game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
+    game.online!.sameGame.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
     assert.equal(game.fightTweaked, tweaked);
   }
   game.goingOnline.leave({ quiet: true });
@@ -393,13 +393,13 @@ function guestInADuel(game: Game, ships: [string, string]): void {
       delayWindowSeconds: 10,
     },
   } satisfies StartInfo);
-  game.online!.hostTicks!.takeTick(0, 0); // as the host played it
-  game.online!.hostTicks!.takeTick(0, 0);
+  game.online!.fight.hostTicks!.takeTick(0, 0); // as the host played it
+  game.online!.fight.hostTicks!.takeTick(0, 0);
 }
 /** The guest is sent the host's world with none of the time left that catching up may take, so that doing so takes too long. */
 function sentAWorldWithNoTimeLeft(game: Game): void {
   const { world } = game,
-    hostTicks = game.online!.hostTicks!;
+    hostTicks = game.online!.fight.hostTicks!;
   const s = {
     ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })),
     projectiles: [],

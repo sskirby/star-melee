@@ -59,7 +59,7 @@ test('both ships of an online duel are flown by people', async () => {
 
 /** This player holds fire from now on, or lets it go. */
 function holdsPrimary(g: FakeGame, on: boolean): void {
-  g.online!.localInput = () => ({ primary: on }) as Input;
+  g.online!.fight.localInput = () => ({ primary: on }) as Input;
 }
 
 test('an ability that is held on is counted online too', async () => {

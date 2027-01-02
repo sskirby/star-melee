@@ -76,18 +76,18 @@ export const same = (all: unknown[], what: string) => {
 /** Everyone has the same run, and the same fight: a pause stops it on the same tick for all. */
 export function inStep(r: AnyRoom): void {
   pause(r.host);
-  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all are paused');
+  r.runUntil(() => r.all((g) => g.online!.fight.hostTicks!.paused).every(Boolean), 'all are paused');
   same(runs(r), 'run');
   same(
     r.all((g) => g.world!.ships.map((s) => [s.cfg.id, s.x, s.y, s.angle, s.crew, s.energy])),
     'ships',
   );
   assert.deepEqual(
-    r.all((g) => g.online!.hostTicks!.resyncs),
+    r.all((g) => g.online!.fight.hostTicks!.resyncs),
     r.all(() => 0),
   );
   resume(r.host);
-  r.runUntil(() => !r.all((g) => g.online!.hostTicks!.paused).some(Boolean), 'all go on');
+  r.runUntil(() => !r.all((g) => g.online!.fight.hostTicks!.paused).some(Boolean), 'all go on');
 }
 export const odd = (r: AnyRoom) => r.all((g) => [...g.online!.odd]);
 

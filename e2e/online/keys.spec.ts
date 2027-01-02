@@ -31,7 +31,7 @@ async function hostAndJoin() {
     guest = make(),
     spectator = make();
   const got: Record<string, NetMessage[]> = { host: [], guest: [], spectator: [] };
-  // (OnlineSession's answer to a spectator, in short.)
+  // (The answer of Spectators.add to a spectator, in short.)
   host.onSpectator = (ch) => {
     ch.onMessage = (m) => got.host.push(m as NetMessage);
     ch.send({ type: 'welcome', role: 'watch' });

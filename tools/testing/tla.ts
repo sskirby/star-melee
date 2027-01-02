@@ -2,8 +2,8 @@
 // Model-check the online protocol with TLC, the TLA+ model checker.
 //
 // tla/HostTicks.tla models how every screen plays the same ticks, src/online/host-ticks.ts (and the spectator feed
-// in src/online/online.ts); tla/Match.tla how a match ends and the next one starts
-// (src/online/online.ts, src/online/online-gauntlet.ts). Each tla/<Module>.<name>.cfg is one model of tla/<Module>.tla
+// in src/online/spectators.ts); tla/Match.tla how a match ends and the next one starts
+// (src/online/online.ts with the files that its header names, src/online/online-gauntlet.ts). Each tla/<Module>.<name>.cfg is one model of tla/<Module>.tla
 // to check: its sizes and which properties must hold.
 //
 //   node tools/testing/tla.ts                      # check every tla/*.cfg

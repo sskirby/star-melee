@@ -181,7 +181,7 @@ test('a tap of Esc opens the box to leave from, and another closes it, without s
 
 /** The guest is heard from again, for one frame, and then the match stands still once more. */
 function flickerBack(p: BareGame): void {
-  const { pace } = p.game.online!;
+  const { pace } = p.game.online!.fight;
   pace.stalled = 0;
   p.tick();
   pace.stalled = 5;
@@ -253,7 +253,7 @@ test('Esc closes that box, and opens it again', async () => {
 test('the box closes by itself once the match goes on, and Esc has paused nothing', async () => {
   const { p, r } = await leaveBox();
   r.runUntil(() => !p.shows('btn-wait-leave'), 'the match goes on');
-  assert.deepEqual([p.game.onlinePaused, p.game.online!.hostTicks!.request], [false, null]);
+  assert.deepEqual([p.game.onlinePaused, p.game.online!.fight.hostTicks!.request], [false, null]);
 });
 
 test('after the box has closed by itself, Esc opens it again the next time the match stands still', async () => {

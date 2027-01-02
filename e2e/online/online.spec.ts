@@ -156,8 +156,8 @@ const state = (p: Player) =>
     return {
       mode: g.mode,
       state: g.state,
-      tick: g.online?.hostTicks?.tick,
-      resyncs: g.online?.hostTicks?.resyncs ?? 0,
+      tick: g.online?.fight.hostTicks?.tick,
+      resyncs: g.online?.fight.hostTicks?.resyncs ?? 0,
       ships: g.world?.ships.map((s) => s.cfg.id),
     };
   });
@@ -193,7 +193,7 @@ async function duelUnderway(browser: Browser) {
   await run(host, guest, 30);
   for (const p of [host, guest])
     await p.page.evaluate(() => {
-      window.starMelee.online!.hostTicks!.hashEvery = 1e9;
+      window.starMelee.online!.fight.hostTicks!.hashEvery = 1e9;
     });
   return { host, guest };
 }
@@ -232,7 +232,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
         () =>
           h.evaluate(() => {
             const o = window.starMelee.online!;
-            return o.otherHasOurRules;
+            return o.sameGame.otherHasOurRules;
           }),
         CONFIG_SWITCH,
       )
@@ -415,7 +415,7 @@ test('two players on different releases: each button that reloads the page does,
     await p.evaluate((at) => {
       const k = window.starMelee;
       k.release = { id: `built at ${at}`, at };
-      k.online!.mixed = { id: 'other', at: 1 - at };
+      k.online!.sameGame.mixed = { id: 'other', at: 1 - at };
     }, at);
   await g.click('#btn-rematch');
   await g.click('#btn-stranded-rejoin');
@@ -635,8 +635,9 @@ const longestStatus = (p: Player) =>
     const k = window.starMelee,
       o = k.online!;
     if (!k.sound.muted) k.sound.toggleMute();
-    Object.assign(o, { code: 'ABCDEF', rtt: 238, watchers: 8 });
-    o.hostTicks!.resyncs = 3;
+    Object.assign(o, { code: 'ABCDEF', watchers: 8 });
+    o.inTouch.rtt = 238;
+    o.fight.hostTicks!.resyncs = 3;
     k.render();
     return [
       document.querySelector('#net-info')!.getBoundingClientRect().right,
@@ -693,7 +694,7 @@ test("the online status bar covers nothing on the match's screens", async ({ bro
   // Its longest line, on a small phone with the sound muted: it stays off the gear and the sound button (Leave is at that end).
   await guest.page.setViewportSize({ width: 667, height: 375 });
   const [barRight, soundLeft] = await longestStatus(guest);
-  await expect(guest.page.locator('#net-info')).toContainText('8 watching · resynced 3×');
+  await expect(guest.page.locator('#net-info')).toContainText('238 ms ping · 8 watching · resynced 3×');
   await expect(guest.page.locator('#sound-toggle')).toContainText('Muted');
   expect(barRight).toBeLessThanOrEqual(soundLeft);
   await close(host, guest);
@@ -719,7 +720,7 @@ const stallAndListen = (p: Player) =>
     r.composer.render = () => {}; // (the scene is worked out, but not sent to the software GPU)
     k.setRendering(true);
     const heard = () => k.sound.loops.size;
-    while (!k.online!.pace.stalled) k.tick(1 / 60);
+    while (!k.online!.fight.pace.stalled) k.tick(1 / 60);
     for (let i = 0; i < 6; i++) k.tick(1 / 60);
     const hiccup = heard();
     for (let i = 0; i < 60; i++) k.tick(1 / 60);
@@ -742,13 +743,13 @@ const stallAndListen = (p: Player) =>
 const playUntilNotice = (p: Player) =>
   p.page.evaluate(() => {
     const k = window.starMelee;
-    for (let i = 0; i < 200 && !(k.online!.pace.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60);
+    for (let i = 0; i < 200 && !(k.online!.fight.pace.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60);
   });
 /** Whether this page says it is waiting, and the seconds that its picture and its match have got to. */
 const clocks = (p: Player) =>
   p.page.evaluate(() => {
     const k = window.starMelee;
-    return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.hostTicks!.tick * k.world!.dt };
+    return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.fight.hostTicks!.tick * k.world!.dt };
   });
 
 test("while the other player's game has gone quiet, the ships standing still make no sound or exhaust", async ({
@@ -804,14 +805,14 @@ const silentFor = (p: Player, seconds: number) =>
 const pauseTheMatch = (p: Player) =>
   p.page.evaluate(() => {
     const k = window.starMelee;
-    k.online!.hostTicks!.paused = true;
+    k.online!.fight.hostTicks!.paused = true;
     k.render();
   });
 /** The other's keys have come: nothing is waited for. */
 const keysCame = (p: Player) =>
   p.page.evaluate(() => {
     const k = window.starMelee;
-    k.online!.pace.stalled = k.online!.pace.waitShown = 0;
+    k.online!.fight.pace.stalled = k.online!.fight.pace.waitShown = 0;
     k.live = '';
     k.render();
   });
@@ -825,7 +826,7 @@ const waitAsLongAsShipped = (page: Page) =>
 /** The match is held up for the other player again, without the page being told to draw. */
 const goSilentAgain = (page: Page) =>
   page.evaluate(() => {
-    window.starMelee.online!.pace.stalled = 5;
+    window.starMelee.online!.fight.pace.stalled = 5;
   });
 
 test('the notice about a silent opponent stands on the pause screen where it covers nothing and moves nothing, and has a button to stop waiting', async ({
@@ -933,7 +934,7 @@ const drawAnEndingWithEmptyShips = (p: Player) =>
     const k = window.starMelee,
       w = k.world!;
     k.setRendering(true);
-    k.online!.ahead = null; // as for a spectator: a guest's guess at what comes next (src/online/foresight.ts) would meet them before any drawing
+    k.online!.fight.ahead = null; // as for a spectator: a guest's guess at what comes next (src/online/foresight.ts) would meet them before any drawing
     k.hud.updateLabels = () => {}; // the HUD's labels would meet the empty ships as the result comes up, before any drawing
     const s = {
       ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })),
@@ -987,7 +988,7 @@ const setTouch = (page: Page, touch: boolean, rtt?: number) =>
     ([touch, rtt]) => {
       const k = window.starMelee;
       k.touchUi = touch!;
-      if (rtt) k.online!.rtt = rtt;
+      if (rtt) k.online!.inTouch.rtt = rtt;
       k.render();
     },
     [touch, rtt] as const,
@@ -1003,7 +1004,7 @@ const pickShip = (p: Player, i: number) =>
 const stall = (page: Page, stalled: number) =>
   page.evaluate((stalled) => {
     const k = window.starMelee;
-    Object.assign(k.online!.pace, { waitShown: stalled, stalled });
+    Object.assign(k.online!.fight.pace, { waitShown: stalled, stalled });
     k.render();
   }, stalled);
 /** A phone's page as the host's, 20 s from giving up on the other. */
@@ -1011,9 +1012,9 @@ const aboutToGiveUp = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee,
       o = k.online!;
-    Object.defineProperty(o, 'givesUpIn', { configurable: true, get: () => 20 });
+    Object.defineProperty(o.inTouch, 'givesUpIn', { configurable: true, get: () => 20 });
     k.touchUi = true;
-    o.rtt = 238;
+    o.inTouch.rtt = 238;
   });
 
 /** The ping stands between the stick and the ability buttons. */
@@ -1035,13 +1036,13 @@ const controlsAndPlayerColours = (page: Page) =>
 /** What `aboutToGiveUp` said of the other's silence no longer holds. */
 const noLongerAboutToGiveUp = (page: Page) =>
   page.evaluate(() => {
-    delete (window.starMelee.online as { givesUpIn?: unknown }).givesUpIn;
+    delete (window.starMelee.online!.inTouch as { givesUpIn?: unknown }).givesUpIn;
   });
 
 const showBetweenTwoFights = (page: Page) =>
   page.evaluate(() => {
     const k = window.starMelee;
-    k.online!.hostTicks!.paused = false;
+    k.online!.fight.hostTicks!.paused = false;
     k.setOverlay('gauntlet');
   });
 

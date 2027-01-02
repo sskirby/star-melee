@@ -161,7 +161,7 @@ The dev server, the docs and the check of new libraries are in `tools/` itself. 
 - **Simulation test:** at the path of the file it is about, in `unit/src/sim/`. It may use all of the simulation. Set up worlds
   with `duel`, `run` and `hold` from `unit/src/sim/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `unit/support/helpers.ts`.
-- **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
+- **Online play** (`src/online/online.ts`, whose header says which file has each subject): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (leaving, lag...), or the file named after the one with that subject (`guest-seat.test.ts` for a lost guest), with a `room` of players from `unit/src/online/room.ts`,
   for the rules. What a player sees and presses, in `integration/online/screens.<subject>.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
   `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts` (with `online-gauntlet.<subject>.test.ts` beside it), and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.<subject>.test.ts`.
@@ -334,7 +334,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/parse-campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a fight. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
-  `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/kept-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/match/going-online.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
+  `src/online/online.ts` and what its header says is in files of their own, `src/online/online-gauntlet.ts`, `src/online/kept-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/match/going-online.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise
   `PROTOCOL_VERSION` (`src/online/protocol.ts`). Players on different releases are told to reload anyway, but a guest

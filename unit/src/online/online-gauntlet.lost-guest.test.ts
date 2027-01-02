@@ -9,6 +9,7 @@ import { OnlineLobby } from '../../../src/online/online-lobby.ts';
 import { run, win, inStep, finishAlone, odd, tell, watchedRun } from './online-gauntlet.set-up.ts';
 import { assertSays } from '../../support/says.ts';
 import { PLAYER_1, PLAYER_2 } from '../../../src/config/players.ts';
+import { matchMessage } from '../../../src/online/match-under-way.ts';
 
 /** A run in its second fight, as its host would tell it to a guest that it takes back in, and such a `guest`, who hears it with this change. */
 async function takenBack() {
@@ -19,7 +20,7 @@ async function takenBack() {
   const s = await room();
   s.guestLink.back = true;
   const send = (change: object = {}) => {
-    const m = JSON.parse(JSON.stringify(r.host.online!.matchMessage({ withWorld: true })));
+    const m = JSON.parse(JSON.stringify(matchMessage(r.host.online!, { withWorld: true })));
     tell(s.guest, { ...m, ...change });
   };
   return { guest: s.guest, start: r.host.online!.match!.start, send };
@@ -83,7 +84,10 @@ test('a host waits for a guest lost in a run for as long as it takes', async () 
   const r = await lostBetween();
   r.host.coop.choose(PLAYER_1, 1);
   r.pass(600);
-  assert.deepEqual([r.host.state, r.host.online!.lostGuest, r.host.online!.givesUpIn], ['between', 'lost', null]);
+  assert.deepEqual(
+    [r.host.state, r.host.online!.lostGuest, r.host.online!.inTouch.givesUpIn],
+    ['between', 'lost', null],
+  );
 });
 
 test("a guest lost between two fights comes back to the run as it stands, with the host's pick", async () => {
@@ -116,9 +120,9 @@ test("the fight after a return counts as any other: a pause in it is nobody's re
 test('a fight of a run stands still while its lost guest is away', async () => {
   const r = await secondFight();
   r.hostLink.drop();
-  const { tick } = r.host.online!.hostTicks!;
+  const { tick } = r.host.online!.fight.hostTicks!;
   r.run(60);
-  assert.equal(r.host.online!.hostTicks!.tick, tick);
+  assert.equal(r.host.online!.fight.hostTicks!.tick, tick);
 });
 
 test('a guest back in the middle of a fight of a run finds it paused, and it goes on in step', async () => {
@@ -126,7 +130,7 @@ test('a guest back in the middle of a fight of a run finds it paused, and it goe
   r.hostLink.drop();
   r.run(60);
   const back = await backAgain(r);
-  assert.equal(r.host.online!.hostTicks!.paused, true);
+  assert.equal(r.host.online!.fight.hostTicks!.paused, true);
   resume(back);
   r.run(60);
   inStep(r);
@@ -166,7 +170,7 @@ test('a host is not told that its room code stopped working while both play', as
   const { r, host, server } = await withLobby();
   r.hostLink.broker = 'lost';
   server('gone');
-  assert.equal(host.online!.noWayBack, '');
+  assert.equal(host.online!.guestSeat.noWayBack, '');
 });
 
 test('a host who waits for a guest is told once nobody can join with the room code any more, and not before', async () => {
@@ -175,10 +179,10 @@ test('a host who waits for a guest is told once nobody can join with the room co
   server('gone');
   r.hostLink.drop();
   server('lost');
-  assert.equal(host.online!.noWayBack, '');
+  assert.equal(host.online!.guestSeat.noWayBack, '');
   server('gone');
   assert.equal(
-    host.online!.noWayBack,
+    host.online!.guestSeat.noWayBack,
     'Your partner lost the connection, and nobody can join with your room code any more.',
   );
 });
@@ -187,21 +191,21 @@ test('the notice of a dead room code goes once the matchmaking server can be rea
   const { r, host, server } = await withLobby();
   r.hostLink.drop();
   server('gone');
-  assert.notEqual(host.online!.noWayBack, '');
+  assert.notEqual(host.online!.guestSeat.noWayBack, '');
   server('back');
-  assert.equal(host.online!.noWayBack, '');
+  assert.equal(host.online!.guestSeat.noWayBack, '');
 });
 
 test('a room code that stopped working before the guest was lost is told of as they go', async () => {
   const { host } = await deadCodeThenLost();
-  assertSays(host.online!.noWayBack, 'nobody can join');
+  assertSays(host.online!.guestSeat.noWayBack, 'nobody can join');
 });
 
 // Their seat is kept, for when the server does come back.
 test('a guest lost while the room code did not work gets back in once it does', async () => {
   const { r, host, server } = await deadCodeThenLost();
   server('back');
-  assert.equal(host.online!.noWayBack, '');
+  assert.equal(host.online!.guestSeat.noWayBack, '');
   await backAgain(r);
   assert.equal(r.guest.state, 'playing');
 });
@@ -211,7 +215,7 @@ test('a seat that could not be kept for the guest stays closed once the matchmak
   r.hostLink.token = '';
   r.hostLink.drop();
   server('back');
-  assertSays(host.online!.noWayBack, 'nobody can join');
+  assertSays(host.online!.guestSeat.noWayBack, 'nobody can join');
 });
 
 /** ...whose guest said goodbye, and then the room code stopped working. */
@@ -227,7 +231,10 @@ async function deadCodeAfterGoodbye() {
 
 test('a host whose guest left is told too once nobody can join with the room code', async () => {
   const { host } = await deadCodeAfterGoodbye();
-  assert.equal(host.online!.noWayBack, 'Your partner left the game. Nobody can join with your room code any more.');
+  assert.equal(
+    host.online!.guestSeat.noWayBack,
+    'Your partner left the game. Nobody can join with your room code any more.',
+  );
 });
 
 test('at the end of a run flown on with a dead room code, the host is told to host again', async () => {

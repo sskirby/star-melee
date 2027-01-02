@@ -233,7 +233,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.hostLink.other = this.guestLink;
     this.hostLink.closed = this.hostLink.kept = false;
     this.links.push(this.guestLink);
-    this.host.online!.guestBack();
+    this.host.online!.guestSeat.guestBack();
     guest.goingOnline.connect(this.guestLink, PLAYER_2, 'TEST');
   }
 
@@ -242,7 +242,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
    * The others have heard, and are still to join again (rejoin, watch).
    */
   reload(host: H): boolean {
-    const kept = JSON.parse(JSON.stringify(this.host.online!.roomToReopen)) as RoomToReopen;
+    const kept = JSON.parse(JSON.stringify(this.host.online!.reload.roomToReopen)) as RoomToReopen;
     this.host.online!.close(true);
     this.settle();
     wait(GOODBYE_MS);
@@ -271,11 +271,11 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     for (let moved = true; moved; ) {
       moved = false;
       for (const l of this.links) while (l.deliver()) moved = true;
-      // (A moment later in a browser: OnlineSession.viewCame. In a melee they may have something to say to it.)
+      // (A moment later in a browser: HostsPicker.came. In a melee they may have something to say to it.)
       if (!moved)
         for (const g of [this.guest, ...this.watchers])
-          if (g.online?.newestView) {
-            g.online.showPendingView();
+          if (g.online?.hostsPicker.newest) {
+            g.online.hostsPicker.showPending();
             moved = true;
           }
     }
@@ -321,7 +321,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
       const g = p ? this.guest : this.host,
         passed = missed[p] + dt;
       missed[p] = 0;
-      if (g.online) g.online.pace.asleep += Math.max(0, passed - 0.1);
+      if (g.online) g.online.fight.pace.asleep += Math.max(0, passed - 0.1);
       g.tick(Math.min(0.1, passed));
     };
     let i = 0;
@@ -384,7 +384,7 @@ export async function meet<H extends Player, G extends Player, W extends Player 
     }),
   );
   r.settleTo(
-    () => r.guest.online?.settled === true && r.host.online!.otherHasOurRules,
+    () => r.guest.online?.sameGame.settled === true && r.host.online!.sameGame.otherHasOurRules,
     "the guest has the host's config",
   );
   return r;

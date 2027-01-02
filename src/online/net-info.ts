@@ -15,12 +15,13 @@ export const roomText = (o: OnlineSession): string =>
 /** How the connection is, and who else is there. */
 export function connectionText(o: OnlineSession): string {
   const parts: string[] = [];
-  if (o.rtt != null) parts.push(pingText(o.rtt));
+  if (o.inTouch.rtt != null) parts.push(pingText(o.inTouch.rtt));
   // Host: how long after a key press it takes effect. A guest sees its own at once (src/online/foresight.ts).
-  if (o.hostTicks && !o.hostTicks.watching && o.isHost) parts.push(`${Math.round(o.hostTicks.delayMs)} ms delay`);
+  if (o.fight.hostTicks && !o.fight.hostTicks.watching && o.isHost)
+    parts.push(`${Math.round(o.fight.hostTicks.delayMs)} ms delay`);
   const n = o.watcherCount;
   if (n) parts.push(`${n} watching`);
-  if (o.hostTicks?.resyncs) parts.push(`resynced ${o.hostTicks.resyncs}×`);
+  if (o.fight.hostTicks?.resyncs) parts.push(`resynced ${o.fight.hostTicks.resyncs}×`);
   return parts.join(' · ');
 }
 

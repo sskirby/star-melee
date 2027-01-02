@@ -1,6 +1,6 @@
 // How fast an online match plays on one screen, frame by frame: what its clock owes when the other side's word is late,
 // how it wins that back after a stall or a page that stood still, and how a guest comes to have just enough ticks in
-// hand. The session (online.ts) plays the ticks and says how each frame went; nothing here knows of messages or players.
+// hand. The session's fight (online-fight.ts) plays the ticks and says how each frame went; nothing here knows of messages or players.
 //
 // The host's clock sets the time (`me` 0). A guest (1 and up) or spectator (below 0) plays what the host has told it of.
 

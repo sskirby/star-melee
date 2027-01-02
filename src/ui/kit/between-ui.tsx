@@ -32,7 +32,7 @@ export function whoIsAway(g: Game): string | null {
 export function whoIsLost(g: Game, short?: boolean): string | null {
   const o = g.online;
   if (o?.awaited === 'back') return `${o.opponent} is coming back...`;
-  if (o?.awaited && o.noWayBack) return o.noWayBack;
+  if (o?.awaited && o.guestSeat.noWayBack) return o.guestSeat.noWayBack;
   const awaited = o?.awaited ? o.opponent : null,
     who = o?.guestLost ? o.nameOf(PLAYER_2) : awaited;
   return who && `${who} lost connection${short ? '' : '. Waiting for them to come back...'}`;
@@ -49,7 +49,7 @@ export function waitReason(g: Game, short?: boolean): string {
 
 /** Whose keys the match waits for. */
 function whoIsAwaited({ online: o, mode }: Game): string | undefined {
-  if (o?.melee) return listed(o.hostTicks!.unheard.map((i) => o.nameOf(i))) || 'the others';
+  if (o?.melee) return listed(o.fight.hostTicks!.unheard.map((i) => o.nameOf(i))) || 'the others';
   return o?.names[o.across] || (mode === 'melee' ? 'the host' : o?.otherIs);
 }
 

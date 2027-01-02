@@ -40,13 +40,13 @@ export class GoingOnline {
     const { game } = this;
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
     const isNew = !game.online?.waiting || game.online.link !== link,
-      melee = me === HOST && (isNew ? game.mode === 'melee' : game.online!.meleeNext),
+      melee = me === HOST && (isNew ? game.mode === 'melee' : game.online!.reload.meleeNext),
       gauntlet = this.gauntletGoesOnline;
     if (isNew) this.newSession(link, me, code);
     if (!isOnlineMode(game.mode) || (game.mode === 'gauntlet' && !gauntlet)) game.mode = 'duel';
     game.lastFight = 'duel'; // (the same for everyone, also for a host who was waiting for this one)
     const session = game.online!;
-    session.meleeNext = false;
+    session.reload.meleeNext = false;
     const reading = game.state === 'over' && !!this.stranded;
     if (reading) this.stranded = null;
     session.begin();
@@ -88,7 +88,7 @@ export class GoingOnline {
     const picked = game.mode === 'gauntlet' && !this.gauntletGoesOnline ? 'duel' : game.mode;
     this.newSession(link, HOST, code);
     try {
-      if (game.online!.restore(kept, token)) return true;
+      if (game.online!.reload.restore(kept, token)) return true;
     } catch (err) {
       console.error(err);
       reportError(err, { where: 'online', role: 'host', kind: 'load-match' });
@@ -100,7 +100,7 @@ export class GoingOnline {
       game.setOverlay('online');
     }
     this.newSession(link, HOST, code);
-    game.online!.waitAgain(kept, picked, token);
+    game.online!.reload.waitAgain(kept, picked, token);
     return false;
   }
 

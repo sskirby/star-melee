@@ -77,7 +77,8 @@ export class OnlineGauntlet {
   get mayCarryOn(): boolean {
     return (
       this.inRun &&
-      (!!this.game.goingOnline.stranded || (!this.covered && (!!this.session.lostGuest || this.session.longStalled)))
+      (!!this.game.goingOnline.stranded ||
+        (!this.covered && (!!this.session.lostGuest || this.session.fight.longStalled)))
     );
   }
 
@@ -116,7 +117,7 @@ export class OnlineGauntlet {
       run = this.run!;
     g.coop.newFight(run, this.flyerNames);
     if (!this.alone) {
-      this.session.beginHostTicks(back);
+      this.session.fight.begin(back);
       return;
     }
     this.pilots = pilotsApart(g.world!, run.start);
@@ -143,9 +144,9 @@ export class OnlineGauntlet {
       ...(r.failed && { failed: true }),
     };
     session.tellOther(duel);
-    session.flushFeed();
-    session.broadcast(duel);
-    session.duelOver(r);
+    session.spectators.flushFeed();
+    session.spectators.broadcast(duel);
+    session.fight.duelOver(r);
   }
 
   // ------------------------------------------------------------ a player who is lost
@@ -153,22 +154,22 @@ export class OnlineGauntlet {
   /** This player won't wait for the other, but plays on with the computer in their place. */
   carryOn(): void {
     const g = this.game,
-      { hostTicks } = this.session;
+      { hostTicks } = this.session.fight;
     if (!this.mayCarryOn) return;
     countEvent('online/wingman');
     if (!this.session.isHost || this.session.closed) {
       this.flyAlone();
       return;
     }
-    const back = this.session.lostGuest ? undefined : this.session.unseenReturn;
-    if (!this.session.lostGuest) this.session.waitForReturn(); // (they had only gone quiet)
+    const back = this.session.lostGuest ? undefined : this.session.spectators.unseenReturn;
+    if (!this.session.lostGuest) this.session.guestSeat.waitForReturn(); // (they had only gone quiet)
     this.setCovered(true);
-    this.session.broadcast({ type: 'lost', lost: false, covered: true });
-    this.session.pace.goOn();
+    this.session.spectators.broadcast({ type: 'lost', lost: false, covered: true });
+    this.session.fight.pace.goOn();
     if (hostTicks) this.flyOnInFight(hostTicks);
     g.waitMenu = false;
     this.coverPick();
-    if (back) this.session.offerSeat(back);
+    if (back) this.session.spectators.offerSeat(back);
     g.render();
   }
 
@@ -198,9 +199,9 @@ export class OnlineGauntlet {
   /** Nothing here stands still any more, or is kept, for somebody at the other end. */
   private waitForNobody(): void {
     const { session, game: g } = this;
-    session.ahead = session.seat = null;
+    session.fight.ahead = session.guestSeat.kept = null;
     session.away = [false, false];
-    session.pace.goOn();
+    session.fight.pace.goOn();
     session.match!.resumed = g.waitMenu = false;
     g.goingOnline.stranded = null;
   }
@@ -251,14 +252,14 @@ export class OnlineGauntlet {
     else if (this.alone) this.game.goingOnline.stayBehind(this.whyAlone);
     else
       this.session.loseGuestForGood(
-        this.session.seat?.whyQuit || `${this.session.opponent} lost the connection and did not come back.`,
+        this.session.guestSeat.kept?.whyQuit || `${this.session.opponent} lost the connection and did not come back.`,
       );
   }
 
   /** Alone: what each ship does in the next step. */
   inputsAlone(): Input[] {
     return this.game.world!.ships.map((_, i) =>
-      i === this.session.flies ? this.session.localInput() : this.pilots[i].update(),
+      i === this.session.flies ? this.session.fight.localInput() : this.pilots[i].update(),
     );
   }
 
@@ -292,7 +293,7 @@ export class OnlineGauntlet {
 
   /** Host: tell the spectators what a player has settled on. */
   private sayChoice(who: PlayerNumber): void {
-    this.session.broadcast(this.choiceOf(who));
+    this.session.spectators.broadcast(this.choiceOf(who));
   }
 
   /** Host, or whoever plays alone: once both have settled, it goes on on every screen. */
@@ -315,7 +316,7 @@ export class OnlineGauntlet {
       this.beginFight();
       return;
     }
-    if (this.session.isHost) this.session.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: beginHostTicks)
+    if (this.session.isHost) this.session.spectators.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: OnlineFight.begin)
     this.game.coop.choice.fill(0);
     this.game.render();
     this.coverPick();
@@ -389,7 +390,7 @@ export class OnlineGauntlet {
       return;
     }
     const result = checkDuelResult(msg, limitsOf(this.run!)); // (in a mission this page may be behind, with a ship still there that another has replaced)
-    if (result) session.duelOver(result);
+    if (result) session.fight.duelOver(result);
   }
 
   /** What a player has settled on between two fights... */
@@ -480,9 +481,9 @@ export class OnlineGauntlet {
     const { session, run } = this,
       result = run && checkDuelResult(last, limitsOf(run));
     if (!result || !Array.isArray(since)) return false;
-    this.duelSent = session.restoring = true;
-    session.duelOver(result);
-    session.restoring = false;
+    this.duelSent = session.reload.restoring = true;
+    session.fight.duelOver(result);
+    session.reload.restoring = false;
     for (const picks of since as unknown[]) {
       if (!run.choosing || !takesOffers(run, picks)) return false;
       this.taken.push(run.take()!);

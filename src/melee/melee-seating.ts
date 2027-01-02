@@ -90,7 +90,7 @@ export interface SeatingMenu {
 export class MeleeSeating {
   private readonly game: SeatingMenu;
   /**
-   * The players of a melee. Online the host first, and nobody but whoever is in the room: the host's word, but for our own (OnlineSession.showView).
+   * The players of a melee. Online the host first, and nobody but whoever is in the room: the host's word, but for our own (HostsPicker.show).
    * Else player 1, perhaps player 2, each with their own keys, and the computers after them (sitDown): nobody until a melee is picked.
    */
   crowd: PlayerPick[] = [];

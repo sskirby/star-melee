@@ -70,10 +70,10 @@ test('a host is offered a computer wingman once its guest is lost, not before', 
 test("the fight goes on with the computer flying the lost guest's ship, and nobody waited for", async () => {
   const r = await carriedOn(),
     session = r.host.online!,
-    { tick } = session.hostTicks!;
+    { tick } = session.fight.hostTicks!;
   r.run(120);
-  assert.ok(session.hostTicks!.tick > tick + 200);
-  assert.ok(anyPressed(session.hostTicks!.inputs[1]));
+  assert.ok(session.fight.hostTicks!.tick > tick + 200);
+  assert.ok(anyPressed(session.fight.hostTicks!.inputs[1]));
   assert.deepEqual([session.gauntlet.mayCarryOn, session.mayStopWaiting, r.host.netWaiting()], [false, false, false]);
 });
 
@@ -127,7 +127,7 @@ test('two people fly again once the guest is back from the computer', async () =
 test('a guest who returns takes their ship back from the computer, with the match paused', async () => {
   const { r } = await returned(),
     session = r.host.online!;
-  assert.deepEqual([session.gauntlet.covered, session.hostTicks!.paused, ...names(r)], [false, true, '', '']);
+  assert.deepEqual([session.gauntlet.covered, session.fight.hostTicks!.paused, ...names(r)], [false, true, '', '']);
 });
 
 /** ...and resumed, turning left, for a second. */
@@ -151,7 +151,7 @@ async function backAfterSecondLoss() {
 
 test("a returned guest's own keys fly their ship again", async () => {
   const { r } = await flyingAgain(),
-    { hostTicks } = r.host.online!;
+    { hostTicks } = r.host.online!.fight;
   inStep(r);
   assert.equal(hostTicks!.inputs[1].get(hostTicks!.tick - 1), 2);
 });
@@ -186,9 +186,12 @@ test('a guest who is lost again on their way back leaves the computer flying', a
   r.rejoin(await browser());
   assert.equal(session.lostGuest, 'back');
   r.hostLink.drop();
-  const { tick } = session.hostTicks!;
+  const { tick } = session.fight.hostTicks!;
   r.host.tick(1 / 60);
-  assert.deepEqual([session.lostGuest, session.gauntlet.covered, session.hostTicks!.tick > tick], ['lost', true, true]);
+  assert.deepEqual(
+    [session.lostGuest, session.gauntlet.covered, session.fight.hostTicks!.tick > tick],
+    ['lost', true, true],
+  );
   await backAgain(r);
   assert.equal(session.gauntlet.covered, false);
 });
@@ -246,7 +249,7 @@ test('a guest who is just on their way back as the computer loses the run for th
   wait(1000);
   assert.equal(half.joining, 'TEST');
   r.join(half);
-  r.settleTo(() => host.online!.otherHasOurRules, "the guest has the host's config");
+  r.settleTo(() => host.online!.sameGame.otherHasOurRules, "the guest has the host's config");
   r.ready();
   r.run(20);
   inStep(r);
@@ -268,7 +271,7 @@ for (const [when, between] of [
   test(`a guest who leaves a run ${when} leaves the host the choice too`, async () => {
     const { host } = await guestLeft();
     assert.deepEqual(
-      [host.online!.seat!.whyQuit, host.online!.gauntlet.mayCarryOn, host.goingOnline.stranded],
+      [host.online!.guestSeat.kept!.whyQuit, host.online!.gauntlet.mayCarryOn, host.goingOnline.stranded],
       ['Your partner left the game.', true, null],
     );
   });
@@ -284,7 +287,7 @@ test('the host can carry on when nobody can join with the room code any more', a
   const r = await run();
   r.hostLink.broker = 'gone';
   r.hostLink.drop();
-  assertSays(r.host.online!.noWayBack, 'nobody can join');
+  assertSays(r.host.online!.guestSeat.noWayBack, 'nobody can join');
   r.host.online!.gauntlet.carryOn();
   r.host.tick(1 / 60);
   assert.deepEqual([r.host.state, r.host.online!.gauntlet.covered], ['playing', true]);
@@ -301,9 +304,9 @@ test('the host can carry on when the guest had only gone quiet', async () => {
     () => r.settle(),
   );
   host.online!.gauntlet.carryOn();
-  const { tick } = host.online!.hostTicks!;
+  const { tick } = host.online!.fight.hostTicks!;
   host.tick(0.1);
-  assert.deepEqual([host.online!.lostGuest, host.online!.hostTicks!.tick > tick], ['lost', true]);
+  assert.deepEqual([host.online!.lostGuest, host.online!.fight.hostTicks!.tick > tick], ['lost', true]);
 });
 
 test('someone who comes to watch while the computer flies for the guest sees that', async () => {

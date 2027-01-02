@@ -95,8 +95,8 @@ test('who came to watch during a pause sees the match go on live, in step with t
     game.world!.ships.map((s) => s.cfg.id),
     r.host.world!.ships.map((s) => s.cfg.id),
   );
-  assert.ok(game.online!.hostTicks!.tick > r.host.online!.hostTicks!.tick - 30);
-  assert.equal(game.online!.hostTicks!.resyncs, 0);
+  assert.ok(game.online!.fight.hostTicks!.tick > r.host.online!.fight.hostTicks!.tick - 30);
+  assert.equal(game.online!.fight.hostTicks!.resyncs, 0);
 });
 
 test('a spectator watching live has no ship of their own to hear of, and their Esc pauses nothing', async () => {
@@ -187,14 +187,14 @@ test('a spectator watches a rematch, with the ship and the hazards that the play
     [rocks, rocks, rocks],
   );
   assert.deepEqual(
-    [game.state, game.world!.ships[0].cfg.id, game.online!.hostTicks!.resyncs],
+    [game.state, game.world!.ships[0].cfg.id, game.online!.fight.hostTicks!.resyncs],
     ['playing', 'talon_interceptor', 0],
   );
 });
 
 test('a spectator watches a gauntlet that the players go on to, with the same ships', async () => {
   const { game, r } = await watchingGauntlet();
-  assert.deepEqual([game.state, game.mode, game.online!.hostTicks!.resyncs], ['playing', 'gauntlet', 0]);
+  assert.deepEqual([game.state, game.mode, game.online!.fight.hostTicks!.resyncs], ['playing', 'gauntlet', 0]);
   const ships = r.all((g) => g.world!.ships.map((s) => s.cfg.id));
   assert.deepEqual(ships[2], ships[0]);
 });

@@ -162,7 +162,7 @@ test('a guest whose host has only gone quiet can play on alone too', async () =>
   guest.online!.gauntlet.carryOn();
   r.settle();
   assert.deepEqual(
-    [guest.state, guest.online!.gauntlet.alone, r.host.online!.seat!.whyQuit],
+    [guest.state, guest.online!.gauntlet.alone, r.host.online!.guestSeat.kept!.whyQuit],
     ['playing', true, 'Your partner left the game.'],
   );
 });

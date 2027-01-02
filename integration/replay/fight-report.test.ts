@@ -294,7 +294,7 @@ async function drifted() {
   r.ready();
   r.run(90);
   nudge(r.guest);
-  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 0, "the guest has the host's world");
+  r.runUntil(() => r.guest.online!.fight.hostTicks!.resyncs > 0, "the guest has the host's world");
   return r;
 }
 
@@ -309,7 +309,7 @@ test("worlds of an online match that differ are an error of the guest's", async 
 test('worlds that differ time and again are reported once a match', async () => {
   const r = await drifted();
   nudge(r.guest);
-  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, "the guest has the host's world again");
+  r.runUntil(() => r.guest.online!.fight.hostTicks!.resyncs > 1, "the guest has the host's world again");
   assert.equal(errors.length, 1);
 });
 
@@ -318,7 +318,7 @@ test('worlds that differ again once a player of a melee is back from looking els
     { guest } = r,
     differ = (times: number) => {
       nudge(guest);
-      r.runUntil(() => guest.online!.hostTicks!.resyncs >= times, "the guest has the host's world");
+      r.runUntil(() => guest.online!.fight.hostTicks!.resyncs >= times, "the guest has the host's world");
     };
   r.host.setMode('melee');
   r.settle();
@@ -338,16 +338,16 @@ test('worlds that differ again once a player of a melee is back from looking els
 test('worlds that differ in two fights of one gauntlet are one report', async () => {
   const r = await drifted(),
     { online } = r.guest;
-  online!.beginHostTicks(); // as the run's next fight does
-  online!.hostTicks!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
+  online!.fight.begin(); // as the run's next fight does
+  online!.fight.hostTicks!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
   assert.equal(errors.length, 1);
 });
 
 test('worlds that differed in the last fight say nothing of the next', async () => {
   const { guest } = await drifted();
-  assert.ok(guest.online!.differsIn(guest.recording));
+  assert.ok(guest.online!.fight.differsIn(guest.recording));
   guest.newWorld([{ ship: guest.config.ships[0], human: true }, { ship: guest.config.ships[1] }], 1);
-  assert.equal(guest.online!.differsIn(guest.recording), undefined);
+  assert.equal(guest.online!.fight.differsIn(guest.recording), undefined);
 });
 
 test('worlds that stay the same are not reported', async () => {
@@ -363,7 +363,7 @@ test('worlds that stay the same are not reported', async () => {
  */
 function replayOnDiffer(guest: FakeGame): { at: number; again?: PlayedAgain } {
   const seen: { at: number; again?: PlayedAgain } = { at: 0 };
-  const { hostTicks } = guest.online!,
+  const { hostTicks } = guest.online!.fight,
     told = hostTicks!.onDiffer!;
   hostTicks!.onDiffer = (d) => {
     seen.at = d.step;
@@ -379,13 +379,13 @@ test('a guest knows after how many steps the worlds differed, and what the host 
   const r = await duelUnderway();
   const { guest } = r;
   r.all((g) => {
-    g.online!.hostTicks!.hashEvery = 60;
+    g.online!.fight.hostTicks!.hashEvery = 60;
   });
   const seen = replayOnDiffer(guest);
   nudge(guest);
   r.runUntil(() => !!seen.again, 'they differ');
   assert.ok(seen.at > 0);
-  const { ours, hosts } = guest.online!.differsIn(guest.recording)!;
+  const { ours, hosts } = guest.online!.fight.differsIn(guest.recording)!;
   assert.equal(seen.again!.hash, hosts, 'played again, the fight goes as it did for the host');
   assert.notEqual(seen.again!.hash, ours);
 });

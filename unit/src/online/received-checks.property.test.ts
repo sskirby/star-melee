@@ -48,7 +48,7 @@ function playToEnd(g: FakeGame): void {
 function eavesdrop(): Record<Way, Msg[]> {
   const r = new Room(player(), player());
   r.watch(player());
-  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.fingerprint, n: 0 };
+  const hello: Msg = { type: 'hello', v: PROTOCOL_VERSION, config: r.host.online!.sameGame.fingerprint, n: 0 };
   const said = Object.fromEntries(WAYS.map((w) => [w, [hello]])) as Record<Way, Msg[]>;
   const listen = ([one, other]: RoomLink[], ways: [Way, Way]) =>
     [one, other].forEach((link, i) => {
@@ -398,7 +398,13 @@ const ackedBy = (hostTicks: HostTicks) => (hostTicks.guests[0] ?? hostTicks).ack
 
 /** What the session keeps of what it was told is what it can use. */
 function keepsOnlySense({ online: session, world, coop }: FakeGame) {
-  const { hostTicks, match, watchers, rtts, me } = session!,
+  const {
+      fight: { hostTicks },
+      match,
+      watchers,
+      inTouch: { rtts },
+      me,
+    } = session!,
     { start, final = null, results = [] } = match ?? {};
   assert.ok(whole(watchers, 0), `${watchers} watching`);
   assert.ok(
@@ -438,7 +444,11 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
 /** What the game was as a message arrived, to hold it against once it has heard it. */
 function asItWas(g: FakeGame) {
   const session = g.online!,
-    { hostTicks, me, matches } = session,
+    {
+      fight: { hostTicks },
+      me,
+      matches,
+    } = session,
     { state, mode, arena } = g;
   return {
     session,
@@ -472,7 +482,7 @@ function sentOnlySense(way: Way, { me, watching }: Before, sent: NetMessage[]) {
 /** The message began a match that it may begin, or else did nothing that is out of turn. */
 function didOnlyInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
   const { session, hostTicks, me } = was;
-  if (session.hostTicks !== null && session.hostTicks !== hostTicks) return beganInTurn(way, m, was, g);
+  if (session.fight.hostTicks !== null && session.fight.hostTicks !== hostTicks) return beganInTurn(way, m, was, g);
   didNothingOutOfTurn(way, m, was, g);
   if (me !== SPECTATOR) picksHeld(way, m, was, g);
 }
@@ -487,12 +497,16 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
     assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
   if (m.type === 'choose' || m.type === 'fight')
     assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
-  if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
+  if (m.type === 'match') assert.equal(session.fight.hostTicks!.tick, m.n, 'not where the host is');
   if (m.type === 'match' && g.coop.run)
     assert.equal(session.match!.results.length, (m.duels as unknown[]).length, 'fights left out');
-  if (m.type === 'start') assert.equal(m.config, session.fingerprint, 'a match under another config');
+  if (m.type === 'start') assert.equal(m.config, session.sameGame.fingerprint, 'a match under another config');
   if (m.type === 'pick')
-    assert.deepEqual([!!m.ready, session.otherHasOurRules], [true, true], 'the guest is not ready for this game');
+    assert.deepEqual(
+      [!!m.ready, session.sameGame.otherHasOurRules],
+      [true, true],
+      'the guest is not ready for this game',
+    );
   if (me === PLAYER_1)
     assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
 }
@@ -501,7 +515,7 @@ function beganInTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
 function didNothingOutOfTurn(way: Way, m: Msg, was: Before, g: FakeGame) {
   const { session, hostTicks, me, state, mode, arena, tick, won, taken, fought, keys, acked } = was;
   if (g.state !== state) assert.ok(ENDS[way].includes(m.type), `${m.type} went from ${state} to ${g.state}`);
-  if (hostTicks && session.hostTicks) {
+  if (hostTicks && session.fight.hostTicks) {
     assert.equal(hostTicks.tick, tick, `${m.type} moved the match`);
     assert.ok(ackedBy(hostTicks) >= acked, 'they have fewer of our keys than before');
     if (me !== SPECTATOR) {
@@ -539,7 +553,7 @@ function picksHeld(way: Way, m: Msg, { session, me, matches, picks, watching }: 
   if (way === 'spectator to host') {
     assert.deepEqual(g.picks, picks);
     if (session.watcherCount > watching)
-      assert.ok(session.spectators[0].playsBy(session.ruleset), 'they watch with another config');
+      assert.ok(session.spectators.list[0].playsBy(session.ruleset), 'they watch with another config');
   }
 }
 

@@ -35,9 +35,9 @@ export function NetWait({
       <div
         className={cx('flex items-center gap-x-3 gap-y-2', !row && (leave ? 'flex-wrap justify-center' : 'flex-col'))}
       >
-        {g.online?.givesUpIn != null && (
+        {g.online?.inTouch.givesUpIn != null && (
           <div id="net-wait-left" className={cx('text-lg', leave && 'basis-full')}>
-            {g.spectating ? 'Leaving' : ending} in {g.online.givesUpIn}
+            {g.spectating ? 'Leaving' : ending} in {g.online.inTouch.givesUpIn}
           </div>
         )}
         {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-md font-normal" />}
@@ -52,7 +52,7 @@ export function NetWait({
           </HoldButton>
         )}
         {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
-        {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && (
+        {leave && !g.waitMenu /* which has its own */ && g.online?.fight.longStalled && (
           <Button
             id="btn-wait-leave"
             className="pointer-events-auto text-md font-normal"

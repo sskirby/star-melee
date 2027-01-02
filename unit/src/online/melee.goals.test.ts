@@ -132,7 +132,7 @@ for (const [field, tweak] of Object.entries({
 }))
   test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
     const r = await room({ host: { 'config/missions.json': { [field]: tweak } } });
-    r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
+    r.settleTo(() => r.guest.online!.sameGame.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.seating.setSides('teams');
     r.host.seating.setGoal({ kind: 'tug' });
@@ -147,7 +147,7 @@ test('online a guest has their own goals back after a host who had tweaked them'
     host: { 'config/missions.json': { tugs: { mass: 20 } } },
     guest: { 'config/missions.json': { tugs: { mass: 77 } } },
   });
-  r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
+  r.settleTo(() => r.guest.online!.sameGame.settled, 'the guest has the tweaks');
   assert.equal(r.guest.config.missions.tugs.mass, 20);
   r.guest.goingOnline.leave();
   assert.equal(r.guest.config.missions.tugs.mass, 77);
@@ -155,7 +155,7 @@ test('online a guest has their own goals back after a host who had tweaked them'
 
 test('online a view with a goal that makes no sense changes nothing', async () => {
   const r = await twoTeams(),
-    view = r.host.online!.view();
+    view = r.host.online!.spectators.view();
   r.guest.online!.receive({ ...view, you: 1, goal: { kind: 'mad', attackers: 0 } } as never);
   assert.equal(r.guest.seating.goal.kind, 'last');
 });

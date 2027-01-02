@@ -91,7 +91,7 @@ test('a guest sees a melee with a ship that only the host has, after a duel', as
   r.ready();
   r.run(30);
   assert.deepEqual(
-    [game.mode, game.state, game.world!.ships[0].cfg.id, game.online!.hostTicks!.resyncs],
+    [game.mode, game.state, game.world!.ships[0].cfg.id, game.online!.fight.hostTicks!.resyncs],
     ['melee', 'playing', 'host_ship', 0],
   );
 });
@@ -162,7 +162,7 @@ async function mixedReleases(sit: () => Promise<Hosting | Joined>) {
   hostWins(m.r);
   for (const [at, g] of [m.r.host, m.r.guest].entries()) {
     g.release = { id: `built at ${at}`, at };
-    g.online!.mixed = { id: 'other', at: 1 - at };
+    g.online!.sameGame.mixed = { id: 'other', at: 1 - at };
   }
   return m;
 }

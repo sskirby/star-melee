@@ -29,14 +29,14 @@ export const shipIds = (g: FakeGame) => g.world?.ships.map((s) => s.cfg.id);
 export const crews = (g: FakeGame) => g.world!.ships.map((s) => s.crew);
 /** Everyone is in the same match, in step, without having had to put any world right. */
 export function inStep(r: Room) {
-  const hostTicks = r.host.online!.hostTicks!;
+  const hostTicks = r.host.online!.fight.hostTicks!;
   for (const g of r.all((g) => g)) {
     assert.equal(g.state, 'playing');
     assert.deepEqual(shipIds(g), shipIds(r.host));
-    assert.equal(g.online!.hostTicks!.resyncs, 0);
+    assert.equal(g.online!.fight.hostTicks!.resyncs, 0);
     assert.ok(
-      g.online!.hostTicks!.tick > hostTicks.tick - 30,
-      `tick ${g.online!.hostTicks!.tick}, the host's ${hostTicks.tick}`,
+      g.online!.fight.hostTicks!.tick > hostTicks.tick - 30,
+      `tick ${g.online!.fight.hostTicks!.tick}, the host's ${hostTicks.tick}`,
     );
   }
 }
@@ -80,7 +80,7 @@ export async function hostSaves(r: Room, files: TweakFiles) {
   const { config, tweaks } = await browser(files);
   r.host.tweaks = tweaks;
   r.host.useRuleset(rulesetOf(config, files));
-  r.host.online!.rulesetChanged();
+  r.host.online!.sameGame.rulesetChanged();
   r.settle();
 }
 
@@ -115,7 +115,7 @@ export async function watchedDuel(): Promise<Room> {
 }
 export const checksOff = (r: Room) => {
   r.all((g) => {
-    g.online!.hostTicks!.hashEvery = 1e9;
+    g.online!.fight.hostTicks!.hashEvery = 1e9;
   });
 };
 
@@ -130,12 +130,12 @@ export async function endWithoutLastKeys(): Promise<Room> {
   const r = await duelUnderway();
   // What the host plays stops getting through. The guest can play up to the last tick it was told of, then waits.
   r.hostLink.loses = (m) => m.type === 'ticks';
-  const { tick } = r.host.online!.hostTicks!;
+  const { tick } = r.host.online!.fight.hostTicks!;
   destroy(r.host, 1, 6);
   r.runUntil(() => r.host.state === 'over', "the host's match is over");
   r.run(20);
   assert.deepEqual(
-    [r.guest.state, r.guest.online!.hostTicks!.tick],
+    [r.guest.state, r.guest.online!.fight.hostTicks!.tick],
     ['playing', tick],
     'the guest waits for ticks that were lost',
   );
@@ -202,14 +202,14 @@ export function finish(r: Room, state: GameState = 'over') {
 
 /** This player presses pause in the match under way, */
 export function pause(g: Pick<FakeGame, 'online'>): void {
-  g.online!.hostTicks!.request = 'pause';
+  g.online!.fight.hostTicks!.request = 'pause';
 }
 /** ...and resume. */
 export function resume(g: Pick<FakeGame, 'online'>): void {
-  g.online!.hostTicks!.request = 'resume';
+  g.online!.fight.hostTicks!.request = 'resume';
 }
 /** Whether the match stands paused on every screen. */
-export const allPaused = (r: Room) => r.all((g) => g.online!.hostTicks!.paused).every(Boolean);
+export const allPaused = (r: Room) => r.all((g) => g.online!.fight.hostTicks!.paused).every(Boolean);
 
 // ---------------------------------------------------------------- one page by itself
 

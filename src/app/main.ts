@@ -563,7 +563,7 @@ export class Game extends MatchFlow {
     this.useRuleset(this.ownRuleset);
     if (this.editor) this.editor.edits.ships = loaded.ships;
     const { waiting, otherIs } = this.online!;
-    this.online!.rulesetChanged();
+    this.online!.sameGame.rulesetChanged();
     // Sounds and connection settings are set up once, as the page loads.
     const later = (['sound', 'net'] as const).some((k) => JSON.stringify(loaded[k]) !== JSON.stringify(this.config[k]));
     return (
@@ -659,7 +659,7 @@ export class Game extends MatchFlow {
    */
   touchPlayer(): PlayerNumber | null {
     if (this.state !== 'playing' || this.spectating) return null;
-    if (this.online) return PLAYER_1; // OnlineSession.localInput reads both players' keys
+    if (this.online) return PLAYER_1; // OnlineFight.localInput reads both players' keys
     const [first] = this.playersHere();
     return first === undefined ? null : this.playerAt(first);
   }
@@ -873,7 +873,7 @@ export class Game extends MatchFlow {
     this.frameMs = at - this.last;
     const passed = (now - this.last) / 1000,
       dt = Math.min(LONGEST_FRAME, passed);
-    if (this.online) this.online.pace.asleep += passed - dt;
+    if (this.online) this.online.fight.pace.asleep += passed - dt;
     this.last = now;
     return dt;
   }
@@ -1178,7 +1178,7 @@ export class Game extends MatchFlow {
   private timeInPicture(dt: number, running: boolean, standstill: boolean): number {
     const moves = running || this.choosing; // (between two fights the last explosion still fades)
     if (!moves || this.onlinePaused || this.resuming) return 0;
-    return standstill ? this.online!.played : dt;
+    return standstill ? this.online!.fight.played : dt;
   }
 
   /** Draw the arena if it is due, `real` seconds after the last frame, in which `passed` went by in the picture. */
@@ -1188,7 +1188,7 @@ export class Game extends MatchFlow {
     this.tellRenderer();
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown,
-      ahead = world === this.world ? null : this.online!.ahead!;
+      ahead = world === this.world ? null : this.online!.fight.ahead!;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
     if (this.rendering && this.showsCards) this.portraits.work(); // (the pictures that these screens asked for)
     const drawing = this.rendering && this.arenaInView,
@@ -1306,9 +1306,9 @@ export class Game extends MatchFlow {
       this.onlinePaused,
       this.isPaused && this.pace.still,
       this.hold && this.holdProgress(this.hold.action),
-      this.state === 'between' && this.online?.lostGuest && this.online.givesUpIn,
+      this.state === 'between' && this.online?.lostGuest && this.online.inTouch.givesUpIn,
       this.online && netInfoText(this.online),
-      this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled],
+      this.netWaiting() && [this.online!.inTouch.givesUpIn, this.online!.fight.longStalled],
     ].join('|');
   }
 
@@ -1350,7 +1350,7 @@ export class Game extends MatchFlow {
   private roomAfter(kept: boolean): RoomToReopen | null {
     const before = this.goingOnline.stranded?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
     if (before || kept) return before ?? null;
-    return this.online ? this.online.roomToReopen : this.lobby.openRoom;
+    return this.online ? this.online.reload.roomToReopen : this.lobby.openRoom;
   }
 
   dropInvite(): void {
