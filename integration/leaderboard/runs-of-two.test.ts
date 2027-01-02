@@ -360,7 +360,7 @@ test('the leaderboard goes as the other player picks another mode', async () => 
 test('the leaderboard goes as the host leaves, if the menu is back at another mode', async () => {
   const { p, r } = await onlineAsGuest();
   p.game.gauntlet.openBoard();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   assert.equal(p.game.mode, 'duel');
   assert.ok(!p.shows('leaderboard'));
@@ -801,7 +801,7 @@ test("a host's later name goes beside that of the guest who flew the run, whoeve
   const { p, r, game, shared, fly } = await aboutToFly('');
   await fly();
   assert.deepEqual([sent.length, shared.length], [0, 1]);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.equal(game.coop.listedName.includes('Ben'), true); // (what its place is told from)
   const zed = await browser();
@@ -817,7 +817,7 @@ test("a host's later name goes beside that of the guest who flew the run, whoeve
 test("a run kept for a name keeps the guest's", async (t) => {
   const { p, game, fly } = await aboutToFly('');
   await fly();
-  game.leaveOnline();
+  game.goingOnline.leave();
   t.mock.timers.enable({ apis: ['setTimeout'] });
   game.setMyName('Ann');
   game.gauntlet.nameGiven();
@@ -1100,7 +1100,7 @@ test("the switch to today's run online says nothing about this browser's own men
   const { p, r } = await onlineAsHost();
   p.game.coop.setToday(true);
   r.settle();
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   assert.equal(p.game.coop.today || p.game.gauntlet.today, false);
 });
 

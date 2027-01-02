@@ -141,7 +141,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   // The browser lets go of the light while the page is hidden: it is asked again.
   await phone.letGoOfLight();
   await expect.poll(phone.lit).toBe(1);
-  await page.evaluate(() => window.starMelee.leaveOnline());
+  await page.evaluate(() => window.starMelee.goingOnline.leave());
   await expect.poll(phone.lit).toBe(0);
   // Safari refuses a page that wasn't just tapped, as for a spectator who came by a link: the first tap gets it.
   await phone.refuse('light');

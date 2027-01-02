@@ -116,7 +116,7 @@ class Party {
     this.unnoticed.delete(g);
     const hosts = this.ends.get(g)!.other;
     if (!hosts.closed) hosts.drop();
-    if (g.online) g.leaveOnline();
+    if (g.online) g.goingOnline.leave();
   }
 
   come(token = `token-${this.n}`): void {
@@ -179,7 +179,7 @@ class Party {
         g.hide(false);
         break;
       case 'leave':
-        if (g !== host) g.leaveOnline();
+        if (g !== host) g.goingOnline.leave();
         break;
       case 'lose touch':
         if (g !== host) this.ends.get(g)!.drop();
@@ -286,7 +286,7 @@ class Party {
 
   close(): void {
     for (const g of [...this.unnoticed]) this.notice(g);
-    for (const g of this.here) g.leaveOnline();
+    for (const g of this.here) g.goingOnline.leave();
     wait(1000);
   }
 }

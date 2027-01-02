@@ -1342,7 +1342,7 @@ test.describe('on a small phone', () => {
   /** The screen between two fights has only just come up, and takes no press yet. */
   const asTheScreenComesUp = (page: Page) =>
     page.evaluate(() => {
-      window.starMelee.dialogGrace = 1;
+      window.starMelee.goingOnline.dialogGrace = 1;
     });
   const tapIt = (page: Page, thumb: Thumb) => page.touchscreen.tap(thumb.x, thumb.y);
   /** A button that has to be held: a tap does nothing. */
@@ -1402,7 +1402,7 @@ const winSixFightsTogether = (page: Page) =>
     }
     for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);
     while (k.state === 'playing') k.tick(1 / 60);
-    while (k.dialogGrace > 0) k.tick(1 / 60);
+    while (k.goingOnline.dialogGrace > 0) k.tick(1 / 60);
   });
 
 /**

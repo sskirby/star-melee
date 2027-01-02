@@ -17,7 +17,7 @@ test('each run is counted once', async () => {
 test('a run that a guest finishes alone is counted once too', async () => {
   clearReports();
   const r = await run();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   r.guest.online!.gauntlet.carryOn();
   finishAlone(r.guest, 0, 0);

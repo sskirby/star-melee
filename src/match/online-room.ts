@@ -13,7 +13,7 @@ import type { PlayerNumber } from '../config/players.ts';
 /** How the host's link to the matchmaking server is doing: down ('lost'), back, or not coming back so the room code is dead ('gone'). */
 export type BrokerState = 'lost' | 'back' | 'gone';
 
-/** How long Esc does nothing after the online dialog comes up in the middle of something else (MatchFlow.dialogGrace). */
+/** How long Esc does nothing after the online dialog comes up in the middle of something else (GoingOnline.dialogGrace). */
 export const DIALOG_GRACE_SECONDS = 1;
 
 /** The connection to the other browser (Channel, src/online/net.ts). Here it is only passed on. */

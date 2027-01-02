@@ -213,7 +213,7 @@ test("two versions that meet are told by both, each with the other's", async () 
 
 test('a guest who leaves says so, and the host that they did', async () => {
   const r = await dueling();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.deepEqual([steps(r.guest), steps(r.host)], [['left'], ['other-left (left-in-match)']]);
 });
@@ -333,7 +333,7 @@ test('a melee in which the computer takes over from a player never heard from is
 });
 
 const GONE: [string, (r: Room, third: RoomLink) => void, string][] = [
-  ['leaves', (r) => r.watchers[0].leaveOnline(), 'other-left (left-in-match)'],
+  ['leaves', (r) => r.watchers[0].goingOnline.leave(), 'other-left (left-in-match)'],
   ['closes the page', (r) => r.watchers[0].online!.close(true), 'other-left (page-closed-in-match)'],
   ['loses the connection', (_, third) => third.drop(), 'connection-lost (closed-in-match)'],
   [
@@ -583,13 +583,13 @@ test('a spectator who takes the free seat leaves to do so, and says that once', 
 
 test('a room that closes by itself is not told as a player who left', async () => {
   const r = await dueling();
-  r.host.leaveOnline({ quiet: true });
+  r.host.goingOnline.leave({ quiet: true });
   assert.deepEqual(steps(r.host), []);
 });
 
 test('a spectator who goes is not told as a player who left', async () => {
   const r = await watched();
-  r.watchers[0].leaveOnline();
+  r.watchers[0].goingOnline.leave();
   r.settle();
   assert.equal(r.host.online!.watcherCount, 0);
   assert.deepEqual(steps(r.host), []);
@@ -612,7 +612,7 @@ test("a melee's player who looks away and back does not tell again that it goes 
 
 test('a melee that is stuck after the first guest has left is still noticed by the host', async () => {
   const { r, third } = await meleeOfThree();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r.host.online!.melee!.waited = () => {}; // (what should have mended it is broken)
   third.loses = onlyPings;
@@ -624,7 +624,7 @@ test('the steps of a game that goes wrong in many ways fit their columns', async
   const r = await cameBack();
   r.hostLink.loses = onlyPings;
   play(r, STUCK + 2);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   const told = [...r.host.steps, ...r.guest.steps];
   assert.ok(told.length > 5);

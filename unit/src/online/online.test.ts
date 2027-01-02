@@ -53,7 +53,7 @@ test('a room takes no more spectators than its settings allow', async () => {
   r.watch(await browser());
   const another = muteChannel();
   assert.equal(r.host.online!.addSpectator(another), false);
-  r.watchers[0].leaveOnline();
+  r.watchers[0].goingOnline.leave();
   r.settle();
   assert.equal(r.host.online!.addSpectator(another), true, 'once one leaves there is room');
 });
@@ -760,7 +760,7 @@ test('a host whose guest has left has its own arena again', async () => {
   const r = await oddArenaPicked(),
     { host, guest } = r;
   assert.deepEqual(host.arena, ODD_ARENA);
-  guest.leaveOnline();
+  guest.goingOnline.leave();
   r.settle();
   assert.deepEqual(host.arena, { hazards: 'normal', rule: null });
 });
@@ -790,6 +790,6 @@ test("what can't send a message is no connection", async () => {
   const game = await browser();
   const nothing = {} as Channel; // (a cast, as the type check would refuse it)
   assert.throws(() => {
-    game.connectOnline(nothing, HOST, 'ABCDE');
+    game.goingOnline.connect(nothing, HOST, 'ABCDE');
   }, TypeError);
 });

@@ -302,7 +302,7 @@ test('online a player who is lost in a melee and comes back has its score, which
 
 /** The third player reloads the page, and is back in the last seat. */
 async function reload(r: Room): Promise<void> {
-  r.watchers.shift()!.leaveOnline();
+  r.watchers.shift()!.goingOnline.leave();
   r.settle();
   r.watch(await browser(), { token: 'token-2' });
   r.settle();
@@ -338,7 +338,7 @@ test('online the score starts again for everyone once somebody new has a seat', 
 
 /** The third player leaves, and somebody else takes the seat. */
 async function replaceTheThird(r: Room): Promise<void> {
-  r.watchers.shift()!.leaveOnline();
+  r.watchers.shift()!.goingOnline.leave();
   r.settle();
   await addWatcher(r);
 }

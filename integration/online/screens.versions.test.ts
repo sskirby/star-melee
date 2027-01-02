@@ -98,7 +98,7 @@ test('a guest sees a melee with a ship that only the host has, after a duel', as
 
 test('a guest who leaves gets their own tweaks back', async () => {
   const { game } = await duelWithHostShip();
-  game.leaveOnline();
+  game.goingOnline.leave();
   assert.deepEqual(
     [game.config.game.arena.width, game.shipById('host_ship'), game.ship('talon_interceptor').crew],
     [4800, undefined, 1],

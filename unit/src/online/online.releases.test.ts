@@ -10,7 +10,7 @@ import { assertSays, assertStarts } from '../../support/says.ts';
 /** Host and guest meet afresh, one of them with this release. */
 async function metAgain(who: 'host' | 'guest', release: Release): Promise<Room> {
   const r = await room();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   r[who].release = release;
   r.connect();

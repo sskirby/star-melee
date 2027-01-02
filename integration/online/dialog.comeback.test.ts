@@ -166,7 +166,7 @@ test('closing the dialog ends the tries to get back', async () => {
   await peerError('peer-unavailable');
   assert.ok(status(p).includes('trying again'), status(p));
   const tries = FakePeer.made.length;
-  p.game.leaveOnline();
+  p.game.goingOnline.leave();
   await later(10_000);
   assert.equal(FakePeer.made.length, tries);
 });
@@ -310,7 +310,10 @@ test("with no time to come back, a guest whose host's page closes is out of the 
   game.config.net.rejoinSeconds = 0;
   await hostSays({ type: 'bye', closing: true });
   assert.equal(game.lobby.back, null);
-  assert.ok(game.stranded!.reason.startsWith("Your opponent's page closed."), game.stranded!.reason);
+  assert.ok(
+    game.goingOnline.stranded!.reason.startsWith("Your opponent's page closed."),
+    game.goingOnline.stranded!.reason,
+  );
 });
 
 // The page closes, which may be a reload.

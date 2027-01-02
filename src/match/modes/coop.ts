@@ -351,7 +351,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
     const { ways, wingman } = this.run!,
       { game } = this,
       isFree = (key: string) => !isFlownWith(game.config.controls, key, ['secondary']), // (which does nothing here)
-      enter = { key: ['Enter', 'NumpadEnter'].find(isFree), tooSoon: game.dialogGrace > 0 };
+      enter = { key: ['Enter', 'NumpadEnter'].find(isFree), tooSoon: game.goingOnline.dialogGrace > 0 };
     if (ways.length) return [{ ...enter, act: this.flyThere, onItsOwn: !!wingman, noButton: game.spectating }];
     return wingman ? [{ ...enter, act: this.take, onItsOwn: true, noButton: true }] : [];
   }
@@ -385,7 +385,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
 
   /** The fire key of these was pressed, and the screen has been up for long enough for that to count. */
   private fires({ primary }: PlayerKeys): boolean {
-    return this.game.keys.consumeForScreen(primary) && this.game.dialogGrace <= 0;
+    return this.game.keys.consumeForScreen(primary) && this.game.goingOnline.dialogGrace <= 0;
   }
 
   /** With a wingman: go to the offers of this ship. */
@@ -450,7 +450,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   choose(i: PlayerNumber, index: number): void {
     const { game, run } = this,
       { online } = game;
-    if (game.state !== 'between' || !run || index >= run.choices(i) || game.stranded) return;
+    if (game.state !== 'between' || !run || index >= run.choices(i) || game.goingOnline.stranded) return;
     if (online && i !== online.me) return;
     this.choice[i] = index;
     if (online) {

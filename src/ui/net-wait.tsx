@@ -56,7 +56,7 @@ export function NetWait({
           <Button
             id="btn-wait-leave"
             className="pointer-events-auto text-md font-normal"
-            onClick={() => g.leaveOnline()}
+            onClick={() => g.goingOnline.leave()}
           >
             Leave
           </Button>

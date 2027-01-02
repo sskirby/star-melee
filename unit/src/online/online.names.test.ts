@@ -75,7 +75,7 @@ async function opponentLeftAtResult(): Promise<Room> {
   const r = await watchedDuel();
   r.run(30);
   finish(r);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return r;
 }
@@ -104,7 +104,7 @@ test('whoever opens a new room while they still read a result of another can be 
   const last = await watchedDuel();
   last.run(30);
   finish(last);
-  last.host.leaveOnline();
+  last.host.goingOnline.leave();
   last.settle();
   const r = await meet(last.guest, await browser());
   await addWatcher(r);
@@ -202,14 +202,14 @@ async function bobLeft(): Promise<Room> {
   takesName(r, r.guest, 'Bob');
   await addWatcher(r);
   finish(r);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return r;
 }
 
 test("a guest who leaves is named in what the host is told, and their name doesn't stay with the seat", async () => {
   const r = await bobLeft();
-  assert.equal(r.host.stranded!.reason, 'Bob left the game.');
+  assert.equal(r.host.goingOnline.stranded!.reason, 'Bob left the game.');
   assert.deepEqual(guestNamed(r), ['', '']);
 });
 
@@ -265,7 +265,7 @@ for (const [does, now, change] of [
     const r = await room();
     takesName(r, r.host, 'Ann');
     await addWatcher(r);
-    r.guest.leaveOnline();
+    r.guest.goingOnline.leave();
     r.watch(await browser()); // it has yet to say that it watches
     r.settle();
     change(r.host);

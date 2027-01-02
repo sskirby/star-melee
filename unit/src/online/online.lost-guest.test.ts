@@ -211,20 +211,23 @@ for (const [how, files] of [
     test(`${then} offers the host a reload that opens its room again`, async () => {
       const { r } = await readyForNext();
       assertStarts(
-        r.host.stranded!.reason,
+        r.host.goingOnline.stranded!.reason,
         "Your copy of the game is older than your opponent's. Reload the page ",
         ' which opens your room again',
       );
-      assert.deepEqual([r.host.stranded!.reload, r.host.stranded!.reopen], [true, { code: 'TEST', token: 'secret' }]);
+      assert.deepEqual(
+        [r.host.goingOnline.stranded!.reload, r.host.goingOnline.stranded!.reopen],
+        [true, { code: 'TEST', token: 'secret' }],
+      );
     });
 
     test(`${then} tells the guest to ask the host to reload, and to wait for it`, async () => {
       const { guest } = await readyForNext();
       assert.equal(
-        guest.stranded!.reason,
+        guest.goingOnline.stranded!.reason,
         "The host's copy of the game is older than yours. Ask them to reload the page.",
       );
-      assert.deepEqual([guest.stranded!.reload, guest.stranded!.rejoin], [undefined, 'TEST']);
+      assert.deepEqual([guest.goingOnline.stranded!.reload, guest.goingOnline.stranded!.rejoin], [undefined, 'TEST']);
     });
   }
 }
@@ -287,8 +290,8 @@ test('a guest who comes back with a release whose config files changed is told w
   assertStarts(guest.left!.reason, "The host's copy of the game is older than yours");
   r.settle();
   assert.equal(r.host.state, 'stopped');
-  assertStarts(r.host.stranded!.reason, "Your copy of the game is older than your opponent's");
-  assert.equal(r.host.stranded!.reload, true);
+  assertStarts(r.host.goingOnline.stranded!.reason, "Your copy of the game is older than your opponent's");
+  assert.equal(r.host.goingOnline.stranded!.reload, true);
 });
 
 test("between matches, even the guest's own browser can't watch with another release", async () => {
@@ -332,7 +335,7 @@ async function backJustInTime() {
 test('a guest who is back in the seat in time is not given up on, though the match has yet to reach them', async () => {
   const r = await backJustInTime();
   r.pass(2);
-  assert.deepEqual([r.host.state, r.host.stranded], ['playing', null]);
+  assert.deepEqual([r.host.state, r.host.goingOnline.stranded], ['playing', null]);
 });
 
 test('the wait for a guest no longer counts down once they are back in the seat', async () => {
@@ -437,7 +440,7 @@ test('spectators go back to the picker when the guest is given up on', async () 
 
 test('a guest who leaves mid-match is not waited for', async () => {
   const r = await withToken();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   standsStill(r.host, 'Your opponent left the game.', { waiting: true });
 });
@@ -476,7 +479,7 @@ test('a guest who loses touch in the middle of a match joins again by itself', a
 test("a guest who loses touch with the host's ending here already reads the result, and does not join again", async () => {
   const q = await withToken(endWithoutLastKeys);
   q.guestLink.drop();
-  assert.deepEqual([q.guest.joining, q.guest.state, q.guest.stranded!.keepInvite], [null, 'over', true]);
+  assert.deepEqual([q.guest.joining, q.guest.state, q.guest.goingOnline.stranded!.keepInvite], [null, 'over', true]);
 });
 
 /** A match whose guest has just gone silent, too recently for the host to have noticed. */

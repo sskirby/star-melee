@@ -318,7 +318,7 @@ async function fightLeftWaiting() {
 test('End turn can be held soon after coming to the map', async () => {
   const { p, c } = await campaign();
   arkAt(p, c, 'planet');
-  p.game.dialogGrace = 0.5;
+  p.game.goingOnline.dialogGrace = 0.5;
   p.tick(40);
   assert.ok(p.game.holdButton('endTurn'));
 });

@@ -66,9 +66,9 @@ export const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'S
 
 /** Why the player is stranded, and whether someone else can still come. */
 export function strandedNote(g: Game): string {
-  const reason = g.stranded?.reason ?? '';
+  const reason = g.goingOnline.stranded?.reason ?? '';
   if (g.online?.waiting) return `${reason} ${g.lobby.roomNote}`;
-  return g.stranded?.returns ? `${reason} ${g.lobby.returnNote}` : reason;
+  return g.goingOnline.stranded?.returns ? `${reason} ${g.lobby.returnNote}` : reason;
 }
 
 /** This player is ready, and the other is not. */
@@ -92,19 +92,19 @@ export function StrandedButtons({ g, why }: GameProps & { why?: boolean }) {
             Wait for someone else
           </KeyButton>
         )}
-        {g.stranded?.rejoin && (
+        {g.goingOnline.stranded?.rejoin && (
           <KeyButton id="btn-stranded-rejoin" big g={g} act={g.acts.rejoin}>
             Join again
           </KeyButton>
         )}
-        {g.stranded?.reload && (
+        {g.goingOnline.stranded?.reload && (
           <Button id="btn-stranded-reload" big onClick={() => location.reload()}>
             Reload
           </Button>
         )}
         <KeyButton
           id="btn-stranded-menu"
-          big={!open && !run && !g.stranded?.reload && !g.stranded?.rejoin}
+          big={!open && !run && !g.goingOnline.stranded?.reload && !g.goingOnline.stranded?.rejoin}
           g={g}
           act={g.acts.leaveStranded}
         >
@@ -127,7 +127,7 @@ export function runNote(g: Game): string {
 /** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. `first`: a button before that. */
 export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
   const o = g.online;
-  if (g.stranded) return <StrandedButtons g={g} why />;
+  if (g.goingOnline.stranded) return <StrandedButtons g={g} why />;
   return (
     <>
       {o && <Note>{runNote(g)}</Note>}

@@ -10,7 +10,7 @@ const joinedBy = (page: Page, name: string) =>
   page.evaluate((name) => {
     const told: string[] = [];
     Object.assign(window, { told });
-    window.starMelee.connectOnline(
+    window.starMelee.goingOnline.connect(
       {
         send: (m: { type: string; name?: string }) => {
           if (m.type === 'name') told.push(m.name!);

@@ -27,7 +27,7 @@ const backToSettings = (page: Page) =>
   page.evaluate(() => {
     const g = window.starMelee;
     g.openSidePage(null);
-    g.leaveOnline();
+    g.goingOnline.leave();
     g.openSidePage('settings');
   });
 

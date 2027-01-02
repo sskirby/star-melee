@@ -64,7 +64,8 @@ const RoomCode = ({ g }: GameProps) => (
       <Button
         id="btn-copy-link"
         autoFocus={
-          g.dialogGrace <= 0 /* one that comes up unasked would get an Enter meant for the match */ && !nameBoxInUse()
+          g.goingOnline.dialogGrace <= 0 /* one that comes up unasked would get an Enter meant for the match */ &&
+          !nameBoxInUse()
         }
         onClick={() => void copyLink(g.lobby)}
       >
@@ -114,7 +115,13 @@ function HostOrJoin({ g, typing, setTyping }: TypingProps) {
   return (
     <div className="flex flex-col items-center gap-2.5">
       {u.roomToReopen ? (
-        <Button key="reload" id="btn-lobby-reload" big autoFocus={g.dialogGrace <= 0} onClick={() => location.reload()}>
+        <Button
+          key="reload"
+          id="btn-lobby-reload"
+          big
+          autoFocus={g.goingOnline.dialogGrace <= 0}
+          onClick={() => location.reload()}
+        >
           Reload
         </Button>
       ) : (

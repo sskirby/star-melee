@@ -218,7 +218,7 @@ for (const [who, sit] of SEATS) {
 
   test(`the highlights of ${who} play on when the other one leaves, and the result follows`, async () => {
     const { p } = await highlights();
-    p.game.stayBehind('They left.');
+    p.game.goingOnline.stayBehind('They left.');
     p.assertSays('highlights', 'They left.');
     p.tickUntil(() => p.shows('over'), 900);
     p.assertSays('over', 'They left.');

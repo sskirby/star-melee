@@ -1,14 +1,13 @@
 // The Play online dialog (OnlineLobby): hosting a room, joining one by its code or an invite link, joining it again by itself when
 // the connection or the host's page was lost, and what the player reads meanwhile. Once two browsers are connected it hands over
-// to `MatchFlow.connectOnline`, which begins an OnlineSession (src/online/online.ts). The connection itself: src/online/net.ts.
+// to `GoingOnline.connect` (src/match/going-online.ts), which begins an OnlineSession (src/online/online.ts). The connection itself: src/online/net.ts.
 
 import { NetLink, JoinError, joinError, playersCanMend, normalizeCode, linkCode, type JoinStage } from './net.ts';
-import type { BrokerState } from '../match/online-room.ts';
+import { type BrokerState, DIALOG_GRACE_SECONDS } from '../match/online-room.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 import { seatToken, rememberSeat, type RoomToReopen } from '../match/choices.ts';
 import { roleOf } from './online-log.ts';
 import type { OnlineGame } from './online-game.ts';
-import { DIALOG_GRACE_SECONDS } from '../match/online-room.ts';
 import { HOST, PLAYER_2, type PlayerNumber, SPECTATOR } from '../config/players.ts';
 
 /** What the dialog says while each step of hosting or joining is under way. */
@@ -233,7 +232,7 @@ export class OnlineLobby {
   /** The room from before a reload is open again, with the match that was played in it if there was one. */
   private sameRoomOpened(link: NetLink, again: RoomToReopen): void {
     this.game.onlineLog.note('host', 'room-opened', { reason: 'after-reload' });
-    if (this.game.reopenOnline(link, again)) {
+    if (this.game.goingOnline.reopen(link, again)) {
       Object.assign(this, { pending: null, stage: null });
       countEvent('online/reopened/match');
       return;
@@ -283,7 +282,7 @@ export class OnlineLobby {
 
   /** Guest: we were lost from a match in this room. Try to get back into it, for as long as the host keeps our seat. */
   comeBack(code: string, seconds = this.game.config.net.rejoinSeconds): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, so an Esc now is meant for the fight
+    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, so an Esc now is meant for the fight
     this.show(code);
     this.tryToReturn(code, seconds);
   }
@@ -314,14 +313,14 @@ export class OnlineLobby {
 
   /** Guest or spectator: the host has to reload (`reason`), which opens this room again. Join it once it is there. */
   waitForHost(code: string, reason: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
     this.waitFor(code, `${reason} You will rejoin automatically.`, RELOAD_WAIT_SECONDS);
   }
 
   /** ...or their page has closed (`reason`), and may only be reloading. */
   waitForReload(code: string, reason: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
     this.waitFor(
       code,
@@ -347,7 +346,7 @@ export class OnlineLobby {
 
   /** Host: this page has to be reloaded (`why`), which opens the room again. */
   askReload(room: RoomToReopen, why: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.game.goingOnline.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show('', room);
     this.setStatus(why, { isError: true });
     this.game.notify('Reload to play');
@@ -488,7 +487,7 @@ export class OnlineLobby {
     Object.assign(this, { pending: null, stage: null, back: null });
     countEvent(`online/connected/${ROLES_COUNTED[roleOf(me)]}`);
     this.game.onlineLog.note(roleOf(me), 'joined', { reason: back ? 'came-back' : 'new' });
-    this.game.connectOnline(link, me, code);
+    this.game.goingOnline.connect(link, me, code);
   }
 
   failed(link: NetLink, err: unknown): void {
@@ -509,8 +508,8 @@ export class OnlineLobby {
     this.back = null;
     if (this.game.online?.link !== link) link.close();
     // It was waiting for its next guest: tell the spectators, then close it.
-    else if (this.game.stranded) this.game.roomLost('Your room code has stopped working.');
-    else this.game.leaveOnline({ quiet: true });
+    else if (this.game.goingOnline.stranded) this.game.goingOnline.roomLost('Your room code has stopped working.');
+    else this.game.goingOnline.leave({ quiet: true });
     if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
     if (back && !final) {
       if (back.reload) this.hostStayedAway(back);

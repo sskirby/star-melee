@@ -103,7 +103,7 @@ function eavesdrop(): Record<Way, Msg[]> {
   r.guest.online!.close(true);
   r.settle();
   comesBack();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   for (const w of WAYS) said[w] = oneOfEachKeys(said[w]);
   addFirstPicks(said, r.guest.picks[1].ship);
@@ -312,7 +312,7 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
   const me = playerNumber(
     { 'host to guest': 1, 'host to spectator': SPECTATOR, 'guest to host': 0, 'spectator to host': 0 }[way],
   );
-  g.connectOnline(link, me, 'TEST');
+  g.goingOnline.connect(link, me, 'TEST');
   const hear = (m: Msg) => link.onMessage(m as Received);
   let tell = hear;
   if (way === 'spectator to host') {
@@ -567,7 +567,7 @@ for (const way of WAYS) {
           tell(m);
           wait(100); // (a spectator may draw the picker a moment later)
           sentOnlySense(way, was, sent);
-          if (!g.online || g.stranded) {
+          if (!g.online || g.goingOnline.stranded) {
             assert.ok(LEAVES[way].includes(m.type), `${m.type} ended the game`);
             return;
           }
@@ -581,7 +581,7 @@ for (const way of WAYS) {
             return;
           }
         }
-        g.leaveOnline();
+        g.goingOnline.leave();
       },
       { runs: way === 'spectator to host' ? 50 : 220 },
     )); // (a spectator has little to say)

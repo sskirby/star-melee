@@ -242,7 +242,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
     await hostBetweenFightsAsTheGuestLeaves(page);
     await hold(page, page.locator('#gauntlet-between #btn-stop-waiting'));
     await expect.poll(() => page.evaluate(() => window.starMelee.online!.waiting)).toBe(true); // (the room is kept)
-    await page.evaluate(() => window.starMelee.leaveOnline());
+    await page.evaluate(() => window.starMelee.goingOnline.leave());
   });
   await test.step('a spectator takes the free seat', async () => {
     await watchWithASeatFree(page);
@@ -316,7 +316,7 @@ const keptRoom = (page: Page) => page.evaluate(() => sessionStorage.getItem('sta
 /** An outdated host is asked to reload, with its room to be opened again. */
 const askToReload = (page: Page) =>
   page.evaluate(() =>
-    window.starMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDEF', token: 'x' } }),
+    window.starMelee.goingOnline.leave({ reason: 'Old.', reload: true, reopen: { code: 'ABCDEF', token: 'x' } }),
   );
 /** What is up, as what the dialog would join or host, and with which code again. */
 const dialogShown = (page: Page) =>

@@ -54,7 +54,7 @@ test('a match that the connection closing ended stays standing still', async () 
 
 test('a host that goes on from there waits for another player', async () => {
   const r = await connectionClosed();
-  r.host.waitForNext();
+  r.host.goingOnline.waitForNext();
   waitsForGuest(r.host, 'Your opponent left the game.');
 });
 
@@ -166,7 +166,7 @@ test('a spectator or a guest whose game breaks can use the invite link again', a
 async function hostGone(): Promise<Room> {
   const r = await watchedRoom();
   r.ready();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   return r;
 }
@@ -184,7 +184,7 @@ test('when the host leaves, the guest and the spectators are told', async () => 
 
 test("a connection closing after the host's goodbye changes nothing for those who have gone on", async () => {
   const r = await hostGone();
-  for (const g of [r.guest, r.watchers[0]]) g.leaveOnline();
+  for (const g of [r.guest, r.watchers[0]]) g.goingOnline.leave();
   // Those who left play on their own when the connection, kept open for the goodbye, closes.
   r.all((g) => {
     g.left = null;
@@ -210,7 +210,7 @@ async function guestLeft() {
   r.ready();
   r.run(30);
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
-  first.leaveOnline();
+  first.goingOnline.leave();
   r.settle();
   return { r, first, watcher: r.watchers[0] };
 }
@@ -218,7 +218,7 @@ async function guestLeft() {
 async function hostWaiting() {
   const left = await guestLeft(),
     { r } = left;
-  r.host.waitForNext();
+  r.host.goingOnline.waitForNext();
   r.pass(r.host.config.net.connectTimeoutSeconds); // the spectator's pings are answered meanwhile
   return left;
 }
@@ -275,7 +275,7 @@ test('spectators watch on from the picker when the guest leaves mid-match, and a
 
 test('a host waiting for another player cannot start a match', async () => {
   const { r } = await guestLeft();
-  r.host.waitForNext();
+  r.host.goingOnline.waitForNext();
   waitsForGuest(r.host, 'Your opponent left the game.');
   r.host.online!.setReady(); // (it can't from the dialog)
   assert.equal(r.host.state, 'menu');
@@ -321,16 +321,16 @@ test('a match with the next guest stays in step, and the first is not in it', as
 // And again: the room outlasts any number of guests.
 test('a second guest leaving mid-match leaves the room open too', async () => {
   const { r, next } = await nextPlaying();
-  next.leaveOnline();
+  next.goingOnline.leave();
   r.settle();
   standsStill(r.host, 'Your opponent left the game.', { waiting: true });
 });
 
 test('spectators are told when the host leaves the room it kept open', async () => {
   const { r, next } = await nextPlaying();
-  next.leaveOnline();
+  next.goingOnline.leave();
   r.settle();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   assert.deepEqual(
     r.watchers.map((w) => w.left),
@@ -388,7 +388,7 @@ test('only the latest try from a crashed browser is sent to the seat', async () 
 /** A room whose guest has left. */
 async function guestGone(): Promise<Room> {
   const r = await room();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return r;
 }
@@ -427,7 +427,7 @@ async function seatFreed() {
   r.settle();
   first.online!.askForSeat();
   r.settle();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return { r, first, second, late };
 }
@@ -571,8 +571,8 @@ test('a guest who was still there after all hears that the host stopped waiting,
   tickUntil(r.host, () => r.host.online!.mayStopWaiting, 'the host may stop waiting');
   r.host.online!.stopWaiting();
   r.settle();
-  assertStarts(r.guest.stranded!.reason, 'The host stopped waiting for you. Join again with the same code');
-  assert.equal(r.guest.stranded!.keepInvite, true);
+  assertStarts(r.guest.goingOnline.stranded!.reason, 'The host stopped waiting for you. Join again with the same code');
+  assert.equal(r.guest.goingOnline.stranded!.keepInvite, true);
 });
 
 /** A duel with a spectator is over, and the guest has left. */
@@ -580,7 +580,7 @@ async function leftAtResult() {
   const r = await watchedDuel();
   finish(r);
   const first = r.guest;
-  first.leaveOnline();
+  first.goingOnline.leave();
   r.settle();
   return { r, watcher: r.watchers[0] };
 }
@@ -602,7 +602,7 @@ async function hostLeftAtResult() {
   r.ready();
   finish(r);
   const host = r.host.online!;
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   r.settle();
   return { ...joined, host };
 }
@@ -611,7 +611,7 @@ const LEFT_GAME = 'Your opponent left the game.';
 test("a result stays on screen when the other player leaves, and the host's room is open again", async () => {
   const { r } = await leftAtResult();
   assert.deepEqual(
-    [r.host.state, r.host.stranded, r.host.online!.waiting],
+    [r.host.state, r.host.goingOnline.stranded, r.host.online!.waiting],
     ['over', { reason: LEFT_GAME, keepInvite: undefined }, true],
   );
 });
@@ -624,7 +624,7 @@ test('a spectator reads the result on too when a player leaves, without a word o
 
 test('a host still reading a result when someone joins goes on reading', async () => {
   const { r, next, watcher } = await joinedAtResult();
-  assert.deepEqual([r.host.state, r.host.stranded, next.state], ['over', null, 'menu']);
+  assert.deepEqual([r.host.state, r.host.goingOnline.stranded, next.state], ['over', null, 'menu']);
   assert.equal(watcher.online!.waiting, false);
 });
 
@@ -643,7 +643,7 @@ test('a host and the next guest play once the host is back in the picker', async
 
 test('the guest and spectators read the result on when the host leaves', async () => {
   const { next, watcher, host } = await hostLeftAtResult();
-  assert.deepEqual([next.state, next.stranded], ['over', { reason: LEFT_GAME, keepInvite: undefined }]);
+  assert.deepEqual([next.state, next.goingOnline.stranded], ['over', { reason: LEFT_GAME, keepInvite: undefined }]);
   assert.equal(watcher.state, 'over');
   assert.ok(host.closed);
 });
@@ -669,7 +669,7 @@ async function decidedAhead(): Promise<Room> {
 }
 
 for (const [how, hangUp] of [
-  ['left', (r: Room) => r.host.leaveOnline()],
+  ['left', (r: Room) => r.host.goingOnline.leave()],
   ['lost the connection', (r: Room) => r.hostLink.drop()],
 ] as const) {
   test(`a duel decided before the host ${how} shows its result, though this screen has not played up to it`, async () => {
@@ -677,7 +677,7 @@ for (const [how, hangUp] of [
     hangUp(r);
     r.settle();
     assert.deepEqual([r.guest.state, r.guest.endings.map((e) => e.winner)], ['over', [ownSide(shipNumber(0))]]);
-    assert.ok(r.guest.stranded);
+    assert.ok(r.guest.goingOnline.stranded);
   });
 }
 
@@ -698,7 +698,7 @@ test('a guest who was ready in the picker as it left is not shown as ready while
   r.guest.online!.setReady();
   r.settle();
   assert.deepEqual(readies(r.watchers[0]), [false, true]);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.deepEqual(readies(r.watchers[0]), [false, false]);
 });
@@ -706,7 +706,7 @@ test('a guest who was ready in the picker as it left is not shown as ready while
 /** The host's end of its connection gets a new guest's goodbye, with the host's session with them still to begin. */
 async function goodbyeAhead(r: Room): Promise<void> {
   const next = new Room(await browser(), await browser()); // (only for its guest's end of a connection)
-  next.guest.leaveOnline();
+  next.guest.goingOnline.leave();
   const link = r.hostLink;
   link.other = next.guestLink;
   next.guestLink.other = link;
@@ -716,10 +716,10 @@ async function goodbyeAhead(r: Room): Promise<void> {
 
 test("a guest whose goodbye came before the host's session with it began leaves the room waiting for the next", async () => {
   const r = await room();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   await goodbyeAhead(r);
-  r.host.connectOnline(r.hostLink, HOST, 'TEST');
+  r.host.goingOnline.connect(r.hostLink, HOST, 'TEST');
   waitsForGuest(r.host, 'Your opponent left the game.');
   assert.equal(r.hostLink.onSpectator!(muteChannel()), true, 'the room still takes spectators');
 });
@@ -727,7 +727,7 @@ test("a guest whose goodbye came before the host's session with it began leaves 
 test('a host whose room code has stopped working by the time the guest leaves is told to host again, and everyone leaves', async () => {
   const r = await watchedRoom();
   r.hostLink.broker = 'gone';
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.equal(r.host.online, null);
   assertStarts(
@@ -742,7 +742,7 @@ function leavesAtPicker(g: FakeGame) {
   const showMenu = g.showMenu;
   g.showMenu = () => {
     g.showMenu = showMenu;
-    g.leaveOnline({ reason: 'too much' });
+    g.goingOnline.leave({ reason: 'too much' });
   };
 }
 /** A spectator with a result up, who will have to leave at the picker. */

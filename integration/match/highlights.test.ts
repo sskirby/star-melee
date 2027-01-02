@@ -404,7 +404,7 @@ test('the camera stays with a lost ship for a moment, and then goes on to the ne
 
 test('a screen reader hears that the opponent has left during the highlights', async () => {
   const p = await watching();
-  p.game.stayBehind('They left.');
+  p.game.goingOnline.stayBehind('They left.');
   p.assertSays('announcer', 'They left.');
 });
 
@@ -439,7 +439,7 @@ test('no highlights are played once the opponent has left', async () => {
   game.startMatch({ seed: 1 });
   p.tick(200);
   crashIntoThePlanet(game.world!, 1);
-  game.stranded = { reason: 'They left.' };
+  game.goingOnline.stranded = { reason: 'They left.' };
   playToResult(game);
   assert.ok(p.shows('over'));
 });

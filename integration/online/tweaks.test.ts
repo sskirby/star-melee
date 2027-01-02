@@ -220,7 +220,7 @@ async function guestLeavesWhileHostEdits() {
   const { p, r } = await hosting();
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30 }));
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return { p, r, game: p.game };
 }
@@ -237,7 +237,7 @@ test('a guest who leaves does not end an import that the host is picking sides i
   openTalon(p);
   await edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
   edits.pickAll('theirs');
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.equal(p.game.overlay, 'tweaks');
   edits.finishImport();
@@ -247,7 +247,7 @@ test('a guest who leaves does not end an import that the host is picking sides i
 test('the spectators hear at once of a guest who leaves a host with unsaved changes', async () => {
   const { r, watcher, p } = await editing();
   write(p, (talon) => ({ ...talon, crew: 30 }));
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   assert.equal(p.game.overlay, 'tweaks');
   assert.ok(watcher.toastText!.startsWith('The other player left.'), watcher.toastText!);
@@ -273,7 +273,7 @@ async function roomGoneWhileHostEdits() {
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30 }));
   r.hostLink.broker = 'gone';
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return { p, game: p.game };
 }
@@ -510,7 +510,7 @@ test('fights under what the host has saved count as tweaked, also once it has le
   assert.equal(game.fightTweaked, 'no');
   game.applyTweaks({ [TALON]: { crew: 30 } });
   assert.equal(game.fightTweaked, 'yes');
-  game.leaveOnline();
+  game.goingOnline.leave();
   assert.equal(game.fightTweaked, 'yes');
 });
 
@@ -530,7 +530,7 @@ test('a host who has left the room saves with a reload, as anyone on their own',
     { game } = p;
   openTalon(p);
   game.closeEditor();
-  game.leaveOnline();
+  game.goingOnline.leave();
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30 }));
   game.editor!.edits.save();

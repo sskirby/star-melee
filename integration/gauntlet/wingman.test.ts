@@ -121,7 +121,7 @@ test("player 2's unfit name of another time is no matter with a wingman", async 
 
 test('there is no wingman online', async () => {
   const p = await menu();
-  p.game.connectOnline(
+  p.game.goingOnline.connect(
     { send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink,
     PLAYER_1,
     'ABCDE',
@@ -302,7 +302,7 @@ test("player 2's fire key picks too", async () => {
 
 test('a fire key pressed just as the fight ends picks nothing yet', async () => {
   const p = await choosing();
-  p.game.dialogGrace = 0.5; // (as when the fight has just ended)
+  p.game.goingOnline.dialogGrace = 0.5; // (as when the fight has just ended)
   p.press('KeyF');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
 });

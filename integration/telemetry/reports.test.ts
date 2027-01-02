@@ -361,7 +361,7 @@ test("a fight under tweaked campaign rules is reported as tweaked, a duel beside
 test('online, the config in use says whether a fight is tweaked, whatever its player has saved', async () => {
   const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } },
     { game } = await openGame({ tweaks: own });
-  game.connectOnline(muteChannel(), PLAYER_2, 'TEST');
+  game.goingOnline.connect(muteChannel(), PLAYER_2, 'TEST');
   for (const [files, tweaked] of [
     [own, 'yes'],
     [{ 'config/controls.json': { mute: 'KeyN' } }, 'no'],
@@ -369,13 +369,13 @@ test('online, the config in use says whether a fight is tweaked, whatever its pl
     game.online!.playWith(rulesetOf(structuredClone(game.config), files, 'host'), { changed: false });
     assert.equal(game.fightTweaked, tweaked);
   }
-  game.leaveOnline({ quiet: true });
+  game.goingOnline.leave({ quiet: true });
   assert.equal(game.fightTweaked, 'yes');
 });
 
 /** A duel online, as a guest who has nobody at the other end, and has played two steps of the host's. */
 function guestInADuel(game: Game, ships: [string, string]): void {
-  game.connectOnline(muteChannel(), PLAYER_2, 'TEST');
+  game.goingOnline.connect(muteChannel(), PLAYER_2, 'TEST');
   game.online!.beginMatch({
     seed: 1,
     mode: 'duel',
@@ -607,7 +607,7 @@ test("a pause of the other player's is on the trail, and in what an error says",
 
 test('an error in an online room, before any match, still says what the game was doing', async () => {
   const { game } = await openGame();
-  game.connectOnline(muteChannel(), PLAYER_2, 'TEST');
+  game.goingOnline.connect(muteChannel(), PLAYER_2, 'TEST');
   const { tags, contexts } = options.beforeSend({});
   assert.deepEqual([tags.online, contexts.game.paused], ['join', 'no']);
 });

@@ -50,7 +50,7 @@ test('everyone reads that the computer flies for a player who lost the connectio
 
 test('everyone reads that the computer flies for a player who left', async () => {
   const { r, c, others } = await watchedMelee();
-  c.leaveOnline();
+  c.goingOnline.leave();
   r.settle();
   assert.deepEqual(read(others), allThree('C left, so the computer flies their ship.'));
 });
@@ -255,7 +255,7 @@ test('everyone reads that a player with no ship left lost the connection, and no
 test('everyone reads that a player with no ship left has left, and nothing of the computer', async () => {
   const { r, c, others } = await watchedMelee();
   shootDownC(r);
-  c.leaveOnline();
+  c.goingOnline.leave();
   r.settle();
   assert.deepEqual(read(others), allThree('C left.'));
 });

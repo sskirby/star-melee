@@ -192,7 +192,7 @@ const LEFT = 'Your opponent left the game.';
 /** A replay during which the opponent left, once keys count again. */
 async function leftDuringReplay() {
   const p = await replaying();
-  p.game.stayBehind(LEFT); // as online play does
+  p.game.goingOnline.stayBehind(LEFT); // as online play does
   p.tick(90); // past the moment in which keys do nothing
   return p;
 }

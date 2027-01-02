@@ -13,8 +13,8 @@ onEachDevice(({ device, look, soundOn }) => {
   const withRival = (page: Page, me = 0) =>
     page.evaluate((me) => {
       const g = window.starMelee;
-      if (g.online) g.leaveOnline();
-      g.connectOnline(window.silentLink(), me as PlayerNumber, 'ABCDEF');
+      if (g.online) g.goingOnline.leave();
+      g.goingOnline.connect(window.silentLink(), me as PlayerNumber, 'ABCDEF');
       for (const who of [0, 1])
         if (who !== me) g.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received);
       Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)

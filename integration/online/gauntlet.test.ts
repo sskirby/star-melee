@@ -374,7 +374,7 @@ async function leftBetween() {
   const seat = await hosting(),
     { p, r } = seat;
   win(r, 9, 9);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   p.tick(70);
   return seat;

@@ -34,7 +34,7 @@ test('a guest whose tab closes is out of the online game at once, though the bro
 test('the host hears at once that the guest has closed the tab', async () => {
   const { r, them } = await guestClosedTab();
   r.settle();
-  const { reason } = them.stranded!;
+  const { reason } = them.goingOnline.stranded!;
   assert.ok(reason.includes('Your opponent left the game.'), reason);
 });
 
@@ -119,7 +119,7 @@ test('once a melee is over that somebody left, each ship still says who flew it'
   r.settle();
   theseReady(r, [game, them, cy]);
   r.run(10);
-  them.leaveOnline();
+  them.goingOnline.leave();
   r.settle();
   outOfShips(game.world!, ...game.world!.ships.slice(1));
   r.runUntil(() => game.state === 'over', 'the result is up');
@@ -173,7 +173,7 @@ const STILL_OPEN = 'Your opponent left the game. Your room is still open.';
 /** A host's duel that the guest has left. */
 async function guestGone() {
   const m = await dueling(hosting);
-  m.r.guest.leaveOnline();
+  m.r.guest.goingOnline.leave();
   m.r.settle();
   return m;
 }
@@ -181,7 +181,7 @@ async function guestGone() {
 test('a host who won is still told so once the guest has left the result', async () => {
   const { p, r } = await dueling(hosting);
   hostWins(r);
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   p.assertStarts('over', 'You win!');
 });
@@ -209,7 +209,7 @@ async function nextGuestLeftInPause() {
   pressAndDeliver(p, r, 'Escape');
   const held = () => p.game.sound['paused'],
     inPause = held();
-  r.guest.leaveOnline();
+  r.guest.goingOnline.leave();
   r.settle();
   return { ...m, inPause, afterwards: held() };
 }
@@ -278,14 +278,14 @@ test('once the room code dies, the host reads that it has stopped working, and c
 /** The same once the host has left. */
 async function hostLeftResult() {
   const m = await lostAsGuest();
-  m.r.host.leaveOnline();
+  m.r.host.goingOnline.leave();
   m.r.settle();
   return m;
 }
 
 test('a host who leaves starts the score over for whoever plays there next', async () => {
   const { r } = await lostAsGuest();
-  r.host.leaveOnline();
+  r.host.goingOnline.leave();
   assert.deepEqual(r.host.tally.wins, []);
 });
 
@@ -303,7 +303,7 @@ test('that result offers only the menu, with nothing left of the connection', as
 
 test('a guest moves on from that result to the menu', async () => {
   const { p } = await hostLeftResult();
-  p.game.leaveStranded();
+  p.game.goingOnline.leaveStranded();
   assert.equal(p.shows('menu'), true);
   assert.equal(p.game.online, null);
 });
